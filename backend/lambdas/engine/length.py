@@ -228,7 +228,7 @@ def fit_script(plan: Dict[str, Any], target_seconds: float, *, min_beat_words: i
         best = None
         for i in range(1, len(beats) - 1):
             b = beats[i]
-            if b.get("silent") or b.get("speaker"):   # a pause is the director's choice, and a dialogue line is somebody's turn
+            if b.get("silent") or b.get("speaker") or ((b.get("scene") or {}).get("props") or {}).get("user_clip"):   # a pause is the director's choice, a dialogue line is somebody's turn, and the person's own clip is never dropped
                 continue
             after = est - beat_seconds(plan, b)
             key = (round(abs(after - aim), 2), i)

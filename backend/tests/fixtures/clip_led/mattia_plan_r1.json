@@ -1,0 +1,171 @@
+{
+ "_note": "Plan of the QA video 414509c0 (owner test, 28 Nov 2026), sanitised: no keys, urls or ids of the account; prompt 'Mattia en winter wonderland', Spanish, 4:5, 2160p, target 1 min (the app sent target_minutes 1.0), two clips with no description (the description step failed that day).",
+ "prompt": "Mattia en winter wonderland",
+ "brief_notes": "Matria es el niño del vidwo, winter wonderland es un londres hyde park",
+ "language": "es",
+ "title": "Mattia en Winter Wonderland: Hyde Park sin gastar de más",
+ "target_seconds": 60,
+ "clips": [
+  {
+   "id": "V1",
+   "w": 3840,
+   "h": 2160,
+   "duration": 4.48,
+   "audio": false,
+   "summary": "A short video clip (no description available).",
+   "lines": [],
+   "speech": ""
+  },
+  {
+   "id": "V2",
+   "w": 2160,
+   "h": 3840,
+   "duration": 5.0,
+   "audio": false,
+   "summary": "A short video clip (no description available).",
+   "lines": [],
+   "speech": ""
+  }
+ ],
+ "beats": [
+  {
+   "id": "4fcb8032",
+   "narration": "Mattia entra en Hyde Park, en pleno Londres, y la entrada le ha costado solo una libra. ¿Cómo lo ha conseguido?",
+   "scene": {
+    "type": "clip",
+    "props": {
+     "clip_query": "christmas market lights at night",
+     "clip_queries": [
+      "christmas market lights at night",
+      "crowd walking at winter fair"
+     ],
+     "alt": "festive fair with lights in a park"
+    }
+   }
+  },
+  {
+   "id": "b24db15a",
+   "narration": "Winter Wonderland abre del 19 de noviembre al 3 de enero. Cierra el día de Navidad. Y el precio depende del día.",
+   "scene": {
+    "type": "timeline",
+    "props": {
+     "title": "Winter Wonderland",
+     "events": [
+      {
+       "date": "19 nov",
+       "label": "Abre sus puertas"
+      },
+      {
+       "date": "25 dic",
+       "label": "Cerrado por Navidad"
+      },
+      {
+       "date": "3 ene",
+       "label": "Último día"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "3b077697",
+   "narration": "Hay tres precios. Fuera de hora, una libra. Estándar, cinco con cincuenta. Y en hora punta, ocho con veinticinco.",
+   "scene": {
+    "type": "chart",
+    "props": {
+     "kind": "bar",
+     "title": "Entrada anticipada",
+     "labels": [
+      "Off-peak",
+      "Estándar",
+      "Peak"
+     ],
+     "values": [
+      1.0,
+      5.5,
+      8.25
+     ],
+     "unit": "£",
+     "highlight": 0
+    }
+   }
+  },
+  {
+   "id": "9659073c",
+   "narration": "Mattia eligió una tarde entre semana.",
+   "scene": {
+    "type": "stat",
+    "props": {
+     "value": "£33",
+     "label": "Familia de cuatro en hora punta"
+    }
+   }
+  },
+  {
+   "id": "957e5e1b",
+   "narration": "Dentro, pasear es gratis. Las atracciones y la comida se pagan aparte. Mattia mira las luces, el mercado y la gente.",
+   "scene": {
+    "type": "clip",
+    "props": {
+     "clip_query": "christmas market stalls",
+     "clip_queries": [
+      "christmas market stalls",
+      "ice skating rink outdoors",
+      "ferris wheel at night"
+     ],
+     "alt": "visitors at winter fair stalls"
+    }
+   }
+  },
+  {
+   "id": "2dbbed6c",
+   "narration": "Una cosa más: reserva una franja de una hora, y comprueba el metro antes de ir, porque habrá huelgas en algunos días.",
+   "scene": {
+    "type": "checklist",
+    "props": {
+     "heading": "Antes de ir",
+     "items": [
+      "Reserva tu franja horaria",
+      "Elige horario off-peak",
+      "Revisa las huelgas del metro"
+     ]
+    }
+   }
+  },
+  {
+   "id": "e8572e3c",
+   "narration": "Here is a moment from the clip.",
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V1",
+     "fit": "fit",
+     "alt": "A short video clip (no description available)"
+    }
+   }
+  },
+  {
+   "id": "981836cd",
+   "narration": "Here is a moment from the clip.",
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V2",
+     "fit": "fill",
+     "alt": "A short video clip (no description available)"
+    }
+   }
+  },
+  {
+   "id": "bf250634",
+   "narration": "Mattia vuelve a casa con luces en los ojos y dinero en el bolsillo. Elige bien el día y Londres brilla más barato.",
+   "scene": {
+    "type": "kinetic_text",
+    "props": {
+     "text": "Elige bien el día y la Navidad cuesta una libra.",
+     "emphasis": "una libra"
+    }
+   }
+  }
+ ]
+}

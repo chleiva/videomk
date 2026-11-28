@@ -1,8 +1,8 @@
 ---
 id: photo-memories
-name: Videos made from the person's own photos
+name: Videos made from the person's own photos or video clips
 auto: true
-pick: added automatically when the person attached photos
+pick: added automatically when the person attached photos or video clips
 ---
 - Tell ONE story, not a tour of the photos. Decide the arc first (how it begins, builds, peaks and closes), write the narration as that story, then let the pictures accompany it. Explain photos one by one only if the request asks.
 - Say less than the pictures show: one or two short sentences per beat (12 to 20 words). Never read out clothes, colours, poses or objects; add what a picture cannot show: the day, the place, why it mattered, a real fact from the notes.

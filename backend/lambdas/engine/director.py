@@ -49,7 +49,8 @@ def direct(prompt: str, *, minutes: float, ask_small: Ask, ask_big: Callable[[st
     today = today or date.today().isoformat()
     info: Dict[str, Any] = {"mode": "encyclopedia"}
     skill_ids = skills_mod.select(prompt, lambda s, u: ask_small(s, u, 120), minutes)   # the producer: which kind of video is this, and so which craft guides apply
-    if photos and "photo-memories" not in skill_ids:   # a video of the person's own photos always follows the photo guide (pacing, pauses, music), whatever else it is about
+    own = bool(photos or video_assets)   # the person's own pictures are the subject of the video: it is not an explainer, nothing is researched to pad it
+    if own and "photo-memories" not in skill_ids:   # a video of the person's own photos or clips always follows the guide for them (pacing, pauses, music), whatever else it is about
         skill_ids = ["photo-memories"] + skill_ids
     platform = (options or {}).get("platform") if skills_mod.platform_skills_enabled() else None   # the platform guide is loaded from the create option, never picked by the producer
     craft = skills_mod.render(skill_ids, platform) + plan_mod.frame_prompt(options, minutes) + engagement.block(prompt, minutes, language, bool(photos))   # options: {platform, aspect, brief} from the create request
@@ -72,7 +73,7 @@ def direct(prompt: str, *, minutes: float, ask_small: Ask, ask_big: Callable[[st
         notes, sources = research.gather_notes(prompt, language=language, ask=lambda s, u: ask_small(s, u, 120), errors=fetch_errors)
         if plan_mod.is_short(minutes):   # a video under a minute needs a paragraph of facts: notes are capped, and thin notes never trigger a web agent (only a time-sensitive request is researched on the web)
             notes = notes[:SHORT_NOTES_CHARS]
-        elif (quality_fixes() and web_provider is not None and ask_tools is not None and not staged and not photos and not info.get("fallback")
+        elif (quality_fixes() and web_provider is not None and ask_tools is not None and not staged and not own and not info.get("fallback")
                 and (len(notes) < research.MIN_USEFUL_NOTES_CHARS or not sources)):
             # thin notes (the audit: 16 of 40 videos had under 1,500 characters, 14 none): escalate to the web research agent, within its own budget, before writing
             dec = researcher.Decision(mode="web", queries=list(info.get("queries") or []), topic="general", reason="thin encyclopedia notes")
@@ -162,7 +163,7 @@ def direct(prompt: str, *, minutes: float, ask_small: Ask, ask_big: Callable[[st
     if fetch_errors:
         info["fetch_errors"] = fetch_errors[:20]
         info["fetch_errors_n"] = len(fetch_errors)
-    if quality_fixes() and not photos:
+    if quality_fixes() and not own:
         if rejected:   # scenes replaced as invalid get one chance to be corrected, instead of a title card
             sr = quality.repair_scenes(plan, rejected, lambda s, u, n=1800: ask_small(s, u, n), plan_mod.scene_docs())
             info["scene_repair"] = sr
@@ -174,7 +175,7 @@ def direct(prompt: str, *, minutes: float, ask_small: Ask, ask_big: Callable[[st
         if g["flagged"]:
             warnings.append(f"grounding: {g['flagged']} beats had unsupported specifics, {g['repaired']} rewritten")
 
-    if quality_fixes() and not photos and direction.look == "real":   # beat 1 is never a title card: a photograph of the subject (photo budget permitting) or the card's line as moving words (plan.enforce_opening)
+    if quality_fixes() and not own and direction.look == "real":   # beat 1 is never a title card: a photograph of the subject (photo budget permitting) or the card's line as moving words (plan.enforce_opening)
         per_min = plan_mod.DEFAULT_MAX_IMAGES_PER_MINUTE if max_images_per_minute is None else min(plan_mod.MAX_IMAGES_PER_MINUTE, max(0.0, float(max_images_per_minute)))
         opened = plan_mod.enforce_opening(plan["beats"], plan_mod.image_budget(minutes, per_min))
         if opened:
@@ -203,7 +204,7 @@ def direct(prompt: str, *, minutes: float, ask_small: Ask, ask_big: Callable[[st
         info["background"] = {"by": "request", "style": "none"}
     if photos:   # the music has the first seconds and the last seconds to itself: the pictures arrive before the voice does, and the ending is held
         plan["intro_s"], plan["outro_s"] = (SHORT_PHOTO_INTRO_S, SHORT_PHOTO_OUTRO_S) if plan_mod.is_short(minutes) else (PHOTO_INTRO_S, PHOTO_OUTRO_S)
-    if fit_to_target() and not photos:   # a script too short for scenes held a moment longer to reach the length is lengthened once by its writer, existing sentences kept (length.extend_script); what comes back too long is cut just below
+    if fit_to_target() and not own:   # a script too short for scenes held a moment longer to reach the length is lengthened once by its writer, existing sentences kept (length.extend_script); what comes back too long is cut just below
         ext = length_mod.extend_script(plan, minutes * 60.0, ask_big, max_beat_words=plan_mod.MAX_BEAT_WORDS,
                                        notes="\n\n".join(str(n) for n in written_from if n))   # what it adds is new content from the grounding, never a sentence said again
         if ext["asked"]:

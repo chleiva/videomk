@@ -337,6 +337,12 @@ def photos_prompt(photos: List[Dict[str, Any]], story: Optional[Dict[str, Any]] 
     return "\n".join(out)
 
 
+def clips_prompt(video_assets: List[Dict[str, Any]], frame: Optional[Dict[str, Any]] = None) -> str:
+    """The person's own clips (what each shows and how to use them), in the user prompt before the notes, like the photos."""
+    from common import vidup
+    return vidup.planner_block(video_assets, str((frame or {}).get("aspect") or "16:9"), (frame or {}).get("resolution")) + "\n\n"
+
+
 SPOKEN_WORDS_PER_S = 2.4      # measured on real videos (326 words took 136 s of speech)
 BEAT_OVERHEAD_S = 0.95        # lead-in and tail of every spoken beat
 MIN_LENGTH_SHARE = 0.93       # a script under this share of the words the length needs is sent back, then accepted (the timeline makes up the rest, never shorter than asked)
@@ -449,7 +455,7 @@ def long_problem(plan: Dict[str, Any], target_minutes: float, n_photos: int = 0,
 
 
 def build_user_prompt(topic: str, notes: str, target_minutes: float, today: Optional[str] = None, photos: Optional[List[Dict[str, Any]]] = None, story: Optional[Dict[str, Any]] = None,
-                      language: str = "en") -> str:
+                      language: str = "en", video_assets: Optional[List[Dict[str, Any]]] = None, frame: Optional[Dict[str, Any]] = None) -> str:
     beats = expected_beats(target_minutes, photo_slots(photos, story))
     words = expected_words(target_minutes, photo_slots(photos, story), language)
     return (
@@ -458,6 +464,7 @@ def build_user_prompt(topic: str, notes: str, target_minutes: float, today: Opti
         f"(about {words}) across {beats_phrase(beats, is_short(target_minutes)) if not photos else f'at least {beats} beats'} of roughly {max(8 if is_short(target_minutes) else 20, words // beats)} words each. The viewer pays per minute, and a shorter script makes a shorter video.\n\n"
         + (f"Today's date: {today}. Anything time-sensitive must come from the grounding notes (with the date it refers to), never from memory.\n\n" if today else "")
         + (photos_prompt(photos, story, target_minutes) if photos else "")
+        + (clips_prompt(video_assets, frame) if video_assets else "")
         + f"Grounding notes (may be empty):\n{notes or no_notes_text()}\n\n"
         "Return the JSON plan now."
     )
@@ -1034,10 +1041,7 @@ def generate_plan(topic: str, notes: str, target_minutes: float, llm: Callable[[
     slots = photo_slots(photos, story)
     if expected_words(target_minutes, slots, language) >= 250:
         retries = max(retries, 2)   # a long video may need a length repair on top of the other checks
-    user = build_user_prompt(topic, notes, target_minutes, today, photos, story, language)
-    if video_assets:
-        from common import vidup
-        user += vidup.planner_block(video_assets, str((frame or {}).get("aspect") or "16:9"), (frame or {}).get("resolution"))
+    user = build_user_prompt(topic, notes, target_minutes, today, photos, story, language, video_assets, frame)
     last_err: Optional[Exception] = None
     over: Optional[Tuple[Dict[str, Any], List[str], List[Dict[str, Any]]]] = None   # QUALITY_FIXES: a valid script that was only too long (kept if the trimmed one is worse)
     for attempt in range(retries + 1):
@@ -1090,6 +1094,11 @@ def generate_plan(topic: str, notes: str, target_minutes: float, llm: Callable[[
                             scene = {"type": "gallery", "props": {"photos": [p["id"] for p in grp], "image_queries": caps, "alt": caps[0][:70]}}
                         plan["beats"].append({"id": bid, "narration": text, "scene": scene})
                     warns.append("added scenes for unused photos: " + ", ".join(p["id"] for p in unused))
+            if video_assets and plan.get("legit") and attempt < retries:
+                placed = {b["scene"]["props"].get("user_clip") for b in plan["beats"] if b["scene"]["type"] == "clip"}
+                lost = [a["id"] for a in video_assets if a["id"] not in placed]
+                if lost:   # the person's own footage is the point of the video: one repair attempt before the rules place it
+                    raise ValueError("these video clips are not used in any scene: " + ", ".join(lost) + ". The video must use every clip once, in the scene where the story talks about it")
             if plan.get("legit") and over is not None:   # this is the trimmed script: use it unless it overshot the other way or is still longer than the first
                 have0, have1 = spoken_words(over[0]["beats"]), spoken_words(plan["beats"])
                 want = expected_words(target_minutes, slots, language)
@@ -1107,7 +1116,7 @@ def generate_plan(topic: str, notes: str, target_minutes: float, llm: Callable[[
             return plan, warns
         except (ValueError, json.JSONDecodeError) as e:
             last_err = e
-            user = build_user_prompt(topic, notes, target_minutes, today, photos, story, language) + f"\n\nYour previous answer was invalid: {e}. Return corrected JSON only."
+            user = build_user_prompt(topic, notes, target_minutes, today, photos, story, language, video_assets, frame) + f"\n\nYour previous answer was invalid: {e}. Return corrected JSON only."
     if over is not None:   # the trimmed attempt failed outright: the first script was valid, only long
         plan, warns, rejects = over
         warns.append("length: " + (long_problem(plan, target_minutes, slots, language) or "too long"))
@@ -1115,6 +1124,46 @@ def generate_plan(topic: str, notes: str, target_minutes: float, llm: Callable[[
             plan["_rejected_scenes"] = rejects
         return plan, warns
     raise ValueError(f"could not obtain a valid plan: {last_err}")
+
+
+CLIP_FRONT_SHARE = 2.0 / 3.0   # the person's clips are the point of the video: every one is shown before the last third of it
+
+
+def _is_clip_beat(b: Dict[str, Any]) -> bool:
+    sc = b.get("scene") or {}
+    return sc.get("type") == "clip" and bool((sc.get("props") or {}).get("user_clip"))
+
+
+def settle_clip_order(plan: Dict[str, Any], assets: List[Dict[str, Any]], user_text: str = "") -> List[str]:
+    """Model-free placement rules for the person's clips: a clip beat that sits in the last third of the video (or was only added by the rules at the end) moves forward to its share of
+    the first two thirds, in clip order; the opening and closing beats stay where they are. Then each clip's beat is checked against the story: a spoken clip beat that shares no word with the
+    request or with what the clip shows is reported (not changed). Returns warnings."""
+    beats = plan["beats"]
+    n = len(beats)
+    warns: List[str] = []
+    clip_idx = [i for i, b in enumerate(beats) if _is_clip_beat(b)]
+    late = [i for i in clip_idx if n >= 3 and i >= int(n * CLIP_FRONT_SHARE + 0.999) and i > 0]
+    if late:
+        moved = [beats[i] for i in late]
+        rest = [b for i, b in enumerate(beats) if i not in set(late)]
+        order = {a["id"]: k for k, a in enumerate(assets)}
+        moved.sort(key=lambda b: order.get(b["scene"]["props"]["user_clip"], 99))
+        room = max(1, int(len(rest) * CLIP_FRONT_SHARE))   # slots 1..room of the rest (never before the opening beat)
+        for k, b in enumerate(moved):
+            rest.insert(max(1, min(len(rest) - 1, int(round((k + 1) * room / (len(moved) + 1))))), b)
+        plan["beats"] = rest
+        warns.append("video clips moved before the last third of the video: " + ", ".join(b["scene"]["props"]["user_clip"] for b in moved))
+    by_id = {a["id"]: a for a in assets}
+    from common import vidup
+    mine = set(vidup._words(user_text))
+    for b in plan["beats"]:
+        if not _is_clip_beat(b) or b.get("silent") or not str(b.get("narration") or "").strip():
+            continue
+        a = by_id.get(b["scene"]["props"]["user_clip"])
+        known = mine | {w for u in vidup.description_units([a] if a else []) for w in u}
+        if known and not (set(vidup._words(b["narration"])) & known) and len(known) > 2:
+            warns.append(f"beat {b['id']}: narration of clip {a['id'] if a else '?'} shares no word with the request or the clip")
+    return warns
 
 
 def ensure_video_clips(plan: Dict[str, Any], assets: List[Dict[str, Any]], aspect: str = "16:9", resolution: Optional[str] = "1080p", user_text: str = "") -> List[str]:
@@ -1145,16 +1194,15 @@ def ensure_video_clips(plan: Dict[str, Any], assets: List[Dict[str, Any]], aspec
         pr["fit"] = vidup.settle_fit(pr.get("fit"), a["w"], a["h"], aspect, resolution)
         pr["user_clip"] = a["id"]
     missing = [a for a in assets if a["id"] not in used]
-    if missing:
+    if missing:   # a clip nobody placed gets a silent beat of its own (never a made-up sentence), put where the rules below place every clip
         taken = {b["id"] for b in plan["beats"]}
-        at = max(1, len(plan["beats"]) - 1)
-        for k, a in enumerate(missing):
+        for a in missing:
             bid = new_beat_id(None, taken)
             taken.add(bid)
             said = (a.get("summary") or "").strip().rstrip(".")
-            text = "Here is a moment from the clip."   # never the description read aloud: it is context for the planner (the alt text below is not spoken or captioned)
             sc = {"type": "clip", "props": {"user_clip": a["id"], "fit": vidup.settle_fit(None, a["w"], a["h"], aspect, resolution), "alt": (said or "My video clip")[:70]}}
-            plan["beats"].insert(at + k, {"id": bid, "narration": text, "scene": sc})
+            plan["beats"].append({"id": bid, "narration": "", "silent": True, "hold": clamp_hold(a.get("duration")), "scene": sc})
         warns.append("added scenes for unused video clips: " + ", ".join(a["id"] for a in missing))
+    warns += settle_clip_order(plan, assets, user_text)
     plan["video_assets"] = [{k: a.get(k) for k in ("id", "key", "audio_key", "w", "h", "duration", "audio")} for a in assets]
     return warns

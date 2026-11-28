@@ -101,7 +101,7 @@ def test_questions_are_validated_clipped_and_limited():
         {"id": "details", "text": "Anything to add?", "options": ["Yes", "No"]},
         {"id": "focus", "text": "Fourth", "options": ["a", "b"]},
     ])
-    assert [q["id"] for q in qs] == ["audience", "tone", "details"] and len(qs) <= 3
+    assert [q["id"] for q in qs] == ["audience"]   # one question per turn
     assert len(qs[0]["text"]) == 70 and 2 <= len(qs[0]["options"]) <= 5 and all(len(o["label"]) <= 36 for o in qs[0]["options"])
     assert len({o["id"] for o in qs[0]["options"]}) == len(qs[0]["options"])
 

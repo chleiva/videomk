@@ -16,6 +16,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import tempfile
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -107,12 +108,41 @@ def vision_verdict(sheet: bytes) -> Tuple[bool, str, Dict[str, Any], float]:
 DESCRIBE_MAX_TOKENS = 2500   # the model's own (adaptive) thinking counts against the limit: with 700 every real clip came back cut off in the middle of the JSON (QA 28 Nov, cost 0.000563 on all three)
 
 
+_STR = r'"((?:[^"\\]|\\.)*)"'
+
+
+def parse_description(text: str) -> Dict[str, Any]:
+    """The model's description as {"seconds": [...], "summary": "..."}; {} when nothing usable. The first JSON object of the answer; when the JSON is broken (an unescaped quote,
+    a cut-off ending: about one answer in ten) the quoted lines are picked out of the text instead of losing the whole description."""
+    t = str(text or "")
+    dec, i = json.JSONDecoder(), t.find("{")
+    while i != -1:
+        try:
+            obj, _ = dec.raw_decode(t[i:])
+            if isinstance(obj, dict):
+                return obj
+        except ValueError:
+            pass
+        i = t.find("{", i + 1)
+    m = re.search(r'"seconds"\s*:\s*\[(.*?)(?:\]|$)', t, flags=re.S)
+    lines = [x for x in re.findall(_STR, m.group(1)) if len(x.strip()) >= 8] if m else []   # (a stray quoted word inside a line is too short to count)
+    sm = re.search(r'"summary"\s*:\s*' + _STR, t, flags=re.S)
+    return {"seconds": lines, "summary": sm.group(1) if sm else ""} if (lines or sm) else {}
+
+
 def describe(sheet: bytes, seconds: int) -> Tuple[Dict[str, Any], float]:
+    """-> (description, cost). One more try when the answer could not be read (it is a cent-fraction call)."""
     from engine import llm
-    text, meta = llm.complete(DESCRIBE_SYSTEM, f"The clip lasts {seconds} whole second(s). Describe it.", images=[sheet], max_tokens=DESCRIBE_MAX_TOKENS, temperature=0.0,
-                              model=os.environ.get("VIDUP_DESCRIBE_MODEL_ID") or llm.REVIEW_MODEL, effort="low")
-    d = media_policy._json(text)
-    return (d if isinstance(d, dict) else {}), float((meta or {}).get("cost_usd", 0.0))
+    total = 0.0
+    for attempt in (1, 2):
+        text, meta = llm.complete(DESCRIBE_SYSTEM, f"The clip lasts {seconds} whole second(s). Describe it.", images=[sheet], max_tokens=DESCRIBE_MAX_TOKENS, temperature=0.0,
+                                  model=os.environ.get("VIDUP_DESCRIBE_MODEL_ID") or llm.REVIEW_MODEL, effort="low")
+        total += float((meta or {}).get("cost_usd", 0.0))
+        d = parse_description(text)
+        if d.get("seconds") or d.get("summary"):
+            return d, total
+        logger.warning("VIDUP_DESCRIBE_UNREADABLE attempt=%s stop=%s tokens_out=%s chars=%s", attempt, (meta or {}).get("stop_reason"), (meta or {}).get("tokens_out"), len(text or ""))
+    return {}, total
 
 
 def _describe_safe(sheet: bytes, seconds: int) -> Tuple[Dict[str, Any], float]:
@@ -288,7 +318,7 @@ def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: 
             raise Outcome("rejected", bad=True)
     if not described:
         logger.warning("VIDUP_NO_DESCRIPTION (clip kept without one)")
-        summary = "A short video clip (no description available)."
+        summary = V.NO_DESCRIPTION
     # ---- keep
     try:
         s3().put_object(Bucket=bucket(), Key=V.mezz_key(user, cid), Body=open(mezz, "rb").read(), ContentType="video/mp4", CacheControl="private, max-age=86400")
