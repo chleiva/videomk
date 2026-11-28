@@ -8,7 +8,7 @@ import logging
 import os
 from typing import Any, Dict, Optional
 
-from common import i18n, intake, look_choice, looks, safety, usage
+from common import i18n, intake, lang_names, look_choice, looks, safety, usage
 from common.http import json_response
 from common.identity import extract_cognito_sub
 
@@ -46,6 +46,24 @@ def _look(prompt: str, options: Dict[str, Any], media_count: int, lang: str, chk
     return out
 
 
+def _clips(user_id: str, body: Dict[str, Any]) -> list:
+    """The attached video clips (`video_assets`: clip ids, as in generate) with what each shows, so the check can see the person's own pictures. Never fails the request."""
+    ids = body.get("video_assets")
+    if not isinstance(ids, list):
+        return []
+    try:
+        from common import vidup
+        out = []
+        for cid in [i for i in ids if isinstance(i, str) and vidup.ID_RE.match(i)][:vidup.MAX_IDS_PER_VIDEO]:
+            rec = vidup.get_record(user_id, cid)
+            if vidup.usable(rec):
+                out.append({"lines": rec.get("lines") or [], "summary": rec.get("summary") or ""})
+        return out
+    except Exception:   # noqa: BLE001
+        logger.exception("brief clips unavailable")
+        return []
+
+
 def _ok(brief: Dict[str, Any], look: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     return json_response(200, {"status": "ok", "brief": brief, **(look or {})})
 
@@ -73,6 +91,8 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
     if stopped:
         return json_response(429, stopped, {"Retry-After": str(stopped["retry_after"])})
 
+    clips = _clips(user_id, body)
+    media_count += len(clips)   # the person's own video clips are media too
     brief = intake.apply_answers(answers)
     try:
         usage.consume(f"brief:{user_id}", limit=DAILY_CALLS)
@@ -90,7 +110,8 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
     if answers and not intake.free_text(answers):
         return _ok(brief, _look(prompt, options, media_count, note_lang))
 
-    chk = intake.check(prompt, options=options, media_count=media_count, answers=answers, ask=ask)
+    app_lang = i18n.explicit_locale(event)
+    chk = intake.check(prompt, options=options, media_count=media_count, answers=answers, ask=ask, clips=clips, language=lang_names.name_of(app_lang) if app_lang else None)
     logger.info("BRIEF_CHECK ms=%s source=%s block=%s unsupported=%s questions=%s", chk.ms, chk.source, bool(chk.block), bool(chk.unsupported), len(chk.questions))
     if chk.block:
         return json_response(200, intake.stop(user_id, chk, prompt, lang))

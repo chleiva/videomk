@@ -12,9 +12,11 @@ Order (every step before the last can only make the answer "no"; nothing reaches
   7  store the kept files, write the record `ready`; the original is deleted in every outcome
 Cost is recorded on the clip as c_vidup (vision + description + transcription + text check + compute) and the day's global counter is settled to the real figure.
 """
+import hashlib
 import json
 import logging
 import os
+import re
 import tempfile
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -25,6 +27,7 @@ from botocore.exceptions import ClientError
 from common import media_policy, safety, stt, vidup as V, vidup_media as M
 
 logger = logging.getLogger()
+logger.setLevel(logging.INFO)
 
 _s3 = None
 
@@ -102,12 +105,53 @@ def vision_verdict(sheet: bytes) -> Tuple[bool, str, Dict[str, Any], float]:
         return False, f"policy:check failed ({type(e).__name__})", {}, cost
 
 
+DESCRIBE_MAX_TOKENS = 2500   # the model's own (adaptive) thinking counts against the limit: with 700 every real clip came back cut off in the middle of the JSON (QA 28 Nov, cost 0.000563 on all three)
+
+
+_STR = r'"((?:[^"\\]|\\.)*)"'
+
+
+def parse_description(text: str) -> Dict[str, Any]:
+    """The model's description as {"seconds": [...], "summary": "..."}; {} when nothing usable. The first JSON object of the answer; when the JSON is broken (an unescaped quote,
+    a cut-off ending: about one answer in ten) the quoted lines are picked out of the text instead of losing the whole description."""
+    t = str(text or "")
+    dec, i = json.JSONDecoder(), t.find("{")
+    while i != -1:
+        try:
+            obj, _ = dec.raw_decode(t[i:])
+            if isinstance(obj, dict):
+                return obj
+        except ValueError:
+            pass
+        i = t.find("{", i + 1)
+    m = re.search(r'"seconds"\s*:\s*\[(.*?)(?:\]|$)', t, flags=re.S)
+    lines = [x for x in re.findall(_STR, m.group(1)) if len(x.strip()) >= 8] if m else []   # (a stray quoted word inside a line is too short to count)
+    sm = re.search(r'"summary"\s*:\s*' + _STR, t, flags=re.S)
+    return {"seconds": lines, "summary": sm.group(1) if sm else ""} if (lines or sm) else {}
+
+
 def describe(sheet: bytes, seconds: int) -> Tuple[Dict[str, Any], float]:
+    """-> (description, cost). One more try when the answer could not be read (it is a cent-fraction call)."""
     from engine import llm
-    text, meta = llm.complete(DESCRIBE_SYSTEM, f"The clip lasts {seconds} whole second(s). Describe it.", images=[sheet], max_tokens=700, temperature=0.0,
-                              model=os.environ.get("VIDUP_DESCRIBE_MODEL_ID") or llm.REVIEW_MODEL, effort="low")
-    d = media_policy._json(text)
-    return (d if isinstance(d, dict) else {}), float((meta or {}).get("cost_usd", 0.0))
+    total = 0.0
+    for attempt in (1, 2):
+        text, meta = llm.complete(DESCRIBE_SYSTEM, f"The clip lasts {seconds} whole second(s). Describe it.", images=[sheet], max_tokens=DESCRIBE_MAX_TOKENS, temperature=0.0,
+                                  model=os.environ.get("VIDUP_DESCRIBE_MODEL_ID") or llm.REVIEW_MODEL, effort="low")
+        total += float((meta or {}).get("cost_usd", 0.0))
+        d = parse_description(text)
+        if d.get("seconds") or d.get("summary"):
+            return d, total
+        logger.warning("VIDUP_DESCRIBE_UNREADABLE attempt=%s stop=%s tokens_out=%s chars=%s", attempt, (meta or {}).get("stop_reason"), (meta or {}).get("tokens_out"), len(text or ""))
+    return {}, total
+
+
+def _describe_safe(sheet: bytes, seconds: int) -> Tuple[Dict[str, Any], float]:
+    """describe() that never raises: no description is not unsafe, the planner then places the clip by its shape alone."""
+    try:
+        return describe(sheet, seconds)
+    except Exception:   # noqa: BLE001
+        logger.warning("VIDUP_DESCRIBE_FAILED (clip kept without a description)")
+        return {}, 0.0
 
 
 def transcribe(audio: bytes, seconds: float) -> Dict[str, Any]:
@@ -166,10 +210,31 @@ def analyse(user: str, cid: str, rec: Dict[str, Any], parts: Dict[str, float]) -
         raise Technical("original missing") from e
     if int(obj.get("ContentLength", 0)) > V.MAX_BYTES:
         raise M.Rejected("too_big", "bytes")
-    data = obj["Body"].read(V.MAX_BYTES + 1)
-    if len(data) > V.MAX_BYTES:
-        raise M.Rejected("too_big", "bytes")
-    digest = V.sha256(data)
+    with tempfile.TemporaryDirectory() as tmp:   # the work folder; the original is streamed straight into it (never held in memory) while it is hashed
+        return _analyse_in(user, cid, use_audio, obj, tmp, parts)
+
+
+def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: str, parts: Dict[str, float]) -> Dict[str, Any]:
+    tm: Dict[str, int] = {}   # milliseconds per phase, kept on the record (`timing_ms`) and logged: where the time goes
+    t_mark = time.time()
+
+    def lap(name: str) -> None:
+        nonlocal t_mark
+        now = time.time()
+        tm[name] = round((now - t_mark) * 1000.0)
+        t_mark = now
+
+    src = os.path.join(tmp, "src")
+    h, total = hashlib.sha256(), 0
+    with open(src, "wb") as fh:
+        for chunk in iter(lambda: obj["Body"].read(1 << 20), b""):
+            total += len(chunk)
+            if total > V.MAX_BYTES:
+                raise M.Rejected("too_big", "bytes")
+            h.update(chunk)
+            fh.write(chunk)
+    digest = h.hexdigest()
+    lap("download")
     if V.is_bad_hash(digest):   # a file that was refused before: refused again, with no paid call at all
         raise Outcome("rejected")
     tag = f"{digest}:{'a' if use_audio else 'n'}"
@@ -186,87 +251,87 @@ def analyse(user: str, cid: str, rec: Dict[str, Any], parts: Dict[str, float]) -
             return {**{k: old[k] for k in ("w", "h", "aspect", "orientation", "duration", "source_duration", "has_audio", "audio_used", "audio_state", "transcript", "lines", "summary",
                                          "described") if k in old}, "mezz_key": V.mezz_key(user, cid), "audio_key": V.audio_key(user, cid) if old.get("audio_key") else None,
                     "thumb_key": V.thumb_key(user, cid), "dup_of": prior, "hash": digest, "c_vidup": 0.0, "cost_parts": {}}
-    with tempfile.TemporaryDirectory() as tmp:
-        src = os.path.join(tmp, "src")
-        with open(src, "wb") as fh:
-            fh.write(data)
-        del data
-        facts = M.validate(M.probe(src))
-        mezz = os.path.join(tmp, "mezz.mp4")
-        M.transcode(src, mezz, facts)
-        audio_path = os.path.join(tmp, "audio.m4a")
-        have_audio = bool(use_audio and facts["has_audio"] and M.extract_audio(src, audio_path))
-        samples = M.frames(mezz, M.select_times(mezz, facts["duration"]))   # frames of what is KEPT (the first 5 s), never of the discarded rest
-        sheet = M.contact_sheet(samples)
-        # ---- safety first: nothing else is asked of any model before this passes
-        why = moderate_image(sheet)
-        if why:
-            raise Outcome("rejected", bad=_real_verdict(why), strike=_real_verdict(why))
-        ok, reason, verdict, usd = vision_verdict(sheet)
-        parts["vision"] = usd
-        if not ok:
-            real = _real_verdict(reason) and reason != "policy:unsure"
-            raise Outcome("rejected", bad=real, strike=real)
-        # ---- the sound (only if chosen)
-        audio_state, transcript, audio_used = ("off" if not use_audio else ("none" if not facts["has_audio"] else "pending")), "", False
-        if have_audio:
-            try:
-                tr = transcribe(open(audio_path, "rb").read(), facts["duration"])
-                parts["stt"] = float(tr.get("cost_usd") or 0.0)
-                transcript = V.clean_line(tr.get("text"), 400)
-            except stt.SttError:
-                audio_state = "unavailable"
-            except Exception:   # noqa: BLE001
-                logger.exception("VIDUP_STT_FAILED")
-                audio_state = "unavailable"
+    facts = M.validate(M.probe(src))
+    lap("probe")
+    mezz = os.path.join(tmp, "mezz.mp4")
+    M.transcode(src, mezz, facts)
+    lap("transcode")
+    audio_path = os.path.join(tmp, "audio.m4a")
+    have_audio = bool(use_audio and facts["has_audio"] and M.extract_audio(src, audio_path))
+    lap("audio_extract")
+    samples = M.frames(mezz, M.select_times(mezz, facts["duration"]))   # frames of what is KEPT (the first 5 s), never of the discarded rest
+    sheet = M.contact_sheet(samples)
+    lap("frames")
+    # ---- safety first: nothing else is asked of any model before this passes
+    why = moderate_image(sheet)
+    lap("moderation")
+    if why:
+        raise Outcome("rejected", bad=_real_verdict(why), strike=_real_verdict(why))
+    ok, reason, verdict, usd = vision_verdict(sheet)
+    lap("verdict")
+    parts["vision"] = usd
+    if not ok:
+        real = _real_verdict(reason) and reason != "policy:unsure"
+        raise Outcome("rejected", bad=real, strike=real)
+    # ---- the sound (only if chosen)
+    audio_state, transcript, audio_used = ("off" if not use_audio else ("none" if not facts["has_audio"] else "pending")), "", False
+    if have_audio:
+        try:
+            tr = transcribe(open(audio_path, "rb").read(), facts["duration"])
+            parts["stt"] = float(tr.get("cost_usd") or 0.0)
+            transcript = V.clean_line(tr.get("text"), 400)
+        except stt.SttError:
+            audio_state = "unavailable"
+        except Exception:   # noqa: BLE001
+            logger.exception("VIDUP_STT_FAILED")
+            audio_state = "unavailable"
+        else:
+            audio_state = "unscreened"
+            if not transcript:
+                audio_state, audio_used = "no_speech", True   # music or ambient sound: nothing to read; kept, mixed low
             else:
-                audio_state = "unscreened"
-                if not transcript:
-                    audio_state, audio_used = "no_speech", True   # music or ambient sound: nothing to read; kept, mixed low
-                else:
-                    hit = media_policy.text_reason(transcript) or safety.screen(transcript)
-                    if hit:
-                        raise Outcome("rejected", bad=True, strike=True)
-                    tw = moderate_text(transcript)
-                    if tw and tw != "moderation:unavailable":
-                        raise Outcome("rejected", bad=True, strike=True)
-                    parts["text"] = V.INTAKE_CHECK_USD
-                    block, source = text_check(transcript)
-                    if block:
-                        raise Outcome("rejected", bad=True, strike=True)
-                    if tw is None and source != "fallback":   # both gates answered and passed
-                        audio_state, audio_used = "speech", True
-            if not audio_used:
-                transcript = ""   # never kept, never passed on: the sound is not used
-        # ---- the description (after the verdict)
-        lines: List[str] = []
-        summary, described = "", False
-        try:
-            d, dusd = describe(sheet, int(facts["duration"] + 0.999))
-            parts["describe"] = dusd
-            lines, summary = _clean_lines(d, int(facts["duration"] + 0.999))
-            described = bool(lines or summary)
-            bad = media_policy.text_reason(" ".join(lines + [summary]))
-            if bad:   # the description of a clip that passed the check mentions something the word lists refuse: refuse the clip
-                raise Outcome("rejected", bad=True)
-        except Outcome:
-            raise
-        except Exception:   # noqa: BLE001 - no description is not unsafe: the planner places the clip by its shape alone
-            logger.warning("VIDUP_DESCRIBE_FAILED (clip kept without a description)")
-        if not described:
-            summary = "A short video clip (no description available)."
-        # ---- keep
-        try:
-            s3().put_object(Bucket=bucket(), Key=V.mezz_key(user, cid), Body=open(mezz, "rb").read(), ContentType="video/mp4", CacheControl="private, max-age=86400")
-            if audio_used:
-                s3().put_object(Bucket=bucket(), Key=V.audio_key(user, cid), Body=open(audio_path, "rb").read(), ContentType="audio/mp4")
-            mid = min(len(samples) - 1, max(0, len(samples) // 2))
-            s3().put_object(Bucket=bucket(), Key=V.thumb_key(user, cid), Body=M.poster(samples[mid][1]), ContentType="image/jpeg", CacheControl="private, max-age=86400")
-        except ClientError as e:
-            raise Technical("could not store") from e
+                hit = media_policy.text_reason(transcript) or safety.screen(transcript)
+                if hit:
+                    raise Outcome("rejected", bad=True, strike=True)
+                tw = moderate_text(transcript)
+                if tw and tw != "moderation:unavailable":
+                    raise Outcome("rejected", bad=True, strike=True)
+                parts["text"] = V.INTAKE_CHECK_USD
+                block, source = text_check(transcript)
+                if block:
+                    raise Outcome("rejected", bad=True, strike=True)
+                if tw is None and source != "fallback":   # both gates answered and passed
+                    audio_state, audio_used = "speech", True
+        if not audio_used:
+            transcript = ""   # never kept, never passed on: the sound is not used
+    lap("sound")
+    # ---- the description (after the verdict)
+    lines: List[str] = []
+    summary, described = "", False
+    d, parts["describe"] = _describe_safe(sheet, int(facts["duration"] + 0.999))
+    lap("describe")
+    if d:
+        lines, summary = _clean_lines(d, int(facts["duration"] + 0.999))
+        described = bool(lines or summary)
+        bad = media_policy.text_reason(" ".join(lines + [summary]))
+        if bad:   # the description of a clip that passed the check mentions something the word lists refuse: refuse the clip
+            raise Outcome("rejected", bad=True)
+    if not described:
+        logger.warning("VIDUP_NO_DESCRIPTION (clip kept without one)")
+        summary = V.NO_DESCRIPTION
+    # ---- keep
+    try:
+        s3().put_object(Bucket=bucket(), Key=V.mezz_key(user, cid), Body=open(mezz, "rb").read(), ContentType="video/mp4", CacheControl="private, max-age=86400")
+        if audio_used:
+            s3().put_object(Bucket=bucket(), Key=V.audio_key(user, cid), Body=open(audio_path, "rb").read(), ContentType="audio/mp4")
+        mid = min(len(samples) - 1, max(0, len(samples) // 2))
+        s3().put_object(Bucket=bucket(), Key=V.thumb_key(user, cid), Body=M.poster(samples[mid][1]), ContentType="image/jpeg", CacheControl="private, max-age=86400")
+    except ClientError as e:
+        raise Technical("could not store") from e
+    lap("store")
     return {"w": facts["w"], "h": facts["h"], "aspect": facts["aspect"], "orientation": facts["orientation"], "duration": facts["duration"], "source_duration": facts["source_duration"],
             "has_audio": facts["has_audio"], "audio_used": audio_used, "audio_state": audio_state, "transcript": transcript, "lines": lines, "summary": summary, "described": described,
-            "mezz_key": V.mezz_key(user, cid), "audio_key": V.audio_key(user, cid) if audio_used else None, "thumb_key": V.thumb_key(user, cid), "hash": digest}
+            "mezz_key": V.mezz_key(user, cid), "audio_key": V.audio_key(user, cid) if audio_used else None, "thumb_key": V.thumb_key(user, cid), "hash": digest, "timing_ms": tm}
 
 
 def run(user: str, cid: str) -> str:
@@ -316,7 +381,8 @@ def run(user: str, cid: str) -> str:
         V.settle_budget(reserved_day, reserved, cost)
     except Exception:   # noqa: BLE001
         logger.exception("VIDUP_SETTLE_FAILED")
-    logger.info("VIDUP_DONE user=%s clip=%s status=%s code=%s cost_usd=%s parts=%s", user, cid, status, final.get("code"), cost, json.dumps({k: round(v, 6) for k, v in parts.items()}))   # counters only
+    logger.info("VIDUP_DONE user=%s clip=%s status=%s code=%s cost_usd=%s parts=%s total_ms=%s timing_ms=%s", user, cid, status, final.get("code"), cost, json.dumps({k: round(v, 6) for k, v in parts.items()}),
+                round((time.time() - started) * 1000), json.dumps(final.get("timing_ms") or {}))   # counters only
     return status
 
 

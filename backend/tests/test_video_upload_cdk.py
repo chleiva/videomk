@@ -73,7 +73,7 @@ def test_every_route_needs_the_customer_token(tpl):
 
 def test_the_analysis_function_is_bounded_and_runs_once(tpl):
     p = fn(tpl["vidup"], "-analyse")[1]["Properties"]
-    assert p["ReservedConcurrentExecutions"] == 5 and p["Timeout"] == 120 and p["MemorySize"] == 2048 and p["Environment"]["Variables"]["VIDUP_BUCKET"].get("Ref")
+    assert p["ReservedConcurrentExecutions"] == 5 and p["Timeout"] == 120 and p["MemorySize"] == 6144 and p["Environment"]["Variables"]["VIDUP_BUCKET"].get("Ref")
     ev = res(tpl["vidup"], "AWS::Lambda::EventInvokeConfig")
     assert fn(tpl["vidup"], "-api")[1]["Properties"]["Timeout"] == 15
 

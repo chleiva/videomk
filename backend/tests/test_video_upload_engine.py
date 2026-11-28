@@ -43,10 +43,10 @@ def test_ensure_video_clips_settles_fit_replaces_unknown_and_never_drops_a_clip(
     warns = plan_mod.ensure_video_clips(plan, ASSETS, "16:9", "1080p")
     b = plan["beats"]
     assert b[0]["scene"]["props"] == {"user_clip": "V1", "fit": "fit", "alt": "the dog"}                       # a vertical clip is never cropped to a landscape frame: the rule overrode "fill"
-    assert b[1]["scene"] == {"type": "clip", "props": {"clip_query": "ghost clip", "alt": "ghost clip"}}       # an unknown id is ordinary stock footage
+    assert {"type": "clip", "props": {"clip_query": "ghost clip", "alt": "ghost clip"}} in [x["scene"] for x in b]   # an unknown id is ordinary stock footage
     added = [x for x in b if x["scene"]["props"].get("user_clip") == "V2"]
-    assert len(added) == 1 and added[0]["scene"]["props"]["fit"] == "card" and len(added[0]["narration"].split()) >= 3 and any("unused video clips: V2" in w for w in warns)
-    assert b[-1]["scene"]["type"] == "bullets" or added[0] is b[-2]                                          # inserted before the closing beat
+    assert len(added) == 1 and added[0]["scene"]["props"]["fit"] == "card" and added[0]["narration"] == "" and added[0].get("silent") and any("unused video clips: V2" in w for w in warns)
+    assert b.index(added[0]) < len(b) - 1 and b[-1]["scene"]["type"] == "bullets"                              # a clip the planner left out is shown before the last third, not at the end
     assert [a["id"] for a in plan["video_assets"]] == ["V1", "V2"] and plan["video_assets"][0]["audio_key"].endswith("V1.m4a")
     twice, _ = plan_mod.validate_plan(_raw({"type": "clip", "props": {"user_clip": "V1", "alt": "x"}}, {"type": "clip", "props": {"user_clip": "V1", "alt": "again"}}))
     plan_mod.ensure_video_clips(twice, ASSETS[:1], "9:16", "1080p")
@@ -221,9 +221,9 @@ RED = {"id": "V1", "clip": "a" * 32, "w": 1920, "h": 1080, "duration": 5.0, "aud
        "speech": "Stations showed fixed test cards when no programme was on."}
 
 
-def test_the_planner_is_told_the_description_is_never_narration_or_captions():
+def test_the_planner_is_told_to_tell_the_story_from_the_clips_in_its_own_words():
     block = V.planner_block([RED], "16:9", "1080p")
-    assert "THE DESCRIPTION IS FOR YOU ONLY" in block and "NEVER read, quote, paraphrase or translate it" in block and "must never say those words" in block
+    assert "do not copy the lines above" in block and "the request is the brief" in block and "never say it as the narrator" in block and "Use EVERY clip once" in block
 
 
 @pytest.mark.parametrize("said", [
@@ -254,4 +254,4 @@ def test_ensure_video_clips_strips_the_copied_sentences_warns_and_never_reads_th
     unused, _ = plan_mod.validate_plan(_raw({"type": "bullets", "props": {"heading": "H", "items": ["a", "b"]}}, {"type": "bullets", "props": {"heading": "H2", "items": ["a", "b"]}}))
     plan_mod.ensure_video_clips(unused, [RED], "16:9", "1080p")
     added = [b for b in unused["beats"] if b["scene"]["props"].get("user_clip") == "V1"][0]
-    assert "red screen" not in added["narration"].lower() and added["narration"] == "Here is a moment from the clip."
+    assert added["narration"] == "" and added["silent"]   # never the description read aloud and never a canned sentence: a silent beat
