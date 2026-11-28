@@ -294,3 +294,6 @@ client_secret_*.json
 
 # owner console synth output
 backend/cdk.admin.out/
+
+# test evidence must be committed (compliance log), even *.log artifacts
+!test-evidence/**

@@ -1,0 +1,27 @@
+user d2b5e404... pool ok
+clip bytes 382180 duration 4 s
+create clip slot: 201 {'clips_left_today': 2, 'max_bytes': 157286400, 'duplicate': None, 'code': None}
+upload to S3: 204
+analyse: 202 analysing
+clip status: ready after 7.2s duration 4.0 audio_state off described True
+summary: A test-pattern style scene of coloured vertical bars with a moving rainbow streak and grey shapes that change.
+clip c_vidup (USD): 0.001307 has ttl: True
+keep in library: 200 added {'kind': 'video', 'duration': 4.0, 'has_audio': False, 'sound': False, 'bytes': 316238, 'w': 640, 'h': 360}
+clip record now: kept True src media has ttl: False
+media bucket objects: ['t/<sub>/<id>.jpg', 'v/<sub>/<id>.mp4']
+vidup working copies left: 0
+keep again: 200 duplicate True
+same file in Create: 200 duplicate True kept True library_id match True
+summary: 200 {'photo': 0, 'video': 1, 'all': 1} {'enabled': True, 'paused': False, 'limit_items': 10, 'used_items': 1, 'can_add': True} count(photos) 0
+list kind=video: 200 1 counts {'photo': 0, 'video': 1, 'all': 1, 'exact': True}
+list kind=photo: 200 0 counts {'photo': 0, 'video': 1, 'all': 1, 'exact': True}
+list kind=all: 200 1 counts {'photo': 0, 'video': 1, 'all': 1, 'exact': True}
+list kind=None: 200 0 counts {'photo': 0, 'video': 1, 'all': 1, 'exact': True}
+detail: 200 lines 4 play url fetch: 200 video/mp4 316238 bytes url has no key leak: True
+search 'test-pattern' kind=video: 200 mode semantic hits [(True, 1.0)] counts {'photo': 0, 'video': 1, 'all': 1, 'exact': True}
+search same word, no kind (an old app): 200 videos in answer: 0
+brief with library_media: 200 ok
+generate with the library video + 2 clip ids (Free allows 2 clips per video), refused before any charge or render: 403 plan_video_clips Pro lets you use more video clips in one video.
+cleanup: {'delete_item': (200, 1), 'after': {'media_objects_left': 0, 'clip_record_left': False, 'counts': {'photo': 0, 'video': 0, 'all': 0}, 'used_bytes': 0}}
+test user deleted
+TOTAL clip analysis cost USD: 0.001307 (+ embedding about 0.00004, search about 0.0005, brief about 0.002 estimated)
