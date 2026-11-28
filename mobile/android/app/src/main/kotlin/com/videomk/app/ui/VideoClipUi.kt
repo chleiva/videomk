@@ -152,13 +152,13 @@ fun ClipTile(e: ClipEntry, onRemove: () -> Unit, onTap: () -> Unit, modifier: Mo
  * Polite live regions announce each change ("Uploading 42%", "Checking your clip", "Clip ready" is the tile's own state).
  */
 @Composable
-fun ClipStatus(entries: List<ClipEntry>, caps: VideoUploadCaps?, onRetry: (String) -> Unit, onKeepWaiting: (String) -> Unit, onRemove: (String) -> Unit) {
+fun ClipStatus(entries: List<ClipEntry>, caps: VideoUploadCaps?, onRetry: (String) -> Unit, onKeepWaiting: (String) -> Unit, onRemove: (String) -> Unit, onUploadAnyway: (String) -> Unit = {}) {
     val shown = entries.filter { it.phase is ClipPhase.Preparing || it.phase is ClipPhase.Uploading || it.phase is ClipPhase.Analysing || it.phase is ClipPhase.Failed || (it.info?.soundDropped == true && it.ready) }
     if (shown.isEmpty()) return
     Column(Modifier.fillMaxWidth().testTag("clipStatus"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (e in shown) key(e.id) {
             val failure = (e.phase as? ClipPhase.Failed)?.failure
-            if (failure != null) ClipFailureRow(e.id, failure, caps, onRetry, onKeepWaiting, onRemove)
+            if (failure != null) ClipFailureRow(e.id, failure, caps, onRetry, onKeepWaiting, onRemove, onUploadAnyway)
             else {
                 val line = phaseLine(e) ?: stringResource(R.string.vclip_status_dropped)
                 Row(Modifier.fillMaxWidth().heightIn(min = 28.dp).semantics { contentDescription = line; liveRegion = LiveRegionMode.Polite }.testTag("clipStatusLine"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -171,7 +171,7 @@ fun ClipStatus(entries: List<ClipEntry>, caps: VideoUploadCaps?, onRetry: (Strin
 }
 
 @Composable
-private fun ClipFailureRow(id: String, f: ClipFailure, caps: VideoUploadCaps?, onRetry: (String) -> Unit, onKeepWaiting: (String) -> Unit, onRemove: (String) -> Unit) {
+private fun ClipFailureRow(id: String, f: ClipFailure, caps: VideoUploadCaps?, onRetry: (String) -> Unit, onKeepWaiting: (String) -> Unit, onRemove: (String) -> Unit, onUploadAnyway: (String) -> Unit) {
     val spoken = f.title() + ". " + f.body(caps)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Vmk.radii.field)).background(Vmk.colors.warningContainer).padding(horizontal = 12.dp, vertical = 8.dp).semantics(mergeDescendants = true) { contentDescription = spoken; liveRegion = LiveRegionMode.Polite }.testTag("clipFailure")) {
         Text(f.title(), style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text)
@@ -179,6 +179,7 @@ private fun ClipFailureRow(id: String, f: ClipFailure, caps: VideoUploadCaps?, o
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.offset(x = (-12).dp)) {
             if (f.problem == VideoProblem.Stalled) TextAction(stringResource(R.string.vclip_keep_checking), { onKeepWaiting(id) }, Modifier.testTag("clipKeepWaiting"))
             else if (f.problem.retry) TextAction(stringResource(R.string.vclip_try_again), { onRetry(id) }, Modifier.testTag("clipRetry"))
+            if (f.uploadAnyway) TextAction(stringResource(R.string.vclip_upload_anyway), { onUploadAnyway(id) }, Modifier.testTag("clipUploadAnyway"))
             TextAction(stringResource(R.string.vclip_remove), { onRemove(id) }, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("clipRemoveText"))
         }
     }

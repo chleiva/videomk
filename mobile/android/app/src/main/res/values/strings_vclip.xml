@@ -44,8 +44,11 @@
     </plurals>
     <string name="vclip_usage_note">Your clips are used for up to 5 seconds each, where your story talks about them.</string>
     <string name="vclip_wait_to_create">Your clips are still being checked. Create will be ready in a moment.</string>
-    <string name="vclip_err_large_title">That clip is too large</string>
-    <string name="vclip_err_large_body">The limit is %1$d MB. Try a shorter clip.</string>
+    <string name="vclip_err_large_title">That clip is still too large</string>
+    <string name="vclip_err_large_body">This clip is still too large after trimming (limit %1$d MB). Try a shorter or lower-resolution clip.</string>
+    <string name="vclip_err_cut_title">We could not prepare this clip</string>
+    <string name="vclip_err_cut_body">The first 5 seconds could not be cut on your phone. Try again, or pick another clip.</string>
+    <string name="vclip_upload_anyway">Upload anyway</string>
     <string name="vclip_err_long_title">That clip is too long</string>
     <string name="vclip_err_long_body">Pick a clip under 10 minutes, or shorten it in your gallery first.</string>
     <string name="vclip_err_bad_title">We could not use that clip</string>

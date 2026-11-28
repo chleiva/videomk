@@ -44,7 +44,7 @@ data class VideoUploadCaps(
             return VideoUploadCaps(
                 enabled = o.bool("enabled") ?: false, available = o.bool("available") ?: false, paused = o.bool("paused") ?: false,
                 clipsPerDay = o.int("clips_per_day") ?: 0, clipsLeftToday = o.int("clips_left_today") ?: 0, clipsPerVideo = (o.int("clips_per_video") ?: 2).coerceAtLeast(1),
-                maxBytes = o.num("max_bytes")?.toLong()?.takeIf { it > 0 } ?: (25L * 1024 * 1024), usedSeconds = o.int("used_seconds")?.takeIf { it > 0 } ?: 5,
+                maxBytes = o.num("max_bytes")?.toLong()?.takeIf { it > 0 } ?: (150L * 1024 * 1024), usedSeconds = o.int("used_seconds")?.takeIf { it > 0 } ?: 5,
                 formats = (o.arr("formats")?.mapNotNull { (it as? JsonPrimitive)?.content?.lowercase() } ?: emptyList()).ifEmpty { DEFAULT_FORMATS },
                 apiUrl = o.str("api_url")?.takeIf { it.isNotBlank() }, requiresPlan = o.str("requires_plan")?.takeIf { it.isNotBlank() },
             )
@@ -165,6 +165,8 @@ class HttpClipUploader(private val http: OkHttpClient) : ClipUploader {
 /** What went wrong, in the app's own calm words. Nothing here says why a clip was refused. */
 enum class VideoProblem(val titleRes: Int, val bodyRes: Int, val retry: Boolean) {
     TooLarge(R.string.vclip_err_large_title, R.string.vclip_err_large_body, false),
+    /** The phone's own cut of the first seconds failed: not a size problem, so never worded as one. */
+    CutFailed(R.string.vclip_err_cut_title, R.string.vclip_err_cut_body, true),
     TooLong(R.string.vclip_err_long_title, R.string.vclip_err_long_body, false),
     BadFile(R.string.vclip_err_bad_title, R.string.vclip_err_bad_body, false),
     Rejected(R.string.vclip_err_rejected_title, R.string.vclip_err_rejected_body, false),
@@ -190,10 +192,10 @@ enum class VideoProblem(val titleRes: Int, val bodyRes: Int, val retry: Boolean)
     }
 }
 
-data class ClipFailure(val problem: VideoProblem, val serverMessage: String? = null, val plan: String? = null) {
+data class ClipFailure(val problem: VideoProblem, val serverMessage: String? = null, val plan: String? = null, val uploadAnyway: Boolean = false) {
     fun title(): String = Txt.s(problem.titleRes)
     fun body(caps: VideoUploadCaps?): String = when (problem) {
-        VideoProblem.TooLarge -> Txt.s(problem.bodyRes, caps?.maxMb ?: 25)
+        VideoProblem.TooLarge -> Txt.s(problem.bodyRes, caps?.maxMb ?: 150)
         // an account-level refusal (a safety pause, a plan paywall) is the server's own sentence
         VideoProblem.Plan, VideoProblem.Other -> serverMessage?.takeIf { it.isNotBlank() } ?: Txt.s(problem.bodyRes)
         else -> Txt.s(problem.bodyRes)
@@ -237,15 +239,17 @@ data class ClipEntry(
 sealed interface ClipDecision {
     /** Upload the file as it is. */
     data object AsIs : ClipDecision
-    /** Over the limit: cut the first seconds on the phone first, then check the size again. */
+    /** Longer than the 5 seconds that are used (or of unknown length): cut the first seconds on the phone first, then check the size of the CUT. */
     data object TrimFirst : ClipDecision
     data class Reject(val problem: VideoProblem) : ClipDecision
 }
 
 object VideoRules {
     const val USED_SECONDS = 5
-    /** An original this big is not worth even copying (the phone would only fill its cache): said plainly. */
-    const val ABSURD_BYTES = 1024L * 1024 * 1024
+    /** An original this big is not worth even copying (the phone would only fill its cache): said plainly. The only size check on an ORIGINAL; the server's cap applies to the cut. */
+    const val ABSURD_BYTES = 2L * 1024 * 1024 * 1024
+    /** A clip longer than this is always cut to its first seconds on the phone (saves the person's data and our cost); a shorter one goes up as it is. */
+    const val CUT_AFTER_MILLIS = 5_500L
     /** The server's own limit on length is 600 s. */
     const val ABSURD_MILLIS = 600_000L
 
@@ -271,12 +275,12 @@ object VideoRules {
         if (size != null && size <= 0) return ClipDecision.Reject(VideoProblem.BadFile)
         if (durationMs != null && durationMs > ABSURD_MILLIS) return ClipDecision.Reject(VideoProblem.TooLong)
         if (size != null && size > ABSURD_BYTES) return ClipDecision.Reject(VideoProblem.TooLarge)
-        if (size != null && size > caps.maxBytes) return ClipDecision.TrimFirst
+        if (durationMs == null || durationMs > CUT_AFTER_MILLIS) return ClipDecision.TrimFirst
         return ClipDecision.AsIs
     }
 
-    /** After the phone's own cut: the copy must fit, else the person is told plainly. */
-    fun afterTrim(trimmedBytes: Long?, caps: VideoUploadCaps): VideoProblem? = when { trimmedBytes == null || trimmedBytes <= 0 -> VideoProblem.TooLarge; trimmedBytes > caps.maxBytes -> VideoProblem.TooLarge; else -> null }
+    /** After the phone's own cut: a failed cut is [VideoProblem.CutFailed] (never worded as "too large"); a cut that still exceeds the cap is [VideoProblem.TooLarge]. */
+    fun afterTrim(trimmedBytes: Long?, caps: VideoUploadCaps): VideoProblem? = when { trimmedBytes == null || trimmedBytes <= 0 -> VideoProblem.CutFailed; trimmedBytes > caps.maxBytes -> VideoProblem.TooLarge; else -> null }
 
     /** The notice in the sheet: the first 5 seconds are used; when the file is longer its length is named too (whole seconds, at least 6). */
     data class Notice(val longerSeconds: Int?) { val longer: Boolean get() = longerSeconds != null }
@@ -313,7 +317,7 @@ data class ClipProbe(val durationMs: Long?, val hasAudio: Boolean?, val width: I
 /** The platform's media tools (probe, cut the first seconds, a poster frame), behind an interface so the journey is tested without a codec. */
 interface ClipMedia {
     fun probe(pick: VideoPick): ClipProbe?
-    /** Writes the first [seconds] to [dst] (an MP4), without the sound when [keepAudio] is false. False when the phone cannot do it. */
+    /** Writes the first [seconds] to [dst] (an MP4), without the sound when [keepAudio] is false: a lossless remux where possible, a re-encode where not. False when the phone cannot do it. */
     fun trim(src: File, dst: File, seconds: Double, keepAudio: Boolean): Boolean
     fun thumbnail(file: File): ByteArray?
 }
@@ -346,6 +350,8 @@ class ClipController(
     private val picks = HashMap<String, VideoPick>()
     private val files = HashMap<String, File>()
     private val types = HashMap<String, String>()
+    /** The untouched copy kept after a failed cut when it fits the cap: what "Upload anyway" sends. */
+    private val uncut = HashMap<String, File>()
 
     fun attach(api: ClipApi?, uploader: ClipUploader?) { this.api = api; this.uploader = uploader }
     fun setCaps(c: VideoUploadCaps?) { caps = c; leftToday = c?.clipsLeftToday }
@@ -415,7 +421,7 @@ class ClipController(
             if (file == null || !file.exists()) {
                 val prep = withContext(io) { prepare(id, pick, c, ctype) }
                 when (prep) {
-                    is Prepared.Bad -> { fail(id, ClipFailure(prep.problem)); return }
+                    is Prepared.Bad -> { if (prep.uncut != null) uncut[id] = prep.uncut; fail(id, ClipFailure(prep.problem, uploadAnyway = prep.uncut != null)); return }
                     is Prepared.Done -> { file = prep.file; files[id] = file; update(id) { it.copy(thumb = prep.thumb ?: it.thumb, trimmedOnPhone = prep.trimmed) } }
                 }
             }
@@ -445,7 +451,7 @@ class ClipController(
         } catch (e: Exception) { fail(id, VideoRules.failureOf(e)) }
     }
 
-    private sealed interface Prepared { class Done(val file: File, val thumb: ByteArray?, val trimmed: Boolean) : Prepared; class Bad(val problem: VideoProblem) : Prepared }
+    private sealed interface Prepared { class Done(val file: File, val thumb: ByteArray?, val trimmed: Boolean) : Prepared; class Bad(val problem: VideoProblem, val uncut: File? = null) : Prepared }
 
     /** Streams the pick into our own cache folder (hard stop at the absurd size, no name kept on disk), cuts the first seconds when the file is over the limit, takes a poster frame. */
     private fun prepare(id: String, pick: VideoPick, c: VideoUploadCaps, ctype: String): Prepared {
@@ -465,14 +471,21 @@ class ClipController(
             } }
             if (total == 0L) { raw.delete(); return Prepared.Bad(VideoProblem.BadFile) }
             val keepAudio = entry(id)?.useAudio == true
-            if (VideoRules.decide(total, ctype, null, c) == ClipDecision.TrimFirst) {
+            val cutIt = VideoRules.decide(total, ctype, entry(id)?.durationMs, c) == ClipDecision.TrimFirst
+            if (cutIt) {
                 val cut = File(root, UUID.randomUUID().toString() + ".mp4")
                 val ok = try { media.trim(raw, cut, c.usedSeconds.toDouble(), keepAudio) } catch (e: Exception) { false }
-                raw.delete()
                 val problem = VideoRules.afterTrim(if (ok) cut.length() else null, c)
-                if (problem != null) { cut.delete(); return Prepared.Bad(problem) }
+                if (problem != null) {
+                    cut.delete()
+                    // a failed cut keeps the original only when it would itself fit (then "Upload anyway" is offered); a cut that is still too big never is
+                    if (problem == VideoProblem.CutFailed && total <= c.maxBytes) return Prepared.Bad(problem, uncut = raw)
+                    raw.delete(); return Prepared.Bad(problem)
+                }
+                raw.delete()
                 return Prepared.Done(cut, media.thumbnail(cut), true)
             }
+            if (total > c.maxBytes) { raw.delete(); return Prepared.Bad(VideoProblem.TooLarge) }   // a clip that is already short but still over the cap
             return Prepared.Done(raw, media.thumbnail(raw), false)
         } catch (e: Exception) { raw.delete(); throw e }
     }
@@ -507,8 +520,21 @@ class ClipController(
         val f = (e.phase as? ClipPhase.Failed)?.failure ?: return
         if (!f.problem.retry) return
         val old = e.serverId
+        uncut.remove(id)?.let { runCatching { it.delete() } }
         update(id) { it.copy(phase = ClipPhase.Preparing, serverId = null, info = null) }
         jobs[id]?.cancel(); jobs[id] = scope.launch { if (old != null && f.problem == VideoProblem.CheckFailed) runCatching { api?.delete(old) }; runPipeline(id) }
+    }
+
+    /** "Upload anyway" after a failed cut, only offered when the original is within the cap: the untouched file goes up and the server trims it. */
+    fun uploadAnyway(id: String) {
+        val e = entry(id) ?: return
+        val f = (e.phase as? ClipPhase.Failed)?.failure ?: return
+        val raw = uncut[id] ?: return
+        if (f.problem != VideoProblem.CutFailed || !f.uploadAnyway || !raw.exists()) return
+        uncut.remove(id)
+        files[id] = raw
+        update(id) { it.copy(phase = ClipPhase.Preparing, serverId = null, info = null, trimmedOnPhone = false) }
+        jobs[id]?.cancel(); jobs[id] = scope.launch { runPipeline(id) }
     }
 
     /** "Keep checking" after a stall: look at the same clip again. */
@@ -523,6 +549,7 @@ class ClipController(
     fun remove(id: String) {
         val e = entry(id)
         jobs.remove(id)?.cancel(); picks.remove(id); types.remove(id)
+        uncut.remove(id)?.let { runCatching { it.delete() } }
         files.remove(id)?.let { runCatching { it.delete() } }
         entries = entries.filterNot { it.id == id }; onState(entries)
         val sid = e?.serverId
@@ -532,6 +559,7 @@ class ClipController(
     /** After a video was started: the clips belong to it. Local copies go; the server records stay (the video took its own copy). */
     fun clearAfterSend() {
         jobs.values.forEach { it.cancel() }; jobs.clear(); picks.clear(); types.clear()
+        uncut.values.forEach { runCatching { it.delete() } }; uncut.clear()
         files.values.forEach { runCatching { it.delete() } }; files.clear()
         entries = emptyList(); onState(entries)
     }
@@ -540,7 +568,7 @@ class ClipController(
     fun discard() { entries.map { it.id }.forEach { remove(it) } }
 
     /** The ViewModel is gone: stop and delete the local copies, no state to report. */
-    fun release() { jobs.values.forEach { it.cancel() }; jobs.clear(); files.values.forEach { runCatching { it.delete() } }; files.clear(); root.deleteRecursively() }
+    fun release() { jobs.values.forEach { it.cancel() }; jobs.clear(); uncut.clear(); files.values.forEach { runCatching { it.delete() } }; files.clear(); root.deleteRecursively() }
 
     fun filesOnDisk(): Int = root.listFiles()?.size ?: 0
 

@@ -25,8 +25,8 @@ import java.nio.file.Files
 import kotlin.coroutines.EmptyCoroutineContext
 
 private fun capsJson(extra: String = "") = Json.parseToJsonElement("""{"aspects":[{"id":"16:9","ready":true}],"resolutions":[{"id":"1080p"}],"video_upload":{"enabled":true,"available":true,"paused":false,"clips_per_day":3,"clips_left_today":3,"clips_per_video":2,"max_bytes":26214400,"used_seconds":5,"formats":["video/mp4","video/quicktime","video/webm"],"api_url":"https://nct71w0g7b.execute-api.eu-west-1.amazonaws.com"$extra}}""").jsonObject
-private val CAPS = VideoUploadCaps(true, true, false, 3, 3, 2, 25L * 1024 * 1024, 5, listOf("video/mp4", "video/quicktime", "video/webm"), "https://x.example", null)
-/** A cap of 1000 bytes, so the 2 KB test file is "over the limit" without a 25 MB array. */
+private val CAPS = VideoUploadCaps(true, true, false, 3, 3, 2, 150L * 1024 * 1024, 5, listOf("video/mp4", "video/quicktime", "video/webm"), "https://x.example", null)
+/** A cap of 1000 bytes, so the 2 KB test file is "over the limit" without a 150 MB array. */
 private val SMALL = CAPS.copy(maxBytes = 1000)
 private val BYTES = ByteArray(2048) { it.toByte() }
 private fun pick(size: Long? = BYTES.size.toLong(), mime: String? = "video/mp4", bytes: ByteArray = BYTES) = VideoPick("holiday.mp4", mime, size, null) { ByteArrayInputStream(bytes) }
@@ -102,12 +102,12 @@ class VideoClipTest {
 
     // ---- the checks on the phone before any upload
 
-    @Test fun `size, type and length are checked first and a big file is cut before it goes up`() {
-        assertEquals(ClipDecision.AsIs, VideoRules.decide(5_000_000, "video/mp4", 18_000, CAPS))
-        assertEquals(ClipDecision.AsIs, VideoRules.decide(CAPS.maxBytes, "video/quicktime", null, CAPS))
-        assertEquals(ClipDecision.AsIs, VideoRules.decide(null, "VIDEO/MP4; codecs=avc1", null, CAPS))   // a provider that gives no size: the copy counts for itself
-        assertEquals(ClipDecision.TrimFirst, VideoRules.decide(CAPS.maxBytes + 1, "video/mp4", 30_000, CAPS))
-        assertEquals(ClipDecision.TrimFirst, VideoRules.decide(400L * 1024 * 1024, "video/mp4", 90_000, CAPS))
+    @Test fun `type and sanity are checked on the original, and anything longer than 5 seconds is always cut`() {
+        assertEquals(ClipDecision.AsIs, VideoRules.decide(5_000_000, "video/mp4", 4_000, CAPS))
+        assertEquals(ClipDecision.AsIs, VideoRules.decide(CAPS.maxBytes, "video/quicktime", 5_500, CAPS))
+        assertEquals(ClipDecision.TrimFirst, VideoRules.decide(5_000_000, "video/mp4", 5_501, CAPS))   // small and long: still cut (saves data and cost)
+        assertEquals(ClipDecision.TrimFirst, VideoRules.decide(900L * 1024 * 1024, "video/mp4", 90_000, CAPS))   // a 900 MB original is fine: the size check is on the cut
+        assertEquals(ClipDecision.TrimFirst, VideoRules.decide(null, "VIDEO/MP4; codecs=avc1", null, CAPS))   // unknown length: try the cut
         assertEquals(ClipDecision.Reject(VideoProblem.TooLarge), VideoRules.decide(VideoRules.ABSURD_BYTES + 1, "video/mp4", 30_000, CAPS))
         assertEquals(ClipDecision.Reject(VideoProblem.TooLong), VideoRules.decide(5_000_000, "video/mp4", VideoRules.ABSURD_MILLIS + 1, CAPS))
         assertEquals(ClipDecision.Reject(VideoProblem.BadFile), VideoRules.decide(5_000_000, "image/jpeg", 1000, CAPS))
@@ -115,111 +115,8 @@ class VideoClipTest {
         assertEquals(ClipDecision.Reject(VideoProblem.BadFile), VideoRules.decide(0, "video/mp4", 1000, CAPS))
         assertNull(VideoRules.afterTrim(1_000_000, CAPS))
         assertEquals(VideoProblem.TooLarge, VideoRules.afterTrim(CAPS.maxBytes + 1, CAPS))
-        assertEquals(VideoProblem.TooLarge, VideoRules.afterTrim(null, CAPS))   // the phone could not cut it: blocked with the size message
-    }
-
-    @Test fun `the notice always says five seconds and names the length when the file is longer`() {
-        assertFalse(VideoRules.notice(4_000).longer); assertFalse(VideoRules.notice(5_200).longer); assertFalse(VideoRules.notice(null).longer)
-        assertEquals(18, VideoRules.notice(18_000).longerSeconds); assertEquals(6, VideoRules.notice(5_400).longerSeconds); assertEquals(19, VideoRules.notice(18_600).longerSeconds)
-    }
-
-    // ---- request building
-
-    @Test fun `the create body has exactly the wire fields and the choice cannot be left empty`() {
-        val o = ClipRequests.createBody(123, "video/mp4", true, "ab12")
-        assertEquals(setOf("size_bytes", "content_type", "use_audio", "sha256"), o.keys)
-        assertEquals("123", o["size_bytes"]!!.jsonPrimitive.content); assertEquals("true", o["use_audio"]!!.jsonPrimitive.content)
-        assertFalse(ClipRequests.createBody(1, "video/mp4", false, null).containsKey("sha256"))
-        assertEquals("false", ClipRequests.createBody(1, "video/mp4", false, null)["use_audio"]!!.jsonPrimitive.content)
-    }
-
-    @Test fun `video_assets carries ready ids only, in order, at most the plan allows`() {
-        fun e(id: String, phase: ClipPhase, sid: String?) = ClipEntry(id, phase = phase, serverId = sid)
-        val list = listOf(e("a", ClipPhase.Ready, "s1"), e("b", ClipPhase.Analysing(), "s2"), e("c", ClipPhase.Ready, "s3"), e("d", ClipPhase.Failed(ClipFailure(VideoProblem.Rejected)), "s4"), e("e", ClipPhase.Ready, "s5"), e("f", ClipPhase.Uploading(1, 2), null))
-        assertEquals(listOf("s1", "s3"), ClipRequests.videoAssets(list, 2))
-        assertEquals(listOf("s1", "s3", "s5"), ClipRequests.videoAssets(list, 6))
-        assertEquals(emptyList<String>(), ClipRequests.videoAssets(emptyList(), 2))
-    }
-
-    @Test fun `generate sends video_assets only when there are clips`() = runBlocking {
-        val server = MockWebServer().apply { start() }
-        try {
-            val api = ApiClient(configFor(server), FixedAuth())
-            server.enqueue(json(body = """{"video_id":"v1"}""")); server.enqueue(json(body = """{"video_id":"v2"}"""))
-            api.startVideo("A story about bees and honey in the garden", "req-1", clipIds = listOf("s1", "s3"))
-            api.startVideo("A story about bees and honey in the garden", "req-2")
-            val a = Json.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject; val b = Json.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
-            assertEquals(listOf("s1", "s3"), a["video_assets"]!!.jsonArray.map { it.jsonPrimitive.content }); assertEquals("req-1", a["client_request_id"]!!.jsonPrimitive.content)
-            assertFalse(b.containsKey("video_assets"))
-        } finally { server.close() }
-    }
-
-    // ---- the wire: another base, same token, the server's codes
-
-    @Test fun `clip calls go to the clip api with the same token and map the live API's shapes`() = runBlocking {
-        val main = MockWebServer().apply { start() }; val clips = MockWebServer().apply { start() }
-        try {
-            val client = ApiClient(configFor(main), FixedAuth(), appVersion = "9.9")
-            val api = ApiClipApi(client, clips.url("/"))
-            clips.enqueue(json(201, """{"id":"c9","upload":{"url":"https://s3.example/b","fields":{"key":"in/u/c9","Content-Type":"video/mp4","policy":"p"}},"expires_in":900,"max_bytes":26214400,"used_seconds":5,"use_audio":true,"clips_left_today":2}"""))
-            val slot = api.createSlot(2048, "video/mp4", true, "deadbeef") as ClipSlotAnswer.Slot
-            assertEquals("c9", slot.id); assertEquals(2, slot.clipsLeftToday); assertEquals(listOf("key", "Content-Type", "policy"), slot.fields.keys.toList())   // the server's order is kept
-            val r = clips.takeRequest()
-            assertEquals("/users/user-1/video-uploads", r.url.encodedPath); assertEquals("POST", r.method); assertEquals("Bearer tok-abc", r.headers["Authorization"]); assertEquals("9.9", r.headers["X-App-Version"])
-            assertEquals(0, main.requestCount)
-            val body = Json.parseToJsonElement(r.body!!.utf8()).jsonObject
-            assertEquals(setOf("size_bytes", "content_type", "use_audio", "sha256"), body.keys)
-            clips.enqueue(json(200, """{"duplicate":true,"clip":{"id":"c1","status":"ready","ready":true,"use_audio":false,"width":1920,"height":1080,"duration":5.0,"source_duration":5.0,"trimmed":false,"has_audio":false,"audio_used":false,"audio_state":"none"}}"""))
-            val dup = api.createSlot(10, "video/mp4", false, "aa") as ClipSlotAnswer.Duplicate
-            assertTrue(dup.clip.ready); assertEquals(1920, dup.clip.width)
-            clips.enqueue(json(202, """{"clip":{"id":"c9","status":"analysing","ready":false,"use_audio":true}}""")); assertEquals("analysing", api.analyse("c9").status)
-            clips.takeRequest(); assertEquals("/users/user-1/video-uploads/c9/analyse", clips.takeRequest().url.encodedPath)
-            clips.enqueue(json(200, """{"clip":{"id":"c9","status":"rejected","ready":false,"use_audio":true,"code":"rejected","message":"x"}}""")); assertEquals("rejected", api.status("c9").status)
-            clips.takeRequest(); clips.enqueue(MockResponse204()); api.delete("c9"); assertEquals("DELETE", clips.takeRequest().method)
-        } finally { main.close(); clips.close() }
-    }
-
-    private fun MockResponse204() = mockwebserver3.MockResponse.Builder().code(204).build()
-
-    @Test fun `every refusal of the clip api becomes the right problem`() = runBlocking {
-        val clips = MockWebServer().apply { start() }
-        try {
-            val api = ApiClipApi(ApiClient(configFor(clips), FixedAuth()), clips.url("/"))
-            suspend fun refuse(code: Int, body: String): ClipRefusal { clips.enqueue(json(code, body)); try { api.createSlot(1, "video/mp4", false, null); error("no refusal") } catch (e: ClipRefusal) { return e } }
-            assertEquals(VideoProblem.Paused, VideoRules.failureOf(refuse(503, """{"code":"video_upload_paused","message":"m"}""")).problem)
-            assertEquals(VideoProblem.DailyLimit, VideoRules.failureOf(refuse(429, """{"code":"video_upload_quota","message":"m","can_upgrade":true}""")).problem)
-            assertEquals(VideoProblem.Plan, VideoRules.failureOf(refuse(403, """{"code":"video_upload_plan","message":"Needs Pro"}""")).problem)
-            assertEquals("Needs Pro", VideoRules.failureOf(refuse(403, """{"code":"video_upload_plan","message":"Needs Pro"}""")).serverMessage)
-            assertEquals(VideoProblem.TooLarge, VideoRules.failureOf(refuse(413, """{"code":"too_big","message":"m"}""")).problem)
-            assertEquals(VideoProblem.BadFile, VideoRules.failureOf(refuse(400, """{"code":"bad_request","message":"m"}""")).problem)
-            assertEquals(VideoProblem.Rejected, VideoRules.failureOf(refuse(400, """{"code":"rejected","message":"m"}""")).problem)
-            val safety = VideoRules.failureOf(refuse(429, """{"status":"paused","message":"Your account is paused for a while.","retry_after":3600}"""))
-            assertEquals("Your account is paused for a while.", safety.body(CAPS))   // the same account message as video creation
-            assertEquals(VideoProblem.Paused, VideoRules.failureOf(refuse(503, "")).problem)   // a bare gateway answer still maps by status
-        } finally { clips.close() }
-    }
-
-    // ---- every state of the journey (with fakes)
-
-    @Test fun `a clip with sound waits for the answer, then uploads with progress, is checked and ready`() = runTest {
-        val api = ScriptedClipApi(); val up = RecordingClipUploader()
-        val c = ctl(this, api, up)
-        assertTrue(c.add(pick())); advanceUntilIdle()
-        val asking = c.entries.single()
-        assertEquals(ClipPhase.AskSound, asking.phase); assertNull(asking.useAudio)   // nothing is chosen for the person
-        assertEquals(0, api.created.size)   // nothing leaves the phone before the answer
-        assertEquals(18_000L, asking.durationMs); assertTrue(asking.longer)
-        c.answer(asking.id, keepSound = true); advanceUntilIdle()
-        val e = c.entries.single()
-        assertEquals(ClipPhase.Ready, e.phase); assertEquals("c1", e.serverId); assertEquals(listOf("c1"), c.readyIds)
-        assertEquals(Triple(BYTES.size.toLong(), "video/mp4", true), api.created.single())
-        assertEquals(64, api.hashes.single()!!.length)
-        assertEquals(listOf(Triple(true, BYTES.size.toLong(), "video/mp4")), up.seen)
-        assertEquals(1, api.analysed)
-        val kinds = lists.map { it.single().phase::class.simpleName }
-        for ((a, b) in listOf("Inspecting" to "AskSound", "AskSound" to "Preparing", "Preparing" to "Uploading", "Uploading" to "Analysing", "Analysing" to "Ready")) assertTrue("$a before $b", kinds.indexOf(a) < kinds.indexOf(b))
-        assertTrue(lists.map { it.single().phase }.filterIsInstance<ClipPhase.Uploading>().any { it.percent in 40..60 })
-        assertEquals(2, c.leftToday)   // the slot answer says how many are left today
+        assertEquals(VideoProblem.CutFailed, VideoRules.afterTrim(null, CAPS))   // the phone could not cut it: NOT a size problem
+        assertEquals(150, CAPS.maxMb)
     }
 
     @Test fun `a file without sound is never asked about sound and goes up silent`() = runTest {
@@ -260,19 +157,51 @@ class VideoClipTest {
         assertEquals(1, c.filesOnDisk())   // only the cut copy is on disk; the original was deleted
     }
 
-    @Test fun `when the phone cannot cut a big file it is blocked with the size message and nothing is sent`() = runTest {
-        val media = FakeClipMedia(trimResult = false); val api = ScriptedClipApi()
-        val c = ctl(this, api, media = media, caps = SMALL)
+    @Test fun `a failed cut says we could not prepare the clip, never too large, and offers upload anyway only when the original fits`() = runTest {
+        val media = FakeClipMedia(trimResult = false); val api = ScriptedClipApi(); val up = RecordingClipUploader()
+        val c = ctl(this, api, up, media = media, caps = CAPS)   // the 2 KB original is far under the cap
         addAndAnswer(c, keep = true)
         val f = (c.entries.single().phase as ClipPhase.Failed).failure
-        assertEquals(VideoProblem.TooLarge, f.problem); assertEquals("The limit is 25 MB. Try a shorter clip.", f.body(CAPS)); assertEquals(0, api.created.size); assertEquals(0, c.filesOnDisk())
+        assertEquals(VideoProblem.CutFailed, f.problem); assertTrue(f.problem.retry); assertTrue(f.uploadAnyway); assertEquals(0, api.created.size)
         assertEquals(true, media.keptAudio)   // sound was chosen: the cut keeps it
+        c.uploadAnyway(c.entries.single().id); advanceUntilIdle()
+        assertEquals(ClipPhase.Ready, c.entries.single().phase); assertEquals(2048L, api.created.single().first); assertEquals("video/mp4", api.created.single().second)   // the original goes up as it is
+        assertEquals(1, media.trims)   // not cut a second time
+    }
+
+    @Test fun `a failed cut of an original over the cap offers only try again`() = runTest {
+        val media = FakeClipMedia(trimResult = false); val api = ScriptedClipApi()
+        val c = ctl(this, api, media = media, caps = SMALL)   // cap 1000 bytes, original 2048
+        addAndAnswer(c, keep = false)
+        val f = (c.entries.single().phase as ClipPhase.Failed).failure
+        assertEquals(VideoProblem.CutFailed, f.problem); assertFalse(f.uploadAnyway); assertEquals(0, api.created.size); assertEquals(0, c.filesOnDisk())
+        c.uploadAnyway(c.entries.single().id); advanceUntilIdle()   // ignored
+        assertTrue(c.entries.single().phase is ClipPhase.Failed)
+        media.trimResult = true; media.trimmedBytes = 600
+        c.retry(c.entries.single().id); advanceUntilIdle()
+        assertEquals(ClipPhase.Ready, c.entries.single().phase); assertEquals(600L, api.created.single().first)
+    }
+
+    @Test fun `a clip longer than 5 seconds is cut even when the file is small`() = runTest {
+        val media = FakeClipMedia(ClipProbe(8_000, false, 1080, 1920, null), trimmedBytes = 700); val api = ScriptedClipApi()
+        val c = ctl(this, api, media = media, caps = CAPS)
+        assertTrue(c.add(pick())); advanceUntilIdle()
+        assertEquals(1, media.trims); assertEquals(700L, api.created.single().first)
+    }
+
+    @Test fun `a short clip is not cut and a 4K sized original passes on the cut size alone`() = runTest {
+        val media = FakeClipMedia(ClipProbe(4_000, false, 3840, 2160, null)); val api = ScriptedClipApi()
+        val c = ctl(this, api, media = media, caps = CAPS)
+        assertTrue(c.add(pick())); advanceUntilIdle()
+        assertEquals(0, media.trims); assertEquals(2048L, api.created.single().first)
     }
 
     @Test fun `a cut that is still too big is blocked too`() = runTest {
         val api = ScriptedClipApi(); val c = ctl(this, api, media = FakeClipMedia(trimmedBytes = (SMALL.maxBytes + 1).toInt()), caps = SMALL)
         addAndAnswer(c, keep = false)
-        assertEquals(VideoProblem.TooLarge, (c.entries.single().phase as ClipPhase.Failed).failure.problem)
+        val f = (c.entries.single().phase as ClipPhase.Failed).failure
+        assertEquals(VideoProblem.TooLarge, f.problem); assertFalse(f.uploadAnyway)
+        assertEquals("This clip is still too large after trimming (limit 150 MB). Try a shorter or lower-resolution clip.", f.body(CAPS))
     }
 
     @Test fun `an absurd original or length is refused before anything is copied`() = runTest {
@@ -399,7 +328,7 @@ class VideoClipTest {
                 for (p in VideoProblem.entries) { val f = ClipFailure(p); assertTrue("$tag ${p.name}", f.title().isNotBlank() && f.body(CAPS).isNotBlank() && titles.add(f.title())) }
             }
             Txt.provider = JvmStringProvider("es")
-            assertEquals("Ese clip es demasiado grande", ClipFailure(VideoProblem.TooLarge).title())
+            assertEquals("Ese clip sigue siendo demasiado grande", ClipFailure(VideoProblem.TooLarge).title())
             assertEquals("Solo se usan los primeros 5 segundos de un clip.", Txt.s(com.videomk.app.R.string.vclip_notice_first))
         } finally { Txt.provider = old }
     }

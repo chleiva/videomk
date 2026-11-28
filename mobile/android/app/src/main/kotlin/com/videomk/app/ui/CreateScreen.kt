@@ -661,7 +661,7 @@ private fun PhotoStrip(composer: ComposerViewModel, locked: Boolean, onAdd: () -
         composer.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.warning, modifier = Modifier.testTag("photosNotice")) }
         if (total > 0) Text(pluralStringResource(R.plurals.create_photos_count, total, total), style = MaterialTheme.typography.labelMedium, color = Vmk.colors.textTertiary, modifier = Modifier.testTag("photosNote"))
         if (composer.clips.isNotEmpty()) {
-            ClipStatus(composer.clips, composer.caps.videoUpload, onRetry = { composer.clipper.retry(it) }, onKeepWaiting = { composer.clipper.keepWaiting(it) }, onRemove = { composer.clipper.remove(it) })
+            ClipStatus(composer.clips, composer.caps.videoUpload, onRetry = { composer.clipper.retry(it) }, onKeepWaiting = { composer.clipper.keepWaiting(it) }, onUploadAnyway = { composer.clipper.uploadAnyway(it) }, onRemove = { composer.clipper.remove(it) })
             ClipCaption(composer.caps.videoUpload)
         }
     }

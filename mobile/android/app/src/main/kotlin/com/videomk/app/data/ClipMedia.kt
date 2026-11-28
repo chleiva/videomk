@@ -75,11 +75,24 @@ class AndroidClipMedia(private val context: Context) : ClipMedia {
         } catch (e: Exception) { null } finally { runCatching { r.release() } }
     }
 
-    /** Copies the samples up to [seconds] into a new MP4. Starts at the first sample, so there is no key-frame problem at the front; without [keepAudio] the sound tracks are left out. */
+    /**
+     * The first [seconds] of [src] as an MP4, highest fidelity first: (1) a lossless remux of the original samples (no re-encode: H.264 or HEVC, 4K, 10-bit and HDR metadata pass through,
+     * the rotation is kept as the orientation hint); (2) when that fails (a codec the MP4 muxer refuses, a broken index) a Media3 Transformer re-encode of the first seconds.
+     * Without [keepAudio] the sound tracks are left out in both.
+     */
     override fun trim(src: File, dst: File, seconds: Double, keepAudio: Boolean): Boolean {
+        if (remux(src, dst, seconds, keepAudio) && ClipCut.plausible(dst, seconds)) return true
+        runCatching { dst.delete() }
+        if (TransformerCut(context).cut(src, dst, seconds, keepAudio) && ClipCut.plausible(dst, seconds)) return true
+        runCatching { dst.delete() }
+        return false
+    }
+
+    internal fun remux(src: File, dst: File, seconds: Double, keepAudio: Boolean): Boolean {
         val extractor = MediaExtractor()
         var muxer: MediaMuxer? = null
         var started = false
+        var stopFailed = false
         try {
             extractor.setDataSource(src.absolutePath)
             val map = HashMap<Int, Int>()
@@ -89,35 +102,67 @@ class AndroidClipMedia(private val context: Context) : ClipMedia {
             muxer = MediaMuxer(dst.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             if (rotation != 0) muxer.setOrientationHint(rotation)
             var haveVideo = false; var haveAudio = false
+            var bufSize = 8 * 1024 * 1024
             for (i in 0 until extractor.trackCount) {
                 val f = extractor.getTrackFormat(i)
                 val mime = f.getString(MediaFormat.KEY_MIME) ?: continue
-                val take = (mime.startsWith("video/") && !haveVideo) || (keepAudio && !haveAudio && mime.startsWith("audio/"))
+                val isVideo = mime.startsWith("video/")
+                val take = (isVideo && !haveVideo) || (keepAudio && !haveAudio && mime.startsWith("audio/"))
                 if (!take) continue
-                if (mime.startsWith("video/")) haveVideo = true else haveAudio = true
-                map[i] = muxer.addTrack(f)
+                val idx = try { muxer.addTrack(f) } catch (e: Exception) { android.util.Log.w("ClipMedia", "addTrack failed: $mime ${e.message?.take(80)}"); if (isVideo) return false else continue }   // a sound the MP4 muxer cannot hold is left out; a picture it cannot hold is the fallback's job
+                if (isVideo) haveVideo = true else haveAudio = true
+                map[i] = idx
                 extractor.selectTrack(i)
+                if (f.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) bufSize = maxOf(bufSize, f.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE))
             }
-            if (!haveVideo) return false
+            if (!haveVideo) { android.util.Log.w("ClipMedia", "no video track"); return false }
             muxer.start(); started = true
-            val limitUs = (seconds * 1_000_000).toLong()
-            val buf = ByteBuffer.allocate(4 * 1024 * 1024)
+            // a key frame of a 4K clip can be several MB: the buffer follows the real sample size (API 28+) and grows if a provider gives no size
+            var buf = ByteBuffer.allocate(bufSize)
             val info = MediaCodec.BufferInfo()
+            val limitUs = (seconds * 1_000_000).toLong() + SLACK_US   // B-frames: a few samples after the 5 s mark can still belong to it
+            var written = 0
             while (true) {
-                val size = extractor.readSampleData(buf, 0)
+                if (android.os.Build.VERSION.SDK_INT >= 28) { val need = extractor.sampleSize; if (need > buf.capacity()) buf = ByteBuffer.allocate(need.toInt() + 1024) }
+                val size = try { extractor.readSampleData(buf, 0) } catch (e: IllegalArgumentException) {
+                    if (buf.capacity() >= MAX_SAMPLE) return false
+                    buf = ByteBuffer.allocate(buf.capacity() * 2); continue
+                }
                 val t = extractor.sampleTime
-                if (size < 0 || t < 0 || t > limitUs) break
-                info.set(0, size, t, if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
+                // the end of the stream is size < 0 (NOT a negative time: the first AAC sample of most phone and ffmpeg files starts at about -23 ms, the encoder delay, which ended the old loop at once)
+                if (size < 0 || t > limitUs) break
+                info.set(0, size, maxOf(0L, t), if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0)
                 muxer.writeSampleData(map[extractor.sampleTrackIndex] ?: break, buf, info)
+                written++
                 extractor.advance()
             }
-            return true
+            return written > 0
         } catch (e: Exception) {
+            android.util.Log.w("ClipMedia", "remux failed: ${e.javaClass.simpleName}: ${e.message?.take(120)}")   // no file name, no path
             return false
         } finally {
             runCatching { extractor.release() }
-            runCatching { if (started) muxer?.stop() }
+            try { if (started) muxer?.stop() } catch (e: Exception) { stopFailed = true; android.util.Log.w("ClipMedia", "muxer stop failed: ${e.message?.take(120)}") }
             runCatching { muxer?.release() }
         }
+    }
+
+    private companion object {
+        const val SLACK_US = 400_000L
+        const val MAX_SAMPLE = 128 * 1024 * 1024
+    }
+}
+
+/** Sanity check of a cut: it opens, has a picture, and lasts about as long as asked (never nothing, never far more). */
+object ClipCut {
+    fun plausible(f: File, seconds: Double): Boolean {
+        if (!f.exists() || f.length() < 1000) return false
+        val r = MediaMetadataRetriever()
+        return try {
+            r.setDataSource(f.absolutePath)
+            val has = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes"
+            val ms = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: return false
+            has && ms > 300 && ms <= (seconds * 1000).toLong() + 2500
+        } catch (e: Exception) { false } finally { runCatching { r.release() } }
     }
 }
