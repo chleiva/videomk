@@ -117,3 +117,13 @@ def test_the_main_stack_gains_no_resource_and_only_a_variable_and_a_statement(tp
     role = l_on["Properties"]["Role"]["Fn::GetAtt"][0]
     st = [s for v in res(on, "AWS::IAM::Policy").values() if {"Ref": role} in v["Properties"]["Roles"] for s in v["Properties"]["PolicyDocument"]["Statement"]]
     assert {"Action": "s3:GetObject", "Effect": "Allow", "Resource": "arn:aws:s3:::videomk-qa-vidup-123456789012/clips/*"} in st
+
+
+def test_the_capabilities_function_knows_the_bucket_so_the_apps_see_the_feature_as_enabled(tpl):
+    # `enabled` in GET capabilities is read from VIDUP_BUCKET on the capabilities function (common/vidup.capabilities); without it the apps hide "Add a video"
+    on = tpl["on"]
+    found = [v for v in res(on, "AWS::Lambda::Function").values()
+             if v["Properties"].get("Handler", "").startswith("capabilities_api") or "VIDUP_API_URL" in (v["Properties"].get("Environment", {}).get("Variables", {}))]
+    assert found, "no function carries VIDUP_API_URL"
+    for f in found:
+        assert f["Properties"]["Environment"]["Variables"].get("VIDUP_BUCKET") == "videomk-qa-vidup-123456789012"

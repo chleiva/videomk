@@ -669,6 +669,7 @@ class BackendStack(Stack):
             launcher_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject"], resources=[f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/assets/uclip_*"]))   # the copy of each clip (and its sound) into the video's own assets
             if self.node.try_get_context("vidupApiUrl"):   # the apps learn where to send clips from GET .../capabilities (`video_upload.api_url`)
                 req_options.fn.add_environment("VIDUP_API_URL", str(self.node.try_get_context("vidupApiUrl")))
+                req_options.fn.add_environment("VIDUP_BUCKET", vidup_bucket)   # capabilities reports `enabled` from this variable (common/vidup.capabilities)
 
         # Share links (docs/SHARE_PREVIEWS_2026-11-28.md): only with `-c shareBucket=<ShareBucketName output> -c shareDistributionId=<ShareDistributionId output>` of the share stack (deploy that first).
         # A deleted video must take its public link with it: the launcher (DELETE .../videos/{id}) learns the two names and may delete objects in that bucket and invalidate that one distribution,
