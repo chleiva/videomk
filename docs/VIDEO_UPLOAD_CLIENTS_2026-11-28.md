@@ -6,7 +6,7 @@ Backend and rules: `docs/VIDEO_UPLOAD_2026-11-28.md`. Nothing here is built yet.
 Read `GET .../capabilities` → `video_upload`. Show **"Add a video"** next to "Add photos" only if `enabled`. If `available` is false: keep the button, disabled, and show the reason: `paused` → "Adding videos is paused for a while. Photos still work."; `clips_left_today` 0 → "You have added today's video clips. They come back tomorrow."; `requires_plan` set → the plan name on the tile. Send clip requests to `video_upload.api_url` (not the main API) with the same token.
 
 ## 2. Picker
-Web: file input, `video/mp4, video/quicktime, video/webm`. iOS: PHPicker (videos only), export the original or a medium-quality version; Android: Photo Picker (video only). Offer the **camera** too (record, max 5 s is not forced: the server trims). Before any upload, check locally: file size ≤ `max_bytes` (25 MB), type in `formats`; else show "That video is too large. The limit is 25 MB." (iOS/Android: re-export at medium quality first, then check again). Do not trim on the phone; do show the notice below.
+Web: file input, `video/mp4, video/quicktime, video/webm`. iOS: PHPicker (videos only), export the original or a medium-quality version; Android: Photo Picker (video only). Offer the **camera** too (record, max 5 s is not forced: the server trims). Before any upload, check locally: file size ≤ `max_bytes` (25 MB), type in `formats`; else show "This clip is still too large after trimming (limit 150 MB). Try a shorter or lower-resolution clip." (iOS/Android: re-export at medium quality first, then check again). Do not trim on the phone; do show the notice below.
 
 ## 3. The two questions (one sheet, shown before upload starts)
 1. Notice, always: **"Only the first 5 seconds of a video are used."** If the picked file is longer than 5 s (the apps can read the length), add the length: "Your video is 18 seconds. We will use the first 5." Optional preview that marks the 5-second point.
@@ -25,7 +25,7 @@ Keep the pending clip in the media strip with the poster-less placeholder and a 
 | `ready` | the clip with its poster and "5 s". If `trimmed`: small note "First 5 seconds used". If `audio_used`: a speaker icon and "Sound on". If `use_audio` was yes but `audio_state` is `unscreened` or `unavailable`: "We used your video without its sound." |
 | `rejected` (code `rejected`) | "We could not use this clip. Please choose a different one." (never say why; no appeal button here; link to Help) |
 | `failed` (code `check_failed`) | "We could not check that clip this time. Please try again." with **Try again** (a fresh upload; it does not count against today's clips) |
-| 413 `too_big` | "That video is too large. The limit is 25 MB." |
+| 413 `too_big` | "This clip is still too large after trimming (limit 150 MB). Try a shorter or lower-resolution clip." |
 | 400 `bad_request` | "We could not use that video. Try another one, or record it again." |
 | 429 `video_upload_quota` | "You have added today's video clips. {plan} allows more. They come back tomorrow." (plan line only when `can_upgrade`) |
 | 503 `video_upload_paused` | "Adding video clips is paused for a while. Photos still work." |

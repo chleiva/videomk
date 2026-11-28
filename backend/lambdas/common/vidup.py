@@ -32,9 +32,9 @@ ID_RE = re.compile(r"^[0-9a-f]{32}$")
 HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 MAX_IDS_PER_VIDEO = 6
 
-MAX_BYTES = 25 * 1024 * 1024        # the file as uploaded (the presigned POST enforces it; the worker checks again)
+MAX_BYTES = 150 * 1024 * 1024       # the file as uploaded, i.e. the 5-second cut the phone made (5 s of 4K at 200 Mbps is about 125 MB); the presigned POST enforces it, the worker checks again
 USED_SECONDS = 5.0                  # only the first 5 s of a clip are ever used
-MAX_SOURCE_SECONDS = 600.0          # a longer file is refused up front (absurd for a 25 MB phone clip)
+MAX_SOURCE_SECONDS = 600.0          # a longer file is refused up front (the apps cut the first 5 s on the phone, so a long file only reaches us from an old app or a web browser)
 MIN_SIDE, MAX_SIDE, MAX_PIXELS = 64, 4096, 3840 * 2160
 MAX_FPS = 120.0
 MEZZ_LONG_SIDE = 1920               # the mezzanine is never larger than 1080p-class; smaller sources are never enlarged

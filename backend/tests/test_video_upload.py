@@ -158,7 +158,7 @@ def test_the_rights_are_plan_settings_and_the_caps_are_the_justified_ones():
     assert [(p, plans.PLANS[p]["video_upload"], plans.PLANS[p]["video_clips_per_day"], plans.PLANS[p]["video_clips_per_video"]) for p in plans.ORDER] == [("free", True, 3, 2), ("pro", True, 10, 4), ("max", True, 25, 6)]
     k = plans.config()
     assert k["vidup_enabled"] is True and k["vidup_global_daily_usd"] == 5.0
-    assert V.MAX_BYTES == 25 * 1024 * 1024 and V.USED_SECONDS == 5.0 and V.MAX_IDS_PER_VIDEO == max(r["video_clips_per_video"] for r in plans.PLANS.values())
+    assert V.MAX_BYTES == 150 * 1024 * 1024 and V.USED_SECONDS == 5.0 and V.MAX_IDS_PER_VIDEO == max(r["video_clips_per_video"] for r in plans.PLANS.values())
     assert {"video_upload", "video_clips_per_day", "video_clips_per_video"} <= set(plans.public_limits(plans.rights("free")))
 
 
@@ -185,7 +185,7 @@ def test_bad_requests_cost_nothing(env, body, code):
     c, b = call("POST", body=body)
     assert c == code and V.used_today(USER) == 0
     if code == 413:
-        assert b["code"] == "too_big" and "25" in b["message"]
+        assert b["code"] == "too_big" and "150" in b["message"]
 
 
 def test_the_daily_cap_per_plan_refuses_the_next_clip(env):
@@ -664,3 +664,26 @@ def test_capabilities_say_whether_to_show_add_a_video(env, monkeypatch):
     assert V.capabilities(USER, free, plans.config())["paused"] is True and V.capabilities(USER, free, plans.config())["available"] is False
     monkeypatch.delenv("VIDUP_BUCKET")
     assert V.capabilities(USER, free, plans.config())["enabled"] is False
+
+
+def test_a_4k_hevc_10bit_five_second_cut_is_normalised_to_1080p_within_bounds(tmp_path):
+    """The phone's 5-second cut of a 4K 10-bit HEVC clip (the owner's case): the worker reads it, keeps at most 1080p, 30 fps, H.264, and the decoder is bounded by `-threads 2`."""
+    src = tmp_path / "k4.mp4"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=duration=1:size=3840x2160:rate=60", "-c:v", "libx265", "-preset", "ultrafast", "-pix_fmt", "yuv420p10le",
+                    "-x265-params", "log-level=error", "-tag:v", "hvc1", "-metadata:s:v", "rotate=90", str(src)], check=True)
+    facts = M.validate(M.probe(str(src)))
+    assert facts["w"] * facts["h"] <= V.MAX_PIXELS and facts["fps"] == 60.0
+    out = tmp_path / "m.mp4"
+    seen = []
+    real = M._run
+    monkey = lambda cmd, timeout=M.RUN_TIMEOUT_S: (seen.append(cmd), real(cmd, timeout))[1]   # noqa: E731
+    M._run = monkey
+    try:
+        M.transcode(str(src), str(out), facts)
+    finally:
+        M._run = real
+    after = M.validate(M.probe(str(out)))
+    assert max(after["w"], after["h"]) <= V.MEZZ_LONG_SIDE and after["fps"] <= V.MEZZ_FPS
+    i = seen[0].index("-i")
+    assert seen[0][i - 2:i] == ["-threads", "2"] or "-threads" in seen[0][:i]
+    assert V.MAX_BYTES == 150 * 1024 * 1024

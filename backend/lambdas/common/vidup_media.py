@@ -191,7 +191,7 @@ def transcode(src: str, out: str, info: Dict[str, Any]) -> None:
     """src -> out: H.264 mp4, the FIRST 5 SECONDS only, displayed orientation baked in, <=1080p-class, 30 fps at most, yuv420p, NO audio, NO metadata, faststart.
     Every argument is a constant or a number we computed. Raises Rejected('unreadable') if ffmpeg fails or produces nothing."""
     ow, oh = mezzanine_scale(info["w"], info["h"])
-    cmd = [ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "file", "-t", f"{V.USED_SECONDS:g}", "-i", src,
+    cmd = [ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "file", "-threads", "2", "-t", f"{V.USED_SECONDS:g}", "-i", src,   # -threads 2 before -i bounds the decoder (a 4K 10-bit HEVC clip needs 1.4 GB unbounded, 0.85 GB with 2)
            "-map", "0:v:0", "-an", "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1",
            "-vf", f"scale={ow}:{oh}:flags=lanczos,setsar=1,fps={V.MEZZ_FPS}", "-t", f"{V.USED_SECONDS:g}",
            "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-profile:v", "high", "-threads", "2",
