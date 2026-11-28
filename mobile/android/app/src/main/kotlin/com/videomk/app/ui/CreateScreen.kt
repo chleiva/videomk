@@ -209,10 +209,20 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     val pickFromPhone = rememberPhonePhotoPicker(composer)
     // the person's own video clips: the system photo picker, videos only (no permission needed); the answer is the sound question, then the upload
     val videoFullText = androidx.compose.ui.res.pluralStringResource(R.plurals.vclip_reason_full, caps.videoUpload?.clipsPerVideo ?: 2, caps.videoUpload?.clipsPerVideo ?: 2)
-    val videoPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null && !composer.addVideo(com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, uri))) container?.undo?.say(videoFullText)
+    // several clips in one go: up to what the video and today still allow (the multi picker needs at least 2; exactly one uses the single picker)
+    val videoRoom = composer.clipper.allowance
+    val videoMax = minOf(videoRoom, runCatching { pickImagesMaxLimit() }.getOrDefault(100).coerceAtLeast(2))
+    fun takeVideos(uris: List<android.net.Uri>) {
+        if (uris.isEmpty()) return
+        val added = composer.addVideos(uris.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) })
+        if (added == 0) container?.undo?.say(videoFullText) else if (added < uris.size) container?.undo?.say(context.getString(R.string.vclip_picked_some, added))
     }
-    fun launchVideoPicker() { videoPicker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly)) }
+    val videoPickerOne = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) takeVideos(listOf(uri)) }
+    val videoPickerMany = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(videoMax.coerceAtLeast(2))) { uris -> takeVideos(uris) }
+    fun launchVideoPicker() {
+        val req = androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly)
+        if (videoMax >= 2) videoPickerMany.launch(req) else videoPickerOne.launch(req)
+    }
     LaunchedEffect(composer.focusRequests) { if (composer.focusRequests > 0) { runCatching { focus.requestFocus() }; keyboard?.show() } }
     LaunchedEffect(tip) { if (tip != null) { delay(2500); tip = null } }
     LaunchedEffect(pulse) {
@@ -502,7 +512,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
 
     if (lookSheet) LookSheet(composer) { lookSheet = false }
     if (castSheet) CharactersSheet(composer) { castSheet = false }
-    composer.askingClip?.let { asking -> ClipSoundSheet(asking, onAnswer = { composer.clipper.answer(asking.id, it) }, onDismiss = { composer.clipper.dismissSheet(asking.id) }) }
+    composer.askingClips.takeIf { it.isNotEmpty() }?.let { asking -> ClipSoundSheet(asking, onAnswer = { composer.clipper.answerAll(it) }, onDismiss = { composer.clipper.dismissAsking() }) }
     if (optionsOpen) CreateOptionsSheet(composer, caps, options, photoTotal > 0 || deckState.attached, onCostInfo = { costInfo = true }, onDismiss = { optionsOpen = false })
 
     if (composer.addPhotosRequest != null && container?.mediaApi != null) AddPhotosSheet(composer, container.mediaApi, container.mediaUploads?.arrivals, onDismiss = { composer.closeAddPhotos() })
@@ -662,7 +672,6 @@ private fun PhotoStrip(composer: ComposerViewModel, locked: Boolean, onAdd: () -
         if (total > 0) Text(pluralStringResource(R.plurals.create_photos_count, total, total), style = MaterialTheme.typography.labelMedium, color = Vmk.colors.textTertiary, modifier = Modifier.testTag("photosNote"))
         if (composer.clips.isNotEmpty()) {
             ClipStatus(composer.clips, composer.caps.videoUpload, onRetry = { composer.clipper.retry(it) }, onKeepWaiting = { composer.clipper.keepWaiting(it) }, onUploadAnyway = { composer.clipper.uploadAnyway(it) }, onRemove = { composer.clipper.remove(it) })
-            ClipCaption(composer.caps.videoUpload)
         }
     }
 }

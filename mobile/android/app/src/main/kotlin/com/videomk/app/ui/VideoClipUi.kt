@@ -31,6 +31,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -88,13 +91,37 @@ fun VideoMenuRow(entry: VideoEntry, caps: VideoUploadCaps?, onClick: () -> Unit)
     )
 }
 
-/** The ONE spoken line of a clip (for the tile and the status line). */
+/** The status line of a group of clips: one clip says its own words (with its percent); several say how many are on their way. */
 @Composable
-private fun phaseLine(e: ClipEntry): String? = when (val p = e.phase) {
-    is ClipPhase.Preparing -> stringResource(R.string.vclip_status_preparing)
-    is ClipPhase.Uploading -> stringResource(R.string.vclip_status_uploading, p.percent)
-    is ClipPhase.Analysing -> stringResource(if (p.slow) R.string.vclip_status_slow else R.string.vclip_status_checking)
-    else -> null
+private fun groupLine(group: List<ClipEntry>): String? {
+    val sending = group.filter { it.phase is ClipPhase.Queued || it.phase is ClipPhase.Preparing || it.phase is ClipPhase.Uploading }
+    val finishing = group.filter { it.phase is ClipPhase.Analysing }
+    val all = sending + finishing
+    if (all.isEmpty()) return null
+    if (all.size == 1) return when (val p = all.single().phase) {
+        is ClipPhase.Uploading -> stringResource(R.string.vclip_status_uploading, p.percent)
+        is ClipPhase.Queued -> stringResource(R.string.vclip_status_waiting)
+        else -> stringResource(R.string.vclip_status_preparing)
+    }
+    return if (sending.any { it.phase is ClipPhase.Uploading }) pluralStringResource(R.plurals.vclip_status_uploading_many, all.size, all.size)
+    else pluralStringResource(R.plurals.vclip_status_preparing_many, all.size, all.size)
+}
+
+/** The tile of a clip that is only slow (never red): its upload is done and it is still being prepared for a long while. */
+private fun ClipEntry.stalled(): Boolean = (phase as? ClipPhase.Failed)?.failure?.problem == VideoProblem.Stalled
+
+/** A soft light that sweeps across a tile while its clip is being prepared (no number to show, so no bar). Still, and faint, with reduce motion. */
+@Composable
+private fun PrepShimmer(modifier: Modifier = Modifier) {
+    val still = reduceMotion(androidx.compose.ui.platform.LocalContext.current)
+    val x = if (still) 0.5f else androidx.compose.animation.core.rememberInfiniteTransition(label = "shimmer").animateFloat(
+        -0.4f, 1.4f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1500, easing = androidx.compose.animation.core.LinearEasing), androidx.compose.animation.core.RepeatMode.Restart), label = "x",
+    ).value
+    Box(modifier.fillMaxSize().clearAndSetSemantics { }.drawBehind {
+        val w = size.width
+        val band = if (still) 0.12f else 0.30f
+        drawRect(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = band), Color.Transparent), start = androidx.compose.ui.geometry.Offset(w * x - w * 0.35f, 0f), end = androidx.compose.ui.geometry.Offset(w * x + w * 0.35f, size.height * 0.35f)))
+    })
 }
 
 /** A clip in the strip: 64 dp tall at its own shape, a play badge, the length chip, the sound mark and a close button. Tap changes the sound. */
@@ -103,8 +130,9 @@ fun ClipTile(e: ClipEntry, onRemove: () -> Unit, onTap: () -> Unit, modifier: Mo
     val bmp = remember(e.thumb) { e.thumb?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() } }
     val width = (64f * e.aspect).coerceIn(72f, 104f).dp
     val shape = RoundedCornerShape(12.dp)
-    val failed = e.phase is ClipPhase.Failed
-    val busy = e.phase is ClipPhase.Preparing || e.phase is ClipPhase.Uploading || e.phase is ClipPhase.Analysing
+    val stalled = e.stalled()
+    val failed = e.phase is ClipPhase.Failed && !stalled   // the red triangle is for real failures only
+    val dim = e.phase is ClipPhase.Queued || e.phase is ClipPhase.Preparing || e.phase is ClipPhase.Uploading || e.phase is ClipPhase.Analysing || stalled
     val sound = e.soundOn
     val chipText = stringResource(if (e.longer && width >= 88.dp) R.string.vclip_chip_first5 else R.string.vclip_chip_5s)
     val soundText = stringResource(if (sound) R.string.vclip_sound_on else R.string.vclip_sound_off)
@@ -112,9 +140,9 @@ fun ClipTile(e: ClipEntry, onRemove: () -> Unit, onTap: () -> Unit, modifier: Mo
     val desc = when (val p = e.phase) {
         is ClipPhase.Ready -> stringResource(R.string.vclip_a11y_ready, chipText, soundText)
         is ClipPhase.Uploading -> stringResource(R.string.vclip_a11y_uploading, p.percent)
-        is ClipPhase.Preparing -> stringResource(R.string.vclip_a11y_preparing)
-        is ClipPhase.Analysing -> stringResource(R.string.vclip_a11y_checking)
-        is ClipPhase.Failed -> stringResource(R.string.vclip_a11y_failed, p.failure.title())
+        is ClipPhase.Queued -> stringResource(R.string.vclip_a11y_waiting)
+        is ClipPhase.Preparing, is ClipPhase.Analysing -> stringResource(R.string.vclip_a11y_preparing)
+        is ClipPhase.Failed -> if (stalled) stringResource(R.string.vclip_a11y_preparing) else stringResource(R.string.vclip_a11y_failed, p.failure.title())
         else -> stringResource(R.string.vclip_a11y_asking)
     }
     Box(modifier.size(width = width, height = 64.dp).testTag("clipTile")) {
@@ -125,10 +153,15 @@ fun ClipTile(e: ClipEntry, onRemove: () -> Unit, onTap: () -> Unit, modifier: Mo
         ) {
             if (bmp != null && !failed) Image(bmp.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             if (failed) Icon(Sym.Warning, null, tint = Vmk.colors.danger, modifier = Modifier.size(26.dp))
-            if (busy || e.phase is ClipPhase.AskSound || e.phase is ClipPhase.Inspecting) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)))
+            if (dim || e.phase is ClipPhase.AskSound || e.phase is ClipPhase.Inspecting) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (e.phase is ClipPhase.Uploading) 0.42f else 0.32f)))
             when (val p = e.phase) {
-                is ClipPhase.Uploading -> CircularProgressIndicator(progress = { p.percent / 100f }, modifier = Modifier.size(30.dp).clearAndSetSemantics { }, color = Color.White, trackColor = Color.White.copy(alpha = 0.3f), strokeWidth = 3.dp)
-                is ClipPhase.Preparing, is ClipPhase.Analysing -> LiveRing(size = 30.dp, stroke = 3.dp, track = Color.White.copy(alpha = 0.3f), color = Color.White)
+                is ClipPhase.Uploading -> {
+                    val progress by androidx.compose.animation.core.animateFloatAsState(p.percent / 100f, androidx.compose.animation.core.tween(350, easing = androidx.compose.animation.core.LinearEasing), label = "upload")
+                    CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(30.dp).clearAndSetSemantics { }, color = Color.White, trackColor = Color.White.copy(alpha = 0.3f), strokeWidth = 3.dp)
+                }
+                is ClipPhase.Preparing, is ClipPhase.Analysing -> PrepShimmer()
+                is ClipPhase.Queued -> Icon(Sym.HourglassTop, null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(22.dp))
+                is ClipPhase.Failed -> if (stalled) { PrepShimmer(); Icon(Sym.HourglassTop, null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(22.dp)) }
                 is ClipPhase.Ready -> Box(Modifier.size(26.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) { Icon(Sym.PlayArrow, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
                 else -> Unit
             }
@@ -148,79 +181,119 @@ fun ClipTile(e: ClipEntry, onRemove: () -> Unit, onTap: () -> Unit, modifier: Mo
 }
 
 /**
- * Under the strip, only where something needs saying: a clip getting ready, uploading, being checked, taking long, or one that did not work (with its one action and Remove).
- * Polite live regions announce each change ("Uploading 42%", "Checking your clip", "Clip ready" is the tile's own state).
+ * Under the strip, only where something needs saying: ONE line for the clips on their way (Uploading 42%, Preparing 3 clips), one calm hint when some are slow,
+ * and a row for each clip that did not work (with its one action and Remove). Polite live regions announce each change.
  */
 @Composable
 fun ClipStatus(entries: List<ClipEntry>, caps: VideoUploadCaps?, onRetry: (String) -> Unit, onKeepWaiting: (String) -> Unit, onRemove: (String) -> Unit, onUploadAnyway: (String) -> Unit = {}) {
-    val shown = entries.filter { it.phase is ClipPhase.Preparing || it.phase is ClipPhase.Uploading || it.phase is ClipPhase.Analysing || it.phase is ClipPhase.Failed || (it.info?.soundDropped == true && it.ready) }
-    if (shown.isEmpty()) return
+    val slow = entries.count { (it.phase as? ClipPhase.Analysing)?.slow == true }
+    // when the only thing going on is a slow preparation, its hint says it: no second line saying the same
+    val line = groupLine(entries).takeUnless { slow > 0 && entries.none { it.phase is ClipPhase.Uploading || it.phase is ClipPhase.Queued || it.phase is ClipPhase.Preparing } }
+    val stalled = entries.filter { it.stalled() }
+    val failures = entries.filter { it.phase is ClipPhase.Failed && !it.stalled() }
+    val dropped = entries.any { it.info?.soundDropped == true && it.ready }
+    if (line == null && slow == 0 && stalled.isEmpty() && failures.isEmpty() && !dropped) return
     Column(Modifier.fillMaxWidth().testTag("clipStatus"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (e in shown) key(e.id) {
-            val failure = (e.phase as? ClipPhase.Failed)?.failure
-            if (failure != null) ClipFailureRow(e.id, failure, caps, onRetry, onKeepWaiting, onRemove, onUploadAnyway)
-            else {
-                val line = phaseLine(e) ?: stringResource(R.string.vclip_status_dropped)
-                Row(Modifier.fillMaxWidth().heightIn(min = 28.dp).semantics { contentDescription = line; liveRegion = LiveRegionMode.Polite }.testTag("clipStatusLine"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (e.phase is ClipPhase.Analysing || e.phase is ClipPhase.Preparing) LiveRing(size = 16.dp, stroke = 2.dp)
-                    Text(line, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.clearAndSetSemantics { })
-                }
+        if (line != null) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 28.dp).semantics { contentDescription = line; liveRegion = LiveRegionMode.Polite }.testTag("clipStatusLine"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (entries.none { it.phase is ClipPhase.Uploading }) LiveRing(size = 16.dp, stroke = 2.dp)
+                Text(line, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.clearAndSetSemantics { })
             }
+        } else if (dropped) {
+            Text(stringResource(R.string.vclip_status_dropped), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.heightIn(min = 28.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("clipStatusLine"))
+        }
+        if (slow > 0) {
+            val text = pluralStringResource(R.plurals.vclip_status_slow, slow)
+            CalmNote(text, Modifier.testTag("clipSlowHint")) {}
+        }
+        for (e in stalled) key(e.id) { ClipStalledRow(e.id, onKeepWaiting, onRemove) }
+        for (e in failures) key(e.id) { ClipFailureRow(e.id, (e.phase as ClipPhase.Failed).failure, caps, onRetry, onRemove, onUploadAnyway) }
+    }
+}
+
+/** An info note: neutral surface, a calm hourglass, never the colours of an error. */
+@Composable
+private fun CalmNote(text: String, modifier: Modifier = Modifier, actions: @Composable () -> Unit) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(Vmk.radii.field)).background(Vmk.colors.surfaceRaised).padding(horizontal = 12.dp, vertical = 8.dp).semantics(mergeDescendants = true) { contentDescription = text; liveRegion = LiveRegionMode.Polite }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Sym.HourglassTop, null, tint = Vmk.colors.textSecondary, modifier = Modifier.size(18.dp))
+            Text(text, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
+        }
+        actions()
+    }
+}
+
+@Composable
+private fun ClipStalledRow(id: String, onKeepWaiting: (String) -> Unit, onRemove: (String) -> Unit) {
+    val text = stringResource(R.string.vclip_err_stalled_title) + ". " + stringResource(R.string.vclip_err_stalled_body)
+    CalmNote(text, Modifier.testTag("clipStalled")) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.offset(x = (-12).dp)) {
+            TextAction(stringResource(R.string.vclip_keep_waiting), { onKeepWaiting(id) }, Modifier.testTag("clipKeepWaiting"))
+            TextAction(stringResource(R.string.vclip_remove), { onRemove(id) }, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("clipRemoveText"))
         }
     }
 }
 
 @Composable
-private fun ClipFailureRow(id: String, f: ClipFailure, caps: VideoUploadCaps?, onRetry: (String) -> Unit, onKeepWaiting: (String) -> Unit, onRemove: (String) -> Unit, onUploadAnyway: (String) -> Unit) {
+private fun ClipFailureRow(id: String, f: ClipFailure, caps: VideoUploadCaps?, onRetry: (String) -> Unit, onRemove: (String) -> Unit, onUploadAnyway: (String) -> Unit) {
     val spoken = f.title() + ". " + f.body(caps)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Vmk.radii.field)).background(Vmk.colors.warningContainer).padding(horizontal = 12.dp, vertical = 8.dp).semantics(mergeDescendants = true) { contentDescription = spoken; liveRegion = LiveRegionMode.Polite }.testTag("clipFailure")) {
         Text(f.title(), style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text)
         Text(f.body(caps), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.offset(x = (-12).dp)) {
-            if (f.problem == VideoProblem.Stalled) TextAction(stringResource(R.string.vclip_keep_checking), { onKeepWaiting(id) }, Modifier.testTag("clipKeepWaiting"))
-            else if (f.problem.retry) TextAction(stringResource(R.string.vclip_try_again), { onRetry(id) }, Modifier.testTag("clipRetry"))
+            if (f.problem.retry) TextAction(stringResource(R.string.vclip_try_again), { onRetry(id) }, Modifier.testTag("clipRetry"))
             if (f.uploadAnyway) TextAction(stringResource(R.string.vclip_upload_anyway), { onUploadAnyway(id) }, Modifier.testTag("clipUploadAnyway"))
             TextAction(stringResource(R.string.vclip_remove), { onRemove(id) }, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("clipRemoveText"))
         }
     }
 }
 
-/** "n clips per video" and, once, what happens to them. Quiet text under the strip. */
-@Composable
-fun ClipCaption(caps: VideoUploadCaps?) {
-    val per = caps?.clipsPerVideo ?: return
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(pluralStringResource(R.plurals.vclip_count_caption, per, per), style = MaterialTheme.typography.labelMedium, color = Vmk.colors.textTertiary, modifier = Modifier.testTag("clipCaption"))
-        Text(stringResource(R.string.vclip_usage_note), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("clipUsage"))
-    }
-}
-
-/** Pick, then at once: "Use this clip's sound?". Both answers are equal in weight; neither is preselected for a new clip. */
+/**
+ * Pick, then at once ONE question: "Use this clip's sound?" for one clip, "Use these clips' sound?" for a batch (one answer for all of them: "use for all").
+ * A single clip tapped later reopens it with its own answer marked. Both answers are equal in weight; neither is preselected for a new clip.
+ */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun ClipSoundSheet(e: ClipEntry, onAnswer: (Boolean) -> Unit, onDismiss: () -> Unit) {
-    val notice = VideoRules.notice(e.durationMs)
-    val bmp = remember(e.thumb) { e.thumb?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() } }
-    val current = if (e.info != null) e.soundOn else null
+fun ClipSoundSheet(clips: List<ClipEntry>, onAnswer: (Boolean) -> Unit, onDismiss: () -> Unit) {
+    val first = clips.firstOrNull() ?: return
+    val many = clips.size > 1
+    val notice = VideoRules.notice(first.durationMs)
+    val current = if (!many && first.info != null) first.soundOn else null
     val view = LocalView.current
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), shape = RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet), containerColor = Vmk.colors.surface) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Vmk.space.sheet).navigationBarsPadding().semantics { if (com.videomk.app.BuildConfig.DEBUG) testTagsAsResourceId = true }.testTag("clipSoundSheet"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (bmp != null) Image(bmp.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.size(width = (48f * e.aspect).coerceIn(40f, 72f).dp, height = 48.dp).clip(RoundedCornerShape(10.dp)))
-                Text(stringResource(R.string.vclip_sheet_title), style = MaterialTheme.typography.titleLarge, color = Vmk.colors.text, modifier = Modifier.weight(1f).semantics { heading() })
+                SheetThumbs(clips.take(4))
+                Column(Modifier.weight(1f)) {
+                    Text(pluralStringResource(R.plurals.vclip_sheet_title, clips.size), style = MaterialTheme.typography.titleLarge, color = Vmk.colors.text, modifier = Modifier.semantics { heading() })
+                }
                 GlassIconButton(Sym.Close, stringResource(R.string.common_close), onDismiss, Modifier.testTag("clipSheetClose"))
             }
-            // the one thing to know about length, always; the file's own length when it is longer
+            if (many && clips.size > 4) Text("+${clips.size - 4}", style = MaterialTheme.typography.labelMedium, color = Vmk.colors.textTertiary)
+            // what to know, once: the first seconds are used, and where they appear; the file's own length when it is longer
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Vmk.radii.field)).background(Vmk.colors.surfaceRaised).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Sym.Schedule, null, tint = Vmk.colors.textSecondary, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.vclip_notice_first), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text, modifier = Modifier.testTag("clipNotice"))
                 }
-                notice.longerSeconds?.let { Text(stringResource(R.string.vclip_notice_longer, it), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Vmk.colors.textSecondary, modifier = Modifier.padding(start = 26.dp).testTag("clipNoticeLonger")) }
+                if (!many) notice.longerSeconds?.let { Text(stringResource(R.string.vclip_notice_longer, it), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Vmk.colors.textSecondary, modifier = Modifier.padding(start = 26.dp).testTag("clipNoticeLonger")) }
+                Text(stringResource(R.string.vclip_usage_note), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.padding(start = 26.dp).testTag("clipUsage"))
             }
-            SoundChoice(Sym.VolumeUp, stringResource(R.string.vclip_sheet_keep), stringResource(R.string.vclip_sheet_keep_help), current == true, Modifier.testTag("clipKeepSound")) { view.announceForAccessibility(""); onAnswer(true) }
-            SoundChoice(Sym.VolumeOff, stringResource(R.string.vclip_sheet_none), stringResource(R.string.vclip_sheet_none_help), current == false, Modifier.testTag("clipNoSound")) { onAnswer(false) }
+            SoundChoice(Sym.VolumeUp, stringResource(R.string.vclip_sheet_keep), pluralStringResource(R.plurals.vclip_sheet_keep_help, clips.size), current == true, Modifier.testTag("clipKeepSound")) { view.announceForAccessibility(""); onAnswer(true) }
+            SoundChoice(Sym.VolumeOff, stringResource(R.string.vclip_sheet_none), pluralStringResource(R.plurals.vclip_sheet_none_help, clips.size), current == false, Modifier.testTag("clipNoSound")) { onAnswer(false) }
             Text(stringResource(R.string.vclip_privacy), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textTertiary, modifier = Modifier.padding(bottom = 16.dp))
+        }
+    }
+}
+
+/** The posters of the clips the question is about, side by side (one clip: its poster at its own shape). */
+@Composable
+private fun SheetThumbs(clips: List<ClipEntry>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (c in clips) {
+            val bmp = remember(c.thumb) { c.thumb?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() } }
+            val w = if (clips.size == 1) (48f * c.aspect).coerceIn(40f, 72f) else 34f
+            if (bmp != null) Image(bmp.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.size(width = w.dp, height = 48.dp).clip(RoundedCornerShape(8.dp)))
         }
     }
 }

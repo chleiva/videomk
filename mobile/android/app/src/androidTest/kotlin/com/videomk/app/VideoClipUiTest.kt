@@ -94,28 +94,37 @@ class VideoClipUiTest {
         Ui.require("photoButton").click(); menuRow(); shot("01-menu"); device.pressBack(); Thread.sleep(300)
         // 2. the sound question, a long file (the notice names its length), nothing preselected
         put(entry("a", ClipPhase.AskSound, audio = null))
-        Ui.require("clipSoundSheet", 5_000); Ui.require("clipNotice"); Ui.require("clipNoticeLonger"); Ui.require("clipKeepSound"); Ui.require("clipNoSound"); shot("02-sheet-long")
+        Ui.require("clipSoundSheet", 5_000); Ui.require("clipNotice"); Ui.require("clipNoticeLonger"); Ui.require("clipKeepSound"); Ui.require("clipNoSound"); Ui.require("clipUsage"); shot("02-sheet-long")
         // 3. a short file: only the one-line notice
         put(entry("a", ClipPhase.AskSound, audio = null, dur = 4_000))
         Ui.require("clipNotice"); assertTrue(Ui.waitGone("clipNoticeLonger", 4_000)); shot("03-sheet-short")
-        // 4. getting ready, uploading, checking, slow (the same row, the status line says each in words)
+        // 3b. a batch of three with sound: ONE sheet for all of them
+        put(entry("a", ClipPhase.AskSound, audio = null), entry("b", ClipPhase.AskSound, portrait = true, audio = null), entry("c", ClipPhase.AskSound, audio = null, dur = 4_000))
+        Ui.require("clipSoundSheet", 5_000); Ui.require("clipKeepSound"); shot("03b-sheet-batch")
+        // 4. getting ready, uploading, preparing, slow (the same row, the status line says each in words)
         put(entry("a", ClipPhase.Preparing, audio = true)); Ui.require("clipStatusLine"); shot("04-preparing")
         put(entry("a", ClipPhase.Uploading(4_300_000, 10_000_000), audio = true)); Ui.require("clipStatusLine"); shot("05-uploading")
-        put(entry("a", ClipPhase.Analysing(), audio = true)); Ui.require("clipStatusLine"); shot("06-checking")
+        put(entry("a", ClipPhase.Analysing(), audio = true)); Ui.require("clipStatusLine"); shot("06-preparing")
         put(entry("a", ClipPhase.Analysing(slow = true), audio = true)); Ui.require("clipStatusLine"); shot("07-slow")
         // 5. ready: a landscape clip with sound and a portrait one without, each at its own shape
         put(entry("a", ClipPhase.Ready, audio = true, info = info("a", true)), entry("b", ClipPhase.Ready, portrait = true, audio = false, info = info("b", false, w = 1080, h = 1920)))
-        Ui.require("clipTile"); Ui.require("clipChip"); Ui.require("clipSoundOn"); Ui.require("clipSoundOff"); Ui.require("clipCaption"); Ui.require("clipUsage"); shot("08-ready-two")
+        Ui.require("clipTile"); Ui.require("clipChip"); Ui.require("clipSoundOn"); Ui.require("clipSoundOff"); assertTrue("no permanent caption under the strip", !Ui.has("clipCaption") && !Ui.has("clipUsage")); shot("08-ready-two")
         // 6. one ready, one still being checked
-        put(entry("a", ClipPhase.Ready, audio = true, info = info("a", true)), entry("b", ClipPhase.Analysing(), portrait = true, audio = false)); Ui.require("clipStatusLine"); shot("09-ready-and-checking")
+        put(entry("a", ClipPhase.Ready, audio = true, info = info("a", true)), entry("b", ClipPhase.Analysing(), portrait = true, audio = false)); Ui.require("clipStatusLine"); shot("09-ready-and-preparing")
         // 7. the sound could not be used: the clip is still there, one calm line
         put(entry("a", ClipPhase.Ready, audio = true, info = info("a", true, state = "unscreened", used = false))); Ui.require("clipStatusLine"); shot("10-sound-dropped")
+        // 7b. a batch with mixed states: ready, uploading, waiting its turn, preparing, a real failure
+        put(entry("a", ClipPhase.Ready, audio = true, info = info("a", true)), entry("b", ClipPhase.Uploading(6_100_000, 10_000_000), portrait = true, audio = false), entry("c", ClipPhase.Queued, audio = false),
+            entry("d", ClipPhase.Analysing(), audio = false, portrait = true), entry("e", failed(VideoProblem.Rejected)))
+        Ui.require("clipStatusLine"); Ui.require("clipFailure"); shot("08b-batch-mixed")
+        put(entry("a", ClipPhase.Ready, audio = true, info = info("a", true)), entry("b", ClipPhase.Analysing(slow = true), portrait = true, audio = false), entry("c", ClipPhase.Analysing(slow = true), audio = false))
+        Ui.require("clipSlowHint"); shot("08c-batch-slow")
         // 8. each failure, with its one action
         put(entry("a", failed(VideoProblem.Rejected))); Ui.require("clipFailure"); assertTrue(!Ui.has("clipRetry")); shot("11-rejected")
-        put(entry("a", failed(VideoProblem.CheckFailed))); Ui.require("clipRetry"); shot("12-check-failed")
+        put(entry("a", failed(VideoProblem.PrepFailed))); Ui.require("clipRetry"); shot("12-prep-failed")
         put(entry("a", failed(VideoProblem.Offline))); Ui.require("clipRetry"); shot("13-offline")
         put(entry("a", failed(VideoProblem.TooLarge))); Ui.require("clipFailure"); shot("14-too-large")
-        put(entry("a", failed(VideoProblem.Stalled))); Ui.require("clipKeepWaiting"); shot("15-stalled")
+        put(entry("a", failed(VideoProblem.Stalled))); Ui.require("clipKeepWaiting"); Ui.require("clipStalled"); assertTrue(!Ui.has("clipFailure")); shot("15-stalled")
         put(entry("a", failed(VideoProblem.DailyLimit))); Ui.require("clipFailure"); shot("16-daily")
         put()
     }
