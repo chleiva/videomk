@@ -348,7 +348,7 @@ class VideoClipTest {
     @Test fun `no video upload string in any language says check, scan, verify, safe or review`() {
         val forbidden = Regex("(?i)\\b(check|checks|checking|checked|scan|scanning|scanned|verify|verifying|verified|verif|safe|safely|safety|review|reviewing|reviewed|compru|revis|escane|segur|analiz|chequ)")
         val res = File("src/main/res")
-        val files = res.listFiles { f -> f.isDirectory && f.name.startsWith("values") }!!.flatMap { d -> d.listFiles { f -> f.name == "strings_vclip.xml" }!!.toList() }
+        val files = res.listFiles { f -> f.isDirectory && f.name.startsWith("values") }!!.flatMap { d -> d.listFiles { f -> f.name == "strings_vclip.xml" || f.name == "strings_mvid.xml" }!!.toList() }
         assertTrue("both languages are checked", files.size >= 2)
         for (f in files) {
             val body = Regex("<(string|item)[^>]*>(.*?)</(string|item)>", RegexOption.DOT_MATCHES_ALL).findAll(f.readText()).map { it.groupValues[2] }

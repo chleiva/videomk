@@ -652,7 +652,7 @@ private fun PhotoStrip(composer: ComposerViewModel, locked: Boolean, onAdd: () -
             }
             items(stripLibrary.size) { i ->
                 val photo = stripLibrary[i]
-                RemovableThumb({ composer.removeLibrary(photo.id) }) { PhotoThumb(photo, Modifier.fillMaxSize().testTag("attachedLibraryPhoto")) }
+                RemovableThumb({ composer.removeLibrary(photo.id) }) { Box(Modifier.fillMaxSize()) { PhotoThumb(photo, Modifier.fillMaxSize().testTag("attachedLibraryPhoto")); if (photo.isVideo) VideoTileBadges(photo) } }
             }
             val stripClips = composer.clips
             items(stripClips.size, key = { stripClips[it].id }) { i ->
@@ -671,6 +671,7 @@ private fun PhotoStrip(composer: ComposerViewModel, locked: Boolean, onAdd: () -
         composer.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.warning, modifier = Modifier.testTag("photosNotice")) }
         if (total > 0) Text(pluralStringResource(R.plurals.create_photos_count, total, total), style = MaterialTheme.typography.labelMedium, color = Vmk.colors.textTertiary, modifier = Modifier.testTag("photosNote"))
         if (composer.clips.isNotEmpty()) {
+            KeepInMediaRow(composer, LocalContainerOrNull.current?.mediaApi)
             ClipStatus(composer.clips, composer.caps.videoUpload, onRetry = { composer.clipper.retry(it) }, onKeepWaiting = { composer.clipper.keepWaiting(it) }, onUploadAnyway = { composer.clipper.uploadAnyway(it) }, onRemove = { composer.clipper.remove(it) })
         }
     }
@@ -722,4 +723,21 @@ private fun platformPillValue(o: CreateOptions, caps: com.videomk.app.core.Capab
 @Composable
 internal fun PlanTag(plan: String, modifier: Modifier = Modifier) {
     Text(plan, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = Vmk.colors.primary, maxLines = 1, modifier = modifier.clip(CircleShape).background(Vmk.colors.primaryContainer).padding(horizontal = Vmk.space.s, vertical = 2.dp))
+}
+
+/** Under the clips: "Keep in my media" (one tap, for the clips ready now) turns into "In My media" with a check once the server holds them. */
+@Composable
+private fun KeepInMediaRow(composer: ComposerViewModel, api: com.videomk.app.core.MediaApi?) {
+    val ready = composer.clips.filter { it.ready && it.serverId != null }
+    if (ready.isEmpty() || api == null) return
+    val keeping = ready.any { composer.keepUi(it) == ComposerViewModel.KeepUi.Keeping }
+    val allKept = composer.keepable.isEmpty()
+    val label = stringResource(when { allKept -> R.string.mvid_kept; keeping -> R.string.mvid_keeping; else -> R.string.mvid_keep })
+    Row(
+        Modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(enabled = !allKept && !keeping, role = Role.Button) { composer.keepClips(api) }.padding(horizontal = 4.dp, vertical = 4.dp).testTag(if (allKept) "inMyMedia" else "keepInMedia"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (keeping) LiveRing(size = 18.dp, stroke = 2.dp) else Icon(if (allKept) Sym.CheckCircle else Sym.PhotoLibrary, null, tint = if (allKept) Vmk.colors.success else Vmk.colors.primary, modifier = Modifier.size(20.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = if (allKept) Vmk.colors.textSecondary else Vmk.colors.primary)
+    }
 }

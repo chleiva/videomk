@@ -339,6 +339,7 @@ class ApiClient(
                 413 -> if (library) throw ApiError.Invalid(Txt.s(R.string.err_photo_too_large)) else throw ApiError.Server
                 402 -> if (library) {
                     val o = runCatching { parseObject(text) }.getOrNull()
+                    if (o?.str("code") == "library_videos_full") throw ApiError.LibraryVideo("library_videos_full", o.str("message") ?: Txt.s(R.string.mvid_err_full_default), o.int("limit_items"), o.int("used_items"), o.str("requires_plan"))
                     throw ApiError.StorageFull((o?.num("used_bytes") ?: 0.0).toLong(), (o?.num("limit_bytes") ?: 0.0).toLong())
                 } else {
                     val o = runCatching { parseObject(text) }.getOrNull()
@@ -346,6 +347,7 @@ class ApiClient(
                 }
                 400 -> {
                     val o = runCatching { parseObject(text) }.getOrNull()
+                    if (library && o?.str("code") == "clip_not_ready") throw ApiError.LibraryVideo("clip_not_ready", o.str("message") ?: Txt.s(R.string.mvid_err_gone))
                     if (o?.str("status") == "blocked") throw ApiError.Blocked(o.str("message") ?: Txt.s(R.string.err_blocked_default))
                     if (deck && o?.str("code") != null) throw ApiError.Deck(o.str("code")!!, o.str("message") ?: "")
                     throw ApiError.Invalid(message(text) ?: Txt.s(R.string.err_brief_unusable))
@@ -364,6 +366,7 @@ class ApiClient(
                         else Txt.s(R.string.err_daily_limit),
                     )
                 }
+                502, 503 -> codeOf(text)?.takeIf { library && (it == "video_upload_paused" || it == "keep_failed") }?.let { c -> throw ApiError.LibraryVideo(c, message(text) ?: Txt.s(if (c == "keep_failed") R.string.mvid_err_keep_failed else R.string.mvid_err_paused)) } ?: throw ApiError.Server
                 else -> throw ApiError.Server
             }
         }

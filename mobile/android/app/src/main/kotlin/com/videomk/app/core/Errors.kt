@@ -14,6 +14,11 @@ sealed class ApiError : Exception() {
     data class Conflict(val text: String) : ApiError() { override val message: String get() = text }
     /** My media: nothing at all fits in the remaining storage (HTTP 402 `storage_full`). */
     data class StorageFull(val usedBytes: Long, val limitBytes: Long) : ApiError() { override val message: String get() = Txt.s(R.string.err_storage_full) }
+    /**
+     * A refusal of adding a video to My media, as its stable `code` says: `library_videos_full` (402, the plan's video count: [text] is the server's sentence with the number),
+     * `video_upload_paused` (503), `clip_not_ready` (400: the clip expired or is gone), `keep_failed` (502, try again). [text] is the server's message, in the person's language.
+     */
+    data class LibraryVideo(val code: String, val text: String, val limitItems: Int? = null, val usedItems: Int? = null, val requiresPlan: String? = null) : ApiError() { override val message: String get() = text }
     data object NotFound : ApiError() { override val message: String get() = Txt.s(R.string.err_not_found) }
     /** The safety check stopped the request (HTTP 400 `{status: "blocked"}` or a blocked brief). Nothing was charged. */
     data class Blocked(val text: String) : ApiError() { override val message: String get() = text }

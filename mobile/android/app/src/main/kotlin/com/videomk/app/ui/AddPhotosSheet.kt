@@ -138,7 +138,7 @@ fun AddPhotosSheet(composer: ComposerViewModel, api: MediaApi?, tracker: Arrival
                 val note = vm.notice ?: composer.notice
                 if (note != null) Snack(note, Modifier.align(Alignment.BottomCenter).padding(16.dp))
             }
-            SelectionBar(vm.selection.size, onDone = onDismiss, selectAll = vm)
+            SelectionBar(vm.selection.size, vm.selectedPhotos().count { it.isVideo }, onDone = onDismiss, selectAll = vm)
         }
     }
 }
@@ -150,6 +150,7 @@ private fun MyMediaTab(vm: MediaViewModel, composer: ComposerViewModel, phoneCou
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MediaSearchBar(vm, label = if (vm.fromPrompt) stringResource(R.string.photos_from_prompt) else null)
+            KindSegments(vm.kind, vm.segmentCounts, { vm.chooseKind(it) })
             if (!vm.fromPrompt && PromptSearch.looksLikePhotoRequest(prompt)) {
                 TextButton(onClick = { vm.promptSearch(prompt) }, modifier = Modifier.heightIn(min = 44.dp).testTag("photosFromPrompt")) { Text(stringResource(R.string.photos_from_prompt)) }
             }
@@ -193,13 +194,13 @@ private fun Snack(text: String, modifier: Modifier = Modifier) {
 
 /** The one bar under the grid: Select all on the left, and the ONE primary, "Add · 3" (opaque and quiet until something is chosen). */
 @Composable
-private fun SelectionBar(count: Int, onDone: () -> Unit, selectAll: MediaViewModel) {
+private fun SelectionBar(count: Int, videos: Int, onDone: () -> Unit, selectAll: MediaViewModel) {
     Row(
         Modifier.fillMaxWidth().background(Vmk.colors.surface).navigationBarsPadding().padding(horizontal = Vmk.space.sheet, vertical = Vmk.space.m),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.m),
     ) {
         SelectAllButton(selectAll)
         androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-        PrimaryButton(AddPhotosLogic.addLabel(count), onDone, Modifier.widthIn(min = 132.dp).testTag("addPhotosDone").semantics { liveRegion = LiveRegionMode.Polite }, enabled = count > 0, fill = false)
+        PrimaryButton(if (videos > 0) com.videomk.app.core.ByKind.attachLabel(count, videos) else AddPhotosLogic.addLabel(count), onDone, Modifier.widthIn(min = 132.dp).testTag("addPhotosDone").semantics { liveRegion = LiveRegionMode.Polite }, enabled = count > 0, fill = false)
     }
 }

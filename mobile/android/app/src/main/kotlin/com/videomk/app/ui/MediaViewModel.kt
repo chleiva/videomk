@@ -16,6 +16,12 @@ import com.videomk.app.core.SelectAll
 import com.videomk.app.core.MediaCache
 import com.videomk.app.core.MediaCollection
 import com.videomk.app.core.MediaFilter
+import com.videomk.app.core.MediaKind
+import com.videomk.app.core.KindSession
+import com.videomk.app.core.MediaCounts
+import com.videomk.app.core.MediaVideoAdder
+import com.videomk.app.core.AddTile
+import com.videomk.app.core.KeepResult
 import com.videomk.app.core.MediaListing
 import com.videomk.app.core.MediaPhoto
 import com.videomk.app.core.MediaSummary
@@ -42,8 +48,25 @@ class MediaViewModel(
 
     fun setLimit(n: Int) { limit = n }
 
+    /** The segmented filter All | Photos | Videos: remembered for the session ([KindSession]); every call below sends it. */
+    var kind by mutableStateOf(KindSession.kind); private set
+    /** What the view holds, by kind: from the listing or the search (`counts`), else the summary's. Drives the segment numbers. */
+    var counts by mutableStateOf<MediaCounts?>(null); private set
+    private val shownCounts: MediaCounts? get() = counts ?: summary?.counts
+    val segmentCounts: MediaCounts? get() = shownCounts
+
+    fun chooseKind(k: MediaKind) {
+        if (k == kind) return
+        kind = k; KindSession.kind = k
+        // the list of the other kind is fetched fresh; what was loaded belongs to the old kind
+        listing.replace(com.videomk.app.core.MediaPage(emptyList(), null)); photos = emptyList()
+        if (search.active) { viewModelScope.launch { runSearch(search.query.trim(), search.dropped) } }
+        refresh()
+    }
+    private fun filter() = MediaFilter(collection = col, kind = kind, counts = true)
+
     fun setCollectionFilter(id: String?) { activeCollection = id; clearSearchOnly(); refresh() }
-    private fun clearSearchOnly() { debouncer.cancel(); search = SearchState(); searchResult = null; understoodChips = emptyList(); fromPrompt = false }
+    private fun clearSearchOnly() { debouncer.cancel(); search = SearchState(); searchResult = null; understoodChips = emptyList(); fromPrompt = false; counts = null }
     var summary by mutableStateOf<MediaSummary?>(null); private set
     var collections by mutableStateOf<List<MediaCollection>>(emptyList()); private set
     var photos by mutableStateOf<List<MediaPhoto>>(emptyList()); private set      // what the grid shows right now (timeline or search result)
@@ -72,8 +95,8 @@ class MediaViewModel(
     private suspend fun refreshHead(): Int? {
         val a = api ?: return null
         return try {
-            val page = a.items(60, null, MediaFilter(collection = col))
-            listing.mergeHead(page); offline = false
+            val page = a.items(60, null, filter())
+            listing.mergeHead(page); offline = false; if (searchResult == null) page.counts?.let { counts = it }
             if (searchResult == null) photos = listing.items
             val s = a.summary(); summary = s
             runCatching { collections = a.collections() }
@@ -119,15 +142,15 @@ class MediaViewModel(
         viewModelScope.launch {
             loading = photos.isEmpty(); error = null
             try {
-                val page = a.items(60, null, MediaFilter(collection = col))
-                listing.replace(page); offline = false
-                if (collectionId == null) cache?.savePage("first", page)
+                val page = a.items(60, null, filter())
+                listing.replace(page); offline = false; if (searchResult == null) page.counts?.let { counts = it }
+                if (collectionId == null) cache?.savePage("first-${kind.wire}", page)
                 if (searchResult == null) photos = listing.items
                 runCatching { summary = a.summary(); collections = a.collections() }
             } catch (e: CancellationException) { throw e
             } catch (e: ApiError.Network) {
                 offline = true
-                val cached = if (collectionId == null) cache?.loadPage("first") else null
+                val cached = if (collectionId == null) cache?.loadPage("first-${kind.wire}") else null
                 if (cached != null && photos.isEmpty()) { listing.replace(cached); photos = listing.items } else if (photos.isEmpty()) error = e.message
             } catch (e: ApiError) { error = e.message } catch (e: Exception) { error = ApiError.Server.message }
             loading = false
@@ -148,11 +171,11 @@ class MediaViewModel(
         try {
             val r = searchResult
             if (r != null) {
-                val next = a.search(search.query.trim(), 60, search.dropped, r.cursor)
-                searchResult = SearchResult(next.understood, r.items + next.items.filter { n -> r.items.none { it.id == n.id } }, next.mode, next.cursor)
+                val next = a.search(search.query.trim(), 60, search.dropped, r.cursor, kind)
+                searchResult = SearchResult(next.understood, r.items + next.items.filter { n -> r.items.none { it.id == n.id } }, next.mode, next.cursor, next.counts ?: r.counts)
                 photos = searchResult!!.items
             } else {
-                listing.append(a.items(60, listing.cursor, MediaFilter(collection = col))); photos = listing.items
+                listing.append(a.items(60, listing.cursor, filter())); photos = listing.items
             }
         } catch (e: CancellationException) { throw e } catch (e: Exception) { /* the next scroll tries again */ }
         loadingMore = false
@@ -163,8 +186,45 @@ class MediaViewModel(
     fun refreshLinksIfStale() {
         val a = api ?: return
         if (!listing.linksStale()) return
-        viewModelScope.launch { runCatching { listing.refreshLinks(a.items(60, null, MediaFilter(collection = col)).items); if (searchResult == null) photos = listing.items } }
+        viewModelScope.launch { runCatching { listing.refreshLinks(a.items(60, null, filter()).items); if (searchResult == null) photos = listing.items } }
     }
+
+    // adding videos (the clip pipeline, then "keep")
+
+    /** The batch of videos being added: one tile each (poster, ring, shimmer, calm failure). Empty when nothing is going on. */
+    var adding by mutableStateOf<List<AddTile>>(emptyList()); private set
+    /** The clips the one sound question is open for (a batch asks once). */
+    var addAsking by mutableStateOf<List<com.videomk.app.core.ClipEntry>>(emptyList()); private set
+    private var adder: MediaVideoAdder? = null
+    var addNote by mutableStateOf<String?>(null)
+
+    /** Set up the add flow once the capabilities and the clip API are known (idempotent; later calls only refresh the capabilities). */
+    fun attachVideos(root: java.io.File, media: com.videomk.app.core.ClipMedia, clipApi: com.videomk.app.core.ClipApi?, uploader: com.videomk.app.core.ClipUploader?, caps: com.videomk.app.core.VideoUploadCaps?) {
+        val a = adder ?: MediaVideoAdder(viewModelScope, root, media, keep = { id -> val m = api ?: throw ApiError.Server; m.keep(id) }, onKept = { _, item -> onVideoKept(item) }, onChange = { syncAdding() }).also { adder = it }
+        a.attach(clipApi, uploader, caps)
+    }
+    val canAddVideos: Boolean get() = adder != null
+
+    private fun syncAdding() { adding = adder?.tiles() ?: emptyList(); addAsking = adder?.askingClips ?: emptyList() }
+
+    /** The picker's answer (already cut to the first 5 seconds by the pipeline when longer). Returns how many were taken. */
+    fun addVideos(picks: List<com.videomk.app.core.VideoPick>): Int {
+        val a = adder ?: return 0
+        val n = a.add(picks)
+        if (n < picks.size) addNote = Txt.s(R.string.mvid_err_daily)   // the day's clips: said as a limit
+        return n
+    }
+    fun answerSound(keepSound: Boolean) { adder?.answerAll(keepSound) }
+    fun dismissSound() { adder?.dismissAsking() }
+    fun retryAdd(id: String) { adder?.retry(id) }
+    fun removeAdd(id: String) { adder?.remove(id) }
+
+    private fun onVideoKept(item: MediaPhoto?) {
+        if (item != null && kind != MediaKind.Photo && !search.active && col == null) { listing.mergeHead(com.videomk.app.core.MediaPage(listOf(item), listing.cursor)); photos = listing.items }
+        viewModelScope.launch { refreshHead() }
+    }
+
+    override fun onCleared() { adder?.release(); super.onCleared() }
 
     // search
 
@@ -176,7 +236,7 @@ class MediaViewModel(
         viewModelScope.launch { runSearch(text.trim()); fromPrompt = understoodChips.isNotEmpty() || photos.isNotEmpty(); if (photos.isNotEmpty()) preselect(photos.map { it.id }) }
     }
 
-    fun clearSearch() { debouncer.cancel(); search = SearchState(); searchResult = null; understoodChips = emptyList(); fromPrompt = false; photos = listing.items; if (tracker.pending) poller.start() }
+    fun clearSearch() { debouncer.cancel(); search = SearchState(); searchResult = null; understoodChips = emptyList(); fromPrompt = false; photos = listing.items; counts = null; if (tracker.pending) poller.start() }
 
     fun dropChip(label: String) {
         search = search.drop(label)
@@ -188,8 +248,8 @@ class MediaViewModel(
         if (q.isBlank()) { clearSearch(); return }
         searching = true
         try {
-            val r = a.search(q, if (limit < 100) 100 else 60, drop)
-            searchResult = r; understoodChips = r.understood.chips; photos = r.items
+            val r = a.search(q, if (limit < 100) 100 else 60, drop, null, kind)
+            searchResult = r; understoodChips = r.understood.chips; photos = r.items; r.counts?.let { counts = it }
         } catch (e: CancellationException) { throw e
         } catch (e: ApiError) { notice = e.message } catch (e: Exception) { notice = ApiError.Server.message }
         searching = false
@@ -207,7 +267,7 @@ class MediaViewModel(
     }
     /** Photos in the view: exact when everything is loaded, else the library's or the collection's known count, else unknown (null). */
     val viewCount: Int? get() {
-        val known = if (searchResult != null) null else if (col != null) collections.firstOrNull { it.id == col }?.count else summary?.count
+        val known = if (searchResult != null) null else if (col != null) collections.firstOrNull { it.id == col }?.let { c -> c.counts?.of(kind) ?: c.count } else (counts ?: summary?.counts)?.of(kind)
         return SelectAll.viewCount(photos.size, hasMore, known)
     }
     val allInViewSelected: Boolean get() = SelectAll.allSelected(photos.map { it.id }, selection, limit, hasMore)
@@ -262,7 +322,7 @@ class MediaViewModel(
 
     private fun hide(ids: List<String>) {
         listing.remove(ids); photos = photos.filter { it.id !in ids }
-        searchResult = searchResult?.let { r -> SearchResult(r.understood, r.items.filter { it.id !in ids }, r.mode) }
+        searchResult = searchResult?.let { r -> SearchResult(r.understood, r.items.filter { it.id !in ids }, r.mode, null, r.counts) }
         viewerIndex?.let { i -> if (photos.isEmpty()) viewerIndex = null else if (i >= photos.size) viewerIndex = photos.size - 1 }
     }
 

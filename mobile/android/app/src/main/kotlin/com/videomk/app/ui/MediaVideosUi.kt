@@ -1,0 +1,430 @@
+package com.videomk.app.ui
+
+import android.graphics.BitmapFactory
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import com.videomk.app.R
+import com.videomk.app.core.AddFailure
+import com.videomk.app.core.AddProblem
+import com.videomk.app.core.AddTile
+import com.videomk.app.core.AddVideoEntry
+import com.videomk.app.core.AddMenu
+import com.videomk.app.core.ByKind
+import com.videomk.app.core.KindChips
+import com.videomk.app.core.MediaCounts
+import com.videomk.app.core.MediaKind
+import com.videomk.app.core.MediaPhoto
+import com.videomk.app.core.VideoLabels
+import com.videomk.app.core.VideoLibrary
+import com.videomk.app.core.VideoUploadCaps
+
+// ---- the segmented filter: All | Photos | Videos, with counts, under the search bar
+
+/** Material 3 single-choice segmented buttons. The numbers wrap under the names at large text (never cut); the selected segment says so to TalkBack. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun KindSegments(kind: MediaKind, counts: MediaCounts?, onSelect: (MediaKind) -> Unit, modifier: Modifier = Modifier) {
+    val kinds = listOf(MediaKind.All, MediaKind.Photo, MediaKind.Video)
+    val stacked = LocalDensity.current.fontScale >= 1.3f
+    val group = stringResource(R.string.mvid_filter_group)
+    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth().semantics { contentDescription = group }.testTag("kindFilter")) {
+        kinds.forEachIndexed { i, k ->
+            val selected = k == kind
+            val desc = KindChips.description(k, counts, selected)
+            SegmentedButton(
+                selected = selected, onClick = { onSelect(k) }, shape = SegmentedButtonDefaults.itemShape(i, kinds.size),
+                modifier = Modifier.heightIn(min = Vmk.minTouch).semantics { contentDescription = desc }.testTag("kind-${k.wire}"),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = Vmk.colors.primaryContainer, activeContentColor = Vmk.colors.primary, activeBorderColor = Vmk.colors.primary.copy(alpha = 0.4f),
+                    inactiveContainerColor = Vmk.colors.surface, inactiveContentColor = Vmk.colors.text, inactiveBorderColor = Vmk.colors.outline,
+                ),
+                icon = {},
+                label = {
+                    val name = KindChips.name(k); val n = KindChips.countText(k, counts)
+                    val weight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                    if (stacked) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(name, style = MaterialTheme.typography.labelLarge, fontWeight = weight, maxLines = 1)
+                        if (n.isNotEmpty()) Text(n, style = MaterialTheme.typography.labelMedium, color = Vmk.colors.textSecondary, maxLines = 1)
+                    } else Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, style = MaterialTheme.typography.labelLarge, fontWeight = weight, maxLines = 1)
+                        if (n.isNotEmpty()) Text(n, style = MaterialTheme.typography.labelMedium, color = Vmk.colors.textSecondary, maxLines = 1)
+                    }
+                },
+            )
+        }
+    }
+}
+
+// ---- the one Add button: a menu, Photos or Videos
+
+/** The big "Add" pill (same prominence as the old "Add photos"): a small menu with Photos and Videos. Videos is hidden when not enabled, says so when paused or full. */
+@Composable
+fun AddMenuButton(
+    videos: VideoLibrary?, caps: VideoUploadCaps?, leftToday: Int?, firstTime: Boolean, onPhotos: () -> Unit, onVideos: () -> Unit, onExplain: (String) -> Unit, modifier: Modifier = Modifier,
+) {
+    var open by remember { mutableStateOf(false) }
+    val entry = AddMenu.videos(videos, caps, leftToday)
+    val label = stringResource(R.string.mvid_add)
+    Box(modifier) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = Vmk.primaryButton).clip(CircleShape).background(Vmk.colors.primaryContainer).clickable(role = Role.Button, onClick = { if (entry == AddVideoEntry.Hidden) onPhotos() else open = true })
+                .padding(horizontal = Vmk.space.xxl, vertical = Vmk.space.m).testTag("addMedia"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s, Alignment.CenterHorizontally),
+        ) {
+            Icon(Sym.Add, null, Modifier.size(22.dp), tint = Vmk.colors.primary)
+            Text(label, style = VmkType.cta, color = Vmk.colors.primary)
+        }
+        VmkMenu(open, { open = false }) {
+            VmkMenuItem(stringResource(R.string.mvid_add_menu_photos), Sym.AddPhotoAlternate, Modifier.testTag("addPhotosItem")) { open = false; onPhotos() }
+            if (entry != AddVideoEntry.Hidden) {
+                val why = AddMenu.explanation(entry, videos, caps)
+                val ok = entry == AddVideoEntry.Available
+                androidx.compose.material3.DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(stringResource(R.string.mvid_add_menu_videos), style = MaterialTheme.typography.bodyLarge, color = if (ok) Vmk.colors.text else Vmk.colors.textSecondary)
+                            val sub = why ?: if (firstTime) stringResource(R.string.mvid_first5_hint) else null
+                            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.widthIn(max = 260.dp))
+                        }
+                    },
+                    leadingIcon = { Icon(Sym.Videocam, null, tint = if (ok) Vmk.colors.textSecondary else Vmk.colors.textTertiary, modifier = Modifier.size(22.dp)) },
+                    // a disabled-looking row still answers: it says why (a tap that cannot be honoured always speaks)
+                    onClick = { open = false; if (ok) onVideos() else why?.let(onExplain) },
+                    modifier = Modifier.heightIn(min = Vmk.minTouch).testTag("addVideosItem"),
+                )
+            }
+        }
+    }
+}
+
+// ---- tiles
+
+/** What a video tile adds to the poster: a small translucent play badge, the length chip, and the sound mark (kept: speaker; dropped: muted speaker). Nothing else. */
+@Composable
+fun VideoTileBadges(p: MediaPhoto, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxSize().clearAndSetSemantics { }) {
+        Box(Modifier.align(Alignment.Center).size(28.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
+            Icon(Sym.PlayArrow, null, tint = Color.White, modifier = Modifier.size(18.dp))
+        }
+        val dur = VideoLabels.duration(p.duration)
+        val mark = when { p.sound -> Sym.VolumeUp; p.hasAudio -> Sym.VolumeOff; else -> null }
+        if (dur.isNotEmpty() || mark != null) Row(
+            Modifier.align(Alignment.BottomStart).padding(5.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 6.dp, vertical = 2.dp).testTag("videoChip"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            if (dur.isNotEmpty()) Text(dur, style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1, softWrap = false)
+            if (mark != null) Icon(mark, null, tint = Color.White, modifier = Modifier.size(13.dp))
+        }
+    }
+}
+
+/** A soft light sweeping across a tile while the server prepares the clip (no number to show). Still, and faint, with reduced motion. */
+@Composable
+private fun TileShimmer(modifier: Modifier = Modifier) {
+    val still = reduceMotion(LocalContext.current)
+    val x = if (still) 0.5f else rememberInfiniteTransition(label = "shimmer").animateFloat(-0.4f, 1.4f, infiniteRepeatable(tween(1500, easing = androidx.compose.animation.core.LinearEasing), RepeatMode.Restart), label = "x").value
+    Box(modifier.fillMaxSize().clearAndSetSemantics { }.drawBehind {
+        val w = size.width
+        val band = if (still) 0.12f else 0.30f
+        drawRect(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = band), Color.Transparent), start = androidx.compose.ui.geometry.Offset(w * x - w * 0.35f, 0f), end = androidx.compose.ui.geometry.Offset(w * x + w * 0.35f, size.height * 0.35f)))
+    })
+}
+
+/** The batch being added, as tiles in the grid's own columns: the phone's poster at once, a ring with the percent while bytes move, a shimmer while it is prepared, a calm retry mark on failure. */
+@Composable
+fun AddingVideoTiles(tiles: List<AddTile>, columns: Int, onRetry: (String) -> Unit, onRemove: (String) -> Unit, modifier: Modifier = Modifier) {
+    if (tiles.isEmpty()) return
+    Column(modifier.fillMaxWidth().testTag("addingTiles"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        AddingStatusLine(tiles)
+        for (row in tiles.chunked(columns)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (t in row) AddingTile(t, Modifier.weight(1f), onRetry, onRemove)
+                repeat(columns - row.size) { Box(Modifier.weight(1f)) }
+            }
+        }
+        AddingFailures(tiles, onRetry, onRemove)
+    }
+}
+
+@Composable
+private fun AddingTile(t: AddTile, modifier: Modifier, onRetry: (String) -> Unit, onRemove: (String) -> Unit) {
+    val bmp = remember(t.poster) { t.poster?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() } }
+    val failed = t.state == AddTile.State.Failed
+    val desc = t.spoken()
+    Box(
+        modifier.aspectRatio(1f).background(Vmk.colors.surfaceRaised)
+            .clickable(enabled = failed && (t.failure?.problem?.retry == true), role = Role.Button, onClickLabel = stringResource(R.string.mvid_retry)) { onRetry(t.id) }
+            .semantics { contentDescription = desc }.testTag("addingTile"),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bmp != null) Image(bmp.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (failed) 0.55f else 0.38f)))
+        when (val s = t.state) {
+            is AddTile.State.Uploading -> {
+                val progress by animateFloatAsState(s.percent / 100f, tween(350, easing = androidx.compose.animation.core.LinearEasing), label = "p")
+                Box(contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(40.dp).clearAndSetSemantics { }, color = Color.White, trackColor = Color.White.copy(alpha = 0.3f), strokeWidth = 3.dp)
+                    Text("${s.percent}", style = MaterialTheme.typography.labelSmall, color = Color.White, modifier = Modifier.clearAndSetSemantics { })
+                }
+            }
+            AddTile.State.Preparing -> TileShimmer()
+            AddTile.State.Waiting -> { TileShimmer(); Icon(Sym.HourglassTop, null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(22.dp)) }
+            AddTile.State.Failed -> Box(Modifier.size(Vmk.minTouch).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+                Icon(if (t.failure?.problem?.retry == true) Sym.Refresh else Sym.Close, null, tint = Color.White, modifier = Modifier.size(22.dp))
+            }
+        }
+        if (!failed) Text(stringResource(R.string.mvid_adding), style = MaterialTheme.typography.labelSmall, color = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).clearAndSetSemantics { })
+    }
+}
+
+/** "Adding 2 videos": one polite line for the whole batch, never per tile. */
+@Composable
+private fun AddingStatusLine(tiles: List<AddTile>) {
+    val going = tiles.count { it.state != AddTile.State.Failed }
+    if (going == 0) return
+    val text = pluralStringResource(R.plurals.mvid_status_adding, going, going)
+    Row(Modifier.fillMaxWidth().padding(horizontal = Vmk.space.screen, vertical = 6.dp).semantics { contentDescription = text; liveRegion = LiveRegionMode.Polite }.testTag("addingStatus"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (tiles.none { it.state is AddTile.State.Uploading }) LiveRing(size = 16.dp, stroke = 2.dp)
+        Text(text, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.clearAndSetSemantics { })
+    }
+}
+
+/** A calm sentence for each failed tile, with its one action and Remove. */
+@Composable
+private fun AddingFailures(tiles: List<AddTile>, onRetry: (String) -> Unit, onRemove: (String) -> Unit) {
+    val failed = tiles.filter { it.state == AddTile.State.Failed }
+    if (failed.isEmpty()) return
+    // one sentence per distinct problem (three clips over today's limit say it once)
+    val seen = HashSet<String>()
+    for (t in failed) {
+        val f = t.failure ?: AddFailure(AddProblem.Other)
+        val text = f.text()
+        if (!seen.add(text)) continue
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = Vmk.space.screen, vertical = 4.dp).clip(RoundedCornerShape(Vmk.radii.card)).background(Vmk.colors.surfaceRaised).padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 6.dp)
+                .semantics { contentDescription = text; liveRegion = LiveRegionMode.Polite }.testTag("addFailure"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text, modifier = Modifier.weight(1f).padding(vertical = 8.dp).clearAndSetSemantics { })
+            if (f.problem.retry) TextButton(onClick = { failed.filter { it.failure?.text() == text }.forEach { onRetry(it.id) } }, modifier = Modifier.heightIn(min = 48.dp).testTag("addRetry")) { Text(stringResource(R.string.mvid_retry)) }
+            TextButton(onClick = { failed.filter { it.failure?.text() == text }.forEach { onRemove(it.id) } }, modifier = Modifier.heightIn(min = 48.dp).testTag("addRemove")) { Text(stringResource(R.string.common_remove)) }
+        }
+    }
+}
+
+/** The paused note above the grid: adding is off for a while, nothing else changes. */
+@Composable
+fun VideosPausedNote(modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(Vmk.radii.card)).background(Vmk.colors.surfaceRaised).padding(horizontal = 14.dp, vertical = 10.dp).testTag("videosPausedNote"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(Sym.HourglassTop, null, tint = Vmk.colors.textSecondary, modifier = Modifier.size(20.dp))
+        Text(stringResource(R.string.mvid_paused_line), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text)
+    }
+}
+
+// ---- the delete confirmation with the numbers by kind
+
+/** "Delete 3 photos and 1 video?" Shown when videos are among what goes. */
+@Composable
+fun DeleteByKindDialog(photos: Int, videos: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val title = ByKind.deleteTitle(photos, videos)
+    AlertDialog(
+        onDismissRequest = onDismiss, containerColor = Vmk.colors.surface,
+        title = { Text(title, style = MaterialTheme.typography.titleLarge, color = Vmk.colors.text, modifier = Modifier.testTag("deleteByKindTitle")) },
+        confirmButton = { TextButton(onClick = onConfirm, modifier = Modifier.heightIn(min = 48.dp).testTag("deleteByKindConfirm")) { Text(stringResource(R.string.mvid_delete_confirm), color = Vmk.colors.danger) } },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.mvid_delete_cancel)) } },
+    )
+}
+
+// ---- playing
+
+/** A player for one stored copy: [muted] and [loop] for previews, sound as kept for the viewer. Released when it leaves the screen; paused when the app is. [active] false pauses it (another page of the viewer). */
+@Composable
+fun rememberVideoPlayer(url: String?, muted: Boolean, loop: Boolean, play: Boolean): Pair<Player?, Boolean> {
+    val context = LocalContext.current
+    var firstFrame by remember(url) { mutableStateOf(false) }
+    val player = remember(url) {
+        url?.let { u ->
+            ExoPlayer.Builder(context).build().apply {
+                setMediaItem(MediaItem.fromUri(u)); repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+                volume = if (muted) 0f else 1f; playWhenReady = false; prepare()
+                addListener(object : Player.Listener { override fun onRenderedFirstFrame() { firstFrame = true } })
+            }
+        }
+    }
+    DisposableEffect(player) { onDispose { player?.release() } }
+    LaunchedEffect(player, play) { player?.playWhenReady = play }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { player?.pause() }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { if (play) player?.play() }
+    return player to firstFrame
+}
+
+@Composable
+fun VideoSurface(player: Player?, controls: Boolean, modifier: Modifier = Modifier) {
+    AndroidView(
+        factory = { ctx -> (android.view.LayoutInflater.from(ctx).inflate(if (controls) R.layout.vmk_player_controls else R.layout.vmk_player_texture, null) as PlayerView).also { it.player = player } },
+        update = { it.player = player }, modifier = modifier,
+    )
+}
+
+/** The poster, then the moving picture once its first frame is on screen. With reduced motion (or a slow link the person chose) the poster stays with a play button; a tap starts it. */
+@Composable
+fun VideoPlayback(p: MediaPhoto, url: String?, muted: Boolean, loop: Boolean, active: Boolean, controls: Boolean, modifier: Modifier = Modifier) {
+    val still = reduceMotion(LocalContext.current)
+    var started by remember(p.id) { mutableStateOf(!still) }
+    val (player, firstFrame) = rememberVideoPlayer(url, muted, loop, play = active && started)
+    Box(modifier.testTag("videoPlayback"), contentAlignment = Alignment.Center) {
+        VideoSurface(player, controls && started, Modifier.fillMaxSize())
+        val fade by animateFloatAsState(if (firstFrame && started) 0f else 1f, tween(220), label = "poster")
+        if (fade > 0.01f) PosterImage(p, Modifier.fillMaxSize().alpha(fade))
+        if (!started) Box(
+            Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = stringResource(R.string.mvid_viewer_play)) { started = true }.testTag("videoPlayButton"), contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(64.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) { Icon(Sym.PlayArrow, null, tint = Color.White, modifier = Modifier.size(36.dp)) }
+        }
+    }
+}
+
+/** Long-press on a video tile: a muted, looping preview of the stored copy (the link is fetched as the press opens; the poster shows until the first frame) with the actions a long press offers. */
+@Composable
+fun VideoPreviewDialog(p: MediaPhoto, vm: MediaViewModel, selecting: Boolean, onOpen: () -> Unit, onSelect: () -> Unit, onDismiss: () -> Unit) {
+    var url by remember(p.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(p.id) { url = vm.fullPhoto(p.id)?.url }
+    val ratio = if (p.w > 0 && p.h > 0) (p.w.toFloat() / p.h).coerceIn(0.6f, 1.8f) else 16f / 9f
+    val label = VideoLabels.tile(p)
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.padding(horizontal = 28.dp).widthIn(max = 420.dp).clip(RoundedCornerShape(Vmk.radii.sheet)).background(Vmk.colors.surface).semantics { if (com.videomk.app.BuildConfig.DEBUG) testTagsAsResourceId = true }.testTag("videoPreview"),
+        ) {
+            VideoPlayback(p, url, muted = true, loop = true, active = true, controls = false, modifier = Modifier.fillMaxWidth().aspectRatio(ratio).background(Color.Black).semantics { contentDescription = label })
+            p.description?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, maxLines = 2, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onSelect, modifier = Modifier.heightIn(min = 48.dp).testTag("previewSelect")) { Text(stringResource(if (selecting) R.string.media_deselect else R.string.media_select)) }
+                TextButton(onClick = onOpen, modifier = Modifier.heightIn(min = 48.dp).testTag("previewOpen")) { Text(stringResource(R.string.mvid_open_video)) }
+            }
+        }
+    }
+}
+
+/** A video page of the viewer: the stored mp4 looping (sound as kept; tap for the controls), and under it the second-by-second lines, folded by default. */
+@Composable
+fun VideoViewerPage(p: MediaPhoto, vm: MediaViewModel, active: Boolean, modifier: Modifier = Modifier) {
+    var full by remember(p.id) { mutableStateOf<MediaPhoto?>(null) }
+    LaunchedEffect(p.id) { full = vm.fullPhoto(p.id) }   // the link (valid 10 minutes) and the lines: fetched when the page is reached, never stored
+    var open by remember(p.id) { mutableStateOf(false) }
+    val lines = full?.lines ?: emptyList()
+    val label = VideoLabels.tile(p)
+    Column(modifier.fillMaxSize().testTag("videoPage")) {
+        Spacer(Modifier.size(64.dp))
+        VideoPlayback(p, full?.url, muted = !p.sound, loop = true, active = active, controls = true, modifier = Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = label })
+        if (lines.isNotEmpty()) Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).testTag("videoLines")) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = stringResource(R.string.mvid_what_happens)) { open = !open }.padding(horizontal = Vmk.space.screen),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.mvid_what_happens), style = MaterialTheme.typography.titleSmall, color = Color.White, modifier = Modifier.weight(1f))
+                Icon(if (open) Sym.ExpandMore else Sym.ExpandLess, null, tint = Color.White)
+            }
+            if (open) Column(Modifier.padding(horizontal = Vmk.space.screen).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                lines.forEachIndexed { i, l -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("0:%02d".format(i), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.width(32.dp))
+                    Text(l, style = MaterialTheme.typography.bodyMedium, color = Color.White, modifier = Modifier.weight(1f))
+                } }
+            }
+        }
+        Spacer(Modifier.size(104.dp))   // room for the action bar
+    }
+}
+
+// ---- empty states per filter
+
+@Composable
+fun VideosEmptyState(onAdd: (() -> Unit)?, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxSize().padding(32.dp).testTag("mediaState"), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(88.dp).clip(CircleShape).background(Vmk.colors.primaryContainer), contentAlignment = Alignment.Center) { Icon(Sym.Videocam, null, tint = Vmk.colors.primary, modifier = Modifier.size(40.dp)) }
+        Text(stringResource(R.string.mvid_empty_videos_title), style = MaterialTheme.typography.titleMedium, color = Vmk.colors.text, modifier = Modifier.padding(top = 16.dp))
+        Text(stringResource(R.string.mvid_first5_hint), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+        Spacer(Modifier.size(Vmk.space.l))
+        if (onAdd != null) TonalButton(stringResource(R.string.mvid_empty_videos_button), onAdd, Modifier.testTag("stateAction"), icon = Sym.Videocam)
+    }
+}
+
+/** The poster of a video on a dark stage (no tile background behind it), loaded by the same cache key as its tile. */
+@Composable
+fun PosterImage(p: MediaPhoto, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val key = "media-thumb:${p.id}"
+    val model = remember(p.id, p.thumbUrl) { coil3.request.ImageRequest.Builder(context).data(p.thumbUrl ?: "https://media.invalid/thumb/${p.id}").memoryCacheKey(key).diskCacheKey(key).build() }
+    coil3.compose.AsyncImage(model, contentDescription = null, contentScale = ContentScale.Fit, modifier = modifier)
+}

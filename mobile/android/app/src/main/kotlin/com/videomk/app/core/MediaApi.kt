@@ -11,7 +11,9 @@ interface MediaApi {
     suspend fun items(limit: Int = 60, cursor: String? = null, filter: MediaFilter = MediaFilter()): MediaPage
     suspend fun item(id: String): MediaPhoto
     suspend fun delete(ids: List<String>): DeleteResult
-    suspend fun search(query: String, limit: Int = 60, drop: List<String> = emptyList(), cursor: String? = null): SearchResult
+    suspend fun search(query: String, limit: Int = 60, drop: List<String> = emptyList(), cursor: String? = null, kind: MediaKind = MediaKind.Photo): SearchResult
+    /** Keep a READY clip (Create's or one just added here) in My media: `POST /library/items {clip_id}`. Errors: [ApiError.LibraryVideo], [ApiError.StorageFull], [ApiError.Plan]. */
+    suspend fun keep(clipId: String, taken: String? = null): KeepResult = throw ApiError.Server
     suspend fun collections(): List<MediaCollection>
     suspend fun createCollection(name: String, emoji: String? = null): MediaCollection
     suspend fun updateCollection(id: String, name: String? = null, emoji: String? = null): MediaCollection
@@ -37,6 +39,8 @@ class ApiMediaApi(private val api: ApiClient) : MediaApi {
             cursor?.let { add("cursor" to it) }
             filter.from?.let { add("from" to it) }; filter.to?.let { add("to" to it) }
             filter.collection?.let { add("collection" to it) }; filter.place?.let { add("place" to it) }
+            add("kind" to filter.kind.wire)   // ALWAYS: a call without it answers photos only
+            if (filter.counts) add("counts" to "1")
         }
         return MediaPage.fromJson(api.library("GET", listOf("items"), query = q))
     }
@@ -48,9 +52,14 @@ class ApiMediaApi(private val api: ApiClient) : MediaApi {
         return DeleteResult(o.int("deleted") ?: 0, o.num("used_bytes")?.toLong() ?: 0L)
     }
 
-    override suspend fun search(query: String, limit: Int, drop: List<String>, cursor: String?): SearchResult =
+    override suspend fun keep(clipId: String, taken: String?): KeepResult {
+        val o = api.library("POST", listOf("items"), MediaVideoRequests.keepBody(clipId, taken))
+        return KeepResult(o.str("status") == "duplicate", o.obj("item")?.let { runCatching { MediaPhoto.fromJson(it) }.getOrNull() })
+    }
+
+    override suspend fun search(query: String, limit: Int, drop: List<String>, cursor: String?, kind: MediaKind): SearchResult =
         SearchResult.fromJson(api.library("POST", listOf("search"), buildJsonObject {
-            put("query", query); put("limit", limit); cursor?.let { put("cursor", it) }
+            put("query", query); put("limit", limit); cursor?.let { put("cursor", it) }; put("kind", kind.wire)
             if (drop.isNotEmpty()) put("drop", kotlinx.serialization.json.JsonArray(drop.map { kotlinx.serialization.json.JsonPrimitive(it) }))
         }))
 

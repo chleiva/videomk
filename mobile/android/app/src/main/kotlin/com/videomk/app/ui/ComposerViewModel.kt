@@ -19,6 +19,7 @@ import com.videomk.app.core.CreateCapsule.Event as E
 import com.videomk.app.core.CreateSubmit
 import com.videomk.app.core.DeckApi
 import com.videomk.app.core.ClipApi
+import com.videomk.app.core.MediaVideoRequests
 import com.videomk.app.core.ClipController
 import com.videomk.app.core.ClipEntry
 import com.videomk.app.core.ClipPhase
@@ -371,7 +372,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun discardDraft() { better.abandon(); text = ""; photos.clear(); library.clear(); deck.cancel(); clipper.discard(); notice = null; cleanupIfIdle(); sheetKind = CreateSheetKind.None; cancelCheck() }
 
-    private fun request(answers: List<Answer>) = IntakeRequest(text, options, totalPhotos, answers, clipIds = if (deck.ready != null) emptyList() else clipper.readyIds)
+    private fun request(answers: List<Answer>) = IntakeRequest(text, options, totalPhotos - library.count { it.isVideo }, answers, clipIds = if (deck.ready != null) emptyList() else clipper.readyIds, libraryVideoIds = MediaVideoRequests.briefVideoIds(library.toList()))
 
     /**
      * Create was tapped: the request check (when this server has it), then [submit] with the brief. Questions, a kind refusal or a pause open their sheets instead.
@@ -491,6 +492,24 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** A batch from the picker: how many were taken (fewer than given when the video or today's clips run out). */
     fun addVideos(picks: List<VideoPick>): Int = clipper.addAll(picks)
     fun addVideoNote(): String? = null
+    /** "Keep in my media" for the ready clips of this draft: entry id -> state. A clip the server already holds in My media (`kept`) is kept from the start. */
+    enum class KeepUi { Keeping, Kept, Failed }
+    var keeps by mutableStateOf<Map<String, KeepUi>>(emptyMap()); private set
+    fun keepUi(e: ClipEntry): KeepUi? = keeps[e.id] ?: if (e.info?.kept == true) KeepUi.Kept else null
+    /** The ready clips not yet kept; the row says "Keep in my media" while any is left. */
+    val keepable: List<ClipEntry> get() = clips.filter { it.ready && it.serverId != null && keepUi(it) != KeepUi.Kept }
+    fun keepClips(api: com.videomk.app.core.MediaApi?) {
+        val a = api ?: return
+        for (e in clips.filter { it.ready && it.serverId != null && keepUi(it).let { s -> s == null || s == KeepUi.Failed } }) {
+            keeps = keeps + (e.id to KeepUi.Keeping)
+            viewModelScope.launch {
+                try { a.keep(e.serverId!!); keeps = keeps + (e.id to KeepUi.Kept) }
+                catch (x: kotlinx.coroutines.CancellationException) { throw x }
+                catch (x: Exception) { keeps = keeps + (e.id to KeepUi.Failed); notice = com.videomk.app.core.MediaVideoErrors.of(x).text() }
+            }
+        }
+    }
+
     /** Debug and tests only: puts entries on screen as the journey would. */
     fun debugSetClips(list: List<ClipEntry>) { clips = list }
 

@@ -133,7 +133,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
             val vm: MediaViewModel = viewModel(entry, key = "media-home", factory = mediaFactory)
             SelectionAfterCreate(vm, composer, madeFromSelection) { madeFromSelection = false }
             androidx.compose.runtime.LaunchedEffect(pendingSelect) { if (pendingSelect) { pendingSelect = false; vm.beginSelecting() } }
-            MediaScreen(vm, container.mediaUploads, onOpenCollection = { nav.navigate("media/collection/$it") }, onMakeVideo = { madeFromSelection = vm.selecting; makeVideoFrom(nav, composer, container, email, it) }, organize = container.organize, onOpenCollections = { nav.navigate("media/collections") }, onSelectingChange = { mediaSelecting = it })
+            MediaScreen(vm, container.mediaUploads, onOpenCollection = { nav.navigate("media/collection/$it") }, onMakeVideo = { madeFromSelection = vm.selecting; makeVideoFrom(nav, composer, container, email, it) }, organize = container.organize, onOpenCollections = { nav.navigate("media/collections") }, onSelectingChange = { mediaSelecting = it }, clipCaps = { composer.caps.videoUpload ?: container.intake?.let { api -> runCatching { api.capabilities() }.getOrNull()?.also { composer.applyCapabilities(it) }?.videoUpload } })
         }
         composable("media/collections") {
             val parent = remember(it) { nav.getBackStackEntry("media") }
