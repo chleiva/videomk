@@ -371,7 +371,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun discardDraft() { better.abandon(); text = ""; photos.clear(); library.clear(); deck.cancel(); clipper.discard(); notice = null; cleanupIfIdle(); sheetKind = CreateSheetKind.None; cancelCheck() }
 
-    private fun request(answers: List<Answer>) = IntakeRequest(text, options, totalPhotos, answers)
+    private fun request(answers: List<Answer>) = IntakeRequest(text, options, totalPhotos, answers, clipIds = if (deck.ready != null) emptyList() else clipper.readyIds)
 
     /**
      * Create was tapped: the request check (when this server has it), then [submit] with the brief. Questions, a kind refusal or a pause open their sheets instead.

@@ -178,7 +178,7 @@ final class CreateModel {
 
     var checker: CreateChecker? { api.map { CreateChecker(api: $0) } }
 
-    private func request(answers: [IntakeAnswer], mediaCount: Int) -> BriefRequest { BriefRequest(prompt: form.text, options: form.options, mediaCount: mediaCount, answers: answers) }
+    private func request(answers: [IntakeAnswer], mediaCount: Int) -> BriefRequest { BriefRequest(prompt: form.text, options: form.options, mediaCount: mediaCount, answers: answers, videoAssets: deck.ready == nil ? clips.readyIDs : []) }
 
     /// Taps Create: the form locks at once and the button becomes the capsule. The request check runs (skipped when the server has none), then it ends in
     /// exactly one of: questions, a kind refusal, the start of the video (`submit`), or, on Cancel, the form as it was.

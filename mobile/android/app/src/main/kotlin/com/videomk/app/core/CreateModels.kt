@@ -128,7 +128,8 @@ sealed interface Answer {
     }
 }
 
-data class IntakeRequest(val prompt: String, val options: CreateOptions, val mediaCount: Int, val answers: List<Answer> = emptyList()) {
+/** [clipIds]: the READY clips attached to the draft (same ids and cap as `generate`); `video_assets` is sent only when there are some. */
+data class IntakeRequest(val prompt: String, val options: CreateOptions, val mediaCount: Int, val answers: List<Answer> = emptyList(), val clipIds: List<String> = emptyList()) {
     fun toJson(): JsonObject = buildJsonObject {
         put("prompt", Brief.normalized(prompt))
         put("options", buildJsonObject {
@@ -138,6 +139,7 @@ data class IntakeRequest(val prompt: String, val options: CreateOptions, val med
             options.lookChoice.putInto(this)   // look, cast, extras: nothing at all for Auto
         })
         put("media_count", mediaCount)
+        if (clipIds.isNotEmpty()) put("video_assets", ClipRequests.assetsJson(clipIds))
         put("answers", JsonArray(answers.map { it.toJson() }))
     }
 }

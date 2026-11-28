@@ -186,6 +186,31 @@ class AppViewModelTest {
         assertEquals(2, backend.startCalls.map { it.second }.toSet().size)
     }
 
+    @Test fun `the request id follows the length so the same chip keeps it after a network failure and any other chip gets a new one`() = runBlocking {
+        val chips = listOf(0.25, 0.5, 0.75, 1.0, 2.0, 3.0, 5.0, 8.0, 12.0)
+        val a = vm(); a.start(); a.await { it.phase is Phase.SignedIn }
+        for (m in chips) {
+            // a network failure for this chip: the first try and its one replay share a key
+            backend.startCalls.clear(); backend.startOptions.clear()
+            backend.startError = ApiError.Network
+            a.submitAwait("Explain rainbows please", CreateOptions(minutes = m))
+            assertEquals("chip $m is what was sent", setOf(m), backend.startOptions.map { it.minutes }.toSet())
+            val id = backend.startCalls.map { it.second }.toSet().single()
+            // another length is another request: new key
+            backend.startCalls.clear(); backend.startError = null
+            val other = chips.first { it != m }
+            a.submitAwait("Explain rainbows please", CreateOptions(minutes = other))
+            assertTrue("another length ($other) never reuses the key of $m", backend.startCalls.map { it.second }.none { it == id })
+            // the same length again after a failure reuses the key
+            backend.startCalls.clear(); backend.startError = ApiError.Network
+            a.submitAwait("Explain rainbows please", CreateOptions(minutes = m))
+            val again = backend.startCalls.map { it.second }.toSet().single()
+            backend.startCalls.clear(); backend.startError = null
+            a.submitAwait("Explain rainbows please", CreateOptions(minutes = m))
+            assertEquals("the same chip $m reuses the key after a failure", setOf(again), backend.startCalls.map { it.second }.toSet())
+        }
+    }
+
     @Test fun `an accepted create returns Accepted and other errors still end on a failed card`() = runBlocking {
         val a = vm(); a.start(); a.await { it.phase is Phase.SignedIn }
         assertEquals(com.videomk.app.core.SubmitOutcome.Accepted, a.submitAwait("Explain rainbows please", CreateOptions()))

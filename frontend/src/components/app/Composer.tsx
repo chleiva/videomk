@@ -23,7 +23,7 @@ import type { Clip } from "../../lib/videoClips";
 import { newRequestId, startGeneration, getWallet } from "../../lib/api";
 import type { Wallet } from "../../lib/api";
 import {
-  FALLBACK_CAPS, LOOKS, MAX_VIDEO_PHOTOS, buildOptions, checkRequest, creditsFor, defaultForm, fourKAdvice, getCapabilities, lengthLabel, lengthMenu, loadSaved, mediaExtras, minutesForPhotos,
+  FALLBACK_CAPS, LOOKS, MAX_VIDEO_PHOTOS, buildOptions, checkRequest, creditsFor, defaultForm, fourKAdvice, getCapabilities, lengthLabel, lengthMenu, loadSaved, requestKey, mediaExtras, minutesForPhotos,
   normalize, overPlatformLimit, photoCapacity, pillValues, platformOf, qualityChoices, resolutionsFor, saveChoices, selectPlatform,
 } from "../../lib/create";
 import type { Answer, Capabilities, Form, Question } from "../../lib/create";
@@ -326,14 +326,16 @@ export default function Composer() {
 
   // ---- sending
   const options = () => buildOptions(f!, c, live, lookCtx);
+  /** The READY clips of the draft, as the request check and generate both carry them (`video_assets`); Create already waits for a clip still preparing (`clipsBusy`). */
+  const clipExtra = () => (ready ? {} : videoAssetsExtra(clips.uploader?.readyIds() ?? [], vcaps?.clipsPerVideo));
   async function generate(brief?: Record<string, string>) {
     if (!f) return;
     setSending(true); setHint(null); setStage({ k: "form" });
     const text = f.text.trim();
     const { target_minutes: _len, ...rest } = options();
     const base = ready ? { ...rest, ...deckGenerateExtras(ready.id, picked) } : options();
-    const sent = { ...base, ...(ready ? {} : { ...mediaExtras(directReady, libPicks.map((p) => p.id), photos.queue.metaById()), ...videoAssetsExtra(clips.uploader?.readyIds() ?? [], vcaps?.clipsPerVideo) }), ...dictIds.current.extra() };
-    const key = JSON.stringify([text, sent, brief ?? null]);
+    const sent = { ...base, ...(ready ? {} : { ...mediaExtras(directReady, libPicks.map((p) => p.id), photos.queue.metaById()), ...clipExtra() }), ...dictIds.current.extra() };
+    const key = requestKey(text, sent, brief);
     if (req.current.key !== key) req.current = { key, id: newRequestId() };   // same request, same id: a retry cannot bill twice
     try {
       const r = await startGeneration(text, req.current.id, { ...sent, ...(brief ? { brief } : {}) });
@@ -371,7 +373,7 @@ export default function Composer() {
     setHint(null); setStage({ k: "checking" });
     const run = ++checkRun.current;
     briefNote.current = undefined;
-    const out = await checkRequest(text, options(), []);
+    const out = await checkRequest(text, options(), [], clipExtra());
     if (run !== checkRun.current) return;   // cancelled meanwhile: the form is already back, untouched
     followBrief(out, []);
   }
@@ -393,7 +395,7 @@ export default function Composer() {
     if (!f) return;
     setStage({ k: "checking" });
     const run = ++checkRun.current;
-    const out = await checkRequest(f.text.trim(), options(), answers);
+    const out = await checkRequest(f.text.trim(), options(), answers, clipExtra());
     if (run !== checkRun.current) return;
     if (out.status === "ok") briefNote.current = out.note;
     if (out.status === "ok") void generate(out.brief); else if (out.status === "questions") void generate(); else followBrief(out, answers);   // asked enough: make it

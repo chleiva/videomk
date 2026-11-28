@@ -247,15 +247,18 @@ export async function getCapabilities(): Promise<Capabilities | null> {
   }
 }
 
-/** The request check. Called when the person taps Create, before generate. Any failure or a response slower than 8 s is "ok, no brief". */
-export async function checkRequest(prompt: string, options: Record<string, unknown>, answers: Answer[]): Promise<BriefOutcome> {
+/** The key of one Create: the same text, options (length and resolution included), clips and brief keep the request id after a lost answer; any other length is a new request. */
+export function requestKey(text: string, sent: Record<string, unknown>, brief?: Record<string, string> | null): string { return JSON.stringify([text, sent, brief ?? null]); }
+
+/** The request check. Called when the person taps Create, before generate. Any failure or a response slower than 8 s is "ok, no brief". `extra` is `videoAssetsExtra(...)`: the READY clip ids as `video_assets` (nothing when there are none), the same ids and cap as generate. */
+export async function checkRequest(prompt: string, options: Record<string, unknown>, answers: Answer[], extra: Record<string, unknown> = {}): Promise<BriefOutcome> {
   try {
     const { Authorization, userId } = await getAuthorizationHeader();
     if (!userId) return { status: "ok" };
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 8000);
     try {
-      const res = await fetch(apiGateway.brief(userId), { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json", Authorization, ...currentLocaleHeaders() }, body: JSON.stringify({ prompt, options, media_count: 0, answers }) });
+      const res = await fetch(apiGateway.brief(userId), { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json", Authorization, ...currentLocaleHeaders() }, body: JSON.stringify({ prompt, options, media_count: 0, ...extra, answers }) });
       let body: any = {};
       try { body = await res.json(); } catch { /* not json */ }
       if (!res.ok && res.status !== 429) return body?.status === "blocked" ? parseBrief(200, body) : { status: "ok" };

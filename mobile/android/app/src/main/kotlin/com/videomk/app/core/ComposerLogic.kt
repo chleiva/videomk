@@ -26,8 +26,23 @@ object ComposerLogic {
         if (m >= 1.0 - 1e-9 && m == Math.floor(m)) Txt.n(R.plurals.composer_video_minutes, m.toInt()) else Txt.n(R.plurals.composer_video_seconds, Math.round(m * 60).toInt())
 
     /** The longest length the balance allows (never 0 minutes); null when the balance is 0 (then the fix is "Add credits"). */
-    fun affordableLength(balance: Int, lengths: List<Double>): Double? =
-        lengths.sorted().lastOrNull { Lengths.credits(it) <= balance }
+    fun affordableLength(balance: Int, lengths: List<Double>, multiplier: Int = 1, atMost: Double? = null): Double? =
+        lengths.sorted().lastOrNull { Lengths.credits(it) * maxOf(1, multiplier) <= balance && (atMost == null || it <= atMost + 1e-9) }
+
+    /**
+     * The one-tap fix for "needs N credits, you have M". It prices a length the way the server does (4K doubles) and never offers a LONGER video than the one
+     * asked for (a person who chose 30 s at 4K with 1 credit was once sent to "1 min", which still costs 2): no length that pays, or a balance of 0, is "See credits".
+     */
+    fun affordableFix(balance: Int, lengths: List<Double>, multiplier: Int, chosen: Double): StatusFix =
+        if (balance <= 0) StatusFix(null, addCredits = true)
+        else affordableLength(balance, lengths, multiplier, atMost = chosen)?.let { StatusFix(it) } ?: StatusFix(null, addCredits = true)
+
+    /** Not enough credits: with a balance of 0 the plain "no credits"; otherwise the need and the fix (a shorter length that pays, else "See credits"). */
+    internal fun afford(balance: Int, credits: Int, options: CreateOptions, lengths: List<Double>): ComposerStatus {
+        val fix = affordableFix(balance, lengths, options.creditsMultiplier, options.minutes)
+        return if (balance <= 0) ComposerStatus(StatusKind.NoCredits, Txt.s(R.string.composer_no_credits), fix)
+        else ComposerStatus(StatusKind.NotAffordable, Txt.n(R.plurals.composer_needs_credits, credits, balance), fix)
+    }
 
     /**
      * One message at a time. Priority: listening, sending, too long, not affordable, too short, photo hint, price.
@@ -44,9 +59,7 @@ object ComposerLogic {
         val short = text.isNotEmpty() && !Brief.isValid(text)
         val valid = Brief.isValid(text)
         if (valid && balance != null && credits > balance) {
-            val fit = affordableLength(balance, lengths)
-            return if (fit == null) ComposerStatus(StatusKind.NoCredits, Txt.s(R.string.composer_no_credits), StatusFix(null, addCredits = true))
-            else ComposerStatus(StatusKind.NotAffordable, Txt.n(R.plurals.composer_needs_credits, credits, balance), StatusFix(fit))
+            return afford(balance, credits, options, lengths)
         }
         if (createScreen && !valid) return ComposerStatus(StatusKind.TooShort, Txt.s(R.string.composer_describe))
         if (short) return ComposerStatus(StatusKind.TooShort, Txt.s(R.string.composer_add_words, Brief.MIN_LENGTH - count))
@@ -68,9 +81,7 @@ private fun deckStatus(count: Int, options: CreateOptions, balance: Int?, length
     if (count in 1 until Brief.MIN_LENGTH) return ComposerStatus(StatusKind.TooShort, Txt.s(R.string.deck_status_short))
     val credits = options.credits
     if (balance != null && credits > balance) {
-        val fit = ComposerLogic.affordableLength(balance, lengths)
-        return if (fit == null) ComposerStatus(StatusKind.NoCredits, Txt.s(R.string.composer_no_credits), StatusFix(null, addCredits = true))
-        else ComposerStatus(StatusKind.NotAffordable, Txt.n(R.plurals.composer_needs_credits, credits, balance), StatusFix(fit))
+        return ComposerLogic.afford(balance, credits, options, lengths)
     }
     return ComposerStatus(StatusKind.Ready, if (balance == null) Txt.n(R.plurals.composer_ready_credits, credits) else Txt.n(R.plurals.composer_ready_credits_left, credits, balance - credits))
 }
