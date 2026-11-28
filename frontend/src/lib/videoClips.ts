@@ -72,6 +72,8 @@ export interface Clip {
   id: string; status: "pending" | "analysing" | "ready" | "rejected" | "failed" | string; ready: boolean; useAudio: boolean;
   width?: number; height?: number; aspect?: number; duration?: number; sourceDuration?: number; trimmed?: boolean; hasAudio?: boolean; audioUsed?: boolean; audioState?: AudioState;
   thumbUrl?: string; code?: string; message?: string;
+  /** Already in My media (`kept`), and its library id. */
+  kept?: boolean; libraryId?: string;
 }
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 const str = (v: unknown, max = 300) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
@@ -86,6 +88,7 @@ export function parseClip(body: any): Clip | null {
     id: c.id, status: String(c.status ?? ""), ready: c.ready === true || c.status === "ready", useAudio: c.use_audio === true, width: num(c.width), height: num(c.height), aspect,
     duration: num(c.duration), sourceDuration: num(c.source_duration), trimmed: c.trimmed === true, hasAudio: typeof c.has_audio === "boolean" ? c.has_audio : undefined, audioUsed: c.audio_used === true,
     audioState: typeof c.audio_state === "string" ? (c.audio_state as AudioState) : undefined, thumbUrl: thumb, code: str(c.code, 60), message: str(c.message),
+    kept: c.kept === true || (typeof c.kept === "string" && c.kept !== "" && c.kept !== "false") ? true : undefined, libraryId: str(c.library_id, 80),
   };
 }
 
@@ -148,9 +151,9 @@ export function pollDelay(elapsedMs: number): number { return elapsedMs < POLL_M
 export const MAX_PARALLEL_UPLOADS = 2;
 
 /** How many more clips the picker may take: the video's room, and today's clips not yet taken by clips still on their way (never below 0). */
-export function clipAllowance(caps: Pick<VideoUploadCaps, "clipsPerVideo" | "clipsPerDay" | "clipsLeftToday">, items: Pick<ClipItem, "state" | "id">[]): number {
+export function clipAllowance(caps: Pick<VideoUploadCaps, "clipsPerVideo" | "clipsPerDay" | "clipsLeftToday">, items: Pick<ClipItem, "state" | "id">[], libraryVideos = 0): number {
   const live = items.filter((i) => i.state !== "failed" && i.state !== "rejected" && i.state !== "cancelled");
-  const room = caps.clipsPerVideo - live.length;
+  const room = caps.clipsPerVideo - live.length - libraryVideos;   // videos from My media fill the video's room too, but use none of today's clips
   const day = caps.clipsPerDay > 0 ? caps.clipsLeftToday - live.filter((i) => !i.id).length : Infinity;
   return Math.max(0, Math.min(room, day));
 }

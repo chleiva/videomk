@@ -1,6 +1,6 @@
 # Videos in My media (R185, designed and built 2026-11-28)
 
-**Status: BACKEND built and tested on branch `media-videos-backend`; deployed to QA only (see section 12); NO client built.** The clients follow from the brief in section 11.
+**Status: BACKEND built and tested on branch `media-videos-backend`; deployed to QA only (see section 12); NO client built.** The clients follow from the brief in section 11. Web client: built on branch `media-videos-web`, see `docs/MEDIA_VIDEOS_WEB_2026-11-28.md`.
 Related: `docs/MEDIA_LIBRARY.md` (the photo library this extends), `docs/VIDEO_UPLOAD_2026-11-28.md` (the clip pipeline this reuses), `docs/CLIP_LED_PLANNING_2026-11-28.md`.
 
 ## 1. What the person gets

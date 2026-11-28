@@ -51,7 +51,7 @@ export function ClipTile({ item, t, used = 5, onRemove }: { item: ClipItem; t: T
  * Under the strip, only where something needs saying: ONE line for the clips on their way ("Uploading 42%", "Preparing 3 clips"), one calm hint when some are slow,
  * the reason (with Try again) for each clip that did not work, small facts about ready clips. Nothing here says the clip is being checked.
  */
-export function ClipNotes({ items, t, onRetry, onRemove }: { items: ClipItem[]; t: T; onRetry: (key: string) => void; onRemove: (key: string) => void }) {
+export function ClipNotes({ items, t, onRetry, onRemove, keep }: { items: ClipItem[]; t: T; onRetry: (key: string) => void; onRemove: (key: string) => void; keep?: KeepControl }) {
   const up = items.filter((i) => i.state === "uploading");
   const sending = items.filter((i) => i.state === "uploading" || i.state === "hashing" || i.state === "queued");
   const finishing = items.filter((i) => i.state === "analysing");
@@ -66,7 +66,8 @@ export function ClipNotes({ items, t, onRetry, onRemove }: { items: ClipItem[]; 
     ...(i.clip!.trimmed ? [`${i.key}t:${t("create.clip_first5_used")}`] : []),
     ...(i.clip!.useAudio && !i.clip!.audioUsed && (i.clip!.audioState === "unscreened" || i.clip!.audioState === "unavailable") ? [`${i.key}a:${t("create.clip_no_sound_used")}`] : []),
   ]);
-  if (!status && !slowN && !bad.length && !facts.length) return null;
+  const keepRows = keep ? items.filter((i) => i.state === "ready" && i.id) : [];
+  if (!status && !slowN && !bad.length && !facts.length && !keepRows.length) return null;
   return (
     <div className="clip-notes">
       {status && <p className="hint clip-status"><span className="clip-status-sp" aria-hidden="true"><Spinner /></span><span>{status}</span></p>}
@@ -83,6 +84,22 @@ export function ClipNotes({ items, t, onRetry, onRemove }: { items: ClipItem[]; 
         </div>
       ))}
       {facts.map((f) => <p key={f.split(":")[0]} className="hint">{f.slice(f.indexOf(":") + 1)}</p>)}
+      {keep && keepRows.map((i, n) => <KeepRow key={i.key} item={i} n={n + 1} many={keepRows.length > 1} t={t} keep={keep} />)}
+    </div>
+  );
+}
+
+/** "Keep in my media" on a ready clip (POST /library/items): becomes "In My media" with a check mark when it worked, or when the file was already kept. */
+export interface KeepControl { state: (i: ClipItem) => "idle" | "busy" | "kept" | "error"; error: (i: ClipItem) => string | undefined; onKeep: (i: ClipItem) => void }
+function KeepRow({ item, n, many, t, keep }: { item: ClipItem; n: number; many: boolean; t: T; keep: KeepControl }) {
+  const st = keep.state(item);
+  return (
+    <div className={`clip-keep ${st === "kept" ? "is-kept" : ""}`}>
+      {many && (item.poster ? <img src={item.poster} alt="" /> : <span className="clip-ph" aria-hidden="true"><Icon name="film" size={14} /></span>)}
+      {st === "kept"
+        ? <span className="clip-keep-done" role="status"><Icon name="check" size={16} />{t("media.v_kept")}{many && <span className="sr-only-vmk">{`: ${t("media.v_video_word")} ${n}`}</span>}</span>
+        : <button type="button" className="btn btn-quiet btn-sm" disabled={st === "busy"} aria-label={many ? t("media.v_keep_a11y", { n }) : undefined} onClick={() => keep.onKeep(item)}><Icon name="folderplus" size={16} />{st === "busy" ? t("media.v_keep_busy") : t("media.v_keep")}</button>}
+      {st === "error" && <span className="hint hint-bad" role="alert">{keep.error(item) ?? t("media.v_keep_err")}</span>}
     </div>
   );
 }

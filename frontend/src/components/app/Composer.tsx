@@ -17,6 +17,7 @@ import { useClipUploads } from "./useClipUploads";
 import ClipSheet from "./ClipSheet";
 import type { ClipPick } from "./ClipSheet";
 import { ClipNotes, ClipTile, RecentClipsSheet } from "./ClipTile";
+import type { KeepControl } from "./ClipTile";
 import { clipDeps } from "../../lib/videoClipDeps";
 import { clipAllowance, clipAnnouncementKey, looksLikeVideo, videoAssetsExtra, videoGate } from "../../lib/videoClips";
 import type { Clip } from "../../lib/videoClips";
@@ -42,7 +43,9 @@ import { rememberPrompt } from "../../lib/prompts";
 import { pictureFiles } from "../../lib/upload";
 import { directDeps } from "../../lib/uploadDeps";
 import { useLocale } from "../../lib/useLocale";
+import { isVideo, keepClip } from "../../lib/library";
 import type { Photo } from "../../lib/library";
+import { formatDuration } from "../../lib/mediaVideos";
 
 const EXAMPLES = ["create.example1", "create.example2", "create.example3"];   // three (the apps show the same three); two on a short window (CSS)
 const MEDIA_SELECTION = "vmk_media_selection";   // My media keeps its ticked photos here while the composer is open, so Back returns to the same selection
@@ -55,7 +58,7 @@ type Stage =
   | { k: "checking" }
   | { k: "questions"; questions: Question[]; i: number; answers: Answer[] }
   | { k: "stop"; kind: "not_supported" | "blocked" | "paused"; message?: string; suggestion?: string };
-interface LibPick { id: string; thumb_url: string }
+interface LibPick { id: string; thumb_url: string; kind?: "photo" | "video"; duration?: number }
 
 function readHandoff(): LibPick[] {
   try {
@@ -63,7 +66,7 @@ function readHandoff(): LibPick[] {
     if (!raw) return [];
     sessionStorage.removeItem(HANDOFF);
     const a = JSON.parse(raw);
-    return Array.isArray(a) ? a.filter((p: any) => typeof p?.id === "string").map((p: any) => ({ id: p.id, thumb_url: typeof p.thumb_url === "string" ? p.thumb_url : "" })).slice(0, MAX_VIDEO_PHOTOS) : [];
+    return Array.isArray(a) ? a.filter((p: any) => typeof p?.id === "string").map((p: any): LibPick => ({ id: p.id, thumb_url: typeof p.thumb_url === "string" ? p.thumb_url : "", ...(p.kind === "video" ? { kind: "video" as const, duration: typeof p.duration === "number" ? p.duration : undefined } : {}) })).slice(0, MAX_VIDEO_PHOTOS) : [];
   } catch { return []; }
 }
 
@@ -189,16 +192,19 @@ export default function Composer() {
   const directReady = photos.queue.readyIds();
   const directItems = photos.items.filter((i) => i.state !== "cancelled");
   const addingPhotos = photos.items.some((i) => i.state === "queued" || i.state === "preparing" || i.state === "uploading");
-  const totalPhotos = directItems.filter((i) => i.state !== "failed" && i.state !== "unsupported" && i.state !== "no_space").length + libPicks.length;
+  const libVideos = libPicks.filter((p) => p.kind === "video");   // My media videos count as clips of this video (the plan's clips per video), not as photos, and use no clip of today's
+  const totalPhotos = directItems.filter((i) => i.state !== "failed" && i.state !== "unsupported" && i.state !== "no_space").length + libPicks.length - libVideos.length;
   const room = Math.max(0, MAX_VIDEO_PHOTOS - totalPhotos);
   // ---- clips: photos and clips share the strip; a clip that failed or was refused does not count toward the video's limit
   const clipItems = clips.items;
-  const clipCount = clipItems.filter((i) => i.state !== "failed" && i.state !== "rejected" && i.state !== "cancelled").length;
+  const clipCount = clipItems.filter((i) => i.state !== "failed" && i.state !== "rejected" && i.state !== "cancelled").length + libVideos.length;
   const clipsBusy = clipItems.some((i) => i.state === "queued" || i.state === "hashing" || i.state === "uploading" || i.state === "analysing");
-  const clipRoom = vcaps ? clipAllowance(vcaps, clipItems) : 0;
+  const clipRoom = vcaps ? clipAllowance(vcaps, clipItems, libVideos.length) : 0;
+  const libVideoRoom = Math.max(0, (vcaps?.clipsPerVideo ?? 2) - clipCount);
   const gateV = vcaps ? videoGate(vcaps) : null;
   const clipReady = clipItems.filter((i) => i.state === "ready").length;
   const stripEmpty = directItems.length === 0 && libPicks.length === 0 && clipItems.length === 0;
+  const briefExtra = () => (ready ? {} : { ...clipExtra(), ...(libVideos.length ? { library_media: libVideos.map((p) => p.id) } : {}) });   // the request check reads a My media video's stored lines
   const canRecord = useMemo(() => { try { return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches; } catch { return false; } }, []);
 
   // ---- the look: a look that is not made from the person's own photos or slides goes back to Auto when they are attached, with one line that says so
@@ -237,6 +243,17 @@ export default function Composer() {
     clips.uploader?.add({ blob: p.blob, name: p.name, contentType: p.contentType, useAudio: p.useAudio, poster: p.poster, aspect: p.aspect, trimmedLocally: p.trimmedLocally });
   }
   function useRecent(c: Clip) { setRecent(false); clips.uploader?.addReady(c); }
+  // "Keep in my media": the clip moves into the library (POST /library/items); a file already kept says "In My media" from the start
+  const [kept, setKept] = useState<Record<string, { s: "busy" | "kept" | "error"; message?: string }>>({});
+  const keepControl = useMemo<KeepControl>(() => ({
+    state: (i) => (i.clip?.kept ? "kept" : kept[i.id ?? ""]?.s ?? "idle"),
+    error: (i) => kept[i.id ?? ""]?.message,
+    onKeep: (i) => {
+      const id = i.id; if (!id) return;
+      setKept((k) => ({ ...k, [id]: { s: "busy" } }));
+      void keepClip(id).then((r) => setKept((k) => ({ ...k, [id]: r.ok ? { s: "kept" } : { s: "error", message: r.kind === "videos_full" || r.kind === "storage_full" || r.kind === "plan" ? r.message : undefined } })));
+    },
+  }), [kept]);
   /** What a drop or a paste brought: pictures to the photo queue, the first video to the dialog. */
   function addMixed(list: File[]) {
     const vids = vcaps ? list.filter(looksLikeVideo) : [];
@@ -373,7 +390,7 @@ export default function Composer() {
     setHint(null); setStage({ k: "checking" });
     const run = ++checkRun.current;
     briefNote.current = undefined;
-    const out = await checkRequest(text, options(), [], clipExtra());
+    const out = await checkRequest(text, options(), [], briefExtra());
     if (run !== checkRun.current) return;   // cancelled meanwhile: the form is already back, untouched
     followBrief(out, []);
   }
@@ -395,7 +412,7 @@ export default function Composer() {
     if (!f) return;
     setStage({ k: "checking" });
     const run = ++checkRun.current;
-    const out = await checkRequest(f.text.trim(), options(), answers, clipExtra());
+    const out = await checkRequest(f.text.trim(), options(), answers, briefExtra());
     if (run !== checkRun.current) return;
     if (out.status === "ok") briefNote.current = out.note;
     if (out.status === "ok") void generate(out.brief); else if (out.status === "questions") void generate(); else followBrief(out, answers);   // asked enough: make it
@@ -451,9 +468,9 @@ export default function Composer() {
           onPaste={(e) => { const all = Array.from(e.clipboardData.files); if (pictureFiles(all).length || (vcaps && all.some(looksLikeVideo))) { e.preventDefault(); addMixed(all); } }} />
 
         {!stripEmpty && (
-          <div className="attach-strip" role="list" aria-label={[totalPhotos > 0 ? t("create.photos_n", { n: totalPhotos }) : "", clipItems.length ? t("create.clip_n", { n: clipItems.length }) : ""].filter(Boolean).join(", ")}>
+          <div className="attach-strip" role="list" aria-label={[totalPhotos > 0 ? t("create.photos_n", { n: totalPhotos }) : "", clipItems.length + libVideos.length ? t("create.clip_n", { n: clipItems.length + libVideos.length }) : ""].filter(Boolean).join(", ")}>
             {libPicks.map((p) => (
-              <div key={p.id} role="listitem" className="attach"><img src={p.thumb_url} alt="" /><button type="button" className="attach-x" aria-label={t("create.photo_remove")} onClick={() => setLibPicks((x) => x.filter((y) => y.id !== p.id))}><Icon name="close" size={14} /></button></div>
+              <div key={p.id} role="listitem" className={`attach ${p.kind === "video" ? "is-libvideo" : ""}`}><img src={p.thumb_url} alt="" />{p.kind === "video" && <><span className="clip-play" aria-hidden="true"><Icon name="play" size={14} /></span><span className="clip-chip" aria-hidden="true">{formatDuration(p.duration)}</span><span className="sr-only-vmk">{t("media.v_video_word")}</span></>}<button type="button" className="attach-x" aria-label={t("create.photo_remove")} onClick={() => setLibPicks((x) => x.filter((y) => y.id !== p.id))}><Icon name="close" size={14} /></button></div>
             ))}
             {directItems.map((i) => (
               <div key={i.key} role="listitem" className={`attach is-${i.state}`}>
@@ -464,10 +481,10 @@ export default function Composer() {
               </div>
             ))}
             {clipItems.map((i) => <ClipTile key={i.key} item={i} t={t} used={vcaps?.usedSeconds} onRemove={() => clips.uploader?.remove(i.key)} />)}
-            <p className="attach-count">{[totalPhotos > 0 || clipItems.length === 0 ? t("create.photos_n", { n: totalPhotos }) : "", clipItems.length ? t("create.clip_n", { n: clipItems.length }) : ""].filter(Boolean).join(" · ")}</p>
+            <p className="attach-count">{[totalPhotos > 0 || clipItems.length + libVideos.length === 0 ? t("create.photos_n", { n: totalPhotos }) : "", clipItems.length + libVideos.length ? t("create.clip_n", { n: clipItems.length + libVideos.length }) : ""].filter(Boolean).join(" · ")}</p>
           </div>
         )}
-        {clipItems.length > 0 && <ClipNotes items={clipItems} t={t} onRetry={(k) => clips.uploader?.retry(k)} onRemove={(k) => clips.uploader?.remove(k)} />}
+        {clipItems.length > 0 && <ClipNotes items={clipItems} t={t} onRetry={(k) => clips.uploader?.retry(k)} onRemove={(k) => clips.uploader?.remove(k)} keep={keepControl} />}
         
         {(photos.summary.unsupported > 0 || photos.summary.failed > 0) && (
           <p className="hint hint-bad" role="status">
@@ -580,7 +597,7 @@ export default function Composer() {
 
       {clipFiles && vcaps && <ClipSheet files={clipFiles} caps={vcaps} t={t} onCancel={() => setClipFiles(null)} onChooseAnother={() => { setClipFiles(null); setTimeout(() => videoInput.current?.click(), 30); }} onAdd={addClip} onDone={() => setClipFiles(null)} />}
       {recent && vcaps && <RecentClipsSheet caps={vcaps} t={t} taken={clips.items.map((i) => i.id ?? "")} room={clipRoom} onUse={useRecent} onClose={() => setRecent(false)} />}
-      {picker && <MediaPicker max={room} initialQuery={f.text} onClose={() => setPicker(false)} onUse={(photos: Photo[]) => { setPicker(false); setLibPicks((x) => [...x, ...photos.filter((p) => !x.some((y) => y.id === p.id)).map((p) => ({ id: p.id, thumb_url: p.thumb_url }))].slice(0, MAX_VIDEO_PHOTOS)); }} />}
+      {picker && <MediaPicker max={room} maxVideos={libVideoRoom} initialQuery={f.text} onClose={() => setPicker(false)} onUse={(photos: Photo[]) => { setPicker(false); setLibPicks((x) => [...x, ...photos.filter((p) => !x.some((y) => y.id === p.id)).map((p): LibPick => ({ id: p.id, thumb_url: p.thumb_url, ...(isVideo(p) ? { kind: "video" as const, duration: p.duration } : {}) }))].slice(0, MAX_VIDEO_PHOTOS)); }} />}
 
       {(stage.k === "questions" || stage.k === "stop") && (
         <Sheet title={questionTitle} onClose={() => setStage({ k: "form" })}>

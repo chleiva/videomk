@@ -11,7 +11,7 @@ import { translate } from "../../lib/i18n";
 import { lengthLabel } from "../../lib/create";
 import type { Photo } from "../../lib/library";
 
-const photo = (id: string, taken: string, place?: string): Photo => ({ id, taken, added: taken, place, w: 1, h: 1, bytes: 1, thumb_url: `https://t/${id}.jpg`, collections: [] });
+const photo = (id: string, taken: string, place?: string): Photo => ({ id, kind: "photo", taken, added: taken, place, w: 1, h: 1, bytes: 1, thumb_url: `https://t/${id}.jpg`, collections: [] });
 const sel = (ids: string[]) => ({ ids, anchor: ids[0] ?? null });
 const noop = () => {};
 
@@ -20,7 +20,7 @@ describe("My media grid", () => {
   it("groups the timeline by month under real headings and gives every tile its date and place as its name", () => {
     const m = html(<MediaGrid items={items} grouped selection={sel([])} onSelection={noop} max={100} />);
     expect(m).toContain("July 2026"); expect(m).toContain("May 2026");
-    expect(m).toContain('aria-label="July 14, 2026, Phuket, Thailand"');
+    expect(m).toContain('aria-label="Photo, July 14, 2026, Phuket, Thailand"');
     expect(m).toContain('role="list"');
   });
   it("search results are one flat group without headings", () => {
