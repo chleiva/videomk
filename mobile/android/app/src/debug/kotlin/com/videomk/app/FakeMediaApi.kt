@@ -12,13 +12,36 @@ import java.io.ByteArrayOutputStream
 import java.time.LocalDateTime
 
 /** Debug only: made-up My media data with gradient thumbnails (data: URIs), to look at the screens without a server. Never in a release build. */
-class FakeMediaApi(private val full: Boolean = false, private val dupes: Boolean = false) : MediaApi {
+class FakeMediaApi(private val full: Boolean = false, private val dupes: Boolean = false, private val context: android.content.Context? = null, private val videoMode: String = "mixed") : MediaApi {
     private val places = listOf("Phuket, Thailand", "Lisbon, Portugal", "Kyoto, Japan", null, "Cape Town, South Africa", null)
     private val photos = MutableList(150) { i ->
         val t = LocalDateTime.of(2025, 9, 28, 14, 0).minusDays(i * 2L).minusHours(i % 5L)
         MediaPhoto("p$i", if (i % 11 == 7) null else t.toString().take(19).let { if (it.length == 16) "$it:00" else it }, t.plusDays(1).toString().take(16) + ":00Z",
             places[i % places.size], 1536, 2048, 900_000L + i * 4000, thumb(i), if (i % 9 == 0) listOf("c1") else emptyList())
     }
+    // videos (docs/MEDIA_VIDEOS_2026-11-28.md): modes "mixed" (14 videos), "none" (enabled, no videos yet), "paused", "full" (10 of 10), "off" (not deployed)
+    private val videoDescriptions = listOf("Waves roll onto a beach.", "A cat stretches on a sofa.", "Children run through a park.", "A train pulls into a station at dusk.", "Steam rises from a street food stall.", "A drone view over a harbour.", "Rain on a window, lights blurred behind.")
+    private val videos = MutableList(if (videoMode == "none" || videoMode == "off") 0 else if (videoMode == "full") 10 else 14) { j ->
+        val t = LocalDateTime.of(2025, 9, 26, 18, 0).minusDays(j * 6L).minusHours(j % 4L)
+        MediaPhoto("v$j", t.toString().take(16) + ":00", t.plusDays(1).toString().take(16) + ":00Z", null, 1920, 1080, 3_100_000L + j * 90_000, thumb(40 + j), if (j % 5 == 0) listOf("c1") else emptyList(),
+            kind = MediaKind.Video, duration = if (j % 4 == 0) 5.0 else 2.0 + (j % 3), hasAudio = j % 3 != 1, sound = j % 3 == 0, description = videoDescriptions[j % videoDescriptions.size],
+            lines = (0 until 5).map { k -> videoDescriptions[(j + k) % videoDescriptions.size] })
+    }
+    private fun all(kind: MediaKind): List<MediaPhoto> = when (kind) {
+        MediaKind.Photo -> photos.toList()
+        MediaKind.Video -> videos.sortedByDescending { it.taken ?: it.added }
+        MediaKind.All -> (photos + videos).sortedByDescending { it.taken ?: it.added }
+    }
+    private fun counts(inCollection: String? = null): MediaCounts {
+        val p = photos.count { inCollection == null || inCollection in it.collections }; val v = videos.count { inCollection == null || inCollection in it.collections }
+        return MediaCounts(p, v, p + v)
+    }
+    private fun videoLibrary() = VideoLibrary(enabled = videoMode != "off", paused = videoMode == "paused", limitItems = 10, usedItems = videos.size, limitBytes = 100_000_000, usedBytes = videos.sumOf { it.bytes }, canAdd = videoMode != "full" && videoMode != "paused")
+    private val clipFile: String? by lazy {
+        context?.let { c -> java.io.File(c.cacheDir, "fake_clip.mp4").also { f -> if (!f.exists()) c.assets.open("fake_clip.mp4").use { i -> f.outputStream().use { o -> i.copyTo(o) } } }.toURI().toString() }
+    }
+    private var kept = 0
+
     private val cols = mutableListOf(MediaCollection("c1", "Family", "👪", photos.count { "c1" in it.collections }, "p0"), MediaCollection("c2", "Thailand", "🏝️", 0, null),
         MediaCollection("x1", "London · May 2026", null, 71, "p9", thumb(9), auto = true), MediaCollection("x2", "Phuket · 14-21 Jul 2024", null, 188, "p12", thumb(12), auto = true))
 
@@ -31,7 +54,7 @@ class FakeMediaApi(private val full: Boolean = false, private val dupes: Boolean
     }
 
     override suspend fun summary() = MediaSummary("free", 2_000_000_000, if (full) 2_000_000_000 else 1_790_000_000, photos.size, false, listOf(YearCount(2025, 110), YearCount(2024, 40)),
-        listOf(PlaceCount("Phuket", "Thailand", 25)), cols.toList(), organizePref = organizePref)
+        listOf(PlaceCount("Phuket", "Thailand", 25)), cols.toList(), organizePref = organizePref, counts = counts(), videos = videoLibrary())
     override suspend fun requestUploads(items: List<UploadRequestItem>) = UploadsResponse(items.mapIndexed { i, _ ->
         if (full) return@mapIndexed UploadSlotResult(i, if (i < 3) SlotStatus.Upload else SlotStatus.NoSpace, if (i < 3) "new$i" else null, "https://fake.invalid/up", mapOf("key" to "ok$i"), null, null)
         when (i % 6) {
@@ -41,18 +64,29 @@ class FakeMediaApi(private val full: Boolean = false, private val dupes: Boolean
         }
     }, 1_790_000_000, 2_000_000_000)
     override suspend fun items(limit: Int, cursor: String?, filter: MediaFilter): MediaPage {
-        val all = photos.filter { filter.collection == null || filter.collection in it.collections }
+        val all = all(filter.kind).filter { filter.collection == null || filter.collection in it.collections }
         val start = cursor?.toIntOrNull() ?: 0
         val end = minOf(all.size, start + limit)
         // `files/fake_dupes`: every page repeats some ids and photos share a timestamp (what a server hiccup can send), to prove the grids survive it
         val page = all.subList(start, end).let { p -> if (dupes) p + p.take(5) + p.takeLast(3).map { it.copy(taken = p.first().taken) } else p }
-        return MediaPage(page, if (end < all.size) end.toString() else null)
+        return MediaPage(page, if (end < all.size) end.toString() else null, if (filter.counts) counts(filter.collection) else null)
     }
-    override suspend fun item(id: String) = photos.first { it.id == id }.copy(url = photos.first { it.id == id }.thumbUrl)
-    override suspend fun delete(ids: List<String>): DeleteResult { photos.removeAll { it.id in ids }; return DeleteResult(ids.size, 1_700_000_000) }
-    override suspend fun search(query: String, limit: Int, drop: List<String>, cursor: String?): SearchResult {
+    override suspend fun item(id: String): MediaPhoto = videos.firstOrNull { it.id == id }?.copy(url = clipFile) ?: photos.first { it.id == id }.let { it.copy(url = it.thumbUrl) }
+    override suspend fun keep(clipId: String, taken: String?): KeepResult {
+        kotlinx.coroutines.delay(600)
+        if (context?.let { java.io.File(it.filesDir, "fake_keep_full").exists() } == true) throw ApiError.LibraryVideo("library_videos_full", "Your videos are full (10 videos). Pro holds more. You can also delete some.", 10, videos.size, "pro")
+        kept++
+        val v = MediaPhoto("vk$kept", LocalDateTime.now().toString().take(19), java.time.Instant.now().toString(), null, 1920, 1080, 3_000_000L, thumb(60 + kept), emptyList(), kind = MediaKind.Video, duration = 3.0, hasAudio = true, sound = false,
+            description = "A new clip from your phone.", lines = listOf("A new clip from your phone."))
+        videos.add(0, v)
+        return KeepResult(false, v)
+    }
+    override suspend fun delete(ids: List<String>): DeleteResult { photos.removeAll { it.id in ids }; videos.removeAll { it.id in ids }; return DeleteResult(ids.size, 1_700_000_000) }
+    override suspend fun search(query: String, limit: Int, drop: List<String>, cursor: String?, kind: MediaKind): SearchResult {
         val chips = listOf(SearchChip("place", "Thailand"), SearchChip("date", "2025")).filter { it.label !in drop }
-        return SearchResult(Understood(null, "2025-01-01", "2025-12-31", listOf("Thailand"), chips), photos.filter { it.place?.contains("Thailand") == true }.take(limit), "timeline")
+        val ph = photos.filter { it.place?.contains("Thailand") == true }; val vi = videos.take(3)
+        val items = when (kind) { MediaKind.Photo -> ph; MediaKind.Video -> vi; MediaKind.All -> (ph.take(6) + vi).sortedByDescending { it.taken ?: it.added } }
+        return SearchResult(Understood(null, "2025-01-01", "2025-12-31", listOf("Thailand"), chips), items.take(limit), "timeline", null, MediaCounts(ph.size, vi.size, ph.size + vi.size))
     }
     override suspend fun collections() = cols.toList()
     override suspend fun createCollection(name: String, emoji: String?) = MediaCollection("c${cols.size + 1}", name, emoji, 0, null).also { cols += it }

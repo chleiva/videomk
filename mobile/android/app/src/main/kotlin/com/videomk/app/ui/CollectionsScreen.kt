@@ -76,7 +76,7 @@ fun CollectionsScreen(vm: MediaViewModel, pref: OrganizePref, onBack: () -> Unit
                         Text(c.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Vmk.colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (c.auto) AutoChip(Modifier.testTag("autoChip"))
-                            Text(pluralStringResource(R.plurals.media_photos, c.count, c.count), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
+                            Text(if ((c.counts?.video ?: 0) > 0) pluralStringResource(R.plurals.mvid_n_items, c.total, c.total) else pluralStringResource(R.plurals.media_photos, c.count, c.count), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
                         }
                     }
                     Box {

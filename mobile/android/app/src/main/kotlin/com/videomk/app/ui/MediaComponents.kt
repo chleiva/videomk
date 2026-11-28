@@ -87,6 +87,9 @@ import com.videomk.app.core.MediaGrouping
 import com.videomk.app.core.MediaLabels
 import com.videomk.app.core.MediaPhoto
 import com.videomk.app.core.MediaSection
+import com.videomk.app.core.VideoLabels
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import com.videomk.app.core.QueueProgress
 import com.videomk.app.core.StorageMeter
 import kotlin.math.abs
@@ -134,9 +137,11 @@ fun PhotoGrid(
     onNearEnd: () -> Unit, modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(), header: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null, flat: Boolean = false,
     order: Map<String, Int> = emptyMap(), dimUnselected: Boolean = false, localTiles: (@Composable () -> Unit)? = null, hiddenIds: Set<String> = emptySet(),
+    onPreview: ((MediaPhoto) -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
     val bestFirst = stringResource(R.string.media_best_first)
+    val selectLabel = stringResource(R.string.media_select); val previewLabel = stringResource(R.string.mvid_preview)
     // one tile per photo id: the row keys below are built from ids, and a repeated id (an overlapping page, a search result listing a photo twice) would crash the list with "Key was already used"
     val shown = remember(photos, hiddenIds) { (if (hiddenIds.isEmpty()) photos else photos.filter { it.id !in hiddenIds }).distinctBy { it.id } }
     val sections = remember(shown, flat) { if (flat) listOf(MediaSection("relevance", bestFirst, shown)) else MediaGrouping.group(shown) }
@@ -182,21 +187,30 @@ fun PhotoGrid(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     for (p in rows[r]) {
                         val isSel = p.id in selected
-                        val label = MediaLabels.photo(p)
+                        val label = VideoLabels.any(p)
                         val selectedText = stringResource(R.string.media_state_selected); val notSelectedText = stringResource(R.string.media_state_not_selected)
                         Box(
                             Modifier.weight(1f).aspectRatio(1f)
                                 .onGloballyPositioned { bounds[p.id] = it.boundsInWindow() }
-                                .semantics { contentDescription = label; this.selected = isSel; if (selecting) stateDescription = if (isSel) selectedText else notSelectedText }
+                                .semantics {
+                                    contentDescription = label; this.selected = isSel; if (selecting) stateDescription = if (isSel) selectedText else notSelectedText
+                                    // what a long press does, as actions a screen reader lists (a video also previews)
+                                    if (!selecting) customActions = buildList {
+                                        add(CustomAccessibilityAction(selectLabel) { onLongPress(p.id); true })
+                                        if (p.isVideo && onPreview != null) add(CustomAccessibilityAction(previewLabel) { onPreview(p); true })
+                                    }
+                                }
                                 .combinedClickable(
-                                    role = Role.Button, onClickLabel = if (selecting) (if (isSel) stringResource(R.string.media_deselect) else stringResource(R.string.media_select)) else stringResource(R.string.media_open_photo),
-                                    onLongClickLabel = stringResource(R.string.media_select_photos), onLongClick = { onLongPress(p.id) },
+                                    role = Role.Button, onClickLabel = if (selecting) (if (isSel) stringResource(R.string.media_deselect) else stringResource(R.string.media_select)) else stringResource(if (p.isVideo) R.string.mvid_open_video else R.string.media_open_photo),
+                                    onLongClickLabel = if (p.isVideo && !selecting && onPreview != null) previewLabel else stringResource(R.string.media_select_photos),
+                                    onLongClick = { if (p.isVideo && !selecting && onPreview != null) onPreview(p) else onLongPress(p.id) },
                                     onClick = { if (selecting) { haptics.play(com.videomk.app.core.DesignTokens.Haptic.Selection); onToggle(p.id) } else onOpen(indexById[p.id] ?: 0) },   // a light tick for a photo chosen
                                 )
                                 .testTag("mediaTile"),
                         ) {
                             // chosen: the picture springs a little smaller inside ONE border that follows its own corners, with the tick (no second square frame)
                             PhotoThumb(p, Modifier.fillMaxSize().padding(if (isSel) 6.dp else 0.dp).clip(RoundedCornerShape(if (isSel) Vmk.radii.tile else 0.dp)).then(if (isSel) Modifier.border(3.dp, Vmk.colors.primary, RoundedCornerShape(Vmk.radii.tile)) else Modifier).alpha(if (dimUnselected && !isSel) 0.45f else 1f))
+                            if (p.isVideo) VideoTileBadges(p, Modifier.padding(if (isSel) 6.dp else 0.dp))
                             if (selecting) SelectBadge(isSel, order[p.id], Modifier.align(Alignment.TopEnd).padding(6.dp))
                         }
                     }

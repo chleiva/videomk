@@ -87,6 +87,11 @@ class MediaCache(private val disk: PageDisk) {
         put("w", kotlinx.serialization.json.JsonPrimitive(p.w)); put("h", kotlinx.serialization.json.JsonPrimitive(p.h)); put("bytes", kotlinx.serialization.json.JsonPrimitive(p.bytes))
         // links are not stored: they expire; the image itself is cached by photo id
         put("collections", kotlinx.serialization.json.JsonArray(p.collections.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+        if (p.isVideo) {   // a video's tile is its poster, length and sound mark: all of it is kept for the offline list
+            put("kind", kotlinx.serialization.json.JsonPrimitive("video")); p.duration?.let { put("duration", kotlinx.serialization.json.JsonPrimitive(it)) }
+            put("has_audio", kotlinx.serialization.json.JsonPrimitive(p.hasAudio)); put("sound", kotlinx.serialization.json.JsonPrimitive(p.sound))
+            p.description?.let { put("description", kotlinx.serialization.json.JsonPrimitive(it)) }
+        }
     }
 
     fun clear() = disk.clear()

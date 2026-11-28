@@ -80,6 +80,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.videomk.app.core.MediaCollection
+import com.videomk.app.core.MediaKind
+import com.videomk.app.core.ByKind
+import com.videomk.app.core.AddMenu
+import com.videomk.app.core.AddVideoEntry
 import com.videomk.app.core.MediaPhoto
 import com.videomk.app.core.SelectAll
 import androidx.compose.foundation.layout.Spacer
@@ -119,9 +123,11 @@ fun MediaScreen(
     vm: MediaViewModel, uploads: MediaUploadController?, onOpenCollection: (String) -> Unit,
     onMakeVideo: (List<MediaPhoto>) -> Unit, organize: com.videomk.app.data.OrganizeController? = null, onOpenCollections: () -> Unit = {},
     onSelectingChange: (Boolean) -> Unit = {},
+    clipCaps: suspend () -> com.videomk.app.core.VideoUploadCaps? = { null },
 ) {
     val context = LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
+    val container = LocalContainerOrNull.current
     vm.undo = LocalContainerOrNull.current?.undo
     LaunchedEffect(Unit) { vm.start(); vm.refreshLinksIfStale() }
     // while photos are being selected the tab bar and the round Create button step aside: the selection bar is the only thing at the bottom (one primary action)
@@ -131,6 +137,25 @@ fun MediaScreen(
     var barExpanded by rememberSaveable { mutableStateOf(false) }
     var toast by remember { mutableStateOf<String?>(null) }
     val choose = rememberPhotoChooser { uris -> uploads?.add(context.contentResolver, uris) }
+    // videos: the clip pipeline (device cut of the first 5 s, one sound question, upload, preparing), then "keep" in My media
+    var caps by remember { mutableStateOf<com.videomk.app.core.VideoUploadCaps?>(null) }
+    val videoSettings = remember { PhotoSettings(context) }
+    var videoHint by remember { mutableStateOf(!videoSettings.mediaVideoHintSeen) }
+    LaunchedEffect(vm.summary?.videos?.enabled) {
+        val fake = com.videomk.app.DebugHooks.fakeVideoAdd(context)
+        val c = fake?.caps ?: clipCaps()
+        caps = c
+        vm.attachVideos(java.io.File(context.cacheDir, "media-clips"), fake?.media ?: com.videomk.app.data.AndroidClipMedia(context), fake?.api ?: container?.clipApi(c?.apiUrl), fake?.uploader ?: container?.clipUploader, c)
+        if (fake != null && fake.picks.isNotEmpty() && vm.adding.isEmpty()) vm.addVideos(fake.picks)
+    }
+    val videoMax = (caps?.clipsPerDay?.takeIf { it > 0 } ?: 10).coerceIn(2, runCatching { pickImagesMaxLimit() }.getOrDefault(100).coerceAtLeast(2))
+    fun takeVideos(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        videoSettings.mediaVideoHintSeen = true; videoHint = false
+        vm.addVideos(uris.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) })
+    }
+    val videoPickerMany = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(videoMax)) { takeVideos(it) }
+    fun launchVideoPicker() { runCatching { videoPickerMany.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) } }
 
     val progress = uploads?.queue?.progress?.collectAsState()?.value
     val items = uploads?.queue?.items?.collectAsState()?.value ?: emptyList()
@@ -194,28 +219,37 @@ fun MediaScreen(
                 val s = vm.summary
                 // the one labelled primary action of this screen: Add photos (the empty state carries its own button); hidden while selecting
                 MediaSearchBar(vm, Modifier.padding(horizontal = Vmk.space.screen, vertical = 4.dp))
-                if (!vm.selecting && s?.readOnly != true && (vm.photos.isNotEmpty() || items.isNotEmpty())) AddPhotosButton(choose, Modifier.padding(horizontal = Vmk.space.screen, vertical = Vmk.space.s))
+                // All | Photos | Videos with counts, right under the search bar; the choice is remembered for the session
+                KindSegments(vm.kind, vm.segmentCounts, { vm.chooseKind(it) }, Modifier.padding(horizontal = Vmk.space.screen, vertical = 4.dp))
+                if (!vm.selecting && s?.readOnly != true && (vm.photos.isNotEmpty() || items.isNotEmpty() || vm.adding.isNotEmpty() || vm.kind == MediaKind.Video || s?.videos?.enabled == true)) AddMenuButton(
+                    s?.videos, caps, null, videoHint, onPhotos = choose, onVideos = { launchVideoPicker() }, onExplain = { vm.notice = it },
+                    modifier = Modifier.padding(horizontal = Vmk.space.screen, vertical = Vmk.space.s),
+                )
+                if (AddMenu.showPausedNote(s?.videos) && !vm.selecting) VideosPausedNote(Modifier.padding(horizontal = Vmk.space.screen, vertical = 4.dp))
                 if (s != null && StorageMeter.shouldShow(used?.first ?: s.usedBytes, used?.second ?: s.limitBytes)) StorageMeterRow(used?.first ?: s.usedBytes, used?.second ?: s.limitBytes, { storageOpen = true }, Modifier.padding(horizontal = Vmk.space.screen))
                 if (vm.summary?.readOnly == true) Text(stringResource(R.string.media_read_only), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.warning, modifier = Modifier.padding(horizontal = Vmk.space.screen, vertical = 4.dp).testTag("readOnlyNote"))
                 NoticeLine(vm)
                 val columns = rememberColumns()
                 val batchIds = remember(items) { items.mapNotNull { it.mediaId }.toSet() }
                 MediaBody(
-                    vm, onAdd = if (vm.summary?.readOnly == true) null else choose, onOpenCollection = onOpenCollection, onMakeVideo = onMakeVideo,
+                    vm, onAdd = if (vm.summary?.readOnly == true) null else choose, onAddVideos = if (vm.summary?.readOnly == true || AddMenu.videos(s?.videos, caps) != AddVideoEntry.Available) null else ({ launchVideoPicker() }), onOpenCollection = onOpenCollection, onMakeVideo = onMakeVideo,
                     header = {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 8.dp)) {
                             MediaNotes(hasPhotos = vm.photos.isNotEmpty())
                             if (!vm.search.active && !vm.selecting) CollectionsStrip(vm, orgPref, onOpenCollection, onOpenCollections)
                         }
                     },
-                    localTiles = if (items.isNotEmpty() && !vm.search.active) ({
-                        UploadBatchSection(items, vm.photos, columns, stopped, processingSeconds = processingSeconds, onRetry = { uploads?.queue?.retry(it.id); uploads?.start() })
+                    localTiles = if ((items.isNotEmpty() || vm.adding.isNotEmpty()) && !vm.search.active) ({
+                        Column {
+                            AddingVideoTiles(vm.adding, columns, onRetry = { vm.retryAdd(it) }, onRemove = { vm.removeAdd(it) })
+                            if (items.isNotEmpty()) UploadBatchSection(items, vm.photos, columns, stopped, processingSeconds = processingSeconds, onRetry = { uploads?.queue?.retry(it.id); uploads?.start() })
+                        }
                     }) else null,
                     hiddenIds = if (items.isNotEmpty()) batchIds else emptySet(),
                 )
             }
         }
-        Box(Modifier.align(Alignment.BottomCenter)) { SelectionBar(vm, onMakeVideo) }
+        Box(Modifier.align(Alignment.BottomCenter)) { SelectionBar(vm, onMakeVideo, clipsPerVideo = caps?.clipsPerVideo) }
         if (barExpanded) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)).clickable(onClickLabel = stringResource(R.string.media_close_upload_details)) { barExpanded = false })
         Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp + LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             toast?.let { MediaToast(it, stringResource(R.string.media_got_it), { toast = null }) }
@@ -235,6 +269,16 @@ fun MediaScreen(
         }
     }
     if (storageOpen) vm.summary?.let { StorageSheet(it, used, onDismiss = { storageOpen = false }) }
+    // the one sound question for the whole batch (silent clips went up meanwhile)
+    vm.addAsking.takeIf { it.isNotEmpty() }?.let { asking -> ClipSoundSheet(asking, onAnswer = { vm.answerSound(it) }, onDismiss = { vm.dismissSound() }) }
+    // "Added": one polite line when a batch has settled; never a banner per video
+    val addedMsg = stringResource(R.string.mvid_status_added)
+    var hadAdding by remember { mutableStateOf(false) }
+    LaunchedEffect(vm.adding.isNotEmpty()) {
+        if (vm.adding.isNotEmpty()) hadAdding = true
+        else if (hadAdding) { hadAdding = false; view.announceForAccessibility(addedMsg); toast = addedMsg }
+    }
+    vm.addNote?.let { n -> LaunchedEffect(n) { toast = n; view.announceForAccessibility(n); vm.addNote = null } }
 }
 
 /** The idle header: the title, Select, and one overflow menu (Organize, Storage). Adding photos is its own labelled button below, never a bare "+". */
@@ -279,20 +323,6 @@ fun SelectionTopBar(vm: MediaViewModel) {
             Box(Modifier.heightIn(min = Vmk.minTouch), contentAlignment = Alignment.CenterStart) { count(Modifier) }
             SelectAllButton(vm)
         }
-    }
-}
-
-/** "Add photos": the photo-plus glyph and the words on a tonal pill (the gradient belongs to the one primary action: New video, or Make a video while selecting). */
-@Composable
-private fun AddPhotosButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val label = stringResource(R.string.media_add_photos)
-    Row(
-        modifier.fillMaxWidth().heightIn(min = Vmk.primaryButton).clip(CircleShape).background(Vmk.colors.primaryContainer).clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = Vmk.space.xxl, vertical = Vmk.space.m).testTag("addMedia"),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s, Alignment.CenterHorizontally),
-    ) {
-        Icon(Sym.AddPhotoAlternate, null, Modifier.size(22.dp), tint = Vmk.colors.primary)
-        Text(label, style = VmkType.cta, color = Vmk.colors.primary)
     }
 }
 
@@ -357,10 +387,11 @@ fun CollectionScreen(vm: MediaViewModel, collectionId: String, onBack: () -> Uni
 @Composable
 fun MediaBody(
     vm: MediaViewModel, onAdd: (() -> Unit)?, onOpenCollection: (String) -> Unit, onMakeVideo: (List<MediaPhoto>) -> Unit,
-    header: (@Composable () -> Unit)?, modifier: Modifier = Modifier, selectionHint: String? = null,
+    header: (@Composable () -> Unit)?, modifier: Modifier = Modifier, selectionHint: String? = null, onAddVideos: (() -> Unit)? = null,
     order: Map<String, Int> = emptyMap(), dimUnselected: Boolean = false, localTiles: (@Composable () -> Unit)? = null, hiddenIds: Set<String> = emptySet(), emptyInCollection: Boolean = false,
 ) {
     val columns = rememberColumns()
+    var preview by remember { mutableStateOf<MediaPhoto?>(null) }
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = vm.refreshing, onRefresh = { vm.pullRefresh() }, modifier = modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize()) {
         when {
@@ -370,7 +401,8 @@ fun MediaBody(
             )
             vm.loading && vm.photos.isEmpty() -> SkeletonGrid(columns, Modifier.padding(top = 4.dp))
             vm.error != null && vm.photos.isEmpty() -> StateMessage(stringResource(R.string.media_load_failed), vm.error!!, stringResource(R.string.common_try_again)) { vm.refresh() }
-            vm.photos.isEmpty() && vm.search.active && !vm.searching -> StateMessage(stringResource(R.string.media_no_match_title), stringResource(R.string.media_no_match_text), stringResource(R.string.media_clear_search)) { vm.clearSearch() }
+            vm.photos.isEmpty() && vm.search.active && !vm.searching -> StateMessage(stringResource(R.string.media_no_match_title), stringResource(if (vm.kind == MediaKind.Video) R.string.mvid_no_video_match else R.string.media_no_match_text), stringResource(R.string.media_clear_search)) { vm.clearSearch() }
+            vm.photos.isEmpty() && !vm.search.active && vm.kind == MediaKind.Video && !emptyInCollection -> Column(Modifier.fillMaxSize()) { header?.invoke(); VideosEmptyState(onAddVideos) }
             vm.photos.isEmpty() && !vm.search.active && vm.gettingReady > 0 -> Column(Modifier.fillMaxSize()) {
                 header?.invoke()
                 Text(pluralStringResource(R.plurals.media_getting_ready, vm.gettingReady, vm.gettingReady), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.padding(16.dp).testTag("gettingReady"))
@@ -384,7 +416,7 @@ fun MediaBody(
                 photos = vm.photos, selected = vm.selection.toSet(), selecting = vm.selecting, columns = columns,
                 onOpen = { vm.viewerIndex = it }, onToggle = { vm.toggle(it) }, onLongPress = { vm.startSelecting(it) },
                 onDragSelect = { id -> if (id !in vm.selection) vm.toggle(id) }, onNearEnd = { vm.loadMore() }, header = header, flat = vm.flatOrder,
-                order = order, dimUnselected = dimUnselected, localTiles = localTiles, hiddenIds = hiddenIds,
+                order = order, dimUnselected = dimUnselected, localTiles = localTiles, hiddenIds = hiddenIds, onPreview = { preview = it },
                 footer = { if (vm.offline) Text(stringResource(R.string.media_offline), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.padding(16.dp)) },
             )
         }
@@ -394,6 +426,11 @@ fun MediaBody(
             }
         }
     }
+    }
+    preview?.let { p ->
+        VideoPreviewDialog(p, vm, selecting = p.id in vm.selection, onDismiss = { preview = null },
+            onOpen = { vm.viewerIndex = vm.photos.indexOfFirst { it.id == p.id }.coerceAtLeast(0); preview = null },
+            onSelect = { if (vm.selecting) vm.toggle(p.id) else vm.startSelecting(p.id); preview = null })
     }
     vm.viewerIndex?.let { idx ->
         MediaViewer(vm, startIndex = idx, onClose = { vm.viewerIndex = null }, onMakeVideo = { onMakeVideo(listOf(it)); vm.viewerIndex = null })
@@ -483,9 +520,12 @@ fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () ->
 
 /** The bar at the bottom while selecting: ONE primary button, "Make a video · N", with two quiet icons beside it (Add to collection, Delete with a confirmation). */
 @Composable
-fun SelectionBar(vm: MediaViewModel, onMakeVideo: (List<MediaPhoto>) -> Unit, inCollection: Boolean = false) {
+fun SelectionBar(vm: MediaViewModel, onMakeVideo: (List<MediaPhoto>) -> Unit, inCollection: Boolean = false, clipsPerVideo: Int? = null) {
     if (!vm.selecting) return
     var pick by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val (selPhotos, selVideos) = remember(vm.selection.toList(), vm.photos) { ByKind.counts(vm.selectedPhotos()) }
+    val roomNote = ByKind.roomNote(selVideos, clipsPerVideo)
     val n = vm.selection.size
     val max = com.videomk.app.core.PhotoLimits.MAX_PHOTOS
     val used = minOf(n, max)   // a video takes at most [max] photos: the button says how many it will really use
@@ -495,9 +535,10 @@ fun SelectionBar(vm: MediaViewModel, onMakeVideo: (List<MediaPhoto>) -> Unit, in
     val bg = Vmk.colors.background
     Column(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(0f to bg.copy(alpha = 0f), 0.45f to bg.copy(alpha = 0.92f), 1f to bg)).navigationBarsPadding().padding(top = Vmk.space.xl)) {
         if (n > max) Text(stringResource(R.string.media_make_video_limit, max), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.padding(horizontal = Vmk.space.screen).testTag("makeVideoLimit"))
+        if (roomNote != null) Text(roomNote, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.padding(horizontal = Vmk.space.screen).testTag("makeVideoRoom"))
         val icons: @Composable () -> Unit = {
             GlassIconButton(Sym.CreateNewFolder, stringResource(R.string.media_add_to_collection), { pick = true }, Modifier.testTag("addToCollection"), enabled = n > 0, size = 56.dp, raised = true)
-            GlassIconButton(Sym.Delete, stringResource(R.string.media_delete_selected), { vm.deleteSelected() }, Modifier.testTag("deleteSelected"), enabled = n > 0, size = 56.dp, tint = Vmk.colors.danger, raised = true)
+            GlassIconButton(Sym.Delete, stringResource(R.string.media_delete_selected), { if (selVideos > 0) confirmDelete = true else vm.deleteSelected() }, Modifier.testTag("deleteSelected"), enabled = n > 0, size = 56.dp, tint = Vmk.colors.danger, raised = true)
         }
         val button: @Composable (Modifier) -> Unit = { m ->
             PrimaryButton(makeLabel, { onMakeVideo(vm.selectedPhotos().take(max)) }, m.testTag("makeVideo").semantics { contentDescription = makeDesc }, enabled = n > 0, content = {
@@ -512,6 +553,7 @@ fun SelectionBar(vm: MediaViewModel, onMakeVideo: (List<MediaPhoto>) -> Unit, in
             button(Modifier.weight(1f)); icons()
         }
     }
+    if (confirmDelete) DeleteByKindDialog(selPhotos, selVideos, onConfirm = { confirmDelete = false; vm.deleteSelected() }, onDismiss = { confirmDelete = false })
     if (pick) CollectionPickerDialog(vm, onDismiss = { pick = false }) { c -> vm.addToCollection(c, vm.selection.toList()); pick = false }
 }
 
@@ -544,6 +586,7 @@ fun StorageSheet(summary: MediaSummary, live: Pair<Long, Long>?, onDismiss: () -
             VmkGroup(onSheet = true) {
                 VmkRow(stringResource(R.string.media_plan), value = if (summary.plan == "pro") stringResource(R.string.media_plan_pro) else summary.plan.replaceFirstChar { it.uppercase() }.ifBlank { stringResource(R.string.media_plan_free) })
                 VmkRow(stringResource(R.string.media_photos_label), value = String.format(Txt.locale, "%,d", summary.count))
+                if (summary.videos.enabled) VmkRow(stringResource(R.string.mvid_filter_videos), value = stringResource(R.string.mvid_storage_videos_value, summary.videos.usedItems, summary.videos.limitItems), modifier = Modifier.testTag("storageVideos"))
                 VmkRow(stringResource(R.string.media_used), value = StorageMeter.label(used, limit))
             }
             Text(stringResource(R.string.media_storage_short), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)

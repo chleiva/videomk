@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mvid_thousands">%1$s k</string>
+    <string name="mvid_filter_all">Todo</string>
+    <string name="mvid_filter_photos">Fotos</string>
+    <string name="mvid_filter_videos">Videos</string>
+    <string name="mvid_filter_group">Mostrar</string>
+    <plurals name="mvid_seg_desc">
+        <item quantity="one">%2$s, %3$s elemento</item>
+        <item quantity="other">%2$s, %3$s elementos</item>
+    </plurals>
+    <string name="mvid_seg_selected">%1$s, seleccionado</string>
+    <string name="mvid_add">Agregar</string>
+    <string name="mvid_add_menu_title">Agregar a Medios</string>
+    <string name="mvid_add_menu_photos">Fotos</string>
+    <string name="mvid_add_menu_videos">Videos</string>
+    <string name="mvid_add_a_video">Agregar un video</string>
+    <string name="mvid_first5_hint">Los videos conservan sus primeros 5 segundos.</string>
+    <string name="mvid_paused_line">Agregar videos está en pausa por un rato. Tus videos siguen aquí.</string>
+    <plurals name="mvid_reason_full">
+        <item quantity="one">Tus videos están llenos (1 video). Elimina uno para agregar otro.</item>
+        <item quantity="other">Tus videos están llenos (%1$d videos). Elimina algunos para agregar más.</item>
+    </plurals>
+    <string name="mvid_reason_storage">Tu almacenamiento está lleno. Elimina algo para agregar más.</string>
+    <string name="mvid_reason_other">Ahora mismo no se pueden agregar videos.</string>
+    <string name="mvid_err_full_default">Tus videos están llenos. Pro guarda más. También puedes eliminar algunos.</string>
+    <string name="mvid_err_daily">Ya agregaste los clips de hoy. Vuelven mañana.</string>
+    <string name="mvid_err_paused">Agregar videos está en pausa por un rato. Tus videos siguen aquí.</string>
+    <string name="mvid_err_gone">Este clip ya no está disponible. Vuelve a elegirlo.</string>
+    <string name="mvid_err_keep_failed">No pudimos agregar este video. Inténtalo de nuevo o elige otro.</string>
+    <string name="mvid_add_failed">No pudimos agregar este video. Inténtalo de nuevo o elige otro.</string>
+    <string name="mvid_retry">Intentar de nuevo</string>
+    <string name="mvid_adding">Agregando</string>
+    <plurals name="mvid_status_adding">
+        <item quantity="one">Agregando %1$d video</item>
+        <item quantity="other">Agregando %1$d videos</item>
+    </plurals>
+    <string name="mvid_status_added">Agregado</string>
+    <string name="mvid_a11y_adding">Agregando video</string>
+    <string name="mvid_a11y_adding_percent">Agregando video, %1$d por ciento</string>
+    <string name="mvid_a11y_add_failed">Video no agregado. Toca dos veces para intentar de nuevo.</string>
+    <string name="mvid_remove_adding">Quitar video</string>
+    <string name="mvid_a11y_video">Video</string>
+    <string name="mvid_a11y_with_sound">con sonido</string>
+    <plurals name="mvid_a11y_seconds">
+        <item quantity="one">%1$d segundo</item>
+        <item quantity="other">%1$d segundos</item>
+    </plurals>
+    <string name="mvid_sound_mark">Sonido conservado</string>
+    <string name="mvid_open_video">Abrir video</string>
+    <string name="mvid_preview">Vista previa</string>
+    <string name="mvid_close_preview">Cerrar vista previa</string>
+    <string name="mvid_empty_videos_title">Aún no hay videos</string>
+    <string name="mvid_empty_videos_button">Agregar un video</string>
+    <string name="mvid_no_video_match">Ningún video coincide. Prueba otras palabras.</string>
+    <string name="mvid_empty_photos_title">Aún no hay fotos</string>
+    <string name="mvid_viewer_play">Reproducir</string>
+    <string name="mvid_viewer_pause">Pausar</string>
+    <string name="mvid_viewer_video_page">Video, %1$s</string>
+    <string name="mvid_what_happens">Qué pasa</string>
+    <string name="mvid_use_in_video">Usar en un video</string>
+    <string name="mvid_keep">Guardar en mis medios</string>
+    <string name="mvid_kept">En mis medios</string>
+    <string name="mvid_keeping">Guardando</string>
+    <string name="mvid_cannot_play">Este video no se pudo reproducir ahora.</string>
+    <plurals name="mvid_n_photos">
+        <item quantity="one">%1$d foto</item>
+        <item quantity="other">%1$d fotos</item>
+    </plurals>
+    <plurals name="mvid_n_videos">
+        <item quantity="one">%1$d video</item>
+        <item quantity="other">%1$d videos</item>
+    </plurals>
+    <plurals name="mvid_n_items">
+        <item quantity="one">%1$d elemento</item>
+        <item quantity="other">%1$d elementos</item>
+    </plurals>
+    <string name="mvid_and">%1$s y %2$s</string>
+    <string name="mvid_delete_title">¿Eliminar %1$s?</string>
+    <string name="mvid_delete_confirm">Eliminar</string>
+    <string name="mvid_delete_cancel">Cancelar</string>
+    <string name="mvid_attach_with_videos">Agregar %1$d (%2$s)</string>
+    <plurals name="mvid_room_note">
+        <item quantity="one">1 de tus videos cabe en un video con este plan.</item>
+        <item quantity="other">%1$d de tus videos caben en un video con este plan.</item>
+    </plurals>
+    <string name="mvid_attached_video">De Mis medios, video</string>
+    <string name="mvid_delete_this_video">Eliminar este video</string>
+    <string name="mvid_storage_videos_value">%1$d de %2$d</string>
+</resources>

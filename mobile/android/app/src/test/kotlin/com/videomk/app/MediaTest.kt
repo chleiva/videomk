@@ -33,7 +33,7 @@ private class FakeMedia : MediaApi {
     override suspend fun items(limit: Int, cursor: String?, filter: MediaFilter) = error("unused")
     override suspend fun item(id: String) = error("unused")
     override suspend fun delete(ids: List<String>) = error("unused")
-    override suspend fun search(query: String, limit: Int, drop: List<String>, cursor: String?) = error("unused")
+    override suspend fun search(query: String, limit: Int, drop: List<String>, cursor: String?, kind: MediaKind) = error("unused")
     override suspend fun collections() = error("unused")
     override suspend fun createCollection(name: String, emoji: String?) = error("unused")
     override suspend fun updateCollection(id: String, name: String?, emoji: String?) = error("unused")

@@ -183,9 +183,9 @@ internal fun PhotoStrip(composer: ComposerViewModel) {
                 }
             }
             itemsIndexed(stripLibrary, key = { _, p -> "lib-${p.id}" }) { _, photo ->
-                val libraryDescription = stringResource(R.string.composer_from_library_photo, MediaLabels.photo(photo))
+                val libraryDescription = if (photo.isVideo) stringResource(R.string.mvid_attached_video) + ". " + com.videomk.app.core.VideoLabels.tile(photo) else stringResource(R.string.composer_from_library_photo, MediaLabels.photo(photo))
                 StripTile(Modifier.semantics { contentDescription = libraryDescription }.testTag("attachedLibraryPhoto"), stringResource(R.string.composer_remove_from_video), { composer.removeLibrary(photo.id) }) {
-                    PhotoThumb(photo, Modifier.size(56.dp))
+                    Box { PhotoThumb(photo, Modifier.size(56.dp)); if (photo.isVideo) VideoTileBadges(photo, Modifier.size(56.dp)) }
                 }
             }
             if (composer.loading > 0) item(key = "preparing") {

@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -75,13 +76,14 @@ fun MediaViewer(vm: MediaViewModel, startIndex: Int, onClose: () -> Unit, onMake
     var zoomed by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     var collect by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val current = photos.getOrNull(pager.currentPage)
     BackHandler(onBack = onClose)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize().background(Color.Black).testTag("mediaViewer")) {
+        Box(Modifier.fillMaxSize().background(Color.Black).semantics { if (com.videomk.app.BuildConfig.DEBUG) testTagsAsResourceId = true }.testTag("mediaViewer")) {
             HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !zoomed, key = { photos.getOrNull(it)?.id ?: it }) { page ->
                 val p = photos[page]
-                ZoomableImage(p, vm, onZoomChange = { if (page == pager.currentPage) zoomed = it })
+                if (p.isVideo) VideoViewerPage(p, vm, active = page == pager.currentPage) else ZoomableImage(p, vm, onZoomChange = { if (page == pager.currentPage) zoomed = it })
             }
             // the kit's glass buttons over the picture; the position is read out when the page changes
             val position = stringResource(R.string.media_viewer_position, pager.currentPage + 1, photos.size)
@@ -92,14 +94,15 @@ fun MediaViewer(vm: MediaViewModel, startIndex: Int, onClose: () -> Unit, onMake
             }
             // one labelled action (Make a video, with the play-sparkle) and two quiet icons
             val make: @Composable (Modifier) -> Unit = { m ->
-                PrimaryButton(stringResource(R.string.media_make_video), { current?.let(onMakeVideo) }, m.testTag("viewerMakeVideo"), content = {
+                val makeText = stringResource(if (current?.isVideo == true) R.string.mvid_use_in_video else R.string.media_make_video)
+                PrimaryButton(makeText, { current?.let(onMakeVideo) }, m.testTag("viewerMakeVideo"), content = {
                     Icon(Sym.PlaySparkle, null, Modifier.size(22.dp), tint = androidx.compose.material3.LocalContentColor.current)
-                    Text(stringResource(R.string.media_make_video), style = VmkType.cta, color = androidx.compose.material3.LocalContentColor.current, maxLines = 2)
+                    Text(makeText, style = VmkType.cta, color = androidx.compose.material3.LocalContentColor.current, maxLines = 2)
                 })
             }
             val icons: @Composable () -> Unit = {
                 GlassIconButton(Sym.CreateNewFolder, stringResource(R.string.media_add_to_collection), { collect = true }, Modifier.testTag("viewerCollection"), onDark = true, size = 56.dp)
-                GlassIconButton(Sym.Delete, stringResource(R.string.media_delete_this_photo), { current?.let { vm.deleteIds(listOf(it.id)) } }, Modifier.testTag("viewerDelete"), onDark = true, size = 56.dp)
+                GlassIconButton(Sym.Delete, stringResource(if (current?.isVideo == true) R.string.mvid_delete_this_video else R.string.media_delete_this_photo), { current?.let { if (it.isVideo) confirmDelete = true else vm.deleteIds(listOf(it.id)) } }, Modifier.testTag("viewerDelete"), onDark = true, size = 56.dp)
             }
             // at large text the two icons sit above the button, so its label is never squeezed onto two lines
             if (isLargeText()) Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().fillMaxWidth().padding(horizontal = Vmk.space.screen, vertical = Vmk.space.m), verticalArrangement = Arrangement.spacedBy(Vmk.space.s), horizontalAlignment = Alignment.End) {
@@ -116,12 +119,14 @@ fun MediaViewer(vm: MediaViewModel, startIndex: Int, onClose: () -> Unit, onMake
                 val day = MediaGrouping.dayOf(current, ZoneId.systemDefault())
                 SheetHeader(day?.let { com.videomk.app.core.MediaDates.full(it) } ?: stringResource(R.string.media_date_unknown), { info = false })
                 current.place?.let { Text(it, color = Vmk.colors.text) }
-                Text("${current.w} x ${current.h} · ${StorageMeter.format(current.bytes)}", color = Vmk.colors.textSecondary)
+                if (current.isVideo) Text(listOfNotNull(com.videomk.app.core.VideoLabels.spokenDuration(current.duration), if (current.sound) stringResource(R.string.mvid_a11y_with_sound) else null, StorageMeter.format(current.bytes)).joinToString(" · "), color = Vmk.colors.textSecondary)
+                else Text("${current.w} x ${current.h} · ${StorageMeter.format(current.bytes)}", color = Vmk.colors.textSecondary)
                 val names = vm.collections.filter { it.id in current.collections }.joinToString { it.name }
                 Text(if (names.isEmpty()) stringResource(R.string.media_no_collection) else stringResource(R.string.media_in_collections, names), color = Vmk.colors.textSecondary)
             }
         }
     }
+    if (confirmDelete && current != null) DeleteByKindDialog(0, 1, onConfirm = { confirmDelete = false; vm.deleteIds(listOf(current.id)) }, onDismiss = { confirmDelete = false })
     if (collect && current != null) CollectionPickerDialog(vm, onDismiss = { collect = false }) { c -> vm.addToCollection(c, listOf(current.id)); collect = false }
 }
 

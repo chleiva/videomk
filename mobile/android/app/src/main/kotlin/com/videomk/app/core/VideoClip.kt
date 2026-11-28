@@ -66,6 +66,8 @@ sealed interface VideoEntry {
 data class ClipInfo(
     val id: String, val status: String, val useAudio: Boolean, val duration: Double?, val sourceDuration: Double?, val trimmed: Boolean,
     val hasAudio: Boolean, val audioUsed: Boolean, val audioState: String?, val width: Int?, val height: Int?, val code: String?, val message: String?,
+    /** The clip is already in My media (`kept: true`): Create shows "In My media" from the start. */
+    val kept: Boolean = false,
 ) {
     val ready: Boolean get() = status == "ready"
     /** The sound was asked for but the server could not use it (the picture is still used). */
@@ -75,7 +77,7 @@ data class ClipInfo(
         fun fromJson(o: JsonObject): ClipInfo = ClipInfo(
             id = o.str("id") ?: "", status = o.str("status") ?: "", useAudio = o.bool("use_audio") ?: false, duration = o.num("duration"), sourceDuration = o.num("source_duration"),
             trimmed = o.bool("trimmed") ?: false, hasAudio = o.bool("has_audio") ?: false, audioUsed = o.bool("audio_used") ?: false, audioState = o.str("audio_state"),
-            width = o.int("width"), height = o.int("height"), code = o.str("code"), message = o.str("message"),
+            width = o.int("width"), height = o.int("height"), code = o.str("code"), message = o.str("message"), kept = o.bool("kept") ?: false,
         )
     }
 }
@@ -112,7 +114,7 @@ class ApiClipApi(private val api: ApiClient, private val base: HttpUrl) : ClipAp
     private val c = api.forBase(base)
     override suspend fun createSlot(sizeBytes: Long, contentType: String, useAudio: Boolean, sha256: String?): ClipSlotAnswer {
         val o = c.clips("POST", listOf("video-uploads"), ClipRequests.createBody(sizeBytes, contentType, useAudio, sha256))
-        if (o.bool("duplicate") == true) return ClipSlotAnswer.Duplicate(ClipInfo.fromJson(o.obj("clip") ?: throw ApiError.Server))
+        if (o.bool("duplicate") == true) return ClipSlotAnswer.Duplicate(ClipInfo.fromJson(o.obj("clip") ?: throw ApiError.Server).let { if (o.bool("kept") == true) it.copy(kept = true) else it })
         val up = o.obj("upload") ?: throw ApiError.Server
         return ClipSlotAnswer.Slot(
             id = o.requireString("id"), url = up.requireString("url"),
@@ -600,6 +602,14 @@ class ClipController(
         entries = entries.filterNot { it.id == id }; onState(entries)
         val sid = e?.serverId
         if (sid != null) scope.launch(io) { runCatching { api?.delete(sid) } }
+    }
+
+    /** The clip was moved into My media (the library owns it now): its tile and private copy go, the server record stays (deleting it would be a no-op there anyway). */
+    fun forget(id: String) {
+        jobs.remove(id); picks.remove(id); types.remove(id)
+        uncut.remove(id)?.let { runCatching { it.delete() } }
+        files.remove(id)?.let { runCatching { it.delete() } }
+        entries = entries.filterNot { it.id == id }; onState(entries)
     }
 
     /** After a video was started: the clips belong to it. Local copies go; the server records stay (the video took its own copy). */

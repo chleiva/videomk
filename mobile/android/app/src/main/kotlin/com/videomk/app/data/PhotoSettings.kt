@@ -26,7 +26,12 @@ class PhotoSettings(context: Context) {
 
     val policy: PhotoMetaPolicy get() = PhotoMetaPolicy(useDates, useLocations)
 
-    private companion object { const val DATES = "photo_use_dates"; const val LOCATIONS = "photo_use_locations"; const val MEDIA_PRIVACY = "media_privacy_seen"; const val MEDIA_SELECT_HINT = "media_select_hint_seen" }
+    /** The one line "Videos keep their first 5 seconds." shows in the Add menu until a video was added once. */
+    var mediaVideoHintSeen: Boolean
+        get() = runCatching { prefs.getBoolean(MEDIA_VIDEO_HINT, false) }.getOrDefault(false)
+        set(v) { runCatching { prefs.edit().putBoolean(MEDIA_VIDEO_HINT, v).apply() } }
+
+    private companion object { const val MEDIA_VIDEO_HINT = "media_video_hint_seen"; const val DATES = "photo_use_dates"; const val LOCATIONS = "photo_use_locations"; const val MEDIA_PRIVACY = "media_privacy_seen"; const val MEDIA_SELECT_HINT = "media_select_hint_seen" }
 }
 
 /** What Create remembers per person (platform, format, resolution, length, look, subtitles, language), in plain preferences. Prompt and photos never. */

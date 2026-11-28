@@ -6,24 +6,72 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** My media: one photo as the server describes it. [taken] is local wall-clock "YYYY-MM-DDTHH:MM:SS" (no zone), [added] an ISO instant. [url] only on a single-item read (valid 10 minutes). */
+/** What the Media screen shows: the filter's three choices. [wire] is the `kind` of every library call (the apps ALWAYS send it: a call without it answers photos only). */
+enum class MediaKind(val wire: String) { All("all"), Photo("photo"), Video("video");
+    companion object { fun fromWire(s: String?) = entries.firstOrNull { it.wire == s } ?: Photo }
+}
+
+/**
+ * My media: one photo OR video as the server describes it (the class keeps its first name; [isVideo] says which). [taken] is local wall-clock "YYYY-MM-DDTHH:MM:SS" (no zone), [added] an ISO instant.
+ * [url] only on a single-item read (valid 10 minutes; for a video the stored mp4). A video also has [duration] seconds (at most 5), [hasAudio] (the file had sound), [sound] (the person kept it),
+ * [description] (one line from the server) and, on a single-item read, one line per second in [lines].
+ */
 data class MediaPhoto(
     val id: String, val taken: String?, val added: String, val place: String?, val w: Int, val h: Int, val bytes: Long,
     val thumbUrl: String?, val collections: List<String> = emptyList(), val url: String? = null,
+    val kind: MediaKind = MediaKind.Photo, val duration: Double? = null, val hasAudio: Boolean = false, val sound: Boolean = false,
+    val description: String? = null, val lines: List<String> = emptyList(),
 ) {
+    val isVideo: Boolean get() = kind == MediaKind.Video
     companion object {
         fun fromJson(o: JsonObject) = MediaPhoto(
             id = o.requireString("id"), taken = o.str("taken"), added = o.str("added") ?: "", place = o.str("place"),
             w = o.int("w") ?: 0, h = o.int("h") ?: 0, bytes = o.num("bytes")?.toLong() ?: 0L, thumbUrl = o.str("thumb_url"),
             collections = o.arr("collections")?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content } ?: emptyList(),
             url = o.str("url"),
+            kind = if (o.str("kind") == "video") MediaKind.Video else MediaKind.Photo,
+            duration = o.num("duration"), hasAudio = o.bool("has_audio") ?: false, sound = o.bool("sound") ?: false,
+            description = o.str("description")?.takeIf { it.isNotBlank() },
+            lines = o.arr("lines")?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content?.takeIf { l -> l.isNotBlank() } } ?: emptyList(),
         )
     }
 }
 
-data class MediaCollection(val id: String, val name: String, val emoji: String?, val count: Int, val coverId: String?, val coverThumbUrl: String? = null, val auto: Boolean = false) {
+/** `counts` of a summary, a listing (`counts=1`), a search or a collection: how many of each kind the view holds. [exact] false means a bounded count ("at least"). */
+data class MediaCounts(val photo: Int, val video: Int, val all: Int, val exact: Boolean = true) {
+    fun of(kind: MediaKind) = when (kind) { MediaKind.Photo -> photo; MediaKind.Video -> video; MediaKind.All -> all }
     companion object {
-        fun fromJson(o: JsonObject) = MediaCollection(o.requireString("id"), o.str("name") ?: "", o.str("emoji"), o.int("count") ?: 0, o.str("cover_id"), o.str("cover_thumb_url"), o.bool("auto") ?: false)
+        val ZERO = MediaCounts(0, 0, 0)
+        fun fromJson(o: JsonObject?): MediaCounts? {
+            o ?: return null
+            val p = o.int("photo") ?: 0; val v = o.int("video") ?: 0
+            return MediaCounts(p, v, o.int("all") ?: (p + v), o.bool("exact") ?: true)
+        }
+    }
+}
+
+/** `summary.videos`: whether and how videos can be added. [enabled] false (not deployed) hides Videos in the Add menu; [paused] shows the paused line; [canAdd] false explains why. */
+data class VideoLibrary(
+    val enabled: Boolean, val paused: Boolean, val limitItems: Int, val usedItems: Int, val limitBytes: Long, val usedBytes: Long, val canAdd: Boolean,
+) {
+    companion object {
+        /** An older server sends nothing: the videos are not there, so the Add menu offers photos only. */
+        val OFF = VideoLibrary(false, false, 0, 0, 0, 0, false)
+        fun fromJson(o: JsonObject?): VideoLibrary {
+            o ?: return OFF
+            return VideoLibrary(
+                enabled = o.bool("enabled") ?: false, paused = o.bool("paused") ?: false, limitItems = o.int("limit_items") ?: 0, usedItems = o.int("used_items") ?: 0,
+                limitBytes = o.num("limit_bytes")?.toLong() ?: 0L, usedBytes = o.num("used_bytes")?.toLong() ?: 0L, canAdd = o.bool("can_add") ?: false,
+            )
+        }
+    }
+}
+
+/** [count] stays the photos; [counts] (photos, videos, both) is there once the server knows videos: [total] is what the person sees. */
+data class MediaCollection(val id: String, val name: String, val emoji: String?, val count: Int, val coverId: String?, val coverThumbUrl: String? = null, val auto: Boolean = false, val counts: MediaCounts? = null) {
+    val total: Int get() = counts?.all ?: count
+    companion object {
+        fun fromJson(o: JsonObject) = MediaCollection(o.requireString("id"), o.str("name") ?: "", o.str("emoji"), o.int("count") ?: 0, o.str("cover_id"), o.str("cover_thumb_url"), o.bool("auto") ?: false, MediaCounts.fromJson(o.obj("counts")))
     }
 }
 
@@ -37,6 +85,9 @@ data class MediaSummary(
     val readOnly: Boolean = false,
     /** What to do after an upload (the server keeps it per account). */
     val organizePref: OrganizePref = OrganizePref.Ask,
+    /** Photos, videos and both (`count` stays the photos). */
+    val counts: MediaCounts = MediaCounts(count, 0, count),
+    val videos: VideoLibrary = VideoLibrary.OFF,
 ) {
     companion object {
         fun fromJson(o: JsonObject) = MediaSummary(
@@ -47,6 +98,8 @@ data class MediaSummary(
             collections = o.arr("collections")?.mapNotNull { e -> e.asObject()?.let { runCatching { MediaCollection.fromJson(it) }.getOrNull() } } ?: emptyList(),
             readOnly = o.bool("read_only") ?: false,
             organizePref = OrganizePref.fromWire(o.obj("prefs")?.str("organize")),
+            counts = MediaCounts.fromJson(o.obj("counts")) ?: (o.int("count") ?: 0).let { MediaCounts(it, 0, it) },
+            videos = VideoLibrary.fromJson(o.obj("videos")),
         )
     }
 }
@@ -86,11 +139,12 @@ data class UploadsResponse(val uploads: List<UploadSlotResult>, val usedBytes: L
 }
 
 /** [cursor] is opaque: it is passed back exactly as received and never read or built by the app. */
-data class MediaPage(val items: List<MediaPhoto>, val cursor: String?) {
+data class MediaPage(val items: List<MediaPhoto>, val cursor: String?, val counts: MediaCounts? = null) {
     companion object {
         fun fromJson(o: JsonObject) = MediaPage(
             items = o.arr("items")?.mapNotNull { e -> e.asObject()?.let { runCatching { MediaPhoto.fromJson(it) }.getOrNull() } } ?: throw ApiError.Server,
             cursor = o.str("cursor")?.takeIf { it.isNotEmpty() },
+            counts = MediaCounts.fromJson(o.obj("counts")),
         )
     }
 }
@@ -109,13 +163,13 @@ data class Understood(val text: String?, val from: String?, val to: String?, val
 }
 
 /** [mode] "timeline": the complete filtered list newest first, paged with the opaque [cursor]; "semantic": by relevance (keep the order, do not regroup), at most 100, no cursor. */
-data class SearchResult(val understood: Understood, val items: List<MediaPhoto>, val mode: String, val cursor: String? = null) {
+data class SearchResult(val understood: Understood, val items: List<MediaPhoto>, val mode: String, val cursor: String? = null, val counts: MediaCounts? = null) {
     val isSemantic: Boolean get() = mode == "semantic"
     companion object {
         fun fromJson(o: JsonObject) = SearchResult(
             Understood.fromJson(o.obj("understood")),
             o.arr("items")?.mapNotNull { e -> e.asObject()?.let { runCatching { MediaPhoto.fromJson(it) }.getOrNull() } } ?: throw ApiError.Server,
-            o.str("mode") ?: "timeline", o.str("cursor")?.takeIf { it.isNotEmpty() },
+            o.str("mode") ?: "timeline", o.str("cursor")?.takeIf { it.isNotEmpty() }, MediaCounts.fromJson(o.obj("counts")),
         )
     }
 }
@@ -123,7 +177,10 @@ data class SearchResult(val understood: Understood, val items: List<MediaPhoto>,
 data class DeleteResult(val deleted: Int, val usedBytes: Long)
 
 /** The list filters of `GET .../library/items`. */
-data class MediaFilter(val from: String? = null, val to: String? = null, val collection: String? = null, val place: String? = null)
+data class MediaFilter(val from: String? = null, val to: String? = null, val collection: String? = null, val place: String? = null, val kind: MediaKind = MediaKind.Photo, val counts: Boolean = false)
+
+/** `POST .../library/items {clip_id}`: a ready clip moved into the library. [duplicate]: the same file was already there (the existing item). */
+data class KeepResult(val duplicate: Boolean, val item: MediaPhoto?)
 
 fun jsonIds(ids: List<String>) = JsonArray(ids.map { JsonPrimitive(it) })
 
