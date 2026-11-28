@@ -397,12 +397,12 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
     }
 }
 
-/// The clip's processing is never described as a check: no video upload string, in any language of the catalog, says check, scan, verify, safe or review.
+/// The clip's processing is never described as a check: no video upload string and no string of videos in My media (`mvid.`), in any language of the catalog, says check, scan, verify, safe or review.
 @Suite struct VideoClipWordingGate {
     @Test func noVideoUploadStringSaysCheckScanVerifySafeOrReview() throws {
         let forbidden = try NSRegularExpression(pattern: #"\b(check|checks|checking|checked|scan|scanning|scanned|verify|verifying|verified|verif|safe|safely|safety|review|reviewing|reviewed|compru|revis|escane|segur|analiz|chequ)"#, options: [.caseInsensitive])
         var seen = 0, languages = Set<String>()
-        for (key, byLanguage) in LocalizationCatalog.shared.entries where key.hasPrefix("vclip.") {
+        for (key, byLanguage) in LocalizationCatalog.shared.entries where key.hasPrefix("vclip.") || key.hasPrefix("mvid.") {
             for (lang, entry) in byLanguage {
                 languages.insert(lang)
                 for t in ([entry.value].compactMap { $0 } + Array(entry.plural.values)) {
@@ -410,7 +410,7 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
                 }
             }
         }
-        #expect(seen > 60 && languages.isSuperset(of: ["en", "es"]))
+        #expect(seen > 150 && languages.isSuperset(of: ["en", "es"]))
     }
 }
 

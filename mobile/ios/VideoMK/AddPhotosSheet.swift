@@ -10,6 +10,8 @@ struct LibraryPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let attached: Int
+    /// True when the choice goes into a video (a video holds only so many clips); false when it goes into a collection.
+    var forVideo = true
     let onAdd: ([LibraryPhoto]) -> Void
 
     @State private var selection = PhotoSelection()
@@ -21,6 +23,7 @@ struct LibraryPickerSheet: View {
     private var media: MediaModel? { model.media }
     private var currentFeed: PhotoFeed? { feeds[collectionID ?? "all"] }
     private var cap: Int { AttachSelection(attached: attached, phone: [], library: selection.ordered).libraryCap }
+    private var pickedLookup: [String: LibraryPhoto] { Dictionary(feeds.values.flatMap(\.photos).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
     private var allSelected: Bool { currentFeed.map { SelectAll.allSelected(view: $0.photos.map(\.id), selected: selection.ordered) } ?? false }
 
     var body: some View {
@@ -39,7 +42,7 @@ struct LibraryPickerSheet: View {
             VStack(spacing: 0) {
                 if let toast { ToastBar(text: toast, symbol: "info.circle", identifier: "limitToast") }
                 Button { commit() } label: {
-                    HStack(spacing: Theme.Space.s) { Image(systemName: "photo.badge.plus").accessibilityHidden(true); Text(selection.count == 0 ? tr("attach.add") : tr("attach.add_dot_n", selection.count)).monospacedDigit() }
+                    HStack(spacing: Theme.Space.s) { Image(systemName: "photo.badge.plus").accessibilityHidden(true); Text(LibraryAttach.addTitle(SelectionKinds.split(ids: selection.ordered, lookup: pickedLookup))).monospacedDigit() }
                 }
                 .buttonStyle(PrimaryButtonStyle()).disabled(selection.count == 0)
                 .accessibilityIdentifier("addSelected")
@@ -89,7 +92,13 @@ struct LibraryPickerSheet: View {
     private func commit() {
         let all = feeds.values.flatMap(\.photos)
         let lookup = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        onAdd(selection.ordered.compactMap { lookup[$0] })
+        let chosen = selection.ordered.compactMap { lookup[$0] }
+        // a video can hold only so many clips on this plan, together with the clips already attached (from the phone or from Media)
+        if forVideo, case .over(let room, let n) = VideoRoom.verdict(videos: chosen.filter(\.isVideo).count, perVideo: model.createModel.caps.videoUpload?.clipsPerVideo ?? 2,
+                                                         attachedClips: model.createModel.clips.counted + model.composerLibrary.filter(\.isVideo).count) {
+            showToast(tr("mvid.room.over", room, n)); return
+        }
+        onAdd(chosen)
         Haptics.play(.selection)
         dismiss()
     }
@@ -122,6 +131,7 @@ private struct LibraryChooser: View {
         ScrollView {
             VStack(spacing: Theme.Space.m) {
                 if collectionID == nil { SearchBar(feed: feed) }
+                KindFilterBar(media: media, counts: KindSegments.shownCounts(view: feed.counts, library: media.summary?.counts))
                 chips(feed)
                 ChipsRow(feed: feed)
                 content(feed)
@@ -134,6 +144,7 @@ private struct LibraryChooser: View {
             await feed.refreshIfNeeded()
         }
         .task(id: media.version) { await feed.refreshIfNeeded() }
+        .onChange(of: media.kindFilter) { _, _ in Task { await feed.kindDidChange() } }
         .onAppear { media.setWatching("picker", true) }
         .onDisappear { media.setWatching("picker", false) }
     }
@@ -173,7 +184,7 @@ private struct LibraryChooser: View {
                         }.padding(Theme.Space.xxl).frame(maxWidth: .infinity)
                     }
                 } else {
-                    PhotoGrid(feed: feed, media: media, selection: selection, onOpen: { if !selection.toggle($0.id) { onLimit() } }, onLimit: onLimit)
+                    PhotoGrid(feed: feed, media: media, selection: selection, onOpen: { if !selection.toggle($0.id) { onLimit() } }, onLimit: onLimit, fullMenu: false)
                 }
             }
         }

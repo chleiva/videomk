@@ -7,7 +7,10 @@ public protocol LibraryAPI: Sendable {
     func items(limit: Int, cursor: String?, filter: ItemsFilter) async throws -> ItemsPage
     func item(id: String) async throws -> LibraryPhoto
     func delete(ids: [String]) async throws -> DeleteResult
-    func search(query: String, limit: Int?, drop: [String], cursor: String?) async throws -> SearchResponse
+    /// `kind` is always sent (an app that sends none gets photos only).
+    func search(query: String, limit: Int?, drop: [String], cursor: String?, kind: MediaKind) async throws -> SearchResponse
+    /// "Keep in my media": moves a READY clip into the library (`POST .../library/items {clip_id, taken?}`). Idempotent: the same clip answers `duplicate` with the existing item.
+    func keepClip(clipID: String, taken: String?) async throws -> KeepResult
     func collections() async throws -> [LibraryCollection]
     func createCollection(name: String, emoji: String?) async throws -> LibraryCollection
     func updateCollection(id: String, name: String?, emoji: String?) async throws -> LibraryCollection
@@ -17,6 +20,13 @@ public protocol LibraryAPI: Sendable {
     /// `mode` is "auto" or "single" (then `name`, and `collectionID` from the first answer on the following calls).
     func organizeApply(mode: String, since: String?, name: String?, collectionID: String?) async throws -> OrganizeApplyResult
     func setOrganizePref(_ pref: OrganizePref) async throws
+}
+
+public extension LibraryAPI {
+    /// Everything (photos and videos): what the screens ask for unless the person chose a kind.
+    func search(query: String, limit: Int?, drop: [String], cursor: String?) async throws -> SearchResponse {
+        try await search(query: query, limit: limit, drop: drop, cursor: cursor, kind: .all)
+    }
 }
 
 /// Posts a file to a presigned S3 form. Separate from `LibraryAPI` because it never carries the login token.
@@ -56,20 +66,8 @@ public struct LibraryClient: LibraryAPI {
         let data: Data, http: HTTPURLResponse
         do { (data, http) = try await api.perform(method, ["library"] + path, query: query, body: payload) }
         catch let e as APIError { throw e == .network ? LibraryAPIError.network : e == .unauthorized ? LibraryAPIError.unauthorized : LibraryAPIError.server }
-        switch http.statusCode {
-        case 200..<300: return data
-        case 400: throw LibraryAPIError.invalid(((try? JSONDecoder().decode(MessageResponse.self, from: data))?.message) ?? tr("lib.err.invalid"))
-        case 401, 403: throw LibraryAPIError.unauthorized
-        case 404: throw LibraryAPIError.notFound
-        case 409: throw LibraryAPIError.conflict
-        case 413: throw LibraryAPIError.tooLarge
-        case 429: throw LibraryAPIError.rateLimited(retryAfter: http.value(forHTTPHeaderField: "Retry-After").flatMap { Int($0) })
-        case 402:
-            struct Full: Decodable { let used_bytes: Int?; let limit_bytes: Int? }
-            let f = try? JSONDecoder().decode(Full.self, from: data)
-            throw LibraryAPIError.storageFull(usedBytes: f?.used_bytes ?? 0, limitBytes: f?.limit_bytes ?? 0)
-        default: throw LibraryAPIError.server
-        }
+        if (200..<300).contains(http.statusCode) { return data }
+        throw LibraryAPIError.map(status: http.statusCode, body: data, retryAfter: http.value(forHTTPHeaderField: "Retry-After").flatMap { Int($0) })
     }
 
     public func summary() async throws -> LibrarySummary { try await call("GET", ["summary"]) }
@@ -80,10 +78,7 @@ public struct LibraryClient: LibraryAPI {
     }
 
     public func items(limit: Int, cursor: String?, filter: ItemsFilter) async throws -> ItemsPage {
-        var q = [URLQueryItem(name: "limit", value: String(limit))]
-        if let cursor, !cursor.isEmpty { q.append(URLQueryItem(name: "cursor", value: cursor)) }     // opaque: passed through untouched
-        for (k, v) in [("from", filter.from), ("to", filter.to), ("collection", filter.collection), ("place", filter.place)] { if let v, !v.isEmpty { q.append(URLQueryItem(name: k, value: v)) } }
-        return try await call("GET", ["items"], query: q)
+        try await call("GET", ["items"], query: filter.queryItems(limit: limit, cursor: cursor))
     }
 
     public func item(id: String) async throws -> LibraryPhoto { try await call("GET", ["items", id]) }
@@ -93,9 +88,13 @@ public struct LibraryClient: LibraryAPI {
         return try await call("POST", ["items", "delete"], body: ["ids": ids])
     }
 
-    public func search(query: String, limit: Int?, drop: [String], cursor: String?) async throws -> SearchResponse {
-        struct Body: Encodable { let query: String; let limit: Int?; let drop: [String]?; let cursor: String? }
-        return try await call("POST", ["search"], body: Body(query: query, limit: limit, drop: drop.isEmpty ? nil : drop, cursor: (cursor?.isEmpty ?? true) ? nil : cursor))
+    public func search(query: String, limit: Int?, drop: [String], cursor: String?, kind: MediaKind) async throws -> SearchResponse {
+        struct Body: Encodable { let query: String; let limit: Int?; let drop: [String]?; let cursor: String?; let kind: String }
+        return try await call("POST", ["search"], body: Body(query: query, limit: limit, drop: drop.isEmpty ? nil : drop, cursor: (cursor?.isEmpty ?? true) ? nil : cursor, kind: kind.rawValue))
+    }
+
+    public func keepClip(clipID: String, taken: String?) async throws -> KeepResult {
+        try await call("POST", ["items"], body: KeepRequest.body(clipID: clipID, taken: taken))
     }
 
     public func collections() async throws -> [LibraryCollection] {

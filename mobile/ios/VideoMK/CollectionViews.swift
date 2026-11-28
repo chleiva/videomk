@@ -28,12 +28,15 @@ struct CollectionDetailView: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
+            KindFilterBar(media: media, counts: KindSegments.shownCounts(view: feed.counts, library: current.counts)).padding(.bottom, Theme.Space.s)
             ScrollView {
                 switch feed.state {
                 case .loading: SkeletonGrid()
                 case .failed(let m): MediaMessage(symbol: "wifi.exclamationmark", title: tr("collections.couldnt_load_this_collection"), text: m, button: tr("common.try_again")) { Task { await feed.reload() } }
                 case .loaded:
-                    if feed.photos.isEmpty {
+                    if feed.photos.isEmpty, feed.shownKind != .all {
+                        KindEmptyState(symbol: feed.shownKind == .video ? "video" : "photo.stack", title: tr(feed.shownKind == .video ? "mvid.empty.videos.title" : "mvid.empty.photos.title"), identifier: "collectionKindEmpty")
+                    } else if feed.photos.isEmpty {
                         // an empty collection has one obvious next step
                         VStack(spacing: Theme.Space.l) {
                             Image(systemName: "photo.on.rectangle").font(.vmk(40)).foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
@@ -42,7 +45,8 @@ struct CollectionDetailView: View {
                         }
                         .padding(Theme.Space.xxl).frame(maxWidth: .infinity)
                     } else {
-                        PhotoGrid(feed: feed, media: media, selection: selection, onOpen: { photo in viewing = ViewerContext(photos: feed.photos, index: feed.photos.firstIndex(of: photo) ?? 0) }, hidden: media.hiddenPhotos)
+                        PhotoGrid(feed: feed, media: media, selection: selection, onOpen: { photo in viewing = ViewerContext(photos: feed.photos, index: feed.photos.firstIndex(of: photo) ?? 0) }, hidden: media.hiddenPhotos,
+                                  onDelete: { p in media.deletePhotos([p.id], undo: model.undo) { feed.remove($0) } })
                     }
                 }
             }
@@ -64,11 +68,12 @@ struct CollectionDetailView: View {
             }
         }
         .task(id: media.version) { await feed.refreshIfNeeded() }
+        .onChange(of: media.kindFilter) { _, _ in Task { await feed.kindDidChange() } }
         .fullScreenCover(item: $viewing) { ctx in
             PhotoViewer(media: media, photos: ctx.photos, start: ctx.index, onDeleted: { feed.remove([$0]) }, onMakeVideo: { p in viewing = nil; model.startVideo(with: [p]) })
         }
         .sheet(isPresented: $adding) {
-            LibraryPickerSheet(attached: 0) { photos in
+            LibraryPickerSheet(attached: 0, forVideo: false) { photos in
                 let c = current
                 Task { if await media.edit(c, add: photos.map(\.id)) { await feed.reload() } }
             }

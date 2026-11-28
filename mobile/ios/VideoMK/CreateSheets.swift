@@ -7,13 +7,14 @@ struct CreateStageSheet: View {
     @Bindable var create: CreateModel
     let balance: Int?
     let mediaCount: Int
+    var libraryMedia: [String] = []
     let onSubmit: ([String: String]?) -> Void
     let onEdit: () -> Void
 
     var body: some View {
         FittedSheet {
             switch create.stage {
-            case .questions(let flow): QuestionStep(create: create, flow: flow, mediaCount: mediaCount, onSubmit: onSubmit)
+            case .questions(let flow): QuestionStep(create: create, flow: flow, mediaCount: mediaCount, libraryMedia: libraryMedia, onSubmit: onSubmit)
             case .summary(let flow, let brief): SummaryStep(create: create, flow: flow, brief: brief, balance: balance, onSubmit: onSubmit, onEdit: onEdit)
             case .notSupported(let m, let s): KindStep(kind: .refused, message: m ?? tr("create.unsupported_fallback"), suggestion: s, retryAfter: nil, onUse: { create.form.text = $0; create.dismissOverlay() }, onClose: { create.dismissOverlay() }, onEdit: onEdit)
             case .blocked(let m): KindStep(kind: .refused, message: m ?? tr("create.unsupported_fallback"), suggestion: nil, retryAfter: nil, onUse: { _ in }, onClose: { create.dismissOverlay() }, onEdit: onEdit)
@@ -28,6 +29,7 @@ private struct QuestionStep: View {
     @Bindable var create: CreateModel
     let flow: IntakeFlow
     let mediaCount: Int
+    var libraryMedia: [String] = []
     let onSubmit: ([String: String]?) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -113,7 +115,7 @@ private struct QuestionStep: View {
         change(&f)
         picked = nil; other = false; otherText = ""; forward = true
         withAnimation(reduceMotion ? nil : Theme.Motion.spring) {
-            if f.isComplete { create.answer(f, mediaCount: mediaCount, submit: onSubmit) } else { create.stage = .questions(f) }
+            if f.isComplete { create.answer(f, mediaCount: mediaCount, libraryMedia: libraryMedia, submit: onSubmit) } else { create.stage = .questions(f) }
         }
     }
 }

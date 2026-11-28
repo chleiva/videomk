@@ -51,10 +51,13 @@ public struct ClipInfo: Decodable, Sendable, Equatable {
     public let audioState: String?
     public let width: Int?, height: Int?
     public let code: String?, message: String?
-    enum CodingKeys: String, CodingKey { case id, status, useAudio = "use_audio", duration, sourceDuration = "source_duration", trimmed, hasAudio = "has_audio", audioUsed = "audio_used", audioState = "audio_state", width, height, code, message }
-    public init(id: String, status: String, useAudio: Bool = false, duration: Double? = nil, sourceDuration: Double? = nil, trimmed: Bool = false, hasAudio: Bool = false, audioUsed: Bool = false, audioState: String? = nil, width: Int? = nil, height: Int? = nil, code: String? = nil, message: String? = nil) {
+    /// The library holds this clip ("Keep in my media" was done, here or in Media): `libraryID` is its item.
+    public var kept: Bool
+    public var libraryID: String?
+    enum CodingKeys: String, CodingKey { case id, status, useAudio = "use_audio", duration, sourceDuration = "source_duration", trimmed, hasAudio = "has_audio", audioUsed = "audio_used", audioState = "audio_state", width, height, code, message, kept, libraryID = "library_id" }
+    public init(id: String, status: String, useAudio: Bool = false, duration: Double? = nil, sourceDuration: Double? = nil, trimmed: Bool = false, hasAudio: Bool = false, audioUsed: Bool = false, audioState: String? = nil, width: Int? = nil, height: Int? = nil, code: String? = nil, message: String? = nil, kept: Bool = false, libraryID: String? = nil) {
         self.id = id; self.status = status; self.useAudio = useAudio; self.duration = duration; self.sourceDuration = sourceDuration; self.trimmed = trimmed; self.hasAudio = hasAudio; self.audioUsed = audioUsed
-        self.audioState = audioState; self.width = width; self.height = height; self.code = code; self.message = message
+        self.audioState = audioState; self.width = width; self.height = height; self.code = code; self.message = message; self.kept = kept; self.libraryID = libraryID
     }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -63,6 +66,11 @@ public struct ClipInfo: Decodable, Sendable, Equatable {
         trimmed = (try? c.decode(Bool.self, forKey: .trimmed)) ?? false; hasAudio = (try? c.decode(Bool.self, forKey: .hasAudio)) ?? false; audioUsed = (try? c.decode(Bool.self, forKey: .audioUsed)) ?? false
         audioState = try? c.decode(String.self, forKey: .audioState); width = try? c.decode(Int.self, forKey: .width); height = try? c.decode(Int.self, forKey: .height)
         code = try? c.decode(String.self, forKey: .code); message = try? c.decode(String.self, forKey: .message)
+        libraryID = (try? c.decode(String.self, forKey: .libraryID)).flatMap { $0.isEmpty ? nil : $0 }
+        // `kept` is a flag on the wire; a server that names the item in it (`kept: "<id>"`) counts as kept too
+        if let flag = try? c.decode(Bool.self, forKey: .kept) { kept = flag }
+        else if let named = try? c.decode(String.self, forKey: .kept), !named.isEmpty { kept = true; if libraryID == nil { libraryID = named } }
+        else { kept = libraryID != nil }
     }
     public var ready: Bool { status == "ready" }
     /// The sound was asked for but the server could not use it (the picture is still used).
@@ -300,12 +308,17 @@ public struct ClipAPI: ClipServing {
     public func createSlot(size: Int, contentType: String, useAudio: Bool, sha256: String?) async throws -> ClipSlotAnswer {
         let (d, _) = try await call("POST", ["video-uploads"], body: VideoClipRules.createBody(size: size, contentType: contentType, useAudio: useAudio, sha256: sha256))
         struct Answer: Decodable {
-            let duplicate: Bool?, clip: ClipInfo?, id: String?, clips_left_today: Int?
+            let duplicate: Bool?, clip: ClipInfo?, id: String?, clips_left_today: Int?, kept: Bool?, library_id: String?
             struct Up: Decodable { let url: String; let fields: [String: String] }
             let upload: Up?
         }
         guard let a = try? JSONDecoder().decode(Answer.self, from: d) else { throw APIError.server }
-        if a.duplicate == true, let clip = a.clip { return .duplicate(clip) }
+        if a.duplicate == true, var clip = a.clip {
+            // "this file is already in My media": top level `kept` and `library_id` (the clip object may not repeat them)
+            if a.kept == true, !clip.kept { clip.kept = true }
+            if let lib = a.library_id, !lib.isEmpty, clip.libraryID == nil { clip.libraryID = lib; clip.kept = true }
+            return .duplicate(clip)
+        }
         guard let id = a.id, let up = a.upload, let url = URL(string: up.url) else { throw APIError.server }
         return .slot(id: id, url: url, fields: up.fields, clipsLeftToday: a.clips_left_today)
     }
@@ -393,6 +406,8 @@ public final class ClipsModel {
     @ObservationIgnored private var batchAnswer: [Int: Bool] = [:]
     @ObservationIgnored private var nextBatch = 0
     @ObservationIgnored private let gate = ClipGate(VideoClipRules.maxParallel)
+    /// Called when a clip becomes READY (also a duplicate that was ready at once). "Add a video" in Media keeps it in the library from here.
+    @ObservationIgnored public var onReady: (@MainActor (ClipEntry) -> Void)?
 
     public init(media: any ClipMediaTools, directory: URL, uploader: any ClipUploading = ClipS3Uploader(), timing: ClipTiming = ClipTiming()) {
         self.media = media; self.directory = directory; self.uploader = uploader; self.timing = timing
@@ -589,7 +604,7 @@ public final class ClipsModel {
     }
 
     private func finish(_ id: String, _ clip: ClipInfo) {
-        if clip.ready { update(id) { $0.phase = .ready; if !clip.id.isEmpty { $0.serverID = clip.id }; $0.info = clip } }
+        if clip.ready { update(id) { $0.phase = .ready; if !clip.id.isEmpty { $0.serverID = clip.id }; $0.info = clip }; if let e = entry(id) { onReady?(e) } }
         else if clip.status == "rejected" || clip.code == "rejected" { fail(id, ClipFailure(.rejected)) }
         else { fail(id, ClipFailure(.prepFailed, serverMessage: clip.message)) }
     }
@@ -631,6 +646,13 @@ public final class ClipsModel {
         if let f = files.removeValue(forKey: id) { try? FileManager.default.removeItem(at: f) }
         entries.removeAll { $0.id == id }
         if let sid = e?.serverID, let api { Task { try? await api.delete(id: sid) } }
+    }
+
+    /// The clip left the screen but its record stays (the library keeps it now): only the local copy goes, the server is not asked to delete anything.
+    public func forget(_ id: String) {
+        tasks[id]?.cancel(); tasks[id] = nil; types[id] = nil; uncut[id] = nil
+        if let f = files.removeValue(forKey: id) { try? FileManager.default.removeItem(at: f) }
+        entries.removeAll { $0.id == id }
     }
 
     /// After a video was started: the clips belong to it. Local copies go; the server records stay.
