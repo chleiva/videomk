@@ -35,6 +35,8 @@ final class CreateModel {
     let photos = PhotoAttachments()
     /// "Add a presentation": the deck being uploaded and read. A video is made from a deck or from photos, never both.
     let deck: DeckJourney
+    /// The person's own short video clips: picked, asked about their sound, uploaded and checked. Photos and clips share the strip.
+    let clips: ClipsModel
     private let api: (any CreateServing)?
     private(set) var userID: String?
     private var loaded = false
@@ -45,6 +47,8 @@ final class CreateModel {
         let fake = api is FakeCreateAPI
         var timing = DeckTiming()
         if fake { timing.intervals = [(.infinity, 0.4)] }
+        clips = ClipsModel(media: AVClipMedia(), directory: PickedMovie.directory)
+        clips.wipe()      // an app start removes what a killed process left
         deck = DeckJourney(api: api as? any DeckServing, uploader: deckUploader ?? (fake ? FakeDeckUploader(Self.fakeScript) : DeckS3Uploader()), store: deckStore, timing: timing)
     }
 
@@ -63,6 +67,8 @@ final class CreateModel {
         let first = !loaded
         if let api, let c = try? await api.capabilities() { caps = c } else if first { caps = .fallback }
         loaded = true
+        clips.setCaps(caps.videoUpload)
+        clips.attach(api: (api as? APIClient).flatMap { client in caps.videoUpload?.apiURL.map { ClipAPI(client: client, base: $0) } })
         // The stored choices are applied once, when the capabilities first arrive. Later loads (each time the screen opens) only keep the form inside
         // what the server lists: a chip the person already tapped is never reset.
         if first, stage == .form, !form.hasContent, !form.userTouched {
@@ -94,7 +100,7 @@ final class CreateModel {
 
     func clearPhotos(library: inout [LibraryPhoto]) { photos.clear(); library = [] }
 
-    var hasEdits: Bool { form.hasContent || !photos.isEmpty || deck.isActive }
+    var hasEdits: Bool { form.hasContent || !photos.isEmpty || deck.isActive || !clips.isEmpty }
 
     // MARK: presentation
 
@@ -266,6 +272,39 @@ final class CreateModel {
             else if n == 0 { _ = pickLook(String(part), attached: .nothing) }
             else { for id in part.split(separator: "+") { _ = form.toggleCast(String(id), caps: caps) } }
         }
+    }
+
+    /// `VMK_DEBUG_CLIPS=ask,up,check,ready,...` puts clips in those states on the strip (no picker, no network): ask, ask_short, prep, up, check, slow, ready, ready_p (portrait, silent),
+    /// dropped, rej, chkfail, offline, large, stalled, daily.
+    func debugSeedClips(_ spec: String) {
+        func poster(_ w: CGFloat, _ h: CGFloat, _ a: UIColor, _ b: UIColor) -> Data? {
+            UIGraphicsImageRenderer(size: CGSize(width: w, height: h)).image { ctx in
+                let g = CGGradient(colorsSpace: nil, colors: [a.cgColor, b.cgColor] as CFArray, locations: [0, 1])!
+                ctx.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: w, y: h), options: [])
+                UIColor(red: 1, green: 0.91, blue: 0.66, alpha: 1).setFill(); ctx.cgContext.fillEllipse(in: CGRect(x: w * 0.55, y: h * 0.18, width: h * 0.3, height: h * 0.3))
+                UIColor.black.withAlphaComponent(0.35).setFill(); ctx.cgContext.fill(CGRect(x: 0, y: h * 0.72, width: w, height: h * 0.28))
+            }.jpegData(compressionQuality: 0.85)
+        }
+        let land = poster(640, 360, UIColor(red: 0.18, green: 0.43, blue: 0.65, alpha: 1), UIColor(red: 0.56, green: 0.78, blue: 0.63, alpha: 1))
+        let port = poster(360, 640, UIColor(red: 0.71, green: 0.33, blue: 0.24, alpha: 1), UIColor(red: 0.23, green: 0.16, blue: 0.36, alpha: 1))
+        func info(_ audio: Bool, state: String? = nil, used: Bool? = nil, w: Int = 1920, h: Int = 1080) -> ClipInfo { ClipInfo(id: "c", status: "ready", useAudio: audio, duration: 5, sourceDuration: 18, trimmed: true, hasAudio: true, audioUsed: used ?? audio, audioState: state ?? (audio ? "speech" : "off"), width: w, height: h) }
+        var list: [ClipEntry] = []
+        for token in spec.split(separator: ",").map(String.init) {
+            let id = "dbg\(list.count)"
+            func e(_ phase: ClipPhase, portrait: Bool = false, audio: Bool? = false, info: ClipInfo? = nil, dur: Double = 18) -> ClipEntry {
+                ClipEntry(id: id, name: "clip", phase: phase, useAudio: audio, hasAudio: true, duration: dur, width: portrait ? 1080 : 1920, height: portrait ? 1920 : 1080, thumbnail: portrait ? port : land, serverID: info == nil ? nil : id, info: info)
+            }
+            switch token {
+            case "ask": list.append(e(.askSound, audio: nil)); case "ask_short": list.append(e(.askSound, audio: nil, dur: 4))
+            case "prep": list.append(e(.preparing, audio: true)); case "up": list.append(e(.uploading(0.43), audio: true)); case "check": list.append(e(.analysing(slow: false), audio: true)); case "slow": list.append(e(.analysing(slow: true), audio: true))
+            case "ready": list.append(e(.ready, audio: true, info: info(true))); case "ready_p": list.append(e(.ready, portrait: true, audio: false, info: info(false, w: 1080, h: 1920)))
+            case "dropped": list.append(e(.ready, audio: true, info: info(true, state: "unscreened", used: false)))
+            case "rej": list.append(e(.failed(ClipFailure(.rejected)))); case "chkfail": list.append(e(.failed(ClipFailure(.checkFailed)))); case "offline": list.append(e(.failed(ClipFailure(.offline))))
+            case "large": list.append(e(.failed(ClipFailure(.tooLarge)))); case "stalled": list.append(e(.failed(ClipFailure(.stalled)))); case "daily": list.append(e(.failed(ClipFailure(.dailyLimit))))
+            default: break
+            }
+        }
+        clips.debugSet(list)
     }
 
     /// `VMK_DEBUG_DECK_FILE=Quarterly review.pptx[:megabytes]` picks that file the way the Files app would (a sparse file of that size, never any content).

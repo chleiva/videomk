@@ -1,0 +1,550 @@
+import CryptoKit
+import Foundation
+import Observation
+
+// The person's own short video clips (docs/VIDEO_UPLOAD_2026-11-28.md, clients: docs/VIDEO_UPLOAD_CLIENTS_2026-11-28.md).
+// The feature exists only where `capabilities.video_upload.enabled`. At most the first 5 seconds of a clip are used (the server trims).
+// Nothing here ever logs a file name, a hash or a token.
+
+/// `capabilities.video_upload`. Lenient: any missing field takes a safe default.
+public struct VideoUploadCapabilities: Codable, Sendable, Equatable {
+    public var enabled: Bool, available: Bool, paused: Bool
+    public var clipsPerDay: Int, clipsLeftToday: Int, clipsPerVideo: Int
+    public var maxBytes: Int, usedSeconds: Int
+    public var formats: [String]
+    public var apiURL: URL?
+    public var requiresPlan: String?
+    enum CodingKeys: String, CodingKey { case enabled, available, paused, clipsPerDay = "clips_per_day", clipsLeftToday = "clips_left_today", clipsPerVideo = "clips_per_video", maxBytes = "max_bytes", usedSeconds = "used_seconds", formats, apiURL = "api_url", requiresPlan = "requires_plan" }
+    public init(enabled: Bool = true, available: Bool = true, paused: Bool = false, clipsPerDay: Int = 3, clipsLeftToday: Int = 3, clipsPerVideo: Int = 2, maxBytes: Int = 25 * 1024 * 1024, usedSeconds: Int = 5,
+                formats: [String] = ["video/mp4", "video/quicktime", "video/webm"], apiURL: URL? = nil, requiresPlan: String? = nil) {
+        self.enabled = enabled; self.available = available; self.paused = paused; self.clipsPerDay = clipsPerDay; self.clipsLeftToday = clipsLeftToday; self.clipsPerVideo = max(1, clipsPerVideo)
+        self.maxBytes = maxBytes; self.usedSeconds = usedSeconds; self.formats = formats; self.apiURL = apiURL; self.requiresPlan = requiresPlan
+    }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        enabled = (try? c.decode(Bool.self, forKey: .enabled)) ?? false; available = (try? c.decode(Bool.self, forKey: .available)) ?? false; paused = (try? c.decode(Bool.self, forKey: .paused)) ?? false
+        clipsPerDay = (try? c.decode(Int.self, forKey: .clipsPerDay)) ?? 0; clipsLeftToday = (try? c.decode(Int.self, forKey: .clipsLeftToday)) ?? 0
+        clipsPerVideo = max(1, (try? c.decode(Int.self, forKey: .clipsPerVideo)) ?? 2)
+        maxBytes = (try? c.decode(Int.self, forKey: .maxBytes)).flatMap { $0 > 0 ? $0 : nil } ?? 25 * 1024 * 1024
+        usedSeconds = (try? c.decode(Double.self, forKey: .usedSeconds)).map { Int($0) }.flatMap { $0 > 0 ? $0 : nil } ?? 5
+        let f = ((try? c.decode([String].self, forKey: .formats)) ?? []).map { $0.lowercased() }
+        formats = f.isEmpty ? ["video/mp4", "video/quicktime", "video/webm"] : f
+        apiURL = (try? c.decode(String.self, forKey: .apiURL)).flatMap { $0.isEmpty ? nil : URL(string: $0) }
+        requiresPlan = (try? c.decode(String.self, forKey: .requiresPlan)).flatMap { $0.isEmpty ? nil : $0 }
+    }
+    public var maxMB: Int { maxBytes / (1024 * 1024) }
+}
+
+/// What the "Add a video" row does. `reason` says why a disabled row is disabled.
+public enum VideoEntry: Sendable, Equatable {
+    case hidden, enabled
+    case disabled(Reason, plan: String? = nil)
+    public enum Reason: Sendable, Equatable { case paused, dailyLimit, requiresPlan, videoFull }
+}
+
+/// The clip as the server shows it (only what the app uses).
+public struct ClipInfo: Decodable, Sendable, Equatable {
+    public let id: String, status: String
+    public let useAudio: Bool
+    public let duration: Double?, sourceDuration: Double?
+    public let trimmed: Bool, hasAudio: Bool, audioUsed: Bool
+    public let audioState: String?
+    public let width: Int?, height: Int?
+    public let code: String?, message: String?
+    enum CodingKeys: String, CodingKey { case id, status, useAudio = "use_audio", duration, sourceDuration = "source_duration", trimmed, hasAudio = "has_audio", audioUsed = "audio_used", audioState = "audio_state", width, height, code, message }
+    public init(id: String, status: String, useAudio: Bool = false, duration: Double? = nil, sourceDuration: Double? = nil, trimmed: Bool = false, hasAudio: Bool = false, audioUsed: Bool = false, audioState: String? = nil, width: Int? = nil, height: Int? = nil, code: String? = nil, message: String? = nil) {
+        self.id = id; self.status = status; self.useAudio = useAudio; self.duration = duration; self.sourceDuration = sourceDuration; self.trimmed = trimmed; self.hasAudio = hasAudio; self.audioUsed = audioUsed
+        self.audioState = audioState; self.width = width; self.height = height; self.code = code; self.message = message
+    }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = (try? c.decode(String.self, forKey: .id)) ?? ""; status = (try? c.decode(String.self, forKey: .status)) ?? ""
+        useAudio = (try? c.decode(Bool.self, forKey: .useAudio)) ?? false; duration = try? c.decode(Double.self, forKey: .duration); sourceDuration = try? c.decode(Double.self, forKey: .sourceDuration)
+        trimmed = (try? c.decode(Bool.self, forKey: .trimmed)) ?? false; hasAudio = (try? c.decode(Bool.self, forKey: .hasAudio)) ?? false; audioUsed = (try? c.decode(Bool.self, forKey: .audioUsed)) ?? false
+        audioState = try? c.decode(String.self, forKey: .audioState); width = try? c.decode(Int.self, forKey: .width); height = try? c.decode(Int.self, forKey: .height)
+        code = try? c.decode(String.self, forKey: .code); message = try? c.decode(String.self, forKey: .message)
+    }
+    public var ready: Bool { status == "ready" }
+    /// The sound was asked for but the server could not use it (the picture is still used).
+    public var soundDropped: Bool { useAudio && !audioUsed && (audioState == "unscreened" || audioState == "unavailable") }
+}
+
+/// `POST .../video-uploads`: a slot (201) or an already ready clip (200 duplicate).
+public enum ClipSlotAnswer: Sendable, Equatable {
+    case slot(id: String, url: URL, fields: [String: String], clipsLeftToday: Int?)
+    case duplicate(ClipInfo)
+}
+
+/// A refusal of the clip API, as its stable `code` says.
+public struct ClipRefusal: Error, Sendable, Equatable {
+    public let http: Int, code: String?, text: String?, canUpgrade: Bool, accountPaused: Bool
+    public init(http: Int, code: String?, text: String? = nil, canUpgrade: Bool = false, accountPaused: Bool = false) { self.http = http; self.code = code; self.text = text; self.canUpgrade = canUpgrade; self.accountPaused = accountPaused }
+}
+
+public protocol ClipServing: Sendable {
+    func createSlot(size: Int, contentType: String, useAudio: Bool, sha256: String?) async throws -> ClipSlotAnswer
+    func analyse(id: String) async throws -> ClipInfo
+    func status(id: String) async throws -> ClipInfo
+    func delete(id: String) async throws
+}
+
+public protocol ClipUploading: Sendable {
+    /// Throws `APIError.network` when the connection fails, `ClipRefusal` when the storage refuses the file.
+    func upload(file: URL, to url: URL, fields: [String: String], contentType: String, progress: @escaping @Sendable (Double) -> Void) async throws
+}
+
+/// What the phone can say about a clip without sending it.
+public struct ClipProbe: Sendable, Equatable {
+    public var duration: Double?, hasAudio: Bool?, width: Int?, height: Int?, thumbnail: Data?
+    public init(duration: Double? = nil, hasAudio: Bool? = nil, width: Int? = nil, height: Int? = nil, thumbnail: Data? = nil) { self.duration = duration; self.hasAudio = hasAudio; self.width = width; self.height = height; self.thumbnail = thumbnail }
+}
+
+/// The platform's media tools (read, cut the first seconds, a poster frame), behind a protocol so the journey is tested without a codec.
+public protocol ClipMediaTools: Sendable {
+    func probe(_ file: URL) async -> ClipProbe?
+    /// Writes the first `seconds` of `src` to `dst` (an MP4 or MOV), without the sound when `keepAudio` is false. False when the phone cannot do it.
+    func trim(_ src: URL, to dst: URL, seconds: Double, keepAudio: Bool) async -> Bool
+    func thumbnail(_ file: URL) async -> Data?
+}
+
+/// What went wrong, in the app's own calm words. Nothing here says why a clip was refused.
+public enum ClipProblem: Sendable, Equatable, CaseIterable {
+    case tooLarge, tooLong, badFile, rejected, checkFailed, dailyLimit, paused, plan, offline, stalled, other
+    public var canRetry: Bool { switch self { case .checkFailed, .offline, .stalled, .other: true; default: false } }
+
+    public static func from(http: Int, code: String?) -> ClipProblem {
+        switch code {
+        case "too_big": return .tooLarge
+        case "bad_request", "unfinished": return .badFile
+        case "rejected": return .rejected
+        case "check_failed": return .checkFailed
+        case "video_upload_quota": return .dailyLimit
+        case "video_upload_paused": return .paused
+        case "video_upload_plan": return .plan
+        default: switch http { case 413: return .tooLarge; case 503: return .paused; case 429: return .dailyLimit; case 403: return .plan; default: return .other }
+        }
+    }
+}
+
+public struct ClipFailure: Sendable, Equatable {
+    public let problem: ClipProblem
+    public let serverMessage: String?
+    public init(_ problem: ClipProblem, serverMessage: String? = nil) { self.problem = problem; self.serverMessage = serverMessage }
+    public var title: String {
+        switch problem {
+        case .tooLarge: tr("vclip.err.large.title"); case .tooLong: tr("vclip.err.long.title"); case .badFile: tr("vclip.err.bad.title"); case .rejected: tr("vclip.err.rejected.title")
+        case .checkFailed: tr("vclip.err.check.title"); case .dailyLimit: tr("vclip.err.daily.title"); case .paused: tr("vclip.err.paused.title"); case .plan: tr("vclip.err.plan.title")
+        case .offline: tr("vclip.err.network.title"); case .stalled: tr("vclip.err.stalled.title"); case .other: tr("vclip.err.other.title")
+        }
+    }
+    public func body(maxMB: Int = 25) -> String {
+        switch problem {
+        case .tooLarge: tr("vclip.err.large.body", maxMB)
+        case .plan: serverMessage.flatMap { $0.isEmpty ? nil : $0 } ?? tr("vclip.err.plan.body")
+        case .other: serverMessage.flatMap { $0.isEmpty ? nil : $0 } ?? tr("vclip.err.other.body")
+        case .tooLong: tr("vclip.err.long.body"); case .badFile: tr("vclip.err.bad.body"); case .rejected: tr("vclip.err.rejected.body"); case .checkFailed: tr("vclip.err.check.body")
+        case .dailyLimit: tr("vclip.err.daily.body"); case .paused: tr("vclip.err.paused.body"); case .offline: tr("vclip.err.network.body"); case .stalled: tr("vclip.err.stalled.body")
+        }
+    }
+}
+
+public enum ClipPhase: Sendable, Equatable {
+    case inspecting, askSound, preparing
+    case uploading(Double)
+    case analysing(slow: Bool)
+    case ready
+    case failed(ClipFailure)
+    public var isBusy: Bool { switch self { case .inspecting, .askSound, .preparing, .uploading, .analysing: true; default: false } }
+}
+
+public struct ClipEntry: Identifiable, Sendable, Equatable {
+    public let id: String
+    public var name: String?
+    public var phase: ClipPhase = .inspecting
+    public var useAudio: Bool?
+    public var hasAudio: Bool?
+    public var duration: Double?
+    public var width: Int?, height: Int?
+    public var thumbnail: Data?
+    public var serverID: String?
+    public var info: ClipInfo?
+    public var trimmedOnPhone = false
+    public init(id: String = UUID().uuidString, name: String? = nil, phase: ClipPhase = .inspecting, useAudio: Bool? = nil, hasAudio: Bool? = nil, duration: Double? = nil, width: Int? = nil, height: Int? = nil, thumbnail: Data? = nil, serverID: String? = nil, info: ClipInfo? = nil) {
+        self.id = id; self.name = name; self.phase = phase; self.useAudio = useAudio; self.hasAudio = hasAudio; self.duration = duration; self.width = width; self.height = height; self.thumbnail = thumbnail; self.serverID = serverID; self.info = info
+    }
+    public var aspect: Double { let w = info?.width ?? width, h = info?.height ?? height; if let w, let h, w > 0, h > 0 { return Double(w) / Double(h) }; return 1 }
+    public var isReady: Bool { phase == .ready }
+    /// Shows "first 5 s": the file is longer than what is used.
+    public var longer: Bool { (duration ?? 0) > Double(VideoClipRules.usedSeconds) + 0.25 }
+    public var soundOn: Bool { if let info, isReady { info.audioUsed } else { useAudio == true } }
+}
+
+public enum ClipDecision: Sendable, Equatable { case asIs, trimFirst, reject(ClipProblem) }
+
+public enum VideoClipRules {
+    public static let usedSeconds = 5
+    /// An original this big is not worth even looking at; the server's own limit on length is 600 s.
+    public static let absurdBytes = 1024 * 1024 * 1024
+    public static let absurdSeconds = 600.0
+    public static let slowAfter = 90.0, giveUp = 300.0, maxStatusErrors = 5
+
+    public static func pollInterval(elapsed: Double) -> Double { elapsed < 20 ? 1.5 : 3 }
+
+    public static func fileExtension(_ contentType: String) -> String { switch contentType.lowercased() { case "video/quicktime": "mov"; case "video/webm": "webm"; default: "mp4" } }
+
+    public static func contentType(forExtension ext: String) -> String? {
+        switch ext.lowercased() { case "mp4", "m4v": "video/mp4"; case "mov": "video/quicktime"; case "webm": "video/webm"; default: nil }
+    }
+
+    public static func entry(_ caps: VideoUploadCapabilities?, leftToday: Int?, clipsInVideo: Int) -> VideoEntry {
+        guard let caps, caps.enabled else { return .hidden }
+        if caps.paused { return .disabled(.paused) }
+        if !caps.available, let plan = caps.requiresPlan { return .disabled(.requiresPlan, plan: plan) }
+        if (leftToday ?? caps.clipsLeftToday) <= 0 && (caps.clipsPerDay > 0 || !caps.available) { return .disabled(.dailyLimit) }
+        if !caps.available { return .disabled(.paused) }
+        if clipsInVideo >= caps.clipsPerVideo { return .disabled(.videoFull) }
+        return .enabled
+    }
+
+    public static func decide(size: Int?, contentType: String?, duration: Double?, caps: VideoUploadCapabilities) -> ClipDecision {
+        guard let t = contentType?.lowercased().split(separator: ";").first.map({ $0.trimmingCharacters(in: .whitespaces) }), caps.formats.contains(t) else { return .reject(.badFile) }
+        if let size, size <= 0 { return .reject(.badFile) }
+        if let duration, duration > absurdSeconds { return .reject(.tooLong) }
+        if let size, size > absurdBytes { return .reject(.tooLarge) }
+        if let size, size > caps.maxBytes { return .trimFirst }
+        return .asIs
+    }
+
+    /// After the phone's own cut: the copy must fit, else the person is told plainly.
+    public static func afterTrim(bytes: Int?, caps: VideoUploadCapabilities) -> ClipProblem? {
+        guard let bytes, bytes > 0, bytes <= caps.maxBytes else { return .tooLarge }
+        return nil
+    }
+
+    /// The notice in the sheet: the first 5 seconds are used; when the file is longer its whole length is named too (at least 6 s).
+    public static func longerSeconds(_ duration: Double?) -> Int? {
+        guard let d = duration, d > Double(usedSeconds) + 0.25 else { return nil }
+        return max(usedSeconds + 1, Int(d.rounded()))
+    }
+
+    /// The body of `POST .../video-uploads` (the choice cannot be left empty; the hash is optional).
+    public static func createBody(size: Int, contentType: String, useAudio: Bool, sha256: String?) -> [String: Any] {
+        var b: [String: Any] = ["size_bytes": size, "content_type": contentType, "use_audio": useAudio]
+        if let sha256, !sha256.isEmpty { b["sha256"] = sha256 }
+        return b
+    }
+
+    /// `video_assets` of `POST /videos`: ready clips only, in the order shown, never more than the plan's clips per video.
+    public static func videoAssets(_ entries: [ClipEntry], perVideo: Int) -> [String] {
+        var seen = Set<String>()
+        return entries.filter { $0.isReady }.compactMap(\.serverID).filter { seen.insert($0).inserted }.prefix(perVideo).map { $0 }
+    }
+
+    public static func failure(for error: Error) -> ClipFailure {
+        switch error {
+        case let r as ClipRefusal: return r.accountPaused ? ClipFailure(.other, serverMessage: r.text) : ClipFailure(.from(http: r.http, code: r.code), serverMessage: r.text)
+        case let a as APIError:
+            switch a { case .network: return ClipFailure(.offline); case .paused(let m, _): return ClipFailure(.other, serverMessage: m); default: return ClipFailure(.other) }
+        default: return ClipFailure(.other)
+        }
+    }
+
+    public static func sha256(of file: URL) throws -> String {
+        let h = try FileHandle(forReadingFrom: file); defer { try? h.close() }
+        var hasher = SHA256()
+        while let chunk = try h.read(upToCount: 1 << 20), !chunk.isEmpty { hasher.update(data: chunk) }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+// MARK: the calls
+
+/// The clip API: its own base URL (`capabilities.video_upload.api_url`), the same token.
+public struct ClipAPI: ClipServing {
+    let client: APIClient
+    public init(client: APIClient, base: URL) { self.client = client.withBase(base) }
+
+    private func call(_ method: String, _ path: [String], body: [String: Any]? = nil) async throws -> (Data, HTTPURLResponse) {
+        let data = try body.map { try JSONSerialization.data(withJSONObject: $0) }
+        let (d, http) = try await client.perform(method, path, body: data)
+        guard (200..<300).contains(http.statusCode) else {
+            struct Body: Decodable { let code: String?; let message: String?; let status: String?; let can_upgrade: Bool? }
+            let b = try? JSONDecoder().decode(Body.self, from: d)
+            throw ClipRefusal(http: http.statusCode, code: b?.code, text: (b?.message).flatMap { $0.isEmpty ? nil : $0 }, canUpgrade: b?.can_upgrade ?? false, accountPaused: b?.status == "paused")
+        }
+        return (d, http)
+    }
+    private struct ClipBox: Decodable { let clip: ClipInfo? }
+
+    public func createSlot(size: Int, contentType: String, useAudio: Bool, sha256: String?) async throws -> ClipSlotAnswer {
+        let (d, _) = try await call("POST", ["video-uploads"], body: VideoClipRules.createBody(size: size, contentType: contentType, useAudio: useAudio, sha256: sha256))
+        struct Answer: Decodable {
+            let duplicate: Bool?, clip: ClipInfo?, id: String?, clips_left_today: Int?
+            struct Up: Decodable { let url: String; let fields: [String: String] }
+            let upload: Up?
+        }
+        guard let a = try? JSONDecoder().decode(Answer.self, from: d) else { throw APIError.server }
+        if a.duplicate == true, let clip = a.clip { return .duplicate(clip) }
+        guard let id = a.id, let up = a.upload, let url = URL(string: up.url) else { throw APIError.server }
+        return .slot(id: id, url: url, fields: up.fields, clipsLeftToday: a.clips_left_today)
+    }
+    public func analyse(id: String) async throws -> ClipInfo { try await clip(call("POST", ["video-uploads", id, "analyse"])) }
+    public func status(id: String) async throws -> ClipInfo { try await clip(call("GET", ["video-uploads", id])) }
+    public func delete(id: String) async throws { _ = try await call("DELETE", ["video-uploads", id]) }
+    private func clip(_ r: (Data, HTTPURLResponse)) throws -> ClipInfo {
+        guard let c = (try? JSONDecoder().decode(ClipBox.self, from: r.0))?.clip else { throw APIError.server }
+        return c
+    }
+}
+
+/// Sends the file to the presigned form (fields first, the file last). Never carries the login token.
+public struct ClipS3Uploader: ClipUploading {
+    public init() {}
+    public func upload(file: URL, to url: URL, fields: [String: String], contentType: String, progress: @escaping @Sendable (Double) -> Void) async throws {
+        let boundary = UUID().uuidString
+        let body = file.deletingLastPathComponent().appendingPathComponent("\(UUID().uuidString).body")
+        defer { try? FileManager.default.removeItem(at: body) }
+        var all = fields
+        if !all.keys.contains(where: { $0.lowercased() == "content-type" }) { all["Content-Type"] = contentType }
+        try DeckS3Uploader.writeBody(to: body, fields: all, file: file, mimeType: contentType, boundary: boundary)
+        var req = URLRequest(url: url, timeoutInterval: 300)
+        req.httpMethod = "POST"
+        req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        let watcher = Watcher(progress)
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.finishTasksAndInvalidate() }
+        do {
+            let (_, resp) = try await session.upload(for: req, fromFile: body, delegate: watcher)
+            guard let code = (resp as? HTTPURLResponse)?.statusCode else { throw APIError.network }
+            if (200..<300).contains(code) { progress(1); return }
+            throw ClipRefusal(http: code == 413 ? 413 : 400, code: code == 413 ? "too_big" : "bad_request")
+        } catch let e as ClipRefusal { throw e }
+        catch is CancellationError { throw CancellationError() }
+        catch let e as URLError where e.code == .cancelled { throw CancellationError() }
+        catch { throw APIError.network }
+    }
+    private final class Watcher: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+        let report: @Sendable (Double) -> Void
+        init(_ r: @escaping @Sendable (Double) -> Void) { report = r }
+        func urlSession(_ s: URLSession, task: URLSessionTask, didSendBodyData b: Int64, totalBytesSent t: Int64, totalBytesExpectedToSend e: Int64) { if e > 0 { report(min(1, Double(t) / Double(e))) } }
+    }
+}
+
+// MARK: the journey
+
+public struct ClipTiming: Sendable {
+    public var sleep: @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
+    public var now: @Sendable () -> Double = { Date().timeIntervalSince1970 }
+    public init() {}
+}
+
+/// All the clips of the video being composed. Per clip: probe, the sound question (unless the file has no sound), a cut of the first seconds on the phone when the file is over
+/// the limit, hash, `POST video-uploads` (a duplicate is ready at once), upload with progress, analyse, poll. The private copy lives until the clip is removed, so a failed
+/// upload can be tried again; the app start removes what a killed process left (`wipe`).
+@MainActor @Observable
+public final class ClipsModel {
+    public private(set) var entries: [ClipEntry] = []
+    public private(set) var caps: VideoUploadCapabilities?
+    /// Clips the person can still add today (the capabilities' number, counted down as slots are taken).
+    public private(set) var leftToday: Int?
+    @ObservationIgnored private var api: (any ClipServing)?
+    @ObservationIgnored private var uploader: any ClipUploading
+    @ObservationIgnored private let media: any ClipMediaTools
+    @ObservationIgnored private let directory: URL
+    @ObservationIgnored private let timing: ClipTiming
+    @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var files: [String: URL] = [:]
+    @ObservationIgnored private var types: [String: String] = [:]
+
+    public init(media: any ClipMediaTools, directory: URL, uploader: any ClipUploading = ClipS3Uploader(), timing: ClipTiming = ClipTiming()) {
+        self.media = media; self.directory = directory; self.uploader = uploader; self.timing = timing
+    }
+
+    public func attach(api: (any ClipServing)?, uploader: (any ClipUploading)? = nil) { self.api = api; if let uploader { self.uploader = uploader } }
+    public func setCaps(_ c: VideoUploadCapabilities?) { caps = c; leftToday = c?.clipsLeftToday }
+
+    public var readyIDs: [String] { VideoClipRules.videoAssets(entries, perVideo: caps?.clipsPerVideo ?? 2) }
+    public var isBusy: Bool { entries.contains { $0.phase.isBusy } }
+    public var counted: Int { entries.filter { if case .failed = $0.phase { false } else { true } }.count }
+    public var asking: ClipEntry? { entries.first { $0.phase == .askSound } }
+    public var isEmpty: Bool { entries.isEmpty }
+    public var readyCount: Int { entries.reduce(0) { $0 + ($1.isReady ? 1 : 0) } }
+
+    private func update(_ id: String, _ f: (inout ClipEntry) -> Void) { if let i = entries.firstIndex(where: { $0.id == id }) { f(&entries[i]) } }
+    private func entry(_ id: String) -> ClipEntry? { entries.first { $0.id == id } }
+    private func fail(_ id: String, _ f: ClipFailure) { update(id) { $0.phase = .failed(f) } }
+
+    /// A pick: `file` is already a private copy made by the picker (the original is never touched). False when the video already holds all its clips.
+    @discardableResult public func add(file: URL, name: String? = nil) -> Bool {
+        guard let c = caps, counted < c.clipsPerVideo else { return false }
+        let e = ClipEntry(name: name.map { String($0.prefix(120)) })
+        let id = e.id
+        files[id] = file
+        entries.append(e)
+        tasks[id] = Task { [weak self] in
+            guard let self else { return }
+            let probe = await media.probe(file)
+            let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil
+            let ctype = VideoClipRules.contentType(forExtension: file.pathExtension)
+            update(id) { $0.duration = probe?.duration; $0.hasAudio = probe?.hasAudio; $0.width = probe?.width; $0.height = probe?.height; $0.thumbnail = probe?.thumbnail }
+            if case .reject(let p) = VideoClipRules.decide(size: size, contentType: ctype, duration: probe?.duration, caps: c) { fail(id, ClipFailure(p)); return }
+            types[id] = ctype
+            if probe?.hasAudio == false { update(id) { $0.useAudio = false; $0.phase = .preparing }; await run(id) }
+            else { update(id) { $0.phase = .askSound } }
+        }
+        return true
+    }
+
+    /// The picker handed over nothing readable: one failed tile with the plain words.
+    public func addUnreadable() {
+        var e = ClipEntry(); e.phase = .failed(ClipFailure(.badFile)); entries.append(e)
+    }
+
+    /// The sheet's answer. On a ready or failed entry it changes the sound: the clip is made again with the other choice.
+    public func answer(_ id: String, keepSound: Bool) {
+        guard let e = entry(id) else { return }
+        switch e.phase {
+        case .askSound:
+            let old = e.serverID
+            if old != nil, e.info != nil, e.soundOn == keepSound { update(id) { $0.phase = .ready }; return }   // the same answer: nothing changes
+            restart(id, keepSound: keepSound, deleting: old)
+        case .failed: restart(id, keepSound: keepSound, deleting: nil)
+        default: break
+        }
+    }
+
+    private func restart(_ id: String, keepSound: Bool, deleting old: String?) {
+        update(id) { $0.useAudio = keepSound; $0.phase = .preparing; $0.serverID = nil; $0.info = nil }
+        tasks[id]?.cancel()
+        tasks[id] = Task { [weak self] in
+            guard let self else { return }
+            if let old, let api { try? await api.delete(id: old) }
+            await run(id)
+        }
+    }
+
+    /// Reopens the sheet for a ready clip (tap on its tile).
+    public func askAgain(_ id: String) { if let e = entry(id), e.isReady, e.hasAudio != false { update(id) { $0.phase = .askSound } } }
+    /// The sheet was closed without an answer: a ready clip goes back to ready; a new pick is dropped (the choice cannot be left empty).
+    public func dismissSheet(_ id: String) {
+        guard let e = entry(id), e.phase == .askSound else { return }
+        if e.serverID != nil, e.info != nil { update(id) { $0.phase = .ready } } else { remove(id) }
+    }
+
+    private func run(_ id: String) async {
+        guard let c = caps, let api, let src = files[id] else { fail(id, ClipFailure(.other)); return }
+        do {
+            guard let ctype = types[id] else { fail(id, ClipFailure(.badFile)); return }
+            var file = src, sendType = ctype
+            if entry(id)?.trimmedOnPhone != true, let size = (try? src.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil, VideoClipRules.decide(size: size, contentType: ctype, duration: nil, caps: c) == .trimFirst {
+                let cut = directory.appendingPathComponent("\(UUID().uuidString).mp4")
+                try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                let ok = await media.trim(src, to: cut, seconds: Double(c.usedSeconds), keepAudio: entry(id)?.useAudio == true)
+                let bytes = ok ? ((try? cut.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil) : nil
+                if let p = VideoClipRules.afterTrim(bytes: bytes, caps: c) { try? FileManager.default.removeItem(at: cut); try? FileManager.default.removeItem(at: src); files[id] = nil; fail(id, ClipFailure(p)); return }
+                try? FileManager.default.removeItem(at: src)
+                files[id] = cut; file = cut; sendType = "video/mp4"
+                let thumb = await media.thumbnail(cut)
+                update(id) { $0.trimmedOnPhone = true; if let thumb { $0.thumbnail = thumb } }
+            } else if entry(id)?.trimmedOnPhone == true { sendType = "video/mp4"; file = files[id] ?? src }
+            let target = file
+            let hash = try await Task.detached { try VideoClipRules.sha256(of: target) }.value
+            let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil ?? 0
+            update(id) { $0.phase = .uploading(0) }
+            switch try await api.createSlot(size: size, contentType: sendType, useAudio: entry(id)?.useAudio ?? false, sha256: hash) {
+            case .duplicate(let clip): finish(id, clip)
+            case .slot(let sid, let url, let fields, let left):
+                if let left { leftToday = left } else { leftToday = max(0, (leftToday ?? 1) - 1) }
+                update(id) { $0.serverID = sid }
+                let box = ProgressBox()
+                try await uploader.upload(file: file, to: url, fields: fields, contentType: sendType) { [weak self] f in
+                    let pct = Int(f * 100)
+                    guard box.changed(pct) else { return }
+                    Task { @MainActor in self?.update(id) { if case .uploading = $0.phase { $0.phase = .uploading(f) } } }
+                }
+                update(id) { $0.phase = .analysing(slow: false) }
+                let first = try await api.analyse(id: sid)
+                if first.status != "analysing" && first.status != "pending" { finish(id, first); return }
+                await poll(id, sid)
+            }
+        } catch is CancellationError { return }
+        catch { fail(id, VideoClipRules.failure(for: error)) }
+    }
+
+    private final class ProgressBox: @unchecked Sendable {
+        private let lock = NSLock(); private var last = -1
+        func changed(_ p: Int) -> Bool { lock.lock(); defer { lock.unlock() }; if p == last { return false }; last = p; return true }
+    }
+
+    private func poll(_ id: String, _ serverID: String) async {
+        guard let api else { return }
+        let started = timing.now(); var errors = 0
+        while !Task.isCancelled {
+            let elapsed = timing.now() - started
+            if elapsed > VideoClipRules.giveUp { fail(id, ClipFailure(.stalled)); return }
+            if elapsed > VideoClipRules.slowAfter { update(id) { if case .analysing(false) = $0.phase { $0.phase = .analysing(slow: true) } } }
+            do { try await timing.sleep(VideoClipRules.pollInterval(elapsed: elapsed)) } catch { return }
+            do {
+                let s = try await api.status(id: serverID); errors = 0
+                if s.status != "analysing" && s.status != "pending" { finish(id, s); return }
+            } catch is CancellationError { return }
+            catch let r as ClipRefusal { fail(id, VideoClipRules.failure(for: r)); return }
+            catch { errors += 1; if errors >= VideoClipRules.maxStatusErrors { fail(id, ClipFailure(.stalled)); return } }
+        }
+    }
+
+    private func finish(_ id: String, _ clip: ClipInfo) {
+        if clip.ready { update(id) { $0.phase = .ready; if !clip.id.isEmpty { $0.serverID = clip.id }; $0.info = clip } }
+        else if clip.status == "rejected" || clip.code == "rejected" { fail(id, ClipFailure(.rejected)) }
+        else { fail(id, ClipFailure(.checkFailed, serverMessage: clip.message)) }
+    }
+
+    /// Try again after a failure that allows it (a fresh upload; it does not count against today's clips when the server could not check).
+    public func retry(_ id: String) {
+        guard let e = entry(id), case .failed(let f) = e.phase, f.problem.canRetry else { return }
+        let old = e.serverID
+        update(id) { $0.phase = .preparing; $0.serverID = nil; $0.info = nil }
+        tasks[id]?.cancel()
+        tasks[id] = Task { [weak self] in
+            guard let self else { return }
+            if let old, f.problem == .checkFailed, let api { try? await api.delete(id: old) }
+            await run(id)
+        }
+    }
+
+    /// "Keep checking" after a stall: look at the same clip again.
+    public func keepWaiting(_ id: String) {
+        guard let e = entry(id), case .failed(let f) = e.phase, f.problem == .stalled, let sid = e.serverID else { return }
+        update(id) { $0.phase = .analysing(slow: false) }
+        tasks[id]?.cancel()
+        tasks[id] = Task { [weak self] in await self?.poll(id, sid) }
+    }
+
+    /// Take a clip out: everything for it stops, its private copy goes, and the server is asked to delete its record (a clip a made video uses keeps its own copy).
+    public func remove(_ id: String) {
+        let e = entry(id)
+        tasks[id]?.cancel(); tasks[id] = nil; types[id] = nil
+        if let f = files.removeValue(forKey: id) { try? FileManager.default.removeItem(at: f) }
+        entries.removeAll { $0.id == id }
+        if let sid = e?.serverID, let api { Task { try? await api.delete(id: sid) } }
+    }
+
+    /// After a video was started: the clips belong to it. Local copies go; the server records stay.
+    public func clearAfterSend() {
+        tasks.values.forEach { $0.cancel() }; tasks = [:]; types = [:]
+        files.values.forEach { try? FileManager.default.removeItem(at: $0) }; files = [:]
+        entries = []
+    }
+
+    /// Discard the draft: stop, delete local copies and the server records of the clips (nothing used them).
+    public func discard() { for id in entries.map(\.id) { remove(id) } }
+
+    /// An app start removes what a killed process left.
+    public func wipe() { clearAfterSend(); try? FileManager.default.removeItem(at: directory) }
+
+    public var filesOnDisk: Int { files.values.filter { FileManager.default.fileExists(atPath: $0.path) }.count }
+
+    #if DEBUG
+    public func debugSet(_ list: [ClipEntry]) { entries = list }
+    #endif
+}

@@ -110,7 +110,7 @@ public struct APIClient: Sendable {
     }
 
     /// The same request, with what the answer says about the look: `look` (what the video gets) and `note` (one sentence when the chosen look had to be adapted).
-    public func startVideo(prompt: String, clientRequestID: String, options: CreateOptions = CreateOptions(), media: [String] = [], mediaMeta: [String: PhotoMeta] = [:], libraryMedia: [String] = [], brief: [String: String]? = nil, deck: String? = nil, sendMinutes: Bool = true, dictationIDs: [String] = []) async throws -> StartedVideo {
+    public func startVideo(prompt: String, clientRequestID: String, options: CreateOptions = CreateOptions(), media: [String] = [], mediaMeta: [String: PhotoMeta] = [:], libraryMedia: [String] = [], brief: [String: String]? = nil, deck: String? = nil, sendMinutes: Bool = true, dictationIDs: [String] = [], videoAssets: [String] = []) async throws -> StartedVideo {
         var fields: [String: Any] = ["client_request_id": clientRequestID]
         // a presentation: the prompt is optional (who it is for) and the length is only sent when the person chose one (absent: the deck's own, charged exactly that)
         if deck == nil || Brief.isValid(prompt) { fields["prompt"] = Brief.normalized(prompt) }
@@ -126,6 +126,8 @@ public struct APIClient: Sendable {
         fields["platform"] = options.platform; fields["aspect"] = options.aspect; fields["resolution"] = options.resolution
         if options.language != "auto" { fields["language"] = options.language }
         if let brief, !brief.isEmpty { fields["brief"] = brief }
+        // the person's own ready video clips (docs/VIDEO_UPLOAD_2026-11-28.md): ids only, ready ones only (the server checks the plan's limit)
+        if !videoAssets.isEmpty { fields["video_assets"] = videoAssets }
         if !dictationIDs.isEmpty { fields["dictation_ids"] = Array(dictationIDs.suffix(DictationIDs.maximum)) }   // the Better dictation clips behind this prompt: their cost is recorded on the video
         let body = try JSONSerialization.data(withJSONObject: fields)
         let (data, _) = try await send("POST", ["videos", "generate"], body: body)
@@ -174,6 +176,11 @@ public struct APIClient: Sendable {
     }
 
     // MARK: - plumbing
+
+    /// The same client pointed at another API base (the video clips live in their own API: `capabilities.video_upload.api_url`). Same token, same headers.
+    func withBase(_ base: URL) -> APIClient {
+        APIClient(config: AppConfig(apiBase: base, authDomain: config.authDomain, clientID: config.clientID, redirectURI: config.redirectURI), auth: auth, session: session, appVersion: appVersion, region: region, locale: locale)
+    }
 
     /// The authenticated request without any status mapping: only a missing session or a network failure throws. The library client maps statuses itself.
     func perform(_ method: String, _ path: [String], query: [URLQueryItem] = [], body: Data? = nil) async throws -> (Data, HTTPURLResponse) {
