@@ -322,7 +322,6 @@ struct CreateView: View {
                     .accessibilityIdentifier("photosNote") }
                 if !create.clips.isEmpty {
                     ClipStatus(clips: create.clips, maxMB: create.caps.videoUpload?.maxMB ?? 25)
-                    ClipCaption(perVideo: create.caps.videoUpload?.clipsPerVideo ?? 2)
                 }
                 if let n = create.photos.notice { Label(n, systemImage: "exclamationmark.circle").font(.role(.footnote)).foregroundStyle(Theme.text).accessibilityIdentifier("photosNotice") }
                 if let p = create.photos.preparingText { Text(p).font(.role(.footnote, weight: .semibold)).foregroundStyle(Theme.primary).accessibilityIdentifier("photosPreparing") }

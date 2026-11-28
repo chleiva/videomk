@@ -40,7 +40,18 @@ final class VideoMKClipUITests: XCTestCase {
 
     func testSoundQuestionLongFile() {
         let app = launch(["VMK_DEBUG_CLIPS": "ask"])
-        need(app, "clipSoundSheet"); need(app, "clipNotice"); need(app, "clipNoticeLonger"); need(app, "clipKeepSound"); need(app, "clipNoSound"); shot(app, "02-sheet-long")
+        need(app, "clipSoundSheet"); need(app, "clipNotice"); need(app, "clipNoticeLonger"); need(app, "clipUsage"); need(app, "clipKeepSound"); need(app, "clipNoSound"); shot(app, "02-sheet-long")
+    }
+
+    func testSoundQuestionForABatchIsAskedOnce() {
+        let app = launch(["VMK_DEBUG_CLIPS": "ask,ask_p,ask_short"])
+        need(app, "clipSoundSheet"); need(app, "clipNotice"); need(app, "clipUsage"); need(app, "clipKeepSound"); XCTAssertFalse(el(app, "clipNoticeLonger").exists)
+        XCTAssertTrue(app.staticTexts["Use these clips' sound?"].exists); shot(app, "03b-sheet-batch")
+    }
+
+    func testNoPermanentCaptionUnderTheStrip() {
+        let app = launch(["VMK_DEBUG_CLIPS": "ready,ready_p"])
+        need(app, "clipChip"); XCTAssertFalse(el(app, "clipCaption").exists); XCTAssertFalse(el(app, "clipUsage").exists)
     }
 
     func testSoundQuestionShortFile() {
@@ -50,10 +61,11 @@ final class VideoMKClipUITests: XCTestCase {
 
     func testEveryStateOnTheStrip() {
         let states: [(String, String, [String])] = [
-            ("04-preparing", "prep", ["clipStatusLine"]), ("05-uploading", "up", ["clipStatusLine"]), ("06-checking", "check", ["clipStatusLine"]), ("07-slow", "slow", ["clipStatusLine"]),
-            ("08-ready-two", "ready,ready_p", ["clipChip", "clipSoundOn", "clipSoundOff", "clipCaption", "clipUsage"]), ("09-ready-and-checking", "ready,check", ["clipStatusLine"]),
-            ("10-sound-dropped", "dropped", ["clipStatusLine"]), ("11-rejected", "rej", ["clipFailure"]), ("12-check-failed", "chkfail", ["clipRetry"]), ("13-offline", "offline", ["clipRetry"]),
-            ("14-too-large", "large", ["clipFailure"]), ("15-stalled", "stalled", ["clipKeepWaiting"]), ("16-daily", "daily", ["clipFailure"]),
+            ("04-preparing", "prep", ["clipStatusLine"]), ("05-uploading", "up", ["clipStatusLine"]), ("06-preparing", "check", ["clipStatusLine"]), ("07-slow", "slow", ["clipSlowHint"]),
+            ("08-ready-two", "ready,ready_p", ["clipChip", "clipSoundOn", "clipSoundOff"]), ("09-ready-and-preparing", "ready,check", ["clipStatusLine"]),
+            ("08b-batch-mixed", "ready,up_p,queued,check_p,rej", ["clipStatusLine", "clipFailure"]), ("08c-batch-slow", "ready,slow_p,slow", ["clipSlowHint"]),
+            ("10-sound-dropped", "dropped", ["clipStatusLine"]), ("11-rejected", "rej", ["clipFailure"]), ("12-prep-failed", "prepfail", ["clipRetry"]), ("13-offline", "offline", ["clipRetry"]),
+            ("14-too-large", "large", ["clipFailure"]), ("15-stalled", "stalled", ["clipKeepWaiting", "clipStalled"]), ("16-daily", "daily", ["clipFailure"]),
         ]
         for (name, spec, needs) in states {
             let app = launch(["VMK_DEBUG_CLIPS": spec])

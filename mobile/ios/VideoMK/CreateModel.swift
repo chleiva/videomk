@@ -295,11 +295,11 @@ final class CreateModel {
                 ClipEntry(id: id, name: "clip", phase: phase, useAudio: audio, hasAudio: true, duration: dur, width: portrait ? 1080 : 1920, height: portrait ? 1920 : 1080, thumbnail: portrait ? port : land, serverID: info == nil ? nil : id, info: info)
             }
             switch token {
-            case "ask": list.append(e(.askSound, audio: nil)); case "ask_short": list.append(e(.askSound, audio: nil, dur: 4))
-            case "prep": list.append(e(.preparing, audio: true)); case "up": list.append(e(.uploading(0.43), audio: true)); case "check": list.append(e(.analysing(slow: false), audio: true)); case "slow": list.append(e(.analysing(slow: true), audio: true))
+            case "ask": list.append(e(.askSound, audio: nil)); case "ask_short": list.append(e(.askSound, audio: nil, dur: 4)); case "ask_p": list.append(e(.askSound, portrait: true, audio: nil))
+            case "prep": list.append(e(.preparing, audio: true)); case "queued": list.append(e(.queued, audio: false)); case "prep_p": list.append(e(.preparing, portrait: true, audio: false)); case "up_p": list.append(e(.uploading(0.61), portrait: true, audio: false)); case "check_p": list.append(e(.analysing(slow: false), portrait: true, audio: false)); case "slow_p": list.append(e(.analysing(slow: true), portrait: true, audio: false)); case "up": list.append(e(.uploading(0.43), audio: true)); case "check": list.append(e(.analysing(slow: false), audio: true)); case "slow": list.append(e(.analysing(slow: true), audio: true))
             case "ready": list.append(e(.ready, audio: true, info: info(true))); case "ready_p": list.append(e(.ready, portrait: true, audio: false, info: info(false, w: 1080, h: 1920)))
             case "dropped": list.append(e(.ready, audio: true, info: info(true, state: "unscreened", used: false)))
-            case "rej": list.append(e(.failed(ClipFailure(.rejected)))); case "chkfail": list.append(e(.failed(ClipFailure(.checkFailed)))); case "offline": list.append(e(.failed(ClipFailure(.offline))))
+            case "rej": list.append(e(.failed(ClipFailure(.rejected)))); case "prepfail": list.append(e(.failed(ClipFailure(.prepFailed)))); case "offline": list.append(e(.failed(ClipFailure(.offline))))
             case "large": list.append(e(.failed(ClipFailure(.tooLarge)))); case "stalled": list.append(e(.failed(ClipFailure(.stalled)))); case "daily": list.append(e(.failed(ClipFailure(.dailyLimit))))
             default: break
             }
