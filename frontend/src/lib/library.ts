@@ -4,14 +4,28 @@ import { getAuthorizationHeader } from "./auth";
 import { API_BASE } from "./config";
 import { currentLocaleHeaders } from "./i18n";
 
-export interface Photo { id: string; taken?: string; added: string; place?: string; w: number; h: number; bytes: number; thumb_url: string; collections: string[] }
-export interface Collection { id: string; name: string; emoji?: string; count: number; cover_id?: string; cover_thumb_url?: string; auto?: boolean }
+// A library item is a photo or (docs/MEDIA_VIDEOS_2026-11-28.md) a kept video clip. `Photo` keeps its name for the photo code; `MediaItem` is the same type, said for both kinds.
+export type MediaKind = "photo" | "video";
+/** The segmented filter above the grid; every list, search and collection call sends it (an app that sends none gets photos only). */
+export type KindFilter = "all" | MediaKind;
+export interface Photo {
+  id: string; kind: MediaKind; taken?: string; added: string; place?: string; w: number; h: number; bytes: number; thumb_url: string; collections: string[];
+  /** Video only: seconds (at most 5), whether the file has sound, whether the person kept it, and the one-line description the server wrote. */
+  duration?: number; hasAudio?: boolean; sound?: boolean; description?: string;
+}
+export type MediaItem = Photo;
+export interface KindCounts { photo: number; video: number; all: number; exact?: boolean }
+/** `summary.videos`: the plan's room for videos and whether adding is on. */
+export interface VideoLimits { enabled: boolean; paused: boolean; limit_items: number; used_items: number; limit_bytes: number; used_bytes: number; can_add: boolean }
+export interface Collection { id: string; name: string; emoji?: string; count: number; counts?: KindCounts; cover_id?: string; cover_thumb_url?: string; auto?: boolean }
 export interface Summary {
-  plan: "free" | "pro"; limit_bytes: number; used_bytes: number; read_only: boolean; count: number; can_upgrade: boolean;
+  plan: "free" | "pro"; limit_bytes: number; used_bytes: number; read_only: boolean; count: number; counts: KindCounts; videos: VideoLimits; can_upgrade: boolean;
   years: { year: number; count: number }[]; places: { name: string; country?: string; count: number }[]; collections: Collection[]; organize: "ask" | "always" | "never";
 }
 export interface Chip { kind: "place" | "date" | "topic"; label: string }
-export interface SearchResult { items: Photo[]; chips: Chip[]; mode: "timeline" | "semantic" }
+export interface SearchResult { items: Photo[]; chips: Chip[]; mode: "timeline" | "semantic"; counts?: KindCounts }
+/** One item with its signed link (valid 10 minutes) and, for a video, the per-second lines. */
+export interface MediaDetail { item: Photo; url: string; lines: string[] }
 export type SlotStatus = "upload" | "duplicate" | "no_space" | "rejected";
 export interface UploadSlot { index: number; status: SlotStatus; id?: string; url?: string; fields?: Record<string, string>; duplicate_of?: string; reason?: string }
 export interface OrganizePreview { total: number; organized: number; skipped: number; home?: string | null; groups: { name: string; count: number; existing?: boolean; sample_ids?: string[] }[] }
@@ -26,14 +40,37 @@ const num = (v: unknown, d = 0): number => (typeof v === "number" && Number.isFi
 export function parsePhoto(p: any): Photo | null {
   const id = str(p?.id);
   if (!id) return null;
-  return { id, taken: str(p.taken), added: str(p.added) ?? "", place: str(p.place), w: num(p.w), h: num(p.h), bytes: num(p.bytes), thumb_url: str(p.thumb_url) ?? "", collections: Array.isArray(p.collections) ? p.collections.filter((c: unknown) => typeof c === "string") : [] };
+  const base = { id, taken: str(p.taken), added: str(p.added) ?? "", place: str(p.place), w: num(p.w), h: num(p.h), bytes: num(p.bytes), thumb_url: str(p.thumb_url) ?? "", collections: Array.isArray(p.collections) ? p.collections.filter((c: unknown) => typeof c === "string") : [] };
+  if (p.kind !== "video") return { ...base, kind: "photo" };
+  const description = str(p.description)?.trim();
+  return { ...base, kind: "video", duration: Math.max(0, num(p.duration)), hasAudio: p.has_audio === true, sound: p.sound === true, ...(description ? { description: description.slice(0, 300) } : {}) };
+}
+export const isVideo = (p: Pick<Photo, "kind">): boolean => p.kind === "video";
+
+/** `{photo, video, all}` as the server counts them; a missing `all` is the sum, a missing or malformed object is the fallback. */
+export function parseCounts(raw: any, fallback?: KindCounts): KindCounts | undefined {
+  if (!raw || typeof raw !== "object") return fallback;
+  const photo = Math.max(0, Math.floor(num(raw.photo))), video = Math.max(0, Math.floor(num(raw.video)));
+  const all = typeof raw.all === "number" && Number.isFinite(raw.all) ? Math.max(0, Math.floor(raw.all)) : photo + video;
+  return { photo, video, all, ...(typeof raw.exact === "boolean" ? { exact: raw.exact } : {}) };
+}
+
+/** The per-second lines of a video: at most five, each a short sentence (a plain string, or an object with `text`). */
+export function parseLines(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((l) => (typeof l === "string" ? l : typeof (l as any)?.text === "string" ? (l as any).text : typeof (l as any)?.line === "string" ? (l as any).line : "")).map((l) => l.trim().slice(0, 300)).filter(Boolean).slice(0, 5);
+}
+
+export function parseVideoLimits(raw: any): VideoLimits {
+  if (!raw || typeof raw !== "object" || raw.enabled !== true) return { enabled: false, paused: false, limit_items: 0, used_items: 0, limit_bytes: 0, used_bytes: 0, can_add: false };
+  return { enabled: true, paused: raw.paused === true, limit_items: num(raw.limit_items), used_items: num(raw.used_items), limit_bytes: num(raw.limit_bytes), used_bytes: num(raw.used_bytes), can_add: raw.can_add === true && raw.paused !== true };
 }
 export const parsePhotos = (a: unknown): Photo[] => (Array.isArray(a) ? (a.map(parsePhoto).filter(Boolean) as Photo[]) : []);
 
 export function parseCollection(c: any): Collection | null {
   const id = str(c?.id), name = str(c?.name);
   if (!id || !name) return null;
-  return { id, name, emoji: str(c.emoji), count: num(c.count), cover_id: str(c.cover_id), cover_thumb_url: str(c.cover_thumb_url), auto: c.auto === true };
+  return { id, name, emoji: str(c.emoji), count: num(c.count), counts: parseCounts(c.counts), cover_id: str(c.cover_id), cover_thumb_url: str(c.cover_thumb_url), auto: c.auto === true };
 }
 
 export function parseSummary(b: any): Summary | null {
@@ -41,6 +78,7 @@ export function parseSummary(b: any): Summary | null {
   const org = b.prefs?.organize;
   return {
     plan: b.plan === "pro" ? "pro" : "free", limit_bytes: b.limit_bytes, used_bytes: num(b.used_bytes), read_only: b.read_only === true, count: num(b.count), can_upgrade: b.can_upgrade === true,
+    counts: parseCounts(b.counts, { photo: num(b.count), video: 0, all: num(b.count) }) as KindCounts, videos: parseVideoLimits(b.videos),
     years: Array.isArray(b.years) ? b.years.filter((y: any) => typeof y?.year === "number").map((y: any) => ({ year: y.year, count: num(y.count) })) : [],
     places: Array.isArray(b.places) ? b.places.filter((p: any) => str(p?.name)).map((p: any) => ({ name: p.name, country: str(p.country), count: num(p.count) })) : [],
     collections: Array.isArray(b.collections) ? (b.collections.map(parseCollection).filter(Boolean) as Collection[]) : [],
@@ -50,7 +88,7 @@ export function parseSummary(b: any): Summary | null {
 
 export function parseSearch(b: any): SearchResult {
   const chips: Chip[] = Array.isArray(b?.understood?.chips) ? b.understood.chips.filter((c: any) => str(c?.label)).map((c: any) => ({ kind: c.kind === "place" || c.kind === "date" ? c.kind : "topic", label: c.label })) : [];
-  return { items: parsePhotos(b?.items), chips, mode: b?.mode === "semantic" ? "semantic" : "timeline" };
+  return { items: parsePhotos(b?.items), chips, mode: b?.mode === "semantic" ? "semantic" : "timeline", counts: parseCounts(b?.counts) };
 }
 
 export function parseSlots(b: any): UploadSlot[] {
@@ -147,25 +185,65 @@ async function call(path: string, init: { method?: string; body?: unknown } = {}
 
 export async function getSummary(): Promise<Summary | null> { const r = await call("/summary"); return r.ok ? parseSummary(r.body) : null; }
 
-export async function listItems(q: { cursor?: string; limit?: number; collection?: string; place?: string; from?: string; to?: string } = {}): Promise<{ ok: boolean; items: Photo[]; cursor?: string }> {
+export interface ListQuery { cursor?: string; limit?: number; collection?: string; place?: string; from?: string; to?: string; kind?: KindFilter; counts?: boolean }
+/** The query string of a list call. `kind` is ALWAYS sent (default `all`): a call without it would return photos only. */
+export function listQueryString(q: ListQuery = {}): string {
   const p = new URLSearchParams();
   p.set("limit", String(q.limit ?? 60));
+  p.set("kind", q.kind ?? "all");
   for (const k of ["cursor", "collection", "place", "from", "to"] as const) if (q[k]) p.set(k, q[k] as string);
-  const r = await call(`/items?${p}`);
-  return { ok: r.ok, items: r.ok ? parsePhotos(r.body?.items) : [], cursor: str(r.body?.cursor) };
+  if (q.counts) p.set("counts", "1");
+  return p.toString();
+}
+export async function listItems(q: ListQuery = {}): Promise<{ ok: boolean; items: Photo[]; cursor?: string; counts?: KindCounts }> {
+  const r = await call(`/items?${listQueryString(q)}`);
+  return { ok: r.ok, items: r.ok ? parsePhotos(r.body?.items) : [], cursor: str(r.body?.cursor), counts: r.ok ? parseCounts(r.body?.counts) : undefined };
 }
 
-/** One photo with its full-size link (valid 10 minutes: never keep it). */
-export async function getPhoto(id: string): Promise<(Photo & { url: string }) | null> {
+/** One item with its signed link (valid 10 minutes: never keep it); a video also has its per-second lines. */
+export async function getItem(id: string): Promise<MediaDetail | null> {
   const r = await call(`/items/${encodeURIComponent(id)}`);
-  const p = r.ok ? parsePhoto(r.body?.item ?? r.body) : null;
-  const url = str((r.body?.item ?? r.body)?.url);
-  return p && url ? { ...p, url } : null;
+  const raw = r.ok ? (r.body?.item ?? r.body) : null;
+  const item = raw ? parsePhoto(raw) : null;
+  const url = str(raw?.url);
+  return item && url ? { item, url, lines: parseLines(raw?.lines ?? r.body?.lines) } : null;
 }
+/** One photo with its full-size link (kept for the photo code). */
+export async function getPhoto(id: string): Promise<(Photo & { url: string }) | null> { const d = await getItem(id); return d ? { ...d.item, url: d.url } : null; }
 
-export async function searchPhotos(query: string, drop: string[] = []): Promise<SearchResult | null> {
-  const r = await call("/search", { body: { query, limit: MAX_SELECT, ...(drop.length ? { drop } : {}) } });
+export async function searchLibrary(query: string, o: { kind?: KindFilter; drop?: string[] } = {}): Promise<SearchResult | null> {
+  const drop = o.drop ?? [];
+  const r = await call("/search", { body: { query, limit: MAX_SELECT, kind: o.kind ?? "all", ...(drop.length ? { drop } : {}) } });
   return r.ok ? parseSearch(r.body) : null;
+}
+export const searchPhotos = (query: string, drop: string[] = [], kind: KindFilter = "all") => searchLibrary(query, { kind, drop });
+
+// ---------------------------------------------------------------- keep a clip in My media (POST /library/items {clip_id})
+export type KeepFailKind = "not_ready" | "videos_full" | "storage_full" | "plan" | "paused" | "quota" | "keep_failed" | "network" | "error";
+export interface KeepFailure { kind: KeepFailKind; message?: string; canUpgrade: boolean; retry: boolean }
+export type KeepResult = { ok: true; status: "added" | "duplicate"; item: Photo | null } | ({ ok: false } & KeepFailure);
+const KEEP_RETRY: Record<KeepFailKind, boolean> = { not_ready: false, videos_full: false, storage_full: false, plan: false, paused: false, quota: false, keep_failed: true, network: true, error: true };
+
+/** What the library answered to a keep (docs/MEDIA_VIDEOS section 7): the server's `message` is in the person's language and is shown as it is. */
+export function parseKeep(status: number, body: any): KeepResult {
+  body = body && typeof body === "object" ? body : {};
+  if (status === 200 || status === 201) {
+    const item = parsePhoto(body.item);
+    return { ok: true, status: body.status === "duplicate" ? "duplicate" : "added", item: item && item.kind === "video" ? item : null };
+  }
+  const code = typeof body.code === "string" ? body.code : typeof body.error === "string" ? body.error : "";
+  const message = str(body.message);
+  const kind: KeepFailKind = code === "clip_not_ready" || status === 400 ? "not_ready"
+    : code === "library_videos_full" ? "videos_full" : code === "storage_full" ? "storage_full" : status === 402 ? "videos_full"
+    : code === "video_upload_plan" || status === 403 ? "plan" : code === "video_upload_paused" ? "paused" : code === "video_upload_quota" || status === 429 ? "quota"
+    : code === "keep_failed" || status === 502 || status === 503 ? "keep_failed" : "error";
+  return { ok: false, kind, message: message?.slice(0, 300), canUpgrade: body.requires_plan != null || body.can_upgrade === true, retry: KEEP_RETRY[kind] };
+}
+/** Moves a READY clip into My media. Idempotent: the same clip, or another record of the same file, answers `duplicate`. */
+export async function keepClip(clipId: string, taken?: string): Promise<KeepResult> {
+  const r = await call("/items", { body: { clip_id: clipId, ...(taken ? { taken } : {}) } });
+  if (r.status === 0) return { ok: false, kind: "network", canUpgrade: false, retry: true };
+  return parseKeep(r.status, r.body);
 }
 
 export async function deletePhotos(ids: string[]): Promise<boolean> {

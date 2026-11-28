@@ -101,3 +101,25 @@ describe("wording gate", () => {
     }
   });
 });
+
+// the same rule for videos in My media (R185): every string of the media and upload areas (new or old), the sentences made for each failure, and the Add menu's limit lines
+describe("wording gate: videos in My media", () => {
+  const forbidden = /\b(check|checks|checking|checked|scan|scanning|scanned|verify|verifying|verified|verif|safe|safely|safety|review|reviewing|reviewed|moderat|compru|revis|escane|segur|analiz|chequ)/i;
+  it("no media.* or upload.* string, in either language, says check, scan, verify, safe or review", () => {
+    const { en, es } = BY_AREA["app-library"];
+    for (const [lang, cat] of [["en", en], ["es", es]] as const) {
+      const keys = Object.keys(cat).filter((k) => k.startsWith("media.") || k.startsWith("upload."));
+      expect(keys.filter((k) => k.startsWith("media.v_")).length, lang).toBeGreaterThan(60);
+      for (const k of keys) expect(forbidden.test(cat[k]), `${lang} ${k}: ${cat[k]}`).toBe(false);
+    }
+  });
+  it("neither does any sentence made for a failure, a limit or a state", async () => {
+    const { failureWords, blockedWords, tileLabel } = await import("../../lib/mediaVideos");
+    const kinds = ["network", "check_failed", "too_big", "bad_request", "quota", "paused", "plan", "safety", "rejected", "error", "not_ready", "videos_full", "storage_full", "keep_failed"] as const;
+    for (const t of [en, es]) {
+      for (const kind of kinds) for (const canUpgrade of [false, true]) { const w = failureWords({ kind, retry: false, canUpgrade }, t, { limit: "150 MB", plan: "Pro", n: 10 }); expect(forbidden.test(w), `${kind}: ${w}`).toBe(false); expect(w.length).toBeGreaterThan(10); }
+      for (const reason of ["full", "storage", "quota", "plan"] as const) for (const can of [false, true]) { const w = blockedWords({ state: "blocked", reason, plan: "pro" }, t, { videos: { enabled: true, paused: false, limit_items: 10, used_items: 10, limit_bytes: 1, used_bytes: 1, can_add: false }, can_upgrade: can }, "Pro"); expect(forbidden.test(w), `${reason}: ${w}`).toBe(false); }
+      expect(forbidden.test(tileLabel({ id: "v", kind: "video", added: "2026-01-01T00:00:00Z", w: 1, h: 1, bytes: 1, thumb_url: "", collections: [], duration: 4, sound: true }, "en", t))).toBe(false);
+    }
+  });
+});

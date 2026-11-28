@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptySelection, formatBytes, groupByMonth, idsBetween, monthLabel, parsePhoto, parseSearch, parseSlots, parseSummary, selectAll, selectClick, storageTone } from "./library";
 import type { Photo } from "./library";
 
-const photo = (id: string, taken?: string, added = "2026-03-01T10:00:00Z"): Photo => ({ id, taken, added, w: 1, h: 1, bytes: 1, thumb_url: "", collections: [] });
+const photo = (id: string, taken?: string, added = "2026-03-01T10:00:00Z"): Photo => ({ id, kind: "photo", taken, added, w: 1, h: 1, bytes: 1, thumb_url: "", collections: [] });
 
 describe("parsers", () => {
   it("a photo needs an id; unknown fields are dropped; missing numbers become 0", () => {

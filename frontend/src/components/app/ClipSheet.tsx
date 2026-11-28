@@ -15,7 +15,7 @@ type T = (k: string, v?: Record<string, string | number>) => string;
 
 const PRE_KEY: Record<PreKind, string> = { type: "create.clip_pre_type", too_big: "create.clip_err_too_big", too_long: "create.clip_pre_too_long", empty: "create.clip_pre_empty" };
 
-export default function ClipSheet({ files, caps, t, onCancel, onChooseAnother, onAdd, onDone }: { files: File[]; caps: VideoUploadCaps; t: T; onCancel: () => void; onChooseAnother: () => void; onAdd: (p: ClipPick) => void; onDone: () => void }) {
+export default function ClipSheet({ files, caps, t, onCancel, onChooseAnother, onAdd, onDone, context = "create" }: { files: File[]; caps: VideoUploadCaps; t: T; onCancel: () => void; onChooseAnother: () => void; onAdd: (p: ClipPick) => void; onDone: () => void; /** "media": a clip kept in My media, not placed in a story (no "appears where your story talks about it" line). */ context?: "create" | "media" }) {
   const [probes, setProbes] = useState<(Probe | null)[]>(() => files.map(() => null));
   const [sound, setSound] = useState<boolean | null>(null);
   const [override, setOverride] = useState<Record<number, boolean>>({});
@@ -106,7 +106,7 @@ export default function ClipSheet({ files, caps, t, onCancel, onChooseAnother, o
           </>
         ) : (
           <>
-            <p className="notice notice-info clip-first5"><Icon name="info" size={20} /><span>{!many && longerThanUsed(duration, used) ? t("create.clip_first5_long", { n: Math.round(duration!) }) : t("create.clip_first5")}<span className="clip-use-line">{t("create.clip_use_line")}</span></span></p>
+            <p className="notice notice-info clip-first5"><Icon name="info" size={20} /><span>{!many && longerThanUsed(duration, used) ? t("create.clip_first5_long", { n: Math.round(duration!) }) : t("create.clip_first5")}{context === "create" && <span className="clip-use-line">{t("create.clip_use_line")}</span>}</span></p>
             {anyTrim && !many && <p className="hint">{t("create.clip_trim_note", { size: formatMB(files[usable[0]].size), limit })}</p>}
 
             {!noAudio && (
@@ -125,7 +125,7 @@ export default function ClipSheet({ files, caps, t, onCancel, onChooseAnother, o
               </fieldset>
             )}
 
-            <p className="clip-privacy">{t("create.clip_privacy")}{sound === true && <> {t("create.clip_privacy_sound")} <a href="/privacy" target="_blank" rel="noopener">{t("create.clip_privacy_link")}</a></>}</p>
+            <p className="clip-privacy">{t(context === "media" ? "media.v_clip_privacy" : "create.clip_privacy")}{sound === true && <> {t("create.clip_privacy_sound")} <a href="/privacy" target="_blank" rel="noopener">{t("create.clip_privacy_link")}</a></>}</p>
             {error && <p className="notice notice-bad" role="alert"><Icon name="warning" size={20} /><span>{error}</span></p>}
 
             {trim ? (
