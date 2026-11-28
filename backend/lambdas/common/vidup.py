@@ -49,7 +49,7 @@ SIGNED_GET_SECONDS = 900
 WORST_CASE_USD = 0.03               # reserved for every analysis before it starts; settled to the real cost after (docs section 7)
 INTAKE_CHECK_USD = 0.0006           # the text safety check of a transcript (a small-model call whose cost the shared check does not report): a fixed estimate
 LAMBDA_USD_PER_GB_S = 0.0000166667  # x86 list price
-ANALYSE_MEMORY_GB = 8.0           # about 3.5 vCPU: the 4K decode scales with the cores, so the run is short and costs about the same as at 2 GB
+ANALYSE_MEMORY_GB = 6.0           # about 3.5 vCPU: the 4K decode scales with the cores, so the run is short and costs about the same as at 2 GB
 
 TTL_RECORD_S = 15 * 86400
 TTL_COUNTER_S = 3 * 86400

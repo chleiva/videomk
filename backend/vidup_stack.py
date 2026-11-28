@@ -97,7 +97,7 @@ class VideoUploadStack(Stack):
         name = f"videomk-{stage}-vidup"
         self.analyse_fn = _lambda.Function(
             self, "AnalyseFn", function_name=f"{name}-analyse", runtime=_lambda.Runtime.PYTHON_3_12, architecture=_lambda.Architecture.X86_64, handler="vidup_analyse.handler", code=code,
-            layers=[layer], memory_size=8192, ephemeral_storage_size=__import__("aws_cdk").Size.mebibytes(1024), timeout=Duration.seconds(120), environment=env, reserved_concurrent_executions=analyse_concurrency,
+            layers=[layer], memory_size=6144, ephemeral_storage_size=__import__("aws_cdk").Size.mebibytes(1024), timeout=Duration.seconds(120), environment=env, reserved_concurrent_executions=analyse_concurrency,
             retry_attempts=0, log_group=logs.LogGroup(self, "AnalyseLogs", log_group_name=f"/aws/lambda/{name}-analyse", retention=logs.RetentionDays.ONE_MONTH, removal_policy=RemovalPolicy.DESTROY),
             description="Video upload: checks one clip once (safety, transcript, description) and keeps one normalised copy (docs/VIDEO_UPLOAD_2026-11-28.md)")
         self.api_fn = _lambda.Function(

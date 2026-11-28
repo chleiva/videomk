@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from common import vidup as V
 
 RUN_TIMEOUT_S = 90
-THREADS = 6   # the analysis function has about 4.6 vCPU (8 GB); 4K HEVC decoding is the longest step and is the one that scales with them
+THREADS = 4   # the analysis function has about 3.5 vCPU (6 GB; 8 GB with 6 threads measured only 1.2 s faster); 4K HEVC decoding is the longest step and is the one that scales with them
 
 
 class Rejected(Exception):
