@@ -152,7 +152,7 @@ def candidates(user: str, *, since: Optional[str] = None, without: Optional[str]
     start = None
     while True:
         kw: Dict[str, Any] = {"IndexName": "Timeline", "KeyConditionExpression": Key("user_id").eq(user), "ScanIndexForward": True,
-                              "ProjectionExpression": "sk, srt, taken, added, plk, cc, cols"}
+                              "ProjectionExpression": "sk, srt, taken, added, plk, cc, cols, #k", "ExpressionAttributeNames": {"#k": "kind"}}
         if start:
             kw["ExclusiveStartKey"] = start
         res = lib.table().query(**kw)
@@ -162,6 +162,8 @@ def candidates(user: str, *, since: Optional[str] = None, without: Optional[str]
             break
     out = []
     for r in rows:
+        if r.get("kind") == "video":   # videos are put in collections by the person, never by the automatic organiser (it counts photos)
+            continue
         if since is not None and (r.get("added") or "") < since:
             continue
         cols = r.get("cols") or set()

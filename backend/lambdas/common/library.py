@@ -42,6 +42,7 @@ PENDING_MAX_AGE_S = 45 * 60
 MAX_COLLECTIONS = 1000   # automatic organising can make many (a place and month each)
 MAX_PER_PHOTO_COLLECTIONS = 50
 THUMB_PX = 480
+MAX_COUNT_PAGES = 20
 
 USER_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 ID_RE = re.compile(r"^[0-9a-f]{16}$")
@@ -49,6 +50,7 @@ HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 SRT_RE = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d#[0-9a-f]{16}$")
 DAY_RE = re.compile(r"^\d{4}-\d\d-\d\d$")
 ORIG_RE = re.compile(r"^o/([A-Za-z0-9-]{8,64})/([0-9a-f]{16})\.jpg$")
+KINDS = ("photo", "video", "all")   # the `kind` filter of the listing and the search; an app that sends none gets photos only (docs/MEDIA_VIDEOS_2026-11-28.md)
 
 
 class LibraryError(Exception):
@@ -128,6 +130,15 @@ def thumb_key(user: str, mid: str) -> str:
     return f"t/{check_user(user)}/{check_id(mid)}.jpg"
 
 
+def video_key(user: str, mid: str) -> str:
+    """The stored copy of a library video: the clip's normalised 5 s H.264 file (no metadata, silent). The ingest queue only watches `o/`, so nothing here triggers processing."""
+    return f"v/{check_user(user)}/{check_id(mid)}.mp4"
+
+
+def video_audio_key(user: str, mid: str) -> str:
+    return f"v/{check_user(user)}/{check_id(mid)}.m4a"      # only exists when the person kept the clip's own sound
+
+
 def vec_key(user: str, mid: str) -> str:
     return f"{check_user(user)}:{check_id(mid)}"
 
@@ -175,8 +186,9 @@ def set_storage(user: str, plan: str = "free", extra_gb: int = 0, until: Optiona
 
 
 def stats(user: str) -> Dict[str, int]:
+    """used = bytes of everything (photos and videos); n = photos; nv = videos; vb = bytes of the videos."""
     item = table().get_item(Key={"user_id": check_user(user), "sk": "stats"}).get("Item") or {}
-    return {"used": int(item.get("used") or 0), "n": int(item.get("n") or 0)}
+    return {"used": int(item.get("used") or 0), "n": int(item.get("n") or 0), "nv": int(item.get("nv") or 0), "vb": int(item.get("vb") or 0)}
 
 
 def _add_used(user: str, delta: int, n: int = 0) -> None:
@@ -459,9 +471,37 @@ def link(key: str, seconds: int) -> str:
     return s3().generate_presigned_url("get_object", Params={"Bucket": bucket(), "Key": key, "ResponseContentType": "image/jpeg"}, ExpiresIn=seconds)
 
 
+def vlink(key: str, seconds: int) -> str:
+    return s3().generate_presigned_url("get_object", Params={"Bucket": bucket(), "Key": key, "ResponseContentType": "video/mp4"}, ExpiresIn=seconds)
+
+
+def is_video(it: Dict[str, Any]) -> bool:
+    return it.get("kind") == "video"
+
+
+def item_json(user: str, it: Dict[str, Any], *, full: bool = False) -> Dict[str, Any]:
+    """A library item as the apps see it: a photo (`kind: "photo"`) or a video (`kind: "video"`)."""
+    return video_json(user, it, full=full) if is_video(it) else photo_json(user, it, full=full)
+
+
+def video_json(user: str, it: Dict[str, Any], *, full: bool = False) -> Dict[str, Any]:
+    """A video: the same fields as a photo (the thumbnail is its poster frame) plus `kind`, `duration` (seconds, at most 5), `has_audio` (the file has sound), `sound` (the person kept it),
+    `description` (one line) and, for the single-item answer, `url` (the stored copy, 10 minutes) and `lines` (what is seen at second 1, 2, ...). Never the hash, the keys or the transcript."""
+    mid = it["sk"][2:]
+    out: Dict[str, Any] = {"id": mid, "kind": "video", "added": (it.get("added") or "") + "Z" if it.get("added") else None, "w": int(it.get("w") or 0), "h": int(it.get("h") or 0),
+                           "bytes": int(it.get("size_b") or 0), "duration": float(it.get("dur") or 0), "has_audio": bool(it.get("aud")), "sound": bool(it.get("snd")),
+                           "description": it.get("desc") or "", "thumb_url": link(thumb_key(user, mid), THUMB_LINK_SECONDS), "collections": sorted(it.get("cols") or [])}
+    if it.get("taken"):
+        out["taken"] = it["taken"]
+    if full:
+        out["url"] = vlink(video_key(user, mid), PHOTO_LINK_SECONDS)
+        out["lines"] = list(it.get("lines") or [])
+    return out
+
+
 def photo_json(user: str, it: Dict[str, Any], *, full: bool = False) -> Dict[str, Any]:
     mid = it["sk"][2:]
-    out: Dict[str, Any] = {"id": mid, "added": (it.get("added") or "") + "Z" if it.get("added") else None, "w": int(it.get("w") or 0), "h": int(it.get("h") or 0), "bytes": int(it.get("size_b") or 0),
+    out: Dict[str, Any] = {"id": mid, "kind": "photo", "added": (it.get("added") or "") + "Z" if it.get("added") else None, "w": int(it.get("w") or 0), "h": int(it.get("h") or 0), "bytes": int(it.get("size_b") or 0),
                            "thumb_url": link(thumb_key(user, mid), THUMB_LINK_SECONDS), "collections": sorted(it.get("cols") or [])}
     if it.get("taken"):
         out["taken"] = it["taken"]
@@ -495,13 +535,44 @@ def day_bounds(date_from: Optional[str], date_to: Optional[str]) -> Tuple[str, s
     return (date_from or "0000-01-01") , ((date_to + "~") if date_to else "9999-12-31~")
 
 
+def check_kind(kind: Any) -> str:
+    """The `kind` filter. Absent means photos only, so an app built before videos existed never receives a video it cannot show."""
+    if kind in (None, ""):
+        return "photo"
+    if kind not in KINDS:
+        raise LibraryError(400, "'kind' must be photo, video or all")
+    return str(kind)
+
+
+def _list_videos(user: str, *, limit: int, cursor: Any, lo: str, hi: str) -> Dict[str, Any]:
+    """Videos newest first from their own index rows (`kv#<sort>`): one small query however many photos the person has."""
+    cur = decode_cursor(cursor)
+    kw: Dict[str, Any] = {"KeyConditionExpression": Key("user_id").eq(user) & Key("sk").between(f"kv#{lo}", f"kv#{hi}"), "ScanIndexForward": False, "Limit": limit + 1}
+    if cur:
+        if not SRT_RE.match(cur.get("v", "")):
+            raise LibraryError(400, "invalid cursor")
+        kw["ExclusiveStartKey"] = {"user_id": user, "sk": f"kv#{cur['v']}"}   # the partition key comes from the caller, never from the cursor
+    rows = table().query(**kw).get("Items", [])
+    more = len(rows) > limit
+    rows = rows[:limit]
+    got = batch_get(user, [r["mid"] for r in rows])
+    items = [got[r["mid"]] for r in rows if r["mid"] in got]
+    return {"items": items, "cursor": encode_cursor(v=rows[-1]["sk"][3:]) if rows and more else None}
+
+
 def list_items(user: str, *, limit: int = 60, cursor: Any = None, date_from: Optional[str] = None, date_to: Optional[str] = None,
-               countries: Iterable[str] = (), places: Iterable[str] = ()) -> Dict[str, Any]:
-    """Newest first from the Timeline index, with optional date range and place filters. Returns {"items": [raw rows], "cursor": str|None}."""
+               countries: Iterable[str] = (), places: Iterable[str] = (), kind: str = "photo") -> Dict[str, Any]:
+    """Newest first from the Timeline index, with optional date range, place and kind filters. Returns {"items": [raw rows], "cursor": str|None}.
+    kind "photo" (the default) and "all" read the Timeline index (photos have no `kind` attribute); "video" reads the video index rows."""
     check_user(user)
     limit = max(1, min(int(limit), 100))
     lo, hi = day_bounds(date_from, date_to)
     countries, places = list(countries), list(places)
+    kind = check_kind(kind)
+    if kind == "video":
+        if countries or places:   # the clips carry no place (the phone's location is never read from a video)
+            return {"items": [], "cursor": None}
+        return _list_videos(user, limit=limit, cursor=cursor, lo=lo, hi=hi)
     cur = decode_cursor(cursor)
     start = None
     if cur:
@@ -516,11 +587,16 @@ def list_items(user: str, *, limit: int = 60, cursor: Any = None, date_from: Opt
         if places:
             parts.append(Attr("plk").is_in(places))
         filt = parts[0] if len(parts) == 1 else parts[0] | parts[1]
+    only_videos_out = False
+    if kind == "photo" and stats(user)["nv"] > 0:   # a library without videos needs no filter (the common case reads exactly one page)
+        no_video = Attr("kind").not_exists()
+        filt = no_video if filt is None else (filt & no_video)
+        only_videos_out = not (countries or places)
     rows: List[Dict[str, Any]] = []
     more = False
     for _ in range(15):
         kw: Dict[str, Any] = {"IndexName": "Timeline", "KeyConditionExpression": Key("user_id").eq(user) & Key("srt").between(lo, hi), "ScanIndexForward": False,
-                              "Limit": limit if filt is None else 100}
+                              "Limit": limit if filt is None else (min(100, limit + 10) if only_videos_out else 100)}
         if filt is not None:
             kw["FilterExpression"] = filt
         if start:
@@ -534,6 +610,41 @@ def list_items(user: str, *, limit: int = 60, cursor: Any = None, date_from: Opt
     rows = rows[:limit]
     nxt = encode_cursor(s=rows[-1]["srt"], k=rows[-1]["sk"]) if rows and more else None
     return {"items": rows, "cursor": nxt}
+
+
+def _count(user: str, **kw: Any) -> Tuple[int, bool]:
+    """(rows matched, exact) by a COUNT query, at most MAX_COUNT_PAGES pages (about 1 MB each): a huge range stops there and says it is not exact."""
+    total, start = 0, None
+    for _ in range(MAX_COUNT_PAGES):
+        res = table().query(Select="COUNT", **kw, **({"ExclusiveStartKey": start} if start else {}))
+        total += int(res.get("Count") or 0)
+        start = res.get("LastEvaluatedKey")
+        if not start:
+            return total, True
+    return total, False
+
+
+def kind_counts(user: str, *, date_from: Optional[str] = None, date_to: Optional[str] = None, countries: Iterable[str] = (), places: Iterable[str] = ()) -> Dict[str, Any]:
+    """How many photos and videos match a range and place filter: {photo, video, all, exact}. Without filters it is free (the counters); with them it counts, bounded."""
+    check_user(user)
+    countries, places = list(countries), list(places)
+    if not (date_from or date_to or countries or places):
+        st = stats(user)
+        return {"photo": st["n"], "video": st["nv"], "all": st["n"] + st["nv"], "exact": True}
+    lo, hi = day_bounds(date_from, date_to)
+    exact = True
+    videos = 0
+    if not (countries or places):
+        videos, ok = _count(user, KeyConditionExpression=Key("user_id").eq(user) & Key("sk").between(f"kv#{lo}", f"kv#{hi}"))
+        exact = exact and ok
+    parts = ([Attr("cc").is_in(countries)] if countries else []) + ([Attr("plk").is_in(places)] if places else [])
+    kw: Dict[str, Any] = {"IndexName": "Timeline", "KeyConditionExpression": Key("user_id").eq(user) & Key("srt").between(lo, hi)}
+    if parts:
+        kw["FilterExpression"] = parts[0] if len(parts) == 1 else parts[0] | parts[1]
+    total, ok = _count(user, **kw)
+    exact = exact and ok
+    photos = max(0, total - videos)
+    return {"photo": photos, "video": videos, "all": photos + videos, "exact": exact}
 
 
 # ----------------------------------------------------------------------------- collections
@@ -553,7 +664,8 @@ def _emoji(raw: Any) -> Optional[str]:
 
 
 def collection_json(c: Dict[str, Any]) -> Dict[str, Any]:
-    out = {"id": c["sk"][2:], "name": c["nm"], "count": int(c.get("n") or 0)}
+    total, vids = int(c.get("n") or 0), int(c.get("nv") or 0)
+    out = {"id": c["sk"][2:], "name": c["nm"], "count": max(0, total - vids), "counts": {"photo": max(0, total - vids), "video": vids, "all": total}}   # `count` stays the photos (apps built before videos)
     if c.get("em"):
         out["emoji"] = c["em"]
     if c.get("auto"):
@@ -622,8 +734,10 @@ def update_collection(user: str, cid: str, name: Any = None, emoji: Any = "__kee
     return collection_json(_collection(user, cid))
 
 
-def collection_items(user: str, cid: str, limit: int = 60, cursor: Any = None) -> Dict[str, Any]:
+def collection_items(user: str, cid: str, limit: int = 60, cursor: Any = None, kind: str = "photo") -> Dict[str, Any]:
+    """A collection in time order. `kind` filters the page after it is read (a page can be shorter than `limit`; follow `cursor` until it is empty)."""
     _collection(user, cid)
+    kind = check_kind(kind)
     limit = max(1, min(int(limit), 100))
     prefix = f"cm#{cid}#"
     cur = decode_cursor(cursor)
@@ -635,7 +749,7 @@ def collection_items(user: str, cid: str, limit: int = 60, cursor: Any = None) -
     res = table().query(**kw)
     rows = res.get("Items", [])
     got = batch_get(user, [r["mid"] for r in rows])
-    items = [got[r["mid"]] for r in rows if r["mid"] in got]
+    items = [got[r["mid"]] for r in rows if r["mid"] in got and (kind == "all" or (kind == "video") == is_video(got[r["mid"]]))]
     return {"items": items, "cursor": encode_cursor(k=rows[-1]["sk"]) if rows and res.get("LastEvaluatedKey") else None}
 
 
@@ -655,7 +769,7 @@ def change_collection(user: str, cid: str, add: Iterable[str] = (), remove: Iter
             if transact([
                 {"Put": {"TableName": table().name, "Item": _ser({"user_id": user, "sk": f"cm#{cid}#{srt}", "mid": mid}), "ConditionExpression": "attribute_not_exists(sk)"}},
                 {"Update": {"TableName": table().name, "Key": _ser({"user_id": user, "sk": f"m#{mid}"}), "UpdateExpression": "ADD cols :c", "ExpressionAttributeValues": {":c": {cid}}}},
-                {"Update": {"TableName": table().name, "Key": _ser({"user_id": user, "sk": f"c#{cid}"}), "UpdateExpression": "ADD n :one SET cover = :m", "ExpressionAttributeValues": _ser({":one": 1, ":m": mid})}},
+                {"Update": {"TableName": table().name, "Key": _ser({"user_id": user, "sk": f"c#{cid}"}), "UpdateExpression": "ADD n :one, nv :v SET cover = :m", "ExpressionAttributeValues": _ser({":one": 1, ":v": 1 if is_video(it) else 0, ":m": mid})}},
             ]):
                 added += 1
         except Busy:
@@ -669,7 +783,7 @@ def change_collection(user: str, cid: str, add: Iterable[str] = (), remove: Iter
             transact([
                 {"Delete": {"TableName": table().name, "Key": _ser({"user_id": user, "sk": f"cm#{cid}#{srt}"})}},
                 {"Update": {"TableName": table().name, "Key": _ser({"user_id": user, "sk": f"m#{mid}"}), "UpdateExpression": "DELETE cols :c", "ExpressionAttributeValues": {":c": {cid}}}},
-                {"Update": {"TableName": table().name, "Key": _ser({"user_id": user, "sk": f"c#{cid}"}), "UpdateExpression": "ADD n :neg", "ExpressionAttributeValues": _ser({":neg": -1})}},
+                {"Update": {"TableName": table().name, "Key": _ser({"user_id": user, "sk": f"c#{cid}"}), "UpdateExpression": "ADD n :neg, nv :nv", "ExpressionAttributeValues": _ser({":neg": -1, ":nv": -1 if is_video(it) else 0})}},
             ])
         except Busy:
             raise LibraryError(503, i18n.Localized("err.busy")) from None
@@ -720,14 +834,15 @@ def delete_items(user: str, ids: Any) -> Dict[str, int]:
             rows[mid] = it
     if not rows:
         return {"deleted": 0, "used_bytes": stats(user)["used"]}
-    s3().delete_objects(Bucket=bucket(), Delete={"Objects": [{"Key": k} for m in rows for k in (orig_key(user, m), thumb_key(user, m))], "Quiet": True})
+    s3().delete_objects(Bucket=bucket(), Delete={"Objects": [{"Key": k} for m, it in rows.items() for k in
+                                                              ((thumb_key(user, m), video_key(user, m), video_audio_key(user, m)) if is_video(it) else (orig_key(user, m), thumb_key(user, m)))], "Quiet": True})
     _delete_vectors(user, [m for m, it in rows.items() if it.get("st") == "ready"])
     for mid, it in rows.items():
         for cid in it.get("cols") or []:
             try:
                 transact([
                     {"Delete": {"TableName": table().name, "Key": _ser({"user_id": user, "sk": f"cm#{cid}#{it.get('srt') or sort_key(it, mid)}"})}},
-                    {"Update": {"TableName": table().name, "Key": _ser({"user_id": user, "sk": f"c#{cid}"}), "UpdateExpression": "ADD n :neg", "ExpressionAttributeValues": _ser({":neg": -1}),
+                    {"Update": {"TableName": table().name, "Key": _ser({"user_id": user, "sk": f"c#{cid}"}), "UpdateExpression": "ADD n :neg, nv :nv", "ExpressionAttributeValues": _ser({":neg": -1, ":nv": -1 if is_video(it) else 0}),
                                 "ConditionExpression": "attribute_exists(sk)"}},
                 ])
             except Busy:
@@ -738,7 +853,11 @@ def delete_items(user: str, ids: Any) -> Dict[str, int]:
             except ClientError:
                 pass
         table().delete_item(Key={"user_id": user, "sk": f"m#{mid}"})
-        if it.get("st") == "ready":
+        if is_video(it):
+            from common import library_video
+
+            library_video.forget(user, mid, it)   # its index row, the counters and the clip record that carried its description
+        elif it.get("st") == "ready":
             _add_used(user, -int(it.get("size_b") or 0), -1)
             names = _facet_names(it)
             if names:
@@ -752,7 +871,7 @@ def purge_user(user: str) -> Dict[str, int]:
     """Everything of one account: files, vectors, rows. For 'delete all my media' and for account deletion."""
     check_user(user)
     n_obj = 0
-    for prefix in (f"o/{user}/", f"t/{user}/"):
+    for prefix in (f"o/{user}/", f"t/{user}/", f"v/{user}/"):
         token = None
         while True:
             res = s3().list_objects_v2(Bucket=bucket(), Prefix=prefix, **({"ContinuationToken": token} if token else {}))
@@ -774,6 +893,9 @@ def purge_user(user: str) -> Dict[str, int]:
         if not last:
             break
     _delete_vectors(user, mids)
+    from common import library_video
+
+    library_video.forget_all_records(user)   # the clip records and same-file pointers that carried the videos' descriptions
     with table().batch_writer() as bw:
         for sk in rows:
             bw.delete_item(Key={"user_id": user, "sk": sk})
@@ -798,6 +920,9 @@ def set_prefs(user: str, organize: Any) -> Dict[str, Any]:
 def summary(user: str) -> Dict[str, Any]:
     lim, st, fa = limits(user), stats(user), facets(user)
     places = sorted(({"name": n, "country": n.rsplit(",", 1)[1].strip() if "," in n else n, "count": c} for n, c in fa["p"].items()), key=lambda p: -p["count"])[:30]
-    return {"plan": lim["plan"], "limit_bytes": lim["limit_bytes"], "used_bytes": st["used"], "read_only": st["used"] > lim["limit_bytes"], "count": st["n"], "can_upgrade": os.environ.get("LIBRARY_CAN_UPGRADE") == "1",
+    from common import library_video
+
+    return {"plan": lim["plan"], "limit_bytes": lim["limit_bytes"], "used_bytes": st["used"], "read_only": st["used"] > lim["limit_bytes"], "count": st["n"],   # `count` = photos (apps built before videos)
+            "counts": {"photo": st["n"], "video": st["nv"], "all": st["n"] + st["nv"]}, "videos": library_video.caps(user, st), "can_upgrade": os.environ.get("LIBRARY_CAN_UPGRADE") == "1",
             "years": [{"year": int(y), "count": c} for y, c in sorted(fa["y"].items(), reverse=True)], "places": places,
             "countries": [{"name": n, "count": c} for n, c in sorted(fa["c"].items(), key=lambda kv: -kv[1])[:30]], "collections": collections(user), "prefs": prefs(user)}

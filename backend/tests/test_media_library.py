@@ -197,7 +197,7 @@ def test_ingest_makes_the_thumbnail_the_vector_and_the_place_without_coordinates
     assert thumb["CacheControl"].startswith("private") and max(Image.open(io.BytesIO(thumb["Body"].read())).size) == 480
     vec, md = env.data[f"{A}:{mid}"]
     assert md["user"] == A and md["country"] == "Thailand" and md["year"] == 2024 and md["ts"] > 1.7e9
-    assert lib.stats(A) == {"used": it["size_b"], "n": 1}
+    assert lib.stats(A) == {"used": it["size_b"], "n": 1, "nv": 0, "vb": 0}
     f = lib.facets(A)
     assert f["y"] == {"2024": 1} and f["c"] == {"Thailand": 1}
 

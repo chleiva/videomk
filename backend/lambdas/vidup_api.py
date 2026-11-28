@@ -67,7 +67,9 @@ def view(rec: Dict[str, Any], loc: str, *, signed: bool = True) -> Dict[str, Any
         out.update({"width": int(rec["w"]), "height": int(rec["h"]), "aspect": rec.get("aspect"), "orientation": rec.get("orientation"), "duration": dur, "source_duration": src,
                     "trimmed": src > dur + 0.05, "has_audio": bool(rec.get("has_audio")), "audio_used": bool(rec.get("audio_used")), "audio_state": rec.get("audio_state"),
                     "summary": rec.get("summary"), "lines": list(rec.get("lines") or []), "described": bool(rec.get("described"))})
-        if signed and rec.get("thumb_key"):
+        if rec.get("kept"):   # kept in My media: the library item holds the files and the poster; this clip says where
+            out["kept"], out["library_id"] = True, rec["kept"]
+        elif signed and rec.get("thumb_key"):
             try:
                 out["thumb_url"] = s3().generate_presigned_url("get_object", Params={"Bucket": bucket(), "Key": rec["thumb_key"]}, ExpiresIn=V.SIGNED_GET_SECONDS)
             except Exception:   # noqa: BLE001 - a missing poster never fails the answer
@@ -163,6 +165,8 @@ def delete(user: str, cid: str, loc: str) -> Dict[str, Any]:
         return _resp(204)
     if rec.get("status") == V.ANALYSING:   # let the one analysis finish; the apps may delete when it has
         return _resp(409, {"code": "busy", "message": i18n.t("vidup.not_ready", loc)})
+    if rec.get("kept"):   # a clip kept in My media belongs to the library now (its files are the library's): removing the library item removes it; here nothing is deleted
+        return _resp(204)
     keys = [V.in_key(user, cid), V.mezz_key(user, cid), V.audio_key(user, cid), V.thumb_key(user, cid)]
     try:
         s3().delete_objects(Bucket=bucket(), Delete={"Objects": [{"Key": k} for k in keys], "Quiet": True})

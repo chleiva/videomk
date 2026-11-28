@@ -108,8 +108,8 @@ class AccountDeletion(Construct):
         worker.add_to_role_policy(iam.PolicyStatement(actions=["s3:ListBucket"], resources=[assets_arn], conditions={"StringLike": {"s3:prefix": asset_prefixes}}))
         worker.add_to_role_policy(iam.PolicyStatement(actions=["s3:DeleteObject"], resources=[f"{assets_arn}/{p}" for p in asset_prefixes]))
         if media is not None:
-            worker.add_to_role_policy(iam.PolicyStatement(actions=["s3:ListBucket"], resources=[media.bucket.bucket_arn], conditions={"StringLike": {"s3:prefix": ["o/*", "t/*"]}}))
-            worker.add_to_role_policy(iam.PolicyStatement(actions=["s3:DeleteObject"], resources=[f"{media.bucket.bucket_arn}/o/*", f"{media.bucket.bucket_arn}/t/*"]))
+            worker.add_to_role_policy(iam.PolicyStatement(actions=["s3:ListBucket"], resources=[media.bucket.bucket_arn], conditions={"StringLike": {"s3:prefix": ["o/*", "t/*", "v/*"]}}))
+            worker.add_to_role_policy(iam.PolicyStatement(actions=["s3:DeleteObject"], resources=[f"{media.bucket.bucket_arn}/o/*", f"{media.bucket.bucket_arn}/t/*", f"{media.bucket.bucket_arn}/v/*"]))
             worker.add_to_role_policy(iam.PolicyStatement(actions=["s3vectors:DeleteVectors"], resources=[media.index_arn]))
         worker.add_to_role_policy(iam.PolicyStatement(actions=["cognito-idp:ListUsers", "cognito-idp:AdminGetUser", "cognito-idp:AdminDisableUser", "cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminDeleteUser"], resources=[pool_arn]))
         if generate_machines:

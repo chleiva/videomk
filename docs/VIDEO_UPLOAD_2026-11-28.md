@@ -2,6 +2,8 @@
 
 **Status: BACKEND built and tested on branch `video-upload`; NOT deployed; no client built.** Clients: `docs/VIDEO_UPLOAD_CLIENTS_2026-11-28.md`. Cost table: section 7 and `docs/COSTS.md`.
 
+**Update 2026-11-28 (R185): a ready clip can be kept in My media (`POST /library/items {clip_id}`, `docs/MEDIA_VIDEOS_2026-11-28.md`); the kept clip's record has no expiry and its keys name the library copy; `DELETE` of a kept clip deletes nothing.**
+
 **Update 2026-11-28 (R184): see `docs/CLIP_LED_PLANNING_2026-11-28.md`.** The analysis worker is now 6 GB with 4 threads (a 4K clip in 11 to 14 s, was 36 to 38 s), the description is read robustly, clips are planned like photos (no research padding, placed early, silent fallback beats instead of a canned sentence), and the failed-analysis message says "prepare", not "check". Where this document says 2 GB, the canned sentence or "never narrated", the new document is current.
 
 ## 1. What it is

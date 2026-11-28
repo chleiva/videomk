@@ -13,7 +13,7 @@ from constructs import Construct
 class MediaLibrary(Construct):
     def __init__(
         self, scope: Construct, construct_id: str, *, stage: str, account: str, region: str, is_prod: bool, make_fn: Callable[..., _lambda.Function], engine_layer: _lambda.ILayerVersion,
-        flags_table: dynamodb.ITable, usage_table: dynamodb.ITable, extra_env: Dict[str, str], user_id_resource: apigw.IResource, cognito_auth: Dict, launcher_fn: _lambda.Function, assets_bucket_name: str, web_origins: list = (),
+        flags_table: dynamodb.ITable, usage_table: dynamodb.ITable, extra_env: Dict[str, str], user_id_resource: apigw.IResource, cognito_auth: Dict, launcher_fn: _lambda.Function, assets_bucket_name: str, web_origins: list = (), vidup_bucket_name: str = "", launcher_policy: iam.Policy = None,
     ) -> None:
         super().__init__(scope, construct_id)
         keep = RemovalPolicy.RETAIN if is_prod else RemovalPolicy.DESTROY
@@ -55,7 +55,7 @@ class MediaLibrary(Construct):
         ingest_fn.add_event_source(sources.SqsEventSource(queue, batch_size=5, max_concurrency=4 if is_prod else 6, report_batch_item_failures=True))
         events.Rule(self, "SweeperSchedule", schedule=events.Schedule.rate(Duration.hours(1)), targets=[event_targets.LambdaFunction(sweeper_fn)])
 
-        originals, thumbs = f"{bucket.bucket_arn}/o/*", f"{bucket.bucket_arn}/t/*"
+        originals, thumbs, videos = f"{bucket.bucket_arn}/o/*", f"{bucket.bucket_arn}/t/*", f"{bucket.bucket_arn}/v/*"
         def allow(fn, actions, resources):
             fn.add_to_role_policy(iam.PolicyStatement(actions=actions, resources=resources))
 
@@ -66,9 +66,12 @@ class MediaLibrary(Construct):
         usage_table.grant_read_write_data(api_fn)
         flags_table.grant_read_data(api_fn)   # read only: nothing at runtime can grant itself storage
         flags_table.grant_read_data(ingest_fn)
-        allow(api_fn, ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"], [originals, thumbs])    # presigned uploads and links are signed with this role; it never reads another prefix
+        allow(api_fn, ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"], [originals, thumbs, videos])    # presigned uploads and links are signed with this role; it never reads another prefix (v/ = the videos kept in My media)
+        if vidup_bucket_name:   # "Keep in my media" (docs/MEDIA_VIDEOS_2026-11-28.md): copy a READY clip out of the video-upload bucket, then delete the working copy. No other prefix of that bucket.
+            api_fn.add_environment("VIDUP_BUCKET", vidup_bucket_name)
+            allow(api_fn, ["s3:GetObject", "s3:DeleteObject"], [f"arn:aws:s3:::{vidup_bucket_name}/clips/*"])
         allow(api_fn, ["s3:ListBucket"], [bucket.bucket_arn])    # only for 'delete everything' (prefix o/<user>/ and t/<user>/)
-        allow(api_fn, ["s3vectors:QueryVectors", "s3vectors:GetVectors", "s3vectors:DeleteVectors"], [index_arn])
+        allow(api_fn, ["s3vectors:QueryVectors", "s3vectors:GetVectors", "s3vectors:DeleteVectors", "s3vectors:PutVectors"], [index_arn])   # PutVectors: the description of a video kept in My media (photos are embedded by the ingest function)
         allow(api_fn, ["bedrock:InvokeModel"], embed_model + ["arn:aws:bedrock:*::foundation-model/*", "arn:aws:bedrock:::foundation-model/*", f"arn:aws:bedrock:*:{account}:inference-profile/*"])
         for fn in (ingest_fn, sweeper_fn):
             allow(fn, ["s3:GetObject", "s3:DeleteObject"], [originals])
@@ -79,6 +82,8 @@ class MediaLibrary(Construct):
         # the video launcher: read one library photo and copy it into the video's own uploads; nothing else
         table.grant_read_data(launcher_fn)
         allow(launcher_fn, ["s3:GetObject", "s3:GetObjectTagging"], [originals])
+        if launcher_policy is not None:   # v/ = a library video used in a new video, copied into the video's own assets like a clip. In the launcher's separate policy: a statement more on its default policy made CDK drop the tombstone's rights (see backend_stack)
+            launcher_policy.add_statements(iam.PolicyStatement(actions=["s3:GetObject"], resources=[videos]))
         allow(launcher_fn, ["s3:PutObject"], [f"arn:aws:s3:::{assets_bucket_name}/uploads/*"])
         launcher_fn.add_environment("MEDIA_TABLE", table.table_name)
         launcher_fn.add_environment("MEDIA_BUCKET", media_bucket_name)
@@ -95,7 +100,7 @@ class MediaLibrary(Construct):
 
         route(lib.add_resource("summary"), "GET")
         route(lib.add_resource("uploads"), "POST")
-        items = route(lib.add_resource("items"), "GET")
+        items = route(lib.add_resource("items"), "GET", "POST")   # POST = keep a clip in My media
         route(items.add_resource("delete"), "POST")
         route(items.add_resource("{item_id}"), "GET")
         route(lib.add_resource("search"), "POST")

@@ -49,7 +49,9 @@ def _look(prompt: str, options: Dict[str, Any], media_count: int, lang: str, chk
 def _clips(user_id: str, body: Dict[str, Any]) -> list:
     """The attached video clips (`video_assets`: clip ids, as in generate) with what each shows, so the check can see the person's own pictures. Never fails the request."""
     ids = body.get("video_assets")
-    if not isinstance(ids, list):
+    ids = ids if isinstance(ids, list) else []
+    lib_ids = body.get("library_media") if isinstance(body.get("library_media"), list) else []
+    if not ids and not lib_ids:
         return []
     try:
         from common import vidup
@@ -58,6 +60,12 @@ def _clips(user_id: str, body: Dict[str, Any]) -> list:
             rec = vidup.get_record(user_id, cid)
             if vidup.usable(rec):
                 out.append({"lines": rec.get("lines") or [], "summary": rec.get("summary") or ""})
+        if lib_ids and os.environ.get("MEDIA_TABLE"):   # videos picked from My media: what each shows is stored on the library item (no model, no clip record read)
+            from common import library
+            ok = [i for i in lib_ids if isinstance(i, str) and library.ID_RE.match(i)][:100]
+            for it in library.batch_get(user_id, ok).values():
+                if library.is_video(it) and len(out) < vidup.MAX_IDS_PER_VIDEO:
+                    out.append({"lines": list(it.get("lines") or []), "summary": it.get("desc") or ""})
         return out
     except Exception:   # noqa: BLE001
         logger.exception("brief clips unavailable")

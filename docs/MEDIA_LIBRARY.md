@@ -1,5 +1,7 @@
 # My media: a private photo library with search (designed 2026-11-25)
 
+**Update 2026-11-28 (R185): the library also holds short video clips (kind `video`); see `docs/MEDIA_VIDEOS_2026-11-28.md`. An app that sends no `kind` still gets photos only.**
+
 People keep their photos in videomk, find them by describing them ("my holidays in Thailand in 2024"), organise them in collections, and make videos
 from them without picking files each time. Free accounts get **2 GB**, Pro **100 GB** a month, plus add-on blocks of **100 GB**
 (server settings, no app update).
@@ -105,7 +107,7 @@ Deterministic rules, no AI (`backend/lambdas/common/library_organize.py`): the *
 * `POST .../prefs` `{organize: "ask"|"always"|"never"}` and `summary.prefs.organize` (default `ask`): what the apps do after an upload: ask, organise by themselves, or leave the photos alone. Batches under 30 photos never prompt.
 
 ## Not now
-People tagging, original-resolution storage, video storage (the library holds photos; a clip import is next), sharing albums with others, offline sync of the whole library, CloudFront, in-app purchase for Pro and add-ons (the plan fields and screens are ready; billing comes with the store work).
+People tagging, original-resolution storage, video clips longer than 5 seconds (videos are in the library since 2026-11-28: `docs/MEDIA_VIDEOS_2026-11-28.md`), sharing albums with others, offline sync of the whole library, CloudFront, in-app purchase for Pro and add-ons (the plan fields and screens are ready; billing comes with the store work).
 
 
 ## Backlog (parked by the owner, 2026-11-25)

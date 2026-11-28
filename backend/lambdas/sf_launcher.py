@@ -214,6 +214,37 @@ def apply_watermark(user_id: str, options: Dict[str, Any], loc: str) -> Optional
     return None
 
 
+def split_library_videos(user_id: str, options: Dict[str, Any], loc: str) -> Optional[Dict[str, Any]]:
+    """`library_media` may name videos of the person's own library as well as photos (docs/MEDIA_VIDEOS_2026-11-28.md). The videos leave `library_media` and join `video_assets` as the clip
+    ids that carry them (the clip record is kept while the library holds the video), so everything after this (plan caps, copy, planner, cost carrier) is the clip path: nothing is
+    uploaded or analysed again. An id that is not a library item of this person stays where it is (the photo step answers 'no longer in your library'). None, or the 400 response."""
+    ids = options.get("library_media") or []
+    if not ids:
+        return None
+    found = library.batch_get(user_id, ids)
+    vids = [m for m in ids if m in found and library.is_video(found[m])]
+    if not vids:
+        return None
+    if os.environ.get("VIDUP_BUCKET", "") == "":
+        return json_response(400, {"message": "video clips are not available yet"})
+    clips = []
+    for m in vids:
+        clip = found[m].get("clip")
+        if not isinstance(clip, str) or not vidup.ID_RE.match(clip):
+            return json_response(400, {"code": "clip_not_ready", "message": i18n.t("vidup.not_ready", loc)})
+        clips.append(clip)
+    merged = list(dict.fromkeys(list(options.get("video_assets") or []) + clips))
+    if len(merged) > vidup.MAX_IDS_PER_VIDEO:
+        return json_response(400, {"message": f"'video_assets' must be a list of at most {vidup.MAX_IDS_PER_VIDEO} different clip ids"})
+    options["video_assets"] = merged
+    rest = [m for m in ids if m not in vids]
+    if rest:
+        options["library_media"] = rest
+    else:
+        options.pop("library_media", None)
+    return None
+
+
 def bring_library_photos(user_id: str, options: Dict[str, Any]) -> bool:
     """Copies the chosen library photos into the video's own uploads (so the engine reads them like any other photo) and gives them their capture time and place name
     (the library keeps only names, never coordinates). Every id must be a ready photo of THIS user, else nothing is copied. Returns False when one is not."""
@@ -254,10 +285,11 @@ def bring_video_clips(user_id: str, video_id: str, options: Dict[str, Any], loc:
     usd = 0.0
     for n, rec in enumerate(recs, start=1):
         try:
-            _s3.copy_object(CopySource={"Bucket": os.environ["VIDUP_BUCKET"], "Key": rec["mezz_key"]}, Bucket=os.environ["ASSETS_BUCKET"], Key=f"{pfx}uclip_V{n}.mp4", ContentType="video/mp4", MetadataDirective="REPLACE")
+            src = os.environ["MEDIA_BUCKET"] if rec.get("src") == "media" and os.environ.get("MEDIA_BUCKET") else os.environ["VIDUP_BUCKET"]   # a clip kept in My media is read from the library copy
+            _s3.copy_object(CopySource={"Bucket": src, "Key": rec["mezz_key"]}, Bucket=os.environ["ASSETS_BUCKET"], Key=f"{pfx}uclip_V{n}.mp4", ContentType="video/mp4", MetadataDirective="REPLACE")
             rec["asset_key"] = f"{pfx}uclip_V{n}.mp4"
             if rec.get("audio_used") and rec.get("audio_key"):
-                _s3.copy_object(CopySource={"Bucket": os.environ["VIDUP_BUCKET"], "Key": rec["audio_key"]}, Bucket=os.environ["ASSETS_BUCKET"], Key=f"{pfx}uclip_V{n}.m4a", ContentType="audio/mp4", MetadataDirective="REPLACE")
+                _s3.copy_object(CopySource={"Bucket": src, "Key": rec["audio_key"]}, Bucket=os.environ["ASSETS_BUCKET"], Key=f"{pfx}uclip_V{n}.m4a", ContentType="audio/mp4", MetadataDirective="REPLACE")
                 rec["asset_audio_key"] = f"{pfx}uclip_V{n}.m4a"
         except ClientError:
             logger.exception("could not copy video clips")
@@ -421,6 +453,10 @@ def handler(event: Dict[str, Any], context: Any):
         existing = _dynamodb.Table(os.environ.get("VIDEOS_TABLE", "Videos")).get_item(Key={"video_id": video_id}).get("Item")
         if existing:
             return json_response(202, {"message": "workflow already started", "video_id": video_id})
+
+    bad_lib = split_library_videos(user_id, options, loc)   # library videos become clips (before the gate: the check sees what they show, the plan counts them as clips)
+    if bad_lib:
+        return bad_lib
 
     # Safety gate: before any charge, copy or duplicate claim. The same check as POST .../videos/brief, so skipping `brief` skips nothing.
     gated, look_read = gate_and_look(user_id, prompt, brief, options, i18n.explicit_locale(event))

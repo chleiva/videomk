@@ -697,6 +697,7 @@ class BackendStack(Stack):
                 usage_table=usage_table, user_id_resource=user_id, cognito_auth=cognito_auth, launcher_fn=launcher_fn, assets_bucket_name=ASSETS_BUCKET,
                 # the web app's origins (no local dev server in prod): browser upload of library photos
                 web_origins=[o for o in _web_origins(stage_cfg) if not (is_prod and "localhost" in o)],
+                vidup_bucket_name=__import__("vidup_stack").bucket_name(stage, self.account) if vidup_flag else "", launcher_policy=launcher_retry_policy,   # videos in My media (docs/MEDIA_VIDEOS_2026-11-28.md)
             )
 
         # The watermark (docs/WATERMARK.md): saved settings and logo, and what the launcher, capabilities and the plan step need. On by default, `-c watermark=0` removes it; `-c forceWatermark=1` is the free-tier policy.
@@ -713,6 +714,9 @@ class BackendStack(Stack):
             self, "RequestIntake", account=self.account, is_prod=is_prod, make_fn=make_fn, flags_table=flags_table, usage_table=usage_table, videos_resource=videos, cognito_auth=cognito_auth,
             launcher_fn=launcher_fn, extra_env={"REVIEW_MODEL_ID": str(self.node.try_get_context("reviewModelId"))} if self.node.try_get_context("reviewModelId") else {},
         )
+        if media is not None:   # the check also reads what a library video shows (stored on the item: lines and summary), so the questions fit it
+            media.table.grant_read_data(intake.brief_fn)
+            intake.brief_fn.add_environment("MEDIA_TABLE", media.table.table_name)
         # The request check and the launcher know the looks of this stage (common/looks.py): the same switches as capabilities and the engine, so the check never claims
         # the product "cannot make cartoons" and a look wish that is adapted gets its note. Environment variables on existing functions only: no new resource.
         for ctx_key, env_key in (("vectorScenes", "VECTOR_SCENES"), ("bgAnimated", "BG_ANIMATED"), ("bgLoops", "BG_LOOPS"), ("whiteboard", "WHITEBOARD"), ("presenters", "PRESENTERS")):

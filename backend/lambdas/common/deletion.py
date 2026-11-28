@@ -50,7 +50,7 @@ USAGE_PREFIXES = ("", "upload:", "libup:", "libsearch:", "brief:", "unlimited:",
 FLAG_KEYS = ("{u}", "safety:{u}")
 ASSET_USER_PREFIXES = ("videos/{u}/", "uploads/{u}/", "watermark/{u}/")   # watermark/: the saved watermark settings and logo (docs/WATERMARK.md)
 ASSET_VIDEO_PREFIXES = ("generation/v2/{v}/", "generation/assets/{v}/")
-MEDIA_PREFIXES = ("o/{u}/", "t/{u}/")
+MEDIA_PREFIXES = ("o/{u}/", "t/{u}/", "v/{u}/")   # photos, thumbnails, and the videos kept in My media (docs/MEDIA_VIDEOS_2026-11-28.md)
 VIDUP_PREFIXES = ("in/{u}/", "clips/{u}/")   # the video-upload bucket (vidup_stack.py): an original not yet read, and the kept normalised clips
 SHARED_PREFIXES = ("music/",)   # the shared music catalogue: belongs to nobody
 

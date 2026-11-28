@@ -241,7 +241,7 @@ def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: 
     prior = V.find_by_hash(user, tag)
     if prior and prior != cid:
         old = V.get_record(user, prior)
-        if V.usable(old):   # the same file, this account, the same audio choice: never analysed twice (its kept files are copied, so deleting either clip never touches the other)
+        if V.usable(old) and old.get("src") != "media":   # (a clip kept in My media is answered at create as a duplicate, never reaches here) the same file, this account, the same audio choice: never analysed twice (its kept files are copied, so deleting either clip never touches the other)
             try:
                 for kind, new_key in (("mezz_key", V.mezz_key(user, cid)), ("audio_key", V.audio_key(user, cid)), ("thumb_key", V.thumb_key(user, cid))):
                     if old.get(kind):

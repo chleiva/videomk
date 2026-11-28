@@ -25,6 +25,7 @@ EMBED_DIM = 1024
 EMBED_IMAGE_PX = 384   # long side of the picture sent to be embedded: as accurate as bigger in our checks, and the cost follows the size
 MAX_QUERY = 300
 VOCAB_MAX = 60
+VECTOR_TOPK = 100   # the most S3 Vectors returns in one query
 
 _PARSE_SYSTEM = (
     "You read a search question about a person's own photo library and return ONLY JSON: "
@@ -170,13 +171,18 @@ def embed_text(text: str) -> List[float]:
     return _embed({"input_type": "search_query", "texts": [text[:300]]})
 
 
+def embed_document(text: str) -> List[float]:
+    """The words that describe a stored item (a video's description), embedded as a document: the same space as the photos and the queries, so a text search finds both."""
+    return _embed({"input_type": "search_document", "texts": [text[:1000]]})
+
+
 def embed_image(jpeg: bytes) -> List[float]:
     return _embed({"input_type": "search_document", "images": ["data:image/jpeg;base64," + base64.b64encode(jpeg).decode("ascii")]})
 
 
 def vector_metadata(user: str, item: Dict[str, Any]) -> Dict[str, Any]:
     base = (item.get("taken") or item.get("added") or lib.now_iso())[:19]
-    md: Dict[str, Any] = {"user": user, "ts": lib._epoch(base), "year": int(base[:4])}
+    md: Dict[str, Any] = {"user": user, "ts": lib._epoch(base), "year": int(base[:4]), "kind": "video" if item.get("kind") == "video" else "photo"}
     if item.get("cc"):
         md["country"] = item["cc"]
     if item.get("plk"):
@@ -185,8 +191,18 @@ def vector_metadata(user: str, item: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # ----------------------------------------------------------------------------- the search itself
-def search(user: str, query: Any, *, limit: int = 60, cursor: Any = None, drop: Optional[List[str]] = None, ask: Optional[AskFn] = None, today: Optional[str] = None) -> Dict[str, Any]:
+_STOP = frozenset("a an the of in on at to and or with my me our is are was were it its this that from for by video videos clip clips photo photos picture pictures show find all".split())
+
+
+def query_words(text: str) -> List[str]:
+    """The words of a search phrase worth matching literally against a video's description."""
+    return list(dict.fromkeys(w for w in re.findall(r"[^\W_]{3,}", (text or "").lower()) if w not in _STOP))[:8]
+
+
+def search(user: str, query: Any, *, limit: int = 60, cursor: Any = None, drop: Optional[List[str]] = None, ask: Optional[AskFn] = None, today: Optional[str] = None, kind: Any = None) -> Dict[str, Any]:
+    """`kind`: photo (the default: an app built before videos gets only photos), video or all. The answer also carries `counts` {photo, video, all, exact} of what the question matched, for the filter chips."""
     lib.check_user(user)
+    kind = lib.check_kind(kind)
     if not isinstance(query, str) or not query.strip():
         raise lib.LibraryError(400, i18n.Localized("library.query_empty"))
     if len(query) > MAX_QUERY:
@@ -198,12 +214,13 @@ def search(user: str, query: Any, *, limit: int = 60, cursor: Any = None, drop: 
     countries, places = split_places(user, parsed["places"])
     understood = {"text": parsed["text"] or None, "from": parsed["from"], "to": parsed["to"], "places": parsed["places"], "chips": chips(parsed)}
     if not parsed["text"]:
-        res = lib.list_items(user, limit=limit, cursor=cursor, date_from=parsed["from"], date_to=parsed["to"], countries=countries, places=places)
-        return {"understood": understood, "mode": "timeline", "items": [lib.photo_json(user, it) for it in res["items"]], "cursor": res["cursor"]}
+        res = lib.list_items(user, limit=limit, cursor=cursor, date_from=parsed["from"], date_to=parsed["to"], countries=countries, places=places, kind=kind)
+        counts = lib.kind_counts(user, date_from=parsed["from"], date_to=parsed["to"], countries=countries, places=places)
+        return {"understood": understood, "mode": "timeline", "items": [lib.item_json(user, it) for it in res["items"]], "cursor": res["cursor"], "counts": counts}
     ts_from = lib._epoch(parsed["from"] + "T00:00:00") if parsed["from"] else None
     ts_to = lib._epoch(parsed["to"] + "T23:59:59") if parsed["to"] else None
     flt = vector_filter(user, ts_from=ts_from, ts_to=ts_to, countries=countries, places=places)
-    res = lib.vectors().query_vectors(**lib.vector_target(), queryVector={"float32": embed_text(parsed["text"])}, topK=limit, filter=flt, returnDistance=True)
+    res = lib.vectors().query_vectors(**lib.vector_target(), queryVector={"float32": embed_text(parsed["text"])}, topK=VECTOR_TOPK, filter=flt, returnDistance=True)   # always the most we may ask: the kind filter and the counts are applied below
     hits = res.get("vectors") or []
     ids, dist = [], {}
     for h in hits:
@@ -215,12 +232,26 @@ def search(user: str, query: Any, *, limit: int = 60, cursor: Any = None, drop: 
         if lib.ID_RE.match(mid):
             ids.append(mid)
             dist[mid] = h.get("distance")
+    from common import library_video
+
+    exact_words: List[str] = []
+    if not places and not countries:   # a video's own words (what it shows, what is said): a literal match counts even when the vector is not close
+        first, rest = library_video.text_hits(user, query_words(parsed["text"]), parsed["from"], parsed["to"])
+        exact_words = first
+        ids = list(dict.fromkeys(first + ids + rest))
     rows = lib.batch_get(user, ids)   # ownership and readiness confirmed again under the caller's own partition
-    items = []
+    items, counts = [], {"photo": 0, "video": 0}
     for mid in ids:
         if mid in rows:
-            j = lib.photo_json(user, rows[mid])
-            if dist.get(mid) is not None:
+            row = rows[mid]
+            counts["video" if lib.is_video(row) else "photo"] += 1
+            if kind != "all" and (kind == "video") != lib.is_video(row):
+                continue
+            j = lib.item_json(user, row)
+            if mid in exact_words:
+                j["score"] = 1.0
+            elif dist.get(mid) is not None:
                 j["score"] = round(1 - float(dist[mid]), 4)
             items.append(j)
-    return {"understood": understood, "mode": "semantic", "items": items, "cursor": None}
+    counts["all"], counts["exact"] = counts["photo"] + counts["video"], True
+    return {"understood": understood, "mode": "semantic", "items": items[:limit], "cursor": None, "counts": counts}

@@ -7,6 +7,7 @@ from common import i18n
 from common import library as lib
 from common import library_organize as organize
 from common import library_search as search
+from common import library_video
 from common import usage
 from common.http import json_response
 from common.identity import extract_cognito_sub
@@ -38,7 +39,7 @@ def _int(v: Any, default: int, lo: int, hi: int) -> int:
 
 
 def _items_json(user: str, rows) -> list:
-    return [lib.photo_json(user, r) for r in rows]
+    return [lib.item_json(user, r) for r in rows]
 
 
 def route(event: Dict[str, Any], user: str) -> Dict[str, Any]:
@@ -60,20 +61,28 @@ def route(event: Dict[str, Any], user: str) -> Dict[str, Any]:
         return out
     if res == f"{base}/items" and method == "GET":
         limit = _int(q.get("limit"), 60, 1, 100)
+        kind = lib.check_kind(q.get("kind"))   # photo | video | all; none = photos only (apps built before videos)
+        counts = None
         if q.get("collection"):
-            r = lib.collection_items(user, lib.check_id(q["collection"]), limit, q.get("cursor"))
+            r = lib.collection_items(user, lib.check_id(q["collection"]), limit, q.get("cursor"), kind=kind)
         else:
             places = [q["place"]] if q.get("place") else []
             countries, plc = search.split_places(user, places) if places else ([], [])
             if places and not (countries or plc):
                 return {"items": [], "cursor": None}
-            r = lib.list_items(user, limit=limit, cursor=q.get("cursor"), date_from=q.get("from"), date_to=q.get("to"), countries=countries, places=plc)
-        return {"items": _items_json(user, r["items"]), "cursor": r["cursor"]}
+            r = lib.list_items(user, limit=limit, cursor=q.get("cursor"), date_from=q.get("from"), date_to=q.get("to"), countries=countries, places=plc, kind=kind)
+            if q.get("counts") in ("1", "true"):   # the filter chips' numbers for this view (free without filters, a bounded count with them)
+                counts = lib.kind_counts(user, date_from=q.get("from"), date_to=q.get("to"), countries=countries, places=plc)
+        return {"items": _items_json(user, r["items"]), "cursor": r["cursor"], **({"counts": counts} if counts else {})}
+    if res == f"{base}/items" and method == "POST":   # keep a clip (added with the video-upload API) in My media
+        b = _body(event)
+        out = library_video.keep_clip(user, b.get("clip_id"), taken=b.get("taken"))
+        return out
     if res == f"{base}/items/{{item_id}}" and method == "GET":
         it = lib.get_item(user, params.get("item_id"))
         if not it:
             raise lib.LibraryError(404, i18n.Localized("err.not_found"))
-        return lib.photo_json(user, it, full=True)
+        return lib.item_json(user, it, full=True)
     if res == f"{base}/items/delete" and method == "POST":
         return lib.delete_items(user, _body(event).get("ids"))
     if res == f"{base}/search" and method == "POST":
@@ -83,7 +92,7 @@ def route(event: Dict[str, Any], user: str) -> Dict[str, Any]:
         except usage.QuotaExceeded:
             raise lib.LibraryError(429, "Too many searches today. Try again tomorrow.") from None
         drop = b.get("drop") if isinstance(b.get("drop"), list) else []
-        return search.search(user, b.get("query"), limit=_int(b.get("limit"), 60, 1, 100), cursor=b.get("cursor"), drop=[str(x)[:80] for x in drop[:10]], ask=_ask_small)
+        return search.search(user, b.get("query"), limit=_int(b.get("limit"), 60, 1, 100), cursor=b.get("cursor"), drop=[str(x)[:80] for x in drop[:10]], ask=_ask_small, kind=b.get("kind"))
     if res == f"{base}/collections":
         if method == "GET":
             return {"collections": lib.collections(user)}
