@@ -1,0 +1,27 @@
+PASS list calls send kind=all by default ["limit=60&kind=all"]
+PASS counts shown from summary.counts
+PASS ArrowRight selects Photos and asks kind=photo
+PASS End selects Videos; only the selected one is in the tab order
+PASS the choice is remembered for the session (reload keeps Videos, first list asks kind=video) ["all","photo","video","video"]
+PASS search sends kind=video and shows the counts of the answer {"query":"cat on the sofa","limit":100,"kind":"video"}
+PASS Space on a tile selects it
+PASS Enter on a tile opens the viewer
+PASS hover plays a muted looping copy in the tile {"muted":true,"loop":true,"playing":true}
+PASS reduced motion: hover does not start a preview
+PASS reduced motion: the Preview button (the person's own action) does
+PASS Add menu offers Photos and Videos
+PASS paused: no menu, a plain Add photos button, no Videos item
+PASS not enabled: no Videos item; the filter stays
+PASS full: the Videos item stays, says why, and does not open the picker
+PASS the sound question is asked once, for the clip, before anything is uploaded
+PASS a tile appears at once and says Adding
+PASS kept with the clip id, then settled into the grid, counts updated [{"clip_id":"clip1"}]
+PASS delete confirms with the numbers by kind Delete 1 photo and 1 video?
+PASS one delete call carries both ids [["ph29","vd5"]]
+PASS selected videos say how many fit in one video 4 of your videos fit in a video on this plan.
+PASS the Create strip shows the video (play badge, 0:0x chip)
+PASS generate carries the library video in library_media; the request check carries it too {"lib":["vd5"],"b":["vd5"],"gens":1}
+PASS a ready clip offers Keep in my media
+PASS Keep posts {clip_id} and turns into In My media [{"clip_id":"clip1"}]
+
+25 passed, 0 failed
