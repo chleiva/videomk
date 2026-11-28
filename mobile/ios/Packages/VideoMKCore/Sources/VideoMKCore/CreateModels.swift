@@ -72,10 +72,12 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
     public var looks: LookCapabilities?
     /// Better dictation (Pro, Max). nil from a server without it.
     public var dictation: DictationCapabilities?
+    /// The person's own video clips. nil from a server without the feature: nothing about it is drawn.
+    public var videoUpload: VideoUploadCapabilities?
 
     private enum LenientKeys: String, CodingKey { case looks, dictation }
 
-    enum CodingKeys: String, CodingKey { case aspects, resolutions, platforms, languages, lengths, maxPhotos = "max_photos", intake, deck }
+    enum CodingKeys: String, CodingKey { case aspects, resolutions, platforms, languages, lengths, maxPhotos = "max_photos", intake, deck, videoUpload = "video_upload" }
 
     public init(aspects: [Aspect], resolutions: [Resolution], platforms: [Platform], languages: [Language] = [], maxPhotos: Int = 100, intake: Bool = true, lengths: Lengths = Lengths(), deck: DeckCapabilities? = nil) {
         self.deck = deck; self.lengths = lengths; self.aspects = aspects; self.resolutions = resolutions; self.platforms = platforms; self.languages = languages; self.maxPhotos = maxPhotos; self.intake = intake
@@ -87,6 +89,7 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
         maxPhotos = (try? c.decode(Int.self, forKey: .maxPhotos)) ?? 100; intake = (try? c.decode(Bool.self, forKey: .intake)) ?? false
         lengths = (try? c.decode(Lengths.self, forKey: .lengths)) ?? Lengths()
         deck = try? c.decode(DeckCapabilities.self, forKey: .deck)
+        videoUpload = try? c.decode(VideoUploadCapabilities.self, forKey: .videoUpload)
         dictation = DictationCapabilities(json: try? d.container(keyedBy: LenientKeys.self).decode(AnyJSON.self, forKey: .dictation))
         looks = LookCapabilities(json: try? d.container(keyedBy: LenientKeys.self).decode(AnyJSON.self, forKey: .looks))      // lenient: a malformed "looks" never fails the capabilities
     }

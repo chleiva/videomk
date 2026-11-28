@@ -18,6 +18,7 @@ struct CreateView: View {
     @State private var showingLibrary = false          // "Media": the person's own library, as a picker
     @State private var showingPhonePicker = false      // "Photo library": the system picker, directly
     @State private var phoneItems: [PhotosPickerItem] = []
+    @State private var showingVideoPicker = false      // the person's own video clips: the system picker, videos only
     @State private var pendingSource: PhotoSource?     // what to open once a presentation was replaced (after asking)
     @State private var keyboardUp = false
     @State private var explaining = false              // a tap on the inactive Create: the line says what is missing, for a few seconds
@@ -42,7 +43,7 @@ struct CreateView: View {
     private var unaffordable: Bool { status.kind == .notAffordable || status.kind == .noCredits }
     private var form: CreateForm { create.form }
     /// Chips are the first-run accelerator: only an empty prompt, and only until the account has made its first video.
-    private var showsExamples: Bool { !locked && !model.hasFinishedVideo && form.text.isEmpty && typingTarget == nil && totalPhotos == 0 && create.photos.loading == 0 && !form.hasDeck && !create.deck.isActive }
+    private var showsExamples: Bool { !locked && !model.hasFinishedVideo && form.text.isEmpty && typingTarget == nil && totalPhotos == 0 && create.photos.loading == 0 && !form.hasDeck && !create.deck.isActive && create.clips.isEmpty }
 
     var body: some View {
         NavigationStack {
@@ -107,6 +108,7 @@ struct CreateView: View {
         }
         // "Photo library" is the system picker itself: no sheet of ours in between. It only lets through what still fits in one video.
         .photosPicker(isPresented: $showingPhonePicker, selection: $phoneItems, maxSelectionCount: max(1, create.photos.remaining), selectionBehavior: .ordered, matching: .images, photoLibrary: .shared())
+        .modifier(ClipAttachments(create: create, showingPicker: $showingVideoPicker))
         .onChange(of: phoneItems) { _, items in
             guard !items.isEmpty else { return }
             let picked = items; phoneItems = []
@@ -249,7 +251,30 @@ struct CreateView: View {
     @ViewBuilder private var photoMenuItems: some View {
         Button { open(.phone) } label: { Label(tr("create.photo_library"), systemImage: "photo.on.rectangle") }.disabled(create.photos.remaining <= 0).accessibilityIdentifier("photosMenuItem")
         if model.media != nil { Button { open(.library) } label: { Label(tr("media.media"), systemImage: "photo.stack") }.disabled(create.photos.remaining <= 0).accessibilityIdentifier("mediaMenuItem") }
+        videoMenuItem
         if create.deckAvailable && !create.deck.isActive { Button { startDeckPick() } label: { Label(tr("create.add_presentation"), systemImage: "rectangle.on.rectangle") }.accessibilityIdentifier("deckButton") }
+    }
+
+    /// "Add a video": only where the server offers it; where it is off for now (paused, today's clips used, another plan) the row stays and says why.
+    @ViewBuilder private var videoMenuItem: some View {
+        let entry = VideoClipRules.entry(create.caps.videoUpload, leftToday: create.clips.leftToday, clipsInVideo: create.clips.counted)
+        if entry != .hidden && !create.deck.isActive {
+            Button { focused = false; showingVideoPicker = true } label: {
+                Label(tr("vclip.add"), systemImage: "video.badge.plus")
+                if let why = videoReason(entry) { Text(why) }
+            }
+            .disabled(entry != .enabled).accessibilityIdentifier("addVideo")
+        }
+    }
+
+    private func videoReason(_ e: VideoEntry) -> String? {
+        guard case .disabled(let reason, let plan) = e else { return nil }
+        switch reason {
+        case .paused: return tr("vclip.reason.paused")
+        case .dailyLimit: return tr("vclip.reason.daily")
+        case .requiresPlan: return tr("vclip.reason.plan", (plan ?? "").capitalized)
+        case .videoFull: let n = create.caps.videoUpload?.clipsPerVideo ?? 2; return tr("vclip.reason.full", n)
+        }
     }
 
     /// Choosing photos while a presentation is attached replaces it (after asking).
@@ -262,7 +287,7 @@ struct CreateView: View {
 
     /// The attached photos: every photo with its own (x), one tile to add more, and the count beneath. Only when something is attached.
     @ViewBuilder private var attachments: some View {
-        if totalPhotos > 0 || create.photos.loading > 0 {
+        if totalPhotos > 0 || create.photos.loading > 0 || !create.clips.isEmpty {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: Theme.Space.s) {
@@ -277,6 +302,10 @@ struct CreateView: View {
                                 withAnimation(reduceMotion ? nil : Theme.Motion.spring) { model.composerLibrary.removeAll { $0.id == photo.id } }
                             }
                         }
+                        ForEach(create.clips.entries) { clip in
+                            ClipTile(entry: clip, showRemove: !locked, onRemove: { withAnimation(reduceMotion ? nil : Theme.Motion.spring) { create.clips.remove(clip.id) } },
+                                     onTap: { if case .failed = clip.phase { create.clips.retry(clip.id) } else { create.clips.askAgain(clip.id) } })
+                        }
                         if create.photos.loading > 0 { ProgressView().frame(width: 62, height: 62) }
                         if !locked {
                             Menu { photoMenuItems } label: {
@@ -289,8 +318,12 @@ struct CreateView: View {
                     .padding(.top, Theme.Space.m).padding(.trailing, Theme.Space.m)           // room for the (x) that sits over each corner
                 }
                 .padding(.horizontal, -Theme.gutter).contentMargins(.horizontal, Theme.gutter, for: .scrollContent)      // the strip runs to the screen edge
-                Text(tr("photos.count", totalPhotos)).font(.role(.footnote).monospacedDigit()).foregroundStyle(Theme.textSecondary)
-                    .accessibilityIdentifier("photosNote")
+                if totalPhotos > 0 || create.photos.loading > 0 { Text(tr("photos.count", totalPhotos)).font(.role(.footnote).monospacedDigit()).foregroundStyle(Theme.textSecondary)
+                    .accessibilityIdentifier("photosNote") }
+                if !create.clips.isEmpty {
+                    ClipStatus(clips: create.clips, maxMB: create.caps.videoUpload?.maxMB ?? 25)
+                    ClipCaption(perVideo: create.caps.videoUpload?.clipsPerVideo ?? 2)
+                }
                 if let n = create.photos.notice { Label(n, systemImage: "exclamationmark.circle").font(.role(.footnote)).foregroundStyle(Theme.text).accessibilityIdentifier("photosNotice") }
                 if let p = create.photos.preparingText { Text(p).font(.role(.footnote, weight: .semibold)).foregroundStyle(Theme.primary).accessibilityIdentifier("photosPreparing") }
             }
@@ -350,7 +383,7 @@ struct CreateView: View {
     private var forValue: String { form.isCustom(create.caps) ? tr("create.custom") : (form.chip(create.caps).map(shortName) ?? tr("pill.video")) }
     private var lookValue: String { create.caps.looks.map { LookRules.pillLabel(form.lookChoice, caps: $0) } ?? form.look?.title ?? tr("look.auto") }
     /// What is attached decides which looks can be made (the person's own photos or slides are the pictures of the video).
-    private var attached: LookRules.Attached { LookRules.Attached(photos: totalPhotos > 0 || create.photos.loading > 0, deck: form.hasDeck || create.deck.isActive) }
+    private var attached: LookRules.Attached { LookRules.Attached(photos: totalPhotos > 0 || create.photos.loading > 0 || !create.clips.isEmpty, deck: form.hasDeck || create.deck.isActive) }
 
     private var forPill: some View {
         let current = form.chip(create.caps)
@@ -673,6 +706,9 @@ struct CreateView: View {
             if s.kind == .tooShort || s.kind == .price { withAnimation { proxy.scrollTo("prompt", anchor: .top) }; focused = true }
             return
         }
+        if create.clips.isBusy {      // a clip still being checked cannot be used: Create waits, nothing is lost
+            Haptics.play(.warning); create.startError = tr("vclip.wait_to_create"); UIAccessibility.post(notification: .announcement, argument: tr("vclip.wait_to_create")); return
+        }
         dictation.cancel(); focused = false; explaining = false
         Haptics.play(.send)
         create.create(mediaCount: totalPhotos, submit: start)
@@ -687,13 +723,13 @@ struct CreateView: View {
         UIAccessibility.post(notification: .announcement, argument: tr("create.starting_your_video"))
         let uploads = !create.photos.items.isEmpty
         let id = model.submit(brief: form.text, options: form.options, photos: create.photos.items.map(\.data), meta: create.photos.items.map(\.meta), libraryMedia: model.composerLibrary.map(\.id), intake: brief,
-                              deckID: create.deck.ready == nil ? nil : create.deck.deckID, deckName: create.deck.fileName, sendsMinutes: form.sendsDeckMinutes, held: true, dictationIDs: dictation.ids.list)
+                              deckID: create.deck.ready == nil ? nil : create.deck.deckID, deckName: create.deck.fileName, sendsMinutes: form.sendsDeckMinutes, held: true, dictationIDs: dictation.ids.list, clipIDs: create.deck.ready == nil ? create.clips.readyIDs : [])
         Task {
             switch await model.startOutcome(id, wait: uploads ? .milliseconds(900) : .seconds(8), minimum: .milliseconds(900)) {
             case .accepted, .handedOff:
                 model.releaseStart(id); dictation.clearIDs()      // those clips now belong to this video
                 create.started(); create.remember()
-                create.photos.clear(); model.composerLibrary = []
+                create.photos.clear(); model.composerLibrary = []; create.clips.clearAfterSend()
                 create.deck.consume(); create.form.clearDeck()
                 create.form.text = ""
                 dismiss()

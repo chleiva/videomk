@@ -56,6 +56,8 @@ final class AppModel {
     struct RetryNotice: Identifiable, Equatable { let id = UUID(); var title: String = tr("retry.notice_title"); let message: String }
     /// The Better dictation clips behind a start that is under way (sent as `dictation_ids`).
     private var dictationIDsByStart: [String: [String]] = [:]
+    /// The ready video clips behind a start (sent as `video_assets`).
+    private var clipIDsByStart: [String: [String]] = [:]
     /// The call that turns a recording into text (nil when signed out or not configured).
     var dictationService: (any DictationServing)? { api }
     var composerLibrary: [LibraryPhoto] = []               // library photos chosen for the next video
@@ -376,13 +378,14 @@ final class AppModel {
 
     /// Adds a placeholder row immediately and sends the request in the background; the user can keep browsing or ask for more.
     /// `held`: the Create screen stays open on "Starting your video" until the outcome is known (`startOutcome`), then calls `releaseStart` or `abandonStart`.
-    @discardableResult func submit(brief: String, options: CreateOptions, photos: [Data] = [], meta: [PhotoMeta?] = [], libraryMedia: [String] = [], intake: [String: String]? = nil, deckID: String? = nil, deckName: String? = nil, sendsMinutes: Bool = true, held: Bool = false, dictationIDs: [String] = []) -> String {
+    @discardableResult func submit(brief: String, options: CreateOptions, photos: [Data] = [], meta: [PhotoMeta?] = [], libraryMedia: [String] = [], intake: [String: String]? = nil, deckID: String? = nil, deckName: String? = nil, sendsMinutes: Bool = true, held: Bool = false, dictationIDs: [String] = [], clipIDs: [String] = []) -> String {
         let title = Brief.normalized(brief).isEmpty && deckID != nil ? tr("deck.video_title", deckName ?? "") : Brief.normalized(brief)
         let p = PendingVideo(brief: title, options: options, photoCount: photos.count, state: photos.isEmpty ? .sending : .uploading(done: 0, total: photos.count))
         if !photos.isEmpty { photoData[p.id] = photos; photoMeta[p.id] = meta }
         if !libraryMedia.isEmpty { libraryIDs[p.id] = libraryMedia }
         if let intake, !intake.isEmpty { intakeBriefs[p.id] = intake }
         if !dictationIDs.isEmpty { dictationIDsByStart[p.id] = dictationIDs }
+        if !clipIDs.isEmpty { clipIDsByStart[p.id] = clipIDs }
         if let deckID { deckIDs[p.id] = deckID; deckMinutes[p.id] = sendsMinutes; deckPrompts[p.id] = Brief.normalized(brief) }
         pending.insert(p, at: 0)
         if held { heldStarts.insert(p.id) } else { submitted += 1; selectedTab = 0 }      // the new video is on the Videos tab: go and see it making
@@ -585,8 +588,8 @@ final class AppModel {
             if self.media?.isFake == true, deckIDs[id] != nil { acceptFakeDeck(p); return }        // fake runs never reach the backend
             if self.media?.isFake == true { try await acceptFake(p); return }
             #endif
-            let started = try await create(brief: deckIDs[id] != nil ? (deckPrompts[id] ?? "") : p.brief, requestID: p.id, options: p.options, media: media, mediaMeta: PhotoMetaReader.mediaMeta(ids: media, metas: photoMeta[id] ?? []), libraryMedia: libraryIDs[id] ?? [], intake: intakeBriefs[id], deck: deckIDs[id], sendMinutes: deckMinutes[id] ?? true, dictationIDs: dictationIDsByStart[id] ?? [])
-            dictationIDsByStart[id] = nil
+            let started = try await create(brief: deckIDs[id] != nil ? (deckPrompts[id] ?? "") : p.brief, requestID: p.id, options: p.options, media: media, mediaMeta: PhotoMetaReader.mediaMeta(ids: media, metas: photoMeta[id] ?? []), libraryMedia: libraryIDs[id] ?? [], intake: intakeBriefs[id], deck: deckIDs[id], sendMinutes: deckMinutes[id] ?? true, dictationIDs: dictationIDsByStart[id] ?? [], videoAssets: clipIDsByStart[id] ?? [])
+            dictationIDsByStart[id] = nil; clipIDsByStart[id] = nil
             let videoID = started.videoID
             remember(started)
             if deckIDs[id] != nil { deckVideos.insert(videoID) }
@@ -625,10 +628,10 @@ final class AppModel {
 
     // MARK: create / play
 
-    func create(brief: String, requestID: String, options: CreateOptions, media: [String] = [], mediaMeta: [String: PhotoMeta] = [:], libraryMedia: [String] = [], intake: [String: String]? = nil, deck: String? = nil, sendMinutes: Bool = true, dictationIDs: [String] = []) async throws -> StartedVideo {
+    func create(brief: String, requestID: String, options: CreateOptions, media: [String] = [], mediaMeta: [String: PhotoMeta] = [:], libraryMedia: [String] = [], intake: [String: String]? = nil, deck: String? = nil, sendMinutes: Bool = true, dictationIDs: [String] = [], videoAssets: [String] = []) async throws -> StartedVideo {
         guard let api else { throw APIError.server }
         do {
-            return try await StartReplay.once { try await api.startVideo(prompt: brief, clientRequestID: requestID, options: options, media: media, mediaMeta: mediaMeta, libraryMedia: libraryMedia, brief: intake, deck: deck, sendMinutes: sendMinutes, dictationIDs: dictationIDs) }
+            return try await StartReplay.once { try await api.startVideo(prompt: brief, clientRequestID: requestID, options: options, media: media, mediaMeta: mediaMeta, libraryMedia: libraryMedia, brief: intake, deck: deck, sendMinutes: sendMinutes, dictationIDs: dictationIDs, videoAssets: videoAssets) }
         }
         catch let e as AuthError where e == .signedOut { await signOut(); throw APIError.unauthorized }
     }
@@ -663,6 +666,17 @@ final class AppModel {
         var caps = env["VMK_DEBUG_CREATE"]?.hasPrefix("4k") == true ? FakeCreateAPI.fourKCapabilities : FakeCreateAPI.richCapabilities
         var script = FakeDeckScript()
         if let spec = env["VMK_DEBUG_DECK"] { caps = caps.withDeck(); script = FakeDeckScript.parse(spec) }
+        // `VMK_DEBUG_CLIPCAPS=on|paused|daily|plan|off`: the fake server offers video clips (default on when VMK_DEBUG_CLIPS is set).
+        if let spec = env["VMK_DEBUG_CLIPCAPS"] ?? (env["VMK_DEBUG_CLIPS"] != nil ? "on" : nil) {
+            let url = URL(string: "https://fake.invalid")
+            switch spec {
+            case "paused": caps = caps.withVideoUpload(VideoUploadCapabilities(available: false, paused: true, apiURL: url))
+            case "daily": caps = caps.withVideoUpload(VideoUploadCapabilities(clipsLeftToday: 0, apiURL: url))
+            case "plan": caps = caps.withVideoUpload(VideoUploadCapabilities(available: false, clipsPerDay: 0, clipsLeftToday: 0, apiURL: url, requiresPlan: "pro"))
+            case "off": break
+            default: caps = caps.withVideoUpload(VideoUploadCapabilities(apiURL: url))
+            }
+        }
         // `VMK_DEBUG_LOOKS=1|locked|lockedplain|soon|noboard|short` (comma list): the fake server lists the look picker. `VMK_DEBUG_LOOKS_FILE=/path/looks.json` is a saved
         // capabilities answer with the real pictures (VideoMKUITests/Fixtures); without it tiles and faces draw their placeholders.
         if let spec = env["VMK_DEBUG_LOOKS"] { caps = caps.withLooks((env["VMK_DEBUG_LOOKS_FILE"].flatMap(LookCapabilities.from(file:)) ?? .fake).variant(spec)) }

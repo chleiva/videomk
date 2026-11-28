@@ -352,6 +352,7 @@ public extension DeckCapabilities { static var fake: DeckCapabilities { DeckCapa
 public extension CreateCapabilities {
     /// The same capabilities with the deck feature on (the server sends `deck` only when it is enabled).
     func withDeck(_ deck: DeckCapabilities = .fake) -> CreateCapabilities { var c = self; c.deck = deck; return c }
+    func withVideoUpload(_ v: VideoUploadCapabilities? = VideoUploadCapabilities(apiURL: URL(string: "https://fake.invalid"))) -> CreateCapabilities { var c = self; c.videoUpload = v; return c }
 }
 
 // MARK: the chosen look (fake)
