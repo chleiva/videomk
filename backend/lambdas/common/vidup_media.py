@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from common import vidup as V
 
 RUN_TIMEOUT_S = 90
+THREADS = 4   # the analysis function has about 3.5 vCPU (6 GB); 4K HEVC decoding is the longest step and is the one that scales with them
 
 
 class Rejected(Exception):
@@ -191,10 +192,10 @@ def transcode(src: str, out: str, info: Dict[str, Any]) -> None:
     """src -> out: H.264 mp4, the FIRST 5 SECONDS only, displayed orientation baked in, <=1080p-class, 30 fps at most, yuv420p, NO audio, NO metadata, faststart.
     Every argument is a constant or a number we computed. Raises Rejected('unreadable') if ffmpeg fails or produces nothing."""
     ow, oh = mezzanine_scale(info["w"], info["h"])
-    cmd = [ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "file", "-threads", "2", "-t", f"{V.USED_SECONDS:g}", "-i", src,   # -threads 2 before -i bounds the decoder (a 4K 10-bit HEVC clip needs 1.4 GB unbounded, 0.85 GB with 2)
+    cmd = [ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "file", "-threads", str(THREADS), "-t", f"{V.USED_SECONDS:g}", "-i", src,   # only the first 5 s are decoded; -threads before -i bounds the decoder (a 4K 10-bit HEVC clip needs 1.4 GB unbounded, 0.85 GB with 2)
            "-map", "0:v:0", "-an", "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1",
-           "-vf", f"scale={ow}:{oh}:flags=lanczos,setsar=1,fps={V.MEZZ_FPS}", "-t", f"{V.USED_SECONDS:g}",
-           "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-profile:v", "high", "-threads", "2",
+           "-vf", f"scale={ow}:{oh}:flags=bilinear,setsar=1,fps={V.MEZZ_FPS}", "-t", f"{V.USED_SECONDS:g}",
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-profile:v", "high", "-threads", str(THREADS),
            "-fflags", "+bitexact", "-flags:v", "+bitexact", "-movflags", "+faststart", "-fs", str(20_000_000), "-f", "mp4", out]
     try:
         proc = _run(cmd)
@@ -289,13 +290,20 @@ def frame_jpeg(path: str, t: float, side: int = 512) -> bytes:
     return proc.stdout
 
 
+_SPLIT = re.compile(rb"(?<=\xff\xd9)(?=\xff\xd8)")
+
+
 def frames(path: str, times: Sequence[float], side: int = 512) -> List[Tuple[float, bytes]]:
-    out = []
-    for t in times:
-        try:
-            out.append((t, frame_jpeg(path, t, side)))
-        except Rejected:
-            continue   # a moment past the last decodable frame: the others still count
+    """The frames at `times` of the kept copy (30 fps), in ONE decode pass (select by frame number, MJPEG on a pipe) instead of one process per frame. A moment past the last
+    decodable frame is simply missing; fewer than 3 frames is `unreadable`."""
+    want = sorted({max(0, int(round(t * V.MEZZ_FPS))) for t in times})
+    pick = "+".join(f"eq(n\\,{n})" for n in want)
+    cmd = [ffmpeg_bin(), "-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "file", "-threads", str(THREADS), "-i", path, "-an",
+           "-vf", f"fps={V.MEZZ_FPS},select='{pick}',scale='if(gt(iw,ih),min({side},iw),-2)':'if(gt(iw,ih),-2,min({side},ih))'", "-fps_mode", "passthrough", "-q:v", "4", "-f", "image2pipe", "-vcodec", "mjpeg", "-"]
+    proc = _run(cmd, timeout=40)
+    jpegs = [j for j in _SPLIT.split(proc.stdout) if len(j) >= 200] if proc.returncode == 0 else []
+    by_n = dict(zip(want, jpegs))   # the filter emits the chosen frames in order; the ones past the end are the missing tail
+    out = [(t, by_n[max(0, int(round(t * V.MEZZ_FPS)))]) for t in times if max(0, int(round(t * V.MEZZ_FPS))) in by_n]
     if len(out) < 3:
         raise Rejected("unreadable", "too few frames")
     return out
