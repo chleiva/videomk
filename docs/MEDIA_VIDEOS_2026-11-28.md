@@ -142,8 +142,22 @@ Goal: calm, modern 2026, native to each platform (Apple HIG with the system mate
 **Accessibility.** Tile labels: photo "Photo, 14 July 2024, Phuket"; video "Video, 4 seconds, with sound, 14 July 2024. Waves roll onto a beach." (the description is the one line from the server). Segments: "Videos, 8 items, selected". Custom actions on every tile for what long-press does (Select, Preview, Add to collection, Delete); a visible Preview button on web for keyboard users (Enter opens, Space selects). Upload status in a polite live region ("Adding 2 videos", "Added"). Targets at least 44 pt / 48 dp; Dynamic Type and font scale (the segmented bar wraps its counts under the names, never truncates); focus rings at 3:1; reduced motion; light and dark; a poster alt equals the tile label. Haptics only for selection and completion, light.
 **Strings** (en/es, all server or catalog based): Adding / Agregando; Keep in my media / Guardar en mis medios; In My media / En mis medios; No videos yet / Aún no hay videos; Videos keep their first 5 seconds / Los videos conservan sus primeros 5 segundos; Keep this clip's sound? / ¿Conservar el sonido de este clip?.
 
-## 12. QA result
-Filled in at the end of the build (cdk diff, deploy, one real end-to-end with a generated 4 s clip): see the last section of this file.
+## 12. QA result (28 Nov 2026, account 552357225438, eu-west-1)
+Deployed from commit `de02d47`: the vidup stack first (code only: two functions changed), then the main stack with `/tmp/deploy_qa_commit.sh` (`cdk diff` before each: main stack = +1 method `POST /library/items`, +2 invoke permissions, a new API deployment, code and policy text on existing functions and roles, nothing destroyed; vidup stack = two function code changes).
+One real end-to-end with a generated 4 s clip (640x360, silent, 382 KB), a throw-away QA user (deleted at the end, with everything it made):
+| Step | Result |
+|---|---|
+| Create slot, upload, analyse | 201, S3 204, 202; **ready in 7.2 s**; description "A test-pattern style scene of coloured vertical bars with a moving rainbow streak and grey shapes that change.", 4 lines; `c_vidup` **USD 0.0013** |
+| `POST /library/items {clip_id, taken}` | 200 `added`; video 4.0 s, no sound, 316,238 bytes; media bucket holds exactly `v/<sub>/<id>.mp4` and `t/<sub>/<id>.jpg`; working copies in the vidup bucket: 0 left; the clip record lost its TTL, `kept` = the item id, `src: media` |
+| Keep again, and the same file in Create | 200 `duplicate` (same item); upload create answers 200 `duplicate: true, kept: true, library_id` (no slot, no count, no analysis) |
+| Summary and listing | `counts {photo 0, video 1, all 1}`, `videos {enabled, limit_items 10, used_items 1, can_add}`; `kind=video` 1 item, `kind=photo` 0, `kind=all` 1, no `kind` 0 (an old app sees only photos) |
+| Detail | `url` plays: 200, `video/mp4`, 316,238 bytes; 4 per-second lines; no key in the link |
+| Search `test-pattern`, `kind=video` | semantic mode, the video first (`score` 1.0 literal match), `counts` exact; the same word without `kind`: no video returned |
+| Attach to Create (nothing rendered) | `POST /videos/brief` with `library_media: [id]`: 200; `POST /videos/generate` with the library video plus two clip ids on a Free account: 403 `plan_video_clips` at the plan gate, before any charge, copy or render, which shows the launcher counted the library video as a clip |
+| Delete | item deleted: media objects 0, clip record gone, counts back to 0, used bytes 0; test user deleted |
+IAM simulation on the deployed roles: launcher may `GetObject` on `v/*` and nothing else there; the library function may `GetObject` and `DeleteObject` on the vidup bucket's `clips/*` and may not `PutObject` there nor read `in/*`.
+**Spend**: clip analysis USD 0.0013 (read from the record) plus the embedding of the description (about 0.00004), two searches (about 0.0008) and the request check and plan gate calls (about 0.003): **about USD 0.005**, under the USD 0.30 cap. Evidence: `test-evidence` (manual record, with the e2e log).
+**Not verified on QA**: the launcher's real copy of a library video into a video's assets under its own role (the code path is unit-tested, the permission is simulated, no video was rendered by design); a long phone clip and real phone footage sizes (the size table in section 4 is a planning value); the preview playback in a client (no client yet).
 
 ## 13. Not done, and decisions for the lead
 * **Default of `kind`**: absent means photos (protects old builds). If the lead prefers `all`, it is one line in `library.check_kind`, but the shipped apps would then receive videos.
