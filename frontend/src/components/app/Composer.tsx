@@ -18,7 +18,7 @@ import ClipSheet from "./ClipSheet";
 import type { ClipPick } from "./ClipSheet";
 import { ClipNotes, ClipTile, RecentClipsSheet } from "./ClipTile";
 import { clipDeps } from "../../lib/videoClipDeps";
-import { clipAnnouncementKey, looksLikeVideo, videoAssetsExtra, videoGate } from "../../lib/videoClips";
+import { clipAllowance, clipAnnouncementKey, looksLikeVideo, videoAssetsExtra, videoGate } from "../../lib/videoClips";
 import type { Clip } from "../../lib/videoClips";
 import { newRequestId, startGeneration, getWallet } from "../../lib/api";
 import type { Wallet } from "../../lib/api";
@@ -135,14 +135,14 @@ export default function Composer() {
   const vcaps = caps?.video_upload;
   const clipDepsNow = useMemo(() => (vcaps ? clipDeps(vcaps.apiUrl) : null), [vcaps?.apiUrl]); // eslint-disable-line react-hooks/exhaustive-deps
   const clips = useClipUploads(clipDepsNow);
-  const [clipFile, setClipFile] = useState<File | null>(null);     // the picked video, while the "Add a video" dialog is open
+  const [clipFiles, setClipFiles] = useState<File[] | null>(null);   // the picked videos, while the "Add a video" dialog is open
   const [recent, setRecent] = useState(false);
   const videoInput = useRef<HTMLInputElement>(null);
   const recordInput = useRef<HTMLInputElement>(null);
   const clipKey = clipAnnouncementKey(clips.items);
   useEffect(() => {   // screen-reader line for a clip: when its state changes, never per progress tick
     const k = clipKey.split(":")[0];
-    const text: Record<string, string> = { up: t("create.clip_a11y_up"), check: t("create.clip_checking"), slow: t("create.clip_slow"), ready: t("create.clip_a11y_ready"), bad: t("create.clip_a11y_bad") };
+    const text: Record<string, string> = { up: t("create.clip_a11y_up"), check: t("create.clip_a11y_prep"), slow: t("create.clip_slow"), ready: t("create.clip_a11y_ready"), bad: t("create.clip_a11y_bad") };
     if (k && text[k]) setAnnounce(text[k]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clipKey]);
@@ -194,8 +194,8 @@ export default function Composer() {
   // ---- clips: photos and clips share the strip; a clip that failed or was refused does not count toward the video's limit
   const clipItems = clips.items;
   const clipCount = clipItems.filter((i) => i.state !== "failed" && i.state !== "rejected" && i.state !== "cancelled").length;
-  const clipsBusy = clipItems.some((i) => i.state === "hashing" || i.state === "uploading" || i.state === "analysing");
-  const clipRoom = vcaps ? Math.max(0, vcaps.clipsPerVideo - clipCount) : 0;
+  const clipsBusy = clipItems.some((i) => i.state === "queued" || i.state === "hashing" || i.state === "uploading" || i.state === "analysing");
+  const clipRoom = vcaps ? clipAllowance(vcaps, clipItems) : 0;
   const gateV = vcaps ? videoGate(vcaps) : null;
   const clipReady = clipItems.filter((i) => i.state === "ready").length;
   const stripEmpty = directItems.length === 0 && libPicks.length === 0 && clipItems.length === 0;
@@ -229,11 +229,10 @@ export default function Composer() {
     if (!vcaps || !list.length) return;
     if (gateV && !gateV.open) { setHint({ text: t(gateV.reason === "paused" ? "create.clip_locked_paused" : gateV.reason === "quota" ? "create.clip_locked_quota" : "create.clip_locked_plan", { plan: nameOfPlan(gateV.plan) ?? gateV.plan ?? "" }) }); return; }
     if (clipRoom <= 0) { setHint({ text: t("create.clip_max", { n: vcaps.clipsPerVideo }) }); return; }
-    if (list.length > 1) setHint({ text: t("create.clip_one_at_a_time"), soft: true });
-    setClipFile(list[0]);
+    if (list.length > clipRoom) setHint({ text: t("create.clip_max", { n: vcaps.clipsPerVideo }), soft: true });
+    setClipFiles(list.slice(0, clipRoom));   // up to what the video and today still allow, in the order chosen
   }
   function addClip(p: ClipPick) {
-    setClipFile(null);
     if (p.poster) urls.current.push(p.poster);
     clips.uploader?.add({ blob: p.blob, name: p.name, contentType: p.contentType, useAudio: p.useAudio, poster: p.poster, aspect: p.aspect, trimmedLocally: p.trimmedLocally });
   }
@@ -467,7 +466,7 @@ export default function Composer() {
           </div>
         )}
         {clipItems.length > 0 && <ClipNotes items={clipItems} t={t} onRetry={(k) => clips.uploader?.retry(k)} onRemove={(k) => clips.uploader?.remove(k)} />}
-        {clipItems.some((i) => i.state === "ready" || i.state === "analysing" || i.state === "uploading") && <p className="hint">{t("create.clip_use_line")}</p>}
+        
         {(photos.summary.unsupported > 0 || photos.summary.failed > 0) && (
           <p className="hint hint-bad" role="status">
             {photos.summary.unsupported > 0 && t("create.photos_unreadable", { n: photos.summary.unsupported })} {photos.summary.failed > 0 && <>{t("create.photos_failed", { n: photos.summary.failed })} <button type="button" className="cost-link" onClick={() => photos.queue.retryFailed()}>{t("create.photos_retry")}</button></>}
@@ -565,7 +564,7 @@ export default function Composer() {
           </div>
         )}
         <input ref={files} type="file" hidden tabIndex={-1} accept="image/*" multiple onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
-        {vcaps && <input ref={videoInput} type="file" hidden tabIndex={-1} accept="video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm" onChange={(e) => { pickVideo(Array.from(e.target.files ?? [])); e.target.value = ""; }} />}
+        {vcaps && <input ref={videoInput} type="file" hidden tabIndex={-1} multiple={clipRoom > 1} accept="video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm" onChange={(e) => { pickVideo(Array.from(e.target.files ?? [])); e.target.value = ""; }} />}
         {vcaps && canRecord && <input ref={recordInput} type="file" hidden tabIndex={-1} accept="video/*" capture="environment" onChange={(e) => { pickVideo(Array.from(e.target.files ?? [])); e.target.value = ""; }} />}
         {c.deck && <input ref={deckInput} type="file" hidden tabIndex={-1} accept={c.deck.formats.map((x) => (x === "pdf" ? ".pdf" : ".pptx")).join(",")} onChange={(e) => { const file = e.target.files?.[0]; if (file) void deck.begin(file); e.target.value = ""; }} />}
       </form>
@@ -577,7 +576,7 @@ export default function Composer() {
         </div>
       )}
 
-      {clipFile && vcaps && <ClipSheet file={clipFile} caps={vcaps} t={t} onCancel={() => setClipFile(null)} onChooseAnother={() => { setClipFile(null); setTimeout(() => videoInput.current?.click(), 30); }} onAdd={addClip} />}
+      {clipFiles && vcaps && <ClipSheet files={clipFiles} caps={vcaps} t={t} onCancel={() => setClipFiles(null)} onChooseAnother={() => { setClipFiles(null); setTimeout(() => videoInput.current?.click(), 30); }} onAdd={addClip} onDone={() => setClipFiles(null)} />}
       {recent && vcaps && <RecentClipsSheet caps={vcaps} t={t} taken={clips.items.map((i) => i.id ?? "")} room={clipRoom} onUse={useRecent} onClose={() => setRecent(false)} />}
       {picker && <MediaPicker max={room} initialQuery={f.text} onClose={() => setPicker(false)} onUse={(photos: Photo[]) => { setPicker(false); setLibPicks((x) => [...x, ...photos.filter((p) => !x.some((y) => y.id === p.id)).map((p) => ({ id: p.id, thumb_url: p.thumb_url }))].slice(0, MAX_VIDEO_PHOTOS)); }} />}
 

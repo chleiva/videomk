@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ClipUploader, POLL_GIVE_UP_MS, POLL_NOTICE_MS, buildSlotRequest, clipAnnouncementKey, clipUrl, contentTypeOf, failureKey, longerThanUsed, looksLikeVideo, needsTrim,
-  parseClip, parseRefusal, parseVideoUploadCaps, pollDelay, precheck, videoAssetsExtra, videoGate,
+  clipAllowance, parseClip, parseRefusal, parseVideoUploadCaps, pollDelay, precheck, videoAssetsExtra, videoGate,
 } from "./videoClips";
 import type { AnalyseResult, Clip, ClipDeps, ClipInput, GetResult, SlotRequest, SlotResult } from "./videoClips";
 import { parseCapabilities } from "./create";
@@ -110,12 +110,15 @@ describe("refusals: the server's sentence is used as it is, never a code", () =>
   it("every failure has our own sentence in both languages", () => {
     const { en, es } = BY_AREA["app-create"];
     for (const kind of ["network", "check_failed", "too_big", "bad_request", "quota", "paused", "plan", "safety", "rejected", "error"] as const) for (const canUpgrade of [false, true]) { const k = failureKey({ kind, canUpgrade }); expect(en[k], k).toBeTruthy(); expect(es[k], k).toBeTruthy(); }
-    expect(en["create.clip_err_check_failed"]).toBe("We could not check that clip this time. Please try again.");
-    expect(en["create.clip_err_rejected"]).toBe("We could not use this clip. Please choose a different one.");   // never says why
+    expect(en["create.clip_err_prep_failed"]).toBe("Couldn't prepare this clip. Try again.");
+    expect(en["create.clip_err_rejected"]).toBe("We couldn't use this clip. Try a different one.");   // never says why
     expect(en["create.clip_err_paused"]).toBe("Adding video clips is paused for a while. Photos still work.");
-    expect(en["create.clip_checking"]).toBe("Checking your video…");
+    expect(en["create.clip_prepping"]).toBe("Preparing your clip…");
   });
-  it("the poll goes 1.5 s, 3 s after 20 s, 5 s after 90 s", () => { expect(pollDelay(0)).toBe(1500); expect(pollDelay(25_000)).toBe(3000); expect(pollDelay(100_000)).toBe(5000); });
+  it("the poll goes every 1 s for 10 s, then 2 s until 30 s, then 4 s", () => {
+    expect(pollDelay(0)).toBe(1000); expect(pollDelay(9_999)).toBe(1000); expect(pollDelay(10_000)).toBe(2000); expect(pollDelay(29_999)).toBe(2000); expect(pollDelay(30_000)).toBe(4000); expect(pollDelay(100_000)).toBe(4000);
+    expect(POLL_NOTICE_MS).toBe(45_000);
+  });
 });
 
 // ---------------------------------------------------------------- the state machine, with a fake server and a fake clock
@@ -208,7 +211,7 @@ describe("ClipUploader", () => {
     const g = fake({ get: [{ ok: false, notFound: true }] }); const v = new ClipUploader(g.deps);
     v.add(input()); expect((await settle(v))[0]).toMatchObject({ state: "failed", failure: { kind: "check_failed" } });
   });
-  it("after 90 s the line says it takes longer and we keep checking; after 10 minutes it gives up with Try again", async () => {
+  it("after 45 s the calm hint says it is still preparing and we keep waiting; after 10 minutes it gives up with Try again", async () => {
     const f = fake({ get: [{ ok: true, clip: pending("c1") }] }); const u = new ClipUploader(f.deps);
     let slow: ReturnType<ClipUploader["snapshot"]>["items"][number] | null = null, at = 0;
     u.subscribe(() => { const i = u.snapshot().items[0]; if (i?.slow && !slow) { slow = i; at = f.clock.t; } });
@@ -243,6 +246,33 @@ describe("ClipUploader", () => {
   it("a request that is sent twice with the same ready clips has the same key (create stays idempotent): ids are stable", () => {
     const a = JSON.stringify(videoAssetsExtra(["c1", "c2"], 4)), b = JSON.stringify(videoAssetsExtra(["c1", "c2", "c1"], 4));
     expect(a).toBe(b);
+  });
+  it("at most two clips are sent at a time; the rest say waiting, in the order added, and take the place of a finished upload", async () => {
+    const f = fake(); let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    let inFlight = 0, most = 0; const realPost = f.deps.post;
+    f.deps.post = async (...a) => { inFlight++; most = Math.max(most, inFlight); await gate; inFlight--; return realPost(...a); };
+    const u = new ClipUploader(f.deps); for (let i = 0; i < 4; i++) u.add(input());
+    await settle(u, (i) => i.filter((x) => x.state === "uploading").length === 2 && i.filter((x) => x.state === "queued").length === 2);
+    expect(u.busy()).toBe(true); expect(most).toBe(2);
+    release(); const items = await settle(u);
+    expect(most).toBe(2); expect(items.every((x) => x.state === "ready")).toBe(true);
+  });
+  it("a clip removed while it waits for its place never uploads and frees nothing it did not hold", async () => {
+    const f = fake(); let release: () => void = () => {}; const gate = new Promise<void>((r) => (release = r)); const realPost = f.deps.post;
+    f.deps.post = async (...a) => { await gate; return realPost(...a); };
+    const u = new ClipUploader(f.deps); u.add(input()); u.add(input()); const third = u.add(input());
+    await settle(u, (i) => i[2]?.state === "queued");
+    u.remove(third); release(); const items = await settle(u);
+    expect(items).toHaveLength(2); expect(items.every((x) => x.state === "ready")).toBe(true); expect(f.calls.filter((c) => c === "post")).toHaveLength(2);
+  });
+  it("the picker allowance: the room in the video and today's clips left, clips still on their way count, never below zero", () => {
+    const c = { clipsPerVideo: 6, clipsPerDay: 10, clipsLeftToday: 4 };
+    expect(clipAllowance(c, [])).toBe(4);
+    expect(clipAllowance({ ...c, clipsLeftToday: 10 }, [{ state: "ready", id: "a" }, { state: "ready", id: "b" }, { state: "ready", id: "c" }, { state: "ready", id: "d" }])).toBe(2);
+    expect(clipAllowance({ ...c, clipsLeftToday: 10 }, [{ state: "ready", id: "a" }, { state: "failed", id: undefined }, { state: "queued", id: undefined }])).toBe(4);
+    expect(clipAllowance({ ...c, clipsLeftToday: 1 }, [{ state: "queued", id: undefined }, { state: "queued", id: undefined }])).toBe(0);
+    expect(clipAllowance({ ...c, clipsPerDay: 0, clipsLeftToday: 0 }, [])).toBe(6);   // no daily limit
   });
   it("the screen-reader line changes with the state, not with the progress", () => {
     const base = { name: "", pct: 0, useAudio: false, bytes: 1, slow: false } as const;

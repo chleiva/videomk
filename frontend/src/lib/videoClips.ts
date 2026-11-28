@@ -129,7 +129,7 @@ export function parseRefusal(status: number, body: any): Failure {
 export function failureKey(f: Pick<Failure, "kind" | "canUpgrade">): string {
   switch (f.kind) {
     case "network": return "create.clip_err_network";
-    case "check_failed": return "create.clip_err_check_failed";
+    case "check_failed": return "create.clip_err_prep_failed";
     case "too_big": return "create.clip_err_too_big";
     case "bad_request": return "create.clip_err_bad";
     case "quota": return f.canUpgrade ? "create.clip_err_quota_plan" : "create.clip_err_quota";
@@ -141,15 +141,25 @@ export function failureKey(f: Pick<Failure, "kind" | "canUpgrade">): string {
   }
 }
 
-// ---------------------------------------------------------------- poll schedule (docs section 4: 1.5 s, 3 s after 20 s, "taking longer" at 90 s, we keep checking)
-export const POLL_FAST_MS = 1500, POLL_SLOW_MS = 3000, POLL_AFTER_MS = 20_000, POLL_NOTICE_MS = 90_000, POLL_LATE_MS = 5000, POLL_GIVE_UP_MS = 600_000;
-export function pollDelay(elapsedMs: number): number { return elapsedMs < POLL_AFTER_MS ? POLL_FAST_MS : elapsedMs < POLL_NOTICE_MS ? POLL_SLOW_MS : POLL_LATE_MS; }
+// ---------------------------------------------------------------- poll schedule: every 1 s for the first 10 s, then 2 s until 30 s, then 4 s; "Still preparing" after 45 s
+export const POLL_FAST_MS = 1000, POLL_MID_MS = 2000, POLL_SLOW_MS = 4000, POLL_MID_AFTER_MS = 10_000, POLL_SLOW_AFTER_MS = 30_000, POLL_NOTICE_MS = 45_000, POLL_GIVE_UP_MS = 600_000;
+export function pollDelay(elapsedMs: number): number { return elapsedMs < POLL_MID_AFTER_MS ? POLL_FAST_MS : elapsedMs < POLL_SLOW_AFTER_MS ? POLL_MID_MS : POLL_SLOW_MS; }
+/** Clips sent at the same time; the rest wait their turn (preparing on the server does not hold a place). */
+export const MAX_PARALLEL_UPLOADS = 2;
+
+/** How many more clips the picker may take: the video's room, and today's clips not yet taken by clips still on their way (never below 0). */
+export function clipAllowance(caps: Pick<VideoUploadCaps, "clipsPerVideo" | "clipsPerDay" | "clipsLeftToday">, items: Pick<ClipItem, "state" | "id">[]): number {
+  const live = items.filter((i) => i.state !== "failed" && i.state !== "rejected" && i.state !== "cancelled");
+  const room = caps.clipsPerVideo - live.length;
+  const day = caps.clipsPerDay > 0 ? caps.clipsLeftToday - live.filter((i) => !i.id).length : Infinity;
+  return Math.max(0, Math.min(room, day));
+}
 
 // ---------------------------------------------------------------- the state machine
-export type ClipState = "hashing" | "uploading" | "analysing" | "ready" | "rejected" | "failed" | "cancelled";
+export type ClipState = "queued" | "hashing" | "uploading" | "analysing" | "ready" | "rejected" | "failed" | "cancelled";
 export interface ClipItem {
   key: string; name: string; state: ClipState; pct: number; id?: string; useAudio: boolean; bytes: number; clip?: Clip; failure?: Failure;
-  slow: boolean;            // the check takes longer than usual: shown as one calm line, we keep checking
+  slow: boolean;            // preparing takes longer than usual: shown as one calm line, we keep waiting
   poster?: string; aspect?: number; trimmed?: boolean;
 }
 export interface ClipInput { blob: Blob; name: string; contentType: string; useAudio: boolean; poster?: string; aspect?: number; trimmedLocally?: boolean }
@@ -179,6 +189,8 @@ export class ClipUploader {
   private entries: Entry[] = [];
   private listeners = new Set<() => void>();
   private seq = 0;
+  private active = 0;                      // clips holding one of the upload places
+  private waiters: Array<() => void> = []; // clips waiting for a place, in order
   private cached: { items: ClipItem[] } | null = null;
   constructor(private deps: ClipDeps) {}
 
@@ -216,7 +228,7 @@ export class ClipUploader {
     const e = this.entries.find((x) => x.item.key === key);
     if (!e || e.item.state !== "failed" || !e.item.failure?.retry) return;
     e.ctl = new AbortController();
-    Object.assign(e.item, { state: "hashing", pct: 0, failure: undefined, slow: false, id: undefined, clip: undefined });
+    Object.assign(e.item, { state: "queued", pct: 0, failure: undefined, slow: false, id: undefined, clip: undefined });
     this.emit();
     void this.start(e);
   }
@@ -241,9 +253,25 @@ export class ClipUploader {
   private live(e: Entry, run: number): boolean { return e.run === run && !e.ctl.signal.aborted; }
   private finishFail(e: Entry, run: number, failure: Failure) { this.set(e, run, { state: failure.kind === "rejected" ? "rejected" : "failed", failure, slow: false }); }
 
+  private acquire(signal: AbortSignal): Promise<boolean> {
+    return new Promise((resolve) => {
+      const w = () => resolve(true);
+      this.waiters.push(w);
+      signal.addEventListener("abort", () => { const i = this.waiters.indexOf(w); if (i >= 0) { this.waiters.splice(i, 1); resolve(false); } }, { once: true });
+    });
+  }
+  private release(): void { const w = this.waiters.shift(); if (w) w(); else this.active--; }
+
   private async start(e: Entry): Promise<void> {
     const run = ++e.run, d = this.deps, signal = e.ctl.signal;
+    let held = false;
     try {
+      // at most two clips are sent at a time; the others say "Waiting…" and go in the order they were added
+      if (this.active < MAX_PARALLEL_UPLOADS) this.active++;
+      else { this.set(e, run, { state: "queued" }); if (!(await this.acquire(signal))) return; }
+      held = true;
+      if (!this.live(e, run)) return;
+      this.set(e, run, { state: "hashing" });
       const hash = await d.sha256(e.input.blob);
       if (!this.live(e, run)) return;
       const slot = await d.createSlot(buildSlotRequest(e.input.blob.size, e.input.contentType, e.input.useAudio, hash));
@@ -255,6 +283,7 @@ export class ClipUploader {
       if (!this.live(e, run)) return;
       if (!up.ok) return this.finishFail(e, run, fail("network"));
       this.set(e, run, { state: "analysing", pct: 100 });
+      this.release(); held = false;   // preparing on the server does not hold an upload place
       const an = await d.analyse(slot.id);
       if (!this.live(e, run)) return;
       if (!an.ok) return this.finishFail(e, run, an.failure);
@@ -262,7 +291,7 @@ export class ClipUploader {
       await this.poll(e, run, slot.id);
     } catch {
       if (this.live(e, run)) this.finishFail(e, run, fail("network"));
-    }
+    } finally { if (held) this.release(); }
   }
 
   private async poll(e: Entry, run: number, id: string): Promise<void> {
@@ -298,7 +327,7 @@ export function clipAnnouncementKey(items: ClipItem[]): string {
   if (slow) return `slow:${slow.key}`;
   const an = items.find((i) => i.state === "analysing");
   if (an) return `check:${an.key}`;
-  const up = items.find((i) => i.state === "uploading" || i.state === "hashing");
+  const up = items.find((i) => i.state === "uploading" || i.state === "hashing" || i.state === "queued");
   if (up) return `up:${up.key}`;
   const ready = items.filter((i) => i.state === "ready");
   return ready.length ? `ready:${ready[ready.length - 1].key}` : "";

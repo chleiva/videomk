@@ -13927,15 +13927,39 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use this clip's sound?"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Use this clip's sound?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Use these clips' sound?"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Usar el sonido de este clip?"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "¿Usar el sonido de este clip?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "¿Usar el sonido de estos clips?"
+                }
+              }
+            }
           }
         }
       }
@@ -13978,15 +14002,39 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We turn the words into text so the clip can follow your story. Only use sound you are happy to share."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "We turn the words into text so the clip can follow your story. Only use sound you are happy to share."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "We turn the words into text so the clips can follow your story. Only use sound you are happy to share."
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convertimos las palabras en texto para que el clip siga tu historia. Usa solo sonido que quieras compartir."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Convertimos las palabras en texto para que el clip siga tu historia. Usa solo sonido que quieras compartir."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Convertimos las palabras en texto para que los clips sigan tu historia. Usa solo sonido que quieras compartir."
+                }
+              }
+            }
           }
         }
       }
@@ -13995,15 +14043,39 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The clip plays without its own sound."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The clip plays without its own sound."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The clips play without their own sound."
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El clip se reproduce sin su propio sonido."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "El clip se reproduce sin su propio sonido."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Los clips se reproducen sin su propio sonido."
+                }
+              }
+            }
           }
         }
       }
@@ -14048,13 +14120,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We check your clip for safety and keep a small 5-second copy. The original is deleted straight away. Copies you do not use are deleted after 14 days."
+            "value" : "We keep a small 5-second copy of your clip to use in your videos. The original is deleted straight away, and copies you do not use are deleted after 14 days."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Revisamos tu clip por seguridad y guardamos una copia pequeña de 5 segundos. El original se borra de inmediato. Las copias que no uses se borran después de 14 días."
+            "value" : "Guardamos una copia pequeña de 5 segundos de tu clip para usarla en tus videos. El original se borra de inmediato, y las copias que no uses se borran después de 14 días."
           }
         }
       }
@@ -14195,23 +14267,6 @@
         }
       }
     },
-    "vclip.a11y.checking" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video clip, being checked"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clip de video, en revisión"
-          }
-        }
-      }
-    },
     "vclip.a11y.failed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14252,7 +14307,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Getting your clip ready…"
+            "value" : "Preparing your clip…"
           }
         },
         "es" : {
@@ -14280,36 +14335,43 @@
         }
       }
     },
-    "vclip.status.checking" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checking your clip…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Revisando tu clip…"
-          }
-        }
-      }
-    },
     "vclip.status.slow" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This is taking longer than usual. We will keep checking. You can leave this screen."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Still preparing. This clip is taking a little longer."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Still preparing. These clips are taking a little longer."
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Está tardando más de lo normal. Seguiremos revisando. Puedes salir de esta pantalla."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Todavía preparando. Este clip está tardando un poco más."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Todavía preparando. Estos clips están tardando un poco más."
+                }
+              }
+            }
           }
         }
       }
@@ -14382,36 +14444,19 @@
         }
       }
     },
-    "vclip.keep_checking" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keep checking"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seguir revisando"
-          }
-        }
-      }
-    },
     "vclip.usage" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your clips are used for up to 5 seconds each, where your story talks about them."
+            "value" : "Each clip appears where your story talks about it."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tus clips se usan hasta 5 segundos cada uno, donde tu historia habla de ellos."
+            "value" : "Cada clip aparece donde tu historia habla de él."
           }
         }
       }
@@ -14422,13 +14467,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your clips are still being checked. Create will be ready in a moment."
+            "value" : "Your clips are almost ready. Create will be ready in a moment."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tus clips todavía se están revisando. Crear estará listo en un momento."
+            "value" : "Tus clips casi están listos. Crear estará listo en un momento."
           }
         }
       }
@@ -14541,7 +14586,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We could not use this clip"
+            "value" : "We couldn't use this clip"
           }
         },
         "es" : {
@@ -14558,47 +14603,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Please choose a different one."
+            "value" : "Try a different one."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige uno diferente."
-          }
-        }
-      }
-    },
-    "vclip.err.check.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We could not check that clip"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No pudimos revisar ese clip"
-          }
-        }
-      }
-    },
-    "vclip.err.check.body" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Please try again. This one does not count against today's clips."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inténtalo de nuevo. Este no cuenta para los clips de hoy."
+            "value" : "Prueba con uno diferente."
           }
         }
       }
@@ -14728,13 +14739,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check your connection and try again."
+            "value" : "Make sure you are online and try again."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Revisa tu conexión e inténtalo de nuevo."
+            "value" : "Asegúrate de tener conexión e inténtalo de nuevo."
           }
         }
       }
@@ -14745,13 +14756,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Still checking"
+            "value" : "Still preparing"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Todavía revisando"
+            "value" : "Todavía preparando"
           }
         }
       }
@@ -14762,13 +14773,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This is taking longer than usual. We will keep checking."
+            "value" : "This clip is taking longer than expected. You can wait or remove it."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Está tardando más de lo normal. Seguiremos revisando."
+            "value" : "Este clip está tardando más de lo esperado. Puedes esperar o quitarlo."
           }
         }
       }
@@ -14848,54 +14859,13 @@
         }
       }
     },
-    "vclip.count" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld clip per video"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld clips per video"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld clip por video"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld clips por video"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "vclip.err.cut.title" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We could not prepare this clip"
+            "value" : "We couldn't prepare this clip"
           }
         },
         "es" : {
@@ -14936,6 +14906,190 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Subir de todos modos"
+          }
+        }
+      }
+    },
+    "vclip.a11y.waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video clip, waiting its turn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clip de video, esperando su turno"
+          }
+        }
+      }
+    },
+    "vclip.status.preparing_many" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Preparing %lld clip…"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Preparing %lld clips…"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Preparando %lld clip…"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Preparando %lld clips…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "vclip.status.waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando…"
+          }
+        }
+      }
+    },
+    "vclip.status.uploading_many" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Uploading %lld clip…"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Uploading %lld clips…"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Subiendo %lld clip…"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Subiendo %lld clips…"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "vclip.keep_waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep waiting"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguir esperando"
+          }
+        }
+      }
+    },
+    "vclip.err.prep.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't prepare this clip"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo preparar este clip"
+          }
+        }
+      }
+    },
+    "vclip.err.prep.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again. This one does not count against today's clips."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inténtalo de nuevo. Este no cuenta para los clips de hoy."
+          }
+        }
+      }
+    },
+    "vclip.picked_some" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added the first %lld. That is all that fits right now."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se agregaron los primeros %lld. Es todo lo que cabe por ahora."
           }
         }
       }

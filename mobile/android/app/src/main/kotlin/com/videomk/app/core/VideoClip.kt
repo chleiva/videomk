@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -170,11 +171,13 @@ enum class VideoProblem(val titleRes: Int, val bodyRes: Int, val retry: Boolean)
     TooLong(R.string.vclip_err_long_title, R.string.vclip_err_long_body, false),
     BadFile(R.string.vclip_err_bad_title, R.string.vclip_err_bad_body, false),
     Rejected(R.string.vclip_err_rejected_title, R.string.vclip_err_rejected_body, false),
-    CheckFailed(R.string.vclip_err_check_title, R.string.vclip_err_check_body, true),
+    /** The server could not make the clip usable (its code is `check_failed`): worded as "couldn't prepare", with Try again. */
+    PrepFailed(R.string.vclip_err_prep_title, R.string.vclip_err_prep_body, true),
     DailyLimit(R.string.vclip_err_daily_title, R.string.vclip_err_daily_body, false),
     Paused(R.string.vclip_err_paused_title, R.string.vclip_err_paused_body, false),
     Plan(R.string.vclip_err_plan_title, R.string.vclip_err_plan_body, false),
     Offline(R.string.vclip_err_network_title, R.string.vclip_err_network_body, true),
+    /** Not a failure: it is still being prepared and is taking long. Shown in the calm info style with "Keep waiting". */
     Stalled(R.string.vclip_err_stalled_title, R.string.vclip_err_stalled_body, true),
     Other(R.string.vclip_err_other_title, R.string.vclip_err_other_body, true);
 
@@ -183,7 +186,7 @@ enum class VideoProblem(val titleRes: Int, val bodyRes: Int, val retry: Boolean)
             "too_big" -> TooLarge
             "bad_request", "unfinished" -> BadFile
             "rejected" -> Rejected
-            "check_failed" -> CheckFailed
+            "check_failed" -> PrepFailed
             "video_upload_quota" -> DailyLimit
             "video_upload_paused" -> Paused
             "video_upload_plan" -> Plan
@@ -210,13 +213,15 @@ sealed interface ClipPhase {
     /** Copying, trimming on the phone when the file is over the limit, hashing. */
     data object Preparing : ClipPhase
     data class Uploading(val sent: Long, val total: Long) : ClipPhase { val percent: Int get() = if (total <= 0) 0 else (sent * 100 / total).toInt().coerceIn(0, 100) }
-    /** "Checking your clip": [slow] after 90 s ("taking longer than usual, we will keep checking"). */
+    /** Waiting for one of the two upload places (at most [VideoRules.MAX_PARALLEL] clips are sent at once). */
+    data object Queued : ClipPhase
+    /** "Preparing your clip" on the server: [slow] after 45 s ("Still preparing. This clip is taking a little longer."). */
     data class Analysing(val slow: Boolean = false) : ClipPhase
     data object Ready : ClipPhase
     data class Failed(val failure: ClipFailure) : ClipPhase
 
     /** Counts as not usable and still running (the Create button waits for these). */
-    val busy: Boolean get() = this is Inspecting || this is AskSound || this is Preparing || this is Uploading || this is Analysing
+    val busy: Boolean get() = this is Inspecting || this is AskSound || this is Queued || this is Preparing || this is Uploading || this is Analysing
 }
 
 /**
@@ -266,6 +271,15 @@ object VideoRules {
         return VideoEntry.Enabled
     }
 
+    /** How many more clips the picker may offer: [VideoUploadCaps.clipsPerVideo] minus the clips attached, and today's remaining minus clips still waiting for their place (never below 0). */
+    fun allowance(caps: VideoUploadCaps?, leftToday: Int?, entries: List<ClipEntry>): Int {
+        caps ?: return 0
+        val live = entries.filter { it.phase !is ClipPhase.Failed }
+        val room = caps.clipsPerVideo - live.size
+        val day = if (caps.clipsPerDay > 0) (leftToday ?: caps.clipsLeftToday) - live.count { it.serverId == null } else Int.MAX_VALUE
+        return minOf(room, day).coerceAtLeast(0)
+    }
+
     /** The type the server takes, or null (the picker's own type, lower-cased; an unknown one is refused before any copy). */
     fun contentType(mime: String?, caps: VideoUploadCaps): String? = mime?.lowercase()?.substringBefore(';')?.trim()?.takeIf { it in caps.formats }
 
@@ -292,9 +306,11 @@ object VideoRules {
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
-    /** Waits between status calls: 1.5 s, 3 s after 20 s (docs/VIDEO_UPLOAD_CLIENTS section 4). "Taking longer than usual" after 90 s; a last stop after 5 minutes. */
-    fun pollIntervalMillis(elapsedMillis: Long): Long = if (elapsedMillis < 20_000) 1_500 else 3_000
-    const val SLOW_AFTER_MILLIS = 90_000L
+    /** Waits between status calls: every 1 s for the first 10 s, then every 2 s until 30 s, then every 4 s. The slow hint shows after 45 s; a last stop after 5 minutes. */
+    fun pollIntervalMillis(elapsedMillis: Long): Long = if (elapsedMillis < 10_000) 1_000 else if (elapsedMillis < 30_000) 2_000 else 4_000
+    const val SLOW_AFTER_MILLIS = 45_000L
+    /** Clips sent at the same time (the rest wait their turn); preparing on the server does not hold a place. */
+    const val MAX_PARALLEL = 2
     const val GIVE_UP_MILLIS = 5 * 60_000L
     const val MAX_STATUS_ERRORS = 5
 
@@ -363,29 +379,53 @@ class ClipController(
     val readyIds: List<String> get() = ClipRequests.videoAssets(entries, caps?.clipsPerVideo ?: 2)
     val busy: Boolean get() = entries.any { it.phase.busy }
     val vacancies: Int get() = (caps?.clipsPerVideo ?: 0) - entries.count { it.phase !is ClipPhase.Failed }
+    /** How many more clips the picker may offer: the video's room, and today's clips not yet taken by clips still on their way. */
+    val allowance: Int get() = VideoRules.allowance(caps, leftToday, entries)
+    private val gate = Semaphore(VideoRules.MAX_PARALLEL)
 
-    /** A pick: the entry appears at once; the sheet follows when the file has sound. Returns false when the video already holds all its clips. */
-    fun add(pick: VideoPick): Boolean {
-        val c = caps ?: return false
-        if (entries.count { it.phase !is ClipPhase.Failed } >= c.clipsPerVideo) return false
-        val id = UUID.randomUUID().toString()
-        picks[id] = pick
-        entries = entries + ClipEntry(id, name = pick.name?.take(120))
+    /** One pick (see [addAll]). Returns false when nothing could be added. */
+    fun add(pick: VideoPick): Boolean = addAll(listOf(pick)) > 0
+
+    /**
+     * A batch from the picker, in the order chosen: every entry appears at once, then each file is read in turn. A clip without sound starts its upload straight away;
+     * the clips with sound all ask ONE question together (see [askingClips]). At most [allowance] are taken; returns how many were added (0 when the video is full).
+     */
+    fun addAll(batch: List<VideoPick>): Int {
+        val c = caps ?: return 0
+        val take = batch.take(allowance.coerceAtLeast(0))
+        if (take.isEmpty()) return 0
+        val ids = take.map { UUID.randomUUID().toString() }
+        ids.zip(take).forEach { (id, pick) -> picks[id] = pick }
+        entries = entries + ids.zip(take).map { (id, pick) -> ClipEntry(id, name = pick.name?.take(120)) }
         onState(entries)
-        jobs[id] = scope.launch {
-            val probe = try { withContext(io) { media.probe(pick) } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-            val size = pick.size
-            update(id) { it.copy(durationMs = probe?.durationMs, hasAudio = probe?.hasAudio, width = probe?.width, height = probe?.height, thumb = probe?.thumb) }
-            when (val d = VideoRules.decide(size, pick.mime, probe?.durationMs, c)) {
-                is ClipDecision.Reject -> { fail(id, ClipFailure(d.problem)); return@launch }
-                else -> {}
+        scope.launch {
+            val asking = ArrayList<String>()
+            for ((id, pick) in ids.zip(take)) {
+                if (entry(id) == null) continue
+                val probe = try { withContext(io) { media.probe(pick) } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+                if (entry(id) == null) continue
+                update(id) { it.copy(durationMs = probe?.durationMs, hasAudio = probe?.hasAudio, width = probe?.width, height = probe?.height, thumb = probe?.thumb) }
+                when (val d = VideoRules.decide(pick.size, pick.mime, probe?.durationMs, c)) {
+                    is ClipDecision.Reject -> { fail(id, ClipFailure(d.problem)); continue }
+                    else -> {}
+                }
+                types[id] = VideoRules.contentType(pick.mime, c)!!
+                if (probe?.hasAudio == false) { update(id) { it.copy(useAudio = false, phase = ClipPhase.Preparing) }; jobs[id] = scope.launch { runPipeline(id) } }
+                else asking += id
             }
-            types[id] = VideoRules.contentType(pick.mime, c)!!
-            if (probe?.hasAudio == false) { update(id) { it.copy(useAudio = false, phase = ClipPhase.Preparing) }; runPipeline(id) }
-            else update(id) { it.copy(phase = ClipPhase.AskSound) }
+            // the clips with sound ask together, at once (never one sheet after another)
+            for (id in asking) if (entry(id)?.phase is ClipPhase.Inspecting) update(id) { it.copy(phase = ClipPhase.AskSound) }
         }
-        return true
+        return take.size
     }
+
+    /** The clips the sound sheet is open for (one, or the whole batch). */
+    val askingClips: List<ClipEntry> get() = entries.filter { it.phase is ClipPhase.AskSound }
+
+    /** "Use for all": the one answer applies to every clip waiting for it. */
+    fun answerAll(keepSound: Boolean) { askingClips.forEach { answer(it.id, keepSound) } }
+    /** The sheet was closed: every clip still unanswered goes back to where it was (ready) or is dropped. */
+    fun dismissAsking() { askingClips.forEach { dismissSheet(it.id) } }
 
     /** The sheet's answer. On an entry that is already ready or failed it changes the sound: the clip is made again with the other choice. */
     fun answer(id: String, keepSound: Boolean) {
@@ -415,7 +455,11 @@ class ClipController(
         val a = api; val up = uploader
         val pick = picks[id]
         if (a == null || up == null || pick == null) { fail(id, ClipFailure(VideoProblem.Other)); return }
+        var held = false
         try {
+            // at most two clips are sent at a time; the others wait their turn (their tile says so)
+            if (!gate.tryAcquire()) { update(id) { if (it.phase is ClipPhase.Preparing) it.copy(phase = ClipPhase.Queued) else it }; gate.acquire(); update(id) { if (it.phase is ClipPhase.Queued) it.copy(phase = ClipPhase.Preparing) else it } }
+            held = true
             val ctype = types[id] ?: VideoRules.contentType(pick.mime, c) ?: run { fail(id, ClipFailure(VideoProblem.BadFile)); return }
             var file = files[id]
             if (file == null || !file.exists()) {
@@ -442,13 +486,15 @@ class ClipController(
                         if (p != last) { last = p; update(id) { e -> if (e.phase is ClipPhase.Uploading) e.copy(phase = ClipPhase.Uploading(sent, total)) else e } }
                     }
                     update(id) { it.copy(phase = ClipPhase.Analysing()) }
+                    gate.release(); held = false   // preparing on the server does not hold an upload place
                     val first = a.analyse(slot.id)
                     if (!first.ready && first.status != "analysing" && first.status != "pending") { finish(id, first); return }
                     poll(id, slot.id)
                 }
             }
         } catch (e: CancellationException) { throw e
-        } catch (e: Exception) { fail(id, VideoRules.failureOf(e)) }
+        } catch (e: Exception) { fail(id, VideoRules.failureOf(e))
+        } finally { if (held) gate.release() }
     }
 
     private sealed interface Prepared { class Done(val file: File, val thumb: ByteArray?, val trimmed: Boolean) : Prepared; class Bad(val problem: VideoProblem, val uncut: File? = null) : Prepared }
@@ -509,7 +555,7 @@ class ClipController(
         when {
             clip.ready -> update(id) { it.copy(phase = ClipPhase.Ready, serverId = clip.id.ifEmpty { it.serverId }, info = clip) }
             clip.status == "rejected" || clip.code == "rejected" -> fail(id, ClipFailure(VideoProblem.Rejected))
-            else -> fail(id, ClipFailure(VideoProblem.CheckFailed, clip.message))
+            else -> fail(id, ClipFailure(VideoProblem.PrepFailed, clip.message))
         }
         // the poster is local: the phone's own frame; the signed link is never kept
     }
@@ -522,7 +568,7 @@ class ClipController(
         val old = e.serverId
         uncut.remove(id)?.let { runCatching { it.delete() } }
         update(id) { it.copy(phase = ClipPhase.Preparing, serverId = null, info = null) }
-        jobs[id]?.cancel(); jobs[id] = scope.launch { if (old != null && f.problem == VideoProblem.CheckFailed) runCatching { api?.delete(old) }; runPipeline(id) }
+        jobs[id]?.cancel(); jobs[id] = scope.launch { if (old != null && f.problem == VideoProblem.PrepFailed) runCatching { api?.delete(old) }; runPipeline(id) }
     }
 
     /** "Upload anyway" after a failed cut, only offered when the original is within the cap: the untouched file goes up and the server trims it. */
@@ -537,7 +583,7 @@ class ClipController(
         jobs[id]?.cancel(); jobs[id] = scope.launch { runPipeline(id) }
     }
 
-    /** "Keep checking" after a stall: look at the same clip again. */
+    /** "Keep waiting" after a stall: look at the same clip again. */
     fun keepWaiting(id: String) {
         val e = entry(id) ?: return; val sid = e.serverId ?: return
         if ((e.phase as? ClipPhase.Failed)?.failure?.problem != VideoProblem.Stalled) return

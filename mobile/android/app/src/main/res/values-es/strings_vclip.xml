@@ -8,14 +8,23 @@
         <item quantity="one">Este video ya tiene su clip. Es el máximo que puede usar.</item>
         <item quantity="other">Este video ya tiene todos los clips que puede usar (%1$d).</item>
     </plurals>
-    <string name="vclip_sheet_title">¿Usar el sonido de este clip?</string>
+    <plurals name="vclip_sheet_title">
+        <item quantity="one">¿Usar el sonido de este clip?</item>
+        <item quantity="other">¿Usar el sonido de estos clips?</item>
+    </plurals>
     <string name="vclip_sheet_keep">Conservar el sonido</string>
     <string name="vclip_sheet_none">Sin sonido</string>
-    <string name="vclip_sheet_keep_help">Convertimos las palabras en texto para que el clip siga tu historia. Usa solo sonido que quieras compartir.</string>
-    <string name="vclip_sheet_none_help">El clip se reproduce sin su propio sonido.</string>
+    <plurals name="vclip_sheet_keep_help">
+        <item quantity="one">Convertimos las palabras en texto para que el clip siga tu historia. Usa solo sonido que quieras compartir.</item>
+        <item quantity="other">Convertimos las palabras en texto para que los clips sigan tu historia. Usa solo sonido que quieras compartir.</item>
+    </plurals>
+    <plurals name="vclip_sheet_none_help">
+        <item quantity="one">El clip se reproduce sin su propio sonido.</item>
+        <item quantity="other">Los clips se reproducen sin su propio sonido.</item>
+    </plurals>
     <string name="vclip_notice_first">Solo se usan los primeros 5 segundos de un clip.</string>
     <string name="vclip_notice_longer">Tu clip dura %1$d segundos. Usaremos los primeros 5.</string>
-    <string name="vclip_privacy">Revisamos tu clip por seguridad y guardamos una copia pequeña de 5 segundos. El original se borra de inmediato. Las copias que no uses se borran después de 14 días.</string>
+    <string name="vclip_privacy">Guardamos una copia pequeña de 5 segundos de tu clip para usarla en tus videos. El original se borra de inmediato, y las copias que no uses se borran después de 14 días.</string>
     <string name="vclip_chip_first5">primeros 5 s</string>
     <string name="vclip_chip_5s">5 s</string>
     <string name="vclip_sound_on">Con sonido</string>
@@ -26,24 +35,31 @@
     <string name="vclip_a11y_ready">Clip de video, %1$s, %2$s. Toca dos veces para cambiar el sonido.</string>
     <string name="vclip_a11y_uploading">Clip de video, subiendo, %1$d por ciento</string>
     <string name="vclip_a11y_preparing">Clip de video, preparándose</string>
-    <string name="vclip_a11y_checking">Clip de video, en revisión</string>
+    <string name="vclip_a11y_waiting">Clip de video, esperando su turno</string>
     <string name="vclip_a11y_failed">Clip de video, no funcionó. %1$s</string>
     <string name="vclip_a11y_asking">Clip de video, esperando tu respuesta sobre su sonido</string>
     <string name="vclip_status_preparing">Preparando tu clip…</string>
+    <plurals name="vclip_status_preparing_many">
+        <item quantity="one">Preparando %1$d clip…</item>
+        <item quantity="other">Preparando %1$d clips…</item>
+    </plurals>
+    <string name="vclip_status_waiting">Esperando…</string>
     <string name="vclip_status_uploading">Subiendo %1$d%%</string>
-    <string name="vclip_status_checking">Revisando tu clip…</string>
-    <string name="vclip_status_slow">Está tardando más de lo normal. Seguiremos revisando. Puedes salir de esta pantalla.</string>
+    <plurals name="vclip_status_uploading_many">
+        <item quantity="one">Subiendo %1$d clip…</item>
+        <item quantity="other">Subiendo %1$d clips…</item>
+    </plurals>
+    <plurals name="vclip_status_slow">
+        <item quantity="one">Todavía preparando. Este clip está tardando un poco más.</item>
+        <item quantity="other">Todavía preparando. Estos clips están tardando un poco más.</item>
+    </plurals>
     <string name="vclip_status_dropped">Usamos tu clip sin su sonido.</string>
     <string name="vclip_status_trimmed">Se usan los primeros 5 segundos</string>
     <string name="vclip_announce_ready">Clip listo</string>
     <string name="vclip_try_again">Reintentar</string>
-    <string name="vclip_keep_checking">Seguir revisando</string>
-    <plurals name="vclip_count_caption">
-        <item quantity="one">%1$d clip por video</item>
-        <item quantity="other">%1$d clips por video</item>
-    </plurals>
-    <string name="vclip_usage_note">Tus clips se usan hasta 5 segundos cada uno, donde tu historia habla de ellos.</string>
-    <string name="vclip_wait_to_create">Tus clips todavía se están revisando. Crear estará listo en un momento.</string>
+    <string name="vclip_keep_waiting">Seguir esperando</string>
+    <string name="vclip_usage_note">Cada clip aparece donde tu historia habla de él.</string>
+    <string name="vclip_wait_to_create">Tus clips casi están listos. Crear estará listo en un momento.</string>
     <string name="vclip_err_large_title">Ese clip sigue siendo demasiado grande</string>
     <string name="vclip_err_large_body">Este clip sigue siendo demasiado grande después de recortarlo (límite %1$d MB). Prueba con uno más corto o de menor resolución.</string>
     <string name="vclip_err_cut_title">No pudimos preparar este clip</string>
@@ -54,9 +70,9 @@
     <string name="vclip_err_bad_title">No pudimos usar ese clip</string>
     <string name="vclip_err_bad_body">Prueba con otro, o grábalo de nuevo.</string>
     <string name="vclip_err_rejected_title">No pudimos usar este clip</string>
-    <string name="vclip_err_rejected_body">Elige uno diferente.</string>
-    <string name="vclip_err_check_title">No pudimos revisar ese clip</string>
-    <string name="vclip_err_check_body">Inténtalo de nuevo. Este no cuenta para los clips de hoy.</string>
+    <string name="vclip_err_rejected_body">Prueba con uno diferente.</string>
+    <string name="vclip_err_prep_title">No se pudo preparar este clip</string>
+    <string name="vclip_err_prep_body">Inténtalo de nuevo. Este no cuenta para los clips de hoy.</string>
     <string name="vclip_err_daily_title">Esos son los clips de hoy</string>
     <string name="vclip_err_daily_body">Vuelven mañana.</string>
     <string name="vclip_err_paused_title">Agregar clips está en pausa</string>
@@ -64,9 +80,10 @@
     <string name="vclip_err_plan_title">Los clips necesitan otro plan</string>
     <string name="vclip_err_plan_body">Tu plan todavía no incluye clips de video.</string>
     <string name="vclip_err_network_title">La subida se detuvo</string>
-    <string name="vclip_err_network_body">Revisa tu conexión e inténtalo de nuevo.</string>
-    <string name="vclip_err_stalled_title">Todavía revisando</string>
-    <string name="vclip_err_stalled_body">Está tardando más de lo normal. Seguiremos revisando.</string>
+    <string name="vclip_err_network_body">Asegúrate de tener conexión e inténtalo de nuevo.</string>
+    <string name="vclip_err_stalled_title">Todavía preparando</string>
+    <string name="vclip_err_stalled_body">Este clip está tardando más de lo esperado. Puedes esperar o quitarlo.</string>
     <string name="vclip_err_other_title">Algo salió mal</string>
     <string name="vclip_err_other_body">Inténtalo de nuevo.</string>
+    <string name="vclip_picked_some">Se agregaron los primeros %1$d. Es todo lo que cabe por ahora.</string>
 </resources>

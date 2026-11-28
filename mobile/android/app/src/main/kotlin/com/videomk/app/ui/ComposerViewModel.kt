@@ -484,10 +484,12 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private val clipRoot = java.io.File(app.cacheDir, "clips").also { ClipController.cleanLeftovers(it) }   // an app start removes what a killed process left
     val clipper = ClipController(viewModelScope, clipRoot, AndroidClipMedia(app), onState = { clips = it })
     /** The clip sheet is open for this entry (the sound question). */
-    val askingClip: ClipEntry? get() = clips.firstOrNull { it.phase is ClipPhase.AskSound }
+    val askingClips: List<ClipEntry> get() = clips.filter { it.phase is ClipPhase.AskSound }
     fun attachClipApi(api: ClipApi?, uploader: ClipUploader?) = clipper.attach(api, uploader)
     /** Pick answered: false when the video already holds all its clips (the caller says so). */
     fun addVideo(pick: VideoPick): Boolean = clipper.add(pick)
+    /** A batch from the picker: how many were taken (fewer than given when the video or today's clips run out). */
+    fun addVideos(picks: List<VideoPick>): Int = clipper.addAll(picks)
     fun addVideoNote(): String? = null
     /** Debug and tests only: puts entries on screen as the journey would. */
     fun debugSetClips(list: List<ClipEntry>) { clips = list }

@@ -109,15 +109,15 @@ public protocol ClipMediaTools: Sendable {
 
 /// What went wrong, in the app's own calm words. Nothing here says why a clip was refused.
 public enum ClipProblem: Sendable, Equatable, CaseIterable {
-    case tooLarge, cutFailed, tooLong, badFile, rejected, checkFailed, dailyLimit, paused, plan, offline, stalled, other
-    public var canRetry: Bool { switch self { case .cutFailed, .checkFailed, .offline, .stalled, .other: true; default: false } }
+    case tooLarge, cutFailed, tooLong, badFile, rejected, prepFailed, dailyLimit, paused, plan, offline, stalled, other
+    public var canRetry: Bool { switch self { case .cutFailed, .prepFailed, .offline, .stalled, .other: true; default: false } }
 
     public static func from(http: Int, code: String?) -> ClipProblem {
         switch code {
         case "too_big": return .tooLarge
         case "bad_request", "unfinished": return .badFile
         case "rejected": return .rejected
-        case "check_failed": return .checkFailed
+        case "check_failed": return .prepFailed
         case "video_upload_quota": return .dailyLimit
         case "video_upload_paused": return .paused
         case "video_upload_plan": return .plan
@@ -135,7 +135,7 @@ public struct ClipFailure: Sendable, Equatable {
     public var title: String {
         switch problem {
         case .tooLarge: tr("vclip.err.large.title"); case .cutFailed: tr("vclip.err.cut.title"); case .tooLong: tr("vclip.err.long.title"); case .badFile: tr("vclip.err.bad.title"); case .rejected: tr("vclip.err.rejected.title")
-        case .checkFailed: tr("vclip.err.check.title"); case .dailyLimit: tr("vclip.err.daily.title"); case .paused: tr("vclip.err.paused.title"); case .plan: tr("vclip.err.plan.title")
+        case .prepFailed: tr("vclip.err.prep.title"); case .dailyLimit: tr("vclip.err.daily.title"); case .paused: tr("vclip.err.paused.title"); case .plan: tr("vclip.err.plan.title")
         case .offline: tr("vclip.err.network.title"); case .stalled: tr("vclip.err.stalled.title"); case .other: tr("vclip.err.other.title")
         }
     }
@@ -145,7 +145,7 @@ public struct ClipFailure: Sendable, Equatable {
         case .cutFailed: tr("vclip.err.cut.body")
         case .plan: serverMessage.flatMap { $0.isEmpty ? nil : $0 } ?? tr("vclip.err.plan.body")
         case .other: serverMessage.flatMap { $0.isEmpty ? nil : $0 } ?? tr("vclip.err.other.body")
-        case .tooLong: tr("vclip.err.long.body"); case .badFile: tr("vclip.err.bad.body"); case .rejected: tr("vclip.err.rejected.body"); case .checkFailed: tr("vclip.err.check.body")
+        case .tooLong: tr("vclip.err.long.body"); case .badFile: tr("vclip.err.bad.body"); case .rejected: tr("vclip.err.rejected.body"); case .prepFailed: tr("vclip.err.prep.body")
         case .dailyLimit: tr("vclip.err.daily.body"); case .paused: tr("vclip.err.paused.body"); case .offline: tr("vclip.err.network.body"); case .stalled: tr("vclip.err.stalled.body")
         }
     }
@@ -153,11 +153,14 @@ public struct ClipFailure: Sendable, Equatable {
 
 public enum ClipPhase: Sendable, Equatable {
     case inspecting, askSound, preparing
+    /// Waiting for one of the two upload places (at most `VideoClipRules.maxParallel` clips are sent at once).
+    case queued
     case uploading(Double)
+    /// "Preparing your clip" on the server; `slow` after 45 s ("Still preparing. This clip is taking a little longer.").
     case analysing(slow: Bool)
     case ready
     case failed(ClipFailure)
-    public var isBusy: Bool { switch self { case .inspecting, .askSound, .preparing, .uploading, .analysing: true; default: false } }
+    public var isBusy: Bool { switch self { case .inspecting, .askSound, .queued, .preparing, .uploading, .analysing: true; default: false } }
 }
 
 public struct ClipEntry: Identifiable, Sendable, Equatable {
@@ -192,9 +195,21 @@ public enum VideoClipRules {
     /// A clip longer than this is always cut to its first seconds on the phone (saves the person's data and our cost).
     public static let cutAfterSeconds = 5.5
     public static let absurdSeconds = 600.0
-    public static let slowAfter = 90.0, giveUp = 300.0, maxStatusErrors = 5
+    public static let slowAfter = 45.0, giveUp = 300.0, maxStatusErrors = 5
+    /// Clips sent at the same time; the rest wait their turn (preparing on the server does not hold a place).
+    public static let maxParallel = 2
 
-    public static func pollInterval(elapsed: Double) -> Double { elapsed < 20 ? 1.5 : 3 }
+    /// Every 1 s for the first 10 s, then every 2 s until 30 s, then every 4 s.
+    public static func pollInterval(elapsed: Double) -> Double { elapsed < 10 ? 1 : (elapsed < 30 ? 2 : 4) }
+
+    /// How many more clips the picker may offer: the video's room, and today's clips not yet taken by clips still on their way (never below 0).
+    public static func allowance(_ caps: VideoUploadCapabilities?, leftToday: Int?, entries: [ClipEntry]) -> Int {
+        guard let caps else { return 0 }
+        let live = entries.filter { if case .failed = $0.phase { false } else { true } }
+        let room = caps.clipsPerVideo - live.count
+        let day = caps.clipsPerDay > 0 ? (leftToday ?? caps.clipsLeftToday) - live.filter { $0.serverID == nil }.count : Int.max
+        return max(0, min(room, day))
+    }
 
     public static func fileExtension(_ contentType: String) -> String { switch contentType.lowercased() { case "video/quicktime": "mov"; case "video/webm": "webm"; default: "mp4" } }
 
@@ -338,6 +353,16 @@ public struct ClipS3Uploader: ClipUploading {
 
 // MARK: the journey
 
+/// Two places for the uploads: a clip that cannot get one waits in the order it asked.
+@MainActor final class ClipGate {
+    private var free: Int
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+    init(_ places: Int) { free = places }
+    var isFull: Bool { free == 0 }
+    func acquire() async { if free > 0 { free -= 1; return }; await withCheckedContinuation { waiters.append($0) } }
+    func release() { if waiters.isEmpty { free += 1 } else { waiters.removeFirst().resume() } }
+}
+
 public struct ClipTiming: Sendable {
     public var sleep: @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
     public var now: @Sendable () -> Double = { Date().timeIntervalSince1970 }
@@ -363,6 +388,11 @@ public final class ClipsModel {
     @ObservationIgnored private var types: [String: String] = [:]
     /// The untouched copy kept after a failed cut when it fits the cap: what "Upload anyway" sends.
     @ObservationIgnored private var uncut: [String: URL] = [:]
+    /// The batch each clip came from, and the answer the person already gave for it ("use for all"): a clip of that batch that is read later takes it without asking again.
+    @ObservationIgnored private var batchOf: [String: Int] = [:]
+    @ObservationIgnored private var batchAnswer: [Int: Bool] = [:]
+    @ObservationIgnored private var nextBatch = 0
+    @ObservationIgnored private let gate = ClipGate(VideoClipRules.maxParallel)
 
     public init(media: any ClipMediaTools, directory: URL, uploader: any ClipUploading = ClipS3Uploader(), timing: ClipTiming = ClipTiming()) {
         self.media = media; self.directory = directory; self.uploader = uploader; self.timing = timing
@@ -374,7 +404,10 @@ public final class ClipsModel {
     public var readyIDs: [String] { VideoClipRules.videoAssets(entries, perVideo: caps?.clipsPerVideo ?? 2) }
     public var isBusy: Bool { entries.contains { $0.phase.isBusy } }
     public var counted: Int { entries.filter { if case .failed = $0.phase { false } else { true } }.count }
-    public var asking: ClipEntry? { entries.first { $0.phase == .askSound } }
+    /// The clips the sound sheet is open for: one, or the whole batch (one question, "use for all").
+    public var asking: [ClipEntry] { entries.filter { $0.phase == .askSound } }
+    /// How many more clips the picker may offer right now.
+    public var allowance: Int { VideoClipRules.allowance(caps, leftToday: leftToday, entries: entries) }
     public var isEmpty: Bool { entries.isEmpty }
     public var readyCount: Int { entries.reduce(0) { $0 + ($1.isReady ? 1 : 0) } }
 
@@ -384,23 +417,62 @@ public final class ClipsModel {
 
     /// A pick: `file` is already a private copy made by the picker (the original is never touched). False when the video already holds all its clips.
     @discardableResult public func add(file: URL, name: String? = nil) -> Bool {
-        guard let c = caps, counted < c.clipsPerVideo else { return false }
-        let e = ClipEntry(name: name.map { String($0.prefix(120)) })
-        let id = e.id
+        guard let id = reserve(1).first else { return false }
+        provide(id, file: file, name: name)
+        return true
+    }
+
+    /// A batch from the picker, in the order chosen: up to `allowance` entries appear at once (a calm tile each, while the picker copies the files); returns their ids.
+    /// Each is then given its file with `provide` (or `provideFailed`). The clips with sound ask ONE question together.
+    public func reserve(_ count: Int) -> [String] {
+        guard caps != nil, count > 0 else { return [] }
+        let take = min(count, max(0, allowance))
+        guard take > 0 else { return [] }
+        let batch = nextBatch; nextBatch += 1
+        var ids: [String] = []
+        for _ in 0..<take { let e = ClipEntry(); batchOf[e.id] = batch; entries.append(e); ids.append(e.id) }
+        return ids
+    }
+
+    /// Whether the reserved clip is still wanted (the person may have removed it, or closed the question).
+    public func isWanted(_ id: String) -> Bool { entry(id) != nil }
+
+    /// The picker could not hand over a reserved clip: its tile says so in the plain words.
+    public func provideFailed(_ id: String) { if entry(id) != nil { fail(id, ClipFailure(.badFile)) } }
+
+    /// A reserved clip's file arrived (a private copy): read it, then ask about its sound with the others, or go straight up when it has none.
+    public func provide(_ id: String, file: URL, name: String? = nil) {
+        guard let c = caps, entry(id) != nil else { try? FileManager.default.removeItem(at: file); return }
         files[id] = file
-        entries.append(e)
+        update(id) { $0.name = name.map { String($0.prefix(120)) } }
         tasks[id] = Task { [weak self] in
             guard let self else { return }
             let probe = await media.probe(file)
+            guard entry(id) != nil else { return }
             let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil
             let ctype = VideoClipRules.contentType(forExtension: file.pathExtension)
             update(id) { $0.duration = probe?.duration; $0.hasAudio = probe?.hasAudio; $0.width = probe?.width; $0.height = probe?.height; $0.thumbnail = probe?.thumbnail }
             if case .reject(let p) = VideoClipRules.decide(size: size, contentType: ctype, duration: probe?.duration, caps: c) { fail(id, ClipFailure(p)); return }
             types[id] = ctype
             if probe?.hasAudio == false { update(id) { $0.useAudio = false; $0.phase = .preparing }; await run(id) }
+            else if let known = batchOf[id].flatMap({ batchAnswer[$0] }) { update(id) { $0.useAudio = known; $0.phase = .preparing }; await run(id) }
             else { update(id) { $0.phase = .askSound } }
         }
-        return true
+    }
+
+    /// "Use for all": the one answer applies to every clip waiting for it, and to the clips of the same batch that are still being copied.
+    public func answerAll(keepSound: Bool) {
+        let waiting = asking
+        for e in waiting { if let b = batchOf[e.id], e.info == nil { batchAnswer[b] = keepSound } }
+        for e in waiting { answer(e.id, keepSound: keepSound) }
+    }
+
+    /// The question was closed: the clips waiting for the answer go back to where they were (ready) or are dropped, and so does the rest of their batch that has not arrived yet.
+    public func dismissAsking() {
+        let waiting = asking
+        let batches = Set(waiting.compactMap { e in e.info == nil ? batchOf[e.id] : nil })
+        for e in waiting { dismissSheet(e.id) }
+        for b in batches { for e in entries where batchOf[e.id] == b && (e.phase == .inspecting || e.phase == .askSound) { remove(e.id) } }
     }
 
     /// The picker handed over nothing readable: one failed tile with the plain words.
@@ -441,6 +513,13 @@ public final class ClipsModel {
 
     private func run(_ id: String) async {
         guard let c = caps, let api, let src = files[id] else { fail(id, ClipFailure(.other)); return }
+        // at most two clips are sent at a time; the others wait their turn (their tile says so)
+        if gate.isFull { update(id) { if $0.phase == .preparing { $0.phase = .queued } } }
+        await gate.acquire()
+        var held = true
+        defer { if held { gate.release() } }
+        if Task.isCancelled { return }
+        update(id) { if $0.phase == .queued { $0.phase = .preparing } }
         do {
             guard let ctype = types[id] else { fail(id, ClipFailure(.badFile)); return }
             var file = src, sendType = ctype
@@ -478,6 +557,7 @@ public final class ClipsModel {
                     Task { @MainActor in self?.update(id) { if case .uploading = $0.phase { $0.phase = .uploading(f) } } }
                 }
                 update(id) { $0.phase = .analysing(slow: false) }
+                gate.release(); held = false   // preparing on the server does not hold an upload place
                 let first = try await api.analyse(id: sid)
                 if first.status != "analysing" && first.status != "pending" { finish(id, first); return }
                 await poll(id, sid)
@@ -511,7 +591,7 @@ public final class ClipsModel {
     private func finish(_ id: String, _ clip: ClipInfo) {
         if clip.ready { update(id) { $0.phase = .ready; if !clip.id.isEmpty { $0.serverID = clip.id }; $0.info = clip } }
         else if clip.status == "rejected" || clip.code == "rejected" { fail(id, ClipFailure(.rejected)) }
-        else { fail(id, ClipFailure(.checkFailed, serverMessage: clip.message)) }
+        else { fail(id, ClipFailure(.prepFailed, serverMessage: clip.message)) }
     }
 
     /// Try again after a failure that allows it (a fresh upload; it does not count against today's clips when the server could not check).
@@ -523,7 +603,7 @@ public final class ClipsModel {
         tasks[id]?.cancel()
         tasks[id] = Task { [weak self] in
             guard let self else { return }
-            if let old, f.problem == .checkFailed, let api { try? await api.delete(id: old) }
+            if let old, f.problem == .prepFailed, let api { try? await api.delete(id: old) }
             await run(id)
         }
     }
@@ -536,7 +616,7 @@ public final class ClipsModel {
         tasks[id] = Task { [weak self] in await self?.run(id) }   // `uncut[id]` set: run() skips the cut
     }
 
-    /// "Keep checking" after a stall: look at the same clip again.
+    /// "Keep waiting" after a stall: look at the same clip again.
     public func keepWaiting(_ id: String) {
         guard let e = entry(id), case .failed(let f) = e.phase, f.problem == .stalled, let sid = e.serverID else { return }
         update(id) { $0.phase = .analysing(slow: false) }
