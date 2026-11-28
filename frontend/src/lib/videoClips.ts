@@ -22,7 +22,7 @@ export function parseVideoUploadCaps(raw: any): VideoUploadCaps | undefined {
   const formats = Array.isArray(raw.formats) ? raw.formats.filter((f: unknown): f is string => typeof f === "string" && (CLIP_TYPES as readonly string[]).includes(f)) : [];
   return {
     enabled: true, available: raw.available === true, paused: raw.paused === true, clipsPerDay: int(raw.clips_per_day, 0), clipsLeftToday: int(raw.clips_left_today, 0),
-    clipsPerVideo: int(raw.clips_per_video, 2) || 2, maxBytes: int(raw.max_bytes, 25 * 1024 * 1024) || 25 * 1024 * 1024, usedSeconds: int(raw.used_seconds, 5) || 5,
+    clipsPerVideo: int(raw.clips_per_video, 2) || 2, maxBytes: int(raw.max_bytes, 150 * 1024 * 1024) || 150 * 1024 * 1024, usedSeconds: int(raw.used_seconds, 5) || 5,
     formats: formats.length ? formats : [...CLIP_TYPES], apiUrl, requiresPlan: typeof raw.requires_plan === "string" && raw.requires_plan ? raw.requires_plan : null,
   };
 }

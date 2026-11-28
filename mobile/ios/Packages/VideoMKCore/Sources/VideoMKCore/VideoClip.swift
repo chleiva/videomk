@@ -25,7 +25,7 @@ public struct VideoUploadCapabilities: Codable, Sendable, Equatable {
         enabled = (try? c.decode(Bool.self, forKey: .enabled)) ?? false; available = (try? c.decode(Bool.self, forKey: .available)) ?? false; paused = (try? c.decode(Bool.self, forKey: .paused)) ?? false
         clipsPerDay = (try? c.decode(Int.self, forKey: .clipsPerDay)) ?? 0; clipsLeftToday = (try? c.decode(Int.self, forKey: .clipsLeftToday)) ?? 0
         clipsPerVideo = max(1, (try? c.decode(Int.self, forKey: .clipsPerVideo)) ?? 2)
-        maxBytes = (try? c.decode(Int.self, forKey: .maxBytes)).flatMap { $0 > 0 ? $0 : nil } ?? 25 * 1024 * 1024
+        maxBytes = (try? c.decode(Int.self, forKey: .maxBytes)).flatMap { $0 > 0 ? $0 : nil } ?? 150 * 1024 * 1024
         usedSeconds = (try? c.decode(Double.self, forKey: .usedSeconds)).map { Int($0) }.flatMap { $0 > 0 ? $0 : nil } ?? 5
         let f = ((try? c.decode([String].self, forKey: .formats)) ?? []).map { $0.lowercased() }
         formats = f.isEmpty ? ["video/mp4", "video/quicktime", "video/webm"] : f
@@ -109,8 +109,8 @@ public protocol ClipMediaTools: Sendable {
 
 /// What went wrong, in the app's own calm words. Nothing here says why a clip was refused.
 public enum ClipProblem: Sendable, Equatable, CaseIterable {
-    case tooLarge, tooLong, badFile, rejected, checkFailed, dailyLimit, paused, plan, offline, stalled, other
-    public var canRetry: Bool { switch self { case .checkFailed, .offline, .stalled, .other: true; default: false } }
+    case tooLarge, cutFailed, tooLong, badFile, rejected, checkFailed, dailyLimit, paused, plan, offline, stalled, other
+    public var canRetry: Bool { switch self { case .cutFailed, .checkFailed, .offline, .stalled, .other: true; default: false } }
 
     public static func from(http: Int, code: String?) -> ClipProblem {
         switch code {
@@ -129,17 +129,20 @@ public enum ClipProblem: Sendable, Equatable, CaseIterable {
 public struct ClipFailure: Sendable, Equatable {
     public let problem: ClipProblem
     public let serverMessage: String?
-    public init(_ problem: ClipProblem, serverMessage: String? = nil) { self.problem = problem; self.serverMessage = serverMessage }
+    /// After a failed cut of an original that fits the server's cap: "Upload anyway" is offered (the server trims it).
+    public let uploadAnyway: Bool
+    public init(_ problem: ClipProblem, serverMessage: String? = nil, uploadAnyway: Bool = false) { self.problem = problem; self.serverMessage = serverMessage; self.uploadAnyway = uploadAnyway }
     public var title: String {
         switch problem {
-        case .tooLarge: tr("vclip.err.large.title"); case .tooLong: tr("vclip.err.long.title"); case .badFile: tr("vclip.err.bad.title"); case .rejected: tr("vclip.err.rejected.title")
+        case .tooLarge: tr("vclip.err.large.title"); case .cutFailed: tr("vclip.err.cut.title"); case .tooLong: tr("vclip.err.long.title"); case .badFile: tr("vclip.err.bad.title"); case .rejected: tr("vclip.err.rejected.title")
         case .checkFailed: tr("vclip.err.check.title"); case .dailyLimit: tr("vclip.err.daily.title"); case .paused: tr("vclip.err.paused.title"); case .plan: tr("vclip.err.plan.title")
         case .offline: tr("vclip.err.network.title"); case .stalled: tr("vclip.err.stalled.title"); case .other: tr("vclip.err.other.title")
         }
     }
-    public func body(maxMB: Int = 25) -> String {
+    public func body(maxMB: Int = 150) -> String {
         switch problem {
         case .tooLarge: tr("vclip.err.large.body", maxMB)
+        case .cutFailed: tr("vclip.err.cut.body")
         case .plan: serverMessage.flatMap { $0.isEmpty ? nil : $0 } ?? tr("vclip.err.plan.body")
         case .other: serverMessage.flatMap { $0.isEmpty ? nil : $0 } ?? tr("vclip.err.other.body")
         case .tooLong: tr("vclip.err.long.body"); case .badFile: tr("vclip.err.bad.body"); case .rejected: tr("vclip.err.rejected.body"); case .checkFailed: tr("vclip.err.check.body")
@@ -184,7 +187,10 @@ public enum ClipDecision: Sendable, Equatable { case asIs, trimFirst, reject(Cli
 public enum VideoClipRules {
     public static let usedSeconds = 5
     /// An original this big is not worth even looking at; the server's own limit on length is 600 s.
-    public static let absurdBytes = 1024 * 1024 * 1024
+    /// An ORIGINAL this big is refused; it is the only size check on the original (the server's cap applies to the cut).
+    public static let absurdBytes = 2 * 1024 * 1024 * 1024
+    /// A clip longer than this is always cut to its first seconds on the phone (saves the person's data and our cost).
+    public static let cutAfterSeconds = 5.5
     public static let absurdSeconds = 600.0
     public static let slowAfter = 90.0, giveUp = 300.0, maxStatusErrors = 5
 
@@ -211,14 +217,14 @@ public enum VideoClipRules {
         if let size, size <= 0 { return .reject(.badFile) }
         if let duration, duration > absurdSeconds { return .reject(.tooLong) }
         if let size, size > absurdBytes { return .reject(.tooLarge) }
-        if let size, size > caps.maxBytes { return .trimFirst }
+        if duration == nil || (duration ?? 0) > cutAfterSeconds { return .trimFirst }
         return .asIs
     }
 
-    /// After the phone's own cut: the copy must fit, else the person is told plainly.
+    /// After the phone's own cut: a failed cut is `.cutFailed` (never worded as "too large"); a cut that still exceeds the cap is `.tooLarge`.
     public static func afterTrim(bytes: Int?, caps: VideoUploadCapabilities) -> ClipProblem? {
-        guard let bytes, bytes > 0, bytes <= caps.maxBytes else { return .tooLarge }
-        return nil
+        guard let bytes, bytes > 0 else { return .cutFailed }
+        return bytes <= caps.maxBytes ? nil : .tooLarge
     }
 
     /// The notice in the sheet: the first 5 seconds are used; when the file is longer its whole length is named too (at least 6 s).
@@ -355,6 +361,8 @@ public final class ClipsModel {
     @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var files: [String: URL] = [:]
     @ObservationIgnored private var types: [String: String] = [:]
+    /// The untouched copy kept after a failed cut when it fits the cap: what "Upload anyway" sends.
+    @ObservationIgnored private var uncut: [String: URL] = [:]
 
     public init(media: any ClipMediaTools, directory: URL, uploader: any ClipUploading = ClipS3Uploader(), timing: ClipTiming = ClipTiming()) {
         self.media = media; self.directory = directory; self.uploader = uploader; self.timing = timing
@@ -436,16 +444,23 @@ public final class ClipsModel {
         do {
             guard let ctype = types[id] else { fail(id, ClipFailure(.badFile)); return }
             var file = src, sendType = ctype
-            if entry(id)?.trimmedOnPhone != true, let size = (try? src.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil, VideoClipRules.decide(size: size, contentType: ctype, duration: nil, caps: c) == .trimFirst {
-                let cut = directory.appendingPathComponent("\(UUID().uuidString).mp4")
-                try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                let ok = await media.trim(src, to: cut, seconds: Double(c.usedSeconds), keepAudio: entry(id)?.useAudio == true)
-                let bytes = ok ? ((try? cut.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil) : nil
-                if let p = VideoClipRules.afterTrim(bytes: bytes, caps: c) { try? FileManager.default.removeItem(at: cut); try? FileManager.default.removeItem(at: src); files[id] = nil; fail(id, ClipFailure(p)); return }
-                try? FileManager.default.removeItem(at: src)
-                files[id] = cut; file = cut; sendType = "video/mp4"
-                let thumb = await media.thumbnail(cut)
-                update(id) { $0.trimmedOnPhone = true; if let thumb { $0.thumbnail = thumb } }
+            if entry(id)?.trimmedOnPhone != true, uncut[id] == nil, let size = (try? src.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil {
+                if VideoClipRules.decide(size: size, contentType: ctype, duration: entry(id)?.duration, caps: c) == .trimFirst {
+                    let cut = directory.appendingPathComponent("\(UUID().uuidString).mp4")
+                    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                    let ok = await media.trim(src, to: cut, seconds: Double(c.usedSeconds), keepAudio: entry(id)?.useAudio == true)
+                    let bytes = ok ? ((try? cut.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil) : nil
+                    if let p = VideoClipRules.afterTrim(bytes: bytes, caps: c) {
+                        try? FileManager.default.removeItem(at: cut)
+                        // a failed cut keeps the original (Try again cuts again; "Upload anyway" only when it fits the cap); a cut that is still too big never is
+                        if p == .cutFailed { if size <= c.maxBytes { uncut[id] = src }; fail(id, ClipFailure(p, uploadAnyway: size <= c.maxBytes)); return }   // the copy stays so "Try again" can cut again
+                        try? FileManager.default.removeItem(at: src); files[id] = nil; fail(id, ClipFailure(p)); return
+                    }
+                    try? FileManager.default.removeItem(at: src)
+                    files[id] = cut; file = cut; sendType = "video/mp4"
+                    let thumb = await media.thumbnail(cut)
+                    update(id) { $0.trimmedOnPhone = true; if let thumb { $0.thumbnail = thumb } }
+                } else if size > c.maxBytes { try? FileManager.default.removeItem(at: src); files[id] = nil; fail(id, ClipFailure(.tooLarge)); return }   // already short, still over the cap
             } else if entry(id)?.trimmedOnPhone == true { sendType = "video/mp4"; file = files[id] ?? src }
             let target = file
             let hash = try await Task.detached { try VideoClipRules.sha256(of: target) }.value
@@ -503,6 +518,7 @@ public final class ClipsModel {
     public func retry(_ id: String) {
         guard let e = entry(id), case .failed(let f) = e.phase, f.problem.canRetry else { return }
         let old = e.serverID
+        uncut[id] = nil   // try again means cutting again
         update(id) { $0.phase = .preparing; $0.serverID = nil; $0.info = nil }
         tasks[id]?.cancel()
         tasks[id] = Task { [weak self] in
@@ -510,6 +526,14 @@ public final class ClipsModel {
             if let old, f.problem == .checkFailed, let api { try? await api.delete(id: old) }
             await run(id)
         }
+    }
+
+    /// "Upload anyway" after a failed cut, only offered when the original is within the cap: the untouched file goes up and the server trims it.
+    public func uploadAnyway(_ id: String) {
+        guard let e = entry(id), case .failed(let f) = e.phase, f.problem == .cutFailed, f.uploadAnyway, uncut[id] != nil else { return }
+        update(id) { $0.phase = .preparing; $0.serverID = nil; $0.info = nil }
+        tasks[id]?.cancel()
+        tasks[id] = Task { [weak self] in await self?.run(id) }   // `uncut[id]` set: run() skips the cut
     }
 
     /// "Keep checking" after a stall: look at the same clip again.
@@ -523,7 +547,7 @@ public final class ClipsModel {
     /// Take a clip out: everything for it stops, its private copy goes, and the server is asked to delete its record (a clip a made video uses keeps its own copy).
     public func remove(_ id: String) {
         let e = entry(id)
-        tasks[id]?.cancel(); tasks[id] = nil; types[id] = nil
+        tasks[id]?.cancel(); tasks[id] = nil; types[id] = nil; uncut[id] = nil
         if let f = files.removeValue(forKey: id) { try? FileManager.default.removeItem(at: f) }
         entries.removeAll { $0.id == id }
         if let sid = e?.serverID, let api { Task { try? await api.delete(id: sid) } }
@@ -531,7 +555,7 @@ public final class ClipsModel {
 
     /// After a video was started: the clips belong to it. Local copies go; the server records stay.
     public func clearAfterSend() {
-        tasks.values.forEach { $0.cancel() }; tasks = [:]; types = [:]
+        tasks.values.forEach { $0.cancel() }; tasks = [:]; types = [:]; uncut = [:]
         files.values.forEach { try? FileManager.default.removeItem(at: $0) }; files = [:]
         entries = []
     }

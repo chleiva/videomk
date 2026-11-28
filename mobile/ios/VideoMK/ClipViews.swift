@@ -49,28 +49,8 @@ struct AVClipMedia: ClipMediaTools {
         return UIImage(cgImage: image).jpegData(compressionQuality: 0.82)
     }
 
-    func trim(_ src: URL, to dst: URL, seconds: Double, keepAudio: Bool) async -> Bool {
-        let asset = AVURLAsset(url: src)
-        let comp = AVMutableComposition()
-        let range = CMTimeRange(start: .zero, duration: CMTime(seconds: seconds, preferredTimescale: 600))
-        guard let video = (try? await asset.loadTracks(withMediaType: .video))?.first,
-              let vt = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else { return false }
-        do {
-            let full = try await asset.load(.duration)
-            let cut = CMTimeRange(start: .zero, duration: CMTimeMinimum(range.duration, full))
-            try vt.insertTimeRange(cut, of: video, at: .zero)
-            vt.preferredTransform = (try? await video.load(.preferredTransform)) ?? .identity
-            if keepAudio, let audio = (try? await asset.loadTracks(withMediaType: .audio))?.first, let at = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
-                try at.insertTimeRange(cut, of: audio, at: .zero)
-            }
-        } catch { return false }
-        guard let session = AVAssetExportSession(asset: comp, presetName: AVAssetExportPresetPassthrough) else { return false }
-        try? FileManager.default.removeItem(at: dst)
-        session.outputURL = dst; session.outputFileType = .mp4
-        nonisolated(unsafe) let box = session
-        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in box.exportAsynchronously { c.resume() } }
-        return box.status == .completed
-    }
+    /// The first `seconds` as an MP4, highest fidelity first (see `ClipCutter`).
+    func trim(_ src: URL, to dst: URL, seconds: Double, keepAudio: Bool) async -> Bool { await ClipCutter.cut(src, to: dst, seconds: seconds, keepAudio: keepAudio) }
 }
 
 // MARK: the strip
@@ -193,6 +173,7 @@ struct ClipStatus: View {
             HStack(spacing: Theme.Space.s) {
                 if f.problem == .stalled { Button(tr("vclip.keep_checking")) { clips.keepWaiting(id) }.buttonStyle(TextButtonStyle()).accessibilityIdentifier("clipKeepWaiting") }
                 else if f.problem.canRetry { Button(tr("vclip.try_again")) { clips.retry(id) }.buttonStyle(TextButtonStyle()).accessibilityIdentifier("clipRetry") }
+                if f.uploadAnyway { Button(tr("vclip.upload_anyway")) { clips.uploadAnyway(id) }.buttonStyle(TextButtonStyle()).accessibilityIdentifier("clipUploadAnyway") }
                 Button(tr("vclip.remove")) { clips.remove(id) }.buttonStyle(TextButtonStyle(tint: Theme.textSecondary)).accessibilityIdentifier("clipRemoveText")
             }
         }

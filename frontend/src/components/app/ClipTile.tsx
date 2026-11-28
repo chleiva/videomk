@@ -60,7 +60,7 @@ export function ClipNotes({ items, t, onRetry, onRemove }: { items: ClipItem[]; 
       {bad.map((i) => (
         <div key={i.key} className="clip-bad hint-bad">
           <Icon name="warning" size={18} className="clip-bad-ic" />
-          <p className="clip-bad-t">{i.failure?.message ?? t(failureKey(i.failure ?? { kind: "error" }), { limit: "25 MB" })}</p>
+          <p className="clip-bad-t">{i.failure?.message ?? t(failureKey(i.failure ?? { kind: "error" }), { limit: "150 MB" })}</p>
           <span className="clip-bad-actions">
             {i.failure?.retry && <button type="button" className="btn btn-tonal btn-sm" onClick={() => onRetry(i.key)}>{t("create.clip_try_again")}</button>}
             {i.state === "rejected" && <a className="cost-link" href="/support/">{t("create.clip_help")}</a>}

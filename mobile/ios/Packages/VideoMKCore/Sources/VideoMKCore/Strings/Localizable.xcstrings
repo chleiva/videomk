@@ -14439,13 +14439,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "That clip is too large"
+            "value" : "That clip is still too large"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ese clip es demasiado grande"
+            "value" : "Ese clip sigue siendo demasiado grande"
           }
         }
       }
@@ -14456,13 +14456,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The limit is %lld MB. Try a shorter clip."
+            "value" : "This clip is still too large after trimming (limit %lld MB). Try a shorter or lower-resolution clip."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El límite es de %lld MB. Prueba con un clip más corto."
+            "value" : "Este clip sigue siendo demasiado grande después de recortarlo (límite %lld MB). Prueba con uno más corto o de menor resolución."
           }
         }
       }
@@ -14885,6 +14885,57 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "vclip.err.cut.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We could not prepare this clip"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pudimos preparar este clip"
+          }
+        }
+      }
+    },
+    "vclip.err.cut.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The first 5 seconds could not be cut on your phone. Try again, or pick another clip."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron cortar los primeros 5 segundos en tu teléfono. Reintenta, o elige otro clip."
+          }
+        }
+      }
+    },
+    "vclip.upload_anyway" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upload anyway"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subir de todos modos"
           }
         }
       }

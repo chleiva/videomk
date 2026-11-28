@@ -42,7 +42,7 @@ private final class RecordingUploader: ClipUploading, @unchecked Sendable {
 }
 
 private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
-    var probeResult: ClipProbe? = ClipProbe(duration: 18, hasAudio: true, width: 1080, height: 1920, thumbnail: Data([1]))
+    var probeResult: ClipProbe? = ClipProbe(duration: 4, hasAudio: true, width: 1080, height: 1920, thumbnail: Data([1]))
     var trimOK = true, trimmedBytes = 600, trims = 0, keptAudio: Bool?
     func probe(_ file: URL) async -> ClipProbe? { probeResult }
     func trim(_ src: URL, to dst: URL, seconds: Double, keepAudio: Bool) async -> Bool { trims += 1; keptAudio = keepAudio; if trimOK { try? Data(count: trimmedBytes).write(to: dst) }; return trimOK }
@@ -88,15 +88,17 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
         #expect(VideoClipRules.entry(bigCaps, leftToday: nil, clipsInVideo: 2) == .disabled(.videoFull))
     }
 
-    @Test func sizeTypeAndLengthAreCheckedFirstAndABigFileIsCutBeforeItGoesUp() {
+    @Test func typeAndSanityAreCheckedOnTheOriginalAndAnythingLongerThan5SecondsIsAlwaysCut() {
         let d = { (size: Int?, type: String?, dur: Double?) in VideoClipRules.decide(size: size, contentType: type, duration: dur, caps: bigCaps) }
-        #expect(d(5_000_000, "video/mp4", 18) == .asIs && d(bigCaps.maxBytes, "video/quicktime", nil) == .asIs && d(nil, "VIDEO/MP4; codecs=avc1", nil) == .asIs)
-        #expect(d(bigCaps.maxBytes + 1, "video/mp4", 30) == .trimFirst && d(400 * 1024 * 1024, "video/mp4", 90) == .trimFirst)
+        #expect(d(5_000_000, "video/mp4", 4) == .asIs && d(bigCaps.maxBytes, "video/quicktime", 5.5) == .asIs)
+        #expect(d(5_000_000, "video/mp4", 5.6) == .trimFirst)                                                  // small and long: still cut (saves data and cost)
+        #expect(d(900 * 1024 * 1024, "video/mp4", 90) == .trimFirst)                                           // a 900 MB original is fine: the size check is on the cut
+        #expect(d(nil, "VIDEO/MP4; codecs=avc1", nil) == .trimFirst)                                           // unknown length: try the cut
         #expect(d(VideoClipRules.absurdBytes + 1, "video/mp4", 30) == .reject(.tooLarge))
         #expect(d(5_000_000, "video/mp4", 601) == .reject(.tooLong))
         #expect(d(5_000_000, "image/jpeg", 3) == .reject(.badFile) && d(5_000_000, nil, 3) == .reject(.badFile) && d(0, "video/mp4", 3) == .reject(.badFile))
         #expect(VideoClipRules.afterTrim(bytes: 1_000_000, caps: bigCaps) == nil)
-        #expect(VideoClipRules.afterTrim(bytes: bigCaps.maxBytes + 1, caps: bigCaps) == .tooLarge && VideoClipRules.afterTrim(bytes: nil, caps: bigCaps) == .tooLarge)
+        #expect(VideoClipRules.afterTrim(bytes: bigCaps.maxBytes + 1, caps: bigCaps) == .tooLarge && VideoClipRules.afterTrim(bytes: nil, caps: bigCaps) == .cutFailed)   // a failed cut is NOT a size problem
     }
 
     @Test func theNoticeNamesTheLengthOnlyWhenTheFileIsLonger() {
@@ -128,7 +130,7 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
                 for p in ClipProblem.allCases { let f = ClipFailure(p); #expect(!f.title.isEmpty && !f.body().isEmpty && !f.title.hasPrefix("vclip.") && !f.body().hasPrefix("vclip.") && titles.insert(f.title).inserted) }
             }
         }
-        #expect(ClipFailure(.tooLarge).body(maxMB: 25) == "The limit is 25 MB. Try a shorter clip.")
+        #expect(ClipFailure(.tooLarge).body(maxMB: 150) == "This clip is still too large after trimming (limit 150 MB). Try a shorter or lower-resolution clip.")
         #expect(ClipFailure(.rejected).body() == "Please choose a different one." && ClipFailure(.plan, serverMessage: "Needs Pro").body() == "Needs Pro")
         #expect(tr("vclip.count", 2) == "2 clips per video" && tr("vclip.notice.longer", 18) == "Your clip is 18 seconds. We will use the first 5.")
         Localization.$override.withValue(.es) { #expect(tr("vclip.notice.first") == "Solo se usan los primeros 5 segundos de un clip.") }
@@ -148,7 +150,7 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
         let api = ScriptedAPI(), up = RecordingUploader(), m = model(api, up: up)
         #expect(m.add(file: try clipFile()))
         await settle(m) { $0.entries.first?.phase == .askSound }
-        #expect(m.entries[0].useAudio == nil && api.created.isEmpty && m.entries[0].longer && m.entries[0].duration == 18)      // nothing is chosen for the person, nothing leaves the phone
+        #expect(m.entries[0].useAudio == nil && api.created.isEmpty && m.entries[0].duration == 4)      // nothing is chosen for the person, nothing leaves the phone
         m.answer(m.entries[0].id, keepSound: true)
         await settle(m) { $0.entries.first?.phase == .ready }
         #expect(m.entries[0].serverID == "c1" && m.readyIDs == ["c1"] && api.analysed == 1 && api.hashes[0]?.count == 64)
@@ -179,22 +181,48 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
         #expect(m.entries[0].phase == .ready && m.entries[0].serverID == "c7" && up.seen.isEmpty && api.analysed == 0 && m.leftToday == 3)
     }
 
-    @Test func aFileOverTheLimitIsCutToTheFirstSecondsOnThePhoneFirst() async throws {
-        let api = ScriptedAPI(), up = RecordingUploader(), media = FakeMedia(); media.trimmedBytes = 600
-        let m = model(api, up: up, media: media, caps: caps)
+    @Test func aClipLongerThan5SecondsIsAlwaysCutOnThePhoneFirst() async throws {
+        let api = ScriptedAPI(), up = RecordingUploader(), media = FakeMedia(); media.trimmedBytes = 600; media.probeResult = ClipProbe(duration: 18, hasAudio: true, width: 3840, height: 2160, thumbnail: Data([1]))
+        let m = model(api, up: up, media: media)   // the cap is huge: the file is small, and it is cut all the same
         _ = try await addAnswered(m, keep: false)
         #expect(media.trims == 1 && media.keptAudio == false && api.created[0].0 == 600 && api.created[0].1 == "video/mp4" && up.seen.first?.1 == 600)
         #expect(m.entries[0].phase == .ready && m.entries[0].trimmedOnPhone && m.filesOnDisk == 1)
     }
 
-    @Test func whenThePhoneCannotCutABigFileItIsBlockedWithTheSizeMessage() async throws {
-        let api = ScriptedAPI(), media = FakeMedia(); media.trimOK = false
-        let m = model(api, media: media, caps: caps)
+    @Test func aShortClipIsNotCut() async throws {
+        let api = ScriptedAPI(), media = FakeMedia(); media.probeResult = ClipProbe(duration: 4, hasAudio: true, width: 3840, height: 2160, thumbnail: nil)
+        let m = model(api, media: media)
+        _ = try await addAnswered(m, keep: false)
+        #expect(media.trims == 0 && api.created[0].0 == 2048)
+    }
+
+    @Test func aFailedCutSaysWeCouldNotPrepareItNeverTooLargeAndOffersUploadAnywayOnlyWhenTheOriginalFits() async throws {
+        let api = ScriptedAPI(), media = FakeMedia(); media.trimOK = false; media.probeResult = ClipProbe(duration: 18, hasAudio: true, width: 1920, height: 1080, thumbnail: nil)
+        let m = model(api, media: media)   // the 2 KB original is far under the cap
         _ = try await addAnswered(m, keep: true)
-        #expect(failure(m) == .tooLarge && api.created.isEmpty && m.filesOnDisk == 0 && media.keptAudio == true)
-        let m2 = model(api, media: { let x = FakeMedia(); x.trimmedBytes = 1001; return x }(), caps: caps)
+        guard case .failed(let f) = m.entries[0].phase else { Issue.record("not failed"); return }
+        #expect(f.problem == .cutFailed && f.problem.canRetry && f.uploadAnyway && api.created.isEmpty && media.keptAudio == true)
+        m.uploadAnyway(m.entries[0].id)
+        await settle(m) { $0.entries.first?.phase == .ready }
+        #expect(m.entries[0].phase == .ready && api.created[0].0 == 2048 && api.created[0].1 == "video/mp4" && media.trims == 1)   // the original goes up as it is, not cut twice
+        // an original over the cap: only "Try again"
+        let m2 = model(api, media: media, caps: caps)   // cap 1000 bytes, original 2048
         _ = try await addAnswered(m2, keep: false)
-        #expect(failure(m2) == .tooLarge)
+        guard case .failed(let f2) = m2.entries[0].phase else { Issue.record("not failed"); return }
+        #expect(f2.problem == .cutFailed && !f2.uploadAnyway && m2.filesOnDisk == 1)   // the copy stays for Try again
+        m2.uploadAnyway(m2.entries[0].id); #expect(failure(m2) == .cutFailed)   // ignored
+        media.trimOK = true
+        m2.retry(m2.entries[0].id)
+        await settle(m2) { $0.entries.first?.phase == .ready }
+        #expect(m2.entries[0].phase == .ready)
+    }
+
+    @Test func aCutThatIsStillTooBigIsBlockedWithTheSizeMessage() async throws {
+        let api = ScriptedAPI(), media = FakeMedia(); media.trimmedBytes = 1001; media.probeResult = ClipProbe(duration: 18, hasAudio: true)
+        let m = model(api, media: media, caps: caps)
+        _ = try await addAnswered(m, keep: false)
+        guard case .failed(let f) = m.entries[0].phase else { Issue.record("not failed"); return }
+        #expect(f.problem == .tooLarge && !f.uploadAnyway && api.created.isEmpty)
     }
 
     @Test func anAbsurdLengthTypeOrSizeIsRefusedBeforeAnythingIsSent() async throws {
