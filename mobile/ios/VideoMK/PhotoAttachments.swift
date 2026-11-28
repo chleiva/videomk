@@ -126,10 +126,18 @@ struct LibraryStripTile: View {
         Group { if let image { Image(uiImage: image).resizable().scaledToFill() } else { Theme.surfaceRaised } }
             .frame(width: 62, height: 62)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.thumb, style: .continuous))
+            .overlay {
+                if photo.isVideo {
+                    Image(systemName: "play.fill").font(.vmk(11, weight: .bold)).foregroundStyle(Theme.onMedia).frame(width: 24, height: 24).background(Theme.mediaInk.opacity(0.5), in: Circle()).accessibilityHidden(true)
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if photo.isVideo { Text(DurationFormat.clock(photo.duration)).font(.vmk(10, weight: .semibold).monospacedDigit()).foregroundStyle(Theme.onMedia).padding(.horizontal, 5).frame(height: 16).background(Theme.mediaInk.opacity(0.6), in: Capsule()).padding(3).accessibilityHidden(true) }
+            }
             .overlay(alignment: .topTrailing) { if showRemove { RemoveX(label: tr("attach.remove_label", label), action: onRemove) } }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("\(label). \(MediaGrouping.accessibilityLabel(photo))")
-            .accessibilityIdentifier("attachedLibraryPhoto")
+            .accessibilityLabel(photo.isVideo ? MediaGrouping.accessibilityLabel(photo) : "\(label). \(MediaGrouping.accessibilityLabel(photo))")
+            .accessibilityIdentifier(photo.isVideo ? "attachedLibraryVideo" : "attachedLibraryPhoto")
             .task(id: photo.id) { if image == nil { image = await media?.thumbnail(for: photo) } }
     }
 }

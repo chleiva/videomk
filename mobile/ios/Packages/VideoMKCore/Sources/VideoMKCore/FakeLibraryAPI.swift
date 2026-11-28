@@ -8,7 +8,14 @@ public actor FakeLibraryAPI: LibraryAPI {
     public var canUpgrade = false
     public var failNext: LibraryAPIError?
     public private(set) var uploadRequests: [[UploadRequestItem]] = []
-    public private(set) var searches: [(query: String, drop: [String], cursor: String?)] = []
+    public private(set) var searches: [(query: String, drop: [String], cursor: String?, kind: MediaKind)] = []
+    /// What the fake server says about videos in the summary (nil: an older server, no video UI). The used numbers follow the items.
+    public var videoStatus: VideoLibraryStatus?
+    /// Screenshots: keep `can_add` exactly as set (otherwise it follows the plan numbers like the real server).
+    public var fixedCanAdd = false
+    public private(set) var itemKinds: [MediaKind] = []          // the `kind` of every list call (the apps must always send one)
+    public private(set) var keeps: [String] = []                 // clip ids asked to be kept
+    private var keptClips: [String: String] = [:]                // clip id -> library id
     public var semanticMode = false
     public private(set) var lastCursorSeen: String?
     private var hashes: [String: String] = [:]
@@ -28,8 +35,8 @@ public actor FakeLibraryAPI: LibraryAPI {
     private var visibleAt: [String: Int] = [:]
     private var serial = 0
 
-    public init(photos: [LibraryPhoto] = [], collections: [LibraryCollection] = [], limitBytes: Int = 2_000_000_000, fixedCounts: [String: Int] = [:]) {
-        self.photos = photos; self.collectionList = collections; self.limitBytes = limitBytes; self.fixedCounts = fixedCounts
+    public init(photos: [LibraryPhoto] = [], collections: [LibraryCollection] = [], limitBytes: Int = 2_000_000_000, fixedCounts: [String: Int] = [:], videoStatus: VideoLibraryStatus? = nil, fixedCanAdd: Bool = false) {
+        self.photos = photos; self.collectionList = collections; self.limitBytes = limitBytes; self.fixedCounts = fixedCounts; self.videoStatus = videoStatus; self.fixedCanAdd = fixedCanAdd
     }
 
     /// Pretend this content is already in the library (the real server learns a hash only once the file has arrived).
@@ -43,9 +50,10 @@ public actor FakeLibraryAPI: LibraryAPI {
     public func setLimit(_ n: Int) { limitBytes = n }
     public func setSemantic(_ b: Bool) { semanticMode = b }
     public func setCanUpgrade(_ b: Bool) { canUpgrade = b }
+    public func setVideoStatus(_ v: VideoLibraryStatus?) { videoStatus = v }
 
     /// A believable library: `count` photos over 2023 to 2025 in a few places, 1.4 MB each.
-    public static func demo(count: Int = 150) -> FakeLibraryAPI {
+    public static func demo(count: Int = 150, videos videoCount: Int = 0, status: VideoLibraryStatus? = nil, fixedCanAdd: Bool = false) -> FakeLibraryAPI {
         let places = ["Phuket, Thailand", "Palma, Spain", "Lisbon, Portugal", "Kyoto, Japan", nil]
         let photos = (0..<count).map { n -> LibraryPhoto in
             let year = 2025 - (n * 3 / max(count, 1)), month = 1 + (n * 7) % 12, day = 1 + (n * 5) % 27
@@ -56,20 +64,48 @@ public actor FakeLibraryAPI: LibraryAPI {
         let autos = [("London · May 2026", 71, "p00003"), ("London · Apr 2026", 214, "p00005"), ("Lisbon · 3-6 Oct 2025", 96, "p00007"), ("Jun 2025", 52, "p00011"), ("Phuket · 14-21 Jul 2024", 188, "p00013")]
         var collections = autos.enumerated().map { LibraryCollection(id: "a\($0.offset + 1)", name: $0.element.0, count: $0.element.1, coverID: $0.element.2, auto: true) }
         collections += [LibraryCollection(id: "c1", name: "Family", emoji: "👨‍👩‍👧", count: 40, coverID: "p00017"), LibraryCollection(id: "c2", name: "Thailand", emoji: "🏝", count: 25, coverID: "p00019")]
-        return FakeLibraryAPI(photos: photos, collections: collections, fixedCounts: Dictionary(uniqueKeysWithValues: collections.map { ($0.id, $0.count) }))
+        let all = photos + (0..<videoCount).map(demoVideo)
+        let api = FakeLibraryAPI(photos: all, collections: collections, fixedCounts: Dictionary(uniqueKeysWithValues: collections.map { ($0.id, $0.count) }),
+                                 videoStatus: status ?? (videoCount > 0 ? VideoLibraryStatus(enabled: true, paused: false, limitItems: 10, usedItems: videoCount, limitBytes: 100_000_000, usedBytes: videoCount * 3_200_000, canAdd: videoCount < 10) : nil), fixedCanAdd: fixedCanAdd)
+        return api
+    }
+
+    /// A believable clip: 3 to 5 s, some with sound kept, some with sound dropped, some silent; one summary line and one line per second.
+    public static func demoVideo(_ n: Int) -> LibraryPhoto {
+        let scenes = [("Waves roll onto a beach.", ["Waves reach the sand.", "Foam slides back.", "A gull crosses the sky.", "The light turns gold."]),
+                      ("A cat naps on the sofa.", ["A cat lies on a sofa.", "Its ear twitches.", "It stretches a paw.", "It settles again."]),
+                      ("Kids run through a park.", ["Two kids start running.", "One waves at the camera.", "They reach the swings.", "Everyone laughs."]),
+                      ("A street market at dusk.", ["Lights come on over the stalls.", "A seller arranges fruit.", "People walk past slowly."]),
+                      ("A train pulls into a station.", ["The train slows down.", "Doors open.", "People step out onto the platform."])]
+        let (summary, lines) = scenes[n % scenes.count]
+        // the first three are the newest items of the library (so "All" shows a clip at the top), the rest are spread over earlier months
+        let recent = n < 3
+        let year = recent ? 2026 : 2025 - (n % 3), month = recent ? 11 : 1 + (n * 5) % 12, day = recent ? 27 - n : 3 + (n * 4) % 24
+        let durations: [Double] = [4.0, 5.0, 3.2, 4.6, 5.0]
+        let audio = n % 3 != 2, kept = n % 3 == 0
+        return LibraryPhoto(id: String(format: "v%05d", n), taken: String(format: "%04d-%02d-%02dT1%d:%02d:00", year, month, day, n % 10, (n * 7) % 60),
+                            added: String(format: "%04d-%02d-%02dT09:00:00Z", year, month, day), w: 1080, h: 1920, bytes: 3_200_000, thumbURL: URL(string: "fake://thumb/v\(String(format: "%05d", n))"),
+                            kind: "video", duration: durations[n % durations.count], hasAudio: audio, sound: audio && kept, descriptionText: summary, lines: lines)
     }
 
     private func check() throws { if let e = failNext { failNext = nil; throw e } }
     private var used: Int { photos.reduce(0) { $0 + $1.bytes } }
     private func listed() -> [LibraryPhoto] { photos.filter { (visibleAt[$0.id] ?? 0) <= listCalls } }
+    private func listItem(_ p: LibraryPhoto) -> LibraryPhoto { var q = p; q.lines = []; return q }     // the per-second lines come only with the single-item read
+    private func ofKind(_ list: [LibraryPhoto], _ k: MediaKind) -> [LibraryPhoto] { k == .all ? list : list.filter { $0.isVideo == (k == .video) } }
+    private func countsOf(_ list: [LibraryPhoto]) -> MediaCounts { let v = list.filter(\.isVideo).count; return MediaCounts(photo: list.count - v, video: v) }
     private func sorted() -> [LibraryPhoto] { listed().sorted { ($0.taken ?? $0.added) > ($1.taken ?? $1.added) } }
-    private func refreshCollections() { for n in collectionList.indices { let id = collectionList[n].id; let m = photos.filter { $0.collections.contains(id) }; collectionList[n].count = fixedCounts[id] ?? m.count; if fixedCounts[id] == nil { collectionList[n].coverID = m.first?.id; collectionList[n].coverThumbURL = m.first?.thumbURL } } }
+    private func refreshCollections() { for n in collectionList.indices { let id = collectionList[n].id; let all = photos.filter { $0.collections.contains(id) }; let m = all.filter { !$0.isVideo }; collectionList[n].count = fixedCounts[id] ?? m.count; collectionList[n].counts = fixedCounts[id] == nil ? countsOf(all) : MediaCounts(photo: fixedCounts[id]!, video: all.filter(\.isVideo).count); if fixedCounts[id] == nil { collectionList[n].coverID = m.first?.id; collectionList[n].coverThumbURL = m.first?.thumbURL } } }
 
     public func summary() async throws -> LibrarySummary {
         try check(); listCalls += 1; refreshCollections()
         let years = Dictionary(grouping: photos.compactMap { ($0.taken ?? $0.added).prefix(4) }.compactMap { Int($0) }, by: { $0 }).map { LibrarySummary.Year(year: $0.key, count: $0.value.count) }.sorted { $0.year > $1.year }
         let places = Dictionary(grouping: photos.compactMap(\.place), by: { $0 }).map { LibrarySummary.Place(name: String($0.key.split(separator: ",").first ?? ""), country: $0.key.split(separator: ",").last.map { $0.trimmingCharacters(in: .whitespaces) }, count: $0.value.count) }
-        return LibrarySummary(plan: "free", limitBytes: limitBytes, usedBytes: used, count: listed().count, canUpgrade: canUpgrade, readOnly: used > limitBytes, prefs: LibraryPrefs(organize: pref), years: years, places: places, collections: collectionList)
+        let now = countsOf(listed())
+        var videos = videoStatus
+        videos?.usedItems = now.video; videos?.usedBytes = listed().filter(\.isVideo).reduce(0) { $0 + $1.bytes }
+        if var v = videos, v.enabled, !fixedCanAdd { v.canAdd = !v.paused && now.video < v.limitItems && used <= limitBytes; videos = v }
+        return LibrarySummary(plan: "free", limitBytes: limitBytes, usedBytes: used, count: now.photo, canUpgrade: canUpgrade, readOnly: used > limitBytes, prefs: LibraryPrefs(organize: pref), years: years, places: places, collections: collectionList, counts: now, videos: videos)
     }
 
     public func requestUploads(_ items: [UploadRequestItem]) async throws -> UploadsResponse {
@@ -91,21 +127,23 @@ public actor FakeLibraryAPI: LibraryAPI {
     }
 
     public func items(limit: Int, cursor: String?, filter: ItemsFilter) async throws -> ItemsPage {
-        try check(); listCalls += 1; lastCursorSeen = cursor
+        try check(); listCalls += 1; lastCursorSeen = cursor; itemKinds.append(filter.kind)
         var all = sorted()
         if let c = filter.collection { all = all.filter { $0.collections.contains(c) } }
-        if let p = filter.place { all = all.filter { ($0.place ?? "").localizedCaseInsensitiveContains(p) } }
+        if let p = filter.place { all = all.filter { ($0.place ?? "").localizedCaseInsensitiveContains(p) }.filter { !$0.isVideo } }     // clips carry no place
         if let f = filter.from { all = all.filter { ($0.taken ?? $0.added) >= f } }
         if let t = filter.to { all = all.filter { String(($0.taken ?? $0.added).prefix(10)) <= t } }
+        let counts = filter.counts ? countsOf(all) : nil
+        all = ofKind(all, filter.kind)
         let start = cursor.flatMap { Int($0.replacingOccurrences(of: "pos:", with: "")) } ?? 0
-        let page = Array(all.dropFirst(start).prefix(limit))
-        return ItemsPage(items: page, cursor: start + page.count < all.count ? "pos:\(start + page.count)" : nil)
+        let page = Array(all.dropFirst(start).prefix(limit)).map(listItem)
+        return ItemsPage(items: page, cursor: start + page.count < all.count ? "pos:\(start + page.count)" : nil, counts: counts)
     }
 
     public func item(id: String) async throws -> LibraryPhoto {
         try check()
         guard var p = photos.first(where: { $0.id == id }) else { throw LibraryAPIError.notFound }
-        p.url = URL(string: "fake://full/\(id)"); return p
+        p.url = URL(string: "fake://full/\(id)"); return p       // a video: the mp4 link (fake runs play a bundled sample), with its per-second lines
     }
 
     public func delete(ids: [String]) async throws -> DeleteResult {
@@ -116,8 +154,8 @@ public actor FakeLibraryAPI: LibraryAPI {
         return DeleteResult(deleted: before - photos.count, usedBytes: used)
     }
 
-    public func search(query: String, limit: Int?, drop: [String], cursor: String?) async throws -> SearchResponse {
-        try check(); searches.append((query, drop, cursor))
+    public func search(query: String, limit: Int?, drop: [String], cursor: String?, kind: MediaKind) async throws -> SearchResponse {
+        try check(); searches.append((query, drop, cursor, kind))
         var chips: [SearchChip] = []
         var matched = sorted()
         let words = query.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
@@ -129,11 +167,37 @@ public actor FakeLibraryAPI: LibraryAPI {
             let chip = SearchChip(kind: "date", label: w)
             if !drop.contains(chip.label) { chips.append(chip); matched = matched.filter { ($0.taken ?? $0.added).hasPrefix(w) } }
         }
+        // a video is found by the words of its description (the fake's literal match); a place chip leaves videos out (clips carry no place)
+        let textWords = words.filter { w in !(w.count == 4 && Int(w) != nil) && !chips.contains { $0.label.lowercased() == w } && w.count > 2 && !["the", "and", "my", "for", "photos", "photo", "videos", "video", "from", "with"].contains(w) }
+        if !textWords.isEmpty {
+            // a video is found only by the words of its description: the vector part of the real search is not faked
+            let hits = sorted().filter { p in p.isVideo && textWords.allSatisfy { (p.descriptionText ?? "").lowercased().contains($0) || p.lines.joined(separator: " ").lowercased().contains($0) } }
+            matched = (matched.filter { !$0.isVideo } + hits).sorted { ($0.taken ?? $0.added) > ($1.taken ?? $1.added) }
+        }
+        if chips.contains(where: { $0.kind == "place" }) { matched = matched.filter { !$0.isVideo } }
+        let counts = countsOf(matched)
+        matched = ofKind(matched, kind).map(listItem)
         let understood = SearchUnderstood(places: chips.filter { $0.kind == "place" }.map(\.label), chips: chips)
-        if semanticMode { return SearchResponse(understood: understood, items: Array(matched.reversed().prefix(min(limit ?? 60, 100))), mode: "semantic") }   // relevance order (here: oldest first), no cursor
+        if semanticMode { return SearchResponse(understood: understood, items: Array(matched.reversed().prefix(min(limit ?? 60, 100))), mode: "semantic", counts: counts) }   // relevance order (here: oldest first), no cursor
         let start = cursor.flatMap { Int($0.replacingOccurrences(of: "pos:", with: "")) } ?? 0
         let page = Array(matched.dropFirst(start).prefix(limit ?? 60))
-        return SearchResponse(understood: understood, items: page, mode: "timeline", cursor: start + page.count < matched.count ? "pos:\(start + page.count)" : nil)
+        return SearchResponse(understood: understood, items: page, mode: "timeline", cursor: start + page.count < matched.count ? "pos:\(start + page.count)" : nil, counts: counts)
+    }
+
+    public func keepClip(clipID: String, taken: String?) async throws -> KeepResult {
+        try check(); keeps.append(clipID)
+        if let id = keptClips[clipID], let p = photos.first(where: { $0.id == id }) { return KeepResult(status: .duplicate, item: listItem(p)) }
+        if let v = videoStatus {
+            if v.paused { throw LibraryAPIError.videoPaused(nil) }
+            let n = photos.filter(\.isVideo).count
+            if n >= v.limitItems { throw LibraryAPIError.videosFull(message: nil, limitItems: v.limitItems, usedItems: n, requiresPlan: nil) }
+        }
+        if used + 3_200_000 > limitBytes { throw LibraryAPIError.storageFull(usedBytes: used, limitBytes: limitBytes) }
+        serial += 1
+        var item = Self.demoVideo(serial + 100)
+        item = LibraryPhoto(id: "k\(serial)", taken: taken, added: "2026-11-28T10:00:00Z", w: item.w, h: item.h, bytes: item.bytes, thumbURL: URL(string: "fake://thumb/k\(serial)"), kind: "video", duration: item.duration, hasAudio: item.hasAudio, sound: item.sound, descriptionText: item.descriptionText, lines: item.lines)
+        photos.append(item); keptClips[clipID] = item.id
+        return KeepResult(status: .added, item: listItem(item))
     }
 
     public func collections() async throws -> [LibraryCollection] { try check(); refreshCollections(); return collectionList }

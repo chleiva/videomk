@@ -35,7 +35,9 @@ struct CreateView: View {
     @Namespace private var morph
 
     private var balance: Int? { model.wallet.flatMap { $0.unlimited ? nil : $0.balance } }
-    private var libraryCount: Int { model.composerLibrary.count }
+    /// Library PHOTOS share the 100-photo limit; library videos are clips (the plan counts them, not this number).
+    private var libraryCount: Int { model.composerLibrary.filter { !$0.isVideo }.count }
+    private var libraryVideoCount: Int { model.composerLibrary.filter(\.isVideo).count }
     private var totalPhotos: Int { create.totalPhotos(library: libraryCount) }
     private var capsule: CreateCapsule { create.capsule }
     private var locked: Bool { capsule.isLocked }
@@ -103,7 +105,7 @@ struct CreateView: View {
             LibraryPickerSheet(attached: totalPhotos) { library in
                 let known = Set(model.composerLibrary.map(\.id))
                 model.composerLibrary += library.filter { !known.contains($0.id) }
-                create.photos.libraryCount = model.composerLibrary.count
+                create.photos.libraryCount = libraryCount
             }
         }
         // "Photo library" is the system picker itself: no sheet of ours in between. It only lets through what still fits in one video.
@@ -137,7 +139,7 @@ struct CreateView: View {
         .onChange(of: attached, initial: true) { _, a in create.syncLook(attached: a) }
         .onChange(of: create.caps.looks) { _, _ in create.syncLook(attached: attached) }
         .sheet(isPresented: Binding(get: { create.stage != .form }, set: { if !$0 { create.dismissOverlay() } })) {
-            CreateStageSheet(create: create, balance: balance, mediaCount: totalPhotos, onSubmit: start, onEdit: { create.dismissOverlay(); focused = true })
+            CreateStageSheet(create: create, balance: balance, mediaCount: totalPhotos, libraryMedia: LibraryAttach.mediaIDs(model.composerLibrary), onSubmit: start, onEdit: { create.dismissOverlay(); focused = true })
         }
         .onChange(of: libraryCount, initial: true) { _, n in create.photos.libraryCount = n }
         .onChange(of: capsule.ending) { _, ending in if ending == .refusal { Haptics.play(.warning) } }
@@ -287,7 +289,7 @@ struct CreateView: View {
 
     /// The attached photos: every photo with its own (x), one tile to add more, and the count beneath. Only when something is attached.
     @ViewBuilder private var attachments: some View {
-        if totalPhotos > 0 || create.photos.loading > 0 || !create.clips.isEmpty {
+        if totalPhotos > 0 || create.photos.loading > 0 || !create.clips.isEmpty || libraryVideoCount > 0 {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: Theme.Space.s) {
@@ -298,7 +300,7 @@ struct CreateView: View {
                                 .accessibilityElement(children: .contain).accessibilityLabel(tr("attach.photo_n_of", index + 1, create.photos.items.count)).accessibilityIdentifier("attachedPhoto")
                         }
                         ForEach(Array(model.composerLibrary.enumerated()), id: \.element.id) { index, photo in
-                            LibraryStripTile(photo: photo, media: model.media, label: tr("attach.library_photo_n_of", index + 1, model.composerLibrary.count), showRemove: !locked) {
+                            LibraryStripTile(photo: photo, media: model.media, label: photo.isVideo ? tr("mvid.attached.video") : tr("attach.library_photo_n_of", index + 1, model.composerLibrary.count), showRemove: !locked) {
                                 withAnimation(reduceMotion ? nil : Theme.Motion.spring) { model.composerLibrary.removeAll { $0.id == photo.id } }
                             }
                         }
@@ -320,8 +322,11 @@ struct CreateView: View {
                 .padding(.horizontal, -Theme.gutter).contentMargins(.horizontal, Theme.gutter, for: .scrollContent)      // the strip runs to the screen edge
                 if totalPhotos > 0 || create.photos.loading > 0 { Text(tr("photos.count", totalPhotos)).font(.role(.footnote).monospacedDigit()).foregroundStyle(Theme.textSecondary)
                     .accessibilityIdentifier("photosNote") }
+                if libraryVideoCount > 0 { Text(tr("mvid.videos.count", libraryVideoCount)).font(.role(.footnote).monospacedDigit()).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("libraryVideosNote") }
                 if !create.clips.isEmpty {
                     ClipStatus(clips: create.clips, maxMB: create.caps.videoUpload?.maxMB ?? 25)
+                    // "Keep in my media": one tap saves the ready clips in the library (a limit or a pause is said calmly; where videos are not offered, nothing shows)
+                    if let m = model.media, m.videoEntry.allowsKeep { KeepInMediaRow(clips: create.clips, keeper: m.videos.keeper) }
                 }
                 if let n = create.photos.notice { Label(n, systemImage: "exclamationmark.circle").font(.role(.footnote)).foregroundStyle(Theme.text).accessibilityIdentifier("photosNotice") }
                 if let p = create.photos.preparingText { Text(p).font(.role(.footnote, weight: .semibold)).foregroundStyle(Theme.primary).accessibilityIdentifier("photosPreparing") }
@@ -382,7 +387,7 @@ struct CreateView: View {
     private var forValue: String { form.isCustom(create.caps) ? tr("create.custom") : (form.chip(create.caps).map(shortName) ?? tr("pill.video")) }
     private var lookValue: String { create.caps.looks.map { LookRules.pillLabel(form.lookChoice, caps: $0) } ?? form.look?.title ?? tr("look.auto") }
     /// What is attached decides which looks can be made (the person's own photos or slides are the pictures of the video).
-    private var attached: LookRules.Attached { LookRules.Attached(photos: totalPhotos > 0 || create.photos.loading > 0 || !create.clips.isEmpty, deck: form.hasDeck || create.deck.isActive) }
+    private var attached: LookRules.Attached { LookRules.Attached(photos: totalPhotos > 0 || create.photos.loading > 0 || !create.clips.isEmpty || libraryVideoCount > 0, deck: form.hasDeck || create.deck.isActive) }
 
     private var forPill: some View {
         let current = form.chip(create.caps)
@@ -710,7 +715,7 @@ struct CreateView: View {
         }
         dictation.cancel(); focused = false; explaining = false
         Haptics.play(.send)
-        create.create(mediaCount: totalPhotos, submit: start)
+        create.create(mediaCount: totalPhotos, libraryMedia: LibraryAttach.mediaIDs(model.composerLibrary), submit: start)
         if capsule.canCancel { UIAccessibility.post(notification: .announcement, argument: tr("create.checking_your_request")) }
     }
 

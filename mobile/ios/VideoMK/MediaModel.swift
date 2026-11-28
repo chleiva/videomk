@@ -11,6 +11,11 @@ final class MediaModel {
     let queue: LibraryUploadQueue
     let organizer: OrganizeRunner
     let isFake: Bool
+    /// "Add a video" in Media: the clip pipeline (pick, cut, sound question, upload, prepare) whose ready clips are kept in the library at once.
+    let videos: LibraryVideoAdder
+    /// What the Media tab shows: All, Photos or Videos. Kept for the session, shared by the tab, a collection and the picker.
+    var kindFilter: MediaKind = .all
+    private(set) var clipCaps: VideoUploadCapabilities?
     private(set) var summary: LibrarySummary?
     private(set) var collections: [LibraryCollection] = []
     private(set) var upload = QueueProgress()
@@ -80,6 +85,62 @@ final class MediaModel {
         store = PhotoLibraryStore(directory: caches, api: api, fetch: fake ? MediaModel.fakeFetch : MediaModel.fetch)
         queue = LibraryUploadQueue(directory: support, api: api, poster: fake ? FakePoster() : S3FilePoster())
         organizer = OrganizeRunner(api: api, file: fake ? nil : support.appendingPathComponent("organize-job.json"))
+        let clips = ClipsModel(media: AVClipMedia(), directory: fm.temporaryDirectory.appendingPathComponent("VMKLibraryClips", isDirectory: true))
+        clips.wipe()          // an app start removes what a killed process left
+        videos = LibraryVideoAdder(clips: clips, api: api)
+        videos.keeper.onKept = { [weak self] _ in Task { @MainActor in await self?.afterKept() } }
+    }
+
+    // MARK: videos
+
+    /// The clip capabilities (same kill switch and daily count as Create) and the clip API; called when they arrive and when the tab shows.
+    func configureVideos(caps: VideoUploadCapabilities?, client: APIClient?) {
+        var c = caps
+        #if DEBUG
+        if isFake, c == nil, summary?.videos?.enabled == true { c = VideoUploadCapabilities(apiURL: URL(string: "https://fake.invalid")) }
+        #endif
+        guard c != clipCaps else { return }
+        clipCaps = c
+        videos.clips.setCaps(c.map(VideoAddMenu.clipCapsForLibrary))
+        videos.clips.attach(api: client.flatMap { cl in c?.apiURL.map { ClipAPI(client: cl, base: $0) } })
+    }
+
+    /// What "Videos" does in the Add menu right now.
+    var videoEntry: VideoAddEntry { VideoAddMenu.entry(summary?.videos, readOnly: summary?.readOnly == true, clipCaps: clipCaps, leftToday: videos.clips.leftToday) }
+
+    /// The picker (system Photos picker, videos only): the tiles appear at once, the files are copied one after the other, a silent clip starts its upload while the next is copied,
+    /// the clips with sound ask ONE question together (see `ClipSoundSheet`).
+    func addVideos(_ picked: [PhotosPickerItem]) async {
+        guard !picked.isEmpty else { return }
+        let clips = videos.clips
+        let ids = clips.reserve(picked.count)
+        if ids.isEmpty { Haptics.play(.warning); notice = videoEntry.message ?? tr("mvid.err.quota"); return }
+        Haptics.play(.selection)
+        for (item, id) in zip(picked, ids) {
+            guard clips.isWanted(id) else { continue }
+            guard let movie = try? await item.loadTransferable(type: PickedMovie.self) else { clips.provideFailed(id); continue }
+            if clips.isWanted(id) { clips.provide(id, file: movie.url) } else { try? FileManager.default.removeItem(at: movie.url) }
+        }
+    }
+
+    /// A clip is in the library: the lists reload, the tile hands over to the grid once it is listed.
+    private func afterKept() async {
+        await loadSummary(); version += 1
+        try? await Task.sleep(for: .milliseconds(900))
+        _ = videos.settleKept()
+        Haptics.play(.uploadDone)
+        if let line = AddingSummary.announcement(videos.states) { UIAccessibility.post(notification: .announcement, argument: line) }
+    }
+
+    /// The single item with its mp4 link and its per-second lines (valid 10 minutes, never stored).
+    func fullItem(_ item: LibraryPhoto) async -> LibraryPhoto? { try? await api.item(id: item.id) }
+
+    /// A link the player can open. Fake runs play the bundled sample.
+    func playableURL(_ url: URL?) -> URL? {
+        #if DEBUG
+        if isFake || url?.scheme == "fake" { return Bundle.main.url(forResource: "sample_signin", withExtension: "mp4") }
+        #endif
+        return url
     }
 
     func start() async {
@@ -391,6 +452,7 @@ final class MediaModel {
         images.removeAllObjects()
         watcher.stop(); waiting = false; readyTarget = nil; baseline = nil; watching = []; queueItems = []; toast = nil; localImages.removeAllObjects()
         summary = nil; collections = []; upload = QueueProgress(); started = false
+        for e in videos.entries { videos.clips.remove(e.id) }; videos.keeper.reset(); videos.clips.wipe(); kindFilter = .all
     }
 
     // MARK: network
@@ -423,6 +485,23 @@ final class MediaModel {
             path.addQuadCurve(to: CGPoint(x: size.width, y: size.height * 0.72), controlPoint: CGPoint(x: size.width * 0.5, y: size.height * 0.55)); path.addLine(to: CGPoint(x: size.width, y: size.height)); path.fill()
         }
     }
+
+    #if DEBUG
+    /// Screenshots: `VMK_DEBUG_VIDEO_SCENE=adding|saving|failed|limit` shows tiles of videos on their way into the library without any network.
+    func loadDebugVideoScene(_ name: String) {
+        func entry(_ n: Int, _ phase: ClipPhase, ready: Bool = false) -> ClipEntry {
+            let poster = Self.fakeImage(seed: "adding\(n)", size: CGSize(width: 240, height: 240)).jpegData(compressionQuality: 0.8)
+            return ClipEntry(id: "dbgclip\(n)", phase: phase, hasAudio: false, duration: 4, width: 1080, height: 1920, thumbnail: poster, serverID: "dbgc\(n)")
+        }
+        switch name {
+        case "adding": videos.clips.debugSet([entry(0, .uploading(0.42)), entry(1, .analysing(slow: false)), entry(2, .preparing), entry(3, .uploading(0.87))])
+        case "saving": videos.clips.debugSet([entry(0, .ready), entry(1, .analysing(slow: false))])
+        case "failed": videos.clips.debugSet([entry(0, .failed(ClipFailure(.prepFailed))), entry(1, .uploading(0.7))])
+        case "limit": videos.clips.debugSet([entry(0, .failed(ClipFailure(.dailyLimit)))])
+        default: break
+        }
+    }
+    #endif
 
     #if DEBUG
     /// Screenshots: `VMK_DEBUG_ORGANIZE=sheet|single|progress|done|collections`.
@@ -501,9 +580,12 @@ final class PhotoFeed {
     private(set) var searching = false
     private(set) var chips: [SearchChip] = []
     private(set) var semantic = false
+    /// What the view holds by kind (the All, Photos, Videos chips): from `items?counts=1` or the search. Nil until the server says.
+    private(set) var counts: MediaCounts?
     private var cursor: String?
     private var loadingMore = false
     private var loadedVersion = -1
+    private var loadedKind: MediaKind?
     private var searchQuery = ""
     private var searchCursor: String?
     private var dropped: [String] = []
@@ -514,17 +596,29 @@ final class PhotoFeed {
 
     var isSearching: Bool { SearchPlan.decide(text) != .timeline }
     var canLoadMore: Bool { isSearching ? searchCursor != nil : cursor != nil }
-    var filter: ItemsFilter { if case .collection(let id) = kind { ItemsFilter(collection: id) } else { ItemsFilter() } }
+    /// The server speaks of videos: the search placeholder and the empty states name them.
+    var offersVideos: Bool { KindSegments.isVisible(media.summary) }
+    /// The kind sent with every call: the person's choice, All where the server speaks of no videos.
+    var shownKind: MediaKind { KindSegments.effective(media.kindFilter, summary: media.summary) }
+    var filter: ItemsFilter { if case .collection(let id) = kind { ItemsFilter(collection: id, kind: shownKind, counts: true) } else { ItemsFilter(kind: shownKind, counts: true) } }
+
+    /// The person chose another kind: the list starts again (never a page of the old kind under the new chip).
+    func kindDidChange() async {
+        photos = []; sections = []; cursor = nil; searchCursor = nil; state = .loading; loadedVersion = -1
+        await reload()
+    }
 
     /// Loads (or reloads) when the library changed since the last load.
     func refreshIfNeeded() async {
-        if loadedVersion == media.version, state == .loaded { return }
+        if loadedVersion == media.version, state == .loaded, loadedKind == shownKind { return }
         if isSearching { return }          // results are refreshed when the text changes; no re-search while the person types or reads them
         await reload()
     }
 
     func reload() async {
         loadedVersion = media.version
+        if let was = loadedKind, was != shownKind { photos = []; sections = []; cursor = nil; searchCursor = nil }       // never a page of the old kind under the new one
+        loadedKind = shownKind
         if case .search(let q) = SearchPlan.decide(text) { await runSearch(q, drop: dropped); return }
         if photos.isEmpty, let cached = await media.store.cachedPage(key: filter.cacheKey) { set(cached.items); cursor = cached.cursor; state = .loaded }
         else if photos.isEmpty { state = .loading }
@@ -532,6 +626,7 @@ final class PhotoFeed {
             let page = try await media.api.items(limit: 60, cursor: nil, filter: filter)
             await media.store.savePage(page, key: filter.cacheKey)
             merge(page); state = .loaded; offline = false; chips = []; semantic = false
+            if let c = page.counts { counts = c }
         } catch is CancellationError {
         } catch {
             if photos.isEmpty { state = .failed((error as? LibraryAPIError)?.message ?? tr("media.err.photos")) } else { state = .loaded; offline = (error as? LibraryAPIError) == .network }
@@ -556,7 +651,7 @@ final class PhotoFeed {
         guard let c = searchCursor, !loadingMore, !semantic else { return }
         loadingMore = true; defer { loadingMore = false }
         do {
-            let r = try await media.api.search(query: searchQuery, limit: 60, drop: dropped, cursor: c)
+            let r = try await media.api.search(query: searchQuery, limit: 60, drop: dropped, cursor: c, kind: shownKind)
             guard SearchPlan.decide(text) == .search(searchQuery) else { return }
             await media.store.remember(r.items)
             let known = Set(photos.map(\.id))
@@ -586,11 +681,12 @@ final class PhotoFeed {
         searching = true; searchQuery = query; dropped = drop
         defer { searching = false }
         do {
-            let r = try await media.api.search(query: query, limit: 100, drop: drop, cursor: nil)
+            let r = try await media.api.search(query: query, limit: 100, drop: drop, cursor: nil, kind: shownKind)
             guard SearchPlan.decide(text) == .search(query) else { return }     // the person kept typing
             await media.store.remember(r.items)
             semantic = r.mode == "semantic"
             chips = r.understood.chips; set(r.items); cursor = nil; searchCursor = semantic ? nil : r.cursor; state = .loaded; offline = false
+            if let c = r.counts { counts = c }
         } catch is CancellationError {
         } catch { state = .failed((error as? LibraryAPIError)?.message ?? tr("media.err.search")); photos = []; sections = []; searchCursor = nil }
     }
@@ -606,7 +702,11 @@ final class PhotoFeed {
         if tail.isEmpty { cursor = page.cursor }
     }
 
-    func remove(_ ids: Set<String>) { set(photos.filter { !ids.contains($0.id) }) }
+    func remove(_ ids: Set<String>) {
+        let gone = photos.filter { ids.contains($0.id) }
+        if !gone.isEmpty { counts = counts?.removing(photos: gone.filter { !$0.isVideo }.count, videos: gone.filter(\.isVideo).count) }
+        set(photos.filter { !ids.contains($0.id) })
+    }
 
     private func set(_ list: [LibraryPhoto]) {
         photos = list

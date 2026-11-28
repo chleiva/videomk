@@ -10,6 +10,12 @@ struct MediaView: View {
     @State private var feed: PhotoFeed
     @State private var selection = PhotoSelection()
     @State private var pickerItems: [PhotosPickerItem] = []
+    @State private var showPhotoPicker = false
+    @State private var showVideoPicker = false
+    @State private var videoItems: [PhotosPickerItem] = []
+    @State private var pendingDelete: [String]?
+    @State private var menuCollectionIDs: [String] = []
+    @State private var showMenuCollection = false
     @State private var showStorage = false
     @State private var viewing: ViewerContext?
     @State private var showAddToCollection = false
@@ -37,7 +43,10 @@ struct MediaView: View {
                             .accessibilityIdentifier("readOnlyNote")
                     }
                     SearchBar(feed: feed, focused: $searchFocused)
-                    if media.summary?.readOnly != true, !selection.active, !feed.isSearching, !(feed.photos.isEmpty && !showBatch) { AddPhotosButton(pickerItems: $pickerItems) }
+                    KindFilterBar(media: media, counts: KindSegments.shownCounts(view: feed.counts, library: media.summary?.counts))
+                    if media.summary?.readOnly != true, !selection.active, !feed.isSearching, !(feed.photos.isEmpty && !showBatch && !showVideoAdding) {
+                        AddMediaMenu(media: media, pickerItems: $pickerItems, onPhotos: { showPhotoPicker = true }, onVideos: addVideosTapped).padding(.horizontal, Theme.gutter)
+                    }
                     ChipsRow(feed: feed)
                     content         // straight to the month grid: Collections live behind More, and "Select" in the bar needs no coach line
                 }
@@ -61,7 +70,7 @@ struct MediaView: View {
                     UploadBar(media: media, onManageStorage: { showStorage = true })
                     if media.bar == nil || media.bar?.kind == .finished { OrganizeBar(media: media) }
                     if showNextStep { NextStepBar(count: justAdded.count, onMake: { model.startVideo(with: justAdded) }, onDismiss: { withAnimation(reduceMotion ? nil : .snappy) { media.clearLastBatch() } }) }
-                    if selection.active { SelectionBar(selection: selection, onVideo: makeVideo, icons: [.init(id: "addToCollection", symbol: "folder.badge.plus", label: tr("collections.add_to_collection")) { showAddToCollection = true }, .init(id: "deleteSelection", symbol: "trash", label: tr("common.delete"), danger: true) { deleteSelected() }]) }
+                    if selection.active { SelectionBar(selection: selection, onVideo: makeVideo, note: roomNote, icons: [.init(id: "addToCollection", symbol: "folder.badge.plus", label: tr("collections.add_to_collection")) { showAddToCollection = true }, .init(id: "deleteSelection", symbol: "trash", label: tr("common.delete"), danger: true) { deleteSelected() }]) }
                 }
                 .animation(reduceMotion ? nil : .snappy, value: media.toast)
                 .animation(reduceMotion ? nil : .snappy, value: media.bar?.kind)
@@ -71,6 +80,7 @@ struct MediaView: View {
         }
         .overlay { expandedPanel }
         .task { await media.start() }
+        .task { await model.createModel.loadCapabilities(userID: model.userID); model.syncVideoAdding() }       // the clip capabilities are what "Add a video" needs
         .onChange(of: selection.ordered) { _, ids in model.mediaSelection = ids.compactMap { id in feed.photos.first { $0.id == id } } }
         .onChange(of: selection.active) { _, on in model.mediaSelecting = on; if on { searchFocused = false } }      // Select puts the keyboard away: the selection bar sits at the bottom
         .onChange(of: path) { _, p in model.mediaPushed = !p.isEmpty }                                                // the tab bar steps aside on every pushed page
@@ -88,7 +98,28 @@ struct MediaView: View {
             let picked = items; pickerItems = []
             Task { await media.add(picked) }
         }
+        .photosPicker(isPresented: $showPhotoPicker, selection: $pickerItems, maxSelectionCount: nil, matching: .images)
+        .photosPicker(isPresented: $showVideoPicker, selection: $videoItems, maxSelectionCount: max(1, media.videos.clips.allowance), selectionBehavior: .ordered, matching: .videos, photoLibrary: .shared())
+        .onChange(of: videoItems) { _, items in
+            guard !items.isEmpty else { return }
+            let picked = items; videoItems = []
+            Task { await media.addVideos(picked) }
+        }
+        // one question for the whole batch: "Keep this clip's sound?" (the same sheet as in Create)
+        .sheet(isPresented: Binding(get: { !media.videos.clips.asking.isEmpty }, set: { if !$0, !media.videos.clips.asking.isEmpty { media.videos.clips.dismissAsking() } })) {
+            let asking = media.videos.clips.asking
+            if !asking.isEmpty { ClipSoundSheet(clips: media.videos.clips, entries: asking) }
+        }
+        .onChange(of: media.kindFilter) { _, _ in Task { await feed.kindDidChange() } }
+        .onAppear { model.syncVideoAdding() }
+        .onChange(of: model.createModel.caps.videoUpload) { _, _ in model.syncVideoAdding() }
+        .onChange(of: media.summary?.videos) { _, _ in model.syncVideoAdding() }
+        .confirmationDialog(deleteDialogTitle, isPresented: deleteDialogShown, titleVisibility: .visible) {
+            Button(tr("mvid.delete.confirm"), role: .destructive) { if let ids = pendingDelete { performDelete(ids) }; pendingDelete = nil }
+            Button(tr("common.cancel"), role: .cancel) { pendingDelete = nil }
+        }
         .sheet(isPresented: $showStorage) { StorageSheet(media: media) }
+        .sheet(isPresented: $showMenuCollection) { AddToCollectionSheet(media: media, photoIDs: menuCollectionIDs) {} }
         .sheet(isPresented: $showAddToCollection) {
             AddToCollectionSheet(media: media, photoIDs: selection.ordered) { selection.clear() }
         }
@@ -112,18 +143,61 @@ struct MediaView: View {
         case .failed(let message):
             MediaMessage(symbol: "wifi.exclamationmark", title: tr("add.couldnt_load_your_photos"), text: message, button: tr("common.try_again")) { Task { await feed.reload() } }
         case .loaded:
+            if showVideoAdding { VideoAddingSection(media: media) }
             if showBatch { UploadBatchSection(media: media, listed: listed).padding(.bottom, 4) }
             if feed.photos.isEmpty {
-                if showBatch { EmptyView() }
-                else if feed.isSearching && !feed.searching {
-                    MediaMessage(symbol: "magnifyingglass", title: tr("media.no_photos_match"), text: tr("media.try_fewer_words_or_remove"), button: nil) {}
-                } else if !feed.isSearching {
-                    EmptyLibrary(pickerItems: $pickerItems, readOnly: media.summary?.readOnly == true)
-                }
+                if showBatch || showVideoAdding { EmptyView() }
+                else if feed.isSearching && !feed.searching { noMatch }
+                else if !feed.isSearching { emptyState }
             } else {
                 if feed.offline { Label(tr("media.offline_showing_whats_saved_on"), systemImage: "icloud.slash").font(.role(.caption)).foregroundStyle(Theme.textSecondary) }
-                PhotoGrid(feed: feed, media: media, selection: selection, onOpen: { open($0) }, hidden: batchIDs.union(media.hiddenPhotos))
+                PhotoGrid(feed: feed, media: media, selection: selection, onOpen: { open($0) }, hidden: batchIDs.union(media.hiddenPhotos),
+                          onCollection: { menuCollectionIDs = [$0.id]; showMenuCollection = true }, onDelete: { pendingDelete = [$0.id] })
             }
+        }
+    }
+
+    /// No result for the words, in the person's kind.
+    @ViewBuilder private var noMatch: some View {
+        switch feed.shownKind {
+        case .video: MediaMessage(symbol: "magnifyingglass", title: tr("mvid.nomatch.videos"), text: "", button: nil) {}
+        case .all where feed.offersVideos: MediaMessage(symbol: "magnifyingglass", title: tr("mvid.nomatch.all"), text: tr("media.try_fewer_words_or_remove"), button: nil) {}
+        default: MediaMessage(symbol: "magnifyingglass", title: tr("media.no_photos_match"), text: tr("media.try_fewer_words_or_remove"), button: nil) {}
+        }
+    }
+
+    /// An empty list: each kind has its own picture and its one action.
+    @ViewBuilder private var emptyState: some View {
+        let readOnly = media.summary?.readOnly == true
+        let entry = media.videoEntry
+        switch feed.shownKind {
+        case .video:
+            VStack(spacing: Theme.Space.s) {
+                KindEmptyState(symbol: "video", title: tr("mvid.empty.videos.title"), text: tr("mvid.empty.videos.text"),
+                               button: readOnly || entry == .paused || !entry.showsVideos ? nil : tr("mvid.empty.videos.button"), identifier: "emptyVideos") { addVideosTapped() }
+                if entry == .paused { Text(tr("mvid.add.paused")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center).padding(.horizontal, Theme.gutter) }
+            }
+        case .photo:
+            KindEmptyState(symbol: "photo.stack", title: tr("mvid.empty.photos.title"), text: tr("media.add_photos_once_find_them"), button: readOnly ? nil : tr("media.add_photos"), buttonSymbol: "photo.badge.plus", identifier: "emptyPhotos") { showPhotoPicker = true }
+        case .all:
+            EmptyLibrary(media: media, readOnly: readOnly, pickerItems: $pickerItems, onPhotos: { showPhotoPicker = true }, onVideos: addVideosTapped)
+        }
+    }
+
+    private var deleteDialogTitle: String {
+        guard let ids = pendingDelete else { return "" }
+        return SelectionKinds.deleteTitle(split(of: ids))
+    }
+    private var deleteDialogShown: Binding<Bool> { Binding(get: { pendingDelete != nil }, set: { on in if !on { pendingDelete = nil } }) }
+
+    private var showVideoAdding: Bool { !feed.isSearching && !media.videos.entries.isEmpty }
+
+    /// "Videos" in the Add menu: the picker, or (a limit) the calm sentence that says why not.
+    private func addVideosTapped() {
+        switch media.videoEntry {
+        case .enabled: showVideoPicker = true
+        case .explain, .paused: if let m = media.videoEntry.message { Haptics.play(.warning); media.notice = m; UIAccessibility.post(notification: .announcement, argument: m) }
+        case .hidden: break
         }
     }
 
@@ -219,14 +293,34 @@ struct MediaView: View {
     /// and it clears itself once the video is sent.
     private func makeVideo() {
         let chosen = selection.ordered.compactMap { id in feed.photos.first { $0.id == id } }
+        if case .over(let room, let n) = roomVerdict(chosen) { Haptics.play(.warning); media.notice = tr("mvid.room.over", room, n); return }
         model.startVideo(with: chosen)
     }
+
+    private func roomVerdict(_ chosen: [LibraryPhoto]) -> VideoRoom.Verdict {
+        VideoRoom.verdict(videos: chosen.filter(\.isVideo).count, perVideo: model.createModel.caps.videoUpload?.clipsPerVideo ?? 2)
+    }
+
+    /// With videos in the selection: how many of them fit in one video on this plan.
+    private var roomNote: String? {
+        guard selection.active else { return nil }
+        return VideoRoom.line(roomVerdict(selection.ordered.compactMap { id in feed.photos.first { $0.id == id } }))
+    }
+
+    private func split(of ids: [String]) -> SelectionKinds.Split { SelectionKinds.split(ids: ids, lookup: Dictionary(feed.photos.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })) }
 
     private func send(_ photos: [LibraryPhoto]) { model.startVideo(with: photos) }
 
     /// No question: the photos leave the grid at once and "Deleted · Undo" shows for six seconds.
     private func deleteSelected() {
-        let ids = Array(selection.ids), feed = feed
+        let ids = Array(selection.ids)
+        // a delete that includes a video asks first ("Delete 3 photos and 1 video?"): a video costs one of the day's clips to bring back; photos alone keep Undo
+        if SelectionKinds.deleteNeedsConfirm(split(of: ids)) { pendingDelete = ids; return }
+        performDelete(ids)
+    }
+
+    private func performDelete(_ ids: [String]) {
+        let feed = feed
         withAnimation(.snappy) { selection.clear() }
         media.deletePhotos(ids, undo: model.undo) { feed.remove($0) }
     }
@@ -275,7 +369,7 @@ struct SearchBar: View {
         HStack(spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.s) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
-                TextField(tr("media.search_your_photos_try_beach"), text: $feed.text).font(.role(.body))
+                TextField(tr(feed.offersVideos ? "mvid.search.placeholder" : "media.search_your_photos_try_beach"), text: $feed.text).font(.role(.body))
                     .focused(focused ?? $ownFocus).submitLabel(.search).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .accessibilityIdentifier("mediaSearch")
                 if feed.searching { ProgressView().controlSize(.small) }
@@ -352,7 +446,7 @@ struct MediaMessage: View {
         VStack(spacing: 12) {
             Image(systemName: symbol).font(.vmk(40)).foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
             Text(title).font(.role(.headline)).foregroundStyle(Theme.text)
-            Text(text).font(.role(.subhead)).multilineTextAlignment(.center).foregroundStyle(Theme.textSecondary)
+            if !text.isEmpty { Text(text).font(.role(.subhead)).multilineTextAlignment(.center).foregroundStyle(Theme.textSecondary) }
             if let button { Button(button, action: action).buttonStyle(TonalButtonStyle(fullWidth: false)) }
         }
         .padding(32).frame(maxWidth: .infinity)
@@ -360,31 +454,28 @@ struct MediaMessage: View {
 }
 
 struct EmptyLibrary: View {
-    @Binding var pickerItems: [PhotosPickerItem]
+    let media: MediaModel
     var readOnly = false
+    @Binding var pickerItems: [PhotosPickerItem]
+    let onPhotos: () -> Void
+    let onVideos: () -> Void
     var body: some View {
+        let offersVideos = media.videoEntry.showsVideos
         VStack(spacing: 14) {
             Image(systemName: "photo.stack").font(.vmk(48)).foregroundStyle(Theme.gradient).accessibilityHidden(true)
-            Text(tr("media.your_photos_in_one_private")).font(.role(.title)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
-            Text(tr("media.add_photos_once_find_them"))
+            Text(tr(offersVideos ? "mvid.empty.all.title" : "media.your_photos_in_one_private")).font(.role(.title)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
+            Text(tr(offersVideos ? "mvid.empty.all.text" : "media.add_photos_once_find_them"))
                 .font(.role(.subhead)).multilineTextAlignment(.center).foregroundStyle(Theme.textSecondary)
             if !readOnly {
-                PhotosPicker(selection: $pickerItems, maxSelectionCount: nil, matching: .images) { Label(tr("media.add_photos"), systemImage: "photo.badge.plus") }
-                    .buttonStyle(PrimaryButtonStyle(fullWidth: false)).accessibilityIdentifier("emptyAddPhotos")
+                if offersVideos {
+                    AddMediaMenu(media: media, pickerItems: $pickerItems, onPhotos: onPhotos, onVideos: onVideos, prominent: true)
+                } else {
+                    Button(action: onPhotos) { Label(tr("media.add_photos"), systemImage: "photo.badge.plus") }
+                        .buttonStyle(PrimaryButtonStyle(fullWidth: false)).accessibilityIdentifier("emptyAddPhotos")
+                }
             }
         }
         .padding(32).frame(maxWidth: .infinity)
-    }
-}
-
-/// The one upload action: a labelled button right under the title (an icon alone in the bar was not found).
-struct AddPhotosButton: View {
-    @Binding var pickerItems: [PhotosPickerItem]
-    var body: some View {
-        PhotosPicker(selection: $pickerItems, maxSelectionCount: nil, matching: .images) { Label(tr("media.add_photos"), systemImage: "photo.badge.plus") }
-            .buttonStyle(TonalButtonStyle())
-            .accessibilityHint(tr("media.add_photos_to_your_library")).accessibilityIdentifier("addToLibraryButton")
-            .padding(.horizontal, Theme.gutter)
     }
 }
 
@@ -395,8 +486,15 @@ struct SelectionBar: View {
     struct Icon: Identifiable { let id: String; let symbol: String; let label: String; var danger = false; let run: () -> Void }
     @Bindable var selection: PhotoSelection
     let onVideo: () -> Void
+    var note: String?
     let icons: [Icon]
     var body: some View {
+        VStack(spacing: Theme.Space.s) {
+        if let note {
+            Text(note).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Theme.Space.m).padding(.vertical, 6).background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: Theme.Radii.field, style: .continuous))
+                .accessibilityIdentifier("selectionRoomNote")
+        }
         HStack(spacing: 10) {
             Button(action: onVideo) {
                 HStack(spacing: Theme.Space.s) {
@@ -407,6 +505,7 @@ struct SelectionBar: View {
             .buttonStyle(PrimaryButtonStyle()).disabled(selection.count == 0)
             .accessibilityLabel(selection.count == 0 ? tr("media.select_first") : tr("media.make_video_n", selection.count)).accessibilityIdentifier("makeVideoFromSelection")
             ForEach(icons) { i in icon(i.symbol, i.label, i.id, i.run, danger: i.danger) }
+        }
         }
         .padding(.horizontal, Theme.gutter).padding(.top, Theme.Space.xl).padding(.bottom, Theme.Space.s)
         .background { LinearGradient(colors: [Theme.background.opacity(0), Theme.background.opacity(0.92)], startPoint: .top, endPoint: .bottom).ignoresSafeArea(edges: .bottom).allowsHitTesting(false) }
@@ -473,7 +572,11 @@ struct StorageSheet: View {
                     VStack(spacing: 0) {
                         row(tr("media.plan"), s.plan == "pro" ? tr("media.pro") : tr("media.free"))
                         Divider().overlay(Theme.outline)
-                        row(tr("create.photos"), "\(s.count)")
+                        row(tr("create.photos"), "\(s.counts.photo)")
+                        if let v = s.videos, v.enabled {
+                            Divider().overlay(Theme.outline)
+                            row(tr("mvid.storage.videos"), tr("mvid.storage.of", v.usedItems, v.limitItems))
+                        }
                         Divider().overlay(Theme.outline)
                         row(tr("media.left"), StorageMeter.format(meter.remaining))
                     }

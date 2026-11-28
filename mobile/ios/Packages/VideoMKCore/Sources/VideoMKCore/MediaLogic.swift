@@ -101,6 +101,7 @@ public enum MediaGrouping {
 
     /// What VoiceOver reads for a photo: its date and place.
     public static func accessibilityLabel(_ p: LibraryPhoto, calendar: Calendar = .current) -> String {
+        if p.isVideo { return VideoLabels.accessibility(p, calendar: calendar) }
         var parts = [tr("photo.a11y")]
         if let d = day(of: p, calendar: calendar) { parts.append(title(y: d.y, m: d.m, d: d.d, calendar: calendar)) }
         if let place = p.place, !place.isEmpty { parts.append(place) }

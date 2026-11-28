@@ -14,6 +14,7 @@ struct PhotoViewer: View {
     @State private var showInfo = false
     @State private var showCollections = false
     @State private var shareImage: Image?
+    @State private var confirmDelete = false
 
     init(media: MediaModel, photos: [LibraryPhoto], start: Int, onDeleted: @escaping (String) -> Void, onMakeVideo: @escaping (LibraryPhoto) -> Void) {
         self.media = media; self.photos = photos; _index = State(initialValue: min(max(0, start), max(0, photos.count - 1)))
@@ -30,7 +31,10 @@ struct PhotoViewer: View {
             Theme.mediaInk.ignoresSafeArea()
             TabView(selection: $index) {
                 ForEach(Array(shown.enumerated()), id: \.element.id) { i, photo in
-                    ZoomablePhoto(media: media, photo: photo).tag(i)
+                    Group {
+                        if photo.isVideo { VideoPage(media: media, photo: photo, active: i == min(index, shown.count - 1)) }
+                        else { ZoomablePhoto(media: media, photo: photo) }
+                    }.tag(i)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never)).ignoresSafeArea()
@@ -51,15 +55,15 @@ struct PhotoViewer: View {
                 UndoToastHost().padding(.horizontal, -Theme.gutter)
                 if let p = current {
                     HStack(spacing: Theme.Space.s) {
-                        Button { onMakeVideo(p) } label: { HStack(spacing: Theme.Space.s) { PlaySparkle(scale: 0.7); Text(tr("collections.make_a_video")).lineLimit(1).minimumScaleFactor(0.8) } }
+                        Button { onMakeVideo(p) } label: { HStack(spacing: Theme.Space.s) { PlaySparkle(scale: 0.7); Text(tr(p.isVideo ? "mvid.use_in_video" : "collections.make_a_video")).lineLimit(1).minimumScaleFactor(0.8) } }
                             .buttonStyle(PrimaryButtonStyle()).accessibilityHint(tr("viewer.make_video")).accessibilityIdentifier("viewerMakeVideo")
                         Menu {
                             Button { showInfo = true } label: { Label(tr("viewer.info"), systemImage: "info.circle") }.accessibilityIdentifier("viewerInfo")
                             Button { showCollections = true } label: { Label(tr("collections.add_to_collection"), systemImage: "folder.badge.plus") }
-                            if let image = shareImage { ShareLink(item: image, preview: SharePreview(tr("viewer.share"), image: image)) { Label(tr("viewer.share"), systemImage: "square.and.arrow.up") }.accessibilityIdentifier("viewerShare") }
+                            if !p.isVideo, let image = shareImage { ShareLink(item: image, preview: SharePreview(tr("viewer.share"), image: image)) { Label(tr("viewer.share"), systemImage: "square.and.arrow.up") }.accessibilityIdentifier("viewerShare") }
                         } label: { IconButtonFace(symbol: "ellipsis", style: .onMedia, size: Theme.primaryHeight) }
                             .menuOrder(.fixed).accessibilityLabel(tr("media.more")).accessibilityIdentifier("viewerMore")
-                        IconButton(symbol: "trash", label: tr("common.delete"), style: .onMedia, size: Theme.primaryHeight, identifier: "viewerDelete") { deleteCurrent() }
+                        IconButton(symbol: "trash", label: tr("common.delete"), style: .onMedia, size: Theme.primaryHeight, identifier: "viewerDelete") { if p.isVideo { confirmDelete = true } else { deleteCurrent() } }
                     }
                     .vmkOneLineCap()
                 }
@@ -69,7 +73,7 @@ struct PhotoViewer: View {
         .preferredColorScheme(.dark)
         .task(id: current?.id) {
             shareImage = nil
-            guard let p = current, let full = await media.fullImage(for: p) else { return }
+            guard let p = current, !p.isVideo, let full = await media.fullImage(for: p) else { return }
             shareImage = Image(uiImage: full)
         }
         .onChange(of: index) { _, i in       // swiping pages says where you are (VoiceOver reads nothing by itself)
@@ -77,6 +81,10 @@ struct PhotoViewer: View {
             if n > 1 { UIAccessibility.post(notification: .pageScrolled, argument: tr("viewer.position", min(i, n - 1) + 1, n)) }
         }
         .onChange(of: shown.count) { _, n in if n == 0 { dismiss() } else if index > n - 1 { index = n - 1 } }
+        .confirmationDialog(tr("mvid.delete.one", tr("mvid.videos.count", 1)), isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button(tr("mvid.delete.confirm"), role: .destructive) { deleteCurrent() }
+            Button(tr("common.cancel"), role: .cancel) {}
+        }
         .sheet(isPresented: $showInfo) { if let p = current { PhotoInfoSheet(media: media, photo: p) } }
         .sheet(isPresented: $showCollections) { if let p = current { AddToCollectionSheet(media: media, photoIDs: [p.id]) {} } }
     }
@@ -133,6 +141,10 @@ struct PhotoInfoSheet: View {
                 SheetHeader(title: tr("viewer.info"), closeID: "photoInfoClose") { dismiss() }.padding(.bottom, Theme.Space.s)
                 if let d = MediaGrouping.day(of: photo, calendar: .current) { row(photo.taken == nil ? tr("viewer.added") : tr("viewer.taken"), MediaGrouping.title(y: d.y, m: d.m, d: d.d, calendar: .current)) }
                 if let place = photo.place { row(tr("viewer.place"), place) }
+                if photo.isVideo {
+                    row(tr("mvid.info.length"), DurationFormat.spoken(photo.duration))
+                    row(tr("mvid.info.sound"), tr(photo.sound ? "mvid.info.sound_kept" : photo.hasAudio ? "mvid.info.sound_off" : "mvid.info.sound_none"))
+                }
                 row(tr("viewer.size"), photo.w > 0 ? "\(photo.w) x \(photo.h) px, \(StorageMeter.format(photo.bytes))" : StorageMeter.format(photo.bytes))
                 let names = media.shownCollections.filter { photo.collections.contains($0.id) }.map(\.name)
                 row(tr("viewer.collections"), names.isEmpty ? tr("viewer.none") : names.joined(separator: ", "))

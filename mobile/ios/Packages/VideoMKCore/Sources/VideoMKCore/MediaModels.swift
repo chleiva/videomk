@@ -10,13 +10,25 @@ public struct LibraryPhoto: Codable, Sendable, Equatable, Identifiable, Hashable
     public var w: Int, h: Int, bytes: Int
     public var thumbURL: URL?
     public var collections: [String]
-    public var url: URL?                 // only on GET items/{id}, valid 10 minutes
+    public var url: URL?                 // only on GET items/{id}, valid 10 minutes (a video: the stored mp4)
+    /// Videos (docs/MEDIA_VIDEOS_2026-11-28.md): `kind` is "photo" or "video" (an old server sends none: a photo). A video has a length in seconds, whether its file has sound and
+    /// whether the person kept it, one summary line and (on GET items/{id}) one line per second.
+    public var kind: String
+    public var duration: Double?
+    public var hasAudio: Bool
+    public var sound: Bool
+    public var descriptionText: String?
+    public var lines: [String]
 
-    enum CodingKeys: String, CodingKey { case id, taken, added, place, w, h, bytes, thumbURL = "thumb_url", collections, url }
+    enum CodingKeys: String, CodingKey { case id, taken, added, place, w, h, bytes, thumbURL = "thumb_url", collections, url, kind, duration, hasAudio = "has_audio", sound, descriptionText = "description", lines }
 
-    public init(id: String, taken: String? = nil, added: String = "1970-01-01T00:00:00Z", place: String? = nil, w: Int = 0, h: Int = 0, bytes: Int = 0, thumbURL: URL? = nil, collections: [String] = [], url: URL? = nil) {
+    public init(id: String, taken: String? = nil, added: String = "1970-01-01T00:00:00Z", place: String? = nil, w: Int = 0, h: Int = 0, bytes: Int = 0, thumbURL: URL? = nil, collections: [String] = [], url: URL? = nil,
+                kind: String = "photo", duration: Double? = nil, hasAudio: Bool = false, sound: Bool = false, descriptionText: String? = nil, lines: [String] = []) {
         self.id = id; self.taken = taken; self.added = added; self.place = place; self.w = w; self.h = h; self.bytes = bytes; self.thumbURL = thumbURL; self.collections = collections; self.url = url
+        self.kind = kind; self.duration = duration; self.hasAudio = hasAudio; self.sound = sound; self.descriptionText = descriptionText; self.lines = lines
     }
+
+    public var isVideo: Bool { kind == "video" }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -30,6 +42,12 @@ public struct LibraryPhoto: Codable, Sendable, Equatable, Identifiable, Hashable
         thumbURL = try c.decodeIfPresent(URL.self, forKey: .thumbURL)
         collections = try c.decodeIfPresent([String].self, forKey: .collections) ?? []
         url = try c.decodeIfPresent(URL.self, forKey: .url)
+        kind = (try? c.decodeIfPresent(String.self, forKey: .kind)) ?? "photo"
+        duration = try? c.decodeIfPresent(Double.self, forKey: .duration)
+        hasAudio = (try? c.decodeIfPresent(Bool.self, forKey: .hasAudio)) ?? false
+        sound = (try? c.decodeIfPresent(Bool.self, forKey: .sound)) ?? false
+        descriptionText = (try? c.decodeIfPresent(String.self, forKey: .descriptionText)).flatMap { $0.isEmpty ? nil : $0 }
+        lines = (try? c.decodeIfPresent([String].self, forKey: .lines)) ?? []
     }
 }
 
@@ -42,8 +60,10 @@ public struct LibraryCollection: Codable, Sendable, Equatable, Identifiable, Has
     public var coverThumbURL: URL?
     /// Made by the organiser (place and month), not by hand.
     public var auto: Bool
-    enum CodingKeys: String, CodingKey { case id, name, emoji, count, coverID = "cover_id", coverThumbURL = "cover_thumb_url", auto }
-    public init(id: String, name: String, emoji: String? = nil, count: Int = 0, coverID: String? = nil, coverThumbURL: URL? = nil, auto: Bool = false) { self.id = id; self.name = name; self.emoji = emoji; self.count = count; self.coverID = coverID; self.coverThumbURL = coverThumbURL; self.auto = auto }
+    /// What the collection holds by kind (`count` stays the photos). Absent on an older server.
+    public var counts: MediaCounts?
+    enum CodingKeys: String, CodingKey { case id, name, emoji, count, coverID = "cover_id", coverThumbURL = "cover_thumb_url", auto, counts }
+    public init(id: String, name: String, emoji: String? = nil, count: Int = 0, coverID: String? = nil, coverThumbURL: URL? = nil, auto: Bool = false, counts: MediaCounts? = nil) { self.id = id; self.name = name; self.emoji = emoji; self.count = count; self.coverID = coverID; self.coverThumbURL = coverThumbURL; self.auto = auto; self.counts = counts }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id); name = try c.decode(String.self, forKey: .name)
@@ -51,6 +71,7 @@ public struct LibraryCollection: Codable, Sendable, Equatable, Identifiable, Has
         coverID = try c.decodeIfPresent(String.self, forKey: .coverID)
         coverThumbURL = try c.decodeIfPresent(URL.self, forKey: .coverThumbURL)
         auto = try c.decodeIfPresent(Bool.self, forKey: .auto) ?? false
+        counts = try? c.decodeIfPresent(MediaCounts.self, forKey: .counts)
     }
 }
 
@@ -65,9 +86,13 @@ public struct LibrarySummary: Codable, Sendable, Equatable {
     public var readOnly: Bool
     public var prefs: LibraryPrefs
     public var years: [Year], places: [Place], collections: [LibraryCollection]
-    enum CodingKeys: String, CodingKey { case plan, limitBytes = "limit_bytes", usedBytes = "used_bytes", count, canUpgrade = "can_upgrade", readOnly = "read_only", prefs, years, places, collections }
-    public init(plan: String = "free", limitBytes: Int, usedBytes: Int, count: Int, canUpgrade: Bool = false, readOnly: Bool = false, prefs: LibraryPrefs = LibraryPrefs(), years: [Year] = [], places: [Place] = [], collections: [LibraryCollection] = []) {
+    /// What the library holds by kind (`count` stays the photos), and the state of the video side. An older server sends neither: counts are the photos, `videos` is nil (no video UI).
+    public var counts: MediaCounts
+    public var videos: VideoLibraryStatus?
+    enum CodingKeys: String, CodingKey { case plan, limitBytes = "limit_bytes", usedBytes = "used_bytes", count, canUpgrade = "can_upgrade", readOnly = "read_only", prefs, years, places, collections, counts, videos }
+    public init(plan: String = "free", limitBytes: Int, usedBytes: Int, count: Int, canUpgrade: Bool = false, readOnly: Bool = false, prefs: LibraryPrefs = LibraryPrefs(), years: [Year] = [], places: [Place] = [], collections: [LibraryCollection] = [], counts: MediaCounts? = nil, videos: VideoLibraryStatus? = nil) {
         self.plan = plan; self.limitBytes = limitBytes; self.usedBytes = usedBytes; self.count = count; self.canUpgrade = canUpgrade; self.readOnly = readOnly; self.prefs = prefs; self.years = years; self.places = places; self.collections = collections
+        self.counts = counts ?? MediaCounts(photo: count, video: 0); self.videos = videos
     }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -80,6 +105,8 @@ public struct LibrarySummary: Codable, Sendable, Equatable {
         years = try c.decodeIfPresent([Year].self, forKey: .years) ?? []
         places = try c.decodeIfPresent([Place].self, forKey: .places) ?? []
         collections = try c.decodeIfPresent([LibraryCollection].self, forKey: .collections) ?? []
+        counts = (try? c.decodeIfPresent(MediaCounts.self, forKey: .counts)) ?? MediaCounts(photo: count, video: 0)
+        videos = try? c.decodeIfPresent(VideoLibraryStatus.self, forKey: .videos)
     }
 }
 
@@ -119,14 +146,34 @@ public struct UploadsResponse: Codable, Sendable, Equatable {
 public struct ItemsPage: Codable, Sendable, Equatable {
     public let items: [LibraryPhoto]
     public let cursor: String?
-    public init(items: [LibraryPhoto], cursor: String? = nil) { self.items = items; self.cursor = cursor }
+    /// With `counts=1`: what the view holds by kind (for the All, Photos, Videos chips). Absent on an older server.
+    public let counts: MediaCounts?
+    public init(items: [LibraryPhoto], cursor: String? = nil, counts: MediaCounts? = nil) { self.items = items; self.cursor = cursor; self.counts = counts }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        items = try c.decode([LibraryPhoto].self, forKey: .items)
+        cursor = try c.decodeIfPresent(String.self, forKey: .cursor)
+        counts = try? c.decodeIfPresent(MediaCounts.self, forKey: .counts)
+    }
 }
 
 public struct ItemsFilter: Sendable, Equatable {
     public var from: String?, to: String?, collection: String?, place: String?
-    public init(from: String? = nil, to: String? = nil, collection: String? = nil, place: String? = nil) { self.from = from; self.to = to; self.collection = collection; self.place = place }
+    /// ALWAYS sent (`kind=photo|video|all`): an app that sends none gets photos only. The apps default to All.
+    public var kind: MediaKind
+    /// Asks for `counts` of the view (the first page of a list).
+    public var counts: Bool
+    public init(from: String? = nil, to: String? = nil, collection: String? = nil, place: String? = nil, kind: MediaKind = .all, counts: Bool = false) { self.from = from; self.to = to; self.collection = collection; self.place = place; self.kind = kind; self.counts = counts }
     /// A stable key for caching a first page.
-    public var cacheKey: String { ["t", from, to, collection.map { "c-" + $0 }, place].compactMap { $0 }.joined(separator: "|") }
+    public var cacheKey: String { ["t", from, to, collection.map { "c-" + $0 }, place, kind == .all ? nil : "k-" + kind.rawValue].compactMap { $0 }.joined(separator: "|") }
+    /// The query items of `GET .../library/items` in a fixed order (`kind` is never left out).
+    public func queryItems(limit: Int, cursor: String?) -> [URLQueryItem] {
+        var q = [URLQueryItem(name: "limit", value: String(limit)), URLQueryItem(name: "kind", value: kind.rawValue)]
+        if counts { q.append(URLQueryItem(name: "counts", value: "1")) }
+        if let cursor, !cursor.isEmpty { q.append(URLQueryItem(name: "cursor", value: cursor)) }     // opaque: passed through untouched
+        for (k, v) in [("from", from), ("to", to), ("collection", collection), ("place", place)] { if let v, !v.isEmpty { q.append(URLQueryItem(name: k, value: v)) } }
+        return q
+    }
 }
 
 public struct DeleteResult: Codable, Sendable, Equatable {
@@ -159,15 +206,38 @@ public struct SearchResponse: Codable, Sendable, Equatable {
     public let mode: String   // timeline | semantic
     /// Timeline mode pages with this opaque cursor; semantic mode (by relevance, at most 100) has none.
     public let cursor: String?
-    public init(understood: SearchUnderstood, items: [LibraryPhoto], mode: String = "timeline", cursor: String? = nil) { self.understood = understood; self.items = items; self.mode = mode; self.cursor = cursor }
+    /// What the question matched by kind (`exact` false when it is an estimate), for the chips. Absent on an older server.
+    public let counts: MediaCounts?
+    public init(understood: SearchUnderstood, items: [LibraryPhoto], mode: String = "timeline", cursor: String? = nil, counts: MediaCounts? = nil) { self.understood = understood; self.items = items; self.mode = mode; self.cursor = cursor; self.counts = counts }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        understood = try c.decode(SearchUnderstood.self, forKey: .understood)
+        items = try c.decode([LibraryPhoto].self, forKey: .items)
+        mode = try c.decode(String.self, forKey: .mode)
+        cursor = try c.decodeIfPresent(String.self, forKey: .cursor)
+        counts = try? c.decodeIfPresent(MediaCounts.self, forKey: .counts)
+    }
 }
 
-/// Everything the library calls can fail with. `storageFull` is the 402 "nothing at all fits".
+/// Everything the library calls can fail with. `storageFull` is the 402 "nothing at all fits". The video cases are the answers of `POST .../library/items` (keep a clip) and
+/// of the clip calls; each carries the server's own sentence (in the person's language) which wins over the app's fallback.
 public enum LibraryAPIError: Error, Equatable, Sendable {
     case unauthorized, notFound, conflict, tooLarge, network, server
     case invalid(String)
     case rateLimited(retryAfter: Int?)
     case storageFull(usedBytes: Int, limitBytes: Int)
+    /// 402 `library_videos_full`: the plan's video count (or video bytes) is reached.
+    case videosFull(message: String?, limitItems: Int, usedItems: Int, requiresPlan: String?)
+    /// 503 `video_upload_paused`: the kill switch.
+    case videoPaused(String?)
+    /// 403 `video_upload_plan`: videos are not part of this plan.
+    case videoPlan(String?)
+    /// 429 `video_upload_quota`: today's clips are used.
+    case videoQuota(String?)
+    /// 400 `clip_not_ready`: the clip expired or was never ready.
+    case clipNotReady
+    /// 502 `keep_failed`: try again.
+    case keepFailed
 
     public var message: String {
         switch self {
@@ -180,6 +250,44 @@ public enum LibraryAPIError: Error, Equatable, Sendable {
         case .invalid(let m): m
         case .rateLimited: tr("lib.err.rate_limited")
         case .storageFull: tr("lib.err.storage_full")
+        case .videosFull(let m, let limit, _, _): Self.nonEmpty(m) ?? tr("mvid.err.full", limit)
+        case .videoPaused(let m): Self.nonEmpty(m) ?? tr("mvid.err.paused")
+        case .videoPlan(let m): Self.nonEmpty(m) ?? tr("mvid.err.plan")
+        case .videoQuota(let m): Self.nonEmpty(m) ?? tr("mvid.err.quota")
+        case .clipNotReady: tr("mvid.err.not_ready")
+        case .keepFailed: tr("mvid.err.keep_failed")
+        }
+    }
+
+    private static func nonEmpty(_ s: String?) -> String? { s.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 } }
+
+    /// True for an answer that is a limit or a pause (a calm line, never an alarm), and says nothing is wrong with the clip.
+    public var isVideoLimit: Bool { switch self { case .videosFull, .videoPaused, .videoPlan, .videoQuota, .storageFull: true; default: false } }
+    /// "Try again" makes sense (nothing about the clip or the plan stands in the way).
+    public var canRetry: Bool { switch self { case .network, .keepFailed, .server: true; default: false } }
+
+    /// The one place that turns a library answer (status, JSON body, Retry-After) into an error. The `code` of the body picks the video cases; every other status keeps its old meaning.
+    public static func map(status: Int, body: Data, retryAfter: Int? = nil) -> LibraryAPIError {
+        struct Body: Decodable {
+            let code: String?, message: String?, requires_plan: String?
+            let used_bytes: Int?, limit_bytes: Int?, limit_items: Int?, used_items: Int?
+        }
+        let b = try? JSONDecoder().decode(Body.self, from: body)
+        switch (status, b?.code) {
+        case (402, "library_videos_full"): return .videosFull(message: b?.message, limitItems: b?.limit_items ?? 0, usedItems: b?.used_items ?? 0, requiresPlan: b?.requires_plan)
+        case (402, _): return .storageFull(usedBytes: b?.used_bytes ?? 0, limitBytes: b?.limit_bytes ?? 0)
+        case (403, "video_upload_plan"): return .videoPlan(b?.message)
+        case (503, "video_upload_paused"): return .videoPaused(b?.message)
+        case (429, "video_upload_quota"): return .videoQuota(b?.message)
+        case (400, "clip_not_ready"): return .clipNotReady
+        case (502, "keep_failed"): return .keepFailed
+        case (400, _): return .invalid(b?.message ?? tr("lib.err.invalid"))
+        case (401, _), (403, _): return .unauthorized
+        case (404, _): return .notFound
+        case (409, _): return .conflict
+        case (413, _): return .tooLarge
+        case (429, _): return .rateLimited(retryAfter: retryAfter)
+        default: return .server
         }
     }
 }

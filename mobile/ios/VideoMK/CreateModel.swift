@@ -178,17 +178,17 @@ final class CreateModel {
 
     var checker: CreateChecker? { api.map { CreateChecker(api: $0) } }
 
-    private func request(answers: [IntakeAnswer], mediaCount: Int) -> BriefRequest { BriefRequest(prompt: form.text, options: form.options, mediaCount: mediaCount, answers: answers, videoAssets: deck.ready == nil ? clips.readyIDs : []) }
+    private func request(answers: [IntakeAnswer], mediaCount: Int, libraryMedia: [String]) -> BriefRequest { BriefRequest(prompt: form.text, options: form.options, mediaCount: mediaCount, answers: answers, videoAssets: deck.ready == nil ? clips.readyIDs : [], libraryMedia: libraryMedia) }
 
     /// Taps Create: the form locks at once and the button becomes the capsule. The request check runs (skipped when the server has none), then it ends in
     /// exactly one of: questions, a kind refusal, the start of the video (`submit`), or, on Cancel, the form as it was.
-    func create(mediaCount: Int, submit: @escaping ([String: String]?) -> Void) {
+    func create(mediaCount: Int, libraryMedia: [String] = [], submit: @escaping ([String: String]?) -> Void) {
         guard stage == .form, !capsule.isLocked else { return }
         startError = nil
         let needsCheck = caps.intake && !form.hasDeck && checker != nil       // a presentation skips the request check: its prompt is only a tone hint
         capsule.handle(.tapCreate(needsCheck: needsCheck))
         guard needsCheck, let checker else { submit(nil); return }
-        let req = request(answers: [], mediaCount: mediaCount)
+        let req = request(answers: [], mediaCount: mediaCount, libraryMedia: libraryMedia)
         let run = UUID(); checkRun = run                                      // a cancelled call's late answer must never start a video
         Task {
             let outcome = await checker.check(req) { Task { @MainActor in if self.checkRun == run { self.capsule.handle(.slow) } } }
@@ -221,12 +221,12 @@ final class CreateModel {
 
     // MARK: questions
 
-    func answer(_ f: IntakeFlow, mediaCount: Int, submit: @escaping ([String: String]?) -> Void) {
+    func answer(_ f: IntakeFlow, mediaCount: Int, libraryMedia: [String] = [], submit: @escaping ([String: String]?) -> Void) {
         guard f.isComplete else { stage = .questions(f); return }
         guard f.needsSummary else { stage = .form; submit(nil); return }             // everything skipped: nothing to confirm
         stage = .summary(f, brief: Self.localBrief(f))
         guard caps.intake, let checker else { return }
-        let req = request(answers: f.payload, mediaCount: mediaCount)
+        let req = request(answers: f.payload, mediaCount: mediaCount, libraryMedia: libraryMedia)
         Task {                                                                         // the server's own brief (and its words for the chips)
             if case .proceed(let brief?) = await checker.check(req), case .summary(let cur, _) = stage, cur == f { stage = .summary(f, brief: brief) }
         }

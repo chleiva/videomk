@@ -39,6 +39,12 @@ struct PhotoGrid: View {
     var onOpen: (LibraryPhoto) -> Void
     var onLimit: () -> Void = {}
     var hidden: Set<String> = []
+    /// What a video tile's long-press menu can do beyond selecting (nil: the item is left out of the menu).
+    var onCollection: ((LibraryPhoto) -> Void)?
+    var onDelete: ((LibraryPhoto) -> Void)?
+    /// False in the picker: there a video's menu only selects (the picker chooses, the Media tab manages).
+    var fullMenu = true
+    @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var box = FrameBox()
@@ -52,17 +58,7 @@ struct PhotoGrid: View {
                 let shown = hidden.isEmpty ? section.items : section.items.filter { !hidden.contains($0.id) }
                 if !shown.isEmpty {
                 Section {
-                    ForEach(shown) { photo in
-                        PhotoTile(photo: photo, media: media, selected: selection.contains(photo.id), selecting: selection.active, order: selection.active ? selection.ordered.firstIndex(of: photo.id).map { $0 + 1 } : nil, dimmed: selection.active && selection.isFull && !selection.contains(photo.id))
-                            .onTapGesture { tap(photo) }
-                            .gesture(LongPressGesture(minimumDuration: 0.35).sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("grid")))
-                                .onChanged { value in
-                                    guard case .second(true, let drag) = value else { return }
-                                    if !selection.active { selection.active = true; Haptics.play(.send) }
-                                    if let p = drag?.location { selectUnder(p) } else { selection.select(photo.id) }
-                                })
-                            .onAppear { if photo.id == feed.photos.suffix(15).first?.id || photo.id == feed.photos.last?.id { Task { await feed.loadMore() } } }
-                    }
+                    ForEach(shown) { photo in tile(photo) }
                 } header: {
                     if !section.title.isEmpty { SectionHeader(title: section.title, count: shown.count) }
                 }
@@ -72,6 +68,36 @@ struct PhotoGrid: View {
         .coordinateSpace(name: "grid")
         .onPreferenceChange(TileFrames.self) { box.frames = $0 }
         .sensoryFeedback(.warning, trigger: limitHit)
+    }
+
+    /// A photo: long-press selects and drag extends. A video: long-press shows a muted looping preview with its menu (Select is the first item); the rest is the same.
+    @ViewBuilder private func tile(_ photo: LibraryPhoto) -> some View {
+        let base = PhotoTile(photo: photo, media: media, selected: selection.contains(photo.id), selecting: selection.active, order: selection.active ? selection.ordered.firstIndex(of: photo.id).map { $0 + 1 } : nil, dimmed: selection.active && selection.isFull && !selection.contains(photo.id))
+            .onTapGesture { tap(photo) }
+            .onAppear { if photo.id == feed.photos.suffix(15).first?.id || photo.id == feed.photos.last?.id { Task { await feed.loadMore() } } }
+            .accessibilityAction(named: Text(tr("media.select"))) { if !selection.active { selection.active = true }; selection.select(photo.id) }
+        if photo.isVideo {
+            base
+                .accessibilityAction(named: Text(tr("mvid.preview"))) { onOpen(photo) }
+                .contextMenu { videoMenu(photo) } preview: { VideoPeek(media: media, photo: photo) }
+        } else {
+            base.gesture(LongPressGesture(minimumDuration: 0.35).sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("grid")))
+                .onChanged { value in
+                    guard case .second(true, let drag) = value else { return }
+                    if !selection.active { selection.active = true; Haptics.play(.send) }
+                    if let p = drag?.location { selectUnder(p) } else { selection.select(photo.id) }
+                })
+        }
+    }
+
+    @ViewBuilder private func videoMenu(_ photo: LibraryPhoto) -> some View {
+        Button { if !selection.active { selection.active = true; Haptics.play(.send) }; if !selection.contains(photo.id) { selection.select(photo.id) } } label: { Label(tr("media.select"), systemImage: "checkmark.circle") }
+        if fullMenu {
+            Button { onOpen(photo) } label: { Label(tr("mvid.preview"), systemImage: "play.circle") }
+            Button { model.startVideo(with: [photo]) } label: { Label(tr("mvid.use_in_video"), systemImage: "film") }
+        }
+        if fullMenu, let onCollection { Button { onCollection(photo) } label: { Label(tr("collections.add_to_collection"), systemImage: "folder.badge.plus") } }
+        if fullMenu, let onDelete { Button(role: .destructive) { onDelete(photo) } label: { Label(tr("common.delete"), systemImage: "trash") } }
     }
 
     private func tap(_ photo: LibraryPhoto) {
@@ -127,6 +153,7 @@ struct PhotoTile: View {
                 .animation(reduceMotion ? nil : Theme.Motion.spring, value: selected)
             }
             .clipped()
+            .overlay { if photo.isVideo { VideoTileMarks(photo: photo) } }
             .overlay(alignment: .bottomTrailing) {
                 if selecting {
                     ZStack {

@@ -107,7 +107,7 @@ final class AppModel {
         #if DEBUG
         if ProcessInfo.processInfo.environment["VMK_DEBUG_FAKE_LIBRARY"] == "1" {
             if ProcessInfo.processInfo.environment["VMK_DEBUG_FORGET_CREATE"] == "1" { CreateDefaults.forget(userID: "demo-user") }      // a first run: no remembered platform, length or look
-            media = MediaModel(api: FakeLibraryAPI.demo(), fake: true); createModel = CreateModel(api: Self.debugCreateAPI()); userID = "demo-user"
+            media = MediaModel(api: Self.debugLibrary(), fake: true); createModel = CreateModel(api: Self.debugCreateAPI()); userID = "demo-user"
         }
         selectedTab = Int(ProcessInfo.processInfo.environment["VMK_DEBUG_TAB"] ?? "") ?? 0
         seedDebugScreens()
@@ -229,7 +229,7 @@ final class AppModel {
     /// The language row in Settings: applied at once (no restart). The server's capability labels are fetched again in the new language.
     func setLanguage(_ choice: LanguageChoice) {
         Localization.shared.setChoice(choice)
-        Task { await createModel.loadCapabilities(userID: userID) }
+        Task { await createModel.loadCapabilities(userID: userID); syncVideoAdding() }
     }
 
     func signOut() async {
@@ -417,14 +417,24 @@ final class AppModel {
     /// "Make a video" from Media (selection bar, viewer, a collection, the round (+)): Create opens over the tab the person is on, with these photos attached.
     /// Closing Create brings them back to where they were; a selection in Media stays ticked until the video is sent.
     func startVideo(with photos: [LibraryPhoto]) {
-        composerLibrary = Array(photos.prefix(PhotoLimits.maxPhotos))
+        composerLibrary = librarySelection(photos)
         createRequested = true
+    }
+
+    /// What one video can hold of a choice from Media: up to 100 photos, and as many videos as the plan's clips per video (they are clips, the plan counts them).
+    private func librarySelection(_ items: [LibraryPhoto]) -> [LibraryPhoto] {
+        LibraryAttach.limited(items, maxPhotos: PhotoLimits.maxPhotos, maxVideos: max(1, createModel.caps.videoUpload?.clipsPerVideo ?? 2))
     }
 
     /// The round (+): on the Media tab, with photos ticked, the video starts with them (when nothing else is attached yet).
     func requestCreate() {
-        if selectedTab == 1, composerLibrary.isEmpty, !mediaSelection.isEmpty { composerLibrary = Array(mediaSelection.prefix(PhotoLimits.maxPhotos)) }
+        if selectedTab == 1, composerLibrary.isEmpty, !mediaSelection.isEmpty { composerLibrary = librarySelection(mediaSelection) }
         createRequested = true
+    }
+
+    /// "Add a video" in Media uses the clip capabilities and the clip API of Create (same kill switch, same daily count): hand them over whenever either changes.
+    func syncVideoAdding() {
+        media?.configureVideos(caps: createModel.caps.videoUpload, client: api)
     }
 
     func retry(_ id: String) {
@@ -660,6 +670,22 @@ final class AppModel {
     }
 
     #if DEBUG
+    /// The fake library of screenshot runs. `VMK_DEBUG_VIDEOS`: none (default: a library of photos, an older server), `mixed` (photos and 9 videos), `few`, `empty` (videos on, none yet),
+    /// `paused`, `full`, `storage`, `off` (videos exist, adding is not offered).
+    static func debugLibrary() -> FakeLibraryAPI {
+        typealias V = VideoLibraryStatus
+        switch ProcessInfo.processInfo.environment["VMK_DEBUG_VIDEOS"] ?? "" {
+        case "": return FakeLibraryAPI.demo()
+        case "empty": return FakeLibraryAPI.demo(videos: 0, status: V(enabled: true, limitItems: 10, usedItems: 0, canAdd: true))
+        case "few": return FakeLibraryAPI.demo(videos: 3)
+        case "paused": return FakeLibraryAPI.demo(videos: 9, status: V(enabled: true, paused: true, limitItems: 10, usedItems: 9, canAdd: false), fixedCanAdd: true)
+        case "full": return FakeLibraryAPI.demo(videos: 10, status: V(enabled: true, limitItems: 10, usedItems: 10, canAdd: false), fixedCanAdd: true)
+        case "storage": return FakeLibraryAPI.demo(videos: 4, status: V(enabled: true, limitItems: 10, usedItems: 4, limitBytes: 12_800_000, usedBytes: 12_800_000, canAdd: false), fixedCanAdd: true)
+        case "off": return FakeLibraryAPI.demo(videos: 5, status: V(enabled: false, limitItems: 10, usedItems: 5, canAdd: false), fixedCanAdd: true)
+        default: return FakeLibraryAPI.demo(videos: 9)
+        }
+    }
+
     /// The fake Create backend of screenshot runs: `VMK_DEBUG_DECK` (any value) switches the presentation feature on in its capabilities, and says how the fake server treats the deck.
     static func debugCreateAPI() -> FakeCreateAPI {
         let env = ProcessInfo.processInfo.environment
@@ -801,6 +827,7 @@ final class AppModel {
         }
         UserDefaults.standard.set(true, forKey: "mediaPrivacyNoteSeen")
         if let scene = env["VMK_DEBUG_UPLOAD_SCENE"] { media?.loadDebugScene(scene) }
+        if let scene = env["VMK_DEBUG_VIDEO_SCENE"] { media?.loadDebugVideoScene(scene) }
         if let scene = env["VMK_DEBUG_ORGANIZE"] { media?.loadDebugOrganize(scene) }
     }
 

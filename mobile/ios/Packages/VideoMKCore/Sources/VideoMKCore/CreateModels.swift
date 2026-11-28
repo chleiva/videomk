@@ -412,8 +412,11 @@ public struct BriefRequest: Encodable, Sendable {
     public let answers: [IntakeAnswer]
     /// The READY clips of the draft (same ids and cap as `generate`); nil, so absent from the body, when there are none: an older server sees the request it always saw.
     public let video_assets: [String]?
-    public init(prompt: String, options: CreateOptions, mediaCount: Int, answers: [IntakeAnswer] = [], videoAssets: [String] = []) {
+    /// Library photos AND videos chosen for the video (the check reads a video's stored lines from the item); nil, so absent, when none.
+    public let library_media: [String]?
+    public init(prompt: String, options: CreateOptions, mediaCount: Int, answers: [IntakeAnswer] = [], videoAssets: [String] = [], libraryMedia: [String] = []) {
         self.prompt = Brief.normalized(prompt); self.media_count = mediaCount; self.answers = answers; self.video_assets = videoAssets.isEmpty ? nil : videoAssets
+        self.library_media = libraryMedia.isEmpty ? nil : libraryMedia
         self.options = Options(platform: options.platform, aspect: options.aspect, resolution: options.resolution, captions: options.captions, language: options.language, target_minutes: options.minutes,
                                look: options.lookChoice.requestLook, cast: options.lookChoice.requestCast, extras: options.lookChoice.requestExtras)
     }
