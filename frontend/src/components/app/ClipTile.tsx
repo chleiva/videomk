@@ -15,14 +15,17 @@ const lenOf = (i: ClipItem, used: number) => Math.max(1, Math.round(i.clip?.dura
 export function tileState(i: ClipItem, t: T, used = 5): string {
   if (i.state === "ready") return `${t("create.clip_ready")}, ${lenOf(i, used)} s${i.clip?.audioUsed ? `, ${t("create.clip_sound_on")}` : ""}`;
   if (i.state === "uploading") return t("create.clip_uploading", { pct: i.pct });
-  if (i.state === "analysing") return t("create.clip_checking");
-  if (i.state === "hashing") return t("create.clip_a11y_up");
+  if (i.state === "analysing") return t("create.clip_a11y_prep");
+  if (i.state === "queued") return t("create.clip_a11y_wait");
+  if (i.state === "hashing") return t("create.clip_a11y_prep");
   return t("create.clip_a11y_bad");
 }
 
 export function ClipTile({ item, t, used = 5, onRemove }: { item: ClipItem; t: T; used?: number; onRemove: () => void }) {
   const bad = item.state === "failed" || item.state === "rejected";
-  const busy = item.state === "hashing" || item.state === "uploading" || item.state === "analysing";
+  const sending = item.state === "uploading";
+  const waiting = item.state === "queued";
+  const preparing = item.state === "hashing" || item.state === "analysing";
   const a = Math.min(2, Math.max(0.6, item.aspect ?? item.clip?.aspect ?? 1));
   return (
     <div role="listitem" className={`attach clip is-${item.state}`} style={{ "--clip-a": String(a) } as React.CSSProperties}>
@@ -30,11 +33,13 @@ export function ClipTile({ item, t, used = 5, onRemove }: { item: ClipItem; t: T
       {item.state === "ready" && <span className="clip-play" aria-hidden="true"><Icon name="play" size={14} /></span>}
       {item.state === "ready" && <span className="clip-chip" aria-hidden="true">{lenOf(item, used)} s</span>}
       {item.state === "ready" && item.clip?.audioUsed && <span className="clip-snd" aria-hidden="true" title={t("create.clip_sound_on")}><Icon name="volume" size={12} /></span>}
-      {busy && (
+      {sending && (
         <span className="attach-busy clip-busy" aria-hidden="true">
-          {item.state === "uploading" ? <><span className="clip-pct">{item.pct}%</span><i className="clip-bar"><b style={{ transform: `scaleX(${item.pct / 100})` }} /></i></> : <Spinner />}
+          <span className="clip-pct">{item.pct}%</span><i className="clip-bar"><b style={{ transform: `scaleX(${item.pct / 100})` }} /></i>
         </span>
       )}
+      {waiting && <span className="attach-busy clip-busy clip-wait" aria-hidden="true"><Icon name="clock" size={18} /></span>}
+      {preparing && <span className="clip-shimmer" aria-hidden="true" />}
       {bad && <span className="attach-bad" aria-hidden="true">!</span>}
       <span className="sr-only-vmk">{t("create.clip_tile_a11y", { state: tileState(item, t, used) })}</span>
       <button type="button" className="attach-x" aria-label={t("create.clip_remove")} onClick={onRemove}><Icon name="close" size={14} /></button>
@@ -42,25 +47,34 @@ export function ClipTile({ item, t, used = 5, onRemove }: { item: ClipItem; t: T
   );
 }
 
-/** Under the strip: one line while something is being sent or checked, the reason (with Try again) for each clip that did not work, small facts about ready clips. */
+/**
+ * Under the strip, only where something needs saying: ONE line for the clips on their way ("Uploading 42%", "Preparing 3 clips"), one calm hint when some are slow,
+ * the reason (with Try again) for each clip that did not work, small facts about ready clips. Nothing here says the clip is being checked.
+ */
 export function ClipNotes({ items, t, onRetry, onRemove }: { items: ClipItem[]; t: T; onRetry: (key: string) => void; onRemove: (key: string) => void }) {
-  const up = items.filter((i) => i.state === "uploading" || i.state === "hashing");
-  const checking = items.filter((i) => i.state === "analysing");
-  const slow = checking.some((i) => i.slow);
-  const status = up.length ? t("create.clip_uploading", { pct: Math.round(up.reduce((n, i) => n + i.pct, 0) / up.length) }) : slow ? t("create.clip_slow") : checking.length ? t("create.clip_checking") : null;
+  const up = items.filter((i) => i.state === "uploading");
+  const sending = items.filter((i) => i.state === "uploading" || i.state === "hashing" || i.state === "queued");
+  const finishing = items.filter((i) => i.state === "analysing");
+  const slowN = finishing.filter((i) => i.slow).length;
+  const onTheirWay = sending.length + finishing.length;
+  // one clip says its own words (with its percent); several say how many are on their way; a lone slow preparation is said by the hint alone
+  const status = onTheirWay === 0 || (slowN > 0 && sending.length === 0) ? null
+    : onTheirWay === 1 ? (up.length ? t("create.clip_uploading", { pct: up[0].pct }) : sending.length && items.find((i) => i.state === "queued") ? t("create.clip_waiting") : t("create.clip_prepping"))
+    : t(up.length ? "create.clip_uploading_many" : "create.clip_prepping_many", { n: onTheirWay });
   const bad = items.filter((i) => i.state === "failed" || i.state === "rejected");
   const facts = items.filter((i) => i.state === "ready" && i.clip).flatMap((i) => [
     ...(i.clip!.trimmed ? [`${i.key}t:${t("create.clip_first5_used")}`] : []),
     ...(i.clip!.useAudio && !i.clip!.audioUsed && (i.clip!.audioState === "unscreened" || i.clip!.audioState === "unavailable") ? [`${i.key}a:${t("create.clip_no_sound_used")}`] : []),
   ]);
-  if (!status && !bad.length && !facts.length) return null;
+  if (!status && !slowN && !bad.length && !facts.length) return null;
   return (
     <div className="clip-notes">
-      {status && <p className="hint clip-status" data-slow={slow || undefined}>{!slow && <span className="clip-status-sp" aria-hidden="true"><Spinner /></span>}<span>{status}</span></p>}
+      {status && <p className="hint clip-status"><span className="clip-status-sp" aria-hidden="true"><Spinner /></span><span>{status}</span></p>}
+      {slowN > 0 && <p className="clip-calm" data-testid="clip-slow"><Icon name="clock" size={16} /><span>{t(slowN > 1 ? "create.clip_slow_many" : "create.clip_slow")}</span></p>}
       {bad.map((i) => (
         <div key={i.key} className="clip-bad hint-bad">
           <Icon name="warning" size={18} className="clip-bad-ic" />
-          <p className="clip-bad-t">{i.failure?.message ?? t(failureKey(i.failure ?? { kind: "error" }), { limit: "150 MB" })}</p>
+          <p className="clip-bad-t">{i.failure?.message && (i.failure.kind === "plan" || i.failure.kind === "safety") ? i.failure.message : t(failureKey(i.failure ?? { kind: "error" }), { limit: "150 MB" })}</p>
           <span className="clip-bad-actions">
             {i.failure?.retry && <button type="button" className="btn btn-tonal btn-sm" onClick={() => onRetry(i.key)}>{t("create.clip_try_again")}</button>}
             {i.state === "rejected" && <a className="cost-link" href="/support/">{t("create.clip_help")}</a>}

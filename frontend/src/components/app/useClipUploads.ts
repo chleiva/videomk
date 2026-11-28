@@ -8,7 +8,7 @@ export function useClipUploads(deps: ClipDeps | null): { uploader: ClipUploader 
   if (deps && !ref.current) ref.current = new ClipUploader(deps);   // made once, when the address from capabilities is known
   const u = ref.current;
   const snap = useSyncExternalStore((fn) => (u ? u.subscribe(fn) : () => {}), () => (u ? u.snapshot() : EMPTY), () => EMPTY);
-  const busy = snap.items.some((i) => i.state === "hashing" || i.state === "uploading");
+  const busy = snap.items.some((i) => i.state === "queued" || i.state === "hashing" || i.state === "uploading");
   useEffect(() => {
     if (!busy) return;
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
