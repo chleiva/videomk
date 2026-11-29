@@ -163,6 +163,7 @@ fun MediaScreen(
     // videos are added exactly as they are (no cut, no question): the queue (saved to disk, kept alive by a foreground service) does the rest
     var caps by remember { mutableStateOf<com.videomk.app.core.VideoUploadCaps?>(null) }
     LaunchedEffect(vm.summary?.videos?.enabled) { caps = clipCaps() }
+    LaunchedEffect(vm.summary?.videos?.maxFileBytes) { vm.summary?.videos?.maxFileBytes?.let { rawVideos?.setMaxFileBytes(it) } }   // the server's own maximum (10 GB), not a number the app guessed
     val choose = rememberPhotoChooser(onVideos = { uris -> addPickedVideos(uris, vm.summary?.videos, caps, rawVideos) { vm.notice = it } }) { uris -> uploads?.add(context.contentResolver, uris) }
     val videoMax = runCatching { pickImagesMaxLimit() }.getOrDefault(100).coerceAtLeast(2)
     val videoPickerMany = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(videoMax)) { uris -> if (uris.isNotEmpty()) rawVideos?.add(uris) }

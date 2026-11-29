@@ -228,7 +228,7 @@ class RawVideosTest {
 
         val api2 = RawApi().apply { slot = { _, _ -> RawSlot.Upload("same", RawPlan.Post("https://s3.example/up/same", emptyMap())) } }; val up2 = Up(); up2.failing["https://s3.example/up/same"] = RawUploadRefused()
         val q2 = queue(api2, up2); q2.enqueue(listOf(raw("b", 5_000_000))); q2.run()
-        assertEquals(RawProblem.Upload, q2.byId("b").failure!!.problem); assertEquals(3, api2.inits.size)
+        assertEquals(RawProblem.Upload, q2.byId("b").failure!!.problem); assertEquals(1 + RawVideoRules.MAX_RESLOTS, api2.inits.size)   // R216: four fresh slots, was two
     }
 
     @Test fun `an old link is not reused by Try again, a fresh one is`() = runTest {
@@ -264,7 +264,7 @@ class RawVideosTest {
         val q = queue(api); q.enqueue((0..5).map { raw("L$it") }); q.run()
         assertEquals(listOf(RawProblem.Full, RawProblem.Unsupported, RawProblem.Paused, RawProblem.StorageFull, RawProblem.Daily, RawProblem.TooBig), q.items.value.map { it.failure!!.problem })
         assertEquals("Your videos are full (10 videos).", q.byId("L0").failure!!.text()); assertEquals("Try again tomorrow.", q.byId("L4").failure!!.text())
-        assertEquals("This video is too big to add. The limit is 2 GB.", q.byId("L5").failure!!.text())
+        assertEquals("This video is too big to add.", q.byId("L5").failure!!.text())
         val before = api.inits.size
         q.retry("L1"); q.run(); assertEquals(before, api.inits.size)   // not retryable: nothing was asked again
         api.slot = { _, _ -> RawSlot.Upload("s9", RawPlan.Post("https://s3.example/up/s9", emptyMap())) }

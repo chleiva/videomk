@@ -158,6 +158,7 @@ final class MediaModel {
         do {
             let s = try await api.summary()
             summary = s; collections = s.collections; summaryError = nil
+            raw.maxFileBytes = s.videos?.maxFileBytes ?? RawVideoRules.defaultMaxFileBytes
         } catch is CancellationError {
         } catch { summaryError = (error as? LibraryAPIError)?.message ?? tr("media.err.storage") }
     }

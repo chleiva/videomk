@@ -298,5 +298,18 @@
  "media.v_download": "Descargar",
  "media.v_used_note": "Solo se usan {n} segundos de un video. Tú eliges cuáles al crear un video.",
  "media.v_has_sound": "Tiene sonido",
- "media.v_no_sound": "Sin sonido"
+ "media.v_no_sound": "Sin sonido",
+ "media.v_err_too_big_size": "Este video pesa {size}. Lo máximo que podemos agregar es {max}.",
+ "media.v_err_too_long_h": "Este video dura más de {n} horas. Elige uno más corto.",
+ "media.v_est_under_minute": "Menos de un minuto",
+ "media.v_est_min": "Unos {n} min con esta conexión",
+ "media.v_est_h": "Unas {h} h con esta conexión",
+ "media.v_est_hmin": "Unas {h} h {m} min con esta conexión",
+ "media.v_big_title": "¿Agregar {n, plural, one {# video} other {# videos}}?",
+ "media.v_big_body": "{size} · {estimate}",
+ "media.v_big_size_only": "{size}",
+ "media.v_big_keep_open": "Mantén esta pestaña abierta hasta que termine.",
+ "media.v_big_mobile": "Estás con datos móviles. Esto usará {size}.",
+ "media.v_big_add": "Agregar",
+ "media.v_big_cancel": "Cancelar"
 }

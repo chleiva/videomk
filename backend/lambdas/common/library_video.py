@@ -33,8 +33,8 @@ logger = logging.getLogger()
 TEXT_MAX = 1000          # characters of description (and transcript when the sound is kept) that are embedded and searched
 MAX_TEXT_PAGES = 3       # the word search reads at most this many pages of video index rows (about 1,000 videos is the largest cap)
 KEEP_CACHE = "private, max-age=31536000, immutable"
-MAX_FILE_BYTES = 2 * lib.GB   # one raw video (common/library_video_raw.py)
-MAX_SECONDS = 600.0
+MAX_FILE_BYTES = 20 * lib.GB   # one raw video (common/library_video_raw.py). R216 (was 2 GB): a phone 4K 60 fps video is 400 to 700 MB a minute, so 20 GB is 30 to 50 minutes of it (S3 multipart takes 5 TB, the analysis reads by range)
+MAX_SECONDS = V.LIBRARY_MAX_SOURCE_SECONDS   # was 600 (R216)
 
 
 def enabled() -> bool:
@@ -90,6 +90,8 @@ def _full(plan: str, r: Dict[str, Any], st: Dict[str, int], size: int) -> Option
                  limit_bytes=int(r["library_video_bytes"]), used_bytes=st["vb"])
     if st["nv"] >= int(r["library_videos"]):
         return lib.LibraryError(402, i18n.Localized("library.videos_full" if nxt else "library.videos_full.top", limit=int(r["library_videos"]), **names), **extra)
+    if size > int(r["library_video_bytes"]):   # this one file alone is bigger than the plan's whole video space: say so (an empty library would still refuse it)
+        return lib.LibraryError(402, i18n.Localized("library.video.exceeds_plan" if nxt else "library.video.exceeds_plan.top", size_gb=f"{size / lib.GB:.1f}", limit_gb=f"{int(r['library_video_bytes']) / lib.GB:g}", **names), **extra)
     if st["vb"] + size > int(r["library_video_bytes"]):
         return lib.LibraryError(402, i18n.Localized("library.videos_bytes_full" if nxt else "library.videos_bytes_full.top", limit_mb=int(r["library_video_bytes"]) // 1_000_000, **names), **extra)
     return None

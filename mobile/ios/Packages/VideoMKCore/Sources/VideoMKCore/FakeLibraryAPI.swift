@@ -217,6 +217,9 @@ public actor FakeLibraryAPI: LibraryAPI {
     /// Videos bigger than this go up in parts of `rawPartSize` (the real server: 100 MB and 32 MiB); small numbers let a test use small files.
     public var rawMultipartAbove = 100_000_000
     public var rawPartSize = 32 << 20
+    /// Items of this size are answered `batch_full` this many times (nothing reserved), then get a slot: the server's answer to too many large videos in one bulk (R216).
+    public var rawBatchFullTimes: [Int: Int] = [:]
+    public func setRawBatchFull(size: Int, times: Int) { rawBatchFullTimes[size] = times }
     public func setRawMultipart(above: Int, partSize: Int) { rawMultipartAbove = above; rawPartSize = partSize }
     private var rawRows: [String: (req: RawInit, polls: Int, completed: Bool)] = [:]
     private var rawBySHA: [String: String] = [:]
@@ -232,6 +235,7 @@ public actor FakeLibraryAPI: LibraryAPI {
         precondition((1...RawVideoRules.batch).contains(items.count))
         return items.map { i in
             if let r = rawRefuseSizes[i.sizeBytes] { return .refused(code: r.code, message: r.message) }
+            if let left = rawBatchFullTimes[i.sizeBytes], left > 0 { rawBatchFullTimes[i.sizeBytes] = left - 1; return .refused(code: "batch_full", message: "Many large videos at once. This one is sent next.") }
             if let h = i.sha256, let id = rawBySHA[h], let p = photos.first(where: { $0.id == id }) { return .duplicate(p) }
             // the same file again (same hash, or the same size without a hash): the same id with a fresh link
             let key = i.sha256 ?? "size\(i.sizeBytes)"
@@ -248,6 +252,25 @@ public actor FakeLibraryAPI: LibraryAPI {
     static func fakeParts(_ size: Int, _ id: String, part: Int) -> [RawPartLink] {
         let n = max(1, (size + part - 1) / part)
         return (1...n).map { RawPartLink(n: $0, url: "https://fake.invalid/part/\(id)/\($0)", bytes: $0 < n ? part : size - part * (n - 1)) }
+    }
+
+    // R216: fresh links for an existing slot.
+    public private(set) var rawLinksCalls: [String] = []
+    /// What the server says already arrived, by video size (the real server asks S3 for the parts).
+    public var rawLinksDone: [Int: [Int: String]] = [:]
+    public var rawLinksNotFoundSizes: Set<Int> = []
+    public var rawLinksError: LibraryAPIError?
+    public func setRawLinksDone(size: Int, _ parts: [Int: String]) { rawLinksDone[size] = parts }
+    public func setRawLinksNotFound(size: Int) { rawLinksNotFoundSizes.insert(size) }
+    public func setRawLinksError(_ e: LibraryAPIError?) { rawLinksError = e }
+
+    public func rawLinks(id: String) async throws -> RawLinks {
+        try check(); rawLinksCalls.append(id)
+        if let e = rawLinksError { throw e }
+        guard let row = rawRows[id], !rawLinksNotFoundSizes.contains(row.req.sizeBytes) else { throw LibraryAPIError.notFound }
+        let size = row.req.sizeBytes, big = size > rawMultipartAbove
+        let plan: RawPlan = big ? .multipart(partSize: rawPartSize, parts: Self.fakeParts(size, id, part: rawPartSize)) : .post(url: "https://fake.invalid/post/\(id)", fields: ["key": id])
+        return .upload(plan: plan, done: big ? (rawLinksDone[size] ?? [:]) : [:])
     }
 
     public func rawComplete(id: String, parts: [RawPart]) async throws -> RawPoll {

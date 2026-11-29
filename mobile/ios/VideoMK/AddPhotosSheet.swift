@@ -60,6 +60,7 @@ struct LibraryPickerSheet: View {
         .onChange(of: selection.count, initial: true) { _, _ in selection.limit = cap; selection.active = true }
         .onAppear { if let media { kindBefore = media.kindFilter; media.kindFilter = .all } }
         .onDisappear { if let media, let was = kindBefore { media.kindFilter = was; kindBefore = nil } }
+        .rawOfferDialog(media?.raw, host: "picker")
         .onChange(of: addingToLibrary) { _, items in
             guard !items.isEmpty, let media else { return }
             let picked = items; addingToLibrary = []

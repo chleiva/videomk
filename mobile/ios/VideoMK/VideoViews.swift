@@ -393,7 +393,7 @@ struct RawVideosSection: View {
     }
 
     @ViewBuilder private func statusLine(_ b: RawBatch, count: Int) -> some View {
-        let text: String? = b.active ? RawWords.status(b) : (RawWords.settled(b) ?? (b.failed > 0 ? RawWords.failedLine(b.failed) : nil))
+        let text: String? = b.active ? RawWords.status(b) : (RawWords.heldLine(b) ?? RawWords.settled(b) ?? (b.failed > 0 ? RawWords.failedLine(b.failed) : nil))
         if let text {
             HStack(spacing: Theme.Space.s) {
                 if b.active { LiveSpinner(size: 16) }
@@ -497,7 +497,10 @@ struct RawVideoTile: View {
         switch item.phase {
         case .waiting:
             Theme.mediaInk.opacity(0.3)
-            Image(systemName: "clock").font(.role(.subhead, weight: .semibold)).foregroundStyle(Theme.onMedia).frame(width: 34, height: 34).background(Theme.mediaInk.opacity(0.35), in: Circle())
+            VStack(spacing: 4) {
+                Image(systemName: item.held ? "wifi" : "clock").font(.role(.subhead, weight: .semibold)).foregroundStyle(Theme.onMedia).frame(width: 34, height: 34).background(Theme.mediaInk.opacity(0.35), in: Circle())
+                if item.held { Text(tr("mvid.raw.waiting_wifi")).font(.role(.caption, weight: .semibold)).foregroundStyle(Theme.onMedia).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.7).dynamicTypeSize(...DynamicTypeSize.xLarge).padding(.horizontal, 4) }
+            }
         case .uploading:
             Theme.mediaInk.opacity(0.38)
             ZStack {

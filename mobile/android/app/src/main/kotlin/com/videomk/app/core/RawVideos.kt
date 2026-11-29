@@ -11,8 +11,8 @@ import kotlinx.serialization.json.put
  * Raw videos in My media (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): the library stores a video exactly as the person has it, like a photo. Adding asks nothing: no cut, no sound
  * question, no 5 seconds. The calls (all under `/users/{me}/library`):
  *  - `POST /items {items: [{size_bytes, content_type, sha256?, taken?}]}` (up to 50): one answer per item (a bulk is never all-or-nothing);
- *  - upload: one presigned POST (up to 100 MB) or presigned PUT parts of 32 MiB whose `ETag` is kept;
- *  - `POST /items/{id} {parts?}`: the file has arrived (also the retry of a failed one);
+ *  - upload: one presigned POST (up to 100 MB) or presigned PUT parts (32 MiB, 64 MiB above 2 GiB: always the slot's own `part_size`) whose `ETag` is kept;
+ *  - `POST /items/{id} {parts?}`: the file has arrived (also the retry of a failed one); `POST /items/{id} {links: true}`: fresh links for the same unfinished slot (R216);
  *  - `GET /items?ids=a,b,c`: the poll of up to 50 videos in one call, every 2 seconds.
  * Nothing here says check, scan, verify, safe or review: a refused video is "We could not add this video".
  */
@@ -26,8 +26,17 @@ object RawVideoRules {
     const val POLL_MILLIS = 2_000L
     /** A video the server has been working on for this long is offered again with Try again. */
     const val PROCESSING_GIVE_UP_MILLIS = 30 * 60_000L
-    /** The upload links last two hours; one this old is asked for again (same hash: same id, `parts_done`). */
+    /** The upload links last two hours; one this old is asked for again (by id: same slot, `parts_done`). */
     const val LINK_FRESH_MILLIS = 100 * 60_000L
+    /** R216: the largest file the server takes, and the longest video, until the summary says otherwise (`summary.videos.max_file_bytes`, `max_seconds`). Decimal GB, as storage counts them. */
+    const val DEFAULT_MAX_FILE_BYTES = 20_000_000_000L
+    const val DEFAULT_MAX_SECONDS = 14_400
+    /** From this many bytes in one pick the app tells the size and the time first (and offers Wi-Fi only on mobile data); smaller adds ask nothing. */
+    const val CONFIRM_BYTES = 1_000_000_000L
+    /** Fresh links asked for (after an expired or refused one) before a video is given up. A multi-hour upload of a 20 GB file may need a few. */
+    const val MAX_RESLOTS = 4
+    /** Only transfers of at least this many bytes teach the speed (a small part says nothing about the connection). */
+    const val SPEED_MIN_BYTES = 8L * 1024 * 1024
 
     /** The types the server takes. The phone's own word for the type is sent as it is when it is not one of these (the server answers `unsupported_type` in the person's language). */
     private val EXT_TYPE = mapOf("mp4" to "video/mp4", "m4v" to "video/x-m4v", "mov" to "video/quicktime", "qt" to "video/quicktime", "webm" to "video/webm")
@@ -120,6 +129,8 @@ object RawRequests {
         if (parts.isNotEmpty()) put("parts", JsonArray(parts.sortedBy { it.n }.map { buildJsonObject { put("n", it.n); put("etag", it.etag) } }))
     }
     fun pollIds(ids: List<String>): String = ids.joinToString(",")
+    /** Fresh links for an unfinished slot (R216). */
+    fun linksBody(): JsonObject = buildJsonObject { put("links", true) }
 }
 
 /** What stopped a video from being added, in the app's calm words. [retry]: Try again can help; otherwise only Remove is offered. */
@@ -186,6 +197,12 @@ object RawWords {
     /** "Adding 25 videos, 7 done" (just "Adding 25 videos" until the first is done). */
     fun status(b: RawBatch): String = if (b.done <= 0 || b.total <= 1) Txt.n(R.plurals.mvid_status_adding_n, maxOf(1, b.total)) else Txt.n(R.plurals.mvid_status_adding_done, b.total, b.done)
 
+    /** "Waiting for Wi-Fi" while everything left is held for a connection that is not metered; null otherwise. */
+    fun heldLine(b: RawBatch): String? = if (b.held > 0 && !b.active) Txt.s(R.string.mvid_status_wifi) else null
+
+    /** The plain refusal of a file over the true maximum: "This video is 12.4 GB. The most we can add is 20 GB." */
+    fun tooBig(sizeBytes: Long, maxBytes: Long): String = Txt.s(R.string.mvid_raw_err_too_big_size, RawUploadAdvice.sizeText(sizeBytes, roundUp = true), RawUploadAdvice.sizeText(maxBytes))
+
     /** One line when the whole batch has finished with nothing failed: "Added 25 videos", and how many were already there. Null while it is still going or when a card says what failed. */
     fun settled(b: RawBatch): String? {
         if (b.active || b.failed > 0 || (b.done <= 0 && b.duplicates <= 0)) return null
@@ -198,7 +215,7 @@ object RawWords {
     fun tile(t: RawItem): String {
         val base = listOfNotNull(Txt.s(R.string.mvid_a11y_video), VideoLabels.spokenDuration(t.durationMs?.let { it / 1000.0 })).joinToString(", ")
         return when (t.phase) {
-            RawPhase.Waiting -> Txt.s(R.string.mvid_raw_a11y_waiting, base)
+            RawPhase.Waiting -> if (t.held) Txt.s(R.string.mvid_raw_a11y_wifi, base) else Txt.s(R.string.mvid_raw_a11y_waiting, base)
             RawPhase.Uploading -> Txt.s(R.string.mvid_raw_a11y_uploading, base, t.percent)
             RawPhase.Processing -> Txt.s(R.string.mvid_raw_a11y_finishing, base)
             RawPhase.Ready, RawPhase.Duplicate -> Txt.s(R.string.mvid_raw_a11y_added, base)

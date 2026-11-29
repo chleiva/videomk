@@ -20,10 +20,10 @@ export interface KindCounts { photo: number; video: number; all: number; exact?:
 /** `summary.videos`: the plan's room for videos and whether adding is on. */
 export interface VideoLimits {
   enabled: boolean; paused: boolean; limit_items: number; used_items: number; limit_bytes: number; used_bytes: number; can_add: boolean;
-  /** The per-file limits the server states (2 GB, 10 minutes, 5 seconds used); the defaults when an older server sends none. */
+  /** The per-file limits the server states (20 GB, 4 hours, 5 seconds used since R216; 2 GB and 10 minutes before); the defaults when an older server sends none. */
   maxFileBytes: number; maxSeconds: number; usedSeconds: number;
 }
-export const DEFAULT_MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024, DEFAULT_MAX_SECONDS = 600, DEFAULT_USED_SECONDS = 5;
+export const DEFAULT_MAX_FILE_BYTES = 20_000_000_000, DEFAULT_MAX_SECONDS = 4 * 3600, DEFAULT_USED_SECONDS = 5;   // R216: a 4K 60 fps phone video is 600 to 675 MB a minute: 16:51 is 10 to 11 GB
 export interface Collection { id: string; name: string; emoji?: string; count: number; counts?: KindCounts; cover_id?: string; cover_thumb_url?: string; auto?: boolean }
 export interface Summary {
   plan: "free" | "pro"; limit_bytes: number; used_bytes: number; read_only: boolean; count: number; counts: KindCounts; videos: VideoLimits; can_upgrade: boolean;

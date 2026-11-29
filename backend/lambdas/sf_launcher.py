@@ -262,8 +262,8 @@ def split_library_media(raw: Any) -> Tuple[Any, Dict[str, Dict[str, Any]]]:
             start, sound = e.get("start", 0), e.get("sound", False)
             if not isinstance(mid, str) or set(e) - {"id", "start", "sound"}:
                 raise PhotoError("'library_media' entries must be an id or {id, start, sound}")
-            if isinstance(start, bool) or not isinstance(start, (int, float)) or not 0 <= float(start) <= vidup.MAX_SOURCE_SECONDS:
-                raise PhotoError("'start' must be a number of seconds from 0 to 600")
+            if isinstance(start, bool) or not isinstance(start, (int, float)) or not 0 <= float(start) <= vidup.LIBRARY_MAX_SOURCE_SECONDS:
+                raise PhotoError("'start' must be a number of seconds from 0 to the video's length")
             if not isinstance(sound, bool):
                 raise PhotoError("'sound' must be true or false")
             picks[mid] = {"start": round(float(start), 1), "sound": sound}

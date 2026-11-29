@@ -3,7 +3,7 @@ import Foundation
 // Raw videos in My media (R186, docs/MEDIA_VIDEOS_RAW_2026-11-29.md). The library stores a video exactly as the person has it, like a photo: adding asks nothing (no cut, no sound
 // question, no 5 seconds). The calls (all under `/users/{me}/library`):
 //  - `POST /items {items: [{size_bytes, content_type, sha256?, taken?}]}` (up to 50): one answer per item (a bulk is never all-or-nothing);
-//  - upload: one presigned POST (up to 100 MB) or presigned PUT parts of 32 MiB whose `ETag` is kept;
+//  - upload: one presigned POST (up to 100 MB) or presigned PUT parts (32 MiB, 64 MiB above 2 GiB: the slot's `part_size` always decides) whose `ETag` is kept;
 //  - `POST /items/{id} {parts?}`: the file has arrived (also the retry of a failed one);
 //  - `GET /items?ids=a,b,c`: the poll of up to 50 videos in one call, every 2 seconds.
 // Wording rule: nothing a person can see or VoiceOver reads says check, scan, verify, safe, safety or review. A refused video is "We could not add this video".
@@ -20,6 +20,18 @@ public enum RawVideoRules {
     public static let processingGiveUp = 30.0 * 60
     /// The upload links last two hours; one this old is asked for again (same hash: same id, `parts_done`).
     public static let linkFresh = 100.0 * 60
+    /// R216: the largest file (20 GB: a 16 minute 4K 60 fps phone video is 10 to 11 GB) and the longest video until `summary.videos` says otherwise (the server's own numbers win): 4K 60 fps phone videos are about 400 MB a minute.
+    public static let defaultMaxFileBytes = 20_000_000_000
+    public static let defaultMaxSeconds = 14_400
+    /// From this many bytes (all the picks together) the person is asked once, with the size, the time and the choice of Wi-Fi only. Smaller picks add without a question.
+    public static let confirmBytes = 1_000_000_000
+    /// How many times a video asks for fresh links after the old ones expired (a 20 GB upload on a slow line takes hours; the links last two).
+    public static let maxReslots = 4
+    /// A part or POST at least this big says something true about the line's speed.
+    public static let speedSampleBytes = 8 << 20
+
+    /// The refusal of a pick above the largest size, before any byte or call: "This video is 24.8 GB. The most we can add is 20 GB."
+    public static func tooBigText(size: Int, max: Int) -> String { tr("mvid.raw.err.too_big_size", RawUploadAdvice.sizeText(size), RawUploadAdvice.sizeText(max)) }
 
     private static let extTypes = ["mp4": "video/mp4", "m4v": "video/x-m4v", "mov": "video/quicktime", "qt": "video/quicktime", "webm": "video/webm"]
 
@@ -125,6 +137,18 @@ public enum RawSlot: Sendable, Equatable {
     }
 }
 
+/// The answer to "fresh links for this slot": the new instructions with what already arrived, or (the slot is not waiting for bytes any more) the state it is in.
+public enum RawLinks: Sendable, Equatable {
+    case upload(plan: RawPlan, done: [Int: String])
+    case state(RawPoll)
+
+    public static func parse(_ o: [String: Any], id: String) -> RawLinks {
+        if o["status"] as? String == "upload", case .upload(_, let plan, let done) = RawSlot.parse(o) { return .upload(plan: plan, done: done) }
+        let p = RawPoll.parse(o)
+        return .state(p.id.isEmpty ? RawPoll(id: id, status: p.status, item: p.item, code: p.code, message: p.message) : p)
+    }
+}
+
 public enum RawStatus: String, Sendable, Equatable {
     case uploading, processing, ready, failed, rejected, duplicate, notFound = "not_found", error
     public init(wire: String?) { self = RawStatus(rawValue: wire ?? "") ?? .error }
@@ -167,6 +191,8 @@ public enum RawRequests {
         parts.isEmpty ? [:] : ["parts": parts.sorted { $0.n < $1.n }.map { ["n": $0.n, "etag": $0.etag] as [String: Any] }]
     }
     public static func pollIDs(_ ids: [String]) -> String { ids.joined(separator: ",") }
+    /// `POST items/{id}` that asks for fresh links instead of completing the upload.
+    public static func linksBody() -> [String: Any] { ["links": true] }
 }
 
 // MARK: failures
@@ -292,8 +318,12 @@ public struct RawItem: Codable, Sendable, Equatable, Identifiable {
     public var processingSince: Double = 0
     public var failure: RawFailure?
     public var item: LibraryPhoto?
+    /// The person chose "Add when on Wi-Fi": this video is never sent over an expensive or constrained path (saved with the queue).
+    public var wifiOnly = false
+    /// Memory only, set by the queue when it publishes: this video waits for Wi-Fi right now.
+    public var held = false
 
-    enum CodingKeys: String, CodingKey { case id, file, size, mime, taken, sha, duration, posterFile, hasAudio, phase, serverID, plan, slotAt, etags, uploaded, sent, reslots, processingSince, failure }
+    enum CodingKeys: String, CodingKey { case id, file, size, mime, taken, sha, duration, posterFile, hasAudio, phase, serverID, plan, slotAt, etags, uploaded, sent, reslots, processingSince, failure, wifiOnly }
 
     public init(id: String = UUID().uuidString, file: String, size: Int, mime: String, taken: String? = nil, sha: String? = nil, duration: Double? = nil, posterFile: String? = nil, hasAudio: Bool = false) {
         self.id = id; self.file = file; self.size = size; self.mime = mime; self.taken = taken; self.sha = sha; self.duration = duration; self.posterFile = posterFile; self.hasAudio = hasAudio
@@ -313,6 +343,7 @@ public struct RawItem: Codable, Sendable, Equatable, Identifiable {
         uploaded = try c.decodeIfPresent(Bool.self, forKey: .uploaded) ?? false; sent = try c.decodeIfPresent(Int.self, forKey: .sent) ?? 0
         reslots = try c.decodeIfPresent(Int.self, forKey: .reslots) ?? 0; processingSince = try c.decodeIfPresent(Double.self, forKey: .processingSince) ?? 0
         failure = try? c.decodeIfPresent(RawFailure.self, forKey: .failure)
+        wifiOnly = (try? c.decodeIfPresent(Bool.self, forKey: .wifiOnly)) ?? false
     }
 
     /// 0...100.
@@ -324,8 +355,11 @@ public struct RawItem: Codable, Sendable, Equatable, Identifiable {
 /// What the one status line says: "Adding 25 videos, 7 done". `total` and `done` count the whole batch, even after finished tiles handed over to the grid.
 public struct RawBatch: Sendable, Equatable {
     public var total = 0, done = 0, failed = 0, duplicates = 0
+    /// Something is moving or being finished. Videos that only wait for Wi-Fi do not count: nothing may spin for them.
     public var active = false
-    public init(total: Int = 0, done: Int = 0, failed: Int = 0, duplicates: Int = 0, active: Bool = false) { self.total = total; self.done = done; self.failed = failed; self.duplicates = duplicates; self.active = active }
+    /// Videos that wait for Wi-Fi (chosen "Add when on Wi-Fi", and the path is expensive or constrained now).
+    public var held = 0
+    public init(total: Int = 0, done: Int = 0, failed: Int = 0, duplicates: Int = 0, active: Bool = false, held: Int = 0) { self.total = total; self.done = done; self.failed = failed; self.duplicates = duplicates; self.active = active; self.held = held }
     public static let empty = RawBatch()
 }
 
@@ -344,6 +378,9 @@ public enum RawWords {
         return [added, dupes].compactMap { $0 }.joined(separator: ". ")
     }
 
+    /// "Waiting for Wi-Fi" while nothing else moves and some videos wait for it.
+    public static func heldLine(_ b: RawBatch) -> String? { b.held > 0 && !b.active ? tr("mvid.raw.waiting_wifi") : nil }
+
     /// "N videos were not added", for the line over the failed cards.
     public static func failedLine(_ n: Int) -> String { tr("mvid.raw.failed_n", n) }
 
@@ -351,7 +388,7 @@ public enum RawWords {
     public static func tile(_ t: RawItem) -> String {
         let base = [tr("mvid.a11y.video"), t.duration.flatMap { $0 > 0 ? DurationFormat.spoken($0) : nil }].compactMap { $0 }.joined(separator: ", ")
         switch t.phase {
-        case .waiting: return tr("mvid.raw.a11y.waiting", base)
+        case .waiting: return t.held ? tr("mvid.raw.a11y.held", base) : tr("mvid.raw.a11y.waiting", base)
         case .uploading: return tr("mvid.raw.a11y.uploading", base, t.percent)
         case .processing: return tr("mvid.raw.a11y.finishing", base)
         case .ready, .duplicate: return tr("mvid.raw.a11y.added", base)

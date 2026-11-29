@@ -197,8 +197,9 @@ def probe(path: Any) -> Dict[str, Any]:
         raise Rejected("not_video") from None
 
 
-def validate(info: Dict[str, Any]) -> Dict[str, Any]:
-    """Raises Rejected for anything outside the limits; returns the facts the record keeps: {w, h, source_duration, duration, fps, has_audio, aspect, orientation, container, codec}."""
+def validate(info: Dict[str, Any], max_seconds: float = V.MAX_SOURCE_SECONDS) -> Dict[str, Any]:
+    """Raises Rejected for anything outside the limits; returns the facts the record keeps: {w, h, source_duration, duration, fps, has_audio, aspect, orientation, container, codec}.
+    `max_seconds`: the longest source (a phone clip: 10 minutes; a RAW library video: V.LIBRARY_MAX_SOURCE_SECONDS)."""
     fmt = info.get("format") or ""
     if fmt not in V.CONTAINERS_OK:
         raise Rejected("container", fmt[:40])
@@ -217,7 +218,7 @@ def validate(info: Dict[str, Any]) -> Dict[str, Any]:
     dur = float(info.get("duration") or 0.0)
     if dur <= 0.0:
         raise Rejected("unreadable", "no duration")
-    if dur > V.MAX_SOURCE_SECONDS:
+    if dur > max_seconds:
         raise Rejected("too_long")
     fps = float(v.get("fps") or 0.0)
     if fps > V.MAX_FPS:

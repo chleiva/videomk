@@ -8,7 +8,7 @@
 // The flow per file: (hash when cheap) -> slot (POST /items, up to 50 files in one call) -> upload straight to S3 (one POST, or a multipart one part at a time with resume) ->
 // complete (POST /items/{id}) -> the server works (poll GET /items?ids= for everyone at once) -> ready: the list is reloaded once for the whole group and the tiles settle.
 // Wording rule (same as clips): nothing here, or in the strings it picks, ever says check, scan, verify, safe, safety or review.
-import { parsePhoto } from "./library";
+import { DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_SECONDS, parsePhoto } from "./library";
 import type { Photo } from "./library";
 import { contentTypeOf } from "./videoClips";
 
@@ -18,13 +18,17 @@ export const SLOTS_PER_CALL = 50;        // the server's bulk limit
 export const UPLOADS_AT_ONCE = 3;        // files sent at the same time; the rest wait their turn
 export const POLL_MS = 2000;             // the bulk poll
 export const PART_TRIES = 3;             // one part is tried this many times before the file fails (and can be tried again by the person)
+export const MAX_REFRESHES = 4;          // fresh upload links asked for during ONE upload (the links last two hours; a 20 GB file on a slow line can outlive two of them). Was 1
+export const LINK_FRESH_MS = 100 * 60 * 1000;   // links older than this are renewed BEFORE a part starts (they last two hours); this renewal does not count against MAX_REFRESHES
+export const MAX_LATER_ROUNDS = 100;     // a bulk item the server answered `batch_full` is asked again at most this many rounds (the server lets the first item of a bulk through, so one round always moves)
+export const SPEED_MIN_BYTES = 8 * 1024 * 1024;   // only a part or post of at least this size says anything about the line
 export const HASH_MAX_BYTES = 128 * 1024 * 1024;   // a file up to this size is fingerprinted in the browser (same file = same id after an interruption); bigger ones are not read into memory
 export const FLUSH_MS = 400;             // videos that become ready within this window reload the list ONCE
 export const DEFAULT_LINK_SECONDS = 7200;
 
 // ---------------------------------------------------------------- failures and the words for them
 export type RawFailKind = "type" | "empty" | "too_big" | "too_long" | "upload" | "processing" | "full" | "storage" | "adds" | "paused" | "plan" | "rejected" | "bad_request" | "error";
-export interface RawFailure { kind: RawFailKind; message?: string; retry: boolean; canUpgrade?: boolean; plan?: string | null; limit?: number }
+export interface RawFailure { kind: RawFailKind; message?: string; retry: boolean; canUpgrade?: boolean; plan?: string | null; limit?: number; /** a local too_big: this file, and the most we add (bytes) */ size?: number; max?: number }
 const RETRY: Record<RawFailKind, boolean> = { type: false, empty: false, too_big: false, too_long: false, upload: true, processing: true, full: false, storage: false, adds: false, paused: true, plan: false, rejected: false, bad_request: false, error: true };
 export const rawFail = (kind: RawFailKind, message?: string, extra: Partial<RawFailure> = {}): RawFailure => ({ kind, retry: RETRY[kind], ...(message ? { message: message.slice(0, 300) } : {}), ...extra });
 
@@ -56,8 +60,13 @@ export function rawFailureWords(f: RawFailure, t: T, v: { maxBytes?: number; max
   switch (f.kind) {
     case "type": return t("media.v_err_type");
     case "empty": return t("media.v_err_empty");
-    case "too_big": return t("media.v_err_too_big", { limit: sizeWords(v.maxBytes ?? 2 * 1024 ** 3) });
-    case "too_long": return t("media.v_err_too_long", { n: v.maxMinutes ?? 10 });
+    case "too_big":
+      if (f.size && f.size > 0) return t("media.v_err_too_big_size", { size: sizeWords(f.size), max: sizeWords(f.max ?? v.maxBytes ?? DEFAULT_MAX_FILE_BYTES) });   // this file's own size: "This video is 12.4 GB. The most we can add is 10 GB."
+      return t("media.v_err_too_big", { limit: sizeWords(v.maxBytes ?? DEFAULT_MAX_FILE_BYTES) });
+    case "too_long": {
+      const m = v.maxMinutes ?? DEFAULT_MAX_SECONDS / 60;
+      return m >= 120 && m % 60 === 0 ? t("media.v_err_too_long_h", { n: m / 60 }) : t("media.v_err_too_long", { n: m });
+    }
     case "upload": return t("media.v_err_upload");
     case "full": return t(f.canUpgrade ? "media.v_full_upgrade" : "media.v_full", { n: f.limit ?? v.n ?? 0 });
     case "storage": return t("media.v_err_storage");
@@ -68,10 +77,10 @@ export function rawFailureWords(f: RawFailure, t: T, v: { maxBytes?: number; max
     default: return t("media.v_err_generic");
   }
 }
-/** "2 GB", "150 MB". */
+/** "20 GB", "20.1 GB", "150 MB": decimal units, the same the phones, the plans and the server use (a 20 GB limit is 20,000,000,000 bytes). */
 export function sizeWords(bytes: number): string {
-  const gb = bytes / 1024 ** 3;
-  return gb >= 1 ? `${Math.round(gb * 10) / 10} GB` : `${Math.round(bytes / 1048576)} MB`;
+  const gb = bytes / 1e9;
+  return gb >= 1 ? `${Math.round(gb * 10) / 10} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 }
 
 // ---------------------------------------------------------------- what the library answers
@@ -83,6 +92,7 @@ export type SlotAnswer =
   | { status: "processing"; id: string }
   | { status: "failed"; id: string }                   // the file is there, the work failed: "complete" again retries
   | { status: "duplicate"; item: Photo | null }        // already in My media: nothing to upload
+  | { status: "later" }                                 // `batch_full`: the answer of that bulk was full; nothing was reserved, ask for this one in the next bulk
   | { status: "error"; failure: RawFailure };
 
 /** One entry of a bulk slot answer (or a single answer). Anything unexpected is an error that can be tried again, never a throw. */
@@ -90,6 +100,7 @@ export function parseSlotAnswer(a: any): SlotAnswer {
   if (!a || typeof a !== "object") return { status: "error", failure: rawFail("error") };
   const id = str(a.id);
   if (a.status === "duplicate") return { status: "duplicate", item: a.item ? parsePhoto(a.item) : null };
+  if (a.status === "error" && a.code === "batch_full") return { status: "later" };
   if (a.status === "error") return { status: "error", failure: parseSlotError(a.code, 400, a) };
   if (a.status === "processing" && id) return { status: "processing", id };
   if (a.status === "failed" && id) return { status: "failed", id };
@@ -104,6 +115,26 @@ export function parseSlotAnswer(a: any): SlotAnswer {
     }
   }
   return { status: "error", failure: rawFail("error") };
+}
+
+/** `POST /items/{id} {links: true}`: fresh links for an unfinished slot of this account (same id, same reserved space, no hash), or where the file went instead. */
+export type LinksResult =
+  | { kind: "upload"; answer: Extract<SlotAnswer, { status: "upload" }> }
+  | { kind: "processing" } | { kind: "failed" }
+  | { kind: "ready"; item: Photo | null }
+  | { kind: "rejected"; failure: RawFailure }
+  | { kind: "not_found" }
+  | { kind: "error"; failure: RawFailure };
+export function parseLinksAnswer(status: number, body: any): LinksResult {
+  if (status === 404) return { kind: "not_found" };
+  if (status === 0) return { kind: "error", failure: rawFail("upload") };
+  const st = body?.status;
+  if (status === 200 && st === "upload") { const a = parseSlotAnswer(body); return a.status === "upload" ? { kind: "upload", answer: a } : { kind: "error", failure: rawFail("error") }; }
+  if (st === "processing") return { kind: "processing" };
+  if (st === "failed") return { kind: "failed" };
+  if (status >= 200 && status < 300 && st === "ready") return { kind: "ready", item: body.item ? parsePhoto(body.item) : null };
+  if (status >= 200 && status < 300 && st === "rejected") return { kind: "rejected", failure: rejectedFailure(body.code, str(body.message)) };
+  return { kind: "error", failure: parseSlotError(body?.code ?? body?.error, status, body) };
 }
 
 export type PollStatus = "uploading" | "processing" | "ready" | "failed" | "rejected" | "duplicate" | "not_found";
@@ -135,11 +166,11 @@ export type LocalProblem = "type" | "empty" | "too_big" | "too_long" | null;
 export function localProblem(f: { size: number; type: string; name?: string }, o: { maxBytes?: number; maxSeconds?: number; duration?: number | null } = {}): LocalProblem {
   if (f.size <= 0) return "empty";
   if (!contentTypeOf(f, RAW_TYPES)) return "type";
-  if (f.size > (o.maxBytes ?? 2 * 1024 ** 3)) return "too_big";
-  if (o.duration != null && Number.isFinite(o.duration) && o.duration > (o.maxSeconds ?? 600) + 0.5) return "too_long";
+  if (f.size > (o.maxBytes ?? DEFAULT_MAX_FILE_BYTES)) return "too_big";
+  if (o.duration != null && Number.isFinite(o.duration) && o.duration > (o.maxSeconds ?? DEFAULT_MAX_SECONDS) + 0.5) return "too_long";
   return null;
 }
-export const problemFailure = (p: Exclude<LocalProblem, null>): RawFailure => rawFail(p);
+export const problemFailure = (p: Exclude<LocalProblem, null>, extra: Partial<RawFailure> = {}): RawFailure => rawFail(p, undefined, extra);
 /** The content type the server wants for this file (the browser's own when it is one of ours, else from the extension). */
 export const rawContentType = (f: { type: string; name?: string }): string | null => contentTypeOf(f, RAW_TYPES);
 
@@ -167,11 +198,15 @@ export interface RawDeps {
   post(plan: { url: string; fields: Record<string, string> }, file: Blob, onProgress: (pct: number) => void, signal: AbortSignal): Promise<PostResult>;
   putPart(url: string, part: Blob, onProgress: (loaded: number) => void, signal: AbortSignal): Promise<PartResult>;
   complete(id: string, parts?: DonePart[]): Promise<CompleteResult>;
+  /** Fresh links for the slot the server already holds for `id` (keeps the id, the reserved space and the parts that arrived; needs no hash). Optional: without it a refresh asks for a new slot. */
+  links?(id: string): Promise<LinksResult>;
   poll(ids: string[]): Promise<PollEntry[] | null>;
   /** The device's own first look at the file (poster, length), for the tile; optional and never blocks the upload. */
   probe?(file: File): Promise<Probed | null>;
   /** The page lets go of a poster it made. */
   revoke?(poster: string): void;
+  /** A part (or a whole post) of `bytes` (at least SPEED_MIN_BYTES) went up in `ms`: the page keeps a moving average to say how long a big add will take. Optional. */
+  onSpeed?(bytes: number, ms: number): void;
   /** Called ONCE for a group of videos that became ready together (with the items as the server listed them): the page reloads the list here, so the tiles never leave a gap. */
   onReady(items: Photo[]): Promise<void> | void;
   sleep(ms: number): Promise<void>;
@@ -201,7 +236,7 @@ export class RawAdder {
   private flushing = false;
   private addedN = 0;
   private alreadyN = 0;
-  constructor(private deps: RawDeps, private limits: RawLimits = { maxBytes: 2 * 1024 ** 3, maxSeconds: 600 }) {}
+  constructor(private deps: RawDeps, private limits: RawLimits = { maxBytes: DEFAULT_MAX_FILE_BYTES, maxSeconds: DEFAULT_MAX_SECONDS }) {}
 
   setLimits(l: RawLimits): void { this.limits = l; }
   subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
@@ -234,7 +269,7 @@ export class RawAdder {
     const ct = rawContentType(file);
     const e: Entry = { item: { key, name: file.name, bytes: file.size, stage: "waiting", pct: 0 }, file, ct, ctl: new AbortController(), run: 0, hashed: false, slotAt: 0, parts: new Map(), resume: "slot", dup: false, settled: false, photo: null };
     const bad = localProblem(file, { maxBytes: this.limits.maxBytes });
-    if (bad) { e.item.stage = "failed"; e.item.failure = problemFailure(bad); }
+    if (bad) { e.item.stage = "failed"; e.item.failure = problemFailure(bad, bad === "too_big" ? { size: file.size, max: this.limits.maxBytes } : {}); }
     this.entries.push(e);
     return e;
   }
@@ -268,17 +303,28 @@ export class RawAdder {
     const runs = new Map(list.map((e) => [e, e.run] as const));
     for (const e of list) { if (!e.hashed) await this.hash(e); }
     const ready = list.filter((e) => this.live(e, runs.get(e) as number) && e.item.stage === "waiting");
-    for (let i = 0; i < ready.length; i += SLOTS_PER_CALL) {
-      const chunk = ready.slice(i, i + SLOTS_PER_CALL).filter((e) => this.live(e, runs.get(e) as number) && e.item.stage === "waiting");
-      if (!chunk.length) continue;
-      const r = await this.deps.slots(chunk.map((e) => this.slotRequest(e)));
-      for (let j = 0; j < chunk.length; j++) {
-        const e = chunk[j], run = runs.get(e) as number;
-        if (!this.live(e, run)) continue;
-        if (!r.ok) { this.fail(e, run, r.failure, "slot"); continue; }
-        this.apply(e, run, r.answers[j]);
+    // A bulk answer carries every part link of every big file, so the server may answer `batch_full` for the files that did not fit (nothing reserved): they are asked for again,
+    // in the next call. The first file of a call always fits, so each round moves; MAX_LATER_ROUNDS only guards against a server that never lets one through.
+    let todo = ready;
+    for (let round = 0; todo.length && round < MAX_LATER_ROUNDS; round++) {
+      const later: Entry[] = [];
+      for (let i = 0; i < todo.length; i += SLOTS_PER_CALL) {
+        const chunk = todo.slice(i, i + SLOTS_PER_CALL).filter((e) => this.live(e, runs.get(e) as number) && e.item.stage === "waiting");
+        if (!chunk.length) continue;
+        const r = await this.deps.slots(chunk.map((e) => this.slotRequest(e)));
+        for (let j = 0; j < chunk.length; j++) {
+          const e = chunk[j], run = runs.get(e) as number;
+          if (!this.live(e, run)) continue;
+          if (!r.ok) { this.fail(e, run, r.failure, "slot"); continue; }
+          const a = r.answers[j];
+          if (a?.status === "later") { later.push(e); continue; }
+          this.apply(e, run, a);
+        }
       }
+      if (later.length === todo.length) await this.deps.sleep(500);   // nothing moved: do not hammer the server
+      todo = later;
     }
+    for (const e of todo) { const run = runs.get(e) as number; if (this.live(e, run) && e.item.stage === "waiting") this.fail(e, run, rawFail("error"), "slot"); }
   }
   private hash(e: Entry): Promise<void> {
     const run = e.run;
@@ -296,6 +342,7 @@ export class RawAdder {
   private apply(e: Entry, run: number, a: SlotAnswer | undefined): void {
     if (!a) return this.fail(e, run, rawFail("error"), "slot");
     if (a.status === "error") return this.fail(e, run, a.failure, "slot");
+    if (a.status === "later") return this.fail(e, run, rawFail("error"), "slot");   // only begin() asks again; a single refresh never gets this answer (a lone item always fits)
     if (a.status === "duplicate") { e.dup = true; this.markReady(e, a.item); return; }
     if (a.status === "processing") { e.id = a.id; e.item.stage = "processing"; e.item.pct = 100; this.emit(); this.ensurePolling(); return; }
     if (a.status === "failed") { e.id = a.id; e.resume = "complete"; void this.finish(e, run); return; }
@@ -327,7 +374,7 @@ export class RawAdder {
       e.item.stage = "uploading"; this.emit();
       const up = await this.upload(e, run);
       if (!this.live(e, run)) return;
-      if (!up.ok) return this.fail(e, run, up.failure, "upload");
+      if (!up.ok) { if (up.moved) return; return this.fail(e, run, up.failure, "upload"); }
       this.release(); held = false;
       e.resume = "complete";
       await this.finish(e, run);
@@ -340,13 +387,30 @@ export class RawAdder {
     const ttl = (e.slot?.expiresIn ?? DEFAULT_LINK_SECONDS) * 1000 * 0.7;
     return !e.slot || this.deps.now() - e.slotAt > ttl;
   }
-  /** Fresh links for the same file: asking again with the same fingerprint answers the same id and which parts already arrived. Returns false when the file went another way. */
+  /** Fresh links for the same file. With a server id the server renews the SAME slot (`links`: same id, same space, `parts_done` back, no hash): the upload carries on from the next missing part.
+   *  Without one (an older server, or the slot is gone: 404) a new slot is asked for with the same fingerprint, which finds the same file again only when a hash was sent. Returns false when the file went another way. */
   private async refresh(e: Entry, run: number): Promise<boolean> {
+    if (e.id && e.slot && this.deps.links) {
+      let r: LinksResult;
+      try { r = await this.deps.links(e.id); } catch { r = { kind: "error", failure: rawFail("upload") }; }
+      if (!this.live(e, run)) return false;
+      if (r.kind === "upload") {
+        e.slot = r.answer; e.slotAt = this.deps.now();
+        for (const p of r.answer.done) e.parts.set(p.n, p.etag);
+        return true;
+      }
+      if (r.kind === "processing") { this.apply(e, run, { status: "processing", id: e.id }); return false; }
+      if (r.kind === "failed") { this.apply(e, run, { status: "failed", id: e.id }); return false; }
+      if (r.kind === "ready") { this.markReady(e, r.item); return false; }
+      if (r.kind === "rejected") { this.fail(e, run, r.failure, "slot"); return false; }
+      if (r.kind === "error") { this.fail(e, run, r.failure, "upload"); return false; }
+      e.id = undefined; e.slot = undefined; e.parts.clear();   // 404: the server no longer holds this slot; fall back to a new one
+    }
     const r = await this.deps.slots([this.slotRequest(e)]);
     if (!this.live(e, run)) return false;
     if (!r.ok) { this.fail(e, run, r.failure, "upload"); return false; }
     const a = r.answers[0];
-    if (!a) { this.fail(e, run, rawFail("error"), "upload"); return false; }
+    if (!a || a.status === "later") { this.fail(e, run, rawFail("error"), "upload"); return false; }
     if (a.status === "upload") {
       if (e.id && a.id !== e.id) e.parts.clear();   // another slot (a file without a fingerprint): nothing of the old one counts
       e.id = a.id; e.slot = a; e.slotAt = this.deps.now();
@@ -357,37 +421,45 @@ export class RawAdder {
     return false;
   }
 
-  private async upload(e: Entry, run: number): Promise<{ ok: true } | { ok: false; failure: RawFailure }> {
+  private async upload(e: Entry, run: number): Promise<{ ok: true } | { ok: false; failure: RawFailure; moved?: true }> {
     const slot = e.slot as Extract<SlotAnswer, { status: "upload" }>, file = e.file;
     if (slot.plan.type === "post") {
+      const t0 = this.deps.now();
       const r = await this.deps.post({ url: slot.plan.url, fields: slot.plan.fields }, file, (pct) => { if (this.live(e, run)) { e.item.pct = Math.max(e.item.pct, Math.min(99, Math.round(pct))); this.emit(); } }, e.ctl.signal);
+      if (r.ok && file.size >= SPEED_MIN_BYTES) this.deps.onSpeed?.(file.size, this.deps.now() - t0);
       return r.ok ? { ok: true } : { ok: false, failure: rawFail("upload") };
     }
-    const { partSize, parts } = slot.plan;
+    const { partSize, parts } = slot.plan;   // the slot's own part size (32 MiB, or 64 MiB for a file over 2 GiB): offsets are never a constant
     const span = (n: number): [number, number] => [(n - 1) * partSize, Math.min(file.size, n * partSize)];
     const sumDone = () => { let d = 0; for (const n of e.parts.keys()) { const [a, b] = span(n); d += Math.max(0, b - a); } return d; };
+    const moved = (): { ok: false; failure: RawFailure; moved: true } => ({ ok: false, failure: rawFail("upload"), moved: true });   // refresh() already put the file where it went (failed, processing, ready): do not overwrite that
+    const linkOf = (n: number) => (e.slot && e.slot.plan.type === "multipart" ? e.slot.plan.parts.find((x) => x.n === n) : undefined);
     let doneBytes = sumDone();
-    let refreshed = false;
-    for (let part of parts) {
-      if (e.parts.has(part.n)) continue;
-      const [a, b] = span(part.n);
+    let refreshes = 0;
+    const numbers = parts.map((p) => p.n);   // the same for any slot of this file (same size, same part size)
+    for (let n: number | undefined = numbers.find((x) => !e.parts.has(x)); n !== undefined; n = numbers.find((x) => !e.parts.has(x))) {   // always the next MISSING part: a renewal that restored (or, after a 404, cleared) parts changes what is next
+      if (this.deps.now() - e.slotAt > LINK_FRESH_MS) {   // old links: renewed before the part starts, so a long upload never has to fail on one first; not counted in MAX_REFRESHES
+        if (!(await this.refresh(e, run))) return moved();
+        doneBytes = sumDone();
+        if (e.parts.has(n) || numbers.find((x) => !e.parts.has(x)) !== n) continue;
+      }
+      const [a, b] = span(n);
       let ok = false;
       for (let attempt = 0; attempt < PART_TRIES && !ok; attempt++) {
         if (!this.live(e, run)) return { ok: false, failure: rawFail("upload") };
         if (attempt > 0) await this.deps.sleep(800 * attempt);
-        const base = doneBytes;
-        const r = await this.deps.putPart(part.url, file.slice(a, b), (loaded) => { if (this.live(e, run)) { e.item.pct = Math.max(e.item.pct, Math.min(99, Math.round(((base + loaded) / file.size) * 100))); this.emit(); } }, e.ctl.signal);
+        const link = linkOf(n);
+        if (!link) return { ok: false, failure: rawFail("upload") };
+        const base = doneBytes, t0 = this.deps.now();
+        const r = await this.deps.putPart(link.url, file.slice(a, b), (loaded) => { if (this.live(e, run)) { e.item.pct = Math.max(e.item.pct, Math.min(99, Math.round(((base + loaded) / file.size) * 100))); this.emit(); } }, e.ctl.signal);
         if (!this.live(e, run)) return { ok: false, failure: rawFail("upload") };
-        if (r.ok) { e.parts.set(part.n, r.etag); doneBytes += b - a; ok = true; break; }
+        if (r.ok) { e.parts.set(n, r.etag); doneBytes += b - a; ok = true; if (b - a >= SPEED_MIN_BYTES) this.deps.onSpeed?.(b - a, this.deps.now() - t0); break; }
         if (r.code === "aborted") return { ok: false, failure: rawFail("upload") };
-        if (r.expired && !refreshed) {   // the link ran out (a long queue): fresh links once, then carry on from the same part
-          refreshed = true;
-          const fresh = await this.refresh(e, run);
-          if (!fresh || !e.slot || e.slot.plan.type !== "multipart") return { ok: false, failure: rawFail("upload") };
-          const np = e.slot.plan.parts.find((x) => x.n === part.n);
-          if (!np) return { ok: false, failure: rawFail("upload") };
-          part = np; attempt = -1; doneBytes = sumDone();
-          if (e.parts.has(part.n)) { ok = true; break; }   // it had arrived after all
+        if (r.expired && refreshes < MAX_REFRESHES) {   // the link ran out anyway (a long queue): fresh links, up to MAX_REFRESHES times, then carry on from the same part
+          refreshes++;
+          if (!(await this.refresh(e, run))) return moved();
+          attempt = -1; doneBytes = sumDone();
+          if (numbers.find((x) => !e.parts.has(x)) !== n) { ok = true; break; }   // it had arrived after all, or the slot was replaced and an earlier part is missing again: the outer loop picks the next missing part
         }
       }
       if (!ok) return { ok: false, failure: rawFail("upload") };

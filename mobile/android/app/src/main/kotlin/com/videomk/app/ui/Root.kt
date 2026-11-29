@@ -192,6 +192,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
     }
     }
     if (creditsOpen) CreditsSheet(app, onDismiss = { creditsOpen = false }, fourKMultiplier = composer.caps.fourKMultiplier)
+    RawOfferHost(container.rawVideos)   // R216: the size-and-time sheet before a big video add, from any screen
     feedbackFrom?.let { FeedbackSheet(container.feedbackApi, container.feedbackDraft, it, onClose = { feedbackFrom = null }) }
     val appState = app.state.collectAsState().value
     RatingHost(container, onLibrary = route == "library", creating = route == "create" || appState.pending.any { it.state == com.videomk.app.core.PendingVideo.State.Sending })

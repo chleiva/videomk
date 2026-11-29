@@ -56,6 +56,8 @@ data class MediaCounts(val photo: Int, val video: Int, val all: Int, val exact: 
 /** `summary.videos`: whether and how videos can be added. [enabled] false (not deployed) hides Videos in the Add menu; [paused] shows the paused line; [canAdd] false explains why. */
 data class VideoLibrary(
     val enabled: Boolean, val paused: Boolean, val limitItems: Int, val usedItems: Int, val limitBytes: Long, val usedBytes: Long, val canAdd: Boolean,
+    /** R216: the largest file and the longest video the server takes (20 GB and 4 hours; an older server sends nothing and the defaults hold). */
+    val maxFileBytes: Long = RawVideoRules.DEFAULT_MAX_FILE_BYTES, val maxSeconds: Int = RawVideoRules.DEFAULT_MAX_SECONDS,
 ) {
     companion object {
         /** An older server sends nothing: the videos are not there, so the Add menu offers photos only. */
@@ -65,6 +67,7 @@ data class VideoLibrary(
             return VideoLibrary(
                 enabled = o.bool("enabled") ?: false, paused = o.bool("paused") ?: false, limitItems = o.int("limit_items") ?: 0, usedItems = o.int("used_items") ?: 0,
                 limitBytes = o.num("limit_bytes")?.toLong() ?: 0L, usedBytes = o.num("used_bytes")?.toLong() ?: 0L, canAdd = o.bool("can_add") ?: false,
+                maxFileBytes = o.num("max_file_bytes")?.toLong()?.takeIf { it > 0 } ?: RawVideoRules.DEFAULT_MAX_FILE_BYTES, maxSeconds = o.int("max_seconds")?.takeIf { it > 0 } ?: RawVideoRules.DEFAULT_MAX_SECONDS,
             )
         }
     }

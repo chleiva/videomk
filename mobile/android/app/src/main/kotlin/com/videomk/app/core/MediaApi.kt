@@ -20,6 +20,8 @@ interface MediaApi {
     suspend fun rawComplete(id: String, parts: List<RawPart>): RawPoll = throw ApiError.Server
     /** The state of up to 50 videos in one call. */
     suspend fun rawPoll(ids: List<String>): List<RawPoll> = throw ApiError.Server
+    /** R216: fresh upload links for the SAME unfinished slot (`POST /items/{id} {links: true}`): same id, `parts_done` says what arrived. [ApiError.NotFound] when the slot is gone. */
+    suspend fun rawLinks(id: String): RawSlot = throw ApiError.Server
     suspend fun collections(): List<MediaCollection>
     suspend fun createCollection(name: String, emoji: String? = null): MediaCollection
     suspend fun updateCollection(id: String, name: String? = null, emoji: String? = null): MediaCollection
@@ -73,6 +75,16 @@ class ApiMediaApi(private val api: ApiClient) : MediaApi {
     override suspend fun rawComplete(id: String, parts: List<RawPart>): RawPoll {
         val o = api.library("POST", listOf("items", id), RawRequests.completeBody(parts))
         return RawPoll.fromJson(o).let { if (it.id.isEmpty()) it.copy(id = id) else it }
+    }
+
+    override suspend fun rawLinks(id: String): RawSlot {
+        val o = api.library("POST", listOf("items", id), RawRequests.linksBody())
+        return when (o.str("status")) {
+            "upload" -> RawSlot.fromJson(o)
+            "failed" -> RawSlot.Failed(id)
+            "processing", "ready", "rejected", "duplicate" -> RawSlot.Processing(id)   // the file is already there: the poll says how it went
+            else -> RawSlot.Refused(o.str("code") ?: "bad_request", null)
+        }
     }
 
     override suspend fun rawPoll(ids: List<String>): List<RawPoll> {

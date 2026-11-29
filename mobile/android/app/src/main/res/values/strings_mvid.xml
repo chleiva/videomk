@@ -93,7 +93,7 @@
     <string name="mvid_add_menu_videos_hint">Add as many as you like. They stay just as they are.</string>
     <string name="mvid_empty_videos_text">Add the videos you want to use in your own videos. They stay just as they are.</string>
     <string name="mvid_raw_err_unsupported">This file is not a video we can add. Choose another.</string>
-    <string name="mvid_raw_err_too_big">This video is too big to add. The limit is 2 GB.</string>
+    <string name="mvid_raw_err_too_big">This video is too big to add.</string>
     <string name="mvid_raw_err_daily">You have added a lot of videos today. Try again tomorrow.</string>
     <string name="mvid_raw_err_offline">No connection. Try again and it carries on from where it stopped.</string>
     <string name="mvid_raw_err_upload">The upload did not finish. Try again.</string>
@@ -165,4 +165,19 @@
     <string name="mvid_prep_sound_on">Sound on</string>
     <string name="mvid_prep_sound_off">Sound off</string>
     <string name="mvid_prep_change">Change which 5 seconds</string>
+    <string name="mvid_raw_err_too_big_size">This video is %1$s. The most we can add is %2$s.</string>
+    <string name="mvid_status_wifi">Waiting for Wi-Fi</string>
+    <string name="mvid_raw_a11y_wifi">%1$s, waiting for Wi-Fi</string>
+    <string name="mvid_estimate_under_minute">Under a minute on this connection</string>
+    <string name="mvid_estimate_min">About %1$d min on this connection</string>
+    <string name="mvid_estimate_h">About %1$d h on this connection</string>
+    <string name="mvid_estimate_h_min">About %1$d h %2$d min on this connection</string>
+    <plurals name="mvid_offer_title">
+        <item quantity="one">Add %1$d video?</item>
+        <item quantity="other">Add %1$d videos?</item>
+    </plurals>
+    <string name="mvid_offer_mobile">You are on mobile data. This will use %1$s.</string>
+    <string name="mvid_offer_wifi">Add when on Wi-Fi</string>
+    <string name="mvid_offer_now">Add now</string>
+    <string name="mvid_offer_add">Add</string>
 </resources>

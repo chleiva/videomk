@@ -298,5 +298,18 @@
  "media.v_download": "Download",
  "media.v_used_note": "Only {n} seconds of a video are used. You choose which ones when you make a video.",
  "media.v_has_sound": "Has sound",
- "media.v_no_sound": "No sound"
+ "media.v_no_sound": "No sound",
+ "media.v_err_too_big_size": "This video is {size}. The most we can add is {max}.",
+ "media.v_err_too_long_h": "This video is longer than {n} hours. Choose a shorter one.",
+ "media.v_est_under_minute": "Under a minute",
+ "media.v_est_min": "About {n} min on this connection",
+ "media.v_est_h": "About {h} h on this connection",
+ "media.v_est_hmin": "About {h} h {m} min on this connection",
+ "media.v_big_title": "Add {n, plural, one {# video} other {# videos}}?",
+ "media.v_big_body": "{size} · {estimate}",
+ "media.v_big_size_only": "{size}",
+ "media.v_big_keep_open": "Keep this tab open until it finishes.",
+ "media.v_big_mobile": "You are on mobile data. This will use {size}.",
+ "media.v_big_add": "Add",
+ "media.v_big_cancel": "Cancel"
 }

@@ -70,7 +70,7 @@ private func spanish<T>(_ body: () throws -> T) rethrows -> T { try Localization
         func map(_ status: Int, _ body: String) -> LibraryAPIError { LibraryAPIError.map(status: status, body: Data(body.utf8)) }
         #expect(map(400, #"{"code":"unfinished","message":"Not all there."}"#) == .rawRefused(code: "unfinished", message: "Not all there."))
         #expect(map(400, #"{"code":"unsupported_type"}"#) == .rawRefused(code: "unsupported_type", message: nil))
-        #expect(map(413, #"{"code":"too_big","message":"Up to 2 GB."}"#) == .rawRefused(code: "too_big", message: "Up to 2 GB."))
+        #expect(map(413, #"{"code":"too_big","message":"Up to 20 GB."}"#) == .rawRefused(code: "too_big", message: "Up to 20 GB."))
         #expect(map(429, #"{"code":"library_video_adds"}"#) == .rawRefused(code: "library_video_adds", message: nil))
         #expect(map(502, #"{"code":"check_failed"}"#) == .rawRefused(code: "check_failed", message: nil))
         #expect(map(413, "") == .tooLarge && map(429, "") == .rateLimited(retryAfter: nil) && map(400, #"{"message":"Bad."}"#) == .invalid("Bad."))
@@ -239,22 +239,24 @@ private func phases(_ q: RawVideoQueue) async -> [RawPhase] { await q.snapshot()
         #expect(up.maxActive == 1 && up.partCount == 4)
     }
 
-    @Test func expiredLinksAskForAFreshSlotAndGiveUpAfterTwice() async throws {
+    @Test func expiredLinksAskForAFreshSlotAndGiveUpAfterFourTimes() async throws {
         let dir = tempDir(), api = FakeLibraryAPI.demo(count: 1, videos: 0), up = ScriptUploader()
         up.refuse[100] = 1
         let q = makeQueue(dir, api: api, uploader: up)
         await q.enqueue([try video(dir, size: 100)])
         await q.run()
         #expect(await phases(q) == [.ready])
-        #expect(await api.rawInitCalls.count == 2, "a 4xx from storage: a fresh link is asked for (same hash, same id)")
+        let initCalls = await api.rawInitCalls.count, linkCalls = await api.rawLinksCalls.count
+        #expect(initCalls == 1 && linkCalls == 1, "a 4xx from storage: fresh links for the SAME slot are asked for by its id (R216), not a second slot")
         let dir2 = tempDir(), api2 = FakeLibraryAPI.demo(count: 1, videos: 0), up2 = ScriptUploader()
         up2.refuse[100] = 99
         let q2 = makeQueue(dir2, api: api2, uploader: up2)
         await q2.enqueue([try video(dir2, size: 100)])
         await q2.run()
         let x = try #require(await q2.snapshot().first)
-        #expect(x.phase == .failed && x.failure?.problem == .upload && x.reslots == 2)
-        #expect(await api2.rawInitCalls.count == 3)
+        #expect(x.phase == .failed && x.failure?.problem == .upload && x.reslots == RawVideoRules.maxReslots && x.reslots == 4)
+        let init2 = await api2.rawInitCalls.count, links2 = await api2.rawLinksCalls.count
+        #expect(init2 == 1 && links2 == 4)
     }
 
     @Test func theServerSayingTheFileIsNotAllThereSendsItAgain() async throws {
@@ -263,7 +265,8 @@ private func phases(_ q: RawVideoQueue) async -> [RawPhase] { await q.snapshot()
         let q = makeQueue(dir, api: api, uploader: up)
         await q.enqueue([try video(dir, size: 100)])
         await q.run()
-        #expect(await api.rawInitCalls.count == 3, "unfinished: a fresh slot, again, then a plain failure")
+        let initCalls = await api.rawInitCalls.count, linkCalls = await api.rawLinksCalls.count
+        #expect(initCalls == 1 && linkCalls == RawVideoRules.maxReslots, "unfinished: fresh links for the same slot again and again (up to four times), then a plain failure")
         #expect(await q.snapshot().first?.phase == .failed)
     }
 
@@ -355,8 +358,8 @@ private func phases(_ q: RawVideoQueue) async -> [RawPhase] { await q.snapshot()
         await q.retry(id)
         #expect(await q.snapshot().first?.plan == nil, "links last two hours: an old one is asked for again")
         await q.run()
-        let inits = await api.rawInitCalls.count
-        #expect(await phases(q) == [.ready] && inits == 2)
+        let inits = await api.rawInitCalls.count, links = await api.rawLinksCalls.count, ph = await phases(q)
+        #expect(ph == [.ready] && inits == 1 && links == 1, "the old links are renewed by id: one slot, one renewal")
     }
 
     @Test func removingAVideoStopsItAndTheBatchLineFollows() async throws {
@@ -411,8 +414,11 @@ private func phases(_ q: RawVideoQueue) async -> [RawPhase] { await q.snapshot()
     private var everything: [String] {
         let problems: [RawProblem] = [.unsupported, .tooBig, .full, .storageFull, .plan, .paused, .daily, .offline, .upload, .server, .rejected, .fileGone, .other]
         var out = problems.map { RawFailure($0).text }
+        out += RawUploadAdvice.make(totalBytes: 6_400_000_000, count: 2, metered: true, bytesPerSecond: 4_000_000).let { [$0.title, $0.body, $0.mobileDataLine ?? ""] }
+        out += [RawVideoRules.tooBigText(size: 24_800_000_000, max: 20_000_000_000), tr("mvid.advice.add"), tr("mvid.advice.wifi"), tr("mvid.advice.now"), tr("mvid.advice.cancel"), tr("mvid.raw.waiting_wifi"), RawUploadAdvice.estimate(seconds: 30), RawUploadAdvice.estimate(seconds: 7800), RawUploadAdvice.estimate(seconds: 10800)]
         var item = RawItem(file: "a", size: 100, mime: "video/mp4", duration: 12)
         for p in [RawPhase.waiting, .uploading, .processing, .ready, .duplicate] { item.phase = p; item.sent = 42; out.append(RawWords.tile(item)) }
+        item.phase = .waiting; item.held = true; out.append(RawWords.tile(item)); item.held = false
         item.phase = .failed; for p in problems { item.failure = RawFailure(p); out.append(RawWords.tile(item)) }
         out += [RawWords.status(RawBatch(total: 25, done: 7)), RawWords.status(RawBatch(total: 1)), RawWords.settled(RawBatch(total: 5, done: 3, duplicates: 2)) ?? "", RawWords.failedLine(3), tr("mvid.add.videos.hint"), tr("mvid.empty.videos.text")]
         return out
@@ -425,7 +431,7 @@ private func phases(_ q: RawVideoQueue) async -> [RawPhase] { await q.snapshot()
     }
 
     @Test func theServerSentenceWinsForLimitsAndEverythingElseIsTheAppsOwn() {
-        #expect(RawFailure(.tooBig, serverText: "Up to 2 GB.").text == "Up to 2 GB." && RawFailure(.tooBig).text == tr("mvid.raw.err.too_big"))
+        #expect(RawFailure(.tooBig, serverText: "Up to 20 GB.").text == "Up to 20 GB." && RawFailure(.tooBig).text == tr("mvid.raw.err.too_big"))
         #expect(RawFailure(.offline, serverText: "x").text == tr("mvid.raw.err.offline"), "the connection line is the app's: it says where it carries on")
         #expect(RawFailure(.rejected).text == tr("mvid.err.generic") && RawFailure(.rejected, serverText: "  ").text == tr("mvid.err.generic"))
         #expect(RawFailure(.daily).text == tr("mvid.raw.err.daily") && RawFailure(.plan).text == tr("mvid.err.plan"))
@@ -450,5 +456,393 @@ private func phases(_ q: RawVideoQueue) async -> [RawPhase] { await q.snapshot()
             #expect(RawWords.settled(RawBatch(total: 2, done: 1, duplicates: 1)) == "1 video agregado. 1 video ya estaba en tu biblioteca de VideoMK.")
         }
         #expect(RawWords.status(RawBatch(total: 25, done: 7)) == "Adding 25 videos, 7 done" || Localization.shared.language == .es)
+    }
+}
+
+
+// MARK: R216: long 4K/60 phone videos (docs/MEDIA_LARGE_VIDEO_UPLOAD_2026-11-29.md)
+
+private extension RawUploadAdvice { func `let`<T>(_ f: (Self) -> T) -> T { f(self) } }
+
+private final class FakeNet: RawNetworkState, @unchecked Sendable {
+    private let lock = NSLock(); private var m: Bool
+    init(metered: Bool) { m = metered }
+    func isMetered() -> Bool { lock.withLock { m } }
+    func set(_ v: Bool) { lock.withLock { m = v } }
+}
+
+/// Reads a clock that moves 2 seconds at every look: a part is "sent" in exactly 2 seconds.
+private final class TickClock: @unchecked Sendable {
+    private let lock = NSLock(); private var t = 1_000_000.0
+    func read() -> Double { lock.withLock { t += 2; return t } }
+}
+
+/// A script uploader that can run something after a given part (the way a test turns Wi-Fi off in the middle of an upload).
+private final class HookUploader: RawUploading, @unchecked Sendable {
+    private let lock = NSLock()
+    private(set) var puts: [(n: Int, offset: Int, length: Int)] = []
+    var afterPart: [Int: @Sendable () -> Void] = [:]
+    /// The part number at which the connection drops (every call of it).
+    var failAt: Int?
+    func post(item: RawItem, file: URL, url: URL, fields: [String: String], progress: @escaping @Sendable (Int) -> Void) async throws { progress(item.size) }
+    func putPart(item: RawItem, n: Int, file: URL, offset: Int, length: Int, url: URL, progress: @escaping @Sendable (Int) -> Void) async throws -> String {
+        if n == failAt { throw LibraryAPIError.network }
+        lock.withLock { puts.append((n, offset, length)) }
+        progress(length)
+        afterPart[n]?()
+        return "\"etag-\(n)\""
+    }
+}
+
+/// A queue item that CLAIMS `size` bytes but whose file is tiny (the fakes never read it): a 6.4 GB video without 6.4 GB of disk.
+private func claimed(_ dir: URL, size: Int, duration: Double = 900) throws -> RawItem {
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let name = "\(UUID().uuidString).mov"
+    try Data(repeating: 7, count: 16).write(to: dir.appendingPathComponent(name))
+    return RawItem(file: name, size: size, mime: "video/quicktime", taken: "2024-07-14T10:00:00", duration: duration, hasAudio: true)
+}
+
+private func queue2(_ dir: URL, api: FakeLibraryAPI, uploader: any RawUploading, network: any RawNetworkState = AlwaysUnmetered(), speed: any UploadSpeedStoring = MemorySpeedStore(), now: @escaping @Sendable () -> Double = { 1_000_000 }) -> RawVideoQueue {
+    RawVideoQueue(directory: dir, api: api, uploader: uploader, wait: { _ in await Task.yield() }, now: now, parallel: 3, tries: 3, backoff: { _ in 0 }, batchSize: 50, network: network, speed: speed)
+}
+
+@Suite struct RawLargeVideoTests {
+    // ---- the ceiling and the plain refusal
+    @Test func theLargestSizeIsTwentyGigabytesAndOneByteMoreIsRefusedBeforeAnyCall() async throws {
+        #expect(RawVideoRules.defaultMaxFileBytes == 20_000_000_000 && RawVideoRules.defaultMaxSeconds == 14_400 && RawVideoRules.confirmBytes == 1_000_000_000 && RawVideoRules.maxReslots == 4)
+        let dir = tempDir(), api = FakeLibraryAPI.demo(count: 1, videos: 0), up = ScriptUploader()
+        await api.setRawMultipart(above: 100_000_000, partSize: 64 << 20)
+        let q = queue2(dir, api: api, uploader: up)
+        await q.enqueue([try claimed(dir, size: 20_000_000_000), try claimed(dir, size: 20_000_000_001), try claimed(dir, size: 24_800_000_000)])
+        await q.run()
+        let snap = await q.snapshot()
+        #expect(snap[0].phase == .ready, "exactly 20 GB goes in")
+        #expect(snap[1].phase == .failed && snap[1].failure?.problem == .tooBig && snap[2].phase == .failed && snap[2].failure?.problem == .tooBig)
+        #expect(snap[2].failure?.text == tr("mvid.raw.err.too_big_size", "24.8 GB", "20 GB") && snap[2].failure?.text.contains("24.8 GB") == true)
+        #expect(snap[1].failure?.problem.retry == false && snap[2].failure?.problem.retry == false, "only Remove: trying again cannot help")
+        let inits = await api.rawInitCalls
+        #expect(inits.map(\.count) == [1] && inits[0][0].sizeBytes == 20_000_000_000, "the refused ones never reached the server")
+        let b = await q.batch()
+        #expect(b.failed == 2 && b.done == 1)
+        spanish { #expect(RawVideoRules.tooBigText(size: 24_800_000_000, max: 20_000_000_000) == "Este video pesa 24,8 GB. Lo máximo que podemos agregar es 20 GB.") }
+        #expect(RawVideoRules.tooBigText(size: 24_800_000_000, max: 20_000_000_000) == "This video is 24.8 GB. The most we can add is 20 GB.")
+    }
+
+    @Test func aBiggerLimitFromTheServerWins() async throws {
+        let dir = tempDir(), api = FakeLibraryAPI.demo(count: 1, videos: 0), up = ScriptUploader()
+        let q = queue2(dir, api: api, uploader: up)
+        await q.enqueue([try claimed(dir, size: 30_000_000_000)], maxBytes: 30_000_000_000)
+        await q.enqueue([try claimed(dir, size: 30_000_000_001)], maxBytes: 30_000_000_000)
+        await q.run()
+        let ph = await phases(q)
+        #expect(ph == [.ready, .failed])
+        let status = try JSONDecoder().decode(VideoLibraryStatus.self, from: Data(#"{"enabled":true,"can_add":true,"limit_items":10,"max_file_bytes":30000000000,"max_seconds":7200}"#.utf8))
+        #expect(status.maxFileBytes == 30_000_000_000 && status.maxSeconds == 7200)
+        let old = try JSONDecoder().decode(VideoLibraryStatus.self, from: Data(#"{"enabled":true,"can_add":true}"#.utf8))
+        #expect(old.maxFileBytes == 20_000_000_000 && old.maxSeconds == 14_400, "an older answer without the fields keeps the defaults")
+    }
+
+    @Test func partOffsetsFollowTheSlotsSixtyFourMebibyteParts() async throws {
+        let dir = tempDir(), api = FakeLibraryAPI.demo(count: 1, videos: 0), up = ScriptUploader()
+        await api.setRawMultipart(above: 100_000_000, partSize: 64 << 20)
+        let q = queue2(dir, api: api, uploader: up)
+        let size = 6_400_000_000
+        await q.enqueue([try claimed(dir, size: size)])
+        await q.run()
+        let puts = up.puts.sorted { $0.n < $1.n }, ps = 64 << 20
+        #expect(puts.count == 96 && puts.map(\.n) == Array(1...96))
+        #expect(puts.allSatisfy { $0.offset == ($0.n - 1) * ps }, "never a constant 32 MiB")
+        #expect(puts.dropLast().allSatisfy { $0.length == ps } && puts.last?.length == size - 95 * ps && puts.reduce(0) { $0 + $1.length } == size)
+        #expect(await phases(q) == [.ready])
+    }
+
+    @Test func aHugeUploadMayAskForFreshLinksFourTimes() async throws {
+        let dir = tempDir(), api = FakeLibraryAPI.demo(count: 1, videos: 0), up = ScriptUploader()
+        up.refuse[100] = 4
+        let q = queue2(dir, api: api, uploader: up)
+        await q.enqueue([try video(dir, size: 100)])
+        await q.run()
+        let ph = await phases(q), calls = await api.rawInitCalls.count, links = await api.rawLinksCalls.count
+        #expect(ph == [.ready] && calls == 1 && links == 4, "four refused links, the fifth works; one slot all along")
+    }
+
+    // ---- what the person is told
+    @Test func theQuestionIsAskedOnlyFromOneGigabyteTogether() {
+        let small = RawUploadAdvice.make(totalBytes: 999_999_999, count: 3, metered: false, bytesPerSecond: nil)
+        let big = RawUploadAdvice.make(totalBytes: 1_000_000_000, count: 1, metered: false, bytesPerSecond: nil)
+        #expect(!small.needsConfirm && big.needsConfirm)
+        let two = RawVideoRules.confirmBytes / 2
+        let gate = RawPickGate.decide([RawItem(file: "a", size: two, mime: "video/mp4"), RawItem(file: "b", size: two, mime: "video/mp4")], maxBytes: 20_000_000_000, metered: false, bytesPerSecond: nil)
+        #expect(gate.needsConfirm && gate.ok.count == 2 && gate.tooBig.isEmpty, "two half-gigabyte picks are a gigabyte together")
+        let mixed = RawPickGate.decide([RawItem(file: "a", size: 24_000_000_000, mime: "video/mp4"), RawItem(file: "b", size: 5, mime: "video/mp4")], maxBytes: 20_000_000_000, metered: true, bytesPerSecond: nil)
+        #expect(mixed.tooBig.map(\.file) == ["a"] && mixed.ok.map(\.file) == ["b"] && !mixed.needsConfirm, "what is too big is not part of the question")
+        let only = RawPickGate.decide([RawItem(file: "a", size: 24_000_000_000, mime: "video/mp4")], maxBytes: 20_000_000_000, metered: false, bytesPerSecond: 1e6)
+        #expect(!only.needsConfirm && only.ok.isEmpty)
+    }
+
+    @Test func sizeTimeAndTheMobileDataLineAreInPlainWords() {
+        let a = RawUploadAdvice.make(totalBytes: 6_400_000_000, count: 1, metered: true, bytesPerSecond: 4_266_666)   // 1500 s = 25 min
+        #expect(a.sizeText == "6.4 GB" && a.estimateText == "About 25 min on this connection" && a.body == "6.4 GB · About 25 min on this connection")
+        #expect(a.mobileDataLine == "You are on mobile data. This will use 6.4 GB." && a.title == "Add 1 video?" && a.metered)
+        let w = RawUploadAdvice.make(totalBytes: 6_400_000_000, count: 3, metered: false, bytesPerSecond: 4_266_666)
+        #expect(w.mobileDataLine == nil && w.title == "Add 3 videos?")
+        #expect(RawUploadAdvice.estimate(seconds: 20) == "Under a minute" && RawUploadAdvice.estimate(seconds: 59) == "Under a minute")
+        #expect(RawUploadAdvice.estimate(seconds: 7800) == "About 2 h 10 min on this connection" && RawUploadAdvice.estimate(seconds: 10_800) == "About 3 h on this connection")
+        #expect(RawUploadAdvice.estimate(seconds: 90) == "About 2 min on this connection")
+        #expect(RawUploadAdvice.sizeText(20_000_000_000) == "20 GB" && RawUploadAdvice.sizeText(20_100_000_000) == "20.1 GB" && RawUploadAdvice.sizeText(24_800_000_000) == "24.8 GB" && RawUploadAdvice.sizeText(640_000_000) == "640 MB")
+        spanish {
+            #expect(RawUploadAdvice.estimate(seconds: 1500) == "Unos 25 min con esta conexión" && RawUploadAdvice.estimate(seconds: 7800) == "Unas 2 h 10 min con esta conexión" && RawUploadAdvice.estimate(seconds: 5) == "Menos de un minuto")
+            #expect(RawUploadAdvice.make(totalBytes: 6_400_000_000, count: 1, metered: true, bytesPerSecond: nil).mobileDataLine == "Estás con datos móviles. Esto usará 6,4 GB.")
+            #expect(RawUploadAdvice.make(totalBytes: 2_000_000_000, count: 1, metered: false, bytesPerSecond: nil).title == "¿Agregar 1 video?" && RawUploadAdvice.make(totalBytes: 2_000_000_000, count: 4, metered: false, bytesPerSecond: nil).title == "¿Agregar 4 videos?")
+        }
+    }
+
+    @Test func aTimeIsNeverInventedWhenTheSpeedWasNeverSeen() {
+        let a = RawUploadAdvice.make(totalBytes: 6_400_000_000, count: 1, metered: false, bytesPerSecond: nil)
+        #expect(a.estimateText == nil && a.body == "6.4 GB")
+        #expect(RawUploadAdvice.make(totalBytes: 6_400_000_000, count: 1, metered: false, bytesPerSecond: 0).estimateText == nil)
+    }
+
+    // ---- the speed the line really did
+    @Test func theSpeedIsAMovingAverageOfWhatWasSeenAndSmallTransfersSayNothing() {
+        let store = MemorySpeedStore()
+        #expect(UploadSpeed.record(bytes: 8 << 20, seconds: 1, into: store) == Double(8 << 20) && store.bytesPerSecond == Double(8 << 20), "the first sample is the speed")
+        let second = UploadSpeed.record(bytes: 16 << 20, seconds: 1, into: store)
+        #expect(second == 0.7 * Double(8 << 20) + 0.3 * Double(16 << 20), "alpha 0.3")
+        let before = store.bytesPerSecond
+        #expect(UploadSpeed.record(bytes: (8 << 20) - 1, seconds: 0.01, into: store) == nil && UploadSpeed.record(bytes: 64 << 20, seconds: 0, into: store) == nil && store.bytesPerSecond == before)
+        let d = UserDefaults(suiteName: "vmk.r216.\(UUID().uuidString)")!
+        let disk = DefaultsSpeedStore(defaults: d)
+        #expect(disk.bytesPerSecond == nil); disk.save(1234); #expect(DefaultsSpeedStore(defaults: d).bytesPerSecond == 1234)
+    }
+
+    @Test func theQueueLearnsTheSpeedFromFinishedParts() async throws {
+        let dir = tempDir(), api = FakeLibraryAPI.demo(count: 1, videos: 0), up = ScriptUploader(), store = MemorySpeedStore(), clock = TickClock()
+        await api.setRawMultipart(above: 100_000_000, partSize: 64 << 20)
+        let q = queue2(dir, api: api, uploader: up, speed: store, now: { clock.read() })
+        await q.enqueue([try claimed(dir, size: 3 * (64 << 20))])
+        await q.run()
+        let v = try #require(store.bytesPerSecond)
+        #expect(abs(v - Double(64 << 20) / 2) < 1, "each 64 MiB part took 2 clock seconds")
+        let seen = await q.observedSpeed()
+        #expect(seen == v)
+    }
+
+    // ---- Wi-Fi only
+    @Test func aWifiOnlyVideoWaitsOnMobileDataAndGoesWhenWifiComes() async throws {
+        let dir = tempDir(), api = FakeLibraryAPI.demo(count: 1, videos: 0), up = ScriptUploader(), net = FakeNet(metered: true)
+        let q = queue2(dir, api: api, uploader: up, network: net)
+        await q.enqueue([try video(dir, size: 100), try video(dir, size: 101)], wifiOnly: true)
+        await q.enqueue([try video(dir, size: 102)])
+        await q.run()
+        let snap = await q.snapshot()
+        #expect(snap.map(\.phase) == [.waiting, .waiting, .ready], "the one not chosen for Wi-Fi is not held")
+        #expect(snap[0].held && snap[1].held && !snap[2].held && snap[0].wifiOnly)
+        #expect(await api.rawInitCalls.flatMap { $0 }.map(\.sizeBytes) == [102], "a held video gets no slot and sends no byte")
+        let b = await q.batch()
+        #expect(b.held == 2 && !b.active, "nothing spins for videos that only wait for Wi-Fi")
+        let idle = await q.hasWork()
+        #expect(!idle && RawWords.heldLine(b) == "Waiting for Wi-Fi")
+        spanish { #expect(RawWords.heldLine(b) == "Esperando Wi-Fi") }
+        #expect(RawWords.tile(snap[0]) == tr("mvid.raw.a11y.held", "\(tr("mvid.a11y.video")), \(tr("mvid.seconds", 12))"))
+        net.set(false)
+        await q.networkChanged()
+        let busy = await q.hasWork()
+        #expect(busy)
+        await q.run()
+        #expect(await phases(q) == [.ready, .ready, .ready])
+        let after = await q.batch()
+        #expect(after.held == 0 && !after.active)
+    }
+
+    @Test func aWifiOnlyVideoStopsBetweenPartsWhenWifiGoesAndKeepsWhatArrived() async throws {
+        let dir = tempDir(), api = FakeLibraryAPI.demo(count: 1, videos: 0), up = HookUploader(), net = FakeNet(metered: false)
+        await api.setRawMultipart(above: 500, partSize: 300)
+        up.afterPart[1] = { net.set(true) }
+        let q = queue2(dir, api: api, uploader: up, network: net)
+        await q.enqueue([try video(dir, size: 1000)], wifiOnly: true)
+        await q.run()
+        var x = try #require(await q.snapshot().first)
+        #expect(x.phase == .waiting && x.held && x.etags.keys.sorted() == [1] && up.puts.map(\.n) == [1], "part 1 arrived, then it waited")
+        net.set(false); await q.networkChanged()
+        await q.run()
+        x = try #require(await q.snapshot().first)
+        #expect(x.phase == .ready && up.puts.map(\.n) == [1, 2, 3, 4], "it carried on with part 2: nothing was sent twice")
+        #expect(await api.rawInitCalls.count == 1, "the same slot, no new one")
+    }
+
+    @Test func addNowReleasesWhatWaitedAndTheChoiceIsSavedWithTheQueue() async throws {
+        let dir = tempDir(), api = FakeLibraryAPI.demo(count: 1, videos: 0), up = ScriptUploader(), net = FakeNet(metered: true)
+        let q = queue2(dir, api: api, uploader: up, network: net)
+        let item = try video(dir, size: 100)
+        await q.enqueue([item], wifiOnly: true)
+        let reopened = queue2(dir, api: api, uploader: up, network: net)
+        let saved = await reopened.snapshot().first
+        #expect(saved?.wifiOnly == true && saved?.held == true, "saved with the queue")
+        await q.setWifiOnly(false, ids: [item.id])
+        await q.run()
+        #expect(await phases(q) == [.ready], "'Add now' uses mobile data")
+        let old = try JSONDecoder().decode(RawItem.self, from: Data(#"{"id":"x","file":"f","size":5}"#.utf8))
+        #expect(old.wifiOnly == false && old.held == false, "a queue saved before R216 still loads")
+    }
+
+    @Test func theMeteredRuleIsExpensiveOrConstrained() {
+        #expect(RawNetworkRule.metered(expensive: true, constrained: false) && RawNetworkRule.metered(expensive: false, constrained: true) && RawNetworkRule.metered(expensive: true, constrained: true) && !RawNetworkRule.metered(expensive: false, constrained: false))
+    }
+
+    // ---- a bulk answer that was too big
+    @Test func aSlotAnsweredBatchFullIsAskedForAgainAndNeverShownAsAFailure() async throws {
+        let dir = tempDir(), api = FakeLibraryAPI.demo(count: 1, videos: 0), up = ScriptUploader()
+        await api.setRawBatchFull(size: 101, times: 1)
+        let q = queue2(dir, api: api, uploader: up)
+        await q.enqueue([try video(dir, size: 100), try video(dir, size: 101)])
+        await q.run()
+        #expect(await phases(q) == [.ready, .ready])
+        let inits = await api.rawInitCalls
+        #expect(inits.map { $0.map(\.sizeBytes) } == [[100, 101], [101]], "the second bulk carries only the one that was sent next")
+        let b = await q.batch()
+        #expect(b.failed == 0 && b.done == 2)
+    }
+
+    @Test func aFaultThatNeverLetsOneThroughEndsInsteadOfLoopingForever() async throws {
+        let dir = tempDir(), api = FakeLibraryAPI.demo(count: 1, videos: 0), up = ScriptUploader()
+        await api.setRawBatchFull(size: 101, times: 999)
+        let q = queue2(dir, api: api, uploader: up)
+        await q.enqueue([try video(dir, size: 100), try video(dir, size: 101)])
+        await q.run()
+        let ph = await phases(q)
+        #expect(ph == [.ready, .failed])
+        #expect(await api.rawInitCalls.count == 4, "asked three more times, then it stops")
+    }
+
+    // ---- the words exist in both languages
+    @Test func everyNewStringExistsInEnglishAndSpanish() {
+        let keys: [(String, [CVarArg])] = [("mvid.raw.err.too_big", []), ("mvid.raw.err.too_big_size", ["24.8 GB", "20 GB"]), ("mvid.advice.title.one", []), ("mvid.advice.title.n", [3]), ("mvid.advice.mobile", ["6.4 GB"]),
+                                          ("mvid.advice.est.under", []), ("mvid.advice.est.min", [25]), ("mvid.advice.est.h", [3]), ("mvid.advice.est.hmin", [2, 10]), ("mvid.advice.add", []), ("mvid.advice.wifi", []),
+                                          ("mvid.advice.now", []), ("mvid.advice.cancel", []), ("mvid.raw.waiting_wifi", []), ("mvid.raw.a11y.held", ["Video"])]
+        let en = keys.map { Localization.shared.string($0.0, $0.1) }
+        let es = spanish { keys.map { Localization.shared.string($0.0, $0.1) } }
+        for (i, k) in keys.enumerated() {
+            #expect(en[i] != k.0 && es[i] != k.0, Comment(rawValue: k.0))
+            #expect(en[i] != es[i], Comment(rawValue: "same text in both languages: \(k.0)"))
+        }
+        #expect(!en.joined().contains("2 GB") && !es.joined().contains("2 GB"), "no hard-coded old limit")
+    }
+}
+
+
+// MARK: R216: fresh links by id (no new slot, no hash)
+
+@Suite struct RawRefreshTests {
+    private final class Counter: @unchecked Sendable { private let l = NSLock(); private var n = 0; func bump() { l.withLock { n += 1 } }; var value: Int { l.withLock { n } } }
+
+    private func queue(_ dir: URL, api: FakeLibraryAPI, uploader: any RawUploading, clock: Clock, hashes: Counter = Counter()) -> RawVideoQueue {
+        RawVideoQueue(directory: dir, api: api, uploader: uploader, hasher: { _ in hashes.bump(); return String(repeating: "a", count: 64) }, wait: { _ in await Task.yield() }, now: { clock.value },
+                      parallel: 3, tries: 3, backoff: { _ in 0 }, batchSize: 50)
+    }
+
+    @Test func theAnswerToFreshLinksIsParsedLikeASlotOrAState() {
+        func obj(_ s: String) -> [String: Any] { (try? JSONSerialization.jsonObject(with: Data(s.utf8)) as? [String: Any]) ?? [:] }
+        guard case .upload(.multipart(let size, let parts), let done) = RawLinks.parse(obj(#"{"status":"upload","id":"v1","expires_in":7200,"upload":{"type":"multipart","part_size":67108864,"parts":[{"n":2,"url":"u2","bytes":5},{"n":1,"url":"u1","bytes":67108864}]},"parts_done":[{"n":1,"bytes":67108864,"etag":"\"a\""}]}"#), id: "v1") else { Issue.record("not an upload"); return }
+        #expect(size == 67_108_864 && parts.map(\.n) == [1, 2] && done == [1: "\"a\""])
+        #expect(RawLinks.parse(obj(#"{"id":"v1","status":"processing"}"#), id: "v1") == .state(RawPoll(id: "v1", status: .processing)))
+        #expect(RawLinks.parse(obj(#"{"status":"failed"}"#), id: "v1") == .state(RawPoll(id: "v1", status: .failed)), "no id in the answer: the one asked about")
+        #expect(RawLinks.parse(obj(#"{"id":"v1","status":"rejected","message":"No."}"#), id: "v1") == .state(RawPoll(id: "v1", status: .rejected, message: "No.")))
+        #expect(RawRequests.linksBody()["links"] as? Bool == true && RawRequests.linksBody().count == 1)
+    }
+
+    @Test func aTwentyGigabyteVideoResumesAfterARestartByIdWithoutHashingAndWithoutANewSlot() async throws {
+        let size = 20_000_000_000, ps = 64 << 20
+        let dir = tempDir(), api = FakeLibraryAPI.demo(count: 1, videos: 0), clock = Clock(), hashes = Counter()
+        await api.setRawMultipart(above: 100_000_000, partSize: ps)
+        await api.setRawLinksDone(size: size, [1: "\"etag-1\"", 2: "\"etag-2\""])
+        let first = HookUploader()
+        first.failAt = 3
+        let q1 = queue(dir, api: api, uploader: first, clock: clock, hashes: hashes)
+        await q1.enqueue([try claimed(dir, size: size)])
+        await q1.run()
+        let x1 = try #require(await q1.snapshot().first)
+        #expect(x1.phase == .failed && x1.failure?.problem == .offline && x1.serverID != nil && x1.etags.keys.sorted() == [1, 2], "two parts arrived, then the connection dropped")
+        // the app is closed and opened again three hours later: a new queue reads the saved state
+        clock.advance(3 * 3600)
+        let second = HookUploader()
+        let q2 = queue(dir, api: api, uploader: second, clock: clock, hashes: hashes)
+        #expect(await q2.retryOffline() == 1)
+        await q2.run()
+        #expect(hashes.value == 0, "a 20 GB file is never read through for a hash")
+        let inits = await api.rawInitCalls.count, links = await api.rawLinksCalls.count
+        #expect(inits == 1 && links == 1, "one slot ever; the resume asked for fresh links by its id")
+        #expect(second.puts.map(\.n).first == 3 && second.puts.count == 297 && second.puts.allSatisfy { $0.offset == ($0.n - 1) * ps }, "it carried on from part 3")
+        let done = try #require(await api.rawCompletes.first)
+        #expect(done.parts.count == 299 && done.parts.map(\.n) == Array(1...299))
+        #expect(await phases(q2) == [.ready])
+    }
+
+    @Test func aSlotTheServerForgotFallsBackToANewSlotTheOldWay() async throws {
+        let dir = tempDir(), api = FakeLibraryAPI.demo(count: 1, videos: 0), up = ScriptUploader(), clock = Clock(), hashes = Counter()
+        await api.setRawMultipart(above: 500, partSize: 400)
+        await api.setRawLinksNotFound(size: 1000)
+        up.fail[1000] = URLError(.badServerResponse)
+        let q = queue(dir, api: api, uploader: up, clock: clock, hashes: hashes)
+        await q.enqueue([try video(dir, size: 1000)])
+        await q.run()
+        let id = try #require(await q.snapshot().first?.id), sid = try #require(await q.snapshot().first?.serverID)
+        clock.advance(RawVideoRules.linkFresh + 60)
+        up.fail[1000] = nil
+        await q.retry(id)
+        await q.run()
+        let links = await api.rawLinksCalls, inits = await api.rawInitCalls.count
+        #expect(links == [sid] && inits == 2, "asked by id, the server said 404, a new slot was asked for")
+        #expect(await phases(q) == [.ready])
+        let b = await q.batch()
+        #expect(b.failed == 0)
+    }
+
+    @Test func aFailedRenewalOfflineIsRetryableAndNeverFallsBackToReadingTheWholeFile() async throws {
+        let dir = tempDir(), api = FakeLibraryAPI.demo(count: 1, videos: 0), up = ScriptUploader(), clock = Clock(), hashes = Counter()
+        await api.setRawMultipart(above: 100_000_000, partSize: 64 << 20)
+        up.fail[5_000_000_000] = URLError(.badServerResponse)
+        let q = queue(dir, api: api, uploader: up, clock: clock, hashes: hashes)
+        await q.enqueue([try claimed(dir, size: 5_000_000_000)])
+        await q.run()
+        clock.advance(RawVideoRules.linkFresh + 60)
+        up.fail[5_000_000_000] = nil
+        await api.setRawLinksError(.network)
+        let id = try #require(await q.snapshot().first?.id)
+        await q.retry(id)
+        await q.run()
+        let x = try #require(await q.snapshot().first)
+        #expect(x.phase == .failed && x.failure?.problem == .offline && x.failure?.problem.retry == true && hashes.value == 0)
+        #expect(await api.rawInitCalls.count == 1)
+    }
+
+    @Test func linksOlderThanOneHundredMinutesAreRenewedBeforeAPartAndItIsNotAReslot() async throws {
+        let dir = tempDir(), api = FakeLibraryAPI.demo(count: 1, videos: 0), clock = Clock(), up = HookUploader()
+        await api.setRawMultipart(above: 500, partSize: 300)
+        await api.setRawLinksDone(size: 1000, [1: "\"etag-1\"", 2: "\"etag-2\""])
+        up.afterPart[2] = { clock.advance(RawVideoRules.linkFresh + 60) }
+        let q = queue(dir, api: api, uploader: up, clock: clock)
+        await q.enqueue([try video(dir, size: 1000)])
+        await q.run()
+        let x = try #require(await q.snapshot().first)
+        #expect(x.phase == .ready && x.reslots == 0, "a renewal before a part does not use one of the four reslots")
+        let inits = await api.rawInitCalls.count, links = await api.rawLinksCalls.count
+        #expect(inits == 1 && links == 1)
+        #expect(up.puts.map(\.n) == [1, 2, 3, 4], "every part once: what arrived was not sent again")
+        let done = try #require(await api.rawCompletes.first)
+        #expect(done.parts.map(\.n) == [1, 2, 3, 4])
+    }
+
+    @Test func aRenewalThatFailsKeepsTheOldLinksAndIsNotTriedOnEveryPart() async throws {
+        let dir = tempDir(), api = FakeLibraryAPI.demo(count: 1, videos: 0), clock = Clock(), up = HookUploader()
+        await api.setRawMultipart(above: 500, partSize: 100)
+        await api.setRawLinksError(.server)
+        up.afterPart[1] = { clock.advance(RawVideoRules.linkFresh + 60) }
+        let q = queue(dir, api: api, uploader: up, clock: clock)
+        await q.enqueue([try video(dir, size: 1000)])
+        await q.run()
+        #expect(await phases(q) == [.ready] && up.puts.count == 10)
+        let links = await api.rawLinksCalls.count
+        #expect(links == 1, "tried once, then left alone for five minutes")
     }
 }

@@ -35,6 +35,7 @@ MAX_IDS_PER_VIDEO = 6
 MAX_BYTES = 150 * 1024 * 1024       # the file as uploaded, i.e. the 5-second cut the phone made (5 s of 4K at 200 Mbps is about 125 MB); the presigned POST enforces it, the worker checks again
 USED_SECONDS = 5.0                  # only the first 5 s of a clip are ever used
 MAX_SOURCE_SECONDS = 600.0          # a longer file is refused up front (the apps cut the first 5 s on the phone, so a long file only reaches us from an old app or a web browser)
+LIBRARY_MAX_SOURCE_SECONDS = 4 * 3600.0   # a RAW library video (R216): read by ranged requests, so its length costs nothing; 4 hours is a sanity bound (20 GB of 4K60 phone video is 30 to 50 minutes, of 1080p30 about 2 hours)
 MIN_SIDE, MAX_SIDE, MAX_PIXELS = 64, 4096, 3840 * 2160
 MAX_FPS = 120.0
 MEZZ_LONG_SIDE = 1920               # the mezzanine is never larger than 1080p-class; smaller sources are never enlarged

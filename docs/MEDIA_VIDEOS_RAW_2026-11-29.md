@@ -1,5 +1,7 @@
 # Raw videos in My media (R186, designed and built 2026-11-29)
 
+**Update R216 (29 Nov): the per-file limit is now 20 GB (was 2 GB), the length limit 4 hours (was 10 minutes), the plan video space Pro 60 GB / Max 200 GB (was 20 / 50), parts of 64 MiB above 2 GiB, fresh upload links by id, Wi-Fi only and a size-and-time sheet in the apps: see `docs/MEDIA_LARGE_VIDEO_UPLOAD_2026-11-29.md`. Numbers below that say 2 GB, 10 minutes or 1 / 20 / 50 GB are the R186 values.**
+
 **Status: BACKEND + DOCS (branch `media-videos-raw`). No client changed.** Supersedes the "kept 5 s silent copy" design of `docs/MEDIA_VIDEOS_2026-11-28.md` (sections 1 to 4 and 7: marked there). Everything in that doc that is not named here stays (listing, `kind` filter, counts, collections, search, delete, kill switch, plan gate for clips).
 Owner decision (tracker R186, 29 Nov): the Media library **stores the video as it is**, exactly like photos. No question, no trimming, no sound choice, no "checking" word when adding. The 5 seconds, the sound question and the checks belong to the moment a video is **produced** (a library video attached to Create).
 

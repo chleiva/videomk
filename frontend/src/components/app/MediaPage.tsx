@@ -12,6 +12,7 @@ import KindFilter from "./KindFilter";
 import MediaGrid from "./MediaGrid";
 import MediaViewer from "./MediaViewer";
 import OrganizeSheet from "./OrganizeSheet";
+import BigAddDialog from "./BigAddDialog";
 import { PendingGrid, PendingNotes } from "./PendingVideos";
 import Shortcuts from "./Shortcuts";
 import UploadBanner from "./UploadBanner";
@@ -30,6 +31,8 @@ import { deviceAccept, pictureFiles } from "../../lib/upload";
 import { libraryDeps } from "../../lib/uploadDeps";
 import { looksLikeVideo } from "../../lib/videoClips";
 import { useLocale } from "../../lib/useLocale";
+import { advice, browserSpeedStore, onMobileData } from "../../lib/uploadAdvice";
+import { localProblem } from "../../lib/rawVideos";
 
 const HANDOFF = "vmk_compose_library";
 const SELECTION = "vmk_media_selection";   // the ticked photos survive the trip to Create and back (cleared when the video is sent or the selection is closed)
@@ -56,6 +59,7 @@ export default function MediaPage() {
   const [confirm, setConfirm] = useState<string[] | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [bigAdd, setBigAdd] = useState<File[] | null>(null);   // a big add (1 GB or more in all) waits here for one calm confirmation
   const [organize, setOrganize] = useState<string | null | false>(false);
   const [newName, setNewName] = useState<string | null>(null);
   const [pendingAdd, setPendingAdd] = useState<string[] | null>(null);   // a new collection is being created for these items
@@ -96,8 +100,11 @@ export default function MediaPage() {
     if (g.state === "blocked") { toast.show(blockedWords(g, t, sum, nameOfPlan(g.plan))); return; }
     if (g.state !== "ok") return;
     if (kindRef.current === "photo") lib.setKind("all");   // the new videos would not show under Photos
+    // R216: files over the per-file limit are refused by the adder at once with their own sentence and never counted here; 1 GB or more of the rest asks once (size, time, mobile data)
+    const usable = files.filter((f) => !localProblem(f, { maxBytes: limits.maxBytes }));
+    if (advice({ totalBytes: usable.reduce((n, f) => n + f.size, 0), count: usable.length }, t as any).needsConfirm) { setBigAdd(files); return; }
     vids.adder.add(files);
-  }, [t, sum, caps, vids.adder]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [t, sum, caps, vids.adder, limits.maxBytes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = useCallback((files: File[]) => { addPhotos(files); const v = files.filter((f) => looksLikeVideo(f) && !pictureFiles([f]).length); if (v.length) addVideos(v); }, [addPhotos, addVideos]);
 
@@ -296,6 +303,7 @@ export default function MediaPage() {
       {viewer !== null && lib.items[viewer] && <MediaViewer items={lib.items} index={viewer} onIndex={setViewer} onClose={() => setViewer(null)} onMakeVideo={(p) => makeVideo([p.id])} onDelete={(p) => setConfirm([p.id])}
         collections={sum?.collections ?? []} onAddToCollection={(cid, p) => void addTo(cid, [p.id], sum?.collections.find((c) => c.id === cid)?.name ?? "")} onNewCollection={(p) => { setPendingAdd([p.id]); setNewName(""); }} />}
       {confirm && dt && <Dialog title={t(dt.key, dt.params)} danger busy={deleting} confirmLabel={t("media.delete")} cancelLabel={t("media.cancel")} onCancel={() => setConfirm(null)} onConfirm={() => void doDelete(confirm)}>{t("media.delete_body")}</Dialog>}
+      {bigAdd && <BigAddDialog files={bigAdd} bytesPerSecond={browserSpeedStore.get()} t={t as any} onCancel={() => setBigAdd(null)} onAdd={() => { const f = bigAdd; setBigAdd(null); vids.adder.add(f); }} />}
       {newName !== null && (
         <Dialog title={t("media.new_collection")} confirmLabel={t("media.create")} cancelLabel={t("media.cancel")} onCancel={() => { setNewName(null); setPendingAdd(null); }} onConfirm={() => void createAndAdd()}>
           <input className="field" data-autofocus autoFocus maxLength={40} aria-label={t("media.collection_name")} placeholder={t("media.collection_name")} value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void createAndAdd(); } }} />
