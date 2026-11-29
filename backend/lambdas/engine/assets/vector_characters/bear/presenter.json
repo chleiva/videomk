@@ -63,5 +63,6 @@
  },
  "shoulder_x": 40.0,
  "relaxed_thumb": -1,
- "sheet_thumb": "left"
+ "sheet_thumb": "left",
+ "neck_drop": 2.5
 }

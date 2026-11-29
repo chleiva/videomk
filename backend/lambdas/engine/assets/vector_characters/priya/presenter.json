@@ -62,5 +62,6 @@
   }
  },
  "relaxed_thumb": 1,
- "sheet_thumb": "left"
+ "sheet_thumb": "left",
+ "neck_fill": true
 }

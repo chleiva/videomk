@@ -35,6 +35,10 @@ REACH_MIN = 0.30
 HAND_SCALE = 1.22          # the swapped hand shapes are drawn a little larger than anatomy: hands must read at video size
 HAND_SHAPES = ("relaxed", "open", "one", "two", "three", "thumb")
 Vec = Tuple[float, float]
+NECK_BAND_U = 12.0        # the strip under the chin, units either side of the centre line, where the neck check looks (the chin is about 30 units wide)
+NECK_KEEP = 1.5           # the chin may rise until only this much of the body is left behind it
+NECK_SINK = 3.0           # and sink this far at most (a nod is 1.7)
+NECK_MAX_OVERLAP = 22.0   # the head may cover at most this much of the body under the chin (units; the head is 100)
 
 
 # ----------------------------------------------------------------------------- pure maths
@@ -241,6 +245,74 @@ def _span(a: np.ndarray, y: int) -> Tuple[float, float]:
     return float(xs.min()), float(xs.max() + 1)
 
 
+def _chin_pad(head: Image.Image, cx: float, u: float) -> float:
+    """Units between the bottom edge of the head drawing and the chin: the lowest opaque pixel within 3 units of the centre line."""
+    a = _alpha(head)
+    half = max(1, int(3 * u))
+    cols = [a[:, min(head.width - 1, max(0, int(cx) + d))] for d in range(-half, half + 1)]
+    low = max((int(np.nonzero(c)[0][-1]) for c in cols if c.any()), default=head.height - 1)
+    return max(0.0, (head.height - 1 - low) / u)
+
+
+def _head_skin(head: Image.Image) -> Tuple[int, int, int]:
+    """The colour the head shows at the chin, in the middle: the median of its filled (not outline) pixels in the lowest sixth of the opaque rows, near the centre line."""
+    arr = np.array(head)
+    op = arr[..., 3] > 96
+    rows = np.nonzero(op.any(axis=1))[0]
+    lo, hi = int(rows[-1] - (rows[-1] - rows[0]) * 0.16), int(rows[-1])
+    cx = head.width // 2
+    reg = arr[lo:hi + 1, max(0, cx - head.width // 7):cx + head.width // 7 + 1]
+    m = (reg[..., 3] > 96) & ~_is_ink(reg[..., :3])
+    px = reg[m][:, :3] if m.any() else arr[op][:, :3]
+    return tuple(int(v) for v in np.median(px, axis=0))
+
+
+def fill_neck(torso: Image.Image, skin: Tuple[int, int, int], u: float, top_u: float = TORSO_U * 0.93 + 2.0) -> Image.Image:
+    """Close the empty neck notch of a torso drawing with the character's own skin colour (no new drawing: the colour is read from its head).
+    The notch is the run of transparent pixels, row by row from the top of the torso down, that the first drawn pixels on its left and right enclose and that the centre line
+    reaches. Above the first enclosed row (the collar tips) the neck goes straight up, as wide as that row, to `top_u` units over the waist (just above the chin line): the head
+    hides the rest."""
+    arr = np.array(torso)
+    h, w = arr.shape[:2]
+    op = arr[..., 3] > 96
+    cx = w // 2
+    out = arr.copy()
+    spans: List[Tuple[int, int, int]] = []
+    for y in range(h):
+        if op[y, cx]:
+            break                                                   # the centre line reaches the body: the notch ends here
+        left = np.nonzero(op[y, :cx])[0]
+        right = np.nonzero(op[y, cx + 1:])[0]
+        if left.size and right.size:
+            spans.append((y, int(left[-1]) + 1, cx + 1 + int(right[0])))
+    if not spans:
+        return torso
+    y0 = spans[0][0]
+    top = max(0, int(h - top_u * u))
+    spans = [(y, spans[0][1], spans[0][2]) for y in range(top, y0)] + spans
+    for y, x0, x1 in spans:
+        out[y, x0:x1, :3] = skin
+        out[y, x0:x1, 3] = 255
+    return Image.fromarray(out, "RGBA")
+
+
+def neck_overlap(pr: "Presenter") -> float:
+    """How far the chin lies in front of the body at rest, in units: (highest body pixel in the band under the chin) minus the chin, from the torso piece. Negative = the body
+    starts below the chin (a gap); a column of the band with no body at all counts as a gap of the whole torso."""
+    to = pr.pieces["torso"].img
+    u = pr.ppu
+    a_to = _alpha(to)
+    cx_to = to.width / 2
+    half = max(1, int(NECK_BAND_U * u))
+    tops = []
+    for dx in range(-half, half + 1):
+        col = a_to[:, min(to.width - 1, max(0, int(cx_to) + dx))]
+        nz = np.nonzero(col)[0]
+        tops.append((to.height - nz[0]) / u if nz.size else -to.height / u)
+    body_top = min(tops)                                    # in units above the waist: the lowest of the band's first body pixels
+    return body_top - (pr.g.neck_y - pr.neck_drop)             # the head hangs from its chin (Piece pivot), so the chin is at the neck point
+
+
 def _is_ink(rgb: np.ndarray) -> np.ndarray:
     return rgb.astype(np.int32).sum(axis=-1) < 200
 
@@ -397,13 +469,24 @@ class Presenter:
         self.pieces: Dict[str, Piece] = {}
         # head and face
         hd = raw["head"]
-        self.pieces["head"] = Piece(hd, (P["head"]["pivot"][0] * hd.width / P["head"]["w"], P["head"]["pivot"][1] * hd.height / P["head"]["h"]))
+        hpx, hpy = P["head"]["pivot"][0] * hd.width / P["head"]["w"], P["head"]["pivot"][1] * hd.height / P["head"]["h"]
+        # The head hangs from its CHIN. The manifest pivot is the bottom edge of the drawing, which is the chin for most heads but not for a head with hair that falls lower than
+        # the chin (Priya's ponytail, the pigtails and curls): there the chin floated `pad` units above the neck and left the neck empty. The anchor is the lowest drawn pixel
+        # in the middle of the head. (R234)
+        self.chin_pad = _chin_pad(hd, hpx, u) if cfg.get("chin_anchor", True) else 0.0
+        hpy -= self.chin_pad * u
+        self.pieces["head"] = Piece(hd, (hpx, hpy))
         top = face.get("mouth_anchor") == "top"   # a beak hangs from its top edge (it opens downward); a mouth is centred
         for k in ("eyes_open", "eyes_closed", "mouth_closed", "mouth_half", "mouth_wide"):
             self.pieces[k] = Piece(raw[k], (raw[k].width / 2, 0.0 if top and k.startswith("mouth") else raw[k].height / 2))
         self.eyes_y, self.mouth_y, self.eyes_x = face.get("eyes_y", 0.60), face.get("mouth_y", 0.80), face.get("eyes_x", 0.5)
         # torso
         to = raw["torso"]
+        self.neck_drop = float(cfg.get("neck_drop", 0.0))             # units the head is drawn lower than the skeleton's neck point (the head-anchor correction, see neck_check)
+        self.skin_head = _head_skin(raw["head"])
+        if cfg.get("neck_fill"):
+            to = fill_neck(to, self.skin_head, u)
+            raw["torso"] = to
         self.pieces["torso"] = Piece(to, (to.width / 2, float(to.height)))
         a_to = _alpha(to)
         b0, b1 = _span(a_to, int(to.height * 0.55))                       # the body below the shoulders (the builder cut the drawn sleeves away)
@@ -483,7 +566,23 @@ class Presenter:
         g.reach = max([g.hand] + [(self.pieces[f"hand_{n}_r"].img.height - self.pieces[f"hand_{n}_r"].pivot[1]) / u for n in self.shapes if n != "relaxed"])
         self.g = g
         self.hw, self.tw = hw, tw
-        self.height = g.hip_h - WAIST_UP + g.neck_y + HEAD_U     # ground to the top of the head, units
+        self.rise_limits = self._neck_limits()
+        self.height = g.hip_h - WAIST_UP + g.neck_y - self.neck_drop + HEAD_U - self.chin_pad     # ground to the top of the head, units
+
+    # --- the neck (docs/CHARACTER_NECK_AND_BOARD_GAP_2026-11-29.md)
+    def head_rise(self, p: Dict[str, Any], sk: Dict[str, Any]) -> float:
+        """How far (units, up) the head is lifted above the neck point of the skeleton: the pose's `head_dy` (breath, nod), kept inside this character's limits.
+        The neck point itself already rises by half a shrug. Together the two may neither lift the chin off the body (a see-through gap where the neck should be) nor sink
+        it so deep that the collar is gone: `rise_limits` come from the art (`_neck_limits`)."""
+        lo, hi = self.rise_limits
+        shr = 0.5 * p.get("shrug", 0.0)
+        return min(hi, max(lo, p.get("head_dy", 0.0) + shr)) - shr
+
+    def _neck_limits(self) -> Tuple[float, float]:
+        """(lowest, highest) lift of the chin, units, relative to its rest place on the torso. At rest the chin overlaps the body by `rest` units (body_top - chin, measured on the
+        pieces in the band under the chin). The chin may rise until only NECK_KEEP units of overlap are left, and sink until the overlap reaches NECK_MAX_OVERLAP."""
+        rest = neck_overlap(self)
+        return (-float(min(NECK_SINK, max(0.0, NECK_MAX_OVERLAP - rest))), float(max(0.0, rest - NECK_KEEP)))
 
     # --- drawing
     def _put(self, frame: Image.Image, piece: Piece, pos: Vec, angle: float, sx: float = 1.0, sy: float = 1.0) -> None:
@@ -534,8 +633,9 @@ class Presenter:
         im, off = got
         _paste_clip(frame, im, (round(pos[0] + off[0]), round(pos[1] + off[1])))
 
-    def draw(self, frame: Image.Image, x: float, ground: float, pose: Optional[Dict[str, Any]] = None, sk: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """Draw on an RGBA `frame`: x = horizontal centre (px), ground = y of the soles (px). Returns the solved skeleton."""
+    def draw(self, frame: Image.Image, x: float, ground: float, pose: Optional[Dict[str, Any]] = None, sk: Optional[Dict[str, Any]] = None, only: Optional[str] = None) -> Dict[str, Any]:
+        """Draw on an RGBA `frame`: x = horizontal centre (px), ground = y of the soles (px). Returns the solved skeleton.
+        `only` is for the instruments (engine/neck_check.py): "head" draws the head and its face alone, "body" everything but the head; None (the video) draws all of it."""
         p = pose or {}
         u = self.ppu
         sk = sk or solve(self.g, p)
@@ -546,24 +646,26 @@ class Presenter:
         def ang(d: Vec) -> float:               # screen rotation that turns "down" onto the direction d (y up)
             return math.degrees(math.atan2(d[0], -d[1]))
 
-        if "tail" in self.pieces:
-            tp = self.cfg["tail"]
-            self._put(frame, self.pieces["tail"], px((sk["waist"][0] + tp.get("x", 0.0), sk["waist"][1] + tp.get("y", 10.0))), tp.get("angle", 0.0) + p.get("tail", 0.0))
-        for i, name in enumerate(("leg_l", "leg_r")):
-            a, k = sk["leg"][i]
-            self._put(frame, self.pieces[name], px(sk["hips"][i]), a, 1.0, k)
+        if only != "head":
+            if "tail" in self.pieces:
+                tp = self.cfg["tail"]
+                self._put(frame, self.pieces["tail"], px((sk["waist"][0] + tp.get("x", 0.0), sk["waist"][1] + tp.get("y", 10.0))), tp.get("angle", 0.0) + p.get("tail", 0.0))
+            for i, name in enumerate(("leg_l", "leg_r")):
+                a, k = sk["leg"][i]
+                self._put(frame, self.pieces[name], px(sk["hips"][i]), a, 1.0, k)
+            self._put(frame, self.pieces["torso"], px(sk["waist"]), -sk["lean"], 1.0, sk["torso_sy"])
+            for i, s in enumerate(("l", "r")):
+                e, sh = sk["elbows"][i], sk["shoulders"][i]
+                self._put(frame, self.pieces["upper_" + s], px(sh), ang((e[0] - sh[0], e[1] - sh[1])))
         lean = sk["lean"]
-        self._put(frame, self.pieces["torso"], px(sk["waist"]), -lean, 1.0, sk["torso_sy"])
-        for i, s in enumerate(("l", "r")):
-            e, sh = sk["elbows"][i], sk["shoulders"][i]
-            self._put(frame, self.pieces["upper_" + s], px(sh), ang((e[0] - sh[0], e[1] - sh[1])))
         # head and face
         hd = self.pieces["head"]
         head_tilt = -lean * 0.6 + p.get("head_tilt", 0.0)
         hp0 = px(sk["neck"])
-        hp = (hp0[0] + p.get("head_dx", 0.0) * u, hp0[1] - p.get("head_dy", 0.0) * u)
+        hp = (hp0[0] + p.get("head_dx", 0.0) * u, hp0[1] - (self.head_rise(p, sk) - self.neck_drop) * u)
         hsx, hsy = p.get("head_sx", 1.0), p.get("head_sy", 1.0)
-        self._put(frame, hd, hp, head_tilt, hsx, hsy)
+        if only != "body":
+            self._put(frame, hd, hp, head_tilt, hsx, hsy)
         hh, hw_px = hd.img.height, hd.img.width
         ta = math.radians(head_tilt)
         tc, ts = math.cos(ta), math.sin(ta)
@@ -575,9 +677,12 @@ class Presenter:
         look = p.get("look", (0.0, 0.0))
         eyes = self.pieces["eyes_closed" if p.get("blink") else "eyes_open"]
         es = p.get("eyes_scale", 1.0)
-        self._put(frame, eyes, face_pt(hw_px * self.eyes_x + look[0] * u, hh * self.eyes_y - look[1] * u), head_tilt, es, es)
-        mouth = self.pieces["mouth_" + p.get("mouth", "closed")]
-        self._put(frame, mouth, face_pt(hw_px * self.eyes_x + 0.4 * look[0] * u, hh * self.mouth_y), head_tilt)
+        if only != "body":
+            self._put(frame, eyes, face_pt(hw_px * self.eyes_x + look[0] * u, hh * self.eyes_y - look[1] * u), head_tilt, es, es)
+            mouth = self.pieces["mouth_" + p.get("mouth", "closed")]
+            self._put(frame, mouth, face_pt(hw_px * self.eyes_x + 0.4 * look[0] * u, hh * self.mouth_y), head_tilt)
+        if only == "head":
+            return sk
         shapes = p.get("hand_shape") or ("relaxed", "relaxed")
         for i, s in enumerate(("l", "r")):
             name = f"hand_{shapes[i]}_{s}"
