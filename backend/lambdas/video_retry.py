@@ -42,7 +42,7 @@ MAX_REQUEST_BYTES = 150_000   # what is kept on the item (the item limit is 400 
 CLEAR_MAX_KEYS = 2000
 
 # what the failed attempt left on the item (the retry builds all of it again); `title` stays so the row does not change its name
-STALE_ATTRS = ("failure_code", "plan_key", "rev", "n_beats", "photos_skipped", "assets", "plot", "stage", "reject_reason", "video_uri", "preview_gif_uri", "cover_uri", "cover_og_uri", "duration_s",
+STALE_ATTRS = ("failure_code", "plan_key", "plan_checkpoint", "plan_failed_stage", "rev", "n_beats", "photos_skipped", "assets", "plot", "stage", "reject_reason", "video_uri", "preview_gif_uri", "cover_uri", "cover_og_uri", "duration_s",
                "edit_state", "edit_error", "preview_uri", "preview_rev", "cancel_reason", "cancelled_at",
                "failed_stage", "failed_state", "resumes", "resumed_at", "auto_recoveries", "last_error_sig", "last_error_state", "recovery_base_usd", "recovery_base_render",
                "failure_sig", "resumed_from_sig", "cost_alert", "cost_hard_stop", "unprofitable",   # R199: a new attempt starts its failure signature, its cost alert and its stop again
@@ -425,15 +425,24 @@ def resume_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
     if stop:
         logger.warning("VIDEO_RESUME_REFUSED video=%s reason=%s", video_id, stop["reason"])
         return json_response(409, {**stop, **_state(item), "resumes": recovery.resumes_used(item)})
-    if not recovery.enabled() or not item.get("plan_key"):
+    if not recovery.enabled() or not recovery.continuable(item):
         return json_response(409, {"code": "not_resumable", "message": i18n.t("retry.resume_not_resumable", loc), **_state(item)})
     if recovery.resumes_used(item) >= recovery.MAX_RESUMES:
         return json_response(409, {"code": "resume_limit", "message": i18n.t("retry.resume_limit", loc), **_state(item), "resumes": recovery.resumes_used(item)})
     sm_arn = os.environ.get("STATE_MACHINE_ARN")
     if not sm_arn:
         return json_response(500, {"message": i18n.t("err.server_config", loc)})
-    if not _have(str(item["plan_key"])):   # the working files were cleared (cancel, delete, an old video): nothing to continue from
+    if item.get("plan_key") and not _have(str(item["plan_key"])):   # the working files were cleared (cancel, delete, an old video): nothing to continue from
         return json_response(409, {"code": "not_resumable", "message": i18n.t("retry.resume_not_resumable", loc), **_state(item)})
+    start_input: Dict[str, Any] = {"user_id": user, "video_id": video_id, "usage_day": item.get("usage_day") or time.strftime("%Y-%m-%d", time.gmtime()), "resume": True}
+    if not item.get("plan_key"):   # R210: the PLAN step failed. No plan is stored, so the Plan step runs again with its own input (what the launcher started it with) and reads the planner's checkpoint
+        req = _load_request(item)   # (engine/v3/checkpoint.py): every answer and research already paid for is reused, the stage that failed is asked again
+        if not req or item.get("deck") or req["options"].get("deck") or str(item.get("stage") or "").startswith("deck"):
+            return json_response(409, {"code": "not_resumable", "message": i18n.t("retry.resume_not_resumable", loc), **_state(item)})
+        not_ready, options = restore_media(user, video_id, item, req, loc)   # the photos are given back as in "Try again": all of them, or a clear 409
+        if not_ready:
+            return not_ready
+        start_input = {"user_id": user, "video_id": video_id, "prompt": str(item.get("prompt") or ""), "usage_day": start_input["usage_day"], **options}
     n = recovery.resumes_used(item)
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     stage = recovery.failed_stage(item)
@@ -455,7 +464,7 @@ def resume_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
     claimed = {**item, "resumes": n + 1}
     try:
         started = _sfn.start_execution(stateMachineArn=sm_arn, name=recovery.execution_name(claimed),
-                                       input=json.dumps({"user_id": user, "video_id": video_id, "usage_day": item.get("usage_day") or time.strftime("%Y-%m-%d", time.gmtime()), "resume": True}))
+                                       input=json.dumps(start_input))
     except ClientError as e:
         started = None
         if e.response.get("Error", {}).get("Code") == "ExecutionAlreadyExists":   # the same resume started twice: the first one is running

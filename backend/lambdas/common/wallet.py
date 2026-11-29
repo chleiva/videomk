@@ -296,7 +296,7 @@ def is_unlimited(user_id: str) -> bool:
 
 def set_unlimited(user_id: str, on: bool = True) -> None:
     """Admin only (needs write access to FLAGS_TABLE, which no Lambda role has). Touches only its own attributes (`unlimited`, `set_at`): the row may also hold other
-    admin-written flags (`planner`, `planner_beta`: common/planner_version.py), which a put or a delete of the whole row would wipe."""
+    admin-written flags (`planner_beta`, `treatment`: common/treatment_switch.py), which a put or a delete of the whole row would wipe."""
     if on:
         _flags().update_item(Key={"user_id": user_id}, UpdateExpression="SET unlimited = :t, set_at = :n", ExpressionAttributeValues={":t": True, ":n": int(time.time())})
         return

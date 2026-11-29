@@ -75,15 +75,3 @@ def load_all() -> None:
             FAILED[mod.name] = f"{type(e).__name__}: {e}"
 
 
-def docs_by_family() -> str:
-    """The elements' director-facing docs, grouped under their family headings, in a stable order."""
-    fams: Dict[str, List[Element]] = {}
-    for el in ELEMENTS.values():
-        if el.hidden:
-            continue
-        fams.setdefault(el.family, []).append(el)
-    lines: List[str] = []
-    for fam in sorted(fams):
-        lines.append(f"  [{fam}]")
-        lines += [el.doc.rstrip() for el in sorted(fams[fam], key=lambda e: e.name)]
-    return "\n".join(lines)

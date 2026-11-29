@@ -11,10 +11,12 @@ import sys
 import numpy as np
 import pytest
 
-from engine import awsio, background as bgsel, bg_animated as B, bg_loops as L, canvas as canvas_mod, director, edits, media, renderer as renderer_mod
+from engine import awsio, background as bgsel, bg_animated as B, bg_loops as L, canvas as canvas_mod, edits, media, renderer as renderer_mod
 from engine.renderer import Renderer
 from engine.timeline import chunk_plan, chunk_timeline
-from tests.test_background import _big, _small, _tl2
+from engine.v3 import director as v3
+from tests import v3_replay
+from tests.test_background import _tl2
 from tests.test_create_options import _plan, _run_timeline
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -73,15 +75,16 @@ def bucket(monkeypatch, loop_file, tmp_path):
     return seen
 
 
-def _direct(answer, theme="midnight", mood="calm", scene=None):
-    def big(system, user):
-        d = json.loads(_big(system, user))
-        d.update(theme=theme, mood=mood)
-        if scene:
-            for b, sc in zip(d["beats"], scene):
-                b["scene"] = sc
-        return json.dumps(d)
-    return director.direct("how tides work", minutes=1.0, ask_small=_small(answer), ask_big=big, language="en")
+def _direct(answer, theme="midnight", mood="calm", scene=None, photos=None):
+    """Planner v3 over a recorded plan (tests/v3_replay.py); `answer` is what the moving-background small call replies."""
+    beats = [{"narration": " ".join(["w"] * 30), "scene": scene[i] if scene else {"type": "title", "props": {"title": "x"}}} for i in range(4)]
+    if photos:
+        beats = [{"narration": " ".join(["w"] * 30), "scene": {"type": "image", "props": {"photo": "P1", "image_query": "a street", "alt": "a"}}} for _ in range(3)]
+    with pytest.MonkeyPatch.context() as mp:
+        replay = v3_replay.install(mp)
+        replay.plan = {"legit": True, "title": "How tides work", "description": "d", "mood": mood, "theme": theme, "beats": beats}
+        replay.answers = {"background": answer}
+        return v3.direct("how tides work", minutes=1.0, ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}", language="en", photos=photos)
 
 
 # ------------------------------------------------------------------ the choice
@@ -139,7 +142,7 @@ def test_a_loop_answer_alone_counts_as_the_directors_choice():
 def test_a_data_heavy_video_keeps_the_static_look(monkeypatch, bucket):
     monkeypatch.setenv("BG_LOOPS", "1")
     monkeypatch.setenv("BG_ANIMATED", "1")
-    chart = {"type": "chart", "props": {"kind": "bar", "labels": ["Red", "Green", "Violet"], "values": [42, 41, 40], "unit": "°"}}
+    chart = {"type": "chart", "props": {"kind": "bar", "labels": ["Red", "Green", "Violet"], "values": [42, 41, 40], "unit": "°", "title": "Bend angle"}}
     title = {"type": "title", "props": {"title": "x"}}
     out = _direct('{"style": "gas", "loop": "gas-brand-dark"}', scene=[title, chart, chart, title])
     assert [b["scene"]["type"] for b in out["plan"]["beats"]].count("chart") == 2   # the scenes survived validation as charts
@@ -152,11 +155,8 @@ def test_a_data_heavy_video_keeps_the_static_look(monkeypatch, bucket):
 def test_a_video_of_the_persons_photos_gets_no_loop(monkeypatch, bucket):
     monkeypatch.setenv("BG_LOOPS", "1")
 
-    def big(system, user):
-        return json.dumps({"legit": True, "title": "T", "description": "d", "voices": {"narrator": "Ruth"}, "beats": [
-            {"narration": " ".join(["w"] * 30), "scene": {"type": "image", "props": {"photo": "P1", "image_query": "a street", "alt": "a"}}} for _ in range(3)]})
     photos = [{"id": "P1", "key": "k", "w": 600, "h": 400, "orientation": "landscape", "caption": "a street"}]
-    out = director.direct("my trip to Paris", minutes=1.0, ask_small=_small('{"loop": "gas-brand-dark"}'), ask_big=big, language="en", photos=photos)
+    out = _direct('{"loop": "gas-brand-dark"}', photos=photos)
     assert "background" not in out["plan"] and bucket["json"] == []
 
 

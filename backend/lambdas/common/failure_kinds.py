@@ -167,6 +167,11 @@ def recovery_on() -> bool:
     return os.environ.get("VIDEO_RECOVERY", "") == "1"
 
 
+def continuable(item: Dict[str, Any]) -> bool:
+    """Something to continue from: the stored plan, or (R210, the Plan step failed) the planner's checkpoint, which `plan_handler` marks on the row before it starts."""
+    return bool(item.get("plan_key") or item.get("plan_checkpoint"))
+
+
 def is_deck(item: Dict[str, Any]) -> bool:
     return bool(item.get("deck") or str(item.get("stage") or "").startswith("deck"))   # a presentation video: its deck was used up, it cannot be run again
 
@@ -194,15 +199,15 @@ def verdict(item: Dict[str, Any]) -> Verdict:
         reason = "same_error_after_resume"   # the resume ran the same step again and it failed the same way: continuing does not help
     elif entry.after and attempts >= entry.after:
         reason = "repeated_failure"
-    elif item.get("plan_key") and resumes >= max_resumes() and recovery_on():
+    elif continuable(item) and resumes >= max_resumes() and recovery_on():
         reason = "resumes_exhausted"
-    elif retries >= max_retries() and not (item.get("plan_key") and recovery_on() and resumes < max_resumes()):
+    elif retries >= max_retries() and not (continuable(item) and recovery_on() and resumes < max_resumes()):
         reason = "retry_limit"
     if reason:
         if entry.kind == TERMINAL:
             return Verdict(TERMINAL, False, entry.retry_kind or NONE, entry.message, reason)
         return Verdict(TERMINAL, False, NONE, "fail.repeated" if reason in ("same_error_after_resume", "repeated_failure") else "fail.tried_enough", reason)
-    can_continue = bool(recovery_on() and item.get("plan_key") and resumes < max_resumes() and code != "FirstVideoGateFailed")
+    can_continue = bool(recovery_on() and continuable(item) and resumes < max_resumes() and code != "FirstVideoGateFailed")
     if can_continue:
         return Verdict(entry.kind, True, CONTINUE, entry.message if entry.kind == RESUME_OK else "fail.continue", code)
     if deck:

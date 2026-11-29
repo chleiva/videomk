@@ -2,16 +2,15 @@
 import json
 import logging
 import os
-from decimal import Decimal
 from typing import Any, Dict, Optional
 
 from generate_video.db import get_video_item, set_attributes, update_status
 
-from common import planner_version, treatment_switch
+from common import treatment_switch
 from common.secrets import get_secret_param
 
-from .. import curate, deck_plan, deckio, first_gate, library, awsio, costs, director, format_options, llm, making_progress, plan as plan_mod, usermedia, voices, websearch
-from ..v3 import director as v3_director   # the ONE place v2 code reaches engine/v3 (planner switch, docs/ENGINE_V3_SWITCH.md); tests/test_planner_switch.py guards it
+from .. import curate, deck_plan, deckio, first_gate, library, awsio, costs, format_options, llm, making_progress, plan as plan_mod, usermedia, voices, websearch
+from ..v3 import checkpoint as v3_checkpoint, director as v3_director
 
 logger = logging.getLogger(__name__)
 
@@ -135,24 +134,13 @@ def _watermark(event: Dict[str, Any], video_id: str, user_id: str) -> Optional[D
 
 
 def _v3_attributes(research: Dict[str, Any]) -> Dict[str, Any]:
-    """What the video item keeps of a v3 attempt, so "how many videos fell back to v2 and why" is answerable from the table (scripts/v3_fallback_report.py, docs/ENGINE_V3_SWITCH.md):
-    `v3_stages` (a compact JSON string: stage -> [calls, usd, tokens in, tokens out, cache read, cache write]; never returned by get_video) and, when v3 handed the request to v2,
-    `v3_fallback_reason` (first 300 chars, prefixed with the stage that was running) and `v3_fallback_cost` (what the failed v3 calls cost). Nothing for a v2 video. Never raises."""
+    """What the video item keeps of the planner's calls (scripts/v3_fallback_report.py, docs/ENGINE_V3_SWITCH.md): `v3_stages`, a compact JSON string: stage -> [calls, usd, tokens in, tokens out,
+    cache read, cache write]; never returned by get_video. Since R210 there is no fallback: `v3_fallback_reason` and `v3_fallback_cost` of older rows are still readable and never written. Never raises."""
     try:
         v3 = (research or {}).get("v3") or {}
-        out: Dict[str, Any] = {}
         stages = {k: [int(v.get("calls", 0)), round(float(v.get("cost_usd", 0.0)), 4), int(v.get("tokens_in", 0)), int(v.get("tokens_out", 0)), int(v.get("cache_read_tokens", 0)), int(v.get("cache_write_tokens", 0))]
                   for k, v in (v3.get("stages") or {}).items()}
-        if stages:
-            out["v3_stages"] = json.dumps(stages, separators=(",", ":"), sort_keys=True)
-        if (research or {}).get("v3_fallback"):
-            stage = str(research.get("v3_fallback_stage") or "")
-            out["v3_fallback_reason"] = ((f"[{stage}] " if stage else "") + str(research["v3_fallback"]))[:300]
-            out["v3_fallback_cost"] = Decimal(str(round(float(v3.get("cost_usd", 0.0)), 6)))
-            reused = float((research.get("v3_research_reused") or {}).get("usd") or 0.0)   # research v3 had paid for that v2 took over instead of paying again (engine/research_memo.py)
-            if reused > 0:
-                out["v3_research_reused_usd"] = Decimal(str(round(reused, 6)))
-        return out
+        return {"v3_stages": json.dumps(stages, separators=(",", ":"), sort_keys=True)} if stages else {}
     except Exception:   # noqa: BLE001 - bookkeeping never fails the plan
         logger.exception("V3_ATTRIBUTES_FAILED")
         return {}
@@ -179,9 +167,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     prompt = str(event.get("prompt", ""))[:2000]
     minutes = min(MAX_MINUTES, max(0.25, float(event.get("target_minutes") or DEFAULT_MINUTES)))
     base = {"video_id": video_id, "user_id": user_id, "usage_day": event.get("usage_day")}
-    planner = planner_version.of_event(event)   # fixed when the video was created (launcher); a video with no value is a v2 video
-    direct = v3_director.direct if planner == planner_version.V3 else director.direct
-    treatment = treatment_switch.of_event(event) == treatment_switch.ON and planner == planner_version.V3   # a treatment before the beat sheet: planner v3 only, fixed when the video was created (docs/ENGINE_V3_TREATMENT.md)
+    planner = v3_director.PLANNER
+    direct = v3_director.direct
+    treatment = treatment_switch.of_event(event) == treatment_switch.ON   # a treatment before the beat sheet, fixed when the video was created (docs/ENGINE_V3_TREATMENT.md)
     extra_kw = {"treatment": True} if treatment else {}   # nothing is passed when it is off: the call is exactly what it was
 
     fv_gate = first_gate.applies(event)   # a first video (R196): checked before render and, in Finalize, after it
@@ -239,14 +227,23 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         whiteboard_policy.allow_new_drawings(new_names)                      # set for every video: a warm function never keeps the last video's answer
     try:   # what a failed plan cost is kept on the video too (it was spent, and the money wasted by a failure must be visible)
         if event.get("deck") and os.environ.get("DECK_TO_VIDEO") == "1":
-            planner = planner_version.V2   # the deck path has its own planner (deck_plan): v3 does not apply to it
+            planner = "deck"   # the deck path has its own planner (deck_plan)
             result = _deck_result(event, video_id, user_id, prompt, minutes, spent, ask_small, ask_big, catalog)
         else:
-            run_direct = lambda: direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=event.get("video_assets") or None, resolution=event.get("resolution"), language=None if event.get("language") in (None, "auto") else event.get("language"),   # auto: detected from the description
+            plan_once = lambda ckpt: direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=event.get("video_assets") or None, resolution=event.get("resolution"), language=None if event.get("language") in (None, "auto") else event.get("language"),   # auto: detected from the description
                                      options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras", "theme")}, **({"own_media_only": True} if event.get("own_media_only") is True else {})},   # own media only: docs/OWN_MEDIA_ONLY.md
                                      region=event.get("region"), theme=event.get("theme"), web_provider=provider, ask_tools=ask_tools, photos=photos, story=story,
                                      max_images_per_minute=event.get("max_images_per_minute", float(os.environ.get("MAX_IMAGES_PER_MINUTE", "10"))),
-                                     music_tracks=catalog, **extra_kw)
+                                     music_tracks=catalog, checkpoint=ckpt, **extra_kw)
+            ckpt_left = [v3_checkpoint.Checkpoint(v3_checkpoint.key_of(awsio.prefix(video_id)), load=awsio.get_json, save=awsio.put_json)]   # answers and research of an earlier run of this video (a resume)
+
+            try:   # from now on a failure of this step can be resumed from what the planner was answered (a timeout leaves no exception to say so)
+                set_attributes(video_id, {"plan_checkpoint": v3_checkpoint.key_of(awsio.prefix(video_id))})
+            except Exception:   # noqa: BLE001 - bookkeeping never stops a video
+                logging.exception("PLAN_CHECKPOINT_NOT_RECORDED")
+
+            def run_direct():
+                return plan_once(ckpt_left.pop() if ckpt_left else None)   # only the FIRST plan reads and writes it: the first-video gate's second plan must be a new plan, not the same answers again
             result = run_direct()
             if fv_gate and result.get("legit") and result.get("plan"):   # the first-video gate before any speech or render money is spent (engine/first_gate.py): at most one more plan
                 prev_gate = first_gate.loads((get_video_item(video_id) or {}).get("first_video_gate")) if attempt > 1 else None
@@ -258,7 +255,12 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                 set_attributes(video_id, {"first_video_gate": first_gate.dumps(e.record), "fv_attempts": e.record.get("attempt", attempt)})
             except Exception:   # noqa: BLE001
                 logging.exception("FIRST_GATE_RECORD_FAILED")
-        for part, usd in ((getattr(e, "v3_spend", None) or {}).get("parts") or {}).items():   # planner v3: what its calls cost before the request failed or fell back to v2 and then failed too
+        if getattr(e, "v3_checkpoint", None) is not None:   # the planner kept what it was answered: the video can be resumed from it ("Try again from where it stopped")
+            try:
+                set_attributes(video_id, {"plan_checkpoint": v3_checkpoint.key_of(awsio.prefix(video_id)), "plan_failed_stage": str(getattr(e, "v3_stage", ""))[:40]})
+            except Exception:   # noqa: BLE001
+                logging.exception("PLAN_CHECKPOINT_NOT_RECORDED")
+        for part, usd in ((getattr(e, "v3_spend", None) or {}).get("parts") or {}).items():   # planner v3: what its calls cost before the request failed
             spent[part] = spent.get(part, 0.0) + float(usd)
         for part, usd in spent.items():
             try:
@@ -266,7 +268,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             except Exception:   # noqa: BLE001 - bookkeeping never hides the real failure
                 logging.exception("could not record the cost of a failed plan")
         raise
-    for part, usd in ((result.get("spend") or {}).get("parts") or {}).items():   # planner v3 returns what its own model calls cost (including the calls of a request that fell back to v2)
+    for part, usd in ((result.get("spend") or {}).get("parts") or {}).items():   # planner v3 returns what its own model calls cost 
         spent[part] = spent.get(part, 0.0) + float(usd)
     for k, n in ((result.get("spend") or {}).get("tokens") or {}).items():
         tokens[k] = tokens.get(k, 0) + int(n)
@@ -283,12 +285,12 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if not result["legit"]:
         return {**base, "plot": {"legit": False, "reason": result.get("reason", "")}}
     plan, language, region = result["plan"], result["plan"]["language"], result["plan"].get("region")
-    planner = plan.get("planner") if plan.get("planner") in ("v2", "v3", "v2-fallback") else planner   # v3 stamps "v2-fallback" itself when it handed a request to v2
+    planner = plan.get("planner") if plan.get("planner") in ("v3", "deck") else planner
     own_only = event.get("own_media_only") is True and not event.get("deck")
-    if own_only:   # no stock picture in this video, ever: the beat stage reads this and searches nothing (docs/OWN_MEDIA_ONLY.md); a plan that fell back to v2 carries it too
+    if own_only:   # no stock picture in this video, ever: the beat stage reads this and searches nothing (docs/OWN_MEDIA_ONLY.md); 
         plan["own_media_only"] = True
     plan["planner"] = planner   # stamped in the stored plan: edits copy the plan, so an edited video keeps the planner it was made with
-    if treatment:   # the setting is kept with the plan too (what the treatment did is in plan["treatment"], written by the director; a v2 fallback wrote none)
+    if treatment:   # the setting is kept with the plan too (what the treatment did is in plan["treatment"], written by the director)
         plan["treatment"] = {**(plan.get("treatment") or {}), "mode": "on"}
     if os.environ.get("CLIPS_ON_DEMAND") == "1":   # the boards' missing drawings: made once for OUR library (one call, bounded in time), then drawn in this video; anything else stays a written label
         from .. import clip_ondemand, object_ondemand
@@ -323,5 +325,5 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     v3_attrs = _v3_attributes(r)
     update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {}), **({"own_media_only": True} if own_only else {}), **v3_attrs,
                                                                         **({"first_video_gate": first_gate.dumps(gate_rec), "fv_attempts": attempt} if fv_gate and gate_rec else {})})   # + the planned scenes for the Making screen
-    set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {})}, remove=[k for k in ("v3_stages", "v3_fallback_reason", "v3_fallback_cost", "v3_research_reused_usd") if k not in v3_attrs])   # a re-plan (Try again) leaves no stale v3 record
+    set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {})}, remove=[k for k in ("v3_stages", "v3_fallback_reason", "v3_fallback_cost", "v3_research_reused_usd", "plan_checkpoint", "plan_failed_stage") if k not in v3_attrs])   # a re-plan (Try again) leaves no stale v3 record
     return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": [b["id"] for b in plan["beats"]]}

@@ -22,9 +22,14 @@ def resumes_used(item: Dict[str, Any]) -> int:
     return int(item.get("resumes") or 0)
 
 
+def continuable(item: Dict[str, Any]) -> bool:
+    """There is something to continue from: the stored plan (everything after it), or the planner's checkpoint (the Plan step itself failed: engine/v3/checkpoint.py, R210)."""
+    return failure_kinds.continuable(item)
+
+
 def resumable(item: Dict[str, Any]) -> bool:
     """FAILED, a stored plan, resumes left, and a continue that can plausibly succeed (R199: not the hard cost cap, not the same error again after a resume, not an unknown error after two attempts: common/failure_kinds.py)."""
-    return bool(enabled() and str(item.get("status") or "") == "FAILED" and item.get("plan_key") and resumes_used(item) < MAX_RESUMES and item.get("failure_code") not in ("FirstVideoGateFailed", "GateFailed")   # a video the first-video gate refused is not continued (R196)
+    return bool(enabled() and str(item.get("status") or "") == "FAILED" and continuable(item) and resumes_used(item) < MAX_RESUMES and item.get("failure_code") not in ("FirstVideoGateFailed", "GateFailed")   # a video the first-video gate refused is not continued (R196)
                 and failure_kinds.verdict(item).retry_kind == failure_kinds.CONTINUE)
 
 
@@ -39,7 +44,7 @@ def status_fields(item: Dict[str, Any]) -> Dict[str, Any]:
     """What a FAILED item adds for the apps: {} where recovery is off."""
     if not enabled() or str(item.get("status") or "") != "FAILED":
         return {}
-    return {"resumable": resumable(item), "failed_stage": failed_stage(item), "resumes_left": max(0, MAX_RESUMES - resumes_used(item)) if item.get("plan_key") else 0,
+    return {"resumable": resumable(item), "failed_stage": failed_stage(item), "resumes_left": max(0, MAX_RESUMES - resumes_used(item)) if continuable(item) else 0,
             **({"gate_failed": True} if item.get("failure_code") == "FirstVideoGateFailed" else {})}   # R196: refused by the first-video gate (the credit is back); the apps say so and offer another idea
 
 

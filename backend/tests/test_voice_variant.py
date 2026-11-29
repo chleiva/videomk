@@ -2,12 +2,13 @@
 a Latin American voice).
 
 Order: the brief's own request > the variant the language check read from the subject or audience of the text (ONE small-model reply, es-ES) > the device region >
-the default. No model is called here: the language check's replies are recorded strings, the director's plan is a fixture."""
-import json
+the default. No model is called here: the language check's replies are recorded strings, the director's plan is a recorded fixture."""
 
 import pytest
 
-from engine import director, language, plan as plan_mod, research, voices
+from engine import language, research, voices
+from engine.v3 import director as v3
+from tests.v3_fake import Fake, TRACKS, fixture
 
 
 # ----------------------------------------------------------------------------- the rule in code: variant tag -> region -> voice
@@ -51,33 +52,28 @@ def test_a_sure_heuristic_keeps_its_language_and_a_failed_or_missing_model_gives
 
 
 # ----------------------------------------------------------------------------- the director: the voice of the plan
-def _beats():
-    line = "Una frase hablada de ejemplo para esta escena del video con palabras suficientes para que el guion tenga la duracion pedida"
-    return [{"id": f"{i:08x}", "narration": line, "scene": {"type": "kinetic_text", "props": {"text": "Hola", "emphasis": "Hola"}}} for i in range(1, 5)]
-
-
 def _run(monkeypatch, prompt, *, region, reply, language_arg=None, wish=None):
-    """direct() with recorded model answers: `reply` answers the language check (None: the test fails if it is asked), `wish` is the director's own voices field."""
-    monkeypatch.setattr(research, "gather_notes", lambda *a, **k: ("notes " * 100, []))
-    asked = []
-
-    def small(system, user, n=120):
-        if system.startswith("Reply with ONLY the ISO 639-1"):
-            asked.append(user)
-            return reply
-        return '{"mode":"encyclopedia"}'
-
-    def big(system, user, effort=None):
-        return json.dumps({"legit": True, "title": "T", "description": "d", "voices": {"narrator": wish if wish is not None else {}}, "beats": _beats()})
-    out = director.direct(prompt, minutes=1.0, ask_small=small, ask_big=big, language=language_arg, region=region, today="2026-11-29", resolution="1080p")
+    """Engine v3's director over the recorded answers of the Spanish fixture (no model, no network): `reply` is the language and variant the one structured small call (s0) gives (a tag like
+    es-ES, or just es), `wish` is the beat sheet's own voices field (the accent the request asked for)."""
+    fx = fixture("es_3min")
+    monkeypatch.setattr(research, "gather_notes", lambda *a, **k: (fx["notes"], [{"title": "Vacuna", "url": "https://es.wikipedia.org/wiki/Vacuna", "publisher": "Wikipedia"}]))
+    for k in ("VECTOR_SCENES", "POLYGLOT", "BG_ANIMATED", "BG_LOOPS"):
+        monkeypatch.setenv(k, "0")
+    sheet = fx["s1"][0]
+    if wish:
+        sheet = dict(sheet, voices=[{"id": "narrator", **wish}])
+    code = reply[:2].lower()
+    fake = Fake(fx, s1=lambda kind: sheet, s0=lambda kind: {"language": code, "variant": reply if "-" in reply or "_" in reply else "", "skills": ["explainer-education"], "visual": False})
+    out = v3.direct(prompt, minutes=3.0, language=language_arg, region=region, today="2026-11-29", resolution="1080p", music_tracks=TRACKS, chat=fake,
+                    ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}")
     assert out["legit"], out
-    return out["plan"], out.get("research", {}), asked
+    return out["plan"], out.get("research", {}), fake.of("s0")
 
 
 def test_the_owners_cordoba_video_on_a_uk_phone_gets_spain_spanish_when_the_text_says_spain(monkeypatch):
     plan, info, asked = _run(monkeypatch, "Todo acerca de cordoba", region="GB", reply="es-ES")   # recorded reply of the language check
     assert plan["language"] == "es" and plan["voices"] == {"narrator": "Sergio"} and plan["region"] == "ES" and info.get("variant") == "es-ES"
-    assert asked == ["Device region: GB\nTodo acerca de cordoba"]
+    assert len(asked) == 1 and "Device region: GB\n" in asked[0]["messages"][0]["content"] and "Todo acerca de cordoba" in asked[0]["messages"][0]["content"]
 
 
 def test_an_ambiguous_brief_on_a_uk_phone_gets_the_europe_default(monkeypatch):

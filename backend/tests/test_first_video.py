@@ -69,13 +69,13 @@ def test_a_starter_is_recognised_by_its_text_in_either_language():
 
 
 # ======================================================================== the policy table (launcher)
-def test_a_first_video_is_30_seconds_in_the_sketch_look_with_planner_v3_and_no_web_research(policy, launcher, monkeypatch):
+def test_a_first_video_is_30_seconds_in_the_sketch_look_with_no_web_research(policy, launcher, monkeypatch):
     monkeypatch.setenv("PLANNER_DEFAULT", "v2")
     monkeypatch.setenv("TREATMENT_DEFAULT", "on")   # whatever the stack default says
     r = launch(launcher, prompt=IDEA, target_minutes=None)
     assert r["statusCode"] == 202 and body_of(r)["first_video"] is True
     s = started(launcher)
-    assert (s["target_minutes"], s["style"], s["planner"], s["first_video"], s["no_web_research"]) == (0.5, "whiteboard", "v3", True, True) and "treatment" not in s
+    assert (s["target_minutes"], s["style"], s["first_video"], s["no_web_research"]) == (0.5, "whiteboard", True, True) and "planner" not in s and "treatment" not in s
     it = item_of(launcher)
     assert it["first_video"] is True and it["fv_starter"] == "rainbow" and json.loads(it["request_json"])["options"]["first_video"] is True   # Try again keeps it
 
@@ -106,7 +106,7 @@ def test_free_and_pro_get_the_same_first_video_but_only_free_uses_the_first_vide
     give_plan(USER, plan, now=None)
     assert launch(launcher, prompt=IDEA)["statusCode"] == 202
     s = started(launcher)
-    assert (s["target_minutes"], s["planner"], s["style"]) == (0.5, "v3", "whiteboard")
+    assert (s["target_minutes"], s["style"]) == (0.5, "whiteboard")
     assert fv_budget_spent() == (1 if expect_budget else 0) and global_budget_spent() == 0   # the global budget is never touched by a first video
 
 
@@ -117,7 +117,7 @@ def test_where_plans_are_off_the_policy_still_shapes_the_video_and_no_budget_is_
     r = launcher.handler(_event(body={"prompt": IDEA}), None)
     assert r["statusCode"] == 202
     s = json.loads(launcher.fake.calls[-1]["input"])
-    assert (s["target_minutes"], s["planner"], s["style"], s["first_video"]) == (0.5, "v3", "whiteboard", True)
+    assert (s["target_minutes"], s["style"], s["first_video"]) == (0.5, "whiteboard", True)
 
 
 def test_a_lookup_that_fails_means_not_first_never_a_free_first_video(policy, launcher, monkeypatch):
@@ -240,7 +240,7 @@ def test_the_second_video_reuses_the_idea_in_the_other_look_and_is_idempotent(po
     r = launcher.handler(app_event(body={"from_video": src}), None)
     assert r["statusCode"] == 202 and "first_video" not in body_of(r)
     s = started(launcher)
-    assert s["prompt"] == IDEA and s["style"] == "real" and s["aspect"] == "9:16" and s["target_minutes"] == 0.5 and s["planner"] == "v3" and s["no_web_research"] is True and s["fv_followup"] == src
+    assert s["prompt"] == IDEA and s["style"] == "real" and s["aspect"] == "9:16" and s["target_minutes"] == 0.5 and s["no_web_research"] is True and s["fv_followup"] == src
     assert "first_video" not in s and "treatment" not in s
     it = item_of(launcher)
     assert it["fv_second"] is True and "first_video" not in it
@@ -409,13 +409,6 @@ def test_the_script_must_fit_the_length_asked():
     assert "length_budget" in g.failed(g.pre_checks(plan, target_seconds=est / 0.6))    # far too short
     near = by_name(g.pre_checks(plan, target_seconds=est / 1.12))   # outside 0.88-1.08 but inside the hard window: noted, not refused
     assert near["length_budget"]["ok"] and not near["length_window"]["ok"] and not near["length_window"]["hard"]
-
-
-def test_a_v3_request_that_fell_back_to_v2_is_noted_not_refused():
-    from engine import length
-    plan = good_plan(planner="v2-fallback")
-    checks = g.pre_checks(plan, target_seconds=length.estimate_total(plan))
-    assert g.failed(checks) == [] and g.failed(checks, hard_only=False) == ["planner_v3"]
 
 
 def test_a_board_that_only_fails_on_pacing_is_noted_not_refused():
@@ -685,7 +678,7 @@ def test_the_vetting_tool_checks_a_saved_plan_and_summarises_gate_records(tmp_pa
     monkeypatch.setattr("sys.argv", ["first_video_vet.py", "plan", "--plan", plan, "--seconds", "45", "--aspect", "9:16"])
     assert vet.main() == 1   # the saved plan has failing boards and a long opening sentence
     out = capsys.readouterr().out
-    assert "FAIL  whiteboard_score" in out and "HARD FAIL:" in out and "note  planner_v3" in out
+    assert "FAIL  whiteboard_score" in out and "HARD FAIL:" in out
     rec = lambda stage, action, fail, **k: g.dumps(g.record(stage=stage, attempt=k.get("attempt", 1), checks=[{"name": n, "ok": False, "hard": True, "detail": "x"} for n in fail], cost=0.1, action=action))
     items = [{"created_at": "2026-11-29T10:00:00Z", "first_video_gate": rec("video", "pass", []), "fv_starter": "rainbow", "c_script": 0.05, "c_speech": 0.02, "c_render": 0.04, "duration_s": 34},
              {"created_at": "2026-11-29T11:00:00Z", "first_video_gate": rec("video", "refund", ["duration"], attempt=2), "fv_attempts": 2, "fv_starter": "sky", "c_script": 0.1, "c_speech": 0.04, "c_render": 0.08},

@@ -86,7 +86,7 @@ Not tested / residual risk, honestly: a LibreOffice or poppler memory-corruption
 * **Music and sound effects**: the writer sees the same library and rules as any video and may pick a track.
 
 ## 6. Flag and how to enable
-`-c deckToVideo=1` (needs `-c engine=v2`; default off: the synthesized template is unchanged, tested). On: the converter function and its isolated VPC, `decks_api` and the routes `POST /users/{user}/decks`, `POST .../decks/{id}/process`, `GET .../decks/{id}`, and `DECKS_ENABLED=1` on the launcher, the capabilities function and the plan function (`DECK_TO_VIDEO=1`, the planner switch). `capabilities` then carries `deck: {max_mb, max_slides, formats}`.
+`-c deckToVideo=1` (default off: the synthesized template is unchanged, tested). On: the converter function and its isolated VPC, `decks_api` and the routes `POST /users/{user}/decks`, `POST .../decks/{id}/process`, `GET .../decks/{id}`, and `DECKS_ENABLED=1` on the launcher, the capabilities function and the plan function (`DECK_TO_VIDEO=1`, the planner switch). `capabilities` then carries `deck: {max_mb, max_slides, formats}`.
 QA: add `-c deckToVideo=1` to `ARGS` in the QA branch of `/tmp/deploy_stack.sh` and `export BUILDX_NO_DEFAULT_ATTESTATIONS=1` (see 1.1). Optional: `-c deckConcurrency=5` (reserved concurrency of the converter, if the account has the headroom: the prod account's quota may not). Docker must be running on the deploying machine; the first deploy builds and pushes a 1.1 GB image (a few minutes). Nothing else changes in the stack with the flag off.
 
 ## 7. Files

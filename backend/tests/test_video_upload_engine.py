@@ -26,15 +26,18 @@ def _raw(*scenes):
     return {"legit": True, "title": "T", "beats": [{"narration": f"This is the spoken line number {i} of the video.", "scene": s} for i, s in enumerate(scenes)]}
 
 
-def test_the_planner_prompt_carries_the_clip_description_and_the_scene_is_validated():
-    seen = []
+def test_the_writer_prompt_carries_the_clip_description():
+    from engine.v3.prompts import snippets
+    block = snippets.clips_snippet(ASSETS, {"aspect": "16:9", "resolution": "1080p"})
+    assert "<<<CLIP V1" in block and "second 1: a dog runs" in block and "speech in the clip (transcript): good boy" in block and "1080x1920, portrait" in block and "320x240" in block
+
+
+def test_a_clip_scene_is_validated_user_clip_id_normalised_and_fit_lowercased():
     good = _raw({"type": "clip", "props": {"user_clip": "v1", "fit": "FILL", "alt": "the dog"}}, {"type": "clip", "props": {"user_clip": "V2", "alt": "tiny"}})
-    plan, warns = plan_mod.generate_plan("my dog", "", 1, lambda s, u: (seen.append(u), json.dumps(good))[1], video_assets=ASSETS, frame={"aspect": "16:9", "resolution": "1080p"})
-    assert "<<<CLIP V1" in seen[0] and "second 1: a dog runs" in seen[0] and "speech in the clip (transcript): good boy" in seen[0] and "1080x1920, portrait" in seen[0] and "320x240" in seen[0]
+    plan, warns = plan_mod.validate_plan(good)
     sc = [b["scene"] for b in plan["beats"] if b["scene"]["props"].get("user_clip")]
     assert [s["props"]["user_clip"] for s in sc] == ["V1", "V2"] and sc[0]["type"] == "clip" and "clip_query" not in sc[0]["props"]
-    plan2, w = plan_mod.validate_plan(good), None
-    assert plan2[0]["beats"][0]["scene"]["props"]["fit"] == "fill"
+    assert plan["beats"][0]["scene"]["props"]["fit"] == "fill"
 
 
 def test_ensure_video_clips_settles_fit_replaces_unknown_and_never_drops_a_clip():
@@ -222,7 +225,8 @@ RED = {"id": "V1", "clip": "a" * 32, "w": 1920, "h": 1080, "duration": 5.0, "aud
 
 
 def test_the_planner_is_told_to_tell_the_story_from_the_clips_in_its_own_words():
-    block = V.planner_block([RED], "16:9", "1080p")
+    from engine.v3.prompts import snippets
+    block = snippets.clips_snippet([RED], {"aspect": "16:9", "resolution": "1080p"})
     assert "do not copy the lines above" in block and "the request is the brief" in block and "never say it as the narrator" in block and "Use EVERY clip once" in block
 
 

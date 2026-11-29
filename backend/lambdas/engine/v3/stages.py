@@ -29,13 +29,12 @@ from botocore.exceptions import ClientError
 from common import model_roles
 
 from .. import llm, plan as plan_mod, quality, sync as sync_mod, vector_policy
-from ..netsafe import quality_fixes
 from . import hooks, prompts as P, schemas as S
 from .prompts import snippets as snip
 
 log = logging.getLogger(__name__)
 
-MAX_ROUNDS = 2                 # patch rounds per stage (review 4.5); after them the deterministic fallbacks of v2 apply, or the request falls back to v2
+MAX_ROUNDS = 2                 # patch rounds per stage (review 4.5); after them the deterministic steps apply (the sanitizer, a written title for a board), or the stage fails
 THEMES = ("midnight", "paper", "sunrise")
 HARD_SHARE = 0.4               # more than this share of the beats still failing after the rounds: the model is not following the task
 LONG_HARD, SHORT_HARD = 1.6, 0.5   # a script this far from the length asked cannot be mended by the deterministic steps
@@ -46,7 +45,7 @@ SCHEMA_MAX_CHARS = 3000        # size of ONE props schema (measured: 6 plain typ
 
 
 class V3Failure(RuntimeError):
-    """A v3 stage could not deliver after its rounds: the director falls back to v2 for this request."""
+    """A planner stage could not deliver after its rounds: the Plan step fails (the video is refunded and can be resumed from its checkpoint, engine/v3/checkpoint.py)."""
 
 
 class SchemaRejected(RuntimeError):
@@ -123,13 +122,13 @@ def llm_chat(system: str, messages: List[Dict[str, Any]], *, schema: Optional[Di
 
 
 class Ledger:
-    """What the v3 calls cost, by stage (thread safe: staged sections run in parallel). Kept even when the request later falls back to v2: no thrown-away cost."""
+    """What the v3 calls cost, by stage (thread safe: staged sections run in parallel). Kept when the stage fails too (the error carries it): no thrown-away cost."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self.stages: Dict[str, Dict[str, Any]] = {}
         self.events: Dict[str, int] = {}
-        self.current = ""   # the stage whose model call started last (where a failure happened, when the request falls back to v2)
+        self.current = ""   # the stage whose model call started last (where a failure happened)
 
     def add(self, stage: str, meta: Dict[str, Any]) -> None:
         with self._lock:
@@ -162,22 +161,37 @@ class Calls:
     """The one place a v3 stage talks to a model: records the cost under the stage's name, and when an answer was cut off at the output limit asks again once, with more room and one effort level
     less (the thinking of a long answer is what filled the limit: docs/VIDEO_RECOVERY_2026-11-29.md)."""
 
-    def __init__(self, chat: Optional[Chat], ledger: Ledger) -> None:
+    def __init__(self, chat: Optional[Chat], ledger: Ledger, checkpoint: Any = None) -> None:
         self.chat = chat or llm_chat
         self.ledger = ledger
+        self.checkpoint = checkpoint   # engine/v3/checkpoint.Checkpoint: an identical request already answered (an earlier run of this video) is answered again at no cost
         self.split_schema = False   # set once the API turned a big schema down: the props stage then asks per group of types
+
+    def _ask(self, stage: str, system: str, messages: List[Dict[str, Any]], *, schema: Optional[Dict[str, Any]], model: str, effort: str, thinking: Any, max_tokens: int) -> Reply:
+        """The one place `chat` is called: from the checkpoint when this exact request was answered before, else from the model (and kept)."""
+        if self.checkpoint is None:
+            return self.chat(system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
+        request = [model, effort, thinking, max_tokens, system, messages, schema]
+        hit = self.checkpoint.get(stage, request)
+        if hit is not None:
+            text, meta = hit
+            self.ledger.note("cache_hit")
+            return Reply(text, {**meta, "saved_usd": meta.get("cost_usd", 0.0), "cost_usd": 0.0, "tokens_in": 0, "tokens_out": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "cached": True})
+        reply = self.chat(system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
+        self.checkpoint.put(stage, request, reply.text, reply.meta)
+        return reply
 
     def call(self, stage: str, system: str, messages: List[Dict[str, Any]], *, schema: Optional[Dict[str, Any]] = None, model: Optional[str] = None, effort: str = "medium",
              thinking: Any = None, max_tokens: int = 4000) -> Reply:
         model = model or llm.PRIMARY_MODEL
         self.ledger.current = stage
-        reply = self.chat(system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
+        reply = self._ask(stage, system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
         self.ledger.add(stage, reply.meta)
         if reply.meta.get("stop_reason") == "max_tokens":
             self.ledger.note("cut")
             logging.warning("V3_CUT_OFF stage=%s tokens_out=%s", stage, reply.meta.get("tokens_out"))
             self.ledger.current = stage
-            reply = self.chat(system, messages, schema=schema, model=model, effort=_lower(effort), thinking=thinking, max_tokens=min(32000, int(max_tokens * 1.5)))
+            reply = self._ask(stage + "+retry", system, messages, schema=schema, model=model, effort=_lower(effort), thinking=thinking, max_tokens=min(32000, int(max_tokens * 1.5)))
             self.ledger.add(stage + "+retry", reply.meta)
         return reply
 
@@ -185,7 +199,7 @@ class Calls:
         """ask(system, user, max_tokens=120) -> text on Haiku 5.5 at low effort, thinking OFF (a one-word answer inside a small limit used to come back empty because the thinking ate it)."""
         def ask(system: str, user: str, max_tokens: int = 120) -> str:
             self.ledger.current = stage
-            reply = self.chat(system, [{"role": "user", "content": user}], schema=None, model=llm.REVIEW_MODEL, effort="low", thinking="off", max_tokens=max_tokens)
+            reply = self._ask(stage, system, [{"role": "user", "content": user}], schema=None, model=llm.REVIEW_MODEL, effort="low", thinking="off", max_tokens=max_tokens)
             self.ledger.add(stage, reply.meta)
             return reply.text
         return ask
@@ -195,7 +209,7 @@ class Calls:
         def ask(system: str, user: str, max_tokens: int = max_tokens) -> str:
             model, effort = model_roles.v3_model_and_effort(role)
             self.ledger.current = stage
-            reply = self.chat(system, [{"role": "user", "content": user}], schema=None, model=model, effort=effort, thinking="off", max_tokens=max_tokens)
+            reply = self._ask(stage, system, [{"role": "user", "content": user}], schema=None, model=model, effort=effort, thinking="off", max_tokens=max_tokens)
             self.ledger.add(stage, reply.meta)
             return reply.text
         return ask
@@ -205,7 +219,7 @@ class Calls:
         def ask(system: str, user: str, schema: Dict[str, Any], max_tokens: int = max_tokens) -> str:
             model, effort = model_roles.v3_model_and_effort(role)
             self.ledger.current = stage
-            reply = self.chat(system, [{"role": "user", "content": user}], schema=schema, model=model, effort=effort, thinking="off", max_tokens=max_tokens)
+            reply = self._ask(stage, system, [{"role": "user", "content": user}], schema=schema, model=model, effort=effort, thinking="off", max_tokens=max_tokens)
             self.ledger.add(stage, reply.meta)
             return reply.text
         return ask
@@ -586,7 +600,7 @@ def length_problems(run: Run, unit: Unit, beats: List[Dict[str, Any]]) -> List[D
 
 
 def sheet_problems(run: Run, unit: Unit, sheet: Any) -> List[Dict[str, Any]]:
-    """Every problem of a beat sheet, each {beat (1-based or None), field, error, hard}. `hard` ones that remain after the rounds make the request fall back to v2; the others are carried (warnings)
+    """Every problem of a beat sheet, each {beat (1-based or None), field, error, hard}. `hard` ones that remain after the rounds fail the stage; the others are carried (warnings)
     and v2's deterministic steps (validate_plan, fit_script, extend_script, enforce_*) do what they always did."""
     if not isinstance(sheet, dict):
         return [_problem(None, "sheet", "the answer is not an object", hard=True)]
@@ -1032,6 +1046,30 @@ def board_props(row: Any, stype: str) -> Dict[str, Any]:
     return props if props is not None else {"board": {"items": row.get("items")}}
 
 
+_WORDS = re.compile(r"[^\W\d_][\w'-]*|\d[\d.]*", re.UNICODE)
+
+
+def salvage_boards(run: Run, sheet: Dict[str, Any], problems: List[Dict[str, Any]], good: Dict[int, Dict[str, Any]], stype: str) -> List[Dict[str, Any]]:
+    """R210. The boards of a cartoon presenter that still have no usable props after the patch rounds get ONE written line each, taken from their own narration (its first words, at the top of the
+    board, finished on the last of those words), instead of failing the whole section (and, since planner v2 is gone, the whole video: 8 of 8 scenes unusable was the 12-minute cartoon of
+    29 November). Deterministic, no model call; a beat whose narration gives no words stays a problem. -> the problems left."""
+    left: List[Dict[str, Any]] = []
+    for p in problems:
+        n = p["beat"]
+        words = _WORDS.findall(str(sheet["beats"][n - 1].get("narration") or ""))[:3]
+        props = {"board": {"items": [{"id": "title", "write": " ".join(words)[:40], "zone": "top", "say": words[-1]}]}} if words else None
+        try:
+            if props is None:
+                raise ValueError("no words")
+            sanitize_scene(stype, props)
+            good[n] = props
+            run.calls.ledger.note("board_salvaged")
+            logging.warning("V3_BOARD_SALVAGED beat=%s (%s)", n, str(p.get("error") or "")[:80])
+        except (ValueError, TypeError, KeyError, AttributeError):
+            left.append(p)
+    return left
+
+
 def free_props(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int], system: str, tag: str, per_beat_tokens: int = 3200) -> Tuple[Dict[int, Dict[str, Any]], List[Dict[str, Any]], int]:
     """S2 for a scene whose props are a drawn board (the whiteboard look, the cartoon look's board): the answer is JSON read tolerantly (its items are free-form, which a strict schema cannot
     say). Each row is {"beat" or "n", "board", "items"} or {"n", "props"}. Boards the sanitizer refuses are asked for again, in the same conversation, at most MAX_ROUNDS times."""
@@ -1048,9 +1086,7 @@ def free_props(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int], sys
         reply = run.calls.call(("s2" if rounds == 0 else "s2r") + unit.tag + tag, system, messages, schema=None, model=llm.PRIMARY_MODEL, effort="medium", max_tokens=budget)
         try:
             rows = board_rows(reply.text, [i + 1 for i in wanted])
-        except ValueError as e:
-            if rounds == 0:
-                raise V3Failure(f"s2{unit.tag}{tag}: {e}") from e
+        except ValueError:   # prose and no JSON (R210): the same as a board nobody could read: the repair rounds ask for ONLY the JSON, and what is still unusable then gets its written title
             rows = {}
         problems = []
         for i in wanted:
@@ -1068,6 +1104,8 @@ def free_props(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int], sys
             except (ValueError, TypeError, KeyError, AttributeError) as ex:
                 problems.append(_problem(n, "props", f"unusable: {ex}"))
         if not problems or rounds >= MAX_ROUNDS:
+            if problems and stype != "whiteboard":
+                problems = salvage_boards(run, sheet, problems, good, stype)
             return good, problems, rounds
         rounds += 1
         run.calls.ledger.note("s2_patch_round")

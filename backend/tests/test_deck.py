@@ -452,7 +452,6 @@ def test_the_slide_scene_sanitizes_hostile_props_and_is_hidden_from_the_director
     for bad in ({}, {"asset": "http://169.254.169.254/x.png"}, {"asset": "../../etc/passwd"}, {"asset": "uploads/other/x.jpg"}):
         with pytest.raises(ValueError):
             slide_mod.sanitize(bad)
-    assert "- slide:" not in plan_mod.scene_docs()
     assert "slide" in plan_mod.SCENE_TYPES
 
 

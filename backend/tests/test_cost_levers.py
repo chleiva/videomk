@@ -74,23 +74,8 @@ def test_switch_off(monkeypatch):
     assert sent[0]["system"] == HEAD + "tail"
 
 
-def test_the_script_prompt_has_a_fixed_part_worth_caching_and_the_text_is_unchanged():
-    from engine import plan as plan_mod
-    for lang, region in (("en", "US"), ("es", "ES"), ("fr", "FR")):
-        sp = plan_mod.system_prompt(lang, region)
-        head, tail = sp.split(llm.CACHE_BREAK)
-        assert len(head) > llm.MIN_CACHE_CHARS and tail.lstrip().startswith("Language:")
-    en, es = (plan_mod.system_prompt(l, "US").split(llm.CACHE_BREAK)[0] for l in ("en", "es"))
-    assert en == es                                                    # the fixed part is the same in every language, so one cache entry serves all
-    assert llm.system_blocks(plan_mod.system_prompt("en", "US"), False) == plan_mod.system_prompt("en", "US").replace(llm.CACHE_BREAK, "")
-
-
-def test_ask_with_effort_only_passes_it_to_callables_that_take_it():
-    from engine import plan as plan_mod
-    assert plan_mod.ask_with_effort(lambda s, u: "two", "s", "u", "low") == "two"
-    assert plan_mod.ask_with_effort(lambda s, u, effort=None: f"e={effort}", "s", "u", "low") == "e=low"
-    assert plan_mod.ask_with_effort(lambda s, u, effort=None: f"e={effort}", "s", "u", None) == "e=None"
-    assert plan_mod.RETRY_EFFORT == "" and llm.WB_REVIEW_EFFORT is None and not llm.WB_REVIEW_MODEL   # nothing that was not proven neutral is on
+def test_the_whiteboard_review_has_no_model_or_effort_of_its_own_until_proven_neutral():
+    assert llm.WB_REVIEW_EFFORT is None and not llm.WB_REVIEW_MODEL   # nothing that was not proven neutral is on
 
 
 def test_cache_tokens_and_render_compute_on_the_video(aws):

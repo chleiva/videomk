@@ -6,12 +6,6 @@ from engine import plan as plan_mod
 from engine.handlers import plan_handler
 
 
-def beats_json(n, words_each):
-    text = " ".join(["word"] * words_each)
-    return json.dumps({"legit": True, "title": "All about Paris", "description": "d", "voices": {"narrator": "Ruth"},
-                       "beats": [{"narration": f"Beat {i} " + text, "scene": {"type": "title", "props": {"title": f"T{i}"}}} for i in range(n)]})
-
-
 def test_the_targets_come_from_the_measured_speaking_rate():
     assert plan_mod.expected_beats(5) == 30 and plan_mod.expected_beats(1) == 6 and plan_mod.expected_beats(1, 9) == 9 and plan_mod.expected_beats(5, 3) == 21   # a beat per 10 s (was 14); videos of the person's photos keep 14
     w5 = plan_mod.expected_words(5)
@@ -19,13 +13,6 @@ def test_the_targets_come_from_the_measured_speaking_rate():
     assert plan_mod.expected_words(1) < 140 < plan_mod.expected_words(2) < plan_mod.expected_words(3)
     # the real case: 326 words in 15 beats made 150 s (136 s of speech) = 2.4 words per second
     assert 326 / 2.4 + 15 * 0.95 == pytest.approx(150, abs=1)
-
-
-def test_the_prompt_makes_the_length_a_hard_requirement_with_numbers():
-    p = plan_mod.build_user_prompt("All about Paris", "", 5)
-    assert "hard requirement" in p and "5 minute" in p and ("at least 30 beats" in p or "30 to 32 beats" in p) and "pays per minute" in p
-    lo, hi = int(plan_mod.expected_words(5) * plan_mod.TARGET_LOW), int(plan_mod.expected_words(5) * plan_mod.TARGET_HIGH)   # QUALITY_FIXES range; 0.9 to 1.1 with QUALITY_FIXES=0 (tests/test_quality_fixes.py)
-    assert f"between {lo} and {hi} words" in p
 
 
 def test_a_script_far_too_short_for_the_length_asked_is_found():
@@ -37,23 +24,6 @@ def test_a_script_far_too_short_for_the_length_asked_is_found():
     assert plan_mod.length_problem({"beats": [{"narration": "a b c"}]}, 1) is None                # a one-minute plan is not policed
     silent = {"beats": ok["beats"] + [{"narration": "", "silent": True, "hold": 4}]}
     assert plan_mod.spoken_words(silent["beats"]) == 21 * 33                                      # pauses add no words and are not counted
-
-
-def test_the_planner_gets_up_to_two_repairs_for_a_short_long_video_and_stops_when_it_is_long_enough():
-    seen = []
-    answers = iter([beats_json(15, 22), beats_json(18, 28), beats_json(30, 20)])
-    plan, warns = plan_mod.generate_plan("All about Paris", "", 5, lambda s, u: (seen.append(u), next(answers))[1])
-    assert len(seen) == 3 and "words but a 5-minute video needs about" in seen[1]
-    assert plan_mod.spoken_words(plan["beats"]) >= 0.85 * plan_mod.expected_words(5) and not any(w.startswith("length:") for w in warns)
-    seen.clear()
-    plan, warns = plan_mod.generate_plan("All about Paris", "", 5, lambda s, u: (seen.append(u), beats_json(30, 20))[1])
-    assert len(seen) == 1                                                                         # long enough the first time: no extra call
-
-
-def test_a_script_that_stays_short_is_accepted_with_a_logged_warning_not_looped_forever():
-    seen = []
-    plan, warns = plan_mod.generate_plan("All about Paris", "", 5, lambda s, u: (seen.append(u), beats_json(15, 22))[1])
-    assert len(seen) == 3 and plan["beats"] and any(w.startswith("length:") for w in warns)
 
 
 def test_the_planner_has_room_for_a_long_script():
@@ -122,11 +92,6 @@ def test_a_big_word_that_names_the_pause_is_dropped_in_any_language():
     assert plan_mod._word_prop({"word": "Seine"}) == {"word": "Seine"}
 
 
-def test_the_prompt_does_not_invite_a_title_about_silence():
-    s = plan_mod.system_prompt("en", None)
-    assert "SILENT" not in s and "Never a word about the pause or sound" in s and '"silence"' in s
-
-
 def test_a_silent_beat_with_a_meta_word_keeps_its_picture_but_loses_the_word():
     raw = {"legit": True, "title": "T", "description": "d", "voices": {"narrator": "Ruth"}, "beats": [
         {"narration": "A first idea about rivers and bridges.", "scene": {"type": "title", "props": {"title": "Rivers"}}},
@@ -146,13 +111,6 @@ def test_a_reply_with_text_or_a_second_object_after_the_json_is_still_read():
 
 
 # ---------------------------------------------------------------- the director decides pauses and has a reason for each
-def test_the_director_prompt_has_the_craft_rules_and_makes_pauses_and_big_words_optional():
-    s = plan_mod.system_prompt("en", None)
-    for needle in ("hook in the first beat", "Never greet", "One idea per beat", "not decoration", "name its reason", "usually zero in videos under 2 minutes", "optional and rare", "never the narrated sentence"):
-        assert needle in s, needle
-    assert "include a few" not in s and "SILENT" not in s                                             # nothing tells the model to add pauses to be seasoned
-
-
 def test_a_pause_keeps_the_directors_reason_and_a_missing_reason_is_fine():
     raw = {"legit": True, "title": "T", "description": "d", "voices": {"narrator": "Ruth"}, "beats": [
         {"narration": "A first idea about rivers and bridges in the city.", "scene": {"type": "title", "props": {"title": "Rivers"}}},
@@ -166,18 +124,7 @@ def test_a_pause_keeps_the_directors_reason_and_a_missing_reason_is_fine():
     assert all("word" not in b["scene"]["props"] for b in pauses)                                      # no word unless the director chose one
 
 
-def test_the_staged_prompts_carry_the_arc_hook_and_pause_rules():
-    from engine import staged
-    assert "never a greeting or an agenda" in staged.outline_system("en", None) and "arc" in staged.outline_system("en", None)
-    assert "at most one pause in it" in staged.SECTION_ADDENDUM
-
-
 # ---------------------------------------------------------------- pauses depend on the kind of video; photo videos open and end on music
-def test_the_pause_rule_is_different_for_explanations_and_for_picture_videos():
-    s = plan_mod.system_prompt("en", None)
-    assert "usually zero in videos under 2 minutes" in s and "Videos built on pictures and mood" in s and "never talk over every picture" in s and "one beat in three" in s
-
-
 def test_photo_videos_may_spend_one_beat_in_three_on_pauses_others_one_in_four():
     def beats(n):
         out = []

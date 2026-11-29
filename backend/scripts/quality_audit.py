@@ -376,7 +376,8 @@ def web_tools(spent_cb):
 
 
 def run_prompt(item: Dict[str, Any], spend: Spend) -> Dict[str, Any]:
-    from engine import director, llm, plan as plan_mod, researcher
+    from engine.v3 import director
+    from engine import llm, plan as plan_mod, researcher
     minutes = float(item["minutes"])
     region = "ES" if item["language"] == "es" else "US"
     cost: Dict[str, float] = {}

@@ -1,4 +1,6 @@
-# Planner switch (v2 / v3)
+# Planner switch (v2 / v3): HISTORICAL
+
+> **Removed in R210** (docs/ENGINE_V1_DECOMMISSION_2026-11-29.md). Planner v2 and the switch no longer exist: planner v3 is the only planner, a `planner` in a request is ignored, `-c planner=v3` does nothing and `-c planner=v2` is refused. This page is kept as the record of how the switch worked (old rows still carry `planner` values `v2` and `v2-fallback`; `scripts/v3_fallback_report.py` still reads them).
 
 WP0 of `docs/ENGINE_V3_REVIEW_2026-11-29.md` (section 6). The switch ships **inert**: `v3` runs exactly the v2 director until the staged director lands in `engine/v3/`.
 "Planner" means the prompts and flow inside the Plan step only. Beats, Timeline, Render, edits and everything the person sees are shared.

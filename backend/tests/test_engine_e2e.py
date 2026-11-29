@@ -1,4 +1,4 @@
-"""The v2 pipeline and the editor through the real Lambda handlers, against moto S3/DynamoDB.
+"""The pipeline and the editor through the real Lambda handlers, against moto S3/DynamoDB.
 LLM, Wikipedia and stock APIs are stubbed; TTS is the mock provider; rendering/ffmpeg are real."""
 import io
 import json
@@ -12,6 +12,7 @@ from common import usage, wallet
 from engine import costs, llm, research, stock
 from engine.handlers import (audio_handler, beat_handler, edit_failed_handler, edit_prep_handler, editor_apply, editor_get, finalize_handler,
                              plan_handler, render_chunk_handler, timeline_handler)
+from tests import v3_replay
 from tests.tests_helpers import PLAN_WITH_IMAGE
 
 pytestmark = pytest.mark.slow
@@ -61,6 +62,7 @@ def env(aws, monkeypatch):
     monkeypatch.setattr(stock, "scout_reviewed", scout)
     monkeypatch.setattr(stock, "fetch_full", fetch_full)
     monkeypatch.setattr(llm, "complete", lambda s, u, **k: (json.dumps(PLAN_WITH_IMAGE), {"model": "m", "cost_usd": 0.01, "tokens_in": 1, "tokens_out": 1}))
+    v3_replay.install(monkeypatch)   # planner v3 is the only planner: it plays back whatever plan `llm.complete` is stubbed with, stage by stage (tests/v3_replay.py)
     aws.calls = calls
     return aws
 

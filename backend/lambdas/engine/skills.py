@@ -112,9 +112,6 @@ def select(request: str, ask: Callable[[str, str], str], minutes: float = 3.0) -
     return picked[:MAX_PICKED]
 
 
-def platform_skills_enabled() -> bool:
-    """Server setting PLATFORM_SKILLS (default OFF: the A/B of 2026-11-26 showed no clear gain, docs/SKILLS.md; 1/true/on enables the platform guides)."""
-    return os.environ.get("PLATFORM_SKILLS", "0").strip().lower() in ("1", "true", "on", "yes")
 
 
 def platform_skill(platform: Optional[str]) -> Optional[Skill]:

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from engine import director as v2_director, own_media, plan as plan_mod, timeline as timeline_mod
+from engine import own_media, plan as plan_mod, timeline as timeline_mod
 from engine.v3 import prompts as P
 from tests.test_engine_e2e import env as plan_env, start_video   # noqa: F401  (the Plan step against moto, the model stubbed)
 from tests.test_hardening import _event, launcher   # noqa: F401  (the launcher against moto, the workflow stubbed)
@@ -310,30 +310,41 @@ def test_v3_assemble_keeps_stock_beats_for_the_conversion_when_own_media_only():
     assert [b["scene"]["type"] for b in plan["beats"]] == ["image", "image", "title", "title"]   # not own media only: the budget turns the rest into cards, exactly as before
 
 
-def _v2(options, assets=ASSETS):
-    plan = stock_beats()
+def _v3(options, assets=ASSETS):
+    """engine.v3.director.direct over recorded model answers (tests/v3_replay.py): the writer delivers stock_beats()."""
+    from engine import research
+    from engine.v3 import director as v3
+    from tests import v3_replay
     with pytest.MonkeyPatch.context() as m:
-        m.setattr(v2_director.plan_mod, "generate_plan", lambda *a, **k: (plan, []))
-        return v2_director.direct("my day at the fair", minutes=1.0, ask_small=lambda s, u, n=120: "en", ask_big=lambda s, u: "{}", video_assets=assets, resolution="1080p", language="en", options=options)["plan"]
+        for k in ("WHITEBOARD", "PRESENTERS"):
+            m.setenv(k, "1")
+        for k in ("VECTOR_SCENES", "POLYGLOT", "BG_ANIMATED", "BG_LOOPS"):
+            m.setenv(k, "0")
+        m.setattr(research, "gather_notes", lambda topic, **k: ("", []))
+        replay = v3_replay.install(m)
+        replay.plan = stock_beats()
+        for b in replay.plan["beats"]:
+            b["scene"]["props"].pop("ken_burns", None)   # not a field of the v3 props schema (the planner chooses it later)
+        return v3.direct("my day at the fair", minutes=1.0, ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}", video_assets=assets, resolution="1080p", language="en", options=options, chat=replay)["plan"]
 
 
-def test_v2_director_converts_stock_beats_and_stamps_the_plan_only_when_asked():
-    p = _v2({"aspect": "9:16", "own_media_only": True})
+def test_the_planner_converts_stock_beats_and_stamps_the_plan_only_when_asked():
+    p = _v3({"aspect": "9:16", "own_media_only": True})
     assert p["own_media_only"] is True and not any(own_media.is_stock(b) for b in p["beats"]) and plan_mod.clips_missing(p, ASSETS) == []
-    q = _v2({"aspect": "9:16"})
+    q = _v3({"aspect": "9:16"})
     assert "own_media_only" not in q and sum(1 for b in q["beats"] if own_media.is_stock(b)) == 5   # without the option nothing is converted, as before
-    assert "own_media_only" not in _v2({"aspect": "9:16", "own_media_only": "true"})
+    assert "own_media_only" not in _v3({"aspect": "9:16", "own_media_only": "true"})
 
 
 def test_the_plan_step_stamps_the_plan_and_the_item_and_passes_the_option_to_the_director(plan_env, monkeypatch):
     from engine.handlers import plan_handler
     seen = {}
-    real = plan_handler.director.direct
+    real = plan_handler.v3_director.direct
 
     def spy(*a, **k):
         seen["options"] = k.get("options")
         return real(*a, **k)
-    monkeypatch.setattr(plan_handler.director, "direct", spy)
+    monkeypatch.setattr(plan_handler.v3_director, "direct", spy)
     plan_handler.handler({**start_video(plan_env, "own-1"), "own_media_only": True}, None)
     assert seen["options"]["own_media_only"] is True
     from engine import awsio
@@ -391,6 +402,6 @@ def test_the_default_applies_only_with_attached_media_and_never_over_an_explicit
     assert _post(launcher, prompt=PROMPT + " with a clip but all stock", video_assets=ids, own_media_only=False)["statusCode"] == 202
     assert "own_media_only" not in _item_and_input(launcher)[1]   # an explicit false wins
     monkeypatch.delenv("OWN_MEDIA_ONLY_DEFAULT")
-    monkeypatch.setattr(launcher.planner_version, "flags_item", lambda user: {"own_media_only_default": True})
+    monkeypatch.setattr(launcher.treatment_switch, "flags_item", lambda user: {"own_media_only_default": True})
     assert _post(launcher, prompt=PROMPT + " with a clip, person default", video_assets=ids)["statusCode"] == 202
     assert _item_and_input(launcher)[1]["own_media_only"] is True   # the person's own default

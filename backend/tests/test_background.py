@@ -1,51 +1,49 @@
 """The director's choice of the animated background (engine/background.py, docs/BACKGROUNDS_ANIMATED.md): chosen by the topic's mood behind BG_ANIMATED,
 checked against the theme, never a muddy combination, carried by the timeline and the chunks, continuous across scene changes, and nothing at all with the flag off."""
 import copy
-import json
 
 import numpy as np
 import pytest
 
-from engine import background as bgsel, bg_animated as B, director, edits
+from engine import background as bgsel, bg_animated as B, edits, research
+from engine.v3 import director as v3
 from engine.renderer import Renderer
 from engine.timeline import build_timeline, chunk_plan, chunk_timeline
 from tests.test_create_options import _plan, _run_timeline
-from tests.test_skills import _ask_small
+from tests.v3_fake import Fake, TRACKS, fixture
 
 
-def _big(system, user):
-    return json.dumps({"legit": True, "title": "How tides work", "description": "d", "mood": "calm", "theme": "midnight", "voices": {"narrator": "Ruth"}, "beats": [
-        {"narration": " ".join(["w"] * 30), "scene": {"type": "title", "props": {"title": "x"}}} for _ in range(4)]})
+@pytest.fixture(autouse=True)
+def stub_research(monkeypatch):
+    for k in ("WHITEBOARD", "PRESENTERS"):
+        monkeypatch.setenv(k, "1")
+    for k in ("VECTOR_SCENES", "POLYGLOT", "BG_LOOPS"):
+        monkeypatch.setenv(k, "0")
+    monkeypatch.setattr(research, "gather_notes", lambda topic, **k: (fixture("en_3min")["notes"], [{"title": "Vaccine", "url": "https://en.wikipedia.org/wiki/Vaccine", "publisher": "Wikipedia"}]))
 
 
-def _small(answer):
-    base = _ask_small(["explainer-education"])
-
-    def ask(system, user, n=120):
-        if "moving background" in system:
-            if isinstance(answer, Exception):
-                raise answer
-            return answer
-        return base(system, user, n)
-    return ask
+def _direct(answer=None, **kw):
+    """Engine v3's director over the recorded en_3min model answers (no model, no network); `answer` is what the moving-background small call replies (or raises)."""
+    fx = fixture("en_3min")
+    over = {} if answer is None else {"background": lambda kind: answer}
+    fake = Fake(fx, **over)
+    res = v3.direct("How vaccines work", minutes=3.0, language="en", music_tracks=TRACKS, chat=fake, ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}", **kw)
+    assert res["legit"] and res["plan"]["planner"] == "v3", res["research"].get("v3_fallback")
+    return res, fake
 
 
 # ------------------------------------------------------------------ the choice
 def test_flag_off_the_plan_has_no_background_and_no_call_is_made(monkeypatch):
     monkeypatch.delenv("BG_ANIMATED", raising=False)
-    seen = []
-
-    def ask(system, user, n=120):
-        seen.append(system)
-        return _ask_small(["explainer-education"])(system, user, n)
-    out = director.direct("how tides work", minutes=1.0, ask_small=ask, ask_big=_big, language="en")
-    assert "background" not in out["plan"] and "background" not in out["research"] and not any("moving background" in s for s in seen)
+    out, fake = _direct()
+    assert "background" not in out["plan"] and "background" not in out["research"] and not fake.of("background")
 
 
 def test_flag_on_the_director_picks_by_mood_and_the_choice_is_recorded(monkeypatch):
     monkeypatch.setenv("BG_ANIMATED", "1")
-    out = director.direct("how tides work", minutes=1.0, ask_small=_small('{"style": "aurora", "palette": "ocean"}'), ask_big=_big, language="en")
+    out, fake = _direct('{"style": "aurora", "palette": "ocean"}')
     bg = out["plan"]["background"]
+    assert len(fake.of("background")) == 1
     assert (bg["style"], bg["palette"], bg["mode"], bg["by"]) == ("aurora", "ocean", "dark", "director") and bg["speed"] == 0.7 and bg["loop_seconds"] == bgsel.LOOP_SECONDS
     assert out["research"]["background"] == {"style": "aurora", "palette": "ocean", "by": "director"}
     assert B.sanitize(bg, "midnight") == B.BgSpec(style="aurora", palette="ocean", mode="dark", speed=0.7, intensity=0.8, seed=bg["seed"], loop_seconds=12.0)   # what the renderer makes of it
@@ -54,20 +52,16 @@ def test_flag_on_the_director_picks_by_mood_and_the_choice_is_recorded(monkeypat
 @pytest.mark.parametrize("answer", ["", "no idea", '{"style": "plasma"}', "[1, 2]", RuntimeError("throttled")])
 def test_a_failed_or_odd_answer_falls_back_to_the_mood_and_never_fails_the_video(monkeypatch, answer):
     monkeypatch.setenv("BG_ANIMATED", "1")
-    out = director.direct("how tides work", minutes=1.0, ask_small=_small(answer), ask_big=_big, language="en")
+    out, _ = _direct(answer)
     bg = out["plan"]["background"]
     assert bg["by"] == "mood" and bg["style"] == "aurora" and bg["palette"] == "midnight"   # calm -> aurora, the theme's own palette
 
 
 def test_a_video_of_the_persons_photos_keeps_todays_backdrop(monkeypatch):
     monkeypatch.setenv("BG_ANIMATED", "1")
-
-    def big(system, user):
-        return json.dumps({"legit": True, "title": "T", "description": "d", "voices": {"narrator": "Ruth"}, "beats": [
-            {"narration": " ".join(["w"] * 30), "scene": {"type": "image", "props": {"photo": "P1", "image_query": "a street", "alt": "a"}}} for _ in range(3)]})
     photos = [{"id": "P1", "key": "k", "w": 600, "h": 400, "orientation": "landscape", "caption": "a street"}]
-    out = director.direct("my trip to Paris", minutes=1.0, ask_small=_small('{"style": "gas"}'), ask_big=big, language="en", photos=photos)
-    assert "background" not in out["plan"]
+    out, fake = _direct('{"style": "gas"}', photos=photos)
+    assert "background" not in out["plan"] and not fake.of("background")
 
 
 def test_muddy_combinations_are_never_used():

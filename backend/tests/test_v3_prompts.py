@@ -412,26 +412,9 @@ def test_the_doc_states_the_sizes_it_was_measured_with():
     assert str(len(P.CORE_PROMPT)) in text.replace(",", "")
 
 
-# ---------------------------------------------------------------------------------------------- v2 untouched, import direction
+# ---------------------------------------------------------------------------------------------- the removed prompt builders stay removed
 def _sha(s):
     return hashlib.sha256(s.encode("utf-8")).hexdigest()
-
-
-def test_the_v2_prompt_is_byte_identical_still():
-    """WP0's golden hashes (tests/test_planner_switch.py): v3 work never changes what v2 says. They are re-asserted here so a v3 change fails in this file too."""
-    from tests import test_planner_switch as wp0
-    wp0.test_the_v2_prompt_is_byte_identical_to_the_day_the_switch_shipped()
-
-
-def test_the_v2_craft_text_is_unchanged_too():
-    from engine import engagement
-
-    assert _sha(skills_mod.render(["explainer-education"], None)) == V2_SKILLS_SHA and _sha(plan_mod.frame_prompt({"aspect": "9:16", "platform": "tiktok"}, 0.5)) == V2_FRAME_SHA
-    assert _sha(engagement.block("How vaccines work", 3.0, "en", False)) == "bec31dc4236a98dd631108a7a8d3a3f2a49e50207d8ef380bcb45047cb5ff174"
-
-
-V2_SKILLS_SHA = "707fcdf6d63088c43ac2eea0e232fdfd9b5fc249b8c77c8fe4cc6ca5d5a6d68a"
-V2_FRAME_SHA = "1bbb22ac35b2b85a8c5156e2f9becb7728c5750e44ea8940e19a3762a1739c64"
 
 
 def _py_files(root):
@@ -442,11 +425,7 @@ def _py_files(root):
                 yield os.path.join(base, f)
 
 
-def test_v2_never_imports_v3_and_v3_prompts_never_read_v2_prompt_text():
-    from tests import test_planner_switch as wp0
-
-    wp0.test_nothing_in_v2_imports_engine_v3_except_the_one_dispatch()
-    wp0.test_v3_never_reads_v2_prompt_text_and_stays_inside_its_package_rules()
+def test_v3_prompts_never_read_v2_prompt_text():
     # the prompts package is stricter: none of the v2 prompt builders either (plan.py, engagement.py, skills.py, the policies' prompt_block)
     forbidden = {"SYSTEM_PROMPT", "system_prompt", "SCENE_DOCS", "SCENE_DOCS_BASE", "IMAGE_DOC", "CLIP_DOC", "ELEMENT_INTRO", "scene_docs", "docs_by_family", "build_user_prompt", "photos_prompt",
                  "clips_prompt", "images_rule", "music_rules", "MUSIC_CHOICE_RULE", "quality_rules", "GROUNDING_RULE", "LIST_RULE", "SPOKEN_RHYTHM_RULE", "spoken_rhythm_rule", "short_form_block",

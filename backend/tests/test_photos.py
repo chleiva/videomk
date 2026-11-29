@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 from common import photo_ids, wallet
-from engine import director, plan as plan_mod, usermedia
+from engine import plan as plan_mod, research, usermedia
 from engine.renderer import Renderer
 from tests.test_engine import small_timeline
 from tests.test_hardening import launcher  # noqa: F401  (the fixture)
@@ -106,12 +106,27 @@ def _plan_json(photos_used):
     return json.dumps({"legit": True, "title": "T", "description": "d", "voices": {"narrator": "Ruth"}, "beats": [_beat(i, p) for i, p in enumerate(photos_used)]})
 
 
+def _direct(monkeypatch, photos_used, photos, minutes=1, **kw):
+    """engine.v3.director.direct over recorded model answers (tests/v3_replay.py): the writer delivers one image beat per entry of `photos_used`."""
+    from engine.v3 import director as v3
+    from tests import v3_replay
+    for k in ("WHITEBOARD", "PRESENTERS"):
+        monkeypatch.setenv(k, "1")
+    for k in ("VECTOR_SCENES", "POLYGLOT", "BG_ANIMATED", "BG_LOOPS"):
+        monkeypatch.setenv(k, "0")
+    monkeypatch.setattr(research, "gather_notes", lambda topic, **k: ("", []))
+    replay = v3_replay.install(monkeypatch)
+    replay.plan = json.loads(_plan_json(photos_used))
+    return v3.direct(kw.pop("prompt", "holiday"), minutes=minutes, language="en", photos=photos, chat=replay, ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}", **kw)
+
+
 def test_the_prompt_lists_every_photo_with_caption_orientation_and_date():
+    from engine.v3.prompts import snippets
     ph = [{"id": "P1", "caption": "Two kids on a beach", "orientation": "portrait", "taken": "2026-07-12"}, {"id": "P2", "caption": "", "orientation": "landscape"}]
-    p = plan_mod.build_user_prompt("Our holiday", "", 1, photos=ph)
-    assert "P1: Two kids on a beach (portrait, taken 2026-07-12)" in p and "P2: a photo (landscape)" in p and "Use EVERY photo" in p and "at least 4 beats" in p
-    assert "at least 12 beats" in plan_mod.build_user_prompt("x", "", 1, photos=[{"id": f"P{i}"} for i in range(12)])   # at least one beat per photo
-    assert "attached" not in plan_mod.build_user_prompt("x", "", 1)
+    p = snippets.photos_snippet(ph, None, 1.0)
+    assert "P1: Two kids on a beach (portrait, taken 2026-07-12)" in p and "P2: a photo (landscape)" in p and "Use EVERY photo" in p and "attached 2 of their own photos" in p
+    many = snippets.photos_snippet([{"id": f"P{i}"} for i in range(12)], None, 1.0)
+    assert all(f"P{i}: a photo (landscape)" in many for i in range(12))   # one line per photo, however many
 
 
 def test_a_photo_the_model_invented_becomes_an_ordinary_scene_and_an_empty_query_is_fine_for_a_real_one():
@@ -123,23 +138,17 @@ def test_a_photo_the_model_invented_becomes_an_ordinary_scene_and_an_empty_query
     assert "photo" not in plan["beats"][1]["scene"]["props"]
 
 
-def test_a_missing_photo_triggers_one_retry_then_is_added_rather_than_dropped():
+def test_a_photo_the_writer_left_out_is_added_rather_than_dropped(monkeypatch):
     ph = [{"id": "P1", "caption": "Kids on a beach"}, {"id": "P2", "caption": "A dog"}, {"id": "P3", "caption": "Dinner at sunset"}]
-    asked = []
-    answers = iter([_plan_json(["P1"]), _plan_json(["P1", "P2", "P3"])])
-    plan, _ = plan_mod.generate_plan("holiday", "", 1, lambda s, u: (asked.append(u), next(answers))[1], photos=ph)
-    assert len(asked) == 2 and "not used in any scene: P2, P3" in asked[1]
-    assert [b["scene"]["props"].get("photo") for b in plan["beats"]] == ["P1", "P2", "P3"]
-    lazy = iter([_plan_json(["P1"]), _plan_json(["P1"])])  # the model ignores the correction
-    plan, warns = plan_mod.generate_plan("holiday", "", 1, lambda s, u: next(lazy), photos=ph)
+    r = _direct(monkeypatch, ["P1"], ph)       # the writer used one photo of three
+    plan, warns = r["plan"], r["warnings"]
     assert [b["scene"]["props"].get("photo") for b in plan["beats"]] == ["P1", "P2", "P3"] and any("unused photos: P2, P3" in w for w in warns)
     assert all(len(b["narration"].split()) >= plan_mod.MIN_BEAT_WORDS for b in plan["beats"]) and len({b["id"] for b in plan["beats"]}) == 3
 
 
-def test_the_director_records_the_users_photos_in_the_plan():
+def test_the_director_records_the_users_photos_in_the_plan(monkeypatch):
     ph = [{"id": "P1", "key": "generation/v2/v/assets/user_P1.jpg", "w": 100, "h": 200, "orientation": "portrait", "caption": "A dog", "taken": "2026-01-01"}]
-    ask_small = lambda s, u, n=120: '{"mode":"encyclopedia"}'
-    r = director.direct("My dog's day out", minutes=1, language="en", today="2026-11-23", ask_small=ask_small, ask_big=lambda s, u: _plan_json(["P1", "P1", "P1", "P1"]), photos=ph)
+    r = _direct(monkeypatch, ["P1", "P1", "P1", "P1"], ph, prompt="My dog's day out", today="2026-11-23")
     assert r["plan"]["media_items"] == [{"id": "P1", "key": "generation/v2/v/assets/user_P1.jpg", "w": 100, "h": 200, "orientation": "portrait", "caption": "A dog", "taken": "2026-01-01"}]
 
 

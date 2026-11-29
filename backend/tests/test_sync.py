@@ -355,26 +355,6 @@ def test_scenes_whose_items_the_narrator_never_says_are_found_before_the_plan_is
     assert sync.coverage_problems([partly])                                                                                   # 1 of 4 is under the 60 % bar
 
 
-def test_the_planner_gets_one_repair_when_list_items_are_not_spoken_and_none_when_they_are():
-    from engine import plan as plan_mod
-    def llm_json(narration):
-        return json.dumps({"legit": True, "title": "T", "description": "d", "voices": {"narrator": "Ruth"}, "beats": [
-            {"narration": narration, "scene": {"type": "bullets", "props": {"heading": "Habits", "items": ["Ask questions", "Teach others", "Sleep enough"]}}}]})
-    bad = llm_json("Fast learners share a few simple habits that anyone can build over time, step by step.")
-    good = llm_json("First, ask questions. Second, teach others. Third, sleep enough, because memory needs rest.")
-    seen = []
-    answers = iter([bad, good])
-    plan, _ = plan_mod.generate_plan("habits", "", 1, lambda s, u: (seen.append(u), next(answers))[1])
-    assert len(seen) == 2 and "never mentions" in seen[1] and "ask questions" in plan["beats"][0]["narration"].lower()
-    seen.clear()
-    plan, _ = plan_mod.generate_plan("habits", "", 1, lambda s, u: (seen.append(u), good)[1])
-    assert len(seen) == 1                                                                                                    # nothing to repair: no extra model call
-    seen.clear()
-    plan, _ = plan_mod.generate_plan("habits", "", 1, lambda s, u: (seen.append(u), bad)[1])
-    assert len(seen) == 2 and plan["beats"]                                                                                  # still not fixed after the one retry: accepted, the reveals are interpolated
-    assert "IN THE ORDER SHOWN" in plan_mod.system_prompt("en")
-
-
 def test_the_legacy_schedule_is_what_old_videos_are_measured_against():
     assert sync.legacy_cues("bullets", 3, 10.0) == pytest.approx([1.0, 4.1, 7.2]) and sync.legacy_cues("gallery", 3, 9.0) == [0.0, 3.0, 6.0]
     old = {"scenes": [{"id": "s", "type": "bullets", "duration": 10.0, "props": {"items": ["Speed", "Cost", "Quality"]},

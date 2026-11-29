@@ -62,7 +62,8 @@ def load_prompts():
 # ------------------------------------------------------------------ generation
 def gen(args):
     setup_env()
-    from engine import director, llm, plan as plan_mod, research, skills as skills_mod, format_options
+    from engine.v3 import director
+    from engine import llm, plan as plan_mod, research, skills as skills_mod, format_options
     notes_cache, skills_cache, lock = {}, {}, threading.Lock()
     real_notes, real_select = research.gather_notes, skills_mod.select
 

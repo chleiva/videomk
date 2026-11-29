@@ -88,7 +88,8 @@ def _web_tools(spent):
 
 
 def make_plan(prompt: str, minutes: float, aspect: str, resolution: str, video_id: str):
-    from engine import awsio, director, format_options, library, llm, plan as plan_mod, voices
+    from engine.v3 import director
+    from engine import awsio, format_options, library, llm, plan as plan_mod, voices
 
     spent: dict = {}
 

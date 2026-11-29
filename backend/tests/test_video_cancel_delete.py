@@ -12,7 +12,7 @@ from generate_video import db
 from generate_video.handlers import mark_failed_handler
 from tests.test_video_retry import BUCKET, USER, _body, _event, _item, env  # noqa: F401  (the fixture)
 
-ARN = "arn:aws:states:us-west-2:123456789012:execution:generate_video_workflow:"
+ARN = "arn:aws:states:us-west-2:123456789012:execution:generate_video_workflow_v2:"
 CANCEL = "/users/{user_id}/videos/{video_id}/cancel"
 ITEM = "/users/{user_id}/videos/{video_id}"
 

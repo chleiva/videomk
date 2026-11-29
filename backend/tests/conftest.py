@@ -20,7 +20,7 @@ os.environ["USAGE_TABLE"] = "Usage"
 os.environ["WALLET_TABLE"] = "Wallet"
 os.environ["FLAGS_TABLE"] = "Flags"
 os.environ["ALLOW_UNLIMITED_ACCOUNTS"] = "1"
-os.environ["STATE_MACHINE_ARN"] = "arn:aws:states:us-west-2:123456789012:stateMachine:generate_video_workflow"
+os.environ["STATE_MACHINE_ARN"] = "arn:aws:states:us-west-2:123456789012:stateMachine:generate_video_workflow_v2"
 
 
 @pytest.fixture

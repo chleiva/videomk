@@ -376,7 +376,7 @@ def test_research_tools_adds_the_opt_in_only_for_v3_and_leaves_an_explicit_choic
     assert seen == [{"cache_history": True}, {"tool_choice": {"type": "none"}, "cache_history": True}, {"cache_history": False}]
 
 
-def test_the_v3_director_hands_the_researcher_the_cached_loop_and_v2s_director_the_plain_one(monkeypatch):
+def test_the_v3_director_hands_the_researcher_the_cached_loop(monkeypatch):
     fx = fixture("en_3min")
     seen: List[Dict[str, Any]] = []
 
@@ -394,14 +394,10 @@ def test_the_v3_director_hands_the_researcher_the_cached_loop_and_v2s_director_t
     def ask_tools(system, messages, tools, **kw):
         seen.append(kw)
         return [], "end_turn", {"cost_usd": 0.0}
-    run_v3(fx, web_provider=object(), ask_tools=ask_tools)
-    # (web research allows no stock clips, so the recorded beat sheet, which has clips, makes v3 hand the request to v2; R198: v2's director then takes the research v3 already made from the memo
-    # instead of paying for it again, so the callable is called once; a research that found nothing is made again with the callable as it was given: tests/test_r198_cap_fallback.py)
+    with pytest.raises(stages.V3Failure):   # (the recorded beat sheet has clips, which web research does not allow: the hard check fails after the rounds, and nothing rescues it any more)
+        run_v3(fx, web_provider=object(), ask_tools=ask_tools)
+    # (web research allows no stock clips, so the recorded beat sheet, which has clips, is patched by the rounds; the callable is handed over wrapped, once)
     assert seen == [{"cache_history": True}]
-    # the same callable, handed to v2's own director path, is not wrapped: v2 calls it with no extra argument (engine/director.py is byte-identical, tests/test_v3_director.py)
-    import inspect
-    from engine import director as v2_director
-    assert "cache_history" not in inspect.getsource(v2_director) and "research_tools" not in inspect.getsource(v2_director)
 
 
 # ---------------------------------------------------------------------------------------------- S2: the patch is a request of its own

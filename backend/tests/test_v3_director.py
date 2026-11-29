@@ -13,7 +13,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 import pytest
 
-from engine import art_direction, director as v2_director, library, plan as plan_mod, research
+from engine import art_direction, library, plan as plan_mod, research
 from engine.llm import CACHE_BREAK, PRIMARY_MODEL, REVIEW_MODEL
 from engine.v3 import director as v3, hooks, prompts as P, schemas as S, stages
 from engine.v3.stages import Reply
@@ -280,93 +280,13 @@ def test_scene_props_that_the_sanitizer_refuses_or_the_narration_never_says_are_
 
 
 # ---------------------------------------------------------------------------------------------- failure: v2 fallback
-def v2_answer(fx):
-    """What v2's single script call would answer for the same request: the same beats as one JSON plan."""
-    sheet, scenes = fx["s1"][0], fx["s2"][0]
-    return json.dumps({"legit": True, "title": sheet["title"], "description": sheet["description"], "mood": sheet["mood"], "theme": sheet["theme"], "voices": {"narrator": {}}, "sources_used": sheet.get("sources_used") or [],
-                       "music": {"track": TRACKS[0]["id"]},
-                       "beats": [{"narration": b["narration"], "scene": {"type": b["scene_type"], "props": scenes["beats"][i]["props"]}} for i, b in enumerate(sheet["beats"])]})
-
-
-def test_a_hard_check_still_failing_after_two_rounds_falls_back_to_v2_and_the_failed_calls_are_counted():
-    fx = broken("en_3min", lambda sh: sh["beats"][3].__setitem__("narration", ""))   # an empty narration without a pause: the patch below never repairs it
-    fake = Fake(fx, s1r=lambda rec: {"beats": [{"n": 4, "narration": "  "}]})
-    res, _ = run(fx, fake, ask_big=lambda s, u, **k: v2_answer(fixture("en_3min")))
-    assert res["plan"]["planner"] == "v2-fallback" and res["legit"] and len(res["plan"]["beats"]) == 18
-    assert "narration" in res["research"]["v3_fallback"] and "after 2 round(s)" in res["research"]["v3_fallback"]
-    assert len(fake.of("s1")) == 1 and len(fake.of("s1r")) == 2 and not fake.of("s2")
-    assert res["spend"]["parts"]["script"] == pytest.approx(COST["s1"] + 2 * COST["s1r"] + sum(COST["small"] for c in fake.calls if c["thinking"] == "off"), abs=1e-6)   # the small S0 calls were paid before it failed
-    assert res["research"]["v3"]["planner"] == "v2-fallback" and res["spend"]["tokens"]["cache_read_tokens"] == 4000
-
-
-@pytest.mark.parametrize("answer,why", [("I cannot write a beat sheet for this.", "no JSON object"), ({"legit": True, "beats": []}, "missing"), ({"legit": True, "title": "t", "description": "d", "mood": "calm", "theme": "paper",
-                                                                                                              "voices": [], "sources_used": [], "beats": []}, "beats")])
-def test_a_schema_invalid_answer_falls_back_to_v2(answer, why):
-    fx = fixture("en_3min")
-    res, fake = run(fx, Fake(fx, s1=lambda rec: answer), ask_big=lambda s, u, **k: v2_answer(fx))
-    assert res["plan"]["planner"] == "v2-fallback" and why in res["research"]["v3_fallback"]
-    assert not fake.of("s1r") and not fake.of("s2")
-
-
-def test_an_exception_in_a_v3_stage_falls_back_and_a_refusal_is_not_a_failure():
-    fx = fixture("en_3min")
-    res, fake = run(fx, Fake(fx, s2=lambda rec: RuntimeError("the API timed out")), ask_big=lambda s, u, **k: v2_answer(fx))
-    assert res["plan"]["planner"] == "v2-fallback" and "the API timed out" in res["research"]["v3_fallback"]
-    refusal = {"legit": False, "reason": "This request cannot be made safely."}
-    res, fake = run(fx, Fake(fx, s1=lambda rec: refusal))
-    assert res["legit"] is False and res["reason"] == refusal["reason"] and "plan" not in res and not fake.of("s2")
-
-
-def test_when_v2_fails_too_the_error_carries_what_v3_spent():
-    fx = broken("en_3min", lambda sh: sh["beats"].clear())
-    with pytest.raises(Exception) as ei:
-        run(fx, Fake(fx), ask_big=lambda s, u, **k: "not json at all")
-    assert ei.value.v3_spend["parts"]["script"] > 0
-
-
 def _stored(env_, video_id):
     import boto3
     item = env_.Table("Videos").get_item(Key={"video_id": video_id})["Item"]
     return item, json.loads(boto3.client("s3", region_name="us-west-2").get_object(Bucket="videomk.com", Key=item["plan_key"])["Body"].read())
 
 
-def test_through_the_plan_handler_v3_is_stamped_and_costed_and_a_fallback_keeps_its_stamp_and_its_costs(plan_env, monkeypatch):
-    from engine.handlers import plan_handler
-    fx = fixture("en_3min")
-    fake = Fake(fx)
-    monkeypatch.setattr(stages, "llm_chat", fake)
-    state = plan_handler.handler({**start_video(plan_env, "h-v3"), "planner": "v3", "target_minutes": 3}, None)
-    item, plan = _stored(plan_env, "h-v3")
-    assert state["plot"]["legit"] and plan["planner"] == item["planner"] == "v3" and len(plan["beats"]) == 18
-    assert float(item["c_script"]) == pytest.approx(sum(COST.get(c["kind"], COST["small"]) for c in fake.calls), abs=1e-5)   # every v3 call is on the video
-    # a request v3 cannot write: the failed calls stay on the video, next to what v2 then spent
-    bad = Fake(fx, s1=lambda rec: "no beat sheet today")
-    monkeypatch.setattr(stages, "llm_chat", bad)
-    plan_handler.handler({**start_video(plan_env, "h-fb"), "planner": "v3", "target_minutes": 3}, None)
-    item, plan = _stored(plan_env, "h-fb")
-    v3_cost = sum(COST.get(c["kind"], COST["small"]) for c in bad.calls)
-    assert plan["planner"] == item["planner"] == "v2-fallback" and float(item["c_script"]) >= v3_cost + 0.01 - 1e-5   # (the stub's v2 call costs $0.01)
-
-
-def test_the_handler_records_what_v3_spent_when_v2_fails_too(plan_env, monkeypatch):
-    import boto3
-    from engine import llm
-    from engine.handlers import plan_handler
-    fx = broken("en_3min", lambda sh: sh["beats"].clear())
-    fake = Fake(fx)
-    monkeypatch.setattr(stages, "llm_chat", fake)
-    def v2_model(s, u, **k):
-        if k.get("max_tokens", 0) <= 400:   # the small calls of v2's director (language, producer ...)
-            return "en", {"model": "m", "cost_usd": 0.0, "tokens_in": 1, "tokens_out": 1}
-        raise RuntimeError("v2's script call failed too")
-    monkeypatch.setattr(llm, "complete", v2_model)
-    with pytest.raises(RuntimeError, match="failed too"):
-        plan_handler.handler({**start_video(plan_env, "h-both"), "planner": "v3", "target_minutes": 3}, None)
-    item = plan_env.Table("Videos").get_item(Key={"video_id": "h-both"})["Item"]
-    assert float(item["c_script"]) > sum(COST.get(c["kind"], COST["small"]) for c in fake.calls) - 1e-6
-
-
-# ---------------------------------------------------------------------------------------------- the plan is the plan v2 makes
+# ---------------------------------------------------------------------------------------------- the shape of the plan
 def shape(x):
     if isinstance(x, dict):
         return {k: shape(v) for k, v in x.items()}
@@ -376,21 +296,15 @@ def shape(x):
 
 
 @pytest.mark.parametrize("name", ["en_3min", "es_3min", "tiktok_30s"])
-def test_downstream_sees_the_same_plan_shape_as_v2_for_the_same_inputs(name):
-    fx = fixture(name)
-    res3, _ = run(fx)
-    req = fx["request"]
-    research.gather_notes = lambda topic, **k: (fx["notes"], [{"title": "Vaccine", "url": "https://en.wikipedia.org/wiki/Vaccine", "publisher": "Wikipedia"}])
-    res2 = v2_director.direct(req["prompt"], minutes=req["minutes"], options=req.get("options"), language=req.get("language"), music_tracks=TRACKS, ask_small=lambda s, u, n=120: "",
-                              ask_big=lambda s, u, **k: v2_answer(fx))
-    p2, p3 = res2["plan"], res3["plan"]
-    assert set(res2) | {"spend"} == set(res3) and set(p3) - {"planner"} == set(p2), (set(p3) ^ set(p2))
-    assert shape({k: v for k, v in p3.items() if k not in ("planner", "beats")}) == shape({k: v for k, v in p2.items() if k != "beats"})
-    assert len(p2["beats"]) == len(p3["beats"])
-    for a, b in zip(p2["beats"], p3["beats"]):
-        assert shape(a) == shape(b) and a["narration"] == b["narration"] and a["scene"] == b["scene"], (a, b)
-    assert set(p3["music"]) == set(p2["music"]) and p3["voices"] == p2["voices"] and p3["language"] == p2["language"] and p3["sources"] == p2["sources"]
-    assert p3["planner"] == "v3" and "planner" not in p2
+def test_the_plan_has_the_shape_the_steps_after_it_read(name):
+    """The contract of the Beats, Timeline and Render steps, the editor and the edits (planner v2's plan had this shape; since R210 this test, not a comparison, pins it)."""
+    res, _ = run(name)
+    plan = res["plan"]
+    assert {"title", "description", "mood", "theme", "language", "beats", "voices", "sources", "music", "planner"} <= set(plan) and set(res) >= {"legit", "plan", "warnings", "research", "spend"}
+    assert isinstance(plan["title"], str) and isinstance(plan["voices"], dict) and plan["voices"] and isinstance(plan["sources"], list) and plan["planner"] == "v3"
+    assert set(plan["music"]) >= {"track"}
+    for b in plan["beats"]:
+        assert set(b) >= {"id", "narration", "scene"} and isinstance(b["narration"], str) and isinstance(b["scene"]["props"], dict) and b["scene"]["type"] in plan_mod.SCENE_TYPES
 
 
 # ---------------------------------------------------------------------------------------------- prompt sizes (WP1's budgets, measured on what the director really sent)
@@ -574,22 +488,6 @@ def test_the_hooks_delegate_to_v2_unchanged():
 
 
 # ---------------------------------------------------------------------------------------------- v2 is untouched
-def test_v2_files_are_byte_identical_to_the_commit_wp3_started_from():
-    import subprocess
-    root = os.path.abspath(os.path.join(LAMBDAS, "..", ".."))
-    try:
-        base = subprocess.run(["git", "merge-base", "HEAD", "origin/ccr-3c41ecff-680028"], cwd=root, capture_output=True, text=True, timeout=20).stdout.strip()
-    except Exception:   # noqa: BLE001
-        base = ""
-    if not base:
-        pytest.skip("no git history here")
-    # art_direction.py is no longer listed: R197 changed `candidates()` on purpose (Auto honours a chosen Colors or 3D background, tests/test_look_aware_options.py)
-    for rel in ("engine/director.py", "engine/staged.py", "engine/plan.py", "engine/length.py", "engine/quality.py", "engine/polyglot.py", "engine/skills.py", "engine/language.py"):
-        now = open(os.path.join(LAMBDAS, rel), "rb").read()
-        then = subprocess.run(["git", "show", f"{base}:backend/lambdas/{rel}"], cwd=root, capture_output=True, timeout=20).stdout
-        assert hashlib.sha256(now).hexdigest() == hashlib.sha256(then).hexdigest(), f"{rel} changed since WP3 started"
-
-
 def test_a_beat_sheet_of_mostly_specialised_types_is_patched_towards_the_plain_ten():
     """The first live run (QA, 2026-11-29): 8 of 19 beats were versus, definition, icons, steps, table ... with one photograph and one clip; the menu asks for specialised types about one beat in four."""
     run_ = stages.Run(calls=stages.Calls(None, stages.Ledger()), case=P.Case(), minutes=3.0)
@@ -624,48 +522,149 @@ def test_the_live_plan_replays_through_v2s_validation_unchanged_and_has_the_shap
     assert [p for p in stages.sheet_problems(run_, stages.Unit(minutes=3.0), sheet) if "specialised" in p["error"]]   # the check added after this run sends 2 of its 8 specialised beats back
 
 
-def test_a_fallback_keeps_its_reason_stage_and_cost_on_the_video_and_a_v3_video_keeps_its_stage_ledger(plan_env, monkeypatch):
-    """WP10: "how many videos fell back and why" is answerable from the table (scripts/v3_fallback_report.py)."""
+# ---------------------------------------------------------------------------------------------- R210: no fallback; a failure raises, costs what it cost and can be resumed
+def broken(name, edit):
+    fx = fixture(name)
+    edit(fx["s1"][0])
+    return fx
+
+
+def test_a_stage_that_cannot_deliver_raises_with_what_it_cost_and_where_it_stopped():
+    fx = fixture("en_3min")
+    with pytest.raises(stages.V3Failure) as ei:
+        run(fx, Fake(fx, s1=lambda rec: "I cannot write a beat sheet for this."))
+    e = ei.value
+    assert e.v3_spend["parts"]["script"] > 0 and e.v3_stage == "s1"   # nothing is thrown away: the failed calls are counted, and the stage is named
+    fx2 = broken("en_3min", lambda sh: sh["beats"][3].__setitem__("narration", ""))
+    fake = Fake(fx2, s1r=lambda rec: {"beats": [{"n": 4, "narration": "  "}]})
+    with pytest.raises(stages.V3Failure, match="after 2 round"):
+        run(fx2, fake)
+    assert len(fake.of("s1")) == 1 and len(fake.of("s1r")) == 2 and not fake.of("s2")
+
+
+def test_an_exception_in_a_stage_goes_up_and_a_refusal_is_not_a_failure():
+    fx = fixture("en_3min")
+    with pytest.raises(RuntimeError, match="the API timed out") as ei:
+        run(fx, Fake(fx, s2=lambda rec: RuntimeError("the API timed out")))
+    assert ei.value.v3_stage.startswith("s2") and ei.value.v3_spend["parts"]["script"] > 0
+    refusal = {"legit": False, "reason": "This request cannot be made safely."}
+    res, fake = run(fx, Fake(fx, s1=lambda rec: refusal))
+    assert res["legit"] is False and res["reason"] == refusal["reason"] and "plan" not in res and not fake.of("s2")
+
+
+def test_through_the_plan_handler_the_plan_and_the_video_are_stamped_v3_and_costed(plan_env, monkeypatch):
     from engine.handlers import plan_handler
     fx = fixture("en_3min")
-    bad = Fake(fx, s1=lambda rec: "no beat sheet today")
-    monkeypatch.setattr(stages, "llm_chat", bad)
-    plan_handler.handler({**start_video(plan_env, "w-fb"), "planner": "v3", "target_minutes": 3}, None)
-    item, _ = _stored(plan_env, "w-fb")
-    assert item["planner"] == "v2-fallback"
-    assert item["v3_fallback_reason"].startswith("[s1] ") and len(item["v3_fallback_reason"]) <= 300   # the stage that was running, then the reason
-    assert float(item["v3_fallback_cost"]) == pytest.approx(sum(COST.get(c["kind"], COST["small"]) for c in bad.calls), abs=1e-5)   # what the failed v3 calls cost (not v2's call)
+    fake = Fake(fx)
+    monkeypatch.setattr(stages, "llm_chat", fake)
+    state = plan_handler.handler({**start_video(plan_env, "h-v3"), "target_minutes": 3}, None)
+    item, plan = _stored(plan_env, "h-v3")
+    assert state["plot"]["legit"] and plan["planner"] == item["planner"] == "v3" and len(plan["beats"]) == 18
+    assert float(item["c_script"]) == pytest.approx(sum(COST.get(c["kind"], COST["small"]) for c in fake.calls), abs=1e-5)   # every call is on the video
     ledger = json.loads(item["v3_stages"])
     assert "s1" in ledger and all(len(v) == 6 for v in ledger.values()) and len(item["v3_stages"]) < 2000
-    # a v3 video: the ledger, no fallback fields
-    good = Fake(fx)
-    monkeypatch.setattr(stages, "llm_chat", good)
-    plan_handler.handler({**start_video(plan_env, "w-v3"), "planner": "v3", "target_minutes": 3}, None)
-    item, _ = _stored(plan_env, "w-v3")
-    assert item["planner"] == "v3" and "v3_fallback_reason" not in item and "v3_fallback_cost" not in item
-    assert sum(v[1] for v in json.loads(item["v3_stages"]).values()) == pytest.approx(float(item["c_script"]), abs=1e-3)
-    # a v2 video carries none of it
-    plan_handler.handler(start_video(plan_env, "w-v2"), None)
-    item, _ = _stored(plan_env, "w-v2")
-    assert item["planner"] == "v2" and not {"v3_stages", "v3_fallback_reason", "v3_fallback_cost"} & set(item)
+    assert "v3_fallback_reason" not in item and "v3_fallback_cost" not in item and "plan_checkpoint" not in item   # the checkpoint mark goes when the plan is stored
 
 
-def test_a_replan_clears_the_old_fallback_record(plan_env, monkeypatch):
+def test_a_failed_plan_keeps_its_costs_and_marks_the_video_resumable_and_a_replan_clears_the_marks(plan_env, monkeypatch):
     from engine.handlers import plan_handler
     fx = fixture("en_3min")
-    monkeypatch.setattr(stages, "llm_chat", Fake(fx, s1=lambda rec: "no beat sheet today"))
-    plan_handler.handler({**start_video(plan_env, "w-re"), "planner": "v3", "target_minutes": 3}, None)
-    assert "v3_fallback_reason" in _stored(plan_env, "w-re")[0]
-    monkeypatch.setattr(stages, "llm_chat", Fake(fx))
-    plan_handler.handler({**start_video(plan_env, "w-re"), "planner": "v3", "target_minutes": 3}, None)
-    item = _stored(plan_env, "w-re")[0]
-    assert item["planner"] == "v3" and "v3_fallback_reason" not in item and "v3_fallback_cost" not in item
+    bad = Fake(fx, s2=lambda rec: RuntimeError("the API timed out"))
+    monkeypatch.setattr(stages, "llm_chat", bad)
+    with pytest.raises(RuntimeError, match="timed out"):
+        plan_handler.handler({**start_video(plan_env, "h-fail"), "target_minutes": 3}, None)
+    item = plan_env.Table("Videos").get_item(Key={"video_id": "h-fail"})["Item"]
+    assert item["plan_checkpoint"].endswith("/h-fail/v3_checkpoint.json") and item["plan_failed_stage"].startswith("s2")
+    answered = [c for c in bad.calls if c["kind"] != "s2"]   # the call that raised was never answered, so it cost nothing
+    assert float(item["c_script"]) == pytest.approx(sum(COST.get(c["kind"], COST["small"]) for c in answered), abs=1e-5)   # what the failed calls cost is on the video
+    assert "plan_key" not in item
+    # the checkpoint is in the video's own folder and holds the answers that were given
+    import boto3
+    body = json.loads(boto3.client("s3", region_name="us-west-2").get_object(Bucket="videomk.com", Key=item["plan_checkpoint"])["Body"].read())
+    assert body["v"] == 1 and any(r["stage"] == "s1" for r in body["replies"].values()) and not any(r["stage"].startswith("s2") for r in body["replies"].values())
+    # the resume: the same step again, a healthy model: s0 and s1 are NOT asked again, the video is made, the marks go
+    good = Fake(fx)
+    monkeypatch.setattr(stages, "llm_chat", good)
+    state = plan_handler.handler({**start_video(plan_env, "h-fail"), "target_minutes": 3}, None)
+    assert state["plot"]["legit"] and not good.of("s0") and not good.of("s1") and good.of("s2")
+    item, plan = _stored(plan_env, "h-fail")
+    assert plan["planner"] == "v3" and "plan_checkpoint" not in item and "plan_failed_stage" not in item
+    assert item["plan_key"]
 
 
-def test_v3_attributes_are_small_and_never_raise():
-    from engine.handlers import plan_handler
-    assert plan_handler._v3_attributes({}) == {} and plan_handler._v3_attributes(None) == {}
-    out = plan_handler._v3_attributes({"v3_fallback": "x" * 900, "v3_fallback_stage": "s2", "v3": {"cost_usd": 0.12345678, "stages": {"s2": {"calls": 2, "cost_usd": 0.1, "tokens_in": 5, "tokens_out": 6}}}})
-    assert len(out["v3_fallback_reason"]) == 300 and out["v3_fallback_reason"].startswith("[s2] ") and float(out["v3_fallback_cost"]) == pytest.approx(0.123457)
-    assert json.loads(out["v3_stages"]) == {"s2": [2, 0.1, 5, 6, 0, 0]}
-    assert plan_handler._v3_attributes({"v3": {"stages": {"s": "garbage"}}}) == {}   # a malformed ledger is no record, not a failed plan
+def test_the_checkpoint_answers_an_identical_request_at_no_cost_and_forgets_the_stage_that_failed():
+    from engine.v3 import checkpoint as ck
+    store = {}
+    fx = fixture("en_3min")
+    c1 = ck.Checkpoint("k", load=lambda key: store.get(key), save=lambda key, obj: store.__setitem__(key, json.loads(json.dumps(obj))))
+    fake = Fake(fx, s2=lambda rec: "not json at all, not a scene")
+    with pytest.raises(Exception) as ei:
+        run(fx, fake, checkpoint=c1)
+    assert ei.value.v3_checkpoint["forgot"] >= 1
+    stages_kept = {r["stage"] for r in store["k"]["replies"].values()}
+    assert "s1" in stages_kept and not any(s.startswith("s2") for s in stages_kept)   # the unreadable answers of the failed unit are not kept
+    c2 = ck.Checkpoint("k", load=lambda key: store.get(key), save=lambda key, obj: store.__setitem__(key, json.loads(json.dumps(obj))))
+    assert c2.loaded
+    res, fake2 = run(fx, Fake(fx), checkpoint=c2)
+    assert res["plan"]["planner"] == "v3" and not fake2.of("s1") and fake2.of("s2")
+    spent = res["spend"]["parts"]["script"]
+    assert spent == pytest.approx(sum(COST.get(c["kind"], COST["small"]) for c in fake2.calls), abs=1e-6)   # only what was asked again is paid
+    assert res["research"]["v3"]["checkpoint"]["reused_calls"] >= 2 and res["research"]["v3"]["events"]["cache_hit"] >= 2
+
+
+def test_the_research_is_kept_in_the_checkpoint_and_not_made_twice():
+    from engine import researcher
+    from engine.v3 import checkpoint as ck
+    c = ck.Checkpoint("k")
+    made = []
+
+    def gather(topic, **k):
+        made.append(topic)
+        return "notes about " + topic, [{"title": "T", "url": "u", "publisher": "p"}]
+    real = research.gather_notes
+    research.gather_notes = gather
+    try:
+        with c.research_cached():
+            first = research.gather_notes("rainbows", language="en")
+        with c.research_cached():
+            second = research.gather_notes("rainbows", language="en")
+            other = research.gather_notes("lighthouses", language="en")
+    finally:
+        research.gather_notes = real
+    assert first == second and made == ["rainbows", "lighthouses"] and other[0].endswith("lighthouses")
+    assert c.summary()["reused_research"] == 1
+
+
+# ---------------------------------------------------------------------------------------------- R210: the one known failure class (8 of 8 cartoon boards unusable)
+def _cartoon_unit(n=4):
+    run_ = stages.Run(calls=stages.Calls(None, stages.Ledger()), case=P.Case(board=True), minutes=3.0)
+    sheet = {"beats": [{"narration": f"Beat number {i} says the sea is salty because rivers carry minerals.", "scene_type": "presenter", "intent": "explain"} for i in range(1, n + 1)]}
+    return run_, stages.Unit(minutes=3.0), sheet
+
+
+def test_boards_nobody_could_read_get_a_written_title_from_their_narration_instead_of_failing_the_section():
+    run_, unit, sheet = _cartoon_unit(8)
+    seen = []
+
+    def chat(system, messages, **k):
+        seen.append(1)
+        return Reply("The boards are lovely, here you go: nothing readable.", {"cost_usd": 0.01})
+    run_.calls.chat = chat
+    good, problems, rounds = stages.free_props(run_, unit, sheet, list(range(8)), "SYSTEM", ".board")
+    assert problems == [] and sorted(good) == list(range(1, 9)) and rounds == 2   # asked three times (once and two repairs), then the deterministic title
+    for n, props in good.items():
+        items = props["board"]["items"]
+        assert len(items) == 1 and items[0]["zone"] == "top" and items[0]["write"].startswith("Beat number") and plan_mod.sanitize_props("presenter", props)
+    assert run_.calls.ledger.events["board_salvaged"] == 8
+    # and the whole unit no longer fails: write_unit's hard share counts only beats with NO props
+    props, probs, rds = stages.write_props(run_, unit, {"beats": sheet["beats"]})
+    assert all(p is not None for p in props)
+
+
+def test_a_board_answer_in_any_envelope_is_still_read_not_replaced():
+    run_, unit, sheet = _cartoon_unit(2)
+    row = lambda n: {"beat": n, "board": {"items": [{"id": "a", "write": "Salt", "zone": "top", "say": "salty"}, {"id": "b", "draw": "wave", "zone": "centre", "say": "rivers"}]}}
+    run_.calls.chat = lambda system, messages, **k: Reply(json.dumps([row(1), row(2)]), {"cost_usd": 0.01})
+    good, problems, rounds = stages.free_props(run_, unit, sheet, [0, 1], "SYSTEM", ".board")
+    assert problems == [] and rounds == 0 and good[1]["board"]["items"][0]["write"] == "Salt"
+    assert "board_salvaged" not in run_.calls.ledger.events

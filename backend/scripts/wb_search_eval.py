@@ -18,7 +18,8 @@ os.environ.setdefault("BEDROCK_REGION", "eu-west-1")
 os.environ["WHITEBOARD"] = "1"
 os.environ["VIDEO_LANGUAGES"] = "en,es,fr,de,it,pt,nl"
 
-from engine import director, llm, research, whiteboard_policy as wp  # noqa: E402
+from engine.v3 import director  # noqa: E402
+from engine import llm, research, whiteboard_policy as wp  # noqa: E402
 from engine.whiteboard import library, retrieval  # noqa: E402
 
 CASES = [

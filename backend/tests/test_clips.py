@@ -251,10 +251,6 @@ def test_the_review_uses_the_clip_prompt_and_says_clips(monkeypatch):
 
 # ---------------------------------------------------------------- planning and the timeline
 def test_clip_scenes_are_documented_sanitised_and_remade_only_when_their_query_changes(monkeypatch):
-    assert "- clip:" in plan_mod.scene_docs() and "specific named person, place, landmark, brand" in plan_mod.system_prompt("en")
-    monkeypatch.setenv("CLIPS_ENABLED", "0")
-    assert "- clip:" not in plan_mod.scene_docs()
-    monkeypatch.delenv("CLIPS_ENABLED")
     raw = {"legit": True, "title": "T", "beats": [{"narration": "A line of narration that is long enough to count.", "scene": {"type": "clip", "props": {"alt": "traffic at night"}}},
                                                     {"narration": "Another line of narration that is long enough to count.", "scene": {"type": "clip", "props": {}}}]}
     plan, warns = plan_mod.validate_plan(raw)
@@ -464,23 +460,6 @@ def test_current_events_get_photographs_not_stock_footage():
     plan, warns = plan_mod.validate_plan(raw("clip", {"clip_query": "warship at sea", "alt": "navy ship"}), allow_clips=False)
     assert plan["beats"][0]["scene"] == {"type": "image", "props": {"image_query": "warship at sea", "alt": "navy ship", "ken_burns": "in"}} and any("no stock footage" in w for w in warns)
     assert plan_mod.validate_plan(raw("clip", {"clip_query": "waves", "alt": "waves"}))[0]["beats"][0]["scene"]["type"] == "clip"        # everything else keeps clips
-    assert "- clip:" in plan_mod.system_prompt("en") and "- clip:" not in plan_mod.system_prompt("en", None, 10, allow_clips=False)
-    assert "specific named person, place, landmark, brand, event" in plan_mod.system_prompt("en")
-
-
-def test_a_brief_that_asks_for_footage_is_told_to_use_clips_freely_with_generic_wording():
-    from engine import plan as plan_mod
-    p = plan_mod.system_prompt("en")
-    assert "asks for video, footage or clips" in p and "use them even more freely" in p and "generic" in p
-
-
-def test_visual_topics_are_told_to_use_clips_for_a_third_to_almost_half_of_the_beats_each_one_short():
-    p = plan_mod.system_prompt("en")
-    assert "ONE BEAT IN THREE" in p and "10 to 18 words" in p and "clip_queries" in p and "MONTAGE" in p and "never looped" in p and "never a brand" in p
-    assert "never a clip" in p                                                   # numbers, comparisons, lists, abstract ideas keep charts and text
-    assert "about 30 to 45 percent of the beats of a visual video are clips or montages" in p   # the photograph rule no longer says every beat is a photograph
-    assert "30 to 45 percent" not in plan_mod.system_prompt("en", None, 10, allow_clips=False)
-    assert "short video clip" not in plan_mod.images_rule(10) and "short video clip or montage" in plan_mod.images_rule(10, clips=True)
 
 
 def test_a_clip_with_long_narration_becomes_a_photograph():

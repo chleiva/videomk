@@ -63,30 +63,55 @@ def test_gallery_props_are_sanitised():
 
 
 def test_the_prompt_states_the_ceiling_and_documents_galleries(monkeypatch):
-    p = plan_mod.system_prompt("en", "US", 10)
-    assert "at most 10 per minute" in p and "use most of it" in p and "VISUAL topics" in p and "- gallery:" in p and "- image:" in p and "use few or none" in p and "2-6 different photographs" in p
-    assert "at most 2.5 per minute" in plan_mod.system_prompt("en", None, 2.5)
-    none = plan_mod.system_prompt("en", None, 0)
-    assert "Do NOT use image or gallery scenes" in none and "- gallery:" not in none and "- image:" not in none and "- chart:" in none
+    from engine.v3 import prompts as P
+    from engine.v3.prompts import snippets
+    from engine.v3.prompts.case import Case
+    assert "at most 10 in all" in snippets.photo_budget_snippet(1, 10, Case()) and "every photograph in a gallery counts" in snippets.photo_budget_snippet(1, 10, Case())
+    assert "at most 2 in all" in snippets.photo_budget_snippet(1, 2.5, Case()) and "at most 30 in all" in snippets.photo_budget_snippet(3, None, Case())     # the default rate
+    assert snippets.photo_budget_snippet(1, 0, Case()) == "" and snippets.photo_budget_snippet(1, 10, Case(images=False)) == ""                          # none to offer: nothing said
+    spec = P.props_system(["image", "gallery"], Case())
+    assert "- gallery:" in spec and "- image:" in spec and "2-6 different photographs" in spec
+    assert {"image", "gallery"} <= set(P.allowed_scene_types(Case())) and not {"image", "gallery"} & set(P.allowed_scene_types(Case(images=False))) and "chart" in P.allowed_scene_types(Case(images=False))
 
 
 def llm_plan(beats):
-    return json.dumps({"legit": True, "title": "T", "description": "d", "voices": {"narrator": "Ruth"}, "beats": [{"narration": b["narration"], "scene": b["scene"]} for b in beats]})
+    return {"legit": True, "title": "T", "description": "d", "voices": {"narrator": "Ruth"}, "beats": [{"narration": b["narration"], "scene": b["scene"]} for b in beats]}
 
 
-def test_generate_plan_passes_the_rate_to_the_model_and_enforces_it_on_the_answer():
+def _direct_rate(monkeypatch, beats, minutes, rate):
+    """engine.v3.director.direct over recorded model answers (tests/v3_replay.py): the writer delivers `beats`; -> (plan, warnings, what the beat-sheet call was told)."""
+    from engine import research
+    from engine.v3 import director as v3
+    from tests import v3_replay
+    for k in ("WHITEBOARD", "PRESENTERS"):
+        monkeypatch.setenv(k, "1")
+    for k in ("VECTOR_SCENES", "POLYGLOT", "BG_ANIMATED", "BG_LOOPS"):
+        monkeypatch.setenv(k, "0")
+    monkeypatch.setattr(research, "gather_notes", lambda topic, **k: ("", []))
+    replay = v3_replay.install(monkeypatch)
+    replay.plan = llm_plan(beats)
     seen = []
+
+    def chat(system, messages, **kw):
+        seen.append(system + "\n" + messages[0]["content"])
+        return replay(system, messages, **kw)
+    out = v3.direct("holiday in Rome", minutes=minutes, language="en", max_images_per_minute=rate, chat=chat, ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}")
+    return out["plan"], out["warnings"], seen
+
+
+def test_the_planner_passes_the_rate_to_the_model_and_enforces_it_on_the_answer(monkeypatch):
     greedy = [beat(i, "gallery") for i in range(1, 7)]                # 18 photographs asked for in a 1-minute video
-    plan, warns = plan_mod.generate_plan("holiday in Rome", "", 1, lambda s, u: (seen.append(s), llm_plan(greedy))[1], max_images_per_minute=10)
-    assert "at most 10 per minute" in seen[0]
+    plan, warns, seen = _direct_rate(monkeypatch, greedy, 1, 10)
+    assert any("Stock photographs: at most 10 in all" in x for x in seen)
     imgs = sum(plan_mod.count_images(b) for b in plan["beats"])
     assert imgs == 10 and any("image budget" in w for w in warns)
-    plan, _ = plan_mod.generate_plan("holiday in Rome", "", 1, lambda s, u: llm_plan(greedy), max_images_per_minute=3)
+    # the same enforcement, called directly (the planner refuses a plan whose scenes the sanitizer mostly replaced, so an all-gallery answer at a low rate is a failure there, not a trimmed plan)
+    plan, _ = plan_mod.validate_plan(llm_plan(greedy), max_images=plan_mod.image_budget(1, 3))
     assert sum(plan_mod.count_images(b) for b in plan["beats"]) == 3
-    plan, _ = plan_mod.generate_plan("holiday in Rome", "", 2, lambda s, u: llm_plan(greedy), max_images_per_minute=0)
+    plan, _ = plan_mod.validate_plan(llm_plan(greedy), max_images=plan_mod.image_budget(2, 0))
     assert sum(plan_mod.count_images(b) for b in plan["beats"]) == 0
-    plan, _ = plan_mod.generate_plan("holiday in Rome", "", 1, lambda s, u: llm_plan(greedy[:2]), max_images_per_minute=99)    # a silly rate is clamped to the maximum of 10
-    assert sum(plan_mod.count_images(b) for b in plan["beats"]) == 6
+    plan, _, seen = _direct_rate(monkeypatch, greedy[:2], 1, 99)    # a silly rate is clamped to the maximum of 10
+    assert sum(plan_mod.count_images(b) for b in plan["beats"]) == 6 and any("Stock photographs: at most 10 in all" in x for x in seen)
 
 
 def test_gallery_media_is_remade_only_when_its_queries_change():

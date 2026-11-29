@@ -91,11 +91,11 @@ def test_the_state_machine_may_invoke_the_launcher_by_name_and_only_that(t):
 SRC = open(os.path.join(ROOT, "backend_stack.py")).read()
 
 
-def test_the_main_stack_wiring_is_variables_and_one_statement_only_where_the_v2_engine_and_video_upload_are_on():
+def test_the_main_stack_wiring_is_variables_and_one_statement_only_where_video_upload_is_on():
     assert 'prepare_media_fn_name="VideoGenerationSFLauncher" if str(self.node.try_get_context("videoUpload")' in SRC
     block = SRC[SRC.index("R192 (docs/CREATE_FIRE_AND_FORGET_DESIGN.md)"):]
     block = block[: block.index("if self.node.try_get_context(\"vidupApiUrl\")")]
-    assert "if v2 is not None:" in block and 'add_environment("ANALYSE_FUNCTION", analyse_name)' in block and 'add_environment("PREPARE_MEDIA_STEP", "1")' in block
+    assert "if v2 is not None:" not in block and 'add_environment("ANALYSE_FUNCTION", analyse_name)' in block and 'add_environment("PREPARE_MEDIA_STEP", "1")' in block
     assert 'actions=["lambda:InvokeFunction"], resources=[f"arn:aws:lambda:{self.region}:{self.account}:function:{analyse_name}"]' in block
     assert 'analyse_name = f"videomk-{stage}-vidup-analyse"' in block                                                              # the fixed name of the analysis function (vidup_stack.py `{name}-analyse`)
     assert len(re.findall(r"PREPARE_MEDIA_STEP", SRC)) == 2                                                                         # the launcher and the capabilities function, nothing else

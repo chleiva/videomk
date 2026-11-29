@@ -190,7 +190,7 @@ def _facts(video_id: str, table_name: Optional[str]) -> dict:
         item = boto3.resource("dynamodb").Table(table_name or os.environ.get("VIDEOS_TABLE", "Videos")).get_item(
             Key={"video_id": video_id}, ProjectionExpression="request_json, planner, #l", ExpressionAttributeNames={"#l": "look"}).get("Item") or {}
         opts = (json.loads(item.get("request_json") or "{}") or {}).get("options") or {}
-        if item.get("planner") in ("v2", "v3", "v2-fallback"):
+        if item.get("planner") in ("v2", "v3", "v2-fallback", "deck"):
             out["planner"] = item["planner"]
         lk = item.get("look")
         out["look"] = str((lk.get("chosen") if isinstance(lk, dict) else None) or opts.get("look") or "auto")[:30]

@@ -13,7 +13,8 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "lambdas"))
 os.environ.setdefault("CATALOG_BUCKET", "videomk-qa-catalog-552357225438")
 
-from engine import director, format_options, llm  # noqa: E402
+from engine.v3 import director  # noqa: E402
+from engine import format_options, llm  # noqa: E402
 
 
 def stage_of(system: str, user: str) -> str:
