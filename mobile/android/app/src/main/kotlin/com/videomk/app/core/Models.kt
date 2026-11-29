@@ -77,6 +77,13 @@ data class VideoItem(
     val preparing: Boolean = false,
     /** R192: how many of the request's My media videos the video was made without (one that could not be prepared is left out, the rest of the video is made). 0 when none or unknown. */
     val skippedMedia: Int = 0,
+    /** R196: the server says this is the person's first video (`first_video: true`); absent on a list item today, so the app also remembers the id the start answer named. */
+    val firstVideo: Boolean? = null,
+    /** R199 (failed videos): what the card may offer (`retry_kind`), and the friendly sentence to show (`user_message`). Null from a server that does not say: the card behaves as it always did. */
+    val retryKind: RetryKind? = null,
+    val userMessage: String? = null,
+    /** R196: the first-video gate refused it twice and the credit is back (`gate_failed`). */
+    val gateFailed: Boolean = false,
 ) {
     /** Width over height of the frame, from the server's `aspect` ("16:9", "9:16", "1:1", "4:5"); landscape 16:9 when it is absent (older videos). */
     val frameRatio: Float get() = VideoItem.ratioOf(aspect)
@@ -107,12 +114,31 @@ data class VideoItem(
             resumesLeft = o.int("resumes_left"),
             preparing = o.str("phase") == "preparing",
             skippedMedia = (o["skipped_media"] as? kotlinx.serialization.json.JsonArray)?.size ?: 0,
+            firstVideo = o.bool("first_video"),
+            retryKind = RetryKind.fromServer(o.str("retry_kind")),
+            userMessage = o.str("user_message")?.trim()?.takeIf { it.isNotEmpty() },
+            gateFailed = o.bool("gate_failed") == true,
         )
 
         fun ratioOf(aspect: String?): Float {
             val parts = aspect?.split(":") ?: return 16f / 9f
             val w = parts.getOrNull(0)?.toFloatOrNull(); val h = parts.getOrNull(1)?.toFloatOrNull()
             return if (w != null && h != null && w > 0f && h > 0f && parts.size == 2) w / h else 16f / 9f
+        }
+    }
+}
+
+/** R199: what a failed card may offer. `None` is also what a word the app does not know means: nothing but Remove. */
+enum class RetryKind {
+    TryAgain, Continue, Edit, None;
+
+    companion object {
+        fun fromServer(raw: String?): RetryKind? = when (raw?.trim()?.lowercase()) {
+            null, "" -> null
+            "try_again" -> TryAgain
+            "continue" -> Continue
+            "edit" -> Edit
+            else -> None
         }
     }
 }

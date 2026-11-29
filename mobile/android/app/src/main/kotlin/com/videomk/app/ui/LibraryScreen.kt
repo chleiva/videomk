@@ -141,6 +141,22 @@ fun LibraryScreen(app: AppViewModel, composer: ComposerViewModel, onOpenVideo: (
         onNewVideo()
     }
 
+    /** R196: a starter idea of the first-run Videos screen opens Create with its words in the field; one more tap on Create makes the video. */
+    fun newVideoFromStarter(st: com.videomk.app.core.FirstVideoStarter) {
+        composer.openCreate(container?.createPrefs?.load(person))
+        composer.text = st.prompt
+        onNewVideo()
+    }
+    // R196: whether anything is making or finished (with the server's `first_video` it decides the first-run Create), and the capabilities while the screen is empty (the starters come from them)
+    val anyVideo = state.pending.isNotEmpty() || state.videos.any { it.status.isRunning || it.status == com.videomk.app.core.VideoStatus.Complete }
+    LaunchedEffect(anyVideo) { composer.noteVideos(anyVideo) }
+    val emptyList = state.entries.isEmpty()
+    val localeTag = Txt.localeTag
+    LaunchedEffect(container, localeTag, emptyList) {
+        val api = container?.intake ?: return@LaunchedEffect
+        if (emptyList) runCatching { composer.applyCapabilities(api.capabilities()) }
+    }
+
     PollWhileRunning(app)   // reads the list every time Videos becomes visible, then for as long as something is being made
     DisposableEffect(context) {
         // when the connection comes back, reload what could not be loaded
@@ -180,7 +196,10 @@ fun LibraryScreen(app: AppViewModel, composer: ComposerViewModel, onOpenVideo: (
                 entries.isEmpty() -> EmptyState(
                     onExample = { e -> newVideo(e) },
                     onFirst = { app.submit(Txt.s(R.string.lib_first_prompt), CreateOptions(minutes = com.videomk.app.core.CreateDefaults.FIRST_TIME_MINUTES)) },
-                    onChange = { newVideo(Example(R.string.lib_first_prompt, R.string.lib_example_chip_bees, R.string.lib_example_tag_1min, com.videomk.app.core.CreateDefaults.FIRST_TIME_MINUTES, false)) },
+                    // a first video: Create opens empty (the person types or speaks their own idea) and the starters stand where the three examples were
+                    onChange = { if (composer.firstRun) newVideo(null) else newVideo(Example(R.string.lib_first_prompt, R.string.lib_example_chip_bees, R.string.lib_example_tag_1min, com.videomk.app.core.CreateDefaults.FIRST_TIME_MINUTES, false)) },
+                    starters = if (composer.firstRun) composer.caps.firstVideo?.starters.orEmpty() else emptyList(),
+                    onStarter = ::newVideoFromStarter,
                 )
                 else -> {
                     var refreshing by remember { mutableStateOf(false) }
@@ -310,7 +329,7 @@ private fun SkeletonFeed() {
 /** First launch (docs/UX_2026_REDESIGN.md 4.3): the headline, a prompt field that opens Create with the keyboard up, and three example chips (they fill Create, none sends). */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun EmptyState(onExample: (Example) -> Unit, onFirst: () -> Unit, onChange: () -> Unit) {
+private fun EmptyState(onExample: (Example) -> Unit, onFirst: () -> Unit, onChange: () -> Unit, starters: List<com.videomk.app.core.FirstVideoStarter> = emptyList(), onStarter: (com.videomk.app.core.FirstVideoStarter) -> Unit = {}) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 24.dp, bottom = 16.dp).testTag("emptyState"), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Text(stringResource(R.string.lib_empty_title), style = MaterialTheme.typography.headlineLarge, color = Vmk.colors.text, modifier = Modifier.semantics { heading() })
         val shape = RoundedCornerShape(Vmk.radii.composer)
@@ -323,7 +342,19 @@ private fun EmptyState(onExample: (Example) -> Unit, onFirst: () -> Unit, onChan
             Text(hint, style = VmkType.prompt, color = Vmk.colors.textTertiary, modifier = Modifier.weight(1f))
             Icon(Sym.Add, null, tint = Vmk.colors.primary)
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (starters.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("emptyStarters")) {
+            for (st in starters) {
+                val desc = st.tag?.let { stringResource(R.string.first_starter_desc, st.title, it) } ?: st.title
+                Row(
+                    Modifier.heightIn(min = 48.dp).clip(CircleShape).background(Vmk.colors.primaryContainer).clickable(role = Role.Button, onClickLabel = stringResource(R.string.lib_use_idea)) { onStarter(st) }.padding(horizontal = 14.dp, vertical = 8.dp)
+                        .semantics(mergeDescendants = true) { contentDescription = desc }.testTag("starterCard-${st.id}"),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Sparkle(size = 14.dp)
+                    Text(st.title, style = MaterialTheme.typography.labelLarge, color = Vmk.colors.text)
+                }
+            }
+        } else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (e in Examples) {
                 Row(
                     Modifier.heightIn(min = 48.dp).clip(CircleShape).background(Vmk.colors.primaryContainer).clickable(role = Role.Button, onClickLabel = stringResource(R.string.lib_use_idea)) { onExample(e) }.padding(horizontal = 14.dp, vertical = 8.dp).testTag("exampleCard"),
@@ -357,6 +388,10 @@ fun rememberMakingSnapshot(video: VideoItem, state: AppState): MakingSnapshot {
     val deck = (video.status as? VideoStatus.Running)?.deck
     val snapshot = (if (deck != null) MakingSnapshot.ofDeck(title, deck, inStage, minutes) else MakingSnapshot.of(title, stage, inStage, minutes)).with(video.making).copy(note = state.lookNotes[video.id], chips = card.chips)
     // R192: the server is making the request's My media videos ready; no plan exists yet, so this is the only thing to say (the person does nothing and may leave)
+    // R196: the first video's own two phrases for the long middle and the end ("Sketching your video", "Almost there"); a line the server wrote itself (`live_line`) always wins
+    val first = deck == null && !snapshot.live && com.videomk.app.core.FirstRun.isFirst(video, state.firstVideoIds)
+    val firstLine = if (first) com.videomk.app.core.FirstRun.sentenceRes(stage)?.let { stringResource(it) } else null
+    if (firstLine != null) return snapshot.copy(stageLine = firstLine)
     return if (video.preparing && video.making == null && deck == null) snapshot.copy(stageLine = stringResource(R.string.lib_making_preparing)) else snapshot
 }
 
@@ -470,13 +505,16 @@ fun ProblemCard(app: AppViewModel, v: VideoItem, state: AppState, modifier: Modi
     if (failed) {
         val card = app.failedCard(v, state)
         val resume = card.primary == FailedCardPresentation.Primary.Resume
+        // R199: a server that sends `user_message` or `retry_kind` is believed: its friendly sentence stands in for the generic lines, and the card offers exactly the one action it names
+        val contract = v.retryKind != null || v.userMessage != null
         // a failure the server reports as a validation error (RejectText) is deterministic: its sentence is plain, and the action edits the request instead of resending it
-        val plain = com.videomk.app.core.RejectText.plain(v.rejectReason).takeIf { it.editable }
-        val editPrompt = plain?.let { com.videomk.app.core.Remix.prompt(state.briefs[v.id], v.titleOrPreview ?: v.title) }
+        val plain = if (contract) null else com.videomk.app.core.RejectText.plain(v.rejectReason).takeIf { it.editable }
+        val editPrompt = if (plain != null || card.primary == FailedCardPresentation.Primary.Edit) com.videomk.app.core.Remix.prompt(state.briefs[v.id], v.titleOrPreview ?: v.title) else null
         val edit = editPrompt != null && onEditAndSend != null && canAct
+        val offered = card.primary != FailedCardPresentation.Primary.None && card.primary != FailedCardPresentation.Primary.Edit
         FailedRow(
             title = card.title, rejected = false, detail = null, thumb = v.previewGifUrl, tag = tag, modifier = modifier,
-            onRetry = if (edit) { { onEditAndSend!!(editPrompt!!, app.restoreFor(v.id)) } } else if (card.primary != FailedCardPresentation.Primary.None && canAct && plain == null) { { app.primaryAction(v) } } else null,
+            onRetry = if (edit) { { onEditAndSend!!(editPrompt!!, app.restoreFor(v.id)) } } else if (offered && canAct && plain == null) { { app.primaryAction(v) } } else null,
             onDismiss = { app.delete(v) }, onOpen = onOpen,
             chips = card.chips, lines = card.lines + listOfNotNull(plain?.text),
             retryLabel = if (edit) stringResource(R.string.reject_edit_send) else card.primaryLabel?.let { stringResource(it) }, retrySub = if (edit) stringResource(R.string.reject_edit_send_sub) else card.primarySub?.let { stringResource(it) },

@@ -78,6 +78,8 @@ data class Capabilities(
     val videoUpload: VideoUploadCaps? = null,
     /** `video_recovery`: absent (older server, or the switch is off) means the old "Try again" only. */
     val videoRecovery: VideoRecoveryCaps? = null,
+    /** R196: the first-video policy and its starter ideas; absent where the server has it off. */
+    val firstVideo: FirstVideoCaps? = null,
 ) {
     /** Is "Continue from where it stopped" offered at all. */
     val recoveryAvailable: Boolean get() = videoRecovery?.available == true
@@ -114,6 +116,7 @@ data class Capabilities(
             dictation = DictationCaps.fromJson(o.obj("dictation")),
             videoUpload = VideoUploadCaps.fromJson(o.obj("video_upload")),
             videoRecovery = VideoRecoveryCaps.fromJson(o.obj("video_recovery")),
+            firstVideo = FirstVideoCaps.fromJson(o.obj("first_video")),
         ).let { c -> if (c.readyAspects.isEmpty() || c.resolutions.isEmpty()) FALLBACK else c }
     }
 }

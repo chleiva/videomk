@@ -321,14 +321,19 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     val capsule = CreateCapsule.view(phase, uploading)
     val aura by androidx.compose.animation.core.animateFloatAsState(if (locked) 1f else 0f, tween(if (still) DesignTokens.Motion.reducedFade else 320), label = "aura")
     val dim by androidx.compose.animation.core.animateFloatAsState(if (locked) 0.5f else 1f, tween(DesignTokens.Motion.select), label = "dim")
+    // R196: a first video (the server says so and nothing is making or finished): the starter ideas and the 30 s, vertical, sketch defaults
+    val anyVideo = state.pending.isNotEmpty() || state.videos.any { it.status.isRunning || it.status == com.videomk.app.core.VideoStatus.Complete }
+    LaunchedEffect(anyVideo) { composer.noteVideos(anyVideo) }
     val hasFinished = CreateDock.hasFinishedVideo(state.loadState is LoadState.Loaded, state.videos.any { it.status is com.videomk.app.core.VideoStatus.Complete })
     val showExamples = CreateDock.showExamples(composer.text.isEmpty(), typing != null, deckState.attached || photoTotal > 0, listening, locked, hasFinished)
+    val showStarters = com.videomk.app.core.FirstRun.showStarters(composer.firstRun, composer.text.isEmpty(), typing != null, deckState.attached || photoTotal > 0, listening, locked)
     val creating = capsule is CreateCapsule.View.Live
 
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Vmk.colors.background).vmkAura(aura).statusBarsPadding().windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).testTag("createScreen")) {
         // on a short window (keyboard up at a large text size) the pills scroll with the prompt; the tool row and Create stay put, so Create and the caret always fit
         val compact = maxHeight < 270.dp || (isLargeText() && maxHeight < 620.dp)
         val chipCount = CreateDock.chipCount(maxHeight.value)
+        val starterCap = com.videomk.app.core.FirstRun.starterCount(maxHeight.value, caps.firstVideo?.starters?.size ?: 0)
         // ONE dock. Row 1: the pills (what it is for, how long, which look; Characters only for a look with a cast), each with a leading glyph.
         val pills: @Composable () -> Unit = {
             Column(Modifier.fillMaxWidth().then(if (locked) Modifier.alpha(dim).lockTouches() else Modifier)) {
@@ -427,7 +432,19 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = Vmk.space.screen), verticalArrangement = Arrangement.spacedBy(Vmk.space.l)) {
                 Column(Modifier.fillMaxWidth().then(if (locked) Modifier.alpha(dim).lockTouches() else Modifier), verticalArrangement = Arrangement.spacedBy(Vmk.space.l)) {
                     PromptField(composer, listening || typing != null, focus, deck = deckState.attached)
-                    if (showExamples && chipCount > 0) FlowRow(Modifier.fillMaxWidth().testTag("createExamples"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+                    // R196: a person's first video: five starter ideas (a tap fills the field, one more tap creates) in place of the example chips
+                    val starterShown = if (showStarters) starterCap else 0
+                    if (starterShown > 0) Column(Modifier.fillMaxWidth().testTag("firstRun"), verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+                        Text(stringResource(R.string.first_welcome), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("firstWelcome"))
+                        FlowRow(Modifier.fillMaxWidth().testTag("starters"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+                            val use = stringResource(R.string.create_example_use)
+                            for (st in (caps.firstVideo?.starters.orEmpty()).take(starterShown)) {
+                                val desc = st.tag?.let { stringResource(R.string.first_starter_desc, st.title, it) } ?: st.title
+                                SparkleChip(st.title, { haptics.play(DesignTokens.Haptic.Selection); focusManager.clearFocus(); typing = st.prompt }, Modifier.semantics(mergeDescendants = true) { contentDescription = desc }.testTag("starter-${st.id}"), onClickLabel = use)
+                            }
+                        }
+                    }
+                    if (showExamples && !composer.firstRun && chipCount > 0) FlowRow(Modifier.fillMaxWidth().testTag("createExamples"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
                         val use = stringResource(R.string.create_example_use)
                         for ((i, res) in listOf(R.string.create_example_bees, R.string.create_example_focus, R.string.create_example_forests).take(chipCount).withIndex()) {
                             val t = stringResource(res)

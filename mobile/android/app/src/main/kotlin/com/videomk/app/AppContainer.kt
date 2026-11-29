@@ -75,6 +75,8 @@ class AppContainer(
         if (config != null && a != null && DebugHooks.fakeBackend(appContext) == null) ApiClient(config, a, http, appVersion = BuildConfig.VERSION_NAME) else null
     }
     val createPrefs: com.videomk.app.data.CreatePrefsStore by lazy { com.videomk.app.data.CreatePrefsStore(appContext) }
+    /** R196: which video is the first, its reveal and its second video. */
+    val firstRun: com.videomk.app.core.FirstRunStore by lazy { com.videomk.app.data.FirstRunPrefs(appContext) }
 
     val organize: com.videomk.app.data.OrganizeController? by lazy { mediaApi?.let { com.videomk.app.data.OrganizeController(appContext, it, appScope) } }
 

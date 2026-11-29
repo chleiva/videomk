@@ -268,6 +268,7 @@ object CreateErrors {
         is ApiError.Blocked -> CreateStop.Blocked(e.text)
         is ApiError.Paused -> CreateStop.Paused(e.text, e.retryAfterSeconds)
         is ApiError.Plan -> CreateStop.Plan(e.code, e.text, e.requiresPlan, e.resumesAt)
+        is ApiError.FirstVideoBudget -> CreateStop.Plan("first_video_budget_spent", e.message, null, null)   // R196: today's first-video budget is spent: the app's plain sentence
         else -> null
     }
 

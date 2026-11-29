@@ -31,9 +31,9 @@ sealed interface ResumeResult {
     /** 200: a second tap, it already runs. Handled like [Resumed]. */
     data object AlreadyRunning : ResumeResult
     /** 409 `not_resumable` or `resume_limit`: it cannot continue; show the server's words and offer "Start again" instead. */
-    data class CannotContinue(val message: String) : ResumeResult
+    data class CannotContinue(val message: String, val friendly: Boolean = false) : ResumeResult
     /** 409 `not_failed`, 404 `not_found` and any other refusal that carries a code: show the words, then read the list again. */
-    data class Refused(val code: String, val message: String) : ResumeResult
+    data class Refused(val code: String, val message: String, val friendly: Boolean = false) : ResumeResult
     /** A bare 403/404/405: API Gateway saying the server has no such route. */
     data object Unsupported : ResumeResult
 }
@@ -47,9 +47,9 @@ object ResumeRules {
             202 -> ResumeResult.Resumed(o?.int("resumes_left"))
             200 -> ResumeResult.AlreadyRunning
             401 -> throw ApiError.Unauthorized
-            409 -> when (o?.str("code")) {
-                "not_resumable", "resume_limit" -> ResumeResult.CannotContinue(o.str("message") ?: fallback())
-                else -> ResumeResult.Refused(o?.str("code") ?: "refused", o?.str("message") ?: fallback())
+            409, 422 -> when (o?.str("code")) {
+                "not_resumable", "resume_limit" -> ResumeResult.CannotContinue(RetryRefusal.sentence(o), RetryRefusal.isFinal(o))
+                else -> ResumeResult.Refused(o?.str("code") ?: "refused", RetryRefusal.sentence(o), RetryRefusal.isFinal(o))
             }
             403, 404, 405 -> o?.str("code")?.let { ResumeResult.Refused(it, o.str("message") ?: fallback()) } ?: ResumeResult.Unsupported   // no code: API Gateway's own answer for a route the server does not have
             else -> throw ApiError.Server
@@ -122,7 +122,8 @@ data class FailedCardPresentation(
     @StringRes val primaryLabel: Int?,
     @StringRes val primarySub: Int?,
 ) {
-    enum class Primary { Resume, StartAgain, None }
+    /** [Edit]: R199 `retry_kind: edit`: Create opens with the person's words (the same request would fail the same way). */
+    enum class Primary { Resume, StartAgain, Edit, None }
 
     val title: String get() = info.title
     val chips: List<String> get() = info.chips
@@ -136,9 +137,10 @@ data class FailedCardPresentation(
          * @param recoveryAvailable `capabilities.video_recovery.available`; false shows the old Try again (and never Continue).
          * @param resumeRefused the server answered `not_resumable` or `resume_limit` for this video in this session: Start again, whatever the list says.
          */
-        fun make(item: VideoItem, recoveryAvailable: Boolean, resumeRefused: Boolean = false, localBrief: String? = null, localMinutes: Double? = null, nowMillis: Long = System.currentTimeMillis()): FailedCardPresentation {
+        fun make(item: VideoItem, recoveryAvailable: Boolean, resumeRefused: Boolean = false, localBrief: String? = null, localMinutes: Double? = null, nowMillis: Long = System.currentTimeMillis(), retryRefused: Boolean = false): FailedCardPresentation {
             val info = VideoCardInfo.make(item, localBrief, localMinutes, nowMillis)
-            val stopped = Txt.s(when (item.failedStage) {
+            // R199: the server's friendly sentence replaces the generic "what stopped" line; the first-video gate has its own sentence (the free video is back)
+            val stopped = item.userMessage ?: if (item.gateFailed) Txt.s(R.string.first_gate_failed) else Txt.s(when (item.failedStage) {
                 FailedStage.Planning -> R.string.failed_stage_planning
                 FailedStage.Producing -> R.string.failed_stage_producing
                 FailedStage.Finishing -> R.string.failed_stage_finishing
@@ -146,9 +148,19 @@ data class FailedCardPresentation(
             })
             // refunded failures say so; an older server that does not say keeps the line the app always showed for a failed video
             val charged = when (item.charged) { false -> Txt.s(R.string.failed_not_charged); null -> Txt.s(R.string.lib_no_credits_used); true -> null }
+            // R199: a server that names the retry kind decides what the card offers, and nothing else is: no kind, a refused retry or `can_retry: false` leave only Remove
+            item.retryKind?.let { kind ->
+                if (retryRefused || item.canRetry == false || kind == RetryKind.None) return FailedCardPresentation(info, stopped, charged, Primary.None, null, null)
+                return when (kind) {
+                    RetryKind.TryAgain -> FailedCardPresentation(info, stopped, charged, Primary.StartAgain, R.string.common_try_again, null)
+                    RetryKind.Continue -> FailedCardPresentation(info, stopped, charged, Primary.Resume, R.string.failed_resume, R.string.failed_resume_sub)
+                    RetryKind.Edit -> FailedCardPresentation(info, stopped, charged, Primary.Edit, R.string.reject_edit_send, R.string.reject_edit_send_sub)
+                    RetryKind.None -> FailedCardPresentation(info, stopped, charged, Primary.None, null, null)
+                }
+            }
             val canContinue = recoveryAvailable && item.resumable == true && !resumeRefused && (item.resumesLeft ?: 1) > 0
             if (canContinue) return FailedCardPresentation(info, stopped, charged, Primary.Resume, R.string.failed_resume, R.string.failed_resume_sub)
-            if (item.canRetry == false) return FailedCardPresentation(info, stopped, charged, Primary.None, null, null)
+            if (item.canRetry == false || retryRefused) return FailedCardPresentation(info, stopped, charged, Primary.None, null, null)
             // an older server (or recovery off): the old words; otherwise Start again, with what it does
             return if (recoveryAvailable) FailedCardPresentation(info, stopped, charged, Primary.StartAgain, R.string.failed_start_again, R.string.failed_start_again_sub)
             else FailedCardPresentation(info, stopped, charged, Primary.StartAgain, R.string.common_try_again, null)

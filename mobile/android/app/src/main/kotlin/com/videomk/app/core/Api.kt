@@ -39,7 +39,8 @@ sealed interface RetryResult {
     data object AlreadyRunning : RetryResult
     /** An older server without the route: the caller must NOT rebuild the request from the phone (that would drop the attachments). */
     data object Unsupported : RetryResult
-    data class Refused(val code: String, val message: String) : RetryResult
+    /** [friendly]: the answer carried its own friendly sentence (`user_message`): the card hides the retry action (R199). */
+    data class Refused(val code: String, val message: String, val friendly: Boolean = false) : RetryResult
 }
 
 /** Runs the call without blocking a thread and cancels it with the coroutine. */
@@ -122,9 +123,15 @@ class ApiClient(
             402 -> throw ApiError.InsufficientCredits(o?.int("balance") ?: 0, o?.int("needed") ?: 1)
             429 -> throw ApiError.Quota(o?.str("message") ?: Txt.s(R.string.err_daily_limit))
             403, 404 -> if (o?.str("code") == null) RetryResult.Unsupported else RetryResult.Refused(o.str("code") ?: "not_found", o.str("message") ?: Txt.s(R.string.err_server))   // no code: API Gateway's own answer for a route the server does not have
-            400, 409 -> RetryResult.Refused(o?.str("code") ?: "refused", o?.str("message") ?: Txt.s(R.string.err_server))
+            400, 409, 422 -> RetryResult.Refused(o?.str("code") ?: "refused", RetryRefusal.sentence(o), RetryRefusal.isFinal(o))   // R199: the friendly sentence (`user_message`) first, never raw server text when there is one
             else -> throw ApiError.Server
         }
+    }
+
+    /** R196: "See it as real footage / as a sketch": the same idea again in the other look, from the finished first video (`POST generate {"from_video": id}`). Every refusal is an [ApiError] with a plain sentence. */
+    suspend fun startFollowUp(videoId: String): StartedVideo {
+        val (code, text) = authed("POST", listOf("videos", "generate"), FirstRun.secondBody(videoId))
+        return FollowUpRules.result(code, text)
     }
 
     /** "Continue from where it stopped": the SAME failed video goes on with what is already made (plan, speech, scenes). Never charged, nothing sent from the phone. */
@@ -342,6 +349,7 @@ class ApiClient(
                 429 -> {
                     val o = runCatching { parseObject(text) }.getOrNull()
                     if (o?.str("status") == "paused") throw ApiError.Paused(o.str("message") ?: Txt.s(R.string.err_paused_default), o.int("retry_after") ?: r.header("Retry-After")?.toIntOrNull())
+                    if (o?.str("code") == "first_video_budget_spent") throw ApiError.FirstVideoBudget(o.str("message"))   // R196: today's first-video budget is spent: the app's own plain sentence
                     if (o?.str("code")?.startsWith("free_") == true) planRefusal(text)?.let { throw it }
                     if (deck && o?.str("code") != null) throw ApiError.Deck(o.str("code")!!, o.str("message") ?: "")
                     throw ApiError.Quota(

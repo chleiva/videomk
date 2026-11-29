@@ -23,6 +23,8 @@ sealed class ApiError : Exception() {
     data class LibraryClip(val code: String, val text: String) : ApiError() { override val message: String get() = text }
     /** Create said `too_many_video_clips` (HTTP 400): the hard backstop of [VideoCap.MAX] videos in one video. Edited, never sent again as it was; the sentence is the app's own, in the app's language. */
     data class TooManyVideos(val max: Int) : ApiError() { override val message: String get() = Txt.s(R.string.reject_too_many_videos, max) }
+    /** R196: today's first-video budget is spent (HTTP 429 `first_video_budget_spent`). Nothing was charged; the sentence is the app's own. */
+    data class FirstVideoBudget(val text: String? = null) : ApiError() { override val message: String get() = Txt.s(R.string.first_err_budget) }
     data object NotFound : ApiError() { override val message: String get() = Txt.s(R.string.err_not_found) }
     /** The safety check stopped the request (HTTP 400 `{status: "blocked"}` or a blocked brief). Nothing was charged. */
     data class Blocked(val text: String) : ApiError() { override val message: String get() = text }

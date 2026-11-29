@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- R196: la experiencia del primer video (docs/FIRST_VIDEO_EXPERIENCE_DESIGN.md) -->
+    <string name="first_welcome">Elige una idea, o cuéntanos la tuya.</string>
+    <string name="first_starter_desc">%1$s, %2$s</string>
+    <string name="first_phase_sketching">Dibujando tu video</string>
+    <string name="first_phase_almost">Casi listo</string>
+    <string name="first_reveal_title">Tu primer video está listo</string>
+    <string name="first_second_real">Míralo con imágenes reales</string>
+    <string name="first_second_sketch">Míralo como un boceto</string>
+    <string name="first_err_budget">Hoy hay tantas personas haciendo su primer video que llegamos al límite. Inténtalo de nuevo mañana, tu video gratis te espera.</string>
+    <string name="first_err_gone">No encontramos ese video.</string>
+    <string name="first_err_not_ready">Ese video todavía no está terminado.</string>
+    <string name="first_gate_failed">No logramos hacer este video con la calidad que queremos. Tu video gratis volvió, prueba con otra idea.</string>
+</resources>

@@ -136,6 +136,8 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private var unreadable = 0
     private val prepLock = kotlinx.coroutines.sync.Mutex()   // batches queue up, so at most PREP_PARALLELISM photos are ever in flight
 
+    /** The capabilities were read at least once this session. */
+    val capsRead: Boolean get() = capsLoaded
     val loading: Int get() = preparing - prepared
     /** Photos picked from My media (they count towards the same 100 as the phone's photos). */
     val library: SnapshotStateList<MediaPhoto> = mutableStateListOf()
@@ -344,10 +346,20 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         com.videomk.app.core.Remix.apply(options, kind, caps)?.let { options = it; touched = true; if (kind == com.videomk.app.core.RemixKind.Cut30) lengthChosen = true }
     }
 
+    /** R196: this person has no video making or finished (set by the screens from the Videos list); with the server's `first_video` it says "this is a first video". */
+    var hasVideos by mutableStateOf(false)
+        private set
+    fun noteVideos(any: Boolean) { hasVideos = any }
+    /** The starter ideas and the first-run defaults are on: the server lets this person make a first video here and none exists yet. */
+    val firstRun: Boolean get() = com.videomk.app.core.FirstRun.active(caps, hasVideos)
+    /** The options Create starts with: the remembered ones, and for a first video 30 seconds, vertical, the sketch look and the app's language (R196). */
+    private fun startOptions(c: Capabilities = caps): CreateOptions =
+        CreateDefaults.resolve(storedPrefs, c).let { if (com.videomk.app.core.FirstRun.active(c, hasVideos)) com.videomk.app.core.FirstRun.options(it, c) else it }
+
     /** The Create screen opened: start from what this person used last time (or the first-time defaults). */
     fun openCreate(stored: CreatePrefs?) {
         storedPrefs = stored; touched = false; lengthChosen = false
-        options = CreateDefaults.resolve(stored, caps)
+        options = startOptions()
         deck.ready?.let { options = DeckOptions.onReady(options, it) }   // reopened with a presentation still attached
         sheetKind = CreateSheetKind.None; cancelCheck(); stop = null; lookNotice = null
     }
@@ -411,7 +423,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun applyCapabilities(c: Capabilities) {
         if (clipper.caps != c.videoUpload) clipper.setCaps(c.videoUpload)
         caps = c; capsLoaded = true
-        if (!touched) options = CreateDefaults.resolve(storedPrefs, c)
+        if (!touched) options = startOptions(c)
         else options = CreateDefaults.priced(options.copy(minutes = if (options.useSuggestedLength) options.minutes else CreateDefaults.withinPlan(options.minutes, c), style = if (c.lookPicker != null) "auto" else options.style), c)
         waitingDeck?.let { if (c.deck != null) { waitingDeck = null; addDeck(it, true) } }
     }

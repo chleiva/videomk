@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- R196: the first-video experience (docs/FIRST_VIDEO_EXPERIENCE_DESIGN.md) -->
+    <string name="first_welcome">Pick an idea, or say your own.</string>
+    <string name="first_starter_desc">%1$s, %2$s</string>
+    <string name="first_phase_sketching">Sketching your video</string>
+    <string name="first_phase_almost">Almost there</string>
+    <string name="first_reveal_title">Your first video is ready</string>
+    <string name="first_second_real">See it as real footage</string>
+    <string name="first_second_sketch">See it as a sketch</string>
+    <string name="first_err_budget">So many people are making their first video today that we are at the limit. Please try again tomorrow, your free video is waiting.</string>
+    <string name="first_err_gone">That video was not found.</string>
+    <string name="first_err_not_ready">That video is not finished yet.</string>
+    <string name="first_gate_failed">We could not make this one good enough. Your free video is back, please try another idea.</string>
+</resources>

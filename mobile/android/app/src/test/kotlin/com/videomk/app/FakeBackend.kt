@@ -84,6 +84,17 @@ class FakeBackend : Backend {
         if (cancelResult is com.videomk.app.core.CancelResult.Cancelled) videos = videos.map { if (it.id == videoId) it.copy(status = com.videomk.app.core.VideoStatus.Cancelled) else it }
         return cancelResult
     }
+    /** R196: the server says the next Create is the person's first video; the one-tap second video answers [followUpResult] or throws [followUpError]. */
+    var startedIsFirst = false
+    var followUpError: Exception? = null
+    var followUpId = "second-video"
+    val followUpCalls = mutableListOf<String>()
+    override suspend fun startVideo(prompt: String, clientRequestId: String, options: CreateOptions, media: List<String>, mediaMeta: kotlinx.serialization.json.JsonObject?, libraryMedia: List<String>, brief: kotlinx.serialization.json.JsonObject?, deck: String?, dictationIds: List<String>, clipIds: List<String>, libraryChoices: Map<String, com.videomk.app.core.LibraryChoice>): com.videomk.app.core.StartedVideo =
+        com.videomk.app.core.StartedVideo(startGeneration(prompt, clientRequestId, options, media, mediaMeta, libraryMedia, brief, deck), firstVideo = startedIsFirst)
+    override suspend fun startFollowUp(videoId: String): com.videomk.app.core.StartedVideo {
+        followUpCalls += videoId; followUpError?.let { throw it }
+        return com.videomk.app.core.StartedVideo(followUpId)
+    }
     override suspend fun playback(videoId: String) = PlaybackInfo("https://example.com/$videoId.mp4", null)
     override suspend fun editorSnapshot(videoId: String): EditorSnapshot = if (snapshots.size > 1) snapshots.removeFirst() else snapshots.firstOrNull() ?: throw ApiError.Server
     override suspend fun applyEdits(videoId: String, baseRev: Int, ops: List<EditOp>, mode: RenderMode): Int {

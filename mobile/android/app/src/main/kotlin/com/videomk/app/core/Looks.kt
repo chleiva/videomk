@@ -318,9 +318,9 @@ data class AppliedLook(
 }
 
 /** The 202 of `generate`: the video, and (optional) what look it gets and one sentence when the look had to be adapted. */
-data class StartedVideo(val videoId: String, val look: AppliedLook? = null, val note: String? = null) {
+data class StartedVideo(val videoId: String, val look: AppliedLook? = null, val note: String? = null, /** R196: the server says this is the person's first video. */ val firstVideo: Boolean = false) {
     companion object {
         /** Throws only when there is no `video_id`: a malformed `look` or `note` never fails the start. */
-        fun fromJson(o: JsonObject): StartedVideo = StartedVideo(o.requireString("video_id"), AppliedLook.fromJson(o.obj("look")), o.line("note"))
+        fun fromJson(o: JsonObject): StartedVideo = StartedVideo(o.requireString("video_id"), AppliedLook.fromJson(o.obj("look")), o.line("note"), o.bool("first_video") == true)
     }
 }

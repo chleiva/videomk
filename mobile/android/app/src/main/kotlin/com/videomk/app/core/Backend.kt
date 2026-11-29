@@ -22,6 +22,8 @@ interface Backend {
     suspend fun cancelVideo(videoId: String): CancelResult = CancelResult.Unsupported
     /** The public showcase. */
     suspend fun gallery(): List<GalleryVideo> = emptyList()
+    /** R196: the one-tap second video of a finished first video (`generate {"from_video"}`); an older backend cannot. */
+    suspend fun startFollowUp(videoId: String): StartedVideo = throw ApiError.NotFound
 }
 
 /**
@@ -51,4 +53,5 @@ class ApiBackend(private val api: ApiClient, private val uploader: PhotoUploader
     override suspend fun deleteVideo(videoId: String) = guarded { api.deleteVideo(videoId) }
     override suspend fun cancelVideo(videoId: String) = guarded { api.cancelVideo(videoId) }
     override suspend fun gallery() = api.gallery()
+    override suspend fun startFollowUp(videoId: String) = guarded { api.startFollowUp(videoId) }
 }

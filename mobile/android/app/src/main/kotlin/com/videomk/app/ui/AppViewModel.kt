@@ -99,6 +99,15 @@ data class AppState(
     val hidden: Set<String> = emptySet(),
     /** Videos whose "Cancel video" is being sent. */
     val cancelling: Set<String> = emptySet(),
+    /** R196: the person's first video (the server said so when it took the request), whose reveal and second-video chip are still to come; read from the phone at start. */
+    val firstVideoIds: Set<String> = emptySet(),
+    /** R196: first videos whose reveal was already shown, and first videos whose one-tap second video was started. */
+    val revealed: Set<String> = emptySet(),
+    val secondStarted: Set<String> = emptySet(),
+    /** R199: failed videos whose Try again or Continue the server refused with a friendly sentence in this session: their card offers only Remove. */
+    val retryRefused: Set<String> = emptySet(),
+    /** R196: the one-tap second video is being sent for these first videos (the chip waits). */
+    val startingSecond: Set<String> = emptySet(),
 ) {
     val entries: List<LibraryEntry> get() = LibraryMerge.entries(pending, videos.filterNot { it.id in hidden })
     /**
@@ -123,10 +132,12 @@ class AppViewModel(
     private val wiper: com.videomk.app.core.LocalWiper = com.videomk.app.core.LocalWiper { },
     private val pollMillis: Long = POLL_MILLIS,
     undoCenter: com.videomk.app.core.UndoCenter? = null,
+    /** R196: which video is the first one, whether its reveal was shown and whether its second video was started (a small file on the phone; memory in tests). */
+    private val firstRun: com.videomk.app.core.FirstRunStore = com.videomk.app.core.MemoryFirstRunStore(),
 ) : ViewModel() {
     /** "Deleted · Undo" and short confirmations: the app-wide one, so Media's removals share the same bar. */
     val undo: com.videomk.app.core.UndoCenter = undoCenter ?: com.videomk.app.core.UndoCenter(viewModelScope)
-    private val _state = MutableStateFlow(AppState())
+    private val _state = MutableStateFlow(AppState(firstVideoIds = firstRun.firstIds(), revealed = firstRun.revealed(), secondStarted = firstRun.secondStarted()))
     val state: StateFlow<AppState> = _state.asStateFlow()
     /** Bumps whenever an edit was published or previewed, so an open video page reloads its player. */
     private val _editRevision = MutableStateFlow(0)
@@ -444,14 +455,14 @@ class AppViewModel(
 
     /** What a failed card says and offers (the pure rules are [FailedCardPresentation]). */
     fun failedCard(video: VideoItem, state: AppState = _state.value, nowMillis: Long = clock()): FailedCardPresentation =
-        FailedCardPresentation.make(video, state.recoveryAvailable, video.id in state.resumeRefused, state.briefs[video.id], state.minutes[video.id], nowMillis)
+        FailedCardPresentation.make(video, state.recoveryAvailable, video.id in state.resumeRefused, state.briefs[video.id], state.minutes[video.id], nowMillis, video.id in state.retryRefused)
 
     /** The failed card's main button: Continue (the same video goes on from what is already made, free) or Start again (the old retry route, charged like a new video). */
     fun primaryAction(video: VideoItem) {
         when (failedCard(video).primary) {
             FailedCardPresentation.Primary.Resume -> resume(video)
             FailedCardPresentation.Primary.StartAgain -> tryAgain(video)
-            FailedCardPresentation.Primary.None -> Unit
+            FailedCardPresentation.Primary.Edit, FailedCardPresentation.Primary.None -> Unit   // Edit opens Create from the card itself
         }
     }
 
@@ -475,8 +486,8 @@ class AppViewModel(
             try {
                 when (val r = b.resumeVideo(video.id)) {
                     is ResumeResult.Resumed, ResumeResult.AlreadyRunning -> { markRunning(video.id); refresh() }
-                    is ResumeResult.CannotContinue -> { update { it.copy(retryNotice = r.message, resumeRefused = it.resumeRefused + video.id) }; refresh() }
-                    is ResumeResult.Refused -> { update { it.copy(retryNotice = r.message) }; refresh() }
+                    is ResumeResult.CannotContinue -> { update { it.copy(retryNotice = r.message, resumeRefused = it.resumeRefused + video.id, retryRefused = if (r.friendly || video.retryKind != null) it.retryRefused + video.id else it.retryRefused) }; refresh() }
+                    is ResumeResult.Refused -> { update { it.copy(retryNotice = r.message, retryRefused = if (r.friendly || video.retryKind != null) it.retryRefused + video.id else it.retryRefused) }; refresh() }
                     ResumeResult.Unsupported -> update { it.copy(retryNotice = Txt.s(R.string.failed_resume_unavailable), resumeRefused = it.resumeRefused + video.id) }
                 }
             } catch (e: CancellationException) {
@@ -510,7 +521,7 @@ class AppViewModel(
                         if (attachments[video.id] == 0 && brief != null && video.id !in _state.value.deckVideos) submit(brief, CreateOptions(_state.value.minutes[video.id] ?: CreateOptions.DEFAULT_MINUTES))
                         else update { it.copy(retryNotice = Txt.s(R.string.retry_unavailable)) }
                     }
-                    is RetryResult.Refused -> { update { it.copy(retryNotice = r.message) }; refresh() }
+                    is RetryResult.Refused -> { update { it.copy(retryNotice = r.message, retryRefused = if (r.friendly || video.retryKind != null) it.retryRefused + video.id else it.retryRefused) }; refresh() }   // R199: a refusal with its friendly sentence ends the retry: the card keeps only Remove
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -625,6 +636,7 @@ class AppViewModel(
             // A dropped answer does not mean a dropped request: ask once more with the SAME request id (safe: the server returns the video it already started).
             val started = try { start() } catch (e: ApiError.Network) { kotlinx.coroutines.delay(REPLAY_DELAY_MILLIS); start() }
             val videoId = started.videoId
+            if (started.firstVideo) { firstRun.addFirst(videoId); update { it.copy(firstVideoIds = it.firstVideoIds + videoId) } }   // R196: the reveal and the second-video chip belong to this video
             val wasDeck = deckData[id] != null
             attachments[videoId] = media.size + libraryData[id].orEmpty().size + (if (wasDeck) 1 else 0)
             restoreData.remove(id)?.let { restoreData[videoId] = it }   // the attachments stay findable by the video's id for "Edit and send again"
@@ -643,19 +655,54 @@ class AppViewModel(
             throw e
         } catch (e: ApiError) {
             val interactive = id in held   // Create is still waiting for this answer
-            if (interactive && (e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.LibraryClip)) { dismissPending(id); return SubmitOutcome.Stopped(e) }   // a plan refusal is read on Create, with the draft intact
+            if (interactive && (e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.LibraryClip || e is ApiError.FirstVideoBudget)) { dismissPending(id); return SubmitOutcome.Stopped(e) }   // a plan refusal is read on Create, with the draft intact
             if (interactive && e is ApiError.Network) { dismissPending(id); return SubmitOutcome.Offline(Txt.s(R.string.err_network_create)) }
             if (e is ApiError.InsufficientCredits) refreshWallet()
             if (e !is ApiError.Unauthorized) {
                 // a refusal of the request itself (not a lost connection or a server hiccup) is read in plain words and edited, never sent again as it was
                 val plain = com.videomk.app.core.RejectText.plain(e.message)
-                val deterministic = e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.TooManyVideos || plain.editable   // (an older server's "still being prepared" is a Try again, not an edit)
+                val deterministic = e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.FirstVideoBudget || e is ApiError.TooManyVideos || plain.editable   // (an older server's "still being prepared" is a Try again, not an edit)
                 setPendingState(id, PendingVideo.State.Failed(if (plain.editable) plain.text ?: e.message else e.message, editable = deterministic))
             }
         } catch (e: Exception) {
             setPendingState(id, PendingVideo.State.Failed(ApiError.Server.message))
         }
         return SubmitOutcome.Accepted
+    }
+
+    // R196: the reveal and the one-tap second video
+
+    /** The reveal of a first video was shown: never again. */
+    fun markRevealed(id: String) { firstRun.markRevealed(id); update { it.copy(revealed = it.revealed + id) } }
+
+    /**
+     * "See it as real footage" / "See it as a sketch" on a finished first video: `POST generate {"from_video": id}`. The new video appears on Videos like any other; [onStarted] runs when the
+     * server took it. A refusal (today's first-video budget spent, a plain 403, a video that is gone) is said once in plain words and the chip stays for another try.
+     */
+    fun startSecond(video: VideoItem, onStarted: () -> Unit = {}) {
+        val b = backend ?: return
+        if (video.id in _state.value.startingSecond || video.id in _state.value.secondStarted) return
+        update { it.copy(startingSecond = it.startingSecond + video.id) }
+        viewModelScope.launch {
+            try {
+                val started = b.startFollowUp(video.id)
+                firstRun.markSecondStarted(video.id)
+                update { it.copy(secondStarted = it.secondStarted + video.id, briefs = it.briefs + (started.videoId to (it.briefs[video.id] ?: video.displayTitle))) }
+                refresh()
+                onStarted()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiError.Unauthorized) {
+                signOut()
+            } catch (e: ApiError) {
+                if (e is ApiError.InsufficientCredits) refreshWallet()
+                update { it.copy(retryNotice = com.videomk.app.core.FirstRun.friendly(e)) }
+            } catch (e: Exception) {
+                update { it.copy(retryNotice = ApiError.Server.message) }
+            } finally {
+                update { it.copy(startingSecond = it.startingSecond - video.id) }
+            }
+        }
     }
 
     // play / edit

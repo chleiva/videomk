@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.ui.draw.alpha
+import com.videomk.app.core.FirstRun
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
@@ -126,7 +128,13 @@ fun VideoDetailScreen(
             SettleCrossfade(kind, Modifier.fillMaxSize()) { k ->
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Vmk.space.l)) {
                     when (k) {
-                        1 -> PlayerSection(video, detail, playback, http, onEdit = { detail.pause(); onEdit() }, onMakeAnother = { detail.pause(); onMakeAnother() }, onFeedback = onFeedback, remixPrompt = Remix.prompt(state.briefs[video.id], video.title), caps = caps, onRemix = { p, k -> detail.pause(); onRemix(p, k) }, onDelete = { detail.pause(); app.delete(video) }, look = video.look ?: state.startedLooks[video.id], lookNote = state.lookNotes[video.id])
+                        1 -> {
+                            // R196: a first video that is opened for the first time is revealed (full screen, sound, a gentle haptic); one suggested next video stands under Share
+                            val reveal = remember(video.id, video.status) { FirstRun.shouldReveal(video, state.firstVideoIds, state.revealed) }
+                            val second = FirstRun.secondChip(video, caps, state.firstVideoIds, state.secondStarted)
+                            PlayerSection(video, detail, playback, http, onEdit = { detail.pause(); onEdit() }, onMakeAnother = { detail.pause(); onMakeAnother() }, onFeedback = onFeedback, remixPrompt = Remix.prompt(state.briefs[video.id], video.title), caps = caps, onRemix = { p, k -> detail.pause(); onRemix(p, k) }, onDelete = { detail.pause(); app.delete(video) }, look = video.look ?: state.startedLooks[video.id], lookNote = state.lookNotes[video.id],
+                                reveal = reveal, onRevealed = { app.markRevealed(video.id) }, second = second, secondBusy = video.id in state.startingSecond, onSecond = { app.startSecond(video) { detail.pause(); onBack() } })
+                        }
                         0 -> MakingBody(rememberMakingSnapshot(video, state), video.id, video.frameRatio, LocalContainerOrNull.current?.readyNotifier, Modifier.testTag("progressCard"))
                         // a video that did not finish names itself and keeps its two ways on: the same card as on the list
                         else -> Column(Modifier.padding(horizontal = Vmk.space.screen)) {
@@ -147,10 +155,21 @@ private fun captionOf(video: VideoItem): String? = listOfNotNull(video.durationS
 private fun PlayerSection(
     video: VideoItem, detail: VideoDetailViewModel, playback: PlaybackState, http: OkHttpClient, onEdit: () -> Unit, onMakeAnother: () -> Unit, onFeedback: () -> Unit,
     remixPrompt: String?, caps: com.videomk.app.core.Capabilities, onRemix: (String, RemixKind) -> Unit, onDelete: () -> Unit = {}, look: com.videomk.app.core.AppliedLook? = null, lookNote: String? = null,
+    reveal: Boolean = false, onRevealed: () -> Unit = {}, second: FirstRun.Second? = null, secondBusy: Boolean = false, onSecond: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val fullScreen = rememberLauncherForActivityResult(FullScreenContract()) { r -> r?.let { detail.returnFromFullScreen(it.positionMs, it.playWhenReady, it.completed) } }
+    val revealHaptics = rememberHaptics()
+    // the reveal, once: the player opens full screen and starts (the sound follows the phone's media volume: nothing is forced on), a gentle haptic marks the moment, and it is never shown again
+    LaunchedEffect(reveal, playback) {
+        if (!reveal || playback !is PlaybackState.Ready || detail.player == null) return@LaunchedEffect
+        onRevealed()
+        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+        detail.player?.volume = FirstRun.revealVolume(audio?.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) ?: 1)
+        revealHaptics.play(DesignTokens.Haptic.UploadDone)
+        detail.enterFullScreen(video.isTall)?.let { fullScreen.launch(it.copy(playWhenReady = true)) }
+    }
 
     // the picture is a rounded card a little wider than the text gutter; a tall video keeps its own shape
     Box(Modifier.padding(horizontal = Vmk.space.m)) {
@@ -170,6 +189,7 @@ private fun PlayerSection(
     }
 
     Column(Modifier.padding(horizontal = Vmk.space.screen).padding(bottom = Vmk.space.xxl), verticalArrangement = Arrangement.spacedBy(Vmk.space.l)) {
+        if (reveal) Text(stringResource(R.string.first_reveal_title), style = MaterialTheme.typography.titleMedium, color = Vmk.colors.primary, modifier = Modifier.semantics { heading(); liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }.testTag("revealTitle"))
         val liveAnnounce = stringResource(R.string.making_ready_announce, video.displayTitle)
         Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.xs)) {
             Text(video.displayTitle, style = MaterialTheme.typography.titleLarge, color = Vmk.colors.text, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }.testTag("videoTitle"))
@@ -239,10 +259,17 @@ private fun PlayerSection(
             }
         }
 
+        // R196: the one suggested next video of a first video: the same idea in the other look, one tap (`generate {"from_video"}`); it stands in place of the Make another chips
+        if (second != null) SparkleChip(
+            stringResource(if (second == FirstRun.Second.Real) R.string.first_second_real else R.string.first_second_sketch),
+            { if (!secondBusy) { haptics.play(DesignTokens.Haptic.Selection); onSecond() } },
+            Modifier.alpha(if (secondBusy) 0.5f else 1f).padding(top = Vmk.space.s).testTag("secondVideo"), onClickLabel = stringResource(R.string.lib_new_video),
+        )
+
         // "Make another": the same idea with one choice changed. A chip opens Create prefilled (nothing is sent there until the person taps Create); only what this server can make is offered.
         val offers = remember(video, caps, remixPrompt) { Remix.offers(video, caps, Txt.localeTag.take(2), remixPrompt != null) }
         // no header: the sparkle already says "a suggestion" (the video page's budget is 8 words)
-        if (remixPrompt != null && offers.isNotEmpty()) FlowRow(Modifier.padding(top = Vmk.space.s).testTag("remix"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+        if (second == null && remixPrompt != null && offers.isNotEmpty()) FlowRow(Modifier.padding(top = Vmk.space.s).testTag("remix"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
             for (k in offers) SparkleChip(
                 stringResource(when (k) { RemixKind.Short -> R.string.remix_short; RemixKind.Spanish -> R.string.remix_spanish; RemixKind.English -> R.string.remix_english; RemixKind.Cut30 -> R.string.remix_cut30 }),
                 { haptics.play(DesignTokens.Haptic.Selection); onRemix(remixPrompt, k) }, Modifier.testTag("remix-${k.name}"), onClickLabel = stringResource(R.string.lib_new_video),
