@@ -65,6 +65,93 @@ def usage_of(res: Dict[str, Any]) -> Tuple[int, int, int, int]:
     return int(u.get("input_tokens", 0)), int(u.get("output_tokens", 0)), int(u.get("cache_read_input_tokens", 0) or 0), int(u.get("cache_creation_input_tokens", 0) or 0)
 
 
+# ---------------------------------------------------------------------------------------------- Engine v3 (WP2): opt-in request features
+# Everything below is reached ONLY through new optional keyword arguments that default to None/False; with them omitted the request body is byte-identical to before
+# (tests/test_v3_schemas.py holds golden digests). Parameter names are the Bedrock/Anthropic ones for Claude 5.x (docs/ENGINE_V3_REVIEW_2026-11-29.md section 5):
+#   structured output: output_config.format = {"type": "json_schema", "schema": {...}}   (the old top-level `output_format` is deprecated)
+#   thinking off:      Haiku 5.5 / Sonnet 5 -> thinking {"type": "disabled"} (only at effort <= high); Sonnet 5.5 -> thinking {"type": "between_tools"} (a "disabled" is a 400)
+#   thinking on:       thinking {"type": "adaptive"}
+THINKING_OFF_MAX_EFFORT = ("low", "medium", "high")
+STRUCTURED_OUTPUT_TOOL = "respond"
+# "format": output_config.format (default). "tool": one tool carrying the schema, tool_choice auto on Claude 5.x (a forced tool_choice is a 400 on Sonnet 5.5) plus a line in the
+# system prompt, the answer read from the tool input. Set STRUCTURED_OUTPUT_MODE or pass output_mode= if Bedrock rejects output_config.format.
+STRUCTURED_OUTPUT_MODE = os.environ.get("STRUCTURED_OUTPUT_MODE", "format")
+
+
+def thinking_param(model_id: str, thinking: Any, effort: Optional[str]) -> Optional[Dict[str, Any]]:
+    """The `thinking` request field for a caller's wish, or None (send nothing). `thinking` is "off"/False, "on"/"adaptive"/True, or a dict that is sent as given.
+    Only Claude 5.x takes the field here; on an older model it is ignored (they do not think unless a budget is set, which v3 never does)."""
+    if thinking is None:
+        return None
+    if isinstance(thinking, dict):
+        return dict(thinking)
+    if not is_claude5(model_id):
+        return None
+    if thinking is True or str(thinking).lower() in ("on", "adaptive"):
+        return {"type": "adaptive"}
+    if thinking is False or str(thinking).lower() == "off":
+        if effort and effort not in THINKING_OFF_MAX_EFFORT:
+            raise ValueError(f"thinking off needs effort low, medium or high (got {effort!r})")
+        if re.search(r"opus-5-5|fable|mythos", model_id):
+            raise ValueError(f"thinking cannot be turned off on {model_id}: lower the effort instead")
+        return {"type": "between_tools"} if "sonnet-5-5" in model_id else {"type": "disabled"}
+    raise ValueError(f"unknown thinking value {thinking!r}")
+
+
+def format_param(output_format: Dict[str, Any]) -> Dict[str, Any]:
+    """output_config.format from a bare JSON schema or an already wrapped {"type": "json_schema", "schema": ...}."""
+    if output_format.get("type") == "json_schema" and isinstance(output_format.get("schema"), dict):
+        return dict(output_format)
+    return {"type": "json_schema", "schema": output_format}
+
+
+def structured_tool(output_format: Dict[str, Any]) -> Dict[str, Any]:
+    return {"name": STRUCTURED_OUTPUT_TOOL, "description": "Return the answer here, as this tool's input.", "input_schema": format_param(output_format)["schema"], "strict": True}
+
+
+STRUCTURED_TOOL_LINE = f"\n\nAnswer by calling the `{STRUCTURED_OUTPUT_TOOL}` tool exactly once, with the answer as its input. Do not answer in text."
+
+
+def _apply_structured(body: Dict[str, Any], model_id: str, output_format: Dict[str, Any], mode: str) -> None:
+    if mode == "tool":
+        body["tools"] = list(body.get("tools") or []) + [structured_tool(output_format)]
+        body["tool_choice"] = {"type": "auto"} if is_claude5(model_id) else {"type": "tool", "name": STRUCTURED_OUTPUT_TOOL}
+        body["system"] = _append_system(body["system"], STRUCTURED_TOOL_LINE)
+    else:
+        body.setdefault("output_config", {})["format"] = format_param(output_format)
+
+
+def _append_system(system: Any, extra: str) -> Any:
+    if isinstance(system, str):
+        return system + extra
+    return list(system) + [{"type": "text", "text": extra.lstrip()}]
+
+
+def structured_text(res: Dict[str, Any], text: str, mode: str) -> str:
+    """The reply text of a structured call: in tool mode the tool input as JSON (the schema is the format), else the text as it came."""
+    if mode == "tool":
+        for part in res.get("content", []):
+            if isinstance(part, dict) and part.get("type") == "tool_use" and part.get("name") == STRUCTURED_OUTPUT_TOOL:
+                return json.dumps(part.get("input") or {}, ensure_ascii=False)
+    return text
+
+
+def history_checkpoint(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """A copy of `messages` whose LAST block carries a cache checkpoint: the whole conversation so far is a cache read on the next turn of an append-only loop. The caller's list
+    is never changed (a marker left on an old turn would use up one of the four checkpoints a request may carry). Thinking blocks cannot carry one: then no marker is added."""
+    if not messages:
+        return messages
+    last = messages[-1]
+    content = last.get("content")
+    if isinstance(content, str):
+        new_content: Any = [{"type": "text", "text": content, "cache_control": {"type": "ephemeral"}}]
+    elif isinstance(content, list) and content and isinstance(content[-1], dict) and content[-1].get("type") not in ("thinking", "redacted_thinking"):
+        new_content = list(content[:-1]) + [{**content[-1], "cache_control": {"type": "ephemeral"}}]
+    else:
+        return messages
+    return list(messages[:-1]) + [{**last, "content": new_content}]
+
+
 _client = None
 
 
@@ -96,9 +183,17 @@ def complete_tools(
     model: Optional[str] = None,
     effort: str = "low",
     tool_choice: Optional[Dict[str, Any]] = None,
+    thinking: Any = None,
+    output_format: Optional[Dict[str, Any]] = None,
+    cache_history: bool = False,
 ) -> Tuple[List[Dict[str, Any]], str, Dict[str, Any]]:
     """One turn of a tool-using conversation (Bedrock native tool use). Returns (content blocks, stop_reason, meta{model, tokens, cost_usd}).
-    No fallback model: an agent loop that silently changes model half-way is harder to reason about than one that fails and falls back at a higher level."""
+    No fallback model: an agent loop that silently changes model half-way is harder to reason about than one that fails and falls back at a higher level.
+
+    Opt-in (Engine v3; omitted = the request is exactly as before): `thinking` ("off" | "on" | a dict, see thinking_param), `output_format` (a JSON schema for the final answer, see
+    format_param), `cache_history=True` (a cache checkpoint on the last block of `messages` and the system prompt's CACHE_BREAK honoured, so each turn of an append-only loop reads the
+    earlier turns from cache; the meta then also carries cache_read_tokens / cache_write_tokens and the cost counts them)."""
+    global _cache_broken
     model_id = model or REVIEW_MODEL
     body: Dict[str, Any] = {"anthropic_version": "bedrock-2023-05-31", "max_tokens": max_tokens, "system": system_blocks(system, False), "messages": messages, "tools": tools}
     if tool_choice:
@@ -107,11 +202,34 @@ def complete_tools(
         body["output_config"] = {"effort": effort}
     else:
         body["temperature"] = 0.2
-    res = json.loads(_bedrock().invoke_model(modelId=model_id, body=json.dumps(body))["body"].read())
+    th = thinking_param(model_id, thinking, effort)
+    if th is not None:
+        body["thinking"] = th
+    if output_format is not None:
+        _apply_structured(body, model_id, output_format, STRUCTURED_OUTPUT_MODE)
+    if not cache_history:
+        res = json.loads(_bedrock().invoke_model(modelId=model_id, body=json.dumps(body))["body"].read())
+    else:
+        cached = dict(body, system=system_blocks(system, PROMPT_CACHE and not _cache_broken), messages=history_checkpoint(messages) if PROMPT_CACHE and not _cache_broken else messages)
+        if output_format is not None and STRUCTURED_OUTPUT_MODE == "tool":
+            cached["system"] = _append_system(cached["system"], STRUCTURED_TOOL_LINE)
+        try:
+            res = json.loads(_bedrock().invoke_model(modelId=model_id, body=json.dumps(cached))["body"].read())
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code", "") == "ValidationException" and "cache" in str(e).lower():
+                _cache_broken = True
+                logging.warning("PROMPT_CACHE_REJECTED model=%s: %s", model_id, str(e)[:200])
+                res = json.loads(_bedrock().invoke_model(modelId=model_id, body=json.dumps(body))["body"].read())
+            else:
+                raise
     usage = res.get("usage") or {}
     tin, tout = int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0))
     blocks = [b for b in res.get("content", []) if isinstance(b, dict) and b.get("type") in ("text", "tool_use", "thinking", "redacted_thinking")]   # thinking blocks go back unchanged in the next turn of a tool loop
-    return blocks, str(res.get("stop_reason") or ""), {"model": model_id, "tokens_in": tin, "tokens_out": tout, "cost_usd": estimate_cost(model_id, tin, tout)}
+    meta: Dict[str, Any] = {"model": model_id, "tokens_in": tin, "tokens_out": tout, "cost_usd": estimate_cost(model_id, tin, tout)}
+    if cache_history:
+        _, _, cread, cwrite = usage_of(res)
+        meta.update(cache_read_tokens=cread, cache_write_tokens=cwrite, cost_usd=estimate_cost(model_id, tin, tout, cread, cwrite))
+    return blocks, str(res.get("stop_reason") or ""), meta
 
 
 def complete(
@@ -123,11 +241,18 @@ def complete(
     images: Sequence[bytes] = (),
     model: Optional[str] = None,
     effort: Optional[str] = None,
+    thinking: Any = None,
+    output_format: Optional[Dict[str, Any]] = None,
+    output_mode: Optional[str] = None,
 ) -> Tuple[str, Dict[str, Any]]:
     """Returns (text, meta{model, tokens_in, tokens_out, cost_usd}). Tries the fallbacks on access/validation errors.
 
     `images` are JPEG bytes sent before the text as numbered image blocks (Bedrock accepts base64 sources only;
     keep each well under 5 MB: callers send ~512 px thumbnails).
+
+    Opt-in (Engine v3; omitted = the request is exactly as before): `thinking` ("off" | "on" | a dict; "off" is what a one-word answer inside a tiny max_tokens needs on Haiku 5.5, which
+    otherwise thinks first and can return nothing), `output_format` (a JSON schema: the reply text is then JSON that matches it) and `output_mode` ("format" or "tool", see
+    STRUCTURED_OUTPUT_MODE). The fallback chain applies to both.
     """
     blocks: List[Dict[str, Any]] = []
     for n, raw in enumerate(images, start=1):
@@ -143,8 +268,14 @@ def complete(
             body["output_config"] = {"effort": effort or "medium"}
         else:
             body["temperature"] = temperature
+        th = thinking_param(model_id, thinking, effort or "medium")
+        if th is not None:
+            body["thinking"] = th
+        if output_format is not None:
+            _apply_structured(body, model_id, output_format, mode)
         return json.dumps(body)
 
+    mode = output_mode or STRUCTURED_OUTPUT_MODE
     last: Exception | None = None
     for model_id in [model or PRIMARY_MODEL] + [m for m in FALLBACK_MODELS if m != (model or PRIMARY_MODEL)]:
         model = model_id
@@ -161,6 +292,8 @@ def complete(
                 else:
                     raise
             text = "".join(p.get("text", "") for p in res.get("content", []) if isinstance(p, dict))
+            if output_format is not None:
+                text = structured_text(res, text, mode)
             tin, tout, cread, cwrite = usage_of(res)
             return text, {"model": model_id, "tokens_in": tin, "tokens_out": tout, "cache_read_tokens": cread, "cache_write_tokens": cwrite,
                           "cost_usd": estimate_cost(model, tin, tout, cread, cwrite), "stop_reason": res.get("stop_reason")}
