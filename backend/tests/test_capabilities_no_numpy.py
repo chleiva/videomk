@@ -73,6 +73,28 @@ def test_the_wish_rules_live_in_a_module_with_no_heavy_imports_and_the_engine_st
     assert background.wish_theme is background_wish.wish_theme and background.WISH_WORDS is background_wish.WISH_WORDS
 
 
+def test_the_long_video_block_of_capabilities_needs_no_numpy_and_never_imports_the_lv_package():
+    """R222: GET capabilities gained `long_video` (common/lv_plan.py). Its import path is common.lv_plan -> common.plans only: no numpy, PIL, cv2, scipy, boto3, no `lv` package (lv.pricing pulls the media tools), no engine."""
+    import ast
+    mods = set()
+    for n in ast.walk(ast.parse(open(os.path.join(LAMBDAS, "common", "lv_plan.py"), encoding="utf-8").read())):
+        if isinstance(n, ast.Import):
+            mods |= {a.name.split(".")[0] for a in n.names}
+        elif isinstance(n, ast.ImportFrom) and n.module:
+            mods.add(n.module.split(".")[0])
+    assert not (mods & {"numpy", "PIL", "cv2", "scipy", "boto3", "lv", "engine"}), mods
+    r = _run("""
+        import json, sys
+        import capabilities_api
+        print(json.dumps(capabilities_api.long_video("pro", False)))
+        print(json.dumps(sorted(m for m in sys.modules if m == "lv" or m.startswith("lv.") or m.split(".")[0] in ("numpy", "PIL", "cv2", "scipy"))))
+    """)
+    assert r.returncode == 0, r.stderr[-1500:]
+    lines = r.stdout.strip().splitlines()
+    block = json.loads(lines[-2])
+    assert block["max_minutes"] == 30.0 and block["enabled"] is True and json.loads(lines[-1]) == []
+
+
 def test_every_lambda_without_the_numpy_layer_that_this_stack_serves_imports_without_numpy():
     """The functions of the main stack that have no layer (the request check, the request launcher, the wallet, the plans ...): a module-level numpy import there is a 502 on QA."""
     mods = ["capabilities_api", "video_brief", "video_retry", "sf_launcher", "wallet_api", "plans_api", "list_videos", "get_video", "account_api", "uploads_api", "gallery_api", "decks_api", "dictation_api"]

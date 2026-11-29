@@ -92,6 +92,16 @@ def test_bucket_lifecycle_privacy_and_table(tpl):
     assert t["KeySchema"] == [{"AttributeName": "job_id", "KeyType": "HASH"}] and t["TimeToLiveSpecification"] == {"AttributeName": "ttl", "Enabled": True} and t["BillingMode"] == "PAY_PER_REQUEST"
 
 
+def test_the_jobs_table_has_the_user_index_for_the_list_and_only_the_api_may_query_it(tpl):
+    """R222: GET /long-videos queries GSI by_user (HASH user_id, RANGE created_at, projection ALL); the API can Query that index and nothing else of the table by Query; the other functions never see it."""
+    t = list(res(tpl, "AWS::DynamoDB::Table").values())[0]["Properties"]
+    gsi = t["GlobalSecondaryIndexes"]
+    assert len(gsi) == 1 and gsi[0]["IndexName"] == "by_user" and gsi[0]["KeySchema"] == [{"AttributeName": "user_id", "KeyType": "HASH"}, {"AttributeName": "created_at", "KeyType": "RANGE"}] and gsi[0]["Projection"] == {"ProjectionType": "ALL"}
+    assert {d["AttributeName"] for d in t["AttributeDefinitions"]} == {"job_id", "user_id", "created_at"}
+    q = [(n, s) for n in functions(tpl) for s in statements_of(tpl, n) if "dynamodb:Query" in acts(s) and "by_user" in json.dumps(flat(s["Resource"]))]
+    assert [n for n, _ in q] == ["videomk-qa-lv-api"] and acts(q[0][1]) == ["dynamodb:Query"] and "/index/by_user" in json.dumps(flat(q[0][1]["Resource"]))
+
+
 def test_functions_sizes_layer_and_handlers_exist(tpl):
     import lv_api
     import lv_handlers
@@ -211,7 +221,7 @@ def test_every_task_gets_a_real_payload_not_the_string_dollar(tpl):
 def test_every_route_needs_the_customer_token_and_the_failed_execution_rule_runs_settle(tpl):
     routes = res(tpl, "AWS::ApiGatewayV2::Route")
     keys = sorted(r["Properties"]["RouteKey"] for r in routes.values())
-    assert keys == ["GET /long-videos/{id}", "POST /long-videos", "POST /long-videos/quote", "POST /long-videos/upload-slot", "POST /long-videos/upload-slot/complete", "POST /long-videos/upload-slot/parts", "POST /long-videos/{id}/cancel", "POST /long-videos/{id}/resume"]
+    assert keys == ["GET /long-videos", "GET /long-videos/{id}", "POST /long-videos", "POST /long-videos/quote", "POST /long-videos/upload-slot", "POST /long-videos/upload-slot/complete", "POST /long-videos/upload-slot/parts", "POST /long-videos/{id}/cancel", "POST /long-videos/{id}/resume"]
     assert all(r["Properties"]["AuthorizationType"] == "JWT" for r in routes.values())
     auth = list(res(tpl, "AWS::ApiGatewayV2::Authorizer").values())[0]["Properties"]
     assert auth["JwtConfiguration"]["Audience"] == ["c1", "c2"] and "eu-west-1_abc" in json.dumps(flat(auth["JwtConfiguration"]["Issuer"]))
@@ -235,11 +245,11 @@ def test_the_settle_path_has_a_dead_letter_queue_and_an_alarm(tpl):
 
 def test_slice4_environment_and_multipart_cors(tpl):
     envs = [f["Properties"]["Environment"]["Variables"] for f in res(tpl, "AWS::Lambda::Function").values() if "Environment" in f["Properties"] and "LV_BUCKET" in f["Properties"]["Environment"]["Variables"]]
-    assert envs and all(e["LV_JOBS_PER_DAY"] == "10" and e["VIDEO_RECOVERY"] == "1" and e["MAX_VIDEO_RESUMES"] == "2" for e in envs)
+    assert envs and all("LV_JOBS_PER_DAY" not in e and e["VIDEO_RECOVERY"] == "1" and e["MAX_VIDEO_RESUMES"] == "2" for e in envs)     # R222: the daily limit is per plan (plans config); the env is only an optional upper bound, absent by default
     b = list(res(tpl, "AWS::S3::Bucket").values())[0]["Properties"]
     put = [r for r in b["CorsConfiguration"]["CorsRules"] if r["AllowedMethods"] == ["PUT"]]
     assert put and put[0]["ExposedHeaders"] == ["ETag"]                                                                       # the multipart parts: the page reads each part's ETag
-    assert '"LV_JOBS_PER_DAY": "25"' in json.dumps(synth(jobs_per_day=25))
+    assert '"LV_JOBS_PER_DAY": "25"' in json.dumps(synth(jobs_per_day=25))      # `-c lvJobsPerDay=25`: an upper bound on every plan's limit
 
 
 def test_alarms_dashboard_and_the_cost_metric(tpl):

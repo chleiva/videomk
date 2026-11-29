@@ -5,11 +5,12 @@ no user id in the path.
   POST /long-videos/quote        {videos: [{upload_id} | {minutes, width?, height?, codec?, bit_depth?, has_audio?, size_bytes?}], render?}   -> {credits, videos, ok, issues, plan, max_video_minutes, max_video_minutes_allowed, balance, enough_credits, eta_*}
   POST /long-videos              {videos: [{upload_id}], prompt?, target_seconds?, language?, mixed_languages?, render?, client_request_id}  (or header Idempotency-Key)  -> 202 {id, status, credits, eta_*}
   GET  /long-videos/{id}         -> {id, status, stage, progress, credits, eta_*, can_retry/retry_kind/user_message when failed, result when done}
+  GET  /long-videos?limit=&cursor=  (R222)  the caller's own jobs, newest first (default 20, max 50), each in the compact shape of GET /long-videos/{id} + `source`; user index of the jobs table, partition = the token's sub  -> {items, next_cursor, limit}
   POST /long-videos/{id}/cancel  {delete_originals?}  (slice 4)  stops the execution, returns the credits of everything not finished (once), deletes the originals when asked        -> the job
   POST /long-videos/{id}/resume  (slice 4)  continues the failed videos of a job whose failure is temporary (failure_kinds "continue"); their credits are charged again; chunk results are reused  -> 202 the job
   POST /long-videos/upload-slot/parts     {upload_id, part_numbers}   (slice 4)  signed URLs for parts of a multipart upload (files over 5 GB, or `multipart: true` on the slot)
   POST /long-videos/upload-slot/complete  {upload_id, parts: [{part_number, etag}]}   closes the multipart upload
-Refusals carry `code`: bad_request 400, unreadable 400, too_big 413, plan_limit 403, insufficient_credits 402, free_not_available 402, daily_limit 429, paused 503, account_paused 403 (slice 4b: terminal, can_retry false, retry_kind none), not_ready 503, not_found 404, not_running 409, not_resumable 409, not_retryable 409.
+Refusals carry `code`: plan_no_long_video 403 (R222: the plan has long videos switched off; quote, start and resume), bad_request 400, unreadable 400, too_big 413, plan_limit 403, insufficient_credits 402, free_not_available 402, daily_limit 429, paused 503, account_paused 403 (slice 4b: terminal, can_retry false, retry_kind none), not_ready 503, not_found 404, not_running 409, not_resumable 409, not_retryable 409.
 
 What the answers never contain: any cost figure, margin, charge breakdown, bucket key or model name. The quote shows credits (an exact function of the lengths: 1 per started 5 minutes per video), the plan's limit, the balance and
 how long it will take (never a made-up number: eta.py).
@@ -22,11 +23,12 @@ import os
 import re
 import time
 import uuid
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from botocore.client import Config
 
-from common import i18n, intake, ops_switches
+from common import i18n, intake, lv_plan, ops_switches
 from common.identity import extract_cognito_sub
 from common import failure_kinds
 from lv import credits as lvcredits, eta as lveta, jobs, media, pricing, s3store, settle as lvsettle
@@ -43,6 +45,7 @@ MIME_EXT = {"video/mp4": "mp4", "video/quicktime": "mov", "video/x-matroska": "m
 UPLOAD_ID = re.compile(r"^[0-9a-f]{32}\.(mp4|mov|mkv|webm|m4v)$")
 PROMPT_MAX = 600
 SIGNED_SECONDS = 3600
+RESULT_KEPT_DAYS = 30
 SWITCH = "stop_long_video"
 _clients: Dict[str, Any] = {}
 
@@ -108,6 +111,18 @@ def _account_paused(user: str, loc: str) -> Optional[Dict[str, Any]]:
         return None
     body = {"code": "account_paused", "message": stopped["message"], "can_retry": False, "retry_kind": failure_kinds.NONE}
     return _resp(403, body, {"Content-Language": loc})
+
+
+def _plan_refusal(held: Dict[str, Any], loc: str) -> Dict[str, Any]:
+    """403 `plan_no_long_video` (R222): the person's plan has long videos switched off (knob lv_enabled_<plan> of the plans config). The shape of every plan refusal (plans.PlanError.body): `requires_plan` names the cheapest plan that has it."""
+    return _resp(403, lv_plan.refusal(held, loc), {"Content-Language": loc})
+
+
+def _clean_name(raw: Any) -> str:
+    """The file name the app shows in the list (optional, sent as `name` of a video): printable text, one line, at most 120 characters."""
+    if not isinstance(raw, str):
+        return ""
+    return re.sub(r"\s+", " ", "".join(ch for ch in raw if ch.isprintable() or ch.isspace())).strip()[:120]
 
 
 def _num(v: Any, lo: float, hi: float) -> Optional[float]:
@@ -267,6 +282,8 @@ def quote(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
     except lvcredits.CreditsUnavailable:
         logger.exception("LV_QUOTE_UNAVAILABLE")
         return _err(503, "not_ready", "lv.err.not_ready", loc)
+    if chk.get("code") == "plan_no_long_video":   # R222: a plan without long videos sees no price
+        return _plan_refusal(chk, loc)
     q = chk["quote"]
     plan = chk.get("plan") or "free"
     rows = [{"minutes": round(r["minutes"], 2), "credits": r["credits"], **({"issues": r["issues"]} if r["issues"] else {}), **({"upload_id": f["upload_id"]} if f.get("upload_id") else {})} for f, r in zip(facts, q["videos"])]
@@ -299,6 +316,9 @@ def start(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
     refused = _account_paused(user, loc)   # slice 4b: a paused account starts nothing (before the original is read, the job row and any charge)
     if refused:
         return refused
+    held = lvcredits.plan_info(user)   # R222: the plan's switch and daily limit (plans config, runtime); None = could not be read: the old behaviour (the launcher's reserve still enforces the switch)
+    if held and not held.get("enabled", True):
+        return _plan_refusal(held, loc)
     facts = _facts_from_request(user, b.get("videos"), loc)
     if isinstance(facts, dict):
         return facts
@@ -309,16 +329,20 @@ def start(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
     language = str(b.get("language") or "").strip()[:12]
     app_language = i18n.normalize(loc) or ""
     render = b.get("render") is not False
-    videos = [{"video_id": f"v{i + 1}", "key": f["key"], "minutes": f["minutes"], "cls": f["cls"], "has_audio": f["has_audio"], "size_bytes": f["size_bytes"], "credits": pricing.credits_for(f["minutes"])} for i, f in enumerate(facts)]
+    names = [_clean_name(v.get("name")) if isinstance(v, dict) else "" for v in b.get("videos") or []]
+    videos = [{"video_id": f"v{i + 1}", "key": f["key"], "minutes": f["minutes"], "cls": f["cls"], "has_audio": f["has_audio"], "size_bytes": f["size_bytes"], "credits": pricing.credits_for(f["minutes"]),
+               **({"name": names[i]} if i < len(names) and names[i] else {})} for i, f in enumerate(facts)]
     row = jobs.new_row(job_id, user, videos, prompt=prompt, target_s=target_s, language=language, app_language=app_language, mixed_languages=bool(b.get("mixed_languages")), render=render, locale=loc,
                        credits=sum(v["credits"] for v in videos), credit_mode=lvcredits.mode(), cap_usd=jobs.cap_for_videos(videos),
                        render_output_min=_render_minutes(facts, target_s, render))
     if not jobs.put_new(t, row):
         return _resp(200, {**jobs.view(jobs.get(t, job_id) or row, loc), "duplicate": True}, {"Content-Language": loc})
-    limit = jobs.jobs_per_day()
+    limit = jobs.daily_limit(held.get("daily_jobs") if held else None)   # R222: by plan (Free 2, Pro 10, Max 30; the stack's LV_JOBS_PER_DAY, when set, is an upper bound)
     if not jobs.take_daily(t, user, limit):   # the per-person daily limit (slice 4): counted with one conditional write, so parallel requests cannot pass it together
         t.delete_item(Key={"job_id": job_id})
-        return _resp(429, {"code": "daily_limit", "message": i18n.t("lv.err.daily_limit", loc, limit=limit), "limit": limit, "resets_at": jobs.next_day_iso()}, {"Content-Language": loc, "Retry-After": "3600"})
+        wait = max(60, int((int(time.time() // 86400) + 1) * 86400 - time.time()))
+        return _resp(429, {"code": "daily_limit", "message": i18n.t("lv.err.daily_limit", loc, limit=limit), "limit": limit, "resets_at": jobs.next_day_iso(), "resets_in_seconds": wait, **({"plan": held.get("plan")} if held and held.get("plan") else {})},
+                     {"Content-Language": loc, "Retry-After": str(wait)})
     try:
         res = lvcredits.reserve(user, job_id, [{"video_id": v["video_id"], "minutes": v["minutes"], "size_bytes": v["size_bytes"], "has_audio": v["has_audio"], **{k: f.get(k) for k in ("width", "height", "codec", "bit_depth")}}
                                                for v, f in zip(videos, facts)], ctx=b.get("ctx") if isinstance(b.get("ctx"), dict) else None)
@@ -331,6 +355,8 @@ def start(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
         t.delete_item(Key={"job_id": job_id})
         jobs.return_daily(t, user)
         code = res.get("code")
+        if code == "plan_no_long_video":   # the switch was turned off between the plan check and the charge (or the plan check could not be read): nothing was charged
+            return _plan_refusal(res, loc)
         if code == "plan_limit":
             worst = max(v["minutes"] for v in videos)
             return _resp(403, {"code": "plan_limit", "message": i18n.t("lv.err.plan_limit", loc, minutes=int(round(worst)), max=int(res.get("max_minutes") or 0)), "plan": res.get("plan"), "max_video_minutes": res.get("max_minutes"), "max_video_minutes_allowed": res.get("max_minutes_allowed") or pricing.limit_allowed_minutes(res.get("max_minutes") or 0),
@@ -360,22 +386,66 @@ def start(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
     return _resp(202, {**jobs.view(cur, loc), **_eta(facts, _render_minutes(facts, target_s, render), loc)}, {"Content-Language": loc})
 
 
+def _result_block(row: Dict[str, Any]) -> Dict[str, Any]:
+    vids = []
+    for v in row.get("videos") or []:
+        st = (row.get("vids") or {}).get(v["video_id"]) or {}
+        if st.get("result_key"):
+            item: Dict[str, Any] = {"video_id": v["video_id"], "status": st.get("status"), "result_url": s3store.presign_get(s3c(), bucket(), st["result_key"], SIGNED_SECONDS)}
+            if st.get("output_key"):
+                item["summary_video_url"] = s3store.presign_get(s3c(), bucket(), st["output_key"], SIGNED_SECONDS)
+            vids.append(item)
+    return {"videos": vids, "kept_days": RESULT_KEPT_DAYS, "expires_in": SIGNED_SECONDS}
+
+
 def get_job(user: str, job_id: str, loc: str) -> Dict[str, Any]:
     row = jobs.get(table(), job_id) if re.match(r"^[0-9a-f-]{36}$", job_id or "") else None
     if not row or row.get("user_id") != user:
         return _err(404, "not_found", "lv.err.not_found", loc)
     out = jobs.view(row, loc)
     if row.get("state") in ("done", "degraded"):
-        vids = []
-        for v in row.get("videos") or []:
-            st = (row.get("vids") or {}).get(v["video_id"]) or {}
-            if st.get("result_key"):
-                item: Dict[str, Any] = {"video_id": v["video_id"], "status": st.get("status"), "result_url": s3store.presign_get(s3c(), bucket(), st["result_key"], SIGNED_SECONDS)}
-                if st.get("output_key"):
-                    item["summary_video_url"] = s3store.presign_get(s3c(), bucket(), st["output_key"], SIGNED_SECONDS)
-                vids.append(item)
-        out["result"] = {"videos": vids, "kept_days": 30, "expires_in": SIGNED_SECONDS}
+        out["result"] = _result_block(row)
     return _resp(200, out, {"Content-Language": loc})
+
+
+def _list_item(row: Dict[str, Any], loc: str, now: float) -> Dict[str, Any]:
+    """One job of the list: the answer of GET /long-videos/{id} (jobs.view, no cost, no keys) plus `source` ({videos, minutes, name?}) and the start of the request text; for a finished job `result` with signed links, or
+    `{expired: true}` once the results are gone (kept 30 days). Nothing large: no progress detail beyond the view, no transcript, no cut list."""
+    out = jobs.view(row, loc)
+    vids = row.get("videos") or []
+    out["source"] = {"videos": len(vids), "minutes": round(sum(float(v.get("minutes") or 0) for v in vids), 2), **({"name": vids[0]["name"]} if vids and vids[0].get("name") else {})}
+    if row.get("prompt"):
+        out["prompt"] = str(row["prompt"])[:140]
+    if row.get("state") in ("done", "degraded"):
+        try:
+            age_days = (now - datetime.strptime(str(row.get("created_at")), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()) / 86400.0
+        except ValueError:
+            age_days = 0.0
+        out["result"] = {"expired": True, "kept_days": RESULT_KEPT_DAYS} if age_days >= RESULT_KEPT_DAYS else _result_block(row)
+    return out
+
+
+def list_jobs(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
+    """GET /long-videos?limit=&cursor= (R222): the caller's own jobs, newest first. The person is the token's sub (the partition of the user index); the cursor only says where to continue inside the caller's own rows, is bound to the
+    caller by an HMAC and is refused (400) when it is malformed, altered or another person's. limit 1 to 50 (default 20; a bigger number is 50)."""
+    q = (event or {}).get("queryStringParameters") or {}
+    limit = jobs.LIST_DEFAULT
+    if q.get("limit") not in (None, ""):
+        try:
+            limit = int(str(q["limit"]).strip())
+        except ValueError:
+            return _err(400, "bad_request", "lv.err.bad_request", loc)
+        if limit < 1:
+            return _err(400, "bad_request", "lv.err.bad_request", loc)
+        limit = min(limit, jobs.LIST_MAX)
+    pos = None
+    if q.get("cursor") not in (None, ""):
+        pos = jobs.decode_cursor(user, q["cursor"])
+        if pos is None:
+            return _err(400, "bad_cursor", "lv.err.bad_cursor", loc)
+    rows, nxt = jobs.list_for_user(table(), user, limit, pos)
+    now = time.time()
+    return _resp(200, {"items": [_list_item(r, loc, now) for r in rows], "next_cursor": jobs.encode_cursor(user, nxt["created_at"], nxt["job_id"]) if nxt else None, "limit": limit}, {"Content-Language": loc})
 
 
 def _own_job(user: str, job_id: str) -> Optional[Dict[str, Any]]:
@@ -433,6 +503,9 @@ def resume(user: str, job_id: str, event: Dict[str, Any], loc: str) -> Dict[str,
     refused = _account_paused(user, loc)   # slice 4b: a resume charges again and runs paid steps, so a paused account cannot resume either
     if refused:
         return refused
+    held = lvcredits.plan_info(user)   # R222: a resume charges again, so a plan with long videos switched off cannot resume either
+    if held and not held.get("enabled", True):
+        return _plan_refusal(held, loc)
     row = _own_job(user, job_id)
     if not row:
         return _err(404, "not_found", "lv.err.not_found", loc)
@@ -486,6 +559,8 @@ def resume(user: str, job_id: str, event: Dict[str, Any], loc: str) -> Dict[str,
             return _resp(402, {"code": code, "message": i18n.t("lv.err.free_app_only" if res.get("reason") == "web" else "lv.err.free_not_available", loc), "balance": res.get("balance"), "needed": res.get("needed")}, {"Content-Language": loc})
         if code == "insufficient_credits":
             return _resp(402, {"code": code, "message": i18n.t("lv.err.credits", loc, needed=res.get("needed"), balance=res.get("balance")), "balance": res.get("balance"), "needed": res.get("needed")}, {"Content-Language": loc})
+        if code == "plan_no_long_video":
+            return _plan_refusal(res, loc)
         if code == "plan_limit":
             return _err(403, "plan_limit", "lv.err.plan_limit", loc, minutes=int(round(max(float(v["minutes"]) for v in again))), max=int(res.get("max_minutes") or 0))
         return _err(400, "bad_request", "lv.err.bad_request", loc)
@@ -531,6 +606,8 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
             return quote(user, event, loc)
         if route == "POST /long-videos":
             return start(user, event, loc)
+        if route == "GET /long-videos":
+            return list_jobs(user, event, loc)
         if route == "GET /long-videos/{id}":
             return get_job(user, str(((event or {}).get("pathParameters") or {}).get("id") or ""), loc)
     except Exception:   # noqa: BLE001

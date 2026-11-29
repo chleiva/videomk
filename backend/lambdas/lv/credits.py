@@ -5,10 +5,13 @@ nothing is reserved or refunded and the quote uses the Pro plan's limits; it exi
 A launcher that does not know the operations (an older deploy) answers like an API request would (a dict with `statusCode`): that is reported as `CreditsUnavailable`, nothing is charged and no job starts.
 """
 import json
+import logging
 import os
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from lv import pricing
+
+logger = logging.getLogger()
 
 
 class CreditsUnavailable(Exception):
@@ -54,6 +57,20 @@ def reserve(user_id: str, job_id: str, videos: List[Dict[str, Any]], ctx: Any = 
             return {"ok": False, "code": "plan_limit", "plan": "pro", "max_minutes": pricing.PLAN_MAX_VIDEO_MIN["pro"], "max_minutes_allowed": q["max_video_minutes_allowed"], "issues": issues}
         return {"ok": True, "credits": q["credits"], "per_video": {v["video_id"]: r["credits"] for v, r in zip(videos, q["videos"])}, "plan": "pro", "unlimited": True, "credit_mode": "off"}
     return _invoke({"op": "lv_reserve", "user_id": user_id, "job_id": job_id, "videos": videos, **({"ctx": ctx} if ctx else {}), **({"tz": tz} if tz else {})}, client)
+
+
+def plan_info(user_id: str, client: Any = None) -> Optional[Dict[str, Any]]:
+    """R222: {plan, unlimited, enabled, daily_jobs, requires_plan, max_minutes} of the person's plan for long videos (the launcher's `lv_plan` operation reads the runtime plans config), or None when it cannot be known (an older
+    launcher that does not know the operation, or the launcher is unreachable). A caller that gets None keeps the old behaviour (enabled, the stack's own daily limit): the launcher's reserve enforces the switch anyway, so
+    the switch can never be bypassed. Mode `off` (QA without credits): every plan allows it and the stack's own limit applies."""
+    if mode() == "off":
+        return {"plan": "pro", "unlimited": True, "enabled": True, "daily_jobs": None, "requires_plan": None, "max_minutes": pricing.PLAN_MAX_VIDEO_MIN["pro"], "credit_mode": "off"}
+    try:
+        out = _invoke({"op": "lv_plan", "user_id": user_id}, client)
+    except CreditsUnavailable:
+        logger.warning("LV_PLAN_INFO_UNAVAILABLE (the stack's own daily limit applies; the reserve still enforces the plan switch)")
+        return None
+    return out if out.get("ok") else None
 
 
 def settle(user_id: str, job_id: str, video_id: str, credits: int, reason: str, client: Any = None) -> Dict[str, Any]:
