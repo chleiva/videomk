@@ -1,0 +1,625 @@
+{
+ "short_quote": {
+  "status": 200,
+  "answer": {
+   "credits": 1,
+   "videos": [
+    {
+     "minutes": 0.25,
+     "credits": 1,
+     "upload_id": "e5f71b822b774148b9bd3fe71ae0f4d9.mp4"
+    }
+   ],
+   "ok": true,
+   "issues": [],
+   "plan": "pro",
+   "max_video_minutes": 30.0,
+   "max_video_minutes_allowed": 31.5,
+   "balance": 17,
+   "unlimited": false,
+   "enough_credits": true,
+   "credit_rule": "1 credit per started 5 minutes of each video",
+   "eta_seconds_p50": 121,
+   "eta_seconds_p90": 182,
+   "eta_minutes": {
+    "p50": 2.0,
+    "p90": 3.0
+   },
+   "eta_note": "This takes about 2 to 4 minutes."
+  }
+ },
+ "short": {
+  "balance_before": 17,
+  "start_status": 202,
+  "start": {
+   "id": "7068c53f-af34-5fb0-8120-d6732cc54278",
+   "status": "queued",
+   "stage": "queued",
+   "progress": [
+    {
+     "video_id": "v1",
+     "stage": "queued",
+     "pct": 0,
+     "status": "queued"
+    }
+   ],
+   "credits": {
+    "reserved": 1,
+    "refunded": 0,
+    "charged": 1
+   },
+   "created_at": "2026-11-29T23:22:22Z",
+   "videos": 1,
+   "eta_seconds_p50": 121,
+   "eta_seconds_p90": 182,
+   "eta_minutes": {
+    "p50": 2.0,
+    "p90": 3.0
+   },
+   "eta_note": "This takes about 2 to 4 minutes.",
+   "eta_seconds": 119,
+   "can_cancel": true
+  },
+  "start_body": {
+   "videos": [
+    {
+     "upload_id": "e5f71b822b774148b9bd3fe71ae0f4d9.mp4",
+     "name": "short15.mp4"
+    }
+   ],
+   "prompt": "",
+   "language": "en",
+   "client_request_id": "r229-short-ca06189088"
+  },
+  "job_id": "7068c53f-af34-5fb0-8120-d6732cc54278",
+  "start_again": {
+   "status": 200,
+   "duplicate": true,
+   "same_id": true
+  },
+  "wall_s": 63.9,
+  "trail": [
+   {
+    "t": 1.9,
+    "status": "queued",
+    "stage": "queued",
+    "pct": [
+     0
+    ],
+    "eta": 119
+   },
+   {
+    "t": 7.0,
+    "status": "running",
+    "stage": "probe",
+    "pct": [
+     5
+    ],
+    "eta": 114
+   },
+   {
+    "t": 12.2,
+    "status": "running",
+    "stage": "chunks",
+    "pct": [
+     15
+    ],
+    "eta": 109
+   },
+   {
+    "t": 38.0,
+    "status": "running",
+    "stage": "timeline",
+    "pct": [
+     62
+    ],
+    "eta": 83
+   },
+   {
+    "t": 43.2,
+    "status": "running",
+    "stage": "reduce",
+    "pct": [
+     72
+    ],
+    "eta": 78
+   },
+   {
+    "t": 48.4,
+    "status": "running",
+    "stage": "select",
+    "pct": [
+     78
+    ],
+    "eta": 72
+   },
+   {
+    "t": 53.6,
+    "status": "running",
+    "stage": "render",
+    "pct": [
+     88
+    ],
+    "eta": 67
+   },
+   {
+    "t": 58.8,
+    "status": "running",
+    "stage": "result",
+    "pct": [
+     100
+    ],
+    "eta": 62
+   },
+   {
+    "t": 63.9,
+    "status": "done",
+    "stage": "done",
+    "pct": [
+     100
+    ],
+    "eta": null
+   }
+  ],
+  "final": {
+   "id": "7068c53f-af34-5fb0-8120-d6732cc54278",
+   "status": "done",
+   "stage": "done",
+   "progress": [
+    {
+     "video_id": "v1",
+     "stage": "done",
+     "pct": 100,
+     "status": "done"
+    }
+   ],
+   "credits": {
+    "reserved": 1,
+    "refunded": 0,
+    "charged": 1
+   },
+   "created_at": "2026-11-29T23:22:22Z",
+   "videos": 1,
+   "result": {
+    "videos": [
+     {
+      "video_id": "v1",
+      "status": "done",
+      "result_url": "<signed link>",
+      "summary_video_url": "<signed link>"
+     }
+    ],
+    "kept_days": 30,
+    "expires_in": 3600
+   }
+  },
+  "balance_after": 16,
+  "job_row": {
+   "app_language": "en",
+   "cap_usd": "0.0563",
+   "committed_micros": "12214",
+   "created_at": "2026-11-29T23:22:22Z",
+   "credit_mode": "launcher",
+   "credits": "1",
+   "credits_refunded": "0",
+   "finished_at": "2026-11-29T23:23:21Z",
+   "job_id": "7068c53f-af34-5fb0-8120-d6732cc54278",
+   "language": "en",
+   "last_start_at": "2026-11-29T23:22:23Z",
+   "locale": "en",
+   "mixed_languages": false,
+   "prompt": "",
+   "render": true,
+   "render_output_min": "0.25",
+   "settled": true,
+   "stage": "done",
+   "state": "done",
+   "target_s": "0",
+   "ttl": "1803770542",
+   "usd_bedrock_micros": "9940",
+   "usd_compute_micros": "773",
+   "usd_transcribe_micros": "1501",
+   "videos": "[{'cls': '720p_h264', 'credits': Decimal('1'), 'has_audio': True, 'key': 'orig/c2f594a4-8081-70dc-821d-de37af2d0119/e5f71b822b774148b9bd3fe71ae0f4d9.mp4', 'minutes': Decimal('0.25'), 'name': 'short15.mp4', 'size_bytes': Decimal('823211'), 'video_id': 'v1'}]",
+   "vids": "{'v1': {'output_key': 'res/7068c53f-af34-5fb0-8120-d6732cc54278/v1/summary.mp4', 'pct': Decimal('100'), 'result_key': 'res/7068c53f-af34-5fb0-8120-d6732cc54278/v1/result.json', 'stage': 'done', 'status': 'done'}}"
+  }
+ },
+ "trim_upload_id": "99f7d4057f654ff9972e8f96b918d518.mp4",
+ "trim_upload_s": 17.3,
+ "quote_untrimmed": {
+  "status": 200,
+  "answer": {
+   "credits": 7,
+   "videos": [
+    {
+     "minutes": 30.27,
+     "credits": 7,
+     "upload_id": "99f7d4057f654ff9972e8f96b918d518.mp4"
+    }
+   ],
+   "ok": true,
+   "issues": [],
+   "plan": "pro",
+   "max_video_minutes": 30.0,
+   "max_video_minutes_allowed": 31.5,
+   "balance": 16,
+   "unlimited": false,
+   "enough_credits": true,
+   "credit_rule": "1 credit per started 5 minutes of each video",
+   "eta_seconds_p50": 222,
+   "eta_seconds_p90": 333,
+   "eta_minutes": {
+    "p50": 3.7,
+    "p90": 5.5
+   },
+   "eta_note": "This takes about 4 to 6 minutes."
+  }
+ },
+ "quote_trimmed": {
+  "status": 200,
+  "answer": {
+   "credits": 2,
+   "videos": [
+    {
+     "minutes": 10.0,
+     "credits": 2,
+     "upload_id": "99f7d4057f654ff9972e8f96b918d518.mp4",
+     "trim": {
+      "start_s": 600.0,
+      "end_s": 1200.0,
+      "duration_s": 600.0
+     },
+     "source_minutes": 30.27
+    }
+   ],
+   "ok": true,
+   "issues": [],
+   "plan": "pro",
+   "max_video_minutes": 30.0,
+   "max_video_minutes_allowed": 31.5,
+   "balance": 16,
+   "unlimited": false,
+   "enough_credits": true,
+   "credit_rule": "1 credit per started 5 minutes of each video",
+   "eta_seconds_p50": 180,
+   "eta_seconds_p90": 270,
+   "eta_minutes": {
+    "p50": 3.0,
+    "p90": 4.5
+   },
+   "eta_note": "This takes about 3 to 5 minutes."
+  }
+ },
+ "bad_trims": {
+  "end_le_start": {
+   "quote_status": 400,
+   "code": "bad_trim"
+  },
+  "end_lt_start": {
+   "quote_status": 400,
+   "code": "bad_trim"
+  },
+  "start_negative": {
+   "quote_status": 400,
+   "code": "bad_trim"
+  },
+  "end_beyond_by_3s": {
+   "quote_status": 400,
+   "code": "bad_trim"
+  },
+  "len_under_5s": {
+   "quote_status": 400,
+   "code": "bad_trim"
+  },
+  "start_past_end": {
+   "quote_status": 400,
+   "code": "bad_trim"
+  },
+  "strings": {
+   "quote_status": 400,
+   "code": "bad_trim"
+  },
+  "not_object": {
+   "quote_status": 400,
+   "code": "bad_trim"
+  },
+  "start_inverted": {
+   "status": 400,
+   "code": "bad_trim",
+   "message": "The part of the video you chose is not valid. Choose a start and an end inside the video, at least 5 seconds apart."
+  },
+  "end_beyond_by_1_5s_clamped": {
+   "quote_status": 200,
+   "trim": {
+    "start_s": 1500.0,
+    "end_s": 1816.17,
+    "duration_s": 316.17
+   }
+  },
+  "balance_unchanged": true
+ },
+ "capabilities_status": 200,
+ "capabilities_long_video": {
+  "enabled": true,
+  "available": true,
+  "paused": false,
+  "requires_plan": null,
+  "max_minutes": 30.0,
+  "max_minutes_allowed": 31.5,
+  "daily_jobs": 10,
+  "credits_per_5min": 1,
+  "credit_minutes": 5.0,
+  "max_videos": 4,
+  "max_file_gb": 20,
+  "trim": true,
+  "min_trim_seconds": 5.0,
+  "min_source_seconds": 1.0,
+  "plans": {
+   "free": {
+    "enabled": true,
+    "max_minutes": 5.0,
+    "daily_jobs": 2
+   },
+   "pro": {
+    "enabled": true,
+    "max_minutes": 30.0,
+    "daily_jobs": 10
+   },
+   "max": {
+    "enabled": true,
+    "max_minutes": 120.0,
+    "daily_jobs": 30
+   }
+  }
+ },
+ "trim": {
+  "balance_before": 16,
+  "start_status": 202,
+  "start": {
+   "id": "67364679-fbcc-53a9-b662-310bfa8e6a81",
+   "status": "queued",
+   "stage": "queued",
+   "progress": [
+    {
+     "video_id": "v1",
+     "stage": "queued",
+     "pct": 0,
+     "status": "queued"
+    }
+   ],
+   "credits": {
+    "reserved": 2,
+    "refunded": 0,
+    "charged": 2
+   },
+   "created_at": "2026-11-29T23:24:07Z",
+   "videos": 1,
+   "eta_seconds_p50": 200,
+   "eta_seconds_p90": 300,
+   "eta_minutes": {
+    "p50": 3.3,
+    "p90": 5.0
+   },
+   "eta_note": "This takes about 3 to 5 minutes.",
+   "eta_seconds": 199,
+   "can_cancel": true
+  },
+  "start_body": {
+   "videos": [
+    {
+     "upload_id": "99f7d4057f654ff9972e8f96b918d518.mp4",
+     "name": "startalk30.mp4",
+     "trim": {
+      "start_s": 600,
+      "end_s": 1200
+     }
+    }
+   ],
+   "prompt": "the main points",
+   "language": "en",
+   "target_seconds": 120,
+   "client_request_id": "r229-trim-2d828e8414"
+  },
+  "job_id": "67364679-fbcc-53a9-b662-310bfa8e6a81",
+  "start_again": {
+   "status": 200,
+   "duplicate": true,
+   "same_id": true
+  },
+  "wall_s": 154.9,
+  "trail": [
+   {
+    "t": 2.3,
+    "status": "queued",
+    "stage": "queued",
+    "pct": [
+     0
+    ],
+    "eta": 198
+   },
+   {
+    "t": 12.5,
+    "status": "running",
+    "stage": "chunks",
+    "pct": [
+     15
+    ],
+    "eta": 188
+   },
+   {
+    "t": 93.9,
+    "status": "running",
+    "stage": "timeline",
+    "pct": [
+     62
+    ],
+    "eta": 107
+   },
+   {
+    "t": 124.4,
+    "status": "running",
+    "stage": "select",
+    "pct": [
+     78
+    ],
+    "eta": 76
+   },
+   {
+    "t": 134.6,
+    "status": "running",
+    "stage": "render",
+    "pct": [
+     88
+    ],
+    "eta": 66
+   },
+   {
+    "t": 144.7,
+    "status": "running",
+    "stage": "render",
+    "pct": [
+     93
+    ],
+    "eta": 60
+   },
+   {
+    "t": 154.9,
+    "status": "done",
+    "stage": "done",
+    "pct": [
+     100
+    ],
+    "eta": null
+   }
+  ],
+  "final": {
+   "id": "67364679-fbcc-53a9-b662-310bfa8e6a81",
+   "status": "done",
+   "stage": "done",
+   "progress": [
+    {
+     "video_id": "v1",
+     "stage": "done",
+     "pct": 100,
+     "status": "done"
+    }
+   ],
+   "credits": {
+    "reserved": 2,
+    "refunded": 0,
+    "charged": 2
+   },
+   "created_at": "2026-11-29T23:24:07Z",
+   "videos": 1,
+   "result": {
+    "videos": [
+     {
+      "video_id": "v1",
+      "status": "done",
+      "result_url": "<signed link>",
+      "summary_video_url": "<signed link>"
+     }
+    ],
+    "kept_days": 30,
+    "expires_in": 3600
+   }
+  },
+  "balance_after": 14,
+  "job_row": {
+   "app_language": "en",
+   "cap_usd": "0.3",
+   "committed_micros": "95018",
+   "created_at": "2026-11-29T23:24:07Z",
+   "credit_mode": "launcher",
+   "credits": "2",
+   "credits_refunded": "0",
+   "finished_at": "2026-11-29T23:26:40Z",
+   "job_id": "67364679-fbcc-53a9-b662-310bfa8e6a81",
+   "language": "en",
+   "last_start_at": "2026-11-29T23:24:07Z",
+   "locale": "en",
+   "mixed_languages": false,
+   "prompt": "the main points",
+   "render": true,
+   "render_output_min": "2",
+   "settled": true,
+   "stage": "done",
+   "state": "done",
+   "target_s": "120",
+   "ttl": "1803770647",
+   "usd_bedrock_micros": "25520",
+   "usd_compute_micros": "9498",
+   "usd_transcribe_micros": "60000",
+   "videos": "[{'cls': '720p_h264', 'credits': Decimal('2'), 'has_audio': True, 'key': 'orig/c2f594a4-8081-70dc-821d-de37af2d0119/99f7d4057f654ff9972e8f96b918d518.mp4', 'minutes': Decimal('10'), 'name': 'startalk30.mp4', 'size_bytes': Decimal('178087586'), 'source_minutes': Decimal('30.27'), 'trim': {'end_s': Decimal('1200'), 'start_s': Decimal('600')}, 'video_id': 'v1'}]",
+   "vids": "{'v1': {'output_key': 'res/67364679-fbcc-53a9-b662-310bfa8e6a81/v1/summary.mp4', 'pct': Decimal('100'), 'result_key': 'res/67364679-fbcc-53a9-b662-310bfa8e6a81/v1/result.json', 'stage': 'done', 'status': 'done'}}"
+  }
+ },
+ "list": {
+  "page1": {
+   "status": 200,
+   "n": 1,
+   "has_cursor": true,
+   "ids": [
+    "67364679-fbcc-53a9-b662-310bfa8e6a81"
+   ],
+   "source": [
+    {
+     "videos": 1,
+     "minutes": 10.0,
+     "name": "startalk30.mp4",
+     "trimmed": true
+    }
+   ]
+  },
+  "page2": {
+   "status": 200,
+   "n": 1,
+   "next_cursor": null,
+   "ids": [
+    "7068c53f-af34-5fb0-8120-d6732cc54278"
+   ],
+   "source": [
+    {
+     "videos": 1,
+     "minutes": 0.25,
+     "name": "short15.mp4"
+    }
+   ]
+  },
+  "full": {
+   "status": 200,
+   "n": 2,
+   "ids": [
+    "67364679-fbcc-53a9-b662-310bfa8e6a81",
+    "7068c53f-af34-5fb0-8120-d6732cc54278"
+   ],
+   "source": [
+    {
+     "videos": 1,
+     "minutes": 10.0,
+     "name": "startalk30.mp4",
+     "trimmed": true
+    },
+    {
+     "videos": 1,
+     "minutes": 0.25,
+     "name": "short15.mp4"
+    }
+   ],
+   "next_cursor": null
+  },
+  "no_dup_no_miss": true,
+  "bad_cursor": {
+   "status": 400,
+   "code": "bad_cursor"
+  }
+ },
+ "cleanup": {
+  "jobs_deleted": 2,
+  "s3_objects_deleted": 31,
+  "wallet_rows_left": 0,
+  "jobs_left": 0,
+  "entitlement_left": false,
+  "s3_left": 0,
+  "cognito_user_deleted": true
+ }
+}
