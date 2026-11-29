@@ -113,13 +113,28 @@ describe("wording gate: videos in My media", () => {
       for (const k of keys) expect(forbidden.test(cat[k]), `${lang} ${k}: ${cat[k]}`).toBe(false);
     }
   });
-  it("neither does any sentence made for a failure, a limit or a state", async () => {
-    const { failureWords, blockedWords, tileLabel } = await import("../../lib/mediaVideos");
-    const kinds = ["network", "check_failed", "too_big", "bad_request", "quota", "paused", "plan", "safety", "rejected", "error", "not_ready", "videos_full", "storage_full", "keep_failed"] as const;
+  it("neither does any sentence made for a failure, a limit or a state (adding to My media, and a My media video in Create)", async () => {
+    const { blockedWords, tileLabel, durationWords } = await import("../../lib/mediaVideos");
+    const { rawFailureWords } = await import("../../lib/rawVideos");
+    const { libFailureWords } = await import("../../lib/libraryClips");
+    const { finishedLine, summaryLine } = await import("./PendingVideos");
+    const kinds = ["type", "empty", "too_big", "too_long", "upload", "processing", "full", "storage", "adds", "paused", "plan", "rejected", "bad_request", "error"] as const;
+    const libKinds = ["network", "check_failed", "too_big", "bad_request", "quota", "paused", "plan", "safety", "rejected", "error", "gone"] as const;
     for (const t of [en, es]) {
-      for (const kind of kinds) for (const canUpgrade of [false, true]) { const w = failureWords({ kind, retry: false, canUpgrade }, t, { limit: "150 MB", plan: "Pro", n: 10 }); expect(forbidden.test(w), `${kind}: ${w}`).toBe(false); expect(w.length).toBeGreaterThan(10); }
-      for (const reason of ["full", "storage", "quota", "plan"] as const) for (const can of [false, true]) { const w = blockedWords({ state: "blocked", reason, plan: "pro" }, t, { videos: { enabled: true, paused: false, limit_items: 10, used_items: 10, limit_bytes: 1, used_bytes: 1, can_add: false }, can_upgrade: can }, "Pro"); expect(forbidden.test(w), `${reason}: ${w}`).toBe(false); }
-      expect(forbidden.test(tileLabel({ id: "v", kind: "video", added: "2026-01-01T00:00:00Z", w: 1, h: 1, bytes: 1, thumb_url: "", collections: [], duration: 4, sound: true }, "en", t))).toBe(false);
+      for (const kind of kinds) for (const canUpgrade of [false, true]) { const w = rawFailureWords({ kind, retry: false, canUpgrade }, t, { maxBytes: 2 * 1024 ** 3, maxMinutes: 10, plan: "Pro", n: 10 }); expect(forbidden.test(w), `${kind}: ${w}`).toBe(false); expect(w.length).toBeGreaterThan(10); }
+      for (const kind of libKinds) for (const canUpgrade of [false, true]) { const w = libFailureWords({ kind, retry: false, canUpgrade }, t); expect(forbidden.test(w), `${kind}: ${w}`).toBe(false); expect(w.length).toBeGreaterThan(10); }
+      for (const reason of ["full", "storage", "plan"] as const) for (const can of [false, true]) { const w = blockedWords({ state: "blocked", reason, plan: "pro" }, t, { videos: { enabled: true, paused: false, limit_items: 10, used_items: 10, limit_bytes: 1, used_bytes: 1, can_add: false, maxFileBytes: 1, maxSeconds: 600, usedSeconds: 5 }, can_upgrade: can }, "Pro"); expect(forbidden.test(w), `${reason}: ${w}`).toBe(false); }
+      for (const s of [{ active: 3, added: 0, already: 0 }, { active: 3, added: 2, already: 0 }, { active: 0, added: 5, already: 2 }, { active: 0, added: 2, already: 2 }]) expect(forbidden.test(summaryLine(s, t)) || forbidden.test(finishedLine(s, t))).toBe(false);
+      expect(forbidden.test(tileLabel({ id: "v", kind: "video", added: "2026-01-01T00:00:00Z", w: 1, h: 1, bytes: 1, thumb_url: "", collections: [], duration: 154, original: true, hasAudio: true }, "en", t))).toBe(false);
+      expect(forbidden.test(durationWords(154, t))).toBe(false);
+    }
+  });
+  it("no create.lib_* string, in either language, says check, scan, verify, safe or review", () => {
+    const { en: ce, es: cs } = BY_AREA["app-create"];
+    for (const [lang, cat] of [["en", ce], ["es", cs]] as const) {
+      const keys = Object.keys(cat).filter((k) => k.startsWith("create.lib_"));
+      expect(keys.length, lang).toBeGreaterThanOrEqual(19);
+      for (const k of keys) expect(forbidden.test(cat[k]), `${lang} ${k}: ${cat[k]}`).toBe(false);
     }
   });
 });

@@ -95,3 +95,24 @@
 .clip-keep .btn { min-height: var(--min-touch); }
 .clip-keep-done { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--min-touch); padding: 0 var(--space-3); font-size: var(--fs-subhead); font-weight: 600; color: var(--success); }
 .attach.is-libvideo { width: 4.5rem; }
+
+/* ---- a My media video in Create (R186): the two questions (which seconds, which sound), the tile states, the edit button ---- */
+.lib-stage { position: relative; width: 100%; max-height: 44dvh; border-radius: var(--radius-card); overflow: hidden; background: var(--stage); display: grid; place-items: center; }
+.lib-poster, .lib-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.lib-busy { position: absolute; color: var(--on-scrim); }
+.lib-play { position: absolute; left: var(--space-3); bottom: var(--space-3); width: var(--min-touch); height: var(--min-touch); display: grid; place-items: center; border-radius: 50%; background: rgba(8, 9, 16, 0.72); color: var(--on-scrim); }
+.lib-play svg { margin-left: 2px; }
+.lib-play[aria-pressed="true"] svg { margin-left: 0; }
+.lib-play:focus-visible { outline: 3px solid var(--on-scrim); outline-offset: 2px; }
+.lib-scrub { display: grid; gap: var(--space-2); }
+.lib-time { font-size: var(--fs-title3); font-variant-numeric: tabular-nums; }
+.lib-of { font-size: var(--fs-footnote); color: var(--text-secondary); }
+.lib-range { width: 100%; min-height: var(--min-touch); margin: 0; accent-color: var(--primary); cursor: pointer; }
+.lib-range:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: var(--radius-pill); }
+.lib-ends { display: flex; justify-content: space-between; font-size: var(--fs-footnote); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.lib-nosound { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.lib-notes { margin-top: var(--space-2); }
+.attach-edit { position: absolute; top: 2px; left: 2px; z-index: 2; width: 1.5rem; height: 1.5rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--scrim); color: var(--on-scrim); }
+.attach-edit:focus-visible, .attach-x:focus-visible { outline: 2px solid var(--on-scrim); outline-offset: -3px; }
+.attach.is-lib-failed { box-shadow: inset 0 0 0 2px var(--danger); }
+.attach.is-lib-asking { box-shadow: inset 0 0 0 2px var(--primary); }

@@ -4,6 +4,7 @@ vi.mock("./auth", () => ({ getAuthorizationHeader: async () => ({ Authorization:
 vi.mock("./config", () => ({ apiGateway: { brief: (u: string) => `https://api.test/users/${u}/videos/brief`, capabilities: (u: string) => `https://api.test/users/${u}/capabilities`, generateVideo: (u: string) => `https://api.test/users/${u}/videos/generate` } }));
 
 import { buildOptions, checkRequest, defaultForm, normalize, requestKey, FALLBACK_CAPS } from "./create";
+import { startOutcome } from "./api";
 import type { Capabilities } from "./create";
 import { videoAssetsExtra } from "./videoClips";
 import { startGeneration } from "./api";
@@ -37,6 +38,18 @@ describe("the clarifying-question call carries the ready clips (video_assets)", 
     await checkRequest("A day at the fair with my kids", {}, [{ id: "tone", skip: true }] as never, videoAssetsExtra(["c1"]));
     expect(bodyOf(fetchMock, 1).video_assets).toEqual(["c1"]);
     expect(bodyOf(fetchMock, 1).answers).toHaveLength(1);
+  });
+
+  it("media_count is the number of PHOTOS attached (it was always 0 when photos were attached), floored and never negative", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(ok()); vi.stubGlobal("fetch", fetchMock);
+    await checkRequest("A day at the fair with my kids", {}, [], {}, 7);
+    expect(bodyOf(fetchMock, 0).media_count).toBe(7);
+    await checkRequest("A day at the fair with my kids", {}, [], {}, 2.9);
+    expect(bodyOf(fetchMock, 1).media_count).toBe(2);
+    await checkRequest("A day at the fair with my kids", {}, [], {}, -4);
+    expect(bodyOf(fetchMock, 2).media_count).toBe(0);
+    await checkRequest("A day at the fair with my kids", {}, [], { library_media: [{ id: "v1", start: 1, sound: false }] }, 3);
+    expect(bodyOf(fetchMock, 3)).toMatchObject({ media_count: 3, library_media: [{ id: "v1", start: 1, sound: false }] });
   });
 
   it("a request made without the argument is the request it always was", async () => {
@@ -75,5 +88,11 @@ describe("every length chip arrives as chosen", () => {
   it("the built-in fallback chips are kept too (30 s stays 0.5)", () => {
     for (const m of FALLBACK_CAPS.lengths.presets) expect(normalize({ ...defaultForm(FALLBACK_CAPS), minutes: m }, FALLBACK_CAPS).minutes).toBe(m);
     expect(buildOptions(normalize({ ...defaultForm(FALLBACK_CAPS), minutes: 0.5 }, FALLBACK_CAPS), FALLBACK_CAPS, false)).toEqual({ target_minutes: 0.5 });
+  });
+});
+
+describe("generate says a My media video's cut is not ready", () => {
+  it("409 video_preparing and video_not_prepared are 'invalid' answers that carry their code, so Create can prepare again and send once more", () => {
+    for (const code of ["video_preparing", "video_not_prepared"]) expect(startOutcome(409, { code, message: "m" })).toMatchObject({ ok: false, kind: "invalid", code });
   });
 });

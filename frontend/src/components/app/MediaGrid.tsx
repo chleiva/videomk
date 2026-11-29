@@ -1,13 +1,13 @@
 // The media grid: square tiles for photos and videos, month headers on the timeline, lazy images, selection by checkbox, shift-click range, Ctrl/Cmd-click toggle, Space on a tile,
 // and drag across tiles in selection mode. A tile opens the viewer unless the person is selecting. content-visibility keeps a very long timeline cheap to draw; the page loads more as the
 // end scrolls into view.
-// A VIDEO tile is its poster with a play badge, a length chip ("0:04") and, only when the sound was kept, a small speaker. Hovering it (mouse), holding it (touch) or pressing its Preview
+// A VIDEO tile is its poster with a play badge, a length chip ("0:04", "2:35") and a small speaker when the video has sound. Hovering it (mouse), holding it (touch) or pressing its Preview
 // button plays the stored copy muted and looping in the tile; with reduced motion or data-saver nothing plays by itself (the Preview button still does, it is the person's own action).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AIcon as Icon } from "./icons";
 import { getItem, groupByMonth, idsBetween, isVideo, monthLabel, selectClick } from "../../lib/library";
 import type { Photo, Selection } from "../../lib/library";
-import { autoplayAllowed, formatDuration, tileLabel } from "../../lib/mediaVideos";
+import { autoplayAllowed, formatDuration, soundShown, tileLabel } from "../../lib/mediaVideos";
 import { createUrlCache } from "../../lib/previewCache";
 import { useLocale } from "../../lib/useLocale";
 
@@ -109,7 +109,7 @@ export default function MediaGrid({ items, grouped, selection, onSelection, onOp
                           <span className="mtile-play" aria-hidden="true"><Icon name="play" size={14} /></span>
                           <span className="mtile-meta" aria-hidden="true">
                             <span className="mtile-dur">{formatDuration(p.duration)}</span>
-                            {p.sound && <span className="mtile-snd"><Icon name="volume" size={12} /></span>}
+                            {soundShown(p) && <span className="mtile-snd"><Icon name="volume" size={12} /></span>}
                           </span>
                         </>
                       )}
