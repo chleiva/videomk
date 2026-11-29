@@ -127,6 +127,14 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
         #expect(n["sha256"] == nil && n["use_audio"] as? Bool == false)
     }
 
+    @Test func createNeverGoesOnSilentlyWithoutAClipThatIsNotReady() {
+        func e(_ phase: ClipPhase, _ sid: String? = nil) -> ClipEntry { ClipEntry(phase: phase, serverID: sid) }
+        #expect(VideoClipRules.createGate([]) == .go && VideoClipRules.createGate([e(.ready, "s1")]) == .go)
+        #expect(VideoClipRules.createGate([e(.ready, "s1"), e(.failed(ClipFailure(.rejected)))]) == .remove)   // the owner's case: a refused clip next to photos, Create used to send the photos alone
+        #expect(VideoClipRules.createGate([e(.failed(ClipFailure(.stalled)))]) == .wait && VideoClipRules.createGate([e(.analysing(slow: true))]) == .wait)
+        #expect(VideoClipRules.createGate([e(.failed(ClipFailure(.rejected))), e(.preparing)]) == .wait)
+    }
+
     @Test func videoAssetsCarryReadyIdsOnlyInOrderAtMostThePlansLimit() {
         func e(_ phase: ClipPhase, _ sid: String?) -> ClipEntry { ClipEntry(phase: phase, serverID: sid) }
         let list = [e(.ready, "s1"), e(.analysing(slow: false), "s2"), e(.ready, "s3"), e(.failed(ClipFailure(.rejected)), "s4"), e(.ready, "s5"), e(.uploading(0.1), nil)]

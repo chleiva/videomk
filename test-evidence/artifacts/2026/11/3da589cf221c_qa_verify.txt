@@ -1,0 +1,5 @@
+QA end-to-end verification 2026-11-29 01:25 UTC, videomk-qa-vidup-analyse after deploying clip-rejected-fix 5831d6e.
+Clip: generated 4 s title card "A toddler and children on the ferris wheel at the fair" (library word lists hit: category children).
+Result: status=ready described=True; log: VIDUP_DESCRIPTION_WORDS categories=children (kept); VIDUP_DONE ... reason= stage= timing_ms={download, probe, transcode, frames, moderation, verdict, describe, store ...} (non-empty).
+Cost c_vidup USD 0.001852 (vision 0.000309, describe 0.000375, compute 0.001168). Throw-away account clipplan-bench, all traces removed by vidup_bench.py.
+Data fix: 6 vidbad entries (30-day hash bans created 01:17-01:18 UTC by this bug, code=rejected) deleted; no safety strikes or hold existed for f2a57474-...

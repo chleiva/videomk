@@ -60,6 +60,7 @@
     <string name="vclip_keep_waiting">Seguir esperando</string>
     <string name="vclip_usage_note">Cada clip aparece donde tu historia habla de él.</string>
     <string name="vclip_wait_to_create">Tus clips casi están listos. Crear estará listo en un momento.</string>
+    <string name="vclip_remove_to_create">No se pudo usar uno de tus videos. Quítalo o inténtalo de nuevo y luego toca Crear.</string>
     <string name="vclip_err_large_title">Ese clip sigue siendo demasiado grande</string>
     <string name="vclip_err_large_body">Este clip sigue siendo demasiado grande después de recortarlo (límite %1$d MB). Prueba con uno más corto o de menor resolución.</string>
     <string name="vclip_err_cut_title">No pudimos preparar este clip</string>

@@ -382,7 +382,11 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         if (run.phase != CreateSubmit.Phase.Idle) return
         dictation.stop()
         intakeApi = intake; submitFn = submitter; acceptedFn = onAccepted; inlineError = null
-        if (clipper.busy) { inlineError = Txt.s(R.string.vclip_wait_to_create); return }   // a clip still being checked cannot be used: Create waits, nothing is lost
+        when (clipper.createGate) {   // only ready clips are sent: one that is not must never vanish from the video silently. Create waits or asks, nothing is lost
+            com.videomk.app.core.ClipCreate.Wait -> { inlineError = Txt.s(R.string.vclip_wait_to_create); return }
+            com.videomk.app.core.ClipCreate.Remove -> { inlineError = Txt.s(R.string.vclip_remove_to_create); return }
+            com.videomk.app.core.ClipCreate.Go -> {}
+        }
         if (intake == null || !caps.intake || deckState.attached) { finish(null); return }   // the request check is about a description and photos: a presentation brings its own story
         fire(E.Tap(willCheck = true))
         checkJob = viewModelScope.launch {

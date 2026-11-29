@@ -335,6 +335,51 @@ def test_unsure_is_a_refusal_but_not_a_strike(env, clip_bytes):
     assert not V.is_bad_hash(V.sha256(clip_bytes["wide"]))                                                # a later model may say yes
 
 
+# ---- 29 Nov 2026: every family clip was refused once descriptions became readable (the library word lists refuse "toddler", "child", "boy", "kid", "flag"...)
+FAMILY_LINES = {"seconds": ["a toddler in a red jacket waves from a gondola of a ferris wheel", "the child laughs, a kid behind holds a balloon", "a boy and a girl point at the flags of the fair",
+                            "a baby cries in a pushchair near a shooting game", "the family walks away"], "summary": "A toddler and other children ride a ferris wheel at a fair, flags overhead."}
+
+
+def test_a_family_clip_whose_description_says_toddler_child_boy_is_kept_not_refused_nor_banned(env, clip_bytes, caplog):
+    from common import media_policy
+    assert media_policy.text_hits(" ".join(FAMILY_LINES["seconds"] + [FAMILY_LINES["summary"]]))      # the library lists DO hit this wording: that is what refused it
+    env["m"].lines = FAMILY_LINES
+    with caplog.at_level("INFO"):
+        cid = upload(env, clip_bytes["wide"])
+    r = rec(cid)
+    assert r["status"] == V.READY and r["described"] is True and "toddler" in r["lines"][0]
+    assert env["m"].strikes == [] and not V.is_bad_hash(V.sha256(clip_bytes["wide"]))
+    logged = " ".join(x.getMessage() for x in caplog.records)
+    assert "VIDUP_DESCRIPTION_WORDS categories=" in logged and "toddler" not in logged and "children" in logged     # categories only, never the words
+
+
+def test_a_spoken_baby_boy_girl_is_not_a_refusal_the_model_gate_decides_like_for_the_persons_own_words(env, clip_bytes):
+    env["m"].transcript = "come here baby, good boy, look girls, the kids love the ferris wheel"
+    cid = upload(env, clip_bytes["wide"], use_audio=True)
+    r = rec(cid)
+    assert r["status"] == V.READY and r["audio_used"] is True and r["audio_state"] == "speech" and env["m"].strikes == []
+    env["m"].block = ("hate_harassment", "model")                                                        # the model gate still refuses real harm
+    cid2 = upload(env, clip_bytes["other"], use_audio=True)
+    assert rec(cid2)["status"] == V.REJECTED and env["m"].strikes == [(USER, cid2)]
+
+
+def test_a_refusal_stores_and_logs_the_internal_reason_and_stage_and_the_phase_timings_never_the_user(env, clip_bytes, caplog):
+    env["m"].verdict = (False, "policy:graphic_gore", {"policy": "graphic_gore"}, 0.0006)
+    with caplog.at_level("INFO"):
+        cid = upload(env, clip_bytes["wide"])
+    r = rec(cid)
+    assert r["status"] == V.REJECTED and r["reason"] == "policy:graphic_gore" and r["stage"] == "verdict" and set(r["timing_ms"]) >= {"download", "probe", "transcode", "frames", "moderation", "verdict"}
+    done = [x.getMessage() for x in caplog.records if "VIDUP_DONE" in x.getMessage()][-1]
+    assert "reason=policy:graphic_gore stage=verdict" in done and "timing_ms={}" not in done and '"verdict"' in done
+    assert V.sha256(clip_bytes["wide"]) and boto3.resource("dynamodb", region_name="us-west-2").Table("Usage").get_item(Key={"user_id": "vidbad", "day": V.sha256(clip_bytes["wide"])})["Item"]["reason"] == "policy:graphic_gore"
+    code, b = call("GET", cid=cid)
+    assert b["clip"] == {"id": cid, "status": "rejected", "ready": False, "use_audio": False, "code": "rejected", "message": b["clip"]["message"]}   # the answer is generic: no reason, no stage, no timings
+    env["m"].verdict = (True, "", {"policy": "none", "sure": True}, 0.0)
+    env["m"].mod = "moderation:sexual"
+    cid2 = upload(env, clip_bytes["silent"])
+    assert rec(cid2)["stage"] == "moderation" and rec(cid2)["reason"] == "moderation:sexual"
+
+
 def test_the_providers_moderation_refusing_rejects_before_the_vision_model_is_paid(env, clip_bytes):
     env["m"].mod = "moderation:sexual"
     cid = upload(env, clip_bytes["wide"])

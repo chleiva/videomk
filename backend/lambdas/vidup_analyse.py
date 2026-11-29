@@ -195,13 +195,14 @@ def _clean_lines(d: Dict[str, Any], n: int) -> Tuple[List[str], str]:
 class Outcome(Exception):
     """A clean refusal decided by the checks. `code` is what the apps map to wording."""
 
-    def __init__(self, code: str, bad: bool = False, strike: bool = False):
+    def __init__(self, code: str, bad: bool = False, strike: bool = False, reason: str = "", stage: str = ""):
         super().__init__(code)
         self.code, self.bad, self.strike = code, bad, strike
+        self.reason, self.stage = reason, stage   # INTERNAL only (record and log, never shown to the person): which check said no and with which category
 
 
 # ----------------------------------------------------------------------------- the pipeline
-def analyse(user: str, cid: str, rec: Dict[str, Any], parts: Dict[str, float]) -> Dict[str, Any]:
+def analyse(user: str, cid: str, rec: Dict[str, Any], parts: Dict[str, float], tm: Optional[Dict[str, int]] = None) -> Dict[str, Any]:
     """Returns the fields of the `ready` record. Raises Outcome (refused), M.Rejected (the file is unusable), Technical (could not run)."""
     use_audio = bool(rec.get("use_audio"))
     try:
@@ -211,11 +212,11 @@ def analyse(user: str, cid: str, rec: Dict[str, Any], parts: Dict[str, float]) -
     if int(obj.get("ContentLength", 0)) > V.MAX_BYTES:
         raise M.Rejected("too_big", "bytes")
     with tempfile.TemporaryDirectory() as tmp:   # the work folder; the original is streamed straight into it (never held in memory) while it is hashed
-        return _analyse_in(user, cid, use_audio, obj, tmp, parts)
+        return _analyse_in(user, cid, use_audio, obj, tmp, parts, {} if tm is None else tm)
 
 
-def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: str, parts: Dict[str, float]) -> Dict[str, Any]:
-    tm: Dict[str, int] = {}   # milliseconds per phase, kept on the record (`timing_ms`) and logged: where the time goes
+def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: str, parts: Dict[str, float], tm: Dict[str, int]) -> Dict[str, Any]:
+    # tm: milliseconds per phase, filled as the run goes (run() logs and stores it in EVERY outcome, a refusal included): where the time goes
     t_mark = time.time()
 
     def lap(name: str) -> None:
@@ -236,7 +237,7 @@ def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: 
     digest = h.hexdigest()
     lap("download")
     if V.is_bad_hash(digest):   # a file that was refused before: refused again, with no paid call at all
-        raise Outcome("rejected")
+        raise Outcome("rejected", reason="known_bad_hash", stage="hash")
     tag = f"{digest}:{'a' if use_audio else 'n'}"
     prior = V.find_by_hash(user, tag)
     if prior and prior != cid:
@@ -266,13 +267,13 @@ def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: 
     why = moderate_image(sheet)
     lap("moderation")
     if why:
-        raise Outcome("rejected", bad=_real_verdict(why), strike=_real_verdict(why))
+        raise Outcome("rejected", bad=_real_verdict(why), strike=_real_verdict(why), reason=str(why), stage="moderation")
     ok, reason, verdict, usd = vision_verdict(sheet)
     lap("verdict")
     parts["vision"] = usd
     if not ok:
         real = _real_verdict(reason) and reason != "policy:unsure"
-        raise Outcome("rejected", bad=real, strike=real)
+        raise Outcome("rejected", bad=real, strike=real, reason=str(reason), stage="verdict")
     # ---- the sound (only if chosen)
     audio_state, transcript, audio_used = ("off" if not use_audio else ("none" if not facts["has_audio"] else "pending")), "", False
     if have_audio:
@@ -290,16 +291,18 @@ def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: 
             if not transcript:
                 audio_state, audio_used = "no_speech", True   # music or ambient sound: nothing to read; kept, mixed low
             else:
-                hit = media_policy.text_reason(transcript) or safety.screen(transcript)
+                # the same gate as the person's own words (safety.screen + the model check below): NOT the library's word lists (media_policy.text_reason), which refuse
+                # "baby", "toddler", "boy", "girl", "kid" and so refused (with a strike) every family clip that was spoken over
+                hit = safety.screen(transcript)
                 if hit:
-                    raise Outcome("rejected", bad=True, strike=True)
+                    raise Outcome("rejected", bad=True, strike=True, reason=f"transcript:{hit}", stage="sound")
                 tw = moderate_text(transcript)
                 if tw and tw != "moderation:unavailable":
-                    raise Outcome("rejected", bad=True, strike=True)
+                    raise Outcome("rejected", bad=True, strike=True, reason=f"transcript:{tw}", stage="sound")
                 parts["text"] = V.INTAKE_CHECK_USD
                 block, source = text_check(transcript)
                 if block:
-                    raise Outcome("rejected", bad=True, strike=True)
+                    raise Outcome("rejected", bad=True, strike=True, reason=f"transcript:{block}", stage="sound")
                 if tw is None and source != "fallback":   # both gates answered and passed
                     audio_state, audio_used = "speech", True
         if not audio_used:
@@ -313,9 +316,12 @@ def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: 
     if d:
         lines, summary = _clean_lines(d, int(facts["duration"] + 0.999))
         described = bool(lines or summary)
-        bad = media_policy.text_reason(" ".join(lines + [summary]))
-        if bad:   # the description of a clip that passed the check mentions something the word lists refuse: refuse the clip
-            raise Outcome("rejected", bad=True)
+        # NO word-list refusal here (29 Nov 2026). The description only tells the planner what is in the person's OWN footage, which the vision reviewer already passed (and which
+        # that reviewer's brief says may show people, children, brands and flags). The library word lists are for assets the company reuses: they refuse "toddler", "child",
+        # "boy", "kid", "flag", "brand", "shooting"..., so once descriptions were readable (b5f6690) they refused and banned the file of every family clip. The hit categories are logged.
+        hits = sorted({c for c, _w in media_policy.text_hits(" ".join(lines + [summary]))})
+        if hits:
+            logger.info("VIDUP_DESCRIPTION_WORDS categories=%s (kept)", ",".join(hits))   # categories only, never the words
     if not described:
         logger.warning("VIDUP_NO_DESCRIPTION (clip kept without one)")
         summary = V.NO_DESCRIPTION
@@ -343,23 +349,29 @@ def run(user: str, cid: str) -> str:
     parts: Dict[str, float] = {}
     reserved_day, reserved = str(rec.get("budget_day") or V.today()), float(rec.get("budget_reserved") or V.WORST_CASE_USD)
     final, status = {}, V.FAILED
+    tm: Dict[str, int] = {}
+    why: Dict[str, str] = {}   # internal reason and stage of a refusal or a failure: record and log only, never in an answer to the person
     try:
-        final = analyse(user, cid, rec, parts)
+        final = analyse(user, cid, rec, parts, tm)
         status = V.READY
     except Outcome as o:
         status, final = V.REJECTED, {"code": o.code}
+        why = {"reason": o.reason or "unspecified", "stage": o.stage or "unspecified"}
         if o.bad:
-            _mark_bad(user, cid, o.code)
+            _mark_bad(user, cid, o.code, why.get("reason", ""))
         if o.strike:
             _strike(user, o.code, cid)
     except M.Rejected as e:
         status, final = V.REJECTED, {"code": e.code}
+        why = {"reason": f"file:{e.code}", "stage": "container"}
     except Technical as e:
         logger.warning("VIDUP_FAILED user=%s clip=%s why=%s", user, cid, e)
         status, final = V.FAILED, {"code": "check_failed"}
-    except Exception:   # noqa: BLE001 - fails closed
+        why = {"reason": f"technical:{e}"[:60], "stage": "technical"}
+    except Exception as e:   # noqa: BLE001 - fails closed
         logger.exception("VIDUP_ERROR user=%s clip=%s", user, cid)
         status, final = V.FAILED, {"code": "check_failed"}
+        why = {"reason": f"error:{type(e).__name__}", "stage": "error"}
     compute = round((time.time() - started) * V.ANALYSE_MEMORY_GB * V.LAMBDA_USD_PER_GB_S, 6)
     parts["compute"] = compute
     cost = round(sum(parts.values()), 6) if final.get("dup_of") is None else compute
@@ -371,7 +383,7 @@ def run(user: str, cid: str) -> str:
             if not final.get("dup_of"):
                 V.remember_hash(user, f"{final['hash']}:{'a' if rec.get('use_audio') else 'n'}", cid)
         else:   # nothing but the verdict and what it cost is kept: no frames, no description, no transcript
-            V.update_record(user, cid, {"status": status, "code": final.get("code"), "c_vidup": cost, "cost_parts": {k: round(v, 6) for k, v in parts.items() if v}, "analysed_at": int(time.time())},
+            V.update_record(user, cid, {"status": status, "code": final.get("code"), **why, "timing_ms": tm, "c_vidup": cost, "cost_parts": {k: round(v, 6) for k, v in parts.items() if v}, "analysed_at": int(time.time())},
                             expect=V.ANALYSING)
             if status == V.FAILED and rec.get("count_day"):
                 V.release_clip(user, rec["count_day"])   # not the person's doing
@@ -381,15 +393,15 @@ def run(user: str, cid: str) -> str:
         V.settle_budget(reserved_day, reserved, cost)
     except Exception:   # noqa: BLE001
         logger.exception("VIDUP_SETTLE_FAILED")
-    logger.info("VIDUP_DONE user=%s clip=%s status=%s code=%s cost_usd=%s parts=%s total_ms=%s timing_ms=%s", user, cid, status, final.get("code"), cost, json.dumps({k: round(v, 6) for k, v in parts.items()}),
-                round((time.time() - started) * 1000), json.dumps(final.get("timing_ms") or {}))   # counters only
+    logger.info("VIDUP_DONE user=%s clip=%s status=%s code=%s reason=%s stage=%s cost_usd=%s parts=%s total_ms=%s timing_ms=%s", user, cid, status, final.get("code"), why.get("reason", ""),
+                why.get("stage", ""), cost, json.dumps({k: round(v, 6) for k, v in parts.items()}), round((time.time() - started) * 1000), json.dumps(tm))   # counters and codes only
     return status
 
 
-def _mark_bad(user: str, cid: str, code: str) -> None:
+def _mark_bad(user: str, cid: str, code: str, reason: str = "") -> None:
     try:
         obj = s3().get_object(Bucket=bucket(), Key=V.in_key(user, cid))
-        V.mark_bad_hash(V.sha256(obj["Body"].read(V.MAX_BYTES + 1)), code)
+        V.mark_bad_hash(V.sha256(obj["Body"].read(V.MAX_BYTES + 1)), code, reason)
     except Exception:   # noqa: BLE001
         logger.warning("VIDUP_BAD_HASH_NOT_RECORDED")
 
