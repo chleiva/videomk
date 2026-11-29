@@ -12,7 +12,7 @@ import math
 from typing import Any, Dict, List, Optional, Sequence, Union
 
 from common import lv_plan
-from lv import ledger as lvledger, media, stt as lvstt
+from lv import entries as lventries, ledger as lvledger, media, stt as lvstt
 
 LV_TRANSCRIBE_USD_PER_MIN = lvstt.LV_TRANSCRIBE_USD_PER_MIN     # one constant, defined in lv.stt (env LV_TRANSCRIBE_USD_PER_MIN, default 0.006, the Price List value)
 CREDIT_MINUTES = 5.0
@@ -34,7 +34,10 @@ SONNET_OUT_USD_PER_TOKEN = 10.0 / 1e6
 TIMELINE_FIXED_IN, TIMELINE_IN_PER_MIN, TIMELINE_FIXED_OUT, TIMELINE_OUT_PER_MIN, TIMELINE_MAX_OUT = 2000, 350, 400, 50, 6000
 BEDROCK_SAFETY = 1.4
 SELECT_FIXED_IN, SELECT_IN_PER_MIN, SELECT_FIXED_OUT, SELECT_OUT_PER_MIN, SELECT_MAX_OUT = 400, 200, 300, 5, 3000   # M for 5 min (1,213 / 341), E for the growth with length (entries 2 a minute at about 100 tokens)
-TRANSCRIPT_TOKENS_MAX = 2300             # the selection prompt carries at most LV_SELECT_TRANSCRIPT_CHARS (8000) characters of transcript, 3.5 characters a token
+# R231: the selection prompt carries at most LV_SELECT_TRANSCRIPT_CHARS (24000, it was 8000) characters of transcript text plus about 12 characters of line prefix per 1,000 (one line per scene or per 60 s slice), 3.5 characters a token (the guard's count);
+# continuous speech is about 1,170 characters a minute with its speaker and time markers (R231 measure on 10 minutes of the StarTalk interview: 1,034 of text, 1,166 with markers), so 330 tokens a minute until the cap
+TRANSCRIPT_TOKENS_MAX = int(lventries.TRANSCRIPT_CHARS * 1.03 / 3.5) + 1
+TRANSCRIPT_TOKENS_PER_MIN = 330
 PROFILE_TOKEN_FACTOR = {"A": 0.8, "B": 1.0, "C": 1.5}   # E: A lecture (few frames), B phone vlog (the measured one), C fast cuts / 4K (more frames and entries)
 
 # seconds of a 6 GB Lambda per source minute: scene pass (60 / x, x = real-time multiple of the keyframe-first pass, M on the 16 GB Mac, 3 threads, other agents running (load average 4 to 8), synthetic 3-minute files with a cut every 15 s: 22 % of the video was examined at full rate) + frame grabbing (M) + audio (M, 0.12)
@@ -121,7 +124,7 @@ def estimate_cost(minutes: float, *, has_audio: bool = True, cls: str = "1080p_h
     else:
         stt = lvstt.billed_seconds(secs) / 60.0 * rate
     timeline = BEDROCK_SAFETY * sum(_tl_usd((b - a) / 60.0, f) for a, b in media.window_plan(secs)) if secs > 0 else 0.0
-    sel_in = (SELECT_FIXED_IN + SELECT_IN_PER_MIN * m) * f + min(TRANSCRIPT_TOKENS_MAX, 110 * m if has_audio else 0)
+    sel_in = (SELECT_FIXED_IN + SELECT_IN_PER_MIN * m) * f + min(TRANSCRIPT_TOKENS_MAX, TRANSCRIPT_TOKENS_PER_MIN * m if has_audio else 0)
     sel_out = min(SELECT_MAX_OUT, (SELECT_FIXED_OUT + SELECT_OUT_PER_MIN * m) * f)
     selection = BEDROCK_SAFETY * max(0, int(selections)) * (sel_in * SONNET_IN_USD_PER_TOKEN + sel_out * SONNET_OUT_USD_PER_TOKEN) if secs > 0 else 0.0
     compute = m * compute_seconds_per_min(cls) * COMPUTE_CALIBRATION * LAMBDA_USD_PER_S

@@ -2,7 +2,7 @@
 
 validate_selection (design section 6): inside the source, start before end, 2 s minimum, starts and ends snapped to the nearest scene cut or speech boundary within SNAP_S (never cut mid-sentence when a boundary
 is near), overlaps merged, total within +-15 % of the target (the lowest-importance segments go first; a single over-long segment is trimmed at its end), at most 40 segments per output minute (else a note).
-R213: after all of that, snap_to_pauses moves every cut that falls inside a spoken word to the nearest pause (word timing from Transcribe; sentence ends preferred), within a few seconds, never below 10 s per segment.
+R213: after all of that, snap_to_pauses moves every cut that falls inside a spoken word to the nearest pause (word timing from Transcribe; sentence ends preferred), within a few seconds, never below 10 s per segment. R231: in dense speech (no pause of 0.25 s in reach) a cut in a word moves to the best word gap of 0.12 s or more, else to the nearest sentence end.
 build_cut_list: pads each segment by PAD_S (clipped to the source, never into the neighbour) and returns the cut list [{src_start, src_end, out_start, out_end}].
 render: ONE ffmpeg run from the ORIGINAL file: trim/atrim per segment, 0.1 s audio fade in and out at every cut (no overlap: the video cut stays a hard cut and the audio keeps exact sync, so the output length is
 the exact sum of the segments), concat, H.264 CRF 18 at source resolution (long edge capped at 1920), constant frame rate (variable frame rate is normalised), AAC 192k, faststart. The source's audio is padded
@@ -32,6 +32,11 @@ PAUSE_MIN_SEGMENT_S = 10.0    # a snap never leaves a segment shorter than min(i
 PAUSE_SENTENCE_GAP_S = 1.0    # a pause this wide is a sentence break whatever the word before it ends with
 PAUSE_EDGE_S = 0.5            # in a wide pause the cut sits this far inside it, on the speech side (start: before the speech that follows, end: after the speech that ended)
 PAUSE_TOL_S = 0.05            # Transcribe word times are good to about 50 ms: a cut this close to a word edge counts as in the pause
+# R231 (continuous speech, fallback tiers when no pause of PAUSE_STRONG_S is in the window; see PauseMap and _pause_move): tier 2 = the best word gap of 0.12 s or more (sentence-final first, then the widest, then the nearest),
+# tier 3 = the nearest sentence end, whatever the gap (Transcribe punctuation). A transcript stored before R231 has neither and keeps the old behaviour.
+PAUSE_STRONG_S = 0.25         # a gap this wide (read as 0.24 or more: the stored times are rounded to 10 ms) is a PAUSE, the first choice
+PAUSE_WEAK_MIN_S = 0.12       # a word gap this wide (0.10 or more after rounding) is a fallback cut point
+PAUSE_ROUND_SLACK_S = 0.011   # stored gap times are rounded to 10 ms on both ends, so a width can read up to 0.01 s short
 AUDIO_FADE_S = 0.10
 CRF = 18
 MAX_LONG_EDGE = 1920
@@ -174,12 +179,18 @@ def _trim_all(segs: List[Dict[str, Any]], total: float, target_s: float, speech:
 
 # ------------------------------------------------------------------------------------------------ R213: cut points at pauses, from the word timing of the transcript (deterministic, no model)
 class PauseMap:
-    """The pauses of a transcript, [gap_start, gap_end, sentence_end] sorted (lv.stt.pauses_from_words), plus the spoken stretches (the transcript segments) for the ends of the file. Question answered: is a moment of the source
-    inside a spoken word, in a plain pause, or in a pause that ends a sentence?"""
+    """The pauses of a transcript, [gap_start, gap_end, sentence_end] sorted (lv.stt.pauses_from_words, R231: lv.stt.gaps_from_words), plus the spoken stretches (the transcript segments) for the ends of the file. Question answered:
+    is a moment of the source inside a spoken word, in a plain pause, or in a pause that ends a sentence?
+    R231: the stored list also holds word gaps (0.12 to 0.25 s) and the ends of sentences with a smaller gap (a point [t, t, 1]). They are kept apart: `p` = the PAUSES (0.25 s or more, as before R231: every rule of R213 reads only these),
+    `weak` = word gaps, `points` = sentence ends with no real gap. A list stored before R231 has pauses only, so `weak` and `points` are empty and nothing changes."""
 
     def __init__(self, pauses: Sequence[Sequence[Any]], speech: Sequence[Dict[str, Any]] = ()):
-        self.p: List[Tuple[float, float, int]] = sorted((float(a), float(b), int(s)) for a, b, s in pauses if float(b) > float(a))
+        allp = sorted((float(a), float(b), int(s)) for a, b, s in pauses)
+        self.p: List[Tuple[float, float, int]] = [x for x in allp if x[1] > x[0] and x[1] - x[0] >= PAUSE_STRONG_S - PAUSE_ROUND_SLACK_S]
+        self.weak: List[Tuple[float, float, int]] = [x for x in allp if x[1] > x[0] and PAUSE_WEAK_MIN_S - PAUSE_ROUND_SLACK_S <= x[1] - x[0] < PAUSE_STRONG_S - PAUSE_ROUND_SLACK_S]
+        self.points: List[Tuple[float, float, int]] = [x for x in allp if x[2] and x[1] - x[0] < PAUSE_WEAK_MIN_S - PAUSE_ROUND_SLACK_S]
         self.starts = [x[0] for x in self.p]
+        self.weak_starts = [x[0] for x in self.weak]
         iv: List[List[float]] = []
         for sp in sorted(speech, key=lambda x: (x["start"], x["end"])):
             if iv and float(sp["start"]) <= iv[-1][1] + PAUSE_TOL_S:
@@ -189,7 +200,12 @@ class PauseMap:
         self.speech = iv
 
     def __bool__(self) -> bool:
-        return bool(self.p)
+        return bool(self.p) or self.fallback
+
+    @property
+    def fallback(self) -> bool:
+        """True when the transcript has the R231 data (word gaps or sentence ends)."""
+        return bool(self.weak) or bool(self.points)
 
     def containing(self, e: float) -> Optional[Tuple[float, float, int]]:
         """The pause that holds moment `e` (with PAUSE_TOL_S of slack at both edges), or None."""
@@ -198,6 +214,11 @@ class PauseMap:
             if self.p[j][1] + PAUSE_TOL_S >= e:
                 return self.p[j]
         return None
+
+    def in_weak_gap(self, e: float) -> bool:
+        """R231: `e` is inside a word gap of 0.12 s or more (so it is not inside a spoken word), with the same slack."""
+        i = bisect_right(self.weak_starts, e + PAUSE_TOL_S) - 1
+        return any(self.weak[j][1] + PAUSE_TOL_S >= e for j in range(i, max(-1, i - 4), -1))
 
     def in_speech(self, e: float) -> bool:
         """True when `e` is inside a spoken stretch and in no pause. Where the transcript has no speech at all around `e` (silence, music, before the first word) the cut is not inside speech."""
@@ -218,28 +239,52 @@ class PauseMap:
         return b - m if is_start else a + m
 
 
-def _pause_move(t: float, is_start: bool, pm: PauseMap, lo: float, hi: float, window: float, direction: int = 0) -> float:
+def _pause_move(t: float, is_start: bool, pm: PauseMap, lo: float, hi: float, window: float, direction: int = 0, tier: Optional[List[int]] = None) -> float:
     """The new time of one cut (a start_s or an end_s) or `t` itself. Rules: a cut whose PLAYED moment (start - PAD_S, end + PAD_S) is already in a pause stays. Otherwise the target is a pause within `window` seconds
-    and inside [lo, hi]: the nearest one that ends a sentence, else the nearest plain one. `direction` -1 / +1 allows only earlier / later times (0 both). None found: `t`."""
+    and inside [lo, hi]: the nearest one that ends a sentence, else the nearest plain one (tier 1, R213). `direction` -1 / +1 allows only earlier / later times (0 both). None found: `t`.
+    R231, only when tier 1 finds nothing (dense speech) and the transcript has word gaps: a cut that is already in a word gap stays (it is not inside a word); otherwise tier 2 moves it to the best word gap in reach (sentence end first,
+    then the widest, then the nearest), else tier 3 to the nearest sentence end whatever its gap. `tier` (a list) receives the tier used (2 or 3) when one of them moved the cut."""
     shift = -PAD_S if is_start else PAD_S
     if not pm.in_speech(t + shift):
         return t
-    best: Dict[bool, Optional[Tuple[float, float]]] = {True: None, False: None}
-    for p in pm.p:
+
+    def reach(p: Tuple[float, float, int]) -> Optional[float]:
         tt = pm.target(p, is_start) - shift      # the pad is added back by build_cut_list: the PLAYED cut lands on the target
         if abs(tt - t) > window or tt < lo - 1e-9 or tt > hi + 1e-9:
-            continue
+            return None
         if direction and (tt - t) * direction < -1e-9:
+            return None
+        return tt
+
+    best: Dict[bool, Optional[Tuple[float, float]]] = {True: None, False: None}
+    for p in pm.p:
+        tt = reach(p)
+        if tt is None:
             continue
         k = pm.sentence_break(p)
         d = abs(tt - t)
         if best[k] is None or d < best[k][0] - 1e-9:
             best[k] = (d, tt)
     pick = best[True] or best[False]
-    return round(pick[1], 2) if pick else t
+    if pick:
+        return round(pick[1], 2)
+    if not pm.fallback or pm.in_weak_gap(t + shift):
+        return t
+    cands = [(tt, p) for p in pm.weak for tt in [reach(p)] if tt is not None]
+    if cands:      # tier 2: sentence end first, then the widest gap (to 10 ms), then the nearest to the model's time
+        tt, _ = min(cands, key=lambda c: (-c[1][2], -round(c[1][1] - c[1][0], 2), abs(c[0] - t), c[0]))
+        if tier is not None:
+            tier.append(2)
+        return round(tt, 2)
+    ends = [tt for p in pm.points for tt in [reach(p)] if tt is not None]
+    if ends:       # tier 3: the nearest sentence end, even with no gap
+        if tier is not None:
+            tier.append(3)
+        return round(min(ends, key=lambda x: (abs(x - t), x)), 2)
+    return t
 
 
-def _snap_pass(segs: Sequence[Dict[str, Any]], pm: PauseMap, duration_s: float, mode: str, start_s: float = 0.0) -> Tuple[List[Dict[str, Any]], int]:
+def _snap_pass(segs: Sequence[Dict[str, Any]], pm: PauseMap, duration_s: float, mode: str, start_s: float = 0.0, tiers: Optional[List[int]] = None) -> Tuple[List[Dict[str, Any]], int]:
     """One left-to-right pass. `mode`: both | inward (the segment may only get shorter) | outward (only longer)."""
     out = [dict(s) for s in segs]
     moved = 0
@@ -249,9 +294,9 @@ def _snap_pass(segs: Sequence[Dict[str, Any]], pm: PauseMap, duration_s: float, 
         prev_end = out[i - 1]["end_s"] + MERGE_GAP_S if i > 0 else float(start_s)
         next_start = (out[i + 1]["start_s"] - MERGE_GAP_S) if i + 1 < len(out) else float(duration_s)
         d_start = {"both": 0, "inward": 1, "outward": -1}[mode]
-        a1 = _pause_move(a0, True, pm, max(float(start_s), prev_end), min(b0 - floor, float(duration_s)), PAUSE_START_WINDOW_S, d_start)
+        a1 = _pause_move(a0, True, pm, max(float(start_s), prev_end), min(b0 - floor, float(duration_s)), PAUSE_START_WINDOW_S, d_start, tiers)
         d_end = {"both": 0, "inward": -1, "outward": 1}[mode]
-        b1 = _pause_move(b0, False, pm, max(a1 + floor, float(start_s)), min(next_start, float(duration_s)), PAUSE_END_WINDOW_S, d_end)
+        b1 = _pause_move(b0, False, pm, max(a1 + floor, float(start_s)), min(next_start, float(duration_s)), PAUSE_END_WINDOW_S, d_end, tiers)
         moved += int(a1 != a0) + int(b1 != b0)
         s["start_s"], s["end_s"] = a1, b1
     return out, moved
@@ -264,7 +309,9 @@ def snap_to_pauses(segs: Sequence[Dict[str, Any]], pauses: Sequence[Sequence[Any
     the nearest within PAUSE_START_WINDOW_S (start) / PAUSE_END_WINDOW_S (end) that ENDS A SENTENCE (the word before it ends with . ? ! or the pause is 1 s or wider), else the nearest plain pause. A cut already in a pause stays; no pause
     in the window keeps the cut as it is (the old behaviour). Constraints: a segment never gets shorter than min(its length, PAUSE_MIN_SEGMENT_S); segments never touch (MERGE_GAP_S) and stay in order; nothing leaves [0, duration].
     `target_s`: a snap that takes the total out of the +-15 % band the selection was already in is redone moving cuts only inward (too long) or only outward (too short); if that does not fit either, the unsnapped list is kept.
-    Pure; with no pauses (a transcript stored before R213, no speech) the list is returned as it is."""
+    R231 (continuous speech): when no pause of 0.25 s is in the window, a cut inside a word goes to the best word gap of 0.12 s or more in the window (sentence-final gap first, then the widest, then the nearest), and when there is none
+    to the nearest sentence end whatever its gap (the `pauses` of a new transcript hold the word gaps and the sentence ends, see lv.stt.gaps_from_words); a cut already in a word gap stays. The same minimum length, neighbour, range and band rules apply to every tier.
+    Pure; with no pauses (a transcript stored before R213, no speech) the list is returned as it is; a transcript stored before R231 has no word gaps and behaves exactly as under R213."""
     base = [dict(s) for s in segs]
     pm = PauseMap(pauses, speech)
     if not pm or not base:
@@ -278,20 +325,24 @@ def snap_to_pauses(segs: Sequence[Dict[str, Any]], pauses: Sequence[Sequence[Any
     def dev(t: float) -> float:
         return max(0.0, lo - t, t - hi)
 
-    snapped, moved = _snap_pass(base, pm, duration_s, "both", start_s)
+    tiers: List[int] = []
+    snapped, moved = _snap_pass(base, pm, duration_s, "both", start_s, tiers)
     if moved and dev(total(snapped)) > dev(total(base)) + 1e-9:
         mode = "inward" if total(snapped) > hi else "outward"
-        alt, alt_moved = _snap_pass(base, pm, duration_s, mode, start_s)
+        alt_tiers: List[int] = []
+        alt, alt_moved = _snap_pass(base, pm, duration_s, mode, start_s, alt_tiers)
         if dev(total(alt)) <= dev(total(base)) + 1e-9:
-            snapped, moved = alt, alt_moved
+            snapped, moved, tiers = alt, alt_moved, alt_tiers
             if notes is not None:
                 notes.append(f"pause snapping kept to {mode} moves to stay inside the target band")
         else:
-            snapped, moved = base, 0
+            snapped, moved, tiers = base, 0, []
             if notes is not None:
                 notes.append("pause snapping skipped: it would take the total out of the target band")
     if moved and notes is not None:
         notes.append(f"moved {moved} cut points out of spoken words to the nearest pause (word timing)")
+        if tiers:    # R231: dense speech, no pause of 0.25 s in reach
+            notes.append(f"{tiers.count(2)} of them to a word gap and {tiers.count(3)} to a sentence end (continuous speech, no pause of {PAUSE_STRONG_S:g} s within reach)")
     return snapped
 
 

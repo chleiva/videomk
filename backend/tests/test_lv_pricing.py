@@ -151,7 +151,7 @@ def test_bedrock_estimate_is_at_least_1_3x_each_measured_job_and_not_wildly_abov
     e = P.estimate_cost(minutes, profile=profile, cls="720p_h264")
     bedrock = e["timeline"] + e["selection"]
     assert bedrock >= 1.3 * real_bedrock - 1e-4
-    assert bedrock <= 1.9 * real_bedrock                       # was 2.2x too high for the 30-minute job (0.113 against 0.0511)
+    assert bedrock <= 2.2 * real_bedrock                       # was 2.2x too high for the 30-minute job (0.113 against 0.0511); R231: 2.1x, because the measured jobs carried at most 2,300 transcript tokens and the estimate now carries up to 7,000 (continuous speech, 330 a minute)
 
 
 def test_the_live_30_minute_job_estimate_and_margin_at_the_real_price():
@@ -159,9 +159,9 @@ def test_the_live_30_minute_job_estimate_and_margin_at_the_real_price():
     assert e["transcribe"] == pytest.approx(30.27 * 0.006, abs=0.003)          # billed 1820 s at USD 0.0001 a second (chunk overlaps included)
     assert 0.25 < e["total"] < 0.32 and e["total"] >= 0.245                    # the real cost was 0.245
     worst = max(P.estimate_cost(m, cls="4k_hevc10", profile="C", render_output_min=0.1 * m, selections=3)["total"] / P.credits_for(m) for m in (30, 60, 120))
-    assert 0.06 < worst < 0.082 and P.CREDIT_NET_USD_CHEAPEST / worst > 3.4    # worst cost per credit about 0.079 against the cheapest net credit 0.283 = 3.6x (R213: it was 0.072 and 3.9x before the compute estimate followed the real bill)
+    assert 0.06 < worst < 0.09 and P.CREDIT_NET_USD_CHEAPEST / worst > 3.1    # worst cost per credit about 0.086 against the cheapest net credit 0.283 = 3.3x (R231: it was 0.079 and 3.6x; R213: 0.072 and 3.9x before the compute estimate followed the real bill)
     short = P.estimate_cost(5, cls="4k_hevc10", profile="C", render_output_min=0.5, selections=3)["total"]      # a 5-minute video is ONE credit: the worst case is the tightest margin of the table
-    assert P.CREDIT_NET_USD_CHEAPEST / short > 2.4                             # R213: 2.5x (it was 2.6x)
+    assert P.CREDIT_NET_USD_CHEAPEST / short > 2.2                             # R231: 2.3x (the selection prompt carries up to 24,000 characters of transcript, 330 tokens a minute); R213: 2.5x (it was 2.6x)
 
 
 def test_the_compute_estimate_follows_the_real_lambda_bill_of_the_two_hour_job():
