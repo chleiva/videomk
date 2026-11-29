@@ -1,0 +1,7 @@
+r223_1_entry 1760 960
+r223_2_quote 1330 960
+r223_7_light_android 900 960
+r223_3_progress 1330 960
+r223_4_result_list 1330 960
+r223_5_failures 1330 960
+r223_6_platform 1760 960
