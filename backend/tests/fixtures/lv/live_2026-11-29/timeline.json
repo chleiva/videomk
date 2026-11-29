@@ -1,0 +1,126 @@
+{
+ "schema": "vmk.timeline.slice1",
+ "duration_s": 298.0,
+ "language": "English / Spanish",
+ "degraded": false,
+ "entries": [
+  {
+   "start_s": 0.0,
+   "end_s": 48.0,
+   "title": "Parrot and turtle swap words",
+   "summary": "A cartoon parrot and his Spanish-speaking turtle friend Tula greet each other and compare words for hello, dog and cat in English and Spanish.",
+   "speakers": [
+    "S1",
+    "S2"
+   ],
+   "topics": [
+    "language learning",
+    "greetings",
+    "animals vocabulary"
+   ],
+   "importance": 3,
+   "id": "e1"
+  },
+  {
+   "start_s": 48.0,
+   "end_s": 121.2,
+   "title": "Bird, good morning, banana",
+   "summary": "Tula teaches the words for bird, good morning/afternoon/night and banana. The parrot declares himself a polyglot and they say goodbye.",
+   "speakers": [
+    "S1",
+    "S2"
+   ],
+   "topics": [
+    "Spanish vocabulary",
+    "polyglot",
+    "farewell"
+   ],
+   "importance": 3,
+   "id": "e2"
+  },
+  {
+   "start_s": 121.2,
+   "end_s": 123.4,
+   "title": "Branding card",
+   "summary": "Short 'Made with VideoMK' title card between videos.",
+   "speakers": [],
+   "topics": [
+    "branding"
+   ],
+   "importance": 1,
+   "id": "e3"
+  },
+  {
+   "start_s": 123.4,
+   "end_s": 199.6,
+   "title": "Why the sky is blue",
+   "summary": "A whiteboard-style explainer shows that white sunlight is a mix of colors and that air molecules scatter short blue wavelengths far more than red (Rayleigh scattering). Blue light reaches our eyes from every direction, so the sky looks blue.",
+   "speakers": [
+    "S3"
+   ],
+   "topics": [
+    "Rayleigh scattering",
+    "sunlight",
+    "physics"
+   ],
+   "importance": 5,
+   "id": "e4"
+  },
+  {
+   "start_s": 199.6,
+   "end_s": 201.7,
+   "title": "Transition",
+   "summary": "A dark, brief frame with faint diagram content before the next video.",
+   "speakers": [],
+   "topics": [
+    "transition"
+   ],
+   "importance": 1,
+   "id": "e5"
+  },
+  {
+   "start_s": 201.7,
+   "end_s": 262.9,
+   "title": "How vaccines work (Spanish)",
+   "summary": "A Spanish explainer says a vaccine contains a weakened or dead microbe, or just one of its proteins. The body makes antibodies and keeps an immune memory, so it responds faster and stronger later, helping control infectious diseases.",
+   "speakers": [
+    "S4"
+   ],
+   "topics": [
+    "vaccines",
+    "immune system",
+    "antibodies"
+   ],
+   "importance": 4,
+   "id": "e6"
+  },
+  {
+   "start_s": 262.9,
+   "end_s": 265.2,
+   "title": "Spanish branding card",
+   "summary": "A 'Hecho con VideoMK' end card.",
+   "speakers": [],
+   "topics": [
+    "branding"
+   ],
+   "importance": 1,
+   "id": "e7"
+  },
+  {
+   "start_s": 265.2,
+   "end_s": 298.0,
+   "title": "Bathroom welcome tips",
+   "summary": "A short guide says small things sell a bathroom: fold and hang towels neatly, then keep only essentials like toothbrushes, toothpaste and a candle on the counter. It ends with the VideoMK branding.",
+   "speakers": [
+    "S5"
+   ],
+   "topics": [
+    "home staging",
+    "bathroom",
+    "tidying"
+   ],
+   "importance": 3,
+   "id": "e8"
+  }
+ ]
+}

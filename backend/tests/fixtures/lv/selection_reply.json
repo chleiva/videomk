@@ -1,0 +1,24 @@
+{
+ "mode": "summary",
+ "segments": [
+  {
+   "start_s": 6.4,
+   "end_s": 10.8,
+   "importance": 4,
+   "reason": "introduces the topic"
+  },
+  {
+   "start_s": 11.3,
+   "end_s": 17.6,
+   "importance": 5,
+   "reason": "the core explanation"
+  },
+  {
+   "start_s": 22.2,
+   "end_s": 27.5,
+   "importance": 4,
+   "reason": "the closing point"
+  }
+ ],
+ "notes": ""
+}

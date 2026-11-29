@@ -1,0 +1,110 @@
+{
+ "results": [
+  {
+   "name": "baseline",
+   "images": 0,
+   "tokens_in": 21,
+   "tokens_out": 4,
+   "cost_usd": 8.2e-05
+  },
+  {
+   "name": "one_mosaic",
+   "images": 1,
+   "tokens_in": 1262,
+   "tokens_out": 4,
+   "cost_usd": 0.002564
+  },
+  {
+   "name": "tiny_100",
+   "images": 100,
+   "tokens_in": 1821,
+   "tokens_out": 4,
+   "cost_usd": 0.003682
+  },
+  {
+   "name": "tiny_101",
+   "images": 101,
+   "tokens_in": 1839,
+   "tokens_out": 4,
+   "cost_usd": 0.003718
+  },
+  {
+   "name": "tiny_200",
+   "images": 200,
+   "tokens_in": 3621,
+   "tokens_out": 4,
+   "cost_usd": 0.007282
+  }
+ ],
+ "ledger": {
+  "run_id": "probe_images",
+  "cap_usd": 0.05,
+  "total_usd": 0.017328,
+  "by_kind": {
+   "bedrock": 0.017328
+  },
+  "transcribe_minutes": 0,
+  "bedrock_tokens_in": 8564,
+  "bedrock_tokens_out": 20,
+  "bedrock_images": 402,
+  "compute_seconds": 0,
+  "wall_seconds_by_stage": {},
+  "entries": [
+   {
+    "stage": "baseline",
+    "kind": "bedrock",
+    "usd": 8.2e-05,
+    "model": "global.anthropic.claude-sonnet-5-5",
+    "tokens_in": 21,
+    "tokens_out": 4,
+    "cache_read": 0,
+    "cache_write": 0,
+    "images": 0
+   },
+   {
+    "stage": "one_mosaic",
+    "kind": "bedrock",
+    "usd": 0.002564,
+    "model": "global.anthropic.claude-sonnet-5-5",
+    "tokens_in": 1262,
+    "tokens_out": 4,
+    "cache_read": 0,
+    "cache_write": 0,
+    "images": 1
+   },
+   {
+    "stage": "tiny_100",
+    "kind": "bedrock",
+    "usd": 0.003682,
+    "model": "global.anthropic.claude-sonnet-5-5",
+    "tokens_in": 1821,
+    "tokens_out": 4,
+    "cache_read": 0,
+    "cache_write": 0,
+    "images": 100
+   },
+   {
+    "stage": "tiny_101",
+    "kind": "bedrock",
+    "usd": 0.003718,
+    "model": "global.anthropic.claude-sonnet-5-5",
+    "tokens_in": 1839,
+    "tokens_out": 4,
+    "cache_read": 0,
+    "cache_write": 0,
+    "images": 101
+   },
+   {
+    "stage": "tiny_200",
+    "kind": "bedrock",
+    "usd": 0.007282,
+    "model": "global.anthropic.claude-sonnet-5-5",
+    "tokens_in": 3621,
+    "tokens_out": 4,
+    "cache_read": 0,
+    "cache_write": 0,
+    "images": 200
+   }
+  ]
+ }
+}

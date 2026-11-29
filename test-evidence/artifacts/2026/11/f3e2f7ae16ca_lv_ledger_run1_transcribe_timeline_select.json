@@ -1,0 +1,111 @@
+{
+  "bedrock_images": 1,
+  "bedrock_tokens_in": 4908,
+  "bedrock_tokens_out": 1228,
+  "by_kind": {
+    "bedrock": 0.022096,
+    "compute": 0.00168,
+    "transcribe": 0.1192
+  },
+  "cap_usd": 0.4,
+  "compute_seconds": 16.8,
+  "entries": [
+    {
+      "equivalent": true,
+      "kind": "compute",
+      "seconds": 0.056,
+      "stage": "probe",
+      "usd": 6e-06
+    },
+    {
+      "equivalent": true,
+      "kind": "compute",
+      "seconds": 3.477,
+      "stage": "scenes",
+      "usd": 0.000348
+    },
+    {
+      "equivalent": true,
+      "kind": "compute",
+      "seconds": 0.591,
+      "stage": "audio",
+      "usd": 5.9e-05
+    },
+    {
+      "billed_minutes": 4.967,
+      "kind": "transcribe",
+      "language": "en-US",
+      "provider": "amazon-transcribe",
+      "provider_wall_s": 53.11,
+      "speakers": 5,
+      "stage": "transcribe",
+      "usd": 0.1192,
+      "words": 537
+    },
+    {
+      "equivalent": true,
+      "kind": "compute",
+      "seconds": 3.403,
+      "stage": "mosaics",
+      "usd": 0.00034
+    },
+    {
+      "cache_read": 0,
+      "cache_write": 0,
+      "images": 1,
+      "kind": "bedrock",
+      "model": "global.anthropic.claude-sonnet-5-5",
+      "stage": "timeline",
+      "stop_reason": "end_turn",
+      "tokens_in": 3695,
+      "tokens_out": 887,
+      "usd": 0.01626,
+      "user_chars": 4038,
+      "window": [
+        0.0,
+        298.0
+      ]
+    },
+    {
+      "cache_read": 0,
+      "cache_write": 0,
+      "images": 0,
+      "kind": "bedrock",
+      "model": "global.anthropic.claude-sonnet-5-5",
+      "stage": "selection",
+      "stop_reason": "end_turn",
+      "tokens_in": 1213,
+      "tokens_out": 341,
+      "usd": 0.005836,
+      "user_chars": 1663
+    },
+    {
+      "equivalent": true,
+      "kind": "compute",
+      "seconds": 0.0,
+      "stage": "validate",
+      "usd": 0.0
+    },
+    {
+      "equivalent": true,
+      "kind": "compute",
+      "seconds": 9.268,
+      "stage": "render",
+      "usd": 0.000927
+    }
+  ],
+  "run_id": "run1",
+  "total_usd": 0.142976,
+  "transcribe_minutes": 4.967,
+  "wall_seconds_by_stage": {
+    "audio": 0.591,
+    "mosaics": 3.403,
+    "probe": 0.056,
+    "render": 9.268,
+    "scenes": 3.477,
+    "selection_call": 3.999,
+    "timeline_call": 9.299,
+    "transcribe": 53.11,
+    "validate": 0.0
+  }
+}

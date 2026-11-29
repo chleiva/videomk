@@ -1,0 +1,110 @@
+{
+ "results": [
+  {
+   "name": "baseline",
+   "images": 0,
+   "tokens_in": 21,
+   "tokens_out": 4,
+   "cost_usd": 8.2e-05
+  },
+  {
+   "name": "one_mosaic",
+   "images": 1,
+   "tokens_in": 1262,
+   "tokens_out": 4,
+   "cost_usd": 0.002564
+  },
+  {
+   "name": "tiny_20",
+   "images": 20,
+   "tokens_in": 381,
+   "tokens_out": 4,
+   "cost_usd": 0.000802
+  },
+  {
+   "name": "tiny_21",
+   "images": 21,
+   "tokens_in": 399,
+   "tokens_out": 4,
+   "cost_usd": 0.000838
+  },
+  {
+   "name": "tiny_40",
+   "images": 40,
+   "tokens_in": 741,
+   "tokens_out": 4,
+   "cost_usd": 0.001522
+  }
+ ],
+ "ledger": {
+  "run_id": "probe_images",
+  "cap_usd": 0.05,
+  "total_usd": 0.005808,
+  "by_kind": {
+   "bedrock": 0.005808
+  },
+  "transcribe_minutes": 0,
+  "bedrock_tokens_in": 2804,
+  "bedrock_tokens_out": 20,
+  "bedrock_images": 82,
+  "compute_seconds": 0,
+  "wall_seconds_by_stage": {},
+  "entries": [
+   {
+    "stage": "baseline",
+    "kind": "bedrock",
+    "usd": 8.2e-05,
+    "model": "global.anthropic.claude-sonnet-5-5",
+    "tokens_in": 21,
+    "tokens_out": 4,
+    "cache_read": 0,
+    "cache_write": 0,
+    "images": 0
+   },
+   {
+    "stage": "one_mosaic",
+    "kind": "bedrock",
+    "usd": 0.002564,
+    "model": "global.anthropic.claude-sonnet-5-5",
+    "tokens_in": 1262,
+    "tokens_out": 4,
+    "cache_read": 0,
+    "cache_write": 0,
+    "images": 1
+   },
+   {
+    "stage": "tiny_20",
+    "kind": "bedrock",
+    "usd": 0.000802,
+    "model": "global.anthropic.claude-sonnet-5-5",
+    "tokens_in": 381,
+    "tokens_out": 4,
+    "cache_read": 0,
+    "cache_write": 0,
+    "images": 20
+   },
+   {
+    "stage": "tiny_21",
+    "kind": "bedrock",
+    "usd": 0.000838,
+    "model": "global.anthropic.claude-sonnet-5-5",
+    "tokens_in": 399,
+    "tokens_out": 4,
+    "cache_read": 0,
+    "cache_write": 0,
+    "images": 21
+   },
+   {
+    "stage": "tiny_40",
+    "kind": "bedrock",
+    "usd": 0.001522,
+    "model": "global.anthropic.claude-sonnet-5-5",
+    "tokens_in": 741,
+    "tokens_out": 4,
+    "cache_read": 0,
+    "cache_write": 0,
+    "images": 40
+   }
+  ]
+ }
+}

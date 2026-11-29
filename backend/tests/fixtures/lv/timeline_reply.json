@@ -1,0 +1,66 @@
+{
+ "language": "en",
+ "entries": [
+  {
+   "start_s": 0,
+   "end_s": 6,
+   "title": "Intro",
+   "summary": "A test pattern with a counter while the host welcomes the audience.",
+   "speakers": [
+    "S1"
+   ],
+   "topics": [
+    "welcome"
+   ],
+   "importance": 3
+  },
+  {
+   "start_s": 6,
+   "end_s": 11,
+   "title": "Colour bars",
+   "summary": "Colour bars; the host introduces bees.",
+   "speakers": [
+    "S1"
+   ],
+   "topics": [
+    "bees"
+   ],
+   "importance": 4
+  },
+  {
+   "start_s": 11,
+   "end_s": 18,
+   "title": "Guest answers",
+   "summary": "A second speaker thanks the host and explains honey.",
+   "speakers": [
+    "S2"
+   ],
+   "topics": [
+    "honey"
+   ],
+   "importance": 5
+  },
+  {
+   "start_s": 18,
+   "end_s": 22,
+   "title": "Filler",
+   "summary": "Colour gradients, no speech.",
+   "speakers": [],
+   "topics": [],
+   "importance": 1
+  },
+  {
+   "start_s": 22,
+   "end_s": 28,
+   "title": "Closing",
+   "summary": "A fractal zoom; the guest says the bees dance.",
+   "speakers": [
+    "S2"
+   ],
+   "topics": [
+    "dance"
+   ],
+   "importance": 4
+  }
+ ]
+}

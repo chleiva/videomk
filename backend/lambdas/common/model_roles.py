@@ -42,6 +42,19 @@ def model_and_effort(role: str) -> Tuple[str, str]:
     return os.environ.get(var) or (haiku() if family == "haiku" else sonnet()), effort
 
 
+# Long-video summarization (lv/passes.py, docs/LONG_VIDEO_SUMMARIZATION_SLICE1_2026-11-29.md): ONE visual+transcript call per window (the timeline) and ONE selection call. A separate table (not ROLES) so the safety-role test
+# that pins ROLES stays as it is; the id by `<variable>`, the effort by the same name ending in `_EFFORT`.
+LV_ROLES = {
+    "lv_timeline": ("LV_TIMELINE_MODEL_ID", "sonnet", "low"),
+    "lv_select": ("LV_SELECT_MODEL_ID", "sonnet", "low"),
+}
+
+
+def lv_model_and_effort(role: str) -> Tuple[str, str]:
+    var, family, effort = LV_ROLES[role]
+    return os.environ.get(var) or (haiku() if family == "haiku" else sonnet()), os.environ.get(var.replace("MODEL_ID", "EFFORT")) or effort
+
+
 # Planner v3 small calls: role -> (override variable, which family when there is no override, effort). Thinking is OFF for all of them (a short answer inside a small max_tokens must not be eaten
 # by the thinking; the structured S0 call and the rewrites do not need it). Haiku decides what is easy and reversible; what changes the words the person hears, or the look of the whole video, is Sonnet.
 V3_ROLES = {
