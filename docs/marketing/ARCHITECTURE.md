@@ -1,6 +1,6 @@
-# Marketing module: architecture proposal (R200, 29 Nov 2026)
+# VideoMK Pulse (the marketing module): architecture proposal (R200, 29 Nov 2026; owner decisions D1-D6 applied)
 
-Labels: **M** measured on QA, **L** documented/list value, **E** estimate, **CNV** could not verify. Product behaviour: `PRODUCT_REQUIREMENTS.md`. The API between the module and VideoMK: `VIDEOMK_SERVICE_API.md` (endpoint ids `S01`...). Entities and states: `DATA_MODEL_AND_STATE.md`. Batch and SLA: `BATCH_INFERENCE_AND_SLA.md`.
+Product name **VideoMK Pulse** (D6); stack and code names keep the technical prefix `mkt`. Decisions and what they changed: `DECISIONS.md`. Topology (D5): **same AWS account as VideoMK, QA (552357225438, eu-west-1) first; the prod account is untouched until the owner says**. Labels: **M** measured on QA, **L** documented/list value, **E** estimate, **CNV** could not verify. Product behaviour: `PRODUCT_REQUIREMENTS.md`. The API between the module and VideoMK: `VIDEOMK_SERVICE_API.md` (endpoint ids `S01`...). Entities and states: `DATA_MODEL_AND_STATE.md`. Batch and SLA: `BATCH_INFERENCE_AND_SLA.md`.
 
 ## 1. Principles (non-negotiable)
 1. **Independent product.** The module lives in its own CDK stacks and its own code folder (`marketing/` at the repo root, not under `backend/lambdas/`). The main VideoMK stack `videomk-qa` is at **491 of 500** CloudFormation resources (`docs/MEDIA_VIDEOS_RAW_2026-11-29.md` 3: it reached 503 once with three routes): **the module adds 0 resources there.**
@@ -14,8 +14,8 @@ Labels: **M** measured on QA, **L** documented/list value, **E** estimate, **CNV
 ```mermaid
 flowchart LR
   subgraph Customer["Customer side"]
-    WEB["Marketing web app (later: own site stack)"]
-    EXT["External API clients (later)"]
+    WEB["VideoMK Pulse web app (later: own site stack)"]
+    EXT["External API clients (skeleton, not enabled: EXTERNAL_API_SECURITY.md)"]
   end
   subgraph MKT["videomk-STAGE-mkt-core (module)"]
     API["Module API /mkt/v1 (HTTP API + JWT, own Cognito pool)"]
@@ -30,7 +30,7 @@ flowchart LR
     BILL["Billing + quota service"]
   end
   subgraph PUB["videomk-STAGE-mkt-pub (module, tokens isolated)"]
-    PC["Publisher connectors: YouTube (MVP), Meta, TikTok, LinkedIn, X"]
+    PC["Publisher connectors: YouTube (MVP), LinkedIn, Instagram, TikTok, WhatsApp"]
     SEC[("Secrets Manager + KMS: OAuth tokens")]
   end
   subgraph SVC["videomk-STAGE-svc (VideoMK side, owned by VideoMK team)"]
@@ -50,7 +50,7 @@ flowchart LR
   ORCH --> EVT
   EVT --> PC
   PC --> SEC
-  PC -->|"HTTPS (OAuth)"| NET["YouTube / Meta / TikTok / LinkedIn / X"]
+  PC -->|"HTTPS (OAuth)"| NET["YouTube / LinkedIn / Instagram / TikTok / WhatsApp"]
   BK --> S3A
   ORCH --> DDB
   BK --> DDB
@@ -58,10 +58,10 @@ flowchart LR
 
 | Context | Owns | Does not do |
 |---|---|---|
-| Identity and workspace | users, roles, workspaces, invitations | VideoMK sign-in (separate pool) |
+| Identity and workspace | users, roles, workspaces (one per customer company by default, brand kits inside it: D5), invitations | VideoMK sign-in (separate pool) |
 | Brand | brand kits, assets index, rules | storing media bytes for VideoMK use (those go to the VideoMK library via `S07`) |
 | Campaign planning | campaigns, calendar generation, validators | writing videos |
-| Production orchestration | plan items -> VideoMK jobs, retries, caps, SLA clock | planner stages, rendering |
+| Production orchestration | plan items -> VideoMK jobs, retries, caps, internal timing clock | planner stages, rendering |
 | Publishing | connectors, consent, schedule, per-platform packaging | video creation |
 | Billing and quota | subscription, credit grants, caps, invoices | VideoMK's credit ledger (it only grants into it, `S03`) |
 | Analytics (S4) | metrics pull and digest | |
@@ -74,6 +74,7 @@ flowchart LR
 | `videomk-<stage>-svc` | service API gateway for VideoMK (HTTP API with **IAM authorisation**), about 10 thin Lambdas, subscriptions table, EventBridge bus `vmk-events` rules, alarms. Pattern: `vidup_stack.py` / `share_stack.py` (reads the main stack's names from the deployed launcher or `-c` values, no cross-stack references) | 130 | **VideoMK/lead** (an engine-side deliverable; the marketing session does not build it) |
 | `videomk-<stage>-mkt-core` | module API (HTTP API + JWT, own Cognito user pool), DynamoDB `mkt` table, S3 bucket, about 22 Lambdas, 2 Step Functions, Scheduler group, SQS+DLQ, `mkt-bus`, alarms, dashboard, SSM config | 230 | marketing session |
 | `videomk-<stage>-mkt-pub` | connector Lambdas, OAuth start/callback routes, Secrets Manager, KMS key, publish queue + DLQ | 60 | marketing session |
+| `videomk-<stage>-extapi` (**skeleton, not enabled; deploy flag `-c extapi=1` absent by default**) | external front door: WAF, API Gateway REST API, Cognito resource server, key mapper and spend guard, webhook egress; holds no business data; design, price and go/no-go in `EXTERNAL_API_SECURITY.md` | 60 (E) | VideoMK/lead, only after the security checklist passes |
 | `videomk-<stage>-mkt-batch` (later, only after gate G1, `BATCH_INFERENCE_AND_SLA.md` 8) | not in the module: batch waves live inside VideoMK (engine owner) | - | engine owner |
 | `videomk-mkt-app` (later) | CloudFront + S3 for the web app, like `app_site_stack.py` | 25 | marketing session |
 
@@ -98,7 +99,7 @@ Flow for an `all_at_once` campaign (sequence diagrams of the VideoMK side are in
 | Scale | fine (default quota 1M schedules; USD 1 per million invocations, **L**) | one Query per tick per due bucket (`GSI1PK = DUE#<yyyy-mm-dd-hh>`), cost negligible |
 | Accuracy | seconds | up to 5 min, fine for production (lead time is hours) |
 | Pause / kill switch | must delete or disable many schedules | flag check in the sweeper |
-| Chosen for | **publish-at only** where a platform has no native schedule (TikTok, Instagram, X): one schedule per publication, created when the item is approved and deleted on cancel | **production starts, retries, late detection, SLA clock, daily plan** |
+| Chosen for | **publish-at only** where a platform has no native schedule (LinkedIn, Instagram, WhatsApp sends; TikTok only when the creator confirms the post in our UI): one schedule per publication, created when the item is approved and deleted on cancel | **production starts, retries, late detection, SLA clock, daily plan** |
 YouTube uses native `status.publishAt` (exact, owned by YouTube once uploaded private).
 
 ## 6. Idempotency, retries, failure and refund semantics
@@ -113,10 +114,10 @@ YouTube uses native `status.publishAt` (exact, owned by YouTube once uploaded pr
 | Cancel / stop campaign | stop dispatching; `S15` cancel for items `queued`/`making` (refund by VideoMK); `ready` items stay downloadable. |
 | Late (daily) | item `late` when the slot arrives without `ready`; owner policy in the campaign (skip / publish next ready / retry). |
 | Poison items | after 2 failed attempts an item stops and needs the owner (no auto loops). |
-| Dead letters | work-queue DLQ with alarm; a DLQ message never silently drops an item: a reconciler (hourly) finds items stuck in `making` longer than 2x the SLA window and re-reads VideoMK state. |
+| Dead letters | work-queue DLQ with alarm; a DLQ message never silently drops an item: a reconciler (hourly) finds items stuck in `making` longer than 2x the internal target window and re-reads VideoMK state. |
 
 ## 7. Observability
-Structured JSON logs with ids only (workspace, campaign, item, video, request id; **never prompts, narration, captions or tokens**). Metrics (EMF): items by state, time `queued->ready`, VideoMK error kinds, cost per campaign (sum of `S13` cost fields), publish success rate, YouTube quota used, SLA breaches. Alarms: DLQ depth, `late` items, daily USD ceiling at 80 %, publish failure rate, token `invalid_grant` spikes, sweeper heartbeat missing. A dashboard per stack; the owner console (`docs/ADMIN_CONSOLE_DESIGN_2026-11-28.md`) gains one read-only "Campaigns" page later through `S04`-style rollups (the console reads module numbers by API, not tables).
+Structured JSON logs with ids only (workspace, campaign, item, video, request id; **never prompts, narration, captions or tokens**). Metrics (EMF): items by state, time `queued->ready`, VideoMK error kinds, cost per campaign (sum of `S13` cost fields), publish success rate, YouTube quota used, items past the internal timing target. Alarms: DLQ depth, `late` items, daily USD ceiling at 80 %, publish failure rate, token `invalid_grant` spikes, sweeper heartbeat missing. A dashboard per stack; the owner console (`docs/ADMIN_CONSOLE_DESIGN_2026-11-28.md`) gains one read-only "Pulse" page later through `S04`-style rollups (the console reads module numbers by API, not tables).
 
 ## 8. Security
 | Topic | Design |
@@ -126,7 +127,7 @@ Structured JSON logs with ids only (workspace, campaign, item, video, request id
 | Least privilege | one role per Lambda group; connector Lambdas are the only ones allowed `secretsmanager:GetSecretValue` on `mkt/<stage>/tokens/*` and `kms:Decrypt` on the token key; the web/API Lambdas cannot read tokens. |
 | Secrets and tokens | OAuth refresh/access tokens in Secrets Manager, one secret per connector account, encrypted with a dedicated KMS key (rotation on); `client_secret`s of the platform apps in Secrets Manager (TikTok forbids sharing them, `SOCIAL_PUBLISHING_RESEARCH.md` section 6); never logged, never returned by any API, redacted by `record_test_run.py`. Token rotation: refresh on use; TikTok refresh rotates every time; LinkedIn needs a user reconnect about every 60 days (reminder). Revocation: on disconnect, campaign delete, workspace delete: revoke at the platform, delete the secret, delete rows (YouTube: within 7 days by policy). |
 | Input safety | brand text and calendar briefs pass VideoMK's `S09` intake (safety) before video creation; asset uploads go through the VideoMK library checks. Module-level abuse limits: campaigns per workspace per day, items per campaign (60), assets per brand kit. |
-| Webhooks | outbound webhooks (later) signed `VideoMK-Signature`-style (HMAC-SHA256, 5-min window), HTTPS only, SSRF checks as `engine/netsafe.py`. |
+| Webhooks | outbound webhooks (later, external only: see `EXTERNAL_API_SECURITY.md` section 8) signed `VideoMK-Signature`-style (HMAC-SHA256, 5-min window), HTTPS only, SSRF checks as `engine/netsafe.py`. |
 | Admin | kill switches `stop_mkt_create` and `stop_mkt_publish` (SSM parameters read by Lambdas, 60 s cache), step-up auth for flipping them (same pattern as the owner console). |
 
 ## 9. Privacy, retention, deletion
@@ -142,7 +143,7 @@ Structured JSON logs with ids only (workspace, campaign, item, video, request id
 GDPR roles: the business customer is **controller** of its brand/campaign content; VideoMK/Agilegency is **processor** for that content and a **controller** for account/billing data (flag for legal, `PUBLISHING_AND_COMPLIANCE.md` section 8). Deletion tested end to end (`WORK_PACKAGES.md` WP-M08).
 
 ## 10. Multi-region / data residency
-QA runs in **eu-west-1** (account 552357225438); prod runs in **us-west-2** (account 464863885161, `stages.json`). The module lives **in the same account and region as the VideoMK stage it serves** (service API stays in-region; no cross-region calls). Bedrock calls go through `global.` inference profiles (owner rule R003): content may be processed outside the stage region (a geo `eu.` profile would keep it in EU but is ~10 % dearer, **CNV**; decision for legal if EU data-residency is promised). Polly runs in us-east-1 (existing). For EU business customers a prod-EU stage is a later decision (new region deployment of all three stacks, VideoMK included): out of scope, flagged D5.
+QA runs in **eu-west-1** (account 552357225438); prod runs in **us-west-2** (account 464863885161, `stages.json`). The module lives **in the same account and region as the VideoMK stage it serves** (service API stays in-region; no cross-region calls). Bedrock calls go through `global.` inference profiles (owner rule R003): content may be processed outside the stage region (a geo `eu.` profile would keep it in EU but is ~10 % dearer, **CNV**; decision for legal if EU data-residency is promised). Polly runs in us-east-1 (existing). For EU business customers a prod-EU stage is a later decision (new region deployment of all three stacks, VideoMK included): out of scope (a later decision; D5 fixed the same-account topology).
 
 ## 11. Cost model
 

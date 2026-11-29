@@ -1,20 +1,23 @@
 # Marketing module: data model, access patterns and state machines (R200, 29 Nov 2026)
 
-Single DynamoDB table `mkt` (on demand, PITR on), entity prefixes in the keys (why: `ARCHITECTURE.md` section 4). Names here are the canonical ones used in every file of the pack. IDs are random (ULID, 26 chars) with a type prefix: `w_`, `bk_`, `c_`, `it_`, `vj_`, `pb_`, `cn_`, `ev_`.
+Single DynamoDB table `mkt` (on demand, PITR on), entity prefixes in the keys (why: `ARCHITECTURE.md` section 4). Names here are the canonical ones used in every file of the pack (product name **VideoMK Pulse**; technical prefix `mkt`).
+
+**Workspace (decision D5, 29 Nov 2026):** a workspace is the container inside VideoMK Pulse that holds one business's media, credit balance and videos. **Default: ONE workspace per customer company; brand kits are records inside it** (`BK#` rows under the same `W#<w>` partition). A separate workspace per brand exists only on request (separate billing or strict separation) and is simply a second `W#` row with its own `vmk_account`; a user may be a member of several workspaces (`USER#` mirror rows). There is **no** "one workspace per brand kit" rule. IDs are random (ULID, 26 chars) with a type prefix: `w_`, `bk_`, `c_`, `it_`, `vj_`, `pb_`, `cn_`, `ev_`.
 
 ## 1. Entities and keys
 
 | Entity | PK | SK | Key fields (besides keys) |
 |---|---|---|---|
-| **workspace** | `W#<w>` | `META` | `name`, `plan` (`starter|growth|agency|trial`), `state` (`active|paused|suspended|deleting`), `vmk_account` (VideoMK workspace account id from `S01`), `region`, `locale`, `created_at`, `daily_usd_cap`, `kill` flags |
+| **workspace** | `W#<w>` | `META` | `name`, `plan` (opaque plan code: `trial` until the owner decides plans and prices, decision D4), `state` (`active|paused|suspended|deleting`), `vmk_account` (VideoMK workspace account id from `S01`), `region`, `locale`, `created_at`, `daily_usd_cap`, `kill` flags |
 | **member** | `W#<w>` | `M#<user>` | `role` (`owner|admin|editor|approver|viewer`), `email_hash`, `invited_by`, `state` |
 | **brand_kit** | `W#<w>` | `BK#<bk>` | `name`, `tagline`, `languages[]`, `tone` (<=80), `audience`, `voice_by_language{}`, `look_default{look,cast,extras}`, `colors[]`, `logo_asset`, `forbidden_terms[]`, `forbidden_claims[]`, `disclaimers{platform:text}`, `dos[]`, `donts[]`, `cta{}`, `hashtag_policy{}`, `platforms[]{platform,aspect,resolution,max_s}`, `rights_confirmed_at`, `version` (int, bumped on edit; campaigns pin a version) |
 | **asset** | `W#<w>` | `A#<bk>#<library_id>` | `library_id` (VideoMK library item id), `kind` (photo/video), `title`, `desc_digest`, `allowed` (bool), `uses` (count) |
-| **campaign** | `W#<w>` | `CP#<c>` | `brand_kit`, `brand_version`, `goal_type`, `topic`, `audience`, `count`, `cadence{type,tz,time,dow[]}`, `own_media_only`, `looks_mix{}`, `approval_mode`, `budget_cap_usd`, `credit_cap`, `sla_tier`, `publish_targets[]`, `state`, `state_reason`, `queued_at`, `completed_at`, `quote{credits,usd_band,eta}`, `spent{usd,credits}`, `calendar_version` |
+| **campaign** | `W#<w>` | `CP#<c>` | `brand_kit`, `brand_version`, `goal_type`, `topic`, `audience`, `count`, `cadence{type,tz,time,dow[]}`, `own_media_only`, `looks_mix{}`, `approval_mode`, `budget_cap_usd`, `credit_cap`, `publish_targets[]`, `state`, `state_reason`, `queued_at`, `completed_at`, `quote{credits,usd_band,eta_hint}`, `spent{usd,credits}`, `calendar_version` |
 | **plan_item** | `W#<w>` | `C#<c>#I#<seq4>` | `item_id` (`it_`), `seq`, `slot_at` (publish slot, UTC) + `tz`, `produce_by` (ready-by time), `title`, `angle`, `brief` (one line -> VideoMK prompt), `series`, `look`, `length_s`, `asset_hints[]`, `cta_variant`, `state`, `attempt`, `video_id` (current), `failure_kind`, `checks{}` (brand check result), `cost{usd,credits}`, `GSI1PK/SK` (sparse), `GSI2PK` |
 | **video_job** | `W#<w>` | `C#<c>#I#<seq4>#V#<attempt>` | `video_id` (VideoMK), `idem_key` (`<item_id>:<attempt>`), `mode` (standard/express/batch), `vmk_status`, `phase`, `making` summary (scene_done/total), `cost{c_script,c_speech,c_render,c_stt,c_vidup,cost_usd}`, `charged`, `credits`, `failure{status,can_retry,resumable,failed_stage,reject_reason,kind}`, `resumes`, `started_at`, `finished_at`, `assets{video,cover,srt,gif}` pointers (S3 keys in the module bucket if copied; else re-signed by `S21`) |
-| **publication** | `W#<w>` | `C#<c>#I#<seq4>#P#<target>` | `connector_id`, `platform`, `privacy`, `title`, `description`, `tags[]`, `ai_label` (bool, default true when required), `publish_at`, `state`, `platform_video_id`, `url`, `attempt`, `error{code,kind}`, `quota_units`, `metrics{views,likes,watch_s,asof}` |
-| **connector_account** | `W#<w>` | `CN#<cn>` | `platform`, `display_name` (channel name), `external_id_hash`, `scopes[]`, `secret_ref` (Secrets Manager ARN, **never the token**), `state` (`connected|needs_reconnect|revoked`), `consented_by`, `consented_at`, `expires_hint`, `daily_posts` counter |
+| **publication** | `W#<w>` | `C#<c>#I#<seq4>#P#<target>` | `connector_id`, `platform`, `kind` (`post`; `send` for a WhatsApp broadcast), `audience_list` (WhatsApp), `cost_cap_usd` (WhatsApp), `privacy`, `title`, `description`, `tags[]`, `ai_label` (bool, default true when required), `publish_at`, `state`, `platform_video_id`, `url`, `attempt`, `error{code,kind}`, `quota_units`, `metrics{views,likes,watch_s,asof}` |
+| **connector_account** | `W#<w>` | `CN#<cn>` | `platform` (`youtube|linkedin|instagram|tiktok|whatsapp`; for `whatsapp` also `waba_id`, `phone_number_id`), `display_name` (channel name), `external_id_hash`, `scopes[]`, `secret_ref` (Secrets Manager ARN, **never the token**), `state` (`connected|needs_reconnect|revoked`), `consented_by`, `consented_at`, `expires_hint`, `daily_posts` counter |
+| **audience_list** (WhatsApp, S5) | `W#<w>` | `AL#<al>` | `name`, `count`, `s3_key` (the contact file, encrypted, under `w/<w>/audiences/`, never in rows), `consent_text_version`, `consent_confirmed_by/at`, `optout_count`, `country_mix{}`; opt-out numbers kept as salted hashes in `OO#<al>#<hash>` rows |
 | **approval** | `W#<w>` | `C#<c>#I#<seq4>#A#<ts>` | `actor`, `decision` (`approve|reject|skip|edit_requested`), `comment` (<=500), `via` (`app|link`) |
 | **event** (audit) | `W#<w>` | `E#<yyyymmdd>#<ts>#<ev>` | `actor{kind,id}`, `type`, `entity`, `ids`, `request_id`, `ip_hash`; no content |
 | **usage** | `W#<w>` | `U#<yyyymm>#<c>` | `videos`, `credits`, `usd`, `publications`, `by_state{}` |
@@ -59,7 +62,7 @@ draft -> planning -> planned -> queued -> running -> completed
 |---|---|---|---|
 | draft | planning | `calendar:generate` | `plan_failed` after one repair round (model error); retry free of charge to the owner (module cost) |
 | planned | queued | `launch` (quote accepted, budget reserved, assets confirmed) | refused with `insufficient_credits`, `cap_exceeded`, `workspace_paused`, `connector_not_ready` |
-| queued | running | first item dispatched | SLA clock started at `queued_at` |
+| queued | running | first item dispatched | internal timing clock started at `queued_at` (no customer SLA, decision D1) |
 | running | blocked | VideoMK `429 paused`/safety hold, `402 insufficient_credits`, budget cap reached | items not yet made stay `planned/scheduled`; owner action resumes |
 | running | paused | owner or kill switch | in-flight items finish; none dispatched |
 | running | completed | every item in a final state (`published`, `ready` under download-only, `skipped`, `rejected`, `failed` accepted) | |
@@ -133,4 +136,4 @@ Failure kinds: `auth_expired` (-> `needs_reconnect`, no retry), `quota_exceeded`
 Retention: audit events 2 years; usage rows 7 years if invoices exist (E, legal); everything else until deleted.
 
 ## 6. Limits (v1 defaults, all knobs)
-`items_per_campaign` 60; `campaigns_active_per_workspace` 5; `items_in_flight` 5 (Express 10); `assets_per_brand_kit` 200; `brand_kits_per_workspace` 1 (Agency 5); `edits_per_item_per_day` 10 (VideoMK edits are capped 60/day per account); `publish_per_connector_per_day` per platform (YouTube: module budget share of the project's **100 uploads/day**, see `PUBLISHING_AND_COMPLIANCE.md`).
+`items_per_campaign` 60; `campaigns_active_per_workspace` 5; `items_in_flight` 5 (internal priority mode 10); `assets_per_brand_kit` 200; `brand_kits_per_workspace` 10 (a knob; brand kits are records inside the workspace, decision D5); `edits_per_item_per_day` 10 (VideoMK edits are capped 60/day per account); `publish_per_connector_per_day` per platform (YouTube: module budget share of the project's **100 uploads/day**, see `PUBLISHING_AND_COMPLIANCE.md`).
