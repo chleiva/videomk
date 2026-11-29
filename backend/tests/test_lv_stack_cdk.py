@@ -278,3 +278,21 @@ def test_the_bundle_is_self_contained(tmp_path):
     code = "import sys; sys.path.insert(0, %r); import lv_handlers, lv_api, lv.pipeline, lv.settle, common.intake, common.safety; from common import intake; from engine import llm; print('ok', lv_handlers.__file__)" % out
     r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, cwd=str(tmp_path), env={**os.environ, "PYTHONPATH": ""})
     assert r.returncode == 0 and r.stdout.startswith("ok " + out), r.stderr[-400:]
+
+
+def test_the_api_may_only_read_the_stop_table_for_the_account_pause_slice4b():
+    """The long-video start and resume read the main stack's stop table (the normal flow's 3 stops in 24 h); the API can Query it and nothing more: no PutItem (only the Safety function records a stop)."""
+    cwd = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        t = synth(main={**MAIN, "safety_table": "StopTable"})
+    finally:
+        os.chdir(cwd)
+
+    def on_stops(name):
+        return [s for s in statements_of(t, name) if "table/StopTable" in json.dumps(flat(s["Resource"]))]
+    assert {a for s in on_stops("videomk-qa-lv-api") for a in acts(s)} == {"dynamodb:Query"}
+    assert {a for s in on_stops("videomk-qa-lv-safety") for a in acts(s)} == {"dynamodb:PutItem", "dynamodb:Query"}
+    assert not [n for n in ("videomk-qa-lv-probe", "videomk-qa-lv-timeline", "videomk-qa-lv-select", "videomk-qa-lv-settle", "videomk-qa-lv-light") if on_stops(n)]
+    api_env = functions(t)["videomk-qa-lv-api"][1]["Properties"]["Environment"]["Variables"]
+    assert api_env["SAFETY_TABLE"] == "StopTable" and api_env["FLAGS_TABLE"] == "Flags"      # the flags table is already read-granted to the API (the kill switch item)
