@@ -50,7 +50,9 @@ def _clips(user_id: str, body: Dict[str, Any]) -> list:
     """The attached video clips (`video_assets`: clip ids, as in generate) with what each shows, so the check can see the person's own pictures. Never fails the request."""
     ids = body.get("video_assets")
     ids = ids if isinstance(ids, list) else []
-    lib_ids = body.get("library_media") if isinstance(body.get("library_media"), list) else []
+    lib_raw = body.get("library_media") if isinstance(body.get("library_media"), list) else []
+    picks = {e["id"]: e for e in lib_raw if isinstance(e, dict) and isinstance(e.get("id"), str)}   # {id, start, sound}: the choices made in Create for a video of the library
+    lib_ids = [e["id"] if isinstance(e, dict) else e for e in lib_raw if isinstance(e, (str, dict))]
     if not ids and not lib_ids:
         return []
     try:
@@ -65,7 +67,16 @@ def _clips(user_id: str, body: Dict[str, Any]) -> list:
             ok = [i for i in lib_ids if isinstance(i, str) and library.ID_RE.match(i)][:100]
             for it in library.batch_get(user_id, ok).values():
                 if library.is_video(it) and len(out) < vidup.MAX_IDS_PER_VIDEO:
-                    out.append({"lines": list(it.get("lines") or []), "summary": it.get("desc") or ""})
+                    lines, summary = list(it.get("lines") or []), it.get("desc") or ""
+                    if it.get("raw"):   # a video stored as it is: what the prepared clip shows for the chosen start and sound (nothing yet when it has not been prepared: no model is called here)
+                        pk = picks.get(it["sk"][2:]) or {}
+                        try:
+                            tag = vidup.lib_tag(str(it.get("hash") or ""), float(pk.get("start") or 0), bool(pk.get("sound")) and bool(it.get("aud")))
+                            rec = vidup.get_record(user_id, vidup.find_by_hash(user_id, tag) or "")
+                        except (TypeError, ValueError):
+                            rec = None
+                        lines, summary = (list(rec.get("lines") or []), rec.get("summary") or "") if vidup.usable(rec) else ([], "")
+                    out.append({"lines": lines, "summary": summary})
         return out
     except Exception:   # noqa: BLE001
         logger.exception("brief clips unavailable")

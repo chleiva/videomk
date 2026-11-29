@@ -28,17 +28,17 @@ PLANS: Dict[str, Dict[str, Any]] = {
              "resolutions": ["720p", "1080p"], "watermark_modes": ["videomk"], "watermark_forced": True, "storage_bytes": 2 * GB, "photos_per_video": 10,
              "priority_queue": False, "premium_looks": False, "commercial_use": False, "stt_premium": False, "stt_seconds_per_day": 0,
              "video_upload": True, "video_clips_per_day": 3, "video_clips_per_video": 2,
-             "library_videos": 10, "library_video_bytes": 100 * MB},
+             "library_videos": 10, "library_video_bytes": 1 * GB},
     "pro": {"id": "pro", "name": "Pro", "rank": 1, "credits_per_month": 30, "rollover_months": 0, "credits_cap": 30, "max_seconds": 300,
             "resolutions": ["720p", "1080p"], "watermark_modes": ["none", "videomk", "moments"], "watermark_forced": False, "storage_bytes": 100 * GB, "photos_per_video": 30,
             "priority_queue": False, "premium_looks": False, "commercial_use": True, "stt_premium": True, "stt_seconds_per_day": 600,
             "video_upload": True, "video_clips_per_day": 10, "video_clips_per_video": 4,
-            "library_videos": 500, "library_video_bytes": 5 * GB},
+            "library_videos": 500, "library_video_bytes": 20 * GB},
     "max": {"id": "max", "name": "Max", "rank": 2, "credits_per_month": 120, "rollover_months": 1, "credits_cap": 240, "max_seconds": 720,
             "resolutions": ["720p", "1080p", "2160p"], "watermark_modes": ["none", "videomk", "moments", "custom"], "watermark_forced": False, "storage_bytes": 300 * GB, "photos_per_video": 60,
             "priority_queue": True, "premium_looks": True, "commercial_use": True, "stt_premium": True, "stt_seconds_per_day": 1200,
             "video_upload": True, "video_clips_per_day": 25, "video_clips_per_video": 6,
-            "library_videos": 1000, "library_video_bytes": 10 * GB},
+            "library_videos": 1000, "library_video_bytes": 50 * GB},
 }
 # What the apps need to show a paywall later (docs/PLANS_PROPOSAL_2026-11-27.md section 5.6). Prices are the US base; the stores are the source of truth once products exist.
 PRICES_USD = {"pro": {"monthly": 14.99, "yearly": 149.99}, "max": {"monthly": 39.99, "yearly": 399.99}}

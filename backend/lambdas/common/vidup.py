@@ -108,12 +108,25 @@ def paused(cfg: Dict[str, Any]) -> bool:
     return (not cfg["vidup_enabled"]) or ops_switches.stopped(STOP_SWITCH)
 
 
+def unlimited_clips_per_day() -> int:
+    """Staff, test and owner accounts: no plan cap, only a hidden abuse ceiling of clip analyses a day (R186 follow-up, 29 Nov). The day's money ceiling (`vidup_global_daily_usd`) still applies to everybody."""
+    return int(os.environ.get("UNLIMITED_DAILY_VIDEO_CLIPS", "500"))
+
+
+def is_unlimited(user: str) -> bool:
+    try:
+        from common import wallet
+        return bool(wallet.is_unlimited(user))
+    except Exception:   # noqa: BLE001 - reading the flag never stops an answer; an unreadable flag is "not unlimited"
+        return False
+
+
 def plan_rights(user: str, cfg: Optional[Dict[str, Any]] = None) -> Tuple[str, Dict[str, Any]]:
     cfg = plans.config() if cfg is None else cfg
     ent = entitlements.effective(user)
     r = plans.rights(ent["plan"], cfg)
     if ent["unlimited"]:   # staff and test accounts (never in production): Max's rights, a ceiling of their own
-        r["video_clips_per_day"] = int(os.environ.get("UNLIMITED_DAILY_VIDEO_CLIPS", "100"))
+        r["video_clips_per_day"] = unlimited_clips_per_day()
     return ent["plan"], r
 
 
@@ -248,9 +261,17 @@ def delete_record(user: str, cid: str) -> None:
     _table().delete_item(Key={"user_id": f"vidrec:{user}", "day": cid})
 
 
+LIB_TAG_RE = re.compile(r"^[0-9a-f]{64}:l\d{1,5}:[an]$")
+
+
+def lib_tag(digest: str, start: float, sound: bool) -> str:
+    """The cache key of a clip made from a RAW library video (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): the video's hash, where the cut starts (tenths of a second) and whether its sound is used."""
+    return f"{digest}:l{int(round(float(start) * 10))}:{'a' if sound else 'n'}"
+
+
 def find_by_hash(user: str, digest: str) -> Optional[str]:
-    """`digest` is the file's sha256, optionally followed by ':a' / ':n' (the audio choice is part of what was analysed)."""
-    if not HASH_RE.match((digest or "")[:64]) or (digest or "")[64:] not in ("", ":a", ":n"):
+    """`digest` is the file's sha256, optionally followed by ':a' / ':n' (the audio choice is part of what was analysed), or a library tag (`lib_tag`)."""
+    if not (LIB_TAG_RE.match(digest or "") or (HASH_RE.match((digest or "")[:64]) and (digest or "")[64:] in ("", ":a", ":n"))):
         return None
     it = _table().get_item(Key={"user_id": f"vidhash:{user}", "day": digest}).get("Item")
     return it.get("clip") if it else None
@@ -258,6 +279,17 @@ def find_by_hash(user: str, digest: str) -> Optional[str]:
 
 def remember_hash(user: str, digest: str, cid: str) -> None:
     _table().put_item(Item={"user_id": f"vidhash:{user}", "day": digest, "clip": cid, "ttl": int(time.time()) + TTL_RECORD_S})
+
+
+def claim_hash(user: str, digest: str, cid: str) -> bool:
+    """Reserve a cache key for a clip that is about to be made (so a second request for the same cut finds it instead of starting another). False when the key is taken."""
+    try:
+        _table().put_item(Item={"user_id": f"vidhash:{user}", "day": digest, "clip": cid, "ttl": int(time.time()) + TTL_RECORD_S}, ConditionExpression="attribute_not_exists(#d)", ExpressionAttributeNames={"#d": "day"})
+        return True
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return False
+        raise
 
 
 def forget_hash(user: str, digest: str) -> None:
@@ -493,6 +525,9 @@ def capabilities(user: str, limits: Dict[str, Any], cfg: Optional[Dict[str, Any]
     cfg = plans.config() if cfg is None else cfg
     on = bool(os.environ.get("VIDUP_BUCKET"))
     has, cap = bool(limits.get("video_upload")), int(limits.get("video_clips_per_day") or 0)
+    unlimited = bool(on and is_unlimited(user))
+    if unlimited:   # an unlimited account is never held by its plan's daily clips (the apps grey the menu row from `available`): only the hidden ceiling, same calm wording if truly hit
+        has, cap = True, unlimited_clips_per_day()
     is_paused = paused(cfg)
     left = None
     if on and has and cap:

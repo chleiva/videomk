@@ -23,6 +23,7 @@ import plan_gate
 import video_retry
 from common import deck_limits, dictation, i18n, recovery, vidup, intake, library, look_choice, looks, ops_switches, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
+from common import library_video_raw
 from common.photo_ids import MAX_PHOTOS, PhotoError, upload_key, valid_media_ids, valid_media_meta
 
 logger = logging.getLogger()
@@ -103,9 +104,12 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
                 out["media_meta"] = meta   # capture time and approximate place of the photos, only when the person allowed it in Settings
         except PhotoError as e:
             raise BadRequest(str(e)) from e
-    if body.get("library_media") is not None:   # photos already in the person's own library: checked and copied in the handler
+    if body.get("library_media") is not None:   # photos and videos already in the person's own library: checked and copied in the handler
         try:
-            out["library_media"] = valid_media_ids(body["library_media"])
+            ids, picks = split_library_media(body["library_media"])
+            out["library_media"] = valid_media_ids(ids)
+            if picks:
+                out["library_media_opts"] = picks   # per-video choices ({id: {start, sound}}); consumed by split_library_videos, never reaches the engine
         except PhotoError as e:
             raise BadRequest(str(e).replace("'media'", "'library_media'")) from e
     if len(out.get("media", [])) + len(out.get("library_media", [])) > MAX_PHOTOS:
@@ -214,10 +218,34 @@ def apply_watermark(user_id: str, options: Dict[str, Any], loc: str) -> Optional
     return None
 
 
+def split_library_media(raw: Any) -> Tuple[Any, Dict[str, Dict[str, Any]]]:
+    """`library_media` entries are an id string (a photo, or a video with the defaults) or `{id, start?, sound?}` (a video's choices made in Create: where its 5 seconds start, default 0, and
+    whether its sound is used, default false). -> (the plain id list, {id: {"start": s, "sound": b}} for the entries that were objects). Raises PhotoError for a wrong shape."""
+    if not isinstance(raw, list):
+        return raw, {}
+    ids, picks = [], {}
+    for e in raw:
+        if isinstance(e, dict):
+            mid = e.get("id")
+            start, sound = e.get("start", 0), e.get("sound", False)
+            if not isinstance(mid, str) or set(e) - {"id", "start", "sound"}:
+                raise PhotoError("'library_media' entries must be an id or {id, start, sound}")
+            if isinstance(start, bool) or not isinstance(start, (int, float)) or not 0 <= float(start) <= vidup.MAX_SOURCE_SECONDS:
+                raise PhotoError("'start' must be a number of seconds from 0 to 600")
+            if not isinstance(sound, bool):
+                raise PhotoError("'sound' must be true or false")
+            picks[mid] = {"start": round(float(start), 1), "sound": sound}
+            ids.append(mid)
+        else:
+            ids.append(e)
+    return ids, picks
+
+
 def split_library_videos(user_id: str, options: Dict[str, Any], loc: str) -> Optional[Dict[str, Any]]:
     """`library_media` may name videos of the person's own library as well as photos (docs/MEDIA_VIDEOS_2026-11-28.md). The videos leave `library_media` and join `video_assets` as the clip
     ids that carry them (the clip record is kept while the library holds the video), so everything after this (plan caps, copy, planner, cost carrier) is the clip path: nothing is
     uploaded or analysed again. An id that is not a library item of this person stays where it is (the photo step answers 'no longer in your library'). None, or the 400 response."""
+    picks = options.pop("library_media_opts", None) or {}   # (always removed: the engine's input never carries it)
     ids = options.get("library_media") or []
     if not ids:
         return None
@@ -229,6 +257,16 @@ def split_library_videos(user_id: str, options: Dict[str, Any], loc: str) -> Opt
         return json_response(400, {"message": "video clips are not available yet"})
     clips = []
     for m in vids:
+        if library_video_raw.is_raw(found[m]):   # a video stored as it is: the clip made from it (prepared in Create, cached by hash + start + sound) is found, never made here
+            pick = picks.get(m) or {}
+            tag = vidup.lib_tag(str(found[m].get("hash") or ""), pick.get("start", 0.0), bool(pick.get("sound")) and bool(found[m].get("aud")))
+            cid = vidup.find_by_hash(user_id, tag) if found[m].get("hash") else None
+            rec = vidup.get_record(user_id, cid) if cid else None
+            if not vidup.usable(rec):
+                busy = bool(rec and rec.get("status") in (vidup.PENDING, vidup.ANALYSING))
+                return json_response(409, {"code": "video_preparing" if busy else "video_not_prepared", "library_id": m, "message": i18n.t("library.video.preparing" if busy else "library.video.not_prepared", loc)})
+            clips.append(cid)
+            continue
         clip = found[m].get("clip")
         if not isinstance(clip, str) or not vidup.ID_RE.match(clip):
             return json_response(400, {"code": "clip_not_ready", "message": i18n.t("vidup.not_ready", loc)})

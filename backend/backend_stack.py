@@ -832,8 +832,13 @@ class BackendStack(Stack):
                     "media_meta": apigw.JsonSchema(type=apigw.JsonSchemaType.OBJECT),   # {media id: {taken, lat, lon}}, checked in full by the launcher
                     "media": apigw.JsonSchema(type=apigw.JsonSchemaType.ARRAY, min_items=1, max_items=100,
                                               items=apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, pattern="^[0-9a-f]{16}$")),
-                    "library_media": apigw.JsonSchema(type=apigw.JsonSchemaType.ARRAY, min_items=1, max_items=100,
-                                                      items=apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, pattern="^[0-9a-f]{16}$")),
+                    "library_media": apigw.JsonSchema(type=apigw.JsonSchemaType.ARRAY, min_items=1, max_items=100,   # an id (a photo, or a video with the defaults) or {id, start, sound} (a video's choices made in Create: docs/MEDIA_VIDEOS_RAW_2026-11-29.md); the launcher checks it in full
+                                                      items=apigw.JsonSchema(one_of=[
+                                                          apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, pattern="^[0-9a-f]{16}$"),
+                                                          apigw.JsonSchema(type=apigw.JsonSchemaType.OBJECT, required=["id"], additional_properties=False, properties={
+                                                              "id": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, pattern="^[0-9a-f]{16}$"),
+                                                              "start": apigw.JsonSchema(type=apigw.JsonSchemaType.NUMBER, minimum=0, maximum=600),
+                                                              "sound": apigw.JsonSchema(type=apigw.JsonSchemaType.BOOLEAN)})])),
                     "video_assets": apigw.JsonSchema(type=apigw.JsonSchemaType.ARRAY, min_items=1, max_items=6,   # the person's own clips (docs/VIDEO_UPLOAD_2026-11-28.md): ready ids; ownership and readiness: the launcher
                                                      items=apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, pattern="^[0-9a-f]{32}$")),
                 },

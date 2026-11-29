@@ -13,7 +13,7 @@ What belongs to a person (one place; tests/test_account_deletion.py checks it ag
   MEDIA table (user_id, sk: m# h# c# cm# prefs facets stats)              -> every row of the partition
   S3 media bucket    o/<user>/  t/<user>/ ; S3 Vectors index photos, key <user>:<photo>
   WALLET table (user_id: META, B#..., REF#...)                            -> every row
-  USAGE table  user_id = <user> | upload: libup: libsearch: brief: unlimited: dup: edit: + <user> -> every row
+  USAGE table  user_id = <user> | upload: libup: libvid: libsearch: brief: unlimited: dup: edit: + <user> -> every row
   FLAGS table  user_id = <user> | safety:<user>                           -> deleted (the worker may only DeleteItem there)
   SAFETY table user_id = <user>                                           -> re-keyed to deleted:<hashed ref>, only what the privacy policy discloses, original expiry
   Cognito user                                                            -> AdminDeleteUser (drops linked Google and Apple identities)
@@ -45,7 +45,7 @@ STEPS = ["begin", "executions", "media", "videos", "vidup", "wallet", "usage", "
 DATA_STEPS = ["media", "videos", "vidup", "wallet", "usage", "flags", "safety", "feedback"]
 
 # every usage-table partition a person can have (code: usage.consume(f"<prefix>:{user}") and the plain `user` of the daily video quota)
-USAGE_PREFIXES = ("", "upload:", "libup:", "libsearch:", "brief:", "unlimited:", "dup:", "edit:", "deck:", "deckproc:", "feedback:", "feedbackh:", "wmlogo:", "freemonth:", "devch:", "clipgen:acct:",
+USAGE_PREFIXES = ("", "upload:", "libup:", "libvid:", "libsearch:", "brief:", "unlimited:", "dup:", "edit:", "deck:", "deckproc:", "feedback:", "feedbackh:", "wmlogo:", "freemonth:", "devch:", "clipgen:acct:",
                   "vidrec:", "vidup:", "vidhash:", "stt:", "sttrec:")   # video upload (docs/VIDEO_UPLOAD_2026-11-28.md): the clips, the daily count, the same-file hashes. `vidup:global` and `vidbad` hold no account; stt:/sttrec: = paid dictation seconds and records (docs/SPEECH_TO_TEXT_2026-11-28.md), found missing by the prefix scan test
 FLAG_KEYS = ("{u}", "safety:{u}")
 ASSET_USER_PREFIXES = ("videos/{u}/", "uploads/{u}/", "watermark/{u}/")   # watermark/: the saved watermark settings and logo (docs/WATERMARK.md)
@@ -418,7 +418,8 @@ def step_media(user: str, budget: Budget) -> Dict[str, int]:
     mids = {r["sk"][2:] for r in rows if r["sk"].startswith("m#")}
     for p in MEDIA_PREFIXES:   # photos whose row is already gone (an upload that finished late) still have a vector to remove
         for k in _s3_keys(bucket, p.format(u=user), budget):
-            m = k.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+            parts = k.split("/")
+            m = parts[2] if len(parts) >= 4 and parts[0] == "v" else k.rsplit("/", 1)[-1].rsplit(".", 1)[0]   # a raw video lives in a folder: v/<user>/<id>/original.mp4
             if re.match(r"^[0-9a-f]{16}$", m):
                 mids.add(m)
     keys = sorted(f"{user}:{m}" for m in mids)

@@ -8,6 +8,7 @@ from common import library as lib
 from common import library_organize as organize
 from common import library_search as search
 from common import library_video
+from common import library_video_raw as raw_video
 from common import usage
 from common.http import json_response
 from common.identity import extract_cognito_sub
@@ -42,8 +43,9 @@ def _items_json(user: str, rows) -> list:
     return [lib.item_json(user, r) for r in rows]
 
 
-def route(event: Dict[str, Any], user: str) -> Dict[str, Any]:
+def route(event: Dict[str, Any], user: str) -> Any:   # a dict (200), or (status, dict)
     res, method = event.get("resource") or "", event.get("httpMethod") or ""
+    loc = i18n.pick_locale(event)
     params = event.get("pathParameters") or {}
     q = event.get("queryStringParameters") or {}
     base = "/users/{user_id}/library"
@@ -59,6 +61,8 @@ def route(event: Dict[str, Any], user: str) -> Dict[str, Any]:
         if out["uploads"] and all(u["status"] == "no_space" for u in out["uploads"]):
             raise lib.LibraryError(402, "Your storage is full.", code="storage_full", used_bytes=out["used_bytes"], limit_bytes=out["limit_bytes"])
         return out
+    if res == f"{base}/items" and method == "GET" and q.get("ids"):   # the poll of raw videos being added (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): one answer per id
+        return raw_video.status_many(user, q.get("ids"), loc)
     if res == f"{base}/items" and method == "GET":
         limit = _int(q.get("limit"), 60, 1, 100)
         kind = lib.check_kind(q.get("kind"))   # photo | video | all; none = photos only (apps built before videos)
@@ -74,10 +78,18 @@ def route(event: Dict[str, Any], user: str) -> Dict[str, Any]:
             if q.get("counts") in ("1", "true"):   # the filter chips' numbers for this view (free without filters, a bounded count with them)
                 counts = lib.kind_counts(user, date_from=q.get("from"), date_to=q.get("to"), countries=countries, places=plc)
         return {"items": _items_json(user, r["items"]), "cursor": r["cursor"], **({"counts": counts} if counts else {})}
-    if res == f"{base}/items" and method == "POST":   # keep a clip (added with the video-upload API) in My media
+    if res == f"{base}/items" and method == "POST":
         b = _body(event)
-        out = library_video.keep_clip(user, b.get("clip_id"), taken=b.get("taken"))
-        return out
+        if "clip_id" in b:   # keep a clip (added with the video-upload API) in My media
+            return library_video.keep_clip(user, b.get("clip_id"), taken=b.get("taken"))
+        def consume_add(u: str) -> None:   # a video stored as it is: the slot (docs/MEDIA_VIDEOS_RAW_2026-11-29.md); one video, or {items: [...]} for a bulk with one answer per item
+            usage.consume(f"libvid:{u}", limit=raw_video.DAILY_ADDS)
+
+        if "items" in b:
+            return raw_video.init_batch(user, b["items"], consume=consume_add, loc=loc)
+        return raw_video.init_upload(user, b, consume=consume_add)
+    if res == f"{base}/items/{{item_id}}" and method == "POST":   # the file of a video being added has arrived (all parts uploaded): start the work; also the retry of a failed one
+        return raw_video.complete(user, lib.check_id(params.get("item_id")), _body(event))
     if res == f"{base}/items/{{item_id}}" and method == "GET":
         it = lib.get_item(user, params.get("item_id"))
         if not it:
@@ -139,7 +151,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         return json_response(403, {"message": i18n.t("err.forbidden", loc)})
     try:
         lib.check_user(user)
-        return json_response(200, route(event, user))
+        out = route(event, user)
+        return json_response(*out) if isinstance(out, tuple) else json_response(200, out)
     except lib.LibraryError as e:
         headers = {"Retry-After": "3600"} if e.status == 429 else None
         return json_response(e.status, {"message": e.text(loc), **e.extra}, headers)

@@ -1,9 +1,11 @@
 # Videos in My media (R185, designed and built 2026-11-28)
 
+> **SUPERSEDED IN PART (R186, 29 Nov 2026) by `docs/MEDIA_VIDEOS_RAW_2026-11-29.md`.** The owner decided that the Media library stores the video **as it is** (raw original), like a photo: no question, no trimming, no sound choice, no "Adding" wording at upload; the 5 seconds, the sound question and the checks belong to the moment a video is produced (Create). Sections marked **SUPERSEDED** below no longer describe what a person gets or what the clients must build: 1 (the one idea), 2 (the 5 s copy files and `snd`/`desc` at keep time), 3 (add and use flows), 4 (size, caps and cost), 7 (the add and Create rows of the API), 11 (Add, Upload progress, Strings, the sound question). Everything else here still holds and the raw design builds on it: the `kind` filter and counts, listing, collections, search (hybrid), delete paths, kill switch, the plan gate for clips, `POST /library/items {clip_id}` ("Keep in my media" from Create, which keeps the 5 s copy because the phone only ever uploads the cut and the original never outlives the analysis), legacy items (they keep playing their 5 s copy next to raw ones).
+
 **Status: BACKEND built and tested on branch `media-videos-backend`; deployed to QA only (see section 12); NO client built.** The clients follow from the brief in section 11. Web client: built on branch `media-videos-web`, see `docs/MEDIA_VIDEOS_WEB_2026-11-28.md`.
 Related: `docs/MEDIA_LIBRARY.md` (the photo library this extends), `docs/VIDEO_UPLOAD_2026-11-28.md` (the clip pipeline this reuses), `docs/CLIP_LED_PLANNING_2026-11-28.md`.
 
-## 1. What the person gets
+## 1. What the person gets (SUPERSEDED by the raw design; see the note at the top)
 The Media tab holds **photos and videos**. They add a video clip next to photos, see them apart (All, Photos, Videos, with counts), search both ("my cat on the sofa" finds the clip by what it shows),
 put both in collections, and use a library video in Create (attach it as a clip) exactly like a photo, with nothing uploaded or analysed again. A clip they uploaded in Create can be saved with one tap
 ("Keep in my media"). Rules do not change: **the first 5 seconds are used**, a long file is cut on the phone, the safety review is silent, 150 MB cap on the cut, per-plan daily clip limits, `c_vidup` carries the cost.
@@ -11,7 +13,7 @@ put both in collections, and use a library video in Create (attach it as a clip)
 **The one idea: a library video is a Create clip that was kept.** There is no second pipeline, no second model call and no second safety review. A clip is added with the existing video-upload API (slot, upload,
 analyse). `POST /library/items {clip_id}` then moves the READY clip into the library. Everything else (listing, collections, quota, delete, search) is the photo library's own code with a `kind` attribute.
 
-## 2. Data model
+## 2. Data model (SUPERSEDED for new videos: raw videos have `raw: true`, `ext`, `ct`, `fps`, no `clip`/`desc` at add; this table stays true for the R185 items already kept)
 A library item is a row `m#<id>` in the existing `MediaTable`. Photos have no `kind`; videos have `kind = "video"`. No new table, no new index.
 
 | Attribute (video) | Meaning |
@@ -43,7 +45,7 @@ One vector per video in the photos' index (key `<user>:<id>`, metadata `user, ts
 | Same file again | `vidhash:<user>` pointer (TTL), answered 200 `duplicate` at upload | the pointer loses its TTL, so the same file added in Create later is still answered `duplicate` (no slot, no count, no analysis) and says `kept: true, library_id` |
 After keeping, the working copies under `clips/` are deleted at once.
 
-## 3. Flows
+## 3. Flows (SUPERSEDED: "Add a video in Media" and "Use a library video in Create" are replaced by section 3 and 6 of the raw doc; "Keep in my media" below still holds)
 **Add a video in Media.** device cut (first 5 s) -> `POST video-uploads` (sha256 of the cut, `use_audio`) -> upload -> `POST .../analyse` -> poll `GET .../video-uploads/{id}` until `ready` -> `POST /library/items {clip_id, taken?}`
 -> `{status: "added" | "duplicate", item}`. The clip's daily count (Free 3, Pro 10, Max 25) applies exactly as in Create. A clip that is `rejected` or `failed` is never offered to keep (the apps say the same neutral line as in Create).
 
@@ -55,7 +57,7 @@ stored description, the copy is read from the library (`v/`) into the video's ow
 **No upload, no analysis, no model call.** A request check (`POST /videos/brief`) may send `library_media` too; it reads the stored lines from the item. An id that is not the caller's, or a video that was deleted, is 400
 (`clip_not_ready` for a video, "no longer in your library" for a photo); nothing is copied or charged.
 
-## 4. Retention, storage cost and caps
+## 4. Retention, storage cost and caps (SUPERSEDED: the caps are now 1 / 20 / 50 GB of originals, see section 5 of the raw doc; the numbers below are the old 5 s copy design)
 Library videos stay until the person deletes them or the account is deleted. A lapsed or downgraded plan never deletes anything: over the cap the library is view, play and delete only (adding answers 402), the same rule as photos.
 
 **Size of one stored clip** (5 s, CRF 23, at most 1080p, 30 fps, silent): 3 to 6 MB for phone footage (planning value **5 MB**, ceiling **10 MB**), plus about 60 KB of sound when kept, plus a 25 KB poster. Measured on the QA test clip below; real phone clips should be re-measured on QA before the caps are final.
@@ -87,7 +89,7 @@ otherwise the text is embedded and the vector index queried, now with videos in 
 * the vector query always asks for the most S3 Vectors returns (100) and the kind filter and the counts are applied to that list; the filter always begins with `user = caller` (tested: no query without it) and rows are re-read under the caller's partition.
 * the answer carries `counts: {photo, video, all, exact}` of what the question matched, for the chips.
 
-## 7. API (all routes need the Cognito token; `{user}` must be the caller; the library's base URL is unchanged)
+## 7. API (all routes need the Cognito token; `{user}` must be the caller; the library's base URL is unchanged) (the `POST /library/items` row and the `POST /videos/generate` row are SUPERSEDED in part: raw videos are added with `POST /library/videos`, and Create takes `{id, start, sound}` entries; see the raw doc)
 Video object: `{id, kind: "video", added, taken?, w, h, bytes, duration, has_audio, sound, description, thumb_url, collections}`; the single-item answer adds `url` (the stored mp4, valid 10 minutes) and `lines`.
 Photos gain `kind: "photo"`. **An app that sends no `kind` gets photos only** (so builds from before videos never receive an item they cannot show); the new apps always send `kind`.
 | Endpoint | Change |
@@ -128,7 +130,7 @@ The vidup stack needs a code deploy only (delete guard, `kept` in the clip view)
 ## 10. Security
 Same rules as the photo library, plus: the clip id is looked up only in the caller's partition (`vidrec:<sub>`), and the source keys must start with `clips/<sub>/` or the keep is refused; destination keys are built from the token's `sub` and a server-made id; no key, hash, cost or transcript appears in any answer (tested); signed links are made only after the ownership lookup; kept speech is the only speech stored and only when the person kept the sound (otherwise it is dropped at analysis and never in the library); another person's clip or item is "not found"; a vector query always begins with `user = caller`; the cursor for videos holds only a sort position (the partition is rebuilt from the token); the per-account daily clip cap and the plan caps bound add/delete cycles; the safety review is the clip pipeline's own and cannot be skipped (a library video exists only if its clip passed it).
 
-## 11. Client UX brief (iOS, Android, web; one design, three native expressions)
+## 11. Client UX brief (iOS, Android, web; one design, three native expressions) (SUPERSEDED for **Add**, **Upload progress per tile** and **Strings**: no sound question, no device cut, no "Adding" wording; read the client delta at the end of the raw doc. Structure, Tiles, Multi-select, Preview (now of the original), Empty states, Create and Accessibility stand, with `kind: video` tiles showing the real length)
 Goal: calm, modern 2026, native to each platform (Apple HIG with the system materials on iOS; Material 3 on Android; WCAG 2.2 AA on web), a designer-quality screen, not a retrofit.
 
 **Structure.** Large title "Media". Storage meter as now (opens the Storage sheet; the sheet gains "Videos 12 of 500"). Search bar: "Search photos and videos. Try 'cat on the sofa'". Then, under the search bar, the **segmented filter All | Photos | Videos with counts** ("All 128", "Photos 120", "Videos 8"; 1.2k style above 999). iOS: segmented control (or the system glass segmented bar); Android: M3 `SingleChoiceSegmentedButtonRow`; web: a `radiogroup` of three buttons. It sticks under the search bar while scrolling. The counts come from `summary.counts`, and from `search.counts` or `items?counts=1` while searching or filtering (the understood-query chips stay, removable, above the grid). The choice is remembered per device; default **All**. The apps always send `kind`.

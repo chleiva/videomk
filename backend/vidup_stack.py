@@ -30,6 +30,7 @@ from constructs import Construct
 HERE = os.path.dirname(os.path.abspath(__file__))
 OPENAI_SSM_PARAM = "/videomk/openai_api_key"
 MAIN_KEYS = ("usage_table", "flags_table", "entitlements_table", "safety_table", "plans_param", "customer_pool_id", "client_ids")
+OPTIONAL_KEYS = ("media_table",)   # the photo library's table: with it the analysis function also does the work at add of a RAW library video and prepares clips from them (docs/MEDIA_VIDEOS_RAW_2026-11-29.md)
 LAUNCHER_FUNCTION = "VideoGenerationSFLauncher"
 ORIGINAL_DAYS, KEPT_DAYS = 1, 14
 FILES = (("lambdas/vidup_api.py", "vidup_api.py"), ("lambdas/vidup_analyse.py", "vidup_analyse.py"), ("lambdas/engine/llm.py", "engine/llm.py"))
@@ -40,6 +41,14 @@ def bucket_name(stage: str, account: str) -> str:
     return f"videomk-{stage}-vidup-{account}"
 
 
+def media_bucket_name(stage: str, account: str) -> str:
+    return f"videomk-{stage}-media-{account}"      # the photo library's bucket (media_library.py): raw videos live under v/<user>/<id>/
+
+
+def vector_bucket_name(stage: str, account: str) -> str:
+    return f"videomk-{stage}-vec-{account}"        # the library's vector bucket; the index is `photos`
+
+
 def main_stack_values(session: Any) -> Dict[str, Any]:
     """The main stack's names this stack needs, from the deployed launcher's settings (and the customer pool's app clients, for the token audience)."""
     env = session.client("lambda").get_function_configuration(FunctionName=LAUNCHER_FUNCTION)["Environment"]["Variables"]
@@ -47,7 +56,7 @@ def main_stack_values(session: Any) -> Dict[str, Any]:
     idp = session.client("cognito-idp")
     clients = [c["ClientId"] for c in idp.list_user_pool_clients(UserPoolId=pool, MaxResults=20)["UserPoolClients"]]
     return {"usage_table": env["USAGE_TABLE"], "flags_table": env["FLAGS_TABLE"], "entitlements_table": env["ENTITLEMENTS_TABLE"], "safety_table": env["SAFETY_TABLE"],
-            "plans_param": env["PLANS_CONFIG_PARAM"], "customer_pool_id": pool, "client_ids": clients}
+            "plans_param": env["PLANS_CONFIG_PARAM"], "customer_pool_id": pool, "client_ids": clients, **({"media_table": env["MEDIA_TABLE"]} if env.get("MEDIA_TABLE") else {})}
 
 
 def bundle(out_dir: Optional[str] = None) -> str:
@@ -94,6 +103,9 @@ class VideoUploadStack(Stack):
                "PLANS_ENABLED": "1", "PLANS_CONFIG_PARAM": main["plans_param"], "VIDUP_BUCKET": bucket.bucket_name, "OPENAI_SSM_PARAM": OPENAI_SSM_PARAM,
                "ALLOW_UNLIMITED_ACCOUNTS": "0" if is_prod else "1", **({"PLAN_MODEL_ID": plan_model_id} if plan_model_id else {}),
                **({"REVIEW_MODEL_ID": review_model_id} if review_model_id else {})}
+        media_table = main.get("media_table")
+        if media_table:   # raw library videos: the analysis function reads the originals in the media bucket (ranged reads) and writes their posters, rows and vector; the API function reads the row to prepare a clip
+            env = {**env, "MEDIA_TABLE": media_table, "MEDIA_BUCKET": media_bucket_name(stage, self.account), "VECTOR_BUCKET": vector_bucket_name(stage, self.account), "VECTOR_INDEX": "photos"}
         name = f"videomk-{stage}-vidup"
         self.analyse_fn = _lambda.Function(
             self, "AnalyseFn", function_name=f"{name}-analyse", runtime=_lambda.Runtime.PYTHON_3_12, architecture=_lambda.Architecture.X86_64, handler="vidup_analyse.handler", code=code,
@@ -122,6 +134,15 @@ class VideoUploadStack(Stack):
         self.analyse_fn.add_to_role_policy(iam.PolicyStatement(actions=["bedrock:InvokeModel"], resources=["arn:aws:bedrock:*::foundation-model/*", "arn:aws:bedrock:::foundation-model/*", arn("bedrock", "inference-profile/*")]))
         self.analyse_fn.add_to_role_policy(iam.PolicyStatement(actions=["ssm:GetParameter"], resources=[arn("ssm", "parameter" + OPENAI_SSM_PARAM)]))   # the transcription and moderation provider's key
 
+        if media_table:   # least privilege for raw library videos (tests/test_media_videos_raw_cdk.py reads this from the synthesized template)
+            media_arn = arn("dynamodb", "table/" + media_table)
+            mb = f"arn:aws:s3:::{media_bucket_name(stage, self.account)}"
+            self.api_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:GetItem"], resources=[media_arn]))           # read the library row (is it this person's ready video? hash, length, sound)
+            self.analyse_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[f"{mb}/v/*"]))         # the original, by ranged reads
+            self.analyse_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject", "s3:DeleteObject"], resources=[f"{mb}/t/*", f"{mb}/v/*"]))   # the posters; the original of a refused video
+            self.analyse_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:ConditionCheckItem"], resources=[media_arn]))
+            self.analyse_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3vectors:PutVectors"], resources=[arn("s3vectors", f"bucket/{vector_bucket_name(stage, self.account)}/index/photos")]))   # the poster's vector
+
         # ---- the API: every route behind the customer pool's token, checked by API Gateway before any of our code runs
         jwt = authorizers.HttpJwtAuthorizer("CustomerToken", f"https://cognito-idp.{self.region}.amazonaws.com/{main['customer_pool_id']}", jwt_audience=list(main["client_ids"]),
                                             identity_source=["$request.header.Authorization"])
@@ -130,7 +151,8 @@ class VideoUploadStack(Stack):
                                                                         allow_headers=["Content-Type", "Authorization", "X-Locale", "X-Timezone"], max_age=Duration.hours(1)))
         integ = integrations.HttpLambdaIntegration("Api", self.api_fn)
         base = "/users/{user_id}/video-uploads"
-        for path, methods in ((base, [apigw2.HttpMethod.GET, apigw2.HttpMethod.POST]), (base + "/{clip_id}", [apigw2.HttpMethod.GET, apigw2.HttpMethod.DELETE]), (base + "/{clip_id}/analyse", [apigw2.HttpMethod.POST])):
+        for path, methods in ((base, [apigw2.HttpMethod.GET, apigw2.HttpMethod.POST]), (base + "/{clip_id}", [apigw2.HttpMethod.GET, apigw2.HttpMethod.DELETE]), (base + "/{clip_id}/analyse", [apigw2.HttpMethod.POST]),
+                              *(((base + "/from-library", [apigw2.HttpMethod.POST]),) if media_table else ())):   # from-library = prepare a clip from a raw library video
             api.add_routes(path=path, methods=methods, integration=integ)
         api.default_stage.node.default_child.default_route_settings = apigw2.CfnStage.RouteSettingsProperty(throttling_burst_limit=20, throttling_rate_limit=10)
 
