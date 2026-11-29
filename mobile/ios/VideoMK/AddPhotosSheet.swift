@@ -2,9 +2,9 @@ import PhotosUI
 import SwiftUI
 import VideoMKCore
 
-/// Photos for the video come from two places, each one tap from the photo icon of Create (a two-item menu, no explainer in between):
-/// "Photo library" opens the system picker directly (it runs in its own process: VideoMK only receives the photos that are tapped, and no permission
-/// is asked), and "Media" opens this sheet, the person's own library with the same top bar and one primary button as the Media tab ("Add · 3").
+/// Photos and videos for the video come from two places, each one tap from the attach icon of Create (a two-item menu, no explainer in between):
+/// "From your phone" opens the system picker directly (it runs in its own process: VideoMK only receives what is tapped, and no permission
+/// is asked), and "From VideoMK" opens this sheet, the person's own library with the same top bar and one primary button as the Media tab ("Add · 3").
 struct LibraryPickerSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -19,8 +19,12 @@ struct LibraryPickerSheet: View {
     @State private var collectionID: String?
     @State private var toast: String?
     @State private var addingToLibrary: [PhotosPickerItem] = []
+    /// The Media tab's own All | Photos | Videos choice, put back when this sheet closes: the picker always opens on All (photos AND videos), whatever the tab was left on.
+    @State private var kindBefore: MediaKind?
 
     private var media: MediaModel? { model.media }
+    /// Videos already in the video being made: clips from the phone and videos from the library share one cap (`VideoCap`).
+    private var attachedVideos: Int { model.createModel.clips.counted + model.composerLibrary.filter(\.isVideo).count }
     private var currentFeed: PhotoFeed? { feeds[collectionID ?? "all"] }
     private var cap: Int { AttachSelection(attached: attached, phone: [], library: selection.ordered).libraryCap }
     private var pickedLookup: [String: LibraryPhoto] { Dictionary(feeds.values.flatMap(\.photos).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
@@ -31,7 +35,8 @@ struct LibraryPickerSheet: View {
             topBar
             Group {
                 if let media {
-                    LibraryChooser(media: media, selection: selection, collectionID: $collectionID, feeds: $feeds, onLimit: { showToast(tr("add.limit_toast", PhotoLimits.maxPhotos)) }, addingToLibrary: $addingToLibrary)
+                    LibraryChooser(media: media, selection: selection, collectionID: $collectionID, feeds: $feeds, onLimit: { showToast(tr("add.limit_toast", PhotoLimits.maxPhotos)) },
+                                   videoRoom: forVideo ? VideoCap.room(videos: attachedVideos) : nil, onVideoLimit: { showToast(VideoCap.message()) }, addingToLibrary: $addingToLibrary)
                 } else {
                     MediaMessage(symbol: "photo.on.rectangle", title: tr("add.my_media_isnt_available"), text: tr("add.sign_in_again_to_use"), button: nil) {}
                 }
@@ -53,6 +58,8 @@ struct LibraryPickerSheet: View {
         .presentationBackground(Theme.surface)
         .presentationDetents([.large]).presentationDragIndicator(.visible)
         .onChange(of: selection.count, initial: true) { _, _ in selection.limit = cap; selection.active = true }
+        .onAppear { if let media { kindBefore = media.kindFilter; media.kindFilter = .all } }
+        .onDisappear { if let media, let was = kindBefore { media.kindFilter = was; kindBefore = nil } }
         .onChange(of: addingToLibrary) { _, items in
             guard !items.isEmpty, let media else { return }
             let picked = items; addingToLibrary = []
@@ -63,7 +70,7 @@ struct LibraryPickerSheet: View {
     /// The Media tab's selecting bar: Cancel, how many are selected, Select all.
     private var topBar: some View {
         ZStack {
-            Text(selection.count == 0 ? tr("media.media") : tr("attach.selected", selection.count)).font(.role(.headline)).monospacedDigit().foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
+            Text(selection.count == 0 ? tr("create.library_title") : tr("attach.selected", selection.count)).font(.role(.headline)).monospacedDigit().foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
                 .padding(.horizontal, 96).accessibilityAddTraits(.isHeader).accessibilityIdentifier("pickerTitle")
             HStack {
                 Button(tr("common.cancel")) { dismiss() }.buttonStyle(TextButtonStyle()).accessibilityIdentifier("addCancel")
@@ -94,9 +101,9 @@ struct LibraryPickerSheet: View {
         let lookup = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let chosen = selection.ordered.compactMap { lookup[$0] }
         // a video can hold only so many clips on this plan, together with the clips already attached (from the phone or from Media)
-        if forVideo, case .over(let room, let n) = VideoRoom.verdict(videos: chosen.filter(\.isVideo).count, perVideo: model.createModel.caps.videoUpload?.clipsPerVideo ?? 2,
-                                                         attachedClips: model.createModel.clips.counted + model.composerLibrary.filter(\.isVideo).count) {
-            showToast(tr("mvid.room.over", room, n)); return
+        if forVideo, case .over(let room, let n) = VideoRoom.verdict(videos: chosen.filter(\.isVideo).count, perVideo: VideoCap.perVideo(plan: model.createModel.caps.videoUpload?.clipsPerVideo),
+                                                         attachedClips: attachedVideos) {
+            showToast(chosen.filter(\.isVideo).count > VideoCap.room(videos: attachedVideos) ? VideoCap.message() : tr("mvid.room.over", room, n)); return
         }
         onAdd(chosen)
         Haptics.play(.selection)
@@ -118,9 +125,16 @@ private struct LibraryChooser: View {
     @Binding var collectionID: String?
     @Binding var feeds: [String: PhotoFeed]
     let onLimit: () -> Void
+    /// How many more videos may be chosen (nil: no video cap, as for a collection); at the cap a tap on another video says so and chooses nothing.
+    var videoRoom: Int?
+    var onVideoLimit: () -> Void = {}
     @Binding var addingToLibrary: [PhotosPickerItem]
 
     private var key: String { collectionID ?? "all" }
+    private func selectedVideos() -> Int {
+        let lookup = Dictionary(feeds.values.flatMap(\.photos).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return selection.ordered.filter { lookup[$0]?.isVideo == true }.count
+    }
     private var feed: PhotoFeed {
         if let f = feeds[key] { return f }
         return PhotoFeed(kind: collectionID.map { .collection($0) } ?? .timeline, media: media)
@@ -184,7 +198,10 @@ private struct LibraryChooser: View {
                         }.padding(Theme.Space.xxl).frame(maxWidth: .infinity)
                     }
                 } else {
-                    PhotoGrid(feed: feed, media: media, selection: selection, onOpen: { if !selection.toggle($0.id) { onLimit() } }, onLimit: onLimit, fullMenu: false)
+                    PhotoGrid(feed: feed, media: media, selection: selection, onOpen: { p in
+                        if p.isVideo, !selection.contains(p.id), let room = videoRoom, selectedVideos() >= room { onVideoLimit(); return }
+                        if !selection.toggle(p.id) { onLimit() }
+                    }, onLimit: onLimit, fullMenu: false)
                 }
             }
         }

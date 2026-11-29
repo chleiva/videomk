@@ -1,0 +1,61 @@
+import Foundation
+
+/// The attach menu on Create (tracker R191): exactly two rows, in plain words, and both bring photos AND videos.
+/// "From VideoMK" is the person's VideoMK library (All | Photos | Videos, All first); "From your phone" is the system picker.
+/// A presentation is not a third row: it lives in the Options sheet ("Presentation to video").
+public enum AttachMenu {
+    public enum Item: String, CaseIterable, Sendable {
+        case fromVideoMK, fromPhone
+        public var identifier: String { self == .fromVideoMK ? "mediaMenuItem" : "photosMenuItem" }
+        public var titleKey: String { self == .fromVideoMK ? "create.from_videomk" : "create.from_phone" }
+    }
+    /// Always these two, the library first.
+    public static let items: [Item] = [.fromVideoMK, .fromPhone]
+
+    /// What "From your phone" lets the picker offer: photos and videos together when videos can still be added, else photos only (the row says why).
+    public enum PhoneKinds: Equatable, Sendable { case photosAndVideos, photosOnly, videosOnly, nothing }
+    public static func phoneKinds(videosEnabled: Bool, photoRoom: Int, videoRoom: Int) -> PhoneKinds {
+        if videosEnabled && videoRoom > 0 && photoRoom > 0 { return .photosAndVideos }
+        if videosEnabled && videoRoom > 0 { return .videosOnly }
+        if photoRoom > 0 { return .photosOnly }
+        return .nothing
+    }
+
+    /// One picker answer split by what each item is, order kept inside each group.
+    public static func split<T>(_ picked: [T], isVideo: (T) -> Bool) -> (photos: [T], videos: [T]) {
+        var photos: [T] = [], videos: [T] = []
+        for p in picked { if isVideo(p) { videos.append(p) } else { photos.append(p) } }
+        return (photos, videos)
+    }
+}
+
+/// The most videos one new video can use: clips from the phone and videos from the VideoMK library TOGETHER. It mirrors the backend's `vidup.MAX_IDS_PER_VIDEO`
+/// (backend/lambdas/common/vidup.py, 6); the server refuses more with "'video_assets' must be a list of at most 6 different clip ids", so both pickers stop here, at pick time.
+/// The plan's own `clips_per_video` can be lower and still applies on top.
+public enum VideoCap {
+    public static let max = 6
+    public static func room(videos: Int) -> Int { Swift.max(0, max - videos) }
+    public static func counter(videos: Int) -> String? { videos <= 0 ? nil : tr("vcap.counter", videos, max) }
+    public static func message() -> String { tr("vcap.full", max) }
+    /// The plan's clips per video, never above the cap.
+    public static func perVideo(plan: Int?) -> Int { Swift.min(plan ?? 2, max) }
+}
+
+/// What a refused video says. The server's own text for a validation error ("'video_assets' must be a list of at most 6 different clip ids") is never shown: a known one
+/// becomes a plain sentence, an unknown machine-shaped one a general sentence, and both say the request can be edited (a resend of the same request would fail the same way,
+/// so it is never offered). Words a person can read (a moderation reason) pass through as they are.
+public enum RejectText {
+    public struct Plain: Equatable, Sendable { public let text: String?; public let editable: Bool }
+
+    public static func plain(_ raw: String?) -> Plain {
+        let r = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if r.isEmpty { return Plain(text: nil, editable: false) }
+        if let m = r.range(of: #"'?video_assets'?\s+must be a list of at most (\d+)"#, options: [.regularExpression, .caseInsensitive]) {
+            let n = Int(r[m].split(separator: " ").last ?? "") ?? VideoCap.max
+            return Plain(text: tr("reject.too_many_videos", n), editable: true)
+        }
+        let machine = [#"'[a-z_]+'"#, #"\b[a-z]+_[a-z_]+\b"#, #"\bmust be\b"#, #"^\s*[\{\[]"#]
+        if machine.contains(where: { r.range(of: $0, options: [.regularExpression, .caseInsensitive]) != nil }) { return Plain(text: tr("reject.edit_generic"), editable: true) }
+        return Plain(text: r, editable: false)
+    }
+}

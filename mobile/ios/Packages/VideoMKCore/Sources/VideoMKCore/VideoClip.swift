@@ -445,7 +445,9 @@ public final class ClipsModel {
     /// The clips the sound sheet is open for: one, or the whole batch (one question, "use for all").
     public var asking: [ClipEntry] { entries.filter { $0.phase == .askSound } }
     /// How many more clips the picker may offer right now.
-    public var allowance: Int { VideoClipRules.allowance(caps, leftToday: leftToday, entries: entries) }
+    public var allowance: Int { min(VideoClipRules.allowance(caps, leftToday: leftToday, entries: entries), VideoCap.room(videos: counted + libraryVideos)) }
+    /// Videos from the VideoMK library already in this video: they share one cap with the clips from the phone (`VideoCap`). Set by Create.
+    public var libraryVideos = 0
     public var isEmpty: Bool { entries.isEmpty }
     public var readyCount: Int { entries.reduce(0) { $0 + ($1.isReady ? 1 : 0) } }
 

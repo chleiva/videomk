@@ -1,0 +1,75 @@
+import Foundation
+import Testing
+@testable import VideoMKCore
+
+// R191: the attach menu on Create is two rows; clips from the phone and videos from the VideoMK library share one cap of 6 (mirrors the backend's MAX_IDS_PER_VIDEO);
+// a refused request never shows the server's own validation text.
+
+private func spanish<T>(_ body: () throws -> T) rethrows -> T { try Localization.$override.withValue(.es, operation: body) }
+
+private final class NoMedia: ClipMediaTools, @unchecked Sendable {
+    func probe(_ file: URL) async -> ClipProbe? { nil }
+    func trim(_ src: URL, to dst: URL, seconds: Double, keepAudio: Bool) async -> Bool { false }
+    func thumbnail(_ file: URL) async -> Data? { nil }
+}
+
+@Suite struct AttachMenuTests {
+    @Test func theMenuHasExactlyTwoRowsTheLibraryFirst() {
+        #expect(AttachMenu.items == [.fromVideoMK, .fromPhone])
+        #expect(Set(AttachMenu.items.map(\.identifier)).count == 2)
+    }
+
+    @Test func theTwoRowsReadTheSameInEnglishAndSpanish() {
+        #expect(tr("create.from_videomk") == "From VideoMK" || Localization.shared.language == .es)
+        #expect(tr("create.from_phone") == "From your phone" || Localization.shared.language == .es)
+        spanish {
+            #expect(tr("create.from_videomk") == "Desde VideoMK"); #expect(tr("create.from_phone") == "Desde tu teléfono"); #expect(tr("create.library_title") == "Biblioteca de VideoMK")
+        }
+    }
+
+    @Test func fromYourPhoneOffersPhotosAndVideosTogetherOrPhotosOnlyWhenVideosCannotBeAdded() {
+        #expect(AttachMenu.phoneKinds(videosEnabled: true, photoRoom: 50, videoRoom: 2) == .photosAndVideos)
+        #expect(AttachMenu.phoneKinds(videosEnabled: false, photoRoom: 50, videoRoom: 2) == .photosOnly)
+        #expect(AttachMenu.phoneKinds(videosEnabled: true, photoRoom: 50, videoRoom: 0) == .photosOnly)
+        #expect(AttachMenu.phoneKinds(videosEnabled: true, photoRoom: 0, videoRoom: 2) == .videosOnly)
+        #expect(AttachMenu.phoneKinds(videosEnabled: true, photoRoom: 0, videoRoom: 0) == .nothing)
+        let (photos, videos) = AttachMenu.split(["a", "b.mov", "c", "d.mp4"]) { $0.hasSuffix(".mov") || $0.hasSuffix(".mp4") }
+        #expect(photos == ["a", "c"] && videos == ["b.mov", "d.mp4"])
+    }
+
+    @Test func theCapIsSixAndTheCounterShowsOnceThereIsAVideo() {
+        #expect(VideoCap.max == 6 && VideoCap.room(videos: 5) == 1 && VideoCap.room(videos: 6) == 0 && VideoCap.room(videos: 9) == 0)
+        #expect(VideoCap.counter(videos: 0) == nil)
+        #expect(VideoCap.perVideo(plan: 10) == 6 && VideoCap.perVideo(plan: 2) == 2)
+        if Localization.shared.language == .en {
+            #expect(VideoCap.counter(videos: 5) == "5 of 6 videos"); #expect(VideoCap.message() == "Up to 6 videos in one video. Remove one to add another.")
+        }
+        spanish { #expect(VideoCap.counter(videos: 5) == "5 de 6 videos"); #expect(VideoCap.message() == "Hasta 6 videos en un video. Quita uno para agregar otro.") }
+    }
+
+    @MainActor @Test func clipsAndLibraryVideosShareTheCapAtPickTime() {
+        let m = ClipsModel(media: NoMedia(), directory: FileManager.default.temporaryDirectory.appendingPathComponent("clips-\(UUID().uuidString)"))
+        m.setCaps(VideoUploadCapabilities(clipsPerDay: 0, clipsLeftToday: 100, clipsPerVideo: 10))
+        #expect(m.allowance == 6)
+        m.libraryVideos = 5
+        #expect(m.allowance == 1)
+        #expect(m.reserve(3).count == 1)          // five library videos in: only one more clip is taken, the rest are left out
+        #expect(m.allowance == 0 && m.reserve(1).isEmpty)
+        m.libraryVideos = 0; #expect(m.allowance == 5)
+    }
+
+    @Test func theServersValidationSentenceBecomesAPlainOneAndTheCardOffersEdit() {
+        let raw = "'video_assets' must be a list of at most 6 different clip ids"
+        let p = RejectText.plain(raw)
+        #expect(p.editable)
+        #expect(!(p.text ?? "").contains("video_assets") && !(p.text ?? "").contains("'"))
+        if Localization.shared.language == .en { #expect(p.text == "One video can use up to 6 videos. Remove some and send it again.") }
+        let other = RejectText.plain("'dictation_ids' must be a list of at most 20 dictation ids")
+        #expect(other.editable && !(other.text ?? "").contains("dictation_ids"))
+        #expect(RejectText.plain("invalid_request: bad field").editable)
+        let human = RejectText.plain("This request is not something we can make a video about.")
+        #expect(human.text == "This request is not something we can make a video about." && !human.editable)
+        #expect(RejectText.plain(nil) == RejectText.Plain(text: nil, editable: false))
+        spanish { #expect(RejectText.plain(raw).text == "Un video puede usar hasta 6 videos. Quita algunos y envíalo de nuevo."); #expect(tr("reject.edit_send") == "Editar y enviar de nuevo") }
+    }
+}

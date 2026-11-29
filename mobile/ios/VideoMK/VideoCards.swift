@@ -168,11 +168,38 @@ struct FailedVideoCard: View {
     var body: some View {
         let card = model.failedCard(video)
         let busy = model.retrying.contains(video.id)
-        FailedRow(title: card.title, retry: card.primary == .none || busy ? nil : { model.primaryAction(video) }, onRemove: onRemove, onPage: onPage,
-                  chips: card.chips, lines: [card.whatStopped, card.chargedLine].compactMap { $0 },
-                  retryLabel: card.primaryLabel, retrySub: card.primarySub,
-                  retrySymbol: card.primary == .resume ? "play.fill" : "arrow.clockwise", retryID: card.primary == .resume ? "resumeVideo" : "tryAgain",
-                  retryHint: card.primary == .resume ? tr("failed.a11y_continue_hint") : nil)
+        // a failure the server reports as a validation error (RejectText) is deterministic: its sentence is plain and the action edits the request instead of resending it
+        let plain = RejectText.plain(video.rejectReason)
+        if plain.editable, let sentence = model.brief(for: video.id) ?? video.title, !sentence.isEmpty {
+            FailedRow(title: card.title, retry: busy ? nil : { editAndSend(sentence) }, onRemove: onRemove, onPage: onPage, chips: card.chips, lines: [card.whatStopped, plain.text, card.chargedLine].compactMap { $0 },
+                      retryLabel: tr("reject.edit_send"), retrySub: tr("reject.edit_send_sub"), retrySymbol: "square.and.pencil", retryID: "editAndSend")
+        } else {
+            FailedRow(title: card.title, retry: card.primary == .none || busy ? nil : { model.primaryAction(video) }, onRemove: onRemove, onPage: onPage,
+                      chips: card.chips, lines: [card.whatStopped, card.chargedLine].compactMap { $0 },
+                      retryLabel: card.primaryLabel, retrySub: card.primarySub,
+                      retrySymbol: card.primary == .resume ? "play.fill" : "arrow.clockwise", retryID: card.primary == .resume ? "resumeVideo" : "tryAgain",
+                      retryHint: card.primary == .resume ? tr("failed.a11y_continue_hint") : nil)
+        }
+    }
+
+    private func editAndSend(_ sentence: String) { Haptics.play(.selection); model.createPrefill = AppModel.CreatePrefill(text: sentence, platformChip: nil, minutes: nil, language: nil) }
+}
+
+/// A request that was refused: its sentence is the server's own words only when they are words (a moderation reason); a validation error is a plain sentence of ours (`RejectText`),
+/// and the action is "Edit and send again" (Create opens with the person's words), never an identical Try again.
+struct RejectedCard: View {
+    @Environment(AppModel.self) private var model
+    let video: VideoItem
+    var onPage = false
+    var onRemove: () -> Void
+
+    var body: some View {
+        let plain = RejectText.plain(video.rejectReason)
+        let sentence = plain.editable ? (model.brief(for: video.id) ?? video.title) : nil
+        FailedRow(title: model.cardInfo(video).title, message: plain.text ?? tr("detail.rejected_body"),
+                  retry: sentence.map { s in { Haptics.play(.selection); model.createPrefill = AppModel.CreatePrefill(text: s, platformChip: nil, minutes: nil, language: nil) } },
+                  onRemove: onRemove, rejected: true, onPage: onPage,
+                  retryLabel: sentence == nil ? nil : tr("reject.edit_send"), retrySub: sentence == nil ? nil : tr("reject.edit_send_sub"), retrySymbol: "square.and.pencil", retryID: "editAndSend")
     }
 }
 

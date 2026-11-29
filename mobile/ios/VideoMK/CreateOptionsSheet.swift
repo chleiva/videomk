@@ -6,6 +6,8 @@ import VideoMKCore
 /// Formats the account cannot use are hidden, not dimmed.
 struct CreateOptionsSheet: View {
     @Bindable var create: CreateModel
+    /// "Presentation to video": a presentation is not a row of the attach menu (that is two words), it is here. Nil where the server does not offer it or one is attached.
+    var onPresentation: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     private var form: CreateForm { create.form }
 
@@ -13,6 +15,22 @@ struct CreateOptionsSheet: View {
         FittedSheet {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 SheetHeader(title: tr("create.options"), closeLabel: tr("common.done"), closeID: "optionsDone") { dismiss() }
+                if let onPresentation {
+                    Button(action: onPresentation) {
+                        HStack(spacing: Theme.Space.m) {
+                            Image(systemName: "rectangle.on.rectangle").font(.role(.body)).foregroundStyle(Theme.textSecondary).frame(width: 28).accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(tr("create.presentation_row")).font(.role(.body)).foregroundStyle(Theme.text)
+                                Text(tr("create.presentation_row_hint")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").font(.role(.footnote)).foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
+                        }
+                        .frame(minHeight: Theme.minTouch).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("deckButton")
+                    Divider().overlay(Theme.outline)
+                }
                 resolutionControl
                 VStack(spacing: 0) {
                     Toggle(isOn: $create.form.captions) { Label(tr("create.subtitles"), systemImage: "captions.bubble").font(.role(.body)).foregroundStyle(Theme.text) }

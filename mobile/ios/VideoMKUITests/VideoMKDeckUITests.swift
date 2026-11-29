@@ -40,10 +40,10 @@ final class VideoMKDeckUITests: XCTestCase {
         return launch(spanish: spanish, large: large, env)
     }
 
-    /// The photo icon is a small menu when presentations are on: open it, and the "Add a presentation" row is there.
+    /// R191: a presentation is not in the attach menu (two rows); it is the "Presentation to video" row of the Options sheet, where presentations are on.
     @discardableResult private func openDeckMenu(_ app: XCUIApplication) -> Bool {
-        guard el(app, "photoButton").waitForExistence(timeout: 15) else { return false }
-        el(app, "photoButton").tap()
+        guard el(app, "moreOptions").waitForExistence(timeout: 15) else { return false }
+        el(app, "moreOptions").tap()
         return el(app, "deckButton").waitForExistence(timeout: 5)
     }
 
@@ -95,8 +95,8 @@ final class VideoMKDeckUITests: XCTestCase {
 
     func testRowAppearsWhenEnabledAndOffersTheFilesPicker() {
         let app = create("ok", file: nil)
-        XCTAssertTrue(openDeckMenu(app), "the photo button offers a presentation")
-        XCTAssertEqual(el(app, "deckButton").label, "Add a presentation")
+        XCTAssertTrue(openDeckMenu(app), "Options offers a presentation")
+        XCTAssertTrue(el(app, "deckButton").label.hasPrefix("Presentation to video"))
         shot(app, "deck-01-row")
         el(app, "deckButton").tap()
         XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10), "the Files picker opens")
@@ -244,7 +244,7 @@ final class VideoMKDeckUITests: XCTestCase {
         XCTAssertFalse(el(app, "attachedPhoto").exists)
         reveal(app, "photoButton")
         el(app, "photoButton").tap()
-        app.buttons["photosMenuItem"].tap()
+        app.buttons["photosMenuItem"].tap()   // "From your phone"
         XCTAssertTrue(app.alerts.buttons["Use photos"].waitForExistence(timeout: 5), "and the reverse asks before removing the deck")
         app.alerts.buttons["Keep presentation"].tap()
         XCTAssertTrue(el(app, "deckSummary").exists)
@@ -276,7 +276,7 @@ final class VideoMKDeckUITests: XCTestCase {
         shot(app, "es-deck-err-deck_encrypted")
         app.terminate()
         app = create("ok", file: nil, spanish: true)
-        XCTAssertTrue(openDeckMenu(app)); XCTAssertEqual(el(app, "deckButton").label, "Agregar una presentación")
+        XCTAssertTrue(openDeckMenu(app)); XCTAssertTrue(el(app, "deckButton").label.hasPrefix("Presentación a video"))
         shot(app, "es-deck-01-row")
         app.terminate()
         app = create("uploading", spanish: true); XCTAssertTrue(el(app, "deckUploading").waitForExistence(timeout: 15)); shot(app, "es-deck-03-uploading"); app.terminate()
