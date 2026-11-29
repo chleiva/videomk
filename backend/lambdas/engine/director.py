@@ -41,18 +41,12 @@ def direct(prompt: str, *, minutes: float, ask_small: Ask, ask_big: Callable[[st
     """Returns {"legit": False, "reason": ...} or {"legit": True, "plan": ..., "warnings": [...], "fetched": [titles], "research": {...}}.
     With a `web_provider` the brief is first classified: time-sensitive briefs get a web research agent, the rest the cheap encyclopedia path."""
     region = voices.clean_region(region)
-    variant = None
-    given = language if language in voices.enabled() else None   # not chosen by the caller (or not offered on this stage): work it out from the brief (free for clear briefs)
-    language = given or lang_mod.heuristic(prompt)
-    if language is None or (voices.has_accents(language) and not voices.region_picks_accent(language, region)):
-        # one small-model reply gives the language when the heuristic was unsure and, when the text clearly points to a country, its variant (es-ES); a clear brief on a device
-        # whose region does not say the accent (a Spanish video on a UK phone) is asked too, for the variant only: the language of a sure heuristic is kept
-        found, variant = lang_mod.detect_variant(prompt, lambda s, u: ask_small(s, u, 20))
-        language = language or found
+    found, variant = lang_mod.detect_variant(prompt, lambda s, u: ask_small(s, u, 20), region)   # one small-model reply: the language and, when the text clearly points to a country, its variant (es-ES)
+    language = language if language in voices.enabled() else found
     if language not in voices.enabled():
         return {"legit": False, "reason": lang_mod.unsupported_message(language)}
-    device_region = region   # where the viewer is: what research is told. `region` from here is the region whose accent the voices follow
-    region = voices.effective_region(language, region, variant)   # the accent follows the subject or audience of the text when the model read one, else the device (docs/LANGUAGES.md "Which accent a video gets")
+    device_region = region   # where the viewer is: what research is told. `region` from here is the one whose accent the voices follow: the text's variant, else the device
+    region = voices.variant_region(language, variant) or region
 
     today = today or date.today().isoformat()
     info: Dict[str, Any] = {"mode": "encyclopedia", **({"variant": variant} if variant else {})}   # the variant read from the text, when there was one (es-ES)

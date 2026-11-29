@@ -67,48 +67,22 @@ STEADY = frozenset("Andres Ayanda Bianca Celine Daniel Ewa Gabrielle Isabelle Ka
 def default_voice(language: str, region: Optional[str] = None) -> str:
     """The voice for a viewer in `region` (ISO 3166 alpha-2, any case) when the brief doesn't ask for one."""
     r = (region or "").strip().upper()
-    if language == "es":   # owner, 2026-11-27: a viewer in Spain keeps a Castilian voice (Sergio; the woman is Lucia); the Americas hear Lupe (the man is Carlos).
-        # 29 Nov (owner: a Cordoba video came out Latin American on a UK phone): a viewer in any OTHER known country (the UK, Germany ...) hears Spain Spanish too, the
-        # standard of the language outside the Americas. An unknown region (no header: API, tests) keeps Lupe. The brief or the subject can still ask for another accent.
-        return "Lupe" if (not r or r in _LATAM or r == "US") else "Sergio"
+    if language == "es":   # owner: Spain Spanish (Sergio; the woman is Lucia) for a viewer in Europe, Latin American (Lupe; the man is Carlos) anywhere else or unknown. Never a hard rule: the subject decides first
+        return "Sergio" if r in _EUROPE else "Lupe"
     if language in _DEFAULT:
         return _BY_REGION.get(language, {}).get(r, _DEFAULT[language])
     return _EN_BY_REGION.get(r, "Ruth")
 
 
-# Regional variants (docs/LANGUAGES.md "Which accent a video gets"). The accent of a video follows, in this order: the brief's own request (the director's
-# {"accent"} wish, always honoured by `resolve`) > the variant the language check read from the subject or audience of the text (`variant_region`) > the device region
-# > `default_voice`. A variant is an IETF tag such as es-ES; its country code IS the region `default_voice` already takes, so no place list lives in code.
-_ISO = set("AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ "
-           "DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP "
-           "KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM "
-           "PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ "
-           "UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW".split())
+# The accent of a video: the brief's own request (the director's {"accent"} wish, honoured by `resolve`), else the variant tag the language check read from the text
+# (es-ES: its country code IS the region `default_voice` takes), else the device region (docs/LANGUAGES.md "Which accent a video gets").
+_EUROPE = set("AD AL AT BA BE BG BY CH CY CZ DE DK EE ES FI FO FR GB GG GI GR HR HU IE IM IS IT JE LI LT LU LV MC MD ME MK MT NL NO PL PT RO RS RU SE SI SK SM UA VA XK".split())
 
 
 def variant_region(language: str, variant: object) -> Optional[str]:
-    """The region (ISO 3166 alpha-2) of a variant tag of `language` ('es-ES' -> 'ES'; 'es-419', an unknown country and tags of another language -> None), or None."""
+    """The country code of a variant tag of `language` ('es-ES' -> 'ES'); None for anything else ('es-419', 'en-GB' for Spanish, junk)."""
     m = re.fullmatch(r"([a-z]{2})[-_]([A-Za-z]{2})", str(variant or "").strip())
-    return m.group(2).upper() if m and m.group(1).lower() == language and m.group(2).upper() in _ISO else None
-
-
-def has_accents(language: str) -> bool:
-    """True when the default voice of `language` depends on the region (English, Spanish, French, German). Portuguese has only Brazilian voices and Dutch is one voice by
-    owner decision, so a hint of variant changes nothing there and is never asked for."""
-    return language in ("en", "es") or language in _BY_REGION
-
-
-def region_picks_accent(language: str, region: Optional[str]) -> bool:
-    """True when the device `region` is a home country of one of the accents of `language` (GB or US for English, ES or Mexico for Spanish, CA for French ...), so the
-    device already says which accent is meant. Latin America counts for Spanish, whose Lupe and Carlos are the Latin American default."""
-    r = (region or "").strip().upper()
-    home = {"en": set(_EN_BY_REGION) | {"US", "CA"}, "es": _LATAM | {"ES", "US"}, "fr": {"FR", "CA", "BE"}, "de": {"DE", "AT", "CH"}, "pt": {"BR", "PT"}, "nl": {"NL", "BE"}}
-    return bool(r) and r in home.get(language, set())
-
-
-def effective_region(language: str, region: Optional[str], variant: object = None) -> Optional[str]:
-    """The region whose accent a video's default voice follows: the variant read from the text when there is one, else the device region."""
-    return variant_region(language, variant) or region
+    return m.group(2).upper() if m and m.group(1).lower() == language else None
 
 
 def lively(voice: str) -> bool:

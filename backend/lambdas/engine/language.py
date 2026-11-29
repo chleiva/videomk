@@ -52,28 +52,25 @@ def heuristic(text: str) -> Optional[str]:
 
 
 _ASK = ("Reply with ONLY the ISO 639-1 code (two lowercase letters) of the main language the text is written in. Reply xx if you cannot tell. "
-        "If the text is clearly ABOUT, or aimed at people of, one country that has its own regional variant of that language (Spanish of Spain or of Mexico, "
-        "British or Australian English, Canadian or Belgian French, Swiss or Austrian German ...), add a hyphen and that country's ISO 3166 code, e.g. es-ES or en-AU. "
-        "Never guess: when the subject or audience does not clearly point to one country, or the place could be in several (the same name in Spain and in Argentina), "
-        "reply with the language code alone.")
+        "If the text clearly points to one country's variant of that language (Spain or Mexico, UK or Australia, Canada or Belgium ...), add a hyphen and that country's "
+        "ISO 3166 code, e.g. es-ES or en-AU. The viewer's device region may be given as context.")
 
 
-def detect_variant(text: str, ask: Optional[Detector] = None) -> Tuple[str, Optional[str]]:
-    """(language code as `detect`, a variant tag like 'es-ES' or None). The variant comes from the SAME small-model reply as the language (no extra call when the
-    heuristic was unsure); a tag whose language differs from the code is dropped. Without `ask`, or when it fails: (as `detect`, None)."""
+def detect_variant(text: str, ask: Optional[Detector] = None, region: Optional[str] = None) -> Tuple[str, Optional[str]]:
+    """(language code, variant tag like 'es-ES' or None), from ONE small-model reply given the text and the device region. A sure word-count heuristic keeps its
+    language; a tag of another language is dropped. Without `ask`, or when it fails: (the heuristic's language or 'en', None)."""
     h = heuristic(text)
     if ask is None:
         return h or "en", None
     try:
-        out = ask(_ASK, text[:400]).strip().lower()
+        out = ask(_ASK, (f"Device region: {region}\n" if region else "") + text[:400]).strip().lower()
     except Exception:
         return h or "en", None
     m = re.match(r"([a-z]{2})(?:[-_]([a-z]{2})\b)?", out)
     code = m.group(1) if m else "xx"
     code = code if code in LANGUAGES else ("en" if code == "xx" else "other")
-    code = h or code   # a sure heuristic keeps its answer (as before); only the variant is read from the model
-    tag = f"{code}-{m.group(2).upper()}" if m and m.group(2) and m.group(1) == code and voices.variant_region(code, f"{code}-{m.group(2)}") else None
-    return code, tag
+    code = h or code
+    return code, (f"{code}-{m.group(2).upper()}" if m and m.group(2) and m.group(1) == code else None)
 
 
 def detect(text: str, ask: Optional[Detector] = None) -> str:

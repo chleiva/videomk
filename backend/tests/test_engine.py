@@ -551,7 +551,7 @@ def test_default_voice_follows_the_viewers_region_and_the_brief_can_override():
     d = voices.default_voice
     assert [d("en", r) for r in (None, "US", "us", "CA", "FR", "GB", "IN", "AU", "IE", "NZ", "ZA", "SG")] == \
         ["Ruth", "Ruth", "Ruth", "Ruth", "Ruth", "Amy", "Kiara", "Olivia", "Niamh", "Aria", "Ayanda", "Jasmine"]  # Canada: no Canadian voice, so American
-    assert [d("es", r) for r in (None, "ES", "MX", "AR", "CO", "CL", "PE", "US", "FR", "GB")] == ["Lupe", "Sergio", "Lupe", "Lupe", "Lupe", "Lupe", "Lupe", "Lupe", "Sergio", "Sergio"]   # Spain: a Castilian voice (Sergio); the Americas and an unknown region: Lupe, the lively voice (voices.STEADY); since 29 Nov any other known country (UK, France ...) hears Spain Spanish too
+    assert [d("es", r) for r in (None, "ES", "MX", "AR", "CO", "CL", "PE", "US", "FR", "GB")] == ["Lupe", "Sergio", "Lupe", "Lupe", "Lupe", "Lupe", "Lupe", "Lupe", "Sergio", "Sergio"]   # Spain: a Castilian voice (Sergio); the Americas, the rest of the world and an unknown region: Lupe, the lively voice (voices.STEADY); since 29 Nov a viewer in Europe (UK, France ...) hears Spain Spanish
     assert voices.clean_region(" gb ") == "GB" and voices.clean_region("GBR") is None and voices.clean_region("1A") is None and voices.clean_region(None) is None
     assert voices.clean_cast(None, "en", "IN") == {"narrator": "Kiara"} and voices.clean_cast({"narrator": "Brian"}, "en", "IN") == {"narrator": "Brian"}
     p_in = plan_mod.system_prompt("en", "IN")
