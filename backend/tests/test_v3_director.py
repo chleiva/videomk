@@ -133,7 +133,8 @@ def test_the_happy_path_of_each_scenario_makes_a_v3_plan_without_a_patch_round(n
     plan, fx = res["plan"], fixture(name)
     assert plan["language"] == (fx["request"].get("language") or "en") and plan["title"] and plan["beats"] and plan["music"]["track"] == TRACKS[0]["id"]
     assert all(b["id"] and b["scene"]["type"] in plan_mod.SCENE_TYPES for b in plan["beats"])
-    assert not fake.of("s1r") and not fake.of("s2r") and not fake.of("boardr")
+    assert not fake.of("s1r") and not fake.of("s2r")
+    assert name == "whiteboard_1min" or not fake.of("boardr")   # the whiteboard fixture is the QA vaccine plan whose boards fail the v2 score: the v3 score loop (WP4) patches them
     # the stage costs add up to what the handler is told to add to the video
     stage_cost = res["research"]["v3"]["stages"]
     assert round(sum(s["cost_usd"] for s in stage_cost.values()), 6) == res["spend"]["parts"]["script"] == res["research"]["v3"]["cost_usd"]

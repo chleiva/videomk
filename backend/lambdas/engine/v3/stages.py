@@ -342,6 +342,7 @@ class Run:
     vector_candidates: Optional[List[Dict[str, Any]]] = None
     minutes: float = 3.0   # the whole video
     own: bool = False      # the person's own photos or clips are the pictures
+    board_sessions: List[Any] = field(default_factory=list)   # the board-pass conversations (engine/v3/whiteboard.py), continued by the score loop
 
     def __post_init__(self) -> None:
         self.types = P.allowed_scene_types(self.case)
@@ -933,10 +934,9 @@ def write_props(run: Run, unit: Unit, sheet: Dict[str, Any]) -> Tuple[List[Optio
     plain = [i for i in range(n) if i not in free]
     if free:
         if beats[free[0]]["scene_type"] == "whiteboard":
-            system = P.board_pass_system(run.case.aspect, hooks.whiteboard_menu(), new_drawings=hooks.new_drawings_allowed())
+            good, pr, rd = hooks.whiteboard_board_pass(run, unit, sheet, free)   # engine/v3/whiteboard.py
         else:
-            system = P.props_system(["presenter"], run.case, vector_candidates=run.vector_candidates)
-        good, pr, rd = free_props(run, unit, sheet, free, system, ".board")
+            good, pr, rd = free_props(run, unit, sheet, free, P.props_system(["presenter"], run.case, vector_candidates=run.vector_candidates), ".board")
         for k, v in good.items():
             props[k - 1] = v
         problems += pr

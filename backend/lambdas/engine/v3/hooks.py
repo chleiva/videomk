@@ -48,6 +48,16 @@ def whiteboard_sanitize(items: Any, board: Any) -> Dict[str, Any]:
     return ELEMENTS["whiteboard"].sanitize({"items": items, "board": board})
 
 
-def whiteboard_review(plan: Dict[str, Any], policy: Any, ask: Callable[..., str], language: str) -> List[str]:
-    """The self-check of the finished boards (v2's score and repair: boards that fail are written again once, with the complaint)."""
-    return _wb.review(plan, policy, ask, language)
+def whiteboard_board_pass(run: Any, unit: Any, sheet: Dict[str, Any], idxs: List[int]) -> Tuple[Dict[int, Dict[str, Any]], List[Dict[str, Any]], int]:
+    """S2 of a whiteboard video (engine/v3/whiteboard.py): the WP1 board prompt, the retrieved drawings, Sonnet 5.5 medium, free JSON read tolerantly. -> (props by beat number, problems, rounds)."""
+    from . import whiteboard as v3_whiteboard
+    return v3_whiteboard.board_pass(run, unit, sheet, idxs)
+
+
+def whiteboard_review(plan: Dict[str, Any], policy: Any, ask: Callable[..., str], language: str, *, calls: Any = None, sessions: Any = None) -> List[str]:
+    """The self-check of the finished boards. With `calls` (the v3 director's model seam) it is v3's score loop (engine/v3/whiteboard.py: v2's deterministic score and repairs, a patch of only the
+    failing boards in the board-pass conversation, Sonnet medium, at most 2 rounds, v2's final repair for what still fails). Without `calls` it is v2's own review (one rewrite through `ask`)."""
+    if calls is None:
+        return _wb.review(plan, policy, ask, language)
+    from . import whiteboard as v3_whiteboard
+    return v3_whiteboard.review(plan, policy, calls, language, sessions)
