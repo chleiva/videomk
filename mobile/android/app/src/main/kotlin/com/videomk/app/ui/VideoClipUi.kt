@@ -57,18 +57,20 @@ import androidx.compose.ui.unit.sp
 import com.videomk.app.R
 import com.videomk.app.core.ClipEntry
 import com.videomk.app.core.ClipFailure
+import com.videomk.app.core.AttachMenu
 import com.videomk.app.core.ClipPhase
 import com.videomk.app.core.VideoEntry
 import com.videomk.app.core.VideoProblem
 import com.videomk.app.core.VideoRules
 import com.videomk.app.core.VideoUploadCaps
 
-/** The "Add a video" row of the photo menu: label, and under it why it is off when it is. */
+/**
+ * The "From your phone" row of the attach menu: photos AND videos from the system picker. When videos cannot be added right now (paused, plan, today's count, this video is full)
+ * the row stays tappable for photos and says why in one line under it; where the server does not offer clips it is just the label.
+ */
 @Composable
-fun VideoMenuRow(entry: VideoEntry, caps: VideoUploadCaps?, onClick: () -> Unit) {
-    if (entry is VideoEntry.Hidden) return
-    val enabled = entry is VideoEntry.Enabled
-    val reason: String? = when (entry) {
+fun PhoneMenuRow(entry: VideoEntry, caps: VideoUploadCaps?, capReached: Boolean = false, onClick: () -> Unit) {
+    val reason: String? = if (capReached) com.videomk.app.core.VideoCap.message() else when (entry) {
         is VideoEntry.Disabled -> when (entry.reason) {
             VideoEntry.Reason.Paused -> stringResource(R.string.vclip_reason_paused)
             VideoEntry.Reason.DailyLimit -> stringResource(R.string.vclip_reason_daily)
@@ -77,17 +79,17 @@ fun VideoMenuRow(entry: VideoEntry, caps: VideoUploadCaps?, onClick: () -> Unit)
         }
         else -> null
     }
-    val label = stringResource(R.string.vclip_menu_add)
+    val label = stringResource(R.string.photo_menu_phone)
     androidx.compose.material3.DropdownMenuItem(
         text = {
             Column(Modifier.widthIn(max = 260.dp)) {
-                Text(label, style = MaterialTheme.typography.bodyLarge, color = if (enabled) Vmk.colors.text else Vmk.colors.textTertiary)
+                Text(label, style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.text)
                 if (reason != null) Text(reason, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
             }
         },
-        leadingIcon = { Icon(Sym.Videocam, null, tint = if (enabled) Vmk.colors.textSecondary else Vmk.colors.textTertiary, modifier = Modifier.size(22.dp)) },
-        enabled = enabled, onClick = onClick,
-        modifier = Modifier.heightIn(min = Vmk.minTouch).semantics { contentDescription = if (reason != null) "$label. $reason" else label }.testTag("addVideo"),
+        leadingIcon = { Icon(Sym.PhoneAndroid, null, tint = Vmk.colors.textSecondary, modifier = Modifier.size(22.dp)) },
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = Vmk.minTouch).semantics { contentDescription = if (reason != null) "$label. $reason" else label }.testTag(AttachMenu.Item.FromPhone.tag),
     )
 }
 

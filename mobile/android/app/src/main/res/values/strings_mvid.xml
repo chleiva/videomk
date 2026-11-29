@@ -60,8 +60,8 @@
     <string name="mvid_viewer_video_page">Video, %1$s</string>
     <string name="mvid_what_happens">What happens</string>
     <string name="mvid_use_in_video">Use in a video</string>
-    <string name="mvid_keep">Keep in my media</string>
-    <string name="mvid_kept">In My media</string>
+    <string name="mvid_keep">Keep in VideoMK library</string>
+    <string name="mvid_kept">In VideoMK library</string>
     <string name="mvid_keeping">Keeping</string>
     <string name="mvid_cannot_play">This video could not be played right now.</string>
     <plurals name="mvid_n_photos">
@@ -85,7 +85,7 @@
         <item quantity="one">1 of your videos fits in a video on this plan.</item>
         <item quantity="other">%1$d of your videos fit in a video on this plan.</item>
     </plurals>
-    <string name="mvid_attached_video">From My media, video</string>
+    <string name="mvid_attached_video">From VideoMK, video</string>
     <string name="mvid_delete_this_video">Delete this video</string>
     <string name="mvid_storage_videos_value">%1$d of %2$d</string>
 
@@ -120,8 +120,8 @@
         <item quantity="other">Added %1$d videos</item>
     </plurals>
     <plurals name="mvid_status_dupes">
-        <item quantity="one">%1$d video was already in My media.</item>
-        <item quantity="other">%1$d videos were already in My media.</item>
+        <item quantity="one">%1$d video was already in your VideoMK library.</item>
+        <item quantity="other">%1$d videos were already in your VideoMK library.</item>
     </plurals>
     <plurals name="mvid_viewer_used_note">
         <item quantity="one">A video uses %1$d second of this one. You choose which part when you make a video.</item>
@@ -134,7 +134,7 @@
     <string name="mvid_raw_a11y_failed">%1$s, not added. %2$s</string>
     <string name="mvid_raw_a11y_failed_retry">%1$s, not added. %2$s Double tap to try again.</string>
     <string name="mvid_channel_uploads">Adding videos</string>
-    <string name="mvid_notify_adding_one">Adding videos to My media</string>
+    <string name="mvid_notify_adding_one">Adding videos to your VideoMK library</string>
 
     <!-- A video of My media in a new video: once, which 5 seconds and whether to use the sound. -->
     <string name="mvid_create_preparing_wait">Your videos are being prepared. Create will be ready in a moment.</string>

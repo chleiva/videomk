@@ -84,13 +84,13 @@ class VideoClipUiTest {
     private fun failed(p: VideoProblem, msg: String? = null) = ClipPhase.Failed(ClipFailure(p, msg))
 
     /** The photo menu is a popup window: its rows are found by their text. */
-    private fun menuRow() = device.wait(androidx.test.uiautomator.Until.findObject(androidx.test.uiautomator.By.text("Add a video")), 5_000) ?: error("no Add a video row")
+    private fun menuRow() = device.wait(androidx.test.uiautomator.Until.findObject(androidx.test.uiautomator.By.text("From your phone")), 5_000) ?: error("no From your phone row")
 
     private fun openCreate() { Ui.launch(signedIn = true, tokens = fakeToken() to ""); Ui.openCreate(); Ui.require("sendButton"); Thread.sleep(600) }
 
     @Test fun states() {
         openCreate()
-        // 1. the photo menu offers "Add a video"
+        // 1. the attach menu offers "From your phone" (photos and videos together)
         Ui.require("photoButton").click(); menuRow(); shot("01-menu"); device.pressBack(); Thread.sleep(300)
         // 2. the sound question, a long file (the notice names its length), nothing preselected
         put(entry("a", ClipPhase.AskSound, audio = null))
@@ -137,6 +137,15 @@ class VideoClipUiTest {
         }
         flag("fake_video", "off"); openCreate()
         Ui.require("photoButton").click(); Thread.sleep(500)
-        assertTrue("the row is absent where the server does not offer the feature", !device.hasObject(androidx.test.uiautomator.By.text("Add a video"))); shot("20-menu-off"); device.pressBack()
+        assertTrue("the menu keeps its two rows where the server does not offer clips", device.hasObject(androidx.test.uiautomator.By.text("From your phone")) && device.hasObject(androidx.test.uiautomator.By.text("From VideoMK"))); shot("20-menu-off"); device.pressBack()
+    }
+
+    /** R191: the attach menu is exactly two rows, in plain words; the old four are gone. */
+    @Test fun attachMenuHasTwoItems() {
+        openCreate()
+        Ui.require("photoButton").click(); menuRow()
+        for (t in listOf("From VideoMK", "From your phone")) assertTrue("$t is in the menu", device.hasObject(androidx.test.uiautomator.By.text(t)))
+        for (t in listOf("Photo library", "Media", "Add a video", "Presentation")) assertTrue("$t is no longer in the menu", !device.hasObject(androidx.test.uiautomator.By.text(t)))
+        shot("30-attach-menu-two"); device.pressBack()
     }
 }

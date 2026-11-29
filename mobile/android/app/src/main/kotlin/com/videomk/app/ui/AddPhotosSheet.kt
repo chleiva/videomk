@@ -72,33 +72,51 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.videomk.app.core.AddPhotosLogic
+import com.videomk.app.core.AttachMenu
 import com.videomk.app.core.ArrivalTracker
 import com.videomk.app.core.MediaApi
+import com.videomk.app.core.MediaKind
 import com.videomk.app.core.PhotoIntake
 import com.videomk.app.core.PhotoLimits
 import com.videomk.app.core.PromptSearch
 
 /**
- * The phone's photos, straight from the system Photo Picker (no storage permission, no explainer in between): one tap on "Photo library" in Create's photo menu
- * opens it, and what comes back lands in Create's strip. Returns the function that opens it; when there is no room left it says so instead.
+ * "From your phone" (tracker R191): ONE system picker for photos and videos together, any number (no storage permission, no explainer in between). What comes back is split by type:
+ * photos land in Create's strip as before; videos take the clip path (sound question, first seconds, resumable upload). Returns the function that opens it; when there is no room left it says so instead.
+ * Where videos cannot be added (off, paused, full for today) the picker offers photos only and the menu row says why ([VideoMenuRow]).
  */
 @Composable
-fun rememberPhonePhotoPicker(composer: ComposerViewModel): () -> Unit {
+fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.core.VideoUploadCaps?, say: (String) -> Unit): () -> Unit {
     val context = LocalContext.current
     val platformMax = remember {
         if (ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(context)) runCatching { pickImagesMaxLimit() }.getOrDefault(PhotoLimits.MAX_PHOTOS) else PhotoLimits.MAX_PHOTOS
     }
     val phoneCount = composer.photos.size + composer.loading
-    val room = AddPhotosLogic.room(phoneCount, composer.library.size)
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(PhotoIntake.pickerMax(platformMax, room))) { uris ->
-        if (uris.isNotEmpty()) composer.addPhotos(context.contentResolver, uris)
+    val photoRoom = AddPhotosLogic.room(phoneCount, composer.library.size)
+    val videoRoom = minOf(composer.clipper.allowance, com.videomk.app.core.VideoCap.room(composer.videoCount))
+    val videosOn = caps?.enabled == true && caps.available && !caps.paused
+    val kinds = AttachMenu.phoneKinds(videosOn, photoRoom, videoRoom)
+    val videoFull = pluralStringResource(R.plurals.vclip_reason_full, caps?.clipsPerVideo ?: 2, caps?.clipsPerVideo ?: 2)
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(PhotoIntake.pickerMax(platformMax, photoRoom + videoRoom))) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        val (photos, videos) = AttachMenu.split(uris) { runCatching { context.contentResolver.getType(it) }.getOrNull() }
+        if (photos.isNotEmpty()) composer.addPhotos(context.contentResolver, photos)
+        if (videos.isNotEmpty()) {
+            val added = composer.addVideos(videos.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) })
+            if (composer.videoCount >= com.videomk.app.core.VideoCap.MAX && added < videos.size) say(com.videomk.app.core.VideoCap.message())
+            else if (added == 0) say(videoFull) else if (added < videos.size) say(context.getString(R.string.vclip_picked_some, added))
+        }
     }
     val chooser = rememberPhotoChooser { uris -> composer.addPhotos(context.contentResolver, uris) }
     return {
-        if (room == 0) composer.flagLimit()
-        else try {
-            if (ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(context)) picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else chooser()
-        } catch (e: Exception) { chooser() }
+        val type = when (kinds) {
+            AttachMenu.PhoneKinds.PhotosAndVideos -> ActivityResultContracts.PickVisualMedia.ImageAndVideo
+            AttachMenu.PhoneKinds.VideosOnly -> ActivityResultContracts.PickVisualMedia.VideoOnly
+            AttachMenu.PhoneKinds.PhotosOnly -> ActivityResultContracts.PickVisualMedia.ImageOnly
+            AttachMenu.PhoneKinds.Nothing -> null
+        }
+        if (type == null) composer.flagLimit()
+        else try { picker.launch(PickVisualMediaRequest(type)) } catch (e: Exception) { chooser() }
     }
 }
 
@@ -111,7 +129,7 @@ fun rememberPhonePhotoPicker(composer: ComposerViewModel): () -> Unit {
 @Composable
 fun AddPhotosSheet(composer: ComposerViewModel, api: MediaApi?, tracker: ArrivalTracker?, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val vm: MediaViewModel = viewModel(key = "media-picker", factory = viewModelFactory { initializer { MediaViewModel(api, null, null, PhotoLimits.MAX_PHOTOS, tracker ?: ArrivalTracker()) } })
+    val vm: MediaViewModel = viewModel(key = "media-picker", factory = viewModelFactory { initializer { MediaViewModel(api, null, null, PhotoLimits.MAX_PHOTOS, tracker ?: ArrivalTracker(), pickerKind = MediaKind.All) } })
     val initialLibrary = remember { composer.library.toList() }
     val phoneCount = composer.photos.size + composer.loading
     val prompt = composer.text
@@ -120,8 +138,10 @@ fun AddPhotosSheet(composer: ComposerViewModel, api: MediaApi?, tracker: Arrival
     // the picker is "ready" once it has taken over what is already chosen; before that the selection is empty and writing it into the composer would wipe the
     // library behind the sheet for a frame (the strip then measured items that were gone)
     var ready by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { vm.start(); vm.startPicker(initialLibrary); ready = true; vm.onVisible() }
+    LaunchedEffect(Unit) { vm.start(); vm.reopenPicker(); vm.startPicker(initialLibrary); ready = true; vm.onVisible() }
     LaunchedEffect(phoneCount) { vm.setLimit(PhotoLimits.MAX_PHOTOS - phoneCount) }
+    val phoneClips = composer.clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed }
+    LaunchedEffect(phoneClips) { vm.setVideoLimit(com.videomk.app.core.VideoCap.room(phoneClips)) }
     // live: the strip behind the sheet is always what is chosen
     LaunchedEffect(vm.selection.toList(), ready) { if (ready) composer.setLibrary(vm.selectedPhotos()) }
     DisposableEffect(vm) { onDispose { vm.stopWaiting() } }
@@ -131,7 +151,7 @@ fun AddPhotosSheet(composer: ComposerViewModel, api: MediaApi?, tracker: Arrival
         onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), shape = RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet), containerColor = Vmk.colors.surface,
     ) {
         Column(Modifier.fillMaxHeight(0.94f).fillMaxWidth().semantics { if (com.videomk.app.BuildConfig.DEBUG) testTagsAsResourceId = true }.testTag("addPhotosSheet")) {
-            SheetHeader(stringResource(R.string.nav_tab_media), { composer.setLibrary(initialLibrary); onDismiss() }, Modifier.padding(start = Vmk.space.sheet, end = Vmk.space.m), closeTag = "addPhotosCancel", closeLabel = stringResource(R.string.common_cancel))
+            SheetHeader(stringResource(R.string.photo_picker_title), { composer.setLibrary(initialLibrary); onDismiss() }, Modifier.padding(start = Vmk.space.sheet, end = Vmk.space.m), closeTag = "addPhotosCancel", closeLabel = stringResource(R.string.common_cancel))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 MyMediaTab(vm, composer, phoneCount, prompt, onAddToLibrary = if (container?.mediaUploads != null) addToLibrary else null)
                 // a tap that cannot be honoured always says why

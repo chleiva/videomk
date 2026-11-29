@@ -153,7 +153,7 @@ fun LibraryScreen(app: AppViewModel, composer: ComposerViewModel, onOpenVideo: (
     }
 
     // what the server says about a retry, a cancel or a removal goes to the one bar (no dialog to dismiss)
-    LaunchedEffect(state.retryNotice) { state.retryNotice?.let { app.undo.say(it); app.dismissRetryNotice() } }
+    LaunchedEffect(state.retryNotice) { state.retryNotice?.let { app.undo.say(com.videomk.app.core.RejectText.plain(it).text ?: it); app.dismissRetryNotice() } }
     Scaffold(
         containerColor = Vmk.colors.background,
         contentWindowInsets = WindowInsets(0),
@@ -215,7 +215,7 @@ fun LibraryScreen(app: AppViewModel, composer: ComposerViewModel, onOpenVideo: (
                                     }
                                     is com.videomk.app.core.FeedRow.Problem -> {
                                         val v = row.video
-                                        ProblemCard(app, v, state, Modifier.animateItem(), "problemRow", onOpen = { onOpenVideo(v.id) })
+                                        ProblemCard(app, v, state, Modifier.animateItem(), "problemRow", onOpen = { onOpenVideo(v.id) }, onEditAndSend = { p -> newVideo(null); composer.text = p })
                                     }
                                 }
                             }
@@ -455,28 +455,39 @@ internal fun StableImage(url: String, scale: ContentScale, modifier: Modifier = 
  * A failed video on a server with video recovery offers "Continue from where it stopped" (free) first, and "Start again" (charged like a new video) when it cannot continue.
  */
 @Composable
-fun ProblemCard(app: AppViewModel, v: VideoItem, state: AppState, modifier: Modifier, tag: String, onOpen: (() -> Unit)? = null) {
+fun ProblemCard(app: AppViewModel, v: VideoItem, state: AppState, modifier: Modifier, tag: String, onOpen: (() -> Unit)? = null, onEditAndSend: ((String) -> Unit)? = null) {
     val failed = v.status == VideoStatus.Failed
     val cancelled = v.status == VideoStatus.Cancelled
     val canAct = v.id !in state.deckVideos && v.id !in state.retrying
     if (failed) {
         val card = app.failedCard(v, state)
         val resume = card.primary == FailedCardPresentation.Primary.Resume
+        // a failure the server reports as a validation error (RejectText) is deterministic: its sentence is plain, and the action edits the request instead of resending it
+        val plain = com.videomk.app.core.RejectText.plain(v.rejectReason).takeIf { it.editable }
+        val editPrompt = plain?.let { com.videomk.app.core.Remix.prompt(state.briefs[v.id], v.titleOrPreview ?: v.title) }
+        val edit = editPrompt != null && onEditAndSend != null && canAct
         FailedRow(
             title = card.title, rejected = false, detail = null, thumb = v.previewGifUrl, tag = tag, modifier = modifier,
-            onRetry = if (card.primary != FailedCardPresentation.Primary.None && canAct) { { app.primaryAction(v) } } else null,
+            onRetry = if (edit) { { onEditAndSend!!(editPrompt!!) } } else if (card.primary != FailedCardPresentation.Primary.None && canAct && plain == null) { { app.primaryAction(v) } } else null,
             onDismiss = { app.delete(v) }, onOpen = onOpen,
-            chips = card.chips, lines = card.lines,
-            retryLabel = card.primaryLabel?.let { stringResource(it) }, retrySub = card.primarySub?.let { stringResource(it) },
-            retryIcon = if (resume) Sym.PlayArrow else Sym.Refresh, retryTag = if (resume) "resumeButton" else "retryButton",
-            retryHint = if (resume) stringResource(R.string.failed_a11y_continue_hint) else null,
+            chips = card.chips, lines = card.lines + listOfNotNull(plain?.text),
+            retryLabel = if (edit) stringResource(R.string.reject_edit_send) else card.primaryLabel?.let { stringResource(it) }, retrySub = if (edit) stringResource(R.string.reject_edit_send_sub) else card.primarySub?.let { stringResource(it) },
+            retryIcon = if (edit) Sym.Edit else if (resume) Sym.PlayArrow else Sym.Refresh, retryTag = if (edit) "editSendButton" else if (resume) "resumeButton" else "retryButton",
+            retryHint = if (resume && !edit) stringResource(R.string.failed_a11y_continue_hint) else null,
         )
     } else {
+        // a refused request never shows the server's own text for a validation error (RejectText), and a resend of the same request would be refused the same way:
+        // the action is "Edit and send again" (Create opens with the person's words), never an identical Try again
+        val plain = if (v.status == VideoStatus.Rejected) com.videomk.app.core.RejectText.plain(v.rejectReason) else null
+        val prompt = if (plain?.editable == true) com.videomk.app.core.Remix.prompt(state.briefs[v.id], v.titleOrPreview ?: v.title) else null
+        val edit = prompt != null && onEditAndSend != null && canAct
         FailedRow(
-            title = VideoCardInfo.title(v, state.briefs[v.id]), rejected = v.status == VideoStatus.Rejected, detail = v.rejectReason, cancelled = cancelled,
+            title = VideoCardInfo.title(v, state.briefs[v.id]), rejected = v.status == VideoStatus.Rejected, detail = if (v.status == VideoStatus.Rejected) plain?.text else v.rejectReason, cancelled = cancelled,
             thumb = v.previewGifUrl, tag = tag, modifier = modifier,
-            onRetry = if (cancelled && v.canRetry != false && canAct) { { app.tryAgain(v) } } else null,
+            onRetry = if (edit) { { onEditAndSend!!(prompt!!) } } else if (cancelled && v.canRetry != false && canAct) { { app.tryAgain(v) } } else null,
             onDismiss = { app.delete(v) }, onOpen = onOpen,
+            retryLabel = if (edit) stringResource(R.string.reject_edit_send) else null, retrySub = if (edit) stringResource(R.string.reject_edit_send_sub) else null,
+            retryIcon = if (edit) Sym.Edit else Sym.Refresh, retryTag = if (edit) "editSendButton" else "retryButton",
         )
     }
 }

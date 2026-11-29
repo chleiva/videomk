@@ -166,7 +166,7 @@ class RawVideosTest {
         q.enqueue(listOf(raw("a"), raw("b"), raw("c"))); q.run()
         assertEquals(2, up.posts.size); assertEquals(RawPhase.Duplicate, q.byId("b").phase); assertEquals("old", q.byId("b").item!!.id)
         assertEquals(RawBatch(3, 2, 0, 1, false), q.batch.value)
-        assertEquals("Added 2 videos. 1 video was already in My media.", RawWords.settled(q.batch.value))
+        assertEquals("Added 2 videos. 1 video was already in your VideoMK library.", RawWords.settled(q.batch.value))
     }
 
     @Test fun `acknowledging hands the ready tiles to the grid and the counters stay until the batch is gone`() = runTest {
@@ -327,7 +327,7 @@ class RawVideosTest {
         assertEquals("Adding 25 videos, 7 done", RawWords.status(RawBatch(25, 7, 1, 0, true)))
         assertNull(RawWords.settled(RawBatch(25, 7, 0, 0, true))); assertNull(RawWords.settled(RawBatch(25, 22, 3, 0, false)))
         assertEquals("Added 25 videos", RawWords.settled(RawBatch(25, 25, 0, 0, false))); assertEquals("Added 1 video", RawWords.settled(RawBatch(1, 1, 0, 0, false)))
-        assertEquals("3 videos were already in My media.", RawWords.settled(RawBatch(3, 0, 0, 3, false)))
+        assertEquals("3 videos were already in your VideoMK library.", RawWords.settled(RawBatch(3, 0, 0, 3, false)))
         Txt.provider = JvmStringProvider("es")
         assertEquals("Agregando 25 videos, 7 listos", RawWords.status(RawBatch(25, 7, 0, 0, true))); assertEquals("25 videos agregados", RawWords.settled(RawBatch(25, 25, 0, 0, false)))
     }

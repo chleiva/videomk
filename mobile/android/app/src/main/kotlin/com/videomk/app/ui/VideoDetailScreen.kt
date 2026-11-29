@@ -84,7 +84,7 @@ import java.io.File
 @Composable
 fun VideoDetailScreen(
     app: AppViewModel, detail: VideoDetailViewModel, http: OkHttpClient, onBack: () -> Unit, onEdit: () -> Unit, onMakeAnother: () -> Unit = {}, onFeedback: () -> Unit = {},
-    caps: com.videomk.app.core.Capabilities = com.videomk.app.core.Capabilities.FALLBACK, onRemix: (String, RemixKind) -> Unit = { _, _ -> },
+    caps: com.videomk.app.core.Capabilities = com.videomk.app.core.Capabilities.FALLBACK, onRemix: (String, RemixKind) -> Unit = { _, _ -> }, onEditAndSend: ((String) -> Unit)? = null,
 ) {
     val state by app.state.collectAsState()
     val video = state.video(detail.videoId)
@@ -130,7 +130,7 @@ fun VideoDetailScreen(
                         0 -> MakingBody(rememberMakingSnapshot(video, state), video.id, video.frameRatio, LocalContainerOrNull.current?.readyNotifier, Modifier.testTag("progressCard"))
                         // a video that did not finish names itself and keeps its two ways on: the same card as on the list
                         else -> Column(Modifier.padding(horizontal = Vmk.space.screen)) {
-                            ProblemCard(app, video, state, Modifier, "problemPage")
+                            ProblemCard(app, video, state, Modifier, "problemPage", onEditAndSend = onEditAndSend)
                         }
                     }
                 }

@@ -39,8 +39,11 @@
     <string name="info_made_with_ai">Made with AI by VideoMK.</string>
     <string name="info_captions">Captions are part of the picture.</string>
     <string name="info_sources">Sources and credits</string>
-    <string name="photo_menu_library">Photo library</string>
-    <string name="photo_menu_presentation">Presentation</string>
+    <string name="photo_menu_videomk">From VideoMK</string>
+    <string name="photo_menu_phone">From your phone</string>
+    <string name="photo_picker_title">VideoMK library</string>
+    <string name="photo_menu_presentation">Presentation to video</string>
+    <string name="photo_menu_presentation_hint">From a PowerPoint or PDF on your phone</string>
     <string name="deck_replaced_photos">A presentation replaces the photos.</string>
     <string name="create_with_length">Create · %1$s</string>
     <string name="create_locked_default">Free videos aren\'t available right now.</string>
@@ -67,4 +70,10 @@
     <string name="player_pause">Pause</string>
     <string name="player_seek">Position in the video</string>
     <string name="collection_empty_title">No photos here yet</string>
+    <string name="vcap_counter">%1$d of %2$d videos</string>
+    <string name="vcap_full">Up to %1$d videos in one video. Remove one to add another.</string>
+    <string name="reject_too_many_videos">One video can use up to %1$d videos. Remove some and send it again.</string>
+    <string name="reject_edit_generic">Something in this request could not be used. Change it and send it again.</string>
+    <string name="reject_edit_send">Edit and send again</string>
+    <string name="reject_edit_send_sub">Opens Create with your words</string>
 </resources>

@@ -161,6 +161,8 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
                 composer.openCreate(container.createPrefs?.load(email)); nav.navigate("create")
             }, caps = composer.caps, onRemix = { prompt, kind ->
                 composer.openCreate(container.createPrefs?.load(email)); composer.startRemix(prompt, kind); nav.navigate("create")
+            }, onEditAndSend = { prompt ->
+                composer.openCreate(container.createPrefs?.load(email)); composer.text = prompt; nav.navigate("create")
             })
         }
         composable("editor/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
