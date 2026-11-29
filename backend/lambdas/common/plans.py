@@ -87,6 +87,12 @@ KNOBS: Dict[str, tuple] = {
     "stt_global_daily_seconds": (100000, "int", 0, 100_000_000), # ALL paid dictation of ALL accounts in one UTC day (100000 s = about $7.50); reached = paused until 00:00 UTC. 0 = none
     "vidup_enabled": (True, "bool", None, None),                 # kill switch of video upload (docs/VIDEO_UPLOAD_2026-11-28.md); False: new uploads answer 503 `video_upload_paused`. The ops item `stop_video_upload` does the same from the admin console
     "vidup_global_daily_usd": (5.0, "float", 0.0, 100000.0),     # ALL clip analysis of ALL accounts in one UTC day, worst case reserved per clip (about $0.03); reached = paused until 00:00 UTC. 0 = none
+    "lv_enabled_free": (True, "bool", None, None),               # R222: long-video summaries per plan (docs/LONG_VIDEO_CLIENT_CONTRACT_2026-11-29.md section 7). False: quote, start and resume answer 403 `plan_no_long_video` for that plan; capabilities `long_video.enabled` turns false. No deploy
+    "lv_enabled_pro": (True, "bool", None, None),
+    "lv_enabled_max": (True, "bool", None, None),
+    "lv_jobs_per_day_free": (2, "int", 1, 1000),                 # R222: long-video jobs one person may START per UTC day, by plan (cost exposure: docs/LONG_VIDEO_PLAN_LIMITS_2026-11-29.md). Refused with 429 `daily_limit`. The lv stack's own LV_JOBS_PER_DAY, when set, is an upper bound on top
+    "lv_jobs_per_day_pro": (10, "int", 1, 1000),
+    "lv_jobs_per_day_max": (30, "int", 1, 1000),
     "claim_retention_days": (730, "int", 30, 3650),              # how long a free-allowance claim (a salted hash, nothing else) is kept
 }
 CADENCES = ("daily", "weekly")
@@ -200,8 +206,9 @@ def rights(plan: str, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """What `plan` may do now: the definition, with the Free plan's length and resolution taken from the knobs."""
     out = dict(PLANS.get(plan) or PLANS["free"])
     out["resolutions"], out["watermark_modes"] = list(out["resolutions"]), list(out["watermark_modes"])
+    cfg = config() if cfg is None else cfg
+    out["lv_enabled"], out["lv_jobs_per_day"] = bool(cfg.get(f"lv_enabled_{out['id']}", True)), int(cfg.get(f"lv_jobs_per_day_{out['id']}", KNOBS[f"lv_jobs_per_day_{out['id']}"][0]))   # R222: long videos by plan, from the runtime knobs
     if out["id"] == "free":
-        cfg = config() if cfg is None else cfg
         out["max_seconds"] = int(cfg["free_max_seconds"])
         if os.environ.get("FIRST_VIDEO_POLICY", "0") == "1":   # R196 (owner, 29 Nov 2026): where the first-video policy is on, EVERY Free video is at most 45 s asked (the finished video is about 3 s longer, so never over a minute); Pro 60 s and up
             out["max_seconds"] = FREE_POLICY_MAX_SECONDS

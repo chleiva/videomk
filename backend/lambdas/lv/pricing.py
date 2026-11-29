@@ -11,16 +11,17 @@ quote(videos, ...)     credits, estimated cost, net revenue at the cheapest cred
 import math
 from typing import Any, Dict, List, Optional, Sequence, Union
 
+from common import lv_plan
 from lv import ledger as lvledger, media, stt as lvstt
 
 LV_TRANSCRIBE_USD_PER_MIN = lvstt.LV_TRANSCRIBE_USD_PER_MIN     # one constant, defined in lv.stt (env LV_TRANSCRIBE_USD_PER_MIN, default 0.006, the Price List value)
 CREDIT_MINUTES = 5.0
 MIN_CREDITS = 1
-PLAN_MAX_VIDEO_MIN = {"free": 5.0, "pro": 30.0, "max": 120.0}   # D3
+PLAN_MAX_VIDEO_MIN = lv_plan.PLAN_MAX_VIDEO_MIN   # D3 (R222: defined in common/lv_plan.py, which the capabilities Lambda can import without heavy modules)
 # slice 5a, owner rule "features are not blocked, they are priced": a video is within the plan limit when its length is at most the limit + max(90 s, 3 %). A "30-minute" phone video is 30.27 minutes.
 JOB_CAP_FIXED_USD, JOB_CAP_USD_PER_MIN = 0.05, 0.025
-LIMIT_TOLERANCE_S = 90.0
-LIMIT_TOLERANCE_FRAC = 0.03
+LIMIT_TOLERANCE_S = lv_plan.LIMIT_TOLERANCE_S
+LIMIT_TOLERANCE_FRAC = lv_plan.LIMIT_TOLERANCE_FRAC
 MAX_FILE_BYTES = 20 * 1024 ** 3                                   # D3: 20 GB per file
 # what a credit is worth to us (design section 7): Pro 14.99 / 30 = 0.50, Max 39.99 / 120 = 0.333, packs 0.40 to 0.50; after a 15 % store fee the CHEAPEST credit nets 0.283
 CREDIT_NET_USD_CHEAPEST = 0.283
@@ -64,13 +65,12 @@ def credits_for(minutes_per_video: Union[int, float]) -> int:
 
 def limit_allowed_seconds(limit_minutes: Union[int, float]) -> float:
     """The longest video a plan limit accepts, in seconds: the limit + max(90 s, 3 % of the limit). 30 min -> 31:30, 5 min (Free) -> 6:30, 120 min -> 123:36. ONE rule for the quote (here) and for the launcher-side reserve
-    (common/lv_credits.py): features are not blocked, they are priced, and a phone video called "30 minutes" is often 30:16."""
-    secs = float(limit_minutes) * 60.0
-    return secs + max(LIMIT_TOLERANCE_S, LIMIT_TOLERANCE_FRAC * secs)
+    (common/lv_credits.py): features are not blocked, they are priced, and a phone video called "30 minutes" is often 30:16. Defined in common/lv_plan.py."""
+    return lv_plan.limit_allowed_seconds(limit_minutes)
 
 
 def limit_allowed_minutes(limit_minutes: Union[int, float]) -> float:
-    return round(limit_allowed_seconds(limit_minutes) / 60.0, 4)
+    return lv_plan.limit_allowed_minutes(limit_minutes)
 
 
 def within_plan_limit(minutes: Union[int, float], limit_minutes: Union[int, float]) -> bool:

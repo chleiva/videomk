@@ -8,7 +8,7 @@ from typing import Any, Dict
 import logging
 import time
 
-from common import first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, ops_switches, plans, wallet, watermark_store
+from common import first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, lv_plan, ops_switches, plans, wallet, watermark_store
 from common.http import json_response
 from common.identity import extract_cognito_sub
 from engine import background_wish, format_options   # NOT engine.background: it imports numpy, which this Lambda does not have (R217)
@@ -33,7 +33,17 @@ def add_plan(body: Dict[str, Any], user: str, event: Dict[str, Any], loc: str) -
     body["video_recovery"] = recovery.capabilities()   # "Try again from where it stopped" (docs/VIDEO_RECOVERY_2026-11-29.md): {"available", "max_resumes"}
     body["video_upload"] = vidup.capabilities(user, limits)   # the person's own video clips (docs/VIDEO_UPLOAD_2026-11-28.md): show "Add a video" when `available`
     body["dictation"] = dictation.capabilities(user, limits)   # paid "Better dictation": show it when `available`, explain with `premium`/`requires_plan`/`paused` (docs/CREATE_API.md "Paid dictation")
+    body["long_video"] = long_video(w["plan"]["id"], bool(w["unlimited"]))   # R222: long-video summaries (docs/LONG_VIDEO_CLIENT_CONTRACT_2026-11-29.md section 7): show the entry point when `available`; new optional field
     body["plan_max_photos"] = min(int(body.get("max_photos") or limits["photos_per_video"]), limits["photos_per_video"])
+
+
+def long_video(plan: str, unlimited: bool) -> Dict[str, Any]:
+    """The `long_video` block: from the plans config (knobs lv_enabled_<plan>, lv_jobs_per_day_<plan>) and the owner's pause `stop_long_video`. Pure: no data access, no lv/ package, no numpy (R217, test_capabilities_no_numpy.py)."""
+    try:
+        paused = ops_switches.state().get(lv_plan.PAUSE_SWITCH) is True
+    except Exception:   # noqa: BLE001 - fails open, like every switch
+        paused = False
+    return lv_plan.capabilities(plan, unlimited, paused)
 
 
 def looks(loc: str) -> Dict[str, Any]:

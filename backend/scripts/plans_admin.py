@@ -47,6 +47,8 @@ NOTES = {
     "device_pass_minutes": "minutes a verified proof lasts", "block_disposable_email": "no allowance for disposable email domains", "email_domain_deny": "extra denied domains",
     "email_domain_allow": "domains taken out of the disposable list", "claims_per_ip_day": "allowances per IP address and day (0 = no limit)",
     "claims_per_ip_block_day": "allowances per /24 or /48 and day", "signups_per_ip_hour": "accounts first seen per IP address and hour", "claim_retention_days": "days a claim hash is kept",
+    "lv_enabled_free": "long-video summaries on the Free plan (false: 403 plan_no_long_video)", "lv_enabled_pro": "long-video summaries on Pro", "lv_enabled_max": "long-video summaries on Max",
+    "lv_jobs_per_day_free": "long-video jobs a Free person may start per UTC day (429 daily_limit)", "lv_jobs_per_day_pro": "same, Pro", "lv_jobs_per_day_max": "same, Max",
 }
 
 

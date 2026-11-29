@@ -2,7 +2,7 @@
 
 Row (all written by the API at start or by the stage functions with narrow UpdateItem calls; the clients never see `charge`, the cap or any cost):
   job_id, user_id, created_at (ISO), state (queued|running|done|degraded|failed|cancelled), stage, prompt, target_s, language, app_language, mixed_languages, render (bool), locale,
-  videos [{video_id, key, minutes, cls, has_audio, size_bytes, credits}]   fixed at start
+  videos [{video_id, key, minutes, cls, has_audio, size_bytes, credits, name?}]   fixed at start (`name`: the file name the app sent, R222, for the list)
   vids {video_id: {stage, pct, status (queued|running|done|degraded|failed), failure_code, result_key, output_key, refunded}}   progress, written by the stages
   credits (reserved at start), credits_refunded, credit_mode (launcher|off), cap_usd, committed_micros, usd_transcribe_micros, usd_bedrock_micros, usd_compute_micros, execution_arn, error_code, ttl.
 
@@ -11,6 +11,8 @@ THE COST CAP IN CODE: `RowLedger.guard(stage, estimate)` is called BEFORE every 
 not started. When the step has run, `add_*` replaces the booked estimate with the actual cost (a negative or positive delta). A step that crashed between the two leaves its estimate booked (conservative: the cap can only
 bite earlier, never later). Nothing here retries a paid call.
 """
+import json
+import re
 import time
 import uuid
 from datetime import datetime, timezone
@@ -262,6 +264,27 @@ def jobs_per_day() -> int:
         return DEFAULT_JOBS_PER_DAY
 
 
+def env_jobs_per_day() -> Optional[int]:
+    """The `lv` stack's own daily setting (env LV_JOBS_PER_DAY, from `-c lvJobsPerDay=N`) when it is set, else None. R222: it is an UPPER BOUND on the plan's limit, not the limit (Free 2, Pro 10, Max 30 come from the plans config)."""
+    import os
+    raw = os.environ.get("LV_JOBS_PER_DAY")
+    if raw in (None, ""):
+        return None
+    try:
+        return max(1, int(raw))
+    except ValueError:
+        return None
+
+
+def daily_limit(plan_jobs: Optional[int]) -> int:
+    """Started jobs a person may have per UTC day: the plan's limit (plans config, via the launcher's `lv_plan`), capped by the stack's setting when that is set. `plan_jobs` None (plans off, or the launcher could not say):
+    the stack's setting, else DEFAULT_JOBS_PER_DAY."""
+    env = env_jobs_per_day()
+    if plan_jobs is None:
+        return env if env is not None else DEFAULT_JOBS_PER_DAY
+    return min(int(plan_jobs), env) if env is not None else int(plan_jobs)
+
+
 def day_key(user_id: str, now: Optional[float] = None) -> str:
     return f"DAY#{user_id}#{datetime.fromtimestamp(time.time() if now is None else now, timezone.utc).strftime('%Y%m%d')}"
 
@@ -290,6 +313,69 @@ def return_daily(t: Any, user_id: str, now: Optional[float] = None) -> None:
         t.update_item(Key={"job_id": day_key(user_id, now)}, UpdateExpression="ADD n :m", ConditionExpression="n > :z", ExpressionAttributeValues={":m": -1, ":z": 0})
     except Exception:   # noqa: BLE001
         pass
+
+
+# ------------------------------------------------------------------------------------------------ the list of a person's jobs (R222)
+USER_INDEX = "by_user"      # GSI of the jobs table: HASH user_id, RANGE created_at (ISO, so the sort order is time order), projection ALL. Counter and upload rows have no user_id, so they are not in it
+LIST_DEFAULT, LIST_MAX = 20, 50
+_CURSOR_ID = re.compile(r"^[0-9a-f-]{36}$")
+_CURSOR_AT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
+
+def _cursor_tag(user_id: str, created_at: str, job_id: str) -> str:
+    """HMAC-SHA256 of (user, position), 16 bytes: binds a cursor to the person it was given to (another person's cursor, or an edited one, is refused). The key is env LV_CURSOR_KEY when set, else derived from the table name, so it is
+    stable across the function's instances. Not a secret by itself: the safety of the list does not rest on it. The query always uses the user of the TOKEN as the partition, so even a forged cursor can only point inside the caller's own rows."""
+    import base64
+    import hashlib
+    import hmac
+    import os
+    key = (os.environ.get("LV_CURSOR_KEY") or "lv-cursor|" + os.environ.get("LV_JOBS_TABLE", "")).encode("utf-8")
+    return base64.urlsafe_b64encode(hmac.new(key, f"{user_id}|{created_at}|{job_id}".encode("utf-8"), hashlib.sha256).digest()[:16]).decode("ascii").rstrip("=")
+
+
+def encode_cursor(user_id: str, created_at: str, job_id: str) -> str:
+    import base64
+    pos = base64.urlsafe_b64encode(json.dumps({"c": created_at, "j": job_id}, separators=(",", ":")).encode("utf-8")).decode("ascii").rstrip("=")
+    return f"{pos}.{_cursor_tag(user_id, created_at, job_id)}"
+
+
+def decode_cursor(user_id: str, cursor: Any) -> Optional[Dict[str, str]]:
+    """The position a cursor of THIS person names ({created_at, job_id}), or None when it is malformed, not theirs or altered."""
+    import base64
+    import hmac
+    if not isinstance(cursor, str) or not 10 <= len(cursor) <= 300 or cursor.count(".") != 1:
+        return None
+    pos, tag = cursor.split(".")
+    try:
+        d = json.loads(base64.urlsafe_b64decode(pos + "=" * (-len(pos) % 4)).decode("utf-8"))
+        at, jid = d["c"], d["j"]
+    except (ValueError, KeyError, TypeError, UnicodeError):
+        return None
+    if not isinstance(at, str) or not isinstance(jid, str) or not _CURSOR_AT.match(at) or not _CURSOR_ID.match(jid):
+        return None
+    if not hmac.compare_digest(tag, _cursor_tag(user_id, at, jid)):
+        return None
+    return {"created_at": at, "job_id": jid}
+
+
+def list_for_user(t: Any, user_id: str, limit: int = LIST_DEFAULT, cursor: Optional[Dict[str, str]] = None) -> Any:
+    """A person's jobs, newest first: ([rows], next_position or None). One Query of the user index with the partition = `user_id` (the caller's token, never anything from the request); asks for one row more than `limit`
+    so the last page never ends with an empty `next`. The index is eventually consistent (a job started a moment ago can take a second to show)."""
+    from boto3.dynamodb.conditions import Key
+    limit = max(1, min(int(limit), LIST_MAX))
+    kw: Dict[str, Any] = {"IndexName": USER_INDEX, "KeyConditionExpression": Key("user_id").eq(user_id), "ScanIndexForward": False, "Limit": limit + 1}
+    if cursor:
+        kw["ExclusiveStartKey"] = {"user_id": user_id, "created_at": cursor["created_at"], "job_id": cursor["job_id"]}
+    rows: List[Dict[str, Any]] = []
+    while len(rows) < limit + 1:
+        r = t.query(**kw)
+        rows += [x for x in r.get("Items", []) if x.get("user_id") == user_id and x.get("state")]   # belt and braces: nothing of another person, nothing that is not a job
+        if not r.get("LastEvaluatedKey"):
+            break
+        kw["ExclusiveStartKey"] = r["LastEvaluatedKey"]
+        kw["Limit"] = limit + 1 - len(rows)
+    page = rows[:limit]
+    return page, ({"created_at": page[-1]["created_at"], "job_id": page[-1]["job_id"]} if len(rows) > limit else None)
 
 
 # ------------------------------------------------------------------------------------------------ resume (slice 4)

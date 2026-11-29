@@ -2,6 +2,7 @@
 
   {"op": "lv_quote_check", "user_id", "videos": [{minutes, size_bytes, width, height, codec, bit_depth, has_audio}]}   -> {ok, plan, quote, balance, unlimited, enough_credits}
   {"op": "lv_reserve",     "user_id", "job_id", "videos": [{video_id, minutes, ...}], "ctx"?}                            -> {ok, credits, per_video: {video_id: credits}, plan, unlimited}  |  {ok: false, code, ...}
+  {"op": "lv_plan",        "user_id"}                                                                                   -> {ok, plan, unlimited, enabled, daily_jobs, requires_plan, max_minutes}   (R222: the plan's long-video switch and daily limit, from the plans config)
   {"op": "lv_settle",      "user_id", "job_id", "video_id", "credits", "reason"}                                         -> {ok, refunded}
 
 Why this shape: the `lv` stack never touches the wallet table (it gets `lambda:InvokeFunction` on this ONE function and nothing else of the main stack), and the main stack gets 0 new resources. The event has NO `requestContext`,
@@ -19,7 +20,7 @@ from typing import Any, Dict, List, Optional
 
 from botocore.exceptions import ClientError
 
-from common import entitlements, plans, wallet
+from common import entitlements, lv_plan, plans, wallet
 
 logger = logging.getLogger()
 RECORD_TTL_S = 120 * 86400
@@ -37,6 +38,16 @@ def _facts(v: Dict[str, Any]) -> Dict[str, Any]:
     return {k: v[k] for k in ("minutes", "duration_s", "has_audio", "size_bytes", "width", "height", "codec", "bit_depth") if k in v}
 
 
+def plan_info(event: Dict[str, Any]) -> Dict[str, Any]:
+    """R222: what the account's plan says about long videos (the knobs `lv_enabled_<plan>` and `lv_jobs_per_day_<plan>` of the plans config, runtime): the `lv` stack asks before it counts a job against the day and before a resume.
+    Plans switched off: enabled, no plan limit (`daily_jobs` null: the stack's setting decides). Unlimited (staff/test) accounts are never held by the plan table."""
+    user_id = str(event.get("user_id") or "")
+    if not user_id:
+        return {"ok": False, "code": "bad_request"}
+    p = _plan(user_id)
+    return {"ok": True, **lv_plan.info(p["plan"], p["unlimited"])}
+
+
 def quote_check(event: Dict[str, Any]) -> Dict[str, Any]:
     from lv import pricing
     user_id = str(event.get("user_id") or "")
@@ -44,6 +55,9 @@ def quote_check(event: Dict[str, Any]) -> Dict[str, Any]:
     if not user_id or not videos:
         return {"ok": False, "code": "bad_request"}
     p = _plan(user_id)
+    held = lv_plan.info(p["plan"], p["unlimited"])
+    if not held["enabled"]:   # R222: a plan without long videos sees no price
+        return {"ok": False, "code": "plan_no_long_video", "plan": p["plan"], "requires_plan": held["requires_plan"]}
     q = pricing.quote(videos, plan=p["plan"])
     bal: Optional[int] = None
     try:
@@ -67,6 +81,9 @@ def reserve(event: Dict[str, Any]) -> Dict[str, Any]:
     if not user_id or not job_id or not videos:
         return {"ok": False, "code": "bad_request"}
     p = _plan(user_id)
+    held = lv_plan.info(p["plan"], p["unlimited"])
+    if not held["enabled"]:   # R222: also here, whatever the caller asked before (the switch can be turned off between the plan check and the charge): nothing is charged
+        return {"ok": False, "code": "plan_no_long_video", "plan": p["plan"], "requires_plan": held["requires_plan"]}
     q = pricing.quote([_facts(v) for v in videos], plan=p["plan"])
     limits = [i for r in q["videos"] for i in r["issues"]]
     if limits:   # plan limits first, before anything is charged
@@ -139,6 +156,8 @@ def handle(event: Dict[str, Any]) -> Dict[str, Any]:
     op = str(event.get("op") or "")
     if op == "lv_quote_check":
         return quote_check(event)
+    if op == "lv_plan":
+        return plan_info(event)
     if op == "lv_reserve":
         return reserve(event)
     if op == "lv_settle":
