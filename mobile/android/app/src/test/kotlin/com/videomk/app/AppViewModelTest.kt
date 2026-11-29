@@ -164,7 +164,7 @@ class AppViewModelTest {
         assertEquals("A video of my cat at the beach", a.editPending(f.id)?.prompt); assertTrue(a.state.value.pending.isEmpty())   // Create opens with the words, the card goes
         backend.startError = ApiError.Server
         a.submitStart("Another video of the beach", CreateOptions(), holdMillis = 0)
-        assertEquals(PendingVideo.State.Failed(ApiError.Server.message, editable = false), a.state.value.pending.single().state)      // a hiccup: Try again as before
+        assertEquals(PendingVideo.State.Waiting, a.state.value.pending.single().state)      // R205: a hiccup is waited out and tried again by itself; only after its tries run out is it "Couldn't send" with Try again
     }
 
     @Test fun `Edit and send again brings the attachments back - library items, clips and the photos still held in memory`() = runBlocking {
@@ -288,18 +288,18 @@ class AppViewModelTest {
         }
     }
 
-    @Test fun `an accepted create returns Accepted and other errors still end on a failed card`() = runBlocking {
+    @Test fun `an accepted create returns Accepted and a server hiccup is waited out on the card, never shown as a failure at once`() = runBlocking {
         val a = vm(); a.start(); a.await { it.phase is Phase.SignedIn }
         assertEquals(com.videomk.app.core.SubmitOutcome.Accepted, a.submitAwait("Explain rainbows please", CreateOptions()))
         backend.startError = ApiError.Server
         assertEquals(com.videomk.app.core.SubmitOutcome.Accepted, a.submitAwait("Explain clouds please", CreateOptions()))
-        assertTrue(a.state.value.pending.any { it.state is PendingVideo.State.Failed })
+        assertEquals(listOf(PendingVideo.State.Waiting), a.state.value.pending.filter { it.acceptedVideoId == null }.map { it.state })   // R205: "Waiting to send", tried again by itself
     }
 
     @Test fun `photos are uploaded first and their ids go into the request`() = runBlocking {
         val a = vm(); a.start(); a.await { it.phase is Phase.SignedIn }
         a.submit("Tell the story of my trip", CreateOptions(), listOf(byteArrayOf(1), byteArrayOf(2), byteArrayOf(3)))
-        assertEquals(1, backend.uploadCalls); assertEquals(listOf("media0", "media1", "media2"), backend.startCalls.single().third)
+        assertEquals(3, backend.uploadCalls); assertEquals(listOf("media0", "media1", "media2"), backend.startCalls.single().third)   // R205: one file at a time, each with its own id
     }
 
     @Test fun `what was read from each photo goes into the request keyed by the uploaded ids`() = runBlocking {
@@ -322,15 +322,15 @@ class AppViewModelTest {
         assertEquals(2, backend.startCalls.size); assertEquals(failed.id, backend.startCalls[0].second); assertEquals(failed.id, backend.startCalls[1].second)
     }
 
-    @Test fun `a failed photo upload keeps the photos so a retry needs no new selection`() = runBlocking {
+    @Test fun `a lost connection during the upload pauses the card and keeps the photos, and a retry needs no new selection`() = runBlocking {
         val a = vm(); a.start(); a.await { it.phase is Phase.SignedIn }
         backend.uploadError = ApiError.Network
         a.submit("A brief about my photos", CreateOptions(), listOf(byteArrayOf(1), byteArrayOf(2)))
         val p = a.state.value.pending.single()
-        assertEquals(PendingVideo.State.Failed(ApiError.Network.message), p.state); assertEquals(2, p.photoCount); assertTrue(backend.startCalls.isEmpty())
+        assertEquals(PendingVideo.State.Paused, p.state); assertEquals(2, p.photoCount); assertTrue(backend.startCalls.isEmpty())   // R205: "Paused: no connection", not a failure
         backend.uploadError = null
         a.retry(p.id)
-        assertEquals(2, backend.uploadCalls); assertEquals(listOf("media0", "media1"), backend.startCalls.single().third)
+        assertEquals(listOf("media0", "media1"), backend.startCalls.single().third)
     }
 
     @Test fun `not enough credits is reported on the row and the balance is re-read`() = runBlocking {

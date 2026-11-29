@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- R205: una solicitud guardada en el teléfono y enviada en segundo plano. Frases sencillas, sin jerga. -->
+    <string name="queue_waiting">Esperando para enviar</string>
+    <string name="queue_paused">En pausa: sin conexión. Seguirá sola cuando vuelva la conexión.</string>
+    <string name="queue_card_desc">%1$s. %2$s</string>
+    <plurals name="queue_failed_tries">
+        <item quantity="one">No se pudo enviar tras %1$d intento. Tus palabras y fotos están guardadas.</item>
+        <item quantity="other">No se pudo enviar tras %1$d intentos. Tus palabras y fotos están guardadas.</item>
+    </plurals>
+    <string name="queue_nothing_left">No queda nada por enviar: las fotos ya no están en tu teléfono.</string>
+    <string name="queue_not_saved">No se pudo guardar tu solicitud. Comprueba que tu teléfono tenga espacio libre y vuelve a intentarlo.</string>
+    <string name="queue_progress_title">Enviando tu solicitud de video</string>
+    <string name="queue_progress_channel">Envío de tus videos</string>
+    <string name="queue_status_channel">Estado del envío de videos</string>
+    <string name="notify_send_done_title">Tu solicitud de video se envió</string>
+    <string name="notify_send_done_text">Te avisaremos cuando esté listo.</string>
+    <string name="notify_send_failed_title">No se pudo enviar tu video</string>
+    <string name="notify_send_failed_text">Abre VideoMK para intentarlo de nuevo. No se perdió nada.</string>
+</resources>

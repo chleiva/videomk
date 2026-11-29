@@ -1,5 +1,7 @@
 import Foundation
+import Network
 import Observation
+import UIKit
 import VideoMKCore
 
 @MainActor @Observable
@@ -24,6 +26,12 @@ final class AppModel {
     private var restoreData: [String: RestoreSnapshot] = [:]
     private var restoreOrder: [String] = []
     private var libraryChoices: [String: [String: LibraryChoice]] = [:]      // the 5 seconds and the sound chosen for each library video, per pending request
+    /// R205: the durable queue every Create goes through (saved on the phone, photos by a background transfer, resumed after a kill). Nil only in fake-library debug runs and where the app has no server.
+    @ObservationIgnored private let queueStore: any CreateQueueStore = FileCreateQueueStore(directory: CreateQueueFiles.directory)
+    @ObservationIgnored private let queueOwner = QueueOwner()
+    @ObservationIgnored private(set) var runner: CreateQueueRunner?
+    @ObservationIgnored private var pathMonitor: NWPathMonitor?
+    @ObservationIgnored private var queueBackground: UIBackgroundTaskIdentifier = .invalid
     private(set) var media: MediaModel?
     private(set) var createModel: CreateModel                                 // the Create screen's state
     private(set) var userID: String?
@@ -108,7 +116,7 @@ final class AppModel {
         #endif
         authOptions = options
         guard let config else { auth = nil; api = nil; createModel = CreateModel(api: nil); return }
-        defer { wireCreate() }
+        defer { wireCreate(); wireQueue() }
         let a = AuthService(config: config, store: store)
         auth = a
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
@@ -117,15 +125,27 @@ final class AppModel {
         api = APIClient(config: config, auth: a, appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")
         media = api.map { MediaModel(api: LibraryClient(api: $0)) }
         createModel = CreateModel(api: api)
+        if let api {
+            let owner = queueOwner
+            runner = CreateQueueRunner(store: queueStore, transport: AppQueueTransport(api: api), owner: { owner.value }, scheduler: AppQueueScheduler(), notifier: AppQueueNotifier())
+        }
         #if DEBUG
         if ProcessInfo.processInfo.environment["VMK_DEBUG_FAKE_LIBRARY"] == "1" {
             if ProcessInfo.processInfo.environment["VMK_DEBUG_FORGET_CREATE"] == "1" { CreateDefaults.forget(userID: "demo-user") }      // a first run: no remembered platform, length or look
             media = MediaModel(api: Self.debugLibrary(), fake: true); createModel = CreateModel(api: Self.debugCreateAPI()); userID = "demo-user"
+            runner = nil      // fake runs never reach the backend: the old in-memory send shows the same cards
         }
         selectedTab = Int(ProcessInfo.processInfo.environment["VMK_DEBUG_TAB"] ?? "") ?? 0
         seedDebugScreens()
         configureDebugDeletion()
         #endif
+    }
+
+    /// R205: what the queue says about a request becomes its card, and the app is woken for it (finished background transfers, a background refresh).
+    private func wireQueue() {
+        guard let runner else { return }
+        Task { await runner.setListener { [weak self] e in Task { @MainActor in self?.onQueue(e) } } }
+        CreateQueueWake.register { [weak self] in Task { await self?.queueBackgroundRun() } }
     }
 
     /// R196: Create asks the app whether anything is making or finished (the first-run Create is for a person with nothing yet).
@@ -224,7 +244,8 @@ final class AppModel {
         #endif
         phase = await auth.isSignedIn ? .signedIn(email: await auth.email) : .signedOut
         if userID == nil { userID = (try? await auth.authorization())?.userID }
-        if case .signedIn = phase { Task { await media?.raw.start() } }          // videos that were on their way into My media when the app closed carry on
+        queueOwner.set(phase == .signedOut ? nil : userID)
+        if case .signedIn = phase { Task { await media?.raw.start() }; await restoreQueue(); watchConnection() }          // videos that were on their way into My media when the app closed carry on, and so do the requests saved on the phone
     }
 
     private static let signedOutKey = "vmk.explicitSignOut"
@@ -245,6 +266,8 @@ final class AppModel {
             UserDefaults.standard.removeObject(forKey: Self.signedOutKey)
             phase = .signedIn(email: await auth.email)
             userID = (try? await auth.authorization())?.userID
+            queueOwner.set(userID)
+            await restoreQueue(); watchConnection()
         } catch {
             signInError = SignInFlow.message(for: error)   // nil when the person just closed the sheet
         }
@@ -263,6 +286,7 @@ final class AppModel {
         createModel.deck.wipe()  // a presentation copy left in the temp folder
         composerLibrary = []; libraryIDs = [:]; libraryChoices = [:]; createModel.libraryClips.clear()
         lookNotes = [:]; startedLooks = [:]
+        queueOwner.set(nil); pathMonitor?.cancel(); pathMonitor = nil      // the saved requests stay on the phone for their own account: they go on after its next sign-in
         wallet = nil; videos = []; pending = []; deckIDs = [:]; deckMinutes = [:]; deckPrompts = [:]; deckVideos = []; photoData = [:]; photoMeta = [:]; stageSince = [:]; briefs = [:]; minutes = [:]; loadState = .idle
         phase = .signedOut
     }
@@ -288,6 +312,8 @@ final class AppModel {
         HTTPCookieStorage.shared.removeCookies(since: .distantPast)
         LocalWipe.resetDefaults(.standard, domain: Bundle.main.bundleIdentifier ?? "com.videomk.app", then: [Self.signedOutKey: true])
         createModel = CreateModel(api: api); wireCreate()   // drafts and remembered choices
+        BackgroundPhotoUploader.shared.cancelAll()
+        LocalWipe.clearContents(of: [CreateQueueFiles.directory])      // the requests saved for sending, their photos and their transfers
         composerDraft = nil; createProblem = nil; requestCredits = false; createRequested = false; selectedTab = 0; mediaSelection = []; mediaSelecting = false; userID = nil; signInError = nil
         deletionNotice = DeletionNotice(apple: accepted.apple, assumed: accepted.assumed, revokeToken: accepted.idToken)
     }
@@ -318,6 +344,7 @@ final class AppModel {
 
     func appWentToBackground() {
         wasInBackground = true
+        protectQueueInBackground()
         #if DEBUG
         // `VMK_DEBUG_FINISH_IN_BACKGROUND=1` (fake runs): the fake server finishes every running video while the app is away
         if media?.isFake == true, ProcessInfo.processInfo.environment["VMK_DEBUG_FINISH_IN_BACKGROUND"] == "1" {
@@ -332,6 +359,8 @@ final class AppModel {
     func appBecameActive() async {
         guard case .signedIn = phase else { return }
         Task { await media?.raw.start() }          // (idempotent) carries on with any video still on its way into My media
+        endQueueBackground()
+        Task { await runner?.resumeAll(ignoreWait: true) }      // R205: the person is looking: a paused request goes on now
         let away = wasInBackground; wasInBackground = false
         guard away || Date().timeIntervalSince(lastForegroundRefresh) > 10 else { return }       // Control Centre or a banner: not every flicker asks the server
         lastForegroundRefresh = .now
@@ -360,7 +389,11 @@ final class AppModel {
             let merged = VideoListMerge.merge(old: videos, fresh: fresh, linkStamp: &linkStamp)
             if merged.changed { videos = merged.items }
             let stillPending = LibraryMerge.stillPending(pending, server: fresh)
-            if stillPending != pending { pending = stillPending }
+            if stillPending != pending {
+                // the server lists the video of a request the queue had accepted: the saved record has done its job
+                for p in pending where p.acceptedVideoID != nil && !stillPending.contains(where: { $0.id == p.id }) { if let runner { Task { await runner.forget(p.id) } } }
+                pending = stillPending
+            }
             if loadState != .loaded { loadState = .loaded }
         } catch is CancellationError {
         } catch let e as APIError where e == .unauthorized {
@@ -443,6 +476,16 @@ final class AppModel {
         if let deckID { deckIDs[p.id] = deckID; deckMinutes[p.id] = sendsMinutes; deckPrompts[p.id] = Brief.normalized(brief) }
         pending.insert(p, at: 0)
         if held { heldStarts.insert(p.id) } else { submitted += 1; selectedTab = 0 }      // the new video is on the Videos tab: go and see it making
+        if runner != nil {
+            // R205: the request is saved on the phone at once (photos as files), then sent through the durable queue; the card is already on screen
+            let job = QueuedCreate(id: p.id, owner: queueOwner.value, brief: Brief.normalized(brief), shownTitle: title, options: options, library: libraryMedia, choices: libraryChoices, intake: intake,
+                                   deckID: deckID, deckPrompt: deckID != nil ? Brief.normalized(brief) : nil, deckSendsMinutes: sendsMinutes, dictation: dictationIDs, clips: clipIDs)
+            if photos.isEmpty { pending[0].state = .waiting }
+            photoData[p.id] = nil; photoMeta[p.id] = nil; libraryIDs[p.id] = nil; self.libraryChoices[p.id] = nil; intakeBriefs[p.id] = nil; dictationIDsByStart[p.id] = nil; clipIDsByStart[p.id] = nil
+            deckIDs[p.id] = nil; deckMinutes[p.id] = nil; deckPrompts[p.id] = nil
+            Task { await sendQueued(job, photos: photos, metas: meta) }
+            return p.id
+        }
         Task { await send(p.id) }
         return p.id
     }
@@ -454,7 +497,7 @@ final class AppModel {
         while clock.now - began < wait {
             guard let p = pending.first(where: { $0.id == id }) else { result = .accepted; break }       // the server's own row has already replaced it
             if case .accepted = p.state { result = .accepted; break }
-            if case .failed(let m) = p.state { result = heldProblems[id].map(StartOutcome.refused) ?? .failed(m); break }
+            if case .failed(let m) = p.state { try? await Task.sleep(for: .milliseconds(40)); result = heldProblems[id].map(StartOutcome.refused) ?? .failed(m); break }      // (the kind sheet's words are set a moment after the card)
             try? await Task.sleep(for: .milliseconds(80))
         }
         let spent = clock.now - began
@@ -491,8 +534,15 @@ final class AppModel {
         media?.configureVideos(caps: createModel.caps.videoUpload, client: api)
     }
 
+    /// "Try again" on a request that could not be sent: the SAME saved request goes on from where it stopped (what is already up is not sent again; nothing is chosen again).
     func retry(_ id: String) {
         guard let i = pending.firstIndex(where: { $0.id == id }) else { return }
+        if let runner {
+            pending[i].state = pending[i].photoCount > 0 ? .uploading(done: queueStore.load(id)?.filesDone ?? 0, total: pending[i].photoCount) : .sending
+            pending[i].editable = false
+            Task { handle(await runner.retryNow(id), id: id) }
+            return
+        }
         pending[i].state = pending[i].photoCount > 0 ? .uploading(done: uploadedMedia[id]?.count ?? 0, total: pending[i].photoCount) : .sending
         Task { await send(id) }
     }
@@ -696,13 +746,22 @@ final class AppModel {
         } catch { retryNotice = RetryNotice(title: tr("undo.not_deleted"), message: APIError.server.message) }
     }
 
-    func dismissPending(_ id: String) { restoreData[id] = nil; pending.removeAll { $0.id == id }; deckIDs[id] = nil; deckMinutes[id] = nil; deckPrompts[id] = nil; photoData[id] = nil; photoMeta[id] = nil; uploadedMedia[id] = nil; libraryIDs[id] = nil; libraryChoices[id] = nil }
+    func dismissPending(_ id: String) {
+        if let runner { BackgroundPhotoUploader.shared.cancel(jobID: id); Task { await runner.remove(id) } }      // the saved request, its photos and its transfers go
+        dismissLegacyPending(id)
+    }
+
+    private func dismissLegacyPending(_ id: String) { restoreData[id] = nil; pending.removeAll { $0.id == id }; deckIDs[id] = nil; deckMinutes[id] = nil; deckPrompts[id] = nil; photoData[id] = nil; photoMeta[id] = nil; uploadedMedia[id] = nil; libraryIDs[id] = nil; libraryChoices[id] = nil }
 
     /// "Edit and send again" on a card that failed before the server took the request: the words and what the request had (library items, clips, photos still in memory) go back to Create, the card goes.
     func editPending(_ id: String) -> CreatePrefill? {
         guard let p = pending.first(where: { $0.id == id }) else { return nil }
         var held = restoreData[id] ?? RestoreSnapshot()
-        held.photos = (photoData[id] ?? []).enumerated().map { RestoredPhoto(data: $0.element, meta: (photoMeta[id] ?? []).indices.contains($0.offset) ? photoMeta[id]?[$0.offset] : nil) }
+        if runner != nil, let job = queueStore.load(id) {
+            held.photos = job.files.compactMap { f in queueStore.readFile(f.ref).map { RestoredPhoto(data: $0, meta: f.meta) } }      // saved on the phone: the request never got past the upload
+        } else {
+            held.photos = (photoData[id] ?? []).enumerated().map { RestoredPhoto(data: $0.element, meta: (photoMeta[id] ?? []).indices.contains($0.offset) ? photoMeta[id]?[$0.offset] : nil) }
+        }
         dismissPending(id)
         return CreatePrefill(text: p.brief, platformChip: nil, minutes: nil, language: nil, restore: held)
     }
@@ -735,6 +794,120 @@ final class AppModel {
 
     private func setProgress(_ id: String, done: Int, total: Int) {
         if let i = pending.firstIndex(where: { $0.id == id }), case .uploading = pending[i].state { pending[i].state = .uploading(done: done, total: total) }
+    }
+
+    // MARK: R205 the durable queue
+
+    /// Saves a new request (photos as files), then sends it through the queue.
+    private func sendQueued(_ job: QueuedCreate, photos: [Data], metas: [PhotoMeta?]) async {
+        guard let runner else { return }
+        do { _ = try await runner.enqueue(job, photos: photos, metas: metas) }
+        catch {      // the phone is full: the request could not even be saved
+            if let i = pending.firstIndex(where: { $0.id == job.id }) { pending[i].state = .failed(tr("queue.not_saved")); pending[i].editable = false }
+            return
+        }
+        handle(await runner.run(job.id), id: job.id)
+    }
+
+    /// How a run ended, for what only the app can do: the kind sheet of a refusal Create may still be waiting on, the credits, a session that ended.
+    private func handle(_ result: QueueRunResult, id: String) {
+        switch result {
+        case .terminal(let job, let error):
+            if case .insufficientCredits? = error { Task { await refreshWallet() } }
+            if let e = error {
+                var isKind = false, retryAfter: Int? = nil, isPaused = false
+                switch e {
+                case .blocked: isKind = true
+                case .paused(_, let t): isKind = true; isPaused = true; retryAfter = t
+                case .firstVideoBudget: isKind = true; isPaused = true      // R196: today's first-video budget is spent: the calm "paused" sheet with the app's plain sentence
+                default: break
+                }
+                if isKind {      // the safety check (or a pause) stopped it at the last step: nothing was charged; the kind sheet explains and offers Edit request
+                    let problem = CreateProblem(message: e.message, retryAfter: retryAfter, paused: isPaused, prompt: job.brief)
+                    if heldStarts.contains(id) { heldProblems[id] = problem } else { createProblem = problem }
+                }
+            }
+        case .signedOut: Task { await signOut() }
+        case .accepted, .retry, .gone: break
+        }
+    }
+
+    /// What the queue says about a request becomes its card.
+    private func onQueue(_ event: QueueEvent) {
+        switch event {
+        case .changed(let job):
+            if job.status == .accepted { return }      // the accepted event carries the rest
+            let card = job.toPending()
+            if let i = pending.firstIndex(where: { $0.id == job.id }) { if pending[i].state != card.state || pending[i].editable != card.editable { pending[i].state = card.state; pending[i].editable = card.editable } }
+            else { pending.insert(card, at: 0) }
+        case .accepted(let job, let started):
+            guard let videoID = job.videoID else { return }
+            if let started { remember(started) } else if job.firstVideo { firstRun.addFirst(videoID); firstVideoIDs.insert(videoID) }
+            if job.deckID != nil { deckVideos.insert(videoID) }
+            attachments[videoID] = job.files.count + job.library.count + (job.deckID != nil ? 1 : 0)
+            if let held = restoreData.removeValue(forKey: job.id) { restoreData[videoID] = held; restoreOrder.append(videoID); while restoreOrder.count > 20 { restoreData[restoreOrder.removeFirst()] = nil } }
+            briefs[videoID] = job.shownTitle; minutes[videoID] = job.options.minutes
+            if let i = pending.firstIndex(where: { $0.id == job.id }) { pending[i].state = .accepted(videoID: videoID); pending[i].editable = false }
+            else { pending.insert(job.toPending(), at: 0) }
+            Task { await refresh() }      // also re-reads the credits the video just used
+        case .removed(let id):
+            pending.removeAll { $0.id == id }
+        }
+    }
+
+    /// Brings the saved requests back on screen (after a start, a kill, a restart, a sign-in) and sends the ones that were not finished.
+    /// A request the server accepted long ago whose video never showed up in the list is forgotten after a week.
+    func restoreQueue() async {
+        guard let runner else { return }
+        let week: TimeInterval = 7 * 24 * 3600
+        for j in await runner.jobs() {
+            if j.status == .accepted, Date().timeIntervalSince(j.createdAt) > week { await runner.forget(j.id); continue }
+            guard !pending.contains(where: { $0.id == j.id }) else { continue }
+            var card = j.toPending()
+            if j.status == .sending, case .sending = card.state, !j.files.isEmpty { card.state = .uploading(done: j.filesDone, total: j.files.count) }
+            pending.append(card)
+            if j.status == .accepted, let v = j.videoID { briefs[v] = j.shownTitle; minutes[v] = j.options.minutes }
+        }
+        pending.sort { $0.createdAt > $1.createdAt }
+        if await runner.hasUnfinished() { await runner.resumeAll(ignoreWait: true) }
+    }
+
+    /// iOS woke the app for a finished background transfer or a background refresh: carry on with what is waiting, and ask for another look if anything still is.
+    func queueBackgroundRun() async {
+        await start()
+        guard let runner else { return }
+        await restoreQueue()
+        if await runner.hasUnfinished() { AppQueueScheduler().schedule(after: 15 * 60) }
+    }
+
+    /// A connection came back: a paused request goes on at once instead of at its next planned time.
+    private func watchConnection() {
+        guard runner != nil, pathMonitor == nil else { return }
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            Task { @MainActor in await self?.runner?.resumeAll(ignoreWait: true) }
+        }
+        monitor.start(queue: DispatchQueue(label: "com.videomk.app.createqueue.path"))
+        pathMonitor = monitor
+    }
+
+    /// The app is going away: ask the system for the time to finish what is being sent, and iOS for a later look at the rest.
+    private func protectQueueInBackground() {
+        guard let runner else { return }
+        if queueBackground == .invalid {
+            queueBackground = UIApplication.shared.beginBackgroundTask(withName: "videomk.createqueue") { [weak self] in Task { @MainActor in self?.endQueueBackground() } }
+        }
+        Task {
+            await runner.resumeAll(ignoreWait: false)      // joins the runs in progress
+            if await runner.hasUnfinished() { AppQueueScheduler().schedule(after: 60) }
+            endQueueBackground()
+        }
+    }
+
+    private func endQueueBackground() {
+        guard queueBackground != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(queueBackground); queueBackground = .invalid
     }
 
     private func send(_ id: String) async {

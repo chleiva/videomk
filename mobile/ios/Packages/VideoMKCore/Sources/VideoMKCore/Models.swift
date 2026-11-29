@@ -185,13 +185,13 @@ public struct PlaybackInfo: Sendable, Equatable {
 struct MessageResponse: Decodable { let message: String? ; let status: String? }
 
 /// The three looks the video engine offers (docs/mobile/DESIGN_BRIEF.md).
-public enum VideoLook: String, CaseIterable, Sendable, Identifiable {
+public enum VideoLook: String, CaseIterable, Sendable, Identifiable, Codable {
     case midnight, paper, sunrise
     public var id: String { rawValue }
     public var title: String { tr("look." + rawValue) }
 }
 
-public struct CreateOptions: Sendable, Equatable {
+public struct CreateOptions: Sendable, Equatable, Codable {
     /// What the app offers until the server says otherwise (capabilities carry `lengths.presets`, from 15 seconds up).
     public static let lengths: [Double] = [1, 2, 3, 5, 8, 12]
     public static let defaultMinutes: Double = 1

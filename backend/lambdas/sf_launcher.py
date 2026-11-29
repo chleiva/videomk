@@ -543,7 +543,8 @@ def handler(event: Dict[str, Any], context: Any):
     if idempotent:
         existing = _dynamodb.Table(os.environ.get("VIDEOS_TABLE", "Videos")).get_item(Key={"video_id": video_id}).get("Item")
         if existing:
-            return json_response(202, {"message": "workflow already started", "video_id": video_id})
+            # R205: a phone that lost the first answer (or was killed before it read it) asks again with the same id: it must learn the same thing the first answer said
+            return json_response(202, {"message": "workflow already started", "video_id": video_id, **({"first_video": True} if existing.get("first_video") is True else {})})
 
     bad_lib = split_library_videos(user_id, options, loc, defer=prepare_media.wants(body))   # library videos become clips (before the gate: the check sees what they show, the plan counts them as clips)
     if bad_lib:

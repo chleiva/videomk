@@ -126,6 +126,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.androidx.work.runtime.ktx)   // R205: the durable Create queue (network-constrained work that survives a killed app and a reboot)
     implementation(libs.play.review.ktx)   // Google Play In-App Review (docs/FEEDBACK.md, Rating prompt (Android))
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

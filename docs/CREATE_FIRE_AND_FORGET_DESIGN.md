@@ -1,6 +1,6 @@
 # Create: fire and forget (R192, design, 29 Nov 2026)
 
-**Status: design approved; FIRST SLICE (WP0 + WP1 + WP2, library videos only) BUILT, see section 10 (branch `fire-forget-build`).** WP3 to WP6 are not built.
+**Status: design approved; FIRST SLICE (WP0 + WP1 + WP2, library videos only) BUILT, see section 10 (branch `fire-forget-build`). WP3 (durable background upload, Android and iOS clients) BUILT, see section 11 (R205, branch `durable-upload`).** WP4 to WP6 are not built.
 Evidence labels: **C** read in code (file:line), **L** read from QA logs/metrics today (read-only, counts and codes only, no user data), **E** estimate or hypothesis.
 Owner request: "I send the videos, I send the prompt, done, the app works in the background. It doesn't even let me go. Problems come as a push notification. No warnings on Create."
 
@@ -178,3 +178,33 @@ Create (not library videos) are uploaded while the draft is open and still hold 
 **Tests.** `backend/tests/test_prepare_after_create.py` (16: accept without 409 for the new field and with it for old apps, the steps with the real clip preparation code and ffmpeg on tiny files, skip reasons, nothing usable, D1 constant, cost counted once on a retried step, plan/cap counting, capabilities, card fields),
 `backend/tests/test_prepare_media_cdk.py` (5: the EngineV2 construct synthesized alone: same resource count and types with and without the steps, the state machine's states, the invoke right by name; the whole main stack cannot be synthesized on a Mac without `aws_s3vectors`, so its wiring is checked in source),
 Android `LibraryClipsTest`, `AppViewModelTest` (background send survives the screen, plain refusals, replay), `VideoClipTest` (sleeping phone, Stalled never gates), iOS `LibraryClipsTests`.
+
+## 11. WP3 built: the durable Create queue (R205, 29 Nov 2026, branch `durable-upload`)
+
+Spend USD 0.00 (no live model, speech or render call). Trigger: the owner's Android Create with many photos ended on a red "Didn't finish: Network problem" card (spotty 5G); the server had no record of it, so it failed on the phone while the photos went up or the create call was sent, and "Try again" restarted from zero.
+
+**What a person sees** (English / Spanish, plain sentences; the card is the existing Making card or the existing failure card, so it looks like the server's):
+
+| State | Card | When |
+|---|---|---|
+| Waiting to send / Esperando para enviar | calm card (no shimmer), Remove | saved on the phone, first try not started or between planned tries after a server hiccup |
+| Sending your files, 3 of 12 / Enviando tus archivos, 3 de 12 | Making card with the share of files up | photos going up |
+| Paused: no connection... / En pausa: sin conexion... | calm card, Remove | no connection (also while a background transfer waits for one); goes on by itself |
+| Couldn't send after 5 tries / No se pudo enviar tras 5 intentos | existing failure card: Try again, Remove | only a server that keeps failing; the request and photos stay saved |
+| Edit and send again | existing failure card | the server refused the request itself (safety check, plan, clip count) |
+
+A lost connection is NEVER a failure: the wait grows 15 s, 30 s, 1, 2, 5, 10, 20 min, then 30 min for as long as it takes (no limit, the card says paused). Only non-network failures (server hiccups, a refused photo link) count tries; five of them end in "Couldn't send". Try again resets the wait and the tries and CONTINUES: files that already have a server id are not sent again, the same request id is used, the words and chosen media are untouched.
+
+**How it survives.** Tapping Create saves the whole request on the phone before anything is sent (words, options, My media choices with their 5 seconds and sound, the intake answers, clip and dictation ids, the photos as files in the app's private folder, one JSON file per request written atomically). A pure runner (`CreateQueueRunner`, the same logic and tests on Android Kotlin `core/CreateQueue.kt` and iOS Swift `CreateQueue.swift`) does, per request and one run at a time: upload each file that has no server id (3 at a time; each success is saved at once), then `POST generate` with the request id (one same-key replay for a lost answer), then delete the photo files. Every step is saved, so a kill, a reboot or a lost connection only means "continue from the last saved step".
+* **Android**: WorkManager (`CreateQueueWorker`), one unique work per request, network required, its own backoff above (initial delay), a safety-net try 20 s after Create, an expedited hand-off when the app leaves the screen (foreground service type data sync, declared for WorkManager's service), the app itself also runs the queue while open and at once when a connection is back (`ConnectivityManager` callback). Survives app kill and reboot (WorkManager's own database plus the saved requests).
+* **iOS**: photos travel through a URLSession with a BACKGROUND configuration (`com.videomk.app.createupload`, uploads from files, `waitsForConnectivity`; the slot id of each photo is saved beside it, so a photo that went up while the app was gone is never sent twice); the app resumes the queue when it opens, when iOS wakes it for finished transfers, when a connection returns (`NWPathMonitor`), and on a background refresh (`BGAppRefreshTask com.videomk.app.createqueue`, added to the Info.plist). Going to the background asks for extra running time to finish an in-flight create call.
+* A request belongs to the account that made it (token `sub`): another account never sees or sends it; a signed-out phone keeps it for the next sign-in of that account. Account deletion wipes the folder.
+
+**Create is idempotent** (checked, one small backend change). `sf_launcher` derives the video id from `uuid5(user, client_request_id)`, a replay returns 202 without billing, a racing double start refunds the second charge: nothing to add for money. Added: a replay of a FIRST video now answers `first_video: true` again (the phone that lost the first answer still gets the reveal and the second-video chip). Tests: `backend/tests/test_create_replay.py` (4).
+
+**Notifications.** Firebase is not built. A local notification (only when the app is not on screen and the person allowed notifications) says "Your video request was sent" or "Your video couldn't be sent" when a background send ended; a pause is never announced. Permission is still asked only by the existing "Tell me when it's ready" switch.
+
+**Tests.** Android `CreateQueueTest` (26) and `CreateQueueViewModelTest` (6) plus the updated `AppViewModelTest`; iOS `CreateQueueTests` (25): persist and reload, backoff table, pause never fails, resume file by file, idempotent create (same id on every ask, after a restart too), offline then online, app killed, two askers at once, other account, signed-out, five tries then Try again, notifications, removal.
+
+**Not verified on a device**: WorkManager running while the app is killed and after a reboot (Doze), the iOS relaunch for finished background transfers and the background refresh (iOS decides when), the foreground notification of an expedited work on Android 14, and the real S3 behaviour of a background upload that waits for connectivity.
+

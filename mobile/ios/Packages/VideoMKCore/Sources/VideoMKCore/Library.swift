@@ -5,6 +5,10 @@ import Foundation
 public struct PendingVideo: Sendable, Equatable, Identifiable {
     public enum State: Sendable, Equatable {
         case sending
+        /// R205: saved on the phone, waiting for its turn to be sent ("Waiting to send").
+        case waiting
+        /// R205: no connection: nothing is lost, it goes on by itself when the connection is back ("Paused: no connection").
+        case paused
         case uploading(done: Int, total: Int)   // photos going up before the video is requested
         case accepted(videoID: String)
         case failed(String)
