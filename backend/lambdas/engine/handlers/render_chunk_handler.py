@@ -68,6 +68,9 @@ def ensure_cover(video_id: str, tl: Dict[str, Any]) -> Optional[Dict[str, str]]:
 
 
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
+    if event.get("op"):   # the per-segment watermark steps run in this function too (engine/segment_mark.py): no new function in the stack
+        from . import mark_ops
+        return mark_ops.run(event, context)
     t_start = time.time()
     video_id, k = str(event["video_id"]), int(event["k"])
     draft = bool(event.get("draft"))
@@ -95,7 +98,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     gbs = round((time.time() - t_start) * float(getattr(context, "memory_limit_in_mb", 0) or 0) / 1024.0, 2)
     res = {"k": k, "key": key, "cached": False, **info, **({"gbs": gbs} if gbs > 0 else {})}
     if gbs > 0:
-        costs.add_render(video_id, gbs)   # this chunk's compute goes on the video's c_render now (finalize no longer adds the sum: a finalize that timed out and ran again counted the same chunks twice)
+        costs.add_render(video_id, gbs, token="s" + costs.render_token([(key, 0)]))   # (once per segment key: a retried chunk is not counted twice) this chunk's compute goes on the video's c_render now (finalize no longer adds the sum: a finalize that timed out and ran again counted the same chunks twice)
     if first:
         ck = ensure_cover(video_id, tl)
         if ck:

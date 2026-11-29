@@ -102,7 +102,7 @@ def test_captions_and_content_bands_are_the_pre_watermark_ones_in_every_shape(as
 
 def test_nothing_in_the_engine_but_the_final_stage_reads_the_watermark():
     root = os.path.join(os.path.dirname(__file__), "..", "lambdas", "engine")
-    allowed = {"final_stage.py", "watermark.py", "watermark_spec.py", "timeline.py", "cover.py"}   # the timeline only copies the spec (and its moments) through; cover pops it
+    allowed = {"final_stage.py", "watermark.py", "watermark_spec.py", "timeline.py", "cover.py", "segment_mark.py"}   # segment_mark is the final stage cut per segment (R201); the timeline only copies the spec (and its moments) through; cover pops it
     offenders = []
     for base, _, files in os.walk(root):
         for fn in files:

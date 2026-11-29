@@ -6,7 +6,7 @@ import threading
 import time
 from collections import OrderedDict
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any, Dict, Optional
 
 import boto3
 from botocore.exceptions import ClientError
@@ -429,19 +429,32 @@ def render_cost(gbs: float) -> float:
     return round(max(0.0, float(gbs)) * LAMBDA_GBS_USD, 6)
 
 
-def add_render(video_id: str, gbs: float, table_name: str | None = None) -> float:
-    """Add a render chunk's compute to the video: `render_gbs` (GB-seconds) and `c_render` (USD, estimated from wall time x memory; the bill rounds to 1 ms and adds cold starts).
+def add_render(video_id: str, gbs: float, table_name: str | None = None, token: str | None = None) -> float:
+    """Add a render step's compute to the video: `render_gbs` (GB-seconds) and `c_render` (USD, estimated from wall time x memory; the bill rounds to 1 ms and adds cold starts).
     Called by every render chunk when it has rendered (R199; it used to be added once by finalize, after the money was spent and never when finalize did not run), so the render cost is on the row while the
     video is being made. NOT part of `cost_usd` (the plans economics read `cost_usd + c_render`: `total_cost`), but under the TOTAL thresholds: the soft alert, "cost above revenue" and a hard stop are recorded
-    here (this call never raises: the render is already paid; the next chunk's `check_total` stops the video). Never raises."""
+    here (this call never raises: the render is already paid; the next chunk's `check_total` stops the video). Never raises.
+    `token` makes the add idempotent: the same token is counted ONCE per video (`render_billed`, a string set), so a step that runs again (a Step Functions retry, a recovery, a resume) is not counted twice
+    (QA 29 Nov: 2 x USD 6.50 = the USD 13.00 on a video whose finalize timed out and ran again; docs/LONG_RENDER_COST_AND_FINALIZE_2026-11-29.md)."""
     usd = render_cost(gbs)
     if usd <= 0:
         return 0.0
+    values: Dict[str, Any] = {":c": Decimal(str(usd)), ":g": Decimal(str(round(float(gbs), 2)))}
+    expr, cond = "ADD c_render :c, render_gbs :g", None
+    if token:
+        expr += ", render_billed :set"
+        cond = "attribute_not_exists(render_billed) OR NOT contains(render_billed, :tok)"
+        values.update({":set": {str(token)[:64]}, ":tok": str(token)[:64]})
     try:
+        kw: Dict[str, Any] = {"ConditionExpression": cond} if cond else {}
         res = boto3.resource("dynamodb").Table(table_name or os.environ.get("VIDEOS_TABLE", "Videos")).update_item(
-            Key={"video_id": video_id}, UpdateExpression="ADD c_render :c, render_gbs :g", ReturnValues="UPDATED_NEW",
-            ExpressionAttributeValues={":c": Decimal(str(usd)), ":g": Decimal(str(round(float(gbs), 2)))})
+            Key={"video_id": video_id}, UpdateExpression=expr, ReturnValues="UPDATED_NEW", ExpressionAttributeValues=values, **kw)
         attrs = res.get("Attributes", {})
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return 0.0   # already counted (a step that ran again): nothing to add
+        logging.warning("RENDER_COST_NOT_SAVED video=%s", video_id)
+        return 0.0
     except Exception:   # noqa: BLE001
         logging.warning("RENDER_COST_NOT_SAVED video=%s", video_id)
         return 0.0
@@ -450,3 +463,9 @@ def add_render(video_id: str, gbs: float, table_name: str | None = None) -> floa
     except Exception:   # noqa: BLE001
         pass
     return usd
+
+
+def render_token(parts: Any) -> str:
+    """A short stable token of what was billed: the sorted (key, gbs) pairs of the segments of one run (the same render result gives the same token, a different run another one)."""
+    import hashlib
+    return hashlib.sha1(repr(sorted((str(k), round(float(g), 2)) for k, g in parts)).encode("utf-8")).hexdigest()[:20]

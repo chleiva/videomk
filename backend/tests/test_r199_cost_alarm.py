@@ -605,7 +605,7 @@ def test_finalize_checks_the_total_before_it_stitches_and_refreshes_the_console_
         fh.handler({"video_id": "own", "user_id": USER, "rev": 1, "mode": "final", "timeline_key": "t", "render": {"segments": [{"k": 0, "key": "k", "gbs": 5}], "audio": {"key": "a"}}}, None)
     assert float(video(aws, "own")["c_render"]) == 13.0   # finalize no longer adds the chunks' cost a second time
     src = open(os.path.join(os.path.dirname(__file__), "..", "lambdas", "engine", "handlers", "finalize_handler.py")).read()
-    assert "costs.add_render(" not in src and "check_total(video_id, final=True)" in src
+    assert "check_total(video_id, final=True)" in src and "sum(s.get(\"gbs\"" not in src   # the chunks are billed by their own handler; finalize bills only the probe/plan/mark steps and its own run, each with a token
 
 
 def test_the_console_rows_are_refreshed_with_the_total_at_the_end(aws):

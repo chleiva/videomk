@@ -380,7 +380,7 @@ def stacks():
         os.environ.setdefault("CDK_SKIP_LAYER_CHECK", "1")
         from backend_stack import BackendStack
         out = {}
-        for name, ctx in (("on", {}), ("off", {"videoRecovery": "0"}), ("prod", {"stage": "prod"})):
+        for name, ctx in (("on", {}), ("off", {"videoRecovery": "0", "firstVideoPolicy": "0"}), ("prod", {"stage": "prod"})):
             app = cdk.App(context={"stage": "qa", "engine": "v2", **ctx}, outdir=os.path.join(os.environ.get("TMPDIR", "/tmp"), f"vmk-rec-{name}"))
             stage = ctx.get("stage", "qa")
             stack = BackendStack(app, f"videomk-{stage}", stage=stage, stage_cfg={"account": "123456789012", "region": "eu-west-1", "domain": None, "callbackUrls": ["https://qa.videomk.com/auth/callback"]},
@@ -407,7 +407,7 @@ def test_the_workflow_recovers_before_it_fails(stacks):
     s = j["States"]
     assert j["StartAt"] == "V2Resume?" and s["V2Resume?"]["Default"] == "V2Plan" and s["V2Resume?"]["Choices"][0]["Next"] == "V2ResumeStart" and s["V2ResumeStart"]["Next"] == "V2Beats"
     for state, stage, nxt in (("V2Beats", "producing", "V2FailedAtBeats"), ("V2Timeline", "producing", "V2FailedAtTimeline"), ("V2Render", "producing", "V2FailedAtRender"), ("V2Finalize", "finishing", "V2FailedAtFinalize")):
-        assert [c["Next"] for c in s[state]["Catch"]] == [nxt]
+        assert [c["Next"] for c in s[state]["Catch"]] == ([nxt] if state != "V2Finalize" else ["V2FinalizeTimedOut", nxt])   # R201: a finalize timeout is deterministic: it does not go to Recover (FinalizeTimeout)
         assert s[nxt]["Parameters"]["failed_stage"] == stage and s[nxt]["Next"] == "V2Recover"
     assert s["V2Recover"]["Next"] == "V2Again?" and s["V2Again?"]["Choices"][0]["Next"] == "V2ReEnter" and s["V2Again?"]["Default"] == "V2MarkFailed" and s["V2ReEnter"]["Next"] == "V2Beats"
     assert [c["Next"] for c in s["V2Recover"]["Catch"]] == ["V2MarkFailed"]   # a broken recovery step never hides the failure or skips the refund
@@ -419,7 +419,7 @@ def test_the_workflow_recovers_before_it_fails(stacks):
 def test_with_the_flag_off_the_workflow_is_the_old_one(stacks):
     j, _ = _machine(stacks["off"])
     assert j["StartAt"] == "V2Plan" and "V2Recover" not in j["States"] and j["TimeoutSeconds"] == 2700
-    assert [c["Next"] for c in j["States"]["V2Finalize"]["Catch"]] == ["V2MarkFailed"]
+    assert [c["Next"] for c in j["States"]["V2Finalize"]["Catch"]] == ["V2FinalizeTimedOut", "V2MarkFailed"]   # R201: the timeout has its own code
     assert _fn(stacks["off"], "v2_recover") is None and _fn(stacks["off"], "execution_guard") is None
     assert _fn(stacks["off"], "v2_finalize")["Properties"]["Timeout"] == 600
 
