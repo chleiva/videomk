@@ -1,0 +1,529 @@
+{
+ "legit": true,
+ "title": "How a Rainbow Forms Inside a Raindrop",
+ "description": "A rainbow forms when sunlight is refracted, reflected inside a water droplet and split by dispersion into its colors. This short video follows one ray of light through a raindrop.",
+ "mood": "bright",
+ "theme": "paper",
+ "language": "en",
+ "voices": {
+  "narrator": "Ruth"
+ },
+ "beats": [
+  {
+   "id": "795367e3",
+   "narration": "Every rainbow starts inside a single raindrop. So what happens to sunlight in there? Follow one ray as it enters.",
+   "scene": {
+    "type": "whiteboard",
+    "props": {
+     "items": [
+      {
+       "id": "title",
+       "write": "Inside a Raindrop",
+       "tool": "marker",
+       "ink": "blue",
+       "zone": "top-row",
+       "size": "l",
+       "say": "rainbow"
+      },
+      {
+       "id": "drop",
+       "draw": "water_drop",
+       "zone": "bottom",
+       "size": "l",
+       "say": "raindrop"
+      },
+      {
+       "id": "droplbl",
+       "write": "raindrop",
+       "tool": "pen",
+       "ink": "blue",
+       "near": "drop",
+       "side": "below",
+       "size": "s",
+       "say": "happen"
+      },
+      {
+       "id": "sun",
+       "draw": "sun",
+       "zone": "left",
+       "size": "l",
+       "say": "sunlight"
+      },
+      {
+       "id": "q",
+       "draw": "question_mark",
+       "zone": "right",
+       "size": "m"
+      },
+      {
+       "id": "ray",
+       "connect": "arrow",
+       "from": "sun",
+       "to": "drop",
+       "color": "orange",
+       "say": "Follow"
+      },
+      {
+       "id": "raylbl",
+       "write": "one ray",
+       "tool": "pen",
+       "ink": "orange",
+       "near": "ray",
+       "side": "right",
+       "size": "xs",
+       "say": "ray"
+      },
+      {
+       "id": "m1",
+       "mark": "circle",
+       "on": "drop",
+       "color": "red",
+       "say": "enters"
+      }
+     ]
+    }
+   },
+   "chapter": "Inside the raindrop"
+  },
+  {
+   "id": "dda5e4ce",
+   "narration": "The ray bends as it enters the drop. That bending is called refraction. Then it bounces off the back of the drop.",
+   "scene": {
+    "type": "whiteboard",
+    "props": {
+     "items": [
+      {
+       "id": "bend",
+       "write": "bend",
+       "tool": "marker",
+       "ink": "blue",
+       "zone": "left",
+       "size": "xl",
+       "say": "bending"
+      },
+      {
+       "id": "drop",
+       "draw": "water_drop",
+       "zone": "centre",
+       "size": "l",
+       "say": "enters"
+      },
+      {
+       "id": "em0_drop",
+       "mark": "circle",
+       "on": "drop",
+       "color": "red",
+       "say": "bend"
+      },
+      {
+       "id": "refr",
+       "write": "refraction",
+       "tool": "marker",
+       "ink": "red",
+       "zone": "top-row",
+       "size": "xl",
+       "say": "refraction"
+      },
+      {
+       "id": "bounce",
+       "write": "bounce",
+       "tool": "marker",
+       "ink": "green",
+       "zone": "bottom",
+       "size": "l",
+       "say": "bounces"
+      },
+      {
+       "id": "em1_refr",
+       "mark": "circle",
+       "on": "refr",
+       "color": "blue",
+       "say": "back"
+      },
+      {
+       "id": "m3",
+       "mark": "double_underline",
+       "on": "bounce",
+       "color": "green",
+       "say": "drop"
+      },
+      {
+       "id": "back",
+       "write": "back wall",
+       "tool": "pen",
+       "ink": "blue",
+       "near": "drop",
+       "side": "right",
+       "size": "s"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "3cc34d48",
+   "narration": "It bends again on the way out, and the colors spread apart. Red lands on the outer arc, violet on the inner.",
+   "scene": {
+    "type": "whiteboard",
+    "props": {
+     "items": [
+      {
+       "id": "prism",
+       "draw": "prism",
+       "zone": "bottom-right",
+       "size": "l",
+       "say": "bends"
+      },
+      {
+       "id": "em0_prism",
+       "mark": "circle",
+       "on": "prism",
+       "color": "red",
+       "say": "way"
+      },
+      {
+       "id": "plbl",
+       "write": "colors spread",
+       "tool": "pen",
+       "ink": "blue",
+       "near": "prism",
+       "side": "above",
+       "size": "s",
+       "say": "colors"
+      },
+      {
+       "id": "bow",
+       "draw": "rainbow",
+       "zone": "top-right",
+       "size": "l",
+       "say": "spread"
+      },
+      {
+       "id": "red",
+       "write": "red: outer",
+       "tool": "marker",
+       "ink": "red",
+       "zone": "right",
+       "size": "l",
+       "say": "Red"
+      },
+      {
+       "id": "a2",
+       "connect": "arrow",
+       "from": "prism",
+       "to": "red",
+       "color": "red",
+       "say": "lands"
+      },
+      {
+       "id": "m4",
+       "mark": "circle",
+       "on": "red",
+       "color": "red",
+       "say": "outer"
+      },
+      {
+       "id": "vio",
+       "write": "violet: inner",
+       "tool": "marker",
+       "ink": "blue",
+       "zone": "top",
+       "size": "m",
+       "say": "violet"
+      },
+      {
+       "id": "m5",
+       "mark": "underline",
+       "on": "vio",
+       "color": "blue",
+       "say": "inner"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "whiteboard": {
+  "decision": "whiteboard",
+  "reason": "asked",
+  "asked": true,
+  "boards": 3,
+  "other_scenes": 0,
+  "written_instead_of_drawn": 1,
+  "moved": 6,
+  "retied": 1,
+  "untied": 4,
+  "marks_added": 2,
+  "panels": 3,
+  "beats_sharing_a_board": 0,
+  "rezoned": 2,
+  "split_for_room": 0,
+  "score": {
+   "boards": 3,
+   "failed": 0,
+   "items_per_board": 7.3,
+   "solid_per_board": 5.3,
+   "coverage": 0.329,
+   "min_text": 0.05,
+   "pen_busy": 0.52,
+   "longest_idle_s": 1.97,
+   "overlaps": 0,
+   "close_texts": 0,
+   "off_board": 0,
+   "not_laid_out": 0,
+   "crossed": 0,
+   "collisions": 0,
+   "arrows_blocked": 0,
+   "marks_degraded": 1,
+   "marks_dropped": 3,
+   "seconds_per_board": 10.5,
+   "replanned": true,
+   "director_calls": 1,
+   "patch_rounds": [
+    {
+     "round": 1,
+     "boards": [
+      2
+     ],
+     "beats": [
+      2
+     ],
+     "continued": true,
+     "kept": "new",
+     "after": {
+      "boards": 3,
+      "failed": 0,
+      "items_per_board": 7.3,
+      "solid_per_board": 5.3,
+      "coverage": 0.329,
+      "min_text": 0.05,
+      "pen_busy": 0.52,
+      "longest_idle_s": 1.97,
+      "overlaps": 0,
+      "close_texts": 0,
+      "off_board": 0,
+      "not_laid_out": 0,
+      "crossed": 0,
+      "collisions": 0,
+      "arrows_blocked": 0,
+      "marks_degraded": 1,
+      "marks_dropped": 3,
+      "seconds_per_board": 10.5
+     }
+    }
+   ],
+   "made_safe": {
+    "split": 0,
+    "moved": 1,
+    "smaller": 1,
+    "dropped": 0,
+    "left": 0,
+    "boards": [
+     1
+    ]
+   },
+   "filled_out": [
+    {
+     "board": 2,
+     "larger": 1,
+     "coverage": [
+      0.274,
+      0.314
+     ]
+    },
+    {
+     "board": 3,
+     "larger": 1,
+     "coverage": [
+      0.296,
+      0.332
+     ]
+    }
+   ],
+   "mended": {
+    "kept": [
+     {
+      "board": 1,
+      "kind": "arrow",
+      "item": "drop",
+      "field": "zone",
+      "from": "bottom-left",
+      "to": "bottom"
+     }
+    ],
+    "tries": 2
+   },
+   "failed_before_director": 1,
+   "beats": [
+    2
+   ],
+   "second": {
+    "boards": 3,
+    "failed": 0,
+    "items_per_board": 7.3,
+    "solid_per_board": 5.3,
+    "coverage": 0.329,
+    "min_text": 0.05,
+    "pen_busy": 0.52,
+    "longest_idle_s": 1.97,
+    "overlaps": 0,
+    "close_texts": 0,
+    "off_board": 0,
+    "not_laid_out": 0,
+    "crossed": 0,
+    "collisions": 0,
+    "arrows_blocked": 0,
+    "marks_degraded": 1,
+    "marks_dropped": 3,
+    "seconds_per_board": 10.5
+   },
+   "kept": "new",
+   "first": {
+    "boards": 3,
+    "failed": 3,
+    "items_per_board": 7.0,
+    "solid_per_board": 5.0,
+    "coverage": 0.303,
+    "min_text": 0.059,
+    "pen_busy": 0.47,
+    "longest_idle_s": 1.97,
+    "overlaps": 2,
+    "close_texts": 1,
+    "off_board": 0,
+    "not_laid_out": 0,
+    "crossed": 0,
+    "collisions": 0,
+    "arrows_blocked": 1,
+    "marks_degraded": 0,
+    "marks_dropped": 4,
+    "seconds_per_board": 10.5
+   },
+   "planner": "v3",
+   "boards_detail": [
+    {
+     "board": 1,
+     "beats": [
+      1
+     ],
+     "complaints": [],
+     "kinds": [],
+     "notes": [],
+     "seconds": 10.0,
+     "items": 7,
+     "solid": 6,
+     "coverage": 0.329,
+     "min_text": 0.05,
+     "min_drawing": 0.21,
+     "arrow_cross": [],
+     "close_texts": [],
+     "marks": {
+      "kept": 0,
+      "degraded": 0,
+      "dropped": 1,
+      "moved": 0
+     },
+     "pen_busy": 0.56,
+     "longest_idle_s": 1.97,
+     "rests": [],
+     "arrows_readable": [],
+     "ok": true,
+     "needs_director": false
+    },
+    {
+     "board": 2,
+     "beats": [
+      2
+     ],
+     "complaints": [],
+     "kinds": [],
+     "notes": [],
+     "seconds": 10.8,
+     "items": 8,
+     "solid": 5,
+     "coverage": 0.327,
+     "min_text": 0.062,
+     "min_drawing": 0.256,
+     "arrow_cross": [],
+     "close_texts": [],
+     "marks": {
+      "kept": 2,
+      "degraded": 1,
+      "dropped": 0,
+      "moved": 0
+     },
+     "pen_busy": 0.47,
+     "longest_idle_s": 1.37,
+     "rests": [],
+     "arrows_readable": [],
+     "ok": true,
+     "needs_director": false
+    },
+    {
+     "board": 3,
+     "beats": [
+      3
+     ],
+     "complaints": [],
+     "kinds": [],
+     "notes": [],
+     "seconds": 10.8,
+     "items": 7,
+     "solid": 5,
+     "coverage": 0.332,
+     "min_text": 0.064,
+     "min_drawing": 0.336,
+     "arrow_cross": [],
+     "close_texts": [],
+     "marks": {
+      "kept": 1,
+      "degraded": 0,
+      "dropped": 2,
+      "moved": 0
+     },
+     "pen_busy": 0.53,
+     "longest_idle_s": 1.0,
+     "rests": [],
+     "arrows_readable": [],
+     "ok": true,
+     "needs_director": false
+    }
+   ]
+  }
+ },
+ "look": {
+  "chosen": "whiteboard",
+  "applied": "whiteboard",
+  "recipe": "whiteboard",
+  "by": "you",
+  "why": "You chose this look.",
+  "reason": null,
+  "cast": [],
+  "extras": [],
+  "share": 1.0,
+  "share_written": 1.0,
+  "min_share": 0.8,
+  "ok": true,
+  "systems": 1,
+  "families": {
+   "whiteboard": 1.0
+  },
+  "repaired": 0,
+  "repairs": []
+ },
+ "skills": [
+  "science-wonder",
+  "explainer-education"
+ ],
+ "sources": [
+  {
+   "title": "Rainbow",
+   "url": "https://en.wikipedia.org/wiki/Rainbow",
+   "publisher": "Wikipedia",
+   "license": "CC BY-SA 4.0"
+  }
+ ],
+ "music": {
+  "track": "documentary-wonder"
+ },
+ "planner": "v3"
+}

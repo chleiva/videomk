@@ -1,0 +1,454 @@
+{
+ "legit": true,
+ "title": "How Vaccines Teach Your Body to Fight Fast",
+ "description": "A vaccine shows the immune system a harmless piece of a germ. That practice lets the body recognize and respond to the real germ fast.",
+ "mood": "bright",
+ "theme": "paper",
+ "language": "en",
+ "voices": {
+  "narrator": "Ruth"
+ },
+ "beats": [
+  {
+   "id": "d869034a",
+   "narration": "How does your body fight a germ it has never met? A vaccine gives it a practice run.",
+   "scene": {
+    "type": "whiteboard",
+    "props": {
+     "items": [
+      {
+       "id": "title",
+       "write": "How vaccines work",
+       "tool": "marker",
+       "ink": "black",
+       "zone": "top-row",
+       "size": "l",
+       "say": "body"
+      },
+      {
+       "id": "person",
+       "draw": "person_question",
+       "zone": "bottom",
+       "size": "l",
+       "say": "germ"
+      },
+      {
+       "id": "plab",
+       "write": "your body",
+       "tool": "pen",
+       "ink": "blue",
+       "near": "person",
+       "side": "below",
+       "size": "s",
+       "say": "never"
+      },
+      {
+       "id": "germ1",
+       "draw": "virus",
+       "zone": "right",
+       "size": "l",
+       "say": "met"
+      },
+      {
+       "id": "glab",
+       "write": "new germ",
+       "tool": "pen",
+       "ink": "red",
+       "near": "germ1",
+       "side": "below",
+       "size": "s",
+       "say": "vaccine"
+      },
+      {
+       "id": "a1",
+       "connect": "arrow",
+       "from": "germ1",
+       "to": "person",
+       "color": "red",
+       "say": "gives"
+      },
+      {
+       "id": "m1",
+       "mark": "underline",
+       "on": "title",
+       "color": "red",
+       "say": "practice"
+      },
+      {
+       "id": "syr",
+       "draw": "syringe",
+       "zone": "centre",
+       "size": "l",
+       "say": "run"
+      }
+     ]
+    }
+   },
+   "chapter": "A practice run for your body"
+  },
+  {
+   "id": "c641a798",
+   "narration": "It carries a harmless piece of a germ. Your immune system spots that piece and learns what to look for.",
+   "scene": {
+    "type": "whiteboard",
+    "props": {
+     "items": [
+      {
+       "id": "piece",
+       "draw": "bacteria",
+       "zone": "bottom-left",
+       "size": "l",
+       "say": "piece"
+      },
+      {
+       "id": "plab2",
+       "write": "harmless piece",
+       "tool": "pen",
+       "ink": "green",
+       "near": "piece",
+       "side": "below",
+       "size": "s",
+       "say": "germ"
+      },
+      {
+       "id": "c1",
+       "mark": "circle",
+       "on": "piece",
+       "color": "red",
+       "say": "spots"
+      },
+      {
+       "id": "imm",
+       "draw": "cell",
+       "zone": "bottom-right",
+       "size": "l",
+       "say": "learns"
+      },
+      {
+       "id": "ilab",
+       "write": "immune cell",
+       "tool": "pen",
+       "ink": "blue",
+       "near": "imm",
+       "side": "below",
+       "size": "s",
+       "say": "look"
+      },
+      {
+       "id": "eye",
+       "draw": "eye",
+       "zone": "left",
+       "size": "m"
+      },
+      {
+       "id": "a2",
+       "connect": "arrow",
+       "from": "piece",
+       "to": "eye",
+       "color": "orange"
+      }
+     ],
+     "board": "same"
+    }
+   }
+  },
+  {
+   "id": "e099efef",
+   "narration": "Later, the real germ shows up. Your body already knows the sign, so it responds fast, before you get very sick.",
+   "scene": {
+    "type": "whiteboard",
+    "props": {
+     "items": [
+      {
+       "id": "t3",
+       "write": "Real germ later",
+       "tool": "marker",
+       "ink": "black",
+       "zone": "top-row",
+       "size": "l",
+       "say": "real"
+      },
+      {
+       "id": "g3",
+       "draw": "virus",
+       "zone": "right",
+       "size": "l",
+       "say": "germ"
+      },
+      {
+       "id": "gl3",
+       "write": "real germ",
+       "tool": "pen",
+       "ink": "red",
+       "near": "g3",
+       "side": "below",
+       "size": "s",
+       "say": "shows"
+      },
+      {
+       "id": "cell3",
+       "draw": "cell",
+       "zone": "left",
+       "size": "l",
+       "say": "knows"
+      },
+      {
+       "id": "cl3",
+       "write": "memory",
+       "tool": "pen",
+       "ink": "blue",
+       "near": "cell3",
+       "side": "below",
+       "size": "s",
+       "say": "sign"
+      },
+      {
+       "id": "a3",
+       "connect": "arrow",
+       "from": "cell3",
+       "to": "g3",
+       "color": "blue",
+       "say": "responds"
+      },
+      {
+       "id": "fast",
+       "write": "FAST",
+       "tool": "marker",
+       "ink": "green",
+       "zone": "centre",
+       "size": "xl",
+       "say": "fast"
+      },
+      {
+       "id": "sick",
+       "draw": "face_sick",
+       "zone": "bottom",
+       "size": "l",
+       "say": "sick"
+      },
+      {
+       "id": "x3",
+       "mark": "cross",
+       "on": "sick",
+       "color": "red"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "0a13ae37",
+   "narration": "So a vaccine is a lesson: a harmless piece of a germ, and a body ready to act.",
+   "scene": {
+    "type": "whiteboard",
+    "props": {
+     "items": [
+      {
+       "id": "sum",
+       "write": "A lesson",
+       "tool": "marker",
+       "ink": "blue",
+       "zone": "bottom-left",
+       "size": "xl",
+       "say": "lesson"
+      },
+      {
+       "id": "sh",
+       "draw": "shield_check",
+       "zone": "bottom-right",
+       "size": "l",
+       "say": "germ"
+      },
+      {
+       "id": "shl",
+       "write": "ready",
+       "tool": "pen",
+       "ink": "green",
+       "near": "sh",
+       "side": "below",
+       "size": "s",
+       "say": "ready"
+      },
+      {
+       "id": "u",
+       "mark": "double_underline",
+       "on": "sum",
+       "color": "red",
+       "say": "act"
+      }
+     ],
+     "board": "same"
+    }
+   }
+  }
+ ],
+ "whiteboard": {
+  "decision": "whiteboard",
+  "reason": "asked",
+  "asked": true,
+  "boards": 4,
+  "other_scenes": 0,
+  "written_instead_of_drawn": 0,
+  "moved": 2,
+  "retied": 0,
+  "untied": 3,
+  "marks_added": 0,
+  "panels": 2,
+  "beats_sharing_a_board": 2,
+  "rezoned": 3,
+  "split_for_room": 0,
+  "score": {
+   "boards": 2,
+   "failed": 0,
+   "items_per_board": 13.0,
+   "solid_per_board": 10.5,
+   "coverage": 0.619,
+   "min_text": 0.058,
+   "pen_busy": 0.67,
+   "longest_idle_s": 2.0,
+   "overlaps": 0,
+   "close_texts": 0,
+   "off_board": 0,
+   "not_laid_out": 0,
+   "crossed": 0,
+   "collisions": 0,
+   "arrows_blocked": 1,
+   "marks_degraded": 1,
+   "marks_dropped": 2,
+   "seconds_per_board": 19.3,
+   "replanned": false,
+   "director_calls": 0,
+   "patch_rounds": [],
+   "mended": {
+    "kept": [
+     {
+      "board": 1,
+      "kind": "arrow",
+      "item": "eye",
+      "field": "swap",
+      "from": "bottom",
+      "to": "person"
+     }
+    ],
+    "tries": 1
+   },
+   "failed_before_director": 0,
+   "first": {
+    "boards": 2,
+    "failed": 1,
+    "items_per_board": 12.5,
+    "solid_per_board": 10.5,
+    "coverage": 0.62,
+    "min_text": 0.058,
+    "pen_busy": 0.67,
+    "longest_idle_s": 2.0,
+    "overlaps": 0,
+    "close_texts": 0,
+    "off_board": 0,
+    "not_laid_out": 0,
+    "crossed": 0,
+    "collisions": 0,
+    "arrows_blocked": 1,
+    "marks_degraded": 1,
+    "marks_dropped": 2,
+    "seconds_per_board": 19.3
+   },
+   "planner": "v3",
+   "boards_detail": [
+    {
+     "board": 1,
+     "beats": [
+      1,
+      2
+     ],
+     "complaints": [],
+     "kinds": [],
+     "notes": [
+      "arrow 'a1' could not be drawn in full: kept as it is, both of its ends are labelled so the relation is still read from the words"
+     ],
+     "seconds": 19.1,
+     "items": 14,
+     "solid": 11,
+     "coverage": 0.628,
+     "min_text": 0.058,
+     "min_drawing": 0.237,
+     "arrow_cross": [],
+     "close_texts": [],
+     "marks": {
+      "kept": 1,
+      "degraded": 0,
+      "dropped": 1,
+      "moved": 0
+     },
+     "pen_busy": 0.76,
+     "longest_idle_s": 0.72,
+     "rests": [],
+     "arrows_readable": [
+      "0:a1"
+     ],
+     "ok": true,
+     "needs_director": false
+    },
+    {
+     "board": 2,
+     "beats": [
+      3,
+      4
+     ],
+     "complaints": [],
+     "kinds": [],
+     "notes": [],
+     "seconds": 19.5,
+     "items": 12,
+     "solid": 10,
+     "coverage": 0.611,
+     "min_text": 0.058,
+     "min_drawing": 0.239,
+     "arrow_cross": [],
+     "close_texts": [],
+     "marks": {
+      "kept": 0,
+      "degraded": 1,
+      "dropped": 1,
+      "moved": 0
+     },
+     "pen_busy": 0.58,
+     "longest_idle_s": 2.0,
+     "rests": [],
+     "arrows_readable": [],
+     "ok": true,
+     "needs_director": false
+    }
+   ]
+  }
+ },
+ "look": {
+  "chosen": "whiteboard",
+  "applied": "whiteboard",
+  "recipe": "whiteboard",
+  "by": "you",
+  "why": "You chose this look.",
+  "reason": null,
+  "cast": [],
+  "extras": [],
+  "share": 1.0,
+  "share_written": 1.0,
+  "min_share": 0.8,
+  "ok": true,
+  "systems": 1,
+  "families": {
+   "whiteboard": 1.0
+  },
+  "repaired": 0,
+  "repairs": []
+ },
+ "skills": [
+  "explainer-education",
+  "science-wonder"
+ ],
+ "sources": [],
+ "music": {
+  "track": "documentary-wonder"
+ },
+ "planner": "v3"
+}
