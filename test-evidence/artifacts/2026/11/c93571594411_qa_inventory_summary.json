@@ -1,0 +1,19 @@
+{
+  "taken": "2026-11-29", "env": "qa (eu-west-1), read-only: DynamoDB scan with projection, S3 list/get of plan+timeline JSON; no ids, no prompts, no emails recorded here",
+  "rows": 323, "complete": 309, "failed": 5, "rejected": 2, "no_status": 6, "making": 1, "distinct_users": 15,
+  "complete_with_plan": 309, "complete_with_timeline": 309, "complete_with_final_mp4": 309,
+  "complete_all_referenced_generation_keys_present": 309, "complete_some_missing": 0,
+  "videos_with_more_than_one_plan_rev": 7,
+  "word_timings": {"in_plan_media_all_beats": 248, "in_plan_media_some_beats": 11, "in_plan_media_none": 50, "in_timeline_json_all_spoken_scenes": 309},
+  "stock": {"videos_with_stock": 120, "stock_photos": 504, "stock_photos_with_ledger_or_credit": 504, "stock_clips": 119, "stock_clips_with_ledger": 119},
+  "user_media": {"videos_with_user_media": 48, "user_photo_scene_items": 595, "own_clip_beats": 38},
+  "shared_library_dependencies": {"videos_with_at_least_one": 267, "code_only": 42, "music": 241, "background_loop": 72, "whiteboard_or_presenter_drawings": 59, "vector_scene": 5, "geo_map": 14},
+  "no_music_track_in_plan": 68, "created_before_music_library_2026-11-24T21:00Z": 78,
+  "engine_build_stamp_present": 0,
+  "bytes": {"kept_total_gb": 11.26, "kept_mb_mean": 36.4, "kept_mb_median": 19.0, "kept_mb_p90": 86.1, "kept_mb_p99": 253.2, "kept_mb_per_minute_median": 16.9, "kept_mb_per_minute_p90": 39.1,
+            "working_mb_mean": 28.4, "videos_prefix_share_of_kept": 0.76},
+  "duration_s": {"median": 62, "mean": 102.8, "p90": 183},
+  "cost_usd_per_video": {"cost_median": 0.118, "cost_mean": 0.164, "c_render_median_n43": 0.031, "c_script_median": 0.095, "c_speech_median": 0.024},
+  "lifecycle_qa_bucket": ["abort-incomplete-multipart 2d", "expire retention=working 7d", "expire uploads/ 2d", "videos/ -> INTELLIGENT_TIERING day 0"],
+  "s3_prices_eu_west_1_usd_gb_month": {"standard": 0.023, "it_frequent": 0.023, "it_infrequent": 0.0125, "it_archive_instant": 0.004, "glacier_instant_retrieval": 0.004}
+}
