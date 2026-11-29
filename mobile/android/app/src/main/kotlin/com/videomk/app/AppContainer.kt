@@ -48,6 +48,9 @@ class AppContainer(
     val undo = com.videomk.app.core.UndoCenter(appScope)
     val mediaUploads: com.videomk.app.data.MediaUploadController? by lazy { mediaApi?.let { com.videomk.app.data.MediaUploadController(appContext, it, http, appScope, DebugHooks.fakePoster(appContext)) } }
 
+    /** Videos added to My media as they are (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): the bulk queue, saved to disk, kept alive by a foreground service. */
+    val rawVideos: com.videomk.app.data.RawVideoController? by lazy { mediaApi?.let { com.videomk.app.data.RawVideoController(appContext, it, http, appScope) } }
+
     /** The capabilities and the request check. The debug build can swap in fake ones (see DebugHooks). */
     val intake: com.videomk.app.core.IntakeApi? by lazy {
         val a = auth
@@ -84,7 +87,7 @@ class AppContainer(
     /** Everything this device keeps for the person: used once the server accepted an account deletion. Never throws; a failing step does not stop the others. */
     suspend fun wipeLocalData() = com.videomk.app.data.LocalDataWiper.wipe(
         appContext,
-        stopWork = { mediaUploads?.cancel(); organize?.cancelJob() },
+        stopWork = { mediaUploads?.cancel(); rawVideos?.clearAll(); organize?.cancelJob() },
         deckCache = java.io.File(appContext.cacheDir, "deck"),
         clearTokens = { auth?.signOut() },
     )

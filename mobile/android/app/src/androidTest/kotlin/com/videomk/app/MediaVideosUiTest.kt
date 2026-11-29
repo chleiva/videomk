@@ -12,7 +12,7 @@ import java.io.File
 
 /**
  * Videos in My media (R185), every state on the debug build's fakes (no account, no network): `files/fake_media`, `fake_videos` (mixed | none | paused | full | off),
- * `fake_add_videos` (N, N:fail, N:sound) and `fake_keep_full`. The fakes are chosen when the app process starts, so each mode runs in its own `am instrument` call
+ * and `fake_keep_full`. The fakes are chosen when the app process starts, so each mode runs in its own `am instrument` call
  * (see scripts/media-videos-shots.sh): `-e vmode mixed -e shots <folder>` writes the captures to Android/data/com.videomk.app/files/looks/<folder>/.
  */
 @RunWith(AndroidJUnit4::class)
@@ -36,14 +36,10 @@ class MediaVideosUiTest {
 
     @Before fun setUp() {
         flag("fake_backend"); flag("fake_intake", "ok"); flag("fake_media")
-        for (other in listOf("fake_plan", "fake_deck", "fake_balance", "fake_finish", "fake_making", "fake_many", "fake_empty_home", "fake_social", "fake_looks", "fake_add_videos", "fake_keep_full", "fake_videos")) flag(other, null)
+        for (other in listOf("fake_plan", "fake_deck", "fake_balance", "fake_finish", "fake_making", "fake_many", "fake_empty_home", "fake_social", "fake_looks", "fake_keep_full", "fake_videos")) flag(other, null)
         flag("fake_no_finished", "")
         when (mode) {
             "mixed", "none", "paused", "full", "off" -> flag("fake_videos", mode)
-            "adding" -> { flag("fake_videos", "mixed"); flag("fake_add_videos", "3") }
-            "adding-fail" -> { flag("fake_videos", "mixed"); flag("fake_add_videos", "3:fail") }
-            "adding-sound" -> { flag("fake_videos", "mixed"); flag("fake_add_videos", "2:sound") }
-            "adding-full" -> { flag("fake_videos", "mixed"); flag("fake_add_videos", "2"); flag("fake_keep_full") }
         }
         Ui.context.getSharedPreferences("videomk_create", 0).edit().clear().commit()
         Ui.context.getSharedPreferences("videomk_settings", 0).edit().putBoolean("media_privacy_seen", true).putBoolean("media_select_hint_seen", true).commit()
@@ -66,7 +62,7 @@ class MediaVideosUiTest {
         kind("photo"); shot("03-photos-filter")
         kind("all")
         // the Add menu
-        Ui.require("addMedia").click(); menuText("first 5 seconds|primeros 5 segundos"); shot("04-add-menu"); device.pressBack(); Thread.sleep(700); shot("04b-after-menu")
+        Ui.require("addMedia").click(); menuText("Photos|Fotos"); shot("04-add-menu"); device.pressBack(); Thread.sleep(700); shot("04b-after-menu")
         // long press on a video: the muted looping preview
         firstVideoTile().longClick(); Thread.sleep(1500); shot("05a-after-longpress"); Ui.require("videoPreview", 8_000); Thread.sleep(2500); shot("05-preview-peek"); device.pressBack(); Thread.sleep(500)
         // tap: the viewer with the stored mp4 and the lines
@@ -82,17 +78,9 @@ class MediaVideosUiTest {
         Ui.require("mediaSearch").click(); Ui.require("mediaSearch").text = "beach"; device.wait(Until.findObject(By.res("searchChip")), 8_000); Thread.sleep(800); shot("10-search-all")
     }
 
-    @Test fun none() { kind("video"); Ui.require("mediaState"); shot("11-empty-videos"); Ui.require("addMedia").click(); menuText("first 5 seconds|primeros 5 segundos"); shot("12-empty-add-menu") }
+    @Test fun none() { kind("video"); Ui.require("mediaState"); shot("11-empty-videos"); Ui.require("addMedia").click(); menuText("Photos|Fotos"); shot("12-empty-add-menu") }
     @Test fun paused() { Ui.require("videosPausedNote"); shot("13-paused"); Ui.require("addMedia").click(); menuText("paused for a while"); shot("14-paused-menu") }
     @Test fun full() { Ui.require("addMedia").click(); menuText("are full"); shot("15-full-menu"); menuText("are full").click(); Thread.sleep(600); shot("16-full-note") }
     @Test fun off() { Ui.require("addMedia"); assertTrue("Videos stays in the filter (existing videos stay usable)", Ui.has("kind-video")); shot("17-videos-off") }
-
-    @Test fun adding() {
-        Ui.require("addingTiles", 15_000); Thread.sleep(1500); shot("18-adding-waiting")
-        Thread.sleep(2200); shot("19-adding-uploading")
-        device.wait(Until.gone(By.res("addingTiles")), 40_000); shot("20-added")
-    }
-    @Test fun addingFail() { Ui.require("addFailure", 60_000); shot("21-adding-failed") }
-    @Test fun addingSound() { Ui.require("clipSoundSheet", 20_000); Thread.sleep(500); shot("22-sound-question") }
-    @Test fun addingFull() { Ui.require("addFailure", 60_000); shot("23-adding-limit") }
+    // Adding videos (bulk queue, progress, failures, retry) is covered by the unit tests RawVideosTest and LibraryClipsTest: videos are stored as they are, so there is no sound question to photograph here.
 }

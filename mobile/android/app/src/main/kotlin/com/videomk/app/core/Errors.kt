@@ -19,6 +19,8 @@ sealed class ApiError : Exception() {
      * `video_upload_paused` (503), `clip_not_ready` (400: the clip expired or is gone), `keep_failed` (502, try again). [text] is the server's message, in the person's language.
      */
     data class LibraryVideo(val code: String, val text: String, val limitItems: Int? = null, val usedItems: Int? = null, val requiresPlan: String? = null) : ApiError() { override val message: String get() = text }
+    /** Create said a library video is not ready as a clip: `video_preparing` (it is being prepared) or `video_not_prepared` (nobody asked). The app prepares it again and sends again. */
+    data class LibraryClip(val code: String, val text: String) : ApiError() { override val message: String get() = text }
     data object NotFound : ApiError() { override val message: String get() = Txt.s(R.string.err_not_found) }
     /** The safety check stopped the request (HTTP 400 `{status: "blocked"}` or a blocked brief). Nothing was charged. */
     data class Blocked(val text: String) : ApiError() { override val message: String get() = text }

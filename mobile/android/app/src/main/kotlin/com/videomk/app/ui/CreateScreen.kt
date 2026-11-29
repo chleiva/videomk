@@ -1,5 +1,6 @@
 package com.videomk.app.ui
 
+import com.videomk.app.core.LibraryPhase
 import com.videomk.app.core.AddPhotosLogic
 import android.Manifest
 import android.content.pm.PackageManager
@@ -277,7 +278,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     suspend fun send(brief: kotlinx.serialization.json.JsonObject?): com.videomk.app.core.SubmitOutcome {
         val o = composer.options
         val out = composer.peekForSend()
-        return app.submitAwait(out.brief, o, out.photos, out.meta, out.libraryIds, brief, out.deckId, out.deckTitle, out.dictationIds, out.clipIds)
+        return app.submitAwait(out.brief, o, out.photos, out.meta, out.libraryIds, brief, out.deckId, out.deckTitle, out.dictationIds, out.clipIds, out.libraryChoices)
     }
     /** Accepted: the library shows the Making card, Create closes. */
     fun accepted() {
@@ -512,6 +513,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
 
     if (lookSheet) LookSheet(composer) { lookSheet = false }
     if (castSheet) CharactersSheet(composer) { castSheet = false }
+    if (composer.addPhotosRequest == null) LibraryChoiceSheet(composer)   // opens by itself for a My media video not asked about yet (never over the picker that is still choosing)
     composer.askingClips.takeIf { it.isNotEmpty() }?.let { asking -> ClipSoundSheet(asking, onAnswer = { composer.clipper.answerAll(it) }, onDismiss = { composer.clipper.dismissAsking() }) }
     if (optionsOpen) CreateOptionsSheet(composer, caps, options, photoTotal > 0 || deckState.attached, onCostInfo = { costInfo = true }, onDismiss = { optionsOpen = false })
 
@@ -652,7 +654,16 @@ private fun PhotoStrip(composer: ComposerViewModel, locked: Boolean, onAdd: () -
             }
             items(stripLibrary.size) { i ->
                 val photo = stripLibrary[i]
-                RemovableThumb({ composer.removeLibrary(photo.id) }) { Box(Modifier.fillMaxSize()) { PhotoThumb(photo, Modifier.fillMaxSize().testTag("attachedLibraryPhoto")); if (photo.isVideo) VideoTileBadges(photo) } }
+                val entry = if (photo.isVideo) composer.libraryClips.firstOrNull { it.id == photo.id } else null
+                val label = if (photo.isVideo) libraryClipLabel(photo, entry) else null
+                val change = stringResource(R.string.mvid_prep_change)
+                RemovableThumb({ composer.removeLibrary(photo.id) }) {
+                    Box(
+                        Modifier.fillMaxSize().then(if (photo.isVideo) Modifier.clickable(role = Role.Button, onClickLabel = change) { if (entry?.phase is LibraryPhase.Failed) composer.libraryClipper.retry(photo.id) else composer.libraryClipper.reopen(photo.id) }.semantics { contentDescription = label ?: "" } else Modifier),
+                    ) {
+                        PhotoThumb(photo, Modifier.fillMaxSize().testTag("attachedLibraryPhoto")); if (photo.isVideo) { VideoTileBadges(photo); LibraryClipOverlay(entry) }
+                    }
+                }
             }
             val stripClips = composer.clips
             items(stripClips.size, key = { stripClips[it].id }) { i ->
@@ -670,6 +681,7 @@ private fun PhotoStrip(composer: ComposerViewModel, locked: Boolean, onAdd: () -
         if (composer.loading > 0) Text(composer.preparingText, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("photosPreparing"))
         composer.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.warning, modifier = Modifier.testTag("photosNotice")) }
         if (total > 0) Text(pluralStringResource(R.plurals.create_photos_count, total, total), style = MaterialTheme.typography.labelMedium, color = Vmk.colors.textTertiary, modifier = Modifier.testTag("photosNote"))
+        if (composer.libraryClips.isNotEmpty()) LibraryClipNotes(composer, composer.caps.videoUpload)
         if (composer.clips.isNotEmpty()) {
             KeepInMediaRow(composer, LocalContainerOrNull.current?.mediaApi)
             ClipStatus(composer.clips, composer.caps.videoUpload, onRetry = { composer.clipper.retry(it) }, onKeepWaiting = { composer.clipper.keepWaiting(it) }, onUploadAnyway = { composer.clipper.uploadAnyway(it) }, onRemove = { composer.clipper.remove(it) })

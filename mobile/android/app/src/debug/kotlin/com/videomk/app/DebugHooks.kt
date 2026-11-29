@@ -35,7 +35,6 @@ object DebugHooks {
         if (java.io.File(context.filesDir, "fake_media").exists()) FakeMediaApi(full = java.io.File(context.filesDir, "fake_full").exists(), dupes = java.io.File(context.filesDir, "fake_dupes").exists(), context = context, videoMode = runCatching { java.io.File(context.filesDir, "fake_videos").readText().trim().ifEmpty { "mixed" } }.getOrDefault("mixed")) else null
 
     /** `files/fake_add_videos` holds N (or "N:fail" for a clip that cannot be prepared, "N:full" for a full library): the Media tab adds N fake clips on opening, with slow fake upload and preparing, so every tile state can be looked at. */
-    fun fakeVideoAdd(context: android.content.Context): com.videomk.app.core.VideoAddFakes? = FakeVideoAdd.from(context)
 
     /** `files/fake_balance` holds a number: the credits the app pretends to have (to look at the "not enough credits" composer). */
     fun balanceOverride(context: android.content.Context): Int? =

@@ -14,6 +14,12 @@ interface MediaApi {
     suspend fun search(query: String, limit: Int = 60, drop: List<String> = emptyList(), cursor: String? = null, kind: MediaKind = MediaKind.Photo): SearchResult
     /** Keep a READY clip (Create's or one just added here) in My media: `POST /library/items {clip_id}`. Errors: [ApiError.LibraryVideo], [ApiError.StorageFull], [ApiError.Plan]. */
     suspend fun keep(clipId: String, taken: String? = null): KeepResult = throw ApiError.Server
+    /** Raw videos (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): up to 50 slots in one call, one answer each. */
+    suspend fun rawInit(items: List<RawInit>): List<RawSlot> = throw ApiError.Server
+    /** The file of a video has arrived (all parts uploaded): the server starts its work. Idempotent; also the retry of a failed one. */
+    suspend fun rawComplete(id: String, parts: List<RawPart>): RawPoll = throw ApiError.Server
+    /** The state of up to 50 videos in one call. */
+    suspend fun rawPoll(ids: List<String>): List<RawPoll> = throw ApiError.Server
     suspend fun collections(): List<MediaCollection>
     suspend fun createCollection(name: String, emoji: String? = null): MediaCollection
     suspend fun updateCollection(id: String, name: String? = null, emoji: String? = null): MediaCollection
@@ -55,6 +61,24 @@ class ApiMediaApi(private val api: ApiClient) : MediaApi {
     override suspend fun keep(clipId: String, taken: String?): KeepResult {
         val o = api.library("POST", listOf("items"), MediaVideoRequests.keepBody(clipId, taken))
         return KeepResult(o.str("status") == "duplicate", o.obj("item")?.let { runCatching { MediaPhoto.fromJson(it) }.getOrNull() })
+    }
+
+    override suspend fun rawInit(items: List<RawInit>): List<RawSlot> {
+        require(items.size in 1..RawVideoRules.BATCH)
+        val o = api.library("POST", listOf("items"), RawRequests.initBody(items))
+        val byIndex = (o.arr("items") ?: throw ApiError.Server).mapNotNull { it.asObject() }.associateBy { it.int("index") ?: -1 }
+        return items.indices.map { i -> byIndex[i]?.let { RawSlot.fromJson(it) } ?: RawSlot.Refused("bad_request", null) }
+    }
+
+    override suspend fun rawComplete(id: String, parts: List<RawPart>): RawPoll {
+        val o = api.library("POST", listOf("items", id), RawRequests.completeBody(parts))
+        return RawPoll.fromJson(o).let { if (it.id.isEmpty()) it.copy(id = id) else it }
+    }
+
+    override suspend fun rawPoll(ids: List<String>): List<RawPoll> {
+        require(ids.size in 1..RawVideoRules.BATCH)
+        val o = api.library("GET", listOf("items"), query = listOf("ids" to RawRequests.pollIds(ids)))
+        return (o.arr("items") ?: throw ApiError.Server).mapNotNull { e -> e.asObject()?.let { RawPoll.fromJson(it) } }
     }
 
     override suspend fun search(query: String, limit: Int, drop: List<String>, cursor: String?, kind: MediaKind): SearchResult =

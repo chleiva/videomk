@@ -19,9 +19,6 @@ import com.videomk.app.core.MediaFilter
 import com.videomk.app.core.MediaKind
 import com.videomk.app.core.KindSession
 import com.videomk.app.core.MediaCounts
-import com.videomk.app.core.MediaVideoAdder
-import com.videomk.app.core.AddTile
-import com.videomk.app.core.KeepResult
 import com.videomk.app.core.MediaListing
 import com.videomk.app.core.MediaPhoto
 import com.videomk.app.core.MediaSummary
@@ -189,42 +186,16 @@ class MediaViewModel(
         viewModelScope.launch { runCatching { listing.refreshLinks(a.items(60, null, filter()).items); if (searchResult == null) photos = listing.items } }
     }
 
-    // adding videos (the clip pipeline, then "keep")
+    // adding videos: the raw queue (core/RawVideoQueue.kt) does the work; the screen hands the finished ones to the grid
 
-    /** The batch of videos being added: one tile each (poster, ring, shimmer, calm failure). Empty when nothing is going on. */
-    var adding by mutableStateOf<List<AddTile>>(emptyList()); private set
-    /** The clips the one sound question is open for (a batch asks once). */
-    var addAsking by mutableStateOf<List<com.videomk.app.core.ClipEntry>>(emptyList()); private set
-    private var adder: MediaVideoAdder? = null
+    /** A note the screen turns into its one polite line (set by the screen's own code, cleared after it was shown). */
     var addNote by mutableStateOf<String?>(null)
 
-    /** Set up the add flow once the capabilities and the clip API are known (idempotent; later calls only refresh the capabilities). */
-    fun attachVideos(root: java.io.File, media: com.videomk.app.core.ClipMedia, clipApi: com.videomk.app.core.ClipApi?, uploader: com.videomk.app.core.ClipUploader?, caps: com.videomk.app.core.VideoUploadCaps?) {
-        val a = adder ?: MediaVideoAdder(viewModelScope, root, media, keep = { id -> val m = api ?: throw ApiError.Server; m.keep(id) }, onKept = { _, item -> onVideoKept(item) }, onChange = { syncAdding() }).also { adder = it }
-        a.attach(clipApi, uploader, caps)
-    }
-    val canAddVideos: Boolean get() = adder != null
-
-    private fun syncAdding() { adding = adder?.tiles() ?: emptyList(); addAsking = adder?.askingClips ?: emptyList() }
-
-    /** The picker's answer (already cut to the first 5 seconds by the pipeline when longer). Returns how many were taken. */
-    fun addVideos(picks: List<com.videomk.app.core.VideoPick>): Int {
-        val a = adder ?: return 0
-        val n = a.add(picks)
-        if (n < picks.size) addNote = Txt.s(R.string.mvid_err_daily)   // the day's clips: said as a limit
-        return n
-    }
-    fun answerSound(keepSound: Boolean) { adder?.answerAll(keepSound) }
-    fun dismissSound() { adder?.dismissAsking() }
-    fun retryAdd(id: String) { adder?.retry(id) }
-    fun removeAdd(id: String) { adder?.remove(id) }
-
-    private fun onVideoKept(item: MediaPhoto?) {
-        if (item != null && kind != MediaKind.Photo && !search.active && col == null) { listing.mergeHead(com.videomk.app.core.MediaPage(listOf(item), listing.cursor)); photos = listing.items }
+    /** Videos the server finished (or already had): they join the top of the grid at once when the filter shows videos, and the counts are read again once. */
+    fun onRawReady(items: List<MediaPhoto>) {
+        if (items.isNotEmpty() && kind != MediaKind.Photo && !search.active && col == null) { listing.mergeHead(com.videomk.app.core.MediaPage(items, listing.cursor)); photos = listing.items }
         viewModelScope.launch { refreshHead() }
     }
-
-    override fun onCleared() { adder?.release(); super.onCleared() }
 
     // search
 
