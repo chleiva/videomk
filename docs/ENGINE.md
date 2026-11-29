@@ -1,5 +1,7 @@
 # videomk engine v2
 
+> Engine v1 (stills + MoviePy) was removed in R210: v2 is the only engine, see docs/ENGINE_V1_DECOMMISSION_2026-11-29.md.
+
 An animated-explainer renderer that runs entirely on **Lambda + Step Functions + S3**. Nothing is provisioned
 that costs money while nobody is using it (no Fargate, no always-on database, no NAT, no secrets with a monthly fee).
 
@@ -160,10 +162,8 @@ pip install -r requirements-dev.txt && pytest                  # 53 tests (needs
 ./layers/build_layer.sh                                         # linux/x86_64 layers, no Docker needed
 aws ssm put-parameter --name /videomk/gemini_api_key --type SecureString --value '…' --region us-west-2
 aws ssm put-parameter --name /videomk/unsplash_access_key --type SecureString --value '…' --region us-west-2   # optional
-#   (v1 reads /videomk/openai_api_key and falls back to the old Secrets Manager secret)
 
-cdk deploy                                                      # v1 (default). Adds the Usage table; see "Breaking changes"
-cdk deploy -c engine=v2 -c ttsProvider=gemini                   # enables v2 and points the launcher at it
+cdk deploy -c ttsProvider=gemini                                # v2 is the only engine (R210 removed v1; `-c engine=v2` is still accepted and does nothing)
 
 aws lambda invoke --function-name engine_selftest --region us-west-2 /dev/stdout
 ```
@@ -187,7 +187,7 @@ Finalize already deletes segments and the mixed audio; plan/timeline/beat audio/
 - Daily quota (`dailyVideoLimit`, default **5**) on a new on-demand `Usage` table; refunded on rejection/failure.
 - Status `REJECTED` (+ `reject_reason`) is new; the UI handles it.
 - Step Functions input is now `{user_id, video_id, prompt, usage_day}` only (headers/JWT are no longer forwarded).
-- The old `generate_video` Lambda (dead code since the Step Functions migration) is removed.
+- The old `generate_video` Lambda (dead code since the Step Functions migration) is removed. The whole v1 workflow followed in R210 (docs/ENGINE_V1_DECOMMISSION_2026-11-29.md).
 - `frontend/src/lib/*` was reconstructed (it was never committed); diff against your local originals before merging.
 
 ## What is and isn't verified
@@ -196,7 +196,7 @@ Finalize already deletes segments and the mixed audio; plan/timeline/beat audio/
 |---|---|
 | All 8 scenes render at every animation phase, including degenerate/hostile props (visually inspected) | Real Lambda timings, memory sizing, concurrency |
 | Seamless chunk stitching, exact duration, A/V mux, ducking, GIF, credits | The bundled ffmpeg's filters on Lambda (`engine_selftest` checks) |
-| Every handler end to end on moto S3/DynamoDB (53 tests), CDK synth for v1 and v2, IAM scoping | Bedrock (incl. image input for the photo review), Gemini, OpenAI TTS, Wikipedia, Openverse and **Unsplash**: written to the documented shapes, tested against fakes only |
+| Every handler end to end on moto S3/DynamoDB (53 tests), CDK synth, IAM scoping | Bedrock (incl. image input for the photo review), Gemini, OpenAI TTS, Wikipedia, Openverse and **Unsplash**: written to the documented shapes, tested against fakes only |
 | Unsplash's own terms (unreachable from the sandbox): compliance for baked-into-video use is an open question above |
 | The editor against the real API (signed URLs, S3 permissions such as `ListBucket` for cache lookups), and on phones |
 | Launcher auth/validation/quota/idempotency, REJECTED path, cost cap, SSRF guard | Step Functions execution semantics (data flow was traced by hand, not run) |

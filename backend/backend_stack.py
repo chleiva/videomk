@@ -13,8 +13,6 @@ from aws_cdk import (
     aws_cognito as cognito,
     aws_s3 as s3,
     CfnOutput,
-    aws_stepfunctions as sfn,
-    aws_stepfunctions_tasks as tasks,
     aws_iam as iam,
     aws_logs as logs,
     aws_certificatemanager as acm,
@@ -45,13 +43,6 @@ USAGE_DAY_INDEX = "GSI_UsageDay"
 USAGE_DAY_FIELDS = ("status", "plan", "user_id", "cost_usd", "c_speech", "c_script", "c_research", "c_photos", "c_stock", "c_deck", "duration_s", "aspect", "resolution",
                     "failure_code", "credits_charged", "credits_multiplier", "free_credits", "last_rendered_at", "retries", "deck")
 OPENAI_SSM_PARAM = "/videomk/openai_api_key"  # standard SSM parameter: free (Secrets Manager costs ~$0.40/mo idle)
-TRANSIENT_LAMBDA_ERRORS = [
-    "Lambda.ServiceException",
-    "Lambda.AWSLambdaException",
-    "Lambda.SdkClientException",
-    "Lambda.TooManyRequestsException",
-]
-
 
 
 def _web_origins(stage_cfg) -> list:
@@ -180,24 +171,6 @@ class BackendStack(Stack):
         if first_video_policy:
             common_env["FIRST_VIDEO_POLICY"] = "1"
 
-        # ============================
-        # Lambda layer (built by layers/build_layer.sh for linux/x86_64)
-        # ============================
-        layer_dir = os.path.join(os.path.dirname(__file__), "layers", "video_deps")
-        if not os.path.isdir(os.path.join(layer_dir, "python")) and not os.environ.get("CDK_SKIP_LAYER_CHECK"):
-            raise ValueError(
-                "Lambda layer not built. Run `backend/layers/build_layer.sh` first "
-                "(or set CDK_SKIP_LAYER_CHECK=1 for a synth-only check)."
-            )
-        video_layer = _lambda.LayerVersion(
-            self,
-            "VideoDepsLayer",
-            code=_lambda.Code.from_asset("layers/video_deps"),
-            compatible_runtimes=[_lambda.Runtime.PYTHON_3_12],
-            compatible_architectures=[_lambda.Architecture.X86_64],
-            description="Video rendering Python dependencies (moviepy, pillow, numpy, etc)",
-        )
-
         MEM_CAP = int(self.node.try_get_context("lambdaMemoryCap") or (3008 if stage == "prod" else 10240))
         MEM_FLOOR = int(self.node.try_get_context("lambdaMemoryFloor") or 3008)
 
@@ -241,18 +214,17 @@ class BackendStack(Stack):
         uploads_objects = f"arn:aws:s3:::{ASSETS_BUCKET}/uploads/*"
         uploads_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject"], resources=[uploads_objects]))  # presigned POSTs are signed with this role
         usage_table.grant_read_write_data(uploads_fn)
-        # The planner a NEW video gets when neither the request (testers) nor the person's flag says (docs/ENGINE_V3_SWITCH.md): `-c planner=v3` or stages.json "planner"; v2 where nothing
-        # is set. A variable on the launcher only: no resource. Rolling back is setting this to v2 again (videos already planned keep the planner they were made with).
-        planner_default = str(self.node.try_get_context("planner") or stage_cfg.get("planner") or "v2").strip().lower()
-        if planner_default not in ("v2", "v3"):
-            raise ValueError(f"planner must be v2 or v3, not {planner_default!r}")
-        # Whether planner v3 writes a treatment before the beat sheet (docs/ENGINE_V3_TREATMENT.md): `-c treatment=on` or stages.json "treatment"; off where nothing is set. Same rules as the planner default.
+        # There is one planner (v3, since R210): `-c planner=v3` (the deploy scripts pass it) is accepted and does nothing; `-c planner=v2` is refused.
+        planner_ctx = str(self.node.try_get_context("planner") or stage_cfg.get("planner") or "v3").strip().lower()
+        if planner_ctx != "v3":
+            raise ValueError(f"planner must be v3 (or unset): planner v2 was removed in R210, not {planner_ctx!r}")
+        # Whether planner v3 writes a treatment before the beat sheet (docs/ENGINE_V3_TREATMENT.md): `-c treatment=on` or stages.json "treatment"; off where nothing is set. 
         treatment_default = str(self.node.try_get_context("treatment") or stage_cfg.get("treatment") or "off").strip().lower()
         if treatment_default not in ("on", "off"):
             raise ValueError(f"treatment must be on or off, not {treatment_default!r}")
         launcher_fn = make_fn(
             "VideoGenerationSFLauncher", "VideoGenerationSFLauncher", "sf_launcher.handler", timeout=Duration.seconds(10),
-            env={"DAILY_VIDEO_LIMIT": str(self.node.try_get_context("dailyVideoLimit") or 5), "PLANNER_DEFAULT": planner_default, "TREATMENT_DEFAULT": treatment_default},
+            env={"DAILY_VIDEO_LIMIT": str(self.node.try_get_context("dailyVideoLimit") or 5), "TREATMENT_DEFAULT": treatment_default},
         )
 
         videos_table.grant_read_write_data(list_videos_fn)
@@ -287,41 +259,10 @@ class BackendStack(Stack):
         # ----------------------------
         # Workflow Lambdas
         # ----------------------------
-        bedrock_policy = iam.PolicyStatement(
-            actions=["bedrock:InvokeModel"],
-            resources=[
-                "arn:aws:bedrock:us-west-2::foundation-model/*",
-                "arn:aws:bedrock:us-east-1::foundation-model/*",
-                f"arn:aws:bedrock:*:{self.account}:inference-profile/*",
-            ],
-        )
-        openai_key_policy = iam.PolicyStatement(
-            actions=["ssm:GetParameter"],
-            resources=[f"arn:aws:ssm:{self.region}:{self.account}:parameter{OPENAI_SSM_PARAM}"],
-        )
-        # Legacy fallback until the key is migrated to SSM; remove after `aws secretsmanager delete-secret`.
-        legacy_secret_policy = iam.PolicyStatement(
-            actions=["secretsmanager:GetSecretValue"],
-            resources=[f"arn:aws:secretsmanager:us-west-2:{self.account}:secret:OPENAI_API_KEY*"],
-        )
-
-        intent_plot_fn = make_fn("IntentPlotFunction", "intent_plot_handler", "generate_video.handlers.intent_plot_handler.handler", timeout=Duration.seconds(60), memory=512)
-        assets_plan_fn = make_fn("AssetsPlanFunction", "assets_plan_handler", "generate_video.handlers.assets_plan_handler.handler", timeout=Duration.seconds(30), memory=512)
-        asset_scene_fn = make_fn("AssetSceneFunction", "asset_scene_handler", "generate_video.handlers.asset_scene_handler.handler", timeout=Duration.seconds(120), memory=1024)
-        assets_collect_fn = make_fn("AssetsCollectFunction", "assets_collect_handler", "generate_video.handlers.assets_collect_handler.handler", timeout=Duration.seconds(60), memory=512)
-        storyboard_render_fn = make_fn(
-            "StoryboardRenderFunction",
-            "storyboard_render_handler",
-            "generate_video.handlers.storyboard_render_handler.handler",
-            timeout=Duration.minutes(15),
-            memory=4096,
-            env={"OPENAI_MODEL": "gpt-5"},
-            layers=[video_layer],
-        )
         mark_failed_fn = make_fn("MarkFailedFunction", "mark_failed_handler", "generate_video.handlers.mark_failed_handler.handler", timeout=Duration.seconds(10))
         mark_rejected_fn = make_fn("MarkRejectedFunction", "mark_rejected_handler", "generate_video.handlers.mark_rejected_handler.handler", timeout=Duration.seconds(10))
 
-        for fn in (intent_plot_fn, assets_collect_fn, storyboard_render_fn, mark_failed_fn, mark_rejected_fn):
+        for fn in (mark_failed_fn, mark_rejected_fn):
             videos_table.grant_read_write_data(fn)
         for fn in (mark_failed_fn, mark_rejected_fn):
             usage_table.grant_read_write_data(fn)
@@ -338,181 +279,91 @@ class BackendStack(Stack):
             guard_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[uploads_objects]))
             guard_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject"], resources=[f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*"]))
 
-        intent_plot_fn.add_to_role_policy(bedrock_policy)
-        for fn in (asset_scene_fn, storyboard_render_fn):
-            fn.add_to_role_policy(openai_key_policy)
-            fn.add_to_role_policy(legacy_secret_policy)
-        asset_scene_fn.add_to_role_policy(
-            iam.PolicyStatement(
-                actions=["s3:PutObject", "s3:AbortMultipartUpload"],
-                resources=[f"arn:aws:s3:::{ASSETS_BUCKET}/generation/assets/*"],
-            )
-        )
-        storyboard_render_fn.add_to_role_policy(
-            iam.PolicyStatement(
-                actions=["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload", "s3:GetBucketLocation"],
-                resources=[
-                    f"arn:aws:s3:::{ASSETS_BUCKET}",
-                    f"arn:aws:s3:::{ASSETS_BUCKET}/generation/assets/*",
-                    f"arn:aws:s3:::{ASSETS_BUCKET}/videos/*",
-                ],
-            )
-        )
-
         # ----------------------------
-        # Step Functions (legacy v1 pipeline, hardened)
+        # The generation engine (the only one since R210; the legacy v1 workflow was removed, docs/ENGINE_V1_DECOMMISSION_2026-11-29.md).
+        # `-c engine=v2` is still accepted (the deploy scripts pass it) and does nothing; any other value is refused.
         # ----------------------------
-        def invoke(construct_id: str, fn: _lambda.IFunction) -> tasks.LambdaInvoke:
-            task = tasks.LambdaInvoke(self, construct_id, lambda_function=fn, payload_response_only=True, result_path="$")
-            task.add_retry(errors=TRANSIENT_LAMBDA_ERRORS, interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)
-            return task
-
-        intent_plot_task = invoke("IntentAndPlot", intent_plot_fn)
-        assets_plan_task = invoke("PlanAssets", assets_plan_fn)
-        assets_collect_task = invoke("CollectAssets", assets_collect_fn)
-        storyboard_render_task = invoke("StoryboardAndRender", storyboard_render_fn)
-
-        scene_task = invoke("GenerateSceneAsset", asset_scene_fn)
-        # Image providers rate-limit/flake: retry any task failure twice, then degrade to a plain-colour scene.
-        scene_task.add_retry(errors=["States.TaskFailed"], interval=Duration.seconds(5), max_attempts=2, backoff_rate=2.0)
-        scene_degraded = sfn.Pass(
-            self,
-            "SceneAssetDegraded",
-            parameters={
-                "video_id.$": "$.video_id",
-                "scene_id.$": "$.scene.id",
-                "image": None,
-                "text": {"scene_id.$": "$.scene.id", "type": "text", "content.$": "$.scene.description"},
-            },
+        engine = str(self.node.try_get_context("engine") or "v2")
+        if engine != "v2":
+            raise ValueError(f"engine must be v2 (or unset): the v1 engine was removed in R210, not {engine!r}")
+        engine_dir = os.path.join(os.path.dirname(__file__), "layers", "engine_deps")
+        if not os.path.isdir(os.path.join(engine_dir, "python")) and not os.environ.get("CDK_SKIP_LAYER_CHECK"):
+            raise ValueError("Engine layer not built. Run `backend/layers/build_layer.sh engine_deps` first.")
+        engine_layer = _lambda.LayerVersion(
+            self, "EngineDepsLayer",
+            code=_lambda.Code.from_asset("layers/engine_deps"),
+            compatible_runtimes=[_lambda.Runtime.PYTHON_3_12],
+            compatible_architectures=[_lambda.Architecture.X86_64],
+            description="Engine v2: numpy, Pillow, static ffmpeg (all manylinux wheels)",
         )
-        scene_task.add_catch(scene_degraded, errors=["States.ALL"], result_path="$.error")
-        scene_chain = sfn.Chain.start(scene_task)
-
-        assets_map = sfn.Map(
-            self,
-            "GenerateAssetsMap",
-            items_path=sfn.JsonPath.string_at("$.scenes"),
-            max_concurrency=3,
-            item_selector={
-                "video_id.$": "$.video_id",
-                "plot.$": "$.plot",
-                "scene.$": "$$.Map.Item.Value",
-            },
-            result_path="$.assetResults",
+        video_languages = str(self.node.try_get_context("videoLanguages") or stage_cfg.get("videoLanguages") or "")
+        engine_env = {
+            "TTS_PROVIDER": str(self.node.try_get_context("ttsProvider") or "polly"),
+            "MAX_VIDEO_COST_USD": str(self.node.try_get_context("maxVideoCostUsd") or "1.50"),   # the floor of the cap (videos up to 7.5 minutes); longer ones get more, see below
+            "MAX_VIDEO_COST_PER_MIN_USD": str(self.node.try_get_context("maxVideoCostPerMinUsd") or "0.20"),   # R198: cap = min(ceiling, max(floor, this x the minutes asked)); 0 = the old flat cap
+            "MAX_VIDEO_COST_CEILING_USD": str(self.node.try_get_context("maxVideoCostCeilingUsd") or "6.00"),   # the ceiling of the SOFT (alert) threshold
+            # R199: both are on the video's TOTAL cost (cost_usd + c_render) in credit-minutes (minutes asked x 2 for 4K). The soft formula above only ALERTS (a video past it is recorded and the owner is told, never stopped); the video is STOPPED by the hard cap: min(ceiling, max(floor, this x credit-minutes))
+            "HARD_VIDEO_COST_USD": str(self.node.try_get_context("hardVideoCostUsd") or "3.00"),
+            "HARD_VIDEO_COST_PER_MIN_USD": str(self.node.try_get_context("hardVideoCostPerMinUsd") or "0.40"),   # 12 minutes: 4.80
+            "HARD_VIDEO_COST_CEILING_USD": str(self.node.try_get_context("hardVideoCostCeilingUsd") or "10.00"),
+            "CREDIT_VALUE_USD": str(self.node.try_get_context("creditValueUsd") or "0.278"),   # what a paid credit earns at worst (Max yearly): a video whose total cost passes paid credits x this is flagged unprofitable
+            "DEFAULT_TARGET_MINUTES": str(self.node.try_get_context("defaultMinutes") or "3"),
+            "CHUNK_SECONDS": str(self.node.try_get_context("chunkSeconds") or 10),   # about one scene per chunk: the render takes as long as its slowest chunk, so small chunks run in parallel
+        }
+        # animated backgrounds chosen by the director (docs/BACKGROUNDS_ANIMATED.md): on where the stage says so in stages.json (QA) or with -c bgAnimated=1; off everywhere else
+        if str(self.node.try_get_context("bgAnimated") or ("1" if stage_cfg.get("bgAnimated") else "")).lower() in ("1", "true"):
+            engine_env["BG_ANIMATED"] = "1"
+        # the pre-rendered 3D background loops (docs/HERO_LOOPS_3D.md), the premium look the director may choose: same switch pattern (stages.json "bgLoops" or -c bgLoops=1)
+        if str(self.node.try_get_context("bgLoops") or ("1" if stage_cfg.get("bgLoops") else "")).lower() in ("1", "true"):
+            engine_env["BG_LOOPS"] = "1"
+        # the cartoon vector scenes (docs/VECTOR_SCENE_POLICY.md): a special style the director may use only where the policy allows; same switch pattern (stages.json "vectorScenes" or -c vectorScenes=1).
+        # Needs the catalog bucket (-c imageCatalog=1): the scene packages are read from it at render time.
+        vector_scenes = str(self.node.try_get_context("vectorScenes") or ("1" if stage_cfg.get("vectorScenes") else "")).lower() in ("1", "true")
+        if vector_scenes:
+            if str(self.node.try_get_context("imageCatalog") or "").lower() not in ("1", "true"):
+                raise ValueError("vectorScenes needs the catalog bucket: deploy with -c imageCatalog=1")
+            engine_env["VECTOR_SCENES"] = "1"
+        # the whiteboard look (docs/WHITEBOARD.md): a whole-video style; same switch pattern (stages.json "whiteboard" or -c whiteboard=1). Needs the catalog bucket
+        # (-c imageCatalog=1): the drawing packages are read from it at render time (w/<id>.json). No new function or route: only this variable and one policy statement.
+        whiteboard = str(self.node.try_get_context("whiteboard") or ("1" if stage_cfg.get("whiteboard") else "")).lower() in ("1", "true")
+        if whiteboard:
+            if str(self.node.try_get_context("imageCatalog") or "").lower() not in ("1", "true"):
+                raise ValueError("whiteboard needs the catalog bucket: deploy with -c imageCatalog=1")
+            engine_env["WHITEBOARD"] = "1"
+        # presenter characters (docs/PRESENTERS.md): a cartoon presenter in a few scenes of a video; same switch pattern (stages.json "presenters" or -c presenters=1). The
+        # characters are part of the engine code (no bucket, no new function, no new right): only this variable.
+        if str(self.node.try_get_context("presenters") or ("1" if stage_cfg.get("presenters") else "")).lower() in ("1", "true"):
+            engine_env["PRESENTERS"] = "1"
+        # the languages a video may be made in (docs/LANGUAGES.md): stages.json "videoLanguages" or -c videoLanguages=en,es,fr; English and Spanish where nothing is set
+        if video_languages:
+            engine_env["VIDEO_LANGUAGES"] = video_languages
+        # characters that speak different languages in one video (docs/MULTILINGUAL_CONVERSATIONS_DESIGN_2026-11-27.md): stages.json "polyglot" or -c polyglot=1; off where nothing is set
+        if str(self.node.try_get_context("polyglot") or ("1" if stage_cfg.get("polyglot") else "")).lower() in ("1", "true"):
+            engine_env["POLYGLOT"] = "1"
+        for ctx_key, env_key in (("editDailyLimit", "EDIT_DAILY_LIMIT"), ("planModelId", "PLAN_MODEL_ID"), ("reviewModelId", "REVIEW_MODEL_ID"), ("unsplashAppName", "UNSPLASH_APP_NAME"), ("httpUserAgent", "HTTP_USER_AGENT"), ("ttsVoice", "TTS_VOICE"), ("pollyEngine", "POLLY_ENGINE"), ("pollyRegion", "POLLY_REGION")):
+            if self.node.try_get_context(ctx_key):
+                engine_env[env_key] = str(self.node.try_get_context(ctx_key))
+        v2 = EngineV2(
+            self, "EngineV2",
+            make_fn=make_fn, engine_layer=engine_layer, videos_table=videos_table, assets_bucket=ASSETS_BUCKET,
+            mark_failed_fn=mark_failed_fn, mark_rejected_fn=mark_rejected_fn, usage_table=usage_table, env=engine_env,
+            account=self.account, region=self.region,
+            hd_render_memory=int(self.node.try_get_context("hdRenderMemoryMb") if self.node.try_get_context("hdRenderMemoryMb") is not None else 4096),   # HD renders on a smaller function (docs/COST_LEVERS_2026-11-28.md); 0 = off
+            recovery=video_recovery,
+            prepare_media_fn_name="VideoGenerationSFLauncher" if str(self.node.try_get_context("videoUpload") or "").lower() in ("1", "true") else "",   # R192: library videos are prepared after Create, by the launcher function's steps (lambdas/prepare_media.py)
+            render_concurrency=int(self.node.try_get_context("renderConcurrency") or 32),   # Step Functions inline Map allows at most 40; the account needs the Lambda concurrency
         )
-        assets_map.item_processor(scene_chain)
-
-        has_scenes = sfn.Choice(self, "HasScenes?")
-        has_scenes.when(sfn.Condition.is_present("$.scenes[0]"), assets_map).otherwise(sfn.Pass(self, "NoScenes"))
-
-        mark_failed_task = tasks.LambdaInvoke(self, "MarkFailed", lambda_function=mark_failed_fn, payload_response_only=True, result_path="$.error_result")
-        failure_chain = sfn.Chain.start(mark_failed_task).next(sfn.Fail(self, "WorkflowFailed"))
-        for t in (intent_plot_task, assets_plan_task, assets_map, assets_collect_task, storyboard_render_task):
-            t.add_catch(failure_chain, errors=["States.ALL"], result_path="$.error")
-
-        # Prompt judged not legitimate: stop here (no images, no render, no cost), mark REJECTED, refund.
-        mark_rejected_task = tasks.LambdaInvoke(self, "MarkRejected", lambda_function=mark_rejected_fn, payload_response_only=True, result_path="$.rejected")
-        rejected_chain = sfn.Chain.start(mark_rejected_task).next(sfn.Succeed(self, "Rejected"))
-        mark_rejected_task.add_catch(failure_chain, errors=["States.ALL"], result_path="$.error")
-
-        legit_choice = sfn.Choice(self, "PromptLegit?")
-        legit_choice.when(sfn.Condition.boolean_equals("$.plot.legit", True), assets_plan_task).otherwise(rejected_chain)
-        assets_plan_task.next(has_scenes.afterwards()).next(assets_collect_task).next(storyboard_render_task)
-
-        definition = sfn.Chain.start(intent_plot_task).next(legit_choice)
-        state_machine = sfn.StateMachine(
-            self,
-            "GenerateVideoWorkflow",
-            state_machine_name="generate_video_workflow",
-            definition_body=sfn.DefinitionBody.from_chainable(definition),
-            timeout=Duration.minutes(30),
-        )
-
-        # ----------------------------
-        # Engine v2 (opt-in: `cdk deploy -c engine=v2`). v1 stays the default until v2 is proven on real Lambda.
-        # ----------------------------
-        engine = str(self.node.try_get_context("engine") or "v1")
-        active_machine = state_machine
-        v2 = None
-        if engine == "v2":
-            engine_dir = os.path.join(os.path.dirname(__file__), "layers", "engine_deps")
-            if not os.path.isdir(os.path.join(engine_dir, "python")) and not os.environ.get("CDK_SKIP_LAYER_CHECK"):
-                raise ValueError("Engine layer not built. Run `backend/layers/build_layer.sh engine_deps` first.")
-            engine_layer = _lambda.LayerVersion(
-                self, "EngineDepsLayer",
-                code=_lambda.Code.from_asset("layers/engine_deps"),
-                compatible_runtimes=[_lambda.Runtime.PYTHON_3_12],
-                compatible_architectures=[_lambda.Architecture.X86_64],
-                description="Engine v2: numpy, Pillow, static ffmpeg (all manylinux wheels)",
-            )
-            video_languages = str(self.node.try_get_context("videoLanguages") or stage_cfg.get("videoLanguages") or "")
-            engine_env = {
-                "TTS_PROVIDER": str(self.node.try_get_context("ttsProvider") or "polly"),
-                "MAX_VIDEO_COST_USD": str(self.node.try_get_context("maxVideoCostUsd") or "1.50"),   # the floor of the cap (videos up to 7.5 minutes); longer ones get more, see below
-                "MAX_VIDEO_COST_PER_MIN_USD": str(self.node.try_get_context("maxVideoCostPerMinUsd") or "0.20"),   # R198: cap = min(ceiling, max(floor, this x the minutes asked)); 0 = the old flat cap
-                "MAX_VIDEO_COST_CEILING_USD": str(self.node.try_get_context("maxVideoCostCeilingUsd") or "6.00"),   # the ceiling of the SOFT (alert) threshold
-                # R199: both are on the video's TOTAL cost (cost_usd + c_render) in credit-minutes (minutes asked x 2 for 4K). The soft formula above only ALERTS (a video past it is recorded and the owner is told, never stopped); the video is STOPPED by the hard cap: min(ceiling, max(floor, this x credit-minutes))
-                "HARD_VIDEO_COST_USD": str(self.node.try_get_context("hardVideoCostUsd") or "3.00"),
-                "HARD_VIDEO_COST_PER_MIN_USD": str(self.node.try_get_context("hardVideoCostPerMinUsd") or "0.40"),   # 12 minutes: 4.80
-                "HARD_VIDEO_COST_CEILING_USD": str(self.node.try_get_context("hardVideoCostCeilingUsd") or "10.00"),
-                "CREDIT_VALUE_USD": str(self.node.try_get_context("creditValueUsd") or "0.278"),   # what a paid credit earns at worst (Max yearly): a video whose total cost passes paid credits x this is flagged unprofitable
-                "DEFAULT_TARGET_MINUTES": str(self.node.try_get_context("defaultMinutes") or "3"),
-                "CHUNK_SECONDS": str(self.node.try_get_context("chunkSeconds") or 10),   # about one scene per chunk: the render takes as long as its slowest chunk, so small chunks run in parallel
-            }
-            # animated backgrounds chosen by the director (docs/BACKGROUNDS_ANIMATED.md): on where the stage says so in stages.json (QA) or with -c bgAnimated=1; off everywhere else
-            if str(self.node.try_get_context("bgAnimated") or ("1" if stage_cfg.get("bgAnimated") else "")).lower() in ("1", "true"):
-                engine_env["BG_ANIMATED"] = "1"
-            # the pre-rendered 3D background loops (docs/HERO_LOOPS_3D.md), the premium look the director may choose: same switch pattern (stages.json "bgLoops" or -c bgLoops=1)
-            if str(self.node.try_get_context("bgLoops") or ("1" if stage_cfg.get("bgLoops") else "")).lower() in ("1", "true"):
-                engine_env["BG_LOOPS"] = "1"
-            # the cartoon vector scenes (docs/VECTOR_SCENE_POLICY.md): a special style the director may use only where the policy allows; same switch pattern (stages.json "vectorScenes" or -c vectorScenes=1).
-            # Needs the catalog bucket (-c imageCatalog=1): the scene packages are read from it at render time.
-            vector_scenes = str(self.node.try_get_context("vectorScenes") or ("1" if stage_cfg.get("vectorScenes") else "")).lower() in ("1", "true")
-            if vector_scenes:
-                if str(self.node.try_get_context("imageCatalog") or "").lower() not in ("1", "true"):
-                    raise ValueError("vectorScenes needs the catalog bucket: deploy with -c imageCatalog=1")
-                engine_env["VECTOR_SCENES"] = "1"
-            # the whiteboard look (docs/WHITEBOARD.md): a whole-video style; same switch pattern (stages.json "whiteboard" or -c whiteboard=1). Needs the catalog bucket
-            # (-c imageCatalog=1): the drawing packages are read from it at render time (w/<id>.json). No new function or route: only this variable and one policy statement.
-            whiteboard = str(self.node.try_get_context("whiteboard") or ("1" if stage_cfg.get("whiteboard") else "")).lower() in ("1", "true")
-            if whiteboard:
-                if str(self.node.try_get_context("imageCatalog") or "").lower() not in ("1", "true"):
-                    raise ValueError("whiteboard needs the catalog bucket: deploy with -c imageCatalog=1")
-                engine_env["WHITEBOARD"] = "1"
-            # presenter characters (docs/PRESENTERS.md): a cartoon presenter in a few scenes of a video; same switch pattern (stages.json "presenters" or -c presenters=1). The
-            # characters are part of the engine code (no bucket, no new function, no new right): only this variable.
-            if str(self.node.try_get_context("presenters") or ("1" if stage_cfg.get("presenters") else "")).lower() in ("1", "true"):
-                engine_env["PRESENTERS"] = "1"
-            # the languages a video may be made in (docs/LANGUAGES.md): stages.json "videoLanguages" or -c videoLanguages=en,es,fr; English and Spanish where nothing is set
-            if video_languages:
-                engine_env["VIDEO_LANGUAGES"] = video_languages
-            # characters that speak different languages in one video (docs/MULTILINGUAL_CONVERSATIONS_DESIGN_2026-11-27.md): stages.json "polyglot" or -c polyglot=1; off where nothing is set
-            if str(self.node.try_get_context("polyglot") or ("1" if stage_cfg.get("polyglot") else "")).lower() in ("1", "true"):
-                engine_env["POLYGLOT"] = "1"
-            for ctx_key, env_key in (("editDailyLimit", "EDIT_DAILY_LIMIT"), ("planModelId", "PLAN_MODEL_ID"), ("reviewModelId", "REVIEW_MODEL_ID"), ("unsplashAppName", "UNSPLASH_APP_NAME"), ("httpUserAgent", "HTTP_USER_AGENT"), ("ttsVoice", "TTS_VOICE"), ("pollyEngine", "POLLY_ENGINE"), ("pollyRegion", "POLLY_REGION")):
-                if self.node.try_get_context(ctx_key):
-                    engine_env[env_key] = str(self.node.try_get_context(ctx_key))
-            v2 = EngineV2(
-                self, "EngineV2",
-                make_fn=make_fn, engine_layer=engine_layer, videos_table=videos_table, assets_bucket=ASSETS_BUCKET,
-                mark_failed_fn=mark_failed_fn, mark_rejected_fn=mark_rejected_fn, usage_table=usage_table, env=engine_env,
-                account=self.account, region=self.region,
-                hd_render_memory=int(self.node.try_get_context("hdRenderMemoryMb") if self.node.try_get_context("hdRenderMemoryMb") is not None else 4096),   # HD renders on a smaller function (docs/COST_LEVERS_2026-11-28.md); 0 = off
-                recovery=video_recovery,
-                prepare_media_fn_name="VideoGenerationSFLauncher" if str(self.node.try_get_context("videoUpload") or "").lower() in ("1", "true") else "",   # R192: library videos are prepared after Create, by the launcher function's steps (lambdas/prepare_media.py)
-                render_concurrency=int(self.node.try_get_context("renderConcurrency") or 32),   # Step Functions inline Map allows at most 40; the account needs the Lambda concurrency
-            )
-            active_machine = v2.state_machine
-            if guard_fn is not None:   # any generate execution that ends badly: the guard checks whether its video still waits (no cost while nothing fails)
-                events.Rule(self, "GenerateEndedBadly", event_pattern=events.EventPattern(
-                    source=["aws.states"], detail_type=["Step Functions Execution Status Change"],
-                    detail={"status": ["FAILED", "TIMED_OUT", "ABORTED"], "stateMachineArn": [v2.state_machine.state_machine_arn]}),
-                    targets=[event_targets.LambdaFunction(guard_fn, retry_attempts=2)])
+        active_machine = v2.state_machine
+        if guard_fn is not None:   # any generate execution that ends badly: the guard checks whether its video still waits (no cost while nothing fails)
+            events.Rule(self, "GenerateEndedBadly", event_pattern=events.EventPattern(
+                source=["aws.states"], detail_type=["Step Functions Execution Status Change"],
+                detail={"status": ["FAILED", "TIMED_OUT", "ABORTED"], "stateMachineArn": [v2.state_machine.state_machine_arn]}),
+                targets=[event_targets.LambdaFunction(guard_fn, retry_attempts=2)])
 
         # Library clips on demand (docs/CLIPS_ON_DEMAND.md): only with `-c clipsOnDemand=1` or stages.json "clipsOnDemand" (off everywhere by default). NO new resource:
         # variables on the beat function and statements on its existing policy. The clips live under cliplib/ in the assets bucket, the budgets and the index in the
         # usage table (partitions `clipgen:*`), the knobs in one SSM parameter the stack never creates (absent = every default, in which generation is off).
-        if v2 is not None and str(self.node.try_get_context("clipsOnDemand") or ("1" if stage_cfg.get("clipsOnDemand") else "")).lower() in ("1", "true"):
+        if str(self.node.try_get_context("clipsOnDemand") or ("1" if stage_cfg.get("clipsOnDemand") else "")).lower() in ("1", "true"):
             clips_param = f"/videomk/{stage}/clips/config"
             for k, v in {"CLIPS_ON_DEMAND": "1", "CLIPS_CONFIG_PARAM": clips_param, "GSI_USER_VIDEOS": "GSI_UserVideos"}.items():
                 v2.beat_fn.add_environment(k, v)
@@ -534,7 +385,7 @@ class BackendStack(Stack):
             v2.plan_fn.add_to_role_policy(iam.PolicyStatement(actions=["lambda:InvokeFunction"], resources=[f"arn:aws:lambda:{self.region}:{self.account}:function:{tracer_name(stage)}"]))
 
         # videomk's own image catalog (docs/IMAGE_CATALOG.md): only with `-c imageCatalog=1` (default off) and the v2 engine, whose beat Lambda is the only reader.
-        if v2 is not None and str(self.node.try_get_context("imageCatalog") or "").lower() in ("1", "true"):
+        if str(self.node.try_get_context("imageCatalog") or "").lower() in ("1", "true"):
             self.catalog = ImageCatalog(self, "ImageCatalog", stage=stage, account=self.account, region=self.region, is_prod=is_prod, beat_fn=v2.beat_fn,
                                         min_score=str(self.node.try_get_context("catalogMinScore") or ""))
             if str(self.node.try_get_context("clipsOnDemand") or ("1" if stage_cfg.get("clipsOnDemand") else "")).lower() in ("1", "true"):
@@ -700,10 +551,8 @@ class BackendStack(Stack):
             if str(self.node.try_get_context(ctx_key) or ("1" if stage_cfg.get(ctx_key) else "")).lower() in ("1", "true"):
                 req_options.fn.add_environment(env_key, "1")
 
-        # PowerPoint to video (docs/DECK_TO_VIDEO.md): only with `-c deckToVideo=1` (default off) and the v2 engine. Needs Docker on the deploying machine (the converter image).
+        # PowerPoint to video (docs/DECK_TO_VIDEO.md): only with `-c deckToVideo=1` (default off). Needs Docker on the deploying machine (the converter image).
         if str(self.node.try_get_context("deckToVideo") or "").lower() in ("1", "true"):
-            if v2 is None:
-                raise ValueError("deckToVideo needs the v2 engine (-c engine=v2)")
             self.deck = DeckToVideo(self, "DeckToVideo", make_fn=make_fn, assets_bucket=ASSETS_BUCKET, usage_table=usage_table, plan_fn=v2.plan_fn, launcher_fn=launcher_fn,
                                     capabilities_fn=req_options.fn, user_resource=user_id, auth=cognito_auth, cors_headers=["Content-Type", "Authorization", "X-Region", "X-Timezone", "X-Locale"],
                                     memory_mb=min(MEM_CAP, 3008), concurrency=int(self.node.try_get_context("deckConcurrency")) if self.node.try_get_context("deckConcurrency") else None)
@@ -717,17 +566,15 @@ class BackendStack(Stack):
             launcher_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[f"arn:aws:s3:::{vidup_bucket}/clips/*"]))
             launcher_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject"], resources=[f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/assets/uclip_*"]))   # the copy of each clip (and its sound) into the video's own assets
             # R192 (docs/CREATE_FIRE_AND_FORGET_DESIGN.md): the launcher also runs the generate workflow's PrepareMedia steps (lambdas/prepare_media.py): it starts the analysis of a library video by the analysis
-            # function's fixed NAME (the precedent of the media library) and the workflow calls the launcher by name. One variable per function and one statement, no resource. Only where the v2 workflow has the steps.
-            if v2 is not None:
-                analyse_name = f"videomk-{stage}-vidup-analyse"
-                launcher_fn.add_environment("ANALYSE_FUNCTION", analyse_name)
-                launcher_fn.add_environment("PREPARE_MEDIA_STEP", "1")
-                launcher_fn.add_to_role_policy(iam.PolicyStatement(actions=["lambda:InvokeFunction"], resources=[f"arn:aws:lambda:{self.region}:{self.account}:function:{analyse_name}"]))
+            # function's fixed NAME (the precedent of the media library) and the workflow calls the launcher by name. One variable per function and one statement, no resource. 
+            analyse_name = f"videomk-{stage}-vidup-analyse"
+            launcher_fn.add_environment("ANALYSE_FUNCTION", analyse_name)
+            launcher_fn.add_environment("PREPARE_MEDIA_STEP", "1")
+            launcher_fn.add_to_role_policy(iam.PolicyStatement(actions=["lambda:InvokeFunction"], resources=[f"arn:aws:lambda:{self.region}:{self.account}:function:{analyse_name}"]))
             if self.node.try_get_context("vidupApiUrl"):   # the apps learn where to send clips from GET .../capabilities (`video_upload.api_url`)
                 req_options.fn.add_environment("VIDUP_API_URL", str(self.node.try_get_context("vidupApiUrl")))
                 req_options.fn.add_environment("VIDUP_BUCKET", vidup_bucket)   # capabilities reports `enabled` from this variable (common/vidup.capabilities)
-                if v2 is not None:
-                    req_options.fn.add_environment("PREPARE_MEDIA_STEP", "1")   # capabilities tells the apps this server prepares library videos after Create (`video_upload.prepare_after_create`)
+                req_options.fn.add_environment("PREPARE_MEDIA_STEP", "1")   # capabilities tells the apps this server prepares library videos after Create (`video_upload.prepare_after_create`)
 
         # Share links (docs/SHARE_PREVIEWS_2026-11-28.md): only with `-c shareBucket=<ShareBucketName output> -c shareDistributionId=<ShareDistributionId output>` of the share stack (deploy that first).
         # A deleted video must take its public link with it: the launcher (DELETE .../videos/{id}) learns the two names and may delete objects in that bucket and invalidate that one distribution,
@@ -747,20 +594,18 @@ class BackendStack(Stack):
         # ----------------------------
         # The private photo library: storage, search and its routes (docs/MEDIA_LIBRARY.md). Needs the engine layer (Pillow, numpy).
         # ----------------------------
-        media = None
-        if v2 is not None:
-            model_env = {env_key: str(self.node.try_get_context(ctx_key)) for ctx_key, env_key in (("planModelId", "PLAN_MODEL_ID"), ("reviewModelId", "REVIEW_MODEL_ID")) if self.node.try_get_context(ctx_key)}
-            media = MediaLibrary(
-                self, "MediaLibrary", extra_env=model_env, stage=stage, account=self.account, region=self.region, is_prod=is_prod, make_fn=make_fn, engine_layer=engine_layer, flags_table=flags_table,
-                usage_table=usage_table, user_id_resource=user_id, cognito_auth=cognito_auth, launcher_fn=launcher_fn, assets_bucket_name=ASSETS_BUCKET,
-                # the web app's origins (no local dev server in prod): browser upload of library photos
-                web_origins=[o for o in _web_origins(stage_cfg) if not (is_prod and "localhost" in o)],
-                vidup_bucket_name=__import__("vidup_stack").bucket_name(stage, self.account) if vidup_flag else "", launcher_policy=launcher_retry_policy,   # videos in My media (docs/MEDIA_VIDEOS_2026-11-28.md)
-            )
+        model_env = {env_key: str(self.node.try_get_context(ctx_key)) for ctx_key, env_key in (("planModelId", "PLAN_MODEL_ID"), ("reviewModelId", "REVIEW_MODEL_ID")) if self.node.try_get_context(ctx_key)}
+        media = MediaLibrary(
+            self, "MediaLibrary", extra_env=model_env, stage=stage, account=self.account, region=self.region, is_prod=is_prod, make_fn=make_fn, engine_layer=engine_layer, flags_table=flags_table,
+            usage_table=usage_table, user_id_resource=user_id, cognito_auth=cognito_auth, launcher_fn=launcher_fn, assets_bucket_name=ASSETS_BUCKET,
+            # the web app's origins (no local dev server in prod): browser upload of library photos
+            web_origins=[o for o in _web_origins(stage_cfg) if not (is_prod and "localhost" in o)],
+            vidup_bucket_name=__import__("vidup_stack").bucket_name(stage, self.account) if vidup_flag else "", launcher_policy=launcher_retry_policy,   # videos in My media (docs/MEDIA_VIDEOS_2026-11-28.md)
+        )
 
         # The watermark (docs/WATERMARK.md): saved settings and logo, and what the launcher, capabilities and the plan step need. On by default, `-c watermark=0` removes it; `-c forceWatermark=1` is the free-tier policy.
         watermark = None
-        if v2 is not None and watermark_enabled(self.node):
+        if watermark_enabled(self.node):
             watermark = WatermarkSettings(
                 self, "Watermark", make_fn=make_fn, engine_layer=engine_layer, usage_table=usage_table, flags_table=flags_table, assets_bucket_name=ASSETS_BUCKET, user_id_resource=user_id,
                 cognito_auth=cognito_auth, cors_headers=["Content-Type", "Authorization", "X-Region", "X-Timezone", "X-Locale"], launcher_fn=launcher_fn, capabilities_fn=req_options.fn,
@@ -810,7 +655,7 @@ class BackendStack(Stack):
         deletion = AccountDeletion(
             self, "AccountDeletion", stage=stage, is_prod=is_prod, make_fn=make_fn, user_pool=user_pool, api=api, user_id_resource=user_id, cognito_auth=cognito_auth,
             cors_headers=["Content-Type", "Authorization", "X-Region", "X-Timezone", "X-Locale"], common_env=common_env, videos_table=videos_table, usage_table=usage_table, wallet_table=wallet_table,
-            flags_table=flags_table, safety_table=intake.table, feedback_table=feedback_loop.table if feedback_loop else None, assets_bucket_name=ASSETS_BUCKET, generate_machines=[active_machine], edit_machine=v2.edit_state_machine if v2 is not None else None,
+            flags_table=flags_table, safety_table=intake.table, feedback_table=feedback_loop.table if feedback_loop else None, assets_bucket_name=ASSETS_BUCKET, generate_machines=[active_machine], edit_machine=v2.edit_state_machine,
             media=media, tombstone=tombstone, tombstone_days=int(self.node.try_get_context("tombstoneDays") or 90), domain=api_host,
             web_return_url=callback_urls[0].rsplit("/auth/callback", 1)[0].rstrip("/") + "/delete-account", apple=apple_revoke, apple_layer=apple_layer,
             share_bucket=share_bucket_ctx, share_distribution_id=share_dist_ctx,
@@ -896,27 +741,26 @@ class BackendStack(Stack):
         cancel_res.add_method("POST", apigw.LambdaIntegration(launcher_fn, proxy=True), **cognito_auth)   # stop a video that is being made, credits back (lambdas/video_retry.py cancel_handler)
 
         # ----------------------------
-        # Editor API (engine v2 only): read the plan, submit validated edits.
+        # Editor API: read the plan, submit validated edits.
         # ----------------------------
-        if v2 is not None:
-            plan_res = video_item.add_resource("plan")
-            edits_res = video_item.add_resource("edits")
-            plan_res.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=["GET", "OPTIONS"], allow_headers=["Content-Type", "Authorization", "X-Locale"])
-            edits_res.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=["POST", "OPTIONS"], allow_headers=["Content-Type", "Authorization", "X-Locale"])
-            plan_res.add_method("GET", apigw.LambdaIntegration(v2.editor_get_fn, proxy=True), **cognito_auth)
-            edits_model = api.add_model(
-                "EditRequestModel", content_type="application/json", model_name="EditRequest",
-                schema=apigw.JsonSchema(
-                    schema=apigw.JsonSchemaVersion.DRAFT4, type=apigw.JsonSchemaType.OBJECT, required=["base_rev"],
-                    properties={
-                        "base_rev": apigw.JsonSchema(type=apigw.JsonSchemaType.INTEGER, minimum=1),
-                        "mode": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, enum=["preview", "final"]),
-                        "ops": apigw.JsonSchema(type=apigw.JsonSchemaType.ARRAY, max_items=40, items=apigw.JsonSchema(type=apigw.JsonSchemaType.OBJECT)),
-                    },
-                ),
-            )
-            edits_validator = api.add_request_validator("EditBodyValidator", validate_request_body=True, validate_request_parameters=False)
-            edits_res.add_method(
-                "POST", apigw.LambdaIntegration(v2.editor_apply_fn, proxy=True),
-                request_validator=edits_validator, request_models={"application/json": edits_model}, **cognito_auth,
-            )
+        plan_res = video_item.add_resource("plan")
+        edits_res = video_item.add_resource("edits")
+        plan_res.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=["GET", "OPTIONS"], allow_headers=["Content-Type", "Authorization", "X-Locale"])
+        edits_res.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=["POST", "OPTIONS"], allow_headers=["Content-Type", "Authorization", "X-Locale"])
+        plan_res.add_method("GET", apigw.LambdaIntegration(v2.editor_get_fn, proxy=True), **cognito_auth)
+        edits_model = api.add_model(
+            "EditRequestModel", content_type="application/json", model_name="EditRequest",
+            schema=apigw.JsonSchema(
+                schema=apigw.JsonSchemaVersion.DRAFT4, type=apigw.JsonSchemaType.OBJECT, required=["base_rev"],
+                properties={
+                    "base_rev": apigw.JsonSchema(type=apigw.JsonSchemaType.INTEGER, minimum=1),
+                    "mode": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, enum=["preview", "final"]),
+                    "ops": apigw.JsonSchema(type=apigw.JsonSchemaType.ARRAY, max_items=40, items=apigw.JsonSchema(type=apigw.JsonSchemaType.OBJECT)),
+                },
+            ),
+        )
+        edits_validator = api.add_request_validator("EditBodyValidator", validate_request_body=True, validate_request_parameters=False)
+        edits_res.add_method(
+            "POST", apigw.LambdaIntegration(v2.editor_apply_fn, proxy=True),
+            request_validator=edits_validator, request_models={"application/json": edits_model}, **cognito_auth,
+        )

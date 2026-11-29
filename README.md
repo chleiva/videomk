@@ -9,7 +9,7 @@ frontend/   Astro + React + Tailwind (Cognito Hosted UI, PKCE)
 backend/    AWS CDK (Python)
   lambdas/
     sf_launcher.py, list_videos.py, get_video.py     API handlers (auth, quota, validation)
-    generate_video/                                   v1 pipeline (generated stills + MoviePy)
+    generate_video/                                   shared with the engine: db.py, auth.py, mark_failed / mark_rejected (the v1 pipeline was removed in R210)
     engine/                                           v2 engine: scenes, renderer, TTS, plan, handlers
     common/                                           identity, http, secrets (SSM first), usage quota
   layers/build_layer.sh                               builds Lambda layers for linux/x86_64 (no Docker)

@@ -101,7 +101,7 @@ def test_launcher_never_forwards_headers_or_jwt(launcher):
     sent = json.loads(launcher.fake.calls[0]["input"])
     assert set(sent) == {"user_id", "video_id", "prompt", "usage_day", "target_minutes"}  # no headers; the billed length rides along
     assert "SECRET" not in launcher.fake.calls[0]["input"]
-    assert launcher.fake.calls[0]["stateMachineArn"].endswith("generate_video_workflow")
+    assert launcher.fake.calls[0]["stateMachineArn"].endswith("generate_video_workflow_v2")
 
 
 def test_launcher_forwards_valid_create_options(launcher):
@@ -216,18 +216,6 @@ def test_wallet_endpoint_requires_the_owner(aws):
     assert out["statusCode"] == 200 and body["balance"] == 5 and body["rules"]["daily"] == 1 and body["buckets"][0]["kind"] == "signup"
     assert wallet_api.handler({**ev, "requestContext": {}}, None)["statusCode"] == 401
     assert wallet_api.handler({**ev, "pathParameters": {"user_id": "u2"}}, None)["statusCode"] == 403
-
-
-# ---------- renderer asset allow-list ----------
-def test_render_blocks_foreign_assets():
-    from generate_video import render
-    ok = "s3://videomk.com/generation/assets/vid-1/scene_1.png"
-    assert render._is_allowed_asset(ok, "vid-1")
-    assert render._is_allowed_asset("s3://videomk.com/generation/assets/static/basic.wav", "vid-1")
-    assert not render._is_allowed_asset("s3://videomk.com/generation/assets/other-vid/scene_1.png", "vid-1")
-    assert not render._is_allowed_asset("s3://videomk.com/videos/user/secret.mp4", "vid-1")
-    assert not render._is_allowed_asset("s3://other-bucket/generation/assets/vid-1/x.png", "vid-1")
-    assert not render._is_allowed_asset("s3://videomk.com/generation/assets/vid-1/../x.png", "vid-1")
 
 
 def test_launcher_passes_the_viewers_region_but_only_as_a_two_letter_code(launcher, monkeypatch):
