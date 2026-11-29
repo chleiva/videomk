@@ -7,11 +7,11 @@ const caps: Capabilities = {
   resolutions: [
     { id: "720p", label: "720p", credits_multiplier: 1, aspects: ["16:9", "9:16"] },
     { id: "1080p", label: "1080p", credits_multiplier: 1, aspects: ["16:9", "9:16"] },
-    { id: "2160p", label: "4K", credits_multiplier: 2, aspects: ["16:9"], note: "4K costs twice the credits." },
+    { id: "2160p", label: "4K", credits_multiplier: 3, aspects: ["16:9"], note: "4K costs 3x the credits." },
   ],
   platforms: [
     { id: "youtube", label: "YouTube", aspect: "16:9", resolution: "1080p", recommended_minutes: 3, max_minutes: null, supports_4k: true, note_4k: null },
-    { id: "tiktok", label: "TikTok", aspect: "9:16", resolution: "1080p", recommended_minutes: 0.5, max_minutes: 3, supports_4k: false, note_4k: "TikTok publishes at 1080p; 4K would cost twice for no visible gain." },
+    { id: "tiktok", label: "TikTok", aspect: "9:16", resolution: "1080p", recommended_minutes: 0.5, max_minutes: 3, supports_4k: false, note_4k: "TikTok publishes at 1080p; 4K would cost 3x for no visible gain." },
     { id: "other", label: "Just a video", aspect: "16:9", resolution: "1080p", recommended_minutes: 1, max_minutes: null, supports_4k: true, note_4k: null },
   ],
   languages: [{ id: "en", label: "English" }, { id: "es", label: "Español" }],
@@ -24,9 +24,9 @@ describe("price", () => {
     expect(creditsFor(1, "1080p", caps)).toBe(1);
     expect(creditsFor(1.01, "1080p", caps)).toBe(2);
     expect(creditsFor(3, "1080p", caps)).toBe(3);
-    expect(creditsFor(3, "2160p", caps)).toBe(6);
-    expect(creditsFor(0.5, "2160p", caps)).toBe(2);
-    expect(creditsFor(12, "2160p", caps)).toBe(24);
+    expect(creditsFor(3, "2160p", caps)).toBe(9);
+    expect(creditsFor(0.5, "2160p", caps)).toBe(3);
+    expect(creditsFor(12, "2160p", caps)).toBe(36);
   });
 });
 
@@ -96,7 +96,7 @@ describe("pills and menus", () => {
     const rows = lengthMenu(caps, f);
     expect(rows.find((r) => r.minutes === 0.5)).toMatchObject({ minutes: 0.5, credits: 1, over: false });
     expect(rows.find((r) => r.minutes === 5)).toMatchObject({ minutes: 5, credits: 5, over: true });
-    expect(lengthMenu(caps, { platform: "youtube", resolution: "2160p" }).find((r) => r.minutes === 3)).toMatchObject({ credits: 6, over: false });
+    expect(lengthMenu(caps, { platform: "youtube", resolution: "2160p" }).find((r) => r.minutes === 3)).toMatchObject({ credits: 9, over: false });
   });
 });
 

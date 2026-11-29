@@ -120,16 +120,18 @@ Spend by this work: USD 0.00 (no model, speech or render call; read-only DynamoD
 **Total cost = `cost_usd` + `c_render`** (`costs.total_cost`). `cost_usd` is the tracked cost (models, speech, searches, photo and clip analysis, dictation: the parts `c_script`, `c_speech`, `c_research`, `c_photos`, `c_stock`, `c_deck`,
 `c_stt`, `c_vidup`, `c_intake` are INSIDE it, `c_stt` and `c_vidup` are charged into it, so they are not added again); `c_render` is the Lambda compute of the render chunks and is NOT inside it. The R198 cap and the first version of this
 work looked at `cost_usd` only, so the owner's 12-minute 4K video (`59952656`: `cost_usd` 1.58, **`c_render` 13.00**, total 14.59 against 24 credits, about USD 6.7 at the worst credit price) would never have alarmed.
-The thresholds are in **credit-minutes**: the minutes asked x the resolution's credit multiplier (4K = 2), i.e. what the video was sold for; the settings keep their names (`..._PER_MIN_USD` is now per credit-minute).
+The thresholds are in **credit-minutes**: the minutes asked x the resolution's credit multiplier (4K = 3 since R202, it was 2), i.e. what the video was sold for (a row charged before R202 keeps the multiplier stored on it); the settings keep their names (`..._PER_MIN_USD` is now per credit-minute).
 
 | | SOFT (alert) | HARD (stop) |
 |---|---|---|
 | Formula, on the total | `min(ceiling, max(floor, allowance x credit-minutes))` | the same shape with its own settings, never below the soft value |
 | Floor / allowance / ceiling | 1.50 / 0.20 USD per credit-minute / 6.00 | **3.00 / 0.40 USD per credit-minute / 10.00** |
 | Settings (env on the engine functions; CDK context) | `MAX_VIDEO_COST_USD` (`maxVideoCostUsd`), `MAX_VIDEO_COST_PER_MIN_USD` (`maxVideoCostPerMinUsd`, 0 = flat), `MAX_VIDEO_COST_CEILING_USD` (`maxVideoCostCeilingUsd`) | `HARD_VIDEO_COST_USD` (`hardVideoCostUsd`), `HARD_VIDEO_COST_PER_MIN_USD` (`hardVideoCostPerMinUsd`, 0 = flat floor), `HARD_VIDEO_COST_CEILING_USD` (`hardVideoCostCeilingUsd`) |
-| 1, 3, 5, 7.5 min 1080p; 3 min 4K | 1.50 | 3.00 |
+| 1, 3, 5, 7.5 min 1080p; 1 min 4K | 1.50 | 3.00 |
 | 8 / 10 / **12 min 1080p** | 1.60 / 2.00 / **2.40** | 3.20 / 4.00 / **4.80** |
-| 5 min 4K / **12 min 4K** | 2.00 / **4.80** | 4.00 / **9.60** |
+| 3 min 4K (9 credit-minutes) | 1.80 | 3.60 |
+| 5 min 4K / **12 min 4K** (R202, multiplier 3) | 3.00 / **6.00** (ceiling binds; 7.20 uncapped) | 6.00 / **10.00** (ceiling binds; 14.40 uncapped) |
+| (before R202, multiplier 2: 5 min 4K / 12 min 4K) | 2.00 / 4.80 | 4.00 / 9.60 |
 | Crossing it | recorded ONCE, the video goes on | `CostHardCapExceeded`, the workflow fails the video: no retry, no continue, credits back |
 | **Unprofitable** (a third mark, not a threshold) | the total passes **paid credits x `CREDIT_VALUE_USD` (0.278)**: recorded once as `unprofitable`, the video goes on | |
 
@@ -149,6 +151,27 @@ earns nothing and is not called unprofitable (it still has its thresholds). `cre
 Render per credit: 1080p about 0.03 to 0.04, 4K about 0.09 to 0.12 on the normal videos. So a normal total is about 0.14 USD per credit (1080p) to 0.15 (4K), and the soft threshold of 0.20 per credit-minute sits 40 % above it (above the worst normal video of each class except the 12-minute 1080p worst case),
 below the 0.278 a credit earns at worst, and the hard cap of 0.40 is 2.7x a normal video: 12 min 1080p 4.80 (the owner's "about USD 5"), 12 min 4K 9.60 (a little more than the 8.00 it earned at the monthly price; the ceiling 10.00 is what a mistaken setting cannot pass).
 **Profit:** a normal 12-minute 4K video costs about 3.6 for 6.67 to 8.00 earned (46 to 55 % margin before store fees); at the soft threshold 4.8 (28 to 40 %); at the hard cap 9.6 it loses 1.6 to 2.9. The owner's video, stopped at 9.6 (not 14.6), would still have lost, but the loss is bounded and the alarm says so while it happens.
+
+### R202: 4K is priced by its cost, not limited (owner, 29 Nov 2026)
+
+Owner: "I don't want to stop the features, anyone who wants 4K can go for it, we need to price it correctly". So there is **no 4K length cap**; the 4K multiplier goes from 2 to **3** (`engine/format_options.MULTIPLIER_4K`, the one place; the wallet, the cost thresholds, the revenue on the console rows, the capabilities notes in every language and the apps all derive from it).
+Credits (started minutes x multiplier): 1 min 1080p 1 / 4K 3; 3 min 3 / 9; 12 min 12 / 36 (was 2 / 6 / 24).
+
+Measured total cost per minute (this document and `docs/LONG_RENDER_COST_AND_FINALIZE_2026-11-29.md`): 1080p 0.11 to 0.15; 4K 0.37 typical; 0.67 for the 12-minute 4K cartoon (render 4.6 to 8.3 times the 1080p render). Revenue per credit: 0.278 at worst (Max yearly), 0.333 Max monthly, packs 0.40 to 0.50.
+
+| Per minute asked | Cost | Credits | Revenue at 0.278 (worst) | Cost cover (revenue / cost) | Margin | At 0.333 (Max monthly) |
+|---|---|---|---|---|---|---|
+| 1080p, typical | 0.11 to 0.15 | 1 | 0.278 | 1.9x to 2.5x | 46 to 60 % | 0.333: 2.2x to 3.0x |
+| **4K, typical, multiplier 3** | 0.37 | 3 | 0.834 | **2.25x** | **56 %** | 1.000: 2.7x |
+| 4K, typical, multiplier 2 (before) | 0.37 | 2 | 0.556 | 1.5x | 33 % | 0.667: 1.8x |
+| **12-minute 4K cartoon, multiplier 3** | 0.67 | 3 | 0.834 | **1.25x** | **20 %** | 1.000: 1.5x (33 %) |
+| 12-minute 4K cartoon, multiplier 2 (before) | 0.67 | 2 | 0.556 | 0.83x | **-20 %** (loss) | 0.667: 1.0x |
+
+A whole 12-minute 4K video: 36 credits = USD 10.01 at the worst price (12.00 monthly) against a typical cost of about 4.4 and 8.0 for the cartoon; before: 24 credits = 6.67 against the same costs (a loss on the cartoon). 4K typical now sits at the 2x cover of 1080p; the heavy cartoon turns from a loss to a thin profit.
+
+Thresholds (credit-minutes grow by the multiplier; settings unchanged, the owner's USD 3.00 hard floor is untouched): a 12-minute 4K video is 36 credit-minutes, so soft = min(6.00, max(1.50, 0.20 x 36 = 7.20)) = **6.00** and hard = min(10.00, max(3.00, 0.40 x 36 = 14.40)) = **10.00**: **both ceilings now bind** (before: 4.80 and 9.60). They still make sense: the hard cap 10.00 is the revenue of that video at the worst credit price (10.01), so a video is never allowed to cost more than it earned at worst; the soft 6.00 is above the typical 12-minute 4K cost (4.4) and below the cartoon's (8.0), which is alerted and not stopped. A 3-minute 4K video: soft 1.80, hard 3.60 (typical cost 1.11).
+
+Videos already charged keep what they were charged: `credits_charged` and `credits_multiplier` are stored on the row; a **resume** never prices or charges (the owner's `59952656`, charged 24 at multiplier 2, is resumed for free and its thresholds still use multiplier 2: 4.80 / 9.60). A retry ("Try again" after a refund) is a new purchase and is charged at the current price. Tests: `tests/test_video_recovery.py::test_resuming_a_4k_video_charged_before_r202_never_recomputes_its_credits`, `tests/test_r199_cost_alarm.py`, `tests/test_four_k.py`.
 
 **Where the total is checked (the render is added in another path from the tracked cost)**
 * `add_cost` stays an atomic counter on `cost_usd` (one `UpdateItem`, no read for a video whose tracked cost is under 0.278, the value of one paid credit). Its condition leaves room for the render cost this container has seen for the video; the first charge past 0.278 (or past the hard floor minus the known render) reads the WHOLE row once

@@ -13,7 +13,7 @@ import { startGeneration } from "./api";
 const CHIPS = [0.25, 0.5, 0.75, 1, 2, 3, 5, 8, 12];
 const caps: Capabilities = {
   aspects: [{ id: "16:9", label: "Landscape", ready: true }],
-  resolutions: [{ id: "1080p", label: "1080p", credits_multiplier: 1, aspects: ["16:9"] }, { id: "2160p", label: "4K", credits_multiplier: 2, aspects: ["16:9"] }],
+  resolutions: [{ id: "1080p", label: "1080p", credits_multiplier: 1, aspects: ["16:9"] }, { id: "2160p", label: "4K", credits_multiplier: 3, aspects: ["16:9"] }],
   platforms: [{ id: "other", label: "Just a video", aspect: "16:9", resolution: "1080p", recommended_minutes: 1, max_minutes: null, supports_4k: true, note_4k: null }],
   languages: [],
   lengths: { min_minutes: 0.25, max_minutes: 12, presets: CHIPS },

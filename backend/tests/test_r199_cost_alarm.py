@@ -49,9 +49,9 @@ def video(aws, vid):
 
 # ------------------------------------------------------------------------------------------------ A. the two thresholds
 @pytest.mark.parametrize("minutes,mult,soft,hard", [(0.25, 1, 1.5, 3.0), (1, 1, 1.5, 3.0), (3, 1, 1.5, 3.0), (3, 2, 1.5, 3.0), (5, 2, 2.0, 4.0), (7.5, 1, 1.5, 3.0), (8, 1, 1.6, 3.2), (10, 1, 2.0, 4.0),
-                                                   (12, 1, 2.4, 4.8), (12, 2, 4.8, 9.6), (30, 1, 6.0, 10.0), (600, 2, 6.0, 10.0)])
+                                                   (12, 1, 2.4, 4.8), (12, 2, 4.8, 9.6), (1, 3, 1.5, 3.0), (3, 3, 1.8, 3.6), (12, 3, 6.0, 10.0), (30, 1, 6.0, 10.0), (600, 2, 6.0, 10.0)])
 def test_the_thresholds_table_in_credit_minutes_soft_is_twenty_cents_and_hard_forty_with_a_floor_and_a_ceiling(minutes, mult, soft, hard):
-    """On the TOTAL cost (tracked + render), in credit-minutes: the minutes asked x 2 for 4K."""
+    """On the TOTAL cost (tracked + render), in credit-minutes: the minutes asked x the resolution's multiplier (3 for 4K since R202: a 12-minute 4K video is 36 credit-minutes, soft 7.20 and hard 14.40 before the ceilings, which bind: 6.00 and 10.00)."""
     assert costs.soft_for(minutes, mult) == pytest.approx(soft)
     assert costs.hard_for(minutes, mult) == pytest.approx(hard)
     if mult == 1:
@@ -521,11 +521,15 @@ def test_revenue_is_the_paid_credits_times_the_value_of_a_credit_and_free_credit
     assert costs.revenue_of(10, 0, credit_value=0.5) == 5.0
 
 
-def test_a_4k_video_has_twice_the_allowance_of_the_same_video_in_1080p(aws):
+def test_a_4k_video_has_three_times_the_credit_minutes_of_the_same_video_in_1080p_and_an_older_row_keeps_its_own_multiplier(aws):
     aws.Table("Videos").put_item(Item=row("hd", 12, "1080p"))
     aws.Table("Videos").put_item(Item=row("uhd", 12, "2160p"))
     assert (costs.limits("hd")["soft"], costs.limits("hd")["hard"]) == (pytest.approx(2.4), pytest.approx(4.8))
-    assert (costs.limits("uhd")["soft"], costs.limits("uhd")["hard"], costs.limits("uhd")["multiplier"]) == (pytest.approx(4.8), pytest.approx(9.6), 2.0)
+    assert (costs.limits("uhd")["soft"], costs.limits("uhd")["hard"], costs.limits("uhd")["multiplier"]) == (pytest.approx(6.0), pytest.approx(10.0), 3.0)   # 36 credit-minutes: both ceilings bind
+    aws.Table("Videos").put_item(Item=row("uhd3", 3, "2160p"))   # a short 4K video is not at a ceiling: 9 credit-minutes
+    assert (costs.limits("uhd3")["soft"], costs.limits("uhd3")["hard"]) == (pytest.approx(1.8), pytest.approx(3.6))
+    aws.Table("Videos").put_item(Item=row("old4k", 12, "2160p", credits_charged=24, credits_multiplier=2))   # charged before R202 at the old multiplier: the stored one decides, never the table
+    assert (costs.limits("old4k")["soft"], costs.limits("old4k")["hard"], costs.limits("old4k")["multiplier"]) == (pytest.approx(4.8), pytest.approx(9.6), 2.0)
 
 
 def test_the_owners_video_is_stopped_by_the_next_charge_because_its_total_is_past_the_hard_cap(aws):

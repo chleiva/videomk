@@ -306,8 +306,8 @@ def test_length_and_resolution_per_plan(launcher, plans_on, monkeypatch, plan, m
         assert (body_of(r)["code"], body_of(r)["requires_plan"]) == (code, needs) and launcher.fake.calls == []
     elif plan == "max" and resolution == "2160p":
         row = plans_on.ddb.Table("Videos").scan()["Items"][0]
-        assert int(row["credits_charged"]) == 4 and row["plan"] == "max" and int(row["priority"]) == 1    # 4K costs double; Max videos are marked for the priority queue
-        assert wallet.balance(USER)["balance"] == 121   # 5 welcome + 120 plan - 4: the welcome credits end first, so they are spent first
+        assert int(row["credits_charged"]) == 6 and row["plan"] == "max" and int(row["priority"]) == 1    # 4K costs 3x (R202): 2 minutes -> 6; Max videos are marked for the priority queue
+        assert wallet.balance(USER)["balance"] == 119   # 5 welcome + 120 plan - 6: the welcome credits end first, so they are spent first
 
 
 def test_the_free_resolution_knob(launcher, plans_on):

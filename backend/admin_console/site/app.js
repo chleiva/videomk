@@ -436,7 +436,7 @@
       'Made: videos started that day that are complete. Failure rate: failed / (complete + failed); cancelled and refused requests are not in it.',
       'Time to make: from the start of the workflow to its end, for videos that finished on their first run. The middle value, and the value 19 of 20 videos stay under.',
       'Cost: what the models, speech and searches cost (recorded on each video) plus the compute of the render functions for the day. Compute is known per day, so its share per video is an estimate.',
-      'Above threshold: videos whose TOTAL cost (tracked + render) passed 0.20 USD for each credit-minute asked (a 4K minute counts twice; at least 1.50). They are NOT stopped; this is for looking at. Unprofitable: the total cost passed what the person paid (paid credits x 0.278 USD). Hard stops: videos that reached the hard cap (0.40 USD per credit-minute, at least 3.00, at most 10.00): they are failed and refunded, and the person is told it is on our side.',
+      'Above threshold: videos whose TOTAL cost (tracked + render) passed 0.20 USD for each credit-minute asked (a 4K minute counts 3 times; at least 1.50). They are NOT stopped; this is for looking at. Unprofitable: the total cost passed what the person paid (paid credits x 0.278 USD). Hard stops: videos that reached the hard cap (0.40 USD per credit-minute, at least 3.00, at most 10.00): they are failed and refunded, and the person is told it is on our side.',
       'Lost on failed: the cost of failed and cancelled videos (their credits are given back), plus their share of the compute.',
       'People: new confirmed accounts that day, and accounts that started at least one video.',
       'No prompt text, account name or email address is shown or stored by this console.'

@@ -219,6 +219,35 @@ def test_resume_continues_the_same_video_without_a_charge_or_a_model(env):
     assert row["plan_key"].endswith("plan_r1.json")   # the stored plan is what the new run continues from
 
 
+def test_resuming_a_4k_video_charged_before_r202_never_recomputes_its_credits(env, monkeypatch):
+    """R202 made 4K cost 3x (it was 2x). The owner's 12-minute 4K video was charged 24 (multiplier 2) and is resumed for free: a resume reads no price, charges nothing and leaves
+    credits_charged / credits_multiplier exactly as they were, and the cost thresholds still use the multiplier stored on the row (2), not the options table (3)."""
+    from common import wallet
+    from engine import costs, format_options
+
+    assert format_options.credits_multiplier("2160p") == 3
+
+    def no(*a, **k):
+        raise AssertionError("a resume must not price or charge")
+
+    vid = _failed(env, resolution="2160p", credits_multiplier=2, free_credits=0,
+                  request_json=json.dumps({"options": {"target_minutes": 12, "resolution": "2160p", "aspect": "16:9", "look": "cartoon"}, "library_media": []}))
+    env.ddb.Table("Videos").update_item(Key={"video_id": vid}, UpdateExpression="SET credits_charged = :c", ExpressionAttributeValues={":c": 24})   # what the owner's video was charged
+    with monkeypatch.context() as m:
+        for name in ("charge", "credits_for_minutes", "refund_video"):
+            m.setattr(wallet, name, no)
+        m.setattr(env.vr.format_options, "credits_multiplier", no)
+        m.setattr(env.sl.format_options, "credits_multiplier", no)
+        code, body = _call(env, vid)
+    assert code == 202 and body["message"] == "resumed"
+    row = _row(env, vid)
+    assert row["credits_charged"] == 24 and row["credits_multiplier"] == 2 and row["resolution"] == "2160p" and row["refunded"] is True
+    for book in (costs._LENGTHS, costs._BASIS):
+        book.clear()
+    lim = costs.limits(vid, "Videos")   # the thresholds of the resumed row still come from the multiplier stored on it
+    assert lim["multiplier"] == 2.0 and lim["soft"] == pytest.approx(4.8) and lim["hard"] == pytest.approx(9.6)
+
+
 def test_a_second_tap_starts_nothing(env):
     vid = _failed(env)
     assert _call(env, vid)[0] == 202

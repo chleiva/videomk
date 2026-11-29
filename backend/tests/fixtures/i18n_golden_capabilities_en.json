@@ -75,7 +75,7 @@
     "label": "YouTube Shorts",
     "max_minutes": 3,
     "note": "Vertical 9:16 · 1080p · about 45 s",
-    "note_4k": "YouTube Shorts publishes at 1080p or lower; 4K would cost twice the credits for no visible gain.",
+    "note_4k": "YouTube Shorts publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain.",
     "other_aspects": [
      "1:1"
     ],
@@ -89,7 +89,7 @@
     "label": "TikTok",
     "max_minutes": 30,
     "note": "Vertical 9:16 · 1080p · about 30 s",
-    "note_4k": "TikTok publishes at 1080p or lower; 4K would cost twice the credits for no visible gain.",
+    "note_4k": "TikTok publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain.",
     "other_aspects": [
      "1:1"
     ],
@@ -103,7 +103,7 @@
     "label": "Instagram Reels",
     "max_minutes": 3,
     "note": "Vertical 9:16 · 1080p · about 30 s",
-    "note_4k": "Instagram Reels publishes at 1080p or lower; 4K would cost twice the credits for no visible gain.",
+    "note_4k": "Instagram Reels publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain.",
     "other_aspects": [
      "4:5",
      "1:1"
@@ -118,7 +118,7 @@
     "label": "Instagram feed",
     "max_minutes": null,
     "note": "Portrait 4:5 · 1080p · about 30 s",
-    "note_4k": "Instagram feed publishes at 1080p or lower; 4K would cost twice the credits for no visible gain.",
+    "note_4k": "Instagram feed publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain.",
     "other_aspects": [
      "1:1",
      "9:16",
@@ -134,7 +134,7 @@
     "label": "LinkedIn",
     "max_minutes": 10,
     "note": "Portrait 4:5 · 1080p · about 1 min",
-    "note_4k": "LinkedIn publishes at 1080p or lower; 4K would cost twice the credits for no visible gain.",
+    "note_4k": "LinkedIn publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain.",
     "other_aspects": [
      "1:1",
      "16:9"
@@ -149,7 +149,7 @@
     "label": "X",
     "max_minutes": 2.33,
     "note": "Landscape 16:9 · 1080p · about 45 s",
-    "note_4k": "X publishes at 1080p or lower; 4K would cost twice the credits for no visible gain.",
+    "note_4k": "X publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain.",
     "other_aspects": [
      "1:1",
      "9:16"
@@ -205,10 +205,10 @@
      "1:1",
      "4:5"
     ],
-    "credits_multiplier": 2,
+    "credits_multiplier": 3,
     "id": "2160p",
     "label": "4K",
-    "note": "4K (2160p) costs twice the credits. Best for YouTube and large screens."
+    "note": "4K (2160p) costs 3x the credits. Best for YouTube and large screens."
    }
   ]
  },
@@ -288,7 +288,7 @@
     "label": "YouTube Shorts",
     "max_minutes": 3,
     "note": "Vertical 9:16 · 1080p · about 45 s",
-    "note_4k": "YouTube Shorts publishes at 1080p or lower; 4K would cost twice the credits for no visible gain.",
+    "note_4k": "YouTube Shorts publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain.",
     "other_aspects": [
      "1:1"
     ],
@@ -302,7 +302,7 @@
     "label": "TikTok",
     "max_minutes": 30,
     "note": "Vertical 9:16 · 1080p · about 30 s",
-    "note_4k": "TikTok publishes at 1080p or lower; 4K would cost twice the credits for no visible gain.",
+    "note_4k": "TikTok publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain.",
     "other_aspects": [
      "1:1"
     ],
@@ -316,7 +316,7 @@
     "label": "Instagram Reels",
     "max_minutes": 3,
     "note": "Vertical 9:16 · 1080p · about 30 s",
-    "note_4k": "Instagram Reels publishes at 1080p or lower; 4K would cost twice the credits for no visible gain.",
+    "note_4k": "Instagram Reels publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain.",
     "other_aspects": [
      "4:5",
      "1:1"
@@ -331,7 +331,7 @@
     "label": "Instagram feed",
     "max_minutes": null,
     "note": "Portrait 4:5 · 1080p · about 30 s",
-    "note_4k": "Instagram feed publishes at 1080p or lower; 4K would cost twice the credits for no visible gain.",
+    "note_4k": "Instagram feed publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain.",
     "other_aspects": [
      "1:1",
      "9:16",
@@ -347,7 +347,7 @@
     "label": "LinkedIn",
     "max_minutes": 10,
     "note": "Portrait 4:5 · 1080p · about 1 min",
-    "note_4k": "LinkedIn publishes at 1080p or lower; 4K would cost twice the credits for no visible gain.",
+    "note_4k": "LinkedIn publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain.",
     "other_aspects": [
      "1:1",
      "16:9"
@@ -362,7 +362,7 @@
     "label": "X",
     "max_minutes": 2.33,
     "note": "Landscape 16:9 · 1080p · about 45 s",
-    "note_4k": "X publishes at 1080p or lower; 4K would cost twice the credits for no visible gain.",
+    "note_4k": "X publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain.",
     "other_aspects": [
      "1:1",
      "9:16"

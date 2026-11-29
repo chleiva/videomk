@@ -274,8 +274,8 @@ EN: Dict[str, str] = {
     "cap.aspect.4:5": "Portrait",
     "cap.platform.other": "Just a video",
     "cap.platform_note": "{shape} {aspect} · 1080p · about {dur}",
-    "cap.resolution.2160p.note": "4K (2160p) costs twice the credits. Best for YouTube and large screens.",
-    "cap.note_4k": "{platform} publishes at 1080p or lower; 4K would cost twice the credits for no visible gain.",
+    "cap.resolution.2160p.note": "4K (2160p) costs {n}x the credits. Best for YouTube and large screens.",
+    "cap.note_4k": "{platform} publishes at 1080p or lower; 4K would cost {n}x the credits for no visible gain.",
 }
 
 ES: Dict[str, str] = {
@@ -527,8 +527,8 @@ ES: Dict[str, str] = {
     "cap.aspect.4:5": "Retrato",
     "cap.platform.other": "Solo un video",
     "cap.platform_note": "{shape} {aspect} · 1080p · unos {dur}",
-    "cap.resolution.2160p.note": "4K (2160p) cuesta el doble de créditos. Ideal para YouTube y pantallas grandes.",
-    "cap.note_4k": "{platform} publica en 1080p o menos; el 4K costaría el doble de créditos sin una mejora visible.",
+    "cap.resolution.2160p.note": "4K (2160p) cuesta {n} veces los créditos. Ideal para YouTube y pantallas grandes.",
+    "cap.note_4k": "{platform} publica en 1080p o menos; el 4K costaría {n} veces los créditos sin una mejora visible.",
 }
 
 CATALOG: Dict[str, Dict[str, str]] = {"en": EN, "es": ES}

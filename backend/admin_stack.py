@@ -284,7 +284,7 @@ class AdminStack(Stack):
         cost_above = cw.Alarm(
             self, "CostAboveThreshold", alarm_name=f"{prefix}-cost-above-threshold", evaluation_periods=1, threshold=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
             treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
-            alarm_description="A video's TOTAL cost (tracked + render) passed its soft threshold (0.20 USD per credit-minute asked, a 4K minute counts twice, at least 1.50). It is NOT stopped; this is the alarm that it is becoming expensive. Open the console, Costly videos.",
+            alarm_description="A video's TOTAL cost (tracked + render) passed its soft threshold (0.20 USD per credit-minute asked, a 4K minute counts 3 times (the options table's multiplier), at least 1.50). It is NOT stopped; this is the alarm that it is becoming expensive. Open the console, Costly videos.",
             metric=cw.Metric(namespace="videomk/Cost", metric_name="VideoCostAlert", statistic="Sum", period=Duration.hours(1)))
         cost_hard = cw.Alarm(
             self, "CostHardStop", alarm_name=f"{prefix}-cost-hard-stop", evaluation_periods=1, threshold=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
