@@ -5,8 +5,10 @@ decide  Catch of Beats / Timeline / Render / Finalize -> {again}: re-enter the t
 prep    The tail's input for a video whose plan is stored: used by ReEnter (after `decide`) and by Resume? (a resume started by the person).
 """
 import hashlib
+import json
 import logging
 import os
+import re
 from typing import Any, Dict
 
 import boto3
@@ -23,9 +25,19 @@ def _table():
     return boto3.resource("dynamodb").Table(os.environ.get("VIDEOS_TABLE", "Videos"))
 
 
+_VOLATILE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|\d+(?:\.\d+)?")
+
+
 def signature(err: Any) -> str:
+    """The identity of a failure: the error type and message with request ids, times and counts removed (a Lambda timeout carries a new RequestId every time: the same failure must look the same)."""
     err = err if isinstance(err, dict) else {}
-    return hashlib.sha1(f"{err.get('Error', '')}|{str(err.get('Cause', ''))[:200]}".encode("utf-8")).hexdigest()[:12]
+    cause = str(err.get("Cause", ""))
+    try:
+        c = json.loads(cause)
+        cause = f"{c.get('errorType', '')}|{c.get('errorMessage', '')}" if isinstance(c, dict) else cause
+    except ValueError:
+        pass
+    return hashlib.sha1(f"{err.get('Error', '')}|{_VOLATILE.sub('#', cause)[:200]}".encode("utf-8")).hexdigest()[:12]
 
 
 def decide(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:

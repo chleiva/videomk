@@ -300,7 +300,7 @@ def test_recovery_goes_once_and_never_twice_on_the_same_error(env):
 
 def test_recovery_is_capped_per_attempt(env):
     vid = _making(env)
-    got = [_decide(vid, err={"Error": "States.TaskFailed", "Cause": f"c{i}"})["again"] for i in range(4)]
+    got = [_decide(vid, err={"Error": "States.TaskFailed", "Cause": "cause-" + "abcd"[i]})["again"] for i in range(4)]
     assert got == [True, True, False, False]   # MAX_AUTO_RECOVERIES = 2
     assert _row(env, vid)["auto_recoveries"] == 2
 
@@ -533,3 +533,10 @@ def test_charged_and_the_asked_for_shape(monkeypatch):
 def test_the_launcher_stores_the_preview_at_creation(env):
     src = open(os.path.join(ROOT, "lambdas", "sf_launcher.py")).read()
     assert '"prompt_preview": recovery.preview_of(prompt)' in src
+
+
+def test_the_same_lambda_failure_has_one_signature_whatever_its_request_id():
+    a = {"Error": "Sandbox.Timedout", "Cause": json.dumps({"errorType": "Sandbox.Timedout", "errorMessage": "RequestId: 47df44cb-55c9-4df6-900e-8824f5052a79 Error: Task timed out after 3.00 seconds"})}
+    b = {"Error": "Sandbox.Timedout", "Cause": json.dumps({"errorType": "Sandbox.Timedout", "errorMessage": "RequestId: 9358b94f-4582-4e49-bf08-0833d5a207e6 Error: Task timed out after 3.00 seconds"})}
+    c = {"Error": "RuntimeError", "Cause": json.dumps({"errorType": "RuntimeError", "errorMessage": "ffmpeg watermark overlay failed: x", "requestId": "1"})}
+    assert recover_handler.signature(a) == recover_handler.signature(b) != recover_handler.signature(c)

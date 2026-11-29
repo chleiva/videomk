@@ -28,7 +28,9 @@ Why retry did not help: "Try again" (`POST .../retry`) clears the working files,
 
 ## 2. Fixes of the causes
 
-* A: `final_stage._max_tree` nests `max` as a balanced binary tree; the ffmpeg error now keeps its first lines (the old message kept only the echoed expression).
+* A: `final_stage._max_tree` nests `max` as a balanced binary tree; the ffmpeg error now keeps its first lines (the old message kept only the echoed expression). **A watermark problem can no longer
+  fail a video**: if the overlay fails, the final stage tries the same mark always visible and white only, and if that fails delivers the finished master without mark or closing card
+  (`info.fallback` = `plain_mark` | `no_mark`, logged as `WATERMARK_OVERLAY_FAILED`). Tested with real ffmpeg on a 10-minute timeline with 45 appearances (`moments` and `always`).
 * B: after an answer that is cut off, the next script call gets 1.5x the limit and effort `low` (never the same call again); the cost of a failed plan is written to the video.
 
 ## 3. Recovery design
@@ -62,6 +64,9 @@ which costs only what is missing (usually nothing but the failed step).
 ### 3.3 Status and capabilities
 `GET .../videos` and `GET .../videos/{id}` (409 body): a FAILED item carries `resumable: true|false`, `failed_stage`, `resumes_left`. `GET .../capabilities`:
 `video_recovery: {"available": true, "max_resumes": 3}` (absent where the flag is off: apps then show only "Start over"/"Try again" as before).
+
+Every card item also carries `title_or_preview` (the title, else `prompt_preview` stored at creation, else the first words of the prompt; never "Untitled video"), `charged` (false after a
+refund; a resumed video is never charged again), and while not finished `requested_minutes` / `requested_aspect` for the length and shape chip.
 
 ### 3.4 Cost guard
 Automatic recoveries at most 2 per attempt (and never twice on the same error); resumes at most 3 per video; `cost_usd` keeps its hard cap across resumes (`MAX_VIDEO_COST_USD`);
