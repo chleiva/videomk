@@ -1,0 +1,49 @@
+{
+  "$schema": "https://videomk.app/schemas/project/1.0.0.json",
+  "schema": "videomk.project",
+  "schema_version": "1.0.0",
+  "project_id": "5c822f9b-153d-52ff-b55d-7cef1733f070",
+  "rev": 1,
+  "parent_rev": null,
+  "created_at": "2026-11-29T10:12:04Z",
+  "language": "en",
+  "title": "One pound at Winter Wonderland",
+  "format": { "aspect": "9:16", "width": 1080, "height": 1920, "fps": 30, "platform": "shorts" },
+  "look": { "applied": "real", "recipe": "footage" },
+  "theme": "midnight",
+  "captions": { "enabled": true, "style": "karaoke" },
+  "background": { "style": "bokeh", "palette": "midnight", "seed": 2307 },
+  "voices": { "narrator": { "provider": "polly", "voice": "Amy", "engine": "generative", "region": "us-east-1" } },
+  "music": { "segments": [ { "from_beat": 1, "track": "indie-pop-sunshine" }, { "from_beat": 3, "track": "funk-groove" } ], "gain_db": -14, "duck_under_speech": true },
+  "chapters": [ { "beat": "6e7ada22", "title": "What one pound gets you" } ],
+  "beats": [
+    {
+      "id": "6e7ada22",
+      "narration": "You can get into Winter Wonderland in London for just one pound, if you book an off-peak slot.",
+      "scene": { "type": "stat", "props": { "value": "£1", "label": "Off-peak entry to Winter Wonderland, Hyde Park" } },
+      "audio": { "asset": "narr-d46b", "duration_s": 5.034, "words": "words-d46b" },
+      "transition": "fade"
+    },
+    {
+      "id": "fd9e20fc",
+      "narration": "",
+      "hold_s": 2.5,
+      "scene": { "type": "clip", "props": { "source": { "asset": "uclip-V3", "in_s": 0.0 }, "fit": "fill", "alt": "A child rides a green kiddie car along a wet path" } },
+      "transition": "fade"
+    },
+    {
+      "id": "a23e842c",
+      "narration": "Gold poles, spinning lights, and one very serious grip.",
+      "scene": { "type": "image", "props": { "source": { "asset": "img-05ed" }, "image_query": "child riding fairground carousel", "ken_burns": "in" } },
+      "audio": { "asset": "narr-08c1", "duration_s": 4.121, "words": "words-08c1" },
+      "transition": "fade"
+    }
+  ],
+  "provenance": {
+    "planner": "v3",
+    "engine": { "render_version": "3", "build": "git:0cb156b", "layer": "sha256:…" },
+    "created_by": { "kind": "pipeline" },
+    "history": "history.jsonl"
+  },
+  "derived": { "timeline": "timeline.json", "renders": { "master": "renders/final.mp4" } }
+}
