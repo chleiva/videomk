@@ -143,6 +143,63 @@ def test_a_request_with_photos_clips_or_a_deck_is_not_a_first_video_case(policy,
     assert fv.decide(USER, "v1", IDEA, {**extra}, query=lambda u: []) is None and fv.decide(USER, "v1", IDEA, d, query=lambda u: [])["kind"] == "first" and d["first_video"] is True
 
 
+# R214: what makes a request a NORMAL video (no gate, no web-research suppression, no first-video budget), decided once at launch and read by every later stage
+CASE_TABLE = [   # (id, options, is it the plain first video?)
+    ("plain", {}, True),
+    ("plain, length 30 s", {"target_minutes": 0.5}, True),
+    ("45 s", {"target_minutes": 0.75}, True),
+    ("46 s", {"target_minutes": 46 / 60}, False),
+    ("3 minutes", {"target_minutes": 3.0}, False),
+    ("look", {"look": "cartoon"}, False),
+    ("cast", {"cast": ["fox"]}, False),
+    ("extras", {"extras": ["board"]}, False),
+    ("old style param keeps it first", {"style": "real"}, True),
+    ("photos", {"media": ["a" * 16]}, False),
+    ("library photos", {"library_media": ["a" * 16]}, False),
+    ("clips", {"video_assets": ["b" * 32]}, False),
+    ("deck", {"deck": "c" * 16}, False),
+]
+
+
+@pytest.mark.parametrize("name,options,first", CASE_TABLE, ids=[c[0] for c in CASE_TABLE])
+def test_decide_table_which_requests_are_the_plain_first_video(policy, name, options, first):
+    o = dict(options)
+    d = fv.decide(USER, "v1", IDEA, o, query=lambda u: [])
+    assert fv.plain_first_request(options) is first
+    if first:
+        assert d["kind"] == "first" and o["first_video"] is True and o["no_web_research"] is True
+    else:
+        assert d is None and not ({"first_video", "no_web_research"} & set(o)) and ("style" not in o or o["style"] == options.get("style"))   # nothing changed: no gate, no suppression
+
+
+def test_the_brief_endpoint_uses_the_same_decision(policy):
+    assert fv.plain_first_request({}, media_count=0) and not fv.plain_first_request({}, media_count=2)
+    assert not fv.plain_first_request({"look": "cartoon", "cast": ["parrot", "turtle", "fox"], "extras": ["board"], "target_minutes": 3.0})
+
+
+@pytest.mark.parametrize("plan", ["free", "pro", "max"])
+def test_a_chosen_look_or_length_is_a_normal_video_for_every_plan(policy, launcher, monkeypatch, plan):
+    monkeypatch.setenv("PRESENTERS", "1")
+    give_plan(USER, plan, now=None)
+    r = launch(launcher, prompt=PROMPT, look="cartoon", cast=["fox"], aspect="16:9")
+    assert r["statusCode"] == 202 and "first_video" not in body_of(r)
+    s = started(launcher)
+    assert not ({"first_video", "no_web_research"} & set(s)) and "first_video" not in item_of(launcher) and fv_budget_spent() == 0
+
+
+@pytest.mark.parametrize("plan", ["pro", "max"])
+def test_a_three_minute_cartoon_with_three_characters_and_a_board_is_not_gated(policy, launcher, monkeypatch, plan):
+    """The R214 QA video: look cartoon, parrot + turtle + fox, board, 3 minutes. It was refused by the 30 s gate (beats 2-5, length 0.85-1.15) as a person's first video."""
+    monkeypatch.setenv("PRESENTERS", "1")
+    give_plan(USER, plan, now=None)
+    r = launch(launcher, prompt=PROMPT, target_minutes=3.0, look="cartoon", cast=["parrot", "turtle", "fox"], extras=["board"], aspect="16:9", resolution="1080p", language="en")
+    assert r["statusCode"] == 202 and "first_video" not in body_of(r)
+    ev = json.loads(launcher.fake.calls[-1]["input"])
+    assert ev["target_minutes"] == 3.0 and not ({"first_video", "no_web_research", "fv_followup"} & set(ev))
+    assert not g.applies(ev) and not g.applies_item(item_of(launcher))   # neither the Plan step's gate nor Finalize's reads it as gated
+    assert fv_budget_spent() == 0
+
+
 # ---------------------------------------------------------------------------- the Free cap
 def test_free_videos_are_capped_at_45_seconds_where_the_policy_is_on_and_a_60_second_one_needs_pro(policy, launcher):
     plans.set_config({**OPEN, "free_max_seconds": 60})   # the knob cannot lift it: the owner's cap is 45

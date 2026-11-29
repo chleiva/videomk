@@ -28,6 +28,8 @@ from common import free_grants, i18n, looks, plans
 logger = logging.getLogger(__name__)
 
 FIRST_MINUTES = 0.5   # 30 seconds
+FIRST_MAX_MINUTES = 0.75   # 45 s, the Free first-video cap (plans.FREE_POLICY_MAX_SECONDS): a longer chosen length is a normal video, not a first-video case
+CHOICE_KEYS = ("look", "cast", "extras")   # the chosen video look (look_choice.parse): choosing it is choosing a normal video (R214; docs/FIRST_VIDEO_EXPERIENCE_DESIGN.md)
 FIRST_LOOK = "whiteboard"
 OTHER_LOOK = "real"
 COUNTS = ("COMPLETE", "STARTED_PROCESSING", "PLOT_CREATION", "ASSETS_CREATION")   # a video in one of these states makes the next one "not first" (the same states recovery.MAKING + COMPLETE)
@@ -208,10 +210,24 @@ def followup_body(user: str, body: Dict[str, Any], *, table: Any = None) -> Tupl
     return out, {"source": src_id, "style": style, "first_budget": item.get("first_video") is True}   # a second video made from a FIRST video draws on the first-video budget too (R196 follow-up, owner/lead 29 Nov)
 
 
+def plain_first_request(options: Dict[str, Any], media_count: int = 0) -> bool:
+    """THE one question 'is this request the plain default first video?', asked at launch (`decide`) and by the brief endpoint (no questions on a first video). The answer is settled once, at
+    creation: it travels with the video as `first_video` in its options and on its row, and every later stage (Plan step gate, no web research, Finalize gate, the budget, Try again) reads
+    THAT, never asks again. False (a normal video: no gate, no web-research suppression, no first-video budget) when the request carries photos, clips or a deck, an explicit
+    `look` / `cast` / `extras` choice, or a length above 45 s."""
+    if media_count or options.get("deck") or options.get("media") or options.get("library_media") or options.get("video_assets") or options.get("prepare_media"):
+        return False
+    if any(options.get(k) for k in CHOICE_KEYS):
+        return False
+    m = options.get("target_minutes")
+    return m is None or float(m) <= FIRST_MAX_MINUTES + 1e-9
+
+
 def decide(user: str, video_id: str, prompt: str, options: Dict[str, Any], *, followup: Optional[Dict[str, Any]] = None, query: Any = None) -> Optional[Dict[str, Any]]:
     """The one hook in the launcher. Returns None (nothing changes) or the decision {"kind": "first" | "second", "starter": id | None}, having settled `options` in place:
     the length (30 s unless the person chose one), the sketch look (unless the person or the words ask for another look), no web research, and the stamps `first_video` / `fv_followup`.
-    A request with photos, clips, a deck or its own look choice is not a first-video case (own media adds failure modes; the design leaves it out of the first run)."""
+    A request with photos, clips, a deck, its own look choice (`look`, `cast`, `extras`) or a length above 45 s is not a first-video case (`plain_first_request`; own media adds failure modes,
+    the gate's limits are those of a 30 s sketch; the design leaves them out of the first run)."""
     if not enabled():
         return None
     if followup:
@@ -220,7 +236,7 @@ def decide(user: str, video_id: str, prompt: str, options: Dict[str, Any], *, fo
             options["fv_first_budget"] = True   # kept in the stored request: Try again charges the same budget
         kind = "second"
     else:
-        if options.get("deck") or options.get("media") or options.get("library_media") or options.get("video_assets") or options.get("prepare_media"):
+        if not plain_first_request(options):
             return None
         if not is_first(user, exclude=video_id, query=query):
             return None
