@@ -233,9 +233,14 @@ class BackendStack(Stack):
         uploads_objects = f"arn:aws:s3:::{ASSETS_BUCKET}/uploads/*"
         uploads_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject"], resources=[uploads_objects]))  # presigned POSTs are signed with this role
         usage_table.grant_read_write_data(uploads_fn)
+        # The planner a NEW video gets when neither the request (testers) nor the person's flag says (docs/ENGINE_V3_SWITCH.md): `-c planner=v3` or stages.json "planner"; v2 where nothing
+        # is set. A variable on the launcher only: no resource. Rolling back is setting this to v2 again (videos already planned keep the planner they were made with).
+        planner_default = str(self.node.try_get_context("planner") or stage_cfg.get("planner") or "v2").strip().lower()
+        if planner_default not in ("v2", "v3"):
+            raise ValueError(f"planner must be v2 or v3, not {planner_default!r}")
         launcher_fn = make_fn(
             "VideoGenerationSFLauncher", "VideoGenerationSFLauncher", "sf_launcher.handler", timeout=Duration.seconds(10),
-            env={"DAILY_VIDEO_LIMIT": str(self.node.try_get_context("dailyVideoLimit") or 5)},
+            env={"DAILY_VIDEO_LIMIT": str(self.node.try_get_context("dailyVideoLimit") or 5), "PLANNER_DEFAULT": planner_default},
         )
 
         videos_table.grant_read_write_data(list_videos_fn)

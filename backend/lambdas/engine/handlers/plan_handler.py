@@ -6,9 +6,13 @@ from typing import Any, Dict, Optional
 
 from generate_video.db import set_attributes, update_status
 
+from common import planner_version
 from common.secrets import get_secret_param
 
 from .. import curate, deck_plan, deckio, library, awsio, costs, director, format_options, llm, making_progress, plan as plan_mod, usermedia, voices, websearch
+from ..v3 import director as v3_director   # the ONE place v2 code reaches engine/v3 (planner switch, docs/ENGINE_V3_SWITCH.md); tests/test_planner_switch.py guards it
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_MINUTES = float(os.environ.get("DEFAULT_TARGET_MINUTES", "3"))
 MAX_MINUTES = float(os.environ.get("MAX_TARGET_MINUTES", "12"))  # single-call planning limit; longer videos need chapter fan-out
@@ -149,6 +153,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     prompt = str(event.get("prompt", ""))[:2000]
     minutes = min(MAX_MINUTES, max(0.25, float(event.get("target_minutes") or DEFAULT_MINUTES)))
     base = {"video_id": video_id, "user_id": user_id, "usage_day": event.get("usage_day")}
+    planner = planner_version.of_event(event)   # fixed when the video was created (launcher); a video with no value is a v2 video
+    direct = v3_director.direct if planner == planner_version.V3 else director.direct
 
     update_status(video_id, "PLOT_CREATION")
     making_progress.begin(video_id)   # the Making status of an earlier attempt is forgotten (docs/CREATE_API.md "Making status")
@@ -202,9 +208,10 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         whiteboard_policy.allow_new_drawings(new_names)                      # set for every video: a warm function never keeps the last video's answer
     try:   # what a failed plan cost is kept on the video too (it was spent, and the money wasted by a failure must be visible)
         if event.get("deck") and os.environ.get("DECK_TO_VIDEO") == "1":
+            planner = planner_version.V2   # the deck path has its own planner (deck_plan): v3 does not apply to it
             result = _deck_result(event, video_id, user_id, prompt, minutes, spent, ask_small, ask_big, catalog)
         else:
-            result = director.direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=event.get("video_assets") or None, resolution=event.get("resolution"), language=None if event.get("language") in (None, "auto") else event.get("language"),   # auto: detected from the description
+            result = direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=event.get("video_assets") or None, resolution=event.get("resolution"), language=None if event.get("language") in (None, "auto") else event.get("language"),   # auto: detected from the description
                                      options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras")}},
                                      region=event.get("region"), theme=event.get("theme"), web_provider=provider, ask_tools=ask_tools, photos=photos, story=story,
                                      max_images_per_minute=event.get("max_images_per_minute", float(os.environ.get("MAX_IMAGES_PER_MINUTE", "10"))),
@@ -229,6 +236,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if not result["legit"]:
         return {**base, "plot": {"legit": False, "reason": result.get("reason", "")}}
     plan, language, region = result["plan"], result["plan"]["language"], result["plan"].get("region")
+    plan["planner"] = planner   # stamped in the stored plan: edits copy the plan, so an edited video keeps the planner it was made with
     if os.environ.get("CLIPS_ON_DEMAND") == "1":   # the boards' missing drawings: made once for OUR library (one call, bounded in time), then drawn in this video; anything else stays a written label
         from .. import clip_ondemand, object_ondemand
         got = object_ondemand.fill(plan, video_id=video_id, ctx=clip_ondemand.context(video_id))
@@ -259,6 +267,6 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                             "rate": int(os.environ.get("POLLY_SAMPLE_RATE", "24000"))})
     key = awsio.prefix(video_id) + "plan_r1.json"
     awsio.put_json(key, plan)
-    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan)})   # + the planned scenes for the Making screen
+    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner})   # + the planned scenes for the Making screen
     set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {})})
     return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": [b["id"] for b in plan["beats"]]}

@@ -197,6 +197,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             "url": url,
             "download": download_flag,
             **({"look": _plain(item["look"])} if isinstance(item.get("look"), dict) else {}),   # which look the video got, who chose it and why (docs/CREATE_API.md "Video look")
+            **({"planner": "v3"} if item.get("planner") == "v3" else {}),   # which planner made the video, only when it is not the default v2 (docs/ENGINE_V3_SWITCH.md); absent = v2, so the answer for v2 videos is unchanged
         },
     )
 

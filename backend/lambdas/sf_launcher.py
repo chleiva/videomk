@@ -21,7 +21,7 @@ from common.http import json_response
 from common.identity import extract_cognito_sub
 import plan_gate
 import video_retry
-from common import deck_limits, dictation, i18n, recovery, vidup, intake, library, look_choice, looks, ops_switches, safety, usage, wallet, watermark_store
+from common import deck_limits, dictation, i18n, planner_version, recovery, vidup, intake, library, look_choice, looks, ops_switches, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common.photo_ids import MAX_PHOTOS, PhotoError, upload_key, valid_media_ids, valid_media_meta
 
@@ -175,6 +175,10 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
         out.update(look_choice.parse(body))
     except look_choice.Invalid as e:
         raise BadRequest(str(e)) from e
+    if "planner" in body and body["planner"] is not None:   # which planner makes the video (docs/ENGINE_V3_SWITCH.md): only an allowed value is accepted here; whether THIS account may choose it is decided in the handler
+        if not isinstance(body["planner"], str) or body["planner"] not in planner_version.VERSIONS:
+            raise BadRequest("'planner' must be one of: " + ", ".join(planner_version.VERSIONS))
+        out["planner"] = body["planner"]
     if body.get("watermark") is not None:   # {mode, position, opacity, size, style, end_card}: docs/WATERMARK.md; who may use which mode is decided in the handler (it needs the account)
         try:
             out["watermark"] = watermark_spec.parse(body["watermark"], strict=True)
@@ -510,6 +514,12 @@ def handler(event: Dict[str, Any], context: Any):
         return bad_clip
     if vid_extra:   # one cost_usd on the record: dictation + clips
         stt_extra = {**stt_extra, **{k: v for k, v in vid_extra.items() if k != "cost_usd"}, "cost_usd": Decimal(str(stt_extra.get("cost_usd", 0))) + vid_extra["cost_usd"]}
+
+    # The planner (docs/ENGINE_V3_SWITCH.md), settled once: the tester's own request, else the person's flag, else the stack default. It rides in `options`, so it is in the
+    # workflow input AND in request_json ("Try again" plans with the same planner). v2 is what a video with no value means, so v2 is not written (nothing changes for v2 videos).
+    planner = planner_version.resolve(user_id, options.pop("planner", None))
+    if planner != planner_version.DEFAULT:
+        options["planner"] = planner
 
     # Quote, then charge exactly the quote: the length that is billed is the length that is made.
     minutes = options.get("target_minutes") or float(os.environ.get("DEFAULT_TARGET_MINUTES", "3"))
