@@ -75,6 +75,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- R205: WorkManager's own foreground service, typed as data sync so an expedited send of a request's photos can run in the foreground on Android 14 and later. -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

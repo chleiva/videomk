@@ -38,6 +38,21 @@ class AppContainer(
         } else null
     }
 
+    /**
+     * R205: the durable Create queue. Every Create is saved here first (words, options, photos as files), then sent by WorkManager (connection required, waits of 15 s up to 30 min,
+     * survives a killed app and a reboot) and by the app itself while it is open: the same runner, one run per request at a time.
+     */
+    val createQueue: com.videomk.app.core.CreateQueueRunner by lazy {
+        com.videomk.app.core.CreateQueueRunner(
+            store = com.videomk.app.core.FileCreateQueueStore(java.io.File(appContext.filesDir, "create_queue")),
+            backend = { backend }, owner = { auth?.userId },
+            scheduler = com.videomk.app.data.WorkQueueScheduler(appContext),
+            notifier = com.videomk.app.data.SendNotifier(appContext, readyNotifier),
+        )
+    }
+    /** A connection is back: a paused request goes on at once. */
+    val networkBack: kotlinx.coroutines.flow.Flow<Unit> by lazy { com.videomk.app.data.networkBackFlow(appContext) }
+
     /** My media. Null when the app has no server address. The debug build can swap in fake data for screenshots (see DebugHooks). */
     val mediaApi: com.videomk.app.core.MediaApi? by lazy {
         val a = auth
@@ -89,7 +104,7 @@ class AppContainer(
     /** Everything this device keeps for the person: used once the server accepted an account deletion. Never throws; a failing step does not stop the others. */
     suspend fun wipeLocalData() = com.videomk.app.data.LocalDataWiper.wipe(
         appContext,
-        stopWork = { mediaUploads?.cancel(); rawVideos?.clearAll(); organize?.cancelJob() },
+        stopWork = { mediaUploads?.cancel(); rawVideos?.clearAll(); organize?.cancelJob(); createQueue.cancelAll() },
         deckCache = java.io.File(appContext.cacheDir, "deck"),
         clearTokens = { auth?.signOut() },
     )

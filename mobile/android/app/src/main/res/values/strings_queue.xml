@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- R205: a request saved on the phone and sent in the background (docs/CREATE_FIRE_AND_FORGET_DESIGN.md, WP3). Plain sentences, no jargon. -->
+    <string name="queue_waiting">Waiting to send</string>
+    <string name="queue_paused">Paused: no connection. It will go on by itself when you are back online.</string>
+    <string name="queue_card_desc">%1$s. %2$s</string>
+    <plurals name="queue_failed_tries">
+        <item quantity="one">Couldn\'t send after %1$d try. Your words and photos are saved.</item>
+        <item quantity="other">Couldn\'t send after %1$d tries. Your words and photos are saved.</item>
+    </plurals>
+    <string name="queue_nothing_left">Nothing is left to send: the photos are no longer on your phone.</string>
+    <string name="queue_not_saved">Couldn\'t save your request. Check that your phone has free space, then try again.</string>
+    <string name="queue_progress_title">Sending your video request</string>
+    <string name="queue_progress_channel">Sending your videos</string>
+    <string name="queue_status_channel">Video sending status</string>
+    <string name="notify_send_done_title">Your video request was sent</string>
+    <string name="notify_send_done_text">We\'ll tell you when it\'s ready.</string>
+    <string name="notify_send_failed_title">Your video couldn\'t be sent</string>
+    <string name="notify_send_failed_text">Open VideoMK to try again. Nothing was lost.</string>
+</resources>

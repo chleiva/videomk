@@ -181,7 +181,7 @@ public enum DeckStatus: Sendable, Equatable {
 }
 
 /// What a deck costs: the server's price at its suggested length, and the usual rule (started minutes times the server's 4K multiplier) for any other length.
-public struct DeckPrice: Sendable, Equatable {
+public struct DeckPrice: Sendable, Equatable, Codable {
     public let suggestedMinutes: Double
     public let suggestedCredits: Int
     public init(suggestedMinutes: Double, suggestedCredits: Int) { self.suggestedMinutes = suggestedMinutes; self.suggestedCredits = suggestedCredits }

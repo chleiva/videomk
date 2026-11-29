@@ -263,14 +263,24 @@ struct PendingCard: View {
                         .accessibilityIdentifier("failedRow")
                 }
             } else {
-                MakingCard(snapshot: MakingSnapshot(title: pending.brief, line: line, timed: false))
-                    .accessibilityIdentifier("pendingRow")
+                VStack(spacing: 2) {
+                    MakingCard(snapshot: MakingSnapshot(title: pending.brief, line: line, timed: false, calm: calm))
+                        .accessibilityIdentifier("pendingRow")
+                    // R205: waiting or paused (no connection): nothing is lost until the person says so; it goes on by itself
+                    if calm {
+                        HStack { Spacer(); Button(tr("videos.remove"), action: onDismiss).font(.role(.subhead, weight: .semibold)).foregroundStyle(Theme.textSecondary).frame(minHeight: 44).accessibilityIdentifier("removeQueuedButton") }
+                    }
+                }
             }
         }
     }
 
+    private var calm: Bool { pending.state == .waiting || pending.state == .paused }
+
     private var line: String {
         if case .uploading(let done, let total) = pending.state { return tr("videos.uploading_photos", max(1, done), total) }      // no number starts at zero
+        if pending.state == .waiting { return tr("queue.waiting") }
+        if pending.state == .paused { return tr("queue.paused") }
         return tr("create.starting_your_video")
     }
 }

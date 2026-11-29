@@ -160,6 +160,8 @@ class AuthService(
 
     val isSignedIn: Boolean get() = store.load() != null
     val email: String? get() = store.load()?.let { Jwt.email(it.idToken) }
+    /** The signed-in account's id (the token's `sub`): what a saved request is tied to. Null when nobody is signed in. */
+    val userId: String? get() = store.load()?.let { Jwt.subject(it.idToken) }
 
     // sign in
 

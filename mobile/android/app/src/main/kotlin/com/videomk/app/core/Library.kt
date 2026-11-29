@@ -22,6 +22,10 @@ data class PendingVideo(
     val shownTitle: String get() = title?.takeIf { it.isNotBlank() } ?: brief
     sealed interface State {
         data object Sending : State
+        /** R205: saved on the phone, waiting for its turn to be sent ("Waiting to send"). */
+        data object Waiting : State
+        /** R205: no connection: nothing is lost, it goes on by itself when the connection is back ("Paused: no connection"). */
+        data object Paused : State
         /** Photos going up before the video is requested. */
         data class Uploading(val done: Int, val total: Int) : State
         data class Accepted(val videoId: String) : State

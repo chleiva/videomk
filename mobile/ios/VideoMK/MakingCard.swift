@@ -16,6 +16,8 @@ struct MakingSnapshot: Equatable {
     var note: String?
     /// Length, shape and when it was asked for (the card only; empty for a request that was just sent).
     var chips: [String] = []
+    /// R205: a request saved on the phone that is waiting or paused (no connection): nothing is moving, so the card is calm (a still track) and reads as a status, not as "Making".
+    var calm = false
 
     var sceneLine: String? {
         guard let info, let total = info.sceneTotal, let current = info.counterScene else { return nil }
@@ -28,7 +30,7 @@ struct MakingSnapshot: Equatable {
     /// "Scene 5 of 9 · Finding the right footage".
     var cardLine: String { [sceneLine, line].compactMap { $0 }.joined(separator: " · ") }
     /// What VoiceOver reads for the whole card.
-    var spoken: String { tr("videos.making_row_a11y", title, [cardLine, timeLeft].compactMap { $0 }.joined(separator: ". ")) }
+    var spoken: String { calm ? tr("queue.card_desc", title, cardLine) : tr("videos.making_row_a11y", title, [cardLine, timeLeft].compactMap { $0 }.joined(separator: ". ")) }
 }
 
 /// The Making card of the Videos list: the brand gradient, the title, the time left, the scene tiles filling one by one, one live line.
@@ -45,7 +47,7 @@ struct MakingCard: View {
             }
             if !snapshot.chips.isEmpty { WrapLayout(spacing: 6) { ForEach(snapshot.chips, id: \.self) { FactChip(text: $0, onGradient: true) } }.accessibilityHidden(true) }
             if let info = snapshot.info, !info.tiles.isEmpty { SceneTiles(tiles: info.window(7), surface: .gradient, size: 46) }
-            else { CalmTrack() }
+            else { CalmTrack(animated: !snapshot.calm) }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: "sparkle").font(.role(.caption, weight: .bold)).foregroundStyle(Theme.live).accessibilityHidden(true)
                 Text(snapshot.cardLine).font(.role(.footnote, weight: .medium)).monospacedDigit().foregroundStyle(Theme.onPrimary.opacity(0.9))
@@ -116,12 +118,14 @@ private struct SceneTile: View {
 /// No scenes from the server (yet): a calm, indeterminate line of light. It never fills and never shows a number.
 struct CalmTrack: View {
     var onGradient = true
+    var animated = true      // false while a request waits or is paused: a still track
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         Capsule().fill(onGradient ? Theme.onPrimary.opacity(0.2) : Theme.surface3)
             .frame(height: 6)
             .overlay {
-                if !reduceMotion {
+                if !animated { EmptyView() }
+                else if !reduceMotion {
                     TimelineView(.animation(minimumInterval: 1 / 30)) { ctx in
                         let t = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: DesignTokens.Motion.shimmer) / DesignTokens.Motion.shimmer
                         GeometryReader { geo in

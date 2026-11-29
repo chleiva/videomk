@@ -134,7 +134,12 @@ class AppViewModel(
     undoCenter: com.videomk.app.core.UndoCenter? = null,
     /** R196: which video is the first one, whether its reveal was shown and whether its second video was started (a small file on the phone; memory in tests). */
     private val firstRun: com.videomk.app.core.FirstRunStore = com.videomk.app.core.MemoryFirstRunStore(),
+    /** R205: the durable queue every Create goes through (saved on the phone, sent by WorkManager and by this app). Tests get an in-memory one that works at once. */
+    queue: com.videomk.app.core.CreateQueueRunner? = null,
+    /** R205: emits when a connection is back, so a paused request goes on at once instead of at its next planned try. */
+    private val networkBack: Flow<Unit> = kotlinx.coroutines.flow.emptyFlow(),
 ) : ViewModel() {
+    private val runner: com.videomk.app.core.CreateQueueRunner = queue ?: com.videomk.app.core.CreateQueueRunner(com.videomk.app.core.MemoryCreateQueueStore(), { backend }, { auth?.userId ?: "local" }, clock, io = Dispatchers.Unconfined)
     /** "Deleted · Undo" and short confirmations: the app-wide one, so Media's removals share the same bar. */
     val undo: com.videomk.app.core.UndoCenter = undoCenter ?: com.videomk.app.core.UndoCenter(viewModelScope)
     private val _state = MutableStateFlow(AppState(firstVideoIds = firstRun.firstIds(), revealed = firstRun.revealed(), secondStarted = firstRun.secondStarted()))
@@ -143,16 +148,13 @@ class AppViewModel(
     private val _editRevision = MutableStateFlow(0)
     val editRevision: StateFlow<Int> = _editRevision.asStateFlow()
 
-    private val photoData = HashMap<String, List<ByteArray>>()   // photos waiting to be uploaded, kept until the video is accepted (a retry needs no new selection)
-    private val libraryChoiceData = HashMap<String, Map<String, com.videomk.app.core.LibraryChoice>>()   // the 5 seconds and sound chosen for My media videos
-    private val libraryData = HashMap<String, List<String>>()   // My media photos of a pending request (ids only: nothing to upload)
-    private val clipData = HashMap<String, List<String>>()   // the ready video clips of a Create, kept for a retry
-    private val dictationData = HashMap<String, List<String>>()   // the better dictations behind the brief, kept for a retry
-    private val briefData = HashMap<String, kotlinx.serialization.json.JsonObject>()   // the answers of the request check, kept for a retry
+    /** Photos of a request between the tap and the moment they are saved on the phone (a few milliseconds): the card is on screen before that. */
+    private class Staged(val photos: List<ByteArray>, val meta: List<PhotoMeta?>, val job: com.videomk.app.core.QueuedCreate)
+    private val staged = java.util.concurrent.ConcurrentHashMap<String, Staged>()
+    /** Cards taken off the screen by "Remove" while their undo time runs: the queue still has them until it is over, so its events must not put them back. */
+    private val hiddenPending = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     /** R194 client: what a request was made with (My media items, ready clips), kept in memory so "Edit and send again" can bring the attachments back, by request id and then by video id. */
     private val restoreData = object : LinkedHashMap<String, com.videomk.app.core.RestoreSnapshot>() { override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, com.videomk.app.core.RestoreSnapshot>?) = size > 20 }
-    private val deckData = HashMap<String, String>()   // the ready presentation's id of a pending request (the file is already on the server)
-    private val photoMeta = HashMap<String, List<PhotoMeta?>>()   // what was read from each photo, same order as photoData
     private val attachments = HashMap<String, Int>()   // videos made in this session: how many photos (uploaded, library) and presentations they were made with, so an older server's fallback never drops them
     private val refreshLock = Mutex()
     private var started = false
@@ -166,9 +168,22 @@ class AppViewModel(
         com.videomk.app.core.AccountDeletionFlow(auth, accountApi, wiper, viewModelScope, onWiped = { signOut() }, onSessionEnded = { signOut() })
     } else null
 
+    /** R205: what the queue tells us (progress, paused, failed, accepted) becomes the card on Videos. Called on whichever thread did the work. */
+    private val queueListener = com.videomk.app.core.QueueListener { e ->
+        when (e) {
+            is com.videomk.app.core.QueueEvent.Changed -> onQueueChanged(e.job)
+            is com.videomk.app.core.QueueEvent.Accepted -> onQueueAccepted(e.job, e.started)
+            is com.videomk.app.core.QueueEvent.Removed -> update { s -> s.copy(pending = s.pending.filterNot { it.id == e.id }) }
+        }
+    }
+
     init {
         viewModelScope.launch { signedOutEvents.collect { signOut() } }
+        runner.addListener(queueListener)
+        viewModelScope.launch { networkBack.collect { if (_state.value.phase is Phase.SignedIn) runner.resumeAll(ignoreWait = true) } }
     }
+
+    override fun onCleared() { runner.removeListener(queueListener) }
 
     /** Once per process. Safe to call from every `onCreate`. */
     fun start(seed: ((AuthService) -> Unit)? = null) {
@@ -183,6 +198,7 @@ class AppViewModel(
                 if (a.isSignedIn) Phase.SignedIn(a.email) else Phase.SignedOut
             }
             update { it.copy(phase = phase) }
+            if (phase is Phase.SignedIn) restoreQueue()
         }
     }
 
@@ -221,6 +237,7 @@ class AppViewModel(
                     SignInResult.Completed -> {
                         val email = withContext(Dispatchers.IO) { a.email }
                         update { it.copy(phase = Phase.SignedIn(email), isSigningIn = false, signInProvider = null) }
+                        restoreQueue()
                     }
                 }
             } catch (e: AuthException) {
@@ -236,7 +253,7 @@ class AppViewModel(
         auth?.signOut()
         // a removal still waiting is dropped with the session (nothing was sent: the video is simply still there at the next sign-in)
         undo.undo()
-        photoData.clear(); photoMeta.clear(); libraryData.clear(); libraryChoiceData.clear(); briefData.clear(); deckData.clear(); dictationData.clear(); clipData.clear()
+        staged.clear(); hiddenPending.clear()   // the saved requests stay on the phone for their own account: they go on after the next sign-in of that account
         update { AppState(phase = Phase.SignedOut) }
     }
 
@@ -261,6 +278,7 @@ class AppViewModel(
                 val fresh = kotlinx.coroutines.coroutineScope { async { b.listVideos() }.also { inFlight = it }.await() }
                 lastRefreshMillis = clock()
                 announceFinished(_state.value, fresh)
+                val pendingBefore = _state.value.pending
                 update { s ->
                     val (stages, completions) = track(s, fresh)
                     s.copy(
@@ -268,6 +286,9 @@ class AppViewModel(
                         pending = LibraryMerge.stillPending(s.pending, fresh), loadState = LoadState.Loaded,
                     )
                 }
+                // the server lists the video of a request the queue had accepted: the saved record has done its job
+                val pendingNow = _state.value.pending.map { it.id }.toSet()
+                pendingBefore.filter { it.acceptedVideoId != null && it.id !in pendingNow }.forEach { runner.forget(it.id) }
             } catch (e: ApiError.Unauthorized) {
                 signOut()
             } catch (e: Exception) {
@@ -321,6 +342,7 @@ class AppViewModel(
     fun onBackground(watch: Boolean) {
         backgroundWatch?.cancel()
         undo.flush()   // a removal still waiting for its undo time is made final when the app leaves the screen: nothing is left half done
+        viewModelScope.launch(Dispatchers.IO) { runner.handoff() }   // R205: the system carries on with the unfinished requests even if this process is killed
         if (!watch || !_state.value.hasRunningVideos) return
         backgroundWatch = viewModelScope.launch {
             val until = clock() + BACKGROUND_WATCH_MILLIS
@@ -334,7 +356,7 @@ class AppViewModel(
     fun onForeground() {
         backgroundWatch?.cancel(); backgroundWatch = null
         inFlight?.cancel()
-        if (_state.value.phase is Phase.SignedIn) viewModelScope.launch { refresh() }
+        if (_state.value.phase is Phase.SignedIn) { viewModelScope.launch { refresh() }; viewModelScope.launch { runner.resumeAll(ignoreWait = true) } }   // R205: the person is looking: a paused request goes on now
     }
 
     /**
@@ -357,20 +379,16 @@ class AppViewModel(
 
     /** Adds a placeholder row immediately and sends the request in the background; the user can keep browsing or ask for more. */
     private fun register(brief: String, options: CreateOptions, photos: List<ByteArray>, meta: List<PhotoMeta?>, libraryMedia: List<String>, intake: kotlinx.serialization.json.JsonObject?, deck: String? = null, title: String? = null, dictationIds: List<String> = emptyList(), requestId: String? = null, clipIds: List<String> = emptyList(), libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap(), restore: com.videomk.app.core.RestoreSnapshot? = null): PendingVideo {
-        val p = PendingVideo(
-            id = requestId ?: java.util.UUID.randomUUID().toString(),
-            brief = Brief.normalized(brief), options = options, photoCount = photos.size, createdAtMillis = clock(), title = title,
-            state = if (photos.isEmpty()) PendingVideo.State.Sending else PendingVideo.State.Uploading(0, photos.size),
+        val id = requestId ?: java.util.UUID.randomUUID().toString()
+        val job = com.videomk.app.core.QueuedCreate(
+            id = id, owner = auth?.userId, brief = Brief.normalized(brief), title = title, options = options, library = libraryMedia, choices = libraryChoices, intake = intake,
+            deck = deck, dictation = dictationIds, clips = clipIds, createdAt = clock(),
         )
-        if (photos.isNotEmpty()) { photoData[p.id] = photos; photoMeta[p.id] = meta }
-        if (libraryMedia.isNotEmpty()) libraryData[p.id] = libraryMedia
-        if (libraryChoices.isNotEmpty()) libraryChoiceData[p.id] = libraryChoices
-        if (intake != null) briefData[p.id] = intake
-        if (deck != null) deckData[p.id] = deck
-        if (dictationIds.isNotEmpty()) dictationData[p.id] = dictationIds
-        if (clipIds.isNotEmpty()) clipData[p.id] = clipIds
+        // the card is on screen at once ("Waiting to send", or "Sending 0 of 12" while the photos are saved); the request is saved on the phone a moment later, before the first try
+        val p = job.toPending().copy(photoCount = photos.size, state = if (photos.isEmpty()) PendingVideo.State.Waiting else PendingVideo.State.Uploading(0, photos.size))
+        staged[id] = Staged(photos, meta, job)
         if (restore != null && !restore.isEmpty) restoreData[p.id] = restore
-        update { it.copy(pending = listOf(p) + it.pending) }
+        update { it.copy(pending = listOf(p) + it.pending.filterNot { x -> x.id == id }) }
         return p
     }
 
@@ -385,7 +403,8 @@ class AppViewModel(
      * The Create screen stays on "Starting your video" only while the answer is quick (a request with no photos: up to [HOLD_MILLIS], with photos: up to [UPLOAD_HOLD_MILLIS]): a refusal
      * that arrives meanwhile (the safety check, the plan) is read on Create with the draft intact, exactly as before. After that the answer ends on the card in plain words (and
      * "Edit and send again" where sending the same thing again would fail the same way). Accepted means: Create may close now.
-     * What still ends it: the OS killing the process before the photos are up (they are in memory only until the durable upload of design WP3).
+     * R205 (WP3): the request is saved on the phone before anything is sent (photos as files) and goes through the durable queue: a lost connection pauses it ("Paused: no connection") and
+     * it goes on by itself (WorkManager, or this app when it is open), the app being killed or the phone restarted only continues it from the last saved step.
      */
     suspend fun submitStart(brief: String, options: CreateOptions, photos: List<ByteArray> = emptyList(), meta: List<PhotoMeta?> = emptyList(), libraryMedia: List<String> = emptyList(), intake: kotlinx.serialization.json.JsonObject? = null, deck: String? = null, deckTitle: String? = null, dictationIds: List<String> = emptyList(), clipIds: List<String> = emptyList(), libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap(), restore: com.videomk.app.core.RestoreSnapshot? = null, holdMillis: Long = if (photos.isEmpty()) HOLD_MILLIS else UPLOAD_HOLD_MILLIS): SubmitOutcome {
         val fingerprint = attemptFingerprint(brief, options, photos, libraryMedia, deck, dictationIds, clipIds, libraryChoices)
@@ -400,13 +419,16 @@ class AppViewModel(
     }
 
     /** Requests the Create screen is still waiting on: a refusal of these goes back to it (and the card goes away); once Create has let go, a failure ends on the card. */
-    private val held = HashSet<String>()
+    private val held: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** Requests the old awaiting send (submitAwait) is waiting on: a lost connection there is told to the screen, which keeps the draft. */
+    private val heldAwait: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /** "Edit and send again" on a card that failed before the server took the request: the words (and the attachments the request had) go back to Create and the card goes away. */
     fun editPending(id: String): EditAgain? {
         val p = _state.value.pending.firstOrNull { it.id == id } ?: return null
         val held = restoreData[id] ?: com.videomk.app.core.RestoreSnapshot()
-        val photos = photoData[id].orEmpty().mapIndexed { i, b -> com.videomk.app.core.RestoredPhoto(b, photoMeta[id]?.getOrNull(i)) }   // still in memory: the request never got past the upload
+        val photos = staged[id]?.let { st -> st.photos.mapIndexed { i, b -> com.videomk.app.core.RestoredPhoto(b, st.meta.getOrNull(i)) } }
+            ?: runner.job(id)?.let { runner.photos(it) }.orEmpty()   // saved on the phone: the request never got past the upload
         dismissPending(id)
         return EditAgain(p.brief, held.copy(photos = photos))
     }
@@ -424,8 +446,8 @@ class AppViewModel(
         val fingerprint = attemptFingerprint(brief, options, photos, libraryMedia, deck, dictationIds, clipIds, libraryChoices)
         val reuse = lostAnswer?.takeIf { it.first == fingerprint }?.second
         val p = register(brief, options, photos, meta, libraryMedia, intake, deck, deckTitle, dictationIds, requestId = reuse, clipIds = clipIds, libraryChoices = libraryChoices)
-        held += p.id
-        val outcome = try { send(p.id) } finally { held -= p.id }
+        held += p.id; heldAwait += p.id
+        val outcome = try { send(p.id) } finally { held -= p.id; heldAwait -= p.id }
         lostAnswer = if (outcome is SubmitOutcome.Offline) fingerprint to p.id else null
         return outcome
     }
@@ -440,10 +462,11 @@ class AppViewModel(
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
+    /** "Try again" on a request that could not be sent (or a tap on one that is waiting): the SAME saved request goes on from where it stopped; what is already up is not sent again. */
     fun retry(id: String) {
         val p = _state.value.pending.firstOrNull { it.id == id } ?: return
         setPendingState(id, if (p.photoCount > 0) PendingVideo.State.Uploading(0, p.photoCount) else PendingVideo.State.Sending)
-        viewModelScope.launch { send(id) }
+        viewModelScope.launch { send(id, retry = true) }
     }
 
     /**
@@ -605,69 +628,97 @@ class AppViewModel(
     /** A request that failed before the server took it: its card can be removed, with the same undo (the request and its photos are kept until the time is over). */
     fun removePending(id: String) {
         val p = _state.value.pending.firstOrNull { it.id == id } ?: return
+        hiddenPending += id
         update { s -> s.copy(pending = s.pending.filterNot { it.id == id }) }
-        undo.offer(Txt.s(R.string.common_deleted), commit = { dismissPending(id) }, undo = { update { s -> if (s.pending.any { it.id == id }) s else s.copy(pending = listOf(p) + s.pending) } })
+        undo.offer(Txt.s(R.string.common_deleted), commit = { hiddenPending -= id; dismissPending(id) }, undo = { hiddenPending -= id; update { s -> if (s.pending.any { it.id == id }) s else s.copy(pending = listOf(runner.job(id)?.toPending() ?: p) + s.pending) } })
     }
 
     fun dismissRetryNotice() = update { it.copy(retryNotice = null) }
 
     fun dismissPending(id: String) {
         restoreData.remove(id)
-        photoData.remove(id); photoMeta.remove(id); libraryData.remove(id); libraryChoiceData.remove(id); briefData.remove(id); deckData.remove(id); dictationData.remove(id); clipData.remove(id)
+        staged.remove(id)
+        runner.remove(id)   // the saved request, its photos and its next planned try
         update { s -> s.copy(pending = s.pending.filterNot { it.id == id }) }
     }
 
     private fun setPendingState(id: String, state: PendingVideo.State) =
         update { s -> s.copy(pending = s.pending.map { if (it.id == id) it.copy(state = state) else it }) }
 
-    private fun setProgress(id: String, done: Int, total: Int) =
-        update { s -> s.copy(pending = s.pending.map { if (it.id == id && it.state is PendingVideo.State.Uploading) it.copy(state = PendingVideo.State.Uploading(done, total)) else it }) }
 
-    private suspend fun send(id: String): SubmitOutcome {
-        val p = _state.value.pending.firstOrNull { it.id == id } ?: return SubmitOutcome.Accepted
-        val b = backend ?: run { setPendingState(id, PendingVideo.State.Failed(ApiError.Server.message)); return SubmitOutcome.Accepted }
-        try {
-            var media = emptyList<String>()
-            photoData[id]?.let { photos ->
-                media = b.uploadPhotos(photos) { done, total -> setProgress(id, done, total) }
-                if (_state.value.pending.any { it.id == id }) setPendingState(id, PendingVideo.State.Sending)
-            }
-            val start = suspend { b.startVideo(p.brief, p.id, p.options, media, PhotoMeta.requestJson(media, photoMeta[id].orEmpty()), libraryData[id].orEmpty(), briefData[id], deckData[id], dictationData[id].orEmpty(), clipData[id].orEmpty(), libraryChoiceData[id].orEmpty()) }
-            // A dropped answer does not mean a dropped request: ask once more with the SAME request id (safe: the server returns the video it already started).
-            val started = try { start() } catch (e: ApiError.Network) { kotlinx.coroutines.delay(REPLAY_DELAY_MILLIS); start() }
-            val videoId = started.videoId
-            if (started.firstVideo) { firstRun.addFirst(videoId); update { it.copy(firstVideoIds = it.firstVideoIds + videoId) } }   // R196: the reveal and the second-video chip belong to this video
-            val wasDeck = deckData[id] != null
-            attachments[videoId] = media.size + libraryData[id].orEmpty().size + (if (wasDeck) 1 else 0)
-            restoreData.remove(id)?.let { restoreData[videoId] = it }   // the attachments stay findable by the video's id for "Edit and send again"
-            photoData.remove(id); photoMeta.remove(id); libraryData.remove(id); libraryChoiceData.remove(id); briefData.remove(id); deckData.remove(id); dictationData.remove(id); clipData.remove(id)
-            update { s ->
-                s.copy(
-                    briefs = s.briefs + (videoId to p.shownTitle), minutes = s.minutes + (videoId to p.options.minutes),
-                    deckVideos = if (wasDeck) s.deckVideos + videoId else s.deckVideos,
-                    lookNotes = started.note?.let { s.lookNotes + (videoId to it) } ?: s.lookNotes, startedLooks = started.look?.let { s.startedLooks + (videoId to it) } ?: s.startedLooks,
-                    pending = s.pending.map { if (it.id == id) it.copy(state = PendingVideo.State.Accepted(videoId)) else it },
-                )
-            }
-            refresh()   // also re-reads the credits the video just used
-            return SubmitOutcome.Accepted
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: ApiError) {
-            val interactive = id in held   // Create is still waiting for this answer
-            if (interactive && (e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.LibraryClip || e is ApiError.FirstVideoBudget)) { dismissPending(id); return SubmitOutcome.Stopped(e) }   // a plan refusal is read on Create, with the draft intact
-            if (interactive && e is ApiError.Network) { dismissPending(id); return SubmitOutcome.Offline(Txt.s(R.string.err_network_create)) }
-            if (e is ApiError.InsufficientCredits) refreshWallet()
-            if (e !is ApiError.Unauthorized) {
-                // a refusal of the request itself (not a lost connection or a server hiccup) is read in plain words and edited, never sent again as it was
-                val plain = com.videomk.app.core.RejectText.plain(e.message)
-                val deterministic = e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.FirstVideoBudget || e is ApiError.TooManyVideos || plain.editable   // (an older server's "still being prepared" is a Try again, not an edit)
-                setPendingState(id, PendingVideo.State.Failed(if (plain.editable) plain.text ?: e.message else e.message, editable = deterministic))
-            }
-        } catch (e: Exception) {
-            setPendingState(id, PendingVideo.State.Failed(ApiError.Server.message))
+    /** What the queue says about a request becomes its card. */
+    private fun onQueueChanged(job: com.videomk.app.core.QueuedCreate) {
+        if (job.id in hiddenPending) return
+        if (job.status == com.videomk.app.core.QueueStatus.Accepted) return   // the Accepted event carries the rest
+        update { s ->
+            val shown = s.pending.firstOrNull { it.id == job.id }
+            val card = job.toPending().let { if (shown != null) it.copy(createdAtMillis = shown.createdAtMillis) else it }
+            s.copy(pending = if (shown != null) s.pending.map { if (it.id == job.id) card else it } else listOf(card) + s.pending)
         }
-        return SubmitOutcome.Accepted
+    }
+
+    /** The server took the request: its video's id replaces the card once the list shows it. */
+    private fun onQueueAccepted(job: com.videomk.app.core.QueuedCreate, started: com.videomk.app.core.StartedVideo?) {
+        val videoId = job.videoId ?: return
+        if (job.firstVideo || started?.firstVideo == true) { firstRun.addFirst(videoId); update { it.copy(firstVideoIds = it.firstVideoIds + videoId) } }   // R196: the reveal and the second-video chip belong to this video
+        val wasDeck = job.deck != null
+        attachments[videoId] = job.files.size + job.library.size + (if (wasDeck) 1 else 0)
+        restoreData.remove(job.id)?.let { restoreData[videoId] = it }   // the attachments stay findable by the video's id for "Edit and send again"
+        val shownTitle = job.toPending().shownTitle
+        if (job.id !in hiddenPending) update { s ->
+            val card = job.toPending()
+            s.copy(
+                briefs = s.briefs + (videoId to shownTitle), minutes = s.minutes + (videoId to job.options.minutes),
+                deckVideos = if (wasDeck) s.deckVideos + videoId else s.deckVideos,
+                lookNotes = (started?.note ?: job.note)?.let { s.lookNotes + (videoId to it) } ?: s.lookNotes, startedLooks = started?.look?.let { s.startedLooks + (videoId to it) } ?: s.startedLooks,
+                pending = if (s.pending.any { it.id == job.id }) s.pending.map { if (it.id == job.id) card.copy(createdAtMillis = it.createdAtMillis) else it } else listOf(card) + s.pending,
+            )
+        }
+        viewModelScope.launch { refresh() }   // also re-reads the credits the video just used
+    }
+
+    /**
+     * Brings the saved requests back on screen (after a start of the app, a kill, a reboot, a sign-in) and sends the ones that were not finished. Called once per sign-in.
+     * Requests the server accepted long ago whose video never showed up in the list are forgotten after a week.
+     */
+    suspend fun restoreQueue() {
+        val jobs = withContext(Dispatchers.IO) { runner.jobs() }
+        val week = 7L * 24 * 3600 * 1000
+        for (j in jobs) {
+            if (j.status == com.videomk.app.core.QueueStatus.Accepted && clock() - j.createdAt > week) { runner.forget(j.id); continue }
+            if (_state.value.pending.none { it.id == j.id } && j.id !in hiddenPending) {
+                update { s -> s.copy(pending = s.pending + j.toPending().let { if (j.status == com.videomk.app.core.QueueStatus.Sending) it.copy(state = if (j.files.isNotEmpty()) PendingVideo.State.Uploading(j.filesDone, j.files.size) else PendingVideo.State.Waiting) else it }) }
+                if (j.status == com.videomk.app.core.QueueStatus.Accepted && j.videoId != null) update { s -> s.copy(briefs = s.briefs + (j.videoId!! to j.toPending().shownTitle), minutes = s.minutes + (j.videoId!! to j.options.minutes)) }
+            }
+        }
+        if (jobs.any { it.status != com.videomk.app.core.QueueStatus.Accepted && it.status != com.videomk.app.core.QueueStatus.Failed }) runner.resumeAll(ignoreWait = true)
+    }
+
+    /**
+     * Sends a request through the queue and tells Create how it went: Accepted (also when it will go on by itself: paused, waiting for a retry), or Stopped for a refusal Create still
+     * waits for. Everything else ends on the card.
+     */
+    private suspend fun send(id: String, retry: Boolean = false): SubmitOutcome {
+        if (backend == null) { setPendingState(id, PendingVideo.State.Failed(ApiError.Server.message)); return SubmitOutcome.Accepted }
+        staged[id]?.let { st ->
+            try { runner.enqueue(st.job, st.photos, st.meta); staged.remove(id) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { setPendingState(id, PendingVideo.State.Failed(Txt.s(R.string.queue_not_saved))); return SubmitOutcome.Accepted }   // the phone is full: the request could not even be saved
+        }
+        val result = if (retry) runner.retryNow(id) else runner.run(id)
+        return when (result) {
+            is com.videomk.app.core.RunResult.Accepted, com.videomk.app.core.RunResult.SignedOut, com.videomk.app.core.RunResult.Gone -> SubmitOutcome.Accepted
+            is com.videomk.app.core.RunResult.Retry -> {
+                if (id in heldAwait && result.job.status == com.videomk.app.core.QueueStatus.Paused) { dismissPending(id); SubmitOutcome.Offline(Txt.s(R.string.err_network_create)) }
+                else SubmitOutcome.Accepted   // paused or waiting for its next try: the card says so and it goes on by itself
+            }
+            is com.videomk.app.core.RunResult.Terminal -> {
+                val e = result.error
+                if (e is ApiError.InsufficientCredits) refreshWallet()
+                if (id in held && (e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.LibraryClip || e is ApiError.FirstVideoBudget)) { dismissPending(id); SubmitOutcome.Stopped(e) }   // a plan refusal is read on Create, with the draft intact
+                else SubmitOutcome.Accepted
+            }
+        }
     }
 
     // R196: the reveal and the one-tap second video

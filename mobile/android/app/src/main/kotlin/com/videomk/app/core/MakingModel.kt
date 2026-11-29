@@ -29,6 +29,8 @@ data class MakingSnapshot(
     val note: String? = null,
     /** Length, shape and when it was asked for (the list card only; empty for a request that was just sent). */
     val chips: List<String> = emptyList(),
+    /** R205: a request saved on the phone that is waiting or paused (no connection): nothing is moving, so the card is calm (no shimmer) and reads as a status, not as "Making". */
+    val waiting: Boolean = false,
 ) {
     /** The estimate without its full stop, for the corner of the card ("About 2 min left"). */
     val etaShort: String? get() = eta?.trimEnd('.', ' ')
@@ -42,6 +44,7 @@ data class MakingSnapshot(
     /** What TalkBack reads for the whole card. */
     fun spoken(): String {
         val line = listOfNotNull(scene?.let { Txt.s(R.string.making_scene_counter, it.index, it.total) + "." }, stageLine.trimEnd('.') + ".", eta).joinToString(" ")
+        if (waiting) return Txt.s(R.string.queue_card_desc, title, line)
         return Txt.s(R.string.lib_making_desc, title, line)
     }
 
@@ -60,8 +63,8 @@ data class MakingSnapshot(
         }
 
         /** A request still going to the server (or its photos still going up): no estimate yet, the bar shows the upload share. */
-        fun pending(title: String, line: String, fraction: Double): MakingSnapshot =
-            MakingSnapshot(title, line, null, MakingSteps.fills(fraction), MakingSteps.current(fraction))
+        fun pending(title: String, line: String, fraction: Double, waiting: Boolean = false): MakingSnapshot =
+            MakingSnapshot(title, line, null, MakingSteps.fills(fraction), MakingSteps.current(fraction), waiting = waiting)
     }
 }
 

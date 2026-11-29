@@ -122,7 +122,7 @@ fun MakingCard(snapshot: MakingSnapshot, modifier: Modifier = Modifier, layout: 
             .semantics(mergeDescendants = true) { contentDescription = spoken },
     ) {
         Box(Modifier.matchParentSize().background(Vmk.makingGradient))
-        if (snapshot.tiles.isEmpty()) MakingShimmer(Modifier.matchParentSize())
+        if (snapshot.tiles.isEmpty() && !snapshot.waiting) MakingShimmer(Modifier.matchParentSize())
         Column(Modifier.fillMaxWidth().padding(Vmk.space.xl), verticalArrangement = Arrangement.spacedBy(Vmk.space.m)) {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Vmk.space.m, Alignment.Start), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(snapshot.title, style = VmkType.makingTitle, color = Color.White, maxLines = if (isLargeText()) 4 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = !isLargeText()))

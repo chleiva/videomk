@@ -408,9 +408,16 @@ private fun PendingCard(pending: PendingVideo, onRetry: () -> Unit, onDismiss: (
     val st = pending.state
     val line = when (st) {
         is PendingVideo.State.Uploading -> stringResource(R.string.lib_pending_uploading, minOf(st.done + 1, st.total), st.total)
+        PendingVideo.State.Waiting -> stringResource(R.string.queue_waiting)
+        PendingVideo.State.Paused -> stringResource(R.string.queue_paused)
         else -> stringResource(R.string.lib_pending_sending)
     }
-    MakingCard(MakingSnapshot.pending(pending.shownTitle, line, if (st is PendingVideo.State.Uploading) 0.2 * st.done / maxOf(st.total, 1) else 0.0), Modifier.testTag("pendingRow"))
+    // R205: waiting or paused (no connection): a calm card that says so, with Remove (nothing is lost until the person says so); it goes on by itself
+    val calm = st == PendingVideo.State.Waiting || st == PendingVideo.State.Paused
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        MakingCard(MakingSnapshot.pending(pending.shownTitle, line, if (st is PendingVideo.State.Uploading) 0.2 * st.done / maxOf(st.total, 1) else 0.0, waiting = calm), Modifier.testTag("pendingRow"))
+        if (calm) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { TextAction(stringResource(R.string.common_remove), onDismiss, Modifier.testTag("removeQueuedButton"), color = Vmk.colors.textSecondary) }
+    }
 }
 
 /** The slim pill on the Videos tab while photos upload: opens Media. */

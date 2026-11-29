@@ -5,6 +5,7 @@
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>com.videomk.app.ready</string>
+		<string>com.videomk.app.createqueue</string>
 	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>

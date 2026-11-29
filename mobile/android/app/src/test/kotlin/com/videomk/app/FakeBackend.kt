@@ -23,6 +23,10 @@ class FakeBackend : Backend {
     var startCalls = mutableListOf<Triple<String, String, List<String>>>()   // brief, request id, media
     var listCalls = 0
     var uploadCalls = 0
+    /** Photos that really went up (each has its own id); [uploadFailAfter] lets that many go up, then every upload fails with [uploadFailWith] (a connection lost half way). */
+    var uploadedPhotos = 0
+    var uploadFailAfter: Int? = null
+    var uploadFailWith: ApiError? = null
     var snapshots = ArrayDeque<EditorSnapshot>()
     var editCalls = mutableListOf<Triple<Int, List<EditOp>, RenderMode>>()
     var editError: Exception? = null
@@ -60,8 +64,9 @@ class FakeBackend : Backend {
         progress(0, photos.size)
         uploadHang?.let { h -> h.await() }   // a send held in the middle of the upload (the person left the Create screen meanwhile)
         uploadError?.let { throw it }
+        uploadFailAfter?.let { n -> if (uploadedPhotos >= n) throw (uploadFailWith ?: ApiError.Network) }
         photos.indices.forEach { progress(it + 1, photos.size) }
-        return photos.indices.map { "media$it" }
+        return photos.indices.map { "media${uploadedPhotos++}" }   // one id per photo that went up, in the order they went up
     }
     override suspend fun retryVideo(videoId: String): RetryResult {
         retryCalls += videoId; retryError?.let { throw it }

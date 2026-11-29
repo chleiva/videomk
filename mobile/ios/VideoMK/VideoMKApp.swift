@@ -23,6 +23,7 @@ struct VideoMKApp: App {
             if phase == .background { model.undo.flush(); model.appWentToBackground() }      // a pending "Deleted · Undo" is sent when the app is left
         }
         .backgroundTask(.appRefresh(ReadyNotifier.refreshTask)) { await model.backgroundCheck() }
+        .backgroundTask(.appRefresh(AppQueueScheduler.refreshTask)) { await model.queueBackgroundRun() }      // R205: a moment from iOS to carry on with a request that is waiting
     }
 }
 
