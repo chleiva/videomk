@@ -34,6 +34,9 @@ CONVERSATION_MIN_SECONDS = 20                        # two or three characters n
 BEST_ASPECTS = {"auto": ["16:9", "9:16", "1:1", "4:5"], "real": ["16:9", "9:16", "1:1", "4:5"], "whiteboard": ["16:9", "1:1"], "cartoon": ["16:9", "1:1", "4:5"]}
 # Topics each character suits (shown under the face in the cast picker; the automatic casting uses the same idea: engine/presenter_policy.CAST words)
 TOPICS = {"ines": "school", "david": "technology", "priya": "health", "mateo": "food", "fox": "kids", "owl": "science", "bear": "feelings", "cat": "gadgets", "parrot": "travel", "turtle": "nature"}
+# R197 (docs/LOOK_AWARE_OPTIONS_DESIGN.md 3): the Options a look can SHOW; a client hides the others (never greys them). Pinned to the engine by tests/test_look_aware_options.py:
+# whiteboard forces the paper theme and draws no moving background; cartoon paints a backdrop over the background but its scenes follow the colors.
+HONOURS = {"auto": ["colors", "background"], "real": ["colors", "background"], "whiteboard": [], "cartoon": ["colors"]}
 TRANSLATIONS = ("auto", "on", "off")
 LANGUAGE_MIN_SECONDS = {2: 20, 3: 30}                # six seconds a line: three languages need 30 s, two need 20 s (design doc 2.9)
 WOMEN_ONLY = ("nl", "pl", "fi")                      # the voice catalogue has no man's voice in these (docs/LANGUAGES.md)
@@ -265,6 +268,7 @@ def capabilities(loc: str, cast: List[Dict[str, Any]], *, f: Optional[Dict[str, 
             "with_photos": lid in ("auto", "real"), "with_deck": lid in ("auto", "real"),   # false: do not offer the tile when the request has own photos / a deck
             "min_seconds": MIN_SECONDS[lid], "aspects": shapes, "best_aspects": [a for a in BEST_ASPECTS[lid] if a in shapes],
             "cast": lid == "cartoon",                          # true: show the cast picker under the tile
+            "honours": HONOURS[lid],                           # R197: the Options sections this look can show ("colors", "background"); absent (older server): show both
             "extras": [{"id": e, "label": i18n.t(f"cap.pick.extra.{e}", loc), "note": i18n.t(f"cap.pick.extra.{e}_note", loc), "available": on and bool(f.get("whiteboard"))}
                        for e in EXTRAS.get(lid, ())]})
     return {

@@ -19,7 +19,7 @@ import logging
 import re
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from . import presenter_policy, stand_zone, vector_policy, whiteboard_policy
+from . import background, presenter_policy, stand_zone, vector_policy, whiteboard_policy
 
 RECIPES = ("footage", "whiteboard", "presenter", "conversation", "presenter_board", "conversation_board")
 LOOK_OF = {"footage": "real", "whiteboard": "whiteboard", "presenter": "cartoon", "conversation": "cartoon", "presenter_board": "cartoon", "conversation_board": "cartoon"}
@@ -188,7 +188,7 @@ def _why(key: str, language: str) -> str:
     return WHY["es" if str(language)[:2] == "es" else "en"][key]
 
 
-def candidates(*, skill_ids: List[str], photos: Any, deck: bool, research_mode: str, minutes: float, options: Dict[str, Any]) -> List[str]:
+def candidates(*, skill_ids: List[str], photos: Any, deck: bool, research_mode: str, minutes: float, options: Dict[str, Any], prompt: str = "") -> List[str]:
     """The directions `auto` may choose from for this video: the older topic policies, now deciding the whole video instead of single scenes."""
     out = ["footage"]
     if photos or deck or research_mode == "web":
@@ -203,7 +203,18 @@ def candidates(*, skill_ids: List[str], photos: Any, deck: bool, research_mode: 
             out.append("conversation")
         if whiteboard_policy.enabled():
             out.append("presenter_board")
-    return out
+    return _honouring_choices(out, options, prompt)
+
+
+def _honouring_choices(cands: List[str], options: Dict[str, Any], prompt: str) -> List[str]:
+    """R197 (docs/LOOK_AWARE_OPTIONS_DESIGN.md 2b, 3): under Auto a chosen Colors or a moving/3D Background only allows the looks that can show it, so the choice is never
+    dropped: Colors -> no whiteboard (it is always on paper); a moving or 3D background -> footage only. 'Still background' and no choice exclude nothing. No model call."""
+    wish = background.request_wish(prompt) if background.enabled() else None
+    if wish and wish.get("kind") in ("loop", "animated"):
+        return ["footage"]
+    if options.get("theme") in ("midnight", "paper", "sunrise"):
+        return [c for c in cands if c != "whiteboard"]
+    return cands
 
 
 def choose_auto(prompt: str, cands: List[str], *, skill_ids: List[str], minutes: float, language: str, options: Dict[str, Any], ask: Optional[Callable[[str, str], str]]) -> Tuple[str, str]:
@@ -257,7 +268,7 @@ def decide(prompt: str, *, options: Optional[Dict[str, Any]] = None, skill_ids: 
         if serious:
             return Direction("footage", by="auto", chosen=chosen, why=_why("current", language), reason="serious")
         reason = "not_available"   # the stage does not have the look: the director chooses, and the record says why
-    cands = candidates(skill_ids=ids, photos=photos, deck=deck, research_mode=research_mode, minutes=minutes, options=o)
+    cands = candidates(skill_ids=ids, photos=photos, deck=deck, research_mode=research_mode, minutes=minutes, options=o, prompt=prompt)
     recipe, why = choose_auto(prompt, cands, skill_ids=ids, minutes=minutes, language=language, options=o, ask=ask)
     cast = fill_cast([], 2 if recipe.startswith("conversation") else 1, prompt, ids, language) if LOOK_OF[recipe] == "cartoon" else []
     return Direction(recipe, by="auto", chosen=chosen, cast=cast, why=why, reason=reason, candidates=cands)
