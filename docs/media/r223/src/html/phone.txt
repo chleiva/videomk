@@ -1,0 +1,8 @@
+r223_1_create_attach 1760 960
+r223_2_trim_limits 1330 960
+r223_3_progress 1760 960
+r223_4_videos_list 1330 960
+r223_5_result_failures 1760 960
+r223_6_platform 1760 960
+r223_7_light_android 900 960
+r223_8_brief_multi 900 960
