@@ -497,8 +497,17 @@ def ingest_library(user: str, mid: str) -> str:
     cost = round(sum(parts.values()), 6)
     try:
         if status == "ready":
-            if not raw.mark_ready(user, mid, facts, cost, nov=nov):
-                status = "skipped"
+            for attempt in range(4):   # many videos of one person finishing at once can conflict on a row: try again, then fail closed (the app retries) rather than leave it processing
+                try:
+                    if not raw.mark_ready(user, mid, facts, cost, nov=nov):
+                        status = "skipped"
+                    break
+                except lib.Busy:
+                    if attempt == 3:
+                        status, code = "failed", "check_failed"
+                        raw.mark_failed(user, mid, code)
+                    else:
+                        time.sleep(0.5 * (attempt + 1))
         elif status == "rejected":
             raw.mark_rejected(user, mid, code)
         else:

@@ -1,4 +1,4 @@
-"""RAW videos in My media on the infrastructure (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 9): the main stack gains three API routes and policy text only (12 resources, no bucket, table, queue, function, role
+"""RAW videos in My media on the infrastructure (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 9): the main stack gains three API routes and policy text only (14 resources, no bucket, table, queue, function, role
 or stack); the library function may start the analysis function by its fixed name and nothing else; multipart rights are on v/* only; the video-upload stack gets exactly the media rights it needs, and only when it
 is told the media table."""
 import json
@@ -65,7 +65,7 @@ def flat(x):
     return json.dumps(x)
 
 
-def test_the_main_stack_gains_twelve_resources_and_none_of_the_heavy_kinds(tpl):
+def test_the_main_stack_gains_fourteen_resources_and_none_of_the_heavy_kinds(tpl):
     on, off = tpl["on"], tpl["off"]
     assert sorted(on["Resources"]) == sorted(off["Resources"]) and len(on["Resources"]) < 500
     resources = res(on, "AWS::ApiGateway::Resource")
@@ -73,9 +73,9 @@ def test_the_main_stack_gains_twelve_resources_and_none_of_the_heavy_kinds(tpl):
     assert len(mine) == 3                                                                                    # videos, {video_id}, complete under the library
     methods = [k for k, v in res(on, "AWS::ApiGateway::Method").items() if v["Properties"]["ResourceId"].get("Ref") in mine]
     perms = [k for k, v in res(on, "AWS::Lambda::Permission").items() if "/library/videos" in json.dumps(v["Properties"].get("SourceArn", ""))]
-    assert len(methods) == 6 and len(perms) == 3                                                             # 3 methods + 3 preflights; ONE invoke permission per method (none for the console's Test button)
+    assert len(methods) == 7 and len(perms) == 4                                                             # 4 methods + 3 preflights; ONE invoke permission per method (none for the console's Test button)
     assert not [k for k in perms if "test-invoke-stage" in json.dumps(on["Resources"][k]["Properties"]["SourceArn"])]
-    assert len(mine) + len(methods) + len(perms) == 12                                                       # everything the feature adds to the stack; no bucket, table, queue, function, role or stack
+    assert len(mine) + len(methods) + len(perms) == 14                                                       # everything the feature adds to the stack; no bucket, table, queue, function, role or stack
 
 
 def test_three_routes_with_preflights_and_a_token_all_served_by_the_library_function(tpl):
@@ -84,7 +84,7 @@ def test_three_routes_with_preflights_and_a_token_all_served_by_the_library_func
     path = lambda rid: [resources[rid]["Properties"]["PathPart"]] + (path(resources[rid]["Properties"]["ParentId"]["Ref"]) if resources[rid]["Properties"]["ParentId"].get("Ref") in resources else [])   # noqa: E731
     paths = {"/".join(reversed(path(k))): k for k in resources}
     lib_uri = None
-    for p, methods in (("users/{user_id}/library/videos", ["OPTIONS", "POST"]), ("users/{user_id}/library/videos/{video_id}", ["GET", "OPTIONS"]), ("users/{user_id}/library/videos/{video_id}/complete", ["OPTIONS", "POST"])):
+    for p, methods in (("users/{user_id}/library/videos", ["GET", "OPTIONS", "POST"]), ("users/{user_id}/library/videos/{video_id}", ["GET", "OPTIONS"]), ("users/{user_id}/library/videos/{video_id}/complete", ["OPTIONS", "POST"])):
         rid = paths[p]
         got = {v["Properties"]["HttpMethod"]: v["Properties"] for v in res(t, "AWS::ApiGateway::Method").values() if v["Properties"]["ResourceId"] == {"Ref": rid}}
         assert sorted(got) == methods, p

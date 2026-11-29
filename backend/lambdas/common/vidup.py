@@ -108,12 +108,25 @@ def paused(cfg: Dict[str, Any]) -> bool:
     return (not cfg["vidup_enabled"]) or ops_switches.stopped(STOP_SWITCH)
 
 
+def unlimited_clips_per_day() -> int:
+    """Staff, test and owner accounts: no plan cap, only a hidden abuse ceiling of clip analyses a day (R186 follow-up, 29 Nov). The day's money ceiling (`vidup_global_daily_usd`) still applies to everybody."""
+    return int(os.environ.get("UNLIMITED_DAILY_VIDEO_CLIPS", "500"))
+
+
+def is_unlimited(user: str) -> bool:
+    try:
+        from common import wallet
+        return bool(wallet.is_unlimited(user))
+    except Exception:   # noqa: BLE001 - reading the flag never stops an answer; an unreadable flag is "not unlimited"
+        return False
+
+
 def plan_rights(user: str, cfg: Optional[Dict[str, Any]] = None) -> Tuple[str, Dict[str, Any]]:
     cfg = plans.config() if cfg is None else cfg
     ent = entitlements.effective(user)
     r = plans.rights(ent["plan"], cfg)
     if ent["unlimited"]:   # staff and test accounts (never in production): Max's rights, a ceiling of their own
-        r["video_clips_per_day"] = int(os.environ.get("UNLIMITED_DAILY_VIDEO_CLIPS", "100"))
+        r["video_clips_per_day"] = unlimited_clips_per_day()
     return ent["plan"], r
 
 
@@ -512,6 +525,9 @@ def capabilities(user: str, limits: Dict[str, Any], cfg: Optional[Dict[str, Any]
     cfg = plans.config() if cfg is None else cfg
     on = bool(os.environ.get("VIDUP_BUCKET"))
     has, cap = bool(limits.get("video_upload")), int(limits.get("video_clips_per_day") or 0)
+    unlimited = bool(on and is_unlimited(user))
+    if unlimited:   # an unlimited account is never held by its plan's daily clips (the apps grey the menu row from `available`): only the hidden ceiling, same calm wording if truly hit
+        has, cap = True, unlimited_clips_per_day()
     is_paused = paused(cfg)
     left = None
     if on and has and cap:

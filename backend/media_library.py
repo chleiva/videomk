@@ -110,7 +110,7 @@ class MediaLibrary(Construct):
         route(lib.add_resource("summary"), "GET")
         route(lib.add_resource("uploads"), "POST")
         videos_res = lib.add_resource("videos")   # raw videos (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): POST = the slot; {video_id} GET = the poll; complete POST = the file is there
-        route(videos_res, "POST", lean=True)
+        route(videos_res, "POST", "GET", lean=True)   # GET ?ids= = the bulk poll
         one_video = route(videos_res.add_resource("{video_id}"), "GET", lean=True)
         route(one_video.add_resource("complete"), "POST", lean=True)
         items = route(lib.add_resource("items"), "GET", "POST")   # POST = keep a clip in My media

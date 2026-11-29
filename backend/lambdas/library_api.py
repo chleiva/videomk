@@ -65,7 +65,12 @@ def route(event: Dict[str, Any], user: str) -> Any:   # a dict (200), or (status
         def consume_add(u: str) -> None:
             usage.consume(f"libvid:{u}", limit=raw_video.DAILY_ADDS)
 
-        return raw_video.init_upload(user, _body(event), consume=consume_add)
+        b = _body(event)
+        if "items" in b:   # a bulk: one answer per item
+            return raw_video.init_batch(user, b["items"], consume=consume_add, loc=loc)
+        return raw_video.init_upload(user, b, consume=consume_add)
+    if res == f"{base}/videos" and method == "GET":
+        return raw_video.status_many(user, q.get("ids"), loc)
     if res == f"{base}/videos/{{video_id}}" and method == "GET":
         return raw_video.status(user, lib.check_id(params.get("video_id")), loc)
     if res == f"{base}/videos/{{video_id}}/complete" and method == "POST":

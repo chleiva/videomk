@@ -43,8 +43,11 @@ def enabled() -> bool:
 
 def rights_for(user: str) -> Tuple[str, Dict[str, Any]]:
     """(plan, rights): the plan the library already uses for the storage limit; its `library_videos` and `library_video_bytes` are the caps."""
-    plan = lib.limits(user)["plan"]
-    return plan, plans.rights(plan)
+    lim = lib.limits(user)
+    plan, r = lim["plan"], plans.rights(lim["plan"])
+    if V.is_unlimited(user):   # staff, test and owner accounts: no plan item or video-byte cap; the library's own bytes and the per-file limits still hold
+        r = {**r, "library_videos": int(os.environ.get("UNLIMITED_LIBRARY_VIDEOS", "5000")), "library_video_bytes": int(lim["limit_bytes"])}
+    return plan, r
 
 
 def caps(user: str, st: Optional[Dict[str, int]] = None) -> Dict[str, Any]:

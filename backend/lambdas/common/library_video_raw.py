@@ -35,10 +35,11 @@ POST_MAX = 100_000_000               # up to this a single presigned POST; large
 PART_SIZE = 32 * 1024 * 1024
 UPLOAD_SECONDS = 2 * 3600            # links are signed with the function's temporary credentials: a long upload resumes with a fresh link (same hash, `parts_done`)
 LINK_SECONDS = 3600                  # the original for playback (a player makes new ranged requests while it plays)
-DAILY_ADDS = int(os.environ.get("LIBRARY_VIDEO_ADDS_PER_DAY", "40"))
+DAILY_ADDS = int(os.environ.get("LIBRARY_VIDEO_ADDS_PER_DAY", "300"))   # the abuse ceiling per account and day (not a Create clip cap): a bulk of 100 is normal, a loop of thousands is not
+MAX_BATCH = 50                       # items in one slot request / one status poll
 UPLOAD_RESERVE_USD = 0.01            # reserved against the day's global ceiling when the work starts; settled to the real cost
 PENDING_MAX_S = 12 * 3600            # an upload nobody finished (the app was closed): space and counters come back
-PROCESSING_MAX_S = 30 * 60           # the worker died: the video becomes `failed` (retry = complete again)
+PROCESSING_MAX_S = 2 * 3600          # the worker died (a bulk may wait in the function's queue for a while: throttled events are retried by Lambda): the video becomes `failed` (retry = complete again)
 DONE_MAX_S = 24 * 3600               # `failed` and `rejected` rows are removed after a day
 USED_SECONDS = int(V.USED_SECONDS)
 MIME_EXT = {"video/mp4": "mp4", "video/x-m4v": "mp4", "video/quicktime": "mov", "video/webm": "webm"}
@@ -244,6 +245,40 @@ def init_upload(user: str, body: Dict[str, Any], *, consume) -> Tuple[int, Dict[
     return 201, _upload_answer(user, row)
 
 
+def _item_error(index: int, e: lib.LibraryError, loc: Any) -> Dict[str, Any]:
+    extra = {k: v for k, v in e.extra.items() if k != "code"}
+    return {"index": index, "status": "error", "code": e.extra.get("code") or ("not_found" if e.status == 404 else "bad_request"), "message": e.text(loc), **extra}
+
+
+def init_batch(user: str, items: Any, *, consume, loc: Any = None) -> Tuple[int, Dict[str, Any]]:
+    """POST /library/videos {items: [...]}: a BULK add. Every item is its own slot request with its own answer (`upload`, `duplicate`, `processing`, `failed` or `error` with a code and a
+    message), never all-or-nothing: the app shows exactly which ones failed and sends only those again. Items are independent; many multipart uploads can be in flight at once."""
+    if not isinstance(items, list) or not 1 <= len(items) <= MAX_BATCH:
+        raise lib.LibraryError(400, f"'items' must be a list of 1 to {MAX_BATCH}", code="bad_request")
+    out = []
+    for i, it in enumerate(items):
+        try:
+            _code, ans = init_upload(user, it if isinstance(it, dict) else {}, consume=consume)
+            out.append({"index": i, **ans})
+        except lib.LibraryError as e:
+            out.append(_item_error(i, e, loc))
+    return 200, {"items": out}
+
+
+def status_many(user: str, ids: Any, loc: Any = None) -> Dict[str, Any]:
+    """GET /library/videos?ids=a,b,c: the status of up to MAX_BATCH videos in one call (the bulk queue polls once, not once per tile). An id that is not this person's is `not_found`."""
+    ids = [i for i in dict.fromkeys(str(ids or "").split(",")) if i]
+    if not 1 <= len(ids) <= MAX_BATCH:
+        raise lib.LibraryError(400, f"'ids' must list 1 to {MAX_BATCH} video ids", code="bad_request")
+    out = []
+    for mid in ids:
+        try:
+            out.append(status(user, lib.check_id(mid), loc))
+        except lib.LibraryError as e:
+            out.append({"id": mid[:16], "status": "not_found" if e.status == 404 else "error", "code": "not_found" if e.status == 404 else "bad_request"})
+    return {"items": out}
+
+
 def _undo_slot(user: str, mid: str, ext: str, size: int, mpu: Optional[str]) -> None:
     release_video(user, size)
     if mpu:
@@ -412,12 +447,12 @@ def mark_ready(user: str, mid: str, facts: Dict[str, Any], cost_usd: float, *, n
                     "UpdateExpression": "SET " + ", ".join(f"#a{i} = :a{i}" for i in range(len(sets))) + " REMOVE pend, bday, bres", "ExpressionAttributeNames": names, "ExpressionAttributeValues": vals}},
         {"Put": {"TableName": lib.table().name, "Item": {"user_id": user, "sk": f"kv#{srt}", "mid": mid, "txt": ""}, "ConditionExpression": "attribute_not_exists(sk)"}},
     ]
-    fn = lib._facet_names(after)
-    if fn:
-        f = lib._facet_update(fn, 1)
-        tx.append({"Update": {"TableName": lib.table().name, "Key": {"user_id": user, "sk": "facets"}, "UpdateExpression": f["UpdateExpression"],
-                              "ExpressionAttributeNames": f["ExpressionAttributeNames"], "ExpressionAttributeValues": f["ExpressionAttributeValues"]}})
-    return lib.transact(tx)
+    done = lib.transact(tx)   # (the row and its index row only: distinct keys per video, so a bulk finishing at once does not conflict)
+    if done:   # the year facet is ONE row shared by every video: a plain atomic ADD after the transition (a conflict there would strand a finished video)
+        fn = lib._facet_names(after)
+        if fn:
+            lib.table().update_item(Key={"user_id": user, "sk": "facets"}, **lib._facet_update(fn, 1))
+    return done
 
 
 def _drop_files(user: str, mid: str, row: Dict[str, Any]) -> None:
