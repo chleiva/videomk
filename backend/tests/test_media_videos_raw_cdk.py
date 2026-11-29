@@ -149,3 +149,17 @@ def test_with_the_media_table_the_vidup_stack_gets_one_route_and_exactly_the_med
     media_api = [s for s in api_st if "MediaTbl" in flat(s.get("Resource"))]
     assert len(media_api) == 1 and acts(media_api[0]) == ["dynamodb:GetItem"]                                         # the API only reads the library row
     assert not [s for s in api_st if mb in flat(s.get("Resource"))]                                                   # and touches no media file
+
+
+def test_the_create_request_model_of_the_api_accepts_a_library_media_entry_that_is_an_id_or_an_id_with_start_and_sound(tpl):
+    """QA found it: API Gateway's request model of POST /videos/generate only allowed strings in `library_media`, so {id, start, sound} was refused with 'Invalid request body' before the launcher ran."""
+    models = [v["Properties"]["Schema"] for v in res(tpl["on"], "AWS::ApiGateway::Model").values() if "library_media" in json.dumps(v["Properties"].get("Schema", {}))]
+    assert models
+    for schema in models:
+        items = schema["properties"]["library_media"]["items"]
+        kinds = sorted(o["type"] for o in items["oneOf"])
+        assert kinds == ["object", "string"]
+        obj = [o for o in items["oneOf"] if o["type"] == "object"][0]
+        assert obj["required"] == ["id"] and obj["additionalProperties"] is False and set(obj["properties"]) == {"id", "start", "sound"}
+        assert obj["properties"]["start"] == {"type": "number", "minimum": 0, "maximum": 600} and obj["properties"]["sound"] == {"type": "boolean"}
+        assert [o for o in items["oneOf"] if o["type"] == "string"][0]["pattern"] == "^[0-9a-f]{16}$"
