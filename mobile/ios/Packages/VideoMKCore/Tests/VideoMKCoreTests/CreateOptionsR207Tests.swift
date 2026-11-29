@@ -131,8 +131,10 @@ private func qaCaps() throws -> CreateCapabilities { try JSONDecoder().decode(Cr
 private struct FakeMovie: PickedMovieSource {
     var file: URL?
     var delay = 0
+    var problem: ClipProblem?
     func loadMovie() async throws -> URL {
         if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
+        if let problem { throw PickedMovieError(problem) }
         guard let file else { throw CocoaError(.fileReadUnknown) }       // iCloud did not deliver it, an unreadable HDR or Cinematic file...
         return file
     }
@@ -141,6 +143,12 @@ private struct FakeMovie: PickedMovieSource {
 private final class StillMedia: ClipMediaTools, @unchecked Sendable {
     func probe(_ file: URL) async -> ClipProbe? { ClipProbe(duration: 2, hasAudio: false, width: 1080, height: 1920, thumbnail: Data([1])) }
     func trim(_ src: URL, to dst: URL, seconds: Double, keepAudio: Bool) async -> Bool { false }
+    func thumbnail(_ file: URL) async -> Data? { Data([9]) }
+}
+
+private final class LongMedia: ClipMediaTools, @unchecked Sendable {
+    func probe(_ file: URL) async -> ClipProbe? { ClipProbe(duration: 1800, hasAudio: false, width: 3840, height: 2160, thumbnail: Data([1])) }
+    func trim(_ src: URL, to dst: URL, seconds: Double, keepAudio: Bool) async -> Bool { try? Data(count: 2000).write(to: dst); return true }
     func thumbnail(_ file: URL) async -> Data? { Data([9]) }
 }
 
@@ -195,6 +203,24 @@ private func movie(_ ext: String = "mov") throws -> URL {
         let day = clips(caps: VideoUploadCapabilities(clipsPerDay: 3, clipsLeftToday: 0))
         await VideoPick.attach([FakeMovie(file: try movie())], to: day) { said.append($0) }
         #expect(day.entries.isEmpty && said.count == 1 && said == [tr("vclip.reason.daily")])
+    }
+
+    @Test func aLongVideoIsCutNotRefusedAndACutThatFailsSaysSo() async throws {
+        // 30 minutes: the phone's probe says so; the clip is not refused for its length, it goes to the cut (the first 5 seconds)
+        let media = LongMedia()
+        let m = ClipsModel(media: media, directory: FileManager.default.temporaryDirectory.appendingPathComponent("clips-\(UUID().uuidString)"))
+        m.setCaps(VideoUploadCapabilities(clipsPerVideo: 6))
+        var said: [String] = []
+        await VideoPick.attach([FakeMovie(file: try movie())], to: m) { said.append($0) }
+        for _ in 0..<200 where m.entries.first?.phase == .inspecting { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(said.isEmpty)
+        if case .failed(let f)? = m.entries.first?.phase { #expect(f.problem != .tooLong && f.problem != .tooLarge, "a long video is never refused for its length") }
+        // the cut from a huge original could not be made: that tile fails and ONE plain sentence says what to do
+        said = []
+        let m2 = clips()
+        await VideoPick.attach([FakeMovie(problem: .cutFailed)], to: m2) { said.append($0) }
+        #expect(said == [ClipFailure(.cutFailed).body()] && said.first?.contains("5 seconds") == true)
+        if case .failed(let f)? = m2.entries.first?.phase { #expect(f.problem == .cutFailed) } else { Issue.record("the tile should say it failed") }
     }
 
     @Test func theSixVideoCapIsSaidWhenLibraryVideosFillTheRoom() async throws {

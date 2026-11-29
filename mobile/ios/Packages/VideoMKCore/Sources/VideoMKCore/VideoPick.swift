@@ -1,6 +1,13 @@
 import Foundation
 
 /// One video the system picker handed over: a way to get its file (copied into our own folder). The app wraps a `PhotosPickerItem`; tests use fakes.
+/// A video that could not be turned into a usable clip file, and why in the app's own calm words (`ClipFailure(problem).body()`): the first seconds could not be cut from a huge original,
+/// the file is too big to look at, and so on. Anything else a source throws is "could not be read".
+public struct PickedMovieError: Error, Equatable, Sendable {
+    public let problem: ClipProblem
+    public init(_ problem: ClipProblem) { self.problem = problem }
+}
+
 public protocol PickedMovieSource: Sendable {
     func loadMovie() async throws -> URL
 }
@@ -14,16 +21,21 @@ public enum VideoPick {
         let ids = clips.reserve(sources.count)
         if ids.count < sources.count { say(shortfall(clips)) }      // nothing or not all fits: the reason is said, never a quiet drop
         var unreadable = 0
+        var said: [String] = []
         for (source, id) in zip(sources, ids) {
             guard clips.isWanted(id) else { continue }
             do {
                 let file = try await source.loadMovie()
                 if clips.isWanted(id) { clips.provide(id, file: file) } else { try? FileManager.default.removeItem(at: file) }
             } catch {
-                if clips.isWanted(id) { clips.provideFailed(id); unreadable += 1 }
+                guard clips.isWanted(id) else { continue }
+                let problem = (error as? PickedMovieError)?.problem ?? .badFile
+                clips.provideFailed(id, problem: problem)
+                if problem == .badFile { unreadable += 1 } else { let line = ClipFailure(problem).body(); if !said.contains(line) { said.append(line) } }
             }
         }
         if unreadable > 0 { say(tr("attach.video_unreadable", unreadable)) }
+        for line in said { say(line) }
     }
 
     /// Why not every picked video got a tile, in one plain sentence: the plan says no (off, paused, today's clips used, its plan), the plan's clips per video are full, or the cap of six.

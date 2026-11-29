@@ -3,13 +3,24 @@ import PhotosUI
 import SwiftUI
 import VideoMKCore
 
-/// What the Photos picker hands over for a video: the file copied once into our own private folder under a random name (the person's file name is never kept on disk).
+/// What the Photos picker hands over for a video: a private file under a random name in our own folder (the person's file name is never kept on disk).
+/// R207: only the first seconds of a clip are used, so a BIG original (a long video, 4K) is never copied whole into the temp folder (disk is tight, a 30 minute video is gigabytes):
+/// its first 5 seconds are cut straight from the file the picker handed over, and that small file is the clip. A small original is copied as before. When the cut cannot be made the
+/// original is copied only if it is small enough to be a clip; otherwise `PickedMovieError(.cutFailed)` says so in plain words.
 struct PickedMovie: Transferable {
     let url: URL
     static var directory: URL { FileManager.default.temporaryDirectory.appendingPathComponent("VMKClips", isDirectory: true) }
+    /// Above this the original is cut, not copied: a 5 second clip never needs more.
+    static let copyWholeUpTo = 40 * 1024 * 1024
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(contentType: .movie) { movie in SentTransferredFile(movie.url) } importing: { received in
             try FileManager.default.createDirectory(at: PickedMovie.directory, withIntermediateDirectories: true)
+            let size = (try? received.file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            if size > PickedMovie.copyWholeUpTo {
+                let cut = PickedMovie.directory.appendingPathComponent("\(UUID().uuidString).mp4")
+                if await ClipCutter.cut(received.file, to: cut, seconds: Double(VideoClipRules.usedSeconds), keepAudio: true) { return PickedMovie(url: cut) }
+                guard size <= 150 * 1024 * 1024 else { throw PickedMovieError(.cutFailed) }      // too big to be a clip as it is, and the first seconds could not be cut
+            }
             let ext = received.file.pathExtension.isEmpty ? "mov" : received.file.pathExtension.lowercased()
             let dest = PickedMovie.directory.appendingPathComponent("\(UUID().uuidString).\(ext)")
             try FileManager.default.copyItem(at: received.file, to: dest)
