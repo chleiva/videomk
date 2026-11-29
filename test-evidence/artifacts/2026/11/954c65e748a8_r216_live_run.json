@@ -1,0 +1,88 @@
+{
+ "started": "2026-11-29T22:08:03Z",
+ "size_bytes": 2192196460,
+ "checks": {
+  "summary_limits": {
+   "ok": true,
+   "detail": "{'max_file_bytes': 20000000000, 'max_seconds': 14400, 'limit_bytes': 60000000000, 'can_add': True}"
+  },
+  "fits_the_plan": {
+   "ok": true,
+   "detail": "limit_bytes=60000000000 size=2192196460"
+  },
+  "slot": {
+   "ok": true,
+   "detail": "{'status': 'upload', 'code': None, 'message': None}"
+  },
+  "big_parts": {
+   "ok": true,
+   "detail": "part_size=67108864 parts=33"
+  },
+  "fresh_links_same_slot": {
+   "ok": true,
+   "detail": "{'status': 200, 'parts_done': [1, 2, 3], 'id_same': True}"
+  },
+  "complete": {
+   "ok": true,
+   "detail": "{'status': 202, 'answer': {'status': 'processing', 'id': '98a48b50c14d4d4a'}}"
+  },
+  "analysis_ready": {
+   "ok": true,
+   "detail": "{'status': 'ready', 'code': None, 'wall_s': 13}"
+  },
+  "facts": {
+   "ok": true,
+   "detail": "{'w': 3840, 'h': 2160, 'fps': 59.91, 'duration': 285.42, 'bytes': 2192196460, 'has_audio': True, 'taken': None}"
+  },
+  "thumbnail_and_poster": {
+   "ok": true,
+   "detail": "{'thumb': (200, 'image/jpeg'), 'poster': (200, 'image/jpeg')}"
+  },
+  "original_ranged_read": {
+   "ok": true,
+   "detail": "{'status': 206, 'range': 'bytes 0-1023/2192196460'}"
+  },
+  "counted_in_the_library": {
+   "ok": true,
+   "detail": "{'used_bytes': 2192196460}"
+  },
+  "deleted_and_space_returned": {
+   "ok": true,
+   "detail": "{'deleted': 1, 'used_bytes': 0}"
+  }
+ },
+ "summary_videos": {
+  "enabled": true,
+  "paused": false,
+  "limit_items": 500,
+  "used_items": 0,
+  "limit_bytes": 60000000000,
+  "used_bytes": 0,
+  "can_add": true,
+  "max_file_bytes": 20000000000,
+  "max_seconds": 14400,
+  "used_seconds": 5,
+  "types": [
+   "video/mp4",
+   "video/quicktime",
+   "video/webm"
+  ]
+ },
+ "id": "98a48b50c14d4d4a",
+ "part_size": 67108864,
+ "parts": 33,
+ "expires_in": 7200,
+ "upload_s": 201,
+ "analysis_s": 13,
+ "facts": {
+  "w": 3840,
+  "h": 2160,
+  "fps": 59.91,
+  "duration": 285.42,
+  "bytes": 2192196460,
+  "has_audio": true,
+  "taken": null
+ },
+ "used_bytes_after_add": 2192196460,
+ "finished": "2026-11-29T22:11:39Z"
+}
