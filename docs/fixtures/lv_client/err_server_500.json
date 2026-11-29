@@ -1,0 +1,10 @@
+{
+ "status": 500,
+ "headers": {},
+ "body": {
+  "code": "start_failed",
+  "message": "Something went wrong.",
+  "id": "x"
+ },
+ "expect": "Server"
+}

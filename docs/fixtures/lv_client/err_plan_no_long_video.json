@@ -1,0 +1,14 @@
+{
+ "status": 403,
+ "headers": {},
+ "body": {
+  "code": "plan_no_long_video",
+  "message": "Long-video summaries are not part of your plan. Pro includes them.",
+  "feature": "long_video",
+  "plan": "free",
+  "requires_plan": "pro",
+  "limit": {},
+  "can_upgrade": false
+ },
+ "expect": "PlanNoLongVideo"
+}

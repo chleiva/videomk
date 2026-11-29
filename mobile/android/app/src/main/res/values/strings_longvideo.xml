@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- R228 (docs/LONG_VIDEO_APP_SCREENS_2026-11-29.md): summarize a whole video from Create. Slices A and B: Create with a video attached. Keys are the design's own. -->
+    <string name="lv_hint_title">Attach a long video</string>
+    <string name="lv_hint_body">We will summarize it: you choose what to look for.</string>
+    <string name="lv_hint_ok">Got it</string>
+    <string name="lv_library_hint">Choose it from your phone to summarize</string>
+
+    <string name="lv_brief_placeholder">What should we look for?</string>
+    <string name="lv_brief_help">Anything to focus on? Optional.</string>
+    <string name="lv_brief_counter">%1$d / 600</string>
+    <string name="lv_brief_a11y">Brief, optional, %1$d of 600 characters</string>
+    <string name="lv_brief_limit_a11y">Limit reached</string>
+    <string name="lv_brief_cut">Cut at 600 characters.</string>
+    <string name="lv_brief_first300">The first 300 characters matter most.</string>
+    <string name="lv_brief_ex1">The key decisions</string>
+    <string name="lv_brief_ex2">Only the goals</string>
+    <string name="lv_brief_ex3">The funniest moments</string>
+
+    <string name="lv_footage_checking">Checking your video…</string>
+    <string name="lv_footage_meta">%1$s · %2$s</string>
+    <string name="lv_footage_a11y">%1$s, %2$s, %3$s</string>
+    <string name="lv_footage_a11y_trimmed">%1$s, trimmed, %2$s to %3$s, %4$s</string>
+    <string name="lv_trim">Trim</string>
+    <string name="lv_trimmed">Trimmed</string>
+    <string name="lv_trim_meta">%1$s to %2$s · %3$s of %4$s</string>
+    <string name="lv_footage_remove_a11y">Remove video</string>
+    <string name="lv_length_auto">Auto · %1$s</string>
+    <string name="lv_length_auto_short">Auto</string>
+    <string name="lv_length_a11y">Summary length</string>
+
+    <string name="lv_live_main">%1$s · about %2$s summary</string>
+    <string name="lv_live_sub">Takes about %1$s. You can leave the app.</string>
+    <string name="lv_live_multi_main">%1$s · about %2$s each summary</string>
+    <string name="lv_live_multi_sub">%1$d videos, one summary each. Takes about %2$s. You can leave the app.</string>
+    <string name="lv_live_a11y">%1$s, about %2$s summary, takes about %3$s</string>
+    <string name="lv_live_checking">Working out the price…</string>
+    <string name="lv_create_a11y">Create, %1$s</string>
+
+    <string name="lv_photos_aside">Photos are not used when you summarize a video.</string>
+    <string name="lv_photos_remove">Remove photos</string>
+    <plurals name="lv_photos_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <string name="lv_max_videos">You can summarize up to %1$d videos at once.</string>
+    <string name="lv_short_video">This video is %1$s. The summary will be that long at most.</string>
+    <string name="lv_no_sound">This video has no sound. The summary will use only the pictures.</string>
+    <string name="lv_err_unreadable">We couldn\'t read this video. Try another one.</string>
+    <string name="lv_err_too_big">This video is %1$s. The most we can summarize is 20 GB.</string>
+    <string name="lv_err_too_short">Videos under %1$s cannot be summarized yet.</string>
+    <string name="lv_offline_price">The price will show when you are online.</string>
+
+    <string name="lv_opt_video_title">Video</string>
+    <string name="lv_opt_lang">Language spoken in the video</string>
+    <string name="lv_opt_lang_auto">Same as the app: %1$s</string>
+    <string name="lv_opt_mixed">The video mixes languages</string>
+    <string name="lv_opt_mixed_help">Turn this on if people switch between languages. It costs nothing extra.</string>
+
+    <string name="lv_trim_title">Trim</string>
+    <string name="lv_trim_reset">Reset</string>
+    <string name="lv_trim_start">Start</string>
+    <string name="lv_trim_end">End</string>
+    <string name="lv_trim_frame">Start frame · %1$s</string>
+    <string name="lv_trim_len_label">Length</string>
+    <string name="lv_trim_len">%1$s of %2$s</string>
+    <string name="lv_trim_price_label">Price</string>
+    <string name="lv_trim_price">%1$s (%2$s for the whole video)</string>
+    <string name="lv_trim_help">The buttons move by 10 s; hold for 1 min. You can also drag the handles.</string>
+    <string name="lv_trim_min">The trimmed part must be at least 5 seconds.</string>
+    <string name="lv_trim_done">Done</string>
+    <string name="lv_trim_start_a11y">Start of the part, %1$s. Adjustable.</string>
+    <string name="lv_trim_end_a11y">End of the part, %1$s. Adjustable.</string>
+    <string name="lv_trim_minus_a11y">Back 10 seconds</string>
+    <string name="lv_trim_plus_a11y">Forward 10 seconds</string>
+    <string name="lv_trim_field_a11y">%1$s, %2$s. Double tap to type a time.</string>
+
+    <string name="lv_over_lead">This video is %1$s.</string>
+    <string name="lv_over_pro">%1$s allows up to %2$s. Trim it to %2$s or less, or see %3$s (up to %4$s).</string>
+    <string name="lv_over_top">The most we can summarize is %1$s. Trim it to %1$s or less.</string>
+    <string name="lv_over_pro_notrim">%1$s allows up to %2$s. See %3$s (up to %4$s), or choose a shorter video.</string>
+    <string name="lv_over_top_notrim">The most we can summarize is %1$s. Choose a shorter video.</string>
+    <string name="lv_cta_trim">Trim the video</string>
+    <string name="lv_get_credits">Get credits</string>
+    <string name="lv_need_credits">This needs %1$s and you have %2$d.</string>
+    <string name="lv_locked">Summarizing a video is part of %1$s.</string>
+    <string name="lv_see_plans">See plans</string>
+    <string name="lv_daily_lead">That is today\'s limit.</string>
+    <string name="lv_daily_when">You have started %1$d long summaries today. You can start another after %2$s.</string>
+    <string name="lv_daily_when_nolimit">You can start another after %1$s.</string>
+    <string name="lv_daily_cta">Available after %1$s</string>
+    <string name="lv_daily_foot">The limit resets every day at %1$s your time.</string>
+    <string name="lv_err_server">VideoMK had a problem, not your connection. We keep trying, or tap Try again.</string>
+    <string name="lv_err_conn">We couldn\'t reach VideoMK. Check your connection, then tap Try again.</string>
+    <string name="lv_err_signin">Please sign in again to continue.</string>
+    <string name="lv_coming_soon">Coming in the next build</string>
+    <string name="lv_saved_soon">Your video is saved on this phone. Sending it starts in the next build.</string>
+
+    <plurals name="lv_credits">
+        <item quantity="one">%1$d credit</item>
+        <item quantity="other">%1$d credits</item>
+    </plurals>
+    <string name="lv_eta_single">%1$d min</string>
+    <string name="lv_eta_range">%1$d to %2$d min</string>
+    <plurals name="lv_plain_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="lv_plain_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+</resources>

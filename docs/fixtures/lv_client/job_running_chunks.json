@@ -1,0 +1,26 @@
+{
+ "id": "5c88fb0f-51fb-5225-ac85-fd2e148017a1",
+ "status": "running",
+ "stage": "chunks",
+ "progress": [
+  {
+   "video_id": "v1",
+   "stage": "chunks",
+   "pct": 15,
+   "status": "running"
+  }
+ ],
+ "credits": {
+  "reserved": 24,
+  "refunded": 0,
+  "charged": 24
+ },
+ "created_at": "2026-11-29T20:31:54Z",
+ "videos": 1,
+ "eta_seconds_p50": 335,
+ "eta_seconds_p90": 503,
+ "eta_seconds": 318,
+ "eta_long": true,
+ "eta_note": "This is a long video: about 6 to 9 minutes. You can leave: we will tell you when it is ready.",
+ "can_cancel": true
+}

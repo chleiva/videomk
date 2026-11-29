@@ -1,0 +1,11 @@
+{
+ "status": 409,
+ "headers": {},
+ "body": {
+  "code": "not_retryable",
+  "message": "You do not need to do anything.",
+  "can_retry": false,
+  "retry_kind": "none"
+ },
+ "expect": "NotAllowedNow"
+}

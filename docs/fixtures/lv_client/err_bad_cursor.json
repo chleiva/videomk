@@ -1,0 +1,9 @@
+{
+ "status": 400,
+ "headers": {},
+ "body": {
+  "code": "bad_cursor",
+  "message": "Load the list again."
+ },
+ "expect": "BadCursor"
+}

@@ -103,7 +103,9 @@ sealed interface QueueVerdict {
         private fun terminal(e: ApiError): Terminal {
             // a refusal of the request itself (not a lost connection or a server hiccup) is read in plain words and edited, never sent again as it was
             val plain = RejectText.plain(e.message)
-            val deterministic = e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.FirstVideoBudget || e is ApiError.TooManyVideos || plain.editable
+            // R228 (owner): a request the server refused as invalid ALWAYS offers "Edit and send again" (its words and attachments come back), whatever its sentence reads like: the same request would be refused the same way.
+            // A daily limit or a short balance keeps Try again (the same request works later).
+            val deterministic = e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.FirstVideoBudget || e is ApiError.TooManyVideos || e is ApiError.Invalid || plain.editable
             return Terminal(if (plain.editable) plain.text ?: e.message else e.message, editable = deterministic)
         }
     }

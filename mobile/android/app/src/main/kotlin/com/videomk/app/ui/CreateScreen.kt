@@ -165,6 +165,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         composer.loadCapabilities(api)
     }
     composer.attachDeckApi(container?.deckApi, container?.deckUploader)
+    composer.attachLongVideoApi(container?.longVideoApi)
     val clipUrl = caps.videoUpload?.apiUrl
     composer.attachClipApi(remember(clipUrl, container) { container?.clipApi(clipUrl) }, container?.clipUploader)
     composer.attachDictationService(container?.dictationApi)
@@ -229,6 +230,20 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     // a Free account with nothing to spend and no free video available: the plans and the showcase instead of a form that cannot work
     val gate = if (com.videomk.app.DebugHooks.balanceOverride(context) != null) null else com.videomk.app.core.CreateGate.locked(state.wallet, caps.plans)
     val announcement = statusAnnouncement(status)
+    // R228: a video attached in Create is the footage of a summary (docs/LONG_VIDEO_APP_SCREENS_2026-11-29.md): the brief, the live price and the Create button are the video's own
+    val lv = composer.lv
+    val lvMode = lv.any
+    val lvTrimOn = composer.lvTrimOn
+    val lvNow = remember(lv) { System.currentTimeMillis() }
+    val lvCta = com.videomk.app.core.LvComposerRules.cta(lv, caps.longVideo, lvNow, java.time.ZoneId.systemDefault(), lvTrimOn) { caps.planName(it) }
+    val lvPrefs = container?.longVideoPrefs
+    var lvHintSeen by remember { mutableStateOf(lvPrefs?.hintSeen ?: true) }
+    LaunchedEffect(lvMode) { if (lvMode && !lvHintSeen) { lvHintSeen = true; lvPrefs?.hintSeen = true } }
+    var lvLengthOpen by remember { mutableStateOf(false) }
+    var lvStubId by remember { mutableStateOf<String?>(null) }
+    var lvTrimFor by remember { mutableStateOf<String?>(null) }
+    var lvCut by remember { mutableStateOf(false) }
+    val lvCutText = stringResource(R.string.lv_brief_cut)
     // the keyboard is open on arrival: the prompt is the first thing, on every platform
     LaunchedEffect(gate == null) { if (gate == null) { runCatching { focus.requestFocus() }; keyboard?.show() } }
     val photoTotal = composer.totalPhotos
@@ -276,8 +291,24 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         onSent()   // the new video is on the Videos tab as a Making card
     }
 
+    /** The Create tap of a video request. Slice B: the request is saved on the phone (durable queue entry LongVideoRequest) and the screen says so; sending it is slice C. */
+    fun tapLongVideo() {
+        when (lvCta) {
+            is com.videomk.app.core.LvCta.Create -> {
+                haptics.play(DesignTokens.Haptic.Send)
+                val req = composer.longVideo.toRequest(composer.text, person)
+                if (req != null) runCatching { container?.longVideoStore?.save(req.copy(id = lvStubId ?: req.id).also { lvStubId = it.id }) }
+                container?.undo?.say(context.getString(R.string.lv_coming_soon))   // STUB (R228 slice B): replaced by the upload and Start in slice C
+            }
+            com.videomk.app.core.LvCta.TrimTheVideo -> lvTrimFor = lv.readyFootage.maxByOrNull { it.billedSeconds ?: 0.0 }?.id
+            is com.videomk.app.core.LvCta.NeedCredits -> onOpenWallet()
+            else -> { haptic(false); pulse++ }
+        }
+    }
+
     fun tapCreate() {
         if (!CreateSubmit.tapAllowed(phase)) return
+        if (lvMode) { tapLongVideo(); return }
         if (status.sendReady) { haptics.play(DesignTokens.Haptic.Send); composer.create(container?.intake, ::send, ::accepted) }
         else if (offer != null) { haptics.play(DesignTokens.Haptic.Send); composer.setLength(offer); composer.create(container?.intake, ::send, ::accepted) }
         else {
@@ -326,8 +357,8 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     val anyVideo = state.pending.isNotEmpty() || state.videos.any { it.status.isRunning || it.status == com.videomk.app.core.VideoStatus.Complete }
     LaunchedEffect(anyVideo) { composer.noteVideos(anyVideo) }
     val hasFinished = CreateDock.hasFinishedVideo(state.loadState is LoadState.Loaded, state.videos.any { it.status is com.videomk.app.core.VideoStatus.Complete })
-    val showExamples = CreateDock.showExamples(composer.text.isEmpty(), typing != null, deckState.attached || photoTotal > 0, listening, locked, hasFinished)
-    val showStarters = com.videomk.app.core.FirstRun.showStarters(composer.firstRun, composer.text.isEmpty(), typing != null, deckState.attached || photoTotal > 0, listening, locked)
+    val showExamples = CreateDock.showExamples(composer.text.isEmpty(), typing != null, deckState.attached || photoTotal > 0 || lvMode, listening, locked, hasFinished)
+    val showStarters = com.videomk.app.core.FirstRun.showStarters(composer.firstRun, composer.text.isEmpty(), typing != null, deckState.attached || photoTotal > 0 || lvMode, listening, locked)
     val creating = capsule is CreateCapsule.View.Live
 
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Vmk.colors.background).vmkAura(aura).statusBarsPadding().windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).testTag("createScreen")) {
@@ -347,7 +378,26 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                 // the look was changed for the person (photos sent it back to Auto, a look moved the length): said right above the pill it is about
                 composer.lookNotice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth().padding(bottom = Vmk.space.xs).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }.testTag("lookNotice")) }
                 val picker = caps.lookPicker
-                if (caps.fromServer) PillRows(Modifier.fillMaxWidth().testTag("pills"), gap = 6.dp) {
+                // a video attached: the format and look pills are hidden (a summary keeps the source's picture and sound); one length chip, "Auto · 5 min"
+                if (caps.fromServer && lvMode) Row(Modifier.fillMaxWidth().testTag("lvPills")) {
+                    Pill(lvLengthLabel(lv), stringResource(R.string.lv_length_a11y), Modifier.testTag("pillLength"), leading = { PillGlyph(Sym.Schedule) }, expanded = lvLengthOpen, onExpandedChange = { haptics.play(DesignTokens.Haptic.Selection); lvLengthOpen = it }) {
+                        val autoLabel = stringResource(R.string.lv_length_auto, com.videomk.app.core.LvRules.length(com.videomk.app.core.LvComposerRules.autoChipSeconds(lv.footage) ?: 0.0))
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(autoLabel, fontWeight = if (lv.targetSeconds == null) FontWeight.Bold else FontWeight.Normal) },
+                            trailingIcon = { if (lv.targetSeconds == null) Icon(Sym.Check, null, tint = Vmk.colors.primary) },
+                            onClick = { lvLengthOpen = false; haptics.play(DesignTokens.Haptic.Selection); composer.longVideo.setTarget(null) }, modifier = Modifier.testTag("lvLength-auto"),
+                        )
+                        val shortest = lv.readyFootage.mapNotNull { it.billedSeconds }.minOrNull() ?: 0.0
+                        for (mi in caps.presets.filter { it * 60 <= shortest + 1e-6 }) {
+                            val picked = lv.targetSeconds == (mi * 60).toInt()
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(Lengths.short(mi), fontWeight = if (picked) FontWeight.Bold else FontWeight.Normal) },
+                                trailingIcon = { if (picked) Icon(Sym.Check, null, tint = Vmk.colors.primary) },
+                                onClick = { lvLengthOpen = false; haptics.play(DesignTokens.Haptic.Selection); composer.longVideo.setTarget((mi * 60).toInt()) }, modifier = Modifier.testTag("lvLength-${mi}"),
+                            )
+                        }
+                    }
+                } else if (caps.fromServer) PillRows(Modifier.fillMaxWidth().testTag("pills"), gap = 6.dp) {
                     Pill(platformPillValue(options, caps), forDesc, Modifier.testTag("pillFor"), leading = { FormatGlyph(options.aspect) }, expanded = forOpen, onExpandedChange = { haptics.play(DesignTokens.Haptic.Selection); forOpen = it }, locked = locked) {
                         for (c in chips) androidx.compose.material3.DropdownMenuItem(
                             text = { Text(c.label, fontWeight = if (c.id == options.platform && !CreatePlatforms.isCustom(options, caps)) FontWeight.Bold else FontWeight.Normal) },
@@ -395,13 +445,14 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         }
         // Row 2: photos, mic and Options on the left, Create at the trailing end (it drops to its own row at large text or where it does not fit)
         val toolRow: @Composable () -> Unit = {
-            val createCredits = if (offer != null) Lengths.credits(offer) * maxOf(1, options.creditsMultiplier) else options.credits
-            val priceKnown = !deckState.attached || deckState is DeckState.Ready      // not while a presentation is still being read: its price is not known yet
-            val createState = CreateDock.createState(status.sendReady, offer != null, creating = false)
+            val lvBtn = lvButton(lvCta)
+            val createCredits = if (lvMode) lvBtn.credits ?: 0 else if (offer != null) Lengths.credits(offer) * maxOf(1, options.creditsMultiplier) else options.credits
+            val priceKnown = if (lvMode) lvBtn.credits != null else !deckState.attached || deckState is DeckState.Ready      // not while a presentation is still being read: its price is not known yet
+            val createState = if (lvMode) (if (lvBtn.active) CreateDock.CreateState.Active else CreateDock.CreateState.Inactive) else CreateDock.createState(status.sendReady, offer != null, creating = false)
             // "Create" alone, or with the length the balance pays for: "Create · 1 min" (one tap makes that video)
-            val createLabel = if (offer != null) stringResource(R.string.create_with_length, Lengths.short(offer)) else stringResource(R.string.create_create_video)
-            val spokenLabel = if (offer != null) createLabel else stringResource(R.string.create_video_desc)
-            val stateText = if (createState == CreateDock.CreateState.Active) pluralStringResource(R.plurals.create_state_ready, createCredits, createCredits)
+            val createLabel = if (lvMode) lvBtn.label else if (offer != null) stringResource(R.string.create_with_length, Lengths.short(offer)) else stringResource(R.string.create_create_video)
+            val spokenLabel = if (lvMode) lvBtn.spoken else if (offer != null) createLabel else stringResource(R.string.create_video_desc)
+            val stateText = if (lvMode) (if (lvBtn.active) lvBtn.spoken else lvBtn.label) else if (createState == CreateDock.CreateState.Active) pluralStringResource(R.plurals.create_state_ready, createCredits, createCredits)
                 else stringResource(if (status.fix != null) R.string.create_state_not_ready_fix else R.string.create_state_not_ready, status.text)
             DockToolRow(
                 Modifier.fillMaxWidth(),
@@ -409,11 +460,11 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // the attach icon is a menu of exactly two rows (R191): From VideoMK (the library, photos and videos) and From your phone (the system picker, photos and videos); a presentation is in Options
                         if (!deckState.attached) Box {
-                            GlassIconButton(Sym.AddPhotoAlternate, stringResource(R.string.create_add_photos), { haptics.play(DesignTokens.Haptic.Selection); photoMenu = true }, Modifier.testTag("photoButton"), enabled = !listening, badge = AddPhotosLogic.badge(photoTotal))
+                            GlassIconButton(Sym.AddPhotoAlternate, stringResource(R.string.create_add_photos), { haptics.play(DesignTokens.Haptic.Selection); photoMenu = true }, Modifier.testTag("photoButton"), enabled = !listening, badge = AddPhotosLogic.badge(photoTotal + lv.footage.size))
                             VmkMenu(photoMenu, { photoMenu = false }) {
                                 for (item in AttachMenu.items) when (item) {
                                     AttachMenu.Item.FromVideoMK -> VmkMenuItem(stringResource(R.string.photo_menu_videomk), Sym.PhotoLibrary, Modifier.testTag(item.tag)) { photoMenu = false; composer.openAddPhotos(1) }
-                                    AttachMenu.Item.FromPhone -> PhoneMenuRow(com.videomk.app.core.VideoRules.entry(caps.videoUpload, composer.clipper.leftToday, composer.clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed }, known = caps.fromServer), caps.videoUpload, capReached = composer.videoCount >= com.videomk.app.core.VideoCap.MAX) { photoMenu = false; pickFromPhone() }
+                                    AttachMenu.Item.FromPhone -> PhoneMenuRow(com.videomk.app.core.VideoRules.entry(caps.videoUpload, composer.clipper.leftToday, composer.clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed }, known = caps.fromServer), caps.videoUpload, capReached = composer.videoCount >= com.videomk.app.core.VideoCap.MAX, longVideo = composer.lvOn, longVideoFullAt = (caps.longVideo?.maxVideos ?: 4).takeIf { lv.footage.size >= it }) { photoMenu = false; pickFromPhone() }
                                 }
                             }
                         }
@@ -434,7 +485,11 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
 
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = Vmk.space.screen), verticalArrangement = Arrangement.spacedBy(Vmk.space.l)) {
                 Column(Modifier.fillMaxWidth().then(if (locked) Modifier.alpha(dim).lockTouches() else Modifier), verticalArrangement = Arrangement.spacedBy(Vmk.space.l)) {
-                    PromptField(composer, listening || typing != null, focus, deck = deckState.attached)
+                    PromptField(composer, listening || typing != null, focus, deck = deckState.attached, lvMode = lvMode, onCut = { lvCut = true; view.announceForAccessibility(lvCutText) })
+                    if (lvMode) {
+                        LvBriefExtras(composer.text, cut = lvCut && composer.text.length >= com.videomk.app.core.LvRules.BRIEF_MAX)
+                        if (composer.text.isEmpty() && typing == null && !listening && !locked && chipCount > 0) LvExamples(chipCount, { focusManager.clearFocus(); typing = it })
+                    }
                     // R196: a person's first video: five starter ideas (a tap fills the field, one more tap creates) in place of the example chips
                     val starterShown = if (showStarters) starterCap else 0
                     if (starterShown > 0) Column(Modifier.fillMaxWidth().testTag("firstRun"), verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
@@ -456,36 +511,40 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                     }
                     dictationHint(dictationState)
                     betterNote?.let { n -> betterNoteHint(n) }
-                    if (deckState.attached) DeckCard(
+                    if (lvMode) {
+                        LvFootageCards(lv, lvTrimOn, locked, onTrim = { lvTrimFor = it.id }, onRemove = { composer.longVideo.remove(it.id) })
+                        LvPhotosAside(composer)
+                        LvLiveBlock(lv, caps, lvTrimOn, lvNow, onSeePlans = onOpenWallet, onGetCredits = onOpenWallet, onTryAgain = { composer.longVideo.retryQuote() })
+                    } else if (deckState.attached) DeckCard(
                         deckState, caps.deck, onRemove = { composer.removeDeck() }, onPickAgain = { composer.removeDeck(); launchDeckPicker() }, onRetry = { composer.deck.retry() }, onKeepWaiting = { composer.deck.keepWaiting() },
                     ) else if (photoTotal > 0 || composer.clips.isNotEmpty()) PhotoStrip(composer, locked) { photoMenu = true }
                     // once there is a video: how many of the most one video can take (clips from the phone and VideoMK videos together)
-                    com.videomk.app.core.VideoCap.counter(composer.videoCount)?.takeIf { !deckState.attached }?.let { c ->
+                    com.videomk.app.core.VideoCap.counter(composer.videoCount)?.takeIf { !deckState.attached && !lvMode }?.let { c ->
                         Text(c, style = MaterialTheme.typography.bodySmall, color = if (composer.videoCount >= com.videomk.app.core.VideoCap.MAX) Vmk.colors.warning else Vmk.colors.textSecondary, modifier = Modifier.testTag("videoCounter"))
                     }
                     tip?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.semantics { contentDescription = it }) }
                     // only when there is something to say: slides are wide, a platform's limit, what the photos can fill
-                    if (composer.deckVerticalWarning) Column(Modifier.fillMaxWidth().testTag("deckVerticalWarning")) {
+                    if (composer.deckVerticalWarning && !lvMode) Column(Modifier.fillMaxWidth().testTag("deckVerticalWarning")) {
                         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
                             Icon(Sym.Warning, null, tint = Vmk.colors.warning, modifier = Modifier.size(18.dp).padding(top = 2.dp))
                             Text(stringResource(R.string.deck_vertical_warning), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.text)
                         }
                         FixChip(stringResource(R.string.deck_use_landscape), stringResource(R.string.deck_use_landscape_desc), Modifier.testTag("deckUseLandscape")) { composer.useLandscape() }
                     }
-                    CreatePlatforms.overMax(options, caps)?.let { om ->
+                    CreatePlatforms.overMax(options, caps)?.takeIf { !lvMode }?.let { om ->
                         FlowRow(Modifier.fillMaxWidth().testTag("overMaxHint"), itemVerticalAlignment = Alignment.CenterVertically) {
                             Text(om.text + (om.useMinutes?.let { " · " } ?: ""), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
                             om.useMinutes?.let { u -> FixChip(stringResource(R.string.create_over_max_use, Lengths.short(u)), stringResource(R.string.create_over_max_use_desc, Lengths.long(u)), Modifier.testTag("overMaxChip")) { composer.setLength(u) } }
                         }
                     }
                     // the length was shortened after the look was chosen: the video would still be made (one character presents), so this only offers the way back
-                    composer.lookLengthNudge()?.takeIf { composer.lookNotice == null }?.let { nudge ->
+                    composer.lookLengthNudge()?.takeIf { composer.lookNotice == null && !lvMode }?.let { nudge ->
                         FlowRow(Modifier.fillMaxWidth().testTag("lookLengthHint"), itemVerticalAlignment = Alignment.CenterVertically) {
                             Text(com.videomk.app.core.LookRules.needsLine(nudge, options.lookChoice, caps.lookPicker) + " ", style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
                             FixChip(stringResource(R.string.create_over_max_use, Lengths.short(nudge.minutes)), stringResource(R.string.create_over_max_use_desc, Lengths.long(nudge.minutes)), Modifier.testTag("lookLengthFix")) { composer.setLength(nudge.minutes) }
                         }
                     }
-                    if (photoHint != null) PhotoHintBlock(photoHint, hintFix, composer, options)
+                    if (photoHint != null && !lvMode) PhotoHintBlock(photoHint, hintFix, composer, options)
                 }
                 if (compact && !creating) pills()
                 Spacer(Modifier.size(Vmk.space.s))
@@ -505,13 +564,15 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                     else if (mode == 1) DictationPanel(voice, barsState, composer.better.usesClip, onStop = { composer.dictation.stop() }, onCancel = { composer.better.discard() }, onRetry = { composer.better.retry() }, onDevice = { composer.better.useDeviceDictation() })
                     else Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
                         // calm: nothing is wrong, so the sentence stays away and (maybe) the caption speaks
-                        val calm = status.kind == StatusKind.Ready || status.kind == StatusKind.PhotoHint || status.kind == StatusKind.Listening || status.kind == StatusKind.Idle ||
+                        val calm = lvMode || status.kind == StatusKind.Ready || status.kind == StatusKind.PhotoHint || status.kind == StatusKind.Listening || status.kind == StatusKind.Idle ||
                             (status.kind == StatusKind.TooShort && composer.text.isEmpty() && pulse == 0 && !deckState.attached)
                         if (!calm) StatusLine(if (offer != null) status.copy(fix = null) else status, flash.value, shake.value, ::applyFix)
                         if (!compact) pills()
+                        if (composer.lvOn && !lvHintSeen && !lvMode && !listening) LvHint(onDismiss = { lvHintSeen = true; lvPrefs?.hintSeen = true })
                         toolRow()
-                        val cost = if (offer != null) Lengths.credits(offer) * maxOf(1, options.creditsMultiplier) else options.credits
-                        when (val cap = CreateDock.caption(calm, balance, cost, hasFinished, priceKnown = !deckState.attached || deckState is DeckState.Ready)) {
+                        val lvCredits = (lvCta as? com.videomk.app.core.LvCta.Create)?.credits
+                        val cost = if (lvMode) lvCredits ?: 0 else if (offer != null) Lengths.credits(offer) * maxOf(1, options.creditsMultiplier) else options.credits
+                        when (val cap = CreateDock.caption(calm, balance, cost, hasFinished, priceKnown = if (lvMode) lvCredits != null else !deckState.attached || deckState is DeckState.Ready)) {
                             is CreateDock.Caption.FirstVideo -> DockCaption(pluralStringResource(R.plurals.create_first_cost, cap.cost, cap.cost, cap.balance))
                             is CreateDock.Caption.Low -> DockCaption(pluralStringResource(R.plurals.create_credits_left, cap.balance, cap.balance))
                             CreateDock.Caption.None -> Unit
@@ -522,11 +583,13 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         }
     }
 
+    lvTrimFor?.let { id -> lv.footage.firstOrNull { it.id == id }?.let { f -> LvTrimScreen(f, composer.lvReader, composer.longVideo::quoteOne, onDone = { t -> composer.longVideo.setTrim(f.id, t); lvTrimFor = null }, onClose = { lvTrimFor = null }) } }
     if (lookSheet) LookSheet(composer) { lookSheet = false }
     if (castSheet) CharactersSheet(composer) { castSheet = false }
     if (composer.addPhotosRequest == null) LibraryChoiceSheet(composer)   // opens by itself for a My media video not asked about yet (never over the picker that is still choosing)
     composer.askingClips.takeIf { it.isNotEmpty() }?.let { asking -> ClipSoundSheet(asking, onAnswer = { composer.clipper.answerAll(it) }, onDismiss = { composer.clipper.dismissAsking() }) }
-    if (optionsOpen) CreateOptionsSheet(composer, caps, options, photoTotal > 0 || deckState.attached, onPresentation = if (caps.deck != null && !deckState.attached) ({ optionsOpen = false; addDeck() }) else null, onCostInfo = { costInfo = true }, onDismiss = { optionsOpen = false })
+    if (optionsOpen && lvMode) LvOptionsSheet(composer, caps) { optionsOpen = false }
+    else if (optionsOpen) CreateOptionsSheet(composer, caps, options, photoTotal > 0 || deckState.attached, onPresentation = if (caps.deck != null && !deckState.attached) ({ optionsOpen = false; addDeck() }) else null, onCostInfo = { costInfo = true }, onDismiss = { optionsOpen = false })
 
     if (composer.addPhotosRequest != null && container?.mediaApi != null) AddPhotosSheet(composer, container.mediaApi, container.mediaUploads?.arrivals, onDismiss = { composer.closeAddPhotos() })
     CreateSheetsHost(composer, balance, options, onSubmitEdit = {}, onWallet = onOpenWallet)
@@ -656,17 +719,20 @@ private fun Modifier.lockTouches(): Modifier = this.pointerInput(Unit) {
 
 /** The prompt: large borderless text on the page (no card, no outline); the short hint is the only words around it. */
 @Composable
-private fun PromptField(composer: ComposerViewModel, listening: Boolean, focus: FocusRequester, deck: Boolean = false) {
+private fun PromptField(composer: ComposerViewModel, listening: Boolean, focus: FocusRequester, deck: Boolean = false, lvMode: Boolean = false, onCut: () -> Unit = {}) {
     // the text that just arrived from Better dictation is tinted for a moment (a plain fade with reduced motion)
     val inserted by composer.better.inserted.collectAsState()
+    val briefSpoken = if (lvMode) stringResource(R.string.lv_brief_a11y, composer.text.length) else ""
     val tint by androidx.compose.animation.animateColorAsState(if (inserted) Vmk.colors.primaryContainer else Color.Transparent, tween(if (reduceMotion(LocalContext.current)) DesignTokens.Motion.reducedFade else 600), label = "inserted")
     BasicTextField(
-        value = composer.text, onValueChange = { composer.text = it }, readOnly = listening,
+        value = composer.text,
+        onValueChange = { v -> if (lvMode) { val c = com.videomk.app.core.LvRules.clampBrief(v); composer.text = c.text; if (c.truncated) onCut() } else composer.text = v },   // a summary's brief stops at 600: nothing is cut without the person seeing it
+        readOnly = listening,
         textStyle = VmkType.prompt.copy(color = if (listening) Vmk.colors.textSecondary else Vmk.colors.text),
         cursorBrush = SolidColor(Vmk.colors.primary), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).focusRequester(focus).background(tint, RoundedCornerShape(8.dp)).padding(top = Vmk.space.s).testTag("composerField"),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).focusRequester(focus).background(tint, RoundedCornerShape(8.dp)).padding(top = Vmk.space.s).then(if (lvMode) Modifier.semantics { contentDescription = briefSpoken } else Modifier).testTag("composerField"),
         decorationBox = { inner ->
-            Box { if (composer.text.isEmpty()) Text(stringResource(if (deck) R.string.deck_prompt_hint else R.string.create_prompt_hint), style = VmkType.prompt, color = Vmk.colors.textTertiary); inner() }
+            Box { if (composer.text.isEmpty()) Text(stringResource(if (lvMode) R.string.lv_brief_placeholder else if (deck) R.string.deck_prompt_hint else R.string.create_prompt_hint), style = VmkType.prompt, color = Vmk.colors.textTertiary); inner() }
         },
     )
 }
@@ -676,15 +742,17 @@ private fun PromptField(composer: ComposerViewModel, listening: Boolean, focus: 
 private fun PhotoStrip(composer: ComposerViewModel, locked: Boolean, onAdd: () -> Unit) {
     val total = composer.totalPhotos
     // copy the live lists once, here: the lazy row reads them later, after the picker may already have changed them
-    val stripPhotos = composer.photos.toList().take(12)
-    val stripLibrary = composer.library.toList().distinctBy { it.id }.take(12 - stripPhotos.size)
+    // R228 (owner bug): EVERY attachment gets a tile. The strip used to draw only the first 12 (take(12)), so with 84 photos the other 72 could not be reached or removed. It is a lazy row: 100 tiles cost no more than a screenful.
+    val stripPhotos = composer.photos.toList()
+    val stripLibrary = composer.library.toList().distinctBy { it.id }
+    var gridOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().testTag("photoStrip")) {
-            items(stripPhotos.size) { i ->
+            items(stripPhotos.size, key = { "p-" + stripPhotos[it].id }) { i ->
                 val photo = stripPhotos[i]
                 photo.thumbnail?.let { bmp -> RemovableThumb({ composer.removePhoto(photo.id) }) { androidx.compose.foundation.Image(bmp.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().testTag("attachedPhoto")) } }
             }
-            items(stripLibrary.size) { i ->
+            items(stripLibrary.size, key = { "l-" + stripLibrary[it].id }) { i ->
                 val photo = stripLibrary[i]
                 val entry = if (photo.isVideo) composer.libraryClips.firstOrNull { it.id == photo.id } else null
                 val label = if (photo.isVideo) libraryClipLabel(photo, entry) else null
@@ -712,7 +780,16 @@ private fun PhotoStrip(composer: ComposerViewModel, locked: Boolean, onAdd: () -
         // only when something needs saying: still preparing, or a notice
         if (composer.loading > 0) Text(composer.preparingText, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("photosPreparing"))
         composer.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.warning, modifier = Modifier.testTag("photosNotice")) }
-        if (total > 0) Text(pluralStringResource(R.plurals.create_photos_count, total, total), style = MaterialTheme.typography.labelMedium, color = Vmk.colors.textTertiary, modifier = Modifier.testTag("photosNote"))
+        // the counter opens the grid of ALL attached photos (remove any, select several, remove all); "84 of 60" once the server's cap is known (read from the capabilities)
+        if (total > 0) {
+            val counter = com.videomk.app.core.PhotoGrid.counter(total, com.videomk.app.core.PhotoGrid.cap(composer.caps))
+            val open = stringResource(R.string.photos_grid_open_a11y, counter)
+            Row(Modifier.heightIn(min = Vmk.minTouch).clip(CircleShape).clickable(role = Role.Button, onClickLabel = open) { gridOpen = true }.semantics { contentDescription = open }.padding(horizontal = 4.dp).testTag("photosNote"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(counter, style = MaterialTheme.typography.labelLarge, color = Vmk.colors.primary)
+                Icon(Sym.ChevronRight, null, tint = Vmk.colors.primary, modifier = Modifier.size(18.dp))
+            }
+        }
+        if (gridOpen) PhotoGridSheet(composer, com.videomk.app.core.PhotoGrid.cap(composer.caps)) { gridOpen = false }
         if (composer.clips.isNotEmpty()) {
             KeepInMediaRow(composer, LocalContainerOrNull.current?.mediaApi)
             ClipStatus(composer.clips, composer.caps.videoUpload, onRetry = { composer.clipper.retry(it) }, onKeepWaiting = { composer.clipper.keepWaiting(it) }, onUploadAnyway = { composer.clipper.uploadAnyway(it) }, onRemove = { composer.clipper.remove(it) })

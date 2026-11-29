@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- R228: se puede llegar a cada foto adjunta y quitarla (el contador de Crear abre una cuadrícula con todas). -->
+    <string name="photos_grid_title">Fotos</string>
+    <string name="photos_grid_counter">%1$d de %2$d</string>
+    <string name="photos_grid_open_a11y">%1$s. Ver todas y quitar</string>
+    <string name="photos_grid_remove_a11y">Quitar foto %1$d de %2$d</string>
+    <string name="photos_grid_selected_a11y">Foto %1$d de %2$d, seleccionada</string>
+    <string name="photos_grid_unselected_a11y">Foto %1$d de %2$d, sin seleccionar</string>
+    <string name="photos_grid_hint">Mantén pulsada una foto para seleccionar varias.</string>
+    <string name="photos_grid_remove_selected">Quitar seleccionadas (%1$d)</string>
+    <string name="photos_grid_remove_all">Quitar todas</string>
+    <string name="photos_grid_remove_all_title">¿Quitar las %1$d fotos?</string>
+    <string name="photos_grid_remove_all_body">Salen de este video. Tus fotos en VideoMK y en tu teléfono siguen donde están.</string>
+    <string name="photos_grid_clear_selection">Borrar selección</string>
+    <string name="photos_grid_empty">No hay fotos adjuntas.</string>
+</resources>

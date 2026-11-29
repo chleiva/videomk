@@ -1,0 +1,12 @@
+{
+ "status": 403,
+ "headers": {},
+ "body": {
+  "code": "plan_limit",
+  "message": "This video is 120 minutes and your plan allows up to 30.",
+  "plan": "pro",
+  "max_video_minutes": 30,
+  "max_video_minutes_allowed": 31.5
+ },
+ "expect": "PlanLimit"
+}

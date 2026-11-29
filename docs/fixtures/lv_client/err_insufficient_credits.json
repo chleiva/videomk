@@ -1,0 +1,11 @@
+{
+ "status": 402,
+ "headers": {},
+ "body": {
+  "code": "insufficient_credits",
+  "message": "This needs 24 credits and you have 10.",
+  "balance": 10,
+  "needed": 24
+ },
+ "expect": "InsufficientCredits"
+}

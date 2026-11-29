@@ -1,0 +1,691 @@
+{
+ "_about": "Golden cases of the pure rules (R228). Android reads this file in LongVideoRulesTest; iOS and web read the SAME file and never rewrite it. Text is the English output; units are the same in Spanish.",
+ "length_seconds": [
+  [
+   0,
+   "0 s"
+  ],
+  [
+   5,
+   "5 s"
+  ],
+  [
+   59,
+   "59 s"
+  ],
+  [
+   59.4,
+   "59 s"
+  ],
+  [
+   59.5,
+   "1 min"
+  ],
+  [
+   60,
+   "1 min"
+  ],
+  [
+   90,
+   "2 min"
+  ],
+  [
+   719,
+   "12 min"
+  ],
+  [
+   1816,
+   "30 min"
+  ],
+  [
+   3540,
+   "59 min"
+  ],
+  [
+   3590,
+   "1 h 0 min"
+  ],
+  [
+   3600,
+   "1 h 0 min"
+  ],
+  [
+   4320,
+   "1 h 12 min"
+  ],
+  [
+   7200,
+   "2 h 0 min"
+  ],
+  [
+   7416,
+   "2 h 4 min"
+  ]
+ ],
+ "allowed_minutes": [
+  [
+   5,
+   6.5
+  ],
+  [
+   30,
+   31.5
+  ],
+  [
+   120,
+   123.6
+  ]
+ ],
+ "plan_limit": [
+  [
+   6.5,
+   "6 min"
+  ],
+  [
+   31.5,
+   "31 min"
+  ],
+  [
+   123.6,
+   "2 h 3 min"
+  ],
+  [
+   0.5,
+   "0 min"
+  ]
+ ],
+ "eta_minutes": [
+  {
+   "p50": 260,
+   "p90": 390,
+   "range": [
+    4,
+    7
+   ]
+  },
+  {
+   "p50": 335,
+   "p90": 503,
+   "range": [
+    6,
+    8
+   ]
+  },
+  {
+   "p50": 374,
+   "p90": 561,
+   "range": [
+    6,
+    9
+   ]
+  },
+  {
+   "p50": 30,
+   "p90": 40,
+   "range": [
+    1,
+    1
+   ]
+  },
+  {
+   "p50": 300,
+   "p90": 300,
+   "range": [
+    5,
+    5
+   ]
+  },
+  {
+   "p50": 59,
+   "p90": 100,
+   "range": [
+    1,
+    2
+   ]
+  },
+  {
+   "p50": null,
+   "p90": null,
+   "range": null
+  }
+ ],
+ "eta_left_minutes": [
+  [
+   null,
+   null
+  ],
+  [
+   30,
+   1
+  ],
+  [
+   90,
+   2
+  ],
+  [
+   600,
+   10
+  ]
+ ],
+ "auto_summary_seconds": [
+  [
+   7200,
+   300
+  ],
+  [
+   3000,
+   300
+  ],
+  [
+   1200,
+   120
+  ],
+  [
+   600,
+   60
+  ],
+  [
+   120,
+   30
+  ],
+  [
+   20,
+   20
+  ]
+ ],
+ "steps": {
+  "probe": "Check",
+  "chunks": "Listen",
+  "merge": "Listen",
+  "timeline": "Find",
+  "reduce": "Find",
+  "select": "Find",
+  "render": "Cut",
+  "result": "Finish",
+  "done": "Finish",
+  "queued": null,
+  "failed": null
+ },
+ "percent_rule": {
+  "note": "a step never goes backwards and the percent never goes down; 0 is not shown",
+  "pushes": [
+   [
+    "queued",
+    0,
+    null,
+    null
+   ],
+   [
+    "probe",
+    5,
+    "Check",
+    5
+   ],
+   [
+    "chunks",
+    15,
+    "Listen",
+    15
+   ],
+   [
+    "merge",
+    55,
+    "Listen",
+    55
+   ],
+   [
+    "chunks",
+    15,
+    "Listen",
+    55
+   ],
+   [
+    "timeline",
+    62,
+    "Find",
+    62
+   ],
+   [
+    "render",
+    88,
+    "Cut",
+    88
+   ],
+   [
+    "done",
+    100,
+    "Finish",
+    100
+   ]
+  ]
+ },
+ "clock": [
+  [
+   0,
+   "0:00"
+  ],
+  [
+   5,
+   "0:05"
+  ],
+  [
+   1200,
+   "20:00"
+  ],
+  [
+   4800,
+   "1:20:00"
+  ],
+  [
+   3599.6,
+   "1:00:00"
+  ],
+  [
+   7200,
+   "2:00:00"
+  ]
+ ],
+ "parse_clock": [
+  [
+   "20:00",
+   1200
+  ],
+  [
+   "1:20:00",
+   4800
+  ],
+  [
+   "90",
+   90
+  ],
+  [
+   "1:30",
+   90
+  ],
+  [
+   " 2:00 ",
+   120
+  ],
+  [
+   "abc",
+   null
+  ],
+  [
+   "1:75",
+   null
+  ],
+  [
+   "",
+   null
+  ],
+  [
+   "1:2:3:4",
+   null
+  ]
+ ],
+ "trim": {
+  "duration": 7200,
+  "start": 1200,
+  "end": 4800,
+  "moves": [
+   [
+    "start",
+    10,
+    1210,
+    4800
+   ],
+   [
+    "start",
+    -10000,
+    0,
+    4800
+   ],
+   [
+    "start",
+    100000,
+    4795,
+    4800
+   ],
+   [
+    "end",
+    10,
+    1200,
+    4810
+   ],
+   [
+    "end",
+    -100000,
+    1200,
+    1205
+   ],
+   [
+    "end",
+    100000,
+    1200,
+    7200
+   ]
+  ],
+  "effective": [
+   [
+    0,
+    7200,
+    null
+   ],
+   [
+    0.2,
+    7199.8,
+    null
+   ],
+   [
+    0,
+    7199,
+    [
+     0,
+     7199
+    ]
+   ],
+   [
+    1200,
+    4800,
+    [
+     1200,
+     4800
+    ]
+   ]
+  ],
+  "valid": [
+   [
+    1200,
+    4800,
+    true
+   ],
+   [
+    10,
+    14,
+    false
+   ],
+   [
+    10,
+    15,
+    true
+   ],
+   [
+    0,
+    7201,
+    false
+   ]
+  ]
+ },
+ "brief": {
+  "clamp": [
+   {
+    "len": 599,
+    "kept": 599,
+    "truncated": false
+   },
+   {
+    "len": 600,
+    "kept": 600,
+    "truncated": false
+   },
+   {
+    "len": 601,
+    "kept": 600,
+    "truncated": true
+   },
+   {
+    "len": 900,
+    "kept": 600,
+    "truncated": true
+   }
+  ],
+  "surrogate_cut": {
+   "ascii_before": 599,
+   "then": "emoji",
+   "kept": 599,
+   "truncated": true
+  },
+  "quiet_line_from": 300,
+  "limit": 600
+ },
+ "clock_after": [
+  {
+   "now": "2026-11-29T22:00:00Z",
+   "seconds": 11230,
+   "zone": "UTC",
+   "text": "01:07"
+  },
+  {
+   "now": "2026-11-29T22:00:00Z",
+   "seconds": 11230,
+   "zone": "Europe/Madrid",
+   "text": "02:07"
+  },
+  {
+   "now": "2026-11-29T10:00:00Z",
+   "seconds": 600,
+   "zone": "UTC",
+   "text": "10:10"
+  }
+ ],
+ "chips": {
+  "done": "Ready",
+  "degraded_status": "ReadyPartly",
+  "done_with_degraded_flag": "ReadyPartly",
+  "failed": "Failed",
+  "cancelled": "Cancelled",
+  "queued": "Queued",
+  "running": "Running",
+  "expired": "Expired"
+ },
+ "poll_plan": {
+  "intervals_ms": [
+   [
+    0,
+    5000
+   ],
+   [
+    29999,
+    5000
+   ],
+   [
+    30000,
+    10000
+   ],
+   [
+    299999,
+    10000
+   ],
+   [
+    300000,
+    15000
+   ],
+   [
+    900000,
+    15000
+   ]
+  ],
+  "failure_delays_s": [
+   [
+    1,
+    15
+   ],
+   [
+    2,
+    30
+   ],
+   [
+    3,
+    60
+   ],
+   [
+    4,
+    60
+   ],
+   [
+    9,
+    60
+   ]
+  ],
+  "retry_after_wins_s": [
+   [
+    1,
+    90,
+    90
+   ],
+   [
+    3,
+    30,
+    60
+   ]
+  ],
+  "reconnecting_after": 2,
+  "give_up_after_ms": 900000,
+  "jitter": 0.1
+ },
+ "composer": {
+  "max_videos": 4,
+  "take": [
+   [
+    0,
+    1,
+    4,
+    [
+     1,
+     0
+    ]
+   ],
+   [
+    3,
+    2,
+    4,
+    [
+     1,
+     1
+    ]
+   ],
+   [
+    4,
+    1,
+    4,
+    [
+     0,
+     1
+    ]
+   ],
+   [
+    2,
+    2,
+    4,
+    [
+     2,
+     0
+    ]
+   ]
+  ],
+  "mode": [
+   [
+    0,
+    0,
+    "Empty"
+   ],
+   [
+    0,
+    3,
+    "Photos"
+   ],
+   [
+    1,
+    0,
+    "Video"
+   ],
+   [
+    2,
+    5,
+    "VideoAndPhotos"
+   ]
+  ],
+  "photos_sent": [
+   [
+    0,
+    true
+   ],
+   [
+    1,
+    false
+   ]
+  ],
+  "hide_pills": [
+   [
+    0,
+    false
+   ],
+   [
+    1,
+    true
+   ]
+  ],
+  "brief_ok": [
+   [
+    "",
+    1,
+    true
+   ],
+   [
+    "",
+    0,
+    false
+   ],
+   [
+    "a summary of the key decisions",
+    0,
+    true
+   ]
+  ]
+ },
+ "failures": {
+  "job_failed_continue": [
+   "Continue",
+   "Continue"
+  ],
+  "job_failed_try_again": [
+   "TryAgain",
+   "TryAgain"
+  ],
+  "job_failed_blocked": [
+   "Blocked",
+   "ChooseAnother"
+  ],
+  "job_failed_plan_limit": [
+   "PlanLimit",
+   "ChooseAnother"
+  ],
+  "job_failed_unreadable": [
+   "Unreadable",
+   "ChooseAnother"
+  ],
+  "job_failed_source_missing": [
+   "SourceMissing",
+   "UploadAgain"
+  ],
+  "job_failed_cost_cap": [
+   "CostCap",
+   "Ok"
+  ],
+  "job_failed_terminal_none": [
+   "Terminal",
+   "Ok"
+  ],
+  "job_cancelled": [
+   "Cancelled",
+   "ChooseAnother"
+  ],
+  "plan_limit_with_trim": [
+   "PlanLimit",
+   "TrimVideo"
+  ]
+ },
+ "queue_machine": {
+  "note": "states: WaitingWifi, Uploading, Quoting, PriceChanged, WaitingCredits, Starting, Started, Failed. Credits are reserved at Start, not at the tap; a 402 after the upload keeps the upload."
+ }
+}

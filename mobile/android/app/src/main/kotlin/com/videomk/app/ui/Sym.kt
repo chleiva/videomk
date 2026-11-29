@@ -13,6 +13,8 @@ import com.videomk.app.R
 object Sym {
     val Videocam: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_videocam)
     val VolumeUp: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_volume_up)
+    val Remove: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_remove)
+    val ContentCut: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_content_cut)
     val Check: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_check)
     val AutoAwesome: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_auto_awesome_fill)
     val Warning: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_warning)

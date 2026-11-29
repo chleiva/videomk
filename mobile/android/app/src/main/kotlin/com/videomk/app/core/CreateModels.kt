@@ -80,6 +80,8 @@ data class Capabilities(
     val videoRecovery: VideoRecoveryCaps? = null,
     /** R196: the first-video policy and its starter ideas; absent where the server has it off. */
     val firstVideo: FirstVideoCaps? = null,
+    /** R228: `long_video` (summarize a whole video). Absent where plans are off or the server is older: a video then goes the way it always went. */
+    val longVideo: LvCaps? = null,
     /**
      * R209: true only for an answer the SERVER gave (or the copy of one kept on the phone). [FALLBACK] is "nothing known yet": it is never allowed to say "coming soon", to say
      * that clips are off, or to say that plans are not for sale. A server that truly has no capabilities endpoint is [NO_ENDPOINT] (also from the server's side of the story).
@@ -128,6 +130,7 @@ data class Capabilities(
             videoUpload = VideoUploadCaps.fromJson(o.obj("video_upload")),
             videoRecovery = VideoRecoveryCaps.fromJson(o.obj("video_recovery")),
             firstVideo = FirstVideoCaps.fromJson(o.obj("first_video")),
+            longVideo = LvCaps.fromJson(o.obj("long_video")),
         ).let { c -> if (c.readyAspects.isEmpty() || c.resolutions.isEmpty()) NO_ENDPOINT else c }
     }
 }

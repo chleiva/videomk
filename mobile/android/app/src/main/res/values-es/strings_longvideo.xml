@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- R228 (docs/LONG_VIDEO_APP_SCREENS_2026-11-29.md): resumir un video entero desde Crear. Partes A y B: Crear con un video adjunto. -->
+    <string name="lv_hint_title">Adjunta un video largo</string>
+    <string name="lv_hint_body">Lo resumiremos: tú eliges qué buscar.</string>
+    <string name="lv_hint_ok">Entendido</string>
+    <string name="lv_library_hint">Elígelo desde tu teléfono para resumirlo</string>
+
+    <string name="lv_brief_placeholder">¿Qué debemos buscar?</string>
+    <string name="lv_brief_help">¿Algo en lo que centrarse? Opcional.</string>
+    <string name="lv_brief_counter">%1$d / 600</string>
+    <string name="lv_brief_a11y">Indicación, opcional, %1$d de 600 caracteres</string>
+    <string name="lv_brief_limit_a11y">Límite alcanzado</string>
+    <string name="lv_brief_cut">Recortado a 600 caracteres.</string>
+    <string name="lv_brief_first300">Los primeros 300 caracteres son los más importantes.</string>
+    <string name="lv_brief_ex1">Las decisiones clave</string>
+    <string name="lv_brief_ex2">Solo los goles</string>
+    <string name="lv_brief_ex3">Los momentos más divertidos</string>
+
+    <string name="lv_footage_checking">Revisando tu video…</string>
+    <string name="lv_footage_meta">%1$s · %2$s</string>
+    <string name="lv_footage_a11y">%1$s, %2$s, %3$s</string>
+    <string name="lv_footage_a11y_trimmed">%1$s, recortado, de %2$s a %3$s, %4$s</string>
+    <string name="lv_trim">Recortar</string>
+    <string name="lv_trimmed">Recortado</string>
+    <string name="lv_trim_meta">%1$s a %2$s · %3$s de %4$s</string>
+    <string name="lv_footage_remove_a11y">Quitar video</string>
+    <string name="lv_length_auto">Auto · %1$s</string>
+    <string name="lv_length_auto_short">Auto</string>
+    <string name="lv_length_a11y">Duración del resumen</string>
+
+    <string name="lv_live_main">%1$s · resumen de unos %2$s</string>
+    <string name="lv_live_sub">Tarda unos %1$s. Puedes salir de la app.</string>
+    <string name="lv_live_multi_main">%1$s · resumen de unos %2$s cada uno</string>
+    <string name="lv_live_multi_sub">%1$d videos, un resumen de cada uno. Tarda unos %2$s. Puedes salir de la app.</string>
+    <string name="lv_live_a11y">%1$s, resumen de unos %2$s, tarda unos %3$s</string>
+    <string name="lv_live_checking">Calculando el precio…</string>
+    <string name="lv_create_a11y">Crear, %1$s</string>
+
+    <string name="lv_photos_aside">Las fotos no se usan cuando resumes un video.</string>
+    <string name="lv_photos_remove">Quitar fotos</string>
+    <plurals name="lv_photos_count">
+        <item quantity="one">%1$d foto</item>
+        <item quantity="other">%1$d fotos</item>
+    </plurals>
+    <string name="lv_max_videos">Puedes resumir hasta %1$d videos a la vez.</string>
+    <string name="lv_short_video">Este video dura %1$s. El resumen durará eso como máximo.</string>
+    <string name="lv_no_sound">Este video no tiene sonido. El resumen usará solo las imágenes.</string>
+    <string name="lv_err_unreadable">No pudimos leer este video. Prueba con otro.</string>
+    <string name="lv_err_too_big">Este video pesa %1$s. Lo máximo que podemos resumir es 20 GB.</string>
+    <string name="lv_err_too_short">Los videos de menos de %1$s aún no se pueden resumir.</string>
+    <string name="lv_offline_price">El precio aparecerá cuando tengas conexión.</string>
+
+    <string name="lv_opt_video_title">Video</string>
+    <string name="lv_opt_lang">Idioma que se habla en el video</string>
+    <string name="lv_opt_lang_auto">Igual que la app: %1$s</string>
+    <string name="lv_opt_mixed">El video mezcla idiomas</string>
+    <string name="lv_opt_mixed_help">Actívalo si la gente cambia de idioma al hablar. No cuesta nada extra.</string>
+
+    <string name="lv_trim_title">Recortar</string>
+    <string name="lv_trim_reset">Restablecer</string>
+    <string name="lv_trim_start">Inicio</string>
+    <string name="lv_trim_end">Fin</string>
+    <string name="lv_trim_frame">Fotograma de inicio · %1$s</string>
+    <string name="lv_trim_len_label">Duración</string>
+    <string name="lv_trim_len">%1$s de %2$s</string>
+    <string name="lv_trim_price_label">Precio</string>
+    <string name="lv_trim_price">%1$s (%2$s por el video completo)</string>
+    <string name="lv_trim_help">Los botones mueven 10 s; mantén pulsado para 1 min. También puedes arrastrar los tiradores.</string>
+    <string name="lv_trim_min">La parte recortada debe durar al menos 5 segundos.</string>
+    <string name="lv_trim_done">Listo</string>
+    <string name="lv_trim_start_a11y">Inicio de la parte, %1$s. Ajustable.</string>
+    <string name="lv_trim_end_a11y">Fin de la parte, %1$s. Ajustable.</string>
+    <string name="lv_trim_minus_a11y">10 segundos antes</string>
+    <string name="lv_trim_plus_a11y">10 segundos después</string>
+    <string name="lv_trim_field_a11y">%1$s, %2$s. Toca dos veces para escribir una hora.</string>
+
+    <string name="lv_over_lead">Este video dura %1$s.</string>
+    <string name="lv_over_pro">%1$s permite hasta %2$s. Recórtalo a %2$s o menos, o mira %3$s (hasta %4$s).</string>
+    <string name="lv_over_top">Lo máximo que podemos resumir es %1$s. Recórtalo a %1$s o menos.</string>
+    <string name="lv_over_pro_notrim">%1$s permite hasta %2$s. Mira %3$s (hasta %4$s), o elige un video más corto.</string>
+    <string name="lv_over_top_notrim">Lo máximo que podemos resumir es %1$s. Elige un video más corto.</string>
+    <string name="lv_cta_trim">Recortar el video</string>
+    <string name="lv_get_credits">Obtener créditos</string>
+    <string name="lv_need_credits">Esto necesita %1$s y tienes %2$d.</string>
+    <string name="lv_locked">Resumir un video forma parte de %1$s.</string>
+    <string name="lv_see_plans">Ver planes</string>
+    <string name="lv_daily_lead">Ese es el límite de hoy.</string>
+    <string name="lv_daily_when">Hoy has empezado %1$d resúmenes largos. Puedes empezar otro después de las %2$s.</string>
+    <string name="lv_daily_when_nolimit">Puedes empezar otro después de las %1$s.</string>
+    <string name="lv_daily_cta">Disponible a las %1$s</string>
+    <string name="lv_daily_foot">El límite se reinicia cada día a las %1$s, hora local.</string>
+    <string name="lv_err_server">VideoMK tuvo un problema, no tu conexión. Seguimos intentando, o toca Reintentar.</string>
+    <string name="lv_err_conn">No pudimos conectar con VideoMK. Revisa tu conexión y toca Reintentar.</string>
+    <string name="lv_err_signin">Vuelve a iniciar sesión para continuar.</string>
+    <string name="lv_coming_soon">Llega en la próxima versión</string>
+    <string name="lv_saved_soon">Tu video está guardado en este teléfono. El envío empieza en la próxima versión.</string>
+
+    <plurals name="lv_credits">
+        <item quantity="one">%1$d crédito</item>
+        <item quantity="other">%1$d créditos</item>
+    </plurals>
+    <string name="lv_eta_single">%1$d min</string>
+    <string name="lv_eta_range">%1$d a %2$d min</string>
+    <plurals name="lv_plain_minutes">
+        <item quantity="one">%1$d minuto</item>
+        <item quantity="other">%1$d minutos</item>
+    </plurals>
+    <plurals name="lv_plain_hours">
+        <item quantity="one">%1$d hora</item>
+        <item quantity="other">%1$d horas</item>
+    </plurals>
+</resources>

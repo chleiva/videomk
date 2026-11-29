@@ -1,0 +1,75 @@
+{
+ "limit": 2,
+ "next_cursor": "eyJjIjoiMjAyNi0xMS0yOVQxMDoxMjowMFoiLCJqIjoiOGY0Yy4uLiJ9.q3J7mZk0Yx8Zs1A5oUu2Bg",
+ "items": [
+  {
+   "id": "5c1d0f3e-0b52-5e0a-8f21-3d2a9c7e4b10",
+   "status": "running",
+   "stage": "chunks",
+   "progress": [
+    {
+     "video_id": "v1",
+     "stage": "chunks",
+     "pct": 15,
+     "status": "running"
+    }
+   ],
+   "credits": {
+    "reserved": 24,
+    "refunded": 0,
+    "charged": 24
+   },
+   "created_at": "2026-11-29T14:05:31Z",
+   "videos": 1,
+   "eta_seconds_p50": 420,
+   "eta_seconds_p90": 640,
+   "eta_seconds": 380,
+   "eta_long": true,
+   "eta_note": "This is a long video: about 7 to 11 minutes. You can leave: we will tell you when it is ready.",
+   "can_cancel": true,
+   "source": {
+    "videos": 1,
+    "minutes": 118.4,
+    "name": "Team offsite.mp4"
+   },
+   "prompt": "the key decisions"
+  },
+  {
+   "id": "0a7e2b94-6c3f-5d18-9b40-7e1f5a2c8d63",
+   "status": "done",
+   "stage": "done",
+   "progress": [
+    {
+     "video_id": "v1",
+     "stage": "done",
+     "pct": 100,
+     "status": "done"
+    }
+   ],
+   "credits": {
+    "reserved": 3,
+    "refunded": 0,
+    "charged": 3
+   },
+   "created_at": "2026-11-28T09:12:00Z",
+   "videos": 1,
+   "source": {
+    "videos": 1,
+    "minutes": 12.15,
+    "name": "Holiday.mov"
+   },
+   "result": {
+    "videos": [
+     {
+      "video_id": "v1",
+      "status": "done",
+      "result_url": "https://example.invalid/r.json",
+      "summary_video_url": "https://example.invalid/s.mp4"
+     }
+    ],
+    "kept_days": 30,
+    "expires_in": 3600
+   }
+  }
+ ]
+}
