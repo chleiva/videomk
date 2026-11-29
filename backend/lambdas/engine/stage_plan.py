@@ -55,6 +55,9 @@ ANCHOR_1 = 0.20            # 16:9 single figure: its preferred x (left; the righ
 ROW_LO = 0.30              # no ground line above this share of the height
 FEET_GAP = 0.025          # the feet stay this share of the height above the caption lines (the caption pill is taller than its text and the contact shadow lies under the feet)
 BAND = 0.004               # the stored ground line band: y +- this (a share of the height)
+MIN_REL = 0.85             # R208: the least figure scale, relative to nominal (the plain height of the cast size at no distance loss), a plan for 2 or more characters may have; a ground that only holds
+                           # the group smaller than this has NO plan for that cast (the backdrop is refused for it and another is picked). One character is never shrunk, so it is exempt.
+REL_FULL = 0.95            # R208: ranking tier: at or above this the figures are (nearly) full size; between MIN_REL and this they are a little smaller: full-size backdrops rank first
 
 
 @lru_cache(maxsize=1)
@@ -107,6 +110,32 @@ def plan(scene_id: str, aspect: str, n: int, side: Optional[str] = None) -> Opti
     return {**p, "y": float(r["y"])}
 
 
+def quality(scene_id: str, aspect: str, n: int, side: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """How good the stored plan of a cast size is, from the plan alone (no picture, no model): None when the backdrop has no plan for it.
+      rel      the figure scale relative to nominal (1.0 = full size; MIN_REL is the floor for 2 or more characters)
+      fig_h    the figure height, a share of the frame height
+      board_w  the board's width and height, shares of the frame
+      gap      the clear space between the group's bodies and the board (wide frames: sideways; square and tall: from the heads up to the board's foot), a share of the frame side
+      tier     0 = figures at REL_FULL or more, 1 = smaller (ranking: tier first)
+    Clutter behind the figures is NOT measured: the stored zones hold ground and the hazards that block it, not the painted objects behind the figures (that needs the picture)."""
+    p = plan(scene_id, aspect, n, side)
+    if p is None:
+        return None
+    fr = _frame(aspect)
+    ppu = p["fig_h"] * fr.H / FIG_UNITS
+    k = float(p.get("scale", 1.0))
+    rel = rel_scale(aspect, n, p["fig_h"], k)
+    x0, y0, x1, y1 = p["board"]
+    boxes = [body_box(x, p["y"], ppu, aspect) for x in p["xs"]]
+    if landscape(aspect):
+        gaps = [x0 - max(b[2] for b in boxes)] if p["mode"] == "side" and p["xs"][0] < x0 else [min(b[0] for b in boxes) - x1] if p["mode"] == "side" else \
+            [x0 - boxes[0][2], boxes[-1][0] - x1]
+    else:
+        gaps = [min(b[1] for b in boxes) - y1]
+    return {"rel": round(rel, 3), "fig_h": p["fig_h"], "board_w": round(x1 - x0, 3), "board_h": round(y1 - y0, 3), "gap": round(min(gaps), 3), "mode": p["mode"],
+            "tier": 0 if rel >= REL_FULL - 1e-9 else 1}
+
+
 # ----------------------------------------------------------------------------- geometry shared by the build, the layout and the checks
 def metrics(aspect: str, n: int, y: float, k: float) -> Optional[Tuple[float, float]]:
     """-> (figure height as a share of the frame height, ppu in drawing units) of `n` figures standing on the row y at the size factor k; None when the figure would be too small or its head
@@ -124,7 +153,14 @@ def metrics(aspect: str, n: int, y: float, k: float) -> Optional[Tuple[float, fl
     ppu = fig_h / FIG_UNITS
     if fig_h < MIN_FIG * H or y * H - TALLEST * ppu < top_clear:
         return None
+    if n >= 2 and rel_scale(aspect, n, fig_h / H, k) < MIN_REL - 1e-9:
+        return None
     return fig_h / H, ppu
+
+
+def rel_scale(aspect: str, n: int, fig_h: float, k: float) -> float:
+    """The figure scale relative to nominal: 16:9 the height share against the nominal share of the cast size (so the loss to distance counts, as the viewer sees it); the other shapes the size factor."""
+    return fig_h / FIG_WIDE[n] if landscape(aspect) else k
 
 
 def body_box(x: float, y: float, ppu: float, aspect: str) -> Tuple[float, float, float, float]:

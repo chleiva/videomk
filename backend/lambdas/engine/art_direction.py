@@ -19,7 +19,7 @@ import logging
 import re
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from . import background, presenter_policy, stand_zone, vector_policy, whiteboard_policy
+from . import background, presenter_policy, stage_plan, stand_zone, vector_policy, whiteboard_policy
 
 RECIPES = ("footage", "whiteboard", "presenter", "conversation", "presenter_board", "conversation_board")
 LOOK_OF = {"footage": "real", "whiteboard": "whiteboard", "presenter": "cartoon", "conversation": "cartoon", "presenter_board": "cartoon", "conversation_board": "cartoon"}
@@ -377,13 +377,20 @@ def stand_backdrops(v: vector_policy.Policy, prompt: str, aspect: str, n_cast: i
     for q in queries:
         for i, sc in scores(q).items():
             topic[i] = max(topic.get(i, 0.0), sc)
-    near = [i for i in sorted(topic, key=lambda i: -topic[i]) if topic[i] >= CREDIBLE][:3]
+    near = [i for i in sorted(topic, key=lambda i: (_figure_tier(i, aspect, n_cast), -topic[i], i)) if topic[i] >= CREDIBLE][:3]
     if near:
         return near
     if sea:
         return [stand_zone.BEACH_ID]
     neutral = scores(NEUTRAL_QUERY)
-    return [i for i in sorted(neutral, key=lambda i: -neutral[i])][:3] or [stand_zone.PROC_ID]
+    return [i for i in sorted(neutral, key=lambda i: (_figure_tier(i, aspect, n_cast), -neutral[i], i))][:3] or [stand_zone.PROC_ID]
+
+
+def _figure_tier(scene_id: str, aspect: str, n_cast: int) -> int:
+    """R208 ranking: backdrops that keep the figures at (nearly) full size come first (tier 0), the ones that make them a little smaller (down to the floor stage_plan.MIN_REL) after; the topic score orders
+    within a tier, then the id (so equal scores never depend on the search's order)."""
+    q = stage_plan.quality(scene_id, aspect, n_cast)
+    return q["tier"] if q else 2
 
 
 def _catalog_ids() -> List[str]:
@@ -637,6 +644,18 @@ def _enforce_whiteboard(plan: Dict[str, Any], repairs: List[Dict[str, Any]], san
         repairs.append({"beat": i, "from": t, "to": "whiteboard", "why": why})
 
 
+STRETCH_MIN = 3   # R208: a place is kept for at least this many presenter scenes
+STRETCH_FROM = 6  # ... and a presenter video changes its place only from this many presenter scenes on
+
+
+def stretch_scenes(n_scenes: int, n_backdrops: int, n_cast: int) -> int:
+    """How many consecutive presenter scenes share one backdrop (the backdrop of scene k is backdrops[k // stretch]). A conversation (2+ characters) is ONE place for the whole video: the characters
+    do not move. One character: with 2+ backdrops and 6+ scenes the places are shared out evenly (2 places: half way, as before; 3 places: thirds), a place lasting at least STRETCH_MIN scenes."""
+    if n_cast != 1 or n_backdrops < 2 or n_scenes < STRETCH_FROM:
+        return n_scenes or 1
+    return max(STRETCH_MIN, -(-n_scenes // min(n_backdrops, 3)))
+
+
 def _enforce_cartoon(plan: Dict[str, Any], d: Direction, repairs: List[Dict[str, Any]], sanitize_presenter: Callable[[Dict[str, Any]], Dict[str, Any]], backdrops: List[str], aspect: str = "16:9") -> Dict[str, Any]:
     """Every beat a character scene (or, rarely, a full-screen cartoon scene); who speaks which beat, with which voice, where everyone stands, what stays on the card."""
     beats = plan.get("beats") or []
@@ -714,8 +733,9 @@ def _enforce_cartoon(plan: Dict[str, Any], d: Direction, repairs: List[Dict[str,
                 p0["backdrop"] = stand[0]
             else:
                 p0.pop("backdrop", None)
-    # a conversation stays in ONE place (the characters do not move); a presenter changes the set once, half way, in a video long enough to have two parts
-    stretch = (len(pres) + 1) // 2 if len(backdrops) >= 2 and len(cast) == 1 and len(pres) >= 6 else len(pres) or 1
+    # a conversation stays in ONE place (the characters do not move); a presenter changes the set in a video long enough to have two parts: every `stretch` scenes (R208: at most 3 places, never
+    # less than 3 scenes in one, so the set changes at fixed scene counts and never twice in a row; two places = once, half way, as before)
+    stretch = stretch_scenes(len(pres), len(backdrops), len(cast))
     held: Optional[Dict[str, Any]] = None
     for k, b in enumerate(pres):
         p = b["scene"]["props"]

@@ -125,3 +125,72 @@ is never behind one either). A board that is a card, a chart, a picture or a han
 * Polygons from the model are coarse; I reviewed by eye the audit's ranked list and every backdrop's planned feet on the thumbnail at 300 px, not each polygon edge at full size.
 * Four characters are planned and tested but not served (the product limit is 3).
 * QA is not redeployed: the engine code, `vector_stand_zones.json` and `vector_stage_plans.json` ship in the Lambda zip.
+
+## 8. Stage quality (R208, 2026-11-29): a floor for the figure scale, a ranking, the places of a video
+
+Finding (QA video `3d2fd4e0-029a-4b4d-85d4-a9bbea5f418e`, parrot + turtle + fox, 16:9): the rules of section 2 hold (feet on the line, board on its own side) but the composition is weak. Backdrop `coin_hills_whimsical` has a walkable run of
+x 0 to 0.276 on its line, so the three were drawn at the plan's minimum shrink (0.72 of the size factor; 0.329 of the frame height, 0.66 of the nominal 0.50 once the distance is counted), packed into the left 28 percent of the width, a big
+painted coin right behind them, and the same backdrop for all 13 scenes. No model call, no new video, USD 0.00.
+
+### 8.1 The score and the floor
+`stage_plan.quality(backdrop, shape, n)` reads the stored plan (no picture, no model) and returns: `rel` the figure scale relative to nominal (16:9: the plan's figure height over the nominal share of the cast size, 0.60 / 0.54 / 0.50 / 0.46, so the
+loss to distance counts as the viewer sees it; the other shapes: the size factor), `fig_h`, `board_w`, `board_h`, `gap` (clear space between the bodies and the board), `mode`, `tier`. `backend/scripts/stage_quality.py` prints it for every plan (`--csv`, `--before`).
+**Clutter behind the figures is not scored**: the stored zones hold the ground and the hazards that block it, not the painted objects behind the figures (the coin is not in any polygon); that needs the picture (vision), so it is skipped.
+
+Data (stored plans before the rule, rel = figure height over nominal): 16:9 one character 0.81 to 0.97 (median 0.97, only distance); two 0.70 to 0.97 (10th percentile 0.84); three 0.66 to 0.97 (10th percentile 0.76; of 49 plans 4 at the 0.72 minimum, 2 at 0.8, 3 at 0.9);
+four 0.69 to 0.97. 1:1: 95 of 99 one-character plans (both sides counted) and 51 of 52 two-character plans were at full size; 4:5 and 9:16 all at 1.0. Sweeping the floor over the whole catalog (backdrops holding 2 / 3 characters in 16:9): floor 0.70: 52 / 44; **0.80: 49 / 43; 0.85: 48 / 43**;
+0.90: 46 / 38; 0.95: 44 / 36. 0.80 to 0.85 is a plateau (nothing in between exists), the next step costs 5 more backdrops for N=3, so:
+
+**Rule: a plan for 2 or more characters whose figures would be below `MIN_REL = 0.85` of nominal does not exist** (`stage_plan.metrics` refuses it, in every shape; the existing refusal path then applies: `holds` is False, `stand_backdrops` / `_enforce_cartoon` pick another
+backdrop and finally the drawn ground). One character is exempt (its figure is never shrunk to fit, only by distance; the lowest is 0.81). A narrower board or the board-above-heads layout does NOT restore the scale in 16:9: the limit is the walkable run on the ground
+line (the group needs 2 pitches of 140 units plus the bodies), not the board, so the answer is another backdrop. The build picks the ground line per backdrop as before (most cast sizes first, then largest scales), now with the floor inside, so a row that only fits
+the group small is not chosen when another row fits it bigger (3 backdrops changed rows: `forest_cottage_kids` 1:1, `hospital_exterior` and `river_valley_morning` 16:9).
+
+Eligible backdrops (stored plans; `usable` 61 of 159 as before: one character keeps every one of them):
+
+| shape | N=1 | N=2 | N=3 | N=4 (not served) |
+|---|---|---|---|---|
+| 16:9 | 57 to 57 | 54 to **48** | 49 to **43** | 43 to 35 |
+| 1:1 | 54 to 54 | 52 to 52 | 51 to **50** | 49 to 46 |
+| 4:5 | 6 to 6 | 5 to 5 | 5 to 5 | 5 to 5 |
+| 9:16 | 5 to 5 | 5 to 5 | 5 to 5 | 4 to 4 |
+
+Lost in 16:9 for two characters: candy_hills, classroom_window_view, container_port_cranes, river_valley_morning, science_museum_exterior (its "board between" case), server_corridor. For three: **coin_hills_whimsical**, hospital_exterior, river_valley_morning, road_trip_highway,
+snowy_peaks_cabin, toy_village. Lost in 1:1 for three: cycling_road_hills. After the rule, in 16:9 with three characters, 34 of 43 backdrops hold them at (nearly) full size (rel at least 0.95), 9 a little smaller (0.87 to 0.95); with two, 41 of 48 and 7.
+
+### 8.2 The ranking
+`art_direction.stand_backdrops` takes the capable backdrops (those that hold the cast in this shape) and keeps the topic-near ones (score at least `CREDIBLE`), at most 3. The order is now: **tier first** (0 = figures at 0.95 of nominal or more, 1 = between the floor and 0.95),
+**then the topic score** (as before), **then the id** (so equal scores never depend on the order of the search). Before, the topic score alone ordered them. The neutral fallback (no topic match) uses the same key. In the saved QA plan the candidates were
+coin_hills_whimsical (no longer holds three), flower_meadow (rel 0.93, tier 1), spring_orchard (rel 0.97, tier 0): the new order is spring_orchard, flower_meadow.
+
+### 8.3 Backdrop variety across scenes: what the rule is, what was built
+Today (`art_direction._enforce_cartoon`): **a conversation (2 or more characters) stays in ONE place for the whole video** (code comment: "the characters do not move"; there is no statement about it in `docs/STAGED.md`, `docs/CARTOON_GROUND_2026-11-28.md` or the tracker, so it is a decision in the code only).
+**One character**: with 2 or more backdrops and 6 or more presenter scenes the set changes once, half way (the third backdrop `stand_backdrops` offers was never used).
+- **Not changed: the conversation.** The QA video is a three-character conversation: one place by design, continuity of place, and the three do not teleport. I did not touch it. Recommendation if the owner wants more variety there: a second place only from 10 presenter scenes on, at
+  a chapter boundary (the heading changes), once, with the same cast and the plan of the second backdrop (the figures change places at that cut, which a cut hides); it needs the owner's word because it changes a deliberate rule.
+- **Built: one character.** `art_direction.stretch_scenes(n_scenes, n_backdrops, n_cast)`: 1 character, 2 or more backdrops, 6 or more presenter scenes: the places are shared out evenly among at most 3 backdrops, a place lasting at least 3 scenes, changing at fixed scene counts
+  (two places: half way, exactly as before; three places: thirds, 12 scenes = 4 + 4 + 4). Never two different places inside 3 scenes, never the same backdrop twice in a row (the list holds distinct ids). Tests: `test_the_places_of_a_video_follow_a_fixed_rule`,
+  `test_a_presenter_video_changes_place_at_fixed_scene_counts_a_conversation_never`.
+
+### 8.4 The engine's own layout on the saved QA plan (stills, 1080p, local, no model)
+`backend/scripts/stage_stills.py OUT --timeline timeline_r1.json --scenes 3,11 --tag before|after [--backdrop ID]` (scene packages read-only from the QA catalog bucket; "before" with the stored plans of 8d09240, "after" with the new ones and the backdrop the new ranking picks). Files in `docs/design/cartoon_stage/`:
+`r208_scene03_before.jpg` / `r208_scene03_after.jpg` ("Three ways to say hello"), `r208_scene11_before.jpg` / `r208_scene11_after.jpg` ("Three greetings").
+
+| | before (coin_hills_whimsical) | after (spring_orchard) |
+|---|---|---|
+| figure height, share of the frame | 0.329 | 0.486 (+48 percent) |
+| scale relative to nominal | 0.66 (size factor 0.72) | 0.97 |
+| group on the line | x 0.07 to 0.25, line y 0.699 | x 0.20 to 0.47, line y 0.764 |
+| board width, share | 0.52 | 0.35 (at the 0.33 minimum; the title wraps to two lines) |
+| behind the figures | a coin about 17 percent of the width wide, behind the parrot and the turtle | a blossom tree and the hills; the board covers the house |
+
+The same plan, the same text, the same scene timing; only the backdrop (and so the stage plan) differs. The board is narrower after (it takes what the figures leave); that is the price of figures half as big again, within the rule table.
+
+### 8.5 The 'hHHallo!' heading
+Planner content, not touched. There is **no heading text normaliser**: `presenter.sanitize` collapses spaces and cuts a heading at 48 characters (`_s`), nothing else (no casing, repeated-letter or language check). A deterministic one would be a separate task (and a risky one for headings that are
+words of another language); the test `test_there_is_no_text_normaliser_for_headings_yet_only_spaces_and_the_length_limit` records the present behaviour.
+
+### 8.6 Verification and what ships
+`test_stage_plan.py` 27 tests (8 new: floor, the coin_hills case, one-character exemption, quality numbers, ranking order and ties, the places rule, rotation through `enforce`, heading finding; stored plans equal the fresh computation as before); `stage_verify.py` 1094 layouts, 0 failures;
+`vector_stage_build.py --check` up to date. Files for the deploy: `backend/lambdas/engine/stage_plan.py`, `backend/lambdas/engine/art_direction.py`, `backend/lambdas/common/vector_stage_plans.json`, `backend/lambdas/common/vector_stand_zones.json` (Lambda zip). Scripts and docs only: `backend/scripts/stage_quality.py`,
+`backend/scripts/stage_stills.py`. Not verified: a real video with the new plans (none was made: spend rule); the 9 backdrops in tier 1 were judged by number, not by eye; clutter behind the figures is not scored.

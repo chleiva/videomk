@@ -56,11 +56,22 @@ def owner_still(timeline_path, t=3.0):
     return Renderer(tl).frame_at(t)
 
 
+def scene_still(timeline_path, index, backdrop=None, t=3.0):
+    """Scene `index` of a saved timeline, alone, drawn by the engine's own renderer; `backdrop` replaces the scene's backdrop (the plan of that backdrop then decides the places)."""
+    tl = json.load(open(timeline_path))
+    s = tl["scenes"][index]
+    if backdrop:
+        s["props"]["backdrop"] = backdrop
+    tl["scenes"], tl["outro_s"] = [s], 0
+    el.release()
+    return Renderer(tl).frame_at(float(s["start"]) + t)   # `t` seconds into the scene
+
+
 def small(im, height=720):
     return im.convert("RGB").resize((round(im.width * height / im.height), height), Image.LANCZOS)
 
 
-def save(im, path, height=720):
+def save(im, path, height=720):   # a JPG of at most 300 KB (the quality goes down until it fits)
     q = 82
     while True:
         small(im, height).save(path, quality=q, optimize=True)
@@ -72,6 +83,14 @@ def save(im, path, height=720):
 def main():
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
+    if "--scenes" in sys.argv:   # R208: scenes of a saved timeline (1080p), with another backdrop or with the plans the environment points to (STAGE_PLANS_PATH / STAND_ZONES_PATH): before and after
+        tl = sys.argv[sys.argv.index("--timeline") + 1]
+        tag = sys.argv[sys.argv.index("--tag") + 1]
+        bd = sys.argv[sys.argv.index("--backdrop") + 1] if "--backdrop" in sys.argv else None
+        for i in [int(v) for v in sys.argv[sys.argv.index("--scenes") + 1].split(",")]:
+            save(scene_still(tl, i, bd), os.path.join(out, f"r208_scene{i:02d}_{tag}.jpg"), height=1080)
+        print("wrote", sorted(f for f in os.listdir(out) if f.startswith("r208_")))
+        return
     tiles = []
     if "--owner-timeline" in sys.argv:
         im = owner_still(sys.argv[sys.argv.index("--owner-timeline") + 1])
