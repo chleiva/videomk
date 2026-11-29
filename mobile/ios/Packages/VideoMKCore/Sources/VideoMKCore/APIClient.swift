@@ -219,6 +219,7 @@ public struct APIClient: Sendable {
         let data: Data, resp: URLResponse
         do { (data, resp) = try await session.data(for: req) }
         catch is CancellationError { throw CancellationError() }
+        catch let e as URLError where e.code == .cancelled { throw CancellationError() }      // a cancelled task is not a failed request (R207: it must not look like an offline server)
         catch { throw APIError.network }
         guard let http = resp as? HTTPURLResponse else { throw APIError.server }
         return (data, http)

@@ -271,16 +271,14 @@ final class VideoMKLookUITests: XCTestCase {
         }
     }
 
-    /// A server from before the contract: the pill is the menu it always was, and nothing new is on screen.
-    func testAnOlderServerKeepsTodaysMenu() {
+    /// A server from before the contract (R207): it has no looks to choose, so there is no Look pill. The colour themes (Midnight, Paper, Sunrise) were once shown as the "look" menu:
+    /// they are not looks, and with no picker they are not offered at all.
+    func testAnOlderServerHasNoLookPillAndNeverShowsTheColourThemesAsLooks() {
         let app = launch(looks: nil)
-        XCTAssertTrue(el(app, "lookPill").waitForExistence(timeout: 20))
-        XCTAssertEqual(el(app, "lookPill").value as? String, "Auto")
-        el(app, "lookPill").tap()
-        XCTAssertTrue(app.buttons["Midnight"].waitForExistence(timeout: 5), "the colour menu of before")
+        XCTAssertTrue(el(app, "forPill").waitForExistence(timeout: 20))
+        XCTAssertFalse(el(app, "lookPill").exists, "no looks, no pill")
+        XCTAssertFalse(app.buttons["Midnight"].exists)
         XCTAssertFalse(el(app, "lookTile-auto").exists)
-        app.buttons["Paper"].tap()
-        XCTAssertEqual(el(app, "lookPill").value as? String, "Paper")
     }
 
     /// Spanish: the server's words, our lines, and the pills.

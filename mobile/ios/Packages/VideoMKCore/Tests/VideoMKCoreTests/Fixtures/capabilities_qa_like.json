@@ -1,0 +1,625 @@
+{
+ "aspects": [
+  {
+   "id": "16:9",
+   "label": "Landscape",
+   "ready": true,
+   "beta": false
+  },
+  {
+   "id": "9:16",
+   "label": "Vertical",
+   "ready": true,
+   "beta": true
+  },
+  {
+   "id": "1:1",
+   "label": "Square",
+   "ready": true,
+   "beta": true
+  },
+  {
+   "id": "4:5",
+   "label": "Portrait",
+   "ready": true,
+   "beta": true
+  }
+ ],
+ "resolutions": [
+  {
+   "id": "720p",
+   "label": "720p",
+   "credits_multiplier": 1,
+   "aspects": [
+    "16:9",
+    "9:16",
+    "1:1",
+    "4:5"
+   ]
+  },
+  {
+   "id": "1080p",
+   "label": "1080p",
+   "credits_multiplier": 1,
+   "aspects": [
+    "16:9",
+    "9:16",
+    "1:1",
+    "4:5"
+   ]
+  }
+ ],
+ "platforms": [
+  {
+   "id": "youtube",
+   "label": "YouTube",
+   "aspect": "16:9",
+   "resolution": "1080p",
+   "recommended_minutes": 3,
+   "max_minutes": null,
+   "other_aspects": [
+    "1:1",
+    "4:5"
+   ],
+   "note": "Landscape 16:9 · 1080p · about 3 min",
+   "supports_4k": true,
+   "note_4k": null
+  },
+  {
+   "id": "shorts",
+   "label": "YouTube Shorts",
+   "aspect": "9:16",
+   "resolution": "1080p",
+   "recommended_minutes": 0.75,
+   "max_minutes": 3,
+   "other_aspects": [
+    "1:1"
+   ],
+   "note": "Vertical 9:16 · 1080p · about 45 s",
+   "supports_4k": false,
+   "note_4k": "YouTube Shorts publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain."
+  },
+  {
+   "id": "tiktok",
+   "label": "TikTok",
+   "aspect": "9:16",
+   "resolution": "1080p",
+   "recommended_minutes": 0.5,
+   "max_minutes": 30,
+   "other_aspects": [
+    "1:1"
+   ],
+   "note": "Vertical 9:16 · 1080p · about 30 s",
+   "supports_4k": false,
+   "note_4k": "TikTok publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain."
+  },
+  {
+   "id": "reels",
+   "label": "Instagram Reels",
+   "aspect": "9:16",
+   "resolution": "1080p",
+   "recommended_minutes": 0.5,
+   "max_minutes": 3,
+   "other_aspects": [
+    "4:5",
+    "1:1"
+   ],
+   "note": "Vertical 9:16 · 1080p · about 30 s",
+   "supports_4k": false,
+   "note_4k": "Instagram Reels publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain."
+  },
+  {
+   "id": "instagram_feed",
+   "label": "Instagram feed",
+   "aspect": "4:5",
+   "resolution": "1080p",
+   "recommended_minutes": 0.5,
+   "max_minutes": null,
+   "other_aspects": [
+    "1:1",
+    "9:16",
+    "16:9"
+   ],
+   "note": "Portrait 4:5 · 1080p · about 30 s",
+   "supports_4k": false,
+   "note_4k": "Instagram feed publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain."
+  },
+  {
+   "id": "linkedin",
+   "label": "LinkedIn",
+   "aspect": "4:5",
+   "resolution": "1080p",
+   "recommended_minutes": 1,
+   "max_minutes": 10,
+   "other_aspects": [
+    "1:1",
+    "16:9"
+   ],
+   "note": "Portrait 4:5 · 1080p · about 1 min",
+   "supports_4k": false,
+   "note_4k": "LinkedIn publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain."
+  },
+  {
+   "id": "x",
+   "label": "X",
+   "aspect": "16:9",
+   "resolution": "1080p",
+   "recommended_minutes": 0.75,
+   "max_minutes": 2.33,
+   "other_aspects": [
+    "1:1",
+    "9:16"
+   ],
+   "note": "Landscape 16:9 · 1080p · about 45 s",
+   "supports_4k": false,
+   "note_4k": "X publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain."
+  },
+  {
+   "id": "other",
+   "label": "Just a video",
+   "aspect": "16:9",
+   "resolution": "1080p",
+   "recommended_minutes": 3,
+   "max_minutes": null,
+   "other_aspects": [
+    "9:16",
+    "1:1",
+    "4:5"
+   ],
+   "note": "Landscape 16:9 · 1080p · about 3 min",
+   "supports_4k": true,
+   "note_4k": null
+  }
+ ],
+ "languages": [
+  {
+   "id": "en",
+   "label": "English"
+  },
+  {
+   "id": "es",
+   "label": "Español"
+  }
+ ],
+ "lengths": {
+  "min_minutes": 0.25,
+  "max_minutes": 12,
+  "presets": [
+   0.25,
+   0.5,
+   0.75,
+   1,
+   2,
+   3,
+   5,
+   8,
+   12
+  ]
+ },
+ "max_photos": 100,
+ "intake": true,
+ "looks": {
+  "style": {
+   "param": "style",
+   "default": "auto",
+   "options": [
+    {
+     "id": "auto",
+     "label": "Auto",
+     "note": "We choose: photos and footage, with cartoon scenes only where they suit the topic.",
+     "available": true
+    },
+    {
+     "id": "cartoon",
+     "label": "Illustrated",
+     "note": "Adds animated cartoon scenes. Good for children's topics and simple ideas.",
+     "available": true
+    },
+    {
+     "id": "real",
+     "label": "Real",
+     "note": "Only photos and footage, never cartoon scenes.",
+     "available": true
+    },
+    {
+     "id": "whiteboard",
+     "label": "Whiteboard",
+     "note": "The whole video is drawn and written by a marker on a whiteboard. Good for explaining how something works.",
+     "say": "as a whiteboard video",
+     "available": true
+    }
+   ]
+  },
+  "backgrounds": {
+   "animated": true,
+   "loops_3d": true,
+   "chosen_by": "director",
+   "note": "Moving backgrounds behind text scenes are chosen for each video. Videos made from your photos keep a still background.",
+   "ask": [
+    {
+     "id": "gas-brand-dark",
+     "label": "Purple 3D gas",
+     "say": "with a purple 3D background",
+     "theme": "midnight"
+    },
+    {
+     "id": "gas-ember-dark",
+     "label": "Warm 3D embers",
+     "say": "with a warm 3D background",
+     "theme": "sunrise"
+    },
+    {
+     "id": "gas-aurora-dark",
+     "label": "Green 3D aurora",
+     "say": "with a green 3D background",
+     "theme": "midnight"
+    },
+    {
+     "id": "gas-brand-light",
+     "label": "Light 3D gas",
+     "say": "with a light 3D background",
+     "theme": "paper"
+    },
+    {
+     "id": "animated",
+     "label": "Any moving background",
+     "say": "with an animated background",
+     "theme": null
+    },
+    {
+     "id": "none",
+     "label": "Still background",
+     "say": "no moving background",
+     "theme": null
+    }
+   ]
+  },
+  "presenter": {
+   "param": "presenter",
+   "default": "auto",
+   "available": true,
+   "options": [
+    {
+     "id": "auto",
+     "label": "Auto",
+     "note": "A presenter only where it fits: children's and fun explainers, tutorials."
+    },
+    {
+     "id": "none",
+     "label": "No presenter",
+     "note": "Never a character on screen."
+    }
+   ],
+   "cast": [
+    {
+     "id": "ines",
+     "name": "Inés",
+     "role": "Teacher",
+     "thumbnail": ""
+    },
+    {
+     "id": "david",
+     "name": "David",
+     "role": "Engineer",
+     "thumbnail": ""
+    },
+    {
+     "id": "priya",
+     "name": "Priya",
+     "role": "Doctor",
+     "thumbnail": ""
+    },
+    {
+     "id": "mateo",
+     "name": "Mateo",
+     "role": "Chef",
+     "thumbnail": ""
+    },
+    {
+     "id": "fox",
+     "name": "Fox",
+     "role": "Guide for children",
+     "thumbnail": ""
+    },
+    {
+     "id": "owl",
+     "name": "Otto",
+     "role": "Owl professor",
+     "thumbnail": ""
+    },
+    {
+     "id": "bear",
+     "name": "Bruno",
+     "role": "Caring bear",
+     "thumbnail": ""
+    },
+    {
+     "id": "cat",
+     "name": "Mika",
+     "role": "Curious cat",
+     "thumbnail": ""
+    },
+    {
+     "id": "parrot",
+     "name": "Paco",
+     "role": "Travelling parrot",
+     "thumbnail": ""
+    },
+    {
+     "id": "turtle",
+     "name": "Tula",
+     "role": "Wise turtle",
+     "thumbnail": ""
+    }
+   ],
+   "say": "with a presenter",
+   "note": "A cartoon presenter opens the video, explains the key points and says goodbye. Not used for news or for videos of your own photos."
+  },
+  "look": {
+   "param": "look",
+   "default": "auto",
+   "enforced": true,
+   "options": [
+    {
+     "id": "auto",
+     "label": "Auto",
+     "note": "Picked for your topic",
+     "preview": "",
+     "available": true,
+     "allowed": true,
+     "requires_plan": null,
+     "with_photos": true,
+     "with_deck": true,
+     "min_seconds": 15,
+     "aspects": [
+      "16:9",
+      "9:16",
+      "1:1",
+      "4:5"
+     ],
+     "best_aspects": [
+      "16:9",
+      "9:16",
+      "1:1",
+      "4:5"
+     ],
+     "cast": false,
+     "honours": [
+      "colors",
+      "background"
+     ],
+     "extras": []
+    },
+    {
+     "id": "real",
+     "label": "Real",
+     "note": "Photos and footage",
+     "preview": "",
+     "available": true,
+     "allowed": true,
+     "requires_plan": null,
+     "with_photos": true,
+     "with_deck": true,
+     "min_seconds": 15,
+     "aspects": [
+      "16:9",
+      "9:16",
+      "1:1",
+      "4:5"
+     ],
+     "best_aspects": [
+      "16:9",
+      "9:16",
+      "1:1",
+      "4:5"
+     ],
+     "cast": false,
+     "honours": [
+      "colors",
+      "background"
+     ],
+     "extras": []
+    },
+    {
+     "id": "whiteboard",
+     "label": "Whiteboard",
+     "note": "Drawn by hand",
+     "preview": "",
+     "available": true,
+     "allowed": true,
+     "requires_plan": null,
+     "with_photos": false,
+     "with_deck": false,
+     "min_seconds": 15,
+     "aspects": [
+      "16:9",
+      "9:16",
+      "1:1",
+      "4:5"
+     ],
+     "best_aspects": [
+      "16:9",
+      "1:1"
+     ],
+     "cast": false,
+     "honours": [],
+     "extras": []
+    },
+    {
+     "id": "cartoon",
+     "label": "Cartoon",
+     "note": "Characters explain it",
+     "preview": "",
+     "available": true,
+     "allowed": true,
+     "requires_plan": null,
+     "with_photos": false,
+     "with_deck": false,
+     "min_seconds": 15,
+     "aspects": [
+      "16:9",
+      "9:16",
+      "1:1",
+      "4:5"
+     ],
+     "best_aspects": [
+      "16:9",
+      "1:1",
+      "4:5"
+     ],
+     "cast": true,
+     "honours": [
+      "colors"
+     ],
+     "extras": [
+      {
+       "id": "board",
+       "label": "Characters explain at a board",
+       "note": "A board beside them is drawn by hand as they speak.",
+       "available": true
+      }
+     ]
+    }
+   ]
+  },
+  "cast": {
+   "param": "cast",
+   "default": "auto",
+   "min": 1,
+   "max": 3,
+   "available": true,
+   "auto": {
+    "id": "auto",
+    "label": "Auto",
+    "note": "We pick for you. Or choose up to 3."
+   },
+   "conversation": {
+    "from": 2,
+    "min_seconds": 20,
+    "note": "They talk it through."
+   },
+   "members": [
+    {
+     "id": "ines",
+     "name": "Inés",
+     "role": "Teacher",
+     "thumbnail": "",
+     "kind": "person",
+     "topic": "Learning",
+     "languages": []
+    },
+    {
+     "id": "david",
+     "name": "David",
+     "role": "Engineer",
+     "thumbnail": "",
+     "kind": "person",
+     "topic": "Technology",
+     "languages": []
+    },
+    {
+     "id": "priya",
+     "name": "Priya",
+     "role": "Doctor",
+     "thumbnail": "",
+     "kind": "person",
+     "topic": "Health",
+     "languages": []
+    },
+    {
+     "id": "mateo",
+     "name": "Mateo",
+     "role": "Chef",
+     "thumbnail": "",
+     "kind": "person",
+     "topic": "Food",
+     "languages": []
+    },
+    {
+     "id": "fox",
+     "name": "Fox",
+     "role": "Guide for children",
+     "thumbnail": "",
+     "kind": "animal",
+     "topic": "For children",
+     "languages": []
+    },
+    {
+     "id": "owl",
+     "name": "Otto",
+     "role": "Owl professor",
+     "thumbnail": "",
+     "kind": "animal",
+     "topic": "Science and history",
+     "languages": []
+    },
+    {
+     "id": "bear",
+     "name": "Bruno",
+     "role": "Caring bear",
+     "thumbnail": "",
+     "kind": "animal",
+     "topic": "Feelings and bedtime",
+     "languages": []
+    },
+    {
+     "id": "cat",
+     "name": "Mika",
+     "role": "Curious cat",
+     "thumbnail": "",
+     "kind": "animal",
+     "topic": "How things work",
+     "languages": []
+    },
+    {
+     "id": "parrot",
+     "name": "Paco",
+     "role": "Travelling parrot",
+     "thumbnail": "",
+     "kind": "animal",
+     "topic": "Travel and languages",
+     "languages": []
+    },
+    {
+     "id": "turtle",
+     "name": "Tula",
+     "role": "Wise turtle",
+     "thumbnail": "",
+     "kind": "animal",
+     "topic": "Nature",
+     "languages": []
+    }
+   ],
+   "languages": {
+    "param": "cast[].language",
+    "available": false,
+    "max": 3,
+    "min_cast": 2,
+    "note": "Each character can speak its own language. Choose one per character; the video shows a translation line.",
+    "min_seconds": {
+     "2": 20,
+     "3": 30
+    },
+    "options": [],
+    "translation": {
+     "param": "translation",
+     "default": "auto",
+     "options": [
+      {
+       "id": "auto",
+       "label": "Automatic"
+      },
+      {
+       "id": "on",
+       "label": "Always show"
+      },
+      {
+       "id": "off",
+       "label": "Hide"
+      }
+     ]
+    }
+   }
+  }
+ }
+}

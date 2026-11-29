@@ -25,7 +25,7 @@ public struct LookCapabilities: Sendable, Equatable {
         public var aspects: [String], bestAspects: [String]
         public var cast: Bool                  // true: the cast picker shows under the tiles
         public var extras: [Extra]
-        /// R197: the Options sections this look can show (`colors`, `background`). nil: the server does not say (an older one): both, as before. iOS has neither section; it only never SENDS a colour a look ignores.
+        /// R197: the Options sections this look can show (`colors`, `background`). nil: the server does not say (an older one): both, as before. Options shows Colors and Background only for a look that honours them (R207), and never SENDS a choice a look ignores.
         public var honours: Set<String>?
         public init(id: String, label: String, note: String? = nil, preview: String? = nil, available: Bool = true, allowed: Bool = true, requiresPlan: String? = nil, withPhotos: Bool = true, withDeck: Bool = true,
                     minSeconds: Double = 0, aspects: [String] = [], bestAspects: [String] = [], cast: Bool = false, extras: [Extra] = [], honours: Set<String>? = nil) {
@@ -67,10 +67,19 @@ public struct LookCapabilities: Sendable, Equatable {
         }
     }
 
+    /// R207 (R197): a moving background the person can ask for, in the server's own words (`looks.backgrounds.ask[]`). `say` is the phrase added to the end of the description;
+    /// `theme` is the Colors it needs (nil: fits any).
+    public struct Wish: Sendable, Equatable, Identifiable {
+        public var id: String, label: String, say: String
+        public var theme: String?
+        public init(id: String, label: String, say: String, theme: String? = nil) { self.id = id; self.label = label; self.say = say; self.theme = theme }
+    }
+
     public var options: [Option]
     public var cast: Cast?
+    public var wishes: [Wish]
 
-    public init(options: [Option], cast: Cast? = nil) { self.options = options; self.cast = cast }
+    public init(options: [Option], cast: Cast? = nil, wishes: [Wish] = []) { self.options = options; self.cast = cast; self.wishes = wishes }
 
     public func option(_ id: String) -> Option? { options.first { $0.id == id } }
 
@@ -110,7 +119,15 @@ public struct LookCapabilities: Sendable, Equatable {
             cast = Cast(min: Swift.max(1, Swift.min(c["min"]?.count ?? 1, top)), max: top, available: c["available"]?.flag ?? true, autoLabel: auto["label"]?.line, autoNote: auto["note"]?.line,
                         conversationFrom: Swift.max(2, talk["from"]?.count ?? 2), conversationMinSeconds: talk["min_seconds"]?.seconds ?? 0, conversationNote: talk["note"]?.line, members: members)
         }
-        self.init(options: options, cast: cast)
+        var wishes: [Wish] = []
+        if case .object(let bg)? = looks["backgrounds"], case .array(let ask)? = bg["ask"] {
+            var seenWish = Set<String>()
+            wishes = ask.compactMap { item in
+                guard case .object(let o) = item, let id = o["id"]?.word, let say = o["say"]?.line, seenWish.insert(id).inserted else { return nil }
+                return Wish(id: id, label: o["label"]?.line ?? say, say: say, theme: o["theme"]?.word)
+            }
+        }
+        self.init(options: options, cast: cast, wishes: wishes)
     }
 }
 

@@ -211,9 +211,11 @@ public struct CreateOptions: Sendable, Equatable, Codable {
     public var lookChoice: LookChoice
     /// R194 "Only use my media": nil = the toggle was not shown (nothing of the person's own is attached): nothing is sent. Otherwise sent as true or false.
     public var ownMediaOnly: Bool?
+    /// R207 Background (as on Android): the server's own phrase for a moving background ("with a purple 3D background"), added to the end of the description when the video is sent. nil: the director decides.
+    public var backgroundWish: String?
 
-    public init(minutes: Double = CreateOptions.defaultMinutes, look: VideoLook? = nil, captions: Bool = true, platform: String = "youtube", aspect: String = "16:9", resolution: String = "1080p", language: String = "auto", creditsMultiplier: Int = 1, deck: DeckPrice? = nil, lookChoice: LookChoice = LookChoice(), ownMediaOnly: Bool? = nil) {
-        self.ownMediaOnly = ownMediaOnly; self.lookChoice = lookChoice; self.deck = deck; self.creditsMultiplier = max(1, creditsMultiplier); self.minutes = minutes; self.look = look; self.captions = captions; self.platform = platform; self.aspect = aspect; self.resolution = resolution; self.language = language
+    public init(minutes: Double = CreateOptions.defaultMinutes, look: VideoLook? = nil, captions: Bool = true, platform: String = "youtube", aspect: String = "16:9", resolution: String = "1080p", language: String = "auto", creditsMultiplier: Int = 1, deck: DeckPrice? = nil, lookChoice: LookChoice = LookChoice(), ownMediaOnly: Bool? = nil, backgroundWish: String? = nil) {
+        self.backgroundWish = backgroundWish; self.ownMediaOnly = ownMediaOnly; self.lookChoice = lookChoice; self.deck = deck; self.creditsMultiplier = max(1, creditsMultiplier); self.minutes = minutes; self.look = look; self.captions = captions; self.platform = platform; self.aspect = aspect; self.resolution = resolution; self.language = language
     }
 }
 

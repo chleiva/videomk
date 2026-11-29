@@ -4,7 +4,9 @@ import Foundation
 public struct CreateCapabilities: Codable, Sendable, Equatable {
     public struct Aspect: Codable, Sendable, Equatable { public let id: String, label: String; public let ready: Bool, beta: Bool
         public init(id: String, label: String, ready: Bool = true, beta: Bool = false) { self.id = id; self.label = label; self.ready = ready; self.beta = beta }
-        public init(from d: Decoder) throws { let c = try d.container(keyedBy: CodingKeys.self); id = try c.decode(String.self, forKey: .id); label = (try? c.decode(String.self, forKey: .label)) ?? id; ready = (try? c.decode(Bool.self, forKey: .ready)) ?? false; beta = (try? c.decode(Bool.self, forKey: .beta)) ?? false } }
+        public init(from d: Decoder) throws { let c = try d.container(keyedBy: CodingKeys.self); id = try c.decode(String.self, forKey: .id); label = (try? c.decode(String.self, forKey: .label)) ?? id; beta = (try? c.decode(Bool.self, forKey: .beta)) ?? false
+            // R207: a beta shape is a ready shape (the server only flags beta on formats it can make): an answer that carries `beta` without `ready` must not read as "not offered"
+            ready = (try? c.decode(Bool.self, forKey: .ready)) ?? beta } }
     public struct Resolution: Codable, Sendable, Equatable {
         public let id: String, label: String
         public let creditsMultiplier: Int      // the price relative to 1080p: 3 for 4K (1 when an older server does not say)
@@ -59,6 +61,9 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
     public struct Language: Codable, Sendable, Equatable { public let id: String, label: String
         public init(id: String, label: String) { self.id = id; self.label = label } }
 
+    /// R207: true when the numbers come from the server (an answer, or the last answer saved on this phone); false for `fallback`, which only says "16:9 and 1080p" because nothing is known yet.
+    /// Create never calls a format "coming soon" while this is false: it says the options are not loaded.
+    public var fromServer = true
     public var aspects: [Aspect]
     public var resolutions: [Resolution]
     public var platforms: [Platform]
@@ -83,8 +88,8 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
 
     enum CodingKeys: String, CodingKey { case aspects, resolutions, platforms, languages, lengths, maxPhotos = "max_photos", intake, deck, videoUpload = "video_upload", videoRecovery = "video_recovery" }
 
-    public init(aspects: [Aspect], resolutions: [Resolution], platforms: [Platform], languages: [Language] = [], maxPhotos: Int = 100, intake: Bool = true, lengths: Lengths = Lengths(), deck: DeckCapabilities? = nil) {
-        self.deck = deck; self.lengths = lengths; self.aspects = aspects; self.resolutions = resolutions; self.platforms = platforms; self.languages = languages; self.maxPhotos = maxPhotos; self.intake = intake
+    public init(aspects: [Aspect], resolutions: [Resolution], platforms: [Platform], languages: [Language] = [], maxPhotos: Int = 100, intake: Bool = true, lengths: Lengths = Lengths(), deck: DeckCapabilities? = nil, fromServer: Bool = true) {
+        self.fromServer = fromServer; self.deck = deck; self.lengths = lengths; self.aspects = aspects; self.resolutions = resolutions; self.platforms = platforms; self.languages = languages; self.maxPhotos = maxPhotos; self.intake = intake
     }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -113,7 +118,7 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
     /// 16:9 and 1080p only, no intake (the check is skipped): what the app offers while the server cannot say more.
     public static var fallback: CreateCapabilities { CreateCapabilities(
         aspects: [Aspect(id: "16:9", label: tr("aspect.landscape")), Aspect(id: "9:16", label: tr("aspect.vertical"), ready: false), Aspect(id: "1:1", label: tr("aspect.square"), ready: false), Aspect(id: "4:5", label: tr("aspect.portrait"), ready: false)],
-        resolutions: [Resolution(id: "1080p")], platforms: platformDefaults, intake: false) }
+        resolutions: [Resolution(id: "1080p")], platforms: platformDefaults, intake: false, fromServer: false) }
 
     public var readyAspects: [Aspect] { aspects.filter(\.ready) }
     public func aspect(_ id: String) -> Aspect? { aspects.first { $0.id == id } }
@@ -143,6 +148,8 @@ public struct PlatformChip: Equatable, Sendable, Identifiable {
     public var otherAspects: [String] = []
     public var supports4K = false
     public var note4K: String? = nil
+    /// R207: the chip's format is offered but still in beta (the server's `aspects[].beta`): selectable, with a small "Beta" word, never "coming soon".
+    public var beta = false
 }
 
 public enum PlatformChips {
@@ -156,9 +163,10 @@ public enum PlatformChips {
         func chip(_ ids: [String], _ label: String) -> PlatformChip? {
             let found = ids.compactMap { byID[$0] }
             guard let first = found.first else { return nil }
+            let beta = found.contains { caps.aspect($0.aspect)?.beta == true }
             return PlatformChip(id: first.id, label: label, aspect: first.aspect, resolution: first.resolution, supported: found.allSatisfy { caps.isSupported(aspect: $0.aspect, resolution: $0.resolution) }, members: ids,
                                 note: first.note, recommendedMinutes: first.recommendedMinutes, maxMinutes: first.maxMinutes, otherAspects: first.otherAspects.filter { id in caps.readyAspects.contains { $0.id == id } },
-                                supports4K: found.allSatisfy(\.supports4K), note4K: found.first { !$0.supports4K }?.note4K)
+                                supports4K: found.allSatisfy(\.supports4K), note4K: found.first { !$0.supports4K }?.note4K, beta: beta)
         }
         let all = [chip(["youtube"], "YouTube"), chip(["linkedin"], "LinkedIn"), chip(["x"], "X"), chip(["other"], tr("platform.other")),
                    chip(["shorts", "reels", "tiktok"], "Shorts · Reels · TikTok"), chip(["instagram_feed"], "Instagram")].compactMap { $0 }
@@ -174,6 +182,8 @@ public struct CreateForm: Equatable, Sendable {
     public var resolution = "1080p"
     public var minutes = CreateOptions.defaultMinutes
     public var look: VideoLook?
+    /// R207 Background: the server's phrase for a moving background, nil = Auto (the director decides). Not remembered for the next video.
+    public var backgroundWish: String?
     /// The chosen, enforced look of the video (Auto, Real, Whiteboard, Cartoon with its cast). Only used when the server lists `looks.look`.
     public var lookChoice = LookChoice()
     public var captions = true
@@ -222,7 +232,7 @@ public struct CreateForm: Equatable, Sendable {
     public mutating func resetTouches() { lengthTouched = false; userTouched = false; resolutionTouched = false }
 
     public var creditsMultiplier: Int { multipliers[resolution] ?? 1 }
-    public var options: CreateOptions { CreateOptions(minutes: minutes, look: look, captions: captions, platform: platform, aspect: aspect, resolution: resolution, language: language, creditsMultiplier: creditsMultiplier, deck: deckPrice, lookChoice: lookChoice) }
+    public var options: CreateOptions { CreateOptions(minutes: minutes, look: look, captions: captions, platform: platform, aspect: aspect, resolution: resolution, language: language, creditsMultiplier: creditsMultiplier, deck: deckPrice, lookChoice: lookChoice, backgroundWish: backgroundWish) }
 
     /// The resolutions to show for the chosen shape, in the server's order (one that cannot be made in this shape is left out).
     public func resolutionChoices(_ caps: CreateCapabilities) -> [CreateCapabilities.Resolution] { caps.resolutions.filter { $0.supports(aspect: aspect) } }
@@ -453,14 +463,22 @@ public enum BriefResponse: Sendable, Equatable {
 
 public protocol CreateServing: Sendable {
     func capabilities() async throws -> CreateCapabilities
+    func capabilitiesWithBody() async throws -> (caps: CreateCapabilities, body: Data?)
     func checkRequest(_ request: BriefRequest) async throws -> BriefResponse
 }
 
+public extension CreateServing {
+    func capabilitiesWithBody() async throws -> (caps: CreateCapabilities, body: Data?) { (try await capabilities(), nil) }
+}
+
 extension APIClient: CreateServing {
-    public func capabilities() async throws -> CreateCapabilities {
+    public func capabilities() async throws -> CreateCapabilities { try await capabilitiesWithBody().caps }
+
+    /// The decoded answer and the raw bytes it came from (R207: the app keeps the last good answer on the phone, see `CapsCache`).
+    public func capabilitiesWithBody() async throws -> (caps: CreateCapabilities, body: Data?) {
         let (data, http) = try await perform("GET", ["capabilities"])
         guard (200..<300).contains(http.statusCode), let caps = try? JSONDecoder().decode(CreateCapabilities.self, from: data), !caps.aspects.isEmpty else { throw APIError.server }
-        return caps
+        return (caps, data)
     }
 
     public func checkRequest(_ request: BriefRequest) async throws -> BriefResponse {

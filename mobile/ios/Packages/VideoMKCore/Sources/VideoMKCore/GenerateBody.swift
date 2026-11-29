@@ -6,7 +6,10 @@ public enum GenerateBody {
     public static func fields(prompt: String, clientRequestID: String, options: CreateOptions, media: [String], mediaMeta: [String: PhotoMeta], libraryMedia: [String], libraryChoices: [String: LibraryChoice], brief: [String: String]?, deck: String?, sendMinutes: Bool, dictationIDs: [String], videoAssets: [String]) -> [String: Any] {
         var fields: [String: Any] = ["client_request_id": clientRequestID]
         // a presentation: the prompt is optional (who it is for) and the length is only sent when the person chose one (absent: the deck's own, charged exactly that)
-        if deck == nil || Brief.isValid(prompt) { fields["prompt"] = Brief.normalized(prompt) }
+        // a background wish is asked for in words: the server's own phrase goes at the end of the description (docs/CREATE_API.md "Looks"); OptionsRules.forRequest already left it out when
+        // something of the person's own is attached
+        let wish = deck == nil && media.isEmpty && libraryMedia.isEmpty && videoAssets.isEmpty ? options.backgroundWish : nil
+        if deck == nil || Brief.isValid(prompt) { fields["prompt"] = String(Brief.normalized([prompt, wish].compactMap { $0 }.joined(separator: " ")).prefix(Brief.maxLength)) }
         if sendMinutes { fields["target_minutes"] = options.minutes }
         if let deck { fields["deck"] = deck }
         if !media.isEmpty { fields["media"] = media }

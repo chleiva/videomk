@@ -66,6 +66,7 @@ struct CreateView: View {
                             if showsStarters { starters.transition(.opacity) }
                             if form.hasDeck { Text(tr("deck.prompt_hint")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("deckPromptHint") }
                             attachments
+                            attachNotices
                             deckSection
                             if locked { chosen.transition(.opacity) }
                             notice
@@ -105,6 +106,7 @@ struct CreateView: View {
                 try? await Task.sleep(for: .milliseconds(450)); if !create.form.hasContent, typingTarget == nil { focused = true }
             }
         }
+        .task(id: create.capsState) { if create.capsState == .failed { await create.retryCapabilities(userID: model.userID) } }
         .onAppear { dictation.onText = { create.form.text = $0 }; dictation.textProvider = { create.form.text }; dictation.onKeyboardFallback = { focused = true }; dictation.announce = { UIAccessibility.post(notification: .announcement, argument: $0) }; dictation.configure(service: model.dictationService, caps: create.caps.dictation) }
         .task { debugDictation() }
         .onChange(of: create.caps.dictation) { _, d in dictation.configure(service: model.dictationService, caps: d) }
@@ -128,6 +130,7 @@ struct CreateView: View {
         .onChange(of: phoneItems) { _, items in
             guard !items.isEmpty else { return }
             let picked = items; phoneItems = []
+            create.photos.clearNotice()
             // "From your phone" brings photos AND videos in one pick: the photos go the photo way, the videos the clip way (sound question, first seconds, resumable upload)
             let (photos, videos) = AttachMenu.split(picked) { $0.supportedContentTypes.contains { $0.conforms(to: .movie) } }
             if !photos.isEmpty { create.photos.add(photos); Haptics.play(.selection) }
@@ -156,7 +159,7 @@ struct CreateView: View {
         } message: { Text(tr("deck.replace_deck.message")) }
         .onChange(of: create.deck.state, initial: true) { _, _ in create.syncDeck() }
         .sheet(isPresented: $create.showMore, onDismiss: { if pendingPresentation { pendingPresentation = false; startDeckPick() } }) {
-            CreateOptionsSheet(create: create, onPresentation: create.deckAvailable && !create.deck.isActive ? { pendingPresentation = true; create.showMore = false } : nil, ownMediaAttached: ownMediaAttached)
+            CreateOptionsSheet(create: create, onPresentation: create.deckAvailable && !create.deck.isActive ? { pendingPresentation = true; create.showMore = false } : nil, ownMediaAttached: ownMediaAttached, attached: attached)
         }
         .sheet(isPresented: $create.showLook) { LookSheet(create: create, attached: attached) }
         .sheet(isPresented: $create.showCast) { CharactersSheet(create: create) }
@@ -342,6 +345,12 @@ struct CreateView: View {
 
     private func present(_ source: PhotoSource) { switch source { case .phone: showingPhonePicker = true; case .library: showingLibrary = true } }
 
+    /// What did not go in, in one plain sentence. Shown with the strip AND without it: a pick that brought nothing (three videos the plan cannot take) must never end in silence (R207).
+    @ViewBuilder private var attachNotices: some View {
+        if let n = create.photos.notice { Label(n, systemImage: "exclamationmark.circle").font(.role(.footnote)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("photosNotice") }
+        if let n = create.restoreNotice { Label(n, systemImage: "exclamationmark.circle").font(.role(.footnote)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("restoreNotice") }
+    }
+
     /// The attached photos: every photo with its own (x), one tile to add more, and the count beneath. Only when something is attached.
     @ViewBuilder private var attachments: some View {
         if totalPhotos > 0 || create.photos.loading > 0 || !create.clips.isEmpty || libraryVideoCount > 0 {
@@ -395,8 +404,6 @@ struct CreateView: View {
                 if let c = VideoCap.counter(videos: videoCount) {
                     Text(c).font(.role(.footnote).monospacedDigit()).foregroundStyle(videoCount >= VideoCap.max ? Theme.warning : Theme.textSecondary).accessibilityIdentifier("videoCounter")
                 }
-                if let n = create.photos.notice { Label(n, systemImage: "exclamationmark.circle").font(.role(.footnote)).foregroundStyle(Theme.text).accessibilityIdentifier("photosNotice") }
-                if let n = create.restoreNotice { Label(n, systemImage: "exclamationmark.circle").font(.role(.footnote)).foregroundStyle(Theme.text).accessibilityIdentifier("restoreNotice") }
                 if let p = create.photos.preparingText { Text(p).font(.role(.footnote, weight: .semibold)).foregroundStyle(Theme.primary).accessibilityIdentifier("photosPreparing") }
             }
         } else if model.selectedTab == 1, !form.hasDeck, !create.deck.isActive, !locked {
@@ -453,7 +460,7 @@ struct CreateView: View {
     }
 
     private var forValue: String { form.isCustom(create.caps) ? tr("create.custom") : (form.chip(create.caps).map(shortName) ?? tr("pill.video")) }
-    private var lookValue: String { create.caps.looks.map { LookRules.pillLabel(form.lookChoice, caps: $0) } ?? form.look?.title ?? tr("look.auto") }
+    private var lookValue: String { create.caps.looks.map { LookRules.pillLabel(form.lookChoice, caps: $0) } ?? tr("look.auto") }
     /// What is attached decides which looks can be made (the person's own photos or slides are the pictures of the video).
     private var attached: LookRules.Attached { LookRules.Attached(photos: totalPhotos > 0 || create.photos.loading > 0 || !create.clips.isEmpty || libraryVideoCount > 0, deck: form.hasDeck || create.deck.isActive) }
 
@@ -462,14 +469,24 @@ struct CreateView: View {
         return Pill(value: forValue, spoken: tr("create.what_is_it_for"), identifier: "forPill", glyph: PillGlyph(symbol: form.isCustom(create.caps) ? "rectangle" : nil, aspect: form.isCustom(create.caps) ? nil : form.aspect)) {
             ForEach(PlatformChips.make(create.caps)) { chip in
                 let selected = current?.id == chip.id && !form.isCustom(create.caps)
+                // the same word as on the pill ("Video"), so the menu and the pill never name one thing twice
+                let name = chip.id == "other" ? shortName(chip) : chip.label
                 Button {
-                    if chip.supported { create.form.select(chip); Haptics.play(.selection) } else { Haptics.play(.warning) }
+                    if chip.supported { create.form.select(chip); Haptics.play(.selection) } else { Haptics.play(.warning); if create.capsState == .failed { Task { await create.loadCapabilities(userID: model.userID) } } }
                 } label: {
-                    // the same word as on the pill ("Video"), so the menu and the pill never name one thing twice
-                    let name = chip.id == "other" ? shortName(chip) : chip.label
-                    if selected { Label(name, systemImage: "checkmark") } else { Text(chip.supported ? name : tr("create.chip_soon_a11y", name, create.caps.aspectName(chip.aspect))) }
+                    if selected { Label(name, systemImage: "checkmark") }
+                    else if chip.supported {
+                        // R207: a format the server calls beta is selectable, with the one word "Beta" under it
+                        Text(name)
+                        if chip.beta { Text(tr("create.beta")) }
+                    } else if create.caps.fromServer {
+                        Text(tr("create.chip_soon_a11y", name, create.caps.aspectName(chip.aspect)))      // only when the server says it is not offered
+                    } else {
+                        Text(name); Text(tr(create.capsState == .failed ? "create.caps_unavailable" : "create.caps_loading"))      // not known: never "coming soon" on a guess
+                    }
                 }
                 .disabled(!chip.supported)
+                .accessibilityLabel(chip.supported ? (chip.beta ? tr("create.platform_beta_a11y", name) : name) : (create.caps.fromServer ? tr("create.chip_soon_a11y", name, create.caps.aspectName(chip.aspect)) : tr(create.capsState == .failed ? "create.caps_unavailable_a11y" : "create.caps_loading_a11y", name)))
                 .accessibilityIdentifier("platform-\(chip.id)")
             }
         }
@@ -493,17 +510,13 @@ struct CreateView: View {
         }
     }
 
-    /// With the server's look picker: the pill says the look only and opens the sheet of four tiles (the characters have their own pill). Without it (an older server): the menu it always was.
+    /// The pill says the look only (Auto, Real, Whiteboard, Cartoon) and opens the sheet of four tiles (the characters have their own pill). The colour themes (Midnight, Paper, Sunrise) are
+    /// not looks: they are "Colors" in Options (R207). Where the looks are not known yet the pill stays and a tap tries again; an older server without them has no pill.
     @ViewBuilder private var lookPill: some View {
         if create.caps.looks != nil {
             PillButton(value: lookValue, spoken: tr("create.look"), identifier: "lookPill", glyph: PillGlyph(symbol: "sparkle")) { focused = false; create.dismissLookNotice(); create.showLook = true }
-        } else {
-            Pill(value: lookValue, spoken: tr("create.look"), identifier: "lookPill", glyph: PillGlyph(symbol: "sparkle")) {
-                Button { create.form.look = nil; Haptics.play(.selection) } label: { if form.look == nil { Label(tr("look.auto"), systemImage: "checkmark") } else { Text(tr("look.auto")) } }
-                ForEach(VideoLook.allCases) { l in
-                    Button { create.form.look = l; Haptics.play(.selection) } label: { if form.look == l { Label(l.title, systemImage: "checkmark") } else { Text(l.title) } }
-                }
-            }
+        } else if !create.caps.fromServer {
+            PillButton(value: tr("look.auto"), spoken: tr("create.look"), identifier: "lookPill", glyph: PillGlyph(symbol: "sparkle")) { Haptics.play(.warning); Task { await create.loadCapabilities(userID: model.userID) } }
         }
     }
 
@@ -524,7 +537,10 @@ struct CreateView: View {
     // notices: at most one, only when something needs a decision
 
     @ViewBuilder private var notice: some View {
-        if form.deckVerticalWarning {
+        if create.capsState == .failed {
+            // R207: the options could not be loaded: said once, with the way to try again (the last answer kept on this phone, or the basics, is what is shown meanwhile)
+            noticeRow(tr("create.caps_failed"), id: "capsFailed", fix: tr("common.try_again"), fixID: "capsRetry") { Task { await create.loadCapabilities(userID: model.userID) } }
+        } else if form.deckVerticalWarning {
             noticeRow(tr("deck.vertical_warning"), id: "deckVerticalWarning", fix: tr("create.use", "16:9"), fixID: "deckUse169") { create.form.aspect = "16:9"; create.form.normalize(create.caps); Haptics.play(.selection) }
         } else if let advice = form.fourKAdvice(create.caps) {
             noticeRow(advice.text, id: "fourKAdvice", fix: tr("create.use", create.caps.resolutionLabel(advice.useResolution)), fixID: "use1080p") { create.form.setResolution(advice.useResolution); Haptics.play(.selection) }
@@ -798,7 +814,7 @@ struct CreateView: View {
         UIAccessibility.post(notification: .announcement, argument: tr("create.starting_your_video"))
         let uploads = !create.photos.items.isEmpty
         // R197 / R194: the request carries only what applies to the chosen look; the toggle is explicit (true or false) when it was shown
-        let options = OptionsRules.forRequest(form.options, caps: create.caps.looks, ownMediaAttached: ownMediaAttached, ownMediaOnly: OwnMediaPreference.isOn())
+        let options = OptionsRules.forRequest(form.options, caps: create.caps.looks, attached: attached, ownMediaAttached: ownMediaAttached, ownMediaOnly: OwnMediaPreference.isOn())
         let id = model.submit(brief: form.text, options: options, photos: create.photos.items.map(\.data), meta: create.photos.items.map(\.meta), libraryMedia: model.composerLibrary.map(\.id), libraryChoices: create.libraryClips.choices(), intake: brief,
                               deckID: create.deck.ready == nil ? nil : create.deck.deckID, deckName: create.deck.fileName, sendsMinutes: form.sendsDeckMinutes, held: true, dictationIDs: dictation.ids.list, clipIDs: create.deck.ready == nil ? create.clips.readyIDs : [], restore: create.restoreSnapshot(library: model.composerLibrary))
         Task {

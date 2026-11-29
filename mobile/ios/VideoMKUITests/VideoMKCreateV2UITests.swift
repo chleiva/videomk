@@ -144,6 +144,7 @@ final class VideoMKCreateV2UITests: XCTestCase {
         XCTAssertTrue((send.value as? String ?? "").contains("Ready, costs 2 credits"), "\(send.value as? String ?? "")")
         app.buttons["moreOptions"].tap()
         XCTAssertTrue(el(app, "subtitlesToggle").waitForExistence(timeout: 5))
+        XCTAssertTrue(el(app, "subtitlesToggle").isHittable, "R207: the sheet shows its content (on iOS 26 it opened empty, the content below the screen)")
         XCTAssertFalse(el(app, "optPlatform-shorts").exists, "no For chips in Options")
         XCTAssertFalse(el(app, "look-auto").exists, "no Look swatches in Options")
         XCTAssertTrue(el(app, "languageRow").exists)

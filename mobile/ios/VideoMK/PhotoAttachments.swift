@@ -20,7 +20,10 @@ final class PhotoAttachments {
     private(set) var loading = 0            // selected photos not prepared yet
     private(set) var batchTotal = 0         // size of the batch being prepared, for "Preparing 37 of 100"
     var libraryCount = 0                // photos chosen from My media: they share the limit of 100
-    private(set) var notice: String?        // left out / unreadable photos, shown under the strip
+    private var photoNotice: String?        // left out / unreadable photos
+    private var videoNotice: String?        // a video the plan cannot take, a clip that could not be read (R207: kept apart, so a photo batch finishing later never wipes it)
+    /// What did not go in, in plain words, shown under the strip (or on its own when nothing is attached).
+    var notice: String? { let t = [photoNotice, videoNotice].compactMap { $0 }.joined(separator: " "); return t.isEmpty ? nil : t }
     var picked: [PhotosPickerItem] = [] {
         didSet { if !picked.isEmpty { Task { await ingest() } } }
     }
@@ -42,16 +45,18 @@ final class PhotoAttachments {
     }
 
     func remove(_ id: UUID) { items.removeAll { $0.id == id } }
-    func clear() { items = []; notice = nil }
+    func clear() { items = []; photoNotice = nil; videoNotice = nil }
+    /// A new pick starts: the sentence about the last one goes.
+    func clearNotice() { photoNotice = nil; videoNotice = nil }
     /// One plain line under the strip (a video the plan cannot take, said after the pick).
-    func say(_ message: String) { notice = message }
+    func say(_ message: String) { videoNotice = [videoNotice, message].compactMap { $0 }.joined(separator: " ") }
 
     private func ingest() async {
         guard loading == 0 else { picked = []; return }       // the picker is disabled while preparing; ignore a late selection
         let fit = PhotoLimits.fit(selected: picked.count, attached: items.count + libraryCount)
         let batch = Array(picked.prefix(fit.keep))
         picked = []
-        notice = PhotoLimits.leftOutMessage(fit.leftOut)
+        photoNotice = PhotoLimits.leftOutMessage(fit.leftOut)
         guard !batch.isEmpty else { return }
         batchTotal = batch.count; loading = batch.count
         var unreadable = 0
@@ -65,7 +70,7 @@ final class PhotoAttachments {
         unreadable = prepared.count - prepared.filter { $0 != nil }.count
         if unreadable > 0 {
             let msg = tr("attach.unreadable", unreadable)
-            notice = [notice, msg].compactMap { $0 }.joined(separator: " ")
+            photoNotice = [photoNotice, msg].compactMap { $0 }.joined(separator: " ")
         }
         batchTotal = 0
     }
