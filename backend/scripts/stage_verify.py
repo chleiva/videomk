@@ -11,6 +11,10 @@ character, both sides, the layout is computed with `presenter.layout` (the very 
   * no figure overlaps the board (pixel boxes), so the board can never be behind a character (the renderer draws the board first, then the figures: backend/tests/test_stage_plan.py);
   * the planner's own `side` / `board` / positions change nothing for a conversation (the plan decides);
   * determinism: the layout, and the stored plan against a fresh computation, are identical.
+  * R212, the TWO-PLACE layouts of a conversation (it changes place once, at a chapter boundary, from 10 scenes on: art_direction.two_places): for every backdrop that holds a cast of N (N = 2, 3, 4,
+    every shape) taken as the first place, the second place the rule picks (art_direction.second_place over [first, next two of the ranked set]) is laid out with the same cast, and BOTH places must
+    pass every check above (feet on the ground and on the one line, bodies in the frame, the board clear of every figure), have the same characters left to right, and differ. The count of pairs that
+    also keep every character on the same side of the frame is printed (a choice where the geometry allows, not a failure).
 Exit code 1 and the list of failures when anything is broken. Prints the rule table (how many backdrops hold each cast size in each shape).
 """
 import argparse
@@ -50,6 +54,73 @@ def props_for(bd, n, side="left", board=True, planner_side=None):
     return p
 
 
+def layout_failures(bd, aspect, n, side, board, planner_side_check=True):
+    """Every rule applied to the engine's layout of one scene (what the renderer will draw): -> (props, lay, [broken rules])."""
+    fr = Frame.parse(aspect, "1080p")
+    props = props_for(bd, n, side, board)
+    lay = lay_of(props, aspect)
+    if lay.get("unplaced"):
+        return props, lay, ["unplaced although the plan holds this cast"]
+    bad = []
+    if lay_of(props, aspect) != lay:
+        bad.append("layout is not deterministic")
+    bad += sp.layout_problems(bd, aspect, lay)
+    cast = props.get("cast") or [props["character"]]
+    for b in sp.real_boxes(lay, aspect, cast):
+        if b[0] < 0 or b[2] > 1 or b[1] < 0 or b[3] > 1.0005:
+            bad.append(f"silhouette outside the frame {tuple(round(v, 3) for v in b)}")
+        x0, y0, x1, y1 = (v / d for v, d in zip(lay["content"], (fr.W, fr.H, fr.W, fr.H)))
+        if not (b[2] <= x0 or b[0] >= x1 or b[3] <= y0 or b[1] >= y1):
+            bad.append("a silhouette overlaps the board")
+    if planner_side_check and n >= 2 and lay_of(props_for(bd, n, side, board, planner_side="right" if side == "left" else "left"), aspect) != lay:
+        bad.append("the planner's side changed the layout of a conversation")
+    if sz.holds(bd, aspect, n) is not True and n <= 3:
+        bad.append("stand_zone.holds says no")
+    return props, lay, bad
+
+
+def two_place_failures(plans):
+    """R212: the two-place layouts: -> (pairs checked, pairs that keep every character on the same side, layouts checked, [(tag, why)])."""
+    from engine import art_direction as ad
+
+    fails, pairs, same, layouts = [], 0, 0, 0
+    for aspect in ("16:9", "9:16", "1:1", "4:5"):
+        for n in (2, 3, 4):
+            ranked = sorted((bd for bd in plans if aspect in plans[bd] and n in plans[bd][aspect]["casts"]), key=lambda b: (ad._figure_tier(b, aspect, n), b))
+            if len(ranked) < 2:
+                continue
+            for i, first in enumerate(ranked):
+                stand = [first] + [ranked[(i + 1) % len(ranked)], ranked[(i + 2) % len(ranked)]]
+                second = ad.second_place(stand, aspect, n)
+                tag = (first, "->", second, aspect, n)
+                if second is None or second == first:
+                    fails.append((tag, "no different second place"))
+                    continue
+                pairs += 1
+                got = []
+                for bd in (first, second):
+                    for board in (True, False):
+                        props, lay, bad = layout_failures(bd, aspect, n, "left", board, planner_side_check=False)
+                        layouts += 1
+                        fails += [((bd, aspect, n, "board" if board else "no board", "two-place"), why) for why in bad]
+                        if board and not lay.get("unplaced"):
+                            got.append(lay)
+                if len(got) == 2:
+                    a, b = got
+                    ca, cb = [f["character"] for f in a["figures"]], [f["character"] for f in b["figures"]]
+                    if ca != cb or ca != CAST4[:n]:
+                        fails.append((tag, f"the characters change across the cut {ca} -> {cb}"))
+                    for lay in (a, b):
+                        xs = [f["x"] for f in lay["figures"]]
+                        if xs != sorted(xs):
+                            fails.append((tag, "the characters are not left to right in cast order"))
+                        if len({round(f["ground"], 6) for f in lay["figures"]}) != 1:
+                            fails.append((tag, "more than one ground line"))
+                    if sp.slot_sides(first, aspect, n) == sp.slot_sides(second, aspect, n):
+                        same += 1
+    return pairs, same, layouts, fails
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json")
@@ -67,34 +138,17 @@ def main() -> int:
                 table[aspect][n] = row + 1
                 for board in (True, False):
                     for side in (("left", "right") if n == 1 else ("left",)):
-                        props = props_for(bd, n, side, board)
-                        lay = lay_of(props, aspect)
                         checked += 1
                         tag = (bd, aspect, n, "board" if board else "no board", side)
-                        if lay.get("unplaced"):
-                            fails.append((tag, "unplaced although the plan holds this cast"))
-                            continue
-                        if lay_of(props, aspect) != lay:
-                            fails.append((tag, "layout is not deterministic"))
-                        bad = sp.layout_problems(bd, aspect, lay)
-                        cast = props.get("cast") or [props["character"]]
-                        for b in sp.real_boxes(lay, aspect, cast):
-                            if b[0] < 0 or b[2] > 1 or b[1] < 0 or b[3] > 1.0005:
-                                bad.append(f"silhouette outside the frame {tuple(round(v, 3) for v in b)}")
-                            x0, y0, x1, y1 = (v / d for v, d in zip(lay["content"], (fr.W, fr.H, fr.W, fr.H)))
-                            if not (b[2] <= x0 or b[0] >= x1 or b[3] <= y0 or b[1] >= y1):
-                                bad.append("a silhouette overlaps the board")
-                        for other, kw in (("planner side", {"planner_side": "right" if side == "left" else "left"}),):
-                            if n >= 2 and lay_of(props_for(bd, n, side, board, **kw), aspect) != lay:
-                                bad.append("the planner's side changed the layout of a conversation")
-                        if sz.holds(bd, aspect, n) is not True and n <= 3:
-                            bad.append("stand_zone.holds says no")
-                        for why in bad:
+                        for why in layout_failures(bd, aspect, n, side, board)[2]:
                             fails.append((tag, why))
     fresh = sp.build_all()
     if json.dumps(fresh, sort_keys=True) != json.dumps({"version": sp._data().get("version", 1), "plans": plans}, sort_keys=True):
         fails.append((("stored plans",), "differ from a fresh computation: run backend/scripts/vector_stage_build.py"))
+    pairs, same, tp_layouts, tp_fails = two_place_failures(plans)
+    fails += tp_fails
     print(f"checked {checked} layouts: {len(plans)} backdrops, shapes {sorted(table)}")
+    print(f"two-place layouts (R212): {pairs} first/second pairs (N = 2, 3, 4, every shape), {tp_layouts} layouts, {same} pairs keep every character on the same side of the frame, {len(tp_fails)} failures")
     print("backdrops holding a cast of N (with a board):")
     for aspect in ("16:9", "9:16", "1:1", "4:5"):
         t = table.get(aspect, {})
@@ -104,7 +158,7 @@ def main() -> int:
             print("FAIL", tag, why)
     print(f"{len(fails)} failures")
     if a.json:
-        json.dump({"checked": checked, "backdrops": len(plans), "table": {k: {str(n): c for n, c in v.items()} for k, v in table.items()}, "failures": [[list(t), w] for t, w in fails]}, open(a.json, "w"), indent=1)
+        json.dump({"checked": checked, "two_place": {"pairs": pairs, "same_side": same, "layouts": tp_layouts}, "backdrops": len(plans), "table": {k: {str(n): c for n, c in v.items()} for k, v in table.items()}, "failures": [[list(t), w] for t, w in fails]}, open(a.json, "w"), indent=1)
     return 1 if fails else 0
 
 

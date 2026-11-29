@@ -22,6 +22,7 @@ from PIL import Image
 
 from ... import character_gestures as cg
 from ... import headline_motion as hm
+from ... import text_clean
 from ... import vector_presenter as vp
 from ...canvas import Canvas, with_alpha
 from ...easing import ease_out_cubic, progress, reveal_times, smoothstep
@@ -63,11 +64,12 @@ def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
     out: Dict[str, Any] = {"character": p.get("character") if p.get("character") in CAST else DEFAULT_CHARACTER,
                            "side": p.get("side") if p.get("side") in SIDES else "left",
                            "framing": p.get("framing") if p.get("framing") in FRAMINGS else "auto"}
-    heading = _s(p.get("heading") or p.get("title"), 48)
+    heading = text_clean.collapse_stretched(_s(p.get("heading") or p.get("title"), 48))   # R212: "hHHallo!" -> "Hallo!"
     if heading:
         out["heading"] = heading
     raw = p.get("points") if isinstance(p.get("points"), list) else p.get("items") if isinstance(p.get("items"), list) else []
     points = [t for t in (_s(x, 60) for x in raw if isinstance(x, (str, int, float))) if t][:MAX_POINTS]
+    points = [text_clean.collapse_stretched(t) for t in text_clean.clean_list_items(points)]   # R212: every point is drawn with its own number badge: "1. Foo" -> "Foo"
     if points:
         out["points"] = points
     ch = p.get("chart")

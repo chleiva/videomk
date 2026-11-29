@@ -17,7 +17,7 @@ cartoon 100 % in the cartoon world and >= 80 % with a character on screen; real 
 import json
 import logging
 import re
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from . import background, presenter_policy, stage_plan, stand_zone, vector_policy, whiteboard_policy
 
@@ -649,11 +649,79 @@ STRETCH_FROM = 6  # ... and a presenter video changes its place only from this m
 
 
 def stretch_scenes(n_scenes: int, n_backdrops: int, n_cast: int) -> int:
-    """How many consecutive presenter scenes share one backdrop (the backdrop of scene k is backdrops[k // stretch]). A conversation (2+ characters) is ONE place for the whole video: the characters
-    do not move. One character: with 2+ backdrops and 6+ scenes the places are shared out evenly (2 places: half way, as before; 3 places: thirds), a place lasting at least STRETCH_MIN scenes."""
+    """How many consecutive presenter scenes share one backdrop (the backdrop of scene k is backdrops[k // stretch]). A conversation (2+ characters) is ONE place for the whole video, except that from TWO_PLACE_FROM scenes on it changes place once, at a
+    chapter boundary (R212: `two_places`; that is decided there, not here). One character: with 2+ backdrops and 6+ scenes the places are shared out evenly (2 places: half way, as before; 3 places: thirds), a place lasting at least STRETCH_MIN scenes."""
     if n_cast != 1 or n_backdrops < 2 or n_scenes < STRETCH_FROM:
         return n_scenes or 1
     return max(STRETCH_MIN, -(-n_scenes // min(n_backdrops, 3)))
+
+
+TWO_PLACE_FROM = 10   # R212 (owner, 29 Nov 2026): a conversation of 2+ characters changes place once, from this many presenter scenes on
+
+
+def _content_key(p: Dict[str, Any]) -> Any:
+    return (p.get("heading"), tuple(p.get("points") or ()), json.dumps(p.get("chart"), sort_keys=True), p.get("image_query"), json.dumps(p.get("board"), sort_keys=True))
+
+
+def conversation_cut(beats: List[Dict[str, Any]]) -> Optional[Tuple[int, int, str]]:
+    """R212: where a conversation (2+ characters) of TWO_PLACE_FROM or more presenter scenes changes place, once: -> (index among the presenter scenes of the first scene of the new place,
+    index of that beat, "chapter" | "topic"), or None (fewer scenes, or no break that leaves STRETCH_MIN scenes on both sides).
+    Only what the planner already emits is read: `beat["chapter"]` (the title on the first beat of a chapter or section). The chapter break nearest the middle of the video wins (ties: the earlier). A plan
+    with no usable chapter break falls back to the nearest-the-middle scene where the content beside the characters changes (a new heading, points, chart, picture or board: not a held repeat, not a talk-only scene)."""
+    pres: List[Dict[str, Any]] = []
+    where: List[int] = []
+    marks = set()
+    pending = False
+    for i, b in enumerate(beats):
+        if b.get("chapter"):
+            pending = True
+        if (b.get("scene") or {}).get("type") == "presenter":
+            if pending:
+                marks.add(len(pres))
+                pending = False
+            pres.append(b)
+            where.append(i)
+    n = len(pres)
+    if n < TWO_PLACE_FROM:
+        return None
+    ok = range(STRETCH_MIN, n - STRETCH_MIN + 1)
+    by = "chapter"
+    cands = [k for k in ok if k in marks]
+    if not cands:
+        by = "topic"
+        for k in ok:
+            p, q = pres[k]["scene"].get("props") or {}, pres[k - 1]["scene"].get("props") or {}
+            if not p.get("held") and _content_key(p) != (None, (), "null", None, "null") and _content_key(p) != _content_key(q):
+                cands.append(k)
+    if not cands:
+        return None
+    k = min(cands, key=lambda c: (abs(c - n / 2.0), c))
+    return k, where[k], by
+
+
+def second_place(stand: Sequence[str], aspect: str, n_cast: int) -> Optional[str]:
+    """R212: the backdrop a conversation moves to, from the eligible set `stand` (best first: the ranking of `stand_backdrops`: full-size figures, then the topic, then the id). It differs
+    from the first (`stand[0]`, which the video keeps until the cut) and holds the same N (a stage plan with N figure slots). Among the eligible ones: the best tier first, then the one that
+    leaves every character on the same side of the frame as in the first place (stage_plan.slot_sides), then the ranking's own order. None when there is no other eligible backdrop."""
+    if len(stand) < 2:
+        return None
+    first = stand[0]
+    rest = [b for b in dict.fromkeys(stand[1:]) if b != first and stage_plan.plan(b, aspect, n_cast) is not None]
+    if not rest or stage_plan.plan(first, aspect, n_cast) is None:
+        return None
+    want = stage_plan.slot_sides(first, aspect, n_cast)
+    return min(enumerate(rest), key=lambda t: (_figure_tier(t[1], aspect, n_cast), stage_plan.slot_sides(t[1], aspect, n_cast) != want, t[0]))[1]
+
+
+def two_places(beats: List[Dict[str, Any]], stand: Sequence[str], aspect: str, n_cast: int) -> Optional[Dict[str, Any]]:
+    """R212: the plan of a conversation's two places: {"cut": presenter-scene index of the first scene of the new place, "beat", "by", "first", "second"} or None (one place, as before)."""
+    if n_cast < 2:
+        return None
+    cut = conversation_cut(beats)
+    second = second_place(stand, aspect, n_cast) if cut else None
+    if not cut or not second:
+        return None
+    return {"cut": cut[0], "beat": cut[1], "by": cut[2], "first": stand[0], "second": second}
 
 
 def _enforce_cartoon(plan: Dict[str, Any], d: Direction, repairs: List[Dict[str, Any]], sanitize_presenter: Callable[[Dict[str, Any]], Dict[str, Any]], backdrops: List[str], aspect: str = "16:9") -> Dict[str, Any]:
@@ -733,13 +801,16 @@ def _enforce_cartoon(plan: Dict[str, Any], d: Direction, repairs: List[Dict[str,
                 p0["backdrop"] = stand[0]
             else:
                 p0.pop("backdrop", None)
-    # a conversation stays in ONE place (the characters do not move); a presenter changes the set in a video long enough to have two parts: every `stretch` scenes (R208: at most 3 places, never
+    # a conversation stays in ONE place (the characters do not move) until it is TWO_PLACE_FROM scenes long: then it changes place ONCE at a chapter break (R212, two_places); a presenter changes the set in a video long enough to have two parts: every `stretch` scenes (R208: at most 3 places, never
     # less than 3 scenes in one, so the set changes at fixed scene counts and never twice in a row; two places = once, half way, as before)
     stretch = stretch_scenes(len(pres), len(backdrops), len(cast))
+    tp = two_places(beats, backdrops, aspect, len(cast))   # R212: a conversation of 10+ scenes: ONE change of place, at a chapter boundary
     held: Optional[Dict[str, Any]] = None
     for k, b in enumerate(pres):
         p = b["scene"]["props"]
-        if backdrops and not p.get("backdrop"):
+        if tp:
+            p["backdrop"] = tp["first"] if k < tp["cut"] else tp["second"]
+        elif backdrops and not p.get("backdrop"):
             p["backdrop"] = backdrops[min(len(backdrops) - 1, k // stretch)]
         if len(cast) == 1:
             p["side"] = "left"
@@ -756,7 +827,7 @@ def _enforce_cartoon(plan: Dict[str, Any], d: Direction, repairs: List[Dict[str,
     if isinstance(plan.get("vector"), dict):   # the cartoon scenes' own record follows what is left after the conversions
         plan["vector"]["used"] = [{"beat": i, "id": b["scene"]["props"].get("catalog_id")} for i, b in enumerate(beats) if (b.get("scene") or {}).get("type") == "vector_scene"]
         plan["vector"]["backdrops"] = sorted({b["scene"]["props"]["backdrop"] for b in pres if b["scene"]["props"].get("backdrop")})
-    return {"cast": cast, "voices": dict(plan["voices"]), "backdrop_only_s": round(only_s, 1)}
+    return {"cast": cast, "voices": dict(plan["voices"]), "backdrop_only_s": round(only_s, 1), **({"places": tp} if tp else {})}
 
 
 def enforce(plan: Dict[str, Any], d: Optional[Direction], *, backdrops: Optional[List[str]] = None, sanitize_board: Any = None, sanitize_presenter: Any = None, aspect: str = "16:9") -> List[str]:
@@ -788,7 +859,7 @@ def enforce(plan: Dict[str, Any], d: Optional[Direction], *, backdrops: Optional
     if prior:
         repairs = list(prior.get("repairs") or []) + repairs
         before = {"share": prior.get("share_written", before.get("share", 0.0))}
-    plan["look"] = {**d.summary(), **({"cast": extra["cast"]} if extra.get("cast") else {}), "share": after.get("share", 0.0), "share_written": before.get("share", 0.0),
+    plan["look"] = {**d.summary(), **({"cast": extra["cast"]} if extra.get("cast") else {}), **({"places": extra["places"]} if extra.get("places") else {}), "share": after.get("share", 0.0), "share_written": before.get("share", 0.0),
                     "min_share": MIN_SHARE[d.look], "ok": after.get("share", 0.0) + 1e-9 >= MIN_SHARE[d.look], "systems": after["systems"], "families": after["families"],
                     "repaired": len(repairs), "repairs": repairs[:60]}
     if repairs and not prior:

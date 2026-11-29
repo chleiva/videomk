@@ -7,6 +7,7 @@ import math
 import re
 from typing import Any, Dict, List, Tuple
 
+from .. import text_clean
 from ..canvas import Canvas, with_alpha
 from ..easing import ease_in_out_cubic, ease_out_cubic, progress, reveal_times
 from ..theme import Theme
@@ -338,6 +339,9 @@ _LOOKS = {"rail": _rail, "spotlight": _spotlight, "icons": _icons, "cards": _car
 
 def draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, ctx: SceneCtx) -> None:
     items = [str(i).strip() for i in (props.get("items") or []) if str(i).strip()][:MAX_ITEMS]
+    style = list_style(props)
+    if items and (style in ("rail", "spotlight", "cards") or (style == "icons" and icon_for(props, 0, items[0]).startswith("#"))):   # R212: these draw a number badge: an item must not repeat its number
+        items = text_clean.clean_list_items(items)
     pal = pal_for(th, props.get("accent"))
     backdrop(cv, th, pal, lt)
     y = title_block(cv, th, pal, str(props.get("heading", "")).strip(), lt, ctx)
@@ -345,4 +349,4 @@ def draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, ct
         return
     top, bot = area(ctx, y)
     times = clamp_first(reveal_times(len(items), dur, props.get("cues")))
-    _LOOKS[list_style(props)](cv, items, props, lt, times, th, pal, top, bot, emphasis_of(props, len(items)), ctx)
+    _LOOKS[style](cv, items, props, lt, times, th, pal, top, bot, emphasis_of(props, len(items)), ctx)

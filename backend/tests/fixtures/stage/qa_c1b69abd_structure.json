@@ -1,0 +1,847 @@
+{
+"video": "c1b69abd-9547-550d-be70-47dcb50b8830 (QA, planner v3, 16:9, parrot + turtle + fox)",
+"note": "the chapter and content structure of the saved plan (plan_r1.json): 90 presenter beats, 8 chapters; headings and points only, no narration",
+"cast": [
+"parrot",
+"turtle",
+"fox"
+],
+"candidates": [
+"playground_empty",
+"medieval_village_street",
+"rainbow_meadow",
+"space_playground_kids",
+"medieval_castle_hill",
+"coin_hills_whimsical"
+],
+"beats": [
+{
+"chapter": "Meet three friends who say hello differently",
+"heading": "? = 3",
+"points": [
+"¿Cuántas maneras hay de decir hola?",
+"Tres"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Hello",
+"points": [
+"Hello"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Hello",
+"points": [
+"Hello"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "Hola",
+"points": [
+"Hola",
+"The H is silent: OH-lah"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Hola",
+"points": [
+"Hola",
+"The H is silent: OH-lah"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "Hallo",
+"points": [
+"Hallo",
+"HAH-loh"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Hallo",
+"points": [
+"Hallo",
+"HAH-loh"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "Hello in every language",
+"points": [
+"Smiling face",
+"Waving hand",
+"Pointing finger"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Hello in every language",
+"points": [
+"Smiling face",
+"Waving hand",
+"Pointing finger"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "Three friends, three hellos",
+"points": [
+"Tula: Hello",
+"Paco: Hola",
+"Fox: Hallo"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Three friends, three hellos",
+"points": [
+"Tula: Hello",
+"Paco: Hola",
+"Fox: Hallo"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": "Why cartoons are great for learning words",
+"heading": "Why do new words stick?",
+"points": null,
+"image_query": "child watching cartoons on television",
+"held": false
+},
+{
+"chapter": null,
+"heading": "1. Picture + word: JUMP",
+"points": null,
+"image_query": "green frog jumping",
+"held": false
+},
+{
+"chapter": null,
+"heading": "1. Picture + word: JUMP",
+"points": null,
+"image_query": "green frog jumping",
+"held": true
+},
+{
+"chapter": null,
+"heading": "1. Picture + word: JUMP",
+"points": null,
+"image_query": "green frog jumping",
+"held": true
+},
+{
+"chapter": null,
+"heading": "Why cartoons work",
+"points": [
+"A picture shows the meaning",
+"The same word again and again",
+"Short and simple"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Why cartoons work",
+"points": [
+"A picture shows the meaning",
+"The same word again and again",
+"Short and simple"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "Why cartoons work",
+"points": [
+"A picture shows the meaning",
+"The same word again and again",
+"Short and simple"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "Why cartoons work",
+"points": [
+"A picture shows the meaning",
+"The same word again and again",
+"Short sentences, one idea"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "SPLASH!",
+"points": null,
+"image_query": "frog splashing into a pond",
+"held": false
+},
+{
+"chapter": null,
+"heading": "SPLASH!",
+"points": null,
+"image_query": "frog splashing into a pond",
+"held": true
+},
+{
+"chapter": null,
+"heading": "Yoko and His Friends",
+"points": [
+"Animated film",
+"2015",
+"Made for ages 4 to 8"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": "Learning a language by living in it",
+"heading": "How do kids learn a new language?",
+"points": null,
+"image_query": "globe with three speech bubbles",
+"held": false
+},
+{
+"chapter": null,
+"heading": "Immersion",
+"points": [
+"Hear the new language every day"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Immersion",
+"points": [
+"Hear the new language every day"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "Immersion",
+"points": [
+"Hear the new language every day"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "Learning in two languages",
+"points": [
+"Maths",
+"Science",
+"History"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Learning in two languages",
+"points": [
+"Maths",
+"Science",
+"History"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "Learning in two languages",
+"points": [
+"Maths",
+"Science",
+"History"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "Two languages",
+"points": [
+"L1: first language",
+"L2: new language"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Two languages",
+"points": [
+"L1: first language",
+"L2: new language"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "The goal: two languages",
+"points": [
+"Speak two languages",
+"Better understanding of the new language"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Immersion",
+"points": null,
+"image_query": "three cartoon friends together smiling",
+"held": false
+},
+{
+"chapter": "Counting one, two, three in three languages",
+"heading": "Let's count: 1, 2, 3",
+"points": [
+"1 – one",
+"2 – two",
+"3 – three"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "En español",
+"points": [
+"1 – uno",
+"2 – dos",
+"3 – tres"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Auf Deutsch",
+"points": [
+"1 – eins",
+"2 – zwei",
+"3 – drei"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Auf Deutsch",
+"points": [
+"1 – eins",
+"2 – zwei",
+"3 – drei"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "Counting the socks",
+"points": [
+"One red sock",
+"Two blue socks",
+"Three: a mystery shape"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Counting the socks",
+"points": [
+"One red sock",
+"Two blue socks",
+"Three: a mystery shape"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "Socken und Banane",
+"points": [
+"eins – Socke",
+"zwei – Socke",
+"drei – Banane"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Socken und Banane",
+"points": [
+"eins – Socke",
+"zwei – Socke",
+"drei – Banane"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "1, 2, 3 in three languages",
+"points": [
+"English: one, two, three",
+"Español: uno, dos, tres",
+"Deutsch: eins, zwei, drei"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "1, 2, 3 in three languages",
+"points": [
+"English: one, two, three",
+"Español: uno, dos, tres",
+"Deutsch: eins, zwei, drei"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "Well done! 1, 2, 3 ★",
+"points": [
+"One, two, three",
+"Next: colours and animals"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": "Colours and animals with a funny mix-up",
+"heading": "ROJO",
+"points": null,
+"image_query": "red apple on white background",
+"held": false
+},
+{
+"chapter": null,
+"heading": "RED",
+"points": null,
+"image_query": "red apple on white background",
+"held": false
+},
+{
+"chapter": null,
+"heading": "RED",
+"points": null,
+"image_query": "red apple on white background",
+"held": true
+},
+{
+"chapter": null,
+"heading": "AZUL",
+"points": null,
+"image_query": "clear blue sky",
+"held": false
+},
+{
+"chapter": null,
+"heading": "BLUE",
+"points": null,
+"image_query": "blue sky over the sea",
+"held": false
+},
+{
+"chapter": null,
+"heading": "BLAU",
+"points": null,
+"image_query": "clear blue sky",
+"held": false
+},
+{
+"chapter": null,
+"heading": "UN PERRO",
+"points": null,
+"image_query": "dog wearing a big hat",
+"held": false
+},
+{
+"chapter": null,
+"heading": "UN PERRO",
+"points": null,
+"image_query": "dog wearing a big hat",
+"held": true
+},
+{
+"chapter": null,
+"heading": "EIN HUND",
+"points": null,
+"image_query": "dog wearing a big hat",
+"held": false
+},
+{
+"chapter": null,
+"heading": "¿Rojo o rot?",
+"points": null,
+"image_query": "red ball on grass",
+"held": false
+},
+{
+"chapter": null,
+"heading": "¿Rojo o rot?",
+"points": null,
+"image_query": "red ball on grass",
+"held": true
+},
+{
+"chapter": null,
+"heading": "Red ball",
+"points": [
+"RED",
+"ROJO",
+"ROT"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "?",
+"points": null,
+"image_query": "red ball on grass",
+"held": false
+},
+{
+"chapter": "Snack time: food words and silly sounds",
+"heading": "Red apple",
+"points": null,
+"image_query": "red apple",
+"held": false
+},
+{
+"chapter": null,
+"heading": "Apple",
+"points": [
+"apple"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "One fruit, three words",
+"points": [
+"apple",
+"manzana",
+"Apfel"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "One fruit, three words",
+"points": [
+"apple",
+"manzana",
+"Apfel"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "Water",
+"points": null,
+"image_query": "glass of water",
+"held": false
+},
+{
+"chapter": null,
+"heading": "Water",
+"points": null,
+"image_query": "glass of water",
+"held": true
+},
+{
+"chapter": null,
+"heading": "One glass, three words",
+"points": [
+"water",
+"agua",
+"Wasser"
+],
+"image_query": "glass of water",
+"held": false
+},
+{
+"chapter": null,
+"heading": "One glass, three words",
+"points": [
+"water",
+"agua",
+"Wasser"
+],
+"image_query": "glass of water",
+"held": true
+},
+{
+"chapter": null,
+"heading": "Say it together",
+"points": [
+"Apfel",
+"Wasser"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Say it in Spanish",
+"points": [
+"manzana",
+"agua"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Great job, everyone!",
+"points": [
+"apple",
+"water"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": "Real classrooms where children learn in two languages",
+"heading": "Great job, everyone!",
+"points": [
+"apple",
+"water"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "French immersion, Canada",
+"points": null,
+"image_query": "maple leaf",
+"held": false
+},
+{
+"chapter": null,
+"heading": "French immersion, Canada",
+"points": null,
+"image_query": "maple leaf",
+"held": true
+},
+{
+"chapter": null,
+"heading": "Learning in French",
+"points": [
+"History",
+"Music",
+"Art",
+"Science"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Learning in French",
+"points": [
+"History",
+"Music",
+"Art",
+"Science"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "Grade 1 or kindergarten",
+"points": null,
+"image_query": "children in a classroom",
+"held": false
+},
+{
+"chapter": null,
+"heading": "Grade 1 or kindergarten",
+"points": null,
+"image_query": "children in a classroom",
+"held": true
+},
+{
+"chapter": null,
+"heading": "Grade 1 or kindergarten",
+"points": null,
+"image_query": "children in a classroom",
+"held": true
+},
+{
+"chapter": null,
+"heading": "Official languages",
+"points": [
+"English",
+"French",
+"Official languages"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Official languages",
+"points": [
+"English",
+"French",
+"Official languages"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "Welsh: a subject, then a teaching language",
+"points": null,
+"image_query": "red Welsh dragon",
+"held": false
+},
+{
+"chapter": null,
+"heading": "Welsh: a subject, then a teaching language",
+"points": null,
+"image_query": "red Welsh dragon",
+"held": true
+},
+{
+"chapter": "Your turn: say it, play it, and remember it",
+"heading": "Three Greetings",
+"points": [
+"Hello",
+"Hola",
+"Hallo"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Three Greetings",
+"points": [
+"Hello",
+"Hola",
+"Hallo"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "Let's Count!",
+"points": [
+"one, uno, eins",
+"two, dos, zwei",
+"three, tres, drei"
+],
+"image_query": null,
+"held": false
+},
+{
+"chapter": null,
+"heading": "Let's Count!",
+"points": [
+"one, uno, eins",
+"two, dos, zwei",
+"three, tres, drei"
+],
+"image_query": null,
+"held": true
+},
+{
+"chapter": null,
+"heading": "red, rojo, rot",
+"points": null,
+"image_query": "big red apple",
+"held": false
+},
+{
+"chapter": null,
+"heading": "red, rojo, rot",
+"points": null,
+"image_query": "big red apple",
+"held": true
+},
+{
+"chapter": null,
+"heading": "red, rojo, rot",
+"points": null,
+"image_query": "big red apple",
+"held": true
+},
+{
+"chapter": null,
+"heading": "Red Turtle Socks",
+"points": null,
+"image_query": "red wool socks",
+"held": false
+},
+{
+"chapter": null,
+"heading": "Hello, Hola, Hallo",
+"points": null,
+"image_query": "happy family waving hello",
+"held": false
+},
+{
+"chapter": null,
+"heading": "How to Learn",
+"points": [
+"listen",
+"repeat",
+"laugh",
+"play"
+],
+"image_query": null,
+"held": false
+}
+]
+}

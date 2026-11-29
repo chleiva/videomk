@@ -347,13 +347,15 @@ def test_a_presenter_video_changes_place_at_fixed_scene_counts_a_conversation_ne
     assert one == ["a_hills"] * 4 + ["b_lake"] * 4 + ["c_town"] * 4 and all(x != y for x, y in zip(sorted(set(one)), sorted(set(one))[1:]))
     assert places(["owl"], 12, ["a_hills", "b_lake"]) == ["a_hills"] * 6 + ["b_lake"] * 6
     assert places(["owl"], 5, ["a_hills", "b_lake", "c_town"]) == ["a_hills"] * 5
+    # a conversation has ONE place unless it is 10+ scenes AND a second eligible backdrop with a stage plan exists (R212: tests/test_stage_two_places.py); these ids have no stage plan
     assert len(set(places(["fox", "bear"], 12, ["a_hills", "b_lake", "c_town"]))) == 1
     assert len(set(places(["parrot", "turtle", "fox"], 13, ["a_hills", "b_lake", "c_town"]))) == 1
 
 
-def test_there_is_no_text_normaliser_for_headings_yet_only_spaces_and_the_length_limit():
-    # R208 finding (the 'hHHallo!' heading is planner content): the sanitiser collapses spaces and cuts at 48 characters, nothing else
+def test_the_hHHallo_heading_is_collapsed_and_spaces_and_the_length_limit_still_apply():
+    # R212: the 'hHHallo!' heading (QA video 3d2fd4e0, written by the planner from the narration "hhhallo!") is repaired by engine/text_clean.py (tests/test_text_clean.py has the table)
     from engine.scenes import ELEMENTS
 
     out = ELEMENTS["presenter"].sanitize({"heading": "  hHHallo!   ", "points": ["x"], "character": "fox"})
-    assert out["heading"] == "hHHallo!"
+    assert out["heading"] == "Hallo!"
+    assert ELEMENTS["presenter"].sanitize({"heading": "a " * 40, "points": ["x"], "character": "fox"})["heading"] == "a " * 23 + "a"

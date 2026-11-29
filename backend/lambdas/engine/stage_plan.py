@@ -136,6 +136,13 @@ def quality(scene_id: str, aspect: str, n: int, side: Optional[str] = None) -> O
             "tier": 0 if rel >= REL_FULL - 1e-9 else 1}
 
 
+def slot_sides(scene_id: str, aspect: str, n: int) -> Optional[Tuple[str, ...]]:
+    """R212: on which side of the frame every figure of a cast of `n` stands, in cast order ('L' left of the middle, 'R' right), from the stored plan; None without a plan.
+    Used to pick the second place of a conversation so that every character stays on the same side across the cut where the slot geometry allows."""
+    p = plan(scene_id, aspect, n)
+    return None if p is None else tuple("L" if x < 0.5 else "R" for x in p["xs"])
+
+
 # ----------------------------------------------------------------------------- geometry shared by the build, the layout and the checks
 def metrics(aspect: str, n: int, y: float, k: float) -> Optional[Tuple[float, float]]:
     """-> (figure height as a share of the frame height, ppu in drawing units) of `n` figures standing on the row y at the size factor k; None when the figure would be too small or its head
