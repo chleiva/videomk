@@ -10,7 +10,7 @@ where the v2 code still wants them (the whiteboard self-check).
 
 v3 rule (tests/test_planner_switch.py): this module uses v2's deterministic code and its small-model callers, never the v2 director prompt text.
 """
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .. import whiteboard_policy as _wb
 from .small import (art_direction, background_choice, grounding_check_and_rewrite, length_extension, music_choice, polyglot_extract, polyglot_finish, research_tools, small_decisions,  # noqa: F401
