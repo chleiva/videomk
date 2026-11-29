@@ -9,6 +9,9 @@ Every id can be overridden by an environment variable, read when the call is mad
   upload_safety     Haiku low                        VIDUP_VISION_MODEL_ID
   upload_confirm    Sonnet low                       VIDUP_CONFIRM_MODEL_ID       (a sure unsafe verdict on an uploaded clip is an account strike: checked again)
 
+Planner v3 (engine/v3/small.py, docs/ENGINE_V3_REVIEW_2026-11-29.md section 5) has its own table, V3_ROLES, below: the model and the effort of each small call of the plan step. Both are tunable
+without a code change: the id by `<variable>` and the effort by the same name ending in `_EFFORT` instead of `_MODEL_ID`.
+
 The defaults are the same ids `engine/llm.py` uses (REVIEW_MODEL_ID for Haiku, PLAN_MODEL_ID for Sonnet); this module does not import the engine package.
 """
 import os
@@ -37,3 +40,23 @@ def sonnet() -> str:
 def model_and_effort(role: str) -> Tuple[str, str]:
     var, family, effort = ROLES[role]
     return os.environ.get(var) or (haiku() if family == "haiku" else sonnet()), effort
+
+
+# Planner v3 small calls: role -> (override variable, which family when there is no override, effort). Thinking is OFF for all of them (a short answer inside a small max_tokens must not be eaten
+# by the thinking; the structured S0 call and the rewrites do not need it). Haiku decides what is easy and reversible; what changes the words the person hears, or the look of the whole video, is Sonnet.
+V3_ROLES = {
+    "s0": ("V3_S0_MODEL_ID", "haiku", "low"),                          # language + variant + producer + visual topic, ONE structured call
+    "look": ("V3_LOOK_MODEL_ID", "sonnet", "low"),                     # art direction and the cartoon-scene classifier: one decision shapes the whole video
+    "ground_flag": ("V3_GROUND_FLAG_MODEL_ID", "haiku", "low"),        # which specifics of the narration the notes do not support
+    "ground_rewrite": ("V3_GROUND_REWRITE_MODEL_ID", "sonnet", "low"),  # the rewrite of the flagged beats only: it changes what is said
+    "polyglot_extract": ("V3_POLYGLOT_EXTRACT_MODEL_ID", "sonnet", "low"),
+    "polyglot_finish": ("V3_POLYGLOT_FINISH_MODEL_ID", "sonnet", "low"),   # spoken lines in another language
+    "music": ("V3_MUSIC_MODEL_ID", "haiku", "low"),                    # a pick from a catalogue
+    "background": ("V3_BACKGROUND_MODEL_ID", "haiku", "low"),          # cosmetic
+    "length_extension": ("V3_LENGTH_MODEL_ID", "sonnet", "low"),       # adds sentences from the notes to given beats
+}
+
+
+def v3_model_and_effort(role: str) -> Tuple[str, str]:
+    var, family, effort = V3_ROLES[role]
+    return os.environ.get(var) or (haiku() if family == "haiku" else sonnet()), os.environ.get(var.replace("MODEL_ID", "EFFORT")) or effort

@@ -44,15 +44,15 @@ class Fake:
 
     def kind(self, rec: Dict[str, Any]) -> str:
         s, many = rec["system"], len(rec["messages"]) > 1
-        if rec["model"] == REVIEW_MODEL:
-            for key, k in (("ISO 639", "language"), ("producer of an AI", "producer"), ("yes or no", "visual"), ("background music", "music"), ("moving background", "background"), ("check the narration", "grounding")):
-                if key in s:
-                    return k
+        for key, k in (("Three small decisions", "s0"), ("background music", "music"), ("moving background", "background"), ("check the narration", "grounding"), ("correct the narration", "grounding_rewrite")):
+            if key in s:
+                return k
+        if rec["thinking"] == "off":   # the small calls: Haiku, or Sonnet low for the look, the polyglot calls and the length extension
             return "small"
         if s.startswith("You are the head writer"):
             return "s1o"
         if s.startswith("You fill in the PROPS"):
-            return "s2r" if many else "s2"
+            return "s2r" if many or "failed checks" in rec["messages"][-1]["content"] else "s2"
         if s.startswith("You draw the boards"):
             return "boardr" if many else "board"
         return "s1r" if many else "s1"
@@ -76,12 +76,8 @@ class Fake:
 
     def default(self, kind: str, rec: Dict[str, Any]):
         fx = self.fx
-        if kind == "language":
-            return self.language
-        if kind == "producer":
-            return '{"types": ["explainer-education"]}'
-        if kind == "visual":
-            return "no"
+        if kind == "s0":
+            return {"language": self.language, "variant": "", "skills": ["explainer-education"], "visual": False}
         if kind == "music":
             return {"track": TRACKS[0]["id"]}
         if kind == "s1o":
@@ -141,7 +137,7 @@ def test_the_happy_path_of_each_scenario_makes_a_v3_plan_without_a_patch_round(n
     # the stage costs add up to what the handler is told to add to the video
     stage_cost = res["research"]["v3"]["stages"]
     assert round(sum(s["cost_usd"] for s in stage_cost.values()), 6) == res["spend"]["parts"]["script"] == res["research"]["v3"]["cost_usd"]
-    assert all(c["model"] == REVIEW_MODEL and c["thinking"] == "off" and c["effort"] == "low" for c in fake.calls if c["kind"] in ("language", "producer", "visual", "music"))   # small calls: Haiku, thinking OFF
+    assert all(c["model"] == REVIEW_MODEL and c["thinking"] == "off" and c["effort"] == "low" for c in fake.calls if c["kind"] in ("s0", "music"))   # small calls: Haiku, thinking OFF
     assert all(c["model"] == PRIMARY_MODEL and c["thinking"] is None for c in fake.calls if c["kind"] in ("s1", "s1r", "s2", "s2r", "s1o"))
 
 
@@ -256,7 +252,9 @@ def msg_of(calls, stype):
     return next(c["messages"][-1]["content"] for c in calls if f'"{stype}"' in json.dumps(c["schema"]))
 
 
-def test_scene_props_that_the_sanitizer_refuses_or_the_narration_never_says_are_patched_in_the_props_conversation():
+def test_scene_props_that_the_sanitizer_refuses_or_the_narration_never_says_are_patched_by_a_focused_request():
+    """WP5: a patch is a request of its own (the failing beats, their previous props, the error, the spec of the failing type only), not the first exchange again: in the first live run each
+    patch re-sent about 5,000 tokens and wrote them to a cache no later round read."""
     fx = fixture("en_3min")
     bad = copy.deepcopy(fx["s2"][0])
     bad["beats"][5]["props"]["items"] = ["Unrelated alpha", "Unrelated beta", "Unrelated gamma"]     # bullets whose items the narration never says
@@ -266,12 +264,15 @@ def test_scene_props_that_the_sanitizer_refuses_or_the_narration_never_says_are_
     fx2 = dict(fx, s2=[bad])
     res, fake = run(fx2, Fake(fx2, s2r=lambda rec: fix))
     calls = fake.of("s2r")
-    assert len(calls) == 2   # the two failing scenes are in two groups of types: each group repairs its own, in its own conversation
-    systems = {c["system"] for c in fake.of("s2")}
+    assert len(calls) == 2   # the two failing scenes are in two groups of types: each group repairs its own
+    firsts = {c["system"]: c for c in fake.of("s2")}
     for call in calls:
-        assert [m["role"] for m in call["messages"]] == ["user", "assistant", "user"] and call["system"] in systems
-    msgs = " ".join(c["messages"][-1]["content"] for c in calls)
-    assert "beat 6" in msg_of(calls, "bullets") and "never says" in msg_of(calls, "bullets") and "beat 8" in msg_of(calls, "chart") and "beat 1:" not in msgs
+        assert [m["role"] for m in call["messages"]] == ["user"] and CACHE_BREAK not in call["system"]   # no conversation to re-send, no cache to write
+        first = next(c for c in firsts.values() if f'"{call["schema"]["properties"]["beats"]["items"]["properties"]["scene_type"]["enum"][0]}"' in json.dumps(c["schema"]))
+        assert len(call["system"]) < len(first["system"]) and len(call["messages"][0]["content"]) < len(first["messages"][0]["content"]) + 1500   # the failing type's spec only, the failing beat only
+    bullets, chart = msg_of(calls, "bullets"), msg_of(calls, "chart")
+    assert "Beat 6" in bullets and "never says" in bullets and "Unrelated alpha" in bullets and "Beat 8" in chart and "Beat 1 " not in bullets + chart   # what it wrote and what is wrong with it
+    assert {t for c in calls for t in re.findall(r"^- (\w+): ", c["system"], re.M)} == {"bullets", "chart"} and all(len(set(re.findall(r"^- (\w+): ", c["system"], re.M))) == 1 for c in calls)
     br = {n: b for n, b in enumerate(res["plan"]["beats"], start=1)}
     assert br[6]["scene"]["props"]["items"][0] == "A harmless piece of the germ" and br[8]["scene"]["props"]["values"] == [441.0, 13.5, 0.1]
     assert "scene replaced" not in " ".join(res["warnings"]) and len(fake.of("s1")) == 1
@@ -293,7 +294,7 @@ def test_a_hard_check_still_failing_after_two_rounds_falls_back_to_v2_and_the_fa
     assert res["plan"]["planner"] == "v2-fallback" and res["legit"] and len(res["plan"]["beats"]) == 18
     assert "narration" in res["research"]["v3_fallback"] and "after 2 round(s)" in res["research"]["v3_fallback"]
     assert len(fake.of("s1")) == 1 and len(fake.of("s1r")) == 2 and not fake.of("s2")
-    assert res["spend"]["parts"]["script"] == pytest.approx(COST["s1"] + 2 * COST["s1r"] + sum(COST["small"] for c in fake.calls if c["model"] == REVIEW_MODEL), abs=1e-6)   # the small S0 calls were paid before it failed
+    assert res["spend"]["parts"]["script"] == pytest.approx(COST["s1"] + 2 * COST["s1r"] + sum(COST["small"] for c in fake.calls if c["thinking"] == "off"), abs=1e-6)   # the small S0 calls were paid before it failed
     assert res["research"]["v3"]["planner"] == "v2-fallback" and res["spend"]["tokens"]["cache_read_tokens"] == 4000
 
 
@@ -426,11 +427,11 @@ def test_a_short_video_keeps_the_short_form_menu_and_a_coding_topic_adds_code():
 def test_the_visual_topic_flag_of_the_small_step_drives_the_photo_and_clip_push():
     fx = fixture("en_3min")
     _, off = run(fx)
-    _, on = run(fx, Fake(fx, visual=lambda rec: "Yes."))
+    _, on = run(fx, Fake(fx, s0=lambda rec: {"language": "en", "variant": "", "skills": ["explainer-education"], "visual": True}))
     assert "VISUAL TOPIC" not in off.of("s1")[0]["messages"][0]["content"] and "VISUAL TOPIC" in on.of("s1")[0]["messages"][0]["content"]
     # a guide that is itself a visual one needs no call
-    assert hooks.visual_topic("x", ["travel-places"], lambda *a: pytest.fail("no call needed")) is True
-    assert hooks.visual_topic("x", [], lambda *a: "yes") is True and hooks.visual_topic("x", [], lambda *a: "no") is None
+    assert hooks.visual_topic(["travel-places"], False) is True   # a guide that is itself a visual one decides alone
+    assert hooks.visual_topic([], True) is True and hooks.visual_topic([], False) is None
 
 
 # ---------------------------------------------------------------------------------------------- the API refuses the big schema
@@ -554,7 +555,7 @@ def test_sound_effects_are_not_asked_for_and_the_plan_has_none():
 
 # ---------------------------------------------------------------------------------------------- hooks: thin wrappers over v2's code
 def test_every_small_call_is_behind_a_named_hook_and_the_director_calls_no_v2_small_caller_itself():
-    for name in ("art_direction", "grounding_check_and_rewrite", "polyglot_finish", "music_choice", "language_and_variant", "producer", "visual_topic", "polyglot_extract", "background_choice",
+    for name in ("art_direction", "grounding_check_and_rewrite", "polyglot_finish", "music_choice", "small_decisions", "visual_topic", "research_tools", "polyglot_extract", "background_choice",
                  "length_extension", "whiteboard_review"):
         assert callable(getattr(hooks, name))
     src = open(os.path.join(LAMBDAS, "engine", "v3", "director.py"), encoding="utf-8").read()
@@ -564,11 +565,7 @@ def test_every_small_call_is_behind_a_named_hook_and_the_director_calls_no_v2_sm
 
 
 def test_the_hooks_delegate_to_v2_unchanged():
-    seen = {}
-    assert hooks.language_and_variant("Cómo funcionan las vacunas en el cuerpo humano", None, lambda s, u, n: seen.setdefault("n", n) and "es-ES") == ("es", "es-ES") and seen["n"] == 20
-    assert hooks.producer("How vaccines work", 3.0, lambda s, u, n: '{"types": ["health-wellbeing"]}') == ["health-wellbeing"]
     plan = {"title": "T", "mood": "calm", "beats": [{"narration": "Hello there, this is the first line of the video.", "chapter": "One"}, {"narration": "", "silent": True}, {"narration": "Second."}]}
-    seen.clear()
     out = hooks.music_choice(lambda s, u, schema: json.dumps({"track": TRACKS[1]["id"], "changes": [{"beat": 3, "track": TRACKS[0]["id"]}]}), TRACKS, plan, 3.0, ["explainer-education"])
     assert out["track"] == TRACKS[1]["id"] and out["changes"][0]["beat"] == 3
     assert hooks.music_choice(lambda *a: pytest.fail("no catalogue, no call"), [], plan, 3.0, []) is None

@@ -323,7 +323,7 @@ def test_v3_falls_back_to_v2s_director_with_the_same_arguments_and_stamps_it(mon
     from engine.v3 import director as v3
     seen = {}
     monkeypatch.setattr(director, "direct", lambda prompt, **kw: seen.update(prompt=prompt, kw=kw) or {"legit": True, "plan": {"x": 1}, "research": {}})
-    monkeypatch.setattr(v3.hooks, "language_and_variant", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("v3 is down")))
+    monkeypatch.setattr(v3.hooks, "small_decisions", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("v3 is down")))
     small = lambda s, u, n=120: ""   # noqa: E731
     big = lambda s, u, **k: ""       # noqa: E731
     out = v3.direct("hello there world", minutes=2.0, language="es", ask_small=small, ask_big=big)

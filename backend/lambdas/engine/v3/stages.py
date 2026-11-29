@@ -25,6 +25,8 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from botocore.exceptions import ClientError
 
+from common import model_roles
+
 from .. import llm, plan as plan_mod, quality, sync as sync_mod, vector_policy
 from ..netsafe import quality_fixes
 from . import hooks, prompts as P, schemas as S
@@ -71,7 +73,7 @@ def _converse(system: str, messages: List[Dict[str, Any]], *, schema: Optional[D
     mode = llm.STRUCTURED_OUTPUT_MODE
 
     def body_for(cache: bool) -> str:
-        body: Dict[str, Any] = {"anthropic_version": "bedrock-2023-05-31", "max_tokens": max_tokens, "system": llm.system_blocks(system, cache),
+        body: Dict[str, Any] = {"anthropic_version": "bedrock-2023-05-31", "max_tokens": max_tokens, "system": llm.system_blocks(system, cache, True),
                                 "messages": llm.history_checkpoint(messages) if cache else messages}
         if llm.is_claude5(model):
             body["output_config"] = {"effort": effort}
@@ -103,11 +105,12 @@ def _converse(system: str, messages: List[Dict[str, Any]], *, schema: Optional[D
 
 def llm_chat(system: str, messages: List[Dict[str, Any]], *, schema: Optional[Dict[str, Any]] = None, model: Optional[str] = None, effort: str = "medium", thinking: Any = None,
              max_tokens: int = 4000) -> Reply:
-    """The real model call. The first turn of a conversation goes through llm.complete (its model chain and cache-rejection retry), a later turn through `_converse`."""
+    """The real model call. The first turn of a conversation goes through llm.complete (its model chain and cache-rejection retry), a later turn through `_converse`. A CACHE_BREAK at the END of the
+    system prompt (the beat-sheet prompt, the music catalogue) caches all of it: llm.system_blocks used to refuse a marker with nothing after it, so the first turn never wrote the cache (WP3's live run: 0 written)."""
     model = model or llm.PRIMARY_MODEL
     try:
         if len(messages) == 1 and messages[0].get("role") == "user" and isinstance(messages[0].get("content"), str):
-            text, meta = llm.complete(system, messages[0]["content"], max_tokens=max_tokens, model=model, effort=effort, thinking=thinking, output_format=schema)
+            text, meta = llm.complete(system, messages[0]["content"], max_tokens=max_tokens, model=model, effort=effort, thinking=thinking, output_format=schema, cache_whole_system=True)
             return Reply(text, meta)
         return _converse(system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
     except SchemaRejected:
@@ -182,9 +185,20 @@ class Calls:
             return reply.text
         return ask
 
-    def small_structured(self, stage: str) -> Callable[[str, str, Dict[str, Any]], str]:
-        def ask(system: str, user: str, schema: Dict[str, Any]) -> str:
-            reply = self.chat(system, [{"role": "user", "content": user}], schema=schema, model=llm.REVIEW_MODEL, effort="low", thinking="off", max_tokens=400)
+    def role(self, stage: str, role: str, max_tokens: int = 300) -> Callable[..., str]:
+        """ask(system, user, max_tokens=...) -> text on the model and effort that `role` has in common/model_roles.V3_ROLES (one place, tunable), thinking OFF; the cost goes under `stage`."""
+        def ask(system: str, user: str, max_tokens: int = max_tokens) -> str:
+            model, effort = model_roles.v3_model_and_effort(role)
+            reply = self.chat(system, [{"role": "user", "content": user}], schema=None, model=model, effort=effort, thinking="off", max_tokens=max_tokens)
+            self.ledger.add(stage, reply.meta)
+            return reply.text
+        return ask
+
+    def role_structured(self, stage: str, role: str, max_tokens: int = 400) -> Callable[..., str]:
+        """ask(system, user, schema, max_tokens=...) -> JSON text that matches `schema`, on `role`'s model and effort (see `role`)."""
+        def ask(system: str, user: str, schema: Dict[str, Any], max_tokens: int = max_tokens) -> str:
+            model, effort = model_roles.v3_model_and_effort(role)
+            reply = self.chat(system, [{"role": "user", "content": user}], schema=schema, model=model, effort=effort, thinking="off", max_tokens=max_tokens)
             self.ledger.add(stage, reply.meta)
             return reply.text
         return ask
@@ -785,10 +799,18 @@ def _entries_of(text: str) -> Dict[int, Any]:
     return out
 
 
-def scene_repair_message(problems: Sequence[Dict[str, Any]], failing: Sequence[int]) -> str:
-    lines = "\n".join(f"- beat {p['beat']}: {p['field']}: {p['error']}" for p in problems if p.get("beat") in failing)
-    return ("These scenes failed checks. Answer with ONLY the corrected scenes for exactly these beats " + str(sorted(failing)) + ": {\"beats\": [{\"n\", \"scene_type\" (the same as before), \"props\"}]}. "
-            "The narration is final and the scene type stays: only the props change.\n" + lines)
+def scene_repair_user(run: Run, unit: Unit, sheet: Dict[str, Any], problems: Sequence[Dict[str, Any]], failing: Sequence[int], entries: Dict[int, Any]) -> str:
+    """The S2r request: ONLY the failing beats, each with what the writer answered for it and what is wrong with it. A patch needs the beat, its previous props and the error: not the whole first
+    exchange (the conversation of the first live run re-sent about 5,000 tokens for every patch of two scenes, and wrote them to the cache for a round that never came)."""
+    blocks = []
+    for n in sorted(failing):
+        prev = entries.get(n)
+        props = prev.get("props") if isinstance(prev, dict) else None
+        errs = "; ".join(f"{p['field']}: {p['error']}" for p in problems if p.get("beat") == n)
+        blocks.append(beat_info(run, sheet, n - 1) + (f"\nYour props: {json.dumps(props, ensure_ascii=False)[:1500]}" if props is not None else "\nYour props: (none)") + f"\nWhat is wrong: {errs}")
+    notes = quality.relevant_notes([unit.notes], [str(sheet["beats"][n - 1].get("narration") or "") for n in failing], limit=4000) if unit.notes else ""
+    return ("Your props for these scenes failed checks. Answer with ONLY the corrected scenes for exactly these beats " + str(sorted(failing)) + ": {\"beats\": [{\"n\", \"scene_type\" (the same as the beat's), \"props\"}]}. "
+            "The narration is final and the scene type stays: only the props change.\n\n" + "\n\n".join(blocks) + (f"\n\nGrounding notes (for the names, dates and numbers on screen):\n{notes}" if notes else ""))
 
 
 def structured_props(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int], types: List[str], tag: str) -> Tuple[Dict[int, Dict[str, Any]], List[Dict[str, Any]], int]:
@@ -808,11 +830,11 @@ def structured_props(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int
             break
         rounds += 1
         run.calls.ledger.note("s2_patch_round")
-        messages = messages + [{"role": "assistant", "content": reply.text}, {"role": "user", "content": scene_repair_message(problems, failing)}]
         failing_types = {n: sheet["beats"][n - 1]["scene_type"] for n in failing}
-        try:
-            reply = run.calls.call(f"s2r{unit.tag}{tag}", system, messages, schema=scene_patch_schema(failing_types, run.vector_ids), model=llm.PRIMARY_MODEL, effort="low",
-                                   max_tokens=min(32000, 1500 + 700 * len(failing)))
+        try:   # a request of its own (the specs of the failing types only, the failing beats only), so it neither re-sends the first exchange nor writes a cache nobody reads
+            reply = run.calls.call(f"s2r{unit.tag}{tag}", P.props_system(list(dict.fromkeys(failing_types.values())), run.case, vector_candidates=run.vector_candidates),
+                                   [{"role": "user", "content": scene_repair_user(run, unit, sheet, problems, failing, entries)}], schema=scene_patch_schema(failing_types, run.vector_ids),
+                                   model=llm.PRIMARY_MODEL, effort="low", max_tokens=min(32000, 1500 + 700 * len(failing)))
         except SchemaRejected:   # the patch schema is too big for the API: the scenes stay as they are, v2's sanitizer and title-card fallback apply
             logging.warning("V3_PATCH_SCHEMA_REJECTED stage=s2r types=%s", sorted(set(failing_types.values())))
             break

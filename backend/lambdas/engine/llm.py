@@ -37,15 +37,17 @@ MIN_CACHE_CHARS = 3000                                 # about 800 tokens: under
 _cache_broken = False                                  # set when the model rejected a cache field: caching stays off in this container (the call is repeated without it)
 
 
-def system_blocks(system: str, cache: bool) -> Any:
+def system_blocks(system: str, cache: bool, whole: bool = False) -> Any:
     """The `system` field. Text with CACHE_BREAK is sent as two blocks, the fixed first part marked as a cache checkpoint; without caching (or when the model rejected it) the pieces are
-    joined and the marker is gone either way."""
+    joined and the marker is gone either way. A marker with NOTHING after it (a prompt that is fixed from end to end) is not cached, as v2 always had it, unless `whole` says that the whole
+    prompt is the fixed part (Engine v3: the beat-sheet prompt and the music catalogue are; without this their cache write was always 0, docs/ENGINE_V3_REVIEW_2026-11-29.md section 4.4)."""
     if CACHE_BREAK not in system:
         return system
     head, tail = system.split(CACHE_BREAK, 1)
-    if not cache or len(head) < MIN_CACHE_CHARS or not tail.strip():
+    if not cache or len(head) < MIN_CACHE_CHARS or (not tail.strip() and not whole):
         return head + tail
-    return [{"type": "text", "text": head, "cache_control": {"type": "ephemeral"}}, {"type": "text", "text": tail}]
+    blocks = [{"type": "text", "text": head, "cache_control": {"type": "ephemeral"}}]
+    return blocks + [{"type": "text", "text": tail}] if tail.strip() else blocks
 
 
 def estimate_cost(model_id: str, tokens_in: int, tokens_out: int, cache_read: int = 0, cache_write: int = 0) -> float:
@@ -244,6 +246,7 @@ def complete(
     thinking: Any = None,
     output_format: Optional[Dict[str, Any]] = None,
     output_mode: Optional[str] = None,
+    cache_whole_system: bool = False,
 ) -> Tuple[str, Dict[str, Any]]:
     """Returns (text, meta{model, tokens_in, tokens_out, cost_usd}). Tries the fallbacks on access/validation errors.
 
@@ -252,7 +255,7 @@ def complete(
 
     Opt-in (Engine v3; omitted = the request is exactly as before): `thinking` ("off" | "on" | a dict; "off" is what a one-word answer inside a tiny max_tokens needs on Haiku 5.5, which
     otherwise thinks first and can return nothing), `output_format` (a JSON schema: the reply text is then JSON that matches it) and `output_mode` ("format" or "tool", see
-    STRUCTURED_OUTPUT_MODE). The fallback chain applies to both.
+    STRUCTURED_OUTPUT_MODE). The fallback chain applies to both. `cache_whole_system`: a CACHE_BREAK at the very end of the system prompt marks all of it as the cached prefix (see system_blocks).
     """
     blocks: List[Dict[str, Any]] = []
     for n, raw in enumerate(images, start=1):
@@ -262,7 +265,7 @@ def complete(
     def body_for(model_id: str, cache: bool = True) -> str:
         body: Dict[str, Any] = {
             "anthropic_version": "bedrock-2023-05-31", "max_tokens": max_tokens,
-            "system": system_blocks(system, cache and PROMPT_CACHE and not _cache_broken), "messages": [{"role": "user", "content": blocks}],
+            "system": system_blocks(system, cache and PROMPT_CACHE and not _cache_broken, cache_whole_system), "messages": [{"role": "user", "content": blocks}],
         }
         if is_claude5(model_id):  # temperature is rejected on 5.x; effort bounds the (adaptive) thinking that counts against max_tokens
             body["output_config"] = {"effort": effort or "medium"}

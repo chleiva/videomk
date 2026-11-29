@@ -1,8 +1,8 @@
 """Planner v3 entry point (docs/ENGINE_V3_REVIEW_2026-11-29.md section 4): the same signature and the same result as engine.director.direct, a different way of writing the script.
 
-    S0   language, variant, producer, visual topic            Haiku 5.5 low, thinking OFF           hooks.language_and_variant / producer / visual_topic
-         research                                              unchanged (encyclopedia, or the web agent)
-         look (art direction, policies), polyglot request      hooks.art_direction / polyglot_extract (v2's decisions)
+    S0   language, variant, producer, visual topic            ONE structured call, Haiku 5.5 low, thinking OFF           hooks.small_decisions
+         research                                              unchanged (encyclopedia, or the web agent, its history cached)
+         look (art direction, policies), polyglot request      Sonnet low (v2's decisions)                             hooks.art_direction / polyglot_extract
     S1   beat sheet  -> checks -> S1r patch of the failing beats only (cached conversation, at most 2 rounds)      stages.write_beat_sheet
     S2   scene props -> checks -> S2r patch of the failing scenes only                                            stages.write_props
     S3   assembly through v2's validate_plan, then every deterministic step v2's director runs around the model (policies, enforce_opening, length fit ...)
@@ -48,7 +48,7 @@ def direct(prompt: str, *, minutes: float, ask_small: Callable[..., str], ask_bi
            video_assets: Optional[List[Dict[str, Any]]] = None, resolution: Optional[str] = None, chat: Optional[stages.Chat] = None) -> Dict[str, Any]:
     """Same arguments and result as engine.director.direct, plus `result["spend"] = {"parts": {"script": usd}, "tokens": {...}}` (what the v3 model calls cost, to be added to the video) and
     `chat` (the model call, replaced by recorded answers in tests). `ask_small` / `ask_big` / `ask_review` are v2's callables of the Plan step: v3 uses `ask_big` and `ask_review` only where v2's code
-    still wants them (the length extension, the whiteboard self-check) and hands them to v2's director when it falls back."""
+    still wants them (the whiteboard self-check) and hands them to v2's director when it falls back; every other small call is a v3 role (engine/v3/small.py, common/model_roles.V3_ROLES)."""
     ledger = stages.Ledger()
     calls = stages.Calls(chat, ledger)
     v2_kwargs = dict(minutes=minutes, ask_small=ask_small, ask_big=ask_big, language=language, region=region, theme=theme, web_provider=web_provider, ask_tools=ask_tools, today=today, budget=budget,
@@ -83,8 +83,10 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
                vector_search: Optional[Callable[..., List[Dict[str, Any]]]], ask_review: Optional[Callable[[str, str], str]], video_assets: Optional[List[Dict[str, Any]]],
                resolution: Optional[str]) -> Dict[str, Any]:
     small = calls.small
+    ask_tools = hooks.research_tools(ask_tools)   # v3 only: the research loop's history is cached (v2's director passes the same callable on unchanged)
     region = voices.clean_region(region)
-    found, variant = hooks.language_and_variant(prompt, region, small("s0_language"))   # one small-model reply: the language and, when the text clearly points to a country, its variant
+    s0 = hooks.small_decisions(prompt, region, minutes, calls.role_structured("s0", "s0"))   # ONE structured small call: the language, its variant, the craft guides and whether the topic is a visual one
+    found, variant = s0.language, s0.variant
     language = language if language in voices.enabled() else found
     if language not in voices.enabled():
         return {"legit": False, "reason": lang_mod.unsupported_message(language)}
@@ -93,7 +95,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
 
     today = today or date.today().isoformat()
     info: Dict[str, Any] = {"mode": "encyclopedia", **({"variant": variant} if variant else {})}
-    skill_ids = hooks.producer(prompt, minutes, small("s0_producer"))
+    skill_ids = list(s0.skills)
     own = bool(photos or video_assets)
     if own and "photo-memories" not in skill_ids:
         skill_ids = ["photo-memories"] + skill_ids
@@ -136,13 +138,13 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     n_expected = plan_mod.expected_beats(minutes, len(photos or []))
     poly, poly_options = None, options
     if polyglot_mod.enabled() and not photos:
-        poly = hooks.polyglot_extract(prompt, options, main=language, ask=small("polyglot"))
+        poly = hooks.polyglot_extract(prompt, options, main=language, ask=calls.role("polyglot", "polyglot_extract", 400))
         if poly is not None:
             poly_options, poly_note = polyglot_mod.shape_options(options, poly, prompt, skill_ids=skill_ids, language=language, minutes=minutes)
             if poly_note:
                 poly.notes.append(poly_note)
     direction, vpolicy, wpolicy, ppolicy = hooks.art_direction(prompt, options=options, decide_options=poly_options, skill_ids=skill_ids, photos=photos or video_assets or None, research_mode=info["mode"],
-                                                              minutes=minutes, language=language, expected_beats=n_expected, vector_search=vector_search, ask=small("s0_look"))
+                                                              minutes=minutes, language=language, expected_beats=n_expected, vector_search=vector_search, ask=calls.role("s0_look", "look", 400))
     info["look"] = direction.summary()
     if poly is not None:
         polyglot_mod.bind(poly, direction, minutes=minutes, photos=bool(photos))
@@ -150,7 +152,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     if wpolicy.allowed:
         from ..whiteboard import retrieval as wb_retrieval
         wb_retrieval.set_context(prompt, notes)
-    visual = hooks.visual_topic(prompt, skill_ids, small("s0_visual"))
+    visual = hooks.visual_topic(skill_ids, s0.visual)
 
     written_from = [notes]
     aspect = (options or {}).get("aspect") or "16:9"
@@ -215,7 +217,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         info["fetch_errors_n"] = len(fetch_errors)
     if quality_fixes() and not own:
         brief = options.get("brief") if isinstance((options or {}).get("brief"), dict) else {}
-        g = hooks.grounding_check_and_rewrite(plan, written_from, small("grounding"), request=prompt, brief=" ".join(str(v) for v in brief.values() if v), review_claims="product-marketing" in skill_ids)
+        g = hooks.grounding_check_and_rewrite(plan, written_from, calls.role_structured("grounding_flag", "ground_flag", 1200), calls.role_structured("grounding_rewrite", "ground_rewrite", 2000), request=prompt, brief=" ".join(str(v) for v in brief.values() if v), review_claims="product-marketing" in skill_ids)
         info["grounding"] = g
         if g["flagged"]:
             warnings.append(f"grounding: {g['flagged']} beats had unsupported specifics, {g['repaired']} rewritten")
@@ -241,7 +243,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         if background.loops_enabled():
             from .. import bg_loops
             bg_menu = bg_loops.load_index()
-        plan["background"] = hooks.background_choice(prompt, plan, small("background"), bg_menu, bg_wish)
+        plan["background"] = hooks.background_choice(prompt, plan, calls.role("background", "background", 300), bg_menu, bg_wish)
         info["background"] = {k: plan["background"][k] for k in ("style", "palette", "by", "loop") if k in plan["background"]}
     elif bg_wish and background.enabled():
         info["background"] = {"by": "request", "style": "none"}
@@ -249,7 +251,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         plan["intro_s"], plan["outro_s"] = ((v2_director.SHORT_PHOTO_INTRO_S, v2_director.SHORT_PHOTO_OUTRO_S) if plan_mod.is_short(minutes)
                                             else (v2_director.PHOTO_INTRO_S, v2_director.PHOTO_OUTRO_S))
     if v2_director.fit_to_target() and not own:
-        ext = hooks.length_extension(plan, minutes * 60.0, ask_big, max_beat_words=plan_mod.MAX_BEAT_WORDS, notes="\n\n".join(str(n) for n in written_from if n))
+        ext = hooks.length_extension(plan, minutes * 60.0, calls.role("length_extension", "length_extension", 4000), max_beat_words=plan_mod.MAX_BEAT_WORDS, notes="\n\n".join(str(n) for n in written_from if n))
         if ext["asked"]:
             info["length_extended"] = ext
             warnings.append(f"length: estimated {ext['before']:.0f} s for {ext['target']:.0f} s asked, {ext['extended']} of {ext['asked']} beats lengthened by {ext['added_words']} words to {ext['after']:.0f} s")
@@ -270,7 +272,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     if direction.look != "real":
         warnings += [w for w in art_direction.enforce(plan, direction, backdrops=vpolicy.backdrop_ids(), aspect=vpolicy.aspect) if w.startswith("look ")]
     if poly is not None and poly.speakers:
-        warnings += hooks.polyglot_finish(plan, poly, small("polyglot_finish"))
+        warnings += hooks.polyglot_finish(plan, poly, calls.role("polyglot_finish", "polyglot_finish", 3000))
         info["polyglot"] = {**poly.summary(), "audit_ok": (plan.get("polyglot") or {}).get("audit", {}).get("ok")}
     elif poly_notes:
         warnings += [f"polyglot: {n}" for n in poly_notes]
@@ -285,7 +287,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         if lost:
             raise plan_mod.ClipDropped("attached video clips are not in the plan: " + ", ".join(lost))
     # S4: the music of the finished script (the beat numbers are final here), one small call from the catalogue
-    music = hooks.music_choice(calls.small_structured("s4_music"), music_tracks or [], plan, minutes, skill_ids)
+    music = hooks.music_choice(calls.role_structured("s4_music", "music", 400), music_tracks or [], plan, minutes, skill_ids)
     if music:
         plan["music"] = music
     return {"legit": True, "plan": plan, "warnings": warnings, "fetched": fetched, "research": info}
