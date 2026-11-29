@@ -24,6 +24,10 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import boto3
 from botocore.exceptions import ClientError
 
+from common import library as lib
+from common import library_search as search
+from common import library_video as LV
+from common import library_video_raw as raw
 from common import media_policy, safety, stt, vidup as V, vidup_media as M
 
 logger = logging.getLogger()
@@ -203,6 +207,8 @@ class Outcome(Exception):
 # ----------------------------------------------------------------------------- the pipeline
 def analyse(user: str, cid: str, rec: Dict[str, Any], parts: Dict[str, float]) -> Dict[str, Any]:
     """Returns the fields of the `ready` record. Raises Outcome (refused), M.Rejected (the file is unusable), Technical (could not run)."""
+    if rec.get("src_lib"):   # a clip prepared from a RAW library video: read from the library object, no upload, no download of the original
+        return _analyse_library(user, cid, rec, parts)
     use_audio = bool(rec.get("use_audio"))
     try:
         obj = s3().get_object(Bucket=bucket(), Key=V.in_key(user, cid))
@@ -259,6 +265,12 @@ def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: 
     audio_path = os.path.join(tmp, "audio.m4a")
     have_audio = bool(use_audio and facts["has_audio"] and M.extract_audio(src, audio_path))
     lap("audio_extract")
+    return _decide_and_keep(user, cid, use_audio, facts, mezz, audio_path, have_audio, digest, parts, tm, lap)
+
+
+def _decide_and_keep(user: str, cid: str, use_audio: bool, facts: Dict[str, Any], mezz: str, audio_path: str, have_audio: bool, digest: str, parts: Dict[str, float], tm: Dict[str, int],
+                     lap: Callable[[str], None]) -> Dict[str, Any]:
+    """Steps 4 to 7 of the pipeline on the normalised copy (a phone clip's, or the 5 s cut of a library video): the safety verdict, the sound, the description, keep the files."""
     samples = M.frames(mezz, M.select_times(mezz, facts["duration"]))   # frames of what is KEPT (the first 5 s), never of the discarded rest
     sheet = M.contact_sheet(samples)
     lap("frames")
@@ -334,6 +346,174 @@ def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: 
             "mezz_key": V.mezz_key(user, cid), "audio_key": V.audio_key(user, cid) if audio_used else None, "thumb_key": V.thumb_key(user, cid), "hash": digest, "timing_ms": tm}
 
 
+def library_source(user: str, mid: str, row: Dict[str, Any]) -> M.Remote:
+    """The raw object of a library video as a signed https URL (15 minutes) that ffmpeg reads with ranged requests. Tests replace this with a local file."""
+    ext = str(row.get("ext") or "mp4")
+    url = lib.s3().generate_presigned_url("get_object", Params={"Bucket": lib.bucket(), "Key": raw.original_key(user, mid, ext)}, ExpiresIn=900)
+    return M.Remote(url, raw.EXT_FORMAT[ext])
+
+
+def _analyse_library(user: str, cid: str, rec: Dict[str, Any], parts: Dict[str, float]) -> Dict[str, Any]:
+    """PREPARE: the 5 s cut (from `start`) of a raw library video becomes a clip, by the same pipeline as a phone clip (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6)."""
+    mid, start, use_audio = str(rec["src_lib"]), float(rec.get("start") or 0.0), bool(rec.get("use_audio"))
+    row = lib.get_item(user, mid)
+    if not raw.is_raw(row):
+        raise Outcome("rejected")   # the library video was deleted while it was being prepared
+    digest = str(row.get("hash") or "")
+    if V.is_bad_hash(digest):
+        raise Outcome("rejected")
+    tm: Dict[str, int] = {}
+    t_mark = [time.time()]
+
+    def lap(name: str) -> None:
+        now = time.time()
+        tm[name] = round((now - t_mark[0]) * 1000.0)
+        t_mark[0] = now
+
+    src = library_source(user, mid, row)
+    with tempfile.TemporaryDirectory() as tmp:
+        facts = M.validate(M.probe(src))
+        lap("probe")
+        facts["duration"] = round(max(0.5, min(V.USED_SECONDS, facts["source_duration"] - start)), 2)
+        mezz, audio_path = os.path.join(tmp, "mezz.mp4"), os.path.join(tmp, "audio.m4a")
+        M.transcode(src, mezz, facts, start)
+        lap("transcode")
+        have_audio = bool(use_audio and facts["has_audio"] and M.extract_audio(src, audio_path, start))
+        lap("audio_extract")
+        out = _decide_and_keep(user, cid, use_audio, facts, mezz, audio_path, have_audio, digest, parts, tm, lap)
+    out.update({"src_lib": mid, "start": start})
+    return out
+
+
+def _library_claim_upload_cost(user: str, mid: str) -> float:
+    """What adding the library video cost is charged ONCE: to the first clip made from it (and so to the first video that uses it)."""
+    try:
+        lib.table().update_item(Key={"user_id": user, "sk": f"m#{mid}"}, UpdateExpression="SET upcharged = :t", ConditionExpression="attribute_exists(sk) AND attribute_not_exists(upcharged)", ExpressionAttributeValues={":t": True})
+    except ClientError:
+        return 0.0
+    row = lib.table().get_item(Key={"user_id": user, "sk": f"m#{mid}"}).get("Item") or {}
+    return float(row.get("c_up") or 0.0)
+
+
+def _library_first_use(user: str, mid: str, summary: str, lines: List[str]) -> None:
+    """The first time a library video is made into a clip its description is kept on the item and its words go into the index row, so a search by words finds it from then on."""
+    if not summary or summary == V.NO_DESCRIPTION:
+        return
+    try:
+        row = lib.get_item(user, mid)
+        if not raw.is_raw(row) or row.get("desc"):
+            return
+        text = LV.description_text(summary, lines)
+        lib.table().update_item(Key={"user_id": user, "sk": f"m#{mid}"}, UpdateExpression="SET #d = :d, #l = :l", ConditionExpression="attribute_not_exists(#d)",
+                                ExpressionAttributeNames={"#d": "desc", "#l": "lines"}, ExpressionAttributeValues={":d": V.clean_line(summary, 200), ":l": [V.clean_line(x, 110) for x in lines][:5]})
+        if row.get("srt") and text:
+            lib.table().update_item(Key={"user_id": user, "sk": f"kv#{row['srt']}"}, UpdateExpression="SET txt = :t", ExpressionAttributeValues={":t": text})
+    except Exception:   # noqa: BLE001 - the clip is ready; the words are a convenience for search
+        logger.exception("VIDUP_LIBRARY_FIRST_USE_FAILED")
+
+
+# ----------------------------------------------------------------------------- ADD of a raw library video (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 4)
+LIBRARY_CODES = {"too_long": "too_long", "too_big": "unsupported", "too_small": "unsupported", "fps": "unsupported", "container": "unsupported", "codec": "unsupported", "no_video": "unsupported",
+                 "not_video": "unsupported"}
+EMBED_USD = 0.0005   # one image embedding (list price estimate; the call does not report its cost)
+
+
+def _ingest(user: str, mid: str, row: Dict[str, Any], parts: Dict[str, float]) -> Tuple[Dict[str, Any], bool]:
+    """The work at add, in order: same file? -> read the facts -> the first seconds and a few frames of the body -> the silent verdict -> posters -> embedding. Returns (facts, nov)."""
+    digest = row.get("hash")
+    if digest and V.is_bad_hash(str(digest)):
+        raise Outcome("rejected")
+    src = library_source(user, mid, row)
+    info = M.probe(src)
+    facts = M.validate(info)
+    facts.update({"created": info.get("created"), "rotation": int((info.get("video") or {}).get("rotation") or 0), "audio_codec": (info.get("audio") or {}).get("codec")})
+    samples = M.sample(src, facts["source_duration"])
+    sheet = M.contact_sheet(samples)
+    why = moderate_image(sheet)
+    if why:
+        raise Outcome("rejected", bad=_real_verdict(why), strike=_real_verdict(why))
+    ok, reason, _verdict, usd = vision_verdict(sheet)
+    parts["vision"] = usd
+    if not ok:
+        real = _real_verdict(reason) and reason != "policy:unsure"
+        raise Outcome("rejected", bad=real, strike=real)
+    i = M.pick_poster(samples)
+    big = samples[i][1]
+    try:
+        lib.s3().put_object(Bucket=lib.bucket(), Key=raw.poster_key(user, mid), Body=M.poster(big, 720), ContentType="image/jpeg", CacheControl=raw.KEEP_CACHE)
+        lib.s3().put_object(Bucket=lib.bucket(), Key=lib.thumb_key(user, mid), Body=M.poster(big, 360), ContentType="image/jpeg", CacheControl=raw.KEEP_CACHE)
+    except ClientError as e:
+        raise Technical("could not store the poster") from e
+    nov = False
+    try:
+        vec = search.embed_image(M.poster(big, search.EMBED_IMAGE_PX))
+        lib.vectors().put_vectors(**lib.vector_target(), vectors=[{"key": lib.vec_key(user, mid), "data": {"float32": vec}, "metadata": search.vector_metadata(user, {**row, "taken": raw.capture_time(row, facts)})}])   # (the date filter of a search reads the capture time)
+        parts["embed"] = EMBED_USD
+    except Exception:   # noqa: BLE001 - the video is added; it shows in the timeline and is found by words after first use
+        logger.exception("VIDUP_LIBRARY_EMBED_FAILED")
+        nov = True
+    return facts, nov
+
+
+def ingest_library(user: str, mid: str) -> str:
+    """The work at add of one raw library video. Returns 'ready', 'rejected', 'failed' or 'skipped'. Never raises."""
+    row = lib.get_item(user, mid, ready_only=False)
+    if not raw.is_raw(row) or row.get("st") != raw.PROCESSING:
+        return "skipped"   # a second delivery of the same invoke, or a video that was deleted
+    started = time.time()
+    parts: Dict[str, float] = {}
+    reserved_day, reserved = str(row.get("bday") or V.today()), float(row.get("bres") or raw.UPLOAD_RESERVE_USD)
+    status, code, facts, nov = "failed", "check_failed", {}, False
+    try:
+        if not row.get("hash"):   # no sha256 from the client: the server fingerprint says whether this file is already in the library
+            dup = raw.claim_fingerprint(user, mid, row)
+            if dup:
+                raw.mark_rejected(user, mid, "duplicate", dup_of=dup)
+                V.settle_budget(reserved_day, reserved, 0.0)
+                return "rejected"
+            row = lib.get_item(user, mid, ready_only=False) or row
+        facts, nov = _ingest(user, mid, row, parts)
+        status, code = "ready", ""
+    except Outcome as o:
+        status, code = "rejected", "rejected"
+        if o.bad and row.get("hash"):
+            try:
+                V.mark_bad_hash(str(row["hash"]), o.code)
+            except Exception:   # noqa: BLE001
+                logger.warning("VIDUP_BAD_HASH_NOT_RECORDED")
+        if o.strike:
+            _strike(user, o.code, f"library:{mid}")
+    except M.Rejected as e:
+        if e.code == "unreadable":
+            logger.warning("VIDUP_LIBRARY_UNREADABLE user=%s id=%s why=%s", user, mid, e.detail)
+            status, code = "failed", "check_failed"   # could not be read this time: retryable
+        else:
+            status, code = "rejected", LIBRARY_CODES.get(e.code, "unsupported")
+    except Technical as e:
+        logger.warning("VIDUP_LIBRARY_FAILED user=%s id=%s why=%s", user, mid, e)
+    except Exception:   # noqa: BLE001 - fails closed
+        logger.exception("VIDUP_LIBRARY_ERROR user=%s id=%s", user, mid)
+    parts["compute"] = round((time.time() - started) * V.ANALYSE_MEMORY_GB * V.LAMBDA_USD_PER_GB_S, 6)
+    cost = round(sum(parts.values()), 6)
+    try:
+        if status == "ready":
+            if not raw.mark_ready(user, mid, facts, cost, nov=nov):
+                status = "skipped"
+        elif status == "rejected":
+            raw.mark_rejected(user, mid, code)
+        else:
+            raw.mark_failed(user, mid, code)
+    except Exception:   # noqa: BLE001
+        logger.exception("VIDUP_LIBRARY_RECORD_FAILED")
+    try:
+        V.settle_budget(reserved_day, reserved, cost)
+    except Exception:   # noqa: BLE001
+        logger.exception("VIDUP_SETTLE_FAILED")
+    logger.info("VIDUP_LIBRARY_DONE user=%s id=%s status=%s code=%s cost_usd=%s parts=%s total_ms=%s", user, mid, status, code, cost, json.dumps({k: round(v, 6) for k, v in parts.items()}),
+                round((time.time() - started) * 1000))   # counters only
+    return status
+
+
 def run(user: str, cid: str) -> str:
     """One analysis of one clip. Returns 'ready', 'rejected', 'failed' or 'skipped'. Never raises."""
     rec = V.get_record(user, cid)
@@ -363,18 +543,27 @@ def run(user: str, cid: str) -> str:
     compute = round((time.time() - started) * V.ANALYSE_MEMORY_GB * V.LAMBDA_USD_PER_GB_S, 6)
     parts["compute"] = compute
     cost = round(sum(parts.values()), 6) if final.get("dup_of") is None else compute
-    _delete(V.in_key(user, cid))   # the original never outlives the analysis, whatever the outcome
+    lib_id, tag = rec.get("src_lib"), rec.get("tag")
+    if lib_id and status == V.READY:
+        cost = round(cost + _library_claim_upload_cost(user, str(lib_id)), 6)   # what adding the library video cost rides on its first clip (and so its first video), once
+    if not lib_id:
+        _delete(V.in_key(user, cid))   # the original never outlives the analysis, whatever the outcome (a library video's original is the library's)
     try:
         if status == V.READY:
             fields = {**final, "status": V.READY, "c_vidup": cost, "cost_parts": {k: round(v, 6) for k, v in parts.items() if v}, "analysed_at": int(time.time())}
             V.update_record(user, cid, fields, expect=V.ANALYSING)
-            if not final.get("dup_of"):
+            if lib_id:
+                V.remember_hash(user, str(tag), cid)
+                _library_first_use(user, str(lib_id), final.get("summary") or "", list(final.get("lines") or []))
+            elif not final.get("dup_of"):
                 V.remember_hash(user, f"{final['hash']}:{'a' if rec.get('use_audio') else 'n'}", cid)
         else:   # nothing but the verdict and what it cost is kept: no frames, no description, no transcript
             V.update_record(user, cid, {"status": status, "code": final.get("code"), "c_vidup": cost, "cost_parts": {k: round(v, 6) for k, v in parts.items() if v}, "analysed_at": int(time.time())},
                             expect=V.ANALYSING)
             if status == V.FAILED and rec.get("count_day"):
                 V.release_clip(user, rec["count_day"])   # not the person's doing
+            if status == V.FAILED and lib_id and tag:
+                V.forget_hash(user, str(tag))   # the next prepare may try again
     except Exception:   # noqa: BLE001
         logger.exception("VIDUP_RECORD_FAILED")
     try:
@@ -388,6 +577,12 @@ def run(user: str, cid: str) -> str:
 
 def _mark_bad(user: str, cid: str, code: str) -> None:
     try:
+        rec = V.get_record(user, cid) or {}
+        if rec.get("src_lib"):   # a library video: its hash is the key
+            row = lib.get_item(user, str(rec["src_lib"]), ready_only=False) or {}
+            if row.get("hash"):
+                V.mark_bad_hash(str(row["hash"]), code)
+            return
         obj = s3().get_object(Bucket=bucket(), Key=V.in_key(user, cid))
         V.mark_bad_hash(V.sha256(obj["Body"].read(V.MAX_BYTES + 1)), code)
     except Exception:   # noqa: BLE001
@@ -395,6 +590,11 @@ def _mark_bad(user: str, cid: str, code: str) -> None:
 
 
 def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
+    if (event or {}).get("mode") == "library_ingest":   # the work at add of a raw library video
+        user, mid = str(event.get("user") or ""), str(event.get("id") or "")
+        if not lib.USER_RE.match(user) or not lib.ID_RE.match(mid):
+            return {"status": "ignored"}
+        return {"status": ingest_library(user, mid)}
     user, cid = str((event or {}).get("user") or ""), str((event or {}).get("clip") or "")
     if not user or "/" in user or not V.ID_RE.match(cid):
         return {"status": "ignored"}

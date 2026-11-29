@@ -56,7 +56,7 @@ def flat(x):
 
 def test_the_same_resources_with_and_without_the_video_upload_flag_and_none_of_the_heavy_kinds_are_new(tpl):
     assert sorted(tpl["off"]["Resources"]) == sorted(tpl["on"]["Resources"])
-    assert len(tpl["on"]["Resources"]) == 425      # 422 before this feature: one method (POST /library/items) and its two invoke permissions; no bucket, table, queue, function, role or stack
+    assert len(tpl["on"]["Resources"]) == 437      # 422 before R185 (+3: POST /library/items) and 425 before R186 (+12: the raw-video routes, see test_media_videos_raw_cdk.py); no bucket, table, queue, function, role or stack
     for typ, n in (("AWS::S3::Bucket", None), ("AWS::DynamoDB::Table", None), ("AWS::SQS::Queue", None), ("AWS::Lambda::Function", None)):
         assert typ in {v["Type"] for v in tpl["on"]["Resources"].values()}
 

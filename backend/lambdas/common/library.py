@@ -487,6 +487,10 @@ def item_json(user: str, it: Dict[str, Any], *, full: bool = False) -> Dict[str,
 def video_json(user: str, it: Dict[str, Any], *, full: bool = False) -> Dict[str, Any]:
     """A video: the same fields as a photo (the thumbnail is its poster frame) plus `kind`, `duration` (seconds, at most 5), `has_audio` (the file has sound), `sound` (the person kept it),
     `description` (one line) and, for the single-item answer, `url` (the stored copy, 10 minutes) and `lines` (what is seen at second 1, 2, ...). Never the hash, the keys or the transcript."""
+    if it.get("raw"):   # a video stored as it is (docs/MEDIA_VIDEOS_RAW_2026-11-29.md)
+        from common import library_video_raw
+
+        return library_video_raw.video_json(user, it, full=full)
     mid = it["sk"][2:]
     out: Dict[str, Any] = {"id": mid, "kind": "video", "added": (it.get("added") or "") + "Z" if it.get("added") else None, "w": int(it.get("w") or 0), "h": int(it.get("h") or 0),
                            "bytes": int(it.get("size_b") or 0), "duration": float(it.get("dur") or 0), "has_audio": bool(it.get("aud")), "sound": bool(it.get("snd")),
@@ -834,8 +838,20 @@ def delete_items(user: str, ids: Any) -> Dict[str, int]:
             rows[mid] = it
     if not rows:
         return {"deleted": 0, "used_bytes": stats(user)["used"]}
-    s3().delete_objects(Bucket=bucket(), Delete={"Objects": [{"Key": k} for m, it in rows.items() for k in
-                                                              ((thumb_key(user, m), video_key(user, m), video_audio_key(user, m)) if is_video(it) else (orig_key(user, m), thumb_key(user, m)))], "Quiet": True})
+    from common import library_video_raw as raw
+
+    def keys_of(m: str, it: Dict[str, Any]) -> Tuple[str, ...]:
+        if raw.is_raw(it):
+            return tuple(raw.object_keys(user, m, it))
+        return (thumb_key(user, m), video_key(user, m), video_audio_key(user, m)) if is_video(it) else (orig_key(user, m), thumb_key(user, m))
+
+    s3().delete_objects(Bucket=bucket(), Delete={"Objects": [{"Key": k} for m, it in rows.items() for k in keys_of(m, it)], "Quiet": True})
+    for m, it in rows.items():   # a multipart upload that was never finished
+        if it.get("mpu"):
+            try:
+                s3().abort_multipart_upload(Bucket=bucket(), Key=raw.original_key(user, m, str(it.get("ext") or "mp4")), UploadId=it["mpu"])
+            except ClientError:
+                pass
     _delete_vectors(user, [m for m, it in rows.items() if it.get("st") == "ready"])
     for mid, it in rows.items():
         for cid in it.get("cols") or []:

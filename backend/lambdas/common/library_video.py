@@ -33,6 +33,8 @@ logger = logging.getLogger()
 TEXT_MAX = 1000          # characters of description (and transcript when the sound is kept) that are embedded and searched
 MAX_TEXT_PAGES = 3       # the word search reads at most this many pages of video index rows (about 1,000 videos is the largest cap)
 KEEP_CACHE = "private, max-age=31536000, immutable"
+MAX_FILE_BYTES = 2 * lib.GB   # one raw video (common/library_video_raw.py)
+MAX_SECONDS = 600.0
 
 
 def enabled() -> bool:
@@ -58,7 +60,8 @@ def caps(user: str, st: Optional[Dict[str, int]] = None) -> Dict[str, Any]:
         paused, items, nbytes = False, 0, 0
     on = enabled()
     return {"enabled": on, "paused": bool(paused), "limit_items": items, "used_items": st["nv"], "limit_bytes": nbytes, "used_bytes": st["vb"],
-            "can_add": bool(on and not paused and items and st["nv"] < items and st["vb"] < nbytes)}
+            "can_add": bool(on and not paused and items and st["nv"] < items and st["vb"] < nbytes),
+            "max_file_bytes": MAX_FILE_BYTES, "max_seconds": int(MAX_SECONDS), "used_seconds": int(V.USED_SECONDS), "types": ["video/mp4", "video/quicktime", "video/webm"]}
 
 
 def description_text(summary: Any, lines: Any, transcript: Any = "", sound_kept: bool = False) -> str:
@@ -244,6 +247,11 @@ def _adopt_record(user: str, clip_id: str, rec: Dict[str, Any], mid: str, dest: 
 
 def forget(user: str, mid: str, it: Dict[str, Any]) -> None:
     """After a video's file, vector and library row are deleted (library.delete_items): its index row, counters, facets and the clip record. Counter and record trouble never undoes the delete."""
+    if it.get("raw"):   # a video stored as it is: its own bookkeeping (docs/MEDIA_VIDEOS_RAW_2026-11-29.md)
+        from common import library_video_raw
+
+        library_video_raw.forget(user, mid, it)
+        return
     size = int(it.get("size_b") or 0)
     lib.table().delete_item(Key={"user_id": user, "sk": f"kv#{it.get('srt') or lib.sort_key(it, mid)}"})
     lib.table().update_item(Key={"user_id": user, "sk": "stats"}, UpdateExpression="ADD used :d, nv :n, vb :d", ExpressionAttributeValues={":d": -size, ":n": -1})
@@ -277,6 +285,13 @@ def forget_all_records(user: str) -> int:
         for rec in res.get("Items", []):
             if rec.get("kept"):
                 _drop_record(user, rec["day"], rec)
+                n += 1
+            elif rec.get("src_lib"):   # a clip prepared from a raw library video: derived data goes with the library
+                from common import library_video_raw as raw
+
+                raw.drop_clip(user, rec["day"], rec)
+                if rec.get("tag"):
+                    V.forget_hash(user, rec["tag"])
                 n += 1
         last = res.get("LastEvaluatedKey")
         if not last:

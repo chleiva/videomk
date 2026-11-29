@@ -8,6 +8,7 @@ from common import library as lib
 from common import library_organize as organize
 from common import library_search as search
 from common import library_video
+from common import library_video_raw as raw_video
 from common import usage
 from common.http import json_response
 from common.identity import extract_cognito_sub
@@ -42,8 +43,9 @@ def _items_json(user: str, rows) -> list:
     return [lib.item_json(user, r) for r in rows]
 
 
-def route(event: Dict[str, Any], user: str) -> Dict[str, Any]:
+def route(event: Dict[str, Any], user: str) -> Any:   # a dict (200), or (status, dict)
     res, method = event.get("resource") or "", event.get("httpMethod") or ""
+    loc = i18n.pick_locale(event)
     params = event.get("pathParameters") or {}
     q = event.get("queryStringParameters") or {}
     base = "/users/{user_id}/library"
@@ -59,6 +61,15 @@ def route(event: Dict[str, Any], user: str) -> Dict[str, Any]:
         if out["uploads"] and all(u["status"] == "no_space" for u in out["uploads"]):
             raise lib.LibraryError(402, "Your storage is full.", code="storage_full", used_bytes=out["used_bytes"], limit_bytes=out["limit_bytes"])
         return out
+    if res == f"{base}/videos" and method == "POST":   # a video stored as it is: slot (docs/MEDIA_VIDEOS_RAW_2026-11-29.md)
+        def consume_add(u: str) -> None:
+            usage.consume(f"libvid:{u}", limit=raw_video.DAILY_ADDS)
+
+        return raw_video.init_upload(user, _body(event), consume=consume_add)
+    if res == f"{base}/videos/{{video_id}}" and method == "GET":
+        return raw_video.status(user, lib.check_id(params.get("video_id")), loc)
+    if res == f"{base}/videos/{{video_id}}/complete" and method == "POST":
+        return raw_video.complete(user, lib.check_id(params.get("video_id")), _body(event))
     if res == f"{base}/items" and method == "GET":
         limit = _int(q.get("limit"), 60, 1, 100)
         kind = lib.check_kind(q.get("kind"))   # photo | video | all; none = photos only (apps built before videos)
@@ -139,7 +150,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         return json_response(403, {"message": i18n.t("err.forbidden", loc)})
     try:
         lib.check_user(user)
-        return json_response(200, route(event, user))
+        out = route(event, user)
+        return json_response(*out) if isinstance(out, tuple) else json_response(200, out)
     except lib.LibraryError as e:
         headers = {"Retry-After": "3600"} if e.status == 429 else None
         return json_response(e.status, {"message": e.text(loc), **e.extra}, headers)

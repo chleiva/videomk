@@ -25,7 +25,8 @@ class MediaLibrary(Construct):
             removal_policy=keep, auto_delete_objects=not is_prod, object_ownership=s3.ObjectOwnership.BUCKET_OWNER_ENFORCED,
             lifecycle_rules=[s3.LifecycleRule(abort_incomplete_multipart_upload_after=Duration.days(2))],   # originals are uploaded straight into Intelligent-Tiering (the presigned POST sets it)
             # The web app uploads photos straight from the browser (presigned POST) and reads thumbnails/originals it was given a link for: only the web origins, never `*`.
-            cors=([s3.CorsRule(allowed_methods=[s3.HttpMethods.POST, s3.HttpMethods.GET, s3.HttpMethods.HEAD], allowed_origins=list(web_origins), allowed_headers=["*"], exposed_headers=["ETag"], max_age=3600)] if web_origins else None),
+            # PUT: the parts of a big raw video (multipart, presigned UploadPart); `ETag` is exposed so the browser can complete it (docs/MEDIA_VIDEOS_RAW_2026-11-29.md)
+            cors=([s3.CorsRule(allowed_methods=[s3.HttpMethods.POST, s3.HttpMethods.PUT, s3.HttpMethods.GET, s3.HttpMethods.HEAD], allowed_origins=list(web_origins), allowed_headers=["*"], exposed_headers=["ETag"], max_age=3600)] if web_origins else None),
         )
         table = dynamodb.Table(
             self, "MediaTable", partition_key=dynamodb.Attribute(name="user_id", type=dynamodb.AttributeType.STRING), sort_key=dynamodb.Attribute(name="sk", type=dynamodb.AttributeType.STRING),
@@ -70,6 +71,11 @@ class MediaLibrary(Construct):
         if vidup_bucket_name:   # "Keep in my media" (docs/MEDIA_VIDEOS_2026-11-28.md): copy a READY clip out of the video-upload bucket, then delete the working copy. No other prefix of that bucket.
             api_fn.add_environment("VIDUP_BUCKET", vidup_bucket_name)
             allow(api_fn, ["s3:GetObject", "s3:DeleteObject"], [f"arn:aws:s3:::{vidup_bucket_name}/clips/*"])
+        allow(api_fn, ["s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"], [videos])   # raw videos (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): a big file is uploaded in parts; resume lists them, delete or abandon aborts them
+        if vidup_bucket_name:   # the work at add of a raw video runs in the video-upload stack's analysis function (ffmpeg lives there): this function starts it, by its fixed name, and nothing else
+            analyse_name = f"videomk-{stage}-vidup-analyse"
+            api_fn.add_environment("VIDUP_ANALYSE_FUNCTION", analyse_name)
+            allow(api_fn, ["lambda:InvokeFunction"], [f"arn:aws:lambda:{region}:{account}:function:{analyse_name}"])
         allow(api_fn, ["s3:ListBucket"], [bucket.bucket_arn])    # only for 'delete everything' (prefix o/<user>/ and t/<user>/)
         allow(api_fn, ["s3vectors:QueryVectors", "s3vectors:GetVectors", "s3vectors:DeleteVectors", "s3vectors:PutVectors"], [index_arn])   # PutVectors: the description of a video kept in My media (photos are embedded by the ingest function)
         allow(api_fn, ["bedrock:InvokeModel"], embed_model + ["arn:aws:bedrock:*::foundation-model/*", "arn:aws:bedrock:::foundation-model/*", f"arn:aws:bedrock:*:{account}:inference-profile/*"])
@@ -78,6 +84,7 @@ class MediaLibrary(Construct):
             allow(fn, ["s3:PutObject", "s3:DeleteObject"], [thumbs])
             allow(fn, ["s3vectors:PutVectors", "s3vectors:DeleteVectors"], [index_arn])
             allow(fn, ["bedrock:InvokeModel"], embed_model)
+        allow(sweeper_fn, ["s3:DeleteObject", "s3:AbortMultipartUpload"], [videos])   # raw videos nobody finished or that failed (common/library_video_raw.sweep)
         allow(sweeper_fn, ["s3:ListBucket"], [bucket.bucket_arn])    # head_object on a missing key answers 404 instead of 403 only with list rights
         # the video launcher: read one library photo and copy it into the video's own uploads; nothing else
         table.grant_read_data(launcher_fn)
@@ -91,15 +98,21 @@ class MediaLibrary(Construct):
         # ---- routes
         lib = user_id_resource.add_resource("library")
         integration = apigw.LambdaIntegration(api_fn, proxy=True)
-        def route(res: apigw.IResource, *methods: str) -> apigw.IResource:
+        integration_lean = apigw.LambdaIntegration(api_fn, proxy=True, allow_test_invoke=False)   # one invoke permission per method instead of two (the console's Test button): the main stack is close to its 500 resources
+
+        def route(res: apigw.IResource, *methods: str, lean: bool = False) -> apigw.IResource:
             for m in methods:
-                res.add_method(m, integration, **cognito_auth)
+                res.add_method(m, integration_lean if lean else integration, **cognito_auth)
             # the web app (app.videomk.com) calls these with an Authorization header, so the browser asks first (OPTIONS): without this every library call from a browser is refused
             res.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=[*methods, "OPTIONS"], allow_headers=["Content-Type", "Authorization", "X-Locale", "X-Timezone", "X-Region"])
             return res
 
         route(lib.add_resource("summary"), "GET")
         route(lib.add_resource("uploads"), "POST")
+        videos_res = lib.add_resource("videos")   # raw videos (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): POST = the slot; {video_id} GET = the poll; complete POST = the file is there
+        route(videos_res, "POST", lean=True)
+        one_video = route(videos_res.add_resource("{video_id}"), "GET", lean=True)
+        route(one_video.add_resource("complete"), "POST", lean=True)
         items = route(lib.add_resource("items"), "GET", "POST")   # POST = keep a clip in My media
         route(items.add_resource("delete"), "POST")
         route(items.add_resource("{item_id}"), "GET")

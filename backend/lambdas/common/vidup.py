@@ -248,9 +248,17 @@ def delete_record(user: str, cid: str) -> None:
     _table().delete_item(Key={"user_id": f"vidrec:{user}", "day": cid})
 
 
+LIB_TAG_RE = re.compile(r"^[0-9a-f]{64}:l\d{1,5}:[an]$")
+
+
+def lib_tag(digest: str, start: float, sound: bool) -> str:
+    """The cache key of a clip made from a RAW library video (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): the video's hash, where the cut starts (tenths of a second) and whether its sound is used."""
+    return f"{digest}:l{int(round(float(start) * 10))}:{'a' if sound else 'n'}"
+
+
 def find_by_hash(user: str, digest: str) -> Optional[str]:
-    """`digest` is the file's sha256, optionally followed by ':a' / ':n' (the audio choice is part of what was analysed)."""
-    if not HASH_RE.match((digest or "")[:64]) or (digest or "")[64:] not in ("", ":a", ":n"):
+    """`digest` is the file's sha256, optionally followed by ':a' / ':n' (the audio choice is part of what was analysed), or a library tag (`lib_tag`)."""
+    if not (LIB_TAG_RE.match(digest or "") or (HASH_RE.match((digest or "")[:64]) and (digest or "")[64:] in ("", ":a", ":n"))):
         return None
     it = _table().get_item(Key={"user_id": f"vidhash:{user}", "day": digest}).get("Item")
     return it.get("clip") if it else None
@@ -258,6 +266,17 @@ def find_by_hash(user: str, digest: str) -> Optional[str]:
 
 def remember_hash(user: str, digest: str, cid: str) -> None:
     _table().put_item(Item={"user_id": f"vidhash:{user}", "day": digest, "clip": cid, "ttl": int(time.time()) + TTL_RECORD_S})
+
+
+def claim_hash(user: str, digest: str, cid: str) -> bool:
+    """Reserve a cache key for a clip that is about to be made (so a second request for the same cut finds it instead of starting another). False when the key is taken."""
+    try:
+        _table().put_item(Item={"user_id": f"vidhash:{user}", "day": digest, "clip": cid, "ttl": int(time.time()) + TTL_RECORD_S}, ConditionExpression="attribute_not_exists(#d)", ExpressionAttributeNames={"#d": "day"})
+        return True
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return False
+        raise
 
 
 def forget_hash(user: str, digest: str) -> None:
