@@ -1,0 +1,208 @@
+package com.videomk.app.core
+
+import com.videomk.app.R
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/**
+ * Raw videos in My media (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): the library stores a video exactly as the person has it, like a photo. Adding asks nothing: no cut, no sound
+ * question, no 5 seconds. The calls (all under `/users/{me}/library`):
+ *  - `POST /items {items: [{size_bytes, content_type, sha256?, taken?}]}` (up to 50): one answer per item (a bulk is never all-or-nothing);
+ *  - upload: one presigned POST (up to 100 MB) or presigned PUT parts of 32 MiB whose `ETag` is kept;
+ *  - `POST /items/{id} {parts?}`: the file has arrived (also the retry of a failed one);
+ *  - `GET /items?ids=a,b,c`: the poll of up to 50 videos in one call, every 2 seconds.
+ * Nothing here says check, scan, verify, safe or review: a refused video is "We could not add this video".
+ */
+object RawVideoRules {
+    /** One slot request and one poll take at most this many videos. */
+    const val BATCH = 50
+    /** Videos at or under this size are hashed on the phone (the server then knows a duplicate before any byte is sent); bigger ones are fingerprinted by the server. */
+    const val HASH_LIMIT_BYTES = 150L * 1024 * 1024
+    /** Videos sent at the same time (one part at a time for each). */
+    const val PARALLEL = 3
+    const val POLL_MILLIS = 2_000L
+    /** A video the server has been working on for this long is offered again with Try again. */
+    const val PROCESSING_GIVE_UP_MILLIS = 30 * 60_000L
+    /** The upload links last two hours; one this old is asked for again (same hash: same id, `parts_done`). */
+    const val LINK_FRESH_MILLIS = 100 * 60_000L
+
+    /** The types the server takes. The phone's own word for the type is sent as it is when it is not one of these (the server answers `unsupported_type` in the person's language). */
+    private val EXT_TYPE = mapOf("mp4" to "video/mp4", "m4v" to "video/x-m4v", "mov" to "video/quicktime", "qt" to "video/quicktime", "webm" to "video/webm")
+    fun contentType(mime: String?, name: String?): String {
+        val m = mime?.lowercase()?.substringBefore(';')?.trim().orEmpty()
+        if (m.startsWith("video/") && m != "video/*") return m
+        return name?.substringAfterLast('.', "")?.lowercase()?.let { EXT_TYPE[it] } ?: m.ifEmpty { "video/mp4" }
+    }
+}
+
+/** One video to add: the facts the slot needs. [taken] is local wall-clock "YYYY-MM-DDTHH:MM:SS" when the phone knows it. */
+data class RawInit(val sizeBytes: Long, val contentType: String, val sha256: String? = null, val taken: String? = null) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("size_bytes", sizeBytes); put("content_type", contentType)
+        if (!sha256.isNullOrBlank()) put("sha256", sha256)
+        if (!taken.isNullOrBlank()) put("taken", taken)
+    }
+}
+
+data class RawPartLink(val n: Int, val url: String, val bytes: Long)
+
+/** How the bytes go up: one presigned POST (the file is the last form part) or numbered presigned PUT parts. */
+sealed interface RawPlan {
+    data class Post(val url: String, val fields: Map<String, String>) : RawPlan
+    data class Multipart(val partSize: Long, val parts: List<RawPartLink>) : RawPlan
+}
+
+/** The answer for one item of a slot request. */
+sealed interface RawSlot {
+    /** [done]: parts that already arrived (part number -> ETag), so an interrupted upload resumes. */
+    data class Upload(val id: String, val plan: RawPlan, val done: Map<Int, String> = emptyMap()) : RawSlot
+    /** The same file is already in the library: nothing to send. */
+    data class Duplicate(val item: MediaPhoto?) : RawSlot
+    /** The same file was sent before and the server is working on it. */
+    data class Processing(val id: String) : RawSlot
+    /** The same file was sent before and the server could not finish: ask it to finish again. */
+    data class Failed(val id: String) : RawSlot
+    /** This item was refused, with the library's own code and sentence (in the person's language). */
+    data class Refused(val code: String, val message: String?) : RawSlot
+
+    companion object {
+        fun fromJson(o: JsonObject): RawSlot = when (o.str("status")) {
+            "upload" -> {
+                val id = o.str("id")
+                val plan = o.obj("upload")?.let { planOf(it) }
+                if (id == null || plan == null) Refused("bad_request", null)
+                else Upload(id, plan, o.arr("parts_done")?.mapNotNull { e -> e.asObject()?.let { p -> p.int("n")?.let { n -> p.str("etag")?.let { n to it } } } }?.toMap() ?: emptyMap())
+            }
+            "duplicate" -> Duplicate(o.obj("item")?.let { runCatching { MediaPhoto.fromJson(it) }.getOrNull() })
+            "processing" -> o.str("id")?.let { Processing(it) } ?: Refused("bad_request", null)
+            "failed" -> o.str("id")?.let { Failed(it) } ?: Refused("bad_request", null)
+            else -> Refused(o.str("code") ?: "bad_request", o.str("message")?.takeIf { it.isNotBlank() })
+        }
+
+        private fun planOf(u: JsonObject): RawPlan? = when (u.str("type")) {
+            "post" -> u.str("url")?.let { RawPlan.Post(it, u.obj("fields")?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.takeIf { p -> p.isString }?.let { p -> k to p.content } }?.toMap() ?: emptyMap()) }
+            "multipart" -> {
+                val size = u.num("part_size")?.toLong() ?: 0L
+                val parts = u.arr("parts")?.mapNotNull { e -> e.asObject()?.let { p -> p.int("n")?.let { n -> p.str("url")?.let { url -> RawPartLink(n, url, p.num("bytes")?.toLong() ?: 0L) } } } }.orEmpty()
+                if (size > 0 && parts.isNotEmpty()) RawPlan.Multipart(size, parts.sortedBy { it.n }) else null
+            }
+            else -> null
+        }
+    }
+}
+
+enum class RawStatus {
+    Uploading, Processing, Ready, Failed, Rejected, Duplicate, NotFound, Error;
+    companion object {
+        fun fromWire(s: String?) = when (s) { "uploading" -> Uploading; "processing" -> Processing; "ready" -> Ready; "failed" -> Failed; "rejected" -> Rejected; "duplicate" -> Duplicate; "not_found" -> NotFound; else -> Error }
+    }
+}
+
+/** The state of one video on the server: from the poll, or from the call that says the file has arrived. */
+data class RawPoll(val id: String, val status: RawStatus, val item: MediaPhoto? = null, val code: String? = null, val message: String? = null) {
+    companion object {
+        fun fromJson(o: JsonObject) = RawPoll(
+            id = o.str("id") ?: "", status = RawStatus.fromWire(o.str("status")), item = o.obj("item")?.let { runCatching { MediaPhoto.fromJson(it) }.getOrNull() },
+            code = o.str("code"), message = o.str("message")?.takeIf { it.isNotBlank() },
+        )
+    }
+}
+
+/** A part that was sent: the `ETag` header storage answered. */
+data class RawPart(val n: Int, val etag: String)
+
+object RawRequests {
+    fun initBody(items: List<RawInit>): JsonObject = buildJsonObject { put("items", JsonArray(items.map { it.toJson() })) }
+    fun completeBody(parts: List<RawPart>): JsonObject = buildJsonObject {
+        if (parts.isNotEmpty()) put("parts", JsonArray(parts.sortedBy { it.n }.map { buildJsonObject { put("n", it.n); put("etag", it.etag) } }))
+    }
+    fun pollIds(ids: List<String>): String = ids.joinToString(",")
+}
+
+/** What stopped a video from being added, in the app's calm words. [retry]: Try again can help; otherwise only Remove is offered. */
+enum class RawProblem(val retry: Boolean) {
+    Unsupported(false), TooBig(false), Full(true), StorageFull(true), Plan(false), Paused(true), Daily(true),
+    /** The connection was lost: it carries on from where it stopped. */
+    Offline(true),
+    /** The bytes did not get there. */
+    Upload(true),
+    /** They got there, but the server could not finish: the same file is finished again. */
+    Server(true),
+    /** The server does not take this video (no reason is given). */
+    Rejected(false),
+    /** The file is no longer on the phone. */
+    FileGone(false),
+    Other(true);
+
+    companion object {
+        /** The library's own `code` of a refused item. */
+        fun ofCode(code: String?): RawProblem = when (code) {
+            "unsupported_type", "bad_request", "unsupported", "unfinished" -> Unsupported
+            "too_big" -> TooBig
+            "library_videos_full" -> Full
+            "storage_full" -> StorageFull
+            "library_video_adds" -> Daily
+            "video_upload_paused" -> Paused
+            "video_upload_plan" -> Plan
+            "check_failed" -> Server
+            else -> Other
+        }
+
+        fun of(e: Throwable): RawProblem = when (e) {
+            is ApiError.Network -> Offline
+            is ApiError.StorageFull -> StorageFull
+            is ApiError.Plan -> Plan
+            is ApiError.Quota -> Daily
+            is ApiError.LibraryVideo -> ofCode(e.code)
+            else -> Other
+        }
+    }
+}
+
+data class RawFailure(val problem: RawProblem, val serverText: String? = null) {
+    /** The server writes the limits (in the person's language); everything else is the app's own words. */
+    fun text(): String = when (problem) {
+        RawProblem.Unsupported -> serverText ?: Txt.s(R.string.mvid_raw_err_unsupported)
+        RawProblem.TooBig -> serverText ?: Txt.s(R.string.mvid_raw_err_too_big)
+        RawProblem.Full -> serverText ?: Txt.s(R.string.mvid_err_full_default)
+        RawProblem.StorageFull -> Txt.s(R.string.err_storage_full)
+        RawProblem.Plan -> serverText ?: Txt.s(R.string.vclip_err_plan_body)
+        RawProblem.Paused -> Txt.s(R.string.mvid_err_paused)
+        RawProblem.Daily -> serverText ?: Txt.s(R.string.mvid_raw_err_daily)
+        RawProblem.Offline -> Txt.s(R.string.mvid_raw_err_offline)
+        RawProblem.Upload -> Txt.s(R.string.mvid_raw_err_upload)
+        RawProblem.Server -> Txt.s(R.string.mvid_raw_err_server)
+        RawProblem.Rejected -> serverText ?: Txt.s(R.string.mvid_add_failed)
+        RawProblem.FileGone -> Txt.s(R.string.mvid_raw_err_gone)
+        RawProblem.Other -> Txt.s(R.string.mvid_add_failed)
+    }
+}
+
+/** The words of the add flow (the status line, the one line when a batch settles, what a tile says to a screen reader). Never check, scan, verify, safe or review. */
+object RawWords {
+    /** "Adding 25 videos, 7 done" (just "Adding 25 videos" until the first is done). */
+    fun status(b: RawBatch): String = if (b.done <= 0 || b.total <= 1) Txt.n(R.plurals.mvid_status_adding_n, maxOf(1, b.total)) else Txt.n(R.plurals.mvid_status_adding_done, b.total, b.done)
+
+    /** One line when the whole batch has finished with nothing failed: "Added 25 videos", and how many were already there. Null while it is still going or when a card says what failed. */
+    fun settled(b: RawBatch): String? {
+        if (b.active || b.failed > 0 || (b.done <= 0 && b.duplicates <= 0)) return null
+        val added = if (b.done > 0) Txt.n(R.plurals.mvid_status_added_n, b.done) else null
+        val dupes = if (b.duplicates > 0) Txt.n(R.plurals.mvid_status_dupes, b.duplicates) else null
+        return listOfNotNull(added, dupes).joinToString(". ")
+    }
+
+    /** What a tile says to a screen reader: "Video, 12 seconds, adding, 42 percent". */
+    fun tile(t: RawItem): String {
+        val base = listOfNotNull(Txt.s(R.string.mvid_a11y_video), VideoLabels.spokenDuration(t.durationMs?.let { it / 1000.0 })).joinToString(", ")
+        return when (t.phase) {
+            RawPhase.Waiting -> Txt.s(R.string.mvid_raw_a11y_waiting, base)
+            RawPhase.Uploading -> Txt.s(R.string.mvid_raw_a11y_uploading, base, t.percent)
+            RawPhase.Processing -> Txt.s(R.string.mvid_raw_a11y_finishing, base)
+            RawPhase.Ready, RawPhase.Duplicate -> Txt.s(R.string.mvid_raw_a11y_added, base)
+            RawPhase.Failed -> { val f = t.failure ?: RawFailure(RawProblem.Other); Txt.s(if (f.problem.retry) R.string.mvid_raw_a11y_failed_retry else R.string.mvid_raw_a11y_failed, base, f.text()) }
+        }
+    }
+}

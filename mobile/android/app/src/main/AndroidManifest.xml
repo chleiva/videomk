@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- "Tell me when it's ready": asked only when the person turns that switch on. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Videos added to My media keep uploading while the app is in the background (a data-sync foreground service with one quiet notification). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Dictation is optional and so is the camera/mic hardware. -->
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -66,6 +69,11 @@
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density|fontScale"
             android:theme="@style/Theme.VideoMK.FullScreen" />
+
+        <service
+            android:name=".data.RawUploadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

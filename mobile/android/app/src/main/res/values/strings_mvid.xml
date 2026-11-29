@@ -88,4 +88,81 @@
     <string name="mvid_attached_video">From My media, video</string>
     <string name="mvid_delete_this_video">Delete this video</string>
     <string name="mvid_storage_videos_value">%1$d of %2$d</string>
+
+    <!-- Raw videos (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): a video is added exactly as it is, in bulk, with no question; the 5 seconds and the sound are asked when it is used in a video. -->
+    <string name="mvid_add_menu_videos_hint">Add as many as you like. They stay just as they are.</string>
+    <string name="mvid_empty_videos_text">Add the videos you want to use in your own videos. They stay just as they are.</string>
+    <string name="mvid_raw_err_unsupported">This file is not a video we can add. Choose another.</string>
+    <string name="mvid_raw_err_too_big">This video is too big to add. The limit is 2 GB.</string>
+    <string name="mvid_raw_err_daily">You have added a lot of videos today. Try again tomorrow.</string>
+    <string name="mvid_raw_err_offline">No connection. Try again and it carries on from where it stopped.</string>
+    <string name="mvid_raw_err_upload">The upload did not finish. Try again.</string>
+    <string name="mvid_raw_err_server">We could not finish adding this video. Try again.</string>
+    <string name="mvid_raw_err_gone">This video is not on your phone any more. Choose it again.</string>
+    <plurals name="mvid_raw_failed_n">
+        <item quantity="one">%1$d video was not added</item>
+        <item quantity="other">%1$d videos were not added</item>
+    </plurals>
+    <plurals name="mvid_raw_skipped">
+        <item quantity="one">%1$d video could not be read.</item>
+        <item quantity="other">%1$d videos could not be read.</item>
+    </plurals>
+    <plurals name="mvid_status_adding_n">
+        <item quantity="one">Adding %1$d video</item>
+        <item quantity="other">Adding %1$d videos</item>
+    </plurals>
+    <plurals name="mvid_status_adding_done">
+        <item quantity="one">Adding %1$d video</item>
+        <item quantity="other">Adding %1$d videos, %2$d done</item>
+    </plurals>
+    <plurals name="mvid_status_added_n">
+        <item quantity="one">Added %1$d video</item>
+        <item quantity="other">Added %1$d videos</item>
+    </plurals>
+    <plurals name="mvid_status_dupes">
+        <item quantity="one">%1$d video was already in My media.</item>
+        <item quantity="other">%1$d videos were already in My media.</item>
+    </plurals>
+    <plurals name="mvid_viewer_used_note">
+        <item quantity="one">A video uses %1$d second of this one. You choose which part when you make a video.</item>
+        <item quantity="other">A video uses %1$d seconds of this one. You choose which part when you make a video.</item>
+    </plurals>
+    <string name="mvid_raw_a11y_waiting">%1$s, waiting to be added</string>
+    <string name="mvid_raw_a11y_uploading">%1$s, adding, %2$d percent</string>
+    <string name="mvid_raw_a11y_finishing">%1$s, almost added</string>
+    <string name="mvid_raw_a11y_added">%1$s, added</string>
+    <string name="mvid_raw_a11y_failed">%1$s, not added. %2$s</string>
+    <string name="mvid_raw_a11y_failed_retry">%1$s, not added. %2$s Double tap to try again.</string>
+    <string name="mvid_channel_uploads">Adding videos</string>
+    <string name="mvid_notify_adding_one">Adding videos to My media</string>
+
+    <!-- A video of My media in a new video: once, which 5 seconds and whether to use the sound. -->
+    <string name="mvid_create_preparing_wait">Your videos are being prepared. Create will be ready in a moment.</string>
+    <string name="mvid_pick_title">Which 5 seconds?</string>
+    <string name="mvid_pick_position">Video %1$d of %2$d</string>
+    <string name="mvid_pick_range">%1$s to %2$s</string>
+    <string name="mvid_pick_slider">Start of the 5 seconds</string>
+    <string name="mvid_pick_slider_desc">Start of the 5 seconds, %1$s</string>
+    <string name="mvid_pick_whole">This video is short, so all of it is used.</string>
+    <string name="mvid_pick_of_length">of %1$s</string>
+    <string name="mvid_pick_sound">Use the sound of this video</string>
+    <string name="mvid_pick_sound_help">Off by default. Turn it on to hear this video\'s own sound.</string>
+    <string name="mvid_pick_no_sound">This video has no sound.</string>
+    <string name="mvid_pick_use">Use these 5 seconds</string>
+    <plurals name="mvid_pick_use_all">
+        <item quantity="one">Use for this video</item>
+        <item quantity="other">Use the same sound for all %1$d videos</item>
+    </plurals>
+    <string name="mvid_pick_note">Only 5 seconds of a video are used. Tap the video later to change them.</string>
+    <string name="mvid_pick_close">Use the first 5 seconds</string>
+    <plurals name="mvid_prep_n">
+        <item quantity="one">Preparing %1$d video</item>
+        <item quantity="other">Preparing %1$d videos</item>
+    </plurals>
+    <string name="mvid_prep_a11y_preparing">%1$s, preparing</string>
+    <string name="mvid_prep_a11y_ready">%1$s, ready. %2$s. Double tap to change.</string>
+    <string name="mvid_prep_a11y_failed">%1$s, could not be prepared. Double tap to try again.</string>
+    <string name="mvid_prep_sound_on">Sound on</string>
+    <string name="mvid_prep_sound_off">Sound off</string>
+    <string name="mvid_prep_change">Change which 5 seconds</string>
 </resources>

@@ -135,7 +135,7 @@ sealed interface Answer {
 }
 
 /** [clipIds]: the READY clips attached to the draft (same ids and cap as `generate`); `video_assets` is sent only when there are some. */
-data class IntakeRequest(val prompt: String, val options: CreateOptions, val mediaCount: Int, val answers: List<Answer> = emptyList(), val clipIds: List<String> = emptyList(), val libraryVideoIds: List<String> = emptyList()) {
+data class IntakeRequest(val prompt: String, val options: CreateOptions, val mediaCount: Int, val answers: List<Answer> = emptyList(), val clipIds: List<String> = emptyList(), val libraryVideoIds: List<String> = emptyList(), val libraryChoices: Map<String, LibraryChoice> = emptyMap()) {
     fun toJson(): JsonObject = buildJsonObject {
         put("prompt", Brief.normalized(prompt))
         put("options", buildJsonObject {
@@ -147,7 +147,7 @@ data class IntakeRequest(val prompt: String, val options: CreateOptions, val med
         put("media_count", mediaCount)
         if (clipIds.isNotEmpty()) put("video_assets", ClipRequests.assetsJson(clipIds))
         // videos picked from My media: the server reads their stored lines (photos are only counted by media_count)
-        if (libraryVideoIds.isNotEmpty()) put("library_media", ClipRequests.assetsJson(libraryVideoIds))
+        if (libraryVideoIds.isNotEmpty()) put("library_media", LibraryMediaRequests.json(libraryVideoIds, libraryChoices))
         put("answers", JsonArray(answers.map { it.toJson() }))
     }
 }

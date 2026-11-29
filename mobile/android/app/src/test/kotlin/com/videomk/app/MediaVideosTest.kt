@@ -28,21 +28,6 @@ private val VIDEO_JSON = """{"id":"v1","kind":"video","added":"2025-09-27T10:00:
 private val CLIP_CAPS = VideoUploadCaps(true, true, false, 10, 10, 6, 150L * 1024 * 1024, 5, listOf("video/mp4"), "https://x.example", null)
 private fun lib(enabled: Boolean = true, paused: Boolean = false, limit: Int = 10, used: Int = 2, canAdd: Boolean = true, limitBytes: Long = 100, usedBytes: Long = 10) = VideoLibrary(enabled, paused, limit, used, limitBytes, usedBytes, canAdd)
 
-private class KeepClipApi : ClipApi {
-    var polls = 0
-    override suspend fun createSlot(sizeBytes: Long, contentType: String, useAudio: Boolean, sha256: String?) = ClipSlotAnswer.Slot("clip-1", "https://s3.example/in", mapOf("key" to "k"), 5)
-    override suspend fun analyse(id: String) = ClipInfo(id, "analysing", false, null, null, false, false, false, null, null, null, null, null)
-    override suspend fun status(id: String) = ClipInfo(id, "ready", false, 4.0, 4.0, false, false, false, "off", 1920, 1080, null, null)
-    override suspend fun delete(id: String) {}
-}
-private class NoopUploader : ClipUploader { override suspend fun upload(url: String, fields: Map<String, String>, contentType: String, file: File, progress: (Long, Long) -> Unit) { progress(file.length(), file.length()) } }
-private class SilentMedia(val durationMs: Long = 4_000) : ClipMedia {
-    var trims = 0
-    override fun probe(pick: VideoPick) = ClipProbe(durationMs, false, 1920, 1080, byteArrayOf(1))
-    override fun trim(src: File, dst: File, seconds: Double, keepAudio: Boolean): Boolean { trims++; dst.writeBytes(ByteArray(1000)); return true }
-    override fun thumbnail(file: File): ByteArray? = byteArrayOf(9)
-}
-
 @OptIn(ExperimentalCoroutinesApi::class)
 class MediaVideosTest {
     private lateinit var server: MockWebServer
@@ -163,7 +148,10 @@ class MediaVideosTest {
         assertEquals(AddVideoEntry.Explain(AddVideoEntry.Reason.Full), AddMenu.videos(lib(limit = 10, used = 10, canAdd = false), CLIP_CAPS))
         assertEquals(AddVideoEntry.Explain(AddVideoEntry.Reason.StorageFull), AddMenu.videos(lib(limitBytes = 100, usedBytes = 100, canAdd = false), CLIP_CAPS))
         assertEquals(AddVideoEntry.Explain(AddVideoEntry.Reason.Other), AddMenu.videos(lib(canAdd = false), CLIP_CAPS))
-        assertEquals(AddVideoEntry.Explain(AddVideoEntry.Reason.Daily), AddMenu.videos(lib(), CLIP_CAPS.copy(clipsLeftToday = 0)))
+        // adding stores a video as it is: the day's clip count is no limit here (an account with no cap must never read "back tomorrow")
+        assertEquals(AddVideoEntry.Available, AddMenu.videos(lib(), CLIP_CAPS.copy(clipsLeftToday = 0)))
+        assertEquals(AddVideoEntry.Available, AddMenu.videos(lib(), CLIP_CAPS.copy(clipsPerDay = 500, clipsLeftToday = 500, available = true)))
+        assertEquals(AddVideoEntry.Explain(AddVideoEntry.Reason.Plan), AddMenu.videos(lib(), CLIP_CAPS.copy(available = false, requiresPlan = "pro")))
         assertEquals(AddVideoEntry.Available, AddMenu.videos(lib(), CLIP_CAPS)); assertEquals(AddVideoEntry.Available, AddMenu.videos(lib(), null))
         assertTrue(AddMenu.showPausedNote(lib(paused = true))); assertFalse(AddMenu.showPausedNote(lib(enabled = false, paused = true)))
         assertEquals("Your videos are full (10 videos). Delete some to add more.", AddMenu.explanation(AddVideoEntry.Explain(AddVideoEntry.Reason.Full), lib(), CLIP_CAPS))
@@ -191,59 +179,6 @@ class MediaVideosTest {
         assertEquals("¿Eliminar 3 fotos y 1 video?", ByKind.deleteTitle(3, 1)); assertEquals("Videos, 8 elementos", KindChips.description(MediaKind.Video, MediaCounts(0, 8, 8), false))
     }
 
-    // ---- adding: the clip pipeline, then keep
-
-    private fun TestScope.adder(media: ClipMedia = SilentMedia(), keep: suspend (String) -> KeepResult, kept: MutableList<String> = mutableListOf()): MediaVideoAdder =
-        MediaVideoAdder(this, root, media, keep, onKept = { id, _ -> kept += id }, io = EmptyCoroutineContext, wait = { }).also { it.attach(KeepClipApi(), NoopUploader(), CLIP_CAPS) }
-    private fun pick(name: String = "holiday.mp4") = VideoPick(name, "video/mp4", 4096, null) { ByteArrayInputStream(ByteArray(4096) { it.toByte() }) }
-
-    @Test fun `a clip is added with the clip pipeline and kept once it is ready, then its tile hands over to the grid`() = runTest {
-        val keeps = mutableListOf<String>(); val kept = mutableListOf<String>()
-        val a = adder(keep = { keeps += it; KeepResult(false, null) }, kept = kept)
-        assertEquals(1, a.add(listOf(pick()))); advanceUntilIdle()
-        assertEquals(listOf("clip-1"), keeps); assertEquals(listOf("clip-1"), kept)
-        assertEquals(0, a.count)   // the tile is gone: the library lists the video now
-    }
-
-    @Test fun `a clip over five and a half seconds is cut on the phone before it goes up, a short one is not`() = runTest {
-        val long = SilentMedia(18_000); val a = adder(long, keep = { KeepResult(false, null) })
-        a.add(listOf(pick())); advanceUntilIdle(); assertEquals(1, long.trims)
-        val short = SilentMedia(3_000); val b = adder(short, keep = { KeepResult(false, null) })
-        b.add(listOf(pick())); advanceUntilIdle(); assertEquals(0, short.trims)
-    }
-
-    @Test fun `a clip with sound asks the one question for the whole batch before anything goes up`() = runTest {
-        val media = object : ClipMedia { override fun probe(pick: VideoPick) = ClipProbe(3_000, true, 100, 100, byteArrayOf(1)); override fun trim(src: File, dst: File, seconds: Double, keepAudio: Boolean) = false; override fun thumbnail(file: File) = byteArrayOf(1) }
-        val keeps = mutableListOf<String>(); val a = adder(media, keep = { keeps += it; KeepResult(false, null) })
-        a.add(listOf(pick("a.mp4"), pick("b.mp4"))); advanceUntilIdle()
-        assertEquals(2, a.askingClips.size); assertTrue(keeps.isEmpty())
-        a.answerAll(false); advanceUntilIdle()
-        assertTrue(a.askingClips.isEmpty()); assertEquals(2, keeps.size)
-    }
-
-    @Test fun `a full library leaves the tile with the server's sentence and no retry, a failed keep can be tried again`() = runTest {
-        var failure: Exception? = ApiError.LibraryVideo("library_videos_full", "Your videos are full (10 videos).", 10, 10, "pro")
-        val keeps = mutableListOf<String>(); val a = adder(keep = { keeps += it; failure?.let { throw it }; KeepResult(false, null) })
-        a.add(listOf(pick())); advanceUntilIdle()
-        val t = a.tiles().single(); assertEquals(AddTile.State.Failed, t.state); assertEquals(AddProblem.Full, t.failure!!.problem); assertEquals("Your videos are full (10 videos).", t.failure!!.text())
-        a.retry(t.id); advanceUntilIdle(); assertEquals(1, keeps.size)   // Full is not retryable: nothing was sent again
-        a.remove(t.id); advanceUntilIdle(); assertEquals(0, a.count)
-
-        failure = ApiError.LibraryVideo("keep_failed", "x")
-        val b = adder(keep = { keeps += it; failure?.let { throw it }; KeepResult(false, null) })
-        b.add(listOf(pick())); advanceUntilIdle()
-        assertEquals(AddProblem.KeepFailed, b.tiles().single().failure!!.problem)
-        failure = null; b.retry(b.tiles().single().id); advanceUntilIdle()
-        assertEquals(0, b.count)
-    }
-
-    @Test fun `the tiles tell waiting, uploading with a percent and preparing apart, and speak only the word Adding`() {
-        assertEquals("Adding video", AddTile("a", null, AddTile.State.Preparing).spoken())
-        assertEquals("Adding video, 42 percent", AddTile("a", null, AddTile.State.Uploading(42)).spoken())
-        assertEquals("Adding video", AddTile("a", null, AddTile.State.Waiting).spoken())
-        assertEquals("Video not added. Double tap to try again.", AddTile("a", null, AddTile.State.Failed).spoken())
-    }
-
     // ---- the wording gate: nothing about a video says check, scan, verify, safe, safety, review or moderation
 
     @Test fun `no video string in any language says check, scan, verify, safe, safety, review or moderation`() {
@@ -259,8 +194,10 @@ class MediaVideosTest {
         // the computed lines too (error mapping, tile labels, selection words), in both languages
         for (tag in listOf("en", "es")) {
             Txt.provider = JvmStringProvider(tag)
-            val lines = AddProblem.entries.map { AddFailure(it).text() } + AddTile.State.Failed.let { AddTile("a", null, it).spoken() } + ByKind.deleteTitle(2, 1) + ByKind.roomNote(3, 2)!! +
-                AddMenu.explanation(AddVideoEntry.Paused, lib(), CLIP_CAPS)!! + KindChips.description(MediaKind.Video, MediaCounts(1, 1, 2), true)
+            val lines = AddProblem.entries.map { AddFailure(it).text() } + RawProblem.entries.map { RawFailure(it).text() } + ByKind.deleteTitle(2, 1) + ByKind.roomNote(3, 2)!! +
+                AddMenu.explanation(AddVideoEntry.Paused, lib(), CLIP_CAPS)!! + KindChips.description(MediaKind.Video, MediaCounts(1, 1, 2), true) +
+                RawPhase.entries.map { RawWords.tile(RawItem("a", "u", 10, "video/mp4", durationMs = 12_000, phase = it, failure = RawFailure(RawProblem.Server))) } +
+                RawWords.status(RawBatch(25, 7, 0, 0, true)) + RawWords.settled(RawBatch(25, 23, 0, 2, false))!! + Txt.n(com.videomk.app.R.plurals.mvid_raw_failed_n, 3) + Txt.n(com.videomk.app.R.plurals.mvid_viewer_used_note, 5)
             for (t in lines) assertFalse("$tag: \"$t\"", forbidden.containsMatchIn(t))
         }
     }

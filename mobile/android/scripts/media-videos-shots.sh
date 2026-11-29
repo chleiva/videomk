@@ -21,7 +21,6 @@ for look in $LOOKS; do
   run $look mixed mixed
   if [ "$look" = light ]; then
     run $look none none; run $look paused paused; run $look full full; run $look off off
-    run $look adding adding; run $look adding-fail addingFail; run $look adding-sound addingSound; run $look adding-full addingFull
   fi
   mkdir -p "$OUT"; rm -rf "$OUT/$look"; adb pull /sdcard/Android/data/$PKG/files/looks/$look "$OUT/$look" >/dev/null
 done

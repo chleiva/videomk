@@ -12,8 +12,8 @@ import java.time.ZoneId
 import java.util.Locale
 
 /**
- * Videos in My media (docs/MEDIA_VIDEOS_2026-11-28.md, section 11). A library video is a Create clip that was kept: the add flow IS the clip pipeline ([ClipController]),
- * followed by `POST /library/items {clip_id}`. Nothing here says check, scan, verify, safe, safety or review (the wording gate test reads strings_mvid.xml too).
+ * Videos in My media (docs/MEDIA_VIDEOS_RAW_2026-11-29.md). A video is added exactly as it is (see RawVideoQueue); "Keep in my media" from Create still keeps the 5 second cut of a clip
+ * (`POST /library/items {clip_id}`). Nothing here says check, scan, verify, safe, safety or review (the wording gate test reads strings_mvid.xml too).
  */
 object MediaVideoRequests {
     /** `POST /library/items`: the clip to keep, and when it was taken (local wall-clock "YYYY-MM-DDTHH:MM:SS") if the phone says. */
@@ -82,10 +82,8 @@ object AddMenu {
             videos.limitBytes > 0 && videos.usedBytes >= videos.limitBytes -> AddVideoEntry.Reason.StorageFull
             else -> AddVideoEntry.Reason.Other
         })
-        if (caps != null && caps.enabled) {
-            if (!caps.available && caps.requiresPlan != null) return AddVideoEntry.Explain(AddVideoEntry.Reason.Plan)
-            if ((leftToday ?: caps.clipsLeftToday) <= 0 && caps.clipsPerDay > 0) return AddVideoEntry.Explain(AddVideoEntry.Reason.Daily)
-        }
+        // Adding a video stores it as it is: the day's clip count is not a limit here (an account with no cap must never read "back tomorrow"); the server answers anything else per video.
+        if (caps != null && caps.enabled && !caps.available && caps.requiresPlan != null) return AddVideoEntry.Explain(AddVideoEntry.Reason.Plan)
         return AddVideoEntry.Available
     }
 
@@ -202,108 +200,3 @@ object MediaVideoErrors {
         else -> AddFailure(AddProblem.Other)
     }
 }
-
-/** One tile of the batch being added: the phone's own poster, then a ring with the percent while bytes move, then a shimmer while it is prepared. */
-data class AddTile(val id: String, val poster: ByteArray?, val state: State, val failure: AddFailure? = null, val sound: Boolean = false, val seconds: Double? = null) {
-    sealed interface State {
-        /** Cutting, queued, or the one sound question is open: dim poster, no number. */
-        data object Waiting : State
-        /** Bytes are moving: a determinate ring. */
-        data class Uploading(val percent: Int) : State
-        /** Prepared on the server, then moved into My media: a shimmer, no number. */
-        data object Preparing : State
-        data object Failed : State
-    }
-
-    /** "Adding" for everything in flight; the percent only while bytes move. */
-    fun spoken(): String = when (state) {
-        is State.Uploading -> Txt.s(R.string.mvid_a11y_adding_percent, state.percent)
-        State.Failed -> Txt.s(R.string.mvid_a11y_add_failed)
-        else -> Txt.s(R.string.mvid_a11y_adding)
-    }
-}
-
-/**
- * Adds videos to My media with the clip pipeline: pick, the phone's own cut of the first 5 seconds for a clip over 5.5 s, the one sound question for the batch, upload with progress,
- * preparing on the server, then `POST /library/items {clip_id}`. A kept clip leaves the batch (its tile hands over to the library grid). Nothing is logged.
- */
-class MediaVideoAdder(
-    scope: CoroutineScope, root: File, media: ClipMedia,
-    private val keep: suspend (clipId: String) -> KeepResult,
-    private val onKept: (clipId: String, item: MediaPhoto?) -> Unit = { _, _ -> },
-    private val onChange: () -> Unit = {},
-    wait: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) }, nowMillis: () -> Long = System::currentTimeMillis, io: kotlin.coroutines.CoroutineContext = kotlinx.coroutines.Dispatchers.IO,
-) {
-    private val keeping = HashSet<String>()
-    private val failures = HashMap<String, AddFailure>()
-    private val scope = scope
-    val clipper = ClipController(scope, root, media, onState = { handle(it) }, wait = wait, nowMillis = nowMillis, io = io)
-
-    fun attach(api: ClipApi?, uploader: ClipUploader?, caps: VideoUploadCaps?) { clipper.attach(api, uploader); clipper.setCaps(caps) }
-
-    /** A batch from the picker. Returns how many were taken (0: the clip pipeline is not set up, or today's clips are used). */
-    fun add(picks: List<VideoPick>): Int = clipper.addAll(picks)
-
-    val askingClips: List<ClipEntry> get() = clipper.askingClips
-    fun answerAll(keepSound: Boolean) = clipper.answerAll(keepSound)
-    fun dismissAsking() = clipper.dismissAsking()
-
-    /** The tiles of what is being added right now, in the order picked. */
-    fun tiles(): List<AddTile> = clipper.entries.map { e ->
-        val kf = failures[e.id]
-        val state: AddTile.State = when {
-            kf != null -> AddTile.State.Failed
-            e.phase is ClipPhase.Failed -> AddTile.State.Failed
-            e.phase is ClipPhase.Uploading -> AddTile.State.Uploading((e.phase as ClipPhase.Uploading).percent)
-            e.phase is ClipPhase.Analysing || e.phase is ClipPhase.Ready -> AddTile.State.Preparing
-            else -> AddTile.State.Waiting
-        }
-        val failure = kf ?: (e.phase as? ClipPhase.Failed)?.failure?.let { MediaVideoErrors.ofClip(it) }
-        AddTile(e.id, e.thumb, state, failure, sound = e.soundOn, seconds = e.durationMs?.let { minOf(it / 1000.0, VideoRules.USED_SECONDS.toDouble()) })
-    }
-
-    val busy: Boolean get() = clipper.entries.any { it.phase.busy || (it.phase is ClipPhase.Ready && it.id !in failures) }
-    val count: Int get() = clipper.entries.size
-
-    private fun handle(entries: List<ClipEntry>) {
-        for (e in entries) {
-            val sid = e.serverId
-            if (e.phase is ClipPhase.Ready && sid != null && keeping.add(e.id)) scope.launch { keepIt(e.id, sid) }
-        }
-        onChange()
-    }
-
-    private suspend fun keepIt(entryId: String, clipId: String) {
-        try {
-            val r = keep(clipId)
-            failures.remove(entryId)
-            clipper.forget(entryId)
-            onKept(clipId, r.item)
-        } catch (e: CancellationException) { throw e
-        } catch (e: Exception) {
-            failures[entryId] = MediaVideoErrors.of(e)
-            onChange()
-        }
-    }
-
-    /** Try again on a failed tile: a failed keep asks the server again; a failed clip runs the pipeline again. */
-    fun retry(id: String) {
-        val kf = failures[id]
-        if (kf != null) {
-            if (!kf.problem.retry) return
-            failures.remove(id); keeping.remove(id)
-            val e = clipper.entries.firstOrNull { it.id == id }
-            val sid = e?.serverId
-            if (e != null && sid != null && keeping.add(id)) scope.launch { keepIt(id, sid) }
-            onChange()
-        } else clipper.retry(id)
-    }
-
-    /** Take a failed or waiting tile away. */
-    fun remove(id: String) { failures.remove(id); keeping.remove(id); clipper.remove(id); onChange() }
-
-    fun release() { clipper.release() }
-}
-
-/** Debug only: what a fake add flow (no server, no codec) needs. The release build's DebugHooks never returns one. */
-class VideoAddFakes(val api: ClipApi, val uploader: ClipUploader, val media: ClipMedia, val caps: VideoUploadCaps, val picks: List<VideoPick>)

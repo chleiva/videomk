@@ -75,7 +75,7 @@ import java.util.UUID
 class AttachedPhoto(val id: String = UUID.randomUUID().toString(), val data: ByteArray, val thumbnail: Bitmap?, val meta: PhotoMeta? = null)
 
 /** What the composer hands over when the user sends: the text, the prepared photos and (parallel to them) what was read from each original. */
-class Outgoing(val brief: String, val photos: List<ByteArray>, val meta: List<PhotoMeta?>, val libraryIds: List<String> = emptyList(), val deckId: String? = null, val deckTitle: String? = null, val dictationIds: List<String> = emptyList(), val clipIds: List<String> = emptyList())
+class Outgoing(val brief: String, val photos: List<ByteArray>, val meta: List<PhotoMeta?>, val libraryIds: List<String> = emptyList(), val deckId: String? = null, val deckTitle: String? = null, val dictationIds: List<String> = emptyList(), val clipIds: List<String> = emptyList(), val libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap())
 
 /**
  * Everything about the video being composed: the text, the length and look, the attached photos (up to 100) and dictation.
@@ -137,12 +137,12 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     val libraryRoom: Int get() = maxOf(0, PhotoLimits.MAX_PHOTOS - photos.size - loading)
 
     /** The picker's answer: exactly this selection replaces the library photos (never beyond the 100 total). */
-    fun setLibrary(list: List<MediaPhoto>) { if (list.isNotEmpty()) attachment.photosChosen(); library.clear(); library.addAll(list.distinctBy { it.id }.take(libraryRoom)) }
+    fun setLibrary(list: List<MediaPhoto>) { if (list.isNotEmpty()) attachment.photosChosen(); library.clear(); library.addAll(list.distinctBy { it.id }.take(libraryRoom)); libraryClipper.sync(library.toList()) }
 
     /** "Make a video from this": adds to the library photos already chosen. */
     fun addLibrary(list: List<MediaPhoto>) { setLibrary(library + list) }
 
-    fun removeLibrary(id: String) { library.removeAll { it.id == id } }
+    fun removeLibrary(id: String) { library.removeAll { it.id == id }; libraryClipper.sync(library.toList()) }
 
     fun requestFocus() { focusRequests++ }
 
@@ -231,13 +231,14 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
             text, photos.map { it.data }, photos.map { it.meta?.limitedTo(policy)?.takeIf { m -> !m.isEmpty } }, library.map { it.id },
             deckId = ready?.id, deckTitle = ready?.let { DeckOptions.title((deckState as? DeckState.Ready)?.name) ?: Txt.s(R.string.deck_title_fallback) },
             dictationIds = better.ids.list, clipIds = if (ready != null) emptyList() else clipper.readyIds,
+            libraryChoices = if (ready != null) emptyMap() else libraryClipper.choices(),
         )
     }
 
     fun clearAfterSend() {
         lookNotice = null
         better.abandon(); better.clearIds()   // the video took the dictations: they count once, and nothing lands in the emptied field
-        photos.clear(); library.clear(); deck.cancel(); clipper.clearAfterSend()
+        photos.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.clearAfterSend()
         cleanupIfIdle()
         notice = null
         text = ""
@@ -370,9 +371,9 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** Anything entered that Cancel should ask about. */
     val hasDraft: Boolean get() = text.isNotBlank() || totalPhotos > 0 || deckState.attached || clips.isNotEmpty()
 
-    fun discardDraft() { better.abandon(); text = ""; photos.clear(); library.clear(); deck.cancel(); clipper.discard(); notice = null; cleanupIfIdle(); sheetKind = CreateSheetKind.None; cancelCheck() }
+    fun discardDraft() { better.abandon(); text = ""; photos.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.discard(); notice = null; cleanupIfIdle(); sheetKind = CreateSheetKind.None; cancelCheck() }
 
-    private fun request(answers: List<Answer>) = IntakeRequest(text, options, totalPhotos - library.count { it.isVideo }, answers, clipIds = if (deck.ready != null) emptyList() else clipper.readyIds, libraryVideoIds = MediaVideoRequests.briefVideoIds(library.toList()))
+    private fun request(answers: List<Answer>) = IntakeRequest(text, options, totalPhotos - library.count { it.isVideo }, answers, clipIds = if (deck.ready != null) emptyList() else clipper.readyIds, libraryVideoIds = MediaVideoRequests.briefVideoIds(library.toList()), libraryChoices = libraryClipper.choices())
 
     /**
      * Create was tapped: the request check (when this server has it), then [submit] with the brief. Questions, a kind refusal or a pause open their sheets instead.
@@ -384,6 +385,12 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         intakeApi = intake; submitFn = submitter; acceptedFn = onAccepted; inlineError = null
         when (clipper.createGate) {   // only ready clips are sent: one that is not must never vanish from the video silently. Create waits or asks, nothing is lost
             com.videomk.app.core.ClipCreate.Wait -> { inlineError = Txt.s(R.string.vclip_wait_to_create); return }
+            com.videomk.app.core.ClipCreate.Remove -> { inlineError = Txt.s(R.string.vclip_remove_to_create); return }
+            com.videomk.app.core.ClipCreate.Go -> {}
+        }
+        libraryResends = 0
+        when (libraryClipper.gate) {   // a My media video is sent as its prepared cut: Create waits for it, or asks to remove one that could not be prepared
+            com.videomk.app.core.ClipCreate.Wait -> { inlineError = Txt.s(R.string.mvid_create_preparing_wait); return }
             com.videomk.app.core.ClipCreate.Remove -> { inlineError = Txt.s(R.string.vclip_remove_to_create); return }
             com.videomk.app.core.ClipCreate.Go -> {}
         }
@@ -421,15 +428,30 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val r = try { send(brief) } catch (e: kotlinx.coroutines.CancellationException) { fire(E.SendFailed); throw e } catch (e: Exception) { SubmitOutcome.Offline(com.videomk.app.core.Txt.s(com.videomk.app.R.string.err_network_create)) }
             when (r) {
-                is SubmitOutcome.Accepted -> { fire(E.Accepted); clearAfterSend(); sheetKind = CreateSheetKind.None; stop = null; acceptedFn?.invoke() }
+                is SubmitOutcome.Accepted -> { libraryResends = 0; fire(E.Accepted); clearAfterSend(); sheetKind = CreateSheetKind.None; stop = null; acceptedFn?.invoke() }
                 // every other end restores the form exactly as it was: the prompt, the photos and the options are untouched
-                is SubmitOutcome.Stopped -> if (showStop(r.error)) fire(E.SendRefused) else { fire(E.SendFailed); inlineError = ApiError.Server.message }
+                is SubmitOutcome.Stopped -> if (r.error is ApiError.LibraryClip) resendAfterPrepare(brief, r.error) else if (showStop(r.error)) fire(E.SendRefused) else { fire(E.SendFailed); inlineError = ApiError.Server.message }
                 is SubmitOutcome.Offline -> { fire(E.SendFailed); sheetKind = CreateSheetKind.None; inlineError = r.message }
             }
         }
     }
 
     fun clearInlineError() { inlineError = null }
+
+    private var libraryResends = 0
+
+    /** Create said a My media video was not ready as a clip (409 `video_preparing` or `video_not_prepared`): prepare them all again (a cut prepared before answers at once), wait, send again. Twice at most. */
+    private fun resendAfterPrepare(brief: kotlinx.serialization.json.JsonObject?, e: ApiError.LibraryClip) {
+        fire(E.SendFailed)
+        if (libraryResends >= 2) { inlineError = e.message; return }
+        libraryResends++
+        libraryClipper.reprepareAll()
+        viewModelScope.launch {
+            var waited = 0
+            while (libraryClipper.gate == com.videomk.app.core.ClipCreate.Wait && waited < 150) { kotlinx.coroutines.delay(1000); waited++ }
+            if (libraryClipper.gate == com.videomk.app.core.ClipCreate.Go) finish(brief) else inlineError = Txt.s(R.string.mvid_create_preparing_wait)
+        }
+    }
 
     /** generate itself answered blocked or paused (rare: the check already ran): the same kind sheets. */
     fun showStop(e: ApiError): Boolean { val s = CreateErrors.fromGenerate(e) ?: return false; stop = CreateErrors.withFix(s, caps, e); sheetKind = CreateSheetKind.Stop; return true }
@@ -479,7 +501,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private var minutesBeforeDeck: Double? = null
     private val deckRoot = java.io.File(app.cacheDir, "deck").also { DeckJourney.cleanLeftovers(it) }   // an app start removes what a killed process left
     val deck = DeckJourney(viewModelScope, deckRoot, onState = { onDeckState(it) })
-    private val attachment = DeckAttachment(deck, { totalPhotos }, { photos.clear(); library.clear(); cleanupIfIdle(); notice = null })
+    private val attachment = DeckAttachment(deck, { totalPhotos }, { photos.clear(); library.clear(); libraryClipper.clear(); cleanupIfIdle(); notice = null })
 
     /** The real calls (or the debug fakes); the Create screen hands them over when it opens. */
     // ---- the person's own video clips (docs/VIDEO_UPLOAD_CLIENTS_2026-11-28.md)
@@ -488,9 +510,17 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         private set
     private val clipRoot = java.io.File(app.cacheDir, "clips").also { ClipController.cleanLeftovers(it) }   // an app start removes what a killed process left
     val clipper = ClipController(viewModelScope, clipRoot, AndroidClipMedia(app), onState = { clips = it })
+
+    // ---- My media videos in this video (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): once per video, which 5 seconds and whether to use its sound; the server prepares that cut
+    var libraryClips by mutableStateOf<List<com.videomk.app.core.LibraryClip>>(emptyList())
+        private set
+    /** The videos the one question is open for (empty: closed). */
+    var libraryAsking by mutableStateOf<List<String>>(emptyList())
+        private set
+    val libraryClipper: com.videomk.app.core.LibraryClipController = com.videomk.app.core.LibraryClipController(viewModelScope, onState = { libraryClips = it; libraryAsking = libraryClipper.asking.map { e -> e.id } })
     /** The clip sheet is open for this entry (the sound question). */
     val askingClips: List<ClipEntry> get() = clips.filter { it.phase is ClipPhase.AskSound }
-    fun attachClipApi(api: ClipApi?, uploader: ClipUploader?) = clipper.attach(api, uploader)
+    fun attachClipApi(api: ClipApi?, uploader: ClipUploader?) { clipper.attach(api, uploader); libraryClipper.attach(api) }
     /** Pick answered: false when the video already holds all its clips (the caller says so). */
     fun addVideo(pick: VideoPick): Boolean = clipper.add(pick)
     /** A batch from the picker: how many were taken (fewer than given when the video or today's clips run out). */

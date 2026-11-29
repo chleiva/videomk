@@ -135,7 +135,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
             val vm: MediaViewModel = viewModel(entry, key = "media-home", factory = mediaFactory)
             SelectionAfterCreate(vm, composer, madeFromSelection) { madeFromSelection = false }
             androidx.compose.runtime.LaunchedEffect(pendingSelect) { if (pendingSelect) { pendingSelect = false; vm.beginSelecting() } }
-            MediaScreen(vm, container.mediaUploads, onOpenCollection = { nav.navigate("media/collection/$it") }, onMakeVideo = { madeFromSelection = vm.selecting; makeVideoFrom(nav, composer, container, email, it) }, organize = container.organize, onOpenCollections = { nav.navigate("media/collections") }, onSelectingChange = { mediaSelecting = it }, clipCaps = { composer.caps.videoUpload ?: container.intake?.let { api -> runCatching { api.capabilities() }.getOrNull()?.also { composer.applyCapabilities(it) }?.videoUpload } })
+            MediaScreen(vm, container.mediaUploads, onOpenCollection = { nav.navigate("media/collection/$it") }, onMakeVideo = { madeFromSelection = vm.selecting; makeVideoFrom(nav, composer, container, email, it) }, organize = container.organize, onOpenCollections = { nav.navigate("media/collections") }, onSelectingChange = { mediaSelecting = it }, rawVideos = container.rawVideos, clipCaps = { composer.caps.videoUpload ?: container.intake?.let { api -> runCatching { api.capabilities() }.getOrNull()?.also { composer.applyCapabilities(it) }?.videoUpload } })
         }
         composable("media/collections") {
             val parent = remember(it) { nav.getBackStackEntry("media") }
@@ -193,7 +193,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
     feedbackFrom?.let { FeedbackSheet(container.feedbackApi, container.feedbackDraft, it, onClose = { feedbackFrom = null }) }
     val appState = app.state.collectAsState().value
     RatingHost(container, onLibrary = route == "library", creating = route == "create" || appState.pending.any { it.state == com.videomk.app.core.PendingVideo.State.Sending })
-    androidx.compose.runtime.LaunchedEffect(Unit) { container.mediaUploads?.resumeIfAny(); container.organize?.resumeIfAny() }   // an interrupted upload queue continues on the next launch
+    androidx.compose.runtime.LaunchedEffect(Unit) { container.mediaUploads?.resumeIfAny(); container.rawVideos?.resume(); container.organize?.resumeIfAny() }   // an interrupted upload queue continues on the next launch
 }
 
 /** How much of the bottom of a top-level screen the floating bar covers (0 where there is no bar): lists add it to their bottom padding so the last row can scroll clear. */

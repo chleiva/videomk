@@ -1,0 +1,384 @@
+package com.videomk.app.core
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.io.InputStream
+import java.util.concurrent.atomic.AtomicBoolean
+
+enum class RawPhase {
+    /** Queued (no link yet), or has its link and waits for a place. */
+    Waiting,
+    /** Bytes are moving: a determinate ring. */
+    Uploading,
+    /** Everything arrived; the server is finishing (the tile settles by itself). */
+    Processing,
+    Ready, Duplicate, Failed;
+
+    val active: Boolean get() = this == Waiting || this == Uploading || this == Processing
+}
+
+/**
+ * One video on its way into My media. [uri] is the phone's own reference (read again for every part; nothing is copied). The slot ([plan], [etags], [serverId]) is kept so a
+ * restart or a lost connection carries on from the last part that arrived. [item] (memory only) is the library's video once it is ready.
+ */
+data class RawItem(
+    val id: String, val uri: String, val size: Long, val mime: String, val taken: String? = null, val sha: String? = null,
+    val durationMs: Long? = null, val poster: String? = null, val hasAudio: Boolean = false,
+    val phase: RawPhase = RawPhase.Waiting,
+    val serverId: String? = null, val plan: RawPlan? = null, val slotAt: Long = 0L, val etags: Map<Int, String> = emptyMap(),
+    /** Every byte is on the server: what is left is asking it to finish (also the whole of "Try again" after the server could not finish). */
+    val uploaded: Boolean = false,
+    val sent: Long = 0L, val reslots: Int = 0, val processingSince: Long = 0L,
+    val failure: RawFailure? = null, val item: MediaPhoto? = null,
+) {
+    val percent: Int get() = if (size <= 0) 0 else (sent * 100 / size).toInt().coerceIn(0, 100)
+    fun toInit() = RawInit(size, mime, sha, taken)
+
+    fun toJson(): JsonObject = buildJsonObject {
+        put("id", id); put("uri", uri); put("size", size); put("mime", mime)
+        taken?.let { put("taken", it) }; sha?.let { put("sha", it) }; durationMs?.let { put("dur", it) }; poster?.let { put("poster", it) }
+        if (hasAudio) put("aud", true)
+        put("phase", phase.name); serverId?.let { put("sid", it) }; put("slot_at", slotAt)
+        when (val p = plan) {
+            is RawPlan.Post -> put("plan", buildJsonObject { put("type", "post"); put("url", p.url); put("fields", JsonObject(p.fields.mapValues { JsonPrimitive(it.value) })) })
+            is RawPlan.Multipart -> put("plan", buildJsonObject { put("type", "multipart"); put("part_size", p.partSize); put("parts", buildJsonArray { p.parts.forEach { add(buildJsonObject { put("n", it.n); put("url", it.url); put("bytes", it.bytes) }) } }) })
+            null -> {}
+        }
+        if (etags.isNotEmpty()) put("etags", JsonObject(etags.entries.associate { it.key.toString() to JsonPrimitive(it.value) }))
+        if (uploaded) put("uploaded", true)
+        put("sent", sent); put("reslots", reslots); if (processingSince > 0) put("proc_since", processingSince)
+        failure?.let { f -> put("fail", f.problem.name); f.serverText?.let { put("fail_text", it) } }
+    }
+
+    companion object {
+        fun fromJson(o: JsonObject): RawItem {
+            val plan = o.obj("plan")?.let { p ->
+                when (p.str("type")) {
+                    "post" -> p.str("url")?.let { RawPlan.Post(it, p.obj("fields")?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.takeIf { x -> x.isString }?.let { x -> k to x.content } }?.toMap() ?: emptyMap()) }
+                    "multipart" -> RawPlan.Multipart(p.num("part_size")?.toLong() ?: 0L, p.arr("parts")?.mapNotNull { e -> e.asObject()?.let { q -> q.int("n")?.let { n -> q.str("url")?.let { u -> RawPartLink(n, u, q.num("bytes")?.toLong() ?: 0L) } } } }.orEmpty())
+                    else -> null
+                }
+            }
+            return RawItem(
+                id = o.requireString("id"), uri = o.requireString("uri"), size = o.num("size")?.toLong() ?: 0L, mime = o.str("mime") ?: "video/mp4", taken = o.str("taken"), sha = o.str("sha"),
+                durationMs = o.num("dur")?.toLong(), poster = o.str("poster"), hasAudio = o.bool("aud") ?: false,
+                phase = runCatching { RawPhase.valueOf(o.str("phase") ?: "Waiting") }.getOrDefault(RawPhase.Waiting),
+                serverId = o.str("sid"), plan = plan, slotAt = o.num("slot_at")?.toLong() ?: 0L,
+                etags = o.obj("etags")?.mapNotNull { (k, v) -> k.toIntOrNull()?.let { n -> (v as? JsonPrimitive)?.takeIf { x -> x.isString }?.let { x -> n to x.content } } }?.toMap() ?: emptyMap(),
+                uploaded = o.bool("uploaded") ?: false, sent = o.num("sent")?.toLong() ?: 0L, reslots = o.int("reslots") ?: 0, processingSince = o.num("proc_since")?.toLong() ?: 0L,
+                failure = o.str("fail")?.let { n -> runCatching { RawProblem.valueOf(n) }.getOrNull()?.let { RawFailure(it, o.str("fail_text")) } },
+            )
+        }
+    }
+}
+
+/** What the one status line says: "Adding 25 videos, 7 done". [total] and [done] count the whole batch, even after finished tiles handed over to the grid. */
+data class RawBatch(val total: Int, val done: Int, val failed: Int, val duplicates: Int, val active: Boolean) {
+    companion object { val EMPTY = RawBatch(0, 0, 0, 0, false) }
+}
+
+/** The phone's file, read again for every part. [length] is what was said when it was picked. */
+interface RawSource {
+    val length: Long
+    /** A stream positioned at [offset]. Throws when the file is gone. */
+    fun open(offset: Long): InputStream
+}
+
+fun interface RawSources { fun open(item: RawItem): RawSource? }
+
+/** The storage refused the bytes (HTTP 4xx): the link has expired or was never valid. A fresh link is asked for. */
+class RawUploadRefused : Exception()
+
+/** The phone's file could not be read any more. */
+class RawSourceGone : Exception()
+
+interface RawUploader {
+    /** One presigned POST: the fields first, the file last. [progress] gets the bytes sent so far. Throws [ApiError.Network], [RawUploadRefused], [RawSourceGone]. */
+    suspend fun post(url: String, fields: Map<String, String>, contentType: String, source: RawSource, progress: (Long) -> Unit)
+    /** One presigned PUT of [length] bytes from [offset]; returns the `ETag` header. Same failures as [post]. */
+    suspend fun putPart(url: String, source: RawSource, offset: Long, length: Long, progress: (Long) -> Unit): String
+}
+
+/**
+ * The queue of videos going into My media. Pure logic over ports ([MediaApi], [RawUploader], [RawSources], [QueueStorage]), so every rule is tested without a phone.
+ *  - slots are asked for in bulks of up to 50, one answer per video; a refused one fails ALONE, the others go on;
+ *  - [parallel] videos go up at a time, one part at a time each; each is completed the moment it has arrived;
+ *  - one poll call (every 2 s) follows every video the server is working on;
+ *  - the state is saved at every step: a restart carries on from the last part that arrived (`parts_done` from the server fills in what the phone lost);
+ *  - nothing is ever dropped silently: a failed video stays with its own sentence until Try again or Remove.
+ */
+class RawVideoQueue(
+    private val api: MediaApi, private val storage: QueueStorage, private val sources: RawSources, private val uploader: RawUploader,
+    private val hasher: suspend (RawItem) -> String? = { null },
+    private val wait: suspend (Long) -> Unit = { delay(it) }, private val now: () -> Long = System::currentTimeMillis,
+    private val parallel: Int = RawVideoRules.PARALLEL, private val tries: Int = 3, private val backoffMillis: (Int) -> Long = { 500L * it },
+    private val batchSize: Int = RawVideoRules.BATCH,
+) {
+    private val lock = Any()
+    private val _items = MutableStateFlow<List<RawItem>>(emptyList())
+    val items: StateFlow<List<RawItem>> = _items.asStateFlow()
+    private val _batch = MutableStateFlow(RawBatch.EMPTY)
+    val batch: StateFlow<RawBatch> = _batch.asStateFlow()
+    private var batchTotal = 0
+    private var batchDone = 0
+    private var batchDuplicates = 0
+    private val kick = AtomicBoolean(false)
+    @Volatile private var running = false
+
+    init {
+        val loaded = runCatching { storage.load()?.let { parseObject(it).arr("items")?.mapNotNull { e -> e.asObject()?.let { o -> runCatching { RawItem.fromJson(o) }.getOrNull() } } } }.getOrNull().orEmpty()
+        _items.value = loaded.map { if (it.phase == RawPhase.Uploading) it.copy(phase = RawPhase.Waiting) else it }
+        batchTotal = _items.value.size
+        publish()
+    }
+
+    private fun save() {
+        runCatching { storage.save(JsonObject(mapOf("items" to JsonArray(_items.value.filter { it.phase != RawPhase.Ready && it.phase != RawPhase.Duplicate }.map { it.toJson() }))).toString()) }
+    }
+
+    private fun mutate(persist: Boolean = true, f: (List<RawItem>) -> List<RawItem>) {
+        synchronized(lock) {
+            _items.update(f)
+            if (_items.value.isEmpty()) { batchTotal = 0; batchDone = 0; batchDuplicates = 0 }
+            if (persist) save()
+        }
+        publish()
+    }
+
+    private fun publish() {
+        val l = _items.value
+        _batch.value = RawBatch(maxOf(batchTotal, l.size), batchDone, l.count { it.phase == RawPhase.Failed }, batchDuplicates, l.any { it.phase.active })
+    }
+
+    private fun get(id: String) = _items.value.firstOrNull { it.id == id }
+    private fun set(id: String, persist: Boolean = true, f: (RawItem) -> RawItem) = mutate(persist) { l -> l.map { if (it.id == id) f(it) else it } }
+
+    // ---- what the screen asks for
+
+    /** New videos: each one is a waiting tile at once. */
+    fun enqueue(list: List<RawItem>) {
+        if (list.isEmpty()) return
+        synchronized(lock) { if (_items.value.none { it.phase.active || it.phase == RawPhase.Failed }) { batchTotal = 0; batchDone = 0; batchDuplicates = 0 }; batchTotal += list.size }
+        mutate { it + list }
+        kick.set(true)
+    }
+
+    /** The phone's own poster and length for a waiting tile (found after the tile appeared). */
+    fun annotate(id: String, poster: String?, durationMs: Long?, hasAudio: Boolean) { if (get(id) != null) set(id) { it.copy(poster = poster ?: it.poster, durationMs = durationMs ?: it.durationMs, hasAudio = hasAudio) } }
+
+    fun hasWork(): Boolean = _items.value.any { it.phase.active }
+
+    /** Try again on one failed video: it carries on from where it stopped (a fresh link when the old one is old). */
+    fun retry(id: String) {
+        val it = get(id) ?: return
+        val f = it.failure ?: return
+        if (it.phase != RawPhase.Failed || !f.problem.retry) return
+        set(id) { x -> x.copy(phase = RawPhase.Waiting, failure = null, plan = x.plan?.takeIf { now() - x.slotAt < RawVideoRules.LINK_FRESH_MILLIS }, processingSince = 0L) }
+        kick.set(true)
+    }
+
+    /** Try again on every failed video that can be retried ([problem] null: all of them; else only that problem). Returns how many were put back. */
+    fun retryAll(problem: RawProblem? = null): Int {
+        val ids = _items.value.filter { it.phase == RawPhase.Failed && it.failure?.problem?.retry == true && (problem == null || it.failure?.problem == problem) }.map { it.id }
+        ids.forEach { retry(it) }
+        return ids.size
+    }
+
+    /** The connection came back: videos that failed only for want of it carry on by themselves. */
+    fun retryOffline(): Int = retryAll(RawProblem.Offline)
+
+    /** Takes one video out (a failed one, or one still waiting). */
+    fun remove(id: String) { mutate { l -> l.filter { it.id != id } } }
+
+    /** The grid showed these (ready or already there): their tiles go. */
+    fun acknowledge(ids: Collection<String>) { if (ids.isEmpty()) return; val s = ids.toSet(); mutate { l -> l.filterNot { it.id in s && (it.phase == RawPhase.Ready || it.phase == RawPhase.Duplicate) } } }
+
+    /** Everything goes (account deletion, sign-out). */
+    fun clear() { mutate { emptyList() } }
+
+    // ---- the work
+
+    /** Runs until nothing is waiting, uploading or being finished by the server. A second call while running only asks the first to look again. Safe to call at any time. */
+    suspend fun run() {
+        kick.set(true)
+        while (true) {
+            synchronized(lock) { if (running) return; running = true }
+            try { while (kick.getAndSet(false)) cycle() } finally { synchronized(lock) { running = false } }
+            if (!kick.get()) return
+        }
+    }
+
+    private suspend fun cycle() = coroutineScope {
+        val uploadsDone = AtomicBoolean(false)
+        val poller = launch { pollLoop(uploadsDone) }
+        try { uploadLoop() } finally { uploadsDone.set(true) }
+        poller.join()
+    }
+
+    private suspend fun uploadLoop() {
+        while (true) {
+            if (!slotPass()) return
+            val ready = _items.value.filter { it.phase == RawPhase.Waiting && (it.plan != null || it.uploaded) }
+            if (ready.isEmpty()) { if (_items.value.none { it.phase == RawPhase.Waiting }) return else continue }
+            boundedMap(ready, parallel) { _, it -> uploadOne(it.id) }
+        }
+    }
+
+    /** Asks for the links of every video that has none, up to 50 at a time. False when the session is over (nothing more can be done). */
+    private suspend fun slotPass(): Boolean {
+        val need = _items.value.filter { it.phase == RawPhase.Waiting && it.plan == null && !it.uploaded }
+        for (chunk in need.chunked(batchSize)) {
+            val live = boundedMap(chunk, parallel) { _, it -> withHash(it) }.filterNotNull()
+            if (live.isEmpty()) continue
+            val answers = try { api.rawInit(live.map { it.toInit() }) }
+            catch (e: CancellationException) { throw e }
+            catch (e: ApiError.Unauthorized) { return false }
+            catch (e: Exception) { live.forEach { fail(it.id, failureOf(e)) }; continue }
+            live.forEachIndexed { i, it ->
+                when (val a = answers.getOrNull(i)) {
+                    is RawSlot.Upload -> set(it.id) { x -> x.copy(serverId = a.id, plan = a.plan, slotAt = now(), etags = a.done, uploaded = false, sent = sentOf(a)) }
+                    is RawSlot.Duplicate -> done(it.id, RawPhase.Duplicate, a.item)
+                    is RawSlot.Processing -> set(it.id) { x -> x.copy(serverId = a.id, uploaded = true, plan = null, phase = RawPhase.Processing, processingSince = now(), sent = x.size) }
+                    is RawSlot.Failed -> set(it.id) { x -> x.copy(serverId = a.id, uploaded = true, plan = null, sent = x.size) }   // the file is there: only "finish" again
+                    is RawSlot.Refused -> fail(it.id, RawFailure(RawProblem.ofCode(a.code), a.message))
+                    null -> fail(it.id, RawFailure(RawProblem.Other))
+                }
+            }
+        }
+        return true
+    }
+
+    private fun sentOf(a: RawSlot.Upload): Long = (a.plan as? RawPlan.Multipart)?.let { p -> p.parts.filter { it.n in a.done }.sumOf { it.bytes } } ?: 0L
+
+    /** A video of a size worth hashing is hashed now (a known duplicate then costs no byte); a bigger one only when a fresh link is asked for again. */
+    private suspend fun withHash(it: RawItem): RawItem? {
+        if (it.sha != null || (it.size > RawVideoRules.HASH_LIMIT_BYTES && it.reslots == 0)) return it
+        val h = try { hasher(it) } catch (e: CancellationException) { throw e } catch (e: RawSourceGone) { fail(it.id, RawFailure(RawProblem.FileGone)); return null } catch (e: Exception) { null }
+        if (h != null) set(it.id) { x -> x.copy(sha = h) }
+        return get(it.id)
+    }
+
+    private suspend fun <T> withNet(block: suspend () -> T): T {
+        var attempt = 0
+        while (true) {
+            try { return block() } catch (e: ApiError.Network) { if (++attempt >= tries) throw e; wait(backoffMillis(attempt)) }
+        }
+    }
+
+    private suspend fun uploadOne(id: String) {
+        val start = get(id) ?: return
+        if (start.phase != RawPhase.Waiting) return
+        if (!start.uploaded) {
+            val plan = start.plan ?: return
+            set(id) { it.copy(phase = RawPhase.Uploading, failure = null) }
+            val src = sources.open(start) ?: run { fail(id, RawFailure(RawProblem.FileGone)); return }
+            try {
+                when (plan) {
+                    is RawPlan.Post -> withNet { uploader.post(plan.url, plan.fields, start.mime, src) { sent -> progress(id, sent) } }
+                    is RawPlan.Multipart -> for (p in plan.parts) {
+                        if (get(id)?.etags?.containsKey(p.n) == true) continue
+                        val offset = (p.n - 1) * plan.partSize
+                        val etag = withNet { uploader.putPart(p.url, src, offset, p.bytes) { sent -> progress(id, offset + sent) } }
+                        set(id) { it.copy(etags = it.etags + (p.n to etag), sent = maxOf(it.sent, offset + p.bytes)) }
+                    }
+                }
+            } catch (e: CancellationException) { set(id) { it.copy(phase = RawPhase.Waiting) }; throw e
+            } catch (e: RawUploadRefused) { reslot(id); return
+            } catch (e: RawSourceGone) { fail(id, RawFailure(RawProblem.FileGone)); return
+            } catch (e: ApiError.Network) { fail(id, RawFailure(RawProblem.Offline)); return
+            } catch (e: Exception) { fail(id, RawFailure(RawProblem.Upload)); return }
+            set(id) { it.copy(uploaded = true, sent = it.size) }
+        }
+        finish(id)
+    }
+
+    /** The links are not good any more: a fresh slot is asked for (the same hash gives the same id and what already arrived). Not forever. */
+    private fun reslot(id: String) {
+        val x = get(id) ?: return
+        if (x.reslots >= 2) { fail(id, RawFailure(RawProblem.Upload)); return }
+        set(id) { it.copy(phase = RawPhase.Waiting, plan = null, uploaded = false, etags = emptyMap(), sent = 0L, reslots = it.reslots + 1) }
+    }
+
+    private fun progress(id: String, sent: Long) {
+        val cur = get(id) ?: return
+        val p = if (cur.size <= 0) 0 else (sent * 100 / cur.size).toInt()
+        if (p != cur.percent) set(id, persist = false) { it.copy(sent = sent) }
+    }
+
+    /** Every byte arrived: tell the server (idempotent), then it works and the poll follows. */
+    private suspend fun finish(id: String) {
+        val cur = get(id) ?: return
+        val sid = cur.serverId ?: run { fail(id, RawFailure(RawProblem.Other)); return }
+        val parts = cur.etags.map { RawPart(it.key, it.value) }
+        val poll = try { withNet { api.rawComplete(sid, parts) } }
+        catch (e: CancellationException) { set(id) { it.copy(phase = RawPhase.Waiting) }; throw e }
+        catch (e: ApiError.LibraryVideo) {
+            // the file did not fully arrive: send it again from a fresh link
+            if (e.code == "unfinished") { reslot(id); return }
+            fail(id, RawFailure(if (e.code == "unsupported") RawProblem.Rejected else RawProblem.ofCode(e.code), e.text.takeIf { e.code != "unsupported" })); return
+        }
+        catch (e: ApiError.NotFound) { set(id) { it.copy(phase = RawPhase.Failed, serverId = null, plan = null, uploaded = false, etags = emptyMap(), sent = 0L, failure = RawFailure(RawProblem.Other)) }; return }
+        catch (e: Exception) { fail(id, if (e is ApiError.Network) RawFailure(RawProblem.Offline) else if (e is ApiError.Unauthorized) RawFailure(RawProblem.Other) else failureOf(e).let { if (it.problem == RawProblem.Other) RawFailure(RawProblem.Server) else it }); return }
+        apply(id, poll)
+    }
+
+    private fun failureOf(e: Throwable): RawFailure = RawFailure(RawProblem.of(e), when (e) { is ApiError.Plan -> e.text; is ApiError.Quota -> e.text; is ApiError.LibraryVideo -> e.text; else -> null })
+
+    private suspend fun pollLoop(uploadsDone: AtomicBoolean) {
+        while (true) {
+            val proc = _items.value.filter { it.phase == RawPhase.Processing && it.serverId != null }
+            if (proc.isEmpty()) {
+                if (uploadsDone.get()) return
+                wait(300); yield(); continue
+            }
+            for (chunk in proc.chunked(batchSize)) pollOnce(chunk)
+            wait(RawVideoRules.POLL_MILLIS); yield()
+        }
+    }
+
+    private suspend fun pollOnce(chunk: List<RawItem>) {
+        val answers = try { api.rawPoll(chunk.map { it.serverId!! }) }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { chunk.filter { now() - it.processingSince > RawVideoRules.PROCESSING_GIVE_UP_MILLIS }.forEach { fail(it.id, RawFailure(RawProblem.Server)) }; return }   // a missed poll is just asked again
+        val byId = answers.associateBy { it.id }
+        for (it in chunk) {
+            val a = byId[it.serverId]
+            if (a == null) { if (now() - it.processingSince > RawVideoRules.PROCESSING_GIVE_UP_MILLIS) fail(it.id, RawFailure(RawProblem.Server)); continue }
+            if (a.status == RawStatus.Processing && now() - it.processingSince > RawVideoRules.PROCESSING_GIVE_UP_MILLIS) fail(it.id, RawFailure(RawProblem.Server)) else apply(it.id, a)
+        }
+    }
+
+    private fun apply(id: String, p: RawPoll) {
+        when (p.status) {
+            RawStatus.Ready -> done(id, RawPhase.Ready, p.item)
+            RawStatus.Duplicate -> done(id, RawPhase.Duplicate, p.item)
+            RawStatus.Processing -> set(id) { it.copy(phase = RawPhase.Processing, uploaded = true, sent = it.size, processingSince = if (it.phase == RawPhase.Processing && it.processingSince > 0) it.processingSince else now()) }
+            RawStatus.Uploading -> set(id) { it.copy(phase = RawPhase.Waiting, uploaded = false) }   // the server has not seen the end: ask it to finish again
+            RawStatus.Failed -> set(id) { it.copy(phase = RawPhase.Failed, uploaded = true, failure = RawFailure(RawProblem.Server)) }
+            RawStatus.Rejected -> fail(id, RawFailure(RawProblem.Rejected, p.message))
+            RawStatus.NotFound, RawStatus.Error -> set(id) { it.copy(phase = RawPhase.Failed, serverId = null, plan = null, uploaded = false, etags = emptyMap(), sent = 0L, failure = RawFailure(RawProblem.Other)) }
+        }
+    }
+
+    private fun done(id: String, phase: RawPhase, item: MediaPhoto?) {
+        val before = get(id)?.phase
+        set(id) { it.copy(phase = phase, item = item, failure = null, sent = it.size) }
+        if (before != phase) synchronized(lock) { if (phase == RawPhase.Duplicate) batchDuplicates++ else batchDone++ }
+        publish()
+    }
+
+    private fun fail(id: String, f: RawFailure) = set(id) { it.copy(phase = RawPhase.Failed, failure = f) }
+}

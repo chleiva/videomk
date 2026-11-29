@@ -58,7 +58,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -76,9 +78,12 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.videomk.app.R
-import com.videomk.app.core.AddFailure
-import com.videomk.app.core.AddProblem
-import com.videomk.app.core.AddTile
+import com.videomk.app.core.RawBatch
+import com.videomk.app.core.RawFailure
+import com.videomk.app.core.RawItem
+import com.videomk.app.core.RawPhase
+import com.videomk.app.core.RawProblem
+import com.videomk.app.core.RawWords
 import com.videomk.app.core.AddVideoEntry
 import com.videomk.app.core.AddMenu
 import com.videomk.app.core.ByKind
@@ -155,7 +160,7 @@ fun AddMenuButton(
                     text = {
                         Column {
                             Text(stringResource(R.string.mvid_add_menu_videos), style = MaterialTheme.typography.bodyLarge, color = if (ok) Vmk.colors.text else Vmk.colors.textSecondary)
-                            val sub = why ?: if (firstTime) stringResource(R.string.mvid_first5_hint) else null
+                            val sub = why ?: if (firstTime) stringResource(R.string.mvid_add_menu_videos_hint) else null
                             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.widthIn(max = 260.dp))
                         }
                     },
@@ -179,7 +184,8 @@ fun VideoTileBadges(p: MediaPhoto, modifier: Modifier = Modifier) {
             Icon(Sym.PlayArrow, null, tint = Color.White, modifier = Modifier.size(18.dp))
         }
         val dur = VideoLabels.duration(p.duration)
-        val mark = when { p.sound -> Sym.VolumeUp; p.hasAudio -> Sym.VolumeOff; else -> null }
+        // a video stored as it is carries no sound choice (that is asked when it is used in a video): no speaker mark
+        val mark = when { p.original -> null; p.sound -> Sym.VolumeUp; p.hasAudio -> Sym.VolumeOff; else -> null }
         if (dur.isNotEmpty() || mark != null) Row(
             Modifier.align(Alignment.BottomStart).padding(5.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 6.dp, vertical = 2.dp).testTag("videoChip"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -202,84 +208,98 @@ private fun TileShimmer(modifier: Modifier = Modifier) {
     })
 }
 
-/** The batch being added, as tiles in the grid's own columns: the phone's poster at once, a ring with the percent while bytes move, a shimmer while it is prepared, a calm retry mark on failure. */
+/**
+ * The videos being added, as tiles in the grid's own columns: the phone's poster at once, a quiet "waiting" mark for those in line, a ring with the percent while bytes move, a soft
+ * shimmer while the server finishes, and a calm retry mark on a failure that is its own (the others never stop). One polite status line for the whole batch, never one per tile.
+ */
 @Composable
-fun AddingVideoTiles(tiles: List<AddTile>, columns: Int, onRetry: (String) -> Unit, onRemove: (String) -> Unit, modifier: Modifier = Modifier) {
-    if (tiles.isEmpty()) return
+fun RawVideoTiles(items: List<RawItem>, batch: RawBatch, columns: Int, onRetry: (String) -> Unit, onRemove: (String) -> Unit, modifier: Modifier = Modifier) {
+    if (items.isEmpty()) return
     Column(modifier.fillMaxWidth().testTag("addingTiles"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        AddingStatusLine(tiles)
-        for (row in tiles.chunked(columns)) {
+        RawStatusLine(batch, items)
+        for (row in items.chunked(columns)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                for (t in row) AddingTile(t, Modifier.weight(1f), onRetry, onRemove)
+                for (t in row) RawTile(t, Modifier.weight(1f), onRetry, onRemove)
                 repeat(columns - row.size) { Box(Modifier.weight(1f)) }
             }
         }
-        AddingFailures(tiles, onRetry, onRemove)
+        RawFailures(items, onRetry, onRemove)
     }
 }
 
 @Composable
-private fun AddingTile(t: AddTile, modifier: Modifier, onRetry: (String) -> Unit, onRemove: (String) -> Unit) {
-    val bmp = remember(t.poster) { t.poster?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() } }
-    val failed = t.state == AddTile.State.Failed
-    val desc = t.spoken()
+private fun RawTile(t: RawItem, modifier: Modifier, onRetry: (String) -> Unit, onRemove: (String) -> Unit) {
+    val bmp = remember(t.poster) { t.poster?.let { runCatching { BitmapFactory.decodeFile(it) }.getOrNull() } }
+    val failed = t.phase == RawPhase.Failed
+    val canRetry = failed && t.failure?.problem?.retry == true
+    val desc = RawWords.tile(t)
+    val remove = stringResource(R.string.mvid_remove_adding)
     Box(
         modifier.aspectRatio(1f).background(Vmk.colors.surfaceRaised)
-            .clickable(enabled = failed && (t.failure?.problem?.retry == true), role = Role.Button, onClickLabel = stringResource(R.string.mvid_retry)) { onRetry(t.id) }
-            .semantics { contentDescription = desc }.testTag("addingTile"),
+            .clickable(enabled = canRetry, role = Role.Button, onClickLabel = stringResource(R.string.mvid_retry)) { onRetry(t.id) }
+            .semantics { contentDescription = desc; customActions = listOf(CustomAccessibilityAction(remove) { onRemove(t.id); true }) }.testTag("addingTile"),
         contentAlignment = Alignment.Center,
     ) {
         if (bmp != null) Image(bmp.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (failed) 0.55f else 0.38f)))
-        when (val s = t.state) {
-            is AddTile.State.Uploading -> {
-                val progress by animateFloatAsState(s.percent / 100f, tween(350, easing = androidx.compose.animation.core.LinearEasing), label = "p")
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (failed) 0.55f else if (t.phase == RawPhase.Waiting) 0.45f else 0.30f)))
+        when (t.phase) {
+            RawPhase.Uploading -> {
+                val progress by animateFloatAsState(t.percent / 100f, tween(350, easing = androidx.compose.animation.core.LinearEasing), label = "p")
                 Box(contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(40.dp).clearAndSetSemantics { }, color = Color.White, trackColor = Color.White.copy(alpha = 0.3f), strokeWidth = 3.dp)
-                    Text("${s.percent}", style = MaterialTheme.typography.labelSmall, color = Color.White, modifier = Modifier.clearAndSetSemantics { })
+                    CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(44.dp).clearAndSetSemantics { }, color = Color.White, trackColor = Color.White.copy(alpha = 0.3f), strokeWidth = 3.dp)
+                    Text("${t.percent}", style = MaterialTheme.typography.labelMedium, color = Color.White, modifier = Modifier.clearAndSetSemantics { })
                 }
             }
-            AddTile.State.Preparing -> TileShimmer()
-            AddTile.State.Waiting -> { TileShimmer(); Icon(Sym.HourglassTop, null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(22.dp)) }
-            AddTile.State.Failed -> Box(Modifier.size(Vmk.minTouch).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
-                Icon(if (t.failure?.problem?.retry == true) Sym.Refresh else Sym.Close, null, tint = Color.White, modifier = Modifier.size(22.dp))
+            RawPhase.Processing, RawPhase.Ready, RawPhase.Duplicate -> TileShimmer()
+            RawPhase.Waiting -> Icon(Sym.HourglassTop, null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(22.dp))
+            RawPhase.Failed -> Box(Modifier.size(Vmk.minTouch).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
+                Icon(if (canRetry) Sym.Refresh else Sym.Close, null, tint = Color.White, modifier = Modifier.size(22.dp))
             }
         }
-        if (!failed) Text(stringResource(R.string.mvid_adding), style = MaterialTheme.typography.labelSmall, color = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).clearAndSetSemantics { })
+        val dur = VideoLabels.duration(t.durationMs?.let { it / 1000.0 })
+        if (dur.isNotEmpty()) Text(
+            dur, style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1, softWrap = false,
+            modifier = Modifier.align(Alignment.BottomStart).padding(5.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 6.dp, vertical = 2.dp).clearAndSetSemantics { },
+        )
+        // a video still in line, or one that failed, can be taken out in one tap (48 dp to hit, 24 dp to look at)
+        if (t.phase == RawPhase.Waiting || failed) Box(
+            Modifier.align(Alignment.TopEnd).size(Vmk.minTouch).clickable(role = Role.Button, onClickLabel = remove) { onRemove(t.id) }.testTag("addRemoveTile"), contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(24.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) { Icon(Sym.Close, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
+        }
     }
 }
 
-/** "Adding 2 videos": one polite line for the whole batch, never per tile. */
+/** "Adding 25 videos, 7 done": one polite line for the whole batch. */
 @Composable
-private fun AddingStatusLine(tiles: List<AddTile>) {
-    val going = tiles.count { it.state != AddTile.State.Failed }
-    if (going == 0) return
-    val text = pluralStringResource(R.plurals.mvid_status_adding, going, going)
+private fun RawStatusLine(batch: RawBatch, items: List<RawItem>) {
+    if (!batch.active) return
+    val text = RawWords.status(batch)
     Row(Modifier.fillMaxWidth().padding(horizontal = Vmk.space.screen, vertical = 6.dp).semantics { contentDescription = text; liveRegion = LiveRegionMode.Polite }.testTag("addingStatus"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (tiles.none { it.state is AddTile.State.Uploading }) LiveRing(size = 16.dp, stroke = 2.dp)
+        if (items.none { it.phase == RawPhase.Uploading }) LiveRing(size = 16.dp, stroke = 2.dp)
         Text(text, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.clearAndSetSemantics { })
     }
 }
 
-/** A calm sentence for each failed tile, with its one action and Remove. */
+/** One card for each distinct problem (three videos over the same limit say it once): how many, what failed in plain words, Try again for all of them, and Remove. */
 @Composable
-private fun AddingFailures(tiles: List<AddTile>, onRetry: (String) -> Unit, onRemove: (String) -> Unit) {
-    val failed = tiles.filter { it.state == AddTile.State.Failed }
+private fun RawFailures(items: List<RawItem>, onRetry: (String) -> Unit, onRemove: (String) -> Unit) {
+    val failed = items.filter { it.phase == RawPhase.Failed }
     if (failed.isEmpty()) return
-    // one sentence per distinct problem (three clips over today's limit say it once)
-    val seen = HashSet<String>()
-    for (t in failed) {
-        val f = t.failure ?: AddFailure(AddProblem.Other)
-        val text = f.text()
-        if (!seen.add(text)) continue
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = Vmk.space.screen, vertical = 4.dp).clip(RoundedCornerShape(Vmk.radii.card)).background(Vmk.colors.surfaceRaised).padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 6.dp)
-                .semantics { contentDescription = text; liveRegion = LiveRegionMode.Polite }.testTag("addFailure"),
-            verticalAlignment = Alignment.CenterVertically,
+    val groups = failed.groupBy { (it.failure ?: RawFailure(RawProblem.Other)).text() }
+    for ((text, group) in groups) {
+        val retry = group.any { it.failure?.problem?.retry == true }
+        val title = pluralStringResource(R.plurals.mvid_raw_failed_n, group.size, group.size)
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = Vmk.space.screen, vertical = 4.dp).clip(RoundedCornerShape(Vmk.radii.card)).background(Vmk.colors.surfaceRaised).padding(start = 14.dp, top = 10.dp, end = 6.dp, bottom = 2.dp)
+                .semantics { contentDescription = "$title. $text"; liveRegion = LiveRegionMode.Polite }.testTag("addFailure"),
         ) {
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text, modifier = Modifier.weight(1f).padding(vertical = 8.dp).clearAndSetSemantics { })
-            if (f.problem.retry) TextButton(onClick = { failed.filter { it.failure?.text() == text }.forEach { onRetry(it.id) } }, modifier = Modifier.heightIn(min = 48.dp).testTag("addRetry")) { Text(stringResource(R.string.mvid_retry)) }
-            TextButton(onClick = { failed.filter { it.failure?.text() == text }.forEach { onRemove(it.id) } }, modifier = Modifier.heightIn(min = 48.dp).testTag("addRemove")) { Text(stringResource(R.string.common_remove)) }
+            Text(title, style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text, modifier = Modifier.clearAndSetSemantics { })
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.padding(top = 2.dp).clearAndSetSemantics { })
+            Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                if (retry) TextButton(onClick = { group.filter { it.failure?.problem?.retry == true }.forEach { onRetry(it.id) } }, modifier = Modifier.heightIn(min = 48.dp).testTag("addRetry")) { Text(stringResource(R.string.mvid_retry)) }
+                TextButton(onClick = { group.forEach { onRemove(it.id) } }, modifier = Modifier.heightIn(min = 48.dp).testTag("addRemove")) { Text(stringResource(R.string.common_remove)) }
+            }
         }
     }
 }
@@ -387,7 +407,8 @@ fun VideoViewerPage(p: MediaPhoto, vm: MediaViewModel, active: Boolean, modifier
     val label = VideoLabels.tile(p)
     Column(modifier.fillMaxSize().testTag("videoPage")) {
         Spacer(Modifier.size(64.dp))
-        VideoPlayback(p, full?.url, muted = !p.sound, loop = true, active = active, controls = true, modifier = Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = label })
+        VideoPlayback(p, full?.url, muted = !(p.sound || p.original), loop = true, active = active, controls = true, modifier = Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = label })
+        if (p.original) Text(pluralStringResource(R.plurals.mvid_viewer_used_note, p.usedSeconds ?: 5, p.usedSeconds ?: 5), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = Vmk.space.screen, vertical = 8.dp).testTag("videoUsedNote"))
         if (lines.isNotEmpty()) Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).testTag("videoLines")) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = stringResource(R.string.mvid_what_happens)) { open = !open }.padding(horizontal = Vmk.space.screen),
@@ -414,7 +435,7 @@ fun VideosEmptyState(onAdd: (() -> Unit)?, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().padding(32.dp).testTag("mediaState"), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(88.dp).clip(CircleShape).background(Vmk.colors.primaryContainer), contentAlignment = Alignment.Center) { Icon(Sym.Videocam, null, tint = Vmk.colors.primary, modifier = Modifier.size(40.dp)) }
         Text(stringResource(R.string.mvid_empty_videos_title), style = MaterialTheme.typography.titleMedium, color = Vmk.colors.text, modifier = Modifier.padding(top = 16.dp))
-        Text(stringResource(R.string.mvid_first5_hint), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+        Text(stringResource(R.string.mvid_empty_videos_text), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.size(Vmk.space.l))
         if (onAdd != null) TonalButton(stringResource(R.string.mvid_empty_videos_button), onAdd, Modifier.testTag("stateAction"), icon = Sym.Videocam)
     }

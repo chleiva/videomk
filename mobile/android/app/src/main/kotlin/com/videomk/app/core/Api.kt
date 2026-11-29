@@ -95,7 +95,7 @@ class ApiClient(
         startVideo(prompt, clientRequestId, options, media, mediaMeta, libraryMedia, brief, deck).videoId
 
     /** The same call with everything its answer says: the video, and (optional) the look it gets and one sentence when the look had to be adapted. */
-    suspend fun startVideo(prompt: String, clientRequestId: String, options: CreateOptions = CreateOptions(), media: List<String> = emptyList(), mediaMeta: JsonObject? = null, libraryMedia: List<String> = emptyList(), brief: JsonObject? = null, deck: String? = null, dictationIds: List<String> = emptyList(), clipIds: List<String> = emptyList()): StartedVideo {
+    suspend fun startVideo(prompt: String, clientRequestId: String, options: CreateOptions = CreateOptions(), media: List<String> = emptyList(), mediaMeta: JsonObject? = null, libraryMedia: List<String> = emptyList(), brief: JsonObject? = null, deck: String? = null, dictationIds: List<String> = emptyList(), clipIds: List<String> = emptyList(), libraryChoices: Map<String, LibraryChoice> = emptyMap()): StartedVideo {
         val body = buildJsonObject {
             // a presentation needs no description: an empty one is simply not sent (the server then uses its short default)
             // a background wish is asked for in words: the server's own phrase goes at the end of the description (docs/CREATE_API.md "Looks")
@@ -106,7 +106,7 @@ class ApiClient(
             // a presentation made at its suggested length sends no length: the server charges exactly the suggestion it showed
             if (deck == null || !options.useSuggestedLength) put("target_minutes", options.minutes)
             if (media.isNotEmpty()) put("media", JsonArray(media.map { JsonPrimitive(it) }))
-            if (libraryMedia.isNotEmpty()) put("library_media", JsonArray(libraryMedia.map { JsonPrimitive(it) }))
+            if (libraryMedia.isNotEmpty()) put("library_media", LibraryMediaRequests.json(libraryMedia, libraryChoices))
             if (media.isNotEmpty() && mediaMeta != null) put("media_meta", mediaMeta)
             options.look?.let { put("theme", it.wire) }
             if (!options.captions) put("captions", false)   // on is the server default: only the choice to turn them off is sent
@@ -354,12 +354,15 @@ class ApiClient(
                 400 -> {
                     val o = runCatching { parseObject(text) }.getOrNull()
                     if (library && o?.str("code") == "clip_not_ready") throw ApiError.LibraryVideo("clip_not_ready", o.str("message") ?: Txt.s(R.string.mvid_err_gone))
+                    // a raw video: the file did not fully arrive, or is not one the server takes (the library's own codes)
+                    if (library && (o?.str("code") == "unfinished" || o?.str("code") == "unsupported")) throw ApiError.LibraryVideo(o.str("code")!!, o.str("message") ?: Txt.s(R.string.mvid_add_failed))
                     if (o?.str("status") == "blocked") throw ApiError.Blocked(o.str("message") ?: Txt.s(R.string.err_blocked_default))
                     if (deck && o?.str("code") != null) throw ApiError.Deck(o.str("code")!!, o.str("message") ?: "")
                     throw ApiError.Invalid(message(text) ?: Txt.s(R.string.err_brief_unusable))
                 }
                 409 -> if (deck) throw ApiError.Deck(codeOf(text) ?: "deck_not_ready", message(text) ?: "")
                        else if (library) throw ApiError.Conflict(message(text) ?: Txt.s(R.string.err_changed_meanwhile))
+                       else if (codeOf(text) == "video_preparing" || codeOf(text) == "video_not_prepared") throw ApiError.LibraryClip(codeOf(text)!!, message(text) ?: Txt.s(R.string.mvid_create_preparing_wait))
                        else if (conflictIsEdit) throw ApiError.Conflict(message(text) ?: Txt.s(R.string.err_video_changed))
                        else throw ApiError.NotReady(VideoStatus.fromServer(runCatching { parseObject(text).str("status") }.getOrNull() ?: ""))
                 429 -> {
@@ -372,7 +375,7 @@ class ApiClient(
                         else Txt.s(R.string.err_daily_limit),
                     )
                 }
-                502, 503 -> codeOf(text)?.takeIf { library && (it == "video_upload_paused" || it == "keep_failed") }?.let { c -> throw ApiError.LibraryVideo(c, message(text) ?: Txt.s(if (c == "keep_failed") R.string.mvid_err_keep_failed else R.string.mvid_err_paused)) } ?: throw ApiError.Server
+                502, 503 -> codeOf(text)?.takeIf { library && (it == "video_upload_paused" || it == "keep_failed" || it == "check_failed") }?.let { c -> throw ApiError.LibraryVideo(c, message(text) ?: Txt.s(if (c == "keep_failed") R.string.mvid_err_keep_failed else if (c == "check_failed") R.string.mvid_add_failed else R.string.mvid_err_paused)) } ?: throw ApiError.Server
                 else -> throw ApiError.Server
             }
         }

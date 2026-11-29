@@ -97,6 +97,8 @@ interface ClipApi {
     suspend fun analyse(id: String): ClipInfo
     suspend fun status(id: String): ClipInfo
     suspend fun delete(id: String)
+    /** A video of My media, prepared for a video: `POST video-uploads/from-library {library_id, start?, sound?}`. 200 when it was prepared before (cached by hash + start + sound), 202 while it is being prepared (poll [status] with the clip's id). */
+    suspend fun fromLibrary(libraryId: String, start: Double, sound: Boolean): ClipInfo = throw ApiError.Server
 }
 
 /** A refusal from the clip API, as its stable `code` says (the server's message is the fallback text for a code this app does not know). */
@@ -127,6 +129,8 @@ class ApiClipApi(private val api: ApiClient, private val base: HttpUrl) : ClipAp
     override suspend fun analyse(id: String): ClipInfo = ClipInfo.fromJson(c.clips("POST", listOf("video-uploads", id, "analyse")).obj("clip") ?: throw ApiError.Server)
     override suspend fun status(id: String): ClipInfo = ClipInfo.fromJson(c.clips("GET", listOf("video-uploads", id)).obj("clip") ?: throw ApiError.Server)
     override suspend fun delete(id: String) { c.clips("DELETE", listOf("video-uploads", id)) }
+    override suspend fun fromLibrary(libraryId: String, start: Double, sound: Boolean): ClipInfo =
+        ClipInfo.fromJson(c.clips("POST", listOf("video-uploads", "from-library"), LibraryMediaRequests.prepareBody(libraryId, start, sound)).obj("clip") ?: throw ApiError.Server)
 }
 
 /** Puts the file at the slot. Reports bytes sent. Throws [ApiError.Network] offline, [ApiError.Invalid] when the storage refused it. */

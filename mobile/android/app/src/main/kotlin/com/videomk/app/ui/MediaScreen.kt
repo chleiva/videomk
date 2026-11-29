@@ -124,6 +124,7 @@ fun MediaScreen(
     onMakeVideo: (List<MediaPhoto>) -> Unit, organize: com.videomk.app.data.OrganizeController? = null, onOpenCollections: () -> Unit = {},
     onSelectingChange: (Boolean) -> Unit = {},
     clipCaps: suspend () -> com.videomk.app.core.VideoUploadCaps? = { null },
+    rawVideos: com.videomk.app.data.RawVideoController? = null,
 ) {
     val context = LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
@@ -137,25 +138,31 @@ fun MediaScreen(
     var barExpanded by rememberSaveable { mutableStateOf(false) }
     var toast by remember { mutableStateOf<String?>(null) }
     val choose = rememberPhotoChooser { uris -> uploads?.add(context.contentResolver, uris) }
-    // videos: the clip pipeline (device cut of the first 5 s, one sound question, upload, preparing), then "keep" in My media
+    // videos are added exactly as they are (no cut, no question): the queue (saved to disk, kept alive by a foreground service) does the rest
     var caps by remember { mutableStateOf<com.videomk.app.core.VideoUploadCaps?>(null) }
-    val videoSettings = remember { PhotoSettings(context) }
-    var videoHint by remember { mutableStateOf(!videoSettings.mediaVideoHintSeen) }
-    LaunchedEffect(vm.summary?.videos?.enabled) {
-        val fake = com.videomk.app.DebugHooks.fakeVideoAdd(context)
-        val c = fake?.caps ?: clipCaps()
-        caps = c
-        vm.attachVideos(java.io.File(context.cacheDir, "media-clips"), fake?.media ?: com.videomk.app.data.AndroidClipMedia(context), fake?.api ?: container?.clipApi(c?.apiUrl), fake?.uploader ?: container?.clipUploader, c)
-        if (fake != null && fake.picks.isNotEmpty() && vm.adding.isEmpty()) vm.addVideos(fake.picks)
-    }
-    val videoMax = (caps?.clipsPerDay?.takeIf { it > 0 } ?: 10).coerceIn(2, runCatching { pickImagesMaxLimit() }.getOrDefault(100).coerceAtLeast(2))
-    fun takeVideos(uris: List<Uri>) {
-        if (uris.isEmpty()) return
-        videoSettings.mediaVideoHintSeen = true; videoHint = false
-        vm.addVideos(uris.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) })
-    }
-    val videoPickerMany = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(videoMax)) { takeVideos(it) }
+    LaunchedEffect(vm.summary?.videos?.enabled) { caps = clipCaps() }
+    val videoMax = runCatching { pickImagesMaxLimit() }.getOrDefault(100).coerceAtLeast(2)
+    val videoPickerMany = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(videoMax)) { uris -> if (uris.isNotEmpty()) rawVideos?.add(uris) }
     fun launchVideoPicker() { runCatching { videoPickerMany.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) } }
+    val rawItems = rawVideos?.queue?.items?.collectAsState()?.value ?: emptyList()
+    val rawBatch = rawVideos?.queue?.batch?.collectAsState()?.value ?: com.videomk.app.core.RawBatch.EMPTY
+    val rawSkipped = rawVideos?.skipped?.collectAsState()?.value ?: 0
+    // a video the server finished (or already had) joins the grid and its tile hands over
+    LaunchedEffect(rawItems) {
+        val done = rawItems.filter { it.phase == com.videomk.app.core.RawPhase.Ready || it.phase == com.videomk.app.core.RawPhase.Duplicate }
+        if (done.isNotEmpty()) { vm.onRawReady(done.mapNotNull { it.item }); rawVideos?.queue?.acknowledge(done.map { it.id }) }
+    }
+    // one polite line when a whole batch has settled with nothing failed; what failed is said by its own card
+    var rawWasActive by remember { mutableStateOf(false) }
+    LaunchedEffect(rawBatch.active, rawBatch.failed, rawBatch.done, rawBatch.duplicates) {
+        if (rawBatch.active) rawWasActive = true
+        else if (rawWasActive) {
+            val line = com.videomk.app.core.RawWords.settled(rawBatch)
+            if (line != null) { toast = line; view.announceForAccessibility(line) }
+            rawWasActive = false
+        }
+    }
+    LaunchedEffect(rawSkipped) { if (rawSkipped > 0) { val m = Txt.n(R.plurals.mvid_raw_skipped, rawSkipped); toast = m; view.announceForAccessibility(m); rawVideos?.clearSkipped() } }
 
     val progress = uploads?.queue?.progress?.collectAsState()?.value
     val items = uploads?.queue?.items?.collectAsState()?.value ?: emptyList()
@@ -163,7 +170,7 @@ fun MediaScreen(
     val skipped = uploads?.skipped?.collectAsState()?.value ?: 0
     LaunchedEffect(progress?.uploaded) { vm.onUploaded(progress?.uploaded ?: 0) }
     // back on this tab or back in the app: look again now; leaving stops the waiting
-    androidx.lifecycle.compose.LifecycleResumeEffect(vm) { vm.onVisible(); onPauseOrDispose { vm.stopWaiting() } }
+    androidx.lifecycle.compose.LifecycleResumeEffect(vm) { vm.onVisible(); rawVideos?.resume(); onPauseOrDispose { vm.stopWaiting() } }
     val used = uploads?.queue?.usage?.collectAsState()?.value
     val listedIds = remember(vm.photos) { vm.photos.map { it.id }.toSet() }
     val stopped = progress != null && (progress.paused || progress.offline || progress.noSpace > 0)
@@ -221,8 +228,8 @@ fun MediaScreen(
                 MediaSearchBar(vm, Modifier.padding(horizontal = Vmk.space.screen, vertical = 4.dp))
                 // All | Photos | Videos with counts, right under the search bar; the choice is remembered for the session
                 KindSegments(vm.kind, vm.segmentCounts, { vm.chooseKind(it) }, Modifier.padding(horizontal = Vmk.space.screen, vertical = 4.dp))
-                if (!vm.selecting && s?.readOnly != true && (vm.photos.isNotEmpty() || items.isNotEmpty() || vm.adding.isNotEmpty() || vm.kind == MediaKind.Video || s?.videos?.enabled == true)) AddMenuButton(
-                    s?.videos, caps, null, videoHint, onPhotos = choose, onVideos = { launchVideoPicker() }, onExplain = { vm.notice = it },
+                if (!vm.selecting && s?.readOnly != true && (vm.photos.isNotEmpty() || items.isNotEmpty() || rawItems.isNotEmpty() || vm.kind == MediaKind.Video || s?.videos?.enabled == true)) AddMenuButton(
+                    s?.videos, caps, null, false, onPhotos = choose, onVideos = { launchVideoPicker() }, onExplain = { vm.notice = it },
                     modifier = Modifier.padding(horizontal = Vmk.space.screen, vertical = Vmk.space.s),
                 )
                 if (AddMenu.showPausedNote(s?.videos) && !vm.selecting) VideosPausedNote(Modifier.padding(horizontal = Vmk.space.screen, vertical = 4.dp))
@@ -239,9 +246,9 @@ fun MediaScreen(
                             if (!vm.search.active && !vm.selecting) CollectionsStrip(vm, orgPref, onOpenCollection, onOpenCollections)
                         }
                     },
-                    localTiles = if ((items.isNotEmpty() || vm.adding.isNotEmpty()) && !vm.search.active) ({
+                    localTiles = if ((items.isNotEmpty() || rawItems.isNotEmpty()) && !vm.search.active) ({
                         Column {
-                            AddingVideoTiles(vm.adding, columns, onRetry = { vm.retryAdd(it) }, onRemove = { vm.removeAdd(it) })
+                            RawVideoTiles(rawItems, rawBatch, columns, onRetry = { rawVideos?.queue?.retry(it); rawVideos?.start() }, onRemove = { rawVideos?.queue?.remove(it) })
                             if (items.isNotEmpty()) UploadBatchSection(items, vm.photos, columns, stopped, processingSeconds = processingSeconds, onRetry = { uploads?.queue?.retry(it.id); uploads?.start() })
                         }
                     }) else null,
@@ -249,7 +256,7 @@ fun MediaScreen(
                 )
             }
         }
-        Box(Modifier.align(Alignment.BottomCenter)) { SelectionBar(vm, onMakeVideo, clipsPerVideo = caps?.clipsPerVideo) }
+        Box(Modifier.align(Alignment.BottomCenter)) { SelectionBar(vm, onMakeVideo) }
         if (barExpanded) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)).clickable(onClickLabel = stringResource(R.string.media_close_upload_details)) { barExpanded = false })
         Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp + LocalBarSpace.current), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             toast?.let { MediaToast(it, stringResource(R.string.media_got_it), { toast = null }) }
@@ -269,15 +276,6 @@ fun MediaScreen(
         }
     }
     if (storageOpen) vm.summary?.let { StorageSheet(it, used, onDismiss = { storageOpen = false }) }
-    // the one sound question for the whole batch (silent clips went up meanwhile)
-    vm.addAsking.takeIf { it.isNotEmpty() }?.let { asking -> ClipSoundSheet(asking, onAnswer = { vm.answerSound(it) }, onDismiss = { vm.dismissSound() }) }
-    // "Added": one polite line when a batch has settled; never a banner per video
-    val addedMsg = stringResource(R.string.mvid_status_added)
-    var hadAdding by remember { mutableStateOf(false) }
-    LaunchedEffect(vm.adding.isNotEmpty()) {
-        if (vm.adding.isNotEmpty()) hadAdding = true
-        else if (hadAdding) { hadAdding = false; view.announceForAccessibility(addedMsg); toast = addedMsg }
-    }
     vm.addNote?.let { n -> LaunchedEffect(n) { toast = n; view.announceForAccessibility(n); vm.addNote = null } }
 }
 
