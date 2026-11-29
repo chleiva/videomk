@@ -1,0 +1,38 @@
+user created; sub prefix b2e54474 API rj1uhfqld0
+big file 105626030 bytes; moov offset 105619682 of 105626030
+slot 201 multipart parts 4 part sizes [33554432, 33554432, 33554432, 4962734]
+resume ok: parts_done [1, 2]
+upload of 105 MB took 21.0 s
+big video: ready ready in 4.4 s after complete; add total 27.7 s
+item {"kind": "video", "original": true, "duration": 6.0, "w": 640, "h": 360, "fps": 25.0, "has_audio": true, "sound": false, "used_seconds": 5, "description": "", "taken": "2024-07-14T10:00:00"}
+thumb_url 200 image/jpeg 7294 bytes
+poster_url 200 image/jpeg 14513 bytes
+original playback range: 206 video/mp4 bytes 0-1023/105626030
+add cost c_up (USD) 0.000957 ; fp/hash set: True ; storage class check below
+S3 original: 105626030 INTELLIGENT_TIERING video/mp4
+search 'colorful test pattern' -> semantic found first: True n 1
+bulk slot answer 2.03 s; [('upload', None), ('upload', None), ('error', 'unsupported_type')]
+12 completes in 3.47 s
+bulk: all terminal after 5.0 s; {'ready': 12}
+progress (t, ready, processing): [(0.2, 3, 9), (1.4, 6, 6), (2.6, 9, 3), (3.8, 10, 2), (5.0, 12, 0)]
+bulk cost per video avg USD 0.000825 total 0.0099
+search 'a plain red screen' top3 is red? False (red id rank: None )
+summary counts {'photo': 0, 'video': 13, 'all': 13} videos {'used_items': 13, 'limit_items': 5000, 'limit_bytes': 300000000000, 'can_add': True}
+capabilities.video_upload: {'available': True, 'clips_per_day': 3, 'clips_left_today': 3, 'clips_per_video': 2}
+prepare start=1 sound=true -> ready in 7.1 s: {'duration': 5.0, 'source_duration': 6.0, 'has_audio': True, 'audio_used': True, 'audio_state': 'no_speech', 'start': 1.0, 'summary': 'A static test-pattern style scene of colored vertical bars with a checkered patch. A rainbow diagonal streak and a gray shape that changes size and orientation'}
+same cut again -> 200, same clip (cached, free)
+clipA c_vidup (carries the add cost once) 0.002758 parts {'compute': Decimal('0.000582'), 'describe': Decimal('0.000483'), 'stt': Decimal('0.00045'), 'vision': Decimal('0.000286')} ; library item description now: A static test-pattern style scene of colored vertical bars with a checkered patch. A rainbow diagonal streak and a gray shape that changes size and orientation | upcharged True
+search by the first-use description word -> first is the big video: False [None]
+POST /videos/brief with library_media object -> 200 ok
+POST /videos/generate (library video + 2 clips, Free) -> 403 plan_video_clips Pro lets you use more video clips in one video.
+POST /videos/generate with a cut nobody prepared -> 409 video_not_prepared That video has not been prepared yet.
+capabilities as an UNLIMITED account: {'available': True, 'clips_per_day': 500, 'clips_left_today': 497}
+delete-all -> 200 {'objects': 39, 'photos': 13, 'rows': 41}
+objects left in the media bucket: 0 ; prepared clip files left: 0
+library rows left: 0
+test user deleted
+CloudWatch Throttles Sum [13, 5, 5]
+CloudWatch ConcurrentExecutions Maximum [1, 5, 1, 5, 5, 5]
+CloudWatch Invocations Sum [1, 15, 2, 13, 16, 11]
+CloudWatch Errors Sum []
+RESULTS {"big": {"ready_s": 4.4, "duration": 6.0, "w": 640, "h": 360, "has_audio": true, "bytes": 105626030, "taken": "2024-07-14T10:00:00", "c_up": 0.000957, "storage_class": "INTELLIGENT_TIERING"}, "search_poster": {"first": true, "mode": "semantic"}, "bulk": {"n": 12, "seconds_to_all_ready": 5.0, "statuses": {"ready": 12}, "cost_each_avg": 0.000825}, "search_red_rank": null, "caps_free": {"available": true, "clips_per_day": 3, "clips_left_today": 3}, "prepare": {"seconds": 7.1, "duration": 5.0, "audio_used": true, "audio_state": "no_speech", "summary": "A static test-pattern style scene of colored vertical bars with a checkered patch. A rainbow diagonal streak and a gray shape that changes size and orientation", "c_vidup_first": 0.002758, "c_vidup_second": 0.001361}, "brief": [200, "ok"], "generate_gate": [403, "plan_video_clips"], "generate_unprepared": [409, "video_not_prepared"], "caps_unlimited": {"available": true, "clips_per_day": 500, "clips_left_today": 497}, "cleanup": {"media_objects_left": 0, "clip_files_left": 0, "rows_left": 0}, "cloudwatch": {"Throttles": [13, 5, 5], "ConcurrentExecutions": [1, 5, 1, 5, 5, 5], "Invocations": [1, 15, 2, 13, 16, 11], "Errors": []}}
