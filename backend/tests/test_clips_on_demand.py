@@ -775,7 +775,7 @@ def test_the_beat_shows_our_generated_clip_read_back_from_the_library(beat_env):
     row = beat_env.store.get(cs.LIB, cid)
     assert row["uses"] == 1 and row["videos"] == [lib.video_ref("v1")] and beat_env.store.get(cs.STATS, cs.day())["used_generated"] == 1
     assert len(beat_env.stock_calls) == 1 and "own_library" not in beat_env.stock_calls[0]      # the stock search ran meanwhile as the fallback, exactly as before
-    assert beat_env.cost == [("cost_usd", 0.002)]                                                # the generation is NOT a cost of the customer's video
+    assert beat_env.cost == [("cost_usd", 0.001), ("cost_usd", 0.001), ("cost_usd", 0.002)]     # the generation is NOT a cost of the customer's video; the model calls made for it ARE (the brief, the quality gate: F17), then the stock review
 
 
 def test_the_next_video_of_any_plan_reuses_it_without_a_generation_or_a_stock_search(beat_env):

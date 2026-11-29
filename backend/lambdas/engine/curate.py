@@ -132,6 +132,7 @@ def describe(sheets: List[Tuple[List[str], bytes]], request: str, ask_vision: Ca
         out: Dict[str, Dict[str, Any]] = {}
         for pid, n in zip(ids, nums):
             r = rows.get(n) or {}
+            seen = n in rows   # False: the sheet's answer never came (two tries) or did not list this photo
             sim = [f"P{int(x)}" for x in (r.get("similar") or []) if str(x).isdigit() and int(x) in nums and int(x) != n]
             out[pid] = {
                 "caption": _clean(r.get("caption"), 160) or "a photo",
@@ -142,6 +143,7 @@ def describe(sheets: List[Tuple[List[str], bytes]], request: str, ask_vision: Ca
                 "similar": sim,
                 "exclude": r.get("exclude") is True,
                 "reason": _clean(r.get("reason"), 120) or "not suitable",
+                "reviewed": seen,
             }
         return out
 
@@ -535,11 +537,19 @@ def curate(photos: List[Dict[str, Any]], thumbs: List[bytes], request: str, minu
         return [], {"story": "", "voice": "narrator", "tone": "", "title_idea": "", "chapters": [], "unused": []}
     rows = describe(make_sheets(photos, thumbs), request, ask_vision)
     flagged: List[Dict[str, str]] = []
+    unreviewed = 0
     for p in photos:
         r = rows.get(p["id"]) or {}
         p.update({k: r.get(k) for k in ("caption", "place", "subject", "people", "quality", "similar")})
+        if r.get("reviewed") is False:
+            # No answer for this photo: it is KEPT (the person's own photo; dropping photos because a call failed would silently gut a video) but never silently: it is marked and logged.
+            p["reviewed"] = False
+            unreviewed += 1
         if r.get("exclude") and mode != "off":
             flagged.append({"id": p["id"], "reason": r.get("reason") or "not suitable"})
+            logging.warning("PHOTO_EXCLUDED id=%s reason=%s mode=%s", p["id"], r.get("reason") or "not suitable", mode)
+    if unreviewed:
+        logging.warning("PHOTO_REVIEW_MISSING %s of %s photos kept without a safety reading (mode=%s)", unreviewed, len(photos), mode)
     if mode == "on":
         drop = {f["id"] for f in flagged}
         photos[:] = [p for p in photos if p["id"] not in drop]

@@ -343,18 +343,22 @@ def _policy_gate(pkgs: List[Dict[str, Any]], stats: Dict[str, Any]) -> Tuple[Lis
 
     thumbs = stats.get("thumbs") or {}
 
+    spent = [0.0]   # what the vision checks cost (summed here, recorded on the video by the caller as stats["policy_usd"])
+
     def one(pkg: Dict[str, Any]) -> Tuple[Dict[str, Any], Optional[str]]:
         oid = str(pkg.get("id"))
         name = str(pkg.get("what") or oid)
         why = media_policy.text_reason(name, (pkg.get("meta") or {}).get("title_en"), (pkg.get("meta") or {}).get("title_es"))   # what the gate named it, too
         if not why:
-            ok, why, _v, _c = media_policy.vision_check([thumbs.get(oid) or b""], f"a simple whiteboard marker drawing of: {name}")
+            ok, why, _v, cost = media_policy.vision_check([thumbs.get(oid) or b""], f"a simple whiteboard marker drawing of: {name}")
+            spent[0] += cost
             why = None if ok else why
         return pkg, why
     if not pkgs:
         return [], stats, {}
     with ThreadPoolExecutor(max_workers=6) as ex:
         rows = list(ex.map(one, pkgs))
+    stats = {**stats, "policy_usd": round(spent[0], 6)}
     return [p for p, why in rows if not why], stats, {str(p.get("id")): str(why) for p, why in rows if why}
 
 
@@ -397,7 +401,8 @@ def fill(plan: Dict[str, Any], *, video_id: str, ctx: Optional[Dict[str, Any]], 
             return out
         # the ONE safety policy on the names (common/media_policy.py): word lists, then one small-model call that also gives the plain ENGLISH name, which is the
         # only wording the generator is sent. A refused name keeps its label; nothing is reserved for it.
-        judged, _jcost = media_policy.judge_names([n for _, n in want])
+        judged, jcost = media_policy.judge_names([n for _, n in want])
+        ondemand.record_model_cost(video_id, jcost)   # paid whatever the verdicts
         refused = {oid: j["reason"] for (oid, _), j in zip(want, judged) if not j["ok"]}
         asks: List[Tuple[str, str]] = []          # (id from the English name, English name): what the maker gets
         origin: Dict[str, str] = {}               # that id -> the id of the name the board wrote
@@ -429,6 +434,7 @@ def fill(plan: Dict[str, Any], *, video_id: str, ctx: Optional[Dict[str, Any]], 
             try:
                 pkgs, stats = maker(asks, float(cfg["object_timeout_s"]), **({"describe": described} if described else {}))
                 box["pkgs"], box["stats"], box["policy"] = _policy_gate(pkgs, stats or {})   # the same after-generation check as clips and images, on every drawing
+                ondemand.record_model_cost(video_id, (box["stats"] or {}).get("policy_usd"))
             except Refused as e:
                 box["error"], box["billed"] = e.kind, e.billed
             except Exception as e:  # noqa: BLE001

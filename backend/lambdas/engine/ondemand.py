@@ -38,6 +38,17 @@ def reset() -> None:
     _readers.clear()
 
 
+def record_model_cost(video_id: str, usd: float, part: str = "stock") -> None:
+    """A model call made for the media of THIS video (the library brief, the quality gate, the policy checks) is added to the video's cost and to its `c_<part>` breakdown, so
+    nothing paid for is thrown away (R182 spend accounting, docs/ENGINE_V3_REVIEW_2026-11-29.md F17). Best effort: a counter never fails a beat, and a zero is not written."""
+    try:
+        if usd and float(usd) > 0:
+            from . import costs
+            costs.add_cost(video_id, float(usd), part=part)
+    except Exception:   # noqa: BLE001 - includes the cost cap: the beat's own accounting raises that where it matters
+        logging.warning("MODEL_COST_NOT_RECORDED video=%s usd=%s", video_id, usd)
+
+
 # ----------------------------------------------------------------------------- observability
 def emit(name: str, value: float = 1, unit: str = "Count", **dims: str) -> None:
     """One CloudWatch metric through the function's log (embedded metric format: no API call, no permission)."""
