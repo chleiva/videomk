@@ -10,7 +10,7 @@ from PIL import Image
 
 import logging
 
-from .. import awsio, cover, format_options, pipeline, renderer
+from .. import awsio, costs, cover, format_options, pipeline, renderer
 from ..timeline import chunk_timeline
 
 _HASH = re.compile(r"^[0-9a-f]{24}$")
@@ -80,6 +80,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             if ck:
                 res["cover"] = ck
         return res
+    if not draft:
+        costs.check_total(video_id)   # R199: the TOTAL cost (tracked + render so far) is checked before this chunk spends more: past the hard cap the video fails here (CostHardCapExceeded), a finished video's edit is left alone
     tl = awsio.get_json(event["timeline_key"])
     ct = chunk_timeline(tl, int(event["lo"]), int(event["hi"]))
     if not draft and format_options.is_4k((tl.get("frame") or {}).get("resolution")):
@@ -89,9 +91,11 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         f0 = int(event.get("f0") or 0)   # a piece of a long chunk (4K, timeline.chunk_plan max_frames) starts part-way in; every other chunk at its first frame
         info = pipeline.render_chunk(ct, f0, f0 + int(event["frames"]), out, make_image_loader(video_id), draft=draft, clip_loader=make_clip_loader(video_id, tmp))
         awsio.upload(out, key, "video/mp2t", working=True)
-    # GB-seconds this chunk will be billed for (wall time x the function's memory): the finalize step adds them up into the video's `c_render` (costs.render_cost)
+    # GB-seconds this chunk will be billed for (wall time x the function's memory): added to the video's `c_render` just below (costs.render_cost)
     gbs = round((time.time() - t_start) * float(getattr(context, "memory_limit_in_mb", 0) or 0) / 1024.0, 2)
     res = {"k": k, "key": key, "cached": False, **info, **({"gbs": gbs} if gbs > 0 else {})}
+    if gbs > 0:
+        costs.add_render(video_id, gbs)   # this chunk's compute goes on the video's c_render now (finalize no longer adds the sum: a finalize that timed out and ran again counted the same chunks twice)
     if first:
         ck = ensure_cover(video_id, tl)
         if ck:

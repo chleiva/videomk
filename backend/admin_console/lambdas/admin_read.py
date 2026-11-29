@@ -18,7 +18,9 @@ logger.setLevel(logging.INFO)
 DAYS = 7
 MAX_FAILURES = 50
 DAY_FIELDS = ("day", "started", "complete", "failed", "cancelled", "rejected", "in_progress", "failure_rate", "cost_tracked", "compute_usd", "cost_all_in", "cost_per_video", "lost_usd",
-              "cost_failed", "cost_cancelled", "make_p50_s", "make_p95_s", "make_n", "signups", "active_accounts", "credits_charged", "free_credits", "updated_at", "source", "partial")
+              "cost_failed", "cost_cancelled", "cost_alerts", "hard_stops", "unprofitable", "costly_usd", "loss_usd", "make_p50_s", "make_p95_s", "make_n", "signups", "active_accounts", "credits_charged", "free_credits", "updated_at", "source", "partial")
+COSTLY_FIELDS = ("at", "kind", "marks", "video_id", "total_usd", "tracked_usd", "render_usd", "total_at_cross", "revenue_usd", "credits", "free_credits", "unprofitable", "threshold", "cap", "minutes", "planner", "look",
+                 "resolution", "stage", "status", "code", "outcome")
 FAIL_FIELDS = ("at", "status", "step", "cause", "code", "cost_usd", "plan", "length_s", "credits", "aspect", "resolution", "retries", "video_id")
 
 
@@ -45,6 +47,17 @@ def failures(now: float) -> List[Dict[str, Any]]:
             break
         res = t.query(KeyConditionExpression=Key("pk").eq("fail#" + c.day_of(now - i * 86400)), ScanIndexForward=False, Limit=MAX_FAILURES - len(out))
         out += [{k: it.get(k) for k in FAIL_FIELDS} for it in res.get("Items", [])]
+    return out
+
+
+def costly(now: float) -> List[Dict[str, Any]]:
+    """Videos that passed their soft cost threshold or were stopped at the hard cap (R199), newest first, over the last 7 days. Counts, costs and small facts: no prompt, no account id."""
+    t, out = c.table("ROLLUP_TABLE"), []
+    for i in range(DAYS):
+        if len(out) >= MAX_FAILURES:
+            break
+        res = t.query(KeyConditionExpression=Key("pk").eq("costly#" + c.day_of(now - i * 86400)), ScanIndexForward=False, Limit=MAX_FAILURES - len(out))
+        out += [{k: it.get(k) for k in COSTLY_FIELDS} for it in res.get("Items", [])]
     return out
 
 
@@ -85,6 +98,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     part(out, "days", lambda: days(now))
     part(out, "meta", lambda: c.plain(c.table("ROLLUP_TABLE").get_item(Key={"pk": "meta", "sk": "rollup"}).get("Item") or {"missing": True}))
     part(out, "failures", lambda: failures(now))
+    part(out, "costly", lambda: costly(now))
     part(out, "running", lambda: running(now))
     part(out, "budget", lambda: budget(now))
     part(out, "switches", c.switches)

@@ -149,7 +149,7 @@ run against a mocked API checked validation, the submitted operations, the rende
 | Audio, stitch, S3, Step Functions (~75 transitions) | ~$0.02 | |
 | **Total** | **≈ $0.30–0.50** | an edit costs only the changed beats' TTS/photo review plus re-rendered chunks (typically a few cents) |
 
-`costs.py` records the running cost on the video item and fails the job past the video's cap, refunding the quota. The cap is length-aware (R198, `docs/COST_CAP_AND_FALLBACK_2026-11-29.md`): `min(MAX_VIDEO_COST_CEILING_USD (6.00), max(MAX_VIDEO_COST_USD (1.50), MAX_VIDEO_COST_PER_MIN_USD (0.20) x the minutes asked))`, so $1.50 up to 7.5 minutes and $2.40 at 12.
+`costs.py` records the running cost on the video item. Two thresholds, both length-aware (R198 and R199, `docs/COST_CAP_AND_FALLBACK_2026-11-29.md`): the SOFT one, `min(MAX_VIDEO_COST_CEILING_USD (6.00), max(MAX_VIDEO_COST_USD (1.50), MAX_VIDEO_COST_PER_MIN_USD (0.20) x the minutes asked))` ($1.50 up to 7.5 minutes, $2.40 at 12), only ALERTS (`cost_alert` on the row, a log line, a metric, an alarm, the console's "Costly videos"); the HARD one, `min(HARD_VIDEO_COST_CEILING_USD (8.00), max(HARD_VIDEO_COST_USD (3.00), HARD_VIDEO_COST_PER_MIN_USD (0.40) x the minutes asked))` ($3.00 up to 7.5 minutes, $4.80 at 12), fails the job with `CostHardCapExceeded` (not retryable: `common/failure_kinds.py`), refunding the quota.
 Draft mode (540p, no supersampling, `draft: true` on a chunk) is ~2x cheaper/faster for previews and edits.
 
 ## Deploy and verify

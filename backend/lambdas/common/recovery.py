@@ -5,7 +5,9 @@ Pure functions of the item and the environment, so the list, the single-video an
 """
 import json
 import os
-from typing import Any, Dict
+from typing import Any, Dict, Optional
+
+from . import failure_kinds
 
 MAX_RESUMES = int(os.environ.get("MAX_VIDEO_RESUMES", "3"))
 MAKING = ("STARTED_PROCESSING", "PLOT_CREATION", "ASSETS_CREATION")
@@ -21,7 +23,9 @@ def resumes_used(item: Dict[str, Any]) -> int:
 
 
 def resumable(item: Dict[str, Any]) -> bool:
-    return bool(enabled() and str(item.get("status") or "") == "FAILED" and item.get("plan_key") and resumes_used(item) < MAX_RESUMES and item.get("failure_code") != "FirstVideoGateFailed")   # a video the first-video gate refused is not continued (R196)
+    """FAILED, a stored plan, resumes left, and a continue that can plausibly succeed (R199: not the hard cost cap, not the same error again after a resume, not an unknown error after two attempts: common/failure_kinds.py)."""
+    return bool(enabled() and str(item.get("status") or "") == "FAILED" and item.get("plan_key") and resumes_used(item) < MAX_RESUMES and item.get("failure_code") not in ("FirstVideoGateFailed", "GateFailed")   # a video the first-video gate refused is not continued (R196)
+                and failure_kinds.verdict(item).retry_kind == failure_kinds.CONTINUE)
 
 
 def failed_stage(item: Dict[str, Any]) -> str:
@@ -86,6 +90,7 @@ def requested(item: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
-def card_fields(item: Dict[str, Any]) -> Dict[str, Any]:
-    """What every card needs to say what the video is: `title_or_preview`, `charged`, the recovery status of a failed one, and what was asked for while there is no duration yet."""
-    return {"title_or_preview": title_or_preview(item), "charged": charged(item), **status_fields(item), **(requested(item) if str(item.get("status") or "") != "COMPLETE" else {})}
+def card_fields(item: Dict[str, Any], locale: Optional[str] = None) -> Dict[str, Any]:
+    """What every card needs to say what the video is: `title_or_preview`, `charged`, the recovery status of a failed one, what to do next (`can_retry`, `retry_kind`, `user_message`: R199,
+    common/failure_kinds.py) and what was asked for while there is no duration yet."""
+    return {"title_or_preview": title_or_preview(item), "charged": charged(item), **status_fields(item), **failure_kinds.card_fields(item, locale), **(requested(item) if str(item.get("status") or "") != "COMPLETE" else {})}

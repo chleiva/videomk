@@ -107,7 +107,8 @@ def test_cache_tokens_and_render_compute_on_the_video(aws):
     assert costs.add_render("v1", 0) == 0.0
 
 
-def test_chunk_handler_reports_gbs(monkeypatch):
+def test_chunk_handler_reports_gbs(aws, monkeypatch):
+    aws.Table("Videos").put_item(Item={"video_id": "v1", "status": "ASSETS_CREATION"})
     from engine.handlers import render_chunk_handler as h
     monkeypatch.setattr(h.awsio, "head", lambda k: False)
     monkeypatch.setattr(h.awsio, "get_json", lambda k: {"frame": {"resolution": "1080p"}})
@@ -119,6 +120,7 @@ def test_chunk_handler_reports_gbs(monkeypatch):
         memory_limit_in_mb = 4096
     out = h.handler({"video_id": "v1", "k": 0, "hash": "a" * 24, "timeline_key": "t", "lo": 0, "hi": 1, "frames": 3}, Ctx())
     assert out["gbs"] == pytest.approx(0.05 * 4, abs=0.2) and out["cached"] is False
+    assert float(aws.Table("Videos").get_item(Key={"video_id": "v1"})["Item"]["c_render"]) == pytest.approx(out["gbs"] * 0.0000166667, abs=1e-6)   # R199: the chunk adds its own render cost as it finishes
     monkeypatch.setattr(h.awsio, "head", lambda k: True)
     assert "gbs" not in h.handler({"video_id": "v1", "k": 0, "hash": "a" * 24, "timeline_key": "t", "lo": 0, "hi": 1, "frames": 3}, Ctx())
 

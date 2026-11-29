@@ -27,7 +27,7 @@ from botocore.exceptions import ClientError
 from common.http import json_response
 from common.identity import extract_cognito_sub
 import plan_gate
-from common import first_video as first_video_mod, i18n, library, recovery, share_revoke, usage, wallet
+from common import failure_kinds, first_video as first_video_mod, i18n, library, recovery, share_revoke, usage, wallet
 from common.photo_ids import upload_key
 from engine import format_options
 
@@ -45,6 +45,7 @@ CLEAR_MAX_KEYS = 2000
 STALE_ATTRS = ("failure_code", "plan_key", "rev", "n_beats", "photos_skipped", "assets", "plot", "stage", "reject_reason", "video_uri", "preview_gif_uri", "cover_uri", "cover_og_uri", "duration_s",
                "edit_state", "edit_error", "preview_uri", "preview_rev", "cancel_reason", "cancelled_at",
                "failed_stage", "failed_state", "resumes", "resumed_at", "auto_recoveries", "last_error_sig", "last_error_state", "recovery_base_usd", "recovery_base_render",
+               "failure_sig", "resumed_from_sig", "cost_alert", "cost_hard_stop", "unprofitable",   # R199: a new attempt starts its failure signature, its cost alert and its stop again
                "first_video_gate", "fv_attempts")   # recovery (docs/VIDEO_RECOVERY_2026-11-29.md): a new attempt starts them again
 COST_ATTRS = ("cost_usd", "c_speech", "c_script", "c_research", "c_photos", "c_stock", "c_deck", "c_stt", "c_intake", "c_render", "render_gbs", "cache_read_tokens", "cache_write_tokens")
 
@@ -324,6 +325,10 @@ def retry_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         return json_response(200, {"message": "already running", **_state(item)})
     if retries >= MAX_RETRIES:
         return json_response(409, {"code": "retry_limit", "message": i18n.t("retry.limit", loc, max=MAX_RETRIES), **_state(item)})
+    stop = failure_kinds.refusal(item, loc)   # R199: a failure no new attempt can change (the hard cost cap, the same error again after a resume, ...): the friendly reason, nothing started, nothing charged
+    if stop:
+        logger.warning("VIDEO_RETRY_REFUSED video=%s reason=%s", video_id, stop["reason"])
+        return json_response(409, {**stop, **_state(item)})
     sm_arn = os.environ.get("STATE_MACHINE_ARN")
     if not sm_arn:
         return json_response(500, {"message": i18n.t("err.server_config", loc)})
@@ -416,6 +421,10 @@ def resume_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
         return json_response(200, {"message": "already running", **_state(item), "resumes": recovery.resumes_used(item)})
     if status != "FAILED":
         return json_response(409, {"code": "not_failed", "message": i18n.t("retry.not_failed", loc), **_state(item)})
+    stop = failure_kinds.refusal(item, loc)   # R199: a continue that cannot succeed is refused with the friendly reason (no workflow, no charge), also for an app that still shows the button
+    if stop:
+        logger.warning("VIDEO_RESUME_REFUSED video=%s reason=%s", video_id, stop["reason"])
+        return json_response(409, {**stop, **_state(item), "resumes": recovery.resumes_used(item)})
     if not recovery.enabled() or not item.get("plan_key"):
         return json_response(409, {"code": "not_resumable", "message": i18n.t("retry.resume_not_resumable", loc), **_state(item)})
     if recovery.resumes_used(item) >= recovery.MAX_RESUMES:
@@ -432,12 +441,13 @@ def resume_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
         _table().update_item(
             Key={"video_id": video_id},
             UpdateExpression="SET #s = :making, resumes = :n, resumed_at = :now, created_at = :now, auto_recoveries = :zero, first_created_at = if_not_exists(first_created_at, :was), "
-                             "recovery_base_usd = if_not_exists(recovery_base_usd, :cost), recovery_base_render = if_not_exists(recovery_base_render, :render) "
-                             "REMOVE failure_code, failed_stage, failed_state, last_error_sig, last_error_state",
+                             "recovery_base_usd = if_not_exists(recovery_base_usd, :cost), recovery_base_render = if_not_exists(recovery_base_render, :render)"
+                             + (", resumed_from_sig = :sig " if item.get("failure_sig") else " ")   # R199: the signature of the failure being resumed from: the same one again after this resume means the resume did not help
+                             + "REMOVE failure_code, failed_stage, failed_state, last_error_sig, last_error_state, failure_sig" + ("" if item.get("failure_sig") else ", resumed_from_sig"),
             ConditionExpression="#s = :f AND (attribute_not_exists(resumes) OR resumes = :prev) AND user_id = :u",
             ExpressionAttributeNames={"#s": "status"},
             ExpressionAttributeValues={":making": "ASSETS_CREATION", ":n": n + 1, ":prev": n, ":now": now, ":zero": 0, ":was": item.get("created_at") or now, ":f": "FAILED", ":u": user,
-                                       ":cost": item.get("cost_usd") or 0, ":render": item.get("c_render") or 0})
+                                       ":cost": item.get("cost_usd") or 0, ":render": item.get("c_render") or 0, **({":sig": item["failure_sig"]} if item.get("failure_sig") else {})})
     except ClientError as e:
         if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
             return json_response(200, {"message": "already running", **_state(_own_item(user, video_id) or item)})

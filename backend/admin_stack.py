@@ -14,11 +14,11 @@ What it creates
     an authenticator code as the recovery way, 10-minute tokens, no hosted page, no social sign-in. One user, created from the command line;
   * the data: one small rollup table and an hourly job;
   * the audit log: a bucket with Object Lock (compliance mode, 400 days);
-  * alerts: one SNS topic that emails the owner; three alarms of its own; every alarm of the main stack is forwarded to it by an EventBridge rule
+  * alerts: one SNS topic that emails the owner; six alarms of its own (rollup stopped, rollup errors, console errors, a video above its cost threshold, a hard cost stop, a video costing more than it earned); every alarm of the main stack is forwarded to it by an EventBridge rule
     (so the main stack's alarms notify without changing the main stack).
 
 Who may do what (least privilege; tests/test_admin_cdk.py reads this from the synthesized template)
-  rollup job    reads: the videos of a day (the day index; small fields only, never the prompt), the free-budget counter, the plans parameter, the run
+  rollup job    reads: the videos of a day (the day index; small fields only, never the prompt), the engine's cost-alert rows (usage table, partition `costalert:*` only), the free-budget counter, the plans parameter, the run
                 list and the history of failed runs, the customer pool's user list, Lambda metrics. Writes: the rollup table. Publishes alerts.
   read function reads: the rollup table, the switches item, the free-budget counter, the plans parameter, the runs in progress, alarm states. Writes nothing.
   act function  reads and updates ONE item (`ops:switches` in the account-flags table, two true/false fields), writes audit files, publishes alerts.
@@ -162,6 +162,7 @@ class AdminStack(Stack):
         allow(rollup_fn, ["dynamodb:Scan"], [videos_arn],   # until the index exists: a scan that may return these attributes and no others (never the prompt)
               {"ForAllValues:StringEquals": {"dynamodb:Attributes": VIDEO_FIELDS}, "StringEquals": {"dynamodb:Select": "SPECIFIC_ATTRIBUTES"}})
         allow(rollup_fn, ["dynamodb:GetItem"], [usage_arn], only_item("fbudget"))
+        allow(rollup_fn, ["dynamodb:Query"], [usage_arn], {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["costalert:*"]}})   # R199: the engine's small rows of videos past their cost threshold (video id, cost, minutes, planner, look, step; no account id, no text)
         allow(rollup_fn, ["ssm:GetParameter"], [plans_param_arn])
         allow(rollup_fn, ["states:ListExecutions"], [machine_arn])
         allow(rollup_fn, ["states:GetExecutionHistory"], [arn("states", f"execution:{machine_name}:*")])   # read with includeExecutionData=false: the step of a failed run
@@ -278,7 +279,24 @@ class AdminStack(Stack):
             metric=cw.MathExpression(expression="a + b + c", period=Duration.minutes(5), using_metrics={
                 "a": read_fn.metric_errors(period=Duration.minutes(5), statistic="Sum"), "b": act_fn.metric_errors(period=Duration.minutes(5), statistic="Sum"),
                 "c": hook_fn.metric_errors(period=Duration.minutes(5), statistic="Sum")}))
-        for alarm in (stopped, failed, console):
+        # R199 (docs/COST_CAP_AND_FALLBACK_2026-11-29.md): the engine writes a CloudWatch metric (embedded metric format, namespace videomk/Cost, no dimension: each stage is its own account) when a video passes its
+        # soft cost threshold or hits the hard cap. An alarm sends its email when it CHANGES to ALARM, not for every video: a storm of costly videos is one email, then the hourly job's digest says which ones.
+        cost_above = cw.Alarm(
+            self, "CostAboveThreshold", alarm_name=f"{prefix}-cost-above-threshold", evaluation_periods=1, threshold=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+            treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
+            alarm_description="A video's TOTAL cost (tracked + render) passed its soft threshold (0.20 USD per credit-minute asked, a 4K minute counts twice, at least 1.50). It is NOT stopped; this is the alarm that it is becoming expensive. Open the console, Costly videos.",
+            metric=cw.Metric(namespace="videomk/Cost", metric_name="VideoCostAlert", statistic="Sum", period=Duration.hours(1)))
+        cost_hard = cw.Alarm(
+            self, "CostHardStop", alarm_name=f"{prefix}-cost-hard-stop", evaluation_periods=1, threshold=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+            treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
+            alarm_description="A video's TOTAL cost (tracked + render) hit its HARD cap (0.40 USD per credit-minute asked, at least 3.00, at most 10.00) and was failed: not retryable, credits given back, the person told it is on our side. Open the console, Costly videos.",
+            metric=cw.Metric(namespace="videomk/Cost", metric_name="VideoCostHardStop", statistic="Sum", period=Duration.minutes(5)))
+        cost_loss = cw.Alarm(
+            self, "CostAboveRevenue", alarm_name=f"{prefix}-cost-above-revenue", evaluation_periods=1, threshold=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+            treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
+            alarm_description="A video's TOTAL cost (tracked cost + render) passed what the person paid for it (paid credits x 0.278 USD). It is NOT stopped; it is unprofitable. Open the console, Costly videos.",
+            metric=cw.Metric(namespace="videomk/Cost", metric_name="VideoCostUnprofitable", statistic="Sum", period=Duration.hours(1)))
+        for alarm in (stopped, failed, console, cost_above, cost_hard, cost_loss):
             alarm.add_alarm_action(to_topic)
         stopped.add_ok_action(to_topic)
         # The main stack's alarms (account deletion, free spend, and any added later) have no action of their own: their state changes are forwarded here,

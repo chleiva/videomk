@@ -5,7 +5,7 @@ Days older than that are never touched again: they stay as they were, also after
 
 Reads (read only): the videos of a day through the day index (small fields, never the prompt), the list of workflow runs (times only), the step where a
 failed run broke (run history WITHOUT its data), the free-budget counter, the plans parameter, the customer pool's user list (creation dates only), the
-Lambda metrics of the engine functions. Writes: the rollup table. Sends: the alerts of section 5.2 that it can judge itself (videos failing, a stuck
+Lambda metrics of the engine functions, and the cost-alert rows the engine leaves in the usage table (partition `costalert:<day>`, R199: videos that passed their soft cost threshold or were stopped at their hard cap). Writes: the rollup table. Sends: the alerts of section 5.2 that it can judge itself (videos failing, a stuck
 run, the free budget at 80 % and 100 %). A heartbeat metric is written at the end of each run; an alarm fires when it stops.
 """
 import datetime
@@ -32,6 +32,7 @@ PARTS = ("speech", "script", "research", "photos", "stock", "deck")
 DONE = ("COMPLETE", "FAILED", "CANCELLED", "REJECTED")
 LAMBDA_GBS_PRICE, LAMBDA_REQ_PRICE = 0.0000166667, 0.0000002   # x86, per GB-second and per request (list price; the same figures as scripts/cost_report.py)
 DAY_TTL_DAYS, FAIL_TTL_DAYS = 3 * 365, 90
+COSTLY_TTL_DAYS = 90
 NAMESPACE = "videomk/Admin"
 
 # alert thresholds (docs/ADMIN_CONSOLE_DESIGN_2026-11-28.md section 5.2); each can be changed with a function variable, no code change
@@ -165,6 +166,91 @@ def last_hour(records: List[Dict[str, Any]], now: float, *, exclude_test: bool) 
     return {"failed": len([r for r in rows if r.get("status") == "FAILED"]), "complete": len([r for r in rows if r.get("status") == "COMPLETE"])}
 
 
+def outcome_of(status: Any, code: str) -> str:
+    """The plain-words end of a costly video."""
+    if status == "COMPLETE":
+        return "finished"
+    if status == "FAILED":
+        return "stopped at the hard cost cap" if code == "CostHardCapExceeded" else "failed (%s)" % (code or "unknown")
+    if status == "CANCELLED":
+        return "cancelled by the person"
+    if status == "REJECTED":
+        return "refused"
+    return "still being made" if status else "not known"
+
+
+def costly_items(rows: List[Dict[str, Any]], records: Dict[str, Dict[str, Any]], known: Dict[str, Dict[str, Any]], *, exclude_test: bool) -> List[Dict[str, Any]]:
+    """One small record per video that passed its soft cost threshold, hit the hard cap or cost more than it earned, from the engine's cost-alert rows of one day joined with the video records (status,
+    tracked cost, failure code). All costs are TOTALS: tracked (`cost_usd`) + render (`c_render`, which the day index does not carry: the engine's rows do). No prompt, no account id.
+    `known`: what an earlier run stored for the same video (kept when its record is not among the days read now)."""
+    by: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        vid = str(r.get("video_id") or "")
+        if not vid:
+            continue
+        by.setdefault(vid, {})[r.get("kind") if r.get("kind") in ("soft", "hard", "loss") else "soft"] = r
+    out = []
+    for vid, e in by.items():
+        rec = records.get(vid)
+        if rec is not None and exclude_test and is_test(rec):
+            continue
+        first = e.get("soft") or e.get("hard") or e.get("loss") or {}
+        old = known.get(vid) or {}
+        code = clean_code(rec.get("failure_code")) if rec and rec.get("status") == "FAILED" else str(old.get("code") or "") if not rec else ""
+        status = rec.get("status") if rec else old.get("status")
+        render = max([f(x.get("render_usd")) for x in e.values()] + [f(old.get("render_usd"))])
+        tracked = f(rec.get("cost_usd")) if rec else max([f(x.get("tracked_usd")) for x in e.values()] + [f(old.get("tracked_usd"))])
+        seen_total = max([f(x.get("total_usd")) or f(x.get("usd")) for x in e.values()] + [f(old.get("total_usd"))])
+        total = max(seen_total, tracked + render)
+        marks = [m for m in ("soft", "hard", "loss") if e.get(m)]
+        revenue = f(first.get("revenue"))
+        out.append({"video_id": vid, "at": str(first.get("at") or ""), "kind": "hard" if e.get("hard") else "soft" if e.get("soft") else "loss", "marks": marks,
+                    "threshold": f((e.get("soft") or {}).get("threshold")) or None, "cap": f((e.get("hard") or {}).get("cap")) or None,
+                    "total_at_cross": round(f(first.get("usd")), 6), "total_usd": round(total, 6), "tracked_usd": round(tracked, 6), "render_usd": round(render, 6),
+                    "revenue_usd": round(revenue, 6) or None, "credits": f(first.get("credits")) or None, "free_credits": f(first.get("free_credits")) or None,
+                    "unprofitable": bool(e.get("loss")) or bool(revenue and total > revenue), "minutes": f(first.get("minutes")) or None,
+                    "planner": str(first.get("planner") or "unknown"), "look": str(first.get("look") or "auto"), "resolution": str(first.get("resolution") or "default"),
+                    "stage": str((e.get("hard") or first).get("stage") or "unknown"), "status": status or "", "code": code, "outcome": outcome_of(status, code)})
+    return sorted(out, key=lambda x: x["at"])
+
+
+def costly_counts(items: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
+    """The day's tiles: videos above the soft threshold (a hard stop is also above it), hard stops, unprofitable videos (total cost above what the person paid), what the costly videos cost in all, and what the
+    unprofitable ones lost (their cost above their revenue)."""
+    if items is None:
+        return {"cost_alerts": None, "hard_stops": None, "unprofitable": None, "costly_usd": None, "loss_usd": None}
+    return {"cost_alerts": len([x for x in items if "soft" in x["marks"] or "hard" in x["marks"]]), "hard_stops": len([x for x in items if x["kind"] == "hard"]),
+            "unprofitable": len([x for x in items if x["unprofitable"]]), "costly_usd": round(sum(x["total_usd"] for x in items), 6),
+            "loss_usd": round(sum(max(0.0, x["total_usd"] - (x["revenue_usd"] or 0)) for x in items if x["unprofitable"]), 6)}
+
+
+def cost_digest(snap: Dict[str, Any], prev: Dict[str, Any]) -> Tuple[List[Tuple[str, str]], List[str]]:
+    """The one email of an hour that saw NEW costly videos (the CloudWatch alarms say THAT it happened within minutes; this says which videos): (emails, every key seen now). A video is told once per mark
+    (above the threshold, hard stop, cost above revenue)."""
+    items = [x for day in sorted(snap.get("costly") or {}) for x in (snap["costly"][day] or [])]
+    seen_before = set(prev.get("costly_seen") or [])
+    keys = sorted({"%s:%s" % (x["video_id"], m) for x in items for m in x["marks"]})
+    fresh = [x for x in items if any("%s:%s" % (x["video_id"], m) not in seen_before for m in x["marks"])]
+    if not fresh:
+        return [], keys
+    hard = [x for x in fresh if "hard" in x["marks"] and "%s:hard" % x["video_id"] not in seen_before]
+    loss = [x for x in fresh if x["unprofitable"] and "%s:loss" % x["video_id"] not in seen_before]
+    line = lambda x: "- %s: $%s in all (tracked $%.2f + render $%.2f) for %s%s, threshold %s%s%s, step %s, planner %s, look %s, %s. %s%s." % (   # noqa: E731
+        x["video_id"][:8], "%.2f" % x["total_usd"], x["tracked_usd"], x["render_usd"], ("%g min" % x["minutes"]) if x["minutes"] else "length n/a", (" (%g credits)" % x["credits"]) if x["credits"] else "",
+        "$%.2f" % x["threshold"] if x["threshold"] else "n/a", (", hard cap $%.2f" % x["cap"]) if x["cap"] else "", (", it earned $%.2f" % x["revenue_usd"]) if x["revenue_usd"] else "", x["stage"], x["planner"], x["look"],
+        x["resolution"], x["outcome"].capitalize(), " UNPROFITABLE" if x["unprofitable"] else "")
+    n = len(fresh)
+    subject = ("hard stop: %d video%s stopped at the cost cap" % (len(hard), "" if len(hard) == 1 else "s")) if hard else \
+        ("%d video%s costing more than %s earned" % (len(loss), "" if len(loss) == 1 else "s", "it" if len(loss) == 1 else "they")) if loss else \
+        ("%d video%s above the cost threshold" % (n, "" if n == 1 else "s"))
+    text = "%d new video%s past a cost limit this hour%s%s.\n\n%s\n\nCosts are TOTALS: tracked (models, speech, searches) plus the render. A video above the threshold is NOT stopped: it finishes, and this is only to look at. "\
+           "Unprofitable = the total cost passed what the person paid (paid credits x $%s). A hard stop fails the video, gives the credits back, and the person is told it is on our side (no retry is offered). "\
+           "Open the console, \"Costly videos\", for the list." % (
+               n, "" if n == 1 else "s", (" (%d hit the hard cap)" % len(hard)) if hard else "", (" (%d cost more than they earned)" % len(loss)) if loss else "",
+               "\n".join(line(x) for x in fresh[:15]) + ("\n(and %d more)" % (n - 15) if n > 15 else ""), os.environ.get("CREDIT_VALUE_USD", "0.278"))
+    return [(subject, text)], keys
+
+
 def evaluate_alerts(snap: Dict[str, Any], prev: Dict[str, Any]) -> Tuple[List[Tuple[str, str]], Dict[str, Any]]:
     """(emails to send as (subject, text), the state to remember). Each alert is sent when it STARTS, not every hour while it lasts."""
     out: List[Tuple[str, str]] = []
@@ -196,6 +282,8 @@ def evaluate_alerts(snap: Dict[str, Any], prev: Dict[str, Any]) -> Tuple[List[Tu
                                    "Free videos are paused until 00:00 UTC. That is the budget doing its job; nothing to do." if level >= 100
                                    else "At 100 %% free videos pause until 00:00 UTC. To stop them now: \"Stop free videos\" in the console.")))
     state["budget_levels"] = sorted(sent)
+    digest, state["costly_seen"] = cost_digest(snap, prev)   # R199: videos above the cost threshold, and hard stops
+    out += digest
     return out, state
 
 
@@ -223,6 +311,18 @@ def read_day(day: str) -> Tuple[List[Dict[str, Any]], str]:
         items += res.get("Items", [])
         if not res.get("LastEvaluatedKey"):
             return items, "scan"
+        kw["ExclusiveStartKey"] = res["LastEvaluatedKey"]
+
+
+def read_costalerts(day: str) -> List[Dict[str, Any]]:
+    """The engine's cost-alert rows of one UTC day (usage table, partition `costalert:<day>`): video id, kind (soft | hard), the cost and threshold at the moment, minutes asked, planner, look, resolution, step."""
+    t = c.table("USAGE_TABLE")
+    items, kw = [], {"KeyConditionExpression": Key("user_id").eq("costalert:" + day)}
+    while True:
+        res = t.query(**kw)
+        items += [c.plain(i) for i in res.get("Items", [])]
+        if not res.get("LastEvaluatedKey"):
+            return items
         kw["ExclusiveStartKey"] = res["LastEvaluatedKey"]
 
 
@@ -332,6 +432,13 @@ def collect(now: float) -> Dict[str, Any]:
         d.update(money(d, part("compute", lambda day=day: compute_cost(day, now))))
         d["signups"] = new_accounts[day] if new_accounts is not None else None
         d["failures"] = failure_items(records[day], exclude_test=exclude)
+    by_id = {r["video_id"]: r for day in records for r in records[day] if r.get("video_id")}
+    snap["costly"] = {}
+    for day in (yesterday, today):   # R199: videos past the soft cost threshold or stopped at the hard cap (rows of the engine joined with the day's records)
+        rows = part("cost_alerts", lambda day=day: read_costalerts(day))
+        known = {x["video_id"]: x for x in _query(c.table("ROLLUP_TABLE"), f"costly#{day}")} if rows else {}
+        snap["costly"][day] = costly_items(rows, by_id, c.plain(known), exclude_test=exclude) if rows is not None else None
+        snap["days"][day].update(costly_counts(snap["costly"][day]))
     running = part("running", lambda: running_runs(now))
     snap["running"] = len(running) if running is not None else None
     snap["stuck"] = [x for x in (running or []) if x["minutes"] >= STUCK_MINUTES]
@@ -353,6 +460,8 @@ def write(snap: Dict[str, Any]) -> None:
                                "ttl": int(now) + DAY_TTL_DAYS * 86400}))
         for plan, p in plans.items():
             t.put_item(Item=c.dec({"pk": f"day#{day}", "sk": "plan#" + re.sub(r"[^a-z0-9_]", "", plan.lower())[:20], "day": day, **p, "updated_at": c.iso(now), "ttl": int(now) + DAY_TTL_DAYS * 86400}))
+        for x in (snap.get("costly") or {}).get(day) or []:   # the costly videos of the day: kept 90 days, rewritten every run (the outcome changes while the video is made)
+            t.put_item(Item=c.dec({"pk": f"costly#{day}", "sk": f"{x['at']}#{x['video_id']}", **x, "ttl": int(now) + COSTLY_TTL_DAYS * 86400}))
         for fl in failures:
             sk = f"{fl['at']}#{fl['video_id']}"
             old = known.get(sk) or {}

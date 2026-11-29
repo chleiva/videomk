@@ -182,8 +182,12 @@ def test_the_rollup_job_reads_small_fields_and_writes_only_its_own_table(t):
     writes = [s for s in st if set(s[0]) & {"dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:UpdateItem", "dynamodb:BatchWriteItem"}]
     rollups = next(k for k in of(t, "AWS::DynamoDB::Table"))
     assert len(writes) == 1 and rollups in writes[0][1] and "videomk-qa-" not in writes[0][1]               # it writes its own table and no table of the main stack
-    usage = next(s for s in st if table_arn(MAIN["usage_table"]) in s[1])
-    assert usage[0] == ["dynamodb:GetItem"] and json.loads(usage[2]) == {"ForAllValues:StringEquals": {"dynamodb:LeadingKeys": ["fbudget"]}}
+    usage = [s for s in st if table_arn(MAIN["usage_table"]) in s[1]]
+    assert len(usage) == 2
+    budget = next(s for s in usage if s[0] == ["dynamodb:GetItem"])
+    assert json.loads(budget[2]) == {"ForAllValues:StringEquals": {"dynamodb:LeadingKeys": ["fbudget"]}}
+    alerts = next(s for s in usage if s[0] == ["dynamodb:Query"])   # R199: the engine's cost-alert rows (partition `costalert:<day>`), read only, and nothing else of the usage table
+    assert json.loads(alerts[2]) == {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["costalert:*"]}}
     assert MAIN["flags_table"] not in json.dumps(st)
 
 
@@ -264,7 +268,14 @@ def test_the_alarms_exist_and_notify_the_owner(t):
     sub = one(t, "AWS::SNS::Subscription")
     assert sub["Protocol"] == "email" and sub["Endpoint"] == "hello@videomk.com" and sub["TopicArn"] == {"Ref": topic}
     alarms = {a["Properties"]["AlarmName"]: a["Properties"] for a in of(t, "AWS::CloudWatch::Alarm").values()}
-    assert set(alarms) == {"videomk-admin-qa-rollup-stopped", "videomk-admin-qa-rollup-errors", "videomk-admin-qa-console-errors"}
+    assert set(alarms) == {"videomk-admin-qa-rollup-stopped", "videomk-admin-qa-rollup-errors", "videomk-admin-qa-console-errors", "videomk-admin-qa-cost-above-threshold", "videomk-admin-qa-cost-hard-stop", "videomk-admin-qa-cost-above-revenue"}
+    above, hard = alarms["videomk-admin-qa-cost-above-threshold"], alarms["videomk-admin-qa-cost-hard-stop"]   # R199: from the engine's embedded-metric lines; one email per episode, not per video
+    assert (above["Namespace"], above["MetricName"], above["Period"], above["Statistic"], above["Threshold"], above["TreatMissingData"], above["ComparisonOperator"]) == \
+        ("videomk/Cost", "VideoCostAlert", 3600, "Sum", 1, "notBreaching", "GreaterThanOrEqualToThreshold")
+    assert (hard["Namespace"], hard["MetricName"], hard["Period"], hard["Statistic"], hard["Threshold"]) == ("videomk/Cost", "VideoCostHardStop", 300, "Sum", 1)
+    loss = alarms["videomk-admin-qa-cost-above-revenue"]   # the total cost passed what the person paid
+    assert (loss["Namespace"], loss["MetricName"], loss["Period"], loss["Threshold"]) == ("videomk/Cost", "VideoCostUnprofitable", 3600, 1)
+    assert "Dimensions" not in above and "Dimensions" not in hard and "Dimensions" not in loss
     for a in alarms.values():
         assert a["AlarmActions"] == [{"Ref": topic}]
     stopped = alarms["videomk-admin-qa-rollup-stopped"]

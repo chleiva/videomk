@@ -126,6 +126,7 @@ def test_rejected_prompt_stops_before_any_spend(env, monkeypatch):
 def test_cost_cap_fails_the_job_instead_of_overspending(env, monkeypatch):
     env.Table("Videos").put_item(Item={"video_id": "vid3", "user_id": USER, "status": "X"})
     monkeypatch.setattr(costs, "MAX_COST_USD", 0.05)
+    monkeypatch.setattr(costs, "HARD_COST_USD", 0.05)   # R199: the job is failed by the HARD cap (the soft one only alerts)
     costs.add_cost("vid3", 0.03)
     costs.add_cost("vid3", 0.02)
     with pytest.raises(costs.CostCapExceeded):
