@@ -114,6 +114,57 @@ def test_own_clips_never_trigger_the_web_research_escalation(monkeypatch):
     assert calls == [1]   # without own clips the thin notes still escalate: the rule is about the person's own pictures
 
 
+# ----------------------------------------------------------------------------- the guarantee: every attached clip is in the plan that is rendered, or the video fails before the render
+def _photo_and_clip_run(answer_beats, assets, photos, monkeypatch=None, minutes=0.5):
+    def big(system, user, effort=None):
+        return json.dumps({"legit": True, "title": "T", "description": "d", "voices": {"narrator": "Ruth"}, "beats": answer_beats})
+    return director.direct("A day with Mattia in Winter Wonderland", minutes=minutes, language="en", today="2026-11-29", ask_small=lambda s, u, n=120: '{"mode":"encyclopedia"}', ask_big=big,
+                           ask_tools=lambda *a, **k: ([], "end", {}), photos=photos, video_assets=assets, options={"aspect": "4:5"}, resolution="1080p")
+
+
+def _photo_beat(i, pid):
+    return _beat(i, {"type": "image", "props": {"photo": pid, "image_query": "winter fair", "alt": "winter fair"}}, "Mattia walks through the winter fair with big eyes and a warm hat on a cold bright Saturday afternoon")
+
+
+PHOTOS = [{"id": f"P{i}", "key": f"k{i}", "w": 800, "h": 1000, "orientation": "portrait", "caption": "winter fair"} for i in range(1, 7)]
+
+
+def test_photos_and_clips_together_the_planner_may_choose_photos_only_but_the_clip_is_in_the_final_plan(monkeypatch):
+    """The owner's wish (29 Nov): photos plus one clip. A planner that answers with the photos alone still gets the clip placed by the rules, in the front, silent."""
+    monkeypatch.setattr(research, "gather_notes", lambda *a, **k: ("thin", []))
+    beats = [_photo_beat(i, f"P{i}") for i in range(1, 7)]
+    r = _photo_and_clip_run(beats, copy.deepcopy(SEEN[:1]), copy.deepcopy(PHOTOS))
+    plan = r["plan"]
+    assert plan_mod.clips_missing(plan, SEEN[:1]) == []
+    clip_at = [i for i, b in enumerate(plan["beats"]) if plan_mod._is_clip_beat(b)]
+    assert len(clip_at) == 1 and 0 < clip_at[0] < len(plan["beats"]) * 2 / 3 and plan["beats"][clip_at[0]]["silent"]
+    assert any("unused video clips" in w for w in r["warnings"])
+    assert [a["id"] for a in plan["video_assets"]] == ["V1"]
+
+
+def test_the_video_fails_before_the_render_when_a_later_step_drops_an_attached_clip(monkeypatch):
+    monkeypatch.setattr(research, "gather_notes", lambda *a, **k: ("thin", []))
+    from engine import art_direction
+
+    def strip(plan, *a, **k):   # a later step that turns the person's clip into a picture of something else
+        for b in plan["beats"]:
+            if plan_mod._is_clip_beat(b):
+                b["scene"] = {"type": "title", "props": {"title": "x", "subtitle": ""}}
+        return []
+    monkeypatch.setattr(art_direction, "enforce", strip)
+    beats = [_photo_beat(i, f"P{i}") for i in range(1, 7)]
+    with pytest.raises(plan_mod.ClipDropped) as e:
+        _photo_and_clip_run(beats, copy.deepcopy(SEEN[:1]), copy.deepcopy(PHOTOS))
+    assert "V1" in str(e.value)
+
+
+def test_clips_missing_reads_the_saved_plan_of_the_qa_video():
+    plan = _fixture_plan()
+    assert plan_mod.clips_missing(plan, CLIPS) == []   # the real plan of 28 Nov had both clips (late, but in)
+    plan["beats"] = [b for b in plan["beats"] if not plan_mod._is_clip_beat(b)]
+    assert plan_mod.clips_missing(plan, CLIPS) == [c["id"] for c in CLIPS]
+
+
 # ----------------------------------------------------------------------------- the question step sees the clips, asks one thing, and nothing when the pictures are the brief
 def _model(questions):
     seen = []

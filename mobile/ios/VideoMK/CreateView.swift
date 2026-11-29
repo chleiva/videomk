@@ -710,8 +710,10 @@ struct CreateView: View {
             if s.kind == .tooShort || s.kind == .price { withAnimation { proxy.scrollTo("prompt", anchor: .top) }; focused = true }
             return
         }
-        if create.clips.isBusy {      // a clip still being checked cannot be used: Create waits, nothing is lost
-            Haptics.play(.warning); create.startError = tr("vclip.wait_to_create"); UIAccessibility.post(notification: .announcement, argument: tr("vclip.wait_to_create")); return
+        switch create.clips.createGate {   // only ready clips are sent: one that is not must never vanish from the video silently. Create waits or asks, nothing is lost
+        case .wait: Haptics.play(.warning); create.startError = tr("vclip.wait_to_create"); UIAccessibility.post(notification: .announcement, argument: tr("vclip.wait_to_create")); return
+        case .remove: Haptics.play(.warning); create.startError = tr("vclip.remove_to_create"); UIAccessibility.post(notification: .announcement, argument: tr("vclip.remove_to_create")); return
+        case .go: break
         }
         dictation.cancel(); focused = false; explaining = false
         Haptics.play(.send)

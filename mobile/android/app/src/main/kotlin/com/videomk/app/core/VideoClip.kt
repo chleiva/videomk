@@ -54,6 +54,9 @@ data class VideoUploadCaps(
     val maxMb: Int get() = (maxBytes / (1024 * 1024)).toInt()
 }
 
+/** What Create does about the clips on the draft (see [ClipController.createGate]). */
+enum class ClipCreate { Go, Wait, Remove }
+
 /** What the "Add a video" row does. [reason] says why a disabled row is disabled. */
 sealed interface VideoEntry {
     data object Hidden : VideoEntry
@@ -380,6 +383,16 @@ class ClipController(
 
     val readyIds: List<String> get() = ClipRequests.videoAssets(entries, caps?.clipsPerVideo ?: 2)
     val busy: Boolean get() = entries.any { it.phase.busy }
+    /**
+     * Whether Create may go on with the clips as they stand. Only READY clips are sent, so a clip that is not ready would simply be missing from the video, with no word said
+     * (a refused or failed clip, or one that stopped waiting). [ClipCreate.Wait]: something is still being prepared or only waiting longer. [ClipCreate.Remove]: a clip failed and
+     * is still on the draft: the person removes it or tries it again first. Nothing is lost either way.
+     */
+    val createGate: ClipCreate get() = when {
+        busy || entries.any { (it.phase as? ClipPhase.Failed)?.failure?.problem == VideoProblem.Stalled } -> ClipCreate.Wait
+        entries.any { it.phase is ClipPhase.Failed } -> ClipCreate.Remove
+        else -> ClipCreate.Go
+    }
     val vacancies: Int get() = (caps?.clipsPerVideo ?: 0) - entries.count { it.phase !is ClipPhase.Failed }
     /** How many more clips the picker may offer: the video's room, and today's clips not yet taken by clips still on their way. */
     val allowance: Int get() = VideoRules.allowance(caps, leftToday, entries)

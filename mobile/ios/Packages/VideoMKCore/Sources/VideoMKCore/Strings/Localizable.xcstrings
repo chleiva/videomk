@@ -14478,6 +14478,23 @@
         }
       }
     },
+    "vclip.remove_to_create" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One of your videos could not be used. Remove it or try it again, then tap Create."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo usar uno de tus videos. Quítalo o inténtalo de nuevo y luego toca Crear."
+          }
+        }
+      }
+    },
     "vclip.err.large.title" : {
       "extractionState" : "manual",
       "localizations" : {

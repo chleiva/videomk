@@ -263,6 +263,18 @@ public enum VideoClipRules {
         return b
     }
 
+    /// Whether Create may go on with the clips as they stand. Only READY clips are sent, so one that is not ready would be missing from the video without a word (a refused or
+    /// failed clip, or one that stopped waiting). `.wait`: something is still being prepared, or only waiting longer. `.remove`: a clip failed and is still on the draft: the person
+    /// removes it or tries it again first. Nothing is lost either way.
+    public enum CreateGate: Sendable, Equatable { case go, wait, remove }
+    public static func createGate(_ entries: [ClipEntry]) -> CreateGate {
+        if entries.contains(where: { e in
+            if e.phase.isBusy { return true }
+            if case .failed(let f) = e.phase, f.problem == .stalled { return true }
+            return false
+        }) { return .wait }
+        return entries.contains(where: { if case .failed = $0.phase { true } else { false } }) ? .remove : .go
+    }
     /// `video_assets` of `POST /videos`: ready clips only, in the order shown, never more than the plan's clips per video.
     public static func videoAssets(_ entries: [ClipEntry], perVideo: Int) -> [String] {
         var seen = Set<String>()
@@ -418,6 +430,7 @@ public final class ClipsModel {
 
     public var readyIDs: [String] { VideoClipRules.videoAssets(entries, perVideo: caps?.clipsPerVideo ?? 2) }
     public var isBusy: Bool { entries.contains { $0.phase.isBusy } }
+    public var createGate: VideoClipRules.CreateGate { VideoClipRules.createGate(entries) }
     public var counted: Int { entries.filter { if case .failed = $0.phase { false } else { true } }.count }
     /// The clips the sound sheet is open for: one, or the whole batch (one question, "use for all").
     public var asking: [ClipEntry] { entries.filter { $0.phase == .askSound } }

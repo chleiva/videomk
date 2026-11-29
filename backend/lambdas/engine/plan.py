@@ -1166,6 +1166,16 @@ def settle_clip_order(plan: Dict[str, Any], assets: List[Dict[str, Any]], user_t
     return warns
 
 
+class ClipDropped(RuntimeError):
+    """A clip the person attached is not in the plan that is about to be rendered. Never swallowed: the video must fail before the render, not be made without their footage."""
+
+
+def clips_missing(plan: Dict[str, Any], assets: List[Dict[str, Any]]) -> List[str]:
+    """The ids of attached clips that no beat of the plan shows (a `clip` scene naming the clip). Model-free; empty when the guarantee holds."""
+    shown = {b["scene"]["props"].get("user_clip") for b in plan.get("beats") or [] if _is_clip_beat(b)}
+    return [a["id"] for a in assets if a["id"] not in shown]
+
+
 def ensure_video_clips(plan: Dict[str, Any], assets: List[Dict[str, Any]], aspect: str = "16:9", resolution: Optional[str] = "1080p", user_text: str = "") -> List[str]:
     """After the plan is valid: every `user_clip` scene names a clip that exists (else it becomes the stock clip of its alt text), its `fit` is the planner's choice when that is
     sensible and the rule's otherwise (common/vidup.settle_fit: never a blurry full-frame clip), and every clip the person gave is used (a clip nobody placed gets a beat of its

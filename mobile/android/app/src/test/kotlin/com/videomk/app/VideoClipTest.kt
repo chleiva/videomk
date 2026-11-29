@@ -225,6 +225,22 @@ class VideoClipTest {
         assertTrue(c.readyIds.isEmpty())
     }
 
+    @Test fun `create never goes on silently without a clip that is not ready`() = runTest {
+        // the owner's case: the server refused the clip, Create used to send the photos alone and the clip vanished from the video
+        val api = ScriptedClipApi(listOf(ClipInfo("c1", "rejected", false, null, null, false, false, false, null, null, null, "rejected", null)))
+        val c = ctl(this, api); addAndAnswer(c, keep = false)
+        assertTrue(c.readyIds.isEmpty())
+        assertEquals(ClipCreate.Remove, c.createGate)
+        c.remove(c.entries.single().id)
+        assertEquals(ClipCreate.Go, c.createGate)   // removed on purpose: Create goes on with the photos
+        // a ready clip is no obstacle, a failed one next to it is
+        val c2 = ctl(this, ScriptedClipApi(listOf(ready()))); addAndAnswer(c2, keep = false)
+        assertEquals(ClipCreate.Go, c2.createGate); assertEquals(listOf("c1"), c2.readyIds)
+        // a clip that stopped waiting is not a failure to remove: Create waits, as for a clip still being prepared
+        val c3 = ctl(this, ScriptedClipApi().apply { statusError = ApiError.Network }); addAndAnswer(c3, keep = false)
+        assertEquals(ClipCreate.Wait, c3.createGate)
+    }
+
     @Test fun `a check that could not run can be tried again with a fresh upload`() = runTest {
         val api = ScriptedClipApi(listOf(ClipInfo("c1", "failed", false, null, null, false, false, false, null, null, null, "check_failed", "x")))
         val up = RecordingClipUploader()
