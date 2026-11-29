@@ -106,6 +106,9 @@ class EngineV2(Construct):
         videos_table.grant_read_data(self.editor_get_fn)
         videos_table.grant_read_write_data(self.editor_apply_fn)
         usage_table.grant_read_write_data(self.editor_apply_fn)
+        # R199: a video past its soft cost threshold (or stopped at its hard cap) leaves one small row for the owner console in the usage table, partition `costalert:<day>`: no other partition can be written
+        for fn in (plan_fn, beat_fn, finalize_fn):
+            fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:PutItem"], resources=[usage_table.table_arn], conditions={"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["costalert:*"]}}))
         self.editor_get_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject", "s3:GetBucketLocation"], resources=[v2_objects, videos_objects, f"arn:aws:s3:::{assets_bucket}"]))
         self.editor_apply_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject", "s3:PutObject"], resources=[v2_objects]))
 
@@ -120,6 +123,7 @@ class EngineV2(Construct):
             `replan` (the first-video gate, R196, engine/first_gate.py; needs `recover`): Finalize may answer `gate_retry` (the finished video failed the checks: plan it ONCE more, back to the Plan step with
             its input rebuilt from the stored request by the ReEnter function) or `gate_failed` (refused: MarkFailed refunds). Any other answer ends the workflow as before. States only: no new resource."""
             beat_t = invoke(f"{p}Beat", beat_fn, result_path="$")
+            beat_t.add_retry(errors=["CostHardCapExceeded"], max_attempts=0)   # R199: the hard cost cap is final: not even the provider-429 retries below run again (first matching retrier wins)
             beat_t.add_retry(errors=["States.TaskFailed"], interval=Duration.seconds(4), max_attempts=3, backoff_rate=2.0)  # TTS/provider 429s
             beats_map = sfn.Map(
                 self, f"{p}Beats", items_path="$.beat_ids", max_concurrency=beat_concurrency, result_path="$.beats",

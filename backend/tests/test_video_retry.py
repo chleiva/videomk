@@ -67,14 +67,14 @@ def _put_uploads(env, ids, user=USER):
         env.s3.put_object(Bucket=BUCKET, Key=f"uploads/{user}/{mid}.jpg", Body=b"jpg-" + mid.encode())
 
 
-def _failed_video(env, video_id=None, *, n=N, minutes=2.0, extra_options=None, retries=0, status="FAILED", with_request=True, user=USER, charge=True):
+def _failed_video(env, video_id=None, *, n=N, minutes=2.0, extra_options=None, retries=0, status="FAILED", with_request=True, user=USER, charge=True, code="TypeError"):
     """A video as the launcher records it, after it failed (and was refunded)."""
     video_id = video_id or str(uuid.uuid4())
     media = [_mid(i) for i in range(1, n + 1)]
     options = {"target_minutes": minutes, "media": media, "media_meta": {m: {"taken": f"2026-10-09T09:{i % 60:02d}:00"} for i, m in enumerate(media[:40])}, "language": "es", "aspect": "16:9", "style": "real",
                "watermark": {"mode": "videomk"}, "brief": {"tone": "funny"}, "locale": "es", **(extra_options or {})}
     item = {"video_id": video_id, "user_id": user, "prompt": "Mattia cuenta todo acerca de su hermanito", "status": status, "created_at": "2026-11-27T02:16:00Z", "usage_day": "2026-11-27",
-            "failure_code": "TypeError", "credits_charged": 2, "refunded": True, "charge": "[]", "title": "Mattia", "retries": retries}
+            "failure_code": code, "credits_charged": 2, "refunded": True, "charge": "[]", "title": "Mattia", "retries": retries}
     if with_request:
         item["request_json"] = json.dumps({"options": options, "library_media": []}, sort_keys=True)
     env.ddb.Table("Videos").put_item(Item=item)
@@ -261,7 +261,7 @@ def test_at_most_three_retries(env):
 
 
 def test_each_retry_runs_as_its_own_execution(env):
-    vid, options = _failed_video(env, retries=1, n=3)
+    vid, options = _failed_video(env, retries=1, n=3, code="ReadTimeoutError")   # a temporary failure: a second go is fine (an unknown or data error twice is terminal, R199)
     _put_uploads(env, options["media"])
     env.sl.handler(_event(vid), None)
     assert env.sfn.calls[0]["name"] == f"{vid}-r2" and _item(env, vid)["retries"] == 2

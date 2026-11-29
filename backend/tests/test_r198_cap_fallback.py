@@ -53,24 +53,27 @@ def test_the_settings_move_the_floor_the_allowance_and_the_ceiling(monkeypatch):
     assert costs.cap_for(12) == 5.0 and costs.cap_for(1) == 5.0
 
 
-def test_a_twelve_minute_video_may_spend_past_the_old_flat_cap_and_stops_at_its_own(aws):
+def test_a_twelve_minute_video_may_spend_past_the_old_flat_cap_and_its_soft_threshold_only_alerts(aws):
+    """R199: the R198 formula (2.40 for 12 minutes) is now the SOFT threshold: crossing it records `cost_alert` and never stops the video (the hard cap, 4.80, does: tests/test_r199_cost_alarm.py)."""
     aws.Table("Videos").put_item(Item=row("long", 12))
     for _ in range(3):
         costs.add_cost("long", 0.5, part="script")     # 1.50 in all: the old cap
     assert costs.add_cost("long", 0.9, part="speech") == pytest.approx(2.4)
-    with pytest.raises(costs.CostCapExceeded) as e:
-        costs.add_cost("long", 0.01, part="stock")
-    assert "$2.40" in str(e.value)
-    assert aws.Table("Videos").get_item(Key={"video_id": "long"})["Item"]["cost_usd"] == Decimal("2.4")   # the refused charge left nothing behind
+    assert "cost_alert" not in aws.Table("Videos").get_item(Key={"video_id": "long"})["Item"]   # at 2.40 exactly: not past it
+    assert costs.add_cost("long", 0.01, part="stock") == pytest.approx(2.41)                      # past it: goes on
+    assert aws.Table("Videos").get_item(Key={"video_id": "long"})["Item"]["cost_alert"]["threshold"] == Decimal("2.4")
 
 
-def test_a_three_minute_video_keeps_the_flat_cap(aws):
+def test_a_three_minute_video_keeps_the_flat_soft_threshold_and_is_stopped_at_the_hard_floor(aws):
     aws.Table("Videos").put_item(Item=row("short", 3))
     costs.add_cost("short", 1.4)
     costs.add_cost("short", 0.1)
-    with pytest.raises(costs.CostCapExceeded) as e:
-        costs.add_cost("short", 0.01)
-    assert "$1.50" in str(e.value)
+    assert costs.add_cost("short", 0.01) == pytest.approx(1.51)   # past 1.50: an alert, not a stop
+    assert aws.Table("Videos").get_item(Key={"video_id": "short"})["Item"]["cost_alert"]["threshold"] == Decimal("1.5")
+    costs.add_cost("short", 1.48)
+    with pytest.raises(costs.CostHardCapExceeded) as e:
+        costs.add_cost("short", 0.02)
+    assert "$3.00" in str(e.value)
 
 
 def test_the_resume_of_the_failed_12_minute_video_can_finish_its_beats_now(aws):
@@ -79,18 +82,17 @@ def test_the_resume_of_the_failed_12_minute_video_can_finish_its_beats_now(aws):
     for _ in range(18):
         costs.add_cost("qa59", 0.0033, part="speech")   # what the 18 missing beats cost, one by one
     assert float(aws.Table("Videos").get_item(Key={"video_id": "qa59"})["Item"]["cost_usd"]) == pytest.approx(1.49973 + 18 * 0.0033)
-    flat = row("qa59-old", 3, cost_usd=Decimal("1.49973"))   # the same row asked as 3 minutes (or any row the length cannot be read from) still stops, as before
+    flat = row("qa59-old", 3, cost_usd=Decimal("1.49973"))   # the same row asked as 3 minutes: past 1.50 it alerts (R199) and goes on; only the hard cap (3.00) stops it
     aws.Table("Videos").put_item(Item=flat)
-    with pytest.raises(costs.CostCapExceeded):
-        costs.add_cost("qa59-old", 0.0033, part="speech")
+    assert costs.add_cost("qa59-old", 0.0033, part="speech") > 1.5
 
 
 @pytest.mark.parametrize("item", [row("u1"), row("u2", request_json="not json at all"), {**row("u3"), "request_json": json.dumps({"options": {"target_minutes": "twelve"}})},
                                   {**row("u4"), "request_json": json.dumps({"options": {"target_minutes": True}})}, {**row("u5"), "request_json": json.dumps([1, 2])}])
-def test_a_row_that_does_not_say_its_length_gets_the_floor(aws, item):
+def test_a_row_that_does_not_say_its_length_gets_the_floors(aws, item):
     aws.Table("Videos").put_item(Item=item)
-    costs.add_cost(item["video_id"], 1.49)
-    with pytest.raises(costs.CostCapExceeded):
+    costs.add_cost(item["video_id"], 2.99)
+    with pytest.raises(costs.CostHardCapExceeded):   # the hard floor, 3.00
         costs.add_cost(item["video_id"], 0.02)
 
 

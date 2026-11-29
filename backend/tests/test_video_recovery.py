@@ -182,9 +182,9 @@ def _event(video_id, user=USER, path_user=None):
             "headers": {}, "requestContext": {"authorizer": {"claims": {"sub": user}}}}
 
 
-def _failed(env, *, plan=True, stage="finishing", resumes=0, retries=0, status="FAILED", user=USER, put_plan_file=True, cost="0.2", render="0.1"):
+def _failed(env, *, plan=True, stage="finishing", resumes=0, retries=0, status="FAILED", user=USER, put_plan_file=True, cost="0.2", render="0.1", code="ReadTimeoutError", **more):
     vid = str(uuid.uuid4())
-    item = {"video_id": vid, "user_id": user, "prompt": "p", "status": status, "created_at": "2026-11-29T00:52:38Z", "usage_day": "2026-11-29", "failure_code": "RuntimeError", "failed_stage": stage,
+    item = {"video_id": vid, "user_id": user, "prompt": "p", "status": status, "created_at": "2026-11-29T00:52:38Z", "usage_day": "2026-11-29", "failure_code": code, "failed_stage": stage, **more,
             "credits_charged": 3, "refunded": True, "charge": "[]", "title": "T", "cost_usd": Decimal(cost), "c_render": Decimal(render), "rev": 1}
     if resumes:
         item["resumes"] = resumes
@@ -229,7 +229,7 @@ def test_a_second_tap_starts_nothing(env):
 def test_resume_is_bounded_and_the_video_never_resumes_forever(env):
     vid = _failed(env, resumes=3)
     code, body = _call(env, vid)
-    assert code == 409 and body["code"] == "resume_limit" and not env.sfn.calls
+    assert code == 409 and body["code"] == "not_retryable" and body["reason"] == "resumes_exhausted" and body["can_retry"] is False and not env.sfn.calls   # R199: used up = terminal, with the friendly words
     v2 = _failed(env, resumes=2)
     assert _call(env, v2)[0] == 202 and _row(env, v2)["resumes"] == 3
     assert env.sfn.calls[0]["name"] == f"{v2}-x3"

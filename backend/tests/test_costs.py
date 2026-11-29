@@ -27,6 +27,7 @@ def test_each_charge_can_name_what_it_paid_for_and_the_parts_add_up_to_the_total
 def test_the_cost_cap_still_applies_when_a_part_is_named_and_a_refused_charge_is_not_recorded(env, monkeypatch):
     env.Table("Videos").put_item(Item={"video_id": "c2", "user_id": USER, "status": "X"})
     monkeypatch.setattr(costs, "MAX_COST_USD", 0.05)
+    monkeypatch.setattr(costs, "HARD_COST_USD", 0.05)   # R199: a video is stopped by its HARD cap (the soft one only alerts)
     costs.add_cost("c2", 0.04, part="speech")
     with pytest.raises(costs.CostCapExceeded):
         costs.add_cost("c2", 0.02, part="script")

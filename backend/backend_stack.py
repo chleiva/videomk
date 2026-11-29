@@ -450,7 +450,11 @@ class BackendStack(Stack):
                 "TTS_PROVIDER": str(self.node.try_get_context("ttsProvider") or "polly"),
                 "MAX_VIDEO_COST_USD": str(self.node.try_get_context("maxVideoCostUsd") or "1.50"),   # the floor of the cap (videos up to 7.5 minutes); longer ones get more, see below
                 "MAX_VIDEO_COST_PER_MIN_USD": str(self.node.try_get_context("maxVideoCostPerMinUsd") or "0.20"),   # R198: cap = min(ceiling, max(floor, this x the minutes asked)); 0 = the old flat cap
-                "MAX_VIDEO_COST_CEILING_USD": str(self.node.try_get_context("maxVideoCostCeilingUsd") or "6.00"),   # the absolute limit of one video's cost_usd
+                "MAX_VIDEO_COST_CEILING_USD": str(self.node.try_get_context("maxVideoCostCeilingUsd") or "6.00"),   # the ceiling of the SOFT (alert) threshold
+                # R199: the soft formula above only ALERTS (a video past it is recorded and the owner is told, never stopped); the video is STOPPED by the hard cap: min(ceiling, max(floor, this x minutes asked))
+                "HARD_VIDEO_COST_USD": str(self.node.try_get_context("hardVideoCostUsd") or "3.00"),
+                "HARD_VIDEO_COST_PER_MIN_USD": str(self.node.try_get_context("hardVideoCostPerMinUsd") or "0.40"),   # 12 minutes: 4.80
+                "HARD_VIDEO_COST_CEILING_USD": str(self.node.try_get_context("hardVideoCostCeilingUsd") or "8.00"),
                 "DEFAULT_TARGET_MINUTES": str(self.node.try_get_context("defaultMinutes") or "3"),
                 "CHUNK_SECONDS": str(self.node.try_get_context("chunkSeconds") or 10),   # about one scene per chunk: the render takes as long as its slowest chunk, so small chunks run in parallel
             }

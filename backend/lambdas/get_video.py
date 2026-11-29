@@ -137,7 +137,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         if mk:
             body["making"] = mk
         body.update(making.prepare_view(item))   # R192: phase "preparing", skipped_media
-        body.update(recovery.card_fields(item))   # FAILED: resumable, failed_stage, resumes_left (docs/VIDEO_RECOVERY_2026-11-29.md)
+        body.update(recovery.card_fields(item, loc))   # FAILED: can_retry, retry_kind, user_message (R199), resumable, failed_stage, resumes_left (docs/VIDEO_RECOVERY_2026-11-29.md)
         if status == "FAILED" and item.get("failure_code") == "FirstVideoGateFailed":   # R196: the first-video gate refused it twice; the credit is back (MarkFailed refunded it)
             body.update({"message": i18n.t("plan.fv.gate_failed", loc), "gate_failed": True, "first_video": True})
         return _json_response(409, body)

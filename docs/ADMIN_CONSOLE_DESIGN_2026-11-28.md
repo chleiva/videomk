@@ -151,6 +151,16 @@ Rules:
 * No email addresses in the table. The console shows a short code for an account; the email is looked up from Cognito only when you open that account.
 * The use rating (R140) keeps its own rules: the console reads it, never copies it, and shows nothing for an account that objected.
 
+### 2.4b Costly videos (R199, built 2026-11-29)
+
+The owner asked to be alarmed when a video passes its normal cost and to capture unprofitable videos in the dashboard (`docs/COST_CAP_AND_FALLBACK_2026-11-29.md` sections 7 to 11). Where it belongs in this design:
+
+* **Source:** the engine (main stack) writes one small row per costly video to the usage table, partition `costalert:<UTC day>`, sort key `<video id>:soft` (past the soft threshold, the video goes on) or `<video id>:hard` (stopped at the hard cap): cost, threshold or cap, minutes asked, planner, look, resolution, step, time. No account id, no text. The rollup job may read only that partition prefix (IAM `LeadingKeys costalert:*`); the engine functions may write only it.
+* **Rollups (two additions to 2.4):** `day#<day> | all` gains `cost_alerts` (videos past the soft threshold), `hard_stops` and `costly_usd`; a new item `costly#<day> | <time>#<video id>` per costly video (kept 90 days): video id, kind, cost now (joined from the video record), cost at the crossing, threshold, cap, minutes, planner, look, resolution, step, status, failure code, plain outcome ("finished", "stopped at the hard cost cap", "still being made", "failed (...)"). Counts and small facts only, like `fail#`: no prompt, no account id. The job joins today and yesterday, so the outcome follows the video until it ends; older days stay as they were.
+* **Screen:** two tiles beside the six of slice one ("Above threshold", "Hard stops", each with a 7-day line), a "Costly videos" card (newest first, tap a row for the detail) and a line in the status banner when a hard stop or an alert happened today. A failed read of the rows shows "no data", never zero.
+* **Alerts (section 5.2, "Cost spike" replaced by two exact ones):** CloudWatch alarms `videomk-admin-<stage>-cost-above-threshold` (a video passed its soft threshold: informational, nothing was stopped) and `videomk-admin-<stage>-cost-hard-stop` (a video was failed at its hard cap), both on the one alert topic, one email per episode; the hourly job adds one digest email naming the new costly videos. The metric is written by the engine in embedded metric format (namespace `videomk/Cost`, no dimension), so the main stack gets no new resource.
+* **Cost:** 2 alarms (USD 0.20 a month) and 2 custom metrics (USD 0.60); usage-table rows are a few a day, expire by TTL after 100 days.
+
 ### 2.5 Prompts and privacy
 
 What the published privacy policy says today (`frontend/src/data/legal/privacy.ts`):

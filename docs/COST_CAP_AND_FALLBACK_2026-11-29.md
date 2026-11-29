@@ -1,5 +1,7 @@
 # R198: the cost cap of a long video, the research a fallback paid twice, and the cartoon board that v3 could not read (2026-11-29)
 
+> **R199 (same day) changed what this cap does:** the formula below is now the SOFT (alert) threshold, which never stops a video; the video is stopped by a much higher HARD cap, and a failure that no retry can fix is no longer offered a retry. See sections 7 to 12.
+
 Built on the QA video `59952656-488b` (12 minutes, Spanish, cartoon with cast fox/priya/bear and a board, 4K, 85 beats, staged). It failed twice with `CostCapExceeded: video exceeded the $1.50 cost cap`.
 All measurements below are read-only (DynamoDB projection, S3 plan JSON, CloudWatch Logs, Step Functions history, QA, eu-west-1). Spend by this work: USD 0.00 (no model, speech or render call).
 
@@ -103,3 +105,91 @@ a fallback): updated. `tests/test_planner_switch.py::test_the_stack_gets_an_envi
 
 Deploy notes for the lead: backend only (plan, beat, finalize functions), new env knobs have defaults in code and in `backend_stack.py` (`maxVideoCostPerMinUsd`, `maxVideoCostCeilingUsd` contexts). After the deploy, press "Continue from where it stopped"
 on the failed video again (the failed `-x1` resume used one of 3). Anything already running keeps the old cap until its containers are replaced.
+
+
+---
+
+# R199: soft threshold (alert), hard cap (stop), failures that cannot be retried, alarm and console view (2026-11-29)
+
+Trigger: the owner's 12-minute QA video failed THREE times with `CostCapExceeded` because "Continue" was offered each time although it could not succeed. His decisions (29 Nov, verbatim intent): (1) a failure that is NOT RECOVERABLE must not offer a retry, and the person is told clearly what to do and what to expect;
+(2) the cap is too tight: be MORE FLEXIBLE per video but ALARM when a video passes the normal threshold (2.40 could be it), capture unprofitable videos somewhere visible (dashboard, analytics) with an alarm; (3) a much higher HARD STOP (about USD 5 for a normal 12-minute video): fail it, do NOT let the user retry, and show a friendly "we cannot process this video, internal error, we are investigating" message.
+Spend by this work: USD 0.00 (no model, speech or render call; read-only DynamoDB scan of QA for the numbers below).
+
+## 7. The two thresholds (`engine/costs.py`)
+
+| | SOFT (alert) | HARD (stop) |
+|---|---|---|
+| Formula | `min(ceiling, max(floor, allowance x minutes asked))` | the same shape with its own settings, never below the soft value |
+| Floor / allowance / ceiling | 1.50 / 0.20 USD a minute / 6.00 | **3.00 / 0.40 USD a minute / 8.00** |
+| Settings (env on the engine functions; CDK context) | `MAX_VIDEO_COST_USD` (`maxVideoCostUsd`), `MAX_VIDEO_COST_PER_MIN_USD` (`maxVideoCostPerMinUsd`, 0 = flat), `MAX_VIDEO_COST_CEILING_USD` (`maxVideoCostCeilingUsd`) | `HARD_VIDEO_COST_USD` (`hardVideoCostUsd`), `HARD_VIDEO_COST_PER_MIN_USD` (`hardVideoCostPerMinUsd`, 0 = flat floor), `HARD_VIDEO_COST_CEILING_USD` (`hardVideoCostCeilingUsd`) |
+| 1 min / 3 min / 5 min / 7.5 min | 1.50 | 3.00 |
+| 8 / 10 / **12 min** | 1.60 / 2.00 / **2.40** | 3.20 / 4.00 / **4.80** |
+| Crossing it | recorded ONCE, the video goes on | `CostHardCapExceeded`, the workflow fails the video: no retry, no continue, credits back |
+
+Measured on QA (read-only scan, 331 video rows, 29 Nov): completed videos cost 0.07 to 0.09 USD a minute for 2 to 3 minutes (max 0.30), 0.13 median for 1 minute (max 0.31; a 15-second video 0.35 a minute, 0.09 USD in all);
+the dearest long videos seen: the 12-minute 4K cartoon of the owner at 1.58 so far (v3 -> v2 fallback, still being made after "Continue"), the 12-minute v2 videos of 25 Nov at 1.13 to 1.41, one 5-minute video at 1.00 (0.20 a minute). So the hard cap of a 12-minute video, 4.80, is 3.0x the dearest 12-minute video ever seen
+(3.4x the v2 maximum): room for a v3 fallback that pays twice and a retake of every beat, still a cap. The soft threshold 2.40 is 1.5x the dearest. The ceiling 8.00 is what even a mistaken setting cannot exceed (the longest video is 12 minutes).
+**Profit at the cap:** a 12-minute 4K video earns 8.00 USD (Max monthly, 24 credits at 0.333) and its 4K render alone is about 1.9: at the soft threshold the video costs 2.4 + 1.9 = 4.3 (46 % margin before store fees), at the hard cap 4.8 + 1.9 = 6.7 (16 % margin; about break-even after a 15 % store fee, a loss on the yearly plan at 6.67 revenue). That is why the hard stop is a stop and not a ceiling to aim at, and why the alert fires at 2.40.
+
+* The cap is still `cost_usd` TOTAL across attempts and resumes (not "new spend only"): a video merely over its SOFT threshold resumes and finishes (the QA 12-minute video at 1.5 and 18 beats left needs about 0.1). Only the hard cap refuses a charge.
+* `add_cost` stays atomic: the hard FLOOR is tried first (one `UpdateItem`, no extra read for any video under 3.00); only when the floor refuses is the length read (once per video per container) and the charge tried against the video's hard cap. After a successful charge past `MAX_VIDEO_COST_USD` (1.50) the soft threshold of that video is checked (the same cached length); under 1.50 nothing extra happens.
+* Edits (`cost_r<n>` fields) and the first-video cap (0.45, `engine/first_gate.py`) are untouched: an edit that passes its flat budget still raises `CostCapExceeded` (the parent class of `CostHardCapExceeded`).
+* `cap_for` is kept as the R198 name of `soft_for`. A video row that failed with `CostCapExceeded` before R199 is `resume_ok`: its cap is higher now, "Continue" can finish it.
+
+## 8. What is captured when a video passes a threshold
+
+On the first charge past the soft threshold (once per video, a conditional write: the first container wins):
+1. **`cost_alert`** on the video row: `{threshold, cost_usd_at_cross, stage, part, minutes, planner, look, resolution, first_crossed_at}` (`stage`: planning | producing | finishing, from the Lambda's own name; `planner`: v2 | v3 | v2-fallback | unknown while the plan step is still running; the prompt is never copied).
+2. A log line with a stable name a metric filter can count: `VIDEO_COST_ALERT video=<id> usd=<n> threshold=<n> stage=<step> minutes=<n> planner=<p>`, and a CloudWatch metric `VideoCostAlert` (embedded metric format, namespace `videomk/Cost`, no dimension: each stage is its own account).
+3. One small row for the console in the usage table: partition `costalert:<UTC day>`, sort key `<video id>:soft`, fields `video_id, kind, usd, threshold, stage, minutes, planner, look, resolution, at, ttl (100 days)`. No account id, no text.
+At the hard cap the same four things happen with **`cost_hard_stop`** (`{cap, cost_usd_at_cross, stage, part, minutes, planner, look, resolution, first_crossed_at}`), `VIDEO_COST_HARD_STOP video=<id> usd=<n> cap=<n> stage=<step> ...`, metric `VideoCostHardStop`, row `<video id>:hard`; a soft alert is written first if none exists. Every write is best effort: a failure to record never fails or delays a charge (`COST_ALERT_NOT_RECORDED` in the log).
+A new attempt ("Try again" = retry) clears `cost_alert` and `cost_hard_stop` with the cost counters (`video_retry.STALE_ATTRS`).
+
+## 9. Failure kinds (`common/failure_kinds.py`)
+
+One deterministic table: failure code (the error name Step Functions hands to `MarkFailed`) -> kind -> friendly text. `verdict(item)` is a pure function of the row; the list, the single-video answer, `resumable`, the retry route, the resume route and the automatic recovery all read it.
+
+| Kind | Meaning | Codes (the table is `CODES`) | What is offered |
+|---|---|---|---|
+| `resume_ok` | stopped part of the way, probably temporary | `States.Timeout/TaskFailed/Runtime`, `Lambda.*`, `Sandbox.Timedout`, `Runtime.ExitError`, read and connect timeouts, throttling, service unavailable, model timeout or error, `TTSError`, `WebSearchError`, `FetchError`, `TIMED_OUT` / `ABORTED` (execution guard), `START_FAILED`, legacy `CostCapExceeded` | "Continue" (a stored plan, resumes left) else "Try again" |
+| `retryable` | the request or its data went wrong, or a permission; another go MAY differ, once | `AccessDenied*`, `ValidationException`, `ValueError`, `KeyError`, `TypeError`, `RuntimeError`, `V3Failure`, `SchemaRejected`, `ResolveError`, `ImageError`, `GenError`, ... and any code the table does not know | the same, but **terminal after 2 attempts** (the first run counts; a retry or a resume is one more) |
+| `terminal` | nothing the person can do here helps | `CostHardCapExceeded` (friendly "internal error, we are investigating"), `FirstVideoGateFailed` / `GateFailed` (its own words, "try another idea"), `NothingUsable`, `ClipNotPrepared`, `ClipDropped` ("choose other clips or photos and send it again") | nothing for this video; `retry_kind` says `edit` (change the request and send again) or `none` |
+
+A failure also becomes terminal when: **the same failure signature comes back after a resume** (`failure_sig` written by MarkFailed from the error type and message with ids and numbers removed; the resume copies it to `resumed_from_sig`; equal again = the resume did not help; a DIFFERENT failure after a resume can still be continued), **the resumes are used up** (3), **the retries are used up** with no continue left, or **an unknown/data code failed twice**. A presentation (deck) video that cannot be retried says `edit` ("start again from Create").
+`recover.decide` (the automatic recovery of the workflow) never tries a terminal code again, and the Beat state's `States.TaskFailed` retries do not re-run a `CostHardCapExceeded` (a retrier with `max_attempts=0` ahead of them), so a hard stop costs nothing more.
+
+Friendly texts (English and Spanish, the languages the server ships; `common/i18n.py` keys `fail.*`), built as `<what happened> <You were not charged.> <You do not need to do anything.>`; "You were not charged." is said only when the failed attempt was refunded (it is: MarkFailed refunds once; credits and refunds behave as before, nothing in the wallet code changed):
+
+* hard cap: "Sorry, we cannot process this video. We hit an internal error and we are investigating it so we can fix it. You were not charged. You do not need to do anything." / "Lo sentimos, no podemos procesar este video. Tuvimos un error interno y lo estamos investigando para corregirlo. No se te cobró. No tienes que hacer nada."
+* any other internal terminal: "Sorry, we could not finish this video. This is on our side and we are looking into it. ..."; same error again: "We tried again and the same problem came back, so trying again will not help. ..."; used up: "We tried several times to finish this video and it did not work. ..."
+* continue: "This video stopped part of the way, probably for a temporary reason. Continue it and it picks up where it stopped. You were not charged."; try again: "Something went wrong while making this video, and it may work if you try again. You were not charged."; media: "None of the clips or photos you chose could be used in this video. Choose other ones, or remove them, and send it again."
+
+## 10. Client contract (what the apps read)
+
+Both `GET /users/{id}/videos` (each item) and the 409 body of `GET /users/{id}/videos/{video_id}` for a video that is not finished carry, for a FAILED, CANCELLED or REJECTED video:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `can_retry` | bool | true ONLY when a retry or a continue can plausibly succeed. False for every terminal failure (it replaces the older list-only meaning "the retry route would accept it"). |
+| `retry_kind` | `"continue"` \| `"try_again"` \| `"edit"` \| `"none"` | what to offer: `continue` = the "Continue from where it stopped" button (also `resumable: true`); `try_again` = a new attempt of the same request; `edit` = open the request to change it (other clips, another idea) and send it as a new video; `none` = no button, only the message (and Delete). |
+| `user_message` | string | the friendly text above, in the language of `X-Locale` (en or es). FAILED and REJECTED only (CANCELLED has none). Show it as the explanation on the card/screen instead of a generic error. |
+| `resumable`, `resumes_left`, `failed_stage`, `gate_failed` | as before | `resumable` is now also false when a continue cannot help (hard cap, same error again, unknown error twice, used up). |
+
+`POST .../retry` and `POST .../resume` answer a terminal video with **409** `{"code": "not_retryable", "message": <the same friendly text>, "can_retry": false, "retry_kind": ..., "reason": "CostHardCapExceeded" | "same_error_after_resume" | "repeated_failure" | "resumes_exhausted" | "retry_limit" | "deck_used" | <a terminal code>, video_id, status, retries}`: no workflow is started, nothing is charged or written. Old app builds that still show the button get that message (their generic error branch shows `message`). Existing codes (`retry_limit`, `not_resumable`, `resume_limit`, `not_failed`, `rejected`, `attachments_unavailable`) are unchanged.
+Old clients ignore unknown fields. Recommended for the next app builds: hide "Try again" and "Continue" when `can_retry` is false, show `user_message`, and for `retry_kind: "edit"` offer "Edit and send again".
+
+## 11. Alarm and console
+
+* **Alarms (admin stack `videomk-admin-<stage>`, the same SNS topic and email subscription as every other alert):** `videomk-admin-<stage>-cost-above-threshold` (metric `VideoCostAlert`, sum >= 1 in 1 hour, a video passed its soft threshold; NOT stopped) and `videomk-admin-<stage>-cost-hard-stop` (metric `VideoCostHardStop`, sum >= 1 in 5 minutes). A CloudWatch alarm mails when it CHANGES to ALARM, not for each datapoint: a storm of costly videos is one email, then it returns to OK. No notification on OK. Two alarms, about USD 0.20 a month, plus 2 custom metrics (USD 0.60).
+* **Digest (hourly rollup job):** one email per run that saw NEW costly videos, listing them (short id, cost, minutes, threshold, step, planner, look, resolution, outcome; at most 15 lines, the rest counted); a hard stop is in the subject. Told once per video per kind (`meta/alerts.costly_seen`).
+* **Console:** rollup items `costly#<day>` (kept 90 days; fields video id, crossed at, kind, cost now, cost at crossing, threshold, cap, minutes, planner, look, resolution, step, status, failure code, outcome) and the day counts `cost_alerts`, `hard_stops`, `costly_usd`; tiles "Above threshold" and "Hard stops" (with 7-day lines), a "Costly videos" card (tap a row for the detail), and a status line when a hard stop or an alert happened today. A failed read of the engine's rows shows "no data", never zero.
+* The rollup job reads only the usage-table partitions `costalert:*` (an IAM `LeadingKeys` condition), the engine functions write only those partitions (plan, beat, finalize: `PutItem`, `LeadingKeys costalert:*`). No resource is added to the main stack (environment variables, policy statements on existing roles, and states of the existing workflow definition); the admin stack gets 2 alarms.
+
+## 12. Deploy and what the owner has to do
+
+* **Main stack (backend):** the plan, beat and finalize functions (new `costs.py`), MarkFailed, the launcher (retry and resume refusals), get-video and list-videos (new fields), the recovery decide function, the Beat state's retriers and the 3 new env variables per engine function. No new resources (the stack stays at 491/500). `cdk diff` shows environment variables, policy statements and the workflow definition only.
+* **Admin stack (`scripts/admin_console.sh qa deploy`):** two alarms, the rollup's usage-table query statement, the new rollup/read code and the page (tiles and card). Deploy the main stack first (the engine writes the rows the console reads; the console shows "none" until then).
+* **Owner steps:** confirm the SNS email subscription of the admin stack's alert topic (`hello@videomk.com`, pending since the first sign-in) or none of these alarms reaches him; open the console once to see "Costly videos". The apps do not need a release: old builds get the refusal message; the next builds should read `can_retry`, `retry_kind` and `user_message`.
+* The QA 12-minute video (`59952656-488b`, now being made at about 1.6) is unaffected: it is under both thresholds.
+* Verified here with fakes only: `tests/test_r199_cost_alarm.py` (59 tests), the R198 tests updated for the new semantics; `tests/test_planner_switch.py` and the CDK tests of the main stack run on this laptop only with the `aws_s3vectors` stub (the installed `aws_cdk` is too old), the same as before.
+

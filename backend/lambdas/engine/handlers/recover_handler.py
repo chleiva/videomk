@@ -4,17 +4,15 @@ decide  Catch of Beats / Timeline / Render / Finalize -> {again}: re-enter the t
         twice on the same error.
 prep    The tail's input for a video whose plan is stored: used by ReEnter (after `decide`) and by Resume? (a resume started by the person).
 """
-import hashlib
 import json
 import logging
 import os
-import re
 from typing import Any, Dict
 
 import boto3
 from botocore.exceptions import ClientError
 
-from common import recovery
+from common import failure_kinds, recovery
 from generate_video.db import FROZEN_STATUSES, get_video_item
 from .. import awsio
 
@@ -25,19 +23,7 @@ def _table():
     return boto3.resource("dynamodb").Table(os.environ.get("VIDEOS_TABLE", "Videos"))
 
 
-_VOLATILE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|\d+(?:\.\d+)?")
-
-
-def signature(err: Any) -> str:
-    """The identity of a failure: the error type and message with request ids, times and counts removed (a Lambda timeout carries a new RequestId every time: the same failure must look the same)."""
-    err = err if isinstance(err, dict) else {}
-    cause = str(err.get("Cause", ""))
-    try:
-        c = json.loads(cause)
-        cause = f"{c.get('errorType', '')}|{c.get('errorMessage', '')}" if isinstance(c, dict) else cause
-    except ValueError:
-        pass
-    return hashlib.sha1(f"{err.get('Error', '')}|{_VOLATILE.sub('#', cause)[:200]}".encode("utf-8")).hexdigest()[:12]
+signature = failure_kinds.signature   # the identity of a failure (one definition, shared with MarkFailed: common/failure_kinds.py)
 
 
 def decide(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
@@ -47,6 +33,9 @@ def decide(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         return out
     item = get_video_item(video_id)
     if not item or str(item.get("status") or "") in FROZEN_STATUSES or not item.get("plan_key"):
+        return out
+    if failure_kinds.is_terminal_code((event.get("error") or {}).get("Error") if isinstance(event.get("error"), dict) else ""):   # a failure that no new attempt can change (the hard cost cap): not even one automatic try
+        logging.warning("RECOVERY_TERMINAL video=%s stage=%s", video_id, event.get("failed_state"))
         return out
     sig = signature(event.get("error"))
     if item.get("last_error_sig") == sig:   # the same failure twice in a row: it will not heal by itself; the person can resume once it is fixed

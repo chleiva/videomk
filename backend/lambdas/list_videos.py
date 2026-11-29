@@ -282,7 +282,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             out["editable"] = bool(it.get("plan_key"))  # made by the v2 engine: has an editable plan
             if str(it.get("status") or "") in ("FAILED", "CANCELLED"):   # "Try again" reuses this very video (POST .../videos/{id}/retry): worth offering unless it was retried enough or its presentation is used up
                 out["can_retry"] = int(it.get("retries") or 0) < int(os.environ.get("MAX_VIDEO_RETRIES", "3")) and not (it.get("deck") or str(it.get("stage") or "").startswith("deck"))
-            out.update(recovery.card_fields(it))   # every card: title_or_preview, charged; a failed one also resumable, failed_stage, resumes_left; a video not finished: requested_minutes / requested_aspect (docs/VIDEO_RECOVERY_2026-11-29.md)
+            out.update(recovery.card_fields(it, loc))   # R199: a FAILED video also says `can_retry` (only when a retry or resume can plausibly succeed), `retry_kind` and `user_message`; they replace the plain `can_retry` above   # every card: title_or_preview, charged; a failed one also resumable, failed_stage, resumes_left; a video not finished: requested_minutes / requested_aspect (docs/VIDEO_RECOVERY_2026-11-29.md)
             if "preview_gif_url" in it:
                 out["preview_gif_url"] = it["preview_gif_url"]
             if "cover_url" in it:

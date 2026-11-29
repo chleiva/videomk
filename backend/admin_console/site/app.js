@@ -285,6 +285,9 @@
     else if (!b.error && !b.unlimited && b.limit > 0 && b.spent >= 0.8 * b.limit) warn.push('The free budget is at ' + Math.round(100 * b.spent / b.limit) + ' %.');
     if ((meta.partial || []).length) warn.push('Some numbers could not be worked out this hour (' + meta.partial.join(', ').replace(/_/g, ' ') + ').');
     ['days', 'failures', 'running', 'budget', 'alarms'].forEach(function (k) { if (h[k] && h[k].error) warn.push('Part of the page could not be loaded (' + k + ').'); });
+    if (known(today.hard_stops) && today.hard_stops > 0) warn.push(today.hard_stops + (today.hard_stops === 1 ? ' video was' : ' videos were') + ' stopped at the hard cost cap today.');
+    else if (known(today.cost_alerts) && today.cost_alerts > 0) warn.push(today.cost_alerts + (today.cost_alerts === 1 ? ' video is' : ' videos are') + ' above the cost threshold today (not stopped).');
+    ['costly'].forEach(function (k) { if (h[k] && h[k].error) warn.push('Part of the page could not be loaded (' + k + ').'); });
     if (known(today.failure_rate) && today.failure_rate > 0.2 && today.failed >= 3 && !bad.length) warn.push('Today\'s failure rate is ' + pct(today.failure_rate) + '.');
     return { level: bad.length ? 'bad' : warn.length ? 'warn' : 'good', lines: bad.concat(warn) };
   }
@@ -308,10 +311,13 @@
       tile('Time to make', no ? 'no data' : dur(t.make_p50_s), no ? '' : known(t.make_p95_s) ? 'slowest 1 in 20: ' + dur(t.make_p95_s) : 'no finished video today', false, series(days, 'make_p50_s'), dur),
       tile('Cost today', no ? 'no data' : usd(t.cost_all_in), no ? '' : known(t.cost_per_video) ? usd(t.cost_per_video) + ' a video' : 'no finished video today', !no, series(days, 'cost_all_in'), usd),
       tile('Lost on failed', no ? 'no data' : usd(t.lost_usd), no ? '' : usd(seven('lost_usd')) + ' in 7 days · ' + t.failed + ' failed, ' + t.cancelled + ' cancelled', !no, series(days, 'lost_usd'), usd),
+      tile('Above threshold', no || !known(t.cost_alerts) ? 'no data' : String(t.cost_alerts), no ? '' : usd(seven('costly_usd')) + ' on those videos in 7 days · ' + seven('cost_alerts') + ' in 7 days', !no, series(days, 'cost_alerts'), function (v) { return v + ' above'; }),
+      tile('Hard stops', no || !known(t.hard_stops) ? 'no data' : String(t.hard_stops), no ? '' : seven('hard_stops') + ' in 7 days · failed, credits back, not retryable', false, series(days, 'hard_stops'), function (v) { return v + ' stopped'; }),
       tile('People', no ? 'no data' : (known(t.signups) ? t.signups + ' sign-up' + (t.signups === 1 ? '' : 's') : 'sign-ups n/a'), no ? '' : t.active_accounts + ' active today', false, series(days, 'active_accounts'), function (v) { return v + ' active'; })
     ]));
     if (meta.includes_test_accounts) parts.push(el('p', { class: 'muted', text: 'On this stage the numbers include test accounts.' }));
     parts.push(budgetCard(h.budget || { error: true }));
+    parts.push(costlyCard(h.costly));
     parts.push(failuresCard(h.failures));
     parts.push(switchesCard(h.switches || { error: true }));
     parts.push(alarmsCard(h.alarms || { error: true }));
@@ -350,6 +356,24 @@
           ['Tries', String((f.retries || 0) + 1)], ['Video', f.video_id]].reduce(function (a, p) { return a.concat([el('dt', { text: p[0] }), el('dd', { text: p[1] })]); }, [])) : null]);
     })));
     if (list.length > 5) kids.push(el('button', { class: 'link', type: 'button', text: all ? 'Show fewer' : 'Show all ' + list.length, onclick: function () { open.failures = !all; render(); } }));
+    return el('section', { class: 'card' }, kids);
+  }
+  function costlyCard(list) {   // R199: videos past their soft cost threshold (not stopped) or stopped at the hard cap
+    var kids = [el('h2', { text: 'Costly videos' })];
+    if (!Array.isArray(list)) { kids.push(el('p', { class: 'note', text: 'Not available right now.' })); return el('section', { class: 'card' }, kids); }
+    if (!list.length) { kids.push(el('p', { class: 'note', text: 'None in the last 7 days. A video is listed when it passes 0.20 USD a minute asked (at least 1.50); at its hard cap it is stopped.' })); return el('section', { class: 'card' }, kids); }
+    var today = new Date().toISOString().slice(0, 10), all = open.costly;
+    kids.push(el('ul', { class: 'rows' }, (all ? list : list.slice(0, 5)).map(function (x) {
+      var key = 'c' + x.at + x.video_id, when = String(x.at).slice(0, 10) === today ? hhmm(x.at) : String(x.at).slice(5, 10);
+      return el('li', {}, [
+        el('button', { class: 'rowbtn', type: 'button', 'aria-expanded': open[key] ? 'true' : 'false', onclick: function () { open[key] = !open[key]; render(); } },
+          [el('span', { class: 'num', text: when }), el('span', { text: known(x.minutes) ? x.minutes + ' min' : 'length n/a' }), el('span', { class: 'c', text: x.kind === 'hard' ? 'HARD STOP' : String(x.outcome || 'above threshold') }), el('span', { class: 'num', text: usd(x.cost_usd) })]),
+        open[key] ? el('dl', { class: 'detail' }, [['When it crossed', String(x.at).replace('T', ' ').replace('Z', ' UTC')], ['What', x.kind === 'hard' ? 'Stopped at the hard cap: failed, credits back, no retry offered' : 'Above the threshold, not stopped'],
+          ['Outcome', x.outcome || 'not known'], ['Cost now', usd(x.cost_usd)], ['Cost when it crossed', usd(x.cost_at_cross)], ['Threshold', known(x.threshold) ? usd(x.threshold) : 'n/a'], ['Hard cap', known(x.cap) ? usd(x.cap) : 'not reached'],
+          ['Length asked', known(x.minutes) ? x.minutes + ' min' : 'not known'], ['Step', x.stage || 'not known'], ['Planner', x.planner || 'unknown'], ['Look', x.look || 'auto'], ['Resolution', x.resolution || 'default'],
+          ['Video', x.video_id]].reduce(function (a, p) { return a.concat([el('dt', { text: p[0] }), el('dd', { text: p[1] })]); }, [])) : null]);
+    })));
+    if (list.length > 5) kids.push(el('button', { class: 'link', type: 'button', text: all ? 'Show fewer' : 'Show all ' + list.length, onclick: function () { open.costly = !all; render(); } }));
     return el('section', { class: 'card' }, kids);
   }
   var WORDS = {
@@ -406,6 +430,7 @@
       'Made: videos started that day that are complete. Failure rate: failed / (complete + failed); cancelled and refused requests are not in it.',
       'Time to make: from the start of the workflow to its end, for videos that finished on their first run. The middle value, and the value 19 of 20 videos stay under.',
       'Cost: what the models, speech and searches cost (recorded on each video) plus the compute of the render functions for the day. Compute is known per day, so its share per video is an estimate.',
+      'Above threshold: videos whose cost passed 0.20 USD for each minute asked (at least 1.50). They are NOT stopped; this is for looking at. Hard stops: videos that reached the hard cap (0.40 USD a minute asked, at least 3.00, at most 8.00): they are failed and refunded, and the person is told it is on our side.',
       'Lost on failed: the cost of failed and cancelled videos (their credits are given back), plus their share of the compute.',
       'People: new confirmed accounts that day, and accounts that started at least one video.',
       'No prompt text, account name or email address is shown or stored by this console.'
