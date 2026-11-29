@@ -84,7 +84,7 @@ import java.io.File
 @Composable
 fun VideoDetailScreen(
     app: AppViewModel, detail: VideoDetailViewModel, http: OkHttpClient, onBack: () -> Unit, onEdit: () -> Unit, onMakeAnother: () -> Unit = {}, onFeedback: () -> Unit = {},
-    caps: com.videomk.app.core.Capabilities = com.videomk.app.core.Capabilities.FALLBACK, onRemix: (String, RemixKind) -> Unit = { _, _ -> }, onEditAndSend: ((String) -> Unit)? = null,
+    caps: com.videomk.app.core.Capabilities = com.videomk.app.core.Capabilities.FALLBACK, onRemix: (String, RemixKind) -> Unit = { _, _ -> }, onEditAndSend: ((String, com.videomk.app.core.RestoreSnapshot) -> Unit)? = null,
 ) {
     val state by app.state.collectAsState()
     val video = state.video(detail.videoId)

@@ -199,7 +199,7 @@ fun LibraryScreen(app: AppViewModel, composer: ComposerViewModel, onOpenVideo: (
                             items(rows, key = { it.key }, contentType = { it::class }) { row ->
                                 when (row) {
                                     is com.videomk.app.core.FeedRow.Live -> when (val entry = row.entry) {
-                                        is LibraryEntry.Pending -> PendingCard(entry.pending, onRetry = { app.retry(entry.pending.id) }, onDismiss = { app.removePending(entry.pending.id) }, onEdit = { app.editPending(entry.pending.id)?.let { p -> newVideo(null); composer.text = p } })
+                                        is LibraryEntry.Pending -> PendingCard(entry.pending, onRetry = { app.retry(entry.pending.id) }, onDismiss = { app.removePending(entry.pending.id) }, onEdit = { app.editPending(entry.pending.id)?.let { e -> newVideo(null); composer.text = e.prompt; composer.restoreAttachments(e.restore, container?.mediaApi) } })
                                         is LibraryEntry.Video -> MakingCard(rememberMakingSnapshot(entry.video, state), Modifier.animateItem().testTag("runningRow"), onClick = { onOpenVideo(entry.video.id) }, videoId = entry.video.id)
                                     }
                                     // the Making card settles into the poster: the same list item, cross-faded by the list's own item animation
@@ -215,7 +215,7 @@ fun LibraryScreen(app: AppViewModel, composer: ComposerViewModel, onOpenVideo: (
                                     }
                                     is com.videomk.app.core.FeedRow.Problem -> {
                                         val v = row.video
-                                        ProblemCard(app, v, state, Modifier.animateItem(), "problemRow", onOpen = { onOpenVideo(v.id) }, onEditAndSend = { p -> newVideo(null); composer.text = p })
+                                        ProblemCard(app, v, state, Modifier.animateItem(), "problemRow", onOpen = { onOpenVideo(v.id) }, onEditAndSend = { p, r -> newVideo(null); composer.text = p; composer.restoreAttachments(r, container?.mediaApi) })
                                     }
                                 }
                             }
@@ -463,7 +463,7 @@ internal fun StableImage(url: String, scale: ContentScale, modifier: Modifier = 
  * A failed video on a server with video recovery offers "Continue from where it stopped" (free) first, and "Start again" (charged like a new video) when it cannot continue.
  */
 @Composable
-fun ProblemCard(app: AppViewModel, v: VideoItem, state: AppState, modifier: Modifier, tag: String, onOpen: (() -> Unit)? = null, onEditAndSend: ((String) -> Unit)? = null) {
+fun ProblemCard(app: AppViewModel, v: VideoItem, state: AppState, modifier: Modifier, tag: String, onOpen: (() -> Unit)? = null, onEditAndSend: ((String, com.videomk.app.core.RestoreSnapshot) -> Unit)? = null) {
     val failed = v.status == VideoStatus.Failed
     val cancelled = v.status == VideoStatus.Cancelled
     val canAct = v.id !in state.deckVideos && v.id !in state.retrying
@@ -476,7 +476,7 @@ fun ProblemCard(app: AppViewModel, v: VideoItem, state: AppState, modifier: Modi
         val edit = editPrompt != null && onEditAndSend != null && canAct
         FailedRow(
             title = card.title, rejected = false, detail = null, thumb = v.previewGifUrl, tag = tag, modifier = modifier,
-            onRetry = if (edit) { { onEditAndSend!!(editPrompt!!) } } else if (card.primary != FailedCardPresentation.Primary.None && canAct && plain == null) { { app.primaryAction(v) } } else null,
+            onRetry = if (edit) { { onEditAndSend!!(editPrompt!!, app.restoreFor(v.id)) } } else if (card.primary != FailedCardPresentation.Primary.None && canAct && plain == null) { { app.primaryAction(v) } } else null,
             onDismiss = { app.delete(v) }, onOpen = onOpen,
             chips = card.chips, lines = card.lines + listOfNotNull(plain?.text),
             retryLabel = if (edit) stringResource(R.string.reject_edit_send) else card.primaryLabel?.let { stringResource(it) }, retrySub = if (edit) stringResource(R.string.reject_edit_send_sub) else card.primarySub?.let { stringResource(it) },
@@ -492,7 +492,7 @@ fun ProblemCard(app: AppViewModel, v: VideoItem, state: AppState, modifier: Modi
         FailedRow(
             title = VideoCardInfo.title(v, state.briefs[v.id]), rejected = v.status == VideoStatus.Rejected, detail = if (v.status == VideoStatus.Rejected) plain?.text else v.rejectReason, cancelled = cancelled,
             thumb = v.previewGifUrl, tag = tag, modifier = modifier,
-            onRetry = if (edit) { { onEditAndSend!!(prompt!!) } } else if (cancelled && v.canRetry != false && canAct) { { app.tryAgain(v) } } else null,
+            onRetry = if (edit) { { onEditAndSend!!(prompt!!, app.restoreFor(v.id)) } } else if (cancelled && v.canRetry != false && canAct) { { app.tryAgain(v) } } else null,
             onDismiss = { app.delete(v) }, onOpen = onOpen,
             retryLabel = if (edit) stringResource(R.string.reject_edit_send) else null, retrySub = if (edit) stringResource(R.string.reject_edit_send_sub) else null,
             retryIcon = if (edit) Sym.Edit else Sym.Refresh, retryTag = if (edit) "editSendButton" else "retryButton",

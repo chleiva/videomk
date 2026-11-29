@@ -1,0 +1,33 @@
+import Foundation
+
+/// The body of `POST /videos/generate` (pure, so it is unit-tested: LookAwareOptionsTests). It sends what the options hold; which options APPLY to the chosen look is decided
+/// before, by `OptionsRules.forRequest` (a hidden or ignored choice never gets here).
+public enum GenerateBody {
+    public static func fields(prompt: String, clientRequestID: String, options: CreateOptions, media: [String], mediaMeta: [String: PhotoMeta], libraryMedia: [String], libraryChoices: [String: LibraryChoice], brief: [String: String]?, deck: String?, sendMinutes: Bool, dictationIDs: [String], videoAssets: [String]) -> [String: Any] {
+        var fields: [String: Any] = ["client_request_id": clientRequestID]
+        // a presentation: the prompt is optional (who it is for) and the length is only sent when the person chose one (absent: the deck's own, charged exactly that)
+        if deck == nil || Brief.isValid(prompt) { fields["prompt"] = Brief.normalized(prompt) }
+        if sendMinutes { fields["target_minutes"] = options.minutes }
+        if let deck { fields["deck"] = deck }
+        if !media.isEmpty { fields["media"] = media }
+        // photos and videos of My media: an id, or {id, start, sound} for a video whose 5 seconds and sound were chosen (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6)
+        if !libraryMedia.isEmpty {
+            fields["library_media"] = LibraryMediaRequests.entries(libraryMedia, choices: libraryChoices)
+            fields["prepare_after_create"] = true      // R192: the server prepares a My media video AFTER it has accepted this request (an older server ignores the field and answers 409 for one it has not prepared)
+        }
+        let meta = mediaMeta.filter { media.contains($0.key) && !$0.value.isEmpty }.mapValues(\.json).filter { !$0.value.isEmpty }
+        if !meta.isEmpty { fields["media_meta"] = meta }
+        if let look = options.look { fields["theme"] = look.rawValue }
+        fields.merge(options.lookChoice.fields) { _, new in new }     // look, cast, extras: nothing at all for Auto
+        if !options.captions { fields["captions"] = false }   // on is the server default: only the choice to turn them off is sent
+        fields["platform"] = options.platform; fields["aspect"] = options.aspect; fields["resolution"] = options.resolution
+        if options.language != "auto" { fields["language"] = options.language }
+        // R194: "Only use my media", sent explicitly (true or false) whenever the toggle was shown; nothing when nothing of the person's own is in the request
+        if let own = options.ownMediaOnly, !media.isEmpty || !libraryMedia.isEmpty || !videoAssets.isEmpty { fields["own_media_only"] = own }
+        if let brief, !brief.isEmpty { fields["brief"] = brief }
+        // the person's own ready video clips (docs/VIDEO_UPLOAD_2026-11-28.md): ids only, ready ones only (the server checks the plan's limit)
+        if !videoAssets.isEmpty { fields["video_assets"] = videoAssets }
+        if !dictationIDs.isEmpty { fields["dictation_ids"] = Array(dictationIDs.suffix(DictationIDs.maximum)) }   // the Better dictation clips behind this prompt: their cost is recorded on the video
+        return fields
+    }
+}

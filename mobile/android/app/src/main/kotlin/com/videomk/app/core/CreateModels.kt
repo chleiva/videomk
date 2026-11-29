@@ -15,7 +15,8 @@ data class ResolutionInfo(val id: String, val label: String, val multiplier: Int
 /** A scene style the server offers (`looks.style.options`): Auto, Illustrated, Real, Whiteboard... Labels and notes arrive in the app language. */
 data class StyleOption(val id: String, val label: String, val note: String? = null, val available: Boolean = true)
 /** A background the person can ask for in words (`looks.backgrounds.ask`): [say] is appended to the description. */
-data class BackgroundWish(val id: String, val label: String, val say: String)
+/** [theme]: the Colors this 3D background needs (`midnight`, `paper`, `sunrise`); null fits any (R197). */
+data class BackgroundWish(val id: String, val label: String, val say: String, val theme: String? = null)
 /** Present only when the server lists `looks`: an older server offers no style choice at all. */
 data class LooksCaps(val styles: List<StyleOption>, val defaultStyle: String = "auto", val wishes: List<BackgroundWish> = emptyList()) {
     /** There is a real choice to show: at least two styles the account can pick. */
@@ -27,7 +28,7 @@ data class LooksCaps(val styles: List<StyleOption>, val defaultStyle: String = "
             o ?: return null
             val st = o.obj("style")
             val styles = st?.arr("options")?.mapNotNull { e -> e.asObject()?.let { x -> x.str("id")?.let { StyleOption(it, x.str("label")?.takeIf { l -> l.isNotBlank() } ?: it, x.str("note")?.takeIf { n -> n.isNotBlank() }, x.bool("available") ?: true) } } } ?: emptyList()
-            val wishes = o.obj("backgrounds")?.arr("ask")?.mapNotNull { e -> e.asObject()?.let { x -> val id = x.str("id"); val say = x.str("say"); if (id == null || say.isNullOrBlank()) null else BackgroundWish(id, x.str("label")?.takeIf { l -> l.isNotBlank() } ?: say, say) } } ?: emptyList()
+            val wishes = o.obj("backgrounds")?.arr("ask")?.mapNotNull { e -> e.asObject()?.let { x -> val id = x.str("id"); val say = x.str("say"); if (id == null || say.isNullOrBlank()) null else BackgroundWish(id, x.str("label")?.takeIf { l -> l.isNotBlank() } ?: say, say, x.str("theme")?.takeIf { t -> t.isNotBlank() }) } } ?: emptyList()
             if (styles.isEmpty() && wishes.isEmpty()) return null
             return LooksCaps(styles, st?.str("default") ?: "auto", wishes)
         }

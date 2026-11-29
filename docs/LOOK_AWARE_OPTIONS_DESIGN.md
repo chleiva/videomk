@@ -85,3 +85,10 @@ Tests (all deterministic, USD 0): pure-function table tests in each client, one 
 1. Under Auto, may a chosen Colors or 3D Background steer the producer away from looks that cannot show it (recommended yes; otherwise Auto hides Background)?
 2. Keep the one-line footnote on Whiteboard and Cartoon (recommended yes; it is two strings, droppable)?
 3. iOS stays without Colors and Background (recommended yes: already minimal; adding them would be a new setting).
+
+## 6. Built (29 Nov 2026, branch `options-build`; owner decisions 1 to 3 were all yes)
+* **Backend** (`common/look_choice.py` `HONOURS`, `capabilities_api.looks`, `engine/art_direction.candidates`, tests `tests/test_look_aware_options.py`): per look `honours` (Auto and Real `["colors","background"]`, Cartoon `["colors"]`, Whiteboard `[]`), a `theme` on each background phrase, and under Auto a chosen Colors drops Whiteboard and a 3D or moving Background leaves footage only (no model call; one candidate left means no call). `theme` is now part of the options the director reads. The server still accepts and silently ignores an inapplicable option (no 400, nothing stamped).
+* **Android** (`core/OptionsRules.kt`, `core/GenerateBody.kt`, `ui/OptionsSheet.kt`): sections per look, Background chips follow Colors (a pick that does not fit resets Background to Auto and says so), footnote on Whiteboard and Cartoon, a kept but hidden choice is never sent (`OptionsRules.forRequest`). Absent `honours` (an older server) shows both, as before.
+* **iOS** (`OptionsRules.swift`, `GenerateBody.swift`): no Colors or Background sections (unchanged); a colour is never sent with a look that ignores it.
+* **Web** (`lib/looks.ts` `colorsApply`): Colors hidden and not sent on Whiteboard, one footnote line. Web has no Background.
+* **Not done**: no device or screenshot review of the sheet (no emulator or simulator run); the instrumented `CreateV2UiTest` has no new case (the section rules are pure functions with table tests).

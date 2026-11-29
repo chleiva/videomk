@@ -58,13 +58,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Free up storage in Media to add photos."
+            "value" : "Free up storage in your VideoMK library to add photos."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Libera espacio en Biblioteca para agregar fotos."
+            "value" : "Libera espacio en tu biblioteca de VideoMK para agregar fotos."
           }
         }
       }
@@ -92,13 +92,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Media isn't available"
+            "value" : "VideoMK library isn't available"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Biblioteca no está disponible"
+            "value" : "La biblioteca de VideoMK no está disponible"
           }
         }
       }
@@ -126,13 +126,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign in again to use your private library."
+            "value" : "Sign in again to use your VideoMK library."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inicia sesión de nuevo para usar tu biblioteca privada."
+            "value" : "Inicia sesión de nuevo para usar tu biblioteca de VideoMK."
           }
         }
       }
@@ -160,13 +160,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your library is not available. This phone stays usable."
+            "value" : "Your VideoMK library is not available. This phone stays usable."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu biblioteca no está disponible. Este teléfono sigue funcionando."
+            "value" : "Tu biblioteca de VideoMK no está disponible. Este teléfono sigue funcionando."
           }
         }
       }
@@ -177,13 +177,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your library is read only"
+            "value" : "Your VideoMK library is read only"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu biblioteca es de solo lectura"
+            "value" : "Tu biblioteca de VideoMK es de solo lectura"
           }
         }
       }
@@ -194,13 +194,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your private library is empty"
+            "value" : "Your VideoMK library is empty"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu biblioteca privada está vacía"
+            "value" : "Tu biblioteca de VideoMK está vacía"
           }
         }
       }
@@ -2557,13 +2557,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your photos and Media"
+            "value" : "Your photos and VideoMK library"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tus fotos y Biblioteca"
+            "value" : "Tus fotos y biblioteca de VideoMK"
           }
         }
       }
@@ -4615,13 +4615,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "That photo is no longer in your library."
+            "value" : "That photo is no longer in your VideoMK library."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esa foto ya no está en tu biblioteca."
+            "value" : "Esa foto ya no está en tu biblioteca de VideoMK."
           }
         }
       }
@@ -5029,13 +5029,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add photos to your library"
+            "value" : "Add photos to your VideoMK library"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agregar fotos a tu biblioteca"
+            "value" : "Agregar fotos a tu biblioteca de VideoMK"
           }
         }
       }
@@ -5624,13 +5624,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Organize my library"
+            "value" : "Organize my VideoMK library"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Organizar mi biblioteca"
+            "value" : "Organizar mi biblioteca de VideoMK"
           }
         }
       }
@@ -5658,13 +5658,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Photos that fit are still added and the rest are listed, so nothing is lost silently. Nothing is ever deleted for you. If a plan ends, your library stays: you can view, download and delete until you are back under the limit."
+            "value" : "Photos that fit are still added and the rest are listed, so nothing is lost silently. Nothing is ever deleted for you. If a plan ends, your VideoMK library stays: you can view, download and delete until you are back under the limit."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las fotos que caben se agregan igualmente y el resto aparece en una lista, así que nada se pierde sin avisar. Nunca se elimina nada por ti. Si un plan termina, tu biblioteca se queda: puedes ver, descargar y eliminar hasta volver a estar por debajo del límite."
+            "value" : "Las fotos que caben se agregan igualmente y el resto aparece en una lista, así que nada se pierde sin avisar. Nunca se elimina nada por ti. Si un plan termina, tu biblioteca de VideoMK se queda: puedes ver, descargar y eliminar hasta volver a estar por debajo del límite."
           }
         }
       }
@@ -8551,13 +8551,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Opens My media."
+            "value" : "%@. Opens the VideoMK library."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Abre Mi biblioteca."
+            "value" : "%@. Abre la biblioteca de VideoMK."
           }
         }
       }
@@ -9025,13 +9025,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld ya estaba en Mi biblioteca."
+                  "value" : "%lld ya estaba en tu biblioteca de VideoMK."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld ya estaban en Mi biblioteca."
+                  "value" : "%lld ya estaban en tu biblioteca de VideoMK."
                 }
               }
             }
@@ -15481,13 +15481,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add photos or videos to your library"
+            "value" : "Add photos or videos to your VideoMK library"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agregar fotos o videos a tu biblioteca"
+            "value" : "Agregar fotos o videos a tu biblioteca de VideoMK"
           }
         }
       }
@@ -17721,6 +17721,74 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "create.own_media" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only use my media"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar solo mis medios"
+          }
+        }
+      }
+    },
+    "create.own_media_on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extra pictures from open libraries are not added. Your clips and photos may repeat as still frames."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se añaden imágenes de bibliotecas abiertas. Tus clips y fotos pueden repetirse como imágenes fijas."
+          }
+        }
+      }
+    },
+    "create.own_media_off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add stock photos and clips"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir fotos y clips de stock"
+          }
+        }
+      }
+    },
+    "restore.left_out" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some of your files are no longer available and were left out."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunos de tus archivos ya no están disponibles y se dejaron fuera."
           }
         }
       }

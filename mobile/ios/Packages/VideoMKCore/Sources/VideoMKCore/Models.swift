@@ -196,9 +196,11 @@ public struct CreateOptions: Sendable, Equatable {
     public var deck: DeckPrice?
     /// The chosen, enforced look (`look`, `cast`, `extras`); Auto sends nothing.
     public var lookChoice: LookChoice
+    /// R194 "Only use my media": nil = the toggle was not shown (nothing of the person's own is attached): nothing is sent. Otherwise sent as true or false.
+    public var ownMediaOnly: Bool?
 
-    public init(minutes: Double = CreateOptions.defaultMinutes, look: VideoLook? = nil, captions: Bool = true, platform: String = "youtube", aspect: String = "16:9", resolution: String = "1080p", language: String = "auto", creditsMultiplier: Int = 1, deck: DeckPrice? = nil, lookChoice: LookChoice = LookChoice()) {
-        self.lookChoice = lookChoice; self.deck = deck; self.creditsMultiplier = max(1, creditsMultiplier); self.minutes = minutes; self.look = look; self.captions = captions; self.platform = platform; self.aspect = aspect; self.resolution = resolution; self.language = language
+    public init(minutes: Double = CreateOptions.defaultMinutes, look: VideoLook? = nil, captions: Bool = true, platform: String = "youtube", aspect: String = "16:9", resolution: String = "1080p", language: String = "auto", creditsMultiplier: Int = 1, deck: DeckPrice? = nil, lookChoice: LookChoice = LookChoice(), ownMediaOnly: Bool? = nil) {
+        self.ownMediaOnly = ownMediaOnly; self.lookChoice = lookChoice; self.deck = deck; self.creditsMultiplier = max(1, creditsMultiplier); self.minutes = minutes; self.look = look; self.captions = captions; self.platform = platform; self.aspect = aspect; self.resolution = resolution; self.language = language
     }
 }
 

@@ -36,6 +36,11 @@ final class PhotoAttachments {
     var isEmpty: Bool { items.isEmpty && loading == 0 }
     var preparingText: String? { loading > 0 ? tr("attach.preparing", batchTotal - loading + 1, batchTotal) : nil }
 
+    /// "Edit and send again": photos that were still in memory when the request failed come back (up to the room left); they were prepared before, so nothing is done to them.
+    func restore(_ list: [RestoredPhoto]) {
+        for p in list.prefix(remaining) { items.append(AttachedPhoto(data: p.data, thumbnail: UIImage(data: p.data) ?? UIImage(), meta: p.meta)) }
+    }
+
     func remove(_ id: UUID) { items.removeAll { $0.id == id } }
     func clear() { items = []; notice = nil }
 

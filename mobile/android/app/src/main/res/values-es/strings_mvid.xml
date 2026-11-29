@@ -11,7 +11,7 @@
     </plurals>
     <string name="mvid_seg_selected">%1$s, seleccionado</string>
     <string name="mvid_add">Agregar</string>
-    <string name="mvid_add_menu_title">Agregar a Medios</string>
+    <string name="mvid_add_menu_title">Agregar a la biblioteca de VideoMK</string>
     <string name="mvid_add_menu_photos">Fotos</string>
     <string name="mvid_add_menu_videos">Videos</string>
     <string name="mvid_add_a_video">Agregar un video</string>

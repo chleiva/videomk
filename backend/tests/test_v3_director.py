@@ -583,7 +583,8 @@ def test_v2_files_are_byte_identical_to_the_commit_wp3_started_from():
         base = ""
     if not base:
         pytest.skip("no git history here")
-    for rel in ("engine/director.py", "engine/staged.py", "engine/plan.py", "engine/length.py", "engine/quality.py", "engine/art_direction.py", "engine/polyglot.py", "engine/skills.py", "engine/language.py"):
+    # art_direction.py is no longer listed: R197 changed `candidates()` on purpose (Auto honours a chosen Colors or 3D background, tests/test_look_aware_options.py)
+    for rel in ("engine/director.py", "engine/staged.py", "engine/plan.py", "engine/length.py", "engine/quality.py", "engine/polyglot.py", "engine/skills.py", "engine/language.py"):
         now = open(os.path.join(LAMBDAS, rel), "rb").read()
         then = subprocess.run(["git", "show", f"{base}:backend/lambdas/{rel}"], cwd=root, capture_output=True, timeout=20).stdout
         assert hashlib.sha256(now).hexdigest() == hashlib.sha256(then).hexdigest(), f"{rel} changed since WP3 started"

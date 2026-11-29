@@ -25,8 +25,11 @@ public struct LookCapabilities: Sendable, Equatable {
         public var aspects: [String], bestAspects: [String]
         public var cast: Bool                  // true: the cast picker shows under the tiles
         public var extras: [Extra]
+        /// R197: the Options sections this look can show (`colors`, `background`). nil: the server does not say (an older one): both, as before. iOS has neither section; it only never SENDS a colour a look ignores.
+        public var honours: Set<String>?
         public init(id: String, label: String, note: String? = nil, preview: String? = nil, available: Bool = true, allowed: Bool = true, requiresPlan: String? = nil, withPhotos: Bool = true, withDeck: Bool = true,
-                    minSeconds: Double = 0, aspects: [String] = [], bestAspects: [String] = [], cast: Bool = false, extras: [Extra] = []) {
+                    minSeconds: Double = 0, aspects: [String] = [], bestAspects: [String] = [], cast: Bool = false, extras: [Extra] = [], honours: Set<String>? = nil) {
+            self.honours = honours
             self.id = id; self.label = label; self.note = note; self.preview = preview; self.available = available; self.allowed = allowed; self.requiresPlan = requiresPlan; self.withPhotos = withPhotos
             self.withDeck = withDeck; self.minSeconds = minSeconds; self.aspects = aspects; self.bestAspects = bestAspects; self.cast = cast; self.extras = extras
         }
@@ -86,7 +89,8 @@ public struct LookCapabilities: Sendable, Equatable {
             }
             return Option(id: id, label: o["label"]?.line ?? id, note: o["note"]?.line, preview: o["preview"]?.dataURI, available: o["available"]?.flag ?? true, allowed: o["allowed"]?.flag ?? true,
                           requiresPlan: o["requires_plan"]?.line, withPhotos: o["with_photos"]?.flag ?? true, withDeck: o["with_deck"]?.flag ?? true, minSeconds: o["min_seconds"]?.seconds ?? 0,
-                          aspects: o["aspects"]?.words ?? [], bestAspects: o["best_aspects"]?.words ?? [], cast: o["cast"]?.flag ?? false, extras: extras)
+                          aspects: o["aspects"]?.words ?? [], bestAspects: o["best_aspects"]?.words ?? [], cast: o["cast"]?.flag ?? false, extras: extras,
+                          honours: { if case .array? = o["honours"] { return Set(o["honours"]?.words ?? []) } else { return nil } }())
         }
         guard !options.isEmpty else { return nil }
         var cast: Cast?

@@ -87,11 +87,11 @@
     <!-- account deletion -->
     <string name="deletion_card_title">Delete account</string>
     <string name="deletion_card_button">Delete my account…</string>
-    <string name="deletion_settings_body">Permanently deletes your account, your videos, your photos and Media, your credits and your sign-in. This can\'t be undone.</string>
+    <string name="deletion_settings_body">Permanently deletes your account, your videos, your photos and VideoMK library, your credits and your sign-in. This can\'t be undone.</string>
     <string name="deletion_header">Delete your account?</string>
     <string name="deletion_deletes_title">This permanently deletes:</string>
     <string name="deletion_item_videos">Your videos</string>
-    <string name="deletion_item_photos">Your photos and everything in Media</string>
+    <string name="deletion_item_photos">Your photos and everything in your VideoMK library</string>
     <string name="deletion_item_credits">Your credits, including any you have left</string>
     <string name="deletion_item_signin">Your sign-in</string>
     <string name="deletion_irreversible">This can\'t be undone.</string>

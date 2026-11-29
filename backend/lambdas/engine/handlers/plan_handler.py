@@ -240,7 +240,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             result = _deck_result(event, video_id, user_id, prompt, minutes, spent, ask_small, ask_big, catalog)
         else:
             run_direct = lambda: direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=event.get("video_assets") or None, resolution=event.get("resolution"), language=None if event.get("language") in (None, "auto") else event.get("language"),   # auto: detected from the description
-                                     options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras")}, **({"own_media_only": True} if event.get("own_media_only") is True else {})},   # own media only: docs/OWN_MEDIA_ONLY.md
+                                     options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras", "theme")}, **({"own_media_only": True} if event.get("own_media_only") is True else {})},   # own media only: docs/OWN_MEDIA_ONLY.md
                                      region=event.get("region"), theme=event.get("theme"), web_provider=provider, ask_tools=ask_tools, photos=photos, story=story,
                                      max_images_per_minute=event.get("max_images_per_minute", float(os.environ.get("MAX_IMAGES_PER_MINUTE", "10"))),
                                      music_tracks=catalog, **extra_kw)

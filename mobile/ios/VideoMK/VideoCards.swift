@@ -183,7 +183,7 @@ struct FailedVideoCard: View {
         }
     }
 
-    private func editAndSend(_ sentence: String) { Haptics.play(.selection); model.createPrefill = AppModel.CreatePrefill(text: sentence, platformChip: nil, minutes: nil, language: nil) }
+    private func editAndSend(_ sentence: String) { Haptics.play(.selection); model.createPrefill = AppModel.CreatePrefill(text: sentence, platformChip: nil, minutes: nil, language: nil, restore: model.restoreFor(video.id)) }
 }
 
 /// A request that was refused: its sentence is the server's own words only when they are words (a moderation reason); a validation error is a plain sentence of ours (`RejectText`),
@@ -198,7 +198,7 @@ struct RejectedCard: View {
         let plain = RejectText.plain(video.rejectReason)
         let sentence = plain.editable ? (model.brief(for: video.id) ?? video.title) : nil
         FailedRow(title: model.cardInfo(video).title, message: plain.text ?? tr("detail.rejected_body"),
-                  retry: sentence.map { s in { Haptics.play(.selection); model.createPrefill = AppModel.CreatePrefill(text: s, platformChip: nil, minutes: nil, language: nil) } },
+                  retry: sentence.map { s in { Haptics.play(.selection); model.createPrefill = AppModel.CreatePrefill(text: s, platformChip: nil, minutes: nil, language: nil, restore: model.restoreFor(video.id)) } },
                   onRemove: onRemove, rejected: true, onPage: onPage,
                   retryLabel: sentence == nil ? nil : tr("reject.edit_send"), retrySub: sentence == nil ? nil : tr("reject.edit_send_sub"), retrySymbol: "square.and.pencil", retryID: "editAndSend")
     }
