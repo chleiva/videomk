@@ -1,0 +1,152 @@
+{
+ "request": {
+  "prompt": "The history of the Roman Empire",
+  "minutes": 12.0,
+  "options": {}
+ },
+ "notes": "## Roman Empire\nThe Roman Empire lasted from 27 BC to 476 AD in the west.",
+ "treatment": {
+  "promise": "Explain how a city on seven hills ruled the Mediterranean for five centuries and why it fell, through its army, its roads and its people.",
+  "audience": "A general viewer who knows the name Rome and little else.",
+  "opening": "Start with the date 476 AD, the end of the Western empire, and ask how it had lasted since 27 BC.",
+  "ending": "End on what stayed after 476: roads, law and language, the answer to the opening question.",
+  "voices": [
+   {
+    "id": "narrator",
+    "role": "narrator",
+    "says": "tells the whole history"
+   }
+  ],
+  "sections": [
+   {
+    "heading": "A city on seven hills",
+    "purpose": "Cover a city on seven hills in the story of the empire.",
+    "points": [
+     "The key fact of a city on seven hills.",
+     "One example from a city on seven hills."
+    ],
+    "sources": [
+     "Roman Empire"
+    ],
+    "voices": [
+     "narrator"
+    ],
+    "media": [],
+    "share": 12.5
+   },
+   {
+    "heading": "From republic to empire",
+    "purpose": "Cover from republic to empire in the story of the empire.",
+    "points": [
+     "The key fact of from republic to empire.",
+     "One example from from republic to empire."
+    ],
+    "sources": [
+     "Roman Empire"
+    ],
+    "voices": [
+     "narrator"
+    ],
+    "media": [],
+    "share": 12.5
+   },
+   {
+    "heading": "How an army ruled the world",
+    "purpose": "Cover how an army ruled the world in the story of the empire.",
+    "points": [
+     "The key fact of how an army ruled the world.",
+     "One example from how an army ruled the world."
+    ],
+    "sources": [
+     "Roman Empire"
+    ],
+    "voices": [
+     "narrator"
+    ],
+    "media": [],
+    "share": 12.5
+   },
+   {
+    "heading": "Roads, ports and grain",
+    "purpose": "Cover roads, ports and grain in the story of the empire.",
+    "points": [
+     "The key fact of roads, ports and grain.",
+     "One example from roads, ports and grain."
+    ],
+    "sources": [
+     "Roman Empire"
+    ],
+    "voices": [
+     "narrator"
+    ],
+    "media": [],
+    "share": 12.5
+   },
+   {
+    "heading": "Life for ordinary Romans",
+    "purpose": "Cover life for ordinary romans in the story of the empire.",
+    "points": [
+     "The key fact of life for ordinary romans.",
+     "One example from life for ordinary romans."
+    ],
+    "sources": [
+     "Roman Empire"
+    ],
+    "voices": [
+     "narrator"
+    ],
+    "media": [],
+    "share": 12.5
+   },
+   {
+    "heading": "The crisis of the third century",
+    "purpose": "Cover the crisis of the third century in the story of the empire.",
+    "points": [
+     "The key fact of the crisis of the third century.",
+     "One example from the crisis of the third century."
+    ],
+    "sources": [
+     "Roman Empire"
+    ],
+    "voices": [
+     "narrator"
+    ],
+    "media": [],
+    "share": 12.5
+   },
+   {
+    "heading": "A divided empire",
+    "purpose": "Cover a divided empire in the story of the empire.",
+    "points": [
+     "The key fact of a divided empire.",
+     "One example from a divided empire."
+    ],
+    "sources": [
+     "Roman Empire"
+    ],
+    "voices": [
+     "narrator"
+    ],
+    "media": [],
+    "share": 12.5
+   },
+   {
+    "heading": "The fall and what stayed",
+    "purpose": "Cover the fall and what stayed in the story of the empire.",
+    "points": [
+     "The key fact of the fall and what stayed.",
+     "One example from the fall and what stayed."
+    ],
+    "sources": [
+     "Roman Empire"
+    ],
+    "voices": [
+     "narrator"
+    ],
+    "media": [],
+    "share": 12.5
+   }
+  ],
+  "dropped": []
+ }
+}

@@ -1,0 +1,75 @@
+{
+ "request": {
+  "prompt": "Our week in Lisbon, told as an interview with my grandmother who lived there as a girl",
+  "minutes": 1.0,
+  "options": {}
+ },
+ "notes": "",
+ "treatment": {
+  "promise": "A grandchild asks his grandmother what Lisbon was like when she was a girl, and the week's photos and videos answer.",
+  "audience": "The family.",
+  "opening": "The grandchild asks one question: what did this street look like when you were small?",
+  "ending": "The grandmother says what has not changed, over the last photo.",
+  "voices": [
+   {
+    "id": "ana",
+    "role": "the grandmother",
+    "says": "remembers the streets, the tram and the food"
+   },
+   {
+    "id": "leo",
+    "role": "the grandchild, who interviews",
+    "says": "asks what each picture brings back"
+   }
+  ],
+  "sections": [
+   {
+    "heading": "The street",
+    "purpose": "The question and the first memory.",
+    "points": [
+     "Leo asks what the street looked like when Ana was small.",
+     "Ana remembers the tram bells."
+    ],
+    "sources": [],
+    "voices": [
+     "leo",
+     "ana"
+    ],
+    "media": [
+     {
+      "id": "P1",
+      "shows": "the arrival in the city"
+     },
+     {
+      "id": "V1",
+      "shows": "the tram climbing the hill, with its own sound"
+     }
+    ],
+    "share": 60
+   },
+   {
+    "heading": "What stayed",
+    "purpose": "The closing answer.",
+    "points": [
+     "Ana says the light on the river is the same."
+    ],
+    "sources": [],
+    "voices": [
+     "ana"
+    ],
+    "media": [
+     {
+      "id": "P2",
+      "shows": "the sunset over the river"
+     },
+     {
+      "id": "P9",
+      "shows": "a photo the person does not have"
+     }
+    ],
+    "share": 40
+   }
+  ],
+  "dropped": []
+ }
+}

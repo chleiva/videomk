@@ -238,9 +238,13 @@ class BackendStack(Stack):
         planner_default = str(self.node.try_get_context("planner") or stage_cfg.get("planner") or "v2").strip().lower()
         if planner_default not in ("v2", "v3"):
             raise ValueError(f"planner must be v2 or v3, not {planner_default!r}")
+        # Whether planner v3 writes a treatment before the beat sheet (docs/ENGINE_V3_TREATMENT.md): `-c treatment=on` or stages.json "treatment"; off where nothing is set. Same rules as the planner default.
+        treatment_default = str(self.node.try_get_context("treatment") or stage_cfg.get("treatment") or "off").strip().lower()
+        if treatment_default not in ("on", "off"):
+            raise ValueError(f"treatment must be on or off, not {treatment_default!r}")
         launcher_fn = make_fn(
             "VideoGenerationSFLauncher", "VideoGenerationSFLauncher", "sf_launcher.handler", timeout=Duration.seconds(10),
-            env={"DAILY_VIDEO_LIMIT": str(self.node.try_get_context("dailyVideoLimit") or 5), "PLANNER_DEFAULT": planner_default},
+            env={"DAILY_VIDEO_LIMIT": str(self.node.try_get_context("dailyVideoLimit") or 5), "PLANNER_DEFAULT": planner_default, "TREATMENT_DEFAULT": treatment_default},
         )
 
         videos_table.grant_read_write_data(list_videos_fn)

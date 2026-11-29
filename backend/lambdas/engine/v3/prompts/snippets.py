@@ -186,9 +186,10 @@ NO_NOTES = ("(none) No sources were found for this topic. Stay general and well 
             "do not invent examples presented as facts.")
 
 
-def notes_snippet(notes: str) -> str:
-    """The grounding notes, or what the writer is told when research found nothing (it must stay general)."""
-    return f"Grounding notes (may be empty):\n{notes or NO_NOTES}"
+def notes_snippet(notes: str, *, treatment: bool = False) -> str:
+    """The grounding notes, or what the writer is told when research found nothing (it must stay general). With a treatment they are the pages it drew on, for exact numbers and names."""
+    head = "Grounding notes (the pages the treatment draws on: take exact numbers and names from here; may be empty)" if treatment else "Grounding notes (may be empty)"
+    return f"{head}:\n{notes or NO_NOTES}"
 
 
 # ---------------------------------------------------------------------------------------------------- the length and the pictures it may use

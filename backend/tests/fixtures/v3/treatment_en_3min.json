@@ -1,0 +1,93 @@
+{
+ "request": {
+  "prompt": "How vaccines work",
+  "minutes": 3.0,
+  "options": {}
+ },
+ "notes": "## Vaccine\nA vaccine trains the immune system to recognise a pathogen without causing the disease. Smallpox was declared eradicated by the WHO in 1980. Edward Jenner introduced vaccination in 1796. Measles needs about 95 percent coverage for herd immunity.\n\n## Smallpox\nSmallpox killed an estimated 300 million people in the 20th century.\n\n## Vacca (disambiguation)\nVacca is a Latin word for cow. Vacca may also refer to a surname, a village in Italy and a 1990s pop band.",
+ "treatment": {
+  "promise": "Show how a harmless piece of a germ teaches the body to beat the real one, and why that idea wiped out smallpox.",
+  "audience": "A curious adult with no biology background, who should leave able to explain a vaccine to a friend.",
+  "opening": "Smallpox killed an estimated 300 million people in the 20th century and was declared eradicated by the WHO in 1980: what made the difference?",
+  "ending": "Back to smallpox: the same idea protects people today, and about 95 percent coverage stops measles for everyone, including those who cannot be vaccinated.",
+  "voices": [
+   {
+    "id": "narrator",
+    "role": "narrator",
+    "says": "tells the whole story in plain words"
+   }
+  ],
+  "sections": [
+   {
+    "heading": "From 300 million deaths to none",
+    "purpose": "Hook the viewer with the scale of smallpox and its end.",
+    "points": [
+     "Smallpox killed an estimated 300 million people in the 20th century.",
+     "The WHO declared it eradicated in 1980."
+    ],
+    "sources": [
+     "Smallpox",
+     "Vaccine"
+    ],
+    "voices": [
+     "narrator"
+    ],
+    "media": [],
+    "share": 15
+   },
+   {
+    "heading": "What the immune system does",
+    "purpose": "Explain the fight a germ meets, so the vaccine idea lands.",
+    "points": [
+     "A germ gets in, a white blood cell spots it, antibodies are built to match it, memory cells remember it.",
+     "The first meeting is slow, which is when people get sick."
+    ],
+    "sources": [
+     "Vaccine"
+    ],
+    "voices": [
+     "narrator"
+    ],
+    "media": [],
+    "share": 30
+   },
+   {
+    "heading": "What a vaccine teaches",
+    "purpose": "Show that a harmless piece of the germ trains the body without the disease.",
+    "points": [
+     "A vaccine trains the immune system to recognise a pathogen without causing the disease.",
+     "Edward Jenner introduced vaccination in 1796."
+    ],
+    "sources": [
+     "Vaccine"
+    ],
+    "voices": [
+     "narrator"
+    ],
+    "media": [],
+    "share": 30
+   },
+   {
+    "heading": "Why many people matter",
+    "purpose": "Close on herd immunity and the payoff of the opening.",
+    "points": [
+     "Measles needs about 95 percent coverage for herd immunity."
+    ],
+    "sources": [
+     "Vaccine"
+    ],
+    "voices": [
+     "narrator"
+    ],
+    "media": [],
+    "share": 25
+   }
+  ],
+  "dropped": [
+   {
+    "item": "The Vacca (disambiguation) page",
+    "why": "a namesake page about a word and a surname, not about vaccines"
+   }
+  ]
+ }
+}

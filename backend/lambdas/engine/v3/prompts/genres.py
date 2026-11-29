@@ -83,3 +83,21 @@ def music_hint(ids: Sequence[str]) -> str:
     """What the guides say about the music, for the music prompt."""
     known = load()
     return "; ".join(known[i].music for i in dict.fromkeys(ids) if i in known and known[i].music)
+
+
+def craft_guide(ids: Sequence[str]) -> str:
+    """The editorial craft of the producer's pick(s) for the treatment stage: how to make this kind of video well (its story, its facts, its care), nothing about pictures or scene types (the
+    `visuals:` line and the visual-topic note stay with the beat sheet). Empty when there is nothing to say."""
+    known = load()
+    picked = [known[i] for i in dict.fromkeys(ids) if i in known][:MAX_GUIDES]
+    if not picked:
+        return ""
+    return INTRO + "\n\n" + "\n\n".join(f"### {g.name}\n{_editorial(g.body)}" for g in picked)
+
+
+_NOT_EDITORIAL = re.compile(r"\b(pause|pauses|music)\b", re.I)
+
+
+def _editorial(body: str) -> str:
+    """The guide's lines without the ones about held pictures and music (the producer plans what is said, not how it is staged or scored; those lines stay in the beat sheet's guide)."""
+    return "\n".join(line for line in body.splitlines() if not _NOT_EDITORIAL.search(line))

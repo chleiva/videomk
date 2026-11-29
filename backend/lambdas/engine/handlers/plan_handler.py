@@ -6,7 +6,7 @@ from typing import Any, Dict, Optional
 
 from generate_video.db import set_attributes, update_status
 
-from common import planner_version
+from common import planner_version, treatment_switch
 from common.secrets import get_secret_param
 
 from .. import curate, deck_plan, deckio, library, awsio, costs, director, format_options, llm, making_progress, plan as plan_mod, usermedia, voices, websearch
@@ -156,6 +156,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     base = {"video_id": video_id, "user_id": user_id, "usage_day": event.get("usage_day")}
     planner = planner_version.of_event(event)   # fixed when the video was created (launcher); a video with no value is a v2 video
     direct = v3_director.direct if planner == planner_version.V3 else director.direct
+    treatment = treatment_switch.of_event(event) == treatment_switch.ON and planner == planner_version.V3   # a treatment before the beat sheet: planner v3 only, fixed when the video was created (docs/ENGINE_V3_TREATMENT.md)
+    extra_kw = {"treatment": True} if treatment else {}   # nothing is passed when it is off: the call is exactly what it was
 
     update_status(video_id, "PLOT_CREATION")
     making_progress.begin(video_id)   # the Making status of an earlier attempt is forgotten (docs/CREATE_API.md "Making status")
@@ -216,7 +218,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                                      options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras")}},
                                      region=event.get("region"), theme=event.get("theme"), web_provider=provider, ask_tools=ask_tools, photos=photos, story=story,
                                      max_images_per_minute=event.get("max_images_per_minute", float(os.environ.get("MAX_IMAGES_PER_MINUTE", "10"))),
-                                     music_tracks=catalog)
+                                     music_tracks=catalog, **extra_kw)
     except Exception as e:
         for part, usd in ((getattr(e, "v3_spend", None) or {}).get("parts") or {}).items():   # planner v3: what its calls cost before the request failed or fell back to v2 and then failed too
             spent[part] = spent.get(part, 0.0) + float(usd)
@@ -245,6 +247,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     plan, language, region = result["plan"], result["plan"]["language"], result["plan"].get("region")
     planner = plan.get("planner") if plan.get("planner") in ("v2", "v3", "v2-fallback") else planner   # v3 stamps "v2-fallback" itself when it handed a request to v2
     plan["planner"] = planner   # stamped in the stored plan: edits copy the plan, so an edited video keeps the planner it was made with
+    if treatment:   # the setting is kept with the plan too (what the treatment did is in plan["treatment"], written by the director; a v2 fallback wrote none)
+        plan["treatment"] = {**(plan.get("treatment") or {}), "mode": "on"}
     if os.environ.get("CLIPS_ON_DEMAND") == "1":   # the boards' missing drawings: made once for OUR library (one call, bounded in time), then drawn in this video; anything else stays a written label
         from .. import clip_ondemand, object_ondemand
         got = object_ondemand.fill(plan, video_id=video_id, ctx=clip_ondemand.context(video_id))
@@ -275,6 +279,6 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                             "rate": int(os.environ.get("POLLY_SAMPLE_RATE", "24000"))})
     key = awsio.prefix(video_id) + "plan_r1.json"
     awsio.put_json(key, plan)
-    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner})   # + the planned scenes for the Making screen
+    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {})})   # + the planned scenes for the Making screen
     set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {})})
     return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": [b["id"] for b in plan["beats"]]}

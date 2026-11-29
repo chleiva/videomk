@@ -12,11 +12,13 @@
 from .assemble import BeatSheetPrompt, beat_sheet_prompt
 from .case import Case, case_from_v2
 from .core import CORE_PROMPT, core_prompt
-from .genres import genre_guide, genre_ids, music_hint
+from .genres import craft_guide, genre_guide, genre_ids, music_hint
 from .menu import allowed_scene_types, scene_menu
 from .music import compact_catalogue, music_system, music_user, parse_music_answer
 from .specs import props_system, scene_specs, type_spec
 from .whiteboard import board_pass_system
+from . import treatment
+from .treatment import TREATMENT_PROMPT
 
 __all__ = ["BeatSheetPrompt", "beat_sheet_prompt", "Case", "case_from_v2", "CORE_PROMPT", "core_prompt", "genre_guide", "genre_ids", "music_hint", "allowed_scene_types", "scene_menu",
            "compact_catalogue", "music_system", "music_user", "parse_music_answer", "props_system", "scene_specs", "type_spec", "board_pass_system"]
