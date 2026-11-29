@@ -352,7 +352,7 @@ def select(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         raw = passes.selection_pass(tl["entries"], dur, led, prompt=ctx.get("prompt") or "", target_s=float(target) if target else None, llm_call=llm_call(), segments=tr["segments"], scenes=sc["scenes"])
         js.put("selection_raw", raw)
     with led.timed("validate"):
-        val = cutlist.validate_selection(raw["segments"], dur, raw["target_s"], cuts=[c["t"] for c in sc["cuts"]], speech=tr["segments"], mode=raw["mode"])
+        val = cutlist.validate_selection(raw["segments"], dur, raw["target_s"], cuts=[c["t"] for c in sc["cuts"]], speech=tr["segments"], mode=raw["mode"], pauses=tr.get("pauses") or [])
         cl = cutlist.build_cut_list(val["segments"], dur)
     if not cl:
         raise LvEmptySelection("the selection kept no segment")

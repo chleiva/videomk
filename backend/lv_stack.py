@@ -44,7 +44,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LAUNCHER_FUNCTION = "VideoGenerationSFLauncher"
 MAIN_KEYS = ("flags_table", "customer_pool_id", "client_ids")
 ORIGINAL_DAYS, WORK_DAYS, RESULT_DAYS = 7, 7, 30
-CHUNK_CONCURRENCY, WINDOW_CONCURRENCY, SEGMENT_CONCURRENCY, VIDEO_CONCURRENCY = 10, 4, 10, 4
+CHUNK_CONCURRENCY, WINDOW_CONCURRENCY, SEGMENT_CONCURRENCY, VIDEO_CONCURRENCY = 13, 4, 10, 4   # R213: chunks 10 -> 13 (a 123.6-minute video is 13 chunks, one wave); lv/eta.py has the same number
+SCENES_RESERVED = 30          # R213: 13 chunks of one 2-hour video at once, so two such jobs side by side need 26 (it was 20 for 2 x 10); the retry of a throttled call lasts only about 75 s
+TIMELINE_MEMORY_MB = 3008     # R213: peak memory measured 236 MB (10 runs, QA), but the frame grab is CPU-bound ffmpeg and Lambda CPU follows memory: 3008 MB (1.7 vCPU) costs +8 s per window against 6144, 2048 +21 s, 1536 +34 s (docs/LONG_VIDEO_SLICE6_CUTS_CONCURRENCY_2026-11-29.md)
 STT_POLL_SECONDS = 20
 BEDROCK_PROFILE_NOTE = "global inference profile of the timeline and selection model"
 
@@ -131,11 +133,11 @@ class LongVideoStack(Stack):
         # sizes: the heavy functions are the ones the plan measured (6 GB = about 3.4 vCPU, 3 ffmpeg threads); a chunk or a segment is bounded work, the Lambda maximum is 900 s
         self.api_fn = fn("Api", "lv_api.handler", memory=1024, timeout=60, desc="Long video API: upload slot, quote, start, status")
         self.probe_fn = fn("Probe", "lv_handlers.probe", memory=1024, timeout=120, desc="Long video: facts of the original and the chunk plan")
-        self.scenes_fn = fn("Scenes", "lv_handlers.scenes", memory=6144, timeout=900, storage=1024, reserved=20, desc="Long video: scene pass of one 10-minute chunk (keyframe-first)")
+        self.scenes_fn = fn("Scenes", "lv_handlers.scenes", memory=6144, timeout=900, storage=1024, reserved=SCENES_RESERVED, desc="Long video: scene pass of one 10-minute chunk (keyframe-first)")
         self.stt_start_fn = fn("SttStart", "lv_handlers.stt_start", memory=3008, timeout=300, storage=2048, desc="Long video: audio of one chunk and its Transcribe job")
         self.stt_parse_fn = fn("SttParse", "lv_handlers.stt_parse", memory=1024, timeout=120, desc="Long video: Transcribe output of one chunk to segments")
         self.light_fn = fn("Light", "lv_handlers.light", memory=1024, timeout=120, desc="Long video: merge, reduce, result writer, per-video failure")
-        self.timeline_fn = fn("Timeline", "lv_handlers.timeline", memory=6144, timeout=900, storage=1024, desc="Long video: frames, mosaics and ONE timeline model call for a window")
+        self.timeline_fn = fn("Timeline", "lv_handlers.timeline", memory=TIMELINE_MEMORY_MB, timeout=900, storage=1024, desc="Long video: frames, mosaics and ONE timeline model call for a window")
         self.select_fn = fn("Select", "lv_handlers.select", memory=1024, timeout=300, desc="Long video: ONE selection model call, validators, cut list")
         self.render_segment_fn = fn("RenderSegment", "lv_handlers.render_segment", memory=6144, timeout=900, storage=2048, reserved=20, desc="Long video: one cut segment")
         self.render_join_fn = fn("RenderJoin", "lv_handlers.render_join", memory=3008, timeout=900, storage=6144, desc="Long video: join the segments, audio pass, upload")

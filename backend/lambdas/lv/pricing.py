@@ -5,7 +5,7 @@ estimate_cost(...)     the cost to us of processing one video, from the numbers 
                          speech to text = LV_TRANSCRIBE_USD_PER_MIN (lv.stt, ONE constant, 0.006 = the AWS Price List value, read 29 Nov 2026) x audio minutes, per chunk job when the video is chunked
                          timeline pass  = Sonnet 5.5 per 30-minute window: (2000 + 350 per source minute) tokens in, (400 + 50 per source minute) out (slice 5a, fitted to the measured jobs, see BEDROCK_SAFETY)
                          selection      = (400 + 200 per source minute + transcript) tokens in, (300 + 5 per source minute) out (M: 1,213 in / 341 out for 5 minutes = USD 0.0058); both Bedrock parts are multiplied by BEDROCK_SAFETY
-                         compute        = seconds of a 6 GB Lambda per source minute (scene pass + frames + audio, by resolution and codec, M on the Mac) at the Lambda list price; render per OUTPUT minute
+                         compute        = seconds of a 6 GB Lambda per source minute (scene pass + frames + audio, by resolution and codec, M on the Mac) x COMPUTE_CALIBRATION (R213, the real Lambda bill) at the Lambda list price; render per OUTPUT minute (R213: 33 s)
 quote(videos, ...)     credits, estimated cost, net revenue at the cheapest credit and the margin for a list of videos, plus the plan limits (Free 5 / Pro 30 / Max 120 minutes per video, 20 GB per file).
 """
 import math
@@ -45,7 +45,12 @@ VIDEO_CLASSES = {
     "4k_hevc10": {"scene_x": 7.4, "frames_s_per_min": 1.60},        # frames: E (as 4k_hevc, a little more for 10-bit)
 }
 AUDIO_S_PER_MIN = 0.12
-RENDER_S_PER_OUTPUT_MIN = 0.14 * 60    # M: 9.3 s for 67 s of output at 720p (0.14x real time). NOT measured for 1080p/4K sources: see the slice-2 doc (the single-graph render decodes the whole source)
+# R213: the compute estimate follows the real Lambda bill. The tables above are seconds of a 6 GB Lambda MEASURED ON THE MAC; the two live jobs (CloudWatch REPORT lines, billed seconds x memory, QA, 29 Nov 2026) cost more:
+#   120 min, 720p class: scenes 175 s x 6 GB + timeline (4 windows) 212 s x 6 GB + stt 50 s x 3 GB + the small functions = 2,494 GB-s before the render (1,946 GB-s with the timeline function at 3,008 MB instead of 6,144, see lv_stack.py),
+#   estimate was 145 s x 6 GB = 871 GB-s: 2.2x. 30 min: 292 GB-s at the new size against an estimate of 220: 1.3x (a 30-minute clip with fewer cuts). One factor for all classes, set from the worse job (E for 1080p and 4K: not measured live).
+#   Render of 14 segments + the join for a 5-minute cut: 994 GB-s = 166 s of 6 GB, 33 s per output minute (it was 8.4: every segment pays its own ffmpeg start, the source read and the upload; the 30-minute job: 534 GB-s).
+COMPUTE_CALIBRATION = 2.25
+RENDER_S_PER_OUTPUT_MIN = 33.0         # 6 GB seconds per OUTPUT minute, M on the 2-hour run (R213); it was 0.14 x 60 from a Mac run of 67 s of output
 LAMBDA_USD_PER_S = lvledger.COMPUTE_GB * lvledger.LAMBDA_USD_PER_GB_S
 
 
@@ -119,7 +124,7 @@ def estimate_cost(minutes: float, *, has_audio: bool = True, cls: str = "1080p_h
     sel_in = (SELECT_FIXED_IN + SELECT_IN_PER_MIN * m) * f + min(TRANSCRIPT_TOKENS_MAX, 110 * m if has_audio else 0)
     sel_out = min(SELECT_MAX_OUT, (SELECT_FIXED_OUT + SELECT_OUT_PER_MIN * m) * f)
     selection = BEDROCK_SAFETY * max(0, int(selections)) * (sel_in * SONNET_IN_USD_PER_TOKEN + sel_out * SONNET_OUT_USD_PER_TOKEN) if secs > 0 else 0.0
-    compute = m * compute_seconds_per_min(cls) * LAMBDA_USD_PER_S
+    compute = m * compute_seconds_per_min(cls) * COMPUTE_CALIBRATION * LAMBDA_USD_PER_S
     render = max(0.0, float(render_output_min)) * RENDER_S_PER_OUTPUT_MIN * LAMBDA_USD_PER_S
     parts = {"transcribe": stt, "timeline": timeline, "selection": selection, "compute": compute, "render": render}
     out = {k: round(v, 6) for k, v in parts.items()}

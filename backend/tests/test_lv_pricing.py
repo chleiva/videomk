@@ -49,7 +49,7 @@ def test_estimate_parts_and_scaling():
 
 def test_4k_hevc_costs_more_compute_than_720p_but_stays_a_small_part():
     lo, hi = P.estimate_cost(30, cls="720p_h264"), P.estimate_cost(30, cls="4k_hevc10")
-    assert hi["compute"] > 5 * lo["compute"] and hi["total"] < 1.2 * lo["total"]
+    assert hi["compute"] > 5 * lo["compute"] and hi["total"] < 1.3 * lo["total"]      # R213: 1.2 -> 1.3, the compute estimate follows the real Lambda bill (2.25x), so it is a larger share
     assert P.video_class(3840, 2160, "hevc", 10) == "4k_hevc10" and P.video_class(3840, 2160, "hevc", 8) == "4k_hevc" and P.video_class(3840, 2160, "h264", 8) == "4k_h264"
     assert P.video_class(1080, 1920, "h264", 8) == "1080p_h264" and P.video_class(1280, 720) == "720p_h264" and P.video_class(0, 0) == "720p_h264"
 
@@ -142,7 +142,7 @@ def test_the_job_cap_formula_and_its_safety_factor_over_the_estimate():
         est = P.estimate_cost(m, cls="1080p_h264", profile="B", render_output_min=0.1 * m)["total"]
         assert 2.5 <= P.job_cap_usd(m) / est <= 3.5          # about 3x the estimate for the measured profile at any length
         worst = P.estimate_cost(m, cls="4k_hevc10", profile="C", render_output_min=0.1 * m)["total"]
-        assert P.job_cap_usd(m) / worst >= 2.0               # and the worst profile still fits with room
+        assert P.job_cap_usd(m) / worst >= 1.9               # and the worst profile still fits with room (R213: 2.0 -> 1.9 after the compute estimate went up to the real Lambda bill; 120 min: 3.05 against 1.79 with 3 selections)
     assert P.job_cap_usd(30.27) < 1.0 and P.job_cap_usd(30.27) > 3 * 0.245 * 0.9      # the live 30-minute job: real cost 0.245, the cap was 1.26 and is now 0.81
 
 
@@ -159,9 +159,18 @@ def test_the_live_30_minute_job_estimate_and_margin_at_the_real_price():
     assert e["transcribe"] == pytest.approx(30.27 * 0.006, abs=0.003)          # billed 1820 s at USD 0.0001 a second (chunk overlaps included)
     assert 0.25 < e["total"] < 0.32 and e["total"] >= 0.245                    # the real cost was 0.245
     worst = max(P.estimate_cost(m, cls="4k_hevc10", profile="C", render_output_min=0.1 * m, selections=3)["total"] / P.credits_for(m) for m in (30, 60, 120))
-    assert 0.06 < worst < 0.08 and P.CREDIT_NET_USD_CHEAPEST / worst > 3.5     # worst cost per credit about 0.072 against the cheapest net credit 0.283 = 3.9x
+    assert 0.06 < worst < 0.082 and P.CREDIT_NET_USD_CHEAPEST / worst > 3.4    # worst cost per credit about 0.079 against the cheapest net credit 0.283 = 3.6x (R213: it was 0.072 and 3.9x before the compute estimate followed the real bill)
     short = P.estimate_cost(5, cls="4k_hevc10", profile="C", render_output_min=0.5, selections=3)["total"]      # a 5-minute video is ONE credit: the worst case is the tightest margin of the table
-    assert P.CREDIT_NET_USD_CHEAPEST / short > 2.4
+    assert P.CREDIT_NET_USD_CHEAPEST / short > 2.4                             # R213: 2.5x (it was 2.6x)
+
+
+def test_the_compute_estimate_follows_the_real_lambda_bill_of_the_two_hour_job():
+    """R213. The live 2-hour job (CloudWatch REPORT lines, QA, 29 Nov 2026): compute + render came to 3,488 GB-s = USD 0.058 at the old 6,144 MB timeline function (2,494 + 994) and would be 2,940 GB-s = USD 0.049 at 3,008 MB (1,946 + 994).
+    The estimate was 0.0187 (2.6x under). It must now be at or above the real bill of the 120-minute 720p job and not far above it; the 30-minute job (292 + 534 GB-s = 0.0138 real) stays under the estimate too."""
+    e = P.estimate_cost(120, cls="720p_h264", render_output_min=5)
+    assert 0.049 <= e["compute"] + e["render"] <= 0.075
+    e30 = P.estimate_cost(30.27, cls="720p_h264", render_output_min=3)
+    assert e30["compute"] + e30["render"] >= 0.0138 and P.COMPUTE_CALIBRATION == 2.25 and P.RENDER_S_PER_OUTPUT_MIN == 33.0
 
 
 def test_the_transcribe_env_override_still_works(monkeypatch):

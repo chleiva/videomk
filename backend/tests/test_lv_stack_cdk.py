@@ -103,7 +103,9 @@ def test_functions_sizes_layer_and_handlers_exist(tpl):
         assert callable(getattr(lv_api if mod == "lv_api" else lv_handlers, fn)), name
         assert p["Runtime"] == "python3.12" and p["Architectures"] == ["x86_64"] and p["Timeout"] <= 900 and len(p["Layers"]) == 1
     assert fns["videomk-qa-lv-scenes"][1]["Properties"]["MemorySize"] == 6144 and fns["videomk-qa-lv-scenes"][1]["Properties"]["Timeout"] == 900
-    assert fns["videomk-qa-lv-scenes"][1]["Properties"]["ReservedConcurrentExecutions"] == 20
+    from lv import eta
+    assert fns["videomk-qa-lv-scenes"][1]["Properties"]["ReservedConcurrentExecutions"] == 30 and 2 * eta.CHUNK_CONCURRENCY <= 30      # R213: two 2-hour jobs (13 chunks each) side by side fit
+    assert fns["videomk-qa-lv-timeline"][1]["Properties"]["MemorySize"] == 3008 and fns["videomk-qa-lv-timeline"][1]["Properties"]["Timeout"] == 900      # R213: peak 236 MB measured, 3008 MB for the CPU of the frame grab
     assert "ReservedConcurrentExecutions" not in fns["videomk-qa-lv-timeline"][1]["Properties"]
     assert len(res(tpl, "AWS::Lambda::LayerVersion")) == 1
 
@@ -167,7 +169,9 @@ def test_state_machine_shape(tpl):
     video = proc(top["Videos"])["Video"]
     assert video["Type"] == "Parallel" and video["Catch"][0]["Next"] == "FailVideo" and video["Catch"][0]["ErrorEquals"] == ["States.ALL"]        # one video failing does not stop the others
     br = video["Branches"][0]["States"]
-    assert list(br)[:1] == ["SafetyPrompt"] and br["SafetyPrompt"]["Next"] == "Probe" and br["Probe"]["Next"] == "Chunks"      # the request text is checked before anything is paid and br["Chunks"]["MaxConcurrency"] == 10 and br["Chunks"]["ItemsPath"] == "$.probe.chunks" and br["Chunks"]["Next"] == "Merge"
+    assert list(br)[:1] == ["SafetyPrompt"] and br["SafetyPrompt"]["Next"] == "Probe" and br["Probe"]["Next"] == "Chunks"      # the request text is checked before anything is paid
+    from lv import eta
+    assert br["Chunks"]["MaxConcurrency"] == 13 == eta.CHUNK_CONCURRENCY and br["Chunks"]["ItemsPath"] == "$.probe.chunks" and br["Chunks"]["Next"] == "Merge"      # R213: 13 chunks (a 123.6-minute video) in one wave; the ETA model uses the same number (this assertion used to be swallowed by the comment above)
     assert br["Windows"]["MaxConcurrency"] == 4 and br["Reduce"]["Next"] == "Select" and br["Select"]["Next"] == "SafetyTranscript" and br["SafetyTranscript"]["Next"] == "CutAsked"      # the chosen words are checked before the render
     assert br["RenderSegments"]["MaxConcurrency"] == 10 and br["RenderSegments"]["ItemsPath"] == "$.select.render_items" and br["RenderSegments"]["Next"] == "RenderJoin" and br["RenderJoin"]["Next"] == "WriteResult"
     choice = br["CutAsked"]

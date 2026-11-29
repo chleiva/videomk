@@ -30,7 +30,8 @@ def chunk_result(c: Dict[str, Any], r: Dict[str, Any]) -> Dict[str, Any]:
     """One chunk's stored result from a transcription `r` of its audio (times local to the chunk) : segments at global times, tagged with the chunk."""
     off = float(c["start"])
     segs = [{**s, "start": round(s["start"] + off, 2), "end": round(s["end"] + off, 2), "chunk": int(c["index"])} for s in r["segments"]]
-    return {"segments": segs, "language": r.get("language"), "languages": r.get("languages"), "billed_seconds": r.get("billed_seconds", 0.0), "cost_usd": r.get("cost_usd", 0.0), "words": r.get("words", 0)}
+    pauses = [[round(p[0] + off, 2), round(p[1] + off, 2), int(p[2])] for p in (r.get("pauses") or [])]   # R213: word-level gaps, global times (a chunk stored before R213 has none: the cut list falls back to segment edges)
+    return {"segments": segs, "pauses": pauses, "language": r.get("language"), "languages": r.get("languages"), "billed_seconds": r.get("billed_seconds", 0.0), "cost_usd": r.get("cost_usd", 0.0), "words": r.get("words", 0)}
 
 
 def probe_language(src: str, at: float, stt: Any, options: Sequence[str] = (), workdir: str = ".", seconds: float = PROBE_S, extract: Callable[..., bool] = media.extract_audio) -> Dict[str, Any]:
@@ -83,6 +84,13 @@ def assemble(chunks: Sequence[Dict[str, Any]], results: Sequence[Dict[str, Any]]
             if c["own_start"] - 1e-9 <= mid < c["own_end"] - 1e-9 or (c is chunks[-1] and mid >= c["own_start"] - 1e-9):
                 segments.append(s)
     segments.sort(key=lambda s: (s["start"], s["end"]))
+    pauses: List[List[Any]] = []   # R213: a pause belongs to the chunk that owns its middle, like a segment (the overlap holds the same pause twice)
+    for c, r in zip(chunks, results):
+        for p in (r.get("pauses") or []):
+            mid = (p[0] + p[1]) / 2.0
+            if c["own_start"] - 1e-9 <= mid < c["own_end"] - 1e-9 or (c is chunks[-1] and mid >= c["own_start"] - 1e-9):
+                pauses.append(p)
+    pauses.sort(key=lambda p: (p[0], p[1]))
     seconds: Dict[str, float] = {}
     for c, r in zip(chunks, results):
         if r.get("language"):
@@ -90,7 +98,7 @@ def assemble(chunks: Sequence[Dict[str, Any]], results: Sequence[Dict[str, Any]]
     # the cost of the chunks computed now AND the ones kept from an earlier run are both part of the job; the ledger takes only what was computed now
     fresh = [r for c, r in zip(chunks, results) if c["index"] in computed]
     spent_now, billed_now = sum(r.get("cost_usd", 0.0) for r in fresh), sum(r.get("billed_seconds", 0.0) for r in fresh)
-    return {"segments": segments, "language": max(seconds, key=seconds.get) if seconds else None, "languages": [{"chunk": int(c["index"]), "language": r.get("language")} for c, r in zip(chunks, results)],
+    return {"segments": segments, "pauses": pauses, "language": max(seconds, key=seconds.get) if seconds else None, "languages": [{"chunk": int(c["index"]), "language": r.get("language")} for c, r in zip(chunks, results)],
             "words": sum(r.get("words", 0) for r in results), "speakers": len({(s.get("chunk"), s.get("speaker")) for s in segments if s.get("speaker")}),
             "billed_seconds": sum(r.get("billed_seconds", 0.0) for r in results), "cost_usd": round(sum(r.get("cost_usd", 0.0) for r in results), 6),
             "cost_usd_this_run": round(spent_now, 6), "billed_seconds_this_run": billed_now, "computed": list(computed), "skipped": list(skipped), "speakers_scope": "chunk"}
