@@ -128,6 +128,7 @@ class Ledger:
         self._lock = threading.Lock()
         self.stages: Dict[str, Dict[str, Any]] = {}
         self.events: Dict[str, int] = {}
+        self.current = ""   # the stage whose model call started last (where a failure happened, when the request falls back to v2)
 
     def add(self, stage: str, meta: Dict[str, Any]) -> None:
         with self._lock:
@@ -168,11 +169,13 @@ class Calls:
     def call(self, stage: str, system: str, messages: List[Dict[str, Any]], *, schema: Optional[Dict[str, Any]] = None, model: Optional[str] = None, effort: str = "medium",
              thinking: Any = None, max_tokens: int = 4000) -> Reply:
         model = model or llm.PRIMARY_MODEL
+        self.ledger.current = stage
         reply = self.chat(system, messages, schema=schema, model=model, effort=effort, thinking=thinking, max_tokens=max_tokens)
         self.ledger.add(stage, reply.meta)
         if reply.meta.get("stop_reason") == "max_tokens":
             self.ledger.note("cut")
             logging.warning("V3_CUT_OFF stage=%s tokens_out=%s", stage, reply.meta.get("tokens_out"))
+            self.ledger.current = stage
             reply = self.chat(system, messages, schema=schema, model=model, effort=_lower(effort), thinking=thinking, max_tokens=min(32000, int(max_tokens * 1.5)))
             self.ledger.add(stage + "+retry", reply.meta)
         return reply
@@ -180,6 +183,7 @@ class Calls:
     def small(self, stage: str) -> Callable[..., str]:
         """ask(system, user, max_tokens=120) -> text on Haiku 5.5 at low effort, thinking OFF (a one-word answer inside a small limit used to come back empty because the thinking ate it)."""
         def ask(system: str, user: str, max_tokens: int = 120) -> str:
+            self.ledger.current = stage
             reply = self.chat(system, [{"role": "user", "content": user}], schema=None, model=llm.REVIEW_MODEL, effort="low", thinking="off", max_tokens=max_tokens)
             self.ledger.add(stage, reply.meta)
             return reply.text
@@ -189,6 +193,7 @@ class Calls:
         """ask(system, user, max_tokens=...) -> text on the model and effort that `role` has in common/model_roles.V3_ROLES (one place, tunable), thinking OFF; the cost goes under `stage`."""
         def ask(system: str, user: str, max_tokens: int = max_tokens) -> str:
             model, effort = model_roles.v3_model_and_effort(role)
+            self.ledger.current = stage
             reply = self.chat(system, [{"role": "user", "content": user}], schema=None, model=model, effort=effort, thinking="off", max_tokens=max_tokens)
             self.ledger.add(stage, reply.meta)
             return reply.text
@@ -198,6 +203,7 @@ class Calls:
         """ask(system, user, schema, max_tokens=...) -> JSON text that matches `schema`, on `role`'s model and effort (see `role`)."""
         def ask(system: str, user: str, schema: Dict[str, Any], max_tokens: int = max_tokens) -> str:
             model, effort = model_roles.v3_model_and_effort(role)
+            self.ledger.current = stage
             reply = self.chat(system, [{"role": "user", "content": user}], schema=schema, model=model, effort=effort, thinking="off", max_tokens=max_tokens)
             self.ledger.add(stage, reply.meta)
             return reply.text

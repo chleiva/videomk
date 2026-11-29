@@ -40,6 +40,27 @@ No new CloudFormation resource: one environment variable on the launcher (the ma
 - Stack: set the default back (`-c planner=v2`, or remove it from `stages.json`), one deploy, no code change. Videos already planned on v3 finish as they are.
 - Faster, per account: remove or set `planner` to `v2` and clear `planner_beta` on the person's flags row. A flag of `v2` wins over a stack default of `v3`.
 
+## Checking fallbacks
+
+When v3 cannot write a request it hands it to v2 and the video is stamped `planner = v2-fallback`. To see how many videos did that, why, and what the failed v3 calls cost (read-only, free, projection-only scan, no user ids or emails):
+
+```
+python scripts/v3_fallback_report.py --days 7            # profile qa, region eu-west-1; --table or $VIDEOS_TABLE to name the table
+```
+
+It prints the count of videos by planner (`v2`, `v3`, `v2-fallback`, none for videos from before the stamp), the v3 fallback rate, and the reasons grouped (first 80 characters, numbers shown as N) with counts and total wasted cost.
+
+What the plan step keeps on the video item (`engine/handlers/plan_handler.py`, `_v3_attributes`):
+
+| Attribute | Meaning |
+|---|---|
+| `planner` | `v2`, `v3` or `v2-fallback`. `get_video` returns it for every video that has it. |
+| `v3_fallback_reason` | Fallback only: `[stage] ExceptionType: message`, at most 300 characters. The stage is the one whose model call started last. |
+| `v3_fallback_cost` | Fallback only: USD the failed v3 calls cost (already inside `c_script`, with v2's own cost). |
+| `v3_stages` | Any v3 attempt: compact JSON string, `{stage: [calls, usd, tokens_in, tokens_out, cache_read, cache_write]}`. About 1 KB. |
+
+`v3_*` attributes are never in the `get_video` answer; read them from the table. A re-plan (Try again) removes the old values. If v2 fails after v3 fell back, the video fails and keeps no fallback record (the cost is still in `c_script`).
+
 ## Guarantees checked by `backend/tests/test_planner_switch.py`
 
 Precedence matrix; invalid values rejected; v2 as default; stamping of plan and video; the v2 prompt text is byte-identical (golden SHA-256, so v3 work cannot change v2);

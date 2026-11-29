@@ -70,6 +70,7 @@ def direct(prompt: str, *, minutes: float, ask_small: Callable[..., str], ask_bi
         if result.get("legit") and result.get("plan"):
             result["plan"]["planner"] = FALLBACK
         result.setdefault("research", {})["v3_fallback"] = reason
+        result["research"]["v3_fallback_stage"] = ledger.current   # the stage whose call started last: where it failed (kept on the video item by the plan step)
         planner = FALLBACK
     info = result.setdefault("research", {})
     info["v3"] = {"planner": planner, **ledger.summary(), **({"split_schema": True} if calls.split_schema else {})}

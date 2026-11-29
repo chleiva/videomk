@@ -2,6 +2,7 @@
 import json
 import logging
 import os
+from decimal import Decimal
 from typing import Any, Dict, Optional
 
 from generate_video.db import set_attributes, update_status
@@ -131,6 +132,27 @@ def _watermark(event: Dict[str, Any], video_id: str, user_id: str) -> Optional[D
     except Exception:   # noqa: BLE001
         logging.warning("WATERMARK_LOGO_COPY_FAILED video=%s", video_id)
         return {"mode": "videomk"} if os.environ.get("FORCE_WATERMARK", "0") == "1" else None
+
+
+def _v3_attributes(research: Dict[str, Any]) -> Dict[str, Any]:
+    """What the video item keeps of a v3 attempt, so "how many videos fell back to v2 and why" is answerable from the table (scripts/v3_fallback_report.py, docs/ENGINE_V3_SWITCH.md):
+    `v3_stages` (a compact JSON string: stage -> [calls, usd, tokens in, tokens out, cache read, cache write]; never returned by get_video) and, when v3 handed the request to v2,
+    `v3_fallback_reason` (first 300 chars, prefixed with the stage that was running) and `v3_fallback_cost` (what the failed v3 calls cost). Nothing for a v2 video. Never raises."""
+    try:
+        v3 = (research or {}).get("v3") or {}
+        out: Dict[str, Any] = {}
+        stages = {k: [int(v.get("calls", 0)), round(float(v.get("cost_usd", 0.0)), 4), int(v.get("tokens_in", 0)), int(v.get("tokens_out", 0)), int(v.get("cache_read_tokens", 0)), int(v.get("cache_write_tokens", 0))]
+                  for k, v in (v3.get("stages") or {}).items()}
+        if stages:
+            out["v3_stages"] = json.dumps(stages, separators=(",", ":"), sort_keys=True)
+        if (research or {}).get("v3_fallback"):
+            stage = str(research.get("v3_fallback_stage") or "")
+            out["v3_fallback_reason"] = ((f"[{stage}] " if stage else "") + str(research["v3_fallback"]))[:300]
+            out["v3_fallback_cost"] = Decimal(str(round(float(v3.get("cost_usd", 0.0)), 6)))
+        return out
+    except Exception:   # noqa: BLE001 - bookkeeping never fails the plan
+        logger.exception("V3_ATTRIBUTES_FAILED")
+        return {}
 
 
 def _look_attribute(plan: Dict[str, Any]) -> Dict[str, Any]:
@@ -275,6 +297,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                             "rate": int(os.environ.get("POLLY_SAMPLE_RATE", "24000"))})
     key = awsio.prefix(video_id) + "plan_r1.json"
     awsio.put_json(key, plan)
-    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner})   # + the planned scenes for the Making screen
-    set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {})})
+    v3_attrs = _v3_attributes(r)
+    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **v3_attrs})   # + the planned scenes for the Making screen
+    set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {})}, remove=[k for k in ("v3_stages", "v3_fallback_reason", "v3_fallback_cost") if k not in v3_attrs])   # a re-plan (Try again) leaves no stale v3 record
     return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": [b["id"] for b in plan["beats"]]}

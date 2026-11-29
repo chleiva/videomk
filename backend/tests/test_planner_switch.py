@@ -270,18 +270,22 @@ def test_the_stored_plan_survives_an_edit_with_its_planner(plan_env):
     assert touched and new["planner"] == plan["planner"] == "v2-fallback"   # (this fixture's stub is not a v3 answer: tests/test_v3_director.py edits a plan v3 wrote)
 
 
-def test_the_video_status_names_v3_only(monkeypatch, aws):
+def test_the_video_status_names_the_planner_and_never_the_v3_record(monkeypatch, aws):
     import get_video
     monkeypatch.setattr(get_video, "_bucket_region", lambda b: "us-west-2")
-    for vid, extra in (("g-v2", {"planner": "v2"}), ("g-none", {}), ("g-v3", {"planner": "v3"})):
+    secret = {"v3_stages": '{"s1":[1,0.5,1,1,0,0]}', "v3_fallback_reason": "[s1] ValueError: private detail", "v3_fallback_cost": Decimal("0.5")}
+    for vid, extra in (("g-v2", {"planner": "v2"}), ("g-none", {}), ("g-v3", {"planner": "v3", **secret}), ("g-fb", {"planner": "v2-fallback", **secret}), ("g-odd", {"planner": "v9"})):
         aws.Table("Videos").put_item(Item={"video_id": vid, "user_id": "u1", "status": "COMPLETE", "title": "T", "video_uri": f"s3://videomk.com/videos/u1/{vid}/r1.mp4", **extra})
 
     def get(vid):
         r = get_video.handler({"pathParameters": {"user_id": "u1", "video_id": vid}, "headers": {}, "requestContext": {"authorizer": {"claims": {"sub": "u1"}}}}, None)
         assert r["statusCode"] == 200
         return json.loads(r["body"])
-    assert "planner" not in get("g-v2") and "planner" not in get("g-none")   # the answer for v2 videos is exactly what it was
-    assert get("g-v3")["planner"] == "v3"
+    assert get("g-v2")["planner"] == "v2" and get("g-v3")["planner"] == "v3" and get("g-fb")["planner"] == "v2-fallback"
+    assert "planner" not in get("g-none") and "planner" not in get("g-odd")   # a video from before the stamp, or an unknown value: no field
+    for vid in ("g-v3", "g-fb"):
+        body = get(vid)
+        assert not {"v3_stages", "v3_fallback_reason", "v3_fallback_cost"} & set(body) and "private detail" not in json.dumps(body)
 
 
 # ---------------------------------------------------------------------------------------------- F14

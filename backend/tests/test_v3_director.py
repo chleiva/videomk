@@ -621,3 +621,50 @@ def test_the_live_plan_replays_through_v2s_validation_unchanged_and_has_the_shap
     sheet = {"legit": True, "beats": [{"narration": b["narration"], "scene_type": b["scene"]["type"], "intent": "x"} for b in live["beats"]], "title": "t", "description": "d", "mood": "calm", "theme": "paper",
              "voices": [], "sources_used": []}
     assert [p for p in stages.sheet_problems(run_, stages.Unit(minutes=3.0), sheet) if "specialised" in p["error"]]   # the check added after this run sends 2 of its 8 specialised beats back
+
+
+def test_a_fallback_keeps_its_reason_stage_and_cost_on_the_video_and_a_v3_video_keeps_its_stage_ledger(plan_env, monkeypatch):
+    """WP10: "how many videos fell back and why" is answerable from the table (scripts/v3_fallback_report.py)."""
+    from engine.handlers import plan_handler
+    fx = fixture("en_3min")
+    bad = Fake(fx, s1=lambda rec: "no beat sheet today")
+    monkeypatch.setattr(stages, "llm_chat", bad)
+    plan_handler.handler({**start_video(plan_env, "w-fb"), "planner": "v3", "target_minutes": 3}, None)
+    item, _ = _stored(plan_env, "w-fb")
+    assert item["planner"] == "v2-fallback"
+    assert item["v3_fallback_reason"].startswith("[s1] ") and len(item["v3_fallback_reason"]) <= 300   # the stage that was running, then the reason
+    assert float(item["v3_fallback_cost"]) == pytest.approx(sum(COST.get(c["kind"], COST["small"]) for c in bad.calls), abs=1e-5)   # what the failed v3 calls cost (not v2's call)
+    ledger = json.loads(item["v3_stages"])
+    assert "s1" in ledger and all(len(v) == 6 for v in ledger.values()) and len(item["v3_stages"]) < 2000
+    # a v3 video: the ledger, no fallback fields
+    good = Fake(fx)
+    monkeypatch.setattr(stages, "llm_chat", good)
+    plan_handler.handler({**start_video(plan_env, "w-v3"), "planner": "v3", "target_minutes": 3}, None)
+    item, _ = _stored(plan_env, "w-v3")
+    assert item["planner"] == "v3" and "v3_fallback_reason" not in item and "v3_fallback_cost" not in item
+    assert sum(v[1] for v in json.loads(item["v3_stages"]).values()) == pytest.approx(float(item["c_script"]), abs=1e-3)
+    # a v2 video carries none of it
+    plan_handler.handler(start_video(plan_env, "w-v2"), None)
+    item, _ = _stored(plan_env, "w-v2")
+    assert item["planner"] == "v2" and not {"v3_stages", "v3_fallback_reason", "v3_fallback_cost"} & set(item)
+
+
+def test_a_replan_clears_the_old_fallback_record(plan_env, monkeypatch):
+    from engine.handlers import plan_handler
+    fx = fixture("en_3min")
+    monkeypatch.setattr(stages, "llm_chat", Fake(fx, s1=lambda rec: "no beat sheet today"))
+    plan_handler.handler({**start_video(plan_env, "w-re"), "planner": "v3", "target_minutes": 3}, None)
+    assert "v3_fallback_reason" in _stored(plan_env, "w-re")[0]
+    monkeypatch.setattr(stages, "llm_chat", Fake(fx))
+    plan_handler.handler({**start_video(plan_env, "w-re"), "planner": "v3", "target_minutes": 3}, None)
+    item = _stored(plan_env, "w-re")[0]
+    assert item["planner"] == "v3" and "v3_fallback_reason" not in item and "v3_fallback_cost" not in item
+
+
+def test_v3_attributes_are_small_and_never_raise():
+    from engine.handlers import plan_handler
+    assert plan_handler._v3_attributes({}) == {} and plan_handler._v3_attributes(None) == {}
+    out = plan_handler._v3_attributes({"v3_fallback": "x" * 900, "v3_fallback_stage": "s2", "v3": {"cost_usd": 0.12345678, "stages": {"s2": {"calls": 2, "cost_usd": 0.1, "tokens_in": 5, "tokens_out": 6}}}})
+    assert len(out["v3_fallback_reason"]) == 300 and out["v3_fallback_reason"].startswith("[s2] ") and float(out["v3_fallback_cost"]) == pytest.approx(0.123457)
+    assert json.loads(out["v3_stages"]) == {"s2": [2, 0.1, 5, 6, 0, 0]}
+    assert plan_handler._v3_attributes({"v3": {"stages": {"s": "garbage"}}}) == {}   # a malformed ledger is no record, not a failed plan
