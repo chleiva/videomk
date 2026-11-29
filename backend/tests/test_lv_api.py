@@ -100,8 +100,8 @@ def test_quote_gives_credits_plan_balance_and_how_long_never_a_cost(api):
     assert b["eta_seconds_p50"] > 0 and b["eta_seconds_p90"] > b["eta_seconds_p50"] and "minutes" in b["eta_note"]
     text = json.dumps(b).lower()
     assert "usd" not in text and "margin" not in text and "revenue" not in text and "est_" not in text       # no cost figure ever leaves the API
-    st, b = call("POST /long-videos/quote", {"videos": [{"minutes": 31}]})
-    assert st == 200 and b["ok"] is False and "30" in b["issues"][0]       # a plan limit is shown; the app decides what to offer
+    st, b = call("POST /long-videos/quote", {"videos": [{"minutes": 32}]})
+    assert st == 200 and b["ok"] is False and "30" in b["issues"][0] and b["max_video_minutes"] == 30 and b["max_video_minutes_allowed"] == 31.5       # a plan limit is shown; the app decides what to offer
     assert call("POST /long-videos/quote", {"videos": []})[0] == 400 and call("POST /long-videos/quote", {"videos": [{"minutes": "x"}]})[0] == 400 and call("POST /long-videos/quote", {"videos": [{"upload_id": "../x"}]})[0] == 400
 
 
@@ -125,7 +125,7 @@ def test_start_reserves_then_starts_one_execution_named_by_the_job(api):
     assert [c[0] for c in api.la.calls] == ["reserve"]
     arn, name, inp = api.sf.started[0]
     assert arn == SM and name == b["id"] == jobs.job_id_for(USER, RID)
-    assert inp["videos"] == [{"video_id": "v1", "key": f"orig/{USER}/{UP}", "credits": 3}] and inp["prompt"] == "the key moments" and inp["target_s"] == 90 and inp["render"] is True and inp["cap_usd"] == pytest.approx(0.05 + 0.04 * 12)
+    assert inp["videos"] == [{"video_id": "v1", "key": f"orig/{USER}/{UP}", "credits": 3}] and inp["prompt"] == "the key moments" and inp["target_s"] == 90 and inp["render"] is True and inp["cap_usd"] == pytest.approx(0.05 + 0.025 * 12)
     row = jobs.get(api.t, b["id"])
     assert row["execution_arn"].endswith(name) and row["user_id"] == USER and "charge" not in row
     # the same request again (a double tap, an app retry): the first job, nothing is charged or started twice

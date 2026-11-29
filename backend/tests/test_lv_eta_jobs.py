@@ -59,7 +59,7 @@ def test_view_never_shows_cost_or_keys_and_the_cap_is_the_designs_formula():
     r = row(committed_micros=123456, usd_bedrock_micros=1, cap_usd=1.0, charge="x", execution_arn="arn")
     v = jobs.view(r, "en")
     assert set(v) >= {"id", "status", "stage", "progress", "credits", "created_at", "eta_seconds_p50"} and "committed" not in str(v) and "cap" not in str(v) and "arn" not in str(v)
-    assert jobs.cap_for_videos([{"minutes": 12}, {"minutes": 3}]) == pytest.approx(0.05 + 0.04 * 15)
+    assert jobs.cap_for_videos([{"minutes": 12}, {"minutes": 3}]) == pytest.approx(0.05 + 0.025 * 15)
 
 
 def test_job_id_is_stable_per_account_and_request():

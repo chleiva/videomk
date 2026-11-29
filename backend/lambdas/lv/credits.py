@@ -51,7 +51,7 @@ def reserve(user_id: str, job_id: str, videos: List[Dict[str, Any]], ctx: Any = 
         q = pricing.quote(videos, plan="pro")
         issues = [i for r in q["videos"] for i in r["issues"]]
         if issues:
-            return {"ok": False, "code": "plan_limit", "plan": "pro", "max_minutes": pricing.PLAN_MAX_VIDEO_MIN["pro"], "issues": issues}
+            return {"ok": False, "code": "plan_limit", "plan": "pro", "max_minutes": pricing.PLAN_MAX_VIDEO_MIN["pro"], "max_minutes_allowed": q["max_video_minutes_allowed"], "issues": issues}
         return {"ok": True, "credits": q["credits"], "per_video": {v["video_id"]: r["credits"] for v, r in zip(videos, q["videos"])}, "plan": "pro", "unlimited": True, "credit_mode": "off"}
     return _invoke({"op": "lv_reserve", "user_id": user_id, "job_id": job_id, "videos": videos, **({"ctx": ctx} if ctx else {}), **({"tz": tz} if tz else {})}, client)
 

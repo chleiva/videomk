@@ -40,8 +40,8 @@ def test_parse_without_speaker_labels_and_with_a_long_monologue():
 
 
 def test_cost_estimate_uses_the_single_price_constant_and_the_15_second_floor():
-    rate = stt.LV_TRANSCRIBE_USD_PER_MIN                           # the single price constant (0.024 pending confirmation in Cost Explorer)
-    assert rate == 0.024 and stt.RATE_PER_MINUTE_USD == rate
+    rate = stt.LV_TRANSCRIBE_USD_PER_MIN                           # the single price constant (0.006 = the AWS Price List value, USD 0.0001 a second)
+    assert rate == 0.006 and stt.RATE_PER_MINUTE_USD == rate
     assert stt.estimate_cost(300) == pytest.approx(5 * rate)
     assert stt.estimate_cost(5) == pytest.approx(15 / 60 * rate)
     assert stt.billed_seconds(5) == 15 and stt.billed_seconds(100) == 100

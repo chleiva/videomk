@@ -3,6 +3,8 @@
 split_long_entries   an entry longer than MAX_ENTRY_S (default 45 s, env LV_MAX_ENTRY_S) is cut into ceil(L / max) equal-ish parts, none longer than max, at the best boundary near each ideal split point: the end of a spoken sentence, else a scene cut, else a pause between
                      speech segments, else the ideal point itself. The model ignored "about 30 seconds" in the timeline prompt (entries of 48 to 121 s), so a request such as "parts of about 30 seconds" could not be met; with
                      entries of at most 45 s it can, and the selection pass sees boundaries it can use.
+merge_identical      slice 5a: consecutive entries whose text is the same (the parts of a split entry, or a title card the model wrote six times) become ONE entry for the selection prompt, with the original cut points listed on it
+                     (`cut_points`): fewer tokens, no repeated picks of the same text; `timeline.json` keeps the split entries. No model, no prompt rule.
 transcript_by_scene  the transcript as one short line per scene (seconds, speaker, text; long text keeps its beginning and its end), under a character budget, for the selection pass next to the timeline: the model then
                      chooses by what is said, not only by the summaries, and starts and ends where a sentence does.
 """
@@ -77,6 +79,43 @@ def split_long_entries(entries: Sequence[Dict[str, Any]], segments: Sequence[Dic
             out.append(p)
     for i, e in enumerate(out, start=1):
         e["id"] = f"e{i}"
+    return out
+
+
+_PART_SUFFIX = re.compile(r"\s*\(\d+\s*/\s*\d+\)\s*$")
+
+
+def _norm_text(e: Dict[str, Any]) -> str:
+    """The text of an entry for the equality test: title without a `(i/n)` part suffix, plus the summary; lower case, letters and digits only, one space between words."""
+    t = _PART_SUFFIX.sub("", str(e.get("title") or ""))
+    return " ".join(re.sub(r"[^\w]+", " ", f"{t} {e.get('summary') or ''}".lower()).split())
+
+
+def merge_identical(entries: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """A run of consecutive entries with the same normalised text becomes one entry spanning the run (id of the first, `merged_ids`, `cut_points` = the original boundaries inside it, title without the part suffix,
+    importance = the highest, speakers and topics = the union in order). An entry without twin is returned as it is. The input is not changed; time order and the total span are kept."""
+    out: List[Dict[str, Any]] = []
+    run: List[Dict[str, Any]] = []
+
+    def flush() -> None:
+        if not run:
+            return
+        if len(run) == 1:
+            out.append(dict(run[0]))
+        else:
+            m = dict(run[0])
+            m.update(end_s=run[-1]["end_s"], title=_PART_SUFFIX.sub("", str(run[0].get("title") or "")), importance=max(int(x.get("importance") or 3) for x in run),
+                     speakers=list(dict.fromkeys(sp for x in run for sp in (x.get("speakers") or []))), topics=list(dict.fromkeys(tp for x in run for tp in (x.get("topics") or []))),
+                     merged_ids=[x.get("id") for x in run], cut_points=[round(float(x["start_s"]), 2) for x in run[1:]])
+            m.pop("part", None)
+            out.append(m)
+        run.clear()
+
+    for e in entries:
+        if run and _norm_text(e) != _norm_text(run[0]):
+            flush()
+        run.append(e)
+    flush()
     return out
 
 

@@ -1,5 +1,7 @@
 # Long-video summarization, third slice: the `lv` stack, the handlers, the credits wiring and ONE live job on QA (R189, 29 Nov 2026)
 
+> **Correction (slice 5a, 29 Nov):** the Transcribe price of 0.024 USD per minute used in this document was an assumption. The AWS Price List says 0.006 per minute (USD 0.0001 per second). Costs below that include Transcribe are at the assumed price; the margin table, job cap and estimates were redone in `docs/LONG_VIDEO_SUMMARIZATION_SLICE5_2026-11-29.md`.
+
 Branch `lv-slice3` (from `origin/ccr-3c41ecff-680028`, which contains slice 2). Owner decisions in force: proceed; unrecoverable errors are not retryable and the person is told what to expect; say when it takes long; 4K and long videos are never blocked (priced by cost); 1 credit per started 5 minutes per video; limits Free 5 / Pro 30 / Max 120; originals 7 days, results 30; Transcribe language per video/chunk; no new LLM prompt rules; Polly is the only speech output (nothing here makes speech). **Deployed: QA only, new stack `videomk-qa-lv` (76 resources). The main stack `videomk-qa` and prod were not touched.** The contract the apps will use is in `docs/LONG_VIDEO_CLIENT_CONTRACT_2026-11-29.md`.
 Labels: **M** measured, **L** list price, **E** estimate.
 

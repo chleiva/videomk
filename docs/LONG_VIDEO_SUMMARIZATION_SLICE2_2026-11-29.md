@@ -1,5 +1,7 @@
 # Long-video summarization, second slice: what was built and what was measured (R189, 29 Nov 2026)
 
+> **Correction (slice 5a, 29 Nov):** the Transcribe price of 0.024 USD per minute used in this document was an assumption. The AWS Price List says 0.006 per minute (USD 0.0001 per second). Costs below that include Transcribe are at the assumed price; the margin table, job cap and estimates were redone in `docs/LONG_VIDEO_SUMMARIZATION_SLICE5_2026-11-29.md`.
+
 Branch `lv-slice2` (from `origin/ccr-3c41ecff-680028` at f08c425). **No stack, no handler, no workflow was touched; nothing was deployed; nothing was wired into the app or the main stack.** Owner decisions applied: D1 to D5 as recommended (1 credit per started 5 minutes per video, Transcribe batch with diarization, limits Free 5 / Pro 30 / Max 120 minutes per video and 20 GB per file, private-beta customer API), every check after Create and credit reservation.
 Labels as before: **M** measured, **L** list price or documented limit, **E** estimate, **CNV** could not verify. The stack plan is its own document: `docs/LONG_VIDEO_STACK_PLAN.md`.
 

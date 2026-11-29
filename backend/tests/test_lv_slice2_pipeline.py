@@ -25,7 +25,7 @@ def test_timeline_is_split_and_the_selection_prompt_carries_the_transcript(video
     assert all(e["end_s"] - e["start_s"] <= 4.0 + 1e-6 for e in tl["entries"]) and tl["entries"][0]["start_s"] == 0
     sel_user = llm.calls[1][0]
     assert "Transcript by scene (seconds):" in sel_user and "S1 [0.5-5.5]: Welcome to the show." in sel_user and "Timeline:" in sel_user
-    assert "[e1]" in sel_user and "(1/" in sel_user                # the selection pass sees the split entries
+    assert "[e1" in sel_user and "(1/" not in sel_user and "cut points" in sel_user      # slice 5a: the parts of a split entry share one text, so the prompt shows ONE line with the cut points; timeline.json keeps the parts
 
 
 def test_default_limit_is_45_seconds(video, tmp_path):

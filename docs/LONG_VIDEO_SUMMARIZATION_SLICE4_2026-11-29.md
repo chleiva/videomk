@@ -1,5 +1,7 @@
 # Long-video summarization, fourth slice: credits live, cancel and resume, sweeper, DLQ, daily limit, multipart upload, safety stage, no short segments (R189, 29 Nov 2026)
 
+> **Correction (slice 5a, 29 Nov):** the Transcribe price of 0.024 USD per minute used in this document was an assumption. The AWS Price List says 0.006 per minute (USD 0.0001 per second). Costs below that include Transcribe are at the assumed price; the margin table, job cap and estimates were redone in `docs/LONG_VIDEO_SUMMARIZATION_SLICE5_2026-11-29.md`.
+
 Branch `lv-slice4` (from `origin/ccr-3c41ecff-680028`, which contains slice 3). **Deployed: QA only, stack `videomk-qa-lv` (93 resources, credits ON: no `lvCreditsOff`).** The main stack and prod were not touched by this slice. No client work. Contract for the apps: `docs/LONG_VIDEO_CLIENT_CONTRACT_2026-11-29.md` (updated).
 Labels: **M** measured live on QA, **T** covered by a test only (no live run), **L** list price.
 

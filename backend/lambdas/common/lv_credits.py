@@ -6,7 +6,7 @@
 
 Why this shape: the `lv` stack never touches the wallet table (it gets `lambda:InvokeFunction` on this ONE function and nothing else of the main stack), and the main stack gets 0 new resources. The event has NO `requestContext`,
 so API Gateway traffic can never reach these operations; sf_launcher.handler routes on `op` only for such events.
-The price is computed HERE from the lengths (`lv.pricing.credits_for`, 1 credit per started 5 minutes per video, at least 1) and the plan limits are checked HERE (Free 5 / Pro 30 / Max 120 minutes per video, 20 GB per file):
+The price is computed HERE from the lengths (`lv.pricing.credits_for`, 1 credit per started 5 minutes per video, at least 1) and the plan limits are checked HERE (Free 5 / Pro 30 / Max 120 minutes per video, 20 GB per file; slice 5a: a video is within the limit up to limit + max(90 s, 3 %), `pricing.within_plan_limit`, the same function the quote uses; the credits still follow the real length):
 the caller's own arithmetic is never trusted. One `wallet.charge` per video, so each video has its own breakdown; if a later video cannot be charged the earlier ones are put back.
 The breakdown of every charge is stored in the wallet table under `LVCHG#<job>#<video>` (TTL 120 days) and a refund is guarded by a conditional write of `LVREF#<job>#<video>`: a refund happens AT MOST ONCE per (job, video),
 however often the settle step runs, and never exceeds what was charged. An unlimited (test/staff) account is never charged, so there is nothing to refund.
@@ -70,7 +70,7 @@ def reserve(event: Dict[str, Any]) -> Dict[str, Any]:
     q = pricing.quote([_facts(v) for v in videos], plan=p["plan"])
     limits = [i for r in q["videos"] for i in r["issues"]]
     if limits:   # plan limits first, before anything is charged
-        return {"ok": False, "code": "plan_limit", "plan": p["plan"], "max_minutes": pricing.PLAN_MAX_VIDEO_MIN.get(p["plan"], pricing.PLAN_MAX_VIDEO_MIN["free"]), "issues": limits}
+        return {"ok": False, "code": "plan_limit", "plan": p["plan"], "max_minutes": pricing.PLAN_MAX_VIDEO_MIN.get(p["plan"], pricing.PLAN_MAX_VIDEO_MIN["free"]), "max_minutes_allowed": q["max_video_minutes_allowed"], "issues": limits}
     now = time.time()
     done: List[Dict[str, Any]] = []
     per_video: Dict[str, int] = {}

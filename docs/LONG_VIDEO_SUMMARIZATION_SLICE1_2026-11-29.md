@@ -1,5 +1,7 @@
 # Long-video summarization, first slice: what was built and what was measured (R189, 29 Nov 2026)
 
+> **Correction (slice 5a, 29 Nov):** the Transcribe price of 0.024 USD per minute used in this document was an assumption. The AWS Price List says 0.006 per minute (USD 0.0001 per second). Costs below that include Transcribe are at the assumed price; the margin table, job cap and estimates were redone in `docs/LONG_VIDEO_SUMMARIZATION_SLICE5_2026-11-29.md`.
+
 Branch `lv-slice1` (from `origin/ccr-3c41ecff-680028` at 70f46f9). **No stack, no handler, no workflow was touched; nothing was deployed.** Owner GO of 29 Nov: Engine v3 stable, D1 to D5 as recommended in `docs/LONG_VIDEO_SUMMARIZATION_DESIGN.md`, R186 change (all checking and analysis move to after Create) confirmed.
 Labels as in the design: **M** measured in this slice, **L** list price, **E** estimate, **CNV** could not verify.
 

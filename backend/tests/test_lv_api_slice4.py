@@ -131,7 +131,7 @@ def test_a_temporary_failure_says_continue_and_resume_charges_again_and_reuses_t
     assert st == 202 and r["status"] == "queued" and r["resumed"] is True and r["credits"]["refunded"] == 0 and r["progress"][0]["status"] == "queued"
     assert api.la.calls[-1] == ("reserve", f"{jid}~r1")                                  # a charge of its own: the first charge already has its refund marker
     arn, name, inp = api.sf.started[-1]
-    assert name == f"{jid}-r1" and inp["videos"] == [{"video_id": "v1", "key": f"orig/{USER}/{UP}", "credits": 3}] and inp["job_id"] == jid and inp["cap_usd"] == pytest.approx(0.20 + 0.05 + 0.04 * 12)
+    assert name == f"{jid}-r1" and inp["videos"] == [{"video_id": "v1", "key": f"orig/{USER}/{UP}", "credits": 3}] and inp["job_id"] == jid and inp["cap_usd"] == pytest.approx(0.20 + 0.05 + 0.025 * 12)
     row = jobs.get(api.t, jid)
     assert row["state"] == "queued" and int(row["resumes"]) == 1 and "settled" not in row and "resume_lock" not in row and row["vids"]["v1"]["cref"] == f"{jid}~r1" and row["vids"]["v1"]["resumed_from_sig"] == "sig-a"
     assert resume(jid)[0] == 409                                                          # running again: nothing to continue

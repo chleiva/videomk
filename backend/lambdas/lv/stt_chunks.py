@@ -3,7 +3,7 @@
 Why: one job per file means ONE language for the file (IdentifyLanguage) or a transcript in several languages with no control (IdentifyMultipleLanguages). Per chunk, a language probe of a few seconds (or the app language, or the
 person's choice) fixes the language of each 10-minute stretch, so a video whose first half is English and second half Spanish is transcribed with the right model for each half.
 Costs and limits (see the slice-2 doc): the same price per audio minute as one job (Transcribe batch is billed per second, no extra for language identification); a job has a 15 s floor in our estimate; a probe costs its own
-seconds (about 45 s -> 0.018 USD at 0.024/min per chunk). A language change INSIDE a chunk is not followed (use the `multi` plan for a mixed chunk). Speaker labels are per job: S1 of chunk 0 is not S1 of chunk 1, so every
+seconds (about 45 s -> 0.0045 USD at 0.006/min per chunk). A language change INSIDE a chunk is not followed (use the `multi` plan for a mixed chunk). Speaker labels are per job: S1 of chunk 0 is not S1 of chunk 1, so every
 segment carries its `chunk` index and the result says `speakers_scope: "chunk"`.
 """
 import os

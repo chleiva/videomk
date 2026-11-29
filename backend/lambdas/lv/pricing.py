@@ -2,9 +2,9 @@
 
 credits_for(minutes)   THE price rule (owner decision D1, 29 Nov 2026): 1 credit per STARTED 5 minutes of each video, at least 1. 4:59 -> 1, 5:00 -> 1, 5:01 -> 2, 12 min -> 3, 120 min -> 24.
 estimate_cost(...)     the cost to us of processing one video, from the numbers MEASURED in slices 1 and 2 (labels: M measured, L list price, E estimate; see docs/LONG_VIDEO_SUMMARIZATION_SLICE2_2026-11-29.md):
-                         speech to text = LV_TRANSCRIBE_USD_PER_MIN (lv.stt, ONE constant, 0.024 pending the lead's check in Cost Explorer) x audio minutes, per chunk job when the video is chunked
-                         timeline pass  = Sonnet 5.5 per 30-minute window: (700 + 600 per source minute) tokens in, 177 per source minute out (M: 3,695 in / 887 out for 5 minutes = USD 0.0163)
-                         selection      = (400 + 200 per source minute + transcript) tokens in, (300 + 5 per source minute) out (M: 1,213 in / 341 out for 5 minutes = USD 0.0058)
+                         speech to text = LV_TRANSCRIBE_USD_PER_MIN (lv.stt, ONE constant, 0.006 = the AWS Price List value, read 29 Nov 2026) x audio minutes, per chunk job when the video is chunked
+                         timeline pass  = Sonnet 5.5 per 30-minute window: (2000 + 350 per source minute) tokens in, (400 + 50 per source minute) out (slice 5a, fitted to the measured jobs, see BEDROCK_SAFETY)
+                         selection      = (400 + 200 per source minute + transcript) tokens in, (300 + 5 per source minute) out (M: 1,213 in / 341 out for 5 minutes = USD 0.0058); both Bedrock parts are multiplied by BEDROCK_SAFETY
                          compute        = seconds of a 6 GB Lambda per source minute (scene pass + frames + audio, by resolution and codec, M on the Mac) at the Lambda list price; render per OUTPUT minute
 quote(videos, ...)     credits, estimated cost, net revenue at the cheapest credit and the margin for a list of videos, plus the plan limits (Free 5 / Pro 30 / Max 120 minutes per video, 20 GB per file).
 """
@@ -13,10 +13,14 @@ from typing import Any, Dict, List, Optional, Sequence, Union
 
 from lv import ledger as lvledger, media, stt as lvstt
 
-LV_TRANSCRIBE_USD_PER_MIN = lvstt.LV_TRANSCRIBE_USD_PER_MIN     # one constant, defined in lv.stt (env LV_TRANSCRIBE_USD_PER_MIN, default 0.024 pending verification)
+LV_TRANSCRIBE_USD_PER_MIN = lvstt.LV_TRANSCRIBE_USD_PER_MIN     # one constant, defined in lv.stt (env LV_TRANSCRIBE_USD_PER_MIN, default 0.006, the Price List value)
 CREDIT_MINUTES = 5.0
 MIN_CREDITS = 1
 PLAN_MAX_VIDEO_MIN = {"free": 5.0, "pro": 30.0, "max": 120.0}   # D3
+# slice 5a, owner rule "features are not blocked, they are priced": a video is within the plan limit when its length is at most the limit + max(90 s, 3 %). A "30-minute" phone video is 30.27 minutes.
+JOB_CAP_FIXED_USD, JOB_CAP_USD_PER_MIN = 0.05, 0.025
+LIMIT_TOLERANCE_S = 90.0
+LIMIT_TOLERANCE_FRAC = 0.03
 MAX_FILE_BYTES = 20 * 1024 ** 3                                   # D3: 20 GB per file
 # what a credit is worth to us (design section 7): Pro 14.99 / 30 = 0.50, Max 39.99 / 120 = 0.333, packs 0.40 to 0.50; after a 15 % store fee the CHEAPEST credit nets 0.283
 CREDIT_NET_USD_CHEAPEST = 0.283
@@ -24,7 +28,10 @@ CREDIT_NET_USD_PRO = 0.50 * 0.85
 
 SONNET_IN_USD_PER_TOKEN = 2.0 / 1e6      # llm.DEFAULT_PRICES, Sonnet 5.5 (L)
 SONNET_OUT_USD_PER_TOKEN = 10.0 / 1e6
-TIMELINE_FIXED_IN, TIMELINE_IN_PER_MIN, TIMELINE_OUT_PER_MIN, TIMELINE_MAX_OUT = 700, 600, 177, 6000     # M (slice 1: 3,695 in / 887 out for 5 min)
+# slice 5a: fitted to the measured Bedrock cost (timeline + selection) of the real jobs: 33 s USD 0.0121 (slice 3 smoke), 5 min 0.0221 (slice 1), 12.15 min 0.0520 (slice 3, eleven concatenated clips: profile C), 30.27 min 0.0511 (the live test of 29 Nov);
+# the old constants (700 + 600 per minute in, 177 per minute out) put the 30-minute job at 0.113, 2.2x its real cost. The base fit is about 1.0x to 1.4x of those four jobs; BEDROCK_SAFETY then lifts it to at least 1.3x of each.
+TIMELINE_FIXED_IN, TIMELINE_IN_PER_MIN, TIMELINE_FIXED_OUT, TIMELINE_OUT_PER_MIN, TIMELINE_MAX_OUT = 2000, 350, 400, 50, 6000
+BEDROCK_SAFETY = 1.4
 SELECT_FIXED_IN, SELECT_IN_PER_MIN, SELECT_FIXED_OUT, SELECT_OUT_PER_MIN, SELECT_MAX_OUT = 400, 200, 300, 5, 3000   # M for 5 min (1,213 / 341), E for the growth with length (entries 2 a minute at about 100 tokens)
 TRANSCRIPT_TOKENS_MAX = 2300             # the selection prompt carries at most LV_SELECT_TRANSCRIPT_CHARS (8000) characters of transcript, 3.5 characters a token
 PROFILE_TOKEN_FACTOR = {"A": 0.8, "B": 1.0, "C": 1.5}   # E: A lecture (few frames), B phone vlog (the measured one), C fast cuts / 4K (more frames and entries)
@@ -50,6 +57,22 @@ def credits_for(minutes_per_video: Union[int, float]) -> int:
     return max(MIN_CREDITS, math.ceil(round(m / CREDIT_MINUTES, 9)))
 
 
+def limit_allowed_seconds(limit_minutes: Union[int, float]) -> float:
+    """The longest video a plan limit accepts, in seconds: the limit + max(90 s, 3 % of the limit). 30 min -> 31:30, 5 min (Free) -> 6:30, 120 min -> 123:36. ONE rule for the quote (here) and for the launcher-side reserve
+    (common/lv_credits.py): features are not blocked, they are priced, and a phone video called "30 minutes" is often 30:16."""
+    secs = float(limit_minutes) * 60.0
+    return secs + max(LIMIT_TOLERANCE_S, LIMIT_TOLERANCE_FRAC * secs)
+
+
+def limit_allowed_minutes(limit_minutes: Union[int, float]) -> float:
+    return round(limit_allowed_seconds(limit_minutes) / 60.0, 4)
+
+
+def within_plan_limit(minutes: Union[int, float], limit_minutes: Union[int, float]) -> bool:
+    """True when a video of `minutes` is within the plan limit with the tolerance (the credits still follow the REAL length, see credits_for)."""
+    return float(minutes) * 60.0 <= limit_allowed_seconds(limit_minutes) + 1e-6
+
+
 def credits_for_seconds(seconds: float) -> int:
     return credits_for(float(seconds) / 60.0)
 
@@ -73,7 +96,7 @@ def compute_seconds_per_min(cls: str) -> float:
 
 def _tl_usd(m: float, f: float) -> float:
     tin = (TIMELINE_FIXED_IN + TIMELINE_IN_PER_MIN * m) * f
-    tout = min(TIMELINE_MAX_OUT, TIMELINE_OUT_PER_MIN * m * f)
+    tout = min(TIMELINE_MAX_OUT, (TIMELINE_FIXED_OUT + TIMELINE_OUT_PER_MIN * m) * f)
     return tin * SONNET_IN_USD_PER_TOKEN + tout * SONNET_OUT_USD_PER_TOKEN
 
 
@@ -92,10 +115,10 @@ def estimate_cost(minutes: float, *, has_audio: bool = True, cls: str = "1080p_h
         stt = sum(lvstt.billed_seconds(b - a) for a, b in media.chunk_plan(secs)) / 60.0 * rate
     else:
         stt = lvstt.billed_seconds(secs) / 60.0 * rate
-    timeline = sum(_tl_usd((b - a) / 60.0, f) for a, b in media.window_plan(secs)) if secs > 0 else 0.0
+    timeline = BEDROCK_SAFETY * sum(_tl_usd((b - a) / 60.0, f) for a, b in media.window_plan(secs)) if secs > 0 else 0.0
     sel_in = (SELECT_FIXED_IN + SELECT_IN_PER_MIN * m) * f + min(TRANSCRIPT_TOKENS_MAX, 110 * m if has_audio else 0)
     sel_out = min(SELECT_MAX_OUT, (SELECT_FIXED_OUT + SELECT_OUT_PER_MIN * m) * f)
-    selection = max(0, int(selections)) * (sel_in * SONNET_IN_USD_PER_TOKEN + sel_out * SONNET_OUT_USD_PER_TOKEN) if secs > 0 else 0.0
+    selection = BEDROCK_SAFETY * max(0, int(selections)) * (sel_in * SONNET_IN_USD_PER_TOKEN + sel_out * SONNET_OUT_USD_PER_TOKEN) if secs > 0 else 0.0
     compute = m * compute_seconds_per_min(cls) * LAMBDA_USD_PER_S
     render = max(0.0, float(render_output_min)) * RENDER_S_PER_OUTPUT_MIN * LAMBDA_USD_PER_S
     parts = {"transcribe": stt, "timeline": timeline, "selection": selection, "compute": compute, "render": render}
@@ -105,8 +128,10 @@ def estimate_cost(minutes: float, *, has_audio: bool = True, cls: str = "1080p_h
 
 
 def job_cap_usd(minutes_total: float) -> float:
-    """The hard per-job cost cap of the design (section 7): 0.05 + 0.04 per source minute."""
-    return round(0.05 + 0.04 * float(minutes_total), 4)
+    """The hard per-job cost cap (slice 5a): 0.05 + 0.025 per source minute. It was 0.05 + 0.04 while Transcribe was assumed at 0.024 a minute; at the real 0.006 the estimate of a job is about 0.0099 a minute
+    (profile B, 1080p, a render of 10 %), so the cap is 2.8x to 3.1x the estimate for profile B at any length (2.1x to 2.3x for the worst profile C, 4K HEVC 10-bit) and about 3.3x the real cost of the 30-minute live job
+    (0.245 against a cap of 0.807, it was 1.26). It still stops a runaway loop: about three complete jobs of paid steps."""
+    return round(JOB_CAP_FIXED_USD + JOB_CAP_USD_PER_MIN * float(minutes_total), 4)
 
 
 def _facts(v: Union[int, float, Dict[str, Any]]) -> Dict[str, Any]:
@@ -122,6 +147,7 @@ def quote(videos: Sequence[Union[int, float, Dict[str, Any]]], *, plan: str = "p
     Returns {videos: [{minutes, credits, est_usd, breakdown, issues}], credits, est_usd, net_revenue_usd, margin_x (net revenue / cost), gross_margin_pct, job_cap_usd, ok, issues, enough_credits}.
     `issues` are the plan limits hit (video longer than the plan allows, file over 20 GB) and a cost above the job cap; `ok` is False when there is any. Credits are the exact price (a pure function of the lengths); est_usd is an estimate."""
     limit = PLAN_MAX_VIDEO_MIN.get(plan, PLAN_MAX_VIDEO_MIN["free"])
+    allowed = limit_allowed_minutes(limit)
     rows: List[Dict[str, Any]] = []
     issues: List[str] = []
     for i, v in enumerate(videos):
@@ -129,8 +155,8 @@ def quote(videos: Sequence[Union[int, float, Dict[str, Any]]], *, plan: str = "p
         cr = credits_for(f["minutes"])
         est = estimate_cost(f["minutes"], has_audio=f["has_audio"], cls=f["cls"], profile=profile, render_output_min=f["render_output_min"])
         row_issues = []
-        if f["minutes"] > limit + 1e-9:
-            row_issues.append(f"video {i + 1} is {f['minutes']:g} min, the {plan} plan allows {limit:g} min per video")
+        if not within_plan_limit(f["minutes"], limit):
+            row_issues.append(f"video {i + 1} is {f['minutes']:.2f} min, the {plan} plan allows {limit:g} min per video ({allowed:g} min with the usual tolerance)")
         if f["size_bytes"] > MAX_FILE_BYTES:
             row_issues.append(f"video {i + 1} is over 20 GB")
         issues += row_issues
@@ -144,4 +170,4 @@ def quote(videos: Sequence[Union[int, float, Dict[str, Any]]], *, plan: str = "p
     revenue = round(credits * credit_net_usd, 4)
     return {"videos": rows, "credits": credits, "est_usd": usd, "net_revenue_usd": revenue, "margin_x": round(revenue / usd, 2) if usd > 0 else None,
             "gross_margin_pct": round(100.0 * (revenue - usd) / revenue, 1) if revenue > 0 else None, "job_cap_usd": cap, "ok": not issues, "issues": issues,
-            "enough_credits": None if balance is None else balance >= credits, "plan": plan, "transcribe_usd_per_min": LV_TRANSCRIBE_USD_PER_MIN}
+            "enough_credits": None if balance is None else balance >= credits, "plan": plan, "max_video_minutes": limit, "max_video_minutes_allowed": allowed, "transcribe_usd_per_min": LV_TRANSCRIBE_USD_PER_MIN}
