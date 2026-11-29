@@ -1,14 +1,13 @@
-// My media (docs/MEDIA_LIBRARY.md, docs/MEDIA_VIDEOS_2026-11-28.md, docs/WEB_REDESIGN_2026.md 6.3): photos AND videos. Search by meaning, the All | Photos | Videos filter with counts, filters,
-// collections, a square grid, one Add menu (Photos, Videos), drop-anywhere upload with one calm banner, videos that appear at once as "Adding" tiles and settle into the grid, a floating
-// selection bar (Make a video, Add to collection, Delete), the viewer, smart organise after a big upload, a one-time privacy note, the storage meter.
+// My media (docs/MEDIA_LIBRARY.md, docs/MEDIA_VIDEOS_RAW_2026-11-29.md, docs/WEB_REDESIGN_2026.md 6.3): photos AND videos. Search by meaning, the All | Photos | Videos filter with counts, filters,
+// collections, a square grid, one Add menu (Photos, Videos), drop-anywhere upload with one calm banner. A video is stored AS IT IS, with no question: any number of files at once, each its own tile
+// with its own progress, retry and failure (lib/rawVideos.ts). The 5 seconds and the sound are asked later, in Create. A floating selection bar (Make a video, Add to collection, Delete), the
+// viewer, smart organise after a big upload, a one-time privacy note, the storage meter.
 import "../../styles/app-b.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState, Spinner, useToast } from "../ui";
 import { Dialog } from "../ui/Dialog";
 import { AIcon as Icon } from "./icons";
 import { Menu } from "./Menu";
-import ClipSheet from "./ClipSheet";
-import type { ClipPick } from "./ClipSheet";
 import KindFilter from "./KindFilter";
 import MediaGrid from "./MediaGrid";
 import MediaViewer from "./MediaViewer";
@@ -18,8 +17,9 @@ import Shortcuts from "./Shortcuts";
 import UploadBanner from "./UploadBanner";
 import { useLibrary } from "./useLibrary";
 import { useUploadQueue } from "./useUploadQueue";
-import { useVideoAdder } from "./useVideoAdder";
-import { addToCollection, createCollection, deleteCollection, deletePhotos, emptySelection, formatBytes, isVideo, keepClip, MAX_SELECT, pendingIds, SETTLE_DELAYS_MS, storageTone } from "../../lib/library";
+import { useRawAdder } from "./useRawAdder";
+import { addToCollection, createCollection, deleteCollection, deletePhotos, emptySelection, formatBytes, MAX_SELECT, pendingIds, SETTLE_DELAYS_MS, storageTone } from "../../lib/library";
+import { DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_SECONDS } from "../../lib/library";
 import type { Photo, Selection } from "../../lib/library";
 import { getCapabilities } from "../../lib/create";
 import type { Capabilities } from "../../lib/create";
@@ -28,7 +28,6 @@ import { filesFromDrop } from "../../lib/droppedFiles";
 import { addGate, blockedWords, deleteTitleKey, kindTally, videoRoom } from "../../lib/mediaVideos";
 import { pictureFiles } from "../../lib/upload";
 import { libraryDeps } from "../../lib/uploadDeps";
-import { clipDeps } from "../../lib/videoClipDeps";
 import { looksLikeVideo } from "../../lib/videoClips";
 import { useLocale } from "../../lib/useLocale";
 
@@ -45,10 +44,11 @@ export default function MediaPage() {
   const [caps, setCaps] = useState<Capabilities | null>(null);
   useEffect(() => { let alive = true; void getCapabilities().then((c) => { if (alive) setCaps(c); }); return () => { alive = false; }; }, []);
   const vcaps = caps?.video_upload;
-  const clipDepsNow = useMemo(() => (vcaps ? clipDeps(vcaps.apiUrl) : null), [vcaps?.apiUrl]); // eslint-disable-line react-hooks/exhaustive-deps
   const refreshRef = useRef(lib.refresh);
-  const vids = useVideoAdder(clipDepsNow, { keep: (id) => keepClip(id), onKept: async () => { await refreshRef.current(); } });
-  const [clipFiles, setClipFiles] = useState<File[] | null>(null);   // the picked videos, while the "Add a video" dialog is open
+  const readyRef = useRef<(items: Photo[]) => Promise<void>>(async () => {});
+  const sumLimits = lib.summary?.videos;
+  const limits = useMemo(() => ({ maxBytes: sumLimits?.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES, maxSeconds: sumLimits?.maxSeconds ?? DEFAULT_MAX_SECONDS }), [sumLimits?.maxFileBytes, sumLimits?.maxSeconds]);
+  const vids = useRawAdder((items) => readyRef.current(items), limits);
   const [sel, setSelRaw] = useState<Selection>(() => { try { const ids = JSON.parse(sessionStorage.getItem(SELECTION) || "null"); return Array.isArray(ids) && ids.length ? { ids: ids.filter((x) => typeof x === "string").slice(0, MAX_SELECT), anchor: null } : emptySelection; } catch { return emptySelection; } });
   const setSel = useCallback((next: Selection) => { setSelRaw(next); try { if (next.ids.length) sessionStorage.setItem(SELECTION, JSON.stringify(next.ids)); else sessionStorage.removeItem(SELECTION); } catch { /* private mode */ } }, []);
   const [selectMode, setSelectMode] = useState(() => sel.ids.length > 0);   // Select: tiles tick instead of opening; it ends with Done, the close (x), or when the video is sent
@@ -69,7 +69,7 @@ export default function MediaPage() {
   refreshRef.current = lib.refresh;
 
   const sum = lib.summary;
-  const gate = useMemo(() => addGate(sum?.videos, vcaps, { readOnly: sum?.read_only, live: vids.snap.active }), [sum, vcaps, vids.snap.active]);
+  const gate = useMemo(() => addGate(sum?.videos, vcaps, { readOnly: sum?.read_only }), [sum, vcaps]);
   const gateRef = useRef(gate); gateRef.current = gate;
   const nameOfPlan = (id: string | null | undefined) => planName(caps?.plans, id);
 
@@ -89,22 +89,17 @@ export default function MediaPage() {
     up.queue.add(pics);
   }, [up.queue, up.summary.finished, up.summary.total]);
 
+  /** Videos are stored as they are: no question, no trim. Any number of files; the server answers for each one (its limits, the plan's room), so nothing is cut down here. */
   const addVideos = useCallback((files: File[]) => {
     if (!files.length) return;
     const g = gateRef.current;
     if (g.state === "blocked") { toast.show(blockedWords(g, t, sum, nameOfPlan(g.plan))); return; }
     if (g.state !== "ok") return;
-    const list = files.slice(0, g.room);
-    if (list.length < files.length) toast.show(t("media.v_add_why_room", { n: g.room }));
-    setClipFiles(list);
-  }, [t, sum, caps]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (kindRef.current === "photo") lib.setKind("all");   // the new videos would not show under Photos
+    vids.adder.add(files);
+  }, [t, sum, caps, vids.adder]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = useCallback((files: File[]) => { addPhotos(files); const v = files.filter((f) => looksLikeVideo(f) && !pictureFiles([f]).length); if (v.length) addVideos(v); }, [addPhotos, addVideos]);
-
-  function addClip(p: ClipPick) {
-    if (lib.kind === "photo") lib.setKind("all");   // the new video would not show under Photos
-    vids.uploader?.add({ blob: p.blob, name: p.name, contentType: p.contentType, useAudio: p.useAudio, poster: p.poster, aspect: p.aspect, trimmedLocally: p.trimmedLocally });
-  }
 
   useEffect(() => {
     const over = (e: DragEvent) => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); } };
@@ -118,6 +113,7 @@ export default function MediaPage() {
 
   // ---- after an upload the server lists a photo a moment after it took the file: look again until every new photo is there (or about a minute has passed)
   const itemsRef = useRef(lib.items); itemsRef.current = lib.items;
+  const kindRef = useRef(lib.kind); kindRef.current = lib.kind;
   const browsing = useRef(true); browsing.current = !lib.query.trim() && lib.filter.kind === "all";   // a search or a filter shows its own list: nothing to wait for there
   const settleRun = useRef(0);
   const [settling, setSettling] = useState(0);   // how many new photos are still on their way to the grid
@@ -137,6 +133,20 @@ export default function MediaPage() {
     }
     setSettling(0);
   }, []);
+
+  // ---- videos that became ready together: ONE reload of the list for the group. The list may take a moment to show a new item, so look again a couple of times (the tiles wait) and let the
+  // slower settle() above finish the rest in the background.
+  readyRef.current = async (items: Photo[]) => {
+    const ids = items.map((p) => p.id);
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    for (const ms of [0, 900, 1800]) {
+      if (ms) await wait(ms);
+      await refreshRef.current();
+      await wait(80);
+      if (!browsing.current || pendingIds(ids, itemsRef.current).length === 0) return;
+    }
+    void settle(ids);
+  };
 
   // ---- when the queue finishes: refresh, and offer to organise a big batch
   useEffect(() => {
@@ -173,7 +183,7 @@ export default function MediaPage() {
 
   function makeVideo(ids: string[]) {
     const byId = new Map(lib.items.map((p) => [p.id, p] as const));
-    const picks = ids.map((id) => byId.get(id)).filter(Boolean).map((p) => ({ id: p!.id, thumb_url: p!.thumb_url, kind: p!.kind }));
+    const picks = ids.map((id) => byId.get(id)).filter(Boolean).map((p) => ({ id: p!.id, thumb_url: p!.thumb_url, kind: p!.kind, ...(p!.kind === "video" ? { duration: p!.duration, hasAudio: p!.hasAudio, ...(!p!.original ? { legacy: true } : {}) } : {}) }));
     try { sessionStorage.setItem(HANDOFF, JSON.stringify(picks.slice(0, MAX_SELECT))); } catch { /* full: the composer opens without them */ }
     location.assign("/new");
   }
@@ -242,7 +252,7 @@ export default function MediaPage() {
           {addControl()}
         </div>
         <input ref={input} type="file" hidden tabIndex={-1} accept="image/*" multiple onChange={(e) => { addPhotos(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
-        {vcaps && <input ref={videoInput} type="file" hidden tabIndex={-1} multiple accept="video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm" onChange={(e) => { addVideos(Array.from(e.target.files ?? [])); e.target.value = ""; }} />}
+        {videosOffered && <input ref={videoInput} type="file" hidden tabIndex={-1} multiple accept="video/mp4,video/quicktime,video/webm,video/x-m4v,.mp4,.m4v,.mov,.webm" onChange={(e) => { addVideos(Array.from(e.target.files ?? [])); e.target.value = ""; }} />}
       </header>
 
       {privacy && <p className="privacy-note"><span>{t("media.privacy")}</span><button type="button" className="btn btn-line btn-sm" onClick={() => { setPrivacy(false); try { localStorage.setItem(PRIVACY_KEY, "1"); } catch { /* private mode */ } }}>{t("media.privacy_dismiss")}</button></p>}
@@ -266,7 +276,7 @@ export default function MediaPage() {
       {inCollection && <p className="coll-bar"><span>{inCollection.name}</span><button type="button" className="btn btn-line btn-sm" onClick={async () => { if (await deleteCollection(inCollection.id)) { lib.setFilter({ kind: "all" }); void lib.loadSummary(); } else toast.show(t("media.collection_error")); }}>{t("media.collection_delete")}</button></p>}
 
       <PendingGrid snap={vids.snap} adder={vids.adder} t={t} />
-      <PendingNotes snap={vids.snap} adder={vids.adder} limits={{ limit: Math.round((vcaps?.maxBytes ?? 150 * 1048576) / 1048576), plan: nameOfPlan(vcaps?.requiresPlan) ?? undefined }} />
+      <PendingNotes snap={vids.snap} adder={vids.adder} limits={{ maxBytes: limits.maxBytes, maxMinutes: Math.round(limits.maxSeconds / 60), plan: nameOfPlan(vcaps?.requiresPlan) ?? undefined }} />
 
       {body}
 
@@ -291,7 +301,6 @@ export default function MediaPage() {
           <input className="field" data-autofocus autoFocus maxLength={40} aria-label={t("media.collection_name")} placeholder={t("media.collection_name")} value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void createAndAdd(); } }} />
         </Dialog>
       )}
-      {clipFiles && vcaps && <ClipSheet context="media" files={clipFiles} caps={vcaps} t={t} onCancel={() => setClipFiles(null)} onChooseAnother={() => { setClipFiles(null); setTimeout(() => videoInput.current?.click(), 30); }} onAdd={addClip} onDone={() => setClipFiles(null)} />}
       {organize !== false && <OrganizeSheet since={organize ?? undefined} onClose={() => setOrganize(false)} onDone={() => { setOrganize(false); toast.show(t("library.organize_done")); void lib.refresh(); }} />}
       {dragging && <div className="drop-veil" aria-hidden="true"><div className="drop-card"><Icon name="upload" size={32} /><p>{t("media.drop_here")}</p></div></div>}
       {toast.node}

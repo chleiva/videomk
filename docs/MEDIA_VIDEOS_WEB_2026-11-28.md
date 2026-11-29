@@ -1,5 +1,7 @@
 # Videos in My media on the web (R185), built 2026-11-28
 
+> R186 (29 Nov): the Add flow and the viewer below are replaced by `docs/MEDIA_VIDEOS_RAW_WEB_2026-11-29.md` (raw videos, no questions at add, bulk queue).
+
 Branch `media-videos-web`, `frontend/` and docs only, not published. Contract and UX brief: `docs/MEDIA_VIDEOS_2026-11-28.md` (sections 7 and 11). Clip pipeline reused as it is: `docs/VIDEO_UPLOAD_WEB_2026-11-28.md`.
 
 ## What the person gets

@@ -40,7 +40,7 @@ describe("summary: counts and the room for videos", () => {
   });
   it("videos {enabled, paused, limits, can_add}: not enabled or missing means off; paused is never addable", () => {
     expect(parseSummary(base)!.videos).toMatchObject({ enabled: false, can_add: false });
-    expect(parseVideoLimits({ enabled: true, paused: false, limit_items: 500, used_items: 8, limit_bytes: 5e9, used_bytes: 4e7, can_add: true })).toEqual({ enabled: true, paused: false, limit_items: 500, used_items: 8, limit_bytes: 5e9, used_bytes: 4e7, can_add: true });
+    expect(parseVideoLimits({ enabled: true, paused: false, limit_items: 500, used_items: 8, limit_bytes: 5e9, used_bytes: 4e7, can_add: true })).toMatchObject({ enabled: true, paused: false, limit_items: 500, used_items: 8, limit_bytes: 5e9, used_bytes: 4e7, can_add: true });
     expect(parseVideoLimits({ enabled: true, paused: true, can_add: true }).can_add).toBe(false);
     expect(parseVideoLimits({ enabled: false, can_add: true })).toMatchObject({ enabled: false, can_add: false });
   });

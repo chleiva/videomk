@@ -3,6 +3,8 @@
 import { getAuthorizationHeader } from "./auth";
 import { isExpectedS3Url, uploadToSlot } from "./deck";
 import { currentLocaleHeaders } from "./i18n";
+import { prepareOutcome } from "./libraryClips";
+import type { LibraryClipDeps, PrepareResult } from "./libraryClips";
 import { clipUrl, parseClip, parseRefusal } from "./videoClips";
 import type { AnalyseResult, Clip, ClipDeps, GetResult, SlotResult } from "./videoClips";
 
@@ -67,4 +69,20 @@ export async function listClips(apiUrl: string): Promise<Clip[] | null> {
     const b = await res.json();
     return (Array.isArray(b?.clips) ? b.clips : []).map((c: unknown) => parseClip(c)).filter((c: Clip | null): c is Clip => !!c);
   } catch { return null; }
+}
+
+/** A video of My media used in Create: the prepare call (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 3) and the same clip poll as a phone-picked clip. */
+export function libraryClipDeps(apiUrl: string): LibraryClipDeps {
+  const clips = clipDeps(apiUrl);
+  return {
+    sleep, now: () => Date.now(), getClip: clips.getClip,
+    async prepare(req): Promise<PrepareResult> {
+      try {
+        const { Authorization, userId } = await getAuthorizationHeader();
+        if (!userId) return { ok: false, failure: { kind: "error", retry: true } };
+        const res = await fetch(`${clipUrl(apiUrl, userId)}/from-library`, { method: "POST", headers: { Authorization, "Content-Type": "application/json", ...currentLocaleHeaders() }, body: JSON.stringify(req) });
+        return prepareOutcome(res.status, await json(res));
+      } catch { return { ok: false, failure: { kind: "network", retry: true } }; }
+    },
+  };
 }

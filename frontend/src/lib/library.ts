@@ -10,13 +10,20 @@ export type MediaKind = "photo" | "video";
 export type KindFilter = "all" | MediaKind;
 export interface Photo {
   id: string; kind: MediaKind; taken?: string; added: string; place?: string; w: number; h: number; bytes: number; thumb_url: string; collections: string[];
-  /** Video only: seconds (at most 5), whether the file has sound, whether the person kept it, and the one-line description the server wrote. */
+  /** Video only: seconds (the real length of an original; at most 5 for an older 5-second copy), whether the file has sound, whether the person kept it (older copies), and the one-line description the server wrote (empty until the video was first used). */
   duration?: number; hasAudio?: boolean; sound?: boolean; description?: string;
+  /** Video only: stored as the person's own file, untouched (R186), and how many seconds of it a video uses. Older 5-second copies have neither. */
+  original?: boolean; usedSeconds?: number;
 }
 export type MediaItem = Photo;
 export interface KindCounts { photo: number; video: number; all: number; exact?: boolean }
 /** `summary.videos`: the plan's room for videos and whether adding is on. */
-export interface VideoLimits { enabled: boolean; paused: boolean; limit_items: number; used_items: number; limit_bytes: number; used_bytes: number; can_add: boolean }
+export interface VideoLimits {
+  enabled: boolean; paused: boolean; limit_items: number; used_items: number; limit_bytes: number; used_bytes: number; can_add: boolean;
+  /** The per-file limits the server states (2 GB, 10 minutes, 5 seconds used); the defaults when an older server sends none. */
+  maxFileBytes: number; maxSeconds: number; usedSeconds: number;
+}
+export const DEFAULT_MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024, DEFAULT_MAX_SECONDS = 600, DEFAULT_USED_SECONDS = 5;
 export interface Collection { id: string; name: string; emoji?: string; count: number; counts?: KindCounts; cover_id?: string; cover_thumb_url?: string; auto?: boolean }
 export interface Summary {
   plan: "free" | "pro"; limit_bytes: number; used_bytes: number; read_only: boolean; count: number; counts: KindCounts; videos: VideoLimits; can_upgrade: boolean;
@@ -25,7 +32,7 @@ export interface Summary {
 export interface Chip { kind: "place" | "date" | "topic"; label: string }
 export interface SearchResult { items: Photo[]; chips: Chip[]; mode: "timeline" | "semantic"; counts?: KindCounts }
 /** One item with its signed link (valid 10 minutes) and, for a video, the per-second lines. */
-export interface MediaDetail { item: Photo; url: string; lines: string[] }
+export interface MediaDetail { item: Photo; url: string; lines: string[]; /** A video's 720 px poster (signed). */ posterUrl?: string }
 export type SlotStatus = "upload" | "duplicate" | "no_space" | "rejected";
 export interface UploadSlot { index: number; status: SlotStatus; id?: string; url?: string; fields?: Record<string, string>; duplicate_of?: string; reason?: string }
 export interface OrganizePreview { total: number; organized: number; skipped: number; home?: string | null; groups: { name: string; count: number; existing?: boolean; sample_ids?: string[] }[] }
@@ -43,7 +50,8 @@ export function parsePhoto(p: any): Photo | null {
   const base = { id, taken: str(p.taken), added: str(p.added) ?? "", place: str(p.place), w: num(p.w), h: num(p.h), bytes: num(p.bytes), thumb_url: str(p.thumb_url) ?? "", collections: Array.isArray(p.collections) ? p.collections.filter((c: unknown) => typeof c === "string") : [] };
   if (p.kind !== "video") return { ...base, kind: "photo" };
   const description = str(p.description)?.trim();
-  return { ...base, kind: "video", duration: Math.max(0, num(p.duration)), hasAudio: p.has_audio === true, sound: p.sound === true, ...(description ? { description: description.slice(0, 300) } : {}) };
+  const used = num(p.used_seconds);
+  return { ...base, kind: "video", duration: Math.max(0, num(p.duration)), hasAudio: p.has_audio === true, sound: p.sound === true, ...(description ? { description: description.slice(0, 300) } : {}), ...(p.original === true ? { original: true } : {}), ...(used > 0 ? { usedSeconds: used } : {}) };
 }
 export const isVideo = (p: Pick<Photo, "kind">): boolean => p.kind === "video";
 
@@ -62,8 +70,9 @@ export function parseLines(raw: unknown): string[] {
 }
 
 export function parseVideoLimits(raw: any): VideoLimits {
-  if (!raw || typeof raw !== "object" || raw.enabled !== true) return { enabled: false, paused: false, limit_items: 0, used_items: 0, limit_bytes: 0, used_bytes: 0, can_add: false };
-  return { enabled: true, paused: raw.paused === true, limit_items: num(raw.limit_items), used_items: num(raw.used_items), limit_bytes: num(raw.limit_bytes), used_bytes: num(raw.used_bytes), can_add: raw.can_add === true && raw.paused !== true };
+  const per = { maxFileBytes: num(raw?.max_file_bytes) > 0 ? num(raw.max_file_bytes) : DEFAULT_MAX_FILE_BYTES, maxSeconds: num(raw?.max_seconds) > 0 ? num(raw.max_seconds) : DEFAULT_MAX_SECONDS, usedSeconds: num(raw?.used_seconds) > 0 ? num(raw.used_seconds) : DEFAULT_USED_SECONDS };
+  if (!raw || typeof raw !== "object" || raw.enabled !== true) return { enabled: false, paused: false, limit_items: 0, used_items: 0, limit_bytes: 0, used_bytes: 0, can_add: false, ...per };
+  return { enabled: true, paused: raw.paused === true, limit_items: num(raw.limit_items), used_items: num(raw.used_items), limit_bytes: num(raw.limit_bytes), used_bytes: num(raw.used_bytes), can_add: raw.can_add === true && raw.paused !== true, ...per };
 }
 export const parsePhotos = (a: unknown): Photo[] => (Array.isArray(a) ? (a.map(parsePhoto).filter(Boolean) as Photo[]) : []);
 
@@ -183,6 +192,9 @@ async function call(path: string, init: { method?: string; body?: unknown } = {}
   }
 }
 
+/** The library's own call (same token, same language header): the raw-video calls in rawVideoDeps.ts use it too. */
+export const libraryCall = call;
+
 export async function getSummary(): Promise<Summary | null> { const r = await call("/summary"); return r.ok ? parseSummary(r.body) : null; }
 
 export interface ListQuery { cursor?: string; limit?: number; collection?: string; place?: string; from?: string; to?: string; kind?: KindFilter; counts?: boolean }
@@ -206,7 +218,8 @@ export async function getItem(id: string): Promise<MediaDetail | null> {
   const raw = r.ok ? (r.body?.item ?? r.body) : null;
   const item = raw ? parsePhoto(raw) : null;
   const url = str(raw?.url);
-  return item && url ? { item, url, lines: parseLines(raw?.lines ?? r.body?.lines) } : null;
+  const posterUrl = str(raw?.poster_url);
+  return item && url ? { item, url, lines: parseLines(raw?.lines ?? r.body?.lines), ...(posterUrl ? { posterUrl } : {}) } : null;
 }
 /** One photo with its full-size link (kept for the photo code). */
 export async function getPhoto(id: string): Promise<(Photo & { url: string }) | null> { const d = await getItem(id); return d ? { ...d.item, url: d.url } : null; }

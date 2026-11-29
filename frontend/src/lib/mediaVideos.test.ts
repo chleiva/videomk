@@ -2,15 +2,14 @@
 // library (no network, no browser, no real clock).
 import { describe, expect, it, vi } from "vitest";
 import {
-  VideoAdder, addGate, autoplayAllowed, blockedWords, countOf, dateWords, deleteTitleKey, failureWords, formatCount, formatDuration, isKind, kindTally, KIND_KEY, limitByKind, nextKind,
-  pickerUseKey, readKind, tileLabel, videoRoom, wholeSeconds, writeKind,
+  addGate, autoplayAllowed, blockedWords, countOf, dateWords, deleteTitleKey, durationWords, formatCount, formatDuration, isKind, kindTally, KIND_KEY, limitByKind, nextKind,
+  pickerUseKey, readKind, soundShown, tileLabel, videoRoom, wholeSeconds, writeKind,
 } from "./mediaVideos";
 import type { AddGate } from "./mediaVideos";
 import { createUrlCache, PREVIEW_TTL_MS } from "./previewCache";
-import { ClipUploader, parseVideoUploadCaps } from "./videoClips";
-import type { AnalyseResult, Clip, ClipDeps, GetResult, SlotResult } from "./videoClips";
+import { parseVideoUploadCaps } from "./videoClips";
 import { parsePhoto, parseVideoLimits } from "./library";
-import type { KeepResult, Photo } from "./library";
+import type { Photo } from "./library";
 import { translate } from "./i18n";
 
 const en = (k: string, p?: Record<string, string | number>) => translate(k, "en", p);
@@ -86,52 +85,53 @@ describe("selection by kind", () => {
   });
 });
 
-describe("the Add menu: hidden, paused, explained or open", () => {
+describe("the Add menu: hidden, paused, explained or open (raw videos take no clip of the day)", () => {
   const caps = parseVideoUploadCaps({ enabled: true, available: true, paused: false, clips_per_day: 10, clips_left_today: 9, clips_per_video: 4, max_bytes: 150 * 1048576, used_seconds: 5, formats: ["video/mp4"], api_url: "https://v.test/p" })!;
   const lim = (o: Record<string, unknown> = {}) => parseVideoLimits({ enabled: true, paused: false, limit_items: 10, used_items: 2, limit_bytes: 1e8, used_bytes: 1e7, can_add: true, ...o });
-  it("not enabled, or no clip address: no Videos item at all", () => {
+  it("not enabled: no Videos item at all; the capabilities block is not needed to add", () => {
     expect(addGate(lim({ enabled: false }), caps)).toEqual({ state: "hidden" });
     expect(addGate(undefined, caps)).toEqual({ state: "hidden" });
-    expect(addGate(lim(), undefined)).toEqual({ state: "hidden" });
+    expect(addGate(lim(), undefined)).toEqual({ state: "ok" });
   });
   it("paused (either switch): no Videos item, the empty state says so", () => {
     expect(addGate(lim({ paused: true }), caps)).toEqual({ state: "paused" });
     expect(addGate(lim(), { ...caps, paused: true, available: false })).toEqual({ state: "paused" });
   });
-  it("full, no space, no clips today, plan: the item stays and says why", () => {
+  it("full, no space, plan: the item stays and says why", () => {
     expect(addGate(lim({ used_items: 10, can_add: false }), caps)).toEqual({ state: "blocked", reason: "full" });
     expect(addGate(lim({ used_bytes: 1e8, can_add: false }), caps)).toEqual({ state: "blocked", reason: "storage" });
     expect(addGate(lim(), caps, { readOnly: true })).toEqual({ state: "blocked", reason: "storage" });
     expect(addGate(lim({ can_add: false }), caps)).toEqual({ state: "blocked", reason: "full" });
-    expect(addGate(lim(), { ...caps, available: false, clipsLeftToday: 0 })).toMatchObject({ state: "blocked", reason: "quota" });
     expect(addGate(lim(), { ...caps, available: false, requiresPlan: "pro" })).toEqual({ state: "blocked", reason: "plan", plan: "pro" });
   });
-  it("open: room is the smaller of the library's room and today's clips, less what is on its way", () => {
-    expect(addGate(lim(), caps)).toEqual({ state: "ok", room: 8 });
-    expect(addGate(lim({ used_items: 9 }), caps)).toEqual({ state: "ok", room: 1 });
-    expect(addGate(lim(), { ...caps, clipsLeftToday: 3 }, { live: 1 })).toEqual({ state: "ok", room: 2 });
-    expect(addGate(lim(), { ...caps, clipsLeftToday: 1 }, { live: 1 })).toMatchObject({ state: "blocked", reason: "quota" });
-    expect(addGate(lim({ used_items: 9 }), caps, { live: 1 })).toMatchObject({ state: "blocked", reason: "full" });
+  it("never 'back tomorrow' from the clips of the day: no clips left today does not stop adding to My media (unlimited accounts, and everyone: raw adds take no clip)", () => {
+    expect(addGate(lim(), { ...caps, available: false, clipsLeftToday: 0 })).toEqual({ state: "ok" });
+    expect(addGate(lim(), { ...caps, clipsPerDay: 500, clipsLeftToday: 0 })).toEqual({ state: "ok" });
+  });
+  it("the server's own numbers decide, not the plan's: an unlimited account (limit 5000) is open however many videos it has", () => {
+    expect(addGate(lim({ limit_items: 5000, used_items: 900, limit_bytes: 1e12, used_bytes: 5e10 }), caps)).toEqual({ state: "ok" });
   });
   it("the limit lines: the library's own sentence, with Pro only when the plan can change", () => {
-    const g = (reason: "full" | "storage" | "quota" | "plan", plan?: string): Extract<AddGate, { state: "blocked" }> => ({ state: "blocked", reason, plan });
+    const g = (reason: "full" | "storage" | "plan", plan?: string): Extract<AddGate, { state: "blocked" }> => ({ state: "blocked", reason, plan });
     const s = (can: boolean) => ({ videos: lim(), can_upgrade: can });
     expect(blockedWords(g("full"), en, s(true) as any)).toBe("Your videos are full (10 videos). Pro holds more. You can also delete some.");
     expect(blockedWords(g("full"), en, s(false) as any)).toBe("Your videos are full (10 videos). You can delete some to add more.");
     expect(blockedWords(g("storage"), en, null)).toContain("storage is full");
-    expect(blockedWords(g("quota"), en, null)).toBe("You have added today's clips. They come back tomorrow.");
     expect(blockedWords(g("plan", "pro"), en, null, "Pro")).toBe("Adding videos needs the Pro plan.");
   });
 });
 
-describe("why a video could not be added", () => {
-  it("the server's own sentence for a limit, our own for anything else, never a reason a clip was turned down", () => {
-    expect(failureWords({ kind: "videos_full", message: "Your videos are full (10 videos). Pro holds more.", retry: false }, en)).toBe("Your videos are full (10 videos). Pro holds more.");
-    expect(failureWords({ kind: "quota", retry: false }, en)).toBe("You have added today's clips. They come back tomorrow.");
-    expect(failureWords({ kind: "rejected", message: "A reason the server must not give", retry: false }, en)).toBe("We couldn’t use this video. Try a different one.");
-    expect(failureWords({ kind: "network", retry: true }, en)).toBe("We could not add this video. Try again, or choose another.");
-    expect(failureWords({ kind: "too_big", retry: false }, en, { limit: "150 MB" })).toBe("That video is too large. The limit is 150 MB.");
-    expect(failureWords({ kind: "paused", retry: false }, es)).toContain("pausa");
+describe("lengths and sound of an original", () => {
+  it("seconds up to a minute, then minutes and seconds, in both languages", () => {
+    expect(durationWords(4, en)).toBe("4 seconds"); expect(durationWords(59.6, en)).toBe("1 min 0 s"); expect(durationWords(155, en)).toBe("2 min 35 s"); expect(durationWords(155, es)).toBe("2 min 35 s");
+    expect(formatDuration(155)).toBe("2:35");
+  });
+  it("an original says 'has sound'; an older 5-second copy says 'sound kept'", () => {
+    expect(soundShown({ original: true, hasAudio: true, sound: false })).toBe(true);
+    expect(soundShown({ original: true, hasAudio: false, sound: false })).toBe(false);
+    expect(soundShown({ hasAudio: true, sound: false })).toBe(false);
+    expect(soundShown({ hasAudio: true, sound: true })).toBe(true);
+    expect(tileLabel(video({ original: true, hasAudio: true, duration: 75 }), "en", en)).toBe("Video, 1 min 15 s, with sound, July 14, 2026. Waves roll onto a beach.");
   });
 });
 
@@ -150,100 +150,14 @@ describe("a library video's signed link", () => {
 });
 
 describe("the poster of a video and its facts as the server sends them", () => {
+  it("an original keeps its facts, the per-file limits come with the summary, and the defaults hold when an older server sends none", () => {
+    expect(parsePhoto({ id: "v", kind: "video", added: "x", duration: 154.2, has_audio: true, original: true, used_seconds: 5, thumb_url: "https://t" })).toMatchObject({ original: true, usedSeconds: 5, duration: 154.2 });
+    expect(parseVideoLimits({ enabled: true, limit_items: 10, can_add: true, max_file_bytes: 2147483648, max_seconds: 600, used_seconds: 5 })).toMatchObject({ maxFileBytes: 2147483648, maxSeconds: 600, usedSeconds: 5 });
+    expect(parseVideoLimits({ enabled: true, can_add: true })).toMatchObject({ maxFileBytes: 2 * 1024 ** 3, maxSeconds: 600, usedSeconds: 5 });
+  });
   it("a video keeps its length, sound and one-line description; a photo has none of them", () => {
     expect(parsePhoto({ id: "v", kind: "video", added: "x", duration: 4.2, has_audio: true, sound: true, description: "  Waves.  ", thumb_url: "https://t" })).toMatchObject({ kind: "video", duration: 4.2, hasAudio: true, sound: true, description: "Waves." });
     const p = parsePhoto({ id: "p", added: "x", duration: 9, description: "no" })!;
     expect(p.kind).toBe("photo"); expect(p.duration).toBeUndefined(); expect(p.description).toBeUndefined();
-  });
-});
-
-// ---------------------------------------------------------------- the clip, then My media
-const readyClip = (id: string): Clip => ({ id, status: "ready", ready: true, useAudio: false, duration: 4, aspect: 16 / 9 });
-function fakeClips(script: { analyse?: AnalyseResult; get?: GetResult[]; slot?: SlotResult } = {}) {
-  const calls: string[] = []; let n = 0; const clock = { t: 0 };
-  const deps: ClipDeps = {
-    async sha256() { return "h".repeat(64); },
-    async createSlot() { calls.push("slot"); return script.slot ?? { kind: "slot", id: `c${++n}`, url: "https://b.s3.eu-west-1.amazonaws.com/", fields: { key: "k" } }; },
-    async post(_s, _b, onProgress) { onProgress(60); return { ok: true }; },
-    async analyse() { calls.push("analyse"); return script.analyse ?? { ok: true, clip: { id: "x", status: "analysing", ready: false, useAudio: false } }; },
-    async getClip(id) { calls.push("get"); const g = script.get; return g && g.length > 1 ? g.shift()! : g?.[0] ?? { ok: true, clip: readyClip(id) }; },
-    async remove(id) { calls.push(`remove:${id}`); },
-    async sleep(ms) { clock.t += ms; await Promise.resolve(); },
-    now: () => clock.t,
-  };
-  return { deps, calls };
-}
-const input = () => ({ blob: new Blob([new Uint8Array(2000)]), name: "a.mp4", contentType: "video/mp4", useAudio: false, poster: "blob:p" });
-const flush = async (until: () => boolean) => { for (let i = 0; i < 300 && !until(); i++) await new Promise((r) => setTimeout(r, 0)); };
-const added = (item?: Photo): KeepResult => ({ ok: true, status: "added", item: item ?? video({ id: "lib1" }) });
-
-describe("VideoAdder: a ready clip is kept in My media", () => {
-  it("tiles appear at once, show Adding all the way, and go away only after the list was reloaded", async () => {
-    const f = fakeClips({ get: [{ ok: true, clip: { id: "c1", status: "analysing", ready: false, useAudio: false } }, { ok: true, clip: readyClip("c1") }] });
-    const order: string[] = [];
-    const keep = vi.fn(async (id: string) => { order.push(`keep:${id}`); return added(); });
-    const onKept = vi.fn(async () => { order.push("reload"); await Promise.resolve(); });
-    const u = new ClipUploader(f.deps), a = new VideoAdder(u, { keep, onKept });
-    const stages: string[] = [];
-    a.subscribe(() => { const t = a.snapshot().tiles[0]; if (t && stages[stages.length - 1] !== t.stage) stages.push(t.stage); });
-    u.add(input());
-    expect(a.snapshot().tiles).toHaveLength(1); expect(a.snapshot().tiles[0]).toMatchObject({ poster: "blob:p", name: "a.mp4" }); expect(a.busy()).toBe(true);
-    await flush(() => a.snapshot().added === 1);
-    expect(keep).toHaveBeenCalledTimes(1); expect(keep).toHaveBeenCalledWith("c1");
-    expect(order).toEqual(["keep:c1", "reload"]);
-    expect(stages).toEqual(expect.arrayContaining(["uploading", "preparing", "saving"]));
-    expect(a.snapshot()).toMatchObject({ tiles: [], active: 0, added: 1, failed: 0 }); expect(a.busy()).toBe(false);
-  });
-  it("a file already in My media answers duplicate and counts as added (no second keep)", async () => {
-    const f = fakeClips({ slot: { kind: "duplicate", clip: { ...readyClip("c9"), kept: true, libraryId: "lib9" } } });
-    const keep = vi.fn(async (): Promise<KeepResult> => ({ ok: true, status: "duplicate", item: video({ id: "lib9" }) }));
-    const u = new ClipUploader(f.deps), a = new VideoAdder(u, { keep, onKept: async () => {} });
-    u.add(input()); await flush(() => a.snapshot().added === 1);
-    expect(keep).toHaveBeenCalledTimes(1); expect(a.snapshot().added).toBe(1);
-    u.add(input()); await flush(() => a.snapshot().added === 2); expect(keep).toHaveBeenCalledTimes(2);
-  });
-  it("a limit stops it with the server's words; no retry; Remove takes the tile away (the clip is deleted)", async () => {
-    const f = fakeClips();
-    const keep = vi.fn(async (): Promise<KeepResult> => ({ ok: false, kind: "videos_full", message: "Your videos are full (10 videos).", canUpgrade: true, retry: false }));
-    const u = new ClipUploader(f.deps), a = new VideoAdder(u, { keep, onKept: async () => {} });
-    const key = u.add(input());
-    await flush(() => a.snapshot().failed === 1);
-    const t = a.snapshot().tiles[0];
-    expect(t).toMatchObject({ stage: "failed", failure: { kind: "videos_full", message: "Your videos are full (10 videos).", retry: false } });
-    a.retry(key); expect(keep).toHaveBeenCalledTimes(1);   // nothing to try again
-    a.remove(key); expect(a.snapshot().tiles).toEqual([]); expect(f.calls).toContain("remove:c1");
-  });
-  it("a save that failed for a moment is tried again with the same clip (no new upload)", async () => {
-    const f = fakeClips();
-    const keep = vi.fn<(id: string) => Promise<KeepResult>>().mockResolvedValueOnce({ ok: false, kind: "keep_failed", canUpgrade: false, retry: true }).mockResolvedValueOnce(added());
-    const u = new ClipUploader(f.deps), a = new VideoAdder(u, { keep, onKept: async () => {} });
-    const key = u.add(input());
-    await flush(() => a.snapshot().failed === 1);
-    expect(a.snapshot().tiles[0].failure).toMatchObject({ kind: "keep_failed", retry: true });
-    a.retry(key); await flush(() => a.snapshot().added === 1);
-    expect(keep).toHaveBeenCalledTimes(2); expect(keep).toHaveBeenLastCalledWith("c1"); expect(f.calls.filter((c) => c === "slot")).toHaveLength(1);
-  });
-  it("a thrown error while saving is a network failure that can be tried again", async () => {
-    const f = fakeClips();
-    const u = new ClipUploader(f.deps), a = new VideoAdder(u, { keep: async () => { throw new Error("offline"); }, onKept: async () => {} });
-    u.add(input()); await flush(() => a.snapshot().failed === 1);
-    expect(a.snapshot().tiles[0].failure).toMatchObject({ kind: "network", retry: true });
-  });
-  it("an upload that was refused shows the refusal (quota, plan, paused) and can be removed", async () => {
-    const f = fakeClips({ slot: { kind: "refused", failure: { kind: "quota", message: "You have added today's clips.", retry: false } } });
-    const keep = vi.fn();
-    const u = new ClipUploader(f.deps), a = new VideoAdder(u, { keep, onKept: async () => {} });
-    u.add(input()); await flush(() => a.snapshot().failed === 1);
-    expect(a.snapshot().tiles[0]).toMatchObject({ stage: "failed", failure: { kind: "quota", message: "You have added today's clips." } }); expect(keep).not.toHaveBeenCalled();
-  });
-  it("a tile removed while it is being saved is not shown again, and the page is not told it was added", async () => {
-    const f = fakeClips();
-    let release: (r: KeepResult) => void = () => {};
-    const keep = vi.fn(() => new Promise<KeepResult>((r) => { release = r; }));
-    const onKept = vi.fn();
-    const u = new ClipUploader(f.deps), a = new VideoAdder(u, { keep, onKept });
-    const key = u.add(input()); await flush(() => keep.mock.calls.length === 1);
-    a.remove(key); release(added()); await new Promise((r) => setTimeout(r, 5));
-    expect(onKept).not.toHaveBeenCalled(); expect(a.snapshot().tiles).toEqual([]);
   });
 });

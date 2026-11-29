@@ -14,11 +14,15 @@ import CreateLocked from "./CreateLocked";
 import Shortcuts from "./Shortcuts";
 import { useUploadQueue } from "./useUploadQueue";
 import { useClipUploads } from "./useClipUploads";
+import { useLibraryClips } from "./useLibraryClips";
+import { LibraryClipNotes, LibraryClipSheet } from "./LibraryClips";
 import ClipSheet from "./ClipSheet";
 import type { ClipPick } from "./ClipSheet";
 import { ClipNotes, ClipTile, RecentClipsSheet } from "./ClipTile";
 import type { KeepControl } from "./ClipTile";
-import { clipDeps } from "../../lib/videoClipDeps";
+import { clipDeps, libraryClipDeps } from "../../lib/videoClipDeps";
+import { DEFAULT_CHOICE, libraryEntry, clockWords } from "../../lib/libraryClips";
+import type { LibChoice, LibraryMediaEntry } from "../../lib/libraryClips";
 import { clipAllowance, clipAnnouncementKey, looksLikeVideo, videoAssetsExtra, videoGate } from "../../lib/videoClips";
 import type { Clip } from "../../lib/videoClips";
 import { newRequestId, startGeneration, getWallet } from "../../lib/api";
@@ -58,7 +62,9 @@ type Stage =
   | { k: "checking" }
   | { k: "questions"; questions: Question[]; i: number; answers: Answer[] }
   | { k: "stop"; kind: "not_supported" | "blocked" | "paused"; message?: string; suggestion?: string };
-interface LibPick { id: string; thumb_url: string; kind?: "photo" | "video"; duration?: number }
+/** A My media item attached to this video. A video also carries what it is (length, sound) and, once the person answered the two questions, their choice (which seconds, which sound). */
+interface LibPick { id: string; thumb_url: string; kind?: "photo" | "video"; duration?: number; hasAudio?: boolean; choice?: LibChoice;
+  /** An older 5-second copy in My media: it has nothing to choose (it is the 5 seconds), so it is sent as its id, as before. */ legacy?: boolean }
 
 function readHandoff(): LibPick[] {
   try {
@@ -66,7 +72,7 @@ function readHandoff(): LibPick[] {
     if (!raw) return [];
     sessionStorage.removeItem(HANDOFF);
     const a = JSON.parse(raw);
-    return Array.isArray(a) ? a.filter((p: any) => typeof p?.id === "string").map((p: any): LibPick => ({ id: p.id, thumb_url: typeof p.thumb_url === "string" ? p.thumb_url : "", ...(p.kind === "video" ? { kind: "video" as const, duration: typeof p.duration === "number" ? p.duration : undefined } : {}) })).slice(0, MAX_VIDEO_PHOTOS) : [];
+    return Array.isArray(a) ? a.filter((p: any) => typeof p?.id === "string").map((p: any): LibPick => ({ id: p.id, thumb_url: typeof p.thumb_url === "string" ? p.thumb_url : "", ...(p.kind === "video" ? { kind: "video" as const, duration: typeof p.duration === "number" ? p.duration : undefined, ...(typeof p.hasAudio === "boolean" ? { hasAudio: p.hasAudio } : {}), ...(p.legacy === true ? { legacy: true } : {}) } : {}) })).slice(0, MAX_VIDEO_PHOTOS) : [];
   } catch { return []; }
 }
 
@@ -138,6 +144,10 @@ export default function Composer() {
   const vcaps = caps?.video_upload;
   const clipDepsNow = useMemo(() => (vcaps ? clipDeps(vcaps.apiUrl) : null), [vcaps?.apiUrl]); // eslint-disable-line react-hooks/exhaustive-deps
   const clips = useClipUploads(clipDepsNow);
+  const libDepsNow = useMemo(() => (vcaps ? libraryClipDeps(vcaps.apiUrl) : null), [vcaps?.apiUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lib = useLibraryClips(libDepsNow);   // My media videos: the server prepares the chosen 5 seconds
+  const [editingLib, setEditingLib] = useState<string | null>(null);   // a video whose choice is being changed
+  const askTotal = useRef(0);   // how many videos were waiting for their questions when the first one opened ("Video 1 of 3")
   const [clipFiles, setClipFiles] = useState<File[] | null>(null);   // the picked videos, while the "Add a video" dialog is open
   const [recent, setRecent] = useState(false);
   const videoInput = useRef<HTMLInputElement>(null);
@@ -198,13 +208,21 @@ export default function Composer() {
   // ---- clips: photos and clips share the strip; a clip that failed or was refused does not count toward the video's limit
   const clipItems = clips.items;
   const clipCount = clipItems.filter((i) => i.state !== "failed" && i.state !== "rejected" && i.state !== "cancelled").length + libVideos.length;
-  const clipsBusy = clipItems.some((i) => i.state === "queued" || i.state === "hashing" || i.state === "uploading" || i.state === "analysing");
+  // My media videos: asked once (which seconds, which sound), then prepared by the server. Create waits for them like for a clip that is uploading, and does not start with one that failed.
+  const libWaiting = vcaps ? libVideos.filter((p) => !p.choice && !p.legacy) : [];
+  const askLib = libVideos.find((p) => p.id === editingLib) ?? libWaiting[0];
+  askTotal.current = libWaiting.length === 0 ? 0 : Math.max(askTotal.current, libWaiting.length);
+  const libPreparing = libVideos.some((p) => lib.clips[p.id]?.status === "preparing");
+  const libFailed = libVideos.some((p) => lib.clips[p.id]?.status === "failed");
+  const clipsBusy = clipItems.some((i) => i.state === "queued" || i.state === "hashing" || i.state === "uploading" || i.state === "analysing") || libPreparing || libWaiting.length > 0;
   const clipRoom = vcaps ? clipAllowance(vcaps, clipItems, libVideos.length) : 0;
   const libVideoRoom = Math.max(0, (vcaps?.clipsPerVideo ?? 2) - clipCount);
   const gateV = vcaps ? videoGate(vcaps) : null;
   const clipReady = clipItems.filter((i) => i.state === "ready").length;
   const stripEmpty = directItems.length === 0 && libPicks.length === 0 && clipItems.length === 0;
-  const briefExtra = () => (ready ? {} : { ...clipExtra(), ...(libVideos.length ? { library_media: libVideos.map((p) => p.id) } : {}) });   // the request check reads a My media video's stored lines
+  const libEntry = (p: LibPick): LibraryMediaEntry => (p.kind === "video" && !p.legacy ? libraryEntry(p.id, p.choice ?? DEFAULT_CHOICE, p.duration) : p.id);
+  const briefExtra = () => (ready ? {} : { ...clipExtra(), ...(libVideos.length ? { library_media: libVideos.map(libEntry) } : {}) });   // the request check reads the lines of the prepared cut of a My media video
+  const photoCount = () => directReady.length + libPicks.filter((p) => p.kind !== "video").length;   // photos only: a video is not a photo (the server adds the clips itself)
   const canRecord = useMemo(() => { try { return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches; } catch { return false; } }, []);
 
   // ---- the look: a look that is not made from the person's own photos or slides goes back to Auto when they are attached, with one line that says so
@@ -259,6 +277,15 @@ export default function Composer() {
     const vids = vcaps ? list.filter(looksLikeVideo) : [];
     if (vids.length) pickVideo(vids);
     addFiles(list.filter((f) => !vids.includes(f)));
+  }
+  /** A My media item leaves this video (a video's prepared cut stops being asked for). */
+  function removeLib(id: string) { lib.preparer?.forget(id); setEditingLib((x) => (x === id ? null : x)); setLibPicks((x) => x.filter((y) => y.id !== id)); }
+  /** The two questions were answered for a video: keep the choice and ask the server to prepare it. */
+  function chooseLib(id: string, c: LibChoice) {
+    const p = libPicks.find((x) => x.id === id);
+    setLibPicks((x) => x.map((y) => (y.id === id ? { ...y, choice: c } : y)));
+    setEditingLib(null);
+    lib.preparer?.prepare(id, c, p?.duration);
   }
   function removePhoto(key: string) { photos.queue.remove(key); const u = previews[key]; if (u) { URL.revokeObjectURL(u); setPreviews((p) => { const { [key]: _x, ...rest } = p; return rest; }); } }
 
@@ -345,18 +372,26 @@ export default function Composer() {
   const options = () => buildOptions(f!, c, live, lookCtx);
   /** The READY clips of the draft, as the request check and generate both carry them (`video_assets`); Create already waits for a clip still preparing (`clipsBusy`). */
   const clipExtra = () => (ready ? {} : videoAssetsExtra(clips.uploader?.readyIds() ?? [], vcaps?.clipsPerVideo));
-  async function generate(brief?: Record<string, string>) {
+  async function generate(brief?: Record<string, string>, attempt = 0) {
     if (!f) return;
     setSending(true); setHint(null); setStage({ k: "form" });
     const text = f.text.trim();
     const { target_minutes: _len, ...rest } = options();
     const base = ready ? { ...rest, ...deckGenerateExtras(ready.id, picked) } : options();
-    const sent = { ...base, ...(ready ? {} : { ...mediaExtras(directReady, libPicks.map((p) => p.id), photos.queue.metaById()), ...clipExtra() }), ...dictIds.current.extra() };
+    const sent = { ...base, ...(ready ? {} : { ...mediaExtras(directReady, libPicks.map(libEntry), photos.queue.metaById()), ...clipExtra() }), ...dictIds.current.extra() };
     const key = requestKey(text, sent, brief);
     if (req.current.key !== key) req.current = { key, id: newRequestId() };   // same request, same id: a retry cannot bill twice
     try {
       const r = await startGeneration(text, req.current.id, { ...sent, ...(brief ? { brief } : {}) });
       if (!r.ok) {
+        // 409 video_preparing / video_not_prepared: a My media video's cut was not ready (or was never asked for). Ask for each cut again, wait until it is ready, send the same request once more.
+        if (!ready && r.kind === "invalid" && (r.code === "video_preparing" || r.code === "video_not_prepared") && libVideos.length > 0 && lib.preparer && attempt < 2) {
+          setHint({ text: t("create.lib_preparing"), soft: true });
+          const fine = await lib.preparer.reprepare(libVideos.map((p) => p.id));
+          if (fine) return generate(brief, attempt + 1);
+          setSending(false); setHint({ text: t("create.lib_not_ready") });
+          return;
+        }
         setSending(false);
         if (ready && r.kind === "invalid" && r.code?.startsWith("deck_") && r.code !== "deck_not_ready") { deck.reportError(r.code, ready.name); return; }
         if (r.kind === "blocked" || r.kind === "paused") setStage({ k: "stop", kind: r.kind, message: r.message });
@@ -378,6 +413,7 @@ export default function Composer() {
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
     if (!f || sending || stage.k !== "form" || busyDeck || addingPhotos || clipsBusy || listening) return;
+    if (!ready && libFailed) { setHint({ text: t("create.lib_fix") }); return; }   // a My media video could not be prepared: try it again or remove it first
     const text = f.text.trim();
     if (ready) {
       if (!enough) { setHint({ text: t("create.not_enough", { needed: credits, balance: wallet?.balance ?? 0 }), credits: true }); return; }
@@ -390,7 +426,7 @@ export default function Composer() {
     setHint(null); setStage({ k: "checking" });
     const run = ++checkRun.current;
     briefNote.current = undefined;
-    const out = await checkRequest(text, options(), [], briefExtra());
+    const out = await checkRequest(text, options(), [], briefExtra(), photoCount());
     if (run !== checkRun.current) return;   // cancelled meanwhile: the form is already back, untouched
     followBrief(out, []);
   }
@@ -412,7 +448,7 @@ export default function Composer() {
     if (!f) return;
     setStage({ k: "checking" });
     const run = ++checkRun.current;
-    const out = await checkRequest(f.text.trim(), options(), answers, briefExtra());
+    const out = await checkRequest(f.text.trim(), options(), answers, briefExtra(), photoCount());
     if (run !== checkRun.current) return;
     if (out.status === "ok") briefNote.current = out.note;
     if (out.status === "ok") void generate(out.brief); else if (out.status === "questions") void generate(); else followBrief(out, answers);   // asked enough: make it
@@ -469,9 +505,20 @@ export default function Composer() {
 
         {!stripEmpty && (
           <div className="attach-strip" role="list" aria-label={[totalPhotos > 0 ? t("create.photos_n", { n: totalPhotos }) : "", clipItems.length + libVideos.length ? t("create.clip_n", { n: clipItems.length + libVideos.length }) : ""].filter(Boolean).join(", ")}>
-            {libPicks.map((p) => (
-              <div key={p.id} role="listitem" className={`attach ${p.kind === "video" ? "is-libvideo" : ""}`}><img src={p.thumb_url} alt="" />{p.kind === "video" && <><span className="clip-play" aria-hidden="true"><Icon name="play" size={14} /></span><span className="clip-chip" aria-hidden="true">{formatDuration(p.duration)}</span><span className="sr-only-vmk">{t("media.v_video_word")}</span></>}<button type="button" className="attach-x" aria-label={t("create.photo_remove")} onClick={() => setLibPicks((x) => x.filter((y) => y.id !== p.id))}><Icon name="close" size={14} /></button></div>
-            ))}
+            {libPicks.map((p) => {
+              const vid = p.kind === "video", c = vid ? lib.clips[p.id] : undefined;
+              const when = vid && !p.legacy && p.choice ? `${clockWords(p.choice.start)}–${clockWords(p.choice.start + (vcaps?.usedSeconds ?? 5))}` : formatDuration(p.duration);
+              const state = !vid || p.legacy ? "" : !p.choice ? "asking" : c?.status === "preparing" ? "preparing" : c?.status === "failed" ? "failed" : c?.status === "ready" ? "ready" : "";
+              return (
+                <div key={p.id} role="listitem" className={`attach ${vid ? "is-libvideo" : ""} ${state ? `is-lib-${state}` : ""}`}><img src={p.thumb_url} alt="" />
+                  {vid && <><span className="clip-play" aria-hidden="true"><Icon name="play" size={14} /></span><span className="clip-chip" aria-hidden="true">{when}</span><span className="sr-only-vmk">{`${t("media.v_video_word")}${p.choice ? `, ${t("create.lib_span_a11y", { from: clockWords(p.choice.start), to: clockWords(p.choice.start + (vcaps?.usedSeconds ?? 5)) })}` : ""}${state === "preparing" ? `, ${t("create.clip_a11y_prep")}` : state === "failed" ? `, ${t("create.clip_a11y_bad")}` : ""}`}</span></>}
+                  {state === "preparing" && <span className="attach-busy" aria-hidden="true"><Spinner /></span>}
+                  {state === "failed" && <span className="attach-bad" aria-hidden="true">!</span>}
+                  {vid && vcaps && p.choice && <button type="button" className="attach-edit" aria-label={t("create.lib_edit")} onClick={() => setEditingLib(p.id)}><Icon name="edit" size={14} /></button>}
+                  <button type="button" className="attach-x" aria-label={t("create.photo_remove")} onClick={() => removeLib(p.id)}><Icon name="close" size={14} /></button>
+                </div>
+              );
+            })}
             {directItems.map((i) => (
               <div key={i.key} role="listitem" className={`attach is-${i.state}`}>
                 {previews[i.key] && <img src={previews[i.key]} alt="" />}
@@ -484,6 +531,7 @@ export default function Composer() {
             <p className="attach-count">{[totalPhotos > 0 || clipItems.length + libVideos.length === 0 ? t("create.photos_n", { n: totalPhotos }) : "", clipItems.length + libVideos.length ? t("create.clip_n", { n: clipItems.length + libVideos.length }) : ""].filter(Boolean).join(" · ")}</p>
           </div>
         )}
+        {libVideos.length > 0 && <LibraryClipNotes videos={libVideos} clips={lib.clips} t={t} onRetry={(id) => lib.preparer?.retry(id)} onRemove={removeLib} />}
         {clipItems.length > 0 && <ClipNotes items={clipItems} t={t} onRetry={(k) => clips.uploader?.retry(k)} onRemove={(k) => clips.uploader?.remove(k)} keep={keepControl} />}
         
         {(photos.summary.unsupported > 0 || photos.summary.failed > 0) && (
@@ -596,8 +644,10 @@ export default function Composer() {
       )}
 
       {clipFiles && vcaps && <ClipSheet files={clipFiles} caps={vcaps} t={t} onCancel={() => setClipFiles(null)} onChooseAnother={() => { setClipFiles(null); setTimeout(() => videoInput.current?.click(), 30); }} onAdd={addClip} onDone={() => setClipFiles(null)} />}
+      {askLib && vcaps && <LibraryClipSheet key={askLib.id} video={askLib} initial={askLib.choice} used={vcaps.usedSeconds} position={editingLib ? undefined : { i: askTotal.current - libWaiting.length + 1, n: askTotal.current }} t={t}
+        onConfirm={(c) => chooseLib(askLib.id, c)} onCancel={() => (askLib.choice ? setEditingLib(null) : removeLib(askLib.id))} />}
       {recent && vcaps && <RecentClipsSheet caps={vcaps} t={t} taken={clips.items.map((i) => i.id ?? "")} room={clipRoom} onUse={useRecent} onClose={() => setRecent(false)} />}
-      {picker && <MediaPicker max={room} maxVideos={libVideoRoom} initialQuery={f.text} onClose={() => setPicker(false)} onUse={(photos: Photo[]) => { setPicker(false); setLibPicks((x) => [...x, ...photos.filter((p) => !x.some((y) => y.id === p.id)).map((p): LibPick => ({ id: p.id, thumb_url: p.thumb_url, ...(isVideo(p) ? { kind: "video" as const, duration: p.duration } : {}) }))].slice(0, MAX_VIDEO_PHOTOS)); }} />}
+      {picker && <MediaPicker max={room} maxVideos={libVideoRoom} initialQuery={f.text} onClose={() => setPicker(false)} onUse={(photos: Photo[]) => { setPicker(false); setLibPicks((x) => [...x, ...photos.filter((p) => !x.some((y) => y.id === p.id)).map((p): LibPick => ({ id: p.id, thumb_url: p.thumb_url, ...(isVideo(p) ? { kind: "video" as const, duration: p.duration, ...(typeof p.hasAudio === "boolean" ? { hasAudio: p.hasAudio } : {}), ...(!p.original ? { legacy: true } : {}) } : {}) }))].slice(0, MAX_VIDEO_PHOTOS)); }} />}
 
       {(stage.k === "questions" || stage.k === "stop") && (
         <Sheet title={questionTitle} onClose={() => setStage({ k: "form" })}>

@@ -356,3 +356,13 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .vtile-primary { flex: 1 1 100%; }
 .vtile-primary .btn { max-width: 100%; height: auto; padding-top: var(--space-2); padding-bottom: var(--space-2); text-align: left; }
 .vtile-hint { margin-top: var(--space-1); font-size: var(--fs-footnote); color: var(--text-secondary); }
+
+/* ---- raw videos (R186): a browser that cannot play the original shows the poster, one sentence and a download; the note that only 5 seconds are used; one line per file that failed */
+.viewer-nopl { position: absolute; inset: 0; display: grid; place-items: center; }
+.viewer-nopl-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: blur(3px) brightness(0.55); }
+.viewer-nopl-box { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-4); text-align: center; color: var(--on-scrim); font-weight: 600; max-width: 24rem; }
+.vused { display: flex; align-items: flex-start; gap: var(--space-2); margin: 0; }
+.vused svg { flex: none; margin-top: 2px; }
+.mpend-name { font-weight: 700; overflow-wrap: anywhere; }
+.mpend-why { font-weight: 600; }
+.mpend-count { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-2); }

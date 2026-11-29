@@ -4,10 +4,10 @@ import { renderToStaticMarkup as html } from "react-dom/server";
 import KindFilter from "./KindFilter";
 import MediaGrid from "./MediaGrid";
 import MediaViewer from "./MediaViewer";
-import { PendingGrid, PendingNotes } from "./PendingVideos";
+import { finishedLine, PendingGrid, PendingNotes, summaryLine } from "./PendingVideos";
 import { ClipNotes } from "./ClipTile";
 import type { KeepControl } from "./ClipTile";
-import type { AdderSnapshot, AddTile } from "../../lib/mediaVideos";
+import type { RawSnapshot, RawTile } from "../../lib/rawVideos";
 import type { Photo } from "../../lib/library";
 import type { ClipItem } from "../../lib/videoClips";
 import { translate } from "../../lib/i18n";
@@ -66,50 +66,69 @@ describe("a video tile", () => {
   });
 });
 
-const tile = (o: Partial<AddTile> = {}): AddTile => ({ key: "c1", name: "a.mp4", poster: "blob:p", stage: "uploading", pct: 42, sound: false, ...o });
-const snap = (tiles: AddTile[], extra: Partial<AdderSnapshot> = {}): AdderSnapshot => ({ tiles, active: tiles.filter((x) => x.stage !== "failed").length, added: 0, failed: tiles.filter((x) => x.stage === "failed").length, ...extra });
-const grid = (s: AdderSnapshot, t = en) => html(<PendingGrid snap={s} adder={null} t={t} />);
-const notes = (s: AdderSnapshot) => html(<PendingNotes snap={s} adder={null} limits={{ limit: 150 }} />);
+const tile = (o: Partial<RawTile> = {}): RawTile => ({ key: "r1", name: "a.mp4", bytes: 1, poster: "blob:p", stage: "uploading", pct: 42, ...o });
+const snap = (tiles: RawTile[], extra: Partial<RawSnapshot> = {}): RawSnapshot => ({ tiles, active: tiles.filter((x) => x.stage !== "failed").length, added: 0, already: 0, failed: tiles.filter((x) => x.stage === "failed").length, ...extra });
+const grid = (s: RawSnapshot, t = en) => html(<PendingGrid snap={s} adder={null} t={t} />);
+const notes = (s: RawSnapshot) => html(<PendingNotes snap={s} adder={null} limits={{ maxBytes: 2 * 1024 ** 3, maxMinutes: 10 }} />);
 
 describe("videos on their way in", () => {
   it("nothing on its way, nothing drawn", () => { expect(grid(snap([]))).toBe(""); });
-  it("a tile at once with the device poster; a ring with the percent only while bytes move; Adding everywhere else", () => {
+  it("a tile at once with the device poster; a ring with the percent only while bytes move; Adding while the server finishes", () => {
     const up = grid(snap([tile()]));
-    expect(up).toContain('src="blob:p"'); expect(up).toContain("mpend-ring"); expect(up).toContain(">42%<"); expect(up).toContain("Video, Adding 42%"); expect(up).toContain('aria-label="Stop adding this video"');
-    const prep = grid(snap([tile({ stage: "preparing", pct: 100 })]));
-    expect(prep).toContain("mtile-shimmer"); expect(prep).not.toContain("%<"); expect(prep).toContain("Video, Adding");
+    expect(up).toContain('src="blob:p"'); expect(up).toContain("mpend-ring"); expect(up).toContain(">42%<"); expect(up).toContain("Video, a.mp4, Adding 42%"); expect(up).toContain('aria-label="Stop adding this video: a.mp4"');
+    const prep = grid(snap([tile({ stage: "processing", pct: 100 })]));
+    expect(prep).toContain("mtile-shimmer"); expect(prep).not.toContain("%<"); expect(prep).toContain("Video, a.mp4, Adding");
     expect(grid(snap([tile({ stage: "saving", pct: 100 })]))).toContain("is-full");
     expect(grid(snap([tile({ stage: "waiting", pct: 0 })]))).toContain("Waiting its turn");
   });
   it("a tile that did not work: a retry mark when it can be tried again, a warning when not; Remove; no ring", () => {
-    const again = grid(snap([tile({ stage: "failed", pct: 0, failure: { kind: "network", retry: true } })]));
-    expect(again).toContain("mpend-bad"); expect(again).toContain('aria-label="Try again"'); expect(again).toContain('aria-label="Remove"'); expect(again).not.toContain("mpend-ring"); expect(again).toContain("Not added");
-    const stop = grid(snap([tile({ stage: "failed", pct: 0, failure: { kind: "videos_full", retry: false } })]));
-    expect(stop).not.toContain('aria-label="Try again"'); expect(stop).toContain('aria-label="Remove"');
+    const again = grid(snap([tile({ stage: "failed", pct: 0, failure: { kind: "upload", retry: true } })]));
+    expect(again).toContain("mpend-bad"); expect(again).toContain('aria-label="Try again: a.mp4"'); expect(again).toContain('aria-label="Remove: a.mp4"'); expect(again).not.toContain("mpend-ring"); expect(again).toContain("Not added");
+    const stop = grid(snap([tile({ stage: "failed", pct: 0, failure: { kind: "full", retry: false } })]));
+    expect(stop).not.toContain("Try again"); expect(stop).toContain('aria-label="Remove: a.mp4"');
   });
-  it("the line under: how many are on their way, in a polite live region; a failure says why, with Try again only when it can", () => {
-    const a = notes(snap([tile(), tile({ key: "c2", stage: "preparing" })]));
+  it("the summary line says how many and how many are done; the spoken line is separate", () => {
+    const a = notes(snap([tile(), tile({ key: "r2", stage: "processing" })]));
     expect(a).toContain('role="status"'); expect(a).toContain('aria-live="polite"'); expect(a).toContain("Adding 2 videos…");
     expect(notes(snap([tile()]))).toContain("Adding 1 video…");
-    const bad = notes(snap([tile({ stage: "failed", failure: { kind: "videos_full", message: "Your videos are full (10 videos). Pro holds more. You can also delete some.", retry: false } })]));
-    expect(bad).toContain("Your videos are full (10 videos). Pro holds more. You can also delete some."); expect(bad).not.toContain("Try again"); expect(bad).toContain(">Remove<");
-    const retry = notes(snap([tile({ stage: "failed", failure: { kind: "network", retry: true } })]));
-    expect(retry).toContain("We could not add this video. Try again, or choose another."); expect(retry).toContain(">Try again<");
+    expect(notes(snap([tile({ key: "r2" })], { added: 7 }))).toContain("Adding 8 videos, 7 done");
+  });
+  it("each file that failed has its OWN line (its name and what failed) with Try again only when it can; a group says how many and offers Try all again", () => {
+    const bad = notes(snap([tile({ stage: "failed", failure: { kind: "full", message: "Your videos are full (10 videos). Pro holds more. You can also delete some.", retry: false } })]));
+    expect(bad).toContain("a.mp4"); expect(bad).toContain("Your videos are full (10 videos). Pro holds more. You can also delete some."); expect(bad).not.toContain("Try again"); expect(bad).toContain(">Remove<");
+    const retry = notes(snap([tile({ stage: "failed", failure: { kind: "upload", retry: true } })]));
+    expect(retry).toContain("The upload stopped before it finished."); expect(retry).toContain(">Try again<");
+    const many = notes(snap([tile({ key: "a", name: "a.mp4", stage: "failed", failure: { kind: "upload", retry: true } }), tile({ key: "b", name: "b.mov", stage: "failed", failure: { kind: "type", retry: false } }), tile({ key: "c", name: "c.mp4", stage: "failed", failure: { kind: "processing", retry: true } })]));
+    expect(many).toContain("3 videos were not added."); expect(many).toContain("Try all again"); expect(many).toContain("b.mov"); expect(many).toContain("This file is not a video we can use.");
     expect(notes(snap([]))).not.toContain("mpend-bad-row");
   });
+  it("a finished group says what was added and what was already there", () => {
+    expect(finishedLine({ added: 25, already: 0 }, en)).toBe("25 videos added");
+    expect(finishedLine({ added: 25, already: 2 }, en)).toBe("23 videos added, 2 already in My media");
+    expect(finishedLine({ added: 1, already: 1 }, en)).toBe("1 video is already in My media");
+    expect(finishedLine({ added: 0, already: 0 }, en)).toBe("");
+    expect(summaryLine({ active: 3, added: 0, already: 0 }, es)).toBe("Agregando 3 videos…");
+  });
   it("Spanish", () => {
-    expect(grid(snap([tile()]), es)).toContain("Video, Agregando 42%");
+    expect(grid(snap([tile()]), es)).toContain("Video, a.mp4, Agregando 42%");
   });
 });
 
 describe("the viewer", () => {
-  it("a video gets the player's own controls, a loop, no sound unless kept, the description and the facts; the actions say Use in a video", () => {
+  it("an older 5-second copy: the player's own controls, no sound unless kept, the description and the facts; the actions say Use in a video", () => {
     const m = html(<MediaViewer items={[video("v1", { sound: true }), photo("p1")]} index={0} onIndex={noop} onClose={noop} onMakeVideo={noop} onDelete={noop} collections={[{ id: "c1", name: "Holiday", count: 1 }]} onAddToCollection={noop} onNewCollection={noop} />);
     expect(m).toContain("Video, July 14, 2026"); expect(m).toContain("Waves roll onto a beach."); expect(m).toContain("Use in a video"); expect(m).toContain("Add to collection"); expect(m).toContain(">Delete<");
     expect(m).toContain("4 seconds"); expect(m).toContain("Sound kept"); expect(m).toContain("3 MB");
     expect(m).toContain('aria-label="Loading the video"');   // the link comes a moment later
+    expect(m).not.toContain("Download"); expect(m).not.toContain("Only 5 seconds");
   });
-  it("a photo keeps Make a video; a silent video says so", () => {
+  it("an original: its real length, 'Has sound', the note that only 5 seconds are used, and a Download link once the link is there", () => {
+    const m = html(<MediaViewer items={[video("v1", { original: true, hasAudio: true, duration: 155, usedSeconds: 5, description: undefined })]} index={0} onIndex={noop} onClose={noop} onMakeVideo={noop} onDelete={noop} />);
+    expect(m).toContain("2 min 35 s"); expect(m).toContain("Has sound"); expect(m).toContain("Only 5 seconds of a video are used. You choose which ones when you make a video."); expect(m).not.toContain("Sound kept");
+    const short = html(<MediaViewer items={[video("v1", { original: true, hasAudio: false, duration: 4 })]} index={0} onIndex={noop} onClose={noop} onMakeVideo={noop} onDelete={noop} />);
+    expect(short).toContain("No sound"); expect(short).not.toContain("Only 5 seconds");
+  });
+  it("a photo keeps Make a video; a silent older copy says so", () => {
     const m = html(<MediaViewer items={[photo("p1")]} index={0} onIndex={noop} onClose={noop} onMakeVideo={noop} onDelete={noop} />);
     expect(m).toContain("Make a video"); expect(m).not.toContain("Use in a video"); expect(m).not.toContain("What happens");
     expect(html(<MediaViewer items={[video("v1")]} index={0} onIndex={noop} onClose={noop} onMakeVideo={noop} onDelete={noop} />)).toContain(">Silent<");

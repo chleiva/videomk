@@ -10,6 +10,8 @@ import type { LengthLimits, PlanState } from "./plan";
 import { parseDictationCaps } from "./betterDictation";
 import type { DictationCaps } from "./betterDictation";
 import { parseVideoUploadCaps } from "./videoClips";
+import { libraryEntryId } from "./libraryClips";
+import type { LibraryMediaEntry } from "./libraryClips";
 import type { VideoUploadCaps } from "./videoClips";
 
 export interface Aspect { id: string; label: string; ready: boolean; beta?: boolean }
@@ -181,9 +183,11 @@ export const MAX_VIDEO_PHOTOS = 100;
 export const photoCapacity = (minutes: number): number => Math.floor(51 * minutes);
 export function minutesForPhotos(n: number, c: Capabilities): number | null { return c.lengths.presets.find((m) => photoCapacity(m) >= n) ?? null; }
 
-/** `media` (direct uploads of this video), `library_media` (My media ids) and `media_meta` (capture time and position per direct id), at most 100 photos in all. */
-export function mediaExtras(direct: string[], library: string[], meta: Record<string, { taken?: string; lat?: number; lon?: number }> = {}): Record<string, unknown> {
-  const d = direct.slice(0, MAX_VIDEO_PHOTOS), l = library.filter((id) => !d.includes(id)).slice(0, Math.max(0, MAX_VIDEO_PHOTOS - d.length));
+/** `media` (direct uploads of this video), `library_media` (My media: a plain id for a photo, `{id, start, sound}` for a video, whose 5 seconds and sound were chosen in Create) and `media_meta`
+ *  (capture time and position per direct id), at most 100 photos in all. Each id once. */
+export function mediaExtras(direct: string[], library: LibraryMediaEntry[], meta: Record<string, { taken?: string; lat?: number; lon?: number }> = {}): Record<string, unknown> {
+  const d = direct.slice(0, MAX_VIDEO_PHOTOS), seen = new Set<string>();
+  const l = library.filter((e) => { const id = libraryEntryId(e); if (d.includes(id) || seen.has(id)) return false; seen.add(id); return true; }).slice(0, Math.max(0, MAX_VIDEO_PHOTOS - d.length));
   const m: Record<string, unknown> = {};
   for (const id of d) if (meta[id] && Object.keys(meta[id]).length) m[id] = meta[id];   // library photos already carry their date and place on the server
   return { ...(d.length ? { media: d } : {}), ...(l.length ? { library_media: l } : {}), ...(Object.keys(m).length ? { media_meta: m } : {}) };
@@ -257,15 +261,16 @@ export async function getCapabilities(): Promise<Capabilities | null> {
 /** The key of one Create: the same text, options (length and resolution included), clips and brief keep the request id after a lost answer; any other length is a new request. */
 export function requestKey(text: string, sent: Record<string, unknown>, brief?: Record<string, string> | null): string { return JSON.stringify([text, sent, brief ?? null]); }
 
-/** The request check. Called when the person taps Create, before generate. Any failure or a response slower than 8 s is "ok, no brief". `extra` is `videoAssetsExtra(...)`: the READY clip ids as `video_assets` (nothing when there are none), the same ids and cap as generate. */
-export async function checkRequest(prompt: string, options: Record<string, unknown>, answers: Answer[], extra: Record<string, unknown> = {}): Promise<BriefOutcome> {
+/** The request check. Called when the person taps Create, before generate. Any failure or a response slower than 8 s is "ok, no brief". `extra` is `videoAssetsExtra(...)`: the READY clip ids as `video_assets` (nothing when there are none), the same ids and cap as generate.
+ *  `mediaCount` is how many PHOTOS are attached (direct and from My media): the server reads "my own pictures are the brief" from it (no clarifying question, a photo look), so a constant 0 asked questions the photos already answered. */
+export async function checkRequest(prompt: string, options: Record<string, unknown>, answers: Answer[], extra: Record<string, unknown> = {}, mediaCount = 0): Promise<BriefOutcome> {
   try {
     const { Authorization, userId } = await getAuthorizationHeader();
     if (!userId) return { status: "ok" };
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 8000);
     try {
-      const res = await fetch(apiGateway.brief(userId), { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json", Authorization, ...currentLocaleHeaders() }, body: JSON.stringify({ prompt, options, media_count: 0, ...extra, answers }) });
+      const res = await fetch(apiGateway.brief(userId), { method: "POST", signal: ctl.signal, headers: { "Content-Type": "application/json", Authorization, ...currentLocaleHeaders() }, body: JSON.stringify({ prompt, options, media_count: Number.isFinite(mediaCount) ? Math.max(0, Math.floor(mediaCount)) : 0, ...extra, answers }) });
       let body: any = {};
       try { body = await res.json(); } catch { /* not json */ }
       if (!res.ok && res.status !== 429) return body?.status === "blocked" ? parseBrief(200, body) : { status: "ok" };
