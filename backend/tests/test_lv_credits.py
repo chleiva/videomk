@@ -83,3 +83,48 @@ def test_the_launcher_routes_operation_events_only_when_there_is_no_api_context(
     out = sf_launcher.handler(http, None)               # an API-shaped event goes the normal way (401: no token), the operation is NOT run
     assert out.get("statusCode") == 401 and wallet.balance("u")["balance"] == 15
     assert lv_credits.internal({"op": "other"}) is False and lv_credits.handle({"op": "lv_nope"}) == {"ok": False, "code": "unknown_op"}
+
+
+# ------------------------------------------------------------------------------------------------ slice 4: plan limits per plan and the free-credit gate, with plans ON (as on QA and prod)
+from tests.test_plans import give_plan, plans_on  # noqa: E402,F401  (the fixture: plans switched on with their tables)
+
+PRO_USER, MAX_USER, FREE_USER = "pro-user-aaaa-bbbb-cccc-111111111111", "max-user-aaaa-bbbb-cccc-222222222222", "free-user-aaaa-bbbb-cccc-33333333333"
+
+
+def reserve_for(user, minutes, job="jp"):
+    return lv_credits.handle({"op": "lv_reserve", "user_id": user, "job_id": job, "videos": [{"video_id": "v1", "minutes": minutes}]})
+
+
+def test_the_plan_limits_free_5_pro_30_max_120_are_enforced_on_the_launcher_side_before_anything_is_charged(plans_on):
+    give_plan(PRO_USER, "pro")
+    give_plan(MAX_USER, "max")
+    for u in (FREE_USER, PRO_USER, MAX_USER):
+        wallet.grant_paid(u, 100, "p-" + u[:4])
+    for user, plan, limit in ((FREE_USER, "free", 5), (PRO_USER, "pro", 30), (MAX_USER, "max", 120)):
+        before = wallet.balance(user)["balance"]
+        over = reserve_for(user, limit + 0.5, job="over-" + plan)
+        assert over["ok"] is False and over["code"] == "plan_limit" and over["plan"] == plan and over["max_minutes"] == limit and wallet.balance(user)["balance"] == before     # refused, nothing charged
+        q = lv_credits.handle({"op": "lv_quote_check", "user_id": user, "videos": [{"minutes": limit + 0.5}]})
+        assert q["plan"] == plan and q["quote"]["ok"] is False
+        ok = reserve_for(user, limit, job="ok-" + plan)
+        assert ok["ok"] is True and ok["plan"] == plan and wallet.balance(user)["balance"] == before - ok["credits"]                                                        # exactly the limit is allowed
+    assert reserve_for(MAX_USER, 120, job="max-long")["credits"] == 24                                                                                                    # 2 hours = 24 credits
+
+
+def test_free_credits_without_the_device_context_are_refused_with_the_free_not_available_code(plans_on):
+    now = int(__import__("time").time())
+    wallet._table().put_item(Item=wallet._bucket(FREE_USER, "signup", 3, now + 7 * 86400, now))        # only free credits
+    r = reserve_for(FREE_USER, 4.0, job="jf")
+    assert r["ok"] is False and r["code"] == "free_not_available" and r["needed"] == 1 and wallet.balance(FREE_USER)["balance"] == 3   # nothing taken
+    assert wallet._table().get_item(Key={"user_id": FREE_USER, "sk": "LVCHG#jf#v1"}).get("Item") is None
+
+
+def test_a_degraded_video_gets_half_back_rounded_down_and_a_failed_one_all(aws):
+    from lv import jobs
+    row = {"videos": [{"video_id": "v1", "credits": 5}, {"video_id": "v2", "credits": 3}, {"video_id": "v3", "credits": 4}], "vids": {"v1": {"status": "degraded"}, "v2": {"status": "failed"}, "v3": {"status": "done"}}}
+    assert jobs.settle_plan(row)["refunds"] == [{"video_id": "v1", "credits": 2, "reason": "degraded"}, {"video_id": "v2", "credits": 3, "reason": "failed"}]
+    wallet.grant_paid("u", 30, "ref1")
+    before = wallet.balance("u")["balance"]
+    assert reserve(minutes=(25, 12))["credits"] == 8
+    assert lv_credits.handle({"op": "lv_settle", "user_id": "u", "job_id": "j1", "video_id": "v1", "credits": 5 // 2, "reason": "degraded"})["refunded"] == 2
+    assert wallet.balance("u")["balance"] == before - 6

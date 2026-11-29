@@ -1,0 +1,82 @@
+{
+  "stage": "qa",
+  "multipart": {
+    "parts": 1,
+    "part_size_mb": 64,
+    "completed_size": 11419637,
+    "file_size": 11419637,
+    "quote_status": 200,
+    "quote_credits": 1,
+    "minutes": 0.55
+  },
+  "sweeper": {
+    "checked": 0,
+    "swept": [],
+    "running": 0
+  },
+  "smoke_job": {
+    "status": "done",
+    "stage": "done",
+    "wall_s": 79.9,
+    "credits": {
+      "reserved": 1,
+      "refunded": 0,
+      "charged": 1
+    },
+    "balance_before": 12,
+    "balance_after_start": 11,
+    "balance_final": 11,
+    "safety_checks": {
+      "request_text": {
+        "block": null,
+        "source": "model",
+        "cost_usd": 0.000115
+      },
+      "chosen_words": {
+        "block": null,
+        "cost_usd": 0.000127,
+        "calls": 1,
+        "chars": 374
+      }
+    },
+    "usd": {
+      "total": 0.033413,
+      "transcribe": 0.01312,
+      "bedrock": 0.01561,
+      "compute": 0.004683
+    },
+    "segments": [
+      5.34,
+      6.89,
+      7.77,
+      2.99,
+      3.05
+    ],
+    "summary_s": 26.04,
+    "target_s": 30.0,
+    "has_summary_video": true
+  },
+  "cancel_job": {
+    "status": 200,
+    "state": "cancelled",
+    "credits": {
+      "reserved": 1,
+      "refunded": 1,
+      "charged": 0
+    },
+    "balance_before": 11,
+    "balance_after_start": 10,
+    "balance_after_cancel": 11,
+    "second_cancel": 409,
+    "execution": "ABORTED",
+    "originals_deleted": 1,
+    "original_gone": true,
+    "user_message": "This summary was cancelled. The credits for the parts that were not finished were returned.",
+    "spent_usd": 0.000115,
+    "refund_records": 1
+  },
+  "dlq_messages": 0,
+  "restored": {
+    "wallet_rows_left": 0
+  }
+}

@@ -10,10 +10,11 @@ The customer (B2B) API of the design is NOT here: it stays a skeleton behind a f
 What it creates:
   * one private work bucket, S3-managed encryption, SSL only; lifecycle: originals (orig/) 7 days, work files (work/) 7 days, results (res/) 30 days, Transcribe scratch (lv-scratch/) and per-segment files (render/) 1 day, incomplete multipart 1 day;
   * the jobs table `lv-jobs` (HASH job_id, TTL, on demand);
-  * the layer `lv_deps` (static ffmpeg, numpy, Pillow) and 11 functions: api, probe, scenes (chunk), stt_start, stt_parse, light (merge / reduce / result / fail), timeline, select, render_segment, render_join, settle;
+  * the layer `lv_deps` (static ffmpeg, numpy, Pillow) and 12 functions: api, probe, scenes (chunk), stt_start, stt_parse, light (merge / reduce / result / fail), timeline, select, safety, render_segment, render_join, settle (also the hourly sweeper);
   * the Standard state machine: Map over videos (max 4) -> per video: probe -> Map over chunks (max 10: scene pass IN PARALLEL with speech to text start + poll + parse) -> merge -> Map over windows -> reduce -> select ->
     [if a cut is asked] Map over segments (max 10) -> join -> result; a failure inside a video is caught per video (the others go on); settle at the end (refunds, state, cost metric); an EventBridge rule runs settle when an execution fails, times out or is aborted;
-  * the consumer HTTP API (POST /long-videos/quote, /long-videos/upload-slot, /long-videos, GET /long-videos/{id}) behind the customer pool's token;
+  * the consumer HTTP API (POST /long-videos/quote, /long-videos/upload-slot (+ /parts, /complete: multipart for files over 5 GB), /long-videos, GET /long-videos/{id}, POST /long-videos/{id}/cancel, /{id}/resume) behind the customer pool's token;
+  * slice 4: the Safety function (the create flow's own check on the request text and the chosen words, before the render), the hourly orphan sweeper (an EventBridge schedule into the settle function), the settle dead-letter queue and its alarm;
   * alarms (Lambda errors, throttles, executions failed or timed out, API 5xx, the daily USD ceiling on the cost metric) and a dashboard. Metrics: namespace VideoMK/LongVideo (JobCostUSD, SourceMinutes, CreditsReserved, Jobs by Stage/Outcome),
     written by the settle step as embedded metrics.
 Least privilege is asserted from the synthesized template (tests/test_lv_stack_cdk.py).
@@ -34,6 +35,7 @@ from aws_cdk import aws_iam as iam
 from aws_cdk import aws_lambda as _lambda
 from aws_cdk import aws_logs as logs
 from aws_cdk import aws_s3 as s3
+from aws_cdk import aws_sqs as sqs
 from aws_cdk import aws_stepfunctions as sfn
 from aws_cdk import aws_stepfunctions_tasks as tasks
 from constructs import Construct
@@ -57,7 +59,7 @@ def main_stack_values(session: Any) -> Dict[str, Any]:
     pool = env["USER_POOL_ID"]
     idp = session.client("cognito-idp")
     clients = [c["ClientId"] for c in idp.list_user_pool_clients(UserPoolId=pool, MaxResults=20)["UserPoolClients"]]
-    return {"flags_table": env["FLAGS_TABLE"], "customer_pool_id": pool, "client_ids": clients}
+    return {"flags_table": env["FLAGS_TABLE"], "customer_pool_id": pool, "client_ids": clients, "safety_table": env.get("SAFETY_TABLE", "")}
 
 
 def bundle(out_dir: Optional[str] = None) -> str:
@@ -78,7 +80,7 @@ def bundle(out_dir: Optional[str] = None) -> str:
 
 class LongVideoStack(Stack):
     def __init__(self, scope: Construct, cid: str, *, stage: str, main: Dict[str, Any], web_origins: List[str], is_prod: bool = False, credits_off: bool = False, daily_usd_ceiling: float = 25.0,
-                 plan_model_id: str = "", bundle_dir: Optional[str] = None, customer_api: bool = False, **kw: Any) -> None:
+                 plan_model_id: str = "", bundle_dir: Optional[str] = None, customer_api: bool = False, jobs_per_day: int = 10, sweep_hours: float = 4.0, **kw: Any) -> None:
         super().__init__(scope, cid, description=f"VideoMK long-video summarization ({stage}): work bucket, jobs table, state machine, consumer API. Owns no customer account data.", **kw)
         missing = [k for k in MAIN_KEYS if not main.get(k)]
         if missing:
@@ -104,21 +106,26 @@ class LongVideoStack(Stack):
                              s3.LifecycleRule(id="scratch-1-day", prefix="lv-scratch/", expiration=Duration.days(1)),
                              s3.LifecycleRule(id="segments-1-day", prefix="render/", expiration=Duration.days(1))],
             cors=[s3.CorsRule(allowed_methods=[s3.HttpMethods.POST], allowed_origins=web_origins, allowed_headers=["*"], max_age=3600),
+                  s3.CorsRule(allowed_methods=[s3.HttpMethods.PUT], allowed_origins=web_origins, allowed_headers=["*"], exposed_headers=["ETag"], max_age=3600),   # the parts of a multipart upload (the page needs each part's ETag)
                   s3.CorsRule(allowed_methods=[s3.HttpMethods.GET, s3.HttpMethods.HEAD], allowed_origins=web_origins, allowed_headers=["*"], max_age=3600)])
         self.jobs = jobs = ddb.Table(self, "Jobs", table_name=f"{name}-jobs", partition_key=ddb.Attribute(name="job_id", type=ddb.AttributeType.STRING), billing_mode=ddb.BillingMode.PAY_PER_REQUEST,
                                      time_to_live_attribute="ttl", removal_policy=destroy)
+
+        # the dead-letter queue of the settle path: a settle (refunds, final state) that fails after its retries (EventBridge status change, hourly sweep) lands here and the alarm fires: a person looks at the job
+        self.settle_dlq = settle_dlq = sqs.Queue(self, "SettleDlq", queue_name=f"{name}-settle-dlq", retention_period=Duration.days(14), enforce_ssl=True, encryption=sqs.QueueEncryption.SQS_MANAGED, removal_policy=RemovalPolicy.DESTROY)
 
         layer = _lambda.LayerVersion(self, "LvDepsLayer", code=_lambda.Code.from_asset(layer_dir), compatible_runtimes=[_lambda.Runtime.PYTHON_3_12], compatible_architectures=[_lambda.Architecture.X86_64],
                                      description="Long video: static ffmpeg, numpy, Pillow")
         code = _lambda.Code.from_asset(bundle(bundle_dir))
         env = {"LV_BUCKET": bucket.bucket_name, "LV_JOBS_TABLE": jobs.table_name, "LV_STAGE": stage, "LV_THREADS": "3", "LAUNCHER_FUNCTION": LAUNCHER_FUNCTION, "LV_CREDITS": "off" if credits_off else "launcher",
-               "FLAGS_TABLE": main["flags_table"], "ALLOW_UNLIMITED_ACCOUNTS": "0" if is_prod else "1", **({"PLAN_MODEL_ID": plan_model_id} if plan_model_id else {})}
+               "FLAGS_TABLE": main["flags_table"], "ALLOW_UNLIMITED_ACCOUNTS": "0" if is_prod else "1", **({"PLAN_MODEL_ID": plan_model_id} if plan_model_id else {}),
+               "VIDEO_RECOVERY": "1", "MAX_VIDEO_RESUMES": "2", "LV_JOBS_PER_DAY": str(int(jobs_per_day)), "LV_SWEEP_HOURS": str(sweep_hours), **({"SAFETY_TABLE": main["safety_table"]} if main.get("safety_table") else {})}
 
         def fn(fid: str, handler: str, *, memory: int = 1024, timeout: int = 60, storage: int = 512, reserved: Optional[int] = None, lyr: bool = True, desc: str = "") -> _lambda.Function:
             return _lambda.Function(
                 self, f"{fid}Fn", function_name=f"{name}-{fid.lower()}", runtime=_lambda.Runtime.PYTHON_3_12, architecture=_lambda.Architecture.X86_64, handler=handler, code=code, layers=[layer] if lyr else [],
                 memory_size=memory, ephemeral_storage_size=Size.mebibytes(storage), timeout=Duration.seconds(timeout), environment=env,
-                **({"retry_attempts": 2} if fid == "Settle" else {}), **({"reserved_concurrent_executions": reserved} if reserved else {}),
+                **({"retry_attempts": 2, "dead_letter_queue": settle_dlq} if fid == "Settle" else {}), **({"reserved_concurrent_executions": reserved} if reserved else {}),
                 log_group=logs.LogGroup(self, f"{fid}Logs", log_group_name=f"/aws/lambda/{name}-{fid.lower()}", retention=logs.RetentionDays.ONE_MONTH, removal_policy=RemovalPolicy.DESTROY), description=desc[:250])
 
         # sizes: the heavy functions are the ones the plan measured (6 GB = about 3.4 vCPU, 3 ffmpeg threads); a chunk or a segment is bounded work, the Lambda maximum is 900 s
@@ -132,7 +139,8 @@ class LongVideoStack(Stack):
         self.select_fn = fn("Select", "lv_handlers.select", memory=1024, timeout=300, desc="Long video: ONE selection model call, validators, cut list")
         self.render_segment_fn = fn("RenderSegment", "lv_handlers.render_segment", memory=6144, timeout=900, storage=2048, reserved=20, desc="Long video: one cut segment")
         self.render_join_fn = fn("RenderJoin", "lv_handlers.render_join", memory=3008, timeout=900, storage=6144, desc="Long video: join the segments, audio pass, upload")
-        self.settle_fn = fn("Settle", "lv_handlers.settle", memory=512, timeout=120, desc="Long video: refunds, final state, cost metric")
+        self.settle_fn = fn("Settle", "lv_handlers.settle", memory=512, timeout=120, desc="Long video: refunds, final state, cost metric; the hourly sweeper of orphan reservations")
+        self.safety_fn = fn("Safety", "lv_handlers.safety", memory=1024, timeout=120, desc="Long video: the safety check of the request text and of the words of the chosen parts (the create flow's own check)")
 
         # ---- least privilege (tests/test_lv_stack_cdk.py reads this from the synthesized template)
         def allow(f: _lambda.Function, actions: List[str], resources: List[str]) -> None:
@@ -140,7 +148,7 @@ class LongVideoStack(Stack):
 
         orig, work, res, scratch, seg = (bucket.arn_for_objects(p) for p in ("orig/*", "work/*", "res/*", "lv-scratch/*", "render/*"))
         row_write = ["dynamodb:UpdateItem", "dynamodb:GetItem"]
-        for f in (self.probe_fn, self.scenes_fn, self.stt_start_fn, self.stt_parse_fn, self.light_fn, self.timeline_fn, self.select_fn, self.render_segment_fn, self.render_join_fn):
+        for f in (self.probe_fn, self.scenes_fn, self.stt_start_fn, self.stt_parse_fn, self.light_fn, self.timeline_fn, self.select_fn, self.render_segment_fn, self.render_join_fn, self.safety_fn):
             allow(f, row_write, [jobs.table_arn])
         bedrock = ["arn:aws:bedrock:*::foundation-model/*", "arn:aws:bedrock:::foundation-model/*", arn("bedrock", "inference-profile/*")]
         for f in (self.probe_fn, self.scenes_fn, self.stt_start_fn, self.timeline_fn, self.render_segment_fn, self.render_join_fn):
@@ -152,6 +160,13 @@ class LongVideoStack(Stack):
         allow(self.stt_parse_fn, ["s3:GetObject", "s3:DeleteObject"], [scratch])
         allow(self.stt_parse_fn, ["transcribe:GetTranscriptionJob", "transcribe:DeleteTranscriptionJob"], ["*"])
         allow(self.timeline_fn, ["bedrock:InvokeModel"], bedrock)
+        # the safety check is the create flow's own (common/intake.py): the small model through its profile (Anthropic models only, as in the main stack), the job row for the cap, the job's work prefix for the stored verdicts,
+        # the main stack's stop table (a real verdict is recorded against the account) and the flags table, READ only
+        allow(self.safety_fn, ["bedrock:InvokeModel"], bedrock)
+        allow(self.safety_fn, ["s3:GetObject", "s3:PutObject"], [work])
+        allow(self.safety_fn, ["dynamodb:GetItem"], [arn("dynamodb", "table/" + main["flags_table"])])
+        if main.get("safety_table"):
+            allow(self.safety_fn, ["dynamodb:PutItem", "dynamodb:Query"], [arn("dynamodb", "table/" + main["safety_table"])])
         allow(self.select_fn, ["bedrock:InvokeModel"], bedrock)
         allow(self.render_segment_fn, ["s3:PutObject", "s3:GetObject"], [seg])
         allow(self.render_join_fn, ["s3:GetObject", "s3:DeleteObject"], [seg])
@@ -161,15 +176,15 @@ class LongVideoStack(Stack):
         # S3 answers 403 (not 404) for a key that is not there unless the caller may list the bucket: every function that reads or heads a key that may be missing gets ListBucket, for its own prefixes only
         # (the condition keys are the ones the main stack already uses for the same reason: backend_stack.py, "a missing one must answer 404, not 403")
         for f, prefixes in ((self.api_fn, ["orig/*", "res/*"]), (self.probe_fn, ["orig/*", "work/*"]), (self.scenes_fn, ["work/*"]), (self.stt_start_fn, ["work/*", "lv-scratch/*"]), (self.stt_parse_fn, ["work/*", "lv-scratch/*"]),
-                            (self.light_fn, ["work/*", "res/*"]), (self.timeline_fn, ["work/*"]), (self.select_fn, ["work/*"]), (self.render_segment_fn, ["work/*", "render/*"]), (self.render_join_fn, ["work/*", "render/*"])):
+                            (self.safety_fn, ["work/*"]), (self.light_fn, ["work/*", "res/*"]), (self.timeline_fn, ["work/*"]), (self.select_fn, ["work/*"]), (self.render_segment_fn, ["work/*", "render/*"]), (self.render_join_fn, ["work/*", "render/*"])):
             f.add_to_role_policy(iam.PolicyStatement(actions=["s3:ListBucket"], resources=[bucket.bucket_arn], conditions={"StringLike": {"s3:prefix": prefixes}}))
         launcher_arn = arn("lambda", f"function:{LAUNCHER_FUNCTION}")
         if not credits_off:
             allow(self.settle_fn, ["lambda:InvokeFunction"], [launcher_arn])         # THE one main-stack function the lv stack may call (credits)
             allow(self.api_fn, ["lambda:InvokeFunction"], [launcher_arn])
-        allow(self.settle_fn, ["dynamodb:GetItem", "dynamodb:UpdateItem"], [jobs.table_arn])
+        allow(self.settle_fn, ["dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:Scan"], [jobs.table_arn])   # Scan: the sweeper looks for jobs nobody will settle (a small table: jobs expire after 90 days)
         allow(self.api_fn, ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"], [jobs.table_arn])
-        allow(self.api_fn, ["s3:GetObject", "s3:PutObject"], [orig])                 # the upload slot (presigned POST), the facts of an upload, the signed read of an original
+        allow(self.api_fn, ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"], [orig])   # the upload slot (presigned POST, multipart create/parts/complete), the facts of an upload, the signed read of an original, "delete my originals" on cancel
         allow(self.api_fn, ["s3:GetObject"], [res])                                   # the signed links of the result
         allow(self.api_fn, ["dynamodb:GetItem"], [arn("dynamodb", "table/" + main["flags_table"])])   # the kill switch `stop_long_video` (item ops:switches), read only
 
@@ -213,9 +228,11 @@ class LongVideoStack(Stack):
         render_map.item_processor(inv("RenderSegment", self.render_segment_fn))
         render_join = inv("RenderJoin", self.render_join_fn, result_path="$.rendered")
         write_result = inv("WriteResult", self.light_fn, result_path="$.result", op="write_result")
+        safety_prompt = inv("SafetyPrompt", self.safety_fn, op="prompt")
+        safety_words = inv("SafetyTranscript", self.safety_fn, op="transcript")
         render_choice = sfn.Choice(self, "CutAsked").when(sfn.Condition.boolean_equals("$.render", True), render_map.next(render_join).next(write_result)).otherwise(write_result)
-        chain = (inv("Probe", self.probe_fn, result_path="$.probe").next(chunks).next(inv("Merge", self.light_fn, result_path="$.merge", op="merge")).next(windows).next(inv("Reduce", self.light_fn, op="reduce_timeline"))
-                 .next(inv("Select", self.select_fn, result_path="$.select")).next(render_choice))
+        chain = (safety_prompt.next(inv("Probe", self.probe_fn, result_path="$.probe")).next(chunks).next(inv("Merge", self.light_fn, result_path="$.merge", op="merge")).next(windows).next(inv("Reduce", self.light_fn, op="reduce_timeline"))
+                 .next(inv("Select", self.select_fn, result_path="$.select")).next(safety_words).next(render_choice))
         video = sfn.Parallel(self, "Video", result_path=J.DISCARD)
         video.branch(chain)
         video.add_catch(inv("FailVideo", self.light_fn, result_path=J.DISCARD, op="fail_video"), errors=["States.ALL"], result_path="$.error")
@@ -231,9 +248,14 @@ class LongVideoStack(Stack):
                                         logs=sfn.LogOptions(destination=sm_logs, level=sfn.LogLevel.ERROR))
         self.api_fn.add_environment("STATE_MACHINE_ARN", self.machine.state_machine_arn)
         allow(self.api_fn, ["states:StartExecution"], [self.machine.state_machine_arn])
+        executions = arn("states", f"execution:{name}:*")   # a resume's execution is named `<job id>-r<n>`
+        allow(self.api_fn, ["states:StopExecution"], [executions])                       # cancel
+        allow(self.settle_fn, ["states:DescribeExecution"], [executions])                # the sweeper asks whether an execution still runs
         events.Rule(self, "ExecutionEndedBadly", event_pattern=events.EventPattern(source=["aws.states"], detail_type=["Step Functions Execution Status Change"],
                                                                                    detail={"status": ["FAILED", "TIMED_OUT", "ABORTED"], "stateMachineArn": [self.machine.state_machine_arn]}),
-                    targets=[targets.LambdaFunction(self.settle_fn, retry_attempts=2)])
+                    targets=[targets.LambdaFunction(self.settle_fn, retry_attempts=2, dead_letter_queue=settle_dlq)])
+        events.Rule(self, "OrphanSweeper", schedule=events.Schedule.rate(Duration.hours(1)), description="Long video: settle the jobs that nobody will (queued or running for more than the sweep hours with no running execution): all credits back, once",
+                    targets=[targets.LambdaFunction(self.settle_fn, retry_attempts=2, dead_letter_queue=settle_dlq)])
 
         # ---- the API: every route behind the customer pool's token, checked by API Gateway before any of our code runs
         jwt = authorizers.HttpJwtAuthorizer("CustomerToken", f"https://cognito-idp.{self.region}.amazonaws.com/{main['customer_pool_id']}", jwt_audience=list(main["client_ids"]), identity_source=["$request.header.Authorization"])
@@ -241,12 +263,13 @@ class LongVideoStack(Stack):
                              cors_preflight=apigw2.CorsPreflightOptions(allow_origins=web_origins, allow_methods=[apigw2.CorsHttpMethod.GET, apigw2.CorsHttpMethod.POST, apigw2.CorsHttpMethod.OPTIONS],
                                                                         allow_headers=["Content-Type", "Authorization", "X-Locale", "X-Timezone", "Idempotency-Key"], max_age=Duration.hours(1)))
         integ = integrations.HttpLambdaIntegration("Api", self.api_fn)
-        for path, method in (("/long-videos/quote", apigw2.HttpMethod.POST), ("/long-videos/upload-slot", apigw2.HttpMethod.POST), ("/long-videos", apigw2.HttpMethod.POST), ("/long-videos/{id}", apigw2.HttpMethod.GET)):
+        for path, method in (("/long-videos/quote", apigw2.HttpMethod.POST), ("/long-videos/upload-slot", apigw2.HttpMethod.POST), ("/long-videos/upload-slot/parts", apigw2.HttpMethod.POST), ("/long-videos/upload-slot/complete", apigw2.HttpMethod.POST),
+                             ("/long-videos", apigw2.HttpMethod.POST), ("/long-videos/{id}", apigw2.HttpMethod.GET), ("/long-videos/{id}/cancel", apigw2.HttpMethod.POST), ("/long-videos/{id}/resume", apigw2.HttpMethod.POST)):
             api.add_routes(path=path, methods=[method], integration=integ)
         api.default_stage.node.default_child.default_route_settings = apigw2.CfnStage.RouteSettingsProperty(throttling_burst_limit=20, throttling_rate_limit=10)
 
         # ---- alarms (no action attached: the owner decides where they go) and one dashboard
-        fns = [self.probe_fn, self.scenes_fn, self.stt_start_fn, self.stt_parse_fn, self.light_fn, self.timeline_fn, self.select_fn, self.render_segment_fn, self.render_join_fn, self.settle_fn]
+        fns = [self.probe_fn, self.scenes_fn, self.stt_start_fn, self.stt_parse_fn, self.light_fn, self.timeline_fn, self.select_fn, self.render_segment_fn, self.render_join_fn, self.settle_fn]   # 10: a math alarm takes at most 10 metrics (the Safety function has the per-video failure path and the DLQ/executions alarms)
         period = Duration.hours(1)
 
         def total(metric: str) -> cw.MathExpression:
@@ -259,6 +282,8 @@ class LongVideoStack(Stack):
         cw.Alarm(self, "ExecutionsFailedAlarm", metric=cw.MathExpression(expression="f + t + a", using_metrics={"f": self.machine.metric_failed(period=period), "t": self.machine.metric_timed_out(period=period), "a": self.machine.metric_aborted(period=period)}, period=period),
                  threshold=1, evaluation_periods=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
                  alarm_description="A long-video job failed, timed out or was aborted as a whole (a failed single video is not this: it is caught and refunded). No action attached.")
+        cw.Alarm(self, "SettleDlqAlarm", metric=settle_dlq.metric_approximate_number_of_messages_visible(period=Duration.minutes(5), statistic="Maximum"), threshold=1, evaluation_periods=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+                 treat_missing_data=cw.TreatMissingData.NOT_BREACHING, alarm_description="A long-video settle (refunds and final state of a job) failed after its retries and is in the dead-letter queue: look at the job and settle it by hand. No action attached.")
         cost = cw.Metric(namespace="VideoMK/LongVideo", metric_name="JobCostUSD", dimensions_map={"Stage": stage}, statistic="Sum", period=Duration.days(1))
         cw.Alarm(self, "DailyCostAlarm", metric=cost, threshold=daily_usd_ceiling, evaluation_periods=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
                  alarm_description=f"Long-video jobs cost USD {daily_usd_ceiling:g} or more today (sum of the jobs' JobCostUSD). Each job also has its own hard cap in code. No action attached.")
@@ -273,3 +298,4 @@ class LongVideoStack(Stack):
         CfnOutput(self, "LvJobsTable", value=jobs.table_name)
         CfnOutput(self, "LvStateMachine", value=self.machine.state_machine_arn)
         CfnOutput(self, "LvApiFunction", value=self.api_fn.function_name)
+        CfnOutput(self, "LvSettleDlq", value=settle_dlq.queue_url)

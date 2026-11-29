@@ -76,7 +76,7 @@ def acts(st):
 def test_resource_count_is_far_under_the_target(tpl):
     n = len(tpl["Resources"])
     assert n <= 125, n
-    assert n <= 100, n          # about 76 today; the customer API of slice 5 adds about 26 and must still fit
+    assert n <= 110, n          # about 98 with slice 4 (safety, sweeper, DLQ, four more routes); the customer API of slice 5 adds about 26 and must still fit under the 125 target (or be a second stack)
 
 
 def test_bucket_lifecycle_privacy_and_table(tpl):
@@ -96,7 +96,7 @@ def test_functions_sizes_layer_and_handlers_exist(tpl):
     import lv_api
     import lv_handlers
     fns = functions(tpl)
-    assert len(fns) == 11 and set(fns) == {f"videomk-qa-lv-{n}" for n in ("api", "probe", "scenes", "sttstart", "sttparse", "light", "timeline", "select", "rendersegment", "renderjoin", "settle")}
+    assert len(fns) == 12 and set(fns) == {f"videomk-qa-lv-{n}" for n in ("api", "probe", "scenes", "sttstart", "sttparse", "light", "timeline", "select", "safety", "rendersegment", "renderjoin", "settle")}
     for name, (_, f) in fns.items():
         p = f["Properties"]
         mod, fn = p["Handler"].split(".")
@@ -117,7 +117,7 @@ def test_least_privilege(tpl):
     assert {a for _, a in star} <= {"transcribe:StartTranscriptionJob", "transcribe:GetTranscriptionJob", "transcribe:DeleteTranscriptionJob"}, star     # Transcribe jobs have no ARN to scope by
     assert {n for n, _ in star} == {"videomk-qa-lv-sttstart", "videomk-qa-lv-sttparse"}
     bedrock = {n for n, s in all_st if any(a == "bedrock:InvokeModel" for a in acts(s))}
-    assert bedrock == {"videomk-qa-lv-timeline", "videomk-qa-lv-select"}                  # the model is called by these two only
+    assert bedrock == {"videomk-qa-lv-timeline", "videomk-qa-lv-select", "videomk-qa-lv-safety"}                  # the model is called by these three only (safety: the create flow's own small-model check)
     invokes = {(n, json.dumps(flat(s["Resource"]))) for n, s in all_st if "lambda:InvokeFunction" in acts(s)}
     assert {n for n, _ in invokes} == {"videomk-qa-lv-api", "videomk-qa-lv-settle"} and all(r.endswith("function:VideoGenerationSFLauncher\"") or r.endswith("function:VideoGenerationSFLauncher\"]") for _, r in invokes)   # ONE main-stack function
     dyn = json.dumps([s for _, s in all_st if any(a.startswith("dynamodb:") for a in acts(s))])
@@ -139,7 +139,13 @@ def test_least_privilege(tpl):
         assert (read - {"orig"}) <= listed, (n, read - listed)                                       # (the original is only READ through a signed link by the other stages; probe and the API head it and list it)
         assert "orig" in listed or n not in ("videomk-qa-lv-probe", "videomk-qa-lv-api")
         assert all("Condition" in s for s in st if "s3:ListBucket" in acts(s)), n                       # never the whole bucket
-    assert not any("s3:DeleteObject" in acts(s) for n, s in all_st if n in ("videomk-qa-lv-api", "videomk-qa-lv-probe", "videomk-qa-lv-timeline", "videomk-qa-lv-select"))
+    deleters = {n for n, s in all_st if "s3:DeleteObject" in acts(s)}
+    assert "videomk-qa-lv-api" in deleters and not deleters & {"videomk-qa-lv-probe", "videomk-qa-lv-timeline", "videomk-qa-lv-select", "videomk-qa-lv-safety", "videomk-qa-lv-settle"}       # the API deletes originals on "cancel and delete", only under orig/
+    assert all("/orig/*" in json.dumps(flat(s["Resource"])) for n, s in all_st if n == "videomk-qa-lv-api" and ("s3:DeleteObject" in acts(s) or "s3:AbortMultipartUpload" in acts(s)))
+    stops = [(n, s) for n, s in all_st if "states:StopExecution" in acts(s) or "states:DescribeExecution" in acts(s)]
+    assert {n for n, _ in stops} == {"videomk-qa-lv-api", "videomk-qa-lv-settle"} and all(":execution:videomk-qa-lv:*" in json.dumps(flat(s["Resource"])) for _, s in stops)       # only this machine's executions
+    safety = [s for n, s in all_st if n == "videomk-qa-lv-safety"]
+    assert not any(a.startswith("transcribe:") or a.startswith("lambda:") for s in safety for a in acts(s)) and not any("Wallet" in json.dumps(flat(s["Resource"])) for s in safety)
     assert not [n for n, s in all_st if n == "videomk-qa-lv-settle" and any(a.startswith("s3:") for a in acts(s))]       # settle touches the row and the launcher only
 
 
@@ -161,8 +167,8 @@ def test_state_machine_shape(tpl):
     video = proc(top["Videos"])["Video"]
     assert video["Type"] == "Parallel" and video["Catch"][0]["Next"] == "FailVideo" and video["Catch"][0]["ErrorEquals"] == ["States.ALL"]        # one video failing does not stop the others
     br = video["Branches"][0]["States"]
-    assert list(br)[:1] == ["Probe"] and br["Probe"]["Next"] == "Chunks" and br["Chunks"]["MaxConcurrency"] == 10 and br["Chunks"]["ItemsPath"] == "$.probe.chunks" and br["Chunks"]["Next"] == "Merge"
-    assert br["Windows"]["MaxConcurrency"] == 4 and br["Reduce"]["Next"] == "Select" and br["Select"]["Next"] == "CutAsked"
+    assert list(br)[:1] == ["SafetyPrompt"] and br["SafetyPrompt"]["Next"] == "Probe" and br["Probe"]["Next"] == "Chunks"      # the request text is checked before anything is paid and br["Chunks"]["MaxConcurrency"] == 10 and br["Chunks"]["ItemsPath"] == "$.probe.chunks" and br["Chunks"]["Next"] == "Merge"
+    assert br["Windows"]["MaxConcurrency"] == 4 and br["Reduce"]["Next"] == "Select" and br["Select"]["Next"] == "SafetyTranscript" and br["SafetyTranscript"]["Next"] == "CutAsked"      # the chosen words are checked before the render
     assert br["RenderSegments"]["MaxConcurrency"] == 10 and br["RenderSegments"]["ItemsPath"] == "$.select.render_items" and br["RenderSegments"]["Next"] == "RenderJoin" and br["RenderJoin"]["Next"] == "WriteResult"
     choice = br["CutAsked"]
     assert choice["Choices"][0]["Variable"] == "$.render" and choice["Choices"][0]["Next"] == "RenderSegments" and choice["Default"] == "WriteResult"
@@ -193,7 +199,7 @@ def test_every_task_gets_a_real_payload_not_the_string_dollar(tpl):
             if "ItemProcessor" in st:
                 walk(st["ItemProcessor"]["States"])
     walk(asl["States"])
-    assert {"Probe", "Scenes", "SttStart", "SttParse", "Timeline", "Select", "RenderSegment", "RenderJoin", "Settle", "Merge", "Reduce", "WriteResult", "FailVideo", "SttPoll"} <= set(seen)
+    assert {"Probe", "Scenes", "SttStart", "SttParse", "Timeline", "Select", "RenderSegment", "RenderJoin", "Settle", "Merge", "Reduce", "WriteResult", "FailVideo", "SttPoll", "SafetyPrompt", "SafetyTranscript"} <= set(seen)
     br = asl["States"]["Videos"]["ItemProcessor"]["States"]["Video"]["Branches"][0]["States"]
     assert "Parameters" not in br["Probe"] and br["Merge"]["Parameters"] == {"op": "merge", "event.$": "$"}
 
@@ -201,17 +207,40 @@ def test_every_task_gets_a_real_payload_not_the_string_dollar(tpl):
 def test_every_route_needs_the_customer_token_and_the_failed_execution_rule_runs_settle(tpl):
     routes = res(tpl, "AWS::ApiGatewayV2::Route")
     keys = sorted(r["Properties"]["RouteKey"] for r in routes.values())
-    assert keys == ["GET /long-videos/{id}", "POST /long-videos", "POST /long-videos/quote", "POST /long-videos/upload-slot"]
+    assert keys == ["GET /long-videos/{id}", "POST /long-videos", "POST /long-videos/quote", "POST /long-videos/upload-slot", "POST /long-videos/upload-slot/complete", "POST /long-videos/upload-slot/parts", "POST /long-videos/{id}/cancel", "POST /long-videos/{id}/resume"]
     assert all(r["Properties"]["AuthorizationType"] == "JWT" for r in routes.values())
     auth = list(res(tpl, "AWS::ApiGatewayV2::Authorizer").values())[0]["Properties"]
     assert auth["JwtConfiguration"]["Audience"] == ["c1", "c2"] and "eu-west-1_abc" in json.dumps(flat(auth["JwtConfiguration"]["Issuer"]))
-    rule = list(res(tpl, "AWS::Events::Rule").values())[0]["Properties"]
+    rules = [r["Properties"] for r in res(tpl, "AWS::Events::Rule").values()]
+    rule = next(r for r in rules if "EventPattern" in r)
     assert rule["EventPattern"]["detail"]["status"] == ["FAILED", "TIMED_OUT", "ABORTED"] and "settle" in json.dumps(rule["Targets"]).lower()
+    sweeper = next(r for r in rules if "ScheduleExpression" in r)
+    assert sweeper["ScheduleExpression"] == "rate(1 hour)" and "settle" in json.dumps(sweeper["Targets"]).lower()               # the hourly sweeper of orphan reservations runs the settle function
+
+
+def test_the_settle_path_has_a_dead_letter_queue_and_an_alarm(tpl):
+    q = list(res(tpl, "AWS::SQS::Queue").values())
+    assert len(q) == 1 and q[0]["Properties"]["QueueName"] == "videomk-qa-lv-settle-dlq" and q[0]["Properties"]["MessageRetentionPeriod"] == 14 * 86400
+    _, settle = functions(tpl)["videomk-qa-lv-settle"]
+    assert "DeadLetterConfig" in settle["Properties"]                                                                          # async invokes that fail after their retries
+    rules = [r["Properties"] for r in res(tpl, "AWS::Events::Rule").values()]
+    assert len(rules) == 2 and all(t.get("DeadLetterConfig") for r in rules for t in r["Targets"])                                # the status-change rule and the sweeper
+    dlq_alarm = [a for a in res(tpl, "AWS::CloudWatch::Alarm").values() if "ApproximateNumberOfMessagesVisible" in json.dumps(a)]
+    assert len(dlq_alarm) == 1 and dlq_alarm[0]["Properties"]["Threshold"] == 1 and "AlarmActions" not in dlq_alarm[0]["Properties"]
+
+
+def test_slice4_environment_and_multipart_cors(tpl):
+    envs = [f["Properties"]["Environment"]["Variables"] for f in res(tpl, "AWS::Lambda::Function").values() if "Environment" in f["Properties"] and "LV_BUCKET" in f["Properties"]["Environment"]["Variables"]]
+    assert envs and all(e["LV_JOBS_PER_DAY"] == "10" and e["VIDEO_RECOVERY"] == "1" and e["MAX_VIDEO_RESUMES"] == "2" for e in envs)
+    b = list(res(tpl, "AWS::S3::Bucket").values())[0]["Properties"]
+    put = [r for r in b["CorsConfiguration"]["CorsRules"] if r["AllowedMethods"] == ["PUT"]]
+    assert put and put[0]["ExposedHeaders"] == ["ETag"]                                                                       # the multipart parts: the page reads each part's ETag
+    assert '"LV_JOBS_PER_DAY": "25"' in json.dumps(synth(jobs_per_day=25))
 
 
 def test_alarms_dashboard_and_the_cost_metric(tpl):
     alarms = res(tpl, "AWS::CloudWatch::Alarm")
-    assert len(alarms) == 5 and not any("AlarmActions" in a["Properties"] for a in alarms.values())          # no action attached: the owner decides
+    assert len(alarms) == 6 and not any("AlarmActions" in a["Properties"] for a in alarms.values())          # no action attached: the owner decides
     cost = [a for a in alarms.values() if "JobCostUSD" in json.dumps(a)]
     assert len(cost) == 1 and cost[0]["Properties"]["Threshold"] == 25 and cost[0]["Properties"]["Period"] == 86400 and "VideoMK/LongVideo" in json.dumps(cost[0])     # the daily USD ceiling on the settle step's metric
     assert len(res(tpl, "AWS::CloudWatch::Dashboard")) == 1
@@ -246,6 +275,6 @@ def test_the_bundle_is_self_contained(tmp_path):
     out = bundle(str(tmp_path / "b"))
     assert {"lv_handlers.py", "lv_api.py", "lv", "common", "engine"} <= set(os.listdir(out)) and os.path.exists(os.path.join(out, "engine", "llm.py")) 
     # the handlers import from the bundle alone (plus site-packages): nothing is read from the repository
-    code = "import sys; sys.path.insert(0, %r); import lv_handlers, lv_api, lv.pipeline; print('ok', lv_handlers.__file__)" % out
+    code = "import sys; sys.path.insert(0, %r); import lv_handlers, lv_api, lv.pipeline, lv.settle, common.intake, common.safety; from common import intake; from engine import llm; print('ok', lv_handlers.__file__)" % out
     r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, cwd=str(tmp_path), env={**os.environ, "PYTHONPATH": ""})
     assert r.returncode == 0 and r.stdout.startswith("ok " + out), r.stderr[-400:]

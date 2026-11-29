@@ -18,7 +18,7 @@ import time
 from typing import Any, Dict, List, Optional
 
 from common import failure_kinds
-from lv import chunks as lvchunks, credits as lvcredits, cutlist, entries as lventries, frames, jobs, media, passes, pricing, s3store, scenes as lvscenes, stt as lvstt, stt_chunks
+from lv import chunks as lvchunks, cutlist, entries as lventries, frames, jobs, media, passes, pricing, s3store, scenes as lvscenes, settle as lvsettle, stt as lvstt, stt_chunks
 from lv.jobs import CostHardCapExceeded, RowLedger
 
 logger = logging.getLogger()
@@ -49,6 +49,10 @@ class LvEmptySelection(RuntimeError):
 
 class LvMissingResult(RuntimeError):
     pass
+
+
+class LvBlocked(Exception):
+    """The request, or the words of the parts chosen for the summary, were stopped by the safety check (the SAME check the normal create flow uses: common/intake.py, scope "safety"). A terminal failure: all credits back."""
 
 
 # ------------------------------------------------------------------------------------------------ plumbing
@@ -434,7 +438,7 @@ def write_result(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
            "outputs": ({"summary_video": {"key": out["output_key"], "duration_s": out.get("duration_s")}} if out.get("output_key") else {}), "created_at": jobs.now_iso()}
     result_key = f"res/{ctx['job_id']}/{ctx['video_id']}/result.json"
     s3c().put_object(Bucket=bucket(), Key=result_key, Body=json.dumps(res, ensure_ascii=False).encode("utf-8"), ContentType="application/json")
-    jobs.set_video(table(), ctx["job_id"], ctx["video_id"], stage="done", pct=100, status="degraded" if degraded else "done", result_key=result_key, **({"output_key": out["output_key"]} if out.get("output_key") else {}))
+    jobs.set_video(table(), ctx["job_id"], ctx["video_id"], _unless=jobs.NOT_CLOSED, stage="done", pct=100, status="degraded" if degraded else "done", result_key=result_key, **({"output_key": out["output_key"]} if out.get("output_key") else {}))
     return {"video_id": ctx["video_id"], "status": "degraded" if degraded else "done", "result_key": result_key}
 
 
@@ -443,63 +447,118 @@ def fail_video(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     ctx, err = event, event.get("error") or {}
     code = failure_kinds.clean_code(err.get("Error"))
     logger.error("LV_VIDEO_FAILED job=%s video=%s code=%s cause=%s", ctx.get("job_id"), ctx.get("video_id"), code, str(err.get("Cause"))[:300])
-    jobs.set_video(table(), ctx["job_id"], ctx["video_id"], status="failed", failure_code=code, stage="failed")
+    jobs.set_video(table(), ctx["job_id"], ctx["video_id"], status="failed", failure_code=code, stage="failed", failure_sig=failure_kinds.signature(err))
     return {"video_id": ctx["video_id"], "failed": True, "code": code}
 
 
+def sfn_c() -> Any:
+    if "sfn" not in _clients:
+        import boto3
+        _clients["sfn"] = boto3.client("stepfunctions")
+    return _clients["sfn"]
+
+
 def settle(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
-    """The end of the job (also called by the EventBridge rule when an execution fails, times out or is aborted): refunds by the design's rules, once per video (conditional marker on the row, and the launcher's own
-    once-only marker), the final state, and the cost metric. Safe to run twice."""
-    job_id = event.get("job_id") or (event.get("detail") or {}).get("name")
+    """The end of the job (also called by the EventBridge rule when an execution fails, times out or is aborted, and by the hourly schedule: the sweeper). The logic is lv/settle.py (shared with the API's cancel). Safe to run twice."""
+    if lvsettle.is_schedule(event):
+        return lvsettle.sweep(table(), sfn_c())
+    job_id = lvsettle.job_id_of(event or {})
     if not job_id:
         return {"settled": False, "reason": "no job"}
-    t = table()
-    row = jobs.get(t, job_id)
-    if not row:
-        return {"settled": False, "reason": "no such job"}
-    if row.get("state") in jobs.TERMINAL_STATES and row.get("settled"):
-        return {"settled": True, "state": row["state"], "again": True}
-    plan = jobs.settle_plan(row)
-    refunded = 0
-    for v in row.get("videos") or []:   # a video that did not finish is failed, whatever its last progress write said (a late write from a stage that was still running)
-        st = (row.get("vids") or {}).get(v["video_id"]) or {}
-        if st.get("status") not in ("done", "degraded", "failed"):
-            jobs.set_video(t, job_id, v["video_id"], status="failed", stage="failed", failure_code=st.get("failure_code") or plan["error_code"] or "States.TaskFailed")
-    for r in plan["refunds"]:
-        v = (row.get("vids") or {}).get(r["video_id"]) or {}
-        if v.get("refunded"):
-            continue
-        try:
-            t.update_item(Key={"job_id": job_id}, UpdateExpression="SET vids.#v.refunded = :n", ConditionExpression="attribute_not_exists(vids.#v.refunded)", ExpressionAttributeNames={"#v": r["video_id"]}, ExpressionAttributeValues={":n": r["credits"]})
-        except Exception as e:   # noqa: BLE001
-            if getattr(e, "response", {}).get("Error", {}).get("Code") == "ConditionalCheckFailedException":
-                continue
-            raise
-        try:
-            out = lvcredits.settle(row["user_id"], job_id, r["video_id"], r["credits"], r["reason"])
-            refunded += int(out.get("refunded") or 0)
-        except Exception:   # noqa: BLE001 - logged for the owner: the marker is set, so a re-run does not double; the refund is then done by hand
-            logger.exception("LV_REFUND_FAILED job=%s video=%s credits=%s", job_id, r["video_id"], r["credits"])
-    after = jobs.get(t, job_id) or row
-    marked = sum(int(float((x or {}).get("refunded") or 0)) for x in (after.get("vids") or {}).values())
-    t.update_item(Key={"job_id": job_id}, UpdateExpression="SET #s = :s, stage = :g, settled = :t, finished_at = :f, credits_refunded = :r" + (", error_code = :e" if plan["error_code"] else ""),
-                  ExpressionAttributeNames={"#s": "state"}, ExpressionAttributeValues={":s": plan["state"], ":g": "done" if plan["state"] != "failed" else "failed", ":t": True, ":f": jobs.now_iso(), ":r": marked,
-                                                                                       **({":e": plan["error_code"]} if plan["error_code"] else {})})
-    row = jobs.get(t, job_id) or row
-    _emit_metrics(row, plan["state"])
-    return {"settled": True, "state": plan["state"], "refunded": refunded, "refunds": plan["refunds"]}
+    return lvsettle.run(table(), job_id)
 
 
-def _emit_metrics(row: Dict[str, Any], state: str) -> None:
-    """CloudWatch Embedded Metric Format on stdout: the job's cost in USD (Transcribe at the assumed price, Bedrock, compute at the Lambda list price), its source minutes and credits, by stage and outcome. No API call, no IAM."""
-    cost = float(row.get("committed_micros", 0)) / 1e6
-    minutes = sum(float(v.get("minutes") or 0) for v in (row.get("videos") or []))
-    doc = {"_aws": {"Timestamp": int(time.time() * 1000), "CloudWatchMetrics": [{"Namespace": "VideoMK/LongVideo", "Dimensions": [["Stage"], ["Stage", "Outcome"]],
-                                                                               "Metrics": [{"Name": "JobCostUSD", "Unit": "None"}, {"Name": "SourceMinutes", "Unit": "None"}, {"Name": "CreditsReserved", "Unit": "Count"}, {"Name": "Jobs", "Unit": "Count"}]}]},
-           "Stage": _env("LV_STAGE", "qa"), "Outcome": state, "JobCostUSD": round(cost, 6), "SourceMinutes": round(minutes, 2), "CreditsReserved": int(row.get("credits") or 0), "Jobs": 1,
-           "job_id": row.get("job_id"), "usd_transcribe": float(row.get("usd_transcribe_micros", 0)) / 1e6, "usd_bedrock": float(row.get("usd_bedrock_micros", 0)) / 1e6, "usd_compute": float(row.get("usd_compute_micros", 0)) / 1e6,
-           "cap_usd": float(row.get("cap_usd", 0))}
-    print(json.dumps(doc))
+
+# ------------------------------------------------------------------------------------------------ safety (the normal create flow's check, reused: common/intake.check scope "safety" + the deterministic screen of common/safety.py)
+SAFETY_ESTIMATE_USD = 0.01          # booked before each check call (the small model reads at most SAFETY_CHARS: about 2,000 tokens in, a few out)
+SAFETY_CHARS = 8000                 # the same cut as the deck gate (plan_handler) and the upload transcript gate
+SAFETY_MAX_CALLS = 4                # chosen words beyond 4 x 8,000 characters are sampled evenly (the check never costs more than 4 small-model calls per video)
+
+
+def _check_text(ctx: Dict[str, Any], text: str, source: str) -> Dict[str, Any]:
+    """One safety verdict for one piece of text: {block, source, cost_usd}. The model call goes through the job's cap like every paid step; a model that cannot answer falls back to the deterministic screen (intake.check does that)."""
+    ask = _clients.get("safety_check")
+    led = _ledger(ctx)
+    led.guard("safety", SAFETY_ESTIMATE_USD)
+    try:
+        if ask:
+            chk = ask(text)
+            block, src, cost = chk.get("block"), chk.get("source", "model"), float(chk.get("cost_usd") or 0.0)
+        else:
+            from common import intake
+            c = intake.check(text, options={}, attempts=2, scope="safety")
+            block, src, cost = c.block, c.source, c.cost_usd
+    except Exception:
+        led.release("safety")
+        raise
+    led.add("safety", "bedrock", cost, kind_of="safety")
+    if block:   # a real verdict is recorded against the account like a stopped request (3 stops in 24 h pause the account): common/safety.py. Best effort: the refusal stands without the record.
+        try:
+            from common import safety
+            if safety.enabled():
+                safety.record_block(ctx["user_id"], str(block), "model" if src == "model" else "fallback", f"lv:{source}:{text[:200]}")
+        except Exception:   # noqa: BLE001
+            logger.exception("LV_SAFETY_RECORD_FAILED")
+    return {"block": block, "source": src, "cost_usd": round(cost, 6)}
+
+
+def _slices(text: str) -> List[str]:
+    parts = [text[i:i + SAFETY_CHARS] for i in range(0, len(text), SAFETY_CHARS)]
+    if len(parts) <= SAFETY_MAX_CALLS:
+        return parts
+    idx = [round(i * (len(parts) - 1) / (SAFETY_MAX_CALLS - 1)) for i in range(SAFETY_MAX_CALLS)]
+    return [parts[i] for i in idx]
+
+
+def chosen_text(selection: Dict[str, Any], transcript: Dict[str, Any]) -> str:
+    """The words of the parts chosen for the summary: the transcript segments that overlap a selected segment, in order, once each."""
+    segs = transcript.get("segments") or []
+    out: List[str] = []
+    seen = set()
+    for sel in selection.get("segments") or []:
+        a, b = float(sel["start_s"]), float(sel["end_s"])
+        for i, s in enumerate(segs):
+            if i not in seen and float(s["end"]) > a and float(s["start"]) < b:
+                seen.add(i)
+                out.append(str(s.get("text") or ""))
+    return " ".join(x.strip() for x in out if x and x.strip())
+
+
+def safety(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
+    """`{"op": "prompt" | "transcript", "event": <the state>}`. `prompt`: the person's request text, checked ONCE per job (before any paid step; the result is stored, so the other videos of the job and a resume do not ask again).
+    `transcript`: the words of the chosen parts, after the selection and BEFORE the render. A block is the terminal failure LvBlocked (plain message, all credits back by settle). Cost per job: one small-model call for a
+    request text (about USD 0.001) plus up to four for the chosen words of a video (about USD 0.001 each); none when there is no request text and no speech."""
+    op, ctx = str((event or {}).get("op") or ""), (event or {}).get("event") or {}
+    if op == "prompt":
+        text = str(ctx.get("prompt") or "").strip()
+        if not text:
+            return {"checked": False}
+        js = s3store.S3Store(bucket(), f"work/{ctx['job_id']}/_job/", s3c())
+        res = js.get("safety_prompt")
+        if res is None:
+            res = _check_text(ctx, text, "prompt")
+            js.put("safety_prompt", res)
+        if res["block"]:
+            raise LvBlocked(f"request blocked: {res['block']}")
+        return {"checked": True, "cost_usd": res["cost_usd"]}
+    if op == "transcript":
+        js = _jobstore(ctx)
+        res = js.get("safety_transcript")
+        if res is None:
+            text = chosen_text(_must(js, "selection"), _must(js, "transcript"))
+            block, cost, calls = None, 0.0, 0
+            for piece in _slices(text):
+                r = _check_text(ctx, piece, "transcript")
+                cost, calls = cost + r["cost_usd"], calls + 1
+                if r["block"]:
+                    block = r["block"]
+                    break
+            res = {"block": block, "cost_usd": round(cost, 6), "calls": calls, "chars": len(text)}
+            js.put("safety_transcript", res)
+        if res["block"]:
+            raise LvBlocked(f"chosen parts blocked: {res['block']}")
+        return {"checked": True, "calls": res["calls"], "cost_usd": res["cost_usd"]}
+    raise ValueError(f"unknown safety op {op!r}")
 
 
 # ------------------------------------------------------------------------------------------------ the light function: one Lambda, several small steps (each a separate entry above)

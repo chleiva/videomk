@@ -42,7 +42,8 @@ def test_a_summary_over_the_target_is_trimmed_everywhere_not_cut_down_to_two_par
 
 
 def test_validate_flags_a_jump_cut_machine(monkeypatch):
-    monkeypatch.setattr(cutlist, "MIN_SEGMENT_S", 0.5)   # with the 2 s minimum the rule cannot trigger (30 a minute at most): it is the safety net for a lower minimum
+    monkeypatch.setattr(cutlist, "MIN_SEGMENT_S", 0.5)
+    monkeypatch.setattr(cutlist, "MIN_OUT_SEGMENT_S", 0.5)   # with the 2 s minimum the rule cannot trigger (30 a minute at most): it is the safety net for a lower minimum
     segs = [seg(i * 5.0, i * 5.0 + 1.0) for i in range(40)]
     assert any("jump-cut" in n for n in cutlist.validate_selection(segs, 300.0)["notes"])
 

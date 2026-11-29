@@ -1,0 +1,133 @@
+{
+ "source": "test-evidence/artifacts/2026/11/71a290096375_result_v1.json (the live 12-minute job of slice 3, 29 Nov 2026)",
+ "duration_s": 729.0,
+ "target_s": 72.9,
+ "segments": [
+  {
+   "start_s": 0.39,
+   "end_s": 5.73,
+   "importance": 3,
+   "reason": "Parrot and Tula: Spanish lesson opening, can we understand each other"
+  },
+  {
+   "start_s": 123.85,
+   "end_s": 130.56,
+   "importance": 4,
+   "reason": "Sky is blue: why, starting from sunlight and air"
+  },
+  {
+   "start_s": 189.59,
+   "end_s": 191.59,
+   "importance": 5,
+   "reason": "Sky is blue: air scatters short blue light most"
+  },
+  {
+   "start_s": 202.23,
+   "end_s": 207.79,
+   "importance": 3,
+   "reason": "Vaccines: how an injection trains the body"
+  },
+  {
+   "start_s": 255.13,
+   "end_s": 260.65,
+   "importance": 4,
+   "reason": "Vaccines: risk-free rehearsal prepares the body"
+  },
+  {
+   "start_s": 265.61,
+   "end_s": 270.94,
+   "importance": 3,
+   "reason": "Bathroom staging: small things sell, start with towels"
+  },
+  {
+   "start_s": 298.45,
+   "end_s": 303.13,
+   "importance": 3,
+   "reason": "Vaccine short: harmless preview of a germ"
+  },
+  {
+   "start_s": 316.48,
+   "end_s": 318.48,
+   "importance": 3,
+   "reason": "Vaccine short: antibodies and memory give fast response"
+  },
+  {
+   "start_s": 331.12,
+   "end_s": 336.84,
+   "importance": 3,
+   "reason": "What is life: nobody agrees on a definition"
+  },
+  {
+   "start_s": 383.5,
+   "end_s": 389.58,
+   "importance": 5,
+   "reason": "What is life: a process, matter asking about itself"
+  },
+  {
+   "start_s": 394.55,
+   "end_s": 401.43,
+   "importance": 3,
+   "reason": "Last time: parent carries child for the last time unnoticed"
+  },
+  {
+   "start_s": 446.15,
+   "end_s": 448.15,
+   "importance": 4,
+   "reason": "Last time: cherish ordinary moments"
+  },
+  {
+   "start_s": 458.83,
+   "end_s": 460.83,
+   "importance": 2,
+   "reason": "Cordoba: city of light and history intro"
+  },
+  {
+   "start_s": 513.14,
+   "end_s": 518.69,
+   "importance": 2,
+   "reason": "Cordoba: bridge and tower by the river"
+  },
+  {
+   "start_s": 523.24,
+   "end_s": 529.7,
+   "importance": 3,
+   "reason": "Jesus: what he talked about most"
+  },
+  {
+   "start_s": 566.07,
+   "end_s": 568.07,
+   "importance": 5,
+   "reason": "Jesus: kingdom of God as a new way of living, love"
+  },
+  {
+   "start_s": 722.32,
+   "end_s": 728.84,
+   "importance": 2,
+   "reason": "Repeat lesson: polyglot parrot conclusion"
+  }
+ ],
+ "scene_or_sentence_ends": [
+  37.27,
+  75.65,
+  110.9,
+  123.4,
+  160.26,
+  199.6,
+  230.17,
+  262.9,
+  297.9,
+  328.5,
+  357.38,
+  391.9,
+  419.24,
+  456.4,
+  484.48,
+  520.6,
+  555.18,
+  584.0,
+  616.8,
+  656.26,
+  694.65,
+  729.0
+ ]
+}

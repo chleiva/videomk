@@ -104,7 +104,8 @@ if app.node.try_get_context("longVideo"):   # long-video summarization (docs/LON
         _main = _lv_main(boto3.Session(profile_name=_cfg["profile"], region_name=_cfg["region"]))
     LongVideoStack(app, f"videomk-{_stage}-lv", stage=_stage, main=_main, web_origins=_web_origins(_cfg), is_prod=_stage == "prod", credits_off=str(app.node.try_get_context("lvCreditsOff") or "") in ("1", "true"),
                    daily_usd_ceiling=float(app.node.try_get_context("lvDailyUsdCeiling") or 25), plan_model_id=str(app.node.try_get_context("planModelId") or ""),
-                   customer_api=str(app.node.try_get_context("lvCustomerApi") or "") in ("1", "true"), env=cdk.Environment(account=_cfg["account"], region=_cfg["region"]))
+                   customer_api=str(app.node.try_get_context("lvCustomerApi") or "") in ("1", "true"), jobs_per_day=int(app.node.try_get_context("lvJobsPerDay") or 10), sweep_hours=float(app.node.try_get_context("lvSweepHours") or 4),
+                   env=cdk.Environment(account=_cfg["account"], region=_cfg["region"]))
     app.synth()
     raise SystemExit(0)
 stage = app.node.try_get_context("stage")

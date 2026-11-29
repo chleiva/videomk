@@ -5,7 +5,11 @@ no user id in the path.
   POST /long-videos/quote        {videos: [{upload_id} | {minutes, width?, height?, codec?, bit_depth?, has_audio?, size_bytes?}], render?}   -> {credits, videos, ok, issues, plan, max_video_minutes, balance, enough_credits, eta_*}
   POST /long-videos              {videos: [{upload_id}], prompt?, target_seconds?, language?, mixed_languages?, render?, client_request_id}  (or header Idempotency-Key)  -> 202 {id, status, credits, eta_*}
   GET  /long-videos/{id}         -> {id, status, stage, progress, credits, eta_*, can_retry/retry_kind/user_message when failed, result when done}
-Refusals carry `code`: bad_request 400, unreadable 400, too_big 413, plan_limit 403, insufficient_credits 402, free_not_available 402, paused 503, not_ready 503, not_found 404.
+  POST /long-videos/{id}/cancel  {delete_originals?}  (slice 4)  stops the execution, returns the credits of everything not finished (once), deletes the originals when asked        -> the job
+  POST /long-videos/{id}/resume  (slice 4)  continues the failed videos of a job whose failure is temporary (failure_kinds "continue"); their credits are charged again; chunk results are reused  -> 202 the job
+  POST /long-videos/upload-slot/parts     {upload_id, part_numbers}   (slice 4)  signed URLs for parts of a multipart upload (files over 5 GB, or `multipart: true` on the slot)
+  POST /long-videos/upload-slot/complete  {upload_id, parts: [{part_number, etag}]}   closes the multipart upload
+Refusals carry `code`: bad_request 400, unreadable 400, too_big 413, plan_limit 403, insufficient_credits 402, free_not_available 402, daily_limit 429, paused 503, not_ready 503, not_found 404, not_running 409, not_resumable 409, not_retryable 409.
 
 What the answers never contain: any cost figure, margin, charge breakdown, bucket key or model name. The quote shows credits (an exact function of the lengths: 1 per started 5 minutes per video), the plan's limit, the balance and
 how long it will take (never a made-up number: eta.py).
@@ -24,13 +28,17 @@ from botocore.client import Config
 
 from common import i18n, ops_switches
 from common.identity import extract_cognito_sub
-from lv import credits as lvcredits, eta as lveta, jobs, media, pricing, s3store
+from common import failure_kinds
+from lv import credits as lvcredits, eta as lveta, jobs, media, pricing, s3store, settle as lvsettle
 
 logger = logging.getLogger()
 HEADERS = {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Locale,Idempotency-Key", "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
            "Cache-Control": "no-store"}
 MAX_VIDEOS = 4
-MAX_UPLOAD_BYTES = 5 * 1024 ** 3          # one presigned POST; larger files need the multipart flow (next slice). The plan limit is 20 GB (pricing.MAX_FILE_BYTES).
+MAX_UPLOAD_BYTES = 5 * 1024 ** 3          # one presigned POST; larger files (or `multipart: true`) use the multipart flow below. The plan limit is 20 GB (pricing.MAX_FILE_BYTES).
+MULTIPART_PART_BYTES = 64 * 1024 ** 2     # S3 allows 10,000 parts of 5 MiB to 5 GiB; 64 MiB parts make 20 GB = 313 parts, and a part that fails is a small retry
+MULTIPART_MAX_URLS = 50                   # signed part URLs per call (each lives one hour: a slow link asks again for the next batch)
+MULTIPART_STATE_S = 86400                 # the bucket aborts an unfinished multipart upload after 1 day (lifecycle)
 MIME_EXT = {"video/mp4": "mp4", "video/quicktime": "mov", "video/x-matroska": "mkv", "video/webm": "webm", "video/x-m4v": "m4v"}
 UPLOAD_ID = re.compile(r"^[0-9a-f]{32}\.(mp4|mov|mkv|webm|m4v)$")
 PROMPT_MAX = 600
@@ -173,12 +181,68 @@ def upload_slot(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
     size, ctype = b.get("size_bytes"), str(b.get("content_type") or "").split(";")[0].strip().lower()
     if isinstance(size, bool) or not isinstance(size, int) or size < 1000 or ctype not in MIME_EXT:
         return _err(400, "bad_request", "lv.err.bad_request", loc)
-    if size > pricing.MAX_FILE_BYTES or size > MAX_UPLOAD_BYTES:
+    if size > pricing.MAX_FILE_BYTES:
         return _err(413, "too_big", "lv.err.too_big", loc)
     upload_id = f"{uuid.uuid4().hex}.{MIME_EXT[ctype]}"
     key = f"orig/{user}/{upload_id}"
+    if b.get("multipart") is True or size > MAX_UPLOAD_BYTES:
+        return _multipart_slot(user, upload_id, key, ctype, size, loc)
     post = s3c().generate_presigned_post(Bucket=bucket(), Key=key, Fields={"Content-Type": ctype}, Conditions=[{"Content-Type": ctype}, ["content-length-range", 1000, size]], ExpiresIn=3600)
     return _resp(201, {"upload_id": upload_id, "upload": post, "max_bytes": size, "expires_in": 3600, "kept_days": 7}, {"Content-Language": loc})
+
+
+def _upload_row(user: str, upload_id: str) -> Optional[Dict[str, Any]]:
+    if not isinstance(upload_id, str) or not UPLOAD_ID.match(upload_id):
+        return None
+    return jobs.get(table(), f"UP#{user}#{upload_id}")
+
+
+def _multipart_slot(user: str, upload_id: str, key: str, ctype: str, size: int, loc: str) -> Dict[str, Any]:
+    """The multipart flow for a big file: the slot creates the S3 multipart upload and remembers it (a row `UP#<user>#<upload id>` with a 1-day TTL: the person never handles the S3 upload id); then `upload-slot/parts` hands out
+    signed part URLs and `upload-slot/complete` closes it. The file is then an ordinary `upload_id` for quote and start."""
+    parts = -(-size // MULTIPART_PART_BYTES)
+    mp = s3c().create_multipart_upload(Bucket=bucket(), Key=key, ContentType=ctype)
+    now = int(time.time())
+    table().put_item(Item={"job_id": f"UP#{user}#{upload_id}", "s3_upload_id": mp["UploadId"], "key": key, "size_bytes": size, "parts": parts, "part_size": MULTIPART_PART_BYTES, "content_type": ctype, "ttl": now + MULTIPART_STATE_S})
+    return _resp(201, {"upload_id": upload_id, "multipart": {"part_size_bytes": MULTIPART_PART_BYTES, "parts": parts, "max_urls_per_call": MULTIPART_MAX_URLS, "url_expires_in": 3600}, "max_bytes": size,
+                       "expires_in": MULTIPART_STATE_S, "kept_days": 7}, {"Content-Language": loc})
+
+
+def upload_parts(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
+    b = _body(event)
+    row = _upload_row(user, b.get("upload_id"))
+    nums = b.get("part_numbers")
+    if not row or not isinstance(nums, list) or not nums or len(nums) > MULTIPART_MAX_URLS or len(set(map(str, nums))) != len(nums) or any(isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= int(row["parts"]) for n in nums):
+        return _err(400, "bad_request", "lv.err.bad_upload", loc)
+    urls = [{"part_number": n, "url": s3c().generate_presigned_url("upload_part", Params={"Bucket": bucket(), "Key": row["key"], "UploadId": row["s3_upload_id"], "PartNumber": n}, ExpiresIn=3600)} for n in sorted(nums)]
+    return _resp(200, {"upload_id": b["upload_id"], "urls": urls, "expires_in": 3600, "part_size_bytes": int(row["part_size"]), "parts": int(row["parts"])}, {"Content-Language": loc})
+
+
+def upload_complete(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
+    b = _body(event)
+    row = _upload_row(user, b.get("upload_id"))
+    raw = b.get("parts")
+    if not row or not isinstance(raw, list) or len(raw) != int(row["parts"]):
+        return _err(400, "bad_request", "lv.err.bad_upload", loc)
+    try:
+        parts = sorted(({"PartNumber": int(p["part_number"]), "ETag": str(p["etag"])} for p in raw), key=lambda p: p["PartNumber"])
+    except (KeyError, TypeError, ValueError):
+        return _err(400, "bad_request", "lv.err.bad_upload", loc)
+    if [p["PartNumber"] for p in parts] != list(range(1, int(row["parts"]) + 1)):
+        return _err(400, "bad_request", "lv.err.bad_upload", loc)
+    try:
+        s3c().complete_multipart_upload(Bucket=bucket(), Key=row["key"], UploadId=row["s3_upload_id"], MultipartUpload={"Parts": parts})
+    except Exception as e:   # noqa: BLE001 - a wrong ETag, a missing or too small part: the person starts the upload again
+        if getattr(e, "response", {}).get("Error", {}).get("Code") in ("InvalidPart", "InvalidPartOrder", "EntityTooSmall", "NoSuchUpload"):
+            return _err(400, "bad_request", "lv.err.bad_upload", loc)
+        raise
+    head = s3c().head_object(Bucket=bucket(), Key=row["key"])
+    size = int(head["ContentLength"])
+    if size > pricing.MAX_FILE_BYTES:
+        s3c().delete_object(Bucket=bucket(), Key=row["key"])
+        return _err(413, "too_big", "lv.err.too_big", loc)
+    table().delete_item(Key={"job_id": f"UP#{user}#{b['upload_id']}"})
+    return _resp(200, {"upload_id": b["upload_id"], "size_bytes": size, "kept_days": 7}, {"Content-Language": loc})
 
 
 def quote(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
@@ -237,28 +301,36 @@ def start(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
                        render_output_min=_render_minutes(facts, target_s, render))
     if not jobs.put_new(t, row):
         return _resp(200, {**jobs.view(jobs.get(t, job_id) or row, loc), "duplicate": True}, {"Content-Language": loc})
+    limit = jobs.jobs_per_day()
+    if not jobs.take_daily(t, user, limit):   # the per-person daily limit (slice 4): counted with one conditional write, so parallel requests cannot pass it together
+        t.delete_item(Key={"job_id": job_id})
+        return _resp(429, {"code": "daily_limit", "message": i18n.t("lv.err.daily_limit", loc, limit=limit), "limit": limit, "resets_at": jobs.next_day_iso()}, {"Content-Language": loc, "Retry-After": "3600"})
     try:
         res = lvcredits.reserve(user, job_id, [{"video_id": v["video_id"], "minutes": v["minutes"], "size_bytes": v["size_bytes"], "has_audio": v["has_audio"], **{k: f.get(k) for k in ("width", "height", "codec", "bit_depth")}}
                                                for v, f in zip(videos, facts)], ctx=b.get("ctx") if isinstance(b.get("ctx"), dict) else None)
     except lvcredits.CreditsUnavailable:
         logger.exception("LV_RESERVE_UNAVAILABLE")
         t.delete_item(Key={"job_id": job_id})
+        jobs.return_daily(t, user)
         return _err(503, "not_ready", "lv.err.not_ready", loc)
     if not res.get("ok"):
         t.delete_item(Key={"job_id": job_id})
+        jobs.return_daily(t, user)
         code = res.get("code")
         if code == "plan_limit":
             worst = max(v["minutes"] for v in videos)
             return _resp(403, {"code": "plan_limit", "message": i18n.t("lv.err.plan_limit", loc, minutes=int(round(worst)), max=int(res.get("max_minutes") or 0)), "plan": res.get("plan"), "max_video_minutes": res.get("max_minutes"),
                                "issues": res.get("issues") or []}, {"Content-Language": loc})
-        if code in ("insufficient_credits", "free_not_available"):
+        if code == "free_not_available":   # the free credits exist but cannot be spent here (no device context, web, denied): a plain sentence, not the arithmetic of the credits
+            return _resp(402, {"code": code, "message": i18n.t("lv.err.free_app_only" if res.get("reason") == "web" else "lv.err.free_not_available", loc), "balance": res.get("balance"), "needed": res.get("needed")}, {"Content-Language": loc})
+        if code == "insufficient_credits":
             return _resp(402, {"code": code, "message": i18n.t("lv.err.credits", loc, needed=res.get("needed"), balance=res.get("balance")), "balance": res.get("balance"), "needed": res.get("needed")}, {"Content-Language": loc})
         return _err(400, "bad_request", "lv.err.bad_request", loc)
     exec_input = {"job_id": job_id, "user_id": user, "locale": loc, "prompt": prompt, "target_s": target_s or 0, "language": language, "app_language": app_language, "mixed_languages": bool(b.get("mixed_languages")),
                   "render": render, "cap_usd": float(row["cap_usd"]), "credit_mode": lvcredits.mode(), "videos": [{"video_id": v["video_id"], "key": v["key"], "credits": v["credits"]} for v in videos]}
     try:
         r = sfn().start_execution(stateMachineArn=os.environ["STATE_MACHINE_ARN"], name=job_id, input=json.dumps(exec_input))
-        jobs.set_job(t, job_id, execution_arn=r["executionArn"])
+        jobs.set_job(t, job_id, execution_arn=r["executionArn"], last_start_at=jobs.now_iso())
     except Exception as e:   # noqa: BLE001 - the credits go back at once (once, by the launcher's own marker)
         if getattr(e, "response", {}).get("Error", {}).get("Code") != "ExecutionAlreadyExists":
             logger.exception("LV_START_FAILED")
@@ -268,6 +340,7 @@ def start(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
                 except Exception:   # noqa: BLE001
                     logger.exception("LV_START_REFUND_FAILED job=%s video=%s", job_id, v["video_id"])
             jobs.set_job(t, job_id, state="failed", stage="failed", error_code="START_FAILED", credits_refunded=row["credits"], settled=True)
+            jobs.return_daily(t, user)
             return _resp(500, {"code": "start_failed", "message": i18n.t("create.start_failed", loc), "id": job_id}, {"Content-Language": loc})
     cur = jobs.get(t, job_id) or row
     return _resp(202, {**jobs.view(cur, loc), **_eta(facts, _render_minutes(facts, target_s, render), loc)}, {"Content-Language": loc})
@@ -291,6 +364,135 @@ def get_job(user: str, job_id: str, loc: str) -> Dict[str, Any]:
     return _resp(200, out, {"Content-Language": loc})
 
 
+def _own_job(user: str, job_id: str) -> Optional[Dict[str, Any]]:
+    row = jobs.get(table(), job_id) if re.match(r"^[0-9a-f-]{36}$", job_id or "") else None
+    return row if row and row.get("user_id") == user else None
+
+
+def _delete_originals(row: Dict[str, Any]) -> int:
+    n = 0
+    for v in row.get("videos") or []:
+        try:
+            s3c().delete_object(Bucket=bucket(), Key=v["key"])
+            n += 1
+        except Exception:   # noqa: BLE001
+            logger.exception("LV_DELETE_ORIGINAL_FAILED job=%s video=%s", row.get("job_id"), v.get("video_id"))
+    return n
+
+
+def cancel(user: str, job_id: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
+    """Stops the execution, gives back the credits of every video that did not finish (once: the same settle as every other end), and deletes the originals when asked. A finished job has nothing to cancel (409), but
+    `delete_originals` still deletes its originals."""
+    row = _own_job(user, job_id)
+    if not row:
+        return _err(404, "not_found", "lv.err.not_found", loc)
+    delete = _body(event).get("delete_originals") is True
+    t = table()
+    if row.get("state") not in ("queued", "running") or row.get("settled"):
+        if delete:
+            return _resp(200, {**jobs.view(row, loc), "originals_deleted": _delete_originals(row)}, {"Content-Language": loc})
+        return _err(409, "not_running", "lv.err.not_running", loc)
+    try:   # the mark comes first: from here no stage may reopen the job (jobs.NOT_CLOSED) and the settle reads it
+        t.update_item(Key={"job_id": job_id}, UpdateExpression="SET cancel_requested = :t, cancelled_at = :n", ConditionExpression="attribute_not_exists(settled)", ExpressionAttributeValues={":t": True, ":n": jobs.now_iso()})
+    except Exception as e:   # noqa: BLE001
+        if getattr(e, "response", {}).get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return _err(409, "not_running", "lv.err.not_running", loc)
+        raise
+    if row.get("execution_arn"):
+        try:
+            sfn().stop_execution(executionArn=row["execution_arn"], error="Cancelled", cause="cancelled by the person")
+        except Exception as e:   # noqa: BLE001 - an execution that already ended is fine
+            if getattr(e, "response", {}).get("Error", {}).get("Code") not in ("ExecutionDoesNotExist", "ExecutionAlreadyStopped", "InvalidArn"):
+                logger.exception("LV_STOP_FAILED job=%s", job_id)
+    lvsettle.run(t, job_id, cancelled=True)
+    out = jobs.view(jobs.get(t, job_id) or row, loc)
+    if delete:
+        out["originals_deleted"] = _delete_originals(row)
+    return _resp(200, out, {"Content-Language": loc})
+
+
+def resume(user: str, job_id: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
+    """Continues the failed videos of a settled job whose failure failure_kinds calls temporary ("continue"). Their credits were returned when the job failed, so they are charged AGAIN (same price, under their own charge id
+    `<job>~r<n>`); the chunk results of the file are still stored, so only what did not finish is paid for again. Order: lock -> original still there -> credits -> row reopened -> execution `<job>-r<n>`."""
+    if _stopped():
+        return _err(503, "paused", "lv.err.paused", loc)
+    row = _own_job(user, job_id)
+    if not row:
+        return _err(404, "not_found", "lv.err.not_found", loc)
+    t = table()
+    if row.get("state") in ("queued", "running"):
+        return _err(409, "not_resumable", "lv.err.not_resumable", loc)
+    if row.get("state") not in ("failed", "degraded"):
+        return _err(409, "not_resumable", "lv.err.not_resumable", loc)
+    if not row.get("settled"):
+        return _err(409, "still_settling", "lv.err.still_settling", loc)
+    ids = jobs.resumable_videos(row)
+    if not ids:
+        ff = jobs.failure_fields(row, loc)
+        return _resp(409, {"code": "not_retryable", "message": ff.get("user_message") or i18n.t("lv.err.not_resumable", loc), "can_retry": ff.get("can_retry", False), "retry_kind": ff.get("retry_kind", failure_kinds.NONE)}, {"Content-Language": loc})
+    n = int(float(row.get("resumes") or 0)) + 1
+    try:
+        t.update_item(Key={"job_id": job_id}, UpdateExpression="SET resume_lock = :t", ConditionExpression="settled = :t AND attribute_not_exists(resume_lock)", ExpressionAttributeValues={":t": True})
+    except Exception as e:   # noqa: BLE001 - a second tap at the same moment
+        if getattr(e, "response", {}).get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return _err(409, "still_settling", "lv.err.still_settling", loc)
+        raise
+
+    def unlock() -> None:
+        try:
+            t.update_item(Key={"job_id": job_id}, UpdateExpression="REMOVE resume_lock")
+        except Exception:   # noqa: BLE001
+            logger.exception("LV_RESUME_UNLOCK_FAILED job=%s", job_id)
+
+    again = [v for v in row["videos"] if v["video_id"] in ids]
+    for v in again:   # the original must still be there (7 days): else say so before anything is charged
+        try:
+            s3c().head_object(Bucket=bucket(), Key=v["key"])
+        except Exception as e:   # noqa: BLE001
+            unlock()
+            if getattr(e, "response", {}).get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
+                return _resp(409, {"code": "source_missing", "message": i18n.t("fail.lv_expired", loc), "can_retry": False, "retry_kind": failure_kinds.EDIT}, {"Content-Language": loc})
+            raise
+    ref = f"{job_id}~r{n}"
+    body = _body(event)
+    try:
+        res = lvcredits.reserve(user, ref, [{"video_id": v["video_id"], "minutes": float(v["minutes"]), "size_bytes": int(v.get("size_bytes") or 0), "has_audio": bool(v.get("has_audio", True))} for v in again],
+                                ctx=body.get("ctx") if isinstance(body.get("ctx"), dict) else None)
+    except lvcredits.CreditsUnavailable:
+        logger.exception("LV_RESUME_RESERVE_UNAVAILABLE")
+        unlock()
+        return _err(503, "not_ready", "lv.err.not_ready", loc)
+    if not res.get("ok"):
+        unlock()
+        code = res.get("code")
+        if code == "free_not_available":
+            return _resp(402, {"code": code, "message": i18n.t("lv.err.free_app_only" if res.get("reason") == "web" else "lv.err.free_not_available", loc), "balance": res.get("balance"), "needed": res.get("needed")}, {"Content-Language": loc})
+        if code == "insufficient_credits":
+            return _resp(402, {"code": code, "message": i18n.t("lv.err.credits", loc, needed=res.get("needed"), balance=res.get("balance")), "balance": res.get("balance"), "needed": res.get("needed")}, {"Content-Language": loc})
+        if code == "plan_limit":
+            return _err(403, "plan_limit", "lv.err.plan_limit", loc, minutes=int(round(max(float(v["minutes"]) for v in again))), max=int(res.get("max_minutes") or 0))
+        return _err(400, "bad_request", "lv.err.bad_request", loc)
+    cap = jobs.resume_cap_usd(row, ids)
+    jobs.reset_for_resume(t, job_id, ids, n, cap)
+    exec_input = {"job_id": job_id, "user_id": user, "locale": row.get("locale") or loc, "prompt": row.get("prompt") or "", "target_s": float(row.get("target_s") or 0), "language": row.get("language") or "", "app_language": row.get("app_language") or "",
+                  "mixed_languages": bool(row.get("mixed_languages")), "render": bool(row.get("render")), "cap_usd": cap, "credit_mode": row.get("credit_mode") or lvcredits.mode(),
+                  "videos": [{"video_id": v["video_id"], "key": v["key"], "credits": int(float(v["credits"]))} for v in again]}
+    try:
+        r = sfn().start_execution(stateMachineArn=os.environ["STATE_MACHINE_ARN"], name=f"{job_id}-r{n}", input=json.dumps(exec_input))
+        jobs.set_job(t, job_id, execution_arn=r["executionArn"])
+    except Exception as e:   # noqa: BLE001 - the new charge goes back at once, the job returns to failed
+        if getattr(e, "response", {}).get("Error", {}).get("Code") != "ExecutionAlreadyExists":
+            logger.exception("LV_RESUME_START_FAILED")
+            for v in again:
+                try:
+                    jobs.set_video(t, job_id, v["video_id"], status="failed", stage="failed", failure_code="START_FAILED")
+                except Exception:   # noqa: BLE001
+                    pass
+            lvsettle.run(t, job_id)
+            return _resp(500, {"code": "start_failed", "message": i18n.t("create.start_failed", loc), "id": job_id}, {"Content-Language": loc})
+    return _resp(202, {**jobs.view(jobs.get(t, job_id) or row, loc), "resumed": True}, {"Content-Language": loc})
+
+
 def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     loc = i18n.pick_locale(event)
     user = extract_cognito_sub(event)
@@ -300,6 +502,14 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     try:
         if route == "POST /long-videos/upload-slot":
             return upload_slot(user, event, loc)
+        if route == "POST /long-videos/upload-slot/parts":
+            return upload_parts(user, event, loc)
+        if route == "POST /long-videos/upload-slot/complete":
+            return upload_complete(user, event, loc)
+        if route == "POST /long-videos/{id}/cancel":
+            return cancel(user, str(((event or {}).get("pathParameters") or {}).get("id") or ""), event, loc)
+        if route == "POST /long-videos/{id}/resume":
+            return resume(user, str(((event or {}).get("pathParameters") or {}).get("id") or ""), event, loc)
         if route == "POST /long-videos/quote":
             return quote(user, event, loc)
         if route == "POST /long-videos":
