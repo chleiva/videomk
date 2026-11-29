@@ -170,6 +170,7 @@
  "create.plan_needs": "Requiere {plan}",
  "create.plan_locked": "No incluido en tu plan",
  "create.colors": "Colores",
+ "create.note_whiteboard": "Los videos de pizarra se dibujan sobre papel: los colores ya están decididos.",
  "create.locked_fallback": "Crear videos no está disponible en esta cuenta por ahora.",
  "create.locked_plan": "Plan {plan} · Los planes de pago llegarán pronto.",
  "create.locked_soon": "Los planes de pago llegarán pronto.",

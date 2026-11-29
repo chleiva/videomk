@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  AUTO, castGroups, chooseLook, isConversation, lookHints, lookRequest, normalizeChoice, optionOf, parseLookAnswer, parseLooks, parseSavedLook, parseVideoLook, pillOf, presetFor,
+  AUTO, castGroups, chooseLook, colorsApply, isConversation, lookHints, lookRequest, normalizeChoice, optionOf, parseLookAnswer, parseLooks, parseSavedLook, parseVideoLook, pillOf, presetFor,
   safeImage, tiles, toggleCast, toggleExtra, withNote,
 } from "./looks";
 import type { LookChoice } from "./looks";
 import { LOOKS_FIXTURE, looksWith } from "./looks.fixture";
+import { FALLBACK_CAPS, buildOptions, defaultForm } from "./create";
 
 const caps = parseLooks(LOOKS_FIXTURE)!;
 const none = { photos: false, deck: false };
@@ -191,5 +192,28 @@ describe("remembered on this device, and what the answers say", () => {
       .toEqual({ chosen: "auto", applied: "whiteboard", recipe: "whiteboard", cast: [], extras: [], why: "A step-by-step process is clearest drawn.", by: "auto" });
     expect(parseVideoLook({ applied: "cartoon", cast: ["fox", 7, "bear"], extras: ["board"] })).toEqual({ applied: "cartoon", cast: ["fox", "bear"], extras: ["board"] });
     for (const bad of [null, undefined, {}, "x", { chosen: "auto" }]) expect(parseVideoLook(bad)).toBeNull();
+  });
+});
+
+describe("R197 look-aware Options: Colors are hidden and not sent for a look that cannot show them", () => {
+  const raw = (honours: Record<string, string[] | undefined>) => ({ look: { options: ["auto", "real", "whiteboard", "cartoon"].map((id) => ({ id, label: id, ...(honours[id] ? { honours: honours[id] } : {}) })) } });
+  const served = parseLooks(raw({ auto: ["colors", "background"], real: ["colors", "background"], whiteboard: [], cartoon: ["colors"] }))!;
+  it("reads honours per look; absent (an older server) means null", () => {
+    expect(served.options.map((o) => o.honours)).toEqual([["colors", "background"], ["colors", "background"], [], ["colors"]]);
+    expect(parseLooks(raw({}))!.options.every((o) => o.honours === null)).toBe(true);
+  });
+  it("Colors apply to Auto, Real and Cartoon, not to Whiteboard; an older server shows them for every look", () => {
+    const ch = (look: string): LookChoice => ({ look, cast: "auto", extras: [] });
+    expect(["auto", "real", "whiteboard", "cartoon"].map((l) => colorsApply(ch(l), served))).toEqual([true, true, false, true]);
+    expect(["auto", "real", "whiteboard", "cartoon"].every((l) => colorsApply(ch(l), parseLooks(raw({}))))).toBe(true);
+    expect(colorsApply(ch("whiteboard"), undefined)).toBe(true);
+  });
+  it("a kept Colors choice is not sent with Whiteboard, and is sent with Real and Cartoon", () => {
+    const base = { ...defaultForm({ ...FALLBACK_CAPS, looks: served }), look: "sunrise" as const };
+    const sent = (look: string) => buildOptions({ ...base, pick: { look, cast: "auto", extras: [] } }, { ...FALLBACK_CAPS, looks: served }, true);
+    expect(sent("whiteboard")).not.toHaveProperty("theme");
+    expect(sent("real")).toMatchObject({ theme: "sunrise" });
+    expect(sent("cartoon")).toMatchObject({ theme: "sunrise" });
+    expect(sent("auto")).toMatchObject({ theme: "sunrise" });
   });
 });

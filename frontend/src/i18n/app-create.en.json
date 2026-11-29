@@ -170,6 +170,7 @@
  "create.plan_needs": "Needs {plan}",
  "create.plan_locked": "Not on your plan",
  "create.colors": "Colors",
+ "create.note_whiteboard": "Whiteboard videos are drawn on paper, so colors are set for you.",
  "create.locked_fallback": "Creating videos isn’t available on this account right now.",
  "create.locked_plan": "{plan} plan · Paid plans are coming soon.",
  "create.locked_soon": "Paid plans are coming soon.",

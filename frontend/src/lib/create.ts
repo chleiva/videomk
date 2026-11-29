@@ -3,7 +3,7 @@
 import { getAuthorizationHeader } from "./auth";
 import { apiGateway } from "./config";
 import { currentLocaleHeaders } from "./i18n";
-import { AUTO, lookRequest, normalizeChoice, parseLooks } from "./looks";
+import { AUTO, colorsApply, lookRequest, normalizeChoice, parseLooks } from "./looks";
 import type { LookChoice, LookContext, LooksCaps } from "./looks";
 import { lengthLock, parseLengthLimits, parsePlanState } from "./plan";
 import type { LengthLimits, PlanState } from "./plan";
@@ -158,7 +158,7 @@ export function buildOptions(f: Form, c: Capabilities, live: boolean, ctx?: Look
   if (!live) return { target_minutes: f.minutes };
   return {
     platform: f.platform, aspect: f.aspect, resolution: f.resolution, captions: f.captions, language: f.language, target_minutes: f.minutes,
-    ...(f.look !== "auto" ? { theme: f.look } : {}),
+    ...(f.look !== "auto" && colorsApply(f.pick, c.looks) ? { theme: f.look } : {}),   // a look that is drawn on paper (Whiteboard) ignores Colors: a kept choice is not sent (R197)
     ...(c.looks ? lookRequest(f.pick, c.looks, ctx) : f.scenes !== "auto" ? { style: f.scenes } : {}),   // the picker replaces the older `style`: with it only look, cast, extras are sent
     ...(f.watermark && c.watermark ? { watermark: { mode: f.watermark } } : {}),   // only when the person changed it for this video: otherwise the saved default applies
   };

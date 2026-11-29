@@ -9,6 +9,7 @@ export interface LookOption {
   with_photos: boolean; with_deck: boolean; min_seconds: number;
   aspects: string[] | null; best_aspects: string[] | null;   // null: the server did not say (then every shape is fine)
   cast: boolean; extras: LookExtra[];
+  honours: string[] | null;   // R197: the Options sections this look can show ("colors", "background"); null: the server did not say (an older one): Colors is shown, as before
 }
 export interface CastMember { id: string; name: string; role?: string; kind?: "person" | "animal"; topic?: string; thumbnail?: string }
 export interface CastCaps {
@@ -48,7 +49,7 @@ export function parseLooks(raw: unknown): LooksCaps | undefined {
       id, label, note: str(o.note), preview: safeImage(o.preview),
       available: o.available !== false, allowed: o.allowed !== false, requires_plan: str(o.requires_plan, 40) ?? null,
       with_photos: o.with_photos !== false, with_deck: o.with_deck !== false, min_seconds: Number.isFinite(min) && min > 0 ? min : 0,
-      aspects: ids(o.aspects), best_aspects: ids(o.best_aspects), cast: o.cast === true, extras,
+      aspects: ids(o.aspects), best_aspects: ids(o.best_aspects), cast: o.cast === true, extras, honours: ids(o.honours),
     }];
   }).slice(0, 4);   // at most four tiles
   if (!options.some((o) => o.id === "auto") || options.length < 2) return undefined;   // nothing to choose between
@@ -221,4 +222,10 @@ export function parseVideoLook(raw: unknown): VideoLook | null {
     cast: (ids(r.cast) ?? []).slice(0, 3), extras: (ids(r.extras) ?? []).slice(0, 4),
     ...(str(r.why, 240) ? { why: str(r.why, 240) } : {}), ...(r.by === "you" || r.by === "auto" ? { by: r.by } : {}),
   };
+}
+
+/** R197 (docs/LOOK_AWARE_OPTIONS_DESIGN.md): can the chosen look show Colors? A control that cannot change the video is not on the sheet, and its choice is never sent. An older server (no `honours`): yes. */
+export function colorsApply(choice: LookChoice, caps?: LooksCaps): boolean {
+  const h = caps ? optionOf(caps, choice.look)?.honours : null;
+  return !h || h.includes("colors");
 }
