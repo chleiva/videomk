@@ -182,7 +182,7 @@ def selection_user(entries: Sequence[Dict[str, Any]], duration_s: float, wish: s
     length = f"about {target:g} seconds" if target else "as long as the request needs"
     size = f"The video is {duration_s:g} seconds long." if span is None else f"The video part to use runs from second {span[0]:g} to second {span[1]:g} ({duration_s:g} seconds); every time below is a second of the whole file."
     user = f"Wanted: {wish[:600]}\nTarget length: {length}. {size}\n\nTimeline:\n{timeline_text(lventries.merge_identical(entries))}"   # slice 5a: identical consecutive entries are one line
-    tr = lventries.transcript_by_scene(segments, scenes, transcript_chars) if segments else ""
+    tr = lventries.transcript_by_scene(segments, scenes, transcript_chars, span=span) if segments else ""   # R231: long scenes are written as time slices; a trim keeps every line inside its range
     if tr:
         user += "\n\nTranscript by scene (seconds):\n" + tr
     return user

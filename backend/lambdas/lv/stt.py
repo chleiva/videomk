@@ -22,6 +22,7 @@ SENTENCE_SPLIT_S = 6.0     # after this length, a sentence end starts a new segm
 MAX_SPEAKERS = 10
 PAUSE_MIN_S = 0.25         # R213: a gap between two spoken words this long is kept as a PAUSE (a place where a cut does not split a word)
 SENTENCE_END_CHARS = (".", "?", "!", "。", "？", "！", "…")
+WORD_GAP_MIN_S = 0.12      # R231: the smallest gap between two words that is stored (word gaps, the fallback cut points in continuous speech); a gap of 0.25 s or more is a PAUSE, the first-choice cut point
 
 
 class SttError(Exception):
@@ -129,6 +130,22 @@ def pauses_from_words(words: Sequence[Dict[str, Any]], min_gap: float = PAUSE_MI
     return out
 
 
+def gaps_from_words(words: Sequence[Dict[str, Any]], min_gap: float = WORD_GAP_MIN_S) -> List[List[Any]]:
+    """R231: what is stored per chunk as `pauses` (same shape as pauses_from_words, so a transcript stored before R231 reads the same way): every gap of at least `min_gap` (0.12 s, a word gap) as [gap_start, gap_end, sentence_end],
+    AND the end of every sentence (the word before ends with . ? ! and the full-width forms) even when the gap is smaller: a gap under `min_gap` (touching or overlapping words) is stored as a point [t, t, 1] with t the end of that word.
+    The first choice for a cut stays a gap of 0.25 s or more (width test in lv.cutlist.PauseMap); the narrower gaps and the points are the fallback in dense speech. About 20 bytes each; the 2-hour run (19,000 words) keeps about 5,000
+    to 6,000 entries (about 100 KB) in the S3 transcript object, never in a Step Functions payload or a DynamoDB row. Pure."""
+    out: List[List[Any]] = []
+    for a, b in zip(words, words[1:]):
+        g0, g1 = float(a["end"]), float(b["start"])
+        final = 1 if str(a.get("text") or "")[-1:] in SENTENCE_END_CHARS else 0
+        if g1 - g0 >= min_gap - 1e-9:
+            out.append([round(g0, 2), round(g1, 2), final])
+        elif final:
+            out.append([round(g0, 2), round(g0, 2), 1])
+    return out
+
+
 def parse_transcribe(doc: Dict[str, Any]) -> Dict[str, Any]:
     """Transcribe's output JSON -> {"segments": [...], "language": "en-US", "words": n, "speakers": n}.
     Words come from results.items (pronunciation items have start_time/end_time; punctuation items are glued to the word before). The speaker of a word is its own `speaker_label` if present, else the one the
@@ -176,7 +193,7 @@ def parse_transcribe(doc: Dict[str, Any]) -> Dict[str, Any]:
         s.pop("_sent_end", None)
         s["start"], s["end"] = round(s["start"], 2), round(s["end"], 2)
     spk_count = len({s["speaker"] for s in segments if s["speaker"]})
-    out = {"segments": segments, "language": res.get("language_code"), "words": len(words), "speakers": spk_count, "pauses": pauses_from_words(words)}
+    out = {"segments": segments, "language": res.get("language_code"), "words": len(words), "speakers": spk_count, "pauses": gaps_from_words(words)}
     codes = res.get("language_codes")        # multi-language identification: [{language_code, duration_in_seconds}]
     if codes:
         out["languages"] = [{"code": c.get("language_code"), "seconds": round(float(c.get("duration_in_seconds") or 0.0), 2)} for c in codes]
