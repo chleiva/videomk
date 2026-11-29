@@ -158,15 +158,16 @@ def test_moments_carry_the_chapter_title_only_on_the_first_of_each_chapter():
 
 # ----------------------------------------------------------------------------- what the director is told
 def test_the_director_gets_the_story_the_moments_and_the_rules():
+    from engine.v3.prompts.snippets import photos_snippet
     ph = photos_of(9)
     for p in ph:
         p["caption"] = f"photo {p['id']}"
     s = curate.reconcile(json.loads(story_json(ph, per=3, drop=("P9",))), ph, 40)
-    text = plan_mod.photos_prompt([p for p in ph], s)
+    text = photos_snippet([p for p in ph], s)
     assert "THE STORY: A holiday in Paris." in text and "first person" in text and "Chapter \"Arrival\"" in text and "LEFT OUT (do not use): P9" in text
     assert "[sequence]" in text and "[single]" in text and "photo_collage" in text and "chapter_card" in text and "ONE continuous story" in text
     assert plan_mod.photo_slots(ph, s) == len(curate.moments(s)) and plan_mod.photo_slots(ph, None) == 9
-    legacy = plan_mod.photos_prompt(ph, None)
+    legacy = photos_snippet(ph, None)
     assert "Use EVERY photo" in legacy                                                          # no story: the old behaviour is untouched
 
 
@@ -183,21 +184,29 @@ def test_gallery_scenes_of_the_users_photos_are_validated_captioned_and_not_char
     assert plan_mod.count_images(plan["beats"][0]) == 0                                       # the user's own photos never count against stock photographs
 
 
-def test_with_a_story_every_moment_photo_must_be_used_then_the_missing_ones_are_added():
+def test_with_a_story_every_moment_photo_must_be_used_then_the_missing_ones_are_added(monkeypatch):
+    """Engine v3's director over a recorded beat sheet that uses only the photos of its first moment: the missing ones get a scene each (a model-free step)."""
+    from engine import research
+    from engine.v3 import director as v3
+    from tests.v3_fake import Fake
+    for k in ("VECTOR_SCENES", "POLYGLOT", "BG_ANIMATED", "BG_LOOPS"):
+        monkeypatch.setenv(k, "0")
+    monkeypatch.setattr(research, "gather_notes", lambda *a, **k: ("", []))
     ph = photos_of(9)
     for p in ph:
         p["caption"] = f"photo {p['id']}"
     story = curate.reconcile(json.loads(story_json(ph, per=3)), ph, 40)
-    calls = []
-    def llm(system, user):
-        calls.append(user)
-        beats = [{"narration": "A good long line about one part of our trip that the story needs told.", "scene": {"type": "gallery", "props": {"photos": ["P1", "P2", "P3"]}}}] * 2
-        return json.dumps({"legit": True, "title": "T", "description": "d", "voices": {"narrator": "Ruth"}, "beats": beats})
-    plan, warns = plan_mod.generate_plan("my trip", "", 1, llm, photos=ph, story=story, retries=1)
+    line = "A good long line about one part of our trip that the story needs told, with a little more to say, and then some more words about the streets, the river and the long warm evening."
+    sheet = {"legit": True, "sources_used": [], "title": "T", "description": "d", "mood": "calm", "theme": "midnight", "voices": [{"id": "narrator"}],
+             "beats": [{"narration": line, "scene_type": "gallery", "intent": "the start", "media": ["P1", "P2", "P3"]}] * 2}
+    props = {"beats": [{"n": n, "scene_type": "gallery", "props": {"image_queries": ["a", "b", "c"], "alt": "a trip"}} for n in (1, 2)]}
+    fx = {"request": {"prompt": "my trip", "minutes": 1.0, "language": "en", "options": {}}, "s1": [sheet], "s2": [props]}
+    res = v3.direct("my trip", minutes=1.0, language="en", chat=Fake(fx), ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}", photos=ph, story=story)
+    plan, warns = res["plan"], res["warnings"]
     used = set()
     for b in plan["beats"]:
         used |= set(b["scene"]["props"].get("photos") or [b["scene"]["props"].get("photo")])
-    assert {f"P{i}" for i in range(1, 10)} <= used and len(calls) == 2 and "must use every photo of every moment" in calls[1] and any("added scenes" in w for w in warns)
+    assert {f"P{i}" for i in range(1, 10)} <= used and any("added scenes" in w for w in warns)
     assert any(b["scene"]["type"] == "image" for b in plan["beats"][2:])                      # six missing photos: a scene each (many would be grouped into galleries)
 
 
@@ -379,27 +388,28 @@ def test_the_story_prompt_carries_the_pace_and_the_mechanical_fallback_follows_i
 
 
 def test_the_director_is_told_the_pace_and_when_to_frame_a_photo():
-    from engine import plan as plan_mod
+    from engine.v3.prompts.snippets import photos_snippet
 
     ph = [{"id": f"P{i}", "caption": "c", "orientation": "landscape"} for i in range(1, 6)]
     story = {"story": "s", "chapters": [{"title": "T", "moments": [{"photos": [f"P{i}"], "layout": "single", "role": "detail", "note": ""} for i in range(1, 6)]}]}
-    text = plan_mod.photos_prompt(ph, story, 2)
+    text = photos_snippet(ph, story, 2)
     assert "PACE: about" in text and "(sparse)" in text and "do not frame every photo" in text
-    assert "PACE" not in plan_mod.photos_prompt(ph, story)
+    assert "PACE" not in photos_snippet(ph, story)
 
 
 # ----------------------------------------------------------------------------- the request and the whole story lead, not a description of each photo
 def test_no_prompt_asks_the_narration_to_describe_each_photo_and_the_request_decides():
-    from engine import plan as plan_mod, usermedia, skills
+    from engine import usermedia, skills
+    from engine.v3.prompts.snippets import photos_snippet
 
     ph = [{"id": f"P{i}", "caption": "a family lunch by a lake", "orientation": "landscape"} for i in range(1, 4)]
     story = {"story": "A weekend at the lake.", "chapters": [{"title": "T", "moments": [{"photos": ["P1", "P2", "P3"], "layout": "sequence", "role": "detail", "note": "the weekend settles in"}]}]}
-    for text in (plan_mod.photos_prompt(ph, story, 2), plan_mod.photos_prompt(ph, None)):
+    for text in (photos_snippet(ph, story, 2), photos_snippet(ph, None)):
         low = text.lower()
         assert "narrate what is visible" not in low and "one beat per moment" not in low
-        assert "do not explain" in low or "do not explain each photo" in low
-    full = plan_mod.photos_prompt(ph, story, 2)
-    assert "THE REQUEST above is the brief" in full and "ONE continuous story" in full and "never read them aloud" in full and "clothes, colours, poses" in full
+        assert "do not explain" in low or "does not describe its photos" in low
+    full = photos_snippet(ph, story, 2)
+    assert "the request is the brief" in full and "ONE continuous story" in full and "never read them aloud" in full and "clothes, colours, poses" in full
     assert "what is visible" not in usermedia._REVIEW and "what is visible" not in curate._SHEET_SYSTEM and "clothing, colours, poses" in curate._SHEET_SYSTEM
     assert "NOT a description of the photos" in curate.story_system(2, 102, False, 30) and "ONE story told as a whole" in curate.story_system(2, 102, False, 30)
     body = skills.load()["photo-memories"].body

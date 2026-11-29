@@ -404,20 +404,20 @@ def test_precedence_matrix(monkeypatch, default, flag, beta, unlimited, requeste
 
 
 def _post(launcher, **extra):
-    from tests.test_planner_switch import PROMPT
+    from tests.test_planner_removed import PROMPT
     from tests.test_hardening import _event
     return launcher.handler(_event(body={"prompt": PROMPT, "target_minutes": 1, **extra}), None)
 
 
 def test_nothing_changes_for_a_video_made_without_it_and_an_ordinary_accounts_request_is_forgotten(launcher, monkeypatch):
-    from tests.test_planner_switch import _launched, _stored_options
+    from tests.test_planner_removed import _launched, _stored_options
     monkeypatch.setenv("TREATMENT_DEFAULT", "off")
     assert _post(launcher)["statusCode"] == 202 and "treatment" not in _launched(launcher) and "treatment" not in _stored_options(launcher)
     assert _post(launcher, treatment="on", target_minutes=2)["statusCode"] == 202 and "treatment" not in _launched(launcher) and "treatment" not in _stored_options(launcher)
 
 
 def test_a_tester_can_ask_for_it_and_it_is_in_the_input_and_the_stored_request(launcher, aws, monkeypatch):
-    from tests.test_planner_switch import _flags, _launched, _stored_options
+    from tests.test_planner_removed import _flags, _launched, _stored_options
     monkeypatch.setenv("TREATMENT_DEFAULT", "off")
     _flags(aws, "u1", planner_beta=True)
     assert _post(launcher, treatment="on")["statusCode"] == 202
@@ -437,27 +437,26 @@ def test_a_null_treatment_means_none(launcher):
 
 
 def test_the_stack_default_and_the_persons_flag(launcher, aws, monkeypatch):
-    from tests.test_planner_switch import _flags, _launched
+    from tests.test_planner_removed import _flags, _launched
     monkeypatch.setenv("TREATMENT_DEFAULT", "on")
     assert _post(launcher)["statusCode"] == 202 and _launched(launcher)["treatment"] == "on"
     _flags(aws, "u1", treatment="off")
     assert _post(launcher, target_minutes=2)["statusCode"] == 202 and "treatment" not in _launched(launcher)
 
 
-def test_the_two_switches_are_independent(launcher, aws, monkeypatch):
-    from tests.test_planner_switch import _flags, _launched
-    monkeypatch.setenv("PLANNER_DEFAULT", "v2")
+def test_the_planner_in_a_request_does_not_touch_the_treatment_switch(launcher, aws, monkeypatch):
+    from tests.test_planner_removed import _flags, _launched
     monkeypatch.setenv("TREATMENT_DEFAULT", "off")
     _flags(aws, "u1", planner_beta=True)
-    assert _post(launcher, planner="v3", treatment="on")["statusCode"] == 202
+    assert _post(launcher, planner="v3", treatment="on")["statusCode"] == 202   # (a planner in the request is ignored since R210)
     got = _launched(launcher)
-    assert got["planner"] == "v3" and got["treatment"] == "on"
+    assert "planner" not in got and got["treatment"] == "on"
 
 
 def test_the_handler_wires_the_setting_from_the_event(plan_env, monkeypatch):
     from engine.handlers import plan_handler
     from tests.test_engine_e2e import start_video
-    from tests.test_planner_switch import _plan_of
+    from tests.test_planner_removed import _plan_of
     seen = []
     real = plan_handler.v3_director.direct
 
@@ -465,14 +464,12 @@ def test_the_handler_wires_the_setting_from_the_event(plan_env, monkeypatch):
         seen.append(("v3", kw.get("treatment")))
         return real(prompt, **kw)
     monkeypatch.setattr(plan_handler.v3_director, "direct", spy)
-    plan_handler.handler({**start_video(plan_env, "t-off"), "planner": "v3"}, None)
-    plan_handler.handler({**start_video(plan_env, "t-on"), "planner": "v3", "treatment": "on"}, None)
-    plan_handler.handler({**start_video(plan_env, "t-v2"), "treatment": "on"}, None)   # a v2 video ignores the setting
+    plan_handler.handler(start_video(plan_env, "t-off"), None)
+    plan_handler.handler({**start_video(plan_env, "t-on"), "treatment": "on"}, None)
     assert seen == [("v3", None), ("v3", True)]
-    (i0, p0), (i1, p1), (i2, p2) = _plan_of(plan_env, "t-off"), _plan_of(plan_env, "t-on"), _plan_of(plan_env, "t-v2")
+    (i0, p0), (i1, p1) = _plan_of(plan_env, "t-off"), _plan_of(plan_env, "t-on")
     assert "treatment" not in i0 and "treatment" not in p0   # off: nothing is written
-    assert i1["treatment"] == "on" and p1["treatment"]["mode"] == "on"   # on (this fixture's stub is no beat sheet, so v3 fell back to v2: the setting is still recorded)
-    assert "treatment" not in i2 and "treatment" not in p2
+    assert i1["treatment"] == "on" and p1["treatment"]["mode"] == "on"   # on: recorded on the video and in the plan
 
 
 def test_the_video_status_names_the_treatment_only_when_it_is_on(monkeypatch, aws):
@@ -534,15 +531,6 @@ def test_the_stack_source_reads_the_default_from_context_or_stages_json_and_give
 def test_stages_json_keeps_the_treatment_off_everywhere():
     stages_json = json.load(open(os.path.join(HERE, "..", "stages.json")))
     assert all(cfg.get("treatment", "off") == "off" for cfg in stages_json.values())
-
-
-def test_a_v2_fallback_is_not_handed_the_treatment_argument(monkeypatch):
-    from engine import director
-    seen = {}
-    monkeypatch.setattr(director, "direct", lambda prompt, **kw: seen.update(kw=kw) or {"legit": True, "plan": {"x": 1}, "research": {}})
-    monkeypatch.setattr(v3.hooks, "small_decisions", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("v3 is down")))
-    out = v3.direct("hello there world", minutes=2.0, language="es", ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "", treatment=True)
-    assert out["plan"]["planner"] == "v2-fallback" and "treatment" not in seen["kw"]
 
 
 def test_nothing_in_v2_reads_the_treatment_prompt_and_the_producer_never_imports_the_menu_text():

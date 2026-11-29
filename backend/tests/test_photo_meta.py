@@ -93,12 +93,22 @@ def test_the_director_sees_the_time_and_place_of_each_photo_and_the_plan_keeps_t
     ph = photos_of(2)
     for p in ph:
         p.update({"caption": "a street", "taken": "2026-04-12T14:32:00", "where": "Paris, France"})
-    line = plan_mod.photos_prompt(ph, None)
+    from engine import research
+    from engine.v3 import director as v3
+    from engine.v3.prompts import snippets
+    from tests import v3_replay
+    line = snippets.photos_snippet(ph)
     assert "taken 2026-04-12T14:32:00" in line and "GPS place: Paris, France" in line
-    from engine import director
-    out = director.direct("trip", minutes=1.0, ask_small=lambda s, u, n=120: "en", ask_big=lambda s, u: json.dumps({"legit": True, "title": "T", "description": "d", "voices": {"narrator": "Ruth"}, "beats": [
-        {"narration": " ".join(["w"] * 30), "scene": {"type": "image", "props": {"photo": "P1", "image_query": "a street", "alt": "a"}}}, {"narration": " ".join(["w"] * 30), "scene": {"type": "image", "props": {"photo": "P2", "image_query": "a street", "alt": "a"}}}]}),
-        language="en", photos=ph)
+    with pytest.MonkeyPatch.context() as m:
+        for k in ("WHITEBOARD", "PRESENTERS"):
+            m.setenv(k, "1")
+        for k in ("VECTOR_SCENES", "POLYGLOT", "BG_ANIMATED", "BG_LOOPS"):
+            m.setenv(k, "0")
+        m.setattr(research, "gather_notes", lambda topic, **k: ("", []))
+        replay = v3_replay.install(m)
+        replay.plan = {"legit": True, "title": "T", "description": "d", "voices": {"narrator": "Ruth"}, "beats": [
+            {"narration": " ".join(["w"] * 30), "scene": {"type": "image", "props": {"photo": "P1", "image_query": "a street", "alt": "a"}}}, {"narration": " ".join(["w"] * 30), "scene": {"type": "image", "props": {"photo": "P2", "image_query": "a street", "alt": "a"}}}]}
+        out = v3.direct("trip", minutes=1.0, ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}", language="en", photos=ph, chat=replay)
     items = out["plan"]["media_items"]
     assert items[0]["taken"] == "2026-04-12T14:32:00" and items[0]["where"] == "Paris, France" and all("lat" not in i and "lon" not in i for i in items)
     assert "lat" not in json.dumps(out["plan"]) and '"lon"' not in json.dumps(out["plan"])

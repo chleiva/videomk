@@ -71,15 +71,6 @@ def test_decode_reads_real_audio_files(tmp_path):
         library.decode(str(tmp_path / "bad.mp3"))
 
 
-def test_the_prompt_offers_the_library_when_there_is_one_and_no_music_when_not():
-    tracks = library.clean_catalog(CATALOG)
-    p = plan_mod.system_prompt("en", None, 10, True, tracks)
-    assert "curated library" in p and "calm-pad-dawn (120 s, energy 1, 62 bpm): Slow weightless pads. No drums." in p and '"track"' in p and "ambient_pad" not in p
-    assert "sfx" in p.lower() and "pause" in p
-    none = plan_mod.system_prompt("en")
-    assert "curated library" not in none and "ambient_pad" not in none and '"track"' not in none and "sfx" in none.lower()   # no library, no music instruction: nothing is synthesised
-
-
 def test_the_planner_can_name_tracks_and_changes_and_nonsense_ids_are_ignored():
     m = plan_mod.sanitize_music({"track": "Calm-Pad-Dawn", "changes": [{"beat": 4, "track": "ok-track-2"}, {"beat": 5, "track": "../etc"}, {"beat": 6, "style": "polka"}]}, 8)
     assert m == {"track": "calm-pad-dawn", "changes": [{"beat": 4, "track": "ok-track-2"}]}

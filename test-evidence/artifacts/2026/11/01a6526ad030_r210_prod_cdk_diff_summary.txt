@@ -1,0 +1,205 @@
+[-] AWS::Lambda::LayerVersion VideoDepsLayer VideoDepsLayerA2FAB0A5 destroy
+[-] AWS::IAM::Role IntentPlotFunction/ServiceRole IntentPlotFunctionServiceRoleAC29D670 destroy
+[-] AWS::IAM::Policy IntentPlotFunction/ServiceRole/DefaultPolicy IntentPlotFunctionServiceRoleDefaultPolicyE557F7E7 destroy
+[-] AWS::Lambda::Function IntentPlotFunction IntentPlotFunctionA29B7850 destroy
+[-] Custom::LogRetention IntentPlotFunction/LogRetention IntentPlotFunctionLogRetention0FD7090D destroy
+[-] AWS::IAM::Role AssetsPlanFunction/ServiceRole AssetsPlanFunctionServiceRoleC70A58FB destroy
+[-] AWS::Lambda::Function AssetsPlanFunction AssetsPlanFunctionB00700AF destroy
+[-] Custom::LogRetention AssetsPlanFunction/LogRetention AssetsPlanFunctionLogRetention9B48E104 destroy
+[-] AWS::IAM::Role AssetSceneFunction/ServiceRole AssetSceneFunctionServiceRole02368BC7 destroy
+[-] AWS::IAM::Policy AssetSceneFunction/ServiceRole/DefaultPolicy AssetSceneFunctionServiceRoleDefaultPolicyE60DD760 destroy
+[-] AWS::Lambda::Function AssetSceneFunction AssetSceneFunction32DD7898 destroy
+[-] Custom::LogRetention AssetSceneFunction/LogRetention AssetSceneFunctionLogRetentionD9996EDB destroy
+[-] AWS::IAM::Role AssetsCollectFunction/ServiceRole AssetsCollectFunctionServiceRoleAAF0805F destroy
+[-] AWS::IAM::Policy AssetsCollectFunction/ServiceRole/DefaultPolicy AssetsCollectFunctionServiceRoleDefaultPolicy281000F7 destroy
+[-] AWS::Lambda::Function AssetsCollectFunction AssetsCollectFunction035F7DAB destroy
+[-] Custom::LogRetention AssetsCollectFunction/LogRetention AssetsCollectFunctionLogRetentionDBFB2219 destroy
+[-] AWS::IAM::Role StoryboardRenderFunction/ServiceRole StoryboardRenderFunctionServiceRoleEE86789B destroy
+[-] AWS::IAM::Policy StoryboardRenderFunction/ServiceRole/DefaultPolicy StoryboardRenderFunctionServiceRoleDefaultPolicy44B015DD destroy
+[-] AWS::Lambda::Function StoryboardRenderFunction StoryboardRenderFunction4A3F332B destroy
+[-] Custom::LogRetention StoryboardRenderFunction/LogRetention StoryboardRenderFunctionLogRetentionC34427AA destroy
+[-] AWS::IAM::Role GenerateVideoWorkflow/Role GenerateVideoWorkflowRole17056847 destroy
+[-] AWS::IAM::Policy GenerateVideoWorkflow/Role/DefaultPolicy GenerateVideoWorkflowRoleDefaultPolicy16A80A24 destroy
+[-] AWS::StepFunctions::StateMachine GenerateVideoWorkflow GenerateVideoWorkflowE03EECEE destroy
+[-] AWS::ApiGateway::Deployment VideoMkApi/Deployment VideoMkApiDeployment599DCF78781e20ee5e084fd6c4034c5e83a648b0 destroy
+[+] AWS::IAM::Role V2RenderChunkHdFn/ServiceRole V2RenderChunkHdFnServiceRoleF2AC5417
+[+] AWS::IAM::Policy V2RenderChunkHdFn/ServiceRole/DefaultPolicy V2RenderChunkHdFnServiceRoleDefaultPolicy7D5DD3A9
+[+] AWS::Lambda::Function V2RenderChunkHdFn V2RenderChunkHdFn49C3DA3B
+[+] Custom::LogRetention V2RenderChunkHdFn/LogRetention V2RenderChunkHdFnLogRetentionE6ED84C6
+[+] AWS::ApiGateway::Deployment VideoMkApi/Deployment VideoMkApiDeployment599DCF78923ad886af34c1a07acf92da3d49ae80
+[+] AWS::ApiGateway::Resource VideoMkApi/Default/users/{user_id}/videos/{video_id}/resume VideoMkApiusersuseridvideosvideoidresume4CA5D8C6
+[+] AWS::ApiGateway::Method VideoMkApi/Default/users/{user_id}/videos/{video_id}/resume/OPTIONS VideoMkApiusersuseridvideosvideoidresumeOPTIONS3DC82A94
+[+] AWS::Lambda::Permission VideoMkApi/Default/users/{user_id}/videos/{video_id}/resume/POST/ApiPermission.videomkprodVideoMkApiBCA9AC74.POST..users.{user_id}.videos.{video_id}.resume VideoMkApiusersu
+[+] AWS::Lambda::Permission VideoMkApi/Default/users/{user_id}/videos/{video_id}/resume/POST/ApiPermission.Test.videomkprodVideoMkApiBCA9AC74.POST..users.{user_id}.videos.{video_id}.resume VideoMkApiu
+[+] AWS::ApiGateway::Method VideoMkApi/Default/users/{user_id}/videos/{video_id}/resume/POST VideoMkApiusersuseridvideosvideoidresumePOSTC391CEF8
+[+] AWS::Lambda::Permission VideoMkApi/Default/users/{user_id}/library/items/POST/ApiPermission.videomkprodVideoMkApiBCA9AC74.POST..users.{user_id}.library.items VideoMkApiusersuseridlibraryitemsPOSTA
+[+] AWS::Lambda::Permission VideoMkApi/Default/users/{user_id}/library/items/POST/ApiPermission.Test.videomkprodVideoMkApiBCA9AC74.POST..users.{user_id}.library.items VideoMkApiusersuseridlibraryitems
+[+] AWS::ApiGateway::Method VideoMkApi/Default/users/{user_id}/library/items/POST VideoMkApiusersuseridlibraryitemsPOST35B81F24
+[+] AWS::Lambda::Permission VideoMkApi/Default/users/{user_id}/library/items/{item_id}/POST/ApiPermission.videomkprodVideoMkApiBCA9AC74.POST..users.{user_id}.library.items.{item_id} VideoMkApiusersuse
+[+] AWS::ApiGateway::Method VideoMkApi/Default/users/{user_id}/library/items/{item_id}/POST VideoMkApiusersuseridlibraryitemsitemidPOST11E8838F
+[+] AWS::ApiGateway::Resource VideoMkApi/Default/users/{user_id}/plan VideoMkApiusersuseridplan7FA1D3B9
+[+] AWS::ApiGateway::Method VideoMkApi/Default/users/{user_id}/plan/GET VideoMkApiusersuseridplanGETBA63A39E
+[+] AWS::ApiGateway::Method VideoMkApi/Default/users/{user_id}/plan/OPTIONS VideoMkApiusersuseridplanOPTIONS767BA1B0
+[+] AWS::ApiGateway::Resource VideoMkApi/Default/users/{user_id}/purchases VideoMkApiusersuseridpurchases780CD599
+[+] AWS::ApiGateway::Resource VideoMkApi/Default/users/{user_id}/purchases/{store} VideoMkApiusersuseridpurchasesstore5AF0A215
+[+] AWS::ApiGateway::Method VideoMkApi/Default/users/{user_id}/purchases/{store}/POST VideoMkApiusersuseridpurchasesstorePOST349822FC
+[+] AWS::ApiGateway::Resource VideoMkApi/Default/users/{user_id}/dictation VideoMkApiusersuseriddictationC94A53F3
+[+] AWS::ApiGateway::Method VideoMkApi/Default/users/{user_id}/dictation/POST VideoMkApiusersuseriddictationPOSTD3951F3A
+[+] AWS::ApiGateway::Method VideoMkApi/Default/users/{user_id}/dictation/OPTIONS VideoMkApiusersuseriddictationOPTIONS5766F6FF
+[+] AWS::ApiGateway::Resource VideoMkApi/Default/purchases VideoMkApipurchasesBA594246
+[+] AWS::ApiGateway::Resource VideoMkApi/Default/purchases/webhooks VideoMkApipurchaseswebhooks6B32048E
+[+] AWS::ApiGateway::Resource VideoMkApi/Default/purchases/webhooks/{store} VideoMkApipurchaseswebhooksstoreA44A14AF
+[+] AWS::ApiGateway::Method VideoMkApi/Default/purchases/webhooks/{store}/POST VideoMkApipurchaseswebhooksstorePOST884020E1
+[+] AWS::ApiGateway::Resource VideoMkApi/Default/gallery VideoMkApigallery4C9DDBF6
+[+] AWS::ApiGateway::Method VideoMkApi/Default/gallery/GET VideoMkApigalleryGETC49E81B0
+[+] AWS::Lambda::Permission VideoMkApi/ApiPermission.ApiScoped.videomkprodPlansApiFunction1B78CA5B.videomkprodVideoMkApiBCA9AC74 VideoMkApiApiPermissionApiScopedvideomkprodPlansApiFunction1B78CA5Bvide
+[+] AWS::Lambda::Permission VideoMkApi/ApiPermission.ApiScoped.videomkprodDictationFunction38C72426.videomkprodVideoMkApiBCA9AC74 VideoMkApiApiPermissionApiScopedvideomkprodDictationFunction38C72426vi
+[+] AWS::Lambda::Permission VideoMkApi/ApiPermission.ApiScoped.videomkprodGalleryFunctionA0C1039C.videomkprodVideoMkApiBCA9AC74 VideoMkApiApiPermissionApiScopedvideomkprodGalleryFunctionA0C1039Cvideom
+[+] AWS::DynamoDB::Table Plans/EntitlementsTable PlansEntitlementsTable44D92F84
+[+] AWS::DynamoDB::Table Plans/FreeClaimsTable PlansFreeClaimsTableD0DDD13F
+[+] AWS::IAM::Policy Plans/LauncherPolicy PlansLauncherPolicyE1BA804F
+[+] AWS::CloudWatch::Alarm Plans/DictationErrorsAlarm PlansDictationErrorsAlarm9D273E87
+[+] AWS::Events::Rule Plans/DailySchedule PlansDailySchedule64A20CE0
+[+] AWS::Lambda::Permission Plans/DailySchedule/AllowEventRulevideomkprodPlansDailyFunction6F6B0765 PlansDailyScheduleAllowEventRulevideomkprodPlansDailyFunction6F6B0765A7C0041F
+[+] AWS::CloudWatch::Alarm Plans/FreeCostAlarm PlansFreeCostAlarm328B7A9F
+[+] AWS::CloudWatch::Alarm Plans/FreeCreditsAlarm PlansFreeCreditsAlarmBE1461DD
+[+] AWS::IAM::Role PlansApiFunction/ServiceRole PlansApiFunctionServiceRole963C6E14
+[+] AWS::IAM::Policy PlansApiFunction/ServiceRole/DefaultPolicy PlansApiFunctionServiceRoleDefaultPolicy4BE79167
+[+] AWS::Lambda::Function PlansApiFunction PlansApiFunction26DF7B63
+[+] Custom::LogRetention PlansApiFunction/LogRetention PlansApiFunctionLogRetention533CBAF7
+[+] AWS::IAM::Role DictationFunction/ServiceRole DictationFunctionServiceRole181935C2
+[+] AWS::IAM::Policy DictationFunction/ServiceRole/DefaultPolicy DictationFunctionServiceRoleDefaultPolicyDF36A2D4
+[+] AWS::Lambda::Function DictationFunction DictationFunctionB89434BD
+[+] Custom::LogRetention DictationFunction/LogRetention DictationFunctionLogRetention00A7EADC
+[+] AWS::IAM::Role GalleryFunction/ServiceRole GalleryFunctionServiceRole263E54B1
+[+] AWS::IAM::Policy GalleryFunction/ServiceRole/DefaultPolicy GalleryFunctionServiceRoleDefaultPolicy789D0985
+[+] AWS::Lambda::Function GalleryFunction GalleryFunction51F312EE
+[+] Custom::LogRetention GalleryFunction/LogRetention GalleryFunctionLogRetention88CA149E
+[+] AWS::IAM::Role PlansDailyFunction/ServiceRole PlansDailyFunctionServiceRole3F0E2FE1
+[+] AWS::IAM::Policy PlansDailyFunction/ServiceRole/DefaultPolicy PlansDailyFunctionServiceRoleDefaultPolicyDA6CD00F
+[+] AWS::Lambda::Function PlansDailyFunction PlansDailyFunction4595897D
+[+] Custom::LogRetention PlansDailyFunction/LogRetention PlansDailyFunctionLogRetention33ACD9A7
+[~] AWS::DynamoDB::Table VideosTable VideosTable19B3D0C4
+[~] AWS::S3::Bucket AssetsBucket AssetsBucket5CB76180
+[~] AWS::DynamoDB::Table UsageTable UsageTable28300137
+[~] AWS::DynamoDB::Table WalletTable WalletTable7F75EC61
+[~] AWS::DynamoDB::Table AccountFlagsTable AccountFlagsTable301BEDF5
+[~] AWS::IAM::Role ListVideosFunction/ServiceRole ListVideosFunctionServiceRole530038A8
+[~] AWS::Lambda::Function ListVideosFunction ListVideosFunctionF0C167BD
+[~] AWS::IAM::Role LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a/ServiceRole LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8aServiceRole9741ECFB
+[~] AWS::Lambda::Function LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8a LogRetentionaae0aa3c5b4d4f87b02d85b201efdd8aFD4BFC8A
+[~] AWS::IAM::Role GetVideoFunction/ServiceRole GetVideoFunctionServiceRole7E50B751
+[~] AWS::Lambda::Function GetVideoFunction GetVideoFunctionE844CD93
+[~] AWS::IAM::Role WalletFunction/ServiceRole WalletFunctionServiceRole28335DCF
+[~] AWS::IAM::Policy WalletFunction/ServiceRole/DefaultPolicy WalletFunctionServiceRoleDefaultPolicy4A77C030
+[~] AWS::Lambda::Function WalletFunction WalletFunctionC0E412DB
+[~] AWS::IAM::Role UploadsFunction/ServiceRole UploadsFunctionServiceRole5BF0529F
+[~] AWS::Lambda::Function UploadsFunction UploadsFunction47DC01EA
+[~] AWS::IAM::Role VideoGenerationSFLauncher/ServiceRole VideoGenerationSFLauncherServiceRole58085DBB
+[~] AWS::Lambda::Function VideoGenerationSFLauncher VideoGenerationSFLauncherF7BBCDEF
+[~] AWS::IAM::Role MarkFailedFunction/ServiceRole MarkFailedFunctionServiceRoleA00CCC7A
+[~] AWS::Lambda::Function MarkFailedFunction MarkFailedFunctionAB21145B
+[~] AWS::IAM::Role MarkRejectedFunction/ServiceRole MarkRejectedFunctionServiceRole5B6F19DD
+[~] AWS::Lambda::Function MarkRejectedFunction MarkRejectedFunction24838533
+[~] AWS::IAM::Role EngineV2/GenerateVideoWorkflowV2/Role EngineV2GenerateVideoWorkflowV2RoleC679C245
+[~] AWS::IAM::Policy EngineV2/GenerateVideoWorkflowV2/Role/DefaultPolicy EngineV2GenerateVideoWorkflowV2RoleDefaultPolicyAED4FECA
+[~] AWS::StepFunctions::StateMachine EngineV2/GenerateVideoWorkflowV2 EngineV2GenerateVideoWorkflowV2A79A0F39
+[~] AWS::IAM::Role EngineV2/EditVideoWorkflowV2/Role EngineV2EditVideoWorkflowV2Role7472FF4C
+[~] AWS::IAM::Policy EngineV2/EditVideoWorkflowV2/Role/DefaultPolicy EngineV2EditVideoWorkflowV2RoleDefaultPolicy975CA6C2
+[~] AWS::StepFunctions::StateMachine EngineV2/EditVideoWorkflowV2 EngineV2EditVideoWorkflowV24ADCCB59
+[~] AWS::IAM::Role V2PlanFn/ServiceRole V2PlanFnServiceRoleF6FCB265
+[~] AWS::IAM::Policy V2PlanFn/ServiceRole/DefaultPolicy V2PlanFnServiceRoleDefaultPolicy2AFDFA01
+[~] AWS::Lambda::Function V2PlanFn V2PlanFnDB4EE6CF
+[~] AWS::IAM::Role V2BeatFn/ServiceRole V2BeatFnServiceRole8D7CB47A
+[~] AWS::IAM::Policy V2BeatFn/ServiceRole/DefaultPolicy V2BeatFnServiceRoleDefaultPolicyBFFC3180
+[~] AWS::Lambda::Function V2BeatFn V2BeatFn1A57D822
+[~] AWS::IAM::Role V2TimelineFn/ServiceRole V2TimelineFnServiceRole7C8DB5A3
+[~] AWS::Lambda::Function V2TimelineFn V2TimelineFn771C8FCE
+[~] AWS::IAM::Role V2RenderChunkFn/ServiceRole V2RenderChunkFnServiceRole33782562
+[~] AWS::IAM::Policy V2RenderChunkFn/ServiceRole/DefaultPolicy V2RenderChunkFnServiceRoleDefaultPolicy1A4DF2EB
+[~] AWS::Lambda::Function V2RenderChunkFn V2RenderChunkFn1D18EC0F
+[~] AWS::IAM::Role V2AudioFn/ServiceRole V2AudioFnServiceRoleD4B21D50
+[~] AWS::Lambda::Function V2AudioFn V2AudioFnEBF6266C
+[~] AWS::IAM::Role V2FinalizeFn/ServiceRole V2FinalizeFnServiceRoleA2F04084
+[~] AWS::IAM::Policy V2FinalizeFn/ServiceRole/DefaultPolicy V2FinalizeFnServiceRoleDefaultPolicyA5030ED5
+[~] AWS::Lambda::Function V2FinalizeFn V2FinalizeFnF5A11A42
+[~] AWS::IAM::Role V2EditPrepFn/ServiceRole V2EditPrepFnServiceRole0011007A
+[~] AWS::Lambda::Function V2EditPrepFn V2EditPrepFn90A8822D
+[~] AWS::IAM::Role V2EditFailedFn/ServiceRole V2EditFailedFnServiceRole74FFF22D
+[~] AWS::Lambda::Function V2EditFailedFn V2EditFailedFnA4A1E7DF
+[~] AWS::IAM::Role V2EditorGetFn/ServiceRole V2EditorGetFnServiceRoleA0546D36
+[~] AWS::Lambda::Function V2EditorGetFn V2EditorGetFn687198AF
+[~] AWS::IAM::Role V2EditorApplyFn/ServiceRole V2EditorApplyFnServiceRoleC484F18C
+[~] AWS::Lambda::Function V2EditorApplyFn V2EditorApplyFn9D40426B
+[~] AWS::IAM::Role V2SelfTestFn/ServiceRole V2SelfTestFnServiceRole32E9C6BE
+[~] AWS::Lambda::Function V2SelfTestFn V2SelfTestFn4F5E0EC8
+[~] AWS::IAM::Policy LauncherRetryPolicy LauncherRetryPolicy1BEDC02A
+[~] AWS::ApiGateway::RestApi VideoMkApi VideoMkApiD5E014A1
+[~] AWS::IAM::Role VideoMkApi/CloudWatchRole VideoMkApiCloudWatchRole96F24915
+[~] AWS::ApiGateway::Stage VideoMkApi/DeploymentStage.prod VideoMkApiDeploymentStageprod51F9B922
+[~] AWS::ApiGateway::Method VideoMkApi/Default/users/{user_id}/library/items/OPTIONS VideoMkApiusersuseridlibraryitemsOPTIONS9A17E06E
+[~] AWS::ApiGateway::Method VideoMkApi/Default/users/{user_id}/library/items/{item_id}/OPTIONS VideoMkApiusersuseridlibraryitemsitemidOPTIONSCCAA1722
+[~] AWS::ApiGateway::Model VideoMkApi/GenerateRequestModel VideoMkApiGenerateRequestModelFE8675C2
+[~] AWS::CertificateManager::Certificate ApiCertificate ApiCertificate1D5B2B3B
+[~] AWS::ApiGateway::DomainName ApiDomain ApiDomain2D27DFFC
+[~] AWS::Cognito::UserPool UserPool UserPool6BA7E5F2
+[~] AWS::IAM::Role AWS679f53fac002430cb0da5b7982bd2287/ServiceRole AWS679f53fac002430cb0da5b7982bd2287ServiceRoleC1EA0FF2
+[~] AWS::Lambda::Function AWS679f53fac002430cb0da5b7982bd2287 AWS679f53fac002430cb0da5b7982bd22872D164C4C
+[~] AWS::Cognito::ManagedLoginBranding LoginBranding0 LoginBranding0
+[~] AWS::Cognito::ManagedLoginBranding LoginBranding1 LoginBranding1
+[~] AWS::IAM::Role AuthPreSignUpFunction/ServiceRole AuthPreSignUpFunctionServiceRole33528DFE
+[~] AWS::Lambda::Function AuthPreSignUpFunction AuthPreSignUpFunctionFFD156DC
+[~] AWS::Events::Rule UnconfirmedCleanup/Schedule UnconfirmedCleanupScheduleB6927F39
+[~] AWS::IAM::Role UnconfirmedCleanupFunction/ServiceRole UnconfirmedCleanupFunctionServiceRole07A6A68F
+[~] AWS::Lambda::Function UnconfirmedCleanupFunction UnconfirmedCleanupFunction7C25AF81
+[~] AWS::IAM::Role CapabilitiesFunction/ServiceRole CapabilitiesFunctionServiceRole8DFA1324
+[~] AWS::IAM::Policy CapabilitiesFunction/ServiceRole/DefaultPolicy CapabilitiesFunctionServiceRoleDefaultPolicy91B665F7
+[~] AWS::Lambda::Function CapabilitiesFunction CapabilitiesFunction3702EEF4
+[~] AWS::S3::Bucket MediaLibrary/MediaBucket MediaLibraryMediaBucket87ED661D
+[~] AWS::DynamoDB::Table MediaLibrary/MediaTable MediaLibraryMediaTableE86D32BA
+[~] AWS::S3Vectors::VectorBucket MediaLibrary/VectorBucket MediaLibraryVectorBucket1A61A13D
+[~] AWS::S3Vectors::Index MediaLibrary/PhotoIndex MediaLibraryPhotoIndexA6DF203F
+[~] AWS::SQS::Queue MediaLibrary/IngestDlq MediaLibraryIngestDlq46E665F2
+[~] AWS::SQS::Queue MediaLibrary/IngestQueue MediaLibraryIngestQueue1ABD4281
+[~] AWS::Events::Rule MediaLibrary/SweeperSchedule MediaLibrarySweeperScheduleB69917D2
+[~] AWS::IAM::Role BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Role BucketNotificationsHandler050a0587b7544547bf325f094a3db834RoleB6FB88EC
+[~] AWS::Lambda::Function BucketNotificationsHandler050a0587b7544547bf325f094a3db834 BucketNotificationsHandler050a0587b7544547bf325f094a3db8347ECC3691
+[~] AWS::IAM::Role LibraryApiFn/ServiceRole LibraryApiFnServiceRole03ED8386
+[~] AWS::IAM::Policy LibraryApiFn/ServiceRole/DefaultPolicy LibraryApiFnServiceRoleDefaultPolicy6B1415EA
+[~] AWS::Lambda::Function LibraryApiFn LibraryApiFnA9CE1F1B
+[~] AWS::IAM::Role LibraryIngestFn/ServiceRole LibraryIngestFnServiceRoleC9245187
+[~] AWS::IAM::Policy LibraryIngestFn/ServiceRole/DefaultPolicy LibraryIngestFnServiceRoleDefaultPolicy97BD2271
+[~] AWS::Lambda::Function LibraryIngestFn LibraryIngestFn937B8A73
+[~] AWS::Lambda::EventSourceMapping LibraryIngestFn/SqsEventSource:videomkprodMediaLibraryIngestQueueC4226D2C LibraryIngestFnSqsEventSourcevideomkprodMediaLibraryIngestQueueC4226D2C48932627
+[~] AWS::IAM::Role LibrarySweeperFn/ServiceRole LibrarySweeperFnServiceRole8DE924F2
+[~] AWS::IAM::Policy LibrarySweeperFn/ServiceRole/DefaultPolicy LibrarySweeperFnServiceRoleDefaultPolicyB906C36B
+[~] AWS::Lambda::Function LibrarySweeperFn LibrarySweeperFn03D6AC7A
+[~] AWS::IAM::Role WatermarkApiFunction/ServiceRole WatermarkApiFunctionServiceRole0EB63205
+[~] AWS::IAM::Policy WatermarkApiFunction/ServiceRole/DefaultPolicy WatermarkApiFunctionServiceRoleDefaultPolicy84BC1760
+[~] AWS::Lambda::Function WatermarkApiFunction WatermarkApiFunction693CAB8E
+[~] AWS::DynamoDB::Table RequestIntake/SafetyTable RequestIntakeSafetyTable375551BA
+[~] AWS::IAM::Role VideoBriefFn/ServiceRole VideoBriefFnServiceRoleE66F5F96
+[~] AWS::IAM::Policy VideoBriefFn/ServiceRole/DefaultPolicy VideoBriefFnServiceRoleDefaultPolicy4D1F3AAB
+[~] AWS::Lambda::Function VideoBriefFn VideoBriefFnD4A5742F
+[~] AWS::DynamoDB::Table Feedback/FeedbackTable FeedbackFeedbackTableA90C31A0
+[~] AWS::Events::Rule Feedback/DailySchedule FeedbackDailySchedule46F88275
+[~] AWS::IAM::Role FeedbackApiFunction/ServiceRole FeedbackApiFunctionServiceRole2E8D19EF
+[~] AWS::Lambda::Function FeedbackApiFunction FeedbackApiFunction89EA13B6
+[~] AWS::IAM::Role FeedbackDigestFunction/ServiceRole FeedbackDigestFunctionServiceRole3562A0D5
+[~] AWS::Lambda::Function FeedbackDigestFunction FeedbackDigestFunctionF4D0365B
+[~] AWS::DynamoDB::Table AccountDeletion/AccountDeletionTable AccountDeletionAccountDeletionTableE4B7A68F
+[~] AWS::SecretsManager::Secret AccountDeletion/DeletionKey AccountDeletionDeletionKeyB74BE552
+[~] AWS::SQS::Queue AccountDeletion/DeletionDlq AccountDeletionDeletionDlq4886CED1
+[~] AWS::SQS::Queue AccountDeletion/DeletionQueue AccountDeletionDeletionQueue2DC956AB
+[~] AWS::CloudWatch::Alarm AccountDeletion/FailedAlarm AccountDeletionFailedAlarmD93E1962
+[~] AWS::CloudWatch::Alarm AccountDeletion/DlqAlarm AccountDeletionDlqAlarmF3326396
+[~] AWS::IAM::Role AccountApiFn/ServiceRole AccountApiFnServiceRole91A1FD7D
+[~] AWS::Lambda::Function AccountApiFn AccountApiFn5EDF31AB
+[~] AWS::IAM::Role AccountDeleterFn/ServiceRole AccountDeleterFnServiceRole42274DBC
+[~] AWS::IAM::Policy AccountDeleterFn/ServiceRole/DefaultPolicy AccountDeleterFnServiceRoleDefaultPolicy383DD5ED
+[~] AWS::Lambda::Function AccountDeleterFn AccountDeleterFn8187D79F
+[~] AWS::Lambda::EventSourceMapping AccountDeleterFn/SqsEventSource:videomkprodAccountDeletionDeletionQueue9CAE2AB0 AccountDeleterFnSqsEventSourcevideomkprodAccountDeletionDeletionQueue9CAE2AB03553576
+[+] Output Plans/EntitlementsTableName PlansEntitlementsTableNameB5DF44E4: {"Value":{"Ref":"PlansEntitlementsTable44D92F84"}}
+[+] Output Plans/FreeClaimsTableName PlansFreeClaimsTableName6C821AA2: {"Value":{"Ref":"PlansFreeClaimsTableD0DDD13F"}}
+[+] Output Plans/PlansConfigParameter PlansPlansConfigParameter58C5DCDF: {"Value":"/videomk/prod/plans/config"}
+✨  Number of stacks with differences: 1

@@ -1,18 +1,16 @@
 """The QUALITY_REVIEW backlog (docs/QUALITY_REVIEW.md section 8, requirement R045): a beat per 10 s, beat 1 never a title card, a chart's first value up by 1.2 s,
 no empty slots in vertical and square lists, no meaningless icon for an item nothing fits, and a year is never counted up to."""
-import json
 
 import numpy as np
 import pytest
 
-from engine import director, edits, plan as plan_mod
+from engine import edits, plan as plan_mod
 from engine.frame import Frame
 from engine.renderer import Renderer
 from engine.scenes import style_kit, viz_scenes
 from engine.scenes.base import parse_number
 from engine.scenes.flow_scenes import icon_for_node
 from engine.scenes.text_scenes import is_calendar_year
-from tests.test_skills import _ask_small
 
 
 # ------------------------------------------------------------------ 1. beat length 14 s -> 10 s
@@ -35,37 +33,37 @@ def _beats(first, n=4):
     return [{"narration": "The ocean holds fifty million billion tons of salt, and rivers bring more.", "scene": first}] + rest
 
 
-def _direct(first, monkeypatch=None, **kw):
-    big = lambda s, u: json.dumps({"legit": True, "title": "Why the ocean is salty", "description": "d", "voices": {"narrator": "Ruth"}, "beats": _beats(first)})   # noqa: E731
-    return director.direct("why is the ocean salty", minutes=0.75, ask_small=_ask_small(["explainer-education"]), ask_big=big, language="en", **kw)
+def _open(first, per_minute=plan_mod.DEFAULT_MAX_IMAGES_PER_MINUTE, minutes=0.75):
+    """What the director does to a new video's first beat: validate the beat sheet's plan, then `enforce_opening` with the photo budget of the length (v3's director calls the same two steps).
+    -> (the plan, the warnings)"""
+    raw = {"legit": True, "title": "Why the ocean is salty", "description": "d", "voices": {"narrator": "Ruth"}, "beats": _beats(first)}
+    plan, warns = plan_mod.validate_plan(raw, max_images=plan_mod.image_budget(minutes, per_minute))
+    return plan, warns + plan_mod.enforce_opening(plan["beats"], plan_mod.image_budget(minutes, per_minute))
 
 
 def test_a_title_card_opening_becomes_a_photograph_of_the_subject_and_the_words_stay():
-    out = _direct({"type": "title", "props": {"title": "Why the ocean is salty", "subtitle": "A short tour"}})
-    first = out["plan"]["beats"][0]
+    plan, warns = _open({"type": "title", "props": {"title": "Why the ocean is salty", "subtitle": "A short tour"}})
+    first = plan["beats"][0]
     assert first["scene"] == {"type": "image", "props": {"image_query": "ocean salty", "alt": "Why the ocean is salty"}}
     assert first["narration"].startswith("The ocean holds")                                   # the voice and the captions are untouched
-    assert any("opening title card became a photograph" in w for w in out["warnings"]) and "photograph" in out["research"]["opening"]
-    assert [b["scene"]["type"] for b in out["plan"]["beats"][1:]] == ["bullets"] * 3
+    assert any("opening title card became a photograph" in w for w in warns)
+    assert [b["scene"]["type"] for b in plan["beats"][1:]] == ["bullets"] * 3
 
 
 def test_without_photo_budget_the_opening_becomes_moving_words_and_other_openings_are_left_alone():
-    out = _direct({"type": "title", "props": {"title": "Why the ocean is salty"}}, max_images_per_minute=0)
-    assert out["plan"]["beats"][0]["scene"] == {"type": "kinetic_text", "props": {"text": "Why the ocean is salty"}}
+    plan, _ = _open({"type": "title", "props": {"title": "Why the ocean is salty"}}, per_minute=0)
+    assert plan["beats"][0]["scene"] == {"type": "kinetic_text", "props": {"text": "Why the ocean is salty"}}
     stat = {"type": "stat", "props": {"value": "3.5%", "label": "salt in sea water"}}
-    out = _direct(stat)
-    assert out["plan"]["beats"][0]["scene"]["type"] == "stat" and "opening" not in out["research"] and not any("opening" in w for w in out["warnings"])
+    plan, warns = _open(stat)
+    assert plan["beats"][0]["scene"]["type"] == "stat" and not any("opening" in w for w in warns)
 
 
-def test_the_opening_rule_is_for_new_videos_only_not_for_edits_photo_videos_or_with_the_switch_off(monkeypatch):
+def test_the_opening_rule_is_for_new_videos_only_not_for_edits():
     raw = {"legit": True, "title": "T", "voices": {"narrator": "Ruth"}, "beats": _beats({"type": "title", "props": {"title": "Why the ocean is salty"}})}
     plan, warns = plan_mod.validate_plan(raw, max_images=5)                                  # the validation alone (it also runs on every edit) never changes the opening
     assert plan["beats"][0]["scene"]["type"] == "title" and not any("opening" in w for w in warns)
     new, _ = edits.apply_ops(plan, [{"op": "set_meta", "title": "Another title"}])
     assert new["beats"][0]["scene"]["type"] == "title"
-    monkeypatch.setenv("QUALITY_FIXES", "0")
-    assert _direct({"type": "title", "props": {"title": "Why the ocean is salty"}})["plan"]["beats"][0]["scene"]["type"] == "title"
-    monkeypatch.delenv("QUALITY_FIXES")
     # a pause that opens the video, and budgets that are full, are respected
     beats = plan["beats"]
     assert plan_mod.enforce_opening([dict(beats[0], silent=True)] + beats[1:], 5) == []
@@ -80,7 +78,8 @@ def test_the_opening_search_uses_the_cards_own_words():
     assert plan_mod.opening_query("¿Por qué el cielo es azul?") == "cielo azul"
     assert plan_mod.opening_query("AI", "Sunlight is white, so why is the sky blue?") == "sunlight white sky blue"
     assert plan_mod.opening_query("", "") == "" and len(plan_mod.opening_query("one two three four five six seven eight nine ten").split()) == 6
-    assert "never as the first scene" in plan_mod.scene_docs()                               # and the writer is told
+    from engine.v3.prompts import core
+    assert "never a title or chapter card" in core.CORE_PROMPT                               # and the writer is told
 
 
 # ------------------------------------------------------------------ 3. chart first cue

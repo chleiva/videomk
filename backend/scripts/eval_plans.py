@@ -15,7 +15,8 @@ import sys
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "lambdas"))
-from engine import director, llm, voices  # noqa: E402
+from engine.v3 import director  # noqa: E402
+from engine import llm, voices  # noqa: E402
 
 CASES = [
     # name, brief, region, kind, extra expectations

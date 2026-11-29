@@ -1,16 +1,16 @@
-"""Planner v3 entry point (docs/ENGINE_V3_REVIEW_2026-11-29.md section 4): the same signature and the same result as engine.director.direct, a different way of writing the script.
+"""The planner (v3; the only one since R210): from a request to a validated plan (docs/ENGINE_V3_REVIEW_2026-11-29.md section 4).
 
     S0   language, variant, producer, visual topic            ONE structured call, Haiku 5.5 low, thinking OFF           hooks.small_decisions
          research                                              unchanged (encyclopedia, or the web agent, its history cached)
          look (art direction, policies), polyglot request      Sonnet low (v2's decisions)                             hooks.art_direction / polyglot_extract
     S1   beat sheet  -> checks -> S1r patch of the failing beats only (cached conversation, at most 2 rounds)      stages.write_beat_sheet
     S2   scene props -> checks -> S2r patch of the failing scenes only                                            stages.write_props
-    S3   assembly through v2's validate_plan, then every deterministic step v2's director runs around the model (policies, enforce_opening, length fit ...)
+    S3   assembly through plan.validate_plan, then every deterministic step around the model (policies, enforce_opening, length fit ...)
     S4   music from the catalogue                              hooks.music_choice
 
-The plan that comes out has the shape v2's has (the Beats, Timeline and Render steps, the editor and the edits do not know the difference); `plan["planner"]` is "v3". When a v3 stage cannot deliver
-(the answer is not a beat sheet, a hard check still fails after the patch rounds, the API refuses a schema, any exception) the request falls back to v2's director, stamped "v2-fallback": the
-research is paid twice, but the person gets the video. What the failed v3 calls cost is returned in `result["spend"]` (and attached to a raised error as `v3_spend`), so none of it is thrown away.
+The plan that comes out is what the Beats, Timeline and Render steps, the editor and the edits read; `plan["planner"]` is "v3". When a stage cannot deliver (the answer is not a beat sheet, a hard check
+still fails after the patch rounds, the API refuses a schema, any exception) the exception goes up and the Plan step fails: the video is refunded and can be resumed, and what was already paid for
+(every answer, the research) is in the checkpoint (engine/v3/checkpoint.py), so the resume asks only what was never answered. What the failed calls cost is attached to the error as `v3_spend`.
 """
 import dataclasses
 import logging
@@ -19,14 +19,26 @@ import threading
 from datetime import date
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from .. import (art_direction, background, own_media, length as length_mod, plan as plan_mod, polyglot as polyglot_mod, presenter_policy, research, research_memo, researcher, staged as staged_mod, vector_policy,
+import os
+
+from .. import (art_direction, background, own_media, length as length_mod, plan as plan_mod, polyglot as polyglot_mod, presenter_policy, research, researcher, staged as staged_mod, vector_policy,
                 voices, whiteboard_policy)
-from .. import director as v2_director, language as lang_mod
+from .. import language as lang_mod
 from ..netsafe import quality_fixes
-from . import hooks, prompts, stages
+from . import checkpoint as checkpoint_mod, hooks, prompts, stages
 
 PLANNER = "v3"
-FALLBACK = "v2-fallback"
+
+SHORT_PHOTO_INTRO_S, SHORT_PHOTO_OUTRO_S = 1.0, 1.5   # the same under a minute (15, 30, 45 s): the music-only frame is 2.5 s, not 6 (plan.SHORT_PHOTO_FRAME_S)
+PHOTO_INTRO_S = 2.5   # seconds of music and pictures before the first word of a video made from the user's photos
+PHOTO_OUTRO_S = 3.5   # seconds of music alone after the last word
+SHORT_RESEARCH_BUDGET = researcher.Budget(max_iterations=3, max_searches=2, max_reads=1, max_seconds=30.0)   # a video under a minute: one or two searches, one page
+SHORT_NOTES_CHARS = 2500   # grounding notes for a video under a minute (15 seconds is about 30 words)
+
+
+def fit_to_target() -> bool:
+    """The deterministic length steps (engine/length.py) are on unless FIT_TO_TARGET=0."""
+    return os.environ.get("FIT_TO_TARGET", "1") != "0"
 
 _CODE_TOPIC = re.compile(r"\b(code|coding|programming|python|javascript|typescript|java|rust|golang|sql|html|css|git|api|function|algorithm|script|command line|terminal|bash|c\+\+|c#|código|programación|programar)\b", re.I)
 
@@ -45,40 +57,37 @@ def direct(prompt: str, *, minutes: float, ask_small: Callable[..., str], ask_bi
            web_provider: Any = None, ask_tools: Optional[researcher.AskTools] = None, today: Optional[str] = None, budget: Optional[researcher.Budget] = None,
            photos: Optional[List[Dict[str, Any]]] = None, max_images_per_minute: Optional[float] = None, music_tracks: Optional[List[Dict[str, Any]]] = None, story: Optional[Dict[str, Any]] = None,
            options: Optional[Dict[str, Any]] = None, vector_search: Optional[Callable[..., List[Dict[str, Any]]]] = None, ask_review: Optional[Callable[[str, str], str]] = None,
-           video_assets: Optional[List[Dict[str, Any]]] = None, resolution: Optional[str] = None, chat: Optional[stages.Chat] = None, treatment: bool = False) -> Dict[str, Any]:
-    """Same arguments and result as engine.director.direct, plus `result["spend"] = {"parts": {"script": usd}, "tokens": {...}}` (what the v3 model calls cost, to be added to the video) and
-    `chat` (the model call, replaced by recorded answers in tests). `treatment` (docs/ENGINE_V3_TREATMENT.md): write the producer's plan before the beat sheet; False, the default, is v3 exactly as it was. `ask_small` / `ask_big` / `ask_review` are v2's callables of the Plan step: v3 uses `ask_big` and `ask_review` only where v2's code
-    still wants them (the whiteboard self-check) and hands them to v2's director when it falls back; every other small call is a v3 role (engine/v3/small.py, common/model_roles.V3_ROLES)."""
+           video_assets: Optional[List[Dict[str, Any]]] = None, resolution: Optional[str] = None, chat: Optional[stages.Chat] = None, treatment: bool = False,
+           checkpoint: Optional[checkpoint_mod.Checkpoint] = None) -> Dict[str, Any]:
+    """-> {"legit": False, "reason"} or {"legit": True, "plan", "warnings", "fetched", "research", "spend"}. `result["spend"] = {"parts": {"script": usd}, "tokens": {...}}` is what the model calls cost
+    (to be added to the video) and `chat` the model call (replaced by recorded answers in tests). `treatment` (docs/ENGINE_V3_TREATMENT.md): write the producer's plan before the beat sheet.
+    `checkpoint`: answers and research of an earlier run of this video (engine/v3/checkpoint.py); asked again only what is not in it. A failure raises, with `v3_spend`, `v3_stage` and `v3_checkpoint`
+    (the stage that was running and the checkpoint's summary) attached. `ask_small` / `ask_big` / `ask_review` are the Plan step's callables for the steps that still use them (the whiteboard
+    self-check, the length extension, the background and polyglot decisions); every other small call is a role (engine/v3/small.py, common/model_roles.V3_ROLES)."""
     ledger = stages.Ledger()
-    calls = stages.Calls(chat, ledger)
-    v2_kwargs = dict(minutes=minutes, ask_small=ask_small, ask_big=ask_big, language=language, region=region, theme=theme, web_provider=web_provider, ask_tools=ask_tools, today=today, budget=budget,
-                     photos=photos, max_images_per_minute=max_images_per_minute, music_tracks=music_tracks, story=story, options=options, vector_search=vector_search, ask_review=ask_review,
-                     video_assets=video_assets, resolution=resolution)
-    memo = research_memo.ResearchMemo(prompt)   # what v3's research finds is kept, so a fallback to v2 does not pay for it again (engine/research_memo.py)
+    calls = stages.Calls(chat, ledger, checkpoint)
+    kwargs = dict(minutes=minutes, ask_small=ask_small, ask_big=ask_big, language=language, region=region, theme=theme, web_provider=web_provider, ask_tools=ask_tools, today=today, budget=budget,
+                  photos=photos, max_images_per_minute=max_images_per_minute, music_tracks=music_tracks, story=story, options=options, vector_search=vector_search, ask_review=ask_review,
+                  video_assets=video_assets, resolution=resolution)
     try:
-        with memo.recording():
-            result = _direct_v3(prompt, calls=calls, treatment=treatment, **v2_kwargs)
-        if result.get("legit") and result.get("plan"):
-            result["plan"]["planner"] = PLANNER
-        planner = PLANNER
-    except Exception as e:   # noqa: BLE001 - any v3 failure: this request is written by v2
+        if checkpoint is not None:
+            with checkpoint.research_cached():
+                result = _direct_v3(prompt, calls=calls, treatment=treatment, **kwargs)
+        else:
+            result = _direct_v3(prompt, calls=calls, treatment=treatment, **kwargs)
+    except Exception as e:   # noqa: BLE001 - the Plan step fails (refund, resume): keep what it cost and what it learned
         reason = f"{type(e).__name__}: {str(e)[:300]}"
-        logging.warning("PLANNER_V3_FALLBACK %s (spent $%.4f on %s call(s))", reason, ledger.total, sum(s["calls"] for s in ledger.stages.values()))
-        try:
-            with memo.replaying():
-                result = v2_director.direct(prompt, **v2_kwargs)
-        except Exception as e2:
-            e2.v3_spend = _spend(ledger)   # the handler records it with the failed plan's costs
-            raise
-        if result.get("legit") and result.get("plan"):
-            result["plan"]["planner"] = FALLBACK
-        result.setdefault("research", {})["v3_fallback"] = reason
-        result["research"]["v3_fallback_stage"] = ledger.current   # the stage whose call started last: where it failed (kept on the video item by the plan step)
-        if memo.reused["web"] or memo.reused["gather"]:   # research v3 had already paid for and v2 took over: not paid twice
-            result["research"]["v3_research_reused"] = memo.summary()
-        planner = FALLBACK
+        logging.warning("PLANNER_V3_FAILED %s (spent $%.4f on %s call(s), stage %s)", reason, ledger.total, sum(s["calls"] for s in ledger.stages.values()), ledger.current)
+        e.v3_spend = _spend(ledger)   # the handler records it with the failed plan's costs
+        e.v3_stage = ledger.current
+        if checkpoint is not None:
+            forgotten = checkpoint.forget(ledger.current)   # a failure that came from reading an answer is not read the same way again
+            e.v3_checkpoint = {**checkpoint.summary(), "forgot": forgotten}
+        raise
+    if result.get("legit") and result.get("plan"):
+        result["plan"]["planner"] = PLANNER
     info = result.setdefault("research", {})
-    info["v3"] = {"planner": planner, **ledger.summary(), **({"split_schema": True} if calls.split_schema else {})}
+    info["v3"] = {"planner": PLANNER, **ledger.summary(), **({"split_schema": True} if calls.split_schema else {}), **({"checkpoint": checkpoint.summary()} if checkpoint is not None and checkpoint.loaded else {})}
     result["spend"] = _spend(ledger)
     return result
 
@@ -113,7 +122,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         info.update({"decided": decision.mode, "reason": decision.reason, "queries": decision.queries})
         if decision.mode == "web":
             r = researcher.research_web(prompt, decision=decision, language=language, region=device_region, today=today, provider=web_provider, ask_tools=ask_tools,
-                                        budget=budget or (v2_director.SHORT_RESEARCH_BUDGET if plan_mod.is_short(minutes) else None))
+                                        budget=budget or (SHORT_RESEARCH_BUDGET if plan_mod.is_short(minutes) else None))
             info.update({"searches": r.searches, "reads": r.reads, "iterations": r.iterations, "seconds": round(r.seconds, 1), "cost_usd": r.cost_usd, "error": r.error})
             if r.sources:
                 notes, sources, info["mode"] = r.notes, r.sources, "web"
@@ -125,7 +134,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     if info["mode"] != "web":
         notes, sources = research.gather_notes(prompt, language=language, ask=lambda s, u: ask_query(s, u, 120), errors=fetch_errors)
         if plan_mod.is_short(minutes):
-            notes = notes[:v2_director.SHORT_NOTES_CHARS]
+            notes = notes[:SHORT_NOTES_CHARS]
         elif (quality_fixes() and web_provider is not None and ask_tools is not None and not staged and not own and not info.get("fallback")
                 and (len(notes) < research.MIN_USEFUL_NOTES_CHARS or not sources)):
             dec = researcher.Decision(mode="web", queries=list(info.get("queries") or []), topic="general", reason="thin encyclopedia notes")
@@ -138,7 +147,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
                 have = {s["title"] for s in r.sources}
                 sources = r.sources + [s for s in sources if s["title"] not in have]
     if plan_mod.is_short(minutes):
-        notes = notes[:v2_director.SHORT_NOTES_CHARS]
+        notes = notes[:SHORT_NOTES_CHARS]
 
     # the look: one for the whole video, decided before a word is written (v2's decision, behind the hook)
     n_expected = plan_mod.expected_beats(minutes, len(photos or []))
@@ -267,14 +276,14 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     elif bg_wish and background.enabled():
         info["background"] = {"by": "request", "style": "none"}
     if photos:
-        plan["intro_s"], plan["outro_s"] = ((v2_director.SHORT_PHOTO_INTRO_S, v2_director.SHORT_PHOTO_OUTRO_S) if plan_mod.is_short(minutes)
-                                            else (v2_director.PHOTO_INTRO_S, v2_director.PHOTO_OUTRO_S))
-    if v2_director.fit_to_target() and not own:
+        plan["intro_s"], plan["outro_s"] = ((SHORT_PHOTO_INTRO_S, SHORT_PHOTO_OUTRO_S) if plan_mod.is_short(minutes)
+                                            else (PHOTO_INTRO_S, PHOTO_OUTRO_S))
+    if fit_to_target() and not own:
         ext = hooks.length_extension(plan, minutes * 60.0, calls.role("length_extension", "length_extension", 4000), max_beat_words=plan_mod.MAX_BEAT_WORDS, notes="\n\n".join(str(n) for n in written_from if n))
         if ext["asked"]:
             info["length_extended"] = ext
             warnings.append(f"length: estimated {ext['before']:.0f} s for {ext['target']:.0f} s asked, {ext['extended']} of {ext['asked']} beats lengthened by {ext['added_words']} words to {ext['after']:.0f} s")
-    if v2_director.fit_to_target():
+    if fit_to_target():
         fit = length_mod.fit_script(plan, minutes * 60.0, min_beat_words=plan_mod.MIN_BEAT_WORDS, min_beats=plan_mod.expected_beats(minutes, len(photos or [])), drop_beats=not photos)
         if fit["cut_words"] or not fit["fits"]:
             info["length"] = fit

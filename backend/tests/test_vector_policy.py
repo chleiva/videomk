@@ -1,7 +1,7 @@
 """The cartoon-scene policy (engine/vector_policy.py, docs/VECTOR_SCENE_POLICY.md): who may be offered them, the prompt block, plan sanitising and the final pass."""
 import pytest
 
-from engine import director, plan as plan_mod, vector_policy as vp
+from engine import plan as plan_mod, vector_policy as vp
 
 CANDS = [
     {"id": "pine_forest_valley", "title": "Pine forest valley", "category": "nature", "mood": "calm", "score": 0.52},
@@ -284,50 +284,47 @@ def test_replacement_is_a_photo_when_the_beat_has_a_caption(on):
 
 
 # ---------------------------------------------------------------- the director wires it in
-def test_director_offers_the_menu_only_when_allowed_and_records_the_result(on, monkeypatch):
-    seen = {}
-
-    def ask_small(system, user, max_tokens=120):
-        if "CARTOON" in system:   # the policy's fit judge
-            return '{"fit": true, "kind": "kids", "why": "children"}'
-        return "en"
-
-    def ask_big(system, user):
-        seen["system"] = system
-        import json
-        beats = [text_beat(i) for i in range(1, 6)]
-        beats[2] = vs_beat("mountain_lake")
-        return json.dumps(make_plan(beats))
-
-    monkeypatch.setattr(director.research, "gather_notes", lambda *a, **k: ("notes", []))
-    monkeypatch.setattr(director.skills_mod, "select", lambda *a, **k: ["kids-family"])
-    # Since the art direction (engine/art_direction.py) a video has ONE look: on `auto` a cartoon scene is no longer dropped into a video of photographs and text ...
-    r = director.direct("Explain how plants grow, for kids", minutes=1.0, ask_small=ask_small, ask_big=ask_big, language="en", vector_search=fake_search)
-    assert r["legit"] and "- vector_scene:" not in seen["system"]
-    assert r["plan"]["look"]["recipe"] == "footage" and r["plan"]["vector"]["used"] == [] and all(b["scene"]["type"] != "vector_scene" for b in r["plan"]["beats"])
-    # ... and in a video whose look is cartoon the scenes of the catalog are the world it happens in: the menu is offered, one beat in five may be a bare scene
+def _v3_direct(monkeypatch, fixture_name, options=None, **kw):
+    """Engine v3's director over the recorded answers of a fixture (no model, no network); `fake_search` is the vector catalog. -> (result, the fake model)"""
+    from engine import research
+    from engine.v3 import director as v3
+    from tests.v3_fake import Fake, TRACKS, fixture
+    monkeypatch.setenv("WHITEBOARD", "1")
     monkeypatch.setenv("PRESENTERS", "1")
-    r = director.direct("Explain how plants grow, for kids", minutes=1.0, ask_small=ask_small, ask_big=ask_big, language="en", vector_search=fake_search, options={"look": "cartoon", "cast": ["turtle"]})
-    assert r["legit"] and "- vector_scene:" in seen["system"] and "mountain_lake" in seen["system"] and "CARTOON VIDEO" in seen["system"]
+    monkeypatch.setattr(research, "gather_notes", lambda *a, **k: (fixture(fixture_name)["notes"], [{"title": "Notes", "url": "https://en.wikipedia.org/wiki/Notes", "publisher": "Wikipedia"}]))
+    fx = fixture(fixture_name)
+    fake = Fake(fx, **kw)
+    req = fx["request"]
+    r = v3.direct(req["prompt"], minutes=req["minutes"], language="en", options=options if options is not None else req.get("options"), music_tracks=TRACKS, chat=fake, vector_search=fake_search,
+                  ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}")
+    assert r["legit"] and r["plan"]["planner"] == "v3", r["research"].get("v3_fallback")
+    return r, fake
+
+
+def _offered(fake):
+    """The whole of the beat sheet prompt: the system text and the request."""
+    c = fake.of("s1")[0]
+    return c["system"] + c["messages"][0]["content"]
+
+
+def test_director_offers_the_menu_only_when_allowed_and_records_the_result(on, monkeypatch):
+    # Since the art direction (engine/art_direction.py) a video has ONE look: on `auto` a cartoon scene is no longer dropped into a video of photographs and text ...
+    r, fake = _v3_direct(monkeypatch, "en_3min", options={})
+    assert "vector_scene" not in _offered(fake)
+    assert r["plan"]["look"]["recipe"] == "footage" and r["plan"]["vector"]["used"] == [] and all(b["scene"]["type"] != "vector_scene" for b in r["plan"]["beats"])
+    # ... and in a video whose look is cartoon the scenes of the catalog are the world it happens in: they are the backdrops of the presenter beats
+    r, fake = _v3_direct(monkeypatch, "cartoon_2min")
     kinds = [b["scene"]["type"] for b in r["plan"]["beats"]]
     assert set(kinds) <= {"presenter", "vector_scene"} and kinds.count("vector_scene") <= 1 and kinds[0] == kinds[-1] == "presenter"
     assert len(r["plan"]["vector"]["used"]) == kinds.count("vector_scene") and r["plan"]["vector"]["backdrops"]
     assert all(b["scene"]["props"].get("backdrop") for b in r["plan"]["beats"] if b["scene"]["type"] == "presenter") and r["plan"]["look"]["share"] >= 0.8
+    assert "CARTOON" in _offered(fake).upper()
 
 
 def test_director_flag_off_prompt_is_unchanged(monkeypatch):
     monkeypatch.delenv("VECTOR_SCENES", raising=False)
-    seen = {}
-
-    def ask_big(system, user):
-        seen["system"] = system
-        import json
-        return json.dumps(make_plan([text_beat(i) for i in range(1, 6)]))
-
-    monkeypatch.setattr(director.research, "gather_notes", lambda *a, **k: ("notes", []))
-    monkeypatch.setattr(director.skills_mod, "select", lambda *a, **k: ["kids-family"])
-    r = director.direct("Explain how plants grow, for kids", minutes=1.0, ask_small=lambda s, u, n=120: "en", ask_big=ask_big, language="en", vector_search=fake_search)
-    assert "vector_scene" not in seen["system"] and "vector" not in r["plan"]
+    r, fake = _v3_direct(monkeypatch, "en_3min", options={})
+    assert "vector_scene" not in _offered(fake) and "vector" not in r["plan"]
 
 
 # ---------------------------------------------------------------- the options

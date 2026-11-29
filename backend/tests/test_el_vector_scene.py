@@ -12,7 +12,6 @@ EL = ELEMENTS["vector_scene"]
 def test_registered_and_hidden_from_the_director():
     from engine.scenes import registry
     assert EL.hidden is True
-    assert "vector_scene" not in registry.docs_by_family()
 
 
 def test_bundled_scenes_are_there_and_small():

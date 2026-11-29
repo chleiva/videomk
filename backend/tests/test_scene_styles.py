@@ -93,14 +93,6 @@ def test_sanitize_old_props_unchanged_and_idempotent():
     assert plan_mod.sanitize_props("bullets", full) == full
 
 
-def test_director_docs_are_compact_and_name_the_looks():
-    lines = {l.split(":")[0]: l for l in plan_mod.SCENE_DOCS.split("\n") if l.startswith(("- bullets", "- diagram"))}
-    for stype, styles in (("- bullets", sk.LIST_STYLES), ("- diagram", sk.FLOW_STYLES)):
-        assert len(lines[stype]) <= 750, len(lines[stype])
-        assert all(f'"{s}"' in lines[stype] for s in styles)
-        assert all(a in lines["- bullets"] for a in sk.ACCENTS)
-
-
 def test_keyword_split():
     assert keyword_split("Speed: how fast it goes") == ("Speed", "how fast it goes")
     assert keyword_split("Safe by design") == ("Safe by design", "")

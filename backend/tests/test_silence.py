@@ -67,11 +67,6 @@ def test_a_spoken_beat_that_is_too_short_is_still_dropped_and_the_big_word_is_cl
     assert "word" not in plan_mod.sanitize_props("image", {"image_query": "sea", "word": "   "})
 
 
-def test_the_planner_is_told_about_pauses():
-    p = plan_mod.system_prompt("en")
-    assert "pause" in p and '"hold"' in p and "Never two in a row" in p and "never first or last" in p and "optional and rare" in p
-
-
 def test_silent_beats_are_media_that_needs_no_audio_file():
     plan, _ = plan_mod.validate_plan(plan_of([spoken(1), silent("title", hold=5), spoken(2), spoken(3), spoken(4)]))
     b = plan["beats"][1]

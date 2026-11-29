@@ -546,16 +546,3 @@ def test_every_beat_reaches_the_mix_at_one_speech_level():
 
 
 # ================================================================= 9. the script is written for a voice
-def test_the_script_writer_is_asked_for_spoken_rhythm_in_every_language(monkeypatch):
-    monkeypatch.delenv("SPOKEN_RHYTHM", raising=False)
-    rule = plan_mod.SPOKEN_RHYTHM_RULE
-    for must in ("Vary the length of the sentences", "Ask a real question", "answer it at once", "never one in every beat", "their natural equivalents in the video's language",
-                 "contractions where it has them", "Write numbers the way they are said", "at most one exclamation mark in the whole video", "no talking down", "explainer for adults unless the brief says otherwise"):
-        assert must in rule, must
-    assert len(rule) < 1300                                                                    # modest: a paragraph, not a style guide
-    for lang in voices.READY:
-        p = plan_mod.system_prompt(lang, "US")
-        assert rule in p and p.index("written for the ear") < p.index("- Spoken rhythm.") < p.index("- Vary the visuals"), lang
-    assert rule in staged.plan_mod.system_prompt("fr") + staged.SECTION_ADDENDUM              # long videos: every section is written with it
-    monkeypatch.setenv("SPOKEN_RHYTHM", "0")
-    assert "Spoken rhythm" not in plan_mod.system_prompt("en") and plan_mod.spoken_rhythm_rule() == ""

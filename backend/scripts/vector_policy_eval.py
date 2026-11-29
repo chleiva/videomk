@@ -116,7 +116,7 @@ def stage1(case, small, spend):
 
 
 def stage2(case, s1, small, big, spend):
-    from engine import director
+    from engine.v3 import director
     minutes = float(case.get("minutes", 2.0))
     options = dict(case.get("options") or {})
     region = "ES" if s1["language"] == "es" else "US"

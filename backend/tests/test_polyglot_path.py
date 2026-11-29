@@ -2,67 +2,108 @@
 languages, the writer is told them, and the plan that comes out has a voice of the right language per speaker, every line in its speaker's language, voice language equal to line
 language, a translation row, and a length in seconds. A plan of today (switch off, or one language) comes out the same."""
 import json
+import re
 
 import pytest
 
-from engine import director, length, plan_langs, polyglot as pg, voices
+from engine import length, plan_langs, polyglot as pg, research, voices
+from engine.v3 import director as v3
+from engine.v3.stages import Reply
 from tests import polyglot_fixtures as fx
-from tests.test_skills import _ask_small
+from tests.v3_fake import TRACKS, fixture
 
 NINE = "en,es,fr,de,it,pt,nl,pl,fi"
+LANGUAGE_IDS = {"English": "en", "Italian": "it", "Spanish": "es", "French": "fr", "German": "de"}
+PROPS = {"presenter": lambda t: {"heading": t[:48]}, "title": lambda t: {"title": t[:48]}}
 
 
 @pytest.fixture(autouse=True)
 def stage(monkeypatch):
     monkeypatch.setenv("VIDEO_LANGUAGES", NINE)
     monkeypatch.setenv("PRESENTERS", "1")
+    monkeypatch.setenv("WHITEBOARD", "1")
+    monkeypatch.setenv("VECTOR_SCENES", "0")
     monkeypatch.delenv("BG_ANIMATED", raising=False)
     monkeypatch.delenv("BG_LOOPS", raising=False)
-    from engine import research
     monkeypatch.setattr(research, "gather_notes", lambda *a, **k: ("Sea water is salty because rivers carry salts from rocks.", []))
+    from engine.whiteboard import library as wb_library
+    monkeypatch.setattr(wb_library, "search", lambda name, k=1: [])
 
 
-def writer(rows, cast, translation_index=2, lang_of=None):
-    """The script model: returns the fixture dialogue as the writer would, and keeps what it was told."""
-    seen = []
+class Chat:
+    """The model (Engine v3's `chat` seam, recorded answers): the script model returns the fixture dialogue as a beat sheet (speaker and translation per beat) and its scene props, the small calls
+    are answered by `extra` (None: nothing to say, a plain reply), the translator of lines the length fit cut says "<line> (translated)". `seen` keeps every request."""
 
-    def ask_big(system, user):
-        seen.append(system)
-        beats = []
+    def __init__(self, rows, cast, translation_index=2, lang_of=None, extra=None, language="en", board_fixture=None):
+        self.rows, self.cast, self.translation_index, self.lang_of, self.extra, self.language, self.board_fixture = rows, cast, translation_index, lang_of, extra, language, board_fixture
+        self.seen, self.sheet = [], []
+
+    def text(self, kind):
+        return [c["system"] + c["messages"][0]["content"] for c in self.seen if c["kind"] == kind]
+
+    def __call__(self, system, messages, *, schema=None, model=None, effort="medium", thinking=None, max_tokens=4000):
+        user = messages[0]["content"]
+        kind = self.kind(system, thinking)
+        self.seen.append({"kind": kind, "system": system, "messages": messages, "schema": schema})
+        out = self.answer(kind, system, user, schema)
+        text = out if isinstance(out, str) else json.dumps(out, ensure_ascii=False)
+        return Reply(text, {"model": model, "cost_usd": 0.0, "tokens_in": 1000, "tokens_out": 500, "cache_read_tokens": 0, "cache_write_tokens": 0, "stop_reason": "end_turn"})
+
+    @staticmethod
+    def kind(system, thinking):
+        if "Three small decisions" in system:
+            return "s0"
+        if "background music" in system:
+            return "music"
+        if system.startswith("You fill in the PROPS"):
+            return "s2"
+        if system.startswith("You draw the boards"):
+            return "board"
+        return "small" if thinking == "off" else "s1"
+
+    def types(self, schema):
+        return schema["properties"]["beats"]["items"]["properties"]["scene_type"]["enum"]
+
+    def answer(self, kind, system, user, schema):
+        if kind == "s0":
+            return {"language": self.language, "variant": "", "skills": ["explainer-education"], "visual": False}
+        if kind == "music":
+            return {"track": TRACKS[0]["id"]}
+        if kind == "board":
+            return self.board_fixture["s2"][0]
+        if kind == "small":
+            if self.extra:
+                r = self.extra(system, user)
+                if r is not None:
+                    return r
+            if system.startswith("You translate lines"):   # lines the length fit cut lose their translation: a fake translator says "<line> (translated)"
+                rows = [l.split(". ", 1)[1].split("] ", 1)[1] for l in user.split("\n")]
+                return {str(k + 1): f"{r.split('.')[0]} (translated)." for k, r in enumerate(rows)}
+            return "en"
+        if self.board_fixture:
+            return self.board_fixture["s1"][0]
+        if kind == "s2":
+            return {"beats": [{"n": i + 1, "scene_type": b["scene_type"], "props": PROPS.get(b["scene_type"], PROPS["title"])(b["narration"].split(".")[0].split("!")[0])} for i, b in enumerate(self.sheet)]}
         ids = {}
-        if lang_of:   # the writer reads who speaks which language from the paragraph it was shown and gives each fixture line to that character
-            import re
-            names = {"English": "en", "Italian": "it", "Spanish": "es", "French": "fr", "German": "de"}
-            ids = {names[m.group(2)]: m.group(1) for m in re.finditer(r'\* "(\w+)" \([^)]*\) speaks ONLY (\w+)', system)}
-        for row in rows:
-            b = {"narration": row[1], "speaker": ids.get(lang_of[row[0]], row[0]) if lang_of else row[0], "scene": {"type": "title", "props": {"title": row[1].split(".")[0].split("!")[0][:40]}}}
-            if len(row) > translation_index and translation_index is not None:
-                b["translation"] = row[translation_index]
-            beats.append(b)
-        return json.dumps({"legit": True, "title": "T", "description": "d", "mood": "bright", "theme": "sunrise",
-                           "voices": {c: "a friendly voice" for c in cast}, "beats": beats})
-    ask_big.seen = seen
-    return ask_big
+        if self.lang_of:   # the writer reads who speaks which language from the paragraph it was shown and gives each fixture line to that character
+            ids = {LANGUAGE_IDS[m.group(2)]: m.group(1) for m in re.finditer(r'\* "(\w+)" \([^)]*\) speaks ONLY (\w+)', user)}
+        scene_type = self.types(schema)[0]
+        self.sheet = []
+        for row in self.rows:
+            b = {"narration": row[1], "scene_type": scene_type, "intent": row[1].split(".")[0].split("!")[0][:40]}
+            if schema["properties"]["beats"]["items"]["properties"].get("speaker"):
+                b["speaker"] = ids.get(self.lang_of[row[0]], row[0]) if self.lang_of else row[0]
+            if len(row) > self.translation_index and self.translation_index is not None and "translation" in schema["properties"]["beats"]["items"]["properties"]:
+                b["translation"] = row[self.translation_index]
+            self.sheet.append(b)
+        return {"legit": True, "sources_used": [], "title": "T", "description": "d", "mood": "bright", "theme": "sunrise", "voices": [{"id": c} for c in self.cast], "beats": self.sheet}
 
 
-def small(extra=None):
-    base = _ask_small(["explainer-education"])
-
-    def ask(system, user, n=120):
-        if extra:
-            r = extra(system, user)
-            if r is not None:
-                return r
-        if system.startswith("You translate lines"):   # lines the length fit cut lose their translation: a fake translator says "<line> (translated)"
-            rows = [l.split(". ", 1)[1].split("] ", 1)[1] for l in user.split("\n")]
-            return json.dumps({str(k + 1): f"{r.split('.')[0]} (translated)." for k, r in enumerate(rows)})
-        return base(system, user, n)
-    return ask
-
-
-def run(prompt, rows, cast, *, minutes=1.0, options=None, small_ask=None, translation_index=2, language="en", lang_of=None):
-    big = writer(rows, cast, translation_index, lang_of)
-    return director.direct(prompt, minutes=minutes, ask_small=small_ask or small(), ask_big=big, language=language, options=options), big
+def run(prompt, rows, cast, *, minutes=1.0, options=None, small_ask=None, translation_index=2, language="en", lang_of=None, board_fixture=None):
+    chat = Chat(rows, cast, translation_index, lang_of, small_ask, language, board_fixture)
+    out = v3.direct(prompt, minutes=minutes, language=language, options=options, music_tracks=TRACKS, chat=chat, ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}")
+    assert out["legit"], out
+    return out, chat
 
 
 def lang_of_voice(plan, sid):
@@ -88,7 +129,8 @@ def test_the_sea_request_three_characters_three_languages(monkeypatch):
     plan = out["plan"]
     assert out["research"]["polyglot"]["speakers"] == fx.SEA_LANGS and out["research"]["polyglot"]["audit_ok"] is True
     check_plan(plan, fx.SEA_LANGS)
-    assert "MULTILINGUAL CONVERSATION" in big.seen[0] and "speaks ONLY French" in big.seen[0] and "speaks ONLY German" in big.seen[0] and "speaks ONLY Italian" in big.seen[0]
+    told = big.text("s1")[0]
+    assert "MULTILINGUAL CONVERSATION" in told and "speaks ONLY French" in told and "speaks ONLY German" in told and "speaks ONLY Italian" in told
     assert plan["beats"][0]["translation"].startswith("Hello friends")
     assert plan_langs.shows_translation(plan) and all(plan_langs.translation_for(plan, b) for b in plan["beats"])
     extras = plan_langs.scene_extras(plan, plan["beats"][1])
@@ -108,7 +150,7 @@ def test_the_owner_s_request_five_languages_become_three_with_a_note(monkeypatch
             return json.dumps({"polyglot": True, "speakers": [], "mode": "conversation", "learning": False})
         return None
     rows = [(r[0], r[1], r[3]) for r in fx.FRIENDS]   # translations into Spanish: this plan's main language is Spanish
-    out, big = run(fx.OWNER_REQUEST, rows, ["fox", "owl", "bear"], minutes=1.0, small_ask=small(extra), language="es", lang_of=fx.FRIENDS_LANGS)
+    out, big = run(fx.OWNER_REQUEST, rows, ["fox", "owl", "bear"], minutes=1.0, small_ask=extra, language="es", lang_of=fx.FRIENDS_LANGS)
     plan = out["plan"]
     assert len(asked) == 1                                                     # one small call, because the words alone did not settle it
     rec = plan["polyglot"]
@@ -142,7 +184,7 @@ def test_a_wrong_language_line_is_rewritten_once_and_voices_stay_right(monkeypat
         if "WRONG LINE" in user:
             return json.dumps({"1": good})
         return None
-    out, _ = run(fx.SEA_REQUEST, rows, ["fox", "bear", "owl"], small_ask=small(extra))
+    out, _ = run(fx.SEA_REQUEST, rows, ["fox", "bear", "owl"], small_ask=extra)
     assert out["plan"]["beats"][1]["narration"] == good
     check_plan(out["plan"], fx.SEA_LANGS)
 
@@ -150,20 +192,20 @@ def test_a_wrong_language_line_is_rewritten_once_and_voices_stay_right(monkeypat
 def test_with_the_switch_off_the_same_request_is_a_plan_of_today(monkeypatch):
     monkeypatch.delenv("POLYGLOT", raising=False)
     out, big = run(fx.SEA_REQUEST, fx.SEA, ["fox", "bear", "owl"])
-    assert "polyglot" not in out["plan"] and "polyglot" not in out["research"] and "MULTILINGUAL" not in big.seen[0]
+    assert "polyglot" not in out["plan"] and "polyglot" not in out["research"] and "MULTILINGUAL" not in big.text("s1")[0]
     assert plan_langs.scene_extras(out["plan"], out["plan"]["beats"][0]) == {}
 
 
 def test_one_language_request_is_untouched_even_with_the_switch_on(monkeypatch):
     monkeypatch.setenv("POLYGLOT", "1")
     out, big = run("why the sea is salty", [("narrator",) + r[1:2] for r in fx.SEA[:4]], ["narrator"])
-    assert "polyglot" not in out["plan"] and "MULTILINGUAL" not in big.seen[0]
+    assert "polyglot" not in out["plan"] and "MULTILINGUAL" not in big.text("s1")[0]
 
 
 def test_a_whiteboard_request_stays_a_board_and_says_why(monkeypatch):
     monkeypatch.setenv("POLYGLOT", "1")
-    out, big = run(fx.SEA_REQUEST, fx.SEA, ["fox", "bear", "owl"], options={"look": "whiteboard"})
-    assert "polyglot" not in out["plan"] and "MULTILINGUAL" not in big.seen[0]
+    out, big = run(fx.SEA_REQUEST, fx.SEA, ["fox", "bear", "owl"], options={"look": "whiteboard"}, board_fixture=fixture("whiteboard_1min"))
+    assert "polyglot" not in out["plan"] and "MULTILINGUAL" not in big.text("s1")[0]
     assert any(w.startswith("polyglot:") for w in out["warnings"]) and out["research"]["polyglot"]["notes"]
 
 

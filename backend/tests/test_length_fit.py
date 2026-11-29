@@ -6,10 +6,9 @@ import json
 
 import pytest
 
-from engine import awsio, director, length as L, plan as plan_mod, timeline as T
+from engine import awsio, length as L, plan as plan_mod, research, timeline as T
 from engine.handlers import timeline_handler
 from engine.timeline import build_timeline
-from tests.test_skills import _ask_small
 
 EN = ["The tide follows the moon across the sky.", "Water piles up on the side that faces it.", "A second bulge forms on the far side of the planet.",
       "Twice a day the coast meets one of them.", "The sun adds its own, smaller pull.", "When both line up the tides run highest.",
@@ -224,29 +223,47 @@ def test_from_15_seconds_to_5_minutes_the_video_lands_in_the_window(language, se
 
 
 # ------------------------------------------------------------------ the director
-def _big(texts):
-    def big(system, user):
-        return json.dumps({"legit": True, "title": "How tides work", "description": "d", "mood": "calm", "theme": "midnight", "voices": {"narrator": "Ruth"},
-                           "beats": [{"narration": t, "scene": {"type": "title", "props": {"title": "x"}}} for t in texts]})
-    return big
+def _v3(monkeypatch, texts, *, prompt="how tides work", minutes=0.5, language="en", small=None):
+    """engine.v3.director.direct with the model replaced by recorded answers (tests/v3_replay.py): the writer delivers `texts` as the beats of the plan; `small(system, user)` answers the
+    small call of the length extension (the others get the replay's empty answer). -> (result, the systems the model was asked with)."""
+    from engine.v3 import director as v3
+    from engine.v3.stages import Reply
+    from tests import v3_replay
+    for k in ("WHITEBOARD", "PRESENTERS"):
+        monkeypatch.setenv(k, "1")
+    for k in ("VECTOR_SCENES", "POLYGLOT", "BG_ANIMATED", "BG_LOOPS"):
+        monkeypatch.setenv(k, "0")
+    replay = v3_replay.install(monkeypatch)
+    replay.plan = {"legit": True, "title": "How tides work", "description": "d", "mood": "calm", "theme": "midnight", "voices": {"narrator": {}},
+                   "beats": [{"narration": t, "scene": {"type": "title", "props": {"title": "x"}}} for t in texts]}
+    asked = []
+
+    def chat(system, messages, **kw):
+        asked.append(system)
+        if small and system.startswith("You lengthen"):
+            return Reply(small(system, messages[0]["content"]), dict(v3_replay.META))
+        return replay(system, messages, **kw)
+    monkeypatch.setattr(research, "gather_notes", lambda topic, **k: ("", []))
+    out = v3.direct(prompt, minutes=minutes, language=language, chat=chat, ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}")
+    return out, asked
 
 
 def test_the_director_cuts_a_long_script_and_says_so(monkeypatch):
     long = [" ".join(EN[:4]), " ".join(EN[2:6]), " ".join(EN[4:8])]          # about 38 s of script for a 30 s video, whatever the repair asks
-    out = director.direct("how tides work", minutes=0.5, ask_small=_ask_small(["explainer-education"]), ask_big=_big(long), language="en")
+    out, _ = _v3(monkeypatch, long)
     rep = out["research"]["length"]
     assert rep["target"] == 30.0 and rep["before"] > 36 and rep["after"] <= 31.5 and rep["cut_sentences"] >= 2 and rep["fits"]
     assert any(w.startswith("length: estimated") for w in out["warnings"])
     assert L.estimate_total(out["plan"]) == pytest.approx(rep["after"], abs=0.06)
     assert out["plan"]["beats"][-1]["narration"].endswith(EN[7])
     monkeypatch.setenv("FIT_TO_TARGET", "0")
-    off = director.direct("how tides work", minutes=0.5, ask_small=_ask_small(["explainer-education"]), ask_big=_big(long), language="en")
+    off, _ = _v3(monkeypatch, long)
     assert "length" not in off["research"] and sum(len(b["narration"].split()) for b in off["plan"]["beats"]) > sum(len(b["narration"].split()) for b in out["plan"]["beats"])
 
 
-def test_the_director_leaves_a_script_of_the_right_length_alone():
+def test_the_director_leaves_a_script_of_the_right_length_alone(monkeypatch):
     texts = [" ".join(EN[:2]), " ".join(EN[2:4]), " ".join(EN[6:8])]
-    out = director.direct("how tides work", minutes=0.5, ask_small=_ask_small(["explainer-education"]), ask_big=_big(texts), language="en")
+    out, _ = _v3(monkeypatch, texts)
     assert "length" not in out["research"] and [b["narration"] for b in out["plan"]["beats"]] == texts
     assert not any(w.startswith("length:") for w in out["warnings"])
 
@@ -292,7 +309,6 @@ def test_the_word_budget_follows_the_language():
     assert plan_mod.spoken_words(fr["beats"]) == 81
     assert plan_mod.length_problem(fr, 0.75) is None                                              # counted as English it passed: 81 of 89 words
     assert "needs about %d words" % w["fr"] in plan_mod.length_problem(fr, 0.75, 0, "fr")         # counted as French it is sent back to the writer
-    assert f"(about {w['fr']})" in plan_mod.build_user_prompt("Pourquoi la mer est salée", "", 0.75, language="fr") and "(about 89)" in plan_mod.build_user_prompt("Why is the sea salty", "", 0.75)
 
 
 @pytest.mark.parametrize("name", ["fr_sea_salt", "pt_moon_phases"])
@@ -348,16 +364,8 @@ def test_the_director_lengthens_a_short_french_script(monkeypatch):
     monkeypatch.setenv("VIDEO_LANGUAGES", "en,es,fr")
     fr = _qa("fr_sea_salt")
     texts = [b["narration"] for b in fr["beats"]]
-    calls = []
-
-    def big(system, user):
-        calls.append(system[:12])
-        if system.startswith("You lengthen"):
-            return _writer("fr", texts)(system, user)
-        return json.dumps({"legit": True, "title": "Pourquoi la mer est salée", "description": "d", "mood": "calm", "theme": "midnight", "voices": {"narrator": {}},
-                           "beats": [{"narration": t, "scene": {"type": "title", "props": {"title": "x"}}} for t in texts]}, ensure_ascii=False)
-
-    out = director.direct("Pourquoi la mer est-elle salée ?", minutes=0.75, ask_small=_ask_small(["explainer-education"]), ask_big=big, language="fr")
+    out, asked = _v3(monkeypatch, texts, prompt="Pourquoi la mer est-elle salée ?", minutes=0.75, language="fr", small=_writer("fr", texts))
+    calls = [x[:12] for x in asked]
     ext = out["research"]["length_extended"]
     assert calls.count("You lengthen") == 1 and ext["extended"] >= 3 and ext["before"] < 34 and ext["after"] >= 45 - 6.4
     assert any(w.startswith("length: estimated") and "lengthened" in w for w in out["warnings"])

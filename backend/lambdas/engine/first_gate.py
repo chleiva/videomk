@@ -144,8 +144,6 @@ def pre_checks(plan: Dict[str, Any], *, target_seconds: float, aspect: str = "16
     texts = [str(b.get("narration") or "") for b in beats] + [s for b in beats for s in _strings((b.get("scene") or {}).get("props"))]
     leaked = [t[:40] for t in texts if LEAK.search(t) or quality.LEAK.search(t)]
     out.append(_check("no_leaks", not leaked, leaked[0] if leaked else ""))
-    planner = str(plan.get("planner") or "")
-    out.append(_check("planner_v3", planner == "v3", planner or "none", hard=False))   # a v3 request that fell back to v2 is a valid plan: noted, never a reason to spend twice
     if any((b.get("scene") or {}).get("type") == "whiteboard" for b in beats):
         try:
             boards = (score_fn or board_scores)(plan, aspect)

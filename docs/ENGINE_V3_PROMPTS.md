@@ -228,7 +228,7 @@ that it exists); `dropped` = removed, with the reason. **148 rules: 43 kept in t
 | R134 | Multilingual conversation: each character its own language, translations | `polyglot.block` | moved | `snippets.polyglot_snippet` |
 | R135 | Own photos: use every one, order by date, the request is the brief, never read the captions, never invent | `photos_prompt` | moved | `snippets.photos_snippet` (deduped: the read-out and invent rules were said 3 times) |
 | R136 | Own photos with a story: moments, voice, tone, collage and frame rules, chapter cards | `photos_prompt` | moved | `snippets.photos_snippet` (story form); the pace text is `curate.pace_rules` as before |
-| R137 | Own photos: every photo used | `generate_plan` | code | `plan.generate_plan` adds scenes for photos left out (unchanged for v2; WP3 reuses it) |
+| R137 | Own photos: every photo used | `add_unused_photos` | code | `v3.stages.add_unused_photos` adds scenes for photos left out (it was generate_plan in planner v2, removed in R210) |
 | R138 | Own clips: every clip once, in story order, narration as long as the clip | `clips_prompt` | moved | `snippets.clips_snippet`; `plan.ensure_video_clips` guarantees it |
 | R139 | Montage reduced when the narration is too short | scene docs | code | `plan.validate_plan` (`WORDS_PER_MONTAGE_CLIP`) |
 | R140 | Silent beats only on types that can hold them | `SILENT_SCENES` | code | `plan.validate_plan` |

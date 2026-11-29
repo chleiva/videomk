@@ -1,9 +1,13 @@
+import copy
 import json
 
 import pytest
 
-from engine import director, plan as plan_mod, researcher, websearch
+from engine import researcher, websearch
 from engine.researcher import Budget, Decision
+from engine.v3 import director as v3
+from engine.v3.stages import Reply
+from tests.v3_fake import Fake, TRACKS, fixture
 
 TODAY = "2026-11-23"
 
@@ -172,44 +176,60 @@ def test_page_text_strips_markup_and_refuses_unsafe_or_unreadable_things():
 
 
 # ---------------------------------------------------------------- the director chooses the path and always has a fallback
-def _big(record):
-    def ask(system, user):
-        record.append(user)
-        return json.dumps({"legit": True, "title": "T", "description": "d", "voices": {"narrator": "Ruth"}, "sources_used": ["Match report"],
-                           "beats": [{"narration": f"This is spoken line number {i} about the match.", "scene": {"type": "title", "props": {"title": f"T{i}"}}} for i in range(4)]})
-    return ask
+class DecideFake(Fake):
+    """v3's recorded model (en_3min), with the research decision (a small call) answered by `decision`; the sources the beat sheet cites are `cites`."""
+
+    def __init__(self, decision, cites=("Vaccine",), **over):
+        fx = copy.deepcopy(fixture("en_3min"))
+        for b in fx["s1"][0]["beats"]:   # web research writes no clips (v3 offers none then): the stock footage beats are pictures
+            b["scene_type"] = "image" if b["scene_type"] == "clip" else b["scene_type"]
+        for b in fx["s2"][0]["beats"]:
+            if b["scene_type"] == "clip":
+                b["scene_type"], b["props"] = "image", {"image_query": b["props"]["clip_query"], "alt": b["props"]["alt"]}
+        super().__init__(fx, s1=lambda kind: dict(fx["s1"][0], sources_used=list(cites)), **over)
+        self.decision = decision
+
+    def __call__(self, system, messages, **kw):
+        if system.startswith("Decide how to research"):
+            self.calls.append({"kind": "decide", "system": system, "messages": messages})
+            return Reply(self.decision, {"model": kw.get("model"), "cost_usd": 0.0, "tokens_in": 1, "tokens_out": 1, "cache_read_tokens": 0, "cache_write_tokens": 0, "stop_reason": "end_turn"})
+        return super().__call__(system, messages, **kw)
+
+
+def _direct(fake, prompt, **kw):
+    return v3.direct(prompt, minutes=3.0, language="en", today=TODAY, music_tracks=TRACKS, chat=fake, ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}", **kw)
+
+
+@pytest.fixture(autouse=True)
+def plain_env(monkeypatch):
+    for k in ("VECTOR_SCENES", "POLYGLOT", "BG_ANIMATED", "BG_LOOPS"):
+        monkeypatch.setenv(k, "0")
 
 
 def test_the_director_researches_the_web_for_recent_topics_and_tells_the_script_todays_date(monkeypatch):
-    prompts, small = [], []
-    def ask_small(system, user, n=120):
-        small.append(user)
-        return '{"mode":"web","queries":["match result"],"topic":"news","time_range":"week","reason":"recent"}'
     monkeypatch.setattr("engine.research.gather_notes", lambda *a, **k: pytest.fail("the encyclopedia path must not run"))
-    r = director.direct("Who won the match yesterday?", minutes=1, language="en", region="GB", today=TODAY, ask_small=ask_small, ask_big=_big(prompts),
-                        web_provider=FakeProvider(), ask_tools=scripted([[use("web_search", query="match result")], '{"useful":["S1"]}']))
+    fake = DecideFake('{"mode":"web","queries":["match result"],"topic":"news","time_range":"week","reason":"recent"}', cites=("Match report",))
+    r = _direct(fake, "Who won the match yesterday?", region="GB", web_provider=FakeProvider(), ask_tools=scripted([[use("web_search", query="match result")], '{"useful":["S1"]}']))
     assert r["research"]["mode"] == "web" and r["research"]["searches"] == 1 and r["research"]["decided"] == "web"
-    assert "Today's date: 2026-11-23" in prompts[0] and "## Match report" in prompts[0] and "Team A beat Team B" in prompts[0]
+    prompt = fake.of("s1")[0]["messages"][0]["content"]
+    assert "2026-11-23" in prompt and "## Match report" in prompt and "Team A beat Team B" in prompt
     assert [s["title"] for s in r["plan"]["sources"]] == ["Match report"]       # only sources the script used are cited
 
 
 def test_timeless_topics_and_missing_keys_use_the_encyclopedia_path_without_extra_calls(monkeypatch):
     seen = []
     monkeypatch.setattr("engine.research.gather_notes", lambda *a, **k: (seen.append("wiki") or "## Rainbow\nLight bends.", [{"title": "Rainbow", "url": "u", "publisher": "Wikipedia", "license": "x"}]))
-    prompts = []
-    ask_small = lambda s, u, n=120: '{"mode":"encyclopedia","queries":["rainbow"]}'
-    r = director.direct("How do rainbows form?", minutes=1, language="en", today=TODAY, ask_small=ask_small, ask_big=_big(prompts),
-                        web_provider=FakeProvider(), ask_tools=scripted([]))
-    assert r["research"]["mode"] == "encyclopedia" and seen == ["wiki"] and "Today's date" not in prompts[0]
-    calls = []
-    r = director.direct("Who won the match yesterday?", minutes=1, language="en", today=TODAY, ask_small=lambda s, u, n=120: calls.append(u) or '{"legit":true}', ask_big=_big([]))
-    assert {k: v for k, v in r["research"].items() if k not in ("grounding", "opening", "look")} == {"mode": "encyclopedia", "skills": ["explainer-education"]} and not any("Who won" in c and "research" in c for c in calls)   # no provider: no decision call, no web (the producer step only adds the guides it picked)
+    fake = DecideFake('{"mode":"encyclopedia","queries":["rainbow"]}', cites=("Rainbow",))
+    r = _direct(fake, "How do rainbows form?", web_provider=FakeProvider(), ask_tools=scripted([]))
+    assert r["research"]["mode"] == "encyclopedia" and seen == ["wiki"] and "Today's date" not in fake.of("s1")[0]["messages"][0]["content"]
+    fake = DecideFake('{"mode":"web"}')
+    r = _direct(fake, "Who won the match yesterday?")
+    assert not fake.of("decide") and r["research"]["mode"] == "encyclopedia" and "decided" not in r["research"] and "searches" not in r["research"]   # no provider: no decision call, no web
 
 
 def test_when_web_research_finds_nothing_the_director_falls_back_to_the_encyclopedia(monkeypatch):
     seen = []
-    monkeypatch.setattr("engine.research.gather_notes", lambda *a, **k: (seen.append("wiki") or "", []))
-    ask_small = lambda s, u, n=120: '{"mode":"web","queries":["x y"],"topic":"news"}'
-    r = director.direct("Latest news about something obscure", minutes=1, language="en", today=TODAY, ask_small=ask_small, ask_big=_big([]),
-                        web_provider=FakeProvider(results=[]), ask_tools=scripted([[use("web_search", query="x y")], '{"useful":[]}']))
+    monkeypatch.setattr("engine.research.gather_notes", lambda *a, **k: (seen.append("wiki") or fixture("en_3min")["notes"], [{"title": "Vaccine", "url": "u", "publisher": "Wikipedia", "license": "x"}]))
+    fake = DecideFake('{"mode":"web","queries":["x y"],"topic":"news"}')
+    r = _direct(fake, "Latest news about something obscure", web_provider=FakeProvider(results=[]), ask_tools=scripted([[use("web_search", query="x y")], '{"useful":[]}']))
     assert r["research"]["mode"] == "encyclopedia" and r["research"]["fallback"] is True and seen == ["wiki"] and r["legit"]

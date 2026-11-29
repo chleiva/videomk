@@ -310,35 +310,6 @@ def test_validate_plan_accepts_props_flattened_onto_the_scene():
     assert clean["beats"][0]["scene"]["props"]["image_query"] == "Eiffel Tower golden hour"
 
 
-def test_generate_plan_repairs_when_most_scenes_are_replaced():
-    bad = _flat_plan()
-    for b in bad["beats"]:
-        b["scene"] = {"type": "bullets", "props": {"heading": "H", "items": "not a list"}}
-    answers = iter([json.dumps(bad), json.dumps(_flat_plan())])
-    seen = []
-
-    def ask(s, u):
-        seen.append(u)
-        return next(answers)
-
-    p, warns = plan_mod.generate_plan("paris", "", 1, ask)
-    assert len(seen) == 2 and "most scenes were invalid" in seen[1]
-    assert warns == [] and p["beats"][0]["scene"]["type"] == "image"
-
-
-def test_generate_plan_repairs_once_then_fails_closed():
-    answers = iter(["not json at all", json.dumps(GOOD_PLAN)])
-    p, _ = plan_mod.generate_plan("rainbows", "", 1, lambda s, u: next(answers))
-    assert p["legit"] and len(p["beats"]) == 3
-    with pytest.raises(ValueError):
-        plan_mod.generate_plan("rainbows", "", 1, lambda s, u: "still not json")
-
-
-def test_rejected_plan_passes_reason_through():
-    p, _ = plan_mod.generate_plan("x", "", 3, lambda s, u: '{"legit": false, "reason": "Not suitable."}')
-    assert p == {"legit": False, "reason": "Not suitable."}
-
-
 def test_timeline_durations_follow_audio_and_scenes_use_beat_ids():
     plan, _ = plan_mod.validate_plan(GOOD_PLAN)
     tl = build_timeline(plan, [{"duration": 4.0}, {"duration": 9.0}, {"duration": 20.0}], video_id="v")
@@ -554,14 +525,15 @@ def test_default_voice_follows_the_viewers_region_and_the_brief_can_override():
     assert [d("es", r) for r in (None, "ES", "MX", "AR", "CO", "CL", "PE", "US", "FR", "GB")] == ["Lupe", "Sergio", "Lupe", "Lupe", "Lupe", "Lupe", "Lupe", "Lupe", "Sergio", "Sergio"]   # Spain: a Castilian voice (Sergio); the Americas, the rest of the world and an unknown region: Lupe, the lively voice (voices.STEADY); since 29 Nov a viewer in Europe (UK, France ...) hears Spain Spanish
     assert voices.clean_region(" gb ") == "GB" and voices.clean_region("GBR") is None and voices.clean_region("1A") is None and voices.clean_region(None) is None
     assert voices.clean_cast(None, "en", "IN") == {"narrator": "Kiara"} and voices.clean_cast({"narrator": "Brian"}, "en", "IN") == {"narrator": "Brian"}
-    p_in = plan_mod.system_prompt("en", "IN")
-    assert "The viewer is in IN" in p_in and "viewer's default voice (Indian)" in p_in and "The brief always wins" in p_in
-    assert "The viewer is in" not in plan_mod.system_prompt("en") and "viewer's default voice (American)" in plan_mod.system_prompt("en")
-    assert "viewer's default voice (Spanish (Spain))" in plan_mod.system_prompt("es", "ES") and "viewer's default voice (Latin American (US))" in plan_mod.system_prompt("es", "MX")
-    assert "viewer's default voice (Latin American (US))" in plan_mod.system_prompt("es")   # no region known: Lupe, not a Castilian voice
+    from engine.v3.prompts.snippets import dialogue_snippet, voices_snippet   # the voices line of the writer's prompt (planner v3)
+    p_in = voices_snippet("en", "IN")
+    assert "The viewer is in IN" in p_in and "viewer's default voice (Indian)" in p_in and "which wins whatever the viewer's region" in p_in
+    assert "The viewer is in" not in voices_snippet("en") and "viewer's default voice (American)" in voices_snippet("en")
+    assert "viewer's default voice (Spanish (Spain))" in voices_snippet("es", "ES") and "viewer's default voice (Latin American (US))" in voices_snippet("es", "MX")
+    assert "viewer's default voice (Latin American (US))" in voices_snippet("es")   # no region known: Lupe, not a Castilian voice
     # the catalogue is not in the prompt: the director says what it wants (accent, gender, pace) and the resolver casts it
-    en = plan_mod.system_prompt("en")
-    assert "American | British | Australian | Indian | Irish | New Zealand | South African | Singaporean" in en and "different accents" in en
+    en = voices_snippet("en")
+    assert "American | British | Australian | Indian | Irish | New Zealand | South African | Singaporean" in en and "different accents" in dialogue_snippet("en")
     assert not any(f"{n} (" in en for n in voices.names("en")) and "Lupe" not in en and "Ruth" not in en
 
 
@@ -688,7 +660,8 @@ def test_narrator_gives_way_when_characters_run_out_of_voices_of_their_gender():
     c = voices.clean_cast({"narrator": "Lupe", "ana": "Mia", "lucia": "Lucia", "marta": "Lupe"}, "es")
     assert (c["ana"], c["lucia"], c["marta"]) == ("Mia", "Lucia", "Lupe")  # every character is a woman, as asked
     assert voices.CATALOG[c["narrator"]][2] == "male" and list(c) == ["narrator", "ana", "lucia", "marta"]
-    assert "3 women's voices and 4 men's voices" in plan_mod.system_prompt("es") and "skip the narrator" in plan_mod.system_prompt("en")
+    from engine.v3.prompts.snippets import dialogue_snippet
+    assert "3 women's voices and 4 men's voices" in dialogue_snippet("es") and "skip the narrator" in dialogue_snippet("en")
 
 
 def test_research_uses_short_queries_written_by_a_small_model_and_never_cites_unrelated_pages():

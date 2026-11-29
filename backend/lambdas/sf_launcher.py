@@ -22,7 +22,7 @@ from common.identity import extract_cognito_sub
 import plan_gate
 import prepare_media
 import video_retry
-from common import deck_limits, dictation, i18n, own_media_only, planner_version, treatment_switch, recovery, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
+from common import deck_limits, dictation, i18n, own_media_only, treatment_switch, recovery, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
@@ -203,10 +203,6 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
         out.update(look_choice.parse(body))
     except look_choice.Invalid as e:
         raise BadRequest(str(e)) from e
-    if "planner" in body and body["planner"] is not None:   # which planner makes the video (docs/ENGINE_V3_SWITCH.md): only an allowed value is accepted here; whether THIS account may choose it is decided in the handler
-        if not isinstance(body["planner"], str) or body["planner"] not in planner_version.VERSIONS:
-            raise BadRequest("'planner' must be one of: " + ", ".join(planner_version.VERSIONS))
-        out["planner"] = body["planner"]
     if "treatment" in body and body["treatment"] is not None:   # whether planner v3 writes a treatment before the beat sheet (docs/ENGINE_V3_TREATMENT.md): "on" or "off"; who may choose it is decided in the handler
         if not isinstance(body["treatment"], str) or body["treatment"] not in treatment_switch.VALUES:
             raise BadRequest("'treatment' must be one of: " + ", ".join(treatment_switch.VALUES))
@@ -620,17 +616,13 @@ def handler(event: Dict[str, Any], context: Any):
     if intake_usd > 0:   # the request check's own cost (R182): c_intake, and part of the video's cost_usd like the dictation and the clips
         stt_extra = {**stt_extra, "c_intake": Decimal(str(round(intake_usd, 6))), "cost_usd": Decimal(str(stt_extra.get("cost_usd", 0))) + Decimal(str(round(intake_usd, 6)))}
 
-    # The planner (docs/ENGINE_V3_SWITCH.md), settled once: the tester's own request, else the person's flag, else the stack default. It rides in `options`, so it is in the
-    # workflow input AND in request_json ("Try again" plans with the same planner). v2 is what a video with no value means, so v2 is not written (nothing changes for v2 videos).
-    flags = planner_version.flags_item(user_id)   # the person's row, read once for both switches
-    planner = planner_version.resolve(user_id, options.pop("planner", None), flags=flags)
-    if planner != planner_version.DEFAULT:
-        options["planner"] = planner
+    # There is one planner (v3, since R210): a `planner` in the request is ignored, and none is written. The person's flags row is read once for the switches below.
+    flags = treatment_switch.flags_item(user_id)
     # The treatment (docs/ENGINE_V3_TREATMENT.md): the same rules. off is what no value means, so only "on" is written.
     treatment = treatment_switch.resolve(user_id, options.pop("treatment", None), flags=flags)
     if treatment != treatment_switch.DEFAULT:
         options["treatment"] = treatment
-    if fv:   # R196: planner v3, no treatment, whatever the stack default says; the row says it is a first video (the quality gate reads it)
+    if fv:   # R196: no treatment, whatever the stack default says; the row says it is a first video (the quality gate reads it)
         first_video.engine_options(options)
         stt_extra = {**stt_extra, **first_video.record(fv)}
 

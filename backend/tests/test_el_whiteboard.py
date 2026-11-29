@@ -30,7 +30,7 @@ def ink(im):
 
 def test_registered_hidden_and_complete():
     assert registry.FAILED == {}
-    assert EL.hidden is True and "whiteboard" not in registry.docs_by_family()
+    assert EL.hidden is True
     assert set(EL.formats) == set(ASPECTS) and EL.anchors is not None and EL.fallback is not None
     assert not any(m in open(core.__file__).read() + open(spec.__file__).read() + open(hand.__file__).read() for m in ("import scipy", "from scipy", "import cv2"))   # the engine layer has neither
 

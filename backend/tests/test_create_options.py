@@ -261,30 +261,22 @@ def test_editor_view_reports_the_frame():
 
 
 # ---------- the director's FORMAT line ----------
-def test_frame_prompt_is_empty_for_the_default_and_short_otherwise():
-    assert plan_mod.frame_prompt(None) == "" and plan_mod.frame_prompt({}) == "" and plan_mod.frame_prompt({"aspect": "16:9", "platform": "other"}) == ""
-    v = plan_mod.frame_prompt({"aspect": "9:16", "platform": "shorts"})
-    assert "Frame: vertical 9:16 for Shorts" in v and "hook in the first 3 seconds" in v and len(v) < 300
-    assert "square 1:1" in plan_mod.frame_prompt({"aspect": "1:1"}) and "for YouTube" in plan_mod.frame_prompt({"platform": "youtube"})
-    b = plan_mod.frame_prompt({"brief": {"audience": "kids", "tone": "calm", "summary": "x"}})
-    assert "audience kids" in b and "tone calm" in b and "summary" not in b
-
-
 def test_the_director_gets_the_frame_line(monkeypatch):
-    from engine import director
-    seen = {}
+    """Engine v3's director (recorded model answers, no model): the writer's request carries the Frame line for a vertical TikTok video and none for the default frame."""
+    from engine import research
+    from engine.v3 import director as v3
+    from tests.v3_fake import Fake, fixture
+    for k in ("VECTOR_SCENES", "POLYGLOT", "BG_ANIMATED", "BG_LOOPS"):
+        monkeypatch.setenv(k, "0")
+    monkeypatch.setattr(research, "gather_notes", lambda *a, **k: (fixture("en_3min")["notes"], []))
 
-    def fake_generate_plan(topic, notes, minutes, ask_big, **kw):
-        seen["craft"] = kw["craft"]
-        return {"legit": False, "reason": "stop"}, []
-
-    monkeypatch.setattr(director.plan_mod, "generate_plan", fake_generate_plan)
-    monkeypatch.setattr(director.research, "gather_notes", lambda *a, **k: ("", []))
-    monkeypatch.setattr(director.skills_mod, "select", lambda *a, **k: [])
-    director.direct("Explain how bees make honey to kids", minutes=1, ask_small=lambda s, u, n=120: "en", ask_big=lambda s, u: "", language="en", options={"aspect": "9:16", "platform": "tiktok"})
-    assert "Frame: vertical 9:16 for TikTok" in seen["craft"]
-    director.direct("Explain how bees make honey to kids", minutes=1, ask_small=lambda s, u, n=120: "en", ask_big=lambda s, u: "", language="en")
-    assert "Frame:" not in seen["craft"]
+    def written_request(options):
+        fake = Fake(fixture("en_3min"))
+        v3.direct("How vaccines work", minutes=3.0, language="en", chat=fake, ask_small=lambda s, u, n=120: "en", ask_big=lambda s, u, **k: "{}", options=options)
+        c = fake.of("s1")[0]
+        return c["system"] + "\n" + "\n".join(m["content"] for m in c["messages"] if isinstance(m["content"], str))
+    assert "Frame: vertical 9:16 for TikTok" in written_request({"aspect": "9:16", "platform": "tiktok"})
+    assert "Frame:" not in written_request(None)
 
 
 # ---------- capabilities ----------

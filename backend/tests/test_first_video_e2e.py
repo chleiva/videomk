@@ -7,7 +7,8 @@ import pytest
 
 from common import wallet
 from engine import first_gate as g
-from engine import director, llm
+from engine import llm
+from engine.v3 import director
 from engine.handlers import audio_handler, beat_handler, finalize_handler, plan_handler, recover_handler, render_chunk_handler, timeline_handler
 from generate_video.handlers import mark_failed_handler
 from tests.test_engine_e2e import USER, env, start_video   # noqa: F401  (the fixture and the helper: the pipeline against moto, the model stubbed)

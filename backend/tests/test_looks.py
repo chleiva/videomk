@@ -261,8 +261,7 @@ def test_the_stack_switches_the_whiteboard_look_on_with_a_variable_and_one_read_
 
 
 # ---------------------------------------------------------------- a background asked for in the request text
-from engine import background as bgsel, bg_loops as L, director   # noqa: E402
-from tests.test_background import _big, _small   # noqa: E402
+from engine import background as bgsel, bg_loops as L   # noqa: E402
 
 LOOPS = L.clean_index(json.load(open(os.path.join(ROOT, "scripts", "hero_loops_index.json"))))
 
@@ -316,21 +315,32 @@ def test_3d_without_a_colour_takes_a_loop_of_the_videos_theme():
 
 
 def _direct(monkeypatch, prompt, answer='{"style": "bokeh", "palette": "midnight", "loop": "none"}', theme=None, scenes=None, photos=None, **env):
+    """engine.v3.director.direct over recorded model answers (tests/v3_replay.py: four 30-word beats, scenes as given); `answer` is what the moving-background small call replies."""
+    from engine import awsio, research
+    from engine.v3 import director as v3
+    from engine.v3.stages import Reply
+    from tests import v3_replay
     for k in ("BG_LOOPS", "BG_ANIMATED"):
         monkeypatch.delenv(k, raising=False)
     for k, v in env.items():
         monkeypatch.setenv(k, v)
-    from engine import awsio
+    for k in ("WHITEBOARD", "PRESENTERS"):
+        monkeypatch.setenv(k, "1")
+    for k in ("VECTOR_SCENES", "POLYGLOT"):
+        monkeypatch.setenv(k, "0")
     monkeypatch.setattr(awsio, "get_json", lambda k: json.load(open(os.path.join(ROOT, "scripts", "hero_loops_index.json"))))
+    monkeypatch.setattr(research, "gather_notes", lambda topic, **k: ("", []))
     L.reset_index_cache()
+    replay = v3_replay.install(monkeypatch)
+    title = {"type": "title", "props": {"title": "x"}}
+    replay.plan = {"legit": True, "title": "How tides work", "description": "d", "mood": "calm", "theme": "midnight", "voices": {"narrator": {}},
+                   "beats": [{"narration": " ".join(["w"] * 30), "scene": (scenes or [title] * 4)[i]} for i in range(4)]}
 
-    def big(system, user):
-        d = json.loads(_big(system, user))
-        if scenes:
-            for b, sc in zip(d["beats"], scenes):
-                b["scene"] = sc
-        return json.dumps(d)
-    out = director.direct(prompt, minutes=1.0, ask_small=_small(answer), ask_big=big, language="en", theme=theme, photos=photos)
+    def chat(system, messages, **kw):
+        if "moving background" in system:
+            return Reply(answer, dict(v3_replay.META))
+        return replay(system, messages, **kw)
+    out = v3.direct(prompt, minutes=1.0, ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}", language="en", theme=theme, photos=photos, chat=chat)
     L.reset_index_cache()
     return out
 
@@ -350,7 +360,7 @@ def test_the_director_follows_the_wish_and_sets_the_theme_the_look_needs(monkeyp
 def test_no_moving_background_means_none_and_a_wish_beats_the_data_heavy_rule(monkeypatch):
     out = _direct(monkeypatch, "how tides work, no moving background", BG_LOOPS="1", BG_ANIMATED="1")
     assert "background" not in out["plan"] and out["research"]["background"] == {"by": "request", "style": "none"}
-    chart = {"type": "chart", "props": {"kind": "bar", "labels": ["Red", "Green", "Violet"], "values": [42, 41, 40], "unit": "°"}}
+    chart = {"type": "chart", "props": {"kind": "bar", "title": "Colours", "labels": ["Red", "Green", "Violet"], "values": [42, 41, 40], "unit": "°"}}
     title = {"type": "title", "props": {"title": "x"}}
     plain = _direct(monkeypatch, "how tides work", scenes=[title, chart, chart, title], BG_LOOPS="1", BG_ANIMATED="1")
     assert "background" not in plain["plan"]                                                                        # data heavy: static by default

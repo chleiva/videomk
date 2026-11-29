@@ -90,11 +90,6 @@ def demo(monkeypatch):
     return el
 
 
-def test_the_director_prompt_lists_elements_by_family(demo):
-    docs = plan_mod.scene_docs()
-    assert "[Text]" in docs and "- demo_el:" in docs and "More scene types, by family" in docs
-
-
 def test_props_are_cleaned_by_the_element_and_a_bad_scene_falls_back_to_a_title_card(demo):
     raw = {"legit": True, "title": "T", "description": "d", "voices": {"narrator": "Ruth"}, "beats": [
         {"narration": "A first idea about rivers and bridges in the city.", "scene": {"type": "demo_el", "props": {"title": "Rivers", "items": ["a", "b"]}}},

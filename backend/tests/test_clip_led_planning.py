@@ -8,7 +8,9 @@ import os
 import pytest
 
 from common import intake, vidup as V
-from engine import director, length as length_mod, plan as plan_mod, research, researcher
+from engine import length as length_mod, plan as plan_mod, research, researcher
+from engine.v3 import director as v3
+from tests.v3_fake import Fake, fixture
 
 FIXTURE = json.load(open(os.path.join(os.path.dirname(__file__), "fixtures", "clip_led", "mattia_plan_r1.json"), encoding="utf-8"))
 CLIPS = [dict(c) for c in FIXTURE["clips"]]
@@ -74,24 +76,18 @@ def test_a_spoken_clip_beat_that_shares_no_word_with_the_request_or_the_clip_is_
     assert any("clip V1" in w and "shares no word" in w for w in warns) and not any("clip V2" in w and "shares no word" in w for w in warns)
 
 
-# ----------------------------------------------------------------------------- the planner prompt
-def test_the_clips_come_before_the_notes_and_survive_a_repair_prompt():
-    seen = []
-    plan_json = {"legit": True, "title": "T", "beats": [_text_beat(1), _clip_beat(2, "V1"), _text_beat(4)]}   # V2 left out: one repair, which must still carry the clips
-    answers = iter([json.dumps(plan_json), json.dumps({**plan_json, "beats": plan_json["beats"] + [_clip_beat(3, "V2", "Mattia en la noria mirando las luces de todo el parque desde muy alto, con la ciudad brillando a lo lejos.")]})])
-    plan, warns = plan_mod.generate_plan("Mattia en winter wonderland", "NOTES-ABOUT-THE-PLACE", 0.5, lambda s, u: (seen.append(u), next(answers))[1], video_assets=SEEN, frame={"aspect": "4:5", "resolution": "2160p"})
-    assert len(seen) == 2 and "not used in any scene: V2" in seen[1]
-    for u in seen:
-        assert u.index("<<<CLIP V1") < u.index("NOTES-ABOUT-THE-PLACE") and "second 1: A toddler in a red coat" in u   # the clips come before the notes, also in the repair
-    assert sorted(b["scene"]["props"]["user_clip"] for b in plan["beats"] if plan_mod._is_clip_beat(b)) == ["V1", "V2"]
-
-
-def test_a_clip_with_no_description_is_said_to_be_unknown_not_described():
-    block = V.planner_block([{**CLIPS[0], "key": "k", "audio_key": None}], "4:5", "2160p")
-    assert "(what this clip shows is unknown)" in block and "no description available" not in block
-
-
 # ----------------------------------------------------------------------------- research: the person's own clips are the subject
+def _recorded(sheet_beats, props_beats, language="es", minutes=1.0):
+    """A recorded model answer for Engine v3's director (the beat sheet and the scene props), in the shape of tests/fixtures/v3."""
+    return {"request": {"prompt": "x", "minutes": minutes, "language": language, "options": {}}, "notes": "",
+            "s1": [{"legit": True, "sources_used": [], "title": "T", "description": "d", "mood": "calm", "theme": "midnight", "voices": [{"id": "narrator"}], "beats": sheet_beats}],
+            "s2": [{"beats": [{"n": i + 1, **b} for i, b in enumerate(props_beats)]}]}
+
+
+def _words(n, text):
+    return " ".join([text] * n)
+
+
 def test_own_clips_never_trigger_the_web_research_escalation(monkeypatch):
     calls = []
     monkeypatch.setattr(research, "gather_notes", lambda *a, **k: ("thin", []))   # thin notes: the case that used to escalate to 4 web searches
@@ -101,29 +97,34 @@ def test_own_clips_never_trigger_the_web_research_escalation(monkeypatch):
     class Provider:
         pass
 
-    def ask_big(system, user, effort=None):
-        return json.dumps({"legit": True, "title": "T", "beats": [_text_beat(1), _clip_beat(2, "V1"), _clip_beat(3, "V2", "Mattia en la noria, mirando las luces."), _text_beat(4)]})
+    line = "Mattia en la noria, mirando las luces de todo el parque desde muy alto, con la ciudad brillando a lo lejos y una sonrisa enorme."
+    own = _recorded([{"narration": _words(2, line), "scene_type": "kinetic_text", "intent": "title"},
+                     {"narration": line, "scene_type": "clip", "intent": "the carousel", "media": ["V1"]},
+                     {"narration": line, "scene_type": "clip", "intent": "the wheel", "media": ["V2"]},
+                     {"narration": line, "scene_type": "kinetic_text", "intent": "close"}],
+                    [{"scene_type": "kinetic_text", "props": {"text": "Winter Wonderland", "emphasis": "Winter"}}, {"scene_type": "clip", "props": {"clip_query": "carousel at night", "alt": "carousel"}}, {"scene_type": "clip", "props": {"clip_query": "ferris wheel", "alt": "wheel"}},
+                     {"scene_type": "kinetic_text", "props": {"text": "Hasta pronto", "emphasis": "Hasta"}}])
 
-    def run(assets):
-        return director.direct("Mattia en winter wonderland", minutes=1.0, language="es", today="2026-11-28", ask_small=lambda s, u, n=120: '{"mode":"encyclopedia"}', ask_big=ask_big,
-                               web_provider=Provider(), ask_tools=lambda *a, **k: ([], "end", {}), video_assets=assets, options={"aspect": "4:5"}, resolution="2160p")
+    def run(fx, assets, minutes):
+        return v3.direct("Mattia en winter wonderland", minutes=minutes, language=fx["request"].get("language"), today="2026-11-28", chat=Fake(fx), ask_small=lambda s, u, n=120: '{"mode":"encyclopedia"}',
+                         ask_big=lambda s, u, **k: "{}", web_provider=Provider(), ask_tools=lambda *a, **k: ([], "end", {}), video_assets=assets, options={"aspect": "4:5"}, resolution="2160p")
 
-    r = run(copy.deepcopy(SEEN))
-    assert calls == [] and r["legit"] and "escalated" not in r["research"] and "photo-memories" in r["plan"]["skills"]
-    run(None)
+    r = run(own, copy.deepcopy(SEEN), 1.0)
+    assert calls == [] and r["legit"] and r["plan"]["planner"] == "v3" and "escalated" not in r["research"] and "photo-memories" in r["plan"]["skills"]
+    run(fixture("en_3min"), None, 3.0)
     assert calls == [1]   # without own clips the thin notes still escalate: the rule is about the person's own pictures
 
 
 # ----------------------------------------------------------------------------- the guarantee: every attached clip is in the plan that is rendered, or the video fails before the render
 def _photo_and_clip_run(answer_beats, assets, photos, monkeypatch=None, minutes=0.5):
-    def big(system, user, effort=None):
-        return json.dumps({"legit": True, "title": "T", "description": "d", "voices": {"narrator": "Ruth"}, "beats": answer_beats})
-    return director.direct("A day with Mattia in Winter Wonderland", minutes=minutes, language="en", today="2026-11-29", ask_small=lambda s, u, n=120: '{"mode":"encyclopedia"}', ask_big=big,
-                           ask_tools=lambda *a, **k: ([], "end", {}), photos=photos, video_assets=assets, options={"aspect": "4:5"}, resolution="1080p")
+    """Engine v3's director over a recorded answer: `answer_beats` = [(narration, scene_type, media ids, props)]."""
+    fx = _recorded([{"narration": n, "scene_type": t, "intent": "the fair", "media": m} for n, t, m, _ in answer_beats], [{"scene_type": t, "props": p} for _, t, _, p in answer_beats], language="en", minutes=minutes)
+    return v3.direct("A day with Mattia in Winter Wonderland", minutes=minutes, language="en", today="2026-11-29", chat=Fake(fx), ask_small=lambda s, u, n=120: '{"mode":"encyclopedia"}',
+                     ask_big=lambda s, u, **k: "{}", ask_tools=lambda *a, **k: ([], "end", {}), photos=photos, video_assets=assets, options={"aspect": "4:5"}, resolution="1080p")
 
 
 def _photo_beat(i, pid):
-    return _beat(i, {"type": "image", "props": {"photo": pid, "image_query": "winter fair", "alt": "winter fair"}}, "Mattia walks through the winter fair with big eyes and a warm hat on a cold bright Saturday afternoon")
+    return ("Mattia walks through the winter fair with big eyes and a warm hat on a cold Saturday.", "image", [pid], {"image_query": "winter fair", "alt": "winter fair"})
 
 
 PHOTOS = [{"id": f"P{i}", "key": f"k{i}", "w": 800, "h": 1000, "orientation": "portrait", "caption": "winter fair"} for i in range(1, 7)]

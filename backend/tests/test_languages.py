@@ -10,7 +10,9 @@ import numpy as np
 import pytest
 from PIL import ImageFont
 
-from engine import align, director, language, length, numfmt, plan as plan_mod, presenter_policy, research, timeline, voice_data, voices
+from engine import align, language, length, numfmt, plan as plan_mod, presenter_policy, research, timeline, voice_data, voices
+from engine.v3 import director as v3_director
+from engine.v3.stages import Reply
 
 NEW = ("fr", "de", "it", "pt", "nl", "pl", "fi")
 ALL = "en,es,fr,de,it,pt,nl,pl,fi"
@@ -84,14 +86,21 @@ def test_english_and_spanish_are_detected_as_before_whatever_is_enabled(all_lang
     assert language.detect("Roma", lambda s, u: "it") == "it" and language.detect("東京の歴史", lambda s, u: "ja") == "other"
 
 
+def _s0_says(language):
+    """The model, recorded: the one small structured call (S0) answers with this language; nothing else may be asked of it before the refusal."""
+    def chat(system, messages, *, schema=None, model=None, effort="medium", thinking=None, max_tokens=4000):
+        assert "Three small decisions" in system, "only the S0 call may run before the refusal"
+        return Reply(json.dumps({"language": language, "variant": "", "skills": [], "visual": False}), {"model": model, "cost_usd": 0.0, "tokens_in": 1, "tokens_out": 1, "stop_reason": "end_turn"})
+    return chat
+
+
 def test_the_refusal_names_every_language_enabled(monkeypatch):
-    ask = lambda *a, **k: "fr"   # noqa: E731
     monkeypatch.delenv("VIDEO_LANGUAGES", raising=False)
-    r = director.direct("Quelle est l'histoire de Paris et de sa tour ?", minutes=1, ask_small=ask, ask_big=None)
-    assert r == {"legit": False, "reason": "VideoMK can make videos in English and Spanish for now. Try describing your video in one of those."}
+    r = v3_director.direct("Quelle est l'histoire de Paris et de sa tour ?", minutes=1, ask_small=None, ask_big=None, chat=_s0_says("fr"))
+    assert r["legit"] is False and r["reason"] == "VideoMK can make videos in English and Spanish for now. Try describing your video in one of those."
     monkeypatch.setenv("VIDEO_LANGUAGES", "en,es,fr,de")
     assert "English, Spanish, French and German" in language.unsupported_message()
-    r = director.direct("東京の歴史を教えてください", minutes=1, ask_small=lambda *a, **k: "ja", ask_big=None)
+    r = v3_director.direct("東京の歴史を教えてください", minutes=1, ask_small=None, ask_big=None, chat=_s0_says("other"))
     assert r["legit"] is False and "French and German" in r["reason"]
 
 
@@ -168,14 +177,13 @@ def test_the_plan_records_what_was_substituted():
 
 
 def test_the_voice_list_never_enters_the_prompt_and_the_block_does_not_grow_with_the_catalogue():
+    from engine.v3.prompts import snippets
     for lang in voices.READY:
-        p = plan_mod.system_prompt(lang, "US")
+        p = snippets.language_snippet(lang) + "\n" + snippets.voices_snippet(lang, "US")
         assert f"in {voices.LANGUAGES[lang]}." in p and " | ".join(voices.accents(lang)) in p
         assert not any(f"{n} (" in p for n in voices.names(lang)), lang                                    # no "Ruth (American, female)" rows
-        i, j = p.index("Language: write EVERYTHING"), p.index("\nRules:\n")
-        assert j - i < 1750, (lang, j - i)                                                                 # about the size the English block always was, for 21 voices or 200
-    assert "write those in English" not in plan_mod.system_prompt("en") + plan_mod.system_prompt("es")     # English and Spanish keep their prompt
-    assert all("image_query, image_queries, clip queries" in plan_mod.system_prompt(lang) for lang in NEW)
+        assert len(p) < 1750, (lang, len(p))                                                               # the same size for 21 voices or 200
+    assert "write those in English" not in snippets.language_snippet("en") + snippets.language_snippet("es")   # English and Spanish keep their prompt
 
 
 def test_a_presenter_speaks_the_language_of_the_video():

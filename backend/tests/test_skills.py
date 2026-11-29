@@ -1,11 +1,10 @@
-import json
 import re
 
 import pytest
 
-from engine import director, plan as plan_mod, skills, staged
-
-from tests.test_staged import FakeModel
+from engine import research, skills
+from engine.v3 import director as v3
+from tests.v3_fake import Fake, TRACKS, fixture
 
 
 def test_every_skill_file_is_well_formed_small_and_unique():
@@ -62,51 +61,71 @@ def test_the_rendered_craft_text_has_the_always_on_guide_first_then_the_picked_o
     assert skills.render(["nope"]).count("###") == 2                         # an unknown id is ignored
 
 
-def _ask_small(types):
-    def ask(system, user, n=120):
-        if "producer of an AI explainer-video studio" in system:
-            return json.dumps({"types": types})
-        return "en"
-    return ask
+@pytest.fixture
+def stub_research(monkeypatch):
+    for k in ("VECTOR_SCENES", "POLYGLOT", "BG_ANIMATED", "BG_LOOPS"):
+        monkeypatch.setenv(k, "0")
+    monkeypatch.setattr(research, "gather_notes", lambda topic, **k: (fixture("en_3min")["notes"], [{"title": "Vaccine", "url": "https://en.wikipedia.org/wiki/Vaccine", "publisher": "Wikipedia"}]))
 
 
-def test_the_director_gives_the_chosen_guides_to_the_model_and_records_them():
-    prompts = []
-    def one_call(system, user):
-        prompts.append(system)
-        return json.dumps({"legit": True, "title": "T", "description": "d", "voices": {"narrator": "Ruth"}, "beats": [
-            {"narration": " ".join(["w"] * 30), "scene": {"type": "title", "props": {"title": "x"}}} for _ in range(14)]})
-    out = director.direct("What happened in the news today", minutes=3.0, ask_small=_ask_small(["news-explainer"]), ask_big=one_call, language="en")
+def _direct(prompt, skills_picked, fixture_name="en_3min", minutes=3.0, **kw):
+    """Engine v3's director over recorded model answers (no model, no network); the producer's small call (s0) picks `skills_picked`."""
+    fx = fixture(fixture_name)
+    fake = (StagedFake if "outline" in fx else Fake)(fx, s0=lambda kind: {"language": "en", "variant": "", "skills": skills_picked, "visual": False})
+    res = v3.direct(prompt, minutes=minutes, language="en", music_tracks=TRACKS, chat=fake, ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}", **kw)
+    assert res["legit"] and res["plan"]["planner"] == "v3", res["research"].get("v3_fallback")
+    return res, fake
+
+
+def test_the_director_gives_the_chosen_guides_to_the_model_and_records_them(stub_research):
+    out, fake = _direct("What happened in the news today", ["news-explainer"])
     assert out["plan"]["skills"] == ["news-explainer"] and out["research"]["skills"] == ["news-explainer"]
-    assert "Inverted pyramid" in prompts[0] and "Publish quality" in prompts[0] and "History" not in prompts[0].split("Craft guides")[1]
+    system = fake.of("s1")[0]["messages"][0]["content"]
+    assert "Inverted pyramid" in system and "Tell it as a story with people in it" not in system
 
 
-def test_a_long_video_gives_the_guides_to_the_outline_and_every_section():
-    model = FakeModel(5.0, 3)
-    seen = []
-    def spy(system, user):
-        seen.append(system)
-        return model(system, user)
-    out = director.direct("The history of the Roman Empire", minutes=5.0, ask_small=_ask_small(["history-story"]), ask_big=spy, language="en")
+class StagedFake(Fake):
+    """The staged fixture: the outline call (s1o) and one beat sheet and one props call per section."""
+
+    def kind(self, system, thinking, many):
+        if system.startswith("You are the head writer"):
+            return "s1o"
+        return super().kind(system, thinking, many)
+
+    def __call__(self, system, messages, **kw):
+        kind = self.kind(system, kw.get("thinking"), len(messages) > 1)
+        if kind in ("s1o", "s1", "s2"):
+            m = re.search(r"ONE SECTION, (\d+) of", messages[0]["content"]) or re.search(r"Intent: scene (\d+)\.", messages[0]["content"])
+            k = int(m.group(1)) - 1 if m else 0
+            self.over = {**self.over, kind: (lambda _k, kind=kind, k=k: self.fx["outline"] if kind == "s1o" else self.fx[kind][min(k, len(self.fx[kind]) - 1)])}
+        return super().__call__(system, messages, **kw)
+
+
+def test_a_long_video_gives_the_guides_to_the_outline_and_every_section(stub_research):
+    out, fake = _direct("The history of the Roman Empire", ["history-story"], "staged_12min", 12.0)
     assert out["plan"]["skills"] == ["history-story"]
-    assert len(seen) == 4 and all("Craft guides for this video" in s and "Publish quality" in s for s in seen)
-    assert all("Tell it as a story with people in it" in s for s in seen)
+    calls = [c for c in fake.calls if c["kind"] in ("s1o", "s1")]
+    assert len(calls) == 9 and all("Craft guide for this kind of video" in c["messages"][0]["content"] for c in calls)
+    assert all("Tell it as a story with people in it" in c["messages"][0]["content"] for c in calls)
 
 
-def test_the_photo_guide_is_automatic_never_offered_to_the_selector_and_always_added_with_photos():
+def test_the_photo_guide_is_automatic_never_offered_to_the_selector_and_always_added_with_photos(stub_research):
     sk = skills.load()
     assert sk["photo-memories"].auto and "photo-memories" not in skills.catalog_text()
     assert skills.select("a video of my trip", lambda s, u: '{"types": ["photo-memories", "travel-places"]}') == ["travel-places"]      # the model cannot pick it
-    prompts = []
-    def one_call(system, user):
-        prompts.append(system)
-        return json.dumps({"legit": True, "title": "T", "description": "d", "voices": {"narrator": "Ruth"}, "beats": [
-            {"narration": " ".join(["w"] * 30), "scene": {"type": "image", "props": {"photo": "P1", "image_query": "a street", "alt": "a"}}} for _ in range(3)]})
-    photos = [{"id": "P1", "key": "k", "w": 600, "h": 400, "orientation": "landscape", "caption": "a street"}]
-    out = director.direct("my trip to Paris", minutes=1.0, ask_small=_ask_small(["travel-places"]), ask_big=one_call, language="en", photos=photos)
-    assert out["plan"]["skills"][0] == "photo-memories" and "Let the pictures breathe" in prompts[0] and "Say less than the pictures show" in prompts[0]
-    assert out["plan"]["intro_s"] == 2.5 and out["plan"]["outro_s"] == 3.5
-    no_photos = director.direct("how rainbows form", minutes=1.0, ask_small=_ask_small(["explainer-education"]), ask_big=one_call, language="en")
+    sheet = {"legit": True, "title": "Our week in Lisbon", "description": "A week of trams and tiles. Photos from the trip.", "mood": "bright", "theme": "sunrise", "voices": [{"id": "narrator"}], "sources_used": [],
+             "beats": [{"narration": "We landed in Lisbon on a bright Saturday morning, and the city was already humming.", "scene_type": "image", "intent": "arrival", "media": ["P1"]},
+                       {"narration": "The old trams climbed the steep streets, and every corner had a view worth stopping for.", "scene_type": "gallery", "intent": "trams and views", "media": ["P2", "P3"]},
+                       {"narration": "By evening we were tired, happy, and already planning the next trip together.", "scene_type": "image", "intent": "sunset", "media": ["P4"]}]}
+    scenes = {"beats": [{"n": 1, "scene_type": "image", "props": {"image_query": "arrival in Lisbon", "alt": "Arriving in Lisbon"}},
+                        {"n": 2, "scene_type": "gallery", "props": {"image_queries": ["trams", "streets"], "alt": "trams and streets"}},
+                        {"n": 3, "scene_type": "image", "props": {"image_query": "sunset over the river", "alt": "Sunset"}}]}
+    photos = [{"id": f"P{i}", "key": f"k{i}", "w": 1600, "h": 1200, "orientation": "landscape", "caption": f"photo {i} of the trip"} for i in range(1, 6)]
+    fake = Fake(dict(fixture("en_3min"), s1=[sheet], s2=[scenes]), s0=lambda kind: {"language": "en", "variant": "", "skills": ["travel-places"], "visual": False})
+    out = v3.direct("my trip to Lisbon", minutes=0.5, language="en", music_tracks=TRACKS, chat=fake, ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}", photos=photos)
+    assert out["plan"]["skills"][0] == "photo-memories" and "Let the pictures breathe" in fake.of("s1")[0]["messages"][0]["content"]
+    assert (out["plan"]["intro_s"], out["plan"]["outro_s"]) == (v3.SHORT_PHOTO_INTRO_S, v3.SHORT_PHOTO_OUTRO_S)
+    no_photos, _ = _direct("how rainbows form", ["explainer-education"])
     assert "photo-memories" not in no_photos["plan"]["skills"] and "intro_s" not in no_photos["plan"]
 
 
@@ -137,33 +156,7 @@ def test_render_order_is_common_then_platform_then_content_and_is_deterministic(
     assert skills.render(["news-explainer"]) == skills.render(["news-explainer"], None)
 
 
-def test_the_common_guides_are_in_every_video_and_the_platform_guide_only_when_enabled(monkeypatch):
+def test_the_common_guides_are_in_every_video():
     for platform in (None, "youtube", "x"):
         out = skills.render([], platform)
         assert "Publish quality" in out and "Ten principles" in out
-    monkeypatch.delenv("PLATFORM_SKILLS", raising=False)
-    assert skills.platform_skills_enabled() is False          # default off until the owner decides (docs/SKILLS.md)
-    monkeypatch.setenv("PLATFORM_SKILLS", "0")
-    assert skills.platform_skills_enabled() is False
-    monkeypatch.setenv("PLATFORM_SKILLS", "1")
-    assert skills.platform_skills_enabled() is True
-
-
-def test_the_director_adds_the_platform_guide_from_the_create_options(monkeypatch):
-    seen = []
-    monkeypatch.setattr(director.skills_mod, "select", lambda *a, **k: ["news-explainer"])
-    real = director.skills_mod.render
-    monkeypatch.setattr(director.skills_mod, "render", lambda ids, platform=None: (seen.append(platform), real(ids, platform))[1])
-    monkeypatch.setenv("PLATFORM_SKILLS", "1")
-    try:
-        director.direct("x", minutes=1, ask_small=lambda *a, **k: "", ask_big=lambda *a, **k: "not json", language="en", options={"platform": "reels"})
-    except Exception:
-        pass
-    assert seen and seen[0] == "reels"
-    seen.clear()
-    monkeypatch.setenv("PLATFORM_SKILLS", "0")
-    try:
-        director.direct("x", minutes=1, ask_small=lambda *a, **k: "", ask_big=lambda *a, **k: "not json", language="en", options={"platform": "reels"})
-    except Exception:
-        pass
-    assert seen and seen[0] is None

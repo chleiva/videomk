@@ -4,7 +4,10 @@ import logging
 
 import pytest
 
-from engine import director, netsafe, plan as plan_mod, quality, research, researcher, staged, sync
+from engine import netsafe, plan as plan_mod, quality, research, researcher, sync
+from engine.v3 import director as v3
+from engine.v3.stages import Reply
+from tests.v3_fake import Fake, TRACKS, fixture
 
 
 @pytest.fixture(autouse=True)
@@ -217,69 +220,59 @@ def tools_asker(calls):
     return ask
 
 
-def small(system, user, n=120):
-    if "Decide how to research" in system:
-        return json.dumps({"mode": "encyclopedia", "queries": ["pass price"], "topic": "general", "reason": "timeless"})
-    if "Wikipedia search queries" in system:
-        return "thing"
-    return "explainer-education"
+class DecideFake(Fake):
+    """v3's recorded model (en_3min): the research decision (a small call) says `encyclopedia`, the beat sheet cites `cites`."""
+
+    def __init__(self, cites=("Vaccine",), **over):
+        fx = fixture("en_3min")
+        super().__init__(fx, s1=lambda kind: dict(fx["s1"][0], sources_used=list(cites)), **over)
+
+    def __call__(self, system, messages, **kw):
+        if system.startswith("Decide how to research"):
+            self.calls.append({"kind": "decide", "system": system, "messages": messages})
+            return Reply(json.dumps({"mode": "encyclopedia", "queries": ["pass price"], "topic": "general", "reason": "timeless"}),
+                         {"model": kw.get("model"), "cost_usd": 0.0, "tokens_in": 1, "tokens_out": 1, "cache_read_tokens": 0, "cache_write_tokens": 0, "stop_reason": "end_turn"})
+        return super().__call__(system, messages, **kw)
 
 
-def test_thin_notes_escalate_to_web_and_are_recorded(monkeypatch):
-    monkeypatch.setattr(director.research, "gather_notes", lambda *a, errors=None, **k: ("", []))
-    seen = {}
+def v3_direct(fake, prompt, **kw):
+    """Engine v3's director over recorded model answers (no model, no network)."""
+    return v3.direct(prompt, minutes=3.0, language="en", music_tracks=TRACKS, chat=fake, ask_small=lambda s, u, n=120: "", ask_big=lambda s, u, **k: "{}", **kw)
 
-    def gen(topic, notes, minutes, llm, **kw):
-        seen["notes"] = notes
-        return {"legit": True, "title": "T", "beats": [beat("word " * 30)], "sources_used": ["Official page"], "language": "en"}, []
 
-    monkeypatch.setattr(director.plan_mod, "generate_plan", gen)
+@pytest.fixture
+def plain_env(monkeypatch):
+    for k in ("VECTOR_SCENES", "POLYGLOT", "BG_ANIMATED", "BG_LOOPS"):
+        monkeypatch.setenv(k, "0")
+
+
+def test_thin_notes_escalate_to_web_and_are_recorded(monkeypatch, plain_env):
+    monkeypatch.setattr(research, "gather_notes", lambda *a, errors=None, **k: ("", []))
+    fake = DecideFake(cites=("Official page",))
     calls = []
-    r = director.direct("how to cook something nice", minutes=2, ask_small=small, ask_big=lambda s, u: "", language="en", web_provider=Provider(), ask_tools=tools_asker(calls))
+    r = v3_direct(fake, "how to cook something nice", web_provider=Provider(), ask_tools=tools_asker(calls))
     assert r["research"]["escalated"]["sources"] == 1 and r["research"]["mode"] == "encyclopedia"
-    assert "50000 yen" in seen["notes"] and r["plan"]["sources"][0]["title"] == "Official page"
+    assert "50000 yen" in fake.of("s1")[0]["messages"][0]["content"] and r["plan"]["sources"][0]["title"] == "Official page"
 
 
-def test_no_escalation_with_enough_notes_or_without_a_provider(monkeypatch):
-    monkeypatch.setattr(director.research, "gather_notes", lambda *a, errors=None, **k: ("n" * 3000, [{"title": "W", "url": "u"}]))
-    monkeypatch.setattr(director.plan_mod, "generate_plan", lambda *a, **k: ({"legit": True, "title": "T", "beats": [beat("word " * 30)], "language": "en"}, []))
+def test_no_escalation_with_enough_notes_or_without_a_provider(monkeypatch, plain_env):
+    monkeypatch.setattr(research, "gather_notes", lambda *a, errors=None, **k: (fixture("en_3min")["notes"] + "n" * 3000, [{"title": "Vaccine", "url": "u"}]))
     calls = []
-    r = director.direct("x y z", minutes=2, ask_small=small, ask_big=lambda s, u: "", language="en", web_provider=Provider(), ask_tools=tools_asker(calls))
+    r = v3_direct(DecideFake(), "x y z", web_provider=Provider(), ask_tools=tools_asker(calls))
     assert "escalated" not in r["research"] and not calls
-    monkeypatch.setattr(director.research, "gather_notes", lambda *a, errors=None, **k: ("", []))
-    r = director.direct("x y z", minutes=2, ask_small=small, ask_big=lambda s, u: "", language="en")
+    monkeypatch.setattr(research, "gather_notes", lambda *a, errors=None, **k: ("", []))
+    r = v3_direct(DecideFake(), "x y z")
     assert "escalated" not in r["research"]
 
 
-def test_fetch_errors_reach_the_research_info(monkeypatch):
+def test_fetch_errors_reach_the_research_info(monkeypatch, plain_env):
     def gn(*a, errors=None, **k):
         errors.append({"url": "https://en.wikipedia.org/w/api.php?x", "status": 429, "attempt": 3, "error": "fetch failed"})
         return "", []
 
-    monkeypatch.setattr(director.research, "gather_notes", gn)
-    monkeypatch.setattr(director.plan_mod, "generate_plan", lambda *a, **k: ({"legit": True, "title": "T", "beats": [beat("word " * 30)], "language": "en"}, []))
-    r = director.direct("x y z", minutes=2, ask_small=small, ask_big=lambda s, u: "", language="en")
+    monkeypatch.setattr(research, "gather_notes", gn)
+    r = v3_direct(DecideFake(), "x y z")
     assert r["research"]["fetch_errors_n"] == 1 and r["research"]["fetch_errors"][0]["status"] == 429
-
-
-def test_the_writer_is_told_when_no_sources_were_found(monkeypatch):
-    p = plan_mod.build_user_prompt("topic", "", 2)
-    assert "No sources were found" in p and "(none)" in p
-    monkeypatch.setenv("QUALITY_FIXES", "0")
-    assert "No sources" not in plan_mod.build_user_prompt("topic", "", 2)
-    assert "(none)" in plan_mod.build_user_prompt("topic", "", 2)
-
-
-# ----------------------------------------------------------------------------- 2. prompt rules
-def test_grounding_rules_are_in_the_prompts_and_small(monkeypatch):
-    on = plan_mod.system_prompt("en")
-    assert "Grounding:" in on and "the notes" in on and "bullets, steps, timeline, versus" in on
-    assert len(plan_mod.GROUNDING_RULE) < 600
-    sec = staged.section_user  # sections use the same system prompt plus the addendum
-    monkeypatch.setenv("QUALITY_FIXES", "0")
-    off = plan_mod.system_prompt("en")
-    assert "Grounding:" not in off and len(on) - len(off) == len(plan_mod.GROUNDING_RULE) + len(plan_mod.LIST_RULE) + 2
-    assert sec
 
 
 # ----------------------------------------------------------------------------- 3. grounding check
@@ -364,23 +357,6 @@ def test_ground_check_logs_counts(caplog):
     assert any("GROUNDING flagged=" in r.message for r in caplog.records)
 
 
-def test_director_runs_the_check_and_reports_counts(monkeypatch):
-    monkeypatch.setattr(director.research, "gather_notes", lambda *a, errors=None, **k: ("n" * 3000, [{"title": "W", "url": "u"}]))
-    text = "Jotly works offline too and syncs in 200 ms when you reconnect to the network."
-    monkeypatch.setattr(director.plan_mod, "generate_plan", lambda *a, **k: ({"legit": True, "title": "T", "beats": [beat(text)], "language": "en"}, []))
-
-    def sm(system, user, n=120):
-        if system.startswith("You check the narration"):
-            return json.dumps({"beats": [{"beat": 1, "verdicts": ["unsupported", "unsupported"], "text": "Jotly works offline too and syncs quickly when you reconnect to the network."}]})
-        return small(system, user, n)
-
-    r = director.direct("a launch video", minutes=2, ask_small=sm, ask_big=lambda s, u: "", language="en")
-    assert r["research"]["grounding"]["repaired"] == 1 and any(w.startswith("grounding:") for w in r["warnings"])
-    monkeypatch.setenv("QUALITY_FIXES", "0")
-    r = director.direct("a launch video", minutes=2, ask_small=sm, ask_big=lambda s, u: "", language="en")
-    assert "grounding" not in r["research"] and r["plan"]["beats"][0]["narration"] == text
-
-
 # ----------------------------------------------------------------------------- 4. length
 def script(words, n_beats):
     each = words // n_beats
@@ -392,57 +368,6 @@ def test_long_problem_symmetric_to_short():
     assert plan_mod.long_problem(script(int(target * 1.4), 4), 1)
     assert plan_mod.long_problem(script(int(target * 1.05), 4), 1) is None
     assert plan_mod.long_problem(script(int(target * 1.4), 4), 1, n_photos=3) is None
-
-
-def test_long_script_is_trimmed_once_and_the_shorter_one_used():
-    target = plan_mod.expected_words(1)
-    answers = [json.dumps(script(int(target * 1.45), 4)), json.dumps(script(int(target * 1.03), 4))]
-    seen = []
-
-    def llm(system, user):
-        seen.append(user)
-        return answers[len(seen) - 1]
-
-    plan, warns = plan_mod.generate_plan("topic", "n", 1, llm)
-    assert len(seen) == 2 and "Cut about" in seen[1]
-    assert abs(plan_mod.spoken_words(plan["beats"]) - target * 1.03) < target * 0.06 and not any(w.startswith("length") for w in warns)
-
-
-def test_trim_attempt_that_overshoots_the_other_way_keeps_the_first_script():
-    target = plan_mod.expected_words(1)
-    answers = [json.dumps(script(int(target * 1.3), 4)), json.dumps(script(int(target * 0.6), 4))]
-    it = iter(answers)
-    plan, warns = plan_mod.generate_plan("topic", "n", 1, lambda s, u: next(it))
-    assert plan_mod.spoken_words(plan["beats"]) > target * 1.2
-    assert any(w.startswith("length") for w in warns)   # still reported
-
-
-def test_trim_attempt_failing_outright_keeps_the_first_script():
-    target = plan_mod.expected_words(1)
-    answers = iter([json.dumps(script(int(target * 1.3), 4)), "garbage"])
-    plan, warns = plan_mod.generate_plan("topic", "n", 1, lambda s, u: next(answers))
-    assert plan["beats"] and any(w.startswith("length") for w in warns)
-
-
-def test_length_repair_is_off_with_the_switch(monkeypatch):
-    monkeypatch.setenv("QUALITY_FIXES", "0")
-    target = plan_mod.expected_words(1)
-    seen = []
-
-    def llm(s, u):
-        seen.append(1)
-        return json.dumps(script(int(target * 1.45), 4))
-
-    plan_mod.generate_plan("topic", "n", 1, llm)
-    assert len(seen) == 1
-
-
-def test_prompt_asks_for_a_tighter_range_for_short_videos(monkeypatch):
-    words = plan_mod.expected_words(1)
-    p = plan_mod.build_user_prompt("t", "n", 1)
-    assert f"between {int(words * 0.92)} and {int(words * 1.05)}" in p
-    monkeypatch.setenv("QUALITY_FIXES", "0")
-    assert f"between {int(words * 0.9)} and {int(words * 1.1)}" in plan_mod.build_user_prompt("t", "n", 1)
 
 
 # ----------------------------------------------------------------------------- 5. screen / narration
@@ -461,10 +386,6 @@ def test_coverage_old_behaviour_with_the_switch(monkeypatch):
     monkeypatch.setenv("QUALITY_FIXES", "0")
     gallery = {"type": "gallery", "props": {"image_queries": ["Topkapi Palace courtyard", "Istanbul skyline", "Hagia Sophia interior"]}}
     assert sync.coverage_problems([beat("We start with a long walk through the old town of the great city today.", gallery)])
-
-
-def test_list_rule_in_the_prompt():
-    assert "says every item" in plan_mod.system_prompt("en")
 
 
 def test_rejected_scene_is_repaired_with_one_call():
@@ -495,34 +416,6 @@ def test_validate_plan_collects_rejected_scenes():
     p, w = plan_mod.validate_plan({"legit": True, "title": "t", "beats": [{"narration": "First mix the flour, then add the eggs slowly, and finally bake it.",
                                                                            "scene": {"type": "steps", "props": {"steps": ["Mix", "Add eggs"]}}}]}, rejects=rej)
     assert any("scene replaced" in x for x in w) and rej and rej[0]["error"].startswith("steps")
-
-
-# ----------------------------------------------------------------------------- 6. reliability
-def test_section_gets_one_more_try_with_a_stricter_reminder_when_there_is_no_json():
-    outline = staged.parse_outline({"sections": [{"title": f"S{i}", "goal": "g", "key_points": ["a"], "queries": ["q"], "minutes": 1.5} for i in range(3)]}, 4.5, 3)
-    good = json.dumps({"legit": True, "beats": [{"narration": " ".join(["word"] * 25), "scene": {"type": "title", "props": {"title": "t"}}} for _ in range(6)], "sources_used": []})
-    answers = iter(["I'm sorry, I can't help with that.", "Here is the section without JSON.", good])
-    users = []
-
-    def ask(system, user):
-        users.append(user)
-        return next(answers)
-
-    r = staged.write_section("topic", outline, 0, "", ask, "sys", today=None, rate=0, language="en", region=None, allow_clips=True)
-    assert len(users) == 3 and "ONLY one JSON object" in users[2] and r["beats"]
-
-
-def test_section_without_json_still_fails_after_the_extra_try_and_with_the_switch(monkeypatch):
-    outline = staged.parse_outline({"sections": [{"title": f"S{i}", "goal": "g", "key_points": ["a"], "queries": ["q"], "minutes": 1.5} for i in range(3)]}, 4.5, 3)
-    n = []
-    with pytest.raises(ValueError):
-        staged.write_section("topic", outline, 0, "", lambda s, u: (n.append(1), "nope")[1], "sys", today=None, rate=0, language="en", region=None, allow_clips=True)
-    assert len(n) == 3
-    monkeypatch.setenv("QUALITY_FIXES", "0")
-    n.clear()
-    with pytest.raises(ValueError):
-        staged.write_section("topic", outline, 0, "", lambda s, u: (n.append(1), "nope")[1], "sys", today=None, rate=0, language="en", region=None, allow_clips=True)
-    assert len(n) == 2
 
 
 # ----------------------------------------------------------------------------- 7. time-sensitive classification

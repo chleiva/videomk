@@ -29,7 +29,8 @@ os.environ.setdefault("CATALOG_BUCKET", "videomk-qa-catalog-552357225438")
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
-from engine import align, audio, director, format_options, llm, media, pipeline, stock, tts, voices  # noqa: E402
+from engine.v3 import director  # noqa: E402
+from engine import align, audio, format_options, llm, media, pipeline, stock, tts, voices  # noqa: E402
 from engine.timeline import build_timeline, chunk_plan, chunk_timeline  # noqa: E402
 
 

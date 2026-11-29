@@ -102,8 +102,9 @@ def test_a_cut_off_plan_gets_more_room_and_less_thinking(monkeypatch):
         raise ValueError("could not obtain a valid plan: no JSON object in model output")
 
     monkeypatch.setattr(plan_handler.llm, "complete", complete)
-    monkeypatch.setattr(plan_handler.director, "direct", direct)
+    monkeypatch.setattr(plan_handler.v3_director, "direct", direct)
     monkeypatch.setattr(plan_handler, "update_status", lambda *a, **k: None)
+    monkeypatch.setattr(plan_handler, "set_attributes", lambda *a, **k: None)
     monkeypatch.setattr(plan_handler.making_progress, "begin", lambda *a, **k: None)
     monkeypatch.setattr(plan_handler.library, "load_catalog", lambda *a, **k: [])
     monkeypatch.setattr(plan_handler, "_web_tools", lambda spent: (None, None))
@@ -253,6 +254,44 @@ def test_a_second_tap_starts_nothing(env):
     assert _call(env, vid)[0] == 202
     code, body = _call(env, vid)
     assert code == 200 and body["message"] == "already running" and len(env.sfn.calls) == 1
+
+
+def _planning_failed(env, *, put_request=True, resumes=0, **more):
+    """A video whose PLAN step failed (R210): no stored plan, the planner's checkpoint marked on the row, the request stored."""
+    vid = _failed(env, plan=False, stage="planning", code="V3Failure", plan_checkpoint="x", resumes=resumes, cost="0.05", render="0", **more)
+    key = f"generation/v2/{vid}/v3_checkpoint.json"
+    env.ddb.Table("Videos").update_item(Key={"video_id": vid}, UpdateExpression="SET plan_checkpoint = :k" + (", request_json = :r" if put_request else ""),
+                                        ExpressionAttributeValues={":k": key, **({":r": json.dumps({"options": {"target_minutes": 3, "style": "whiteboard"}, "library_media": []})} if put_request else {})})
+    return vid
+
+
+def test_a_video_whose_plan_step_failed_can_be_resumed_from_the_planners_checkpoint(env):
+    from common import recovery
+    vid = _planning_failed(env)
+    item = _row(env, vid)
+    assert recovery.resumable(item) and recovery.failed_stage(item) == "planning"
+    assert recovery.status_fields(item) == {"resumable": True, "failed_stage": "planning", "resumes_left": 3}
+    code, body = _call(env, vid)
+    assert code == 202 and body["message"] == "resumed" and body["failed_stage"] == "planning" and body["resumes"] == 1
+    sent = json.loads(env.sfn.calls[0]["input"])
+    assert env.sfn.calls[0]["name"] == f"{vid}-x1" and "resume" not in sent                      # the Plan step again, NOT the tail of a stored plan
+    assert sent["video_id"] == vid and sent["user_id"] == USER and sent["prompt"] == "p" and sent["target_minutes"] == 3 and sent["style"] == "whiteboard"   # what the launcher started it with
+    row = _row(env, vid)
+    assert row["status"] == "ASSETS_CREATION" and row["resumes"] == 1 and row["refunded"] is True and row["credits_charged"] == 3 and "failure_code" not in row   # never charged again
+
+
+def test_a_planning_resume_that_fails_the_same_way_again_is_terminal_and_a_row_without_a_request_cannot_resume(env):
+    from common import failure_kinds
+    vid = _planning_failed(env, resumes=1, resumed_from_sig="abc", failure_sig="abc")
+    v = failure_kinds.verdict(_row(env, vid))
+    assert v.terminal and v.reason == "same_error_after_resume" and v.retry_kind == "none"
+    code, body = _call(env, vid)
+    assert code == 409 and not env.sfn.calls
+    vid2 = _planning_failed(env, put_request=False)
+    code, body = _call(env, vid2)
+    assert code == 409 and body["code"] == "not_resumable" and not env.sfn.calls
+    vid3 = _failed(env, plan=False, stage="planning", code="V3Failure")   # no checkpoint mark, no plan: nothing to continue from
+    assert _call(env, vid3)[0] == 409
 
 
 def test_resume_is_bounded_and_the_video_never_resumes_forever(env):

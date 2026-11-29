@@ -5,9 +5,9 @@ ONE switch: FIRST_VIDEO_POLICY=1 on the stack (stages / `-c firstVideoPolicy=1`;
   enabled()                    the switch
   starters(loc)                the 5 vetted starter ideas (common/first_video_starters.json), localized, for capabilities
   capabilities(user, loc, ...) the `first_video` block of GET .../capabilities: starters, the policy the server applies, whether THIS account is still eligible, the budget state
-  decide(...)                  the launcher's one hook: is this a person's FIRST video (or the one-tap SECOND, `from_video`)? Settles its options (length, look, no web research, planner v3,
+  decide(...)                  the launcher's one hook: is this a person's FIRST video (or the one-tap SECOND, `from_video`)? Settles its options (length, look, no web research,
                                no treatment), stamps `first_video` / `fv_followup`. Returns the decision or None (everything else is untouched)
-  engine_options(options)      after the launcher settled planner/treatment: v3 and no treatment for these videos
+  engine_options(options)      after the launcher settled the treatment: no treatment for these videos
   followup_body(user, body)    `from_video`: the previous video's idea again in the other look (sketch <-> real footage), no new questions, idempotent
   budget_*                     the SEPARATE first-video budget (credits a day, knob `first_video_daily_budget`, own counter `fvbudget`; the global free budget is not touched)
 
@@ -235,8 +235,7 @@ def decide(user: str, video_id: str, prompt: str, options: Dict[str, Any], *, fo
 
 
 def engine_options(options: Dict[str, Any]) -> None:
-    """After the launcher settled the planner and the treatment: a first (or second) video always plans with v3 and never writes a treatment (S1a is unproven and adds time and cost)."""
-    options["planner"] = "v3"
+    """After the launcher settled the treatment: a first (or second) video never writes a treatment (S1a is unproven and adds time and cost)."""
     options.pop("treatment", None)
 
 

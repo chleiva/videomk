@@ -8,7 +8,7 @@ from typing import Any, Dict, List
 
 import pytest
 
-from engine import costs, research, research_memo, researcher
+from engine import costs, research, researcher
 from engine.handlers import plan_handler
 from engine.v3 import prompts as P, stages
 from engine.v3.stages import Reply
@@ -148,105 +148,7 @@ def test_an_edit_budget_is_not_length_aware(aws, monkeypatch):
         costs.add_cost("ed", 0.2, field="cost_r2")
 
 
-# ---------------------------------------------------------------------------------------------- 2. research is not paid twice on a fallback
-def R(notes: str, sources: List[str], searches: int = 2, cost: float = 0.04) -> researcher.Research:
-    return researcher.Research(notes=notes, sources=[{"title": t, "url": f"https://x/{t}", "publisher": "x"} for t in sources], searches=searches, reads=1, iterations=3, cost_usd=cost)
-
-
-def test_the_memo_hands_back_the_request_research_to_the_same_request_and_each_result_once():
-    memo = research_memo.ResearchMemo("Why the sky is blue")
-    calls = []
-
-    def real_web(brief, *, decision, language, **k):
-        calls.append(brief)
-        return R("N " + brief, ["a"]) if "fail" not in brief else researcher.Research(error="no sources")
-    saved = researcher.research_web
-    researcher.research_web = real_web
-    try:
-        dec = researcher.Decision(mode="web", queries=["rayleigh scattering"])
-        with memo.recording():
-            first = researcher.research_web("Why the sky is blue", decision=dec, language="en")
-            researcher.research_web("Why the sky is blue: fail", decision=dec, language="en")   # a failed research is never kept
-        assert len(calls) == 2 and researcher.research_web is real_web
-        with memo.replaying():
-            again = researcher.research_web("Why the sky is blue", decision=dec, language="en")
-            third = researcher.research_web("Why the sky is blue", decision=dec, language="en")    # already handed out: made (and paid) again
-            other_language = researcher.research_web("Why the sky is blue", decision=dec, language="es")
-        assert again is first and third is not first and other_language is not first and len(calls) == 4
-        assert memo.summary() == {"web": 1, "gather": 0, "usd": 0.04, "kept": 1}
-    finally:
-        researcher.research_web = saved
-
-
-def test_a_section_of_a_long_video_is_answered_by_the_kept_section_it_shares_most_words_with():
-    memo = research_memo.ResearchMemo("Greetings in three languages with a fox")
-    real = lambda brief, *, decision, language, **k: R("notes of " + brief, [brief[-8:]])   # noqa: E731
-    saved = researcher.research_web
-    researcher.research_web = real
-    try:
-        with memo.recording():
-            researcher.research_web("Greetings in three languages with a fox: Hello in English. Learn how English speakers greet", decision=researcher.Decision(mode="web", queries=["english greetings hello"]), language="en")
-            researcher.research_web("Greetings in three languages with a fox: Hallo auf Deutsch. German hello and goodbye", decision=researcher.Decision(mode="web", queries=["german hallo greetings"]), language="en")
-        with memo.replaying():
-            got_de = researcher.research_web("Greetings in three languages with a fox: Deutsch hallo. German greetings", decision=researcher.Decision(mode="web", queries=["hallo german"]), language="en")
-            got_en = researcher.research_web("Greetings in three languages with a fox: English hello. How English speakers say hello", decision=researcher.Decision(mode="web", queries=["english hello"]), language="en")
-            unrelated = researcher.research_web("Greetings in three languages with a fox: Cooking pasta. Boil water", decision=researcher.Decision(mode="web", queries=["pasta"]), language="en")
-        assert "German hello" in got_de.notes and "English speakers greet" in got_en.notes and "Boil water" in unrelated.notes   # the third one found nothing to reuse and was made
-        assert memo.reused["web"] == 2
-    finally:
-        researcher.research_web = saved
-
-
-def test_the_encyclopedia_notes_of_the_request_are_reused_with_their_fetch_errors(monkeypatch):
-    seen = []
-
-    def real_gather(topic, fetch=None, language="en", ask=None, errors=None):
-        seen.append(topic)
-        if errors is not None:
-            errors.append({"status": 429})
-        return "wiki notes", [{"title": "Sky", "url": "u", "publisher": "Wikipedia"}]
-    monkeypatch.setattr(research, "gather_notes", real_gather)
-    memo = research_memo.ResearchMemo("Why the sky is blue")
-    with memo.recording():
-        research.gather_notes("Why the sky is blue", language="en", errors=[])
-    mine: List[Dict[str, Any]] = []
-    with memo.replaying():
-        notes, sources = research.gather_notes("Why the sky is blue", language="en", errors=mine)
-    assert (notes, sources[0]["title"]) == ("wiki notes", "Sky") and mine == [{"status": 429}] and seen == ["Why the sky is blue"]
-
-
-def test_a_failing_v3_attempt_hands_its_research_to_v2_instead_of_paying_for_it_again(plan_env, monkeypatch):
-    """Through the Plan step: v3 researches on the web, cannot write (this fixture's model answers with a v2 plan), v2 takes over: ONE research, its two searches billed once."""
-    made = []
-
-    def fake_web(brief, *, decision, language, **k):
-        made.append(brief)
-        return R("web notes about rainbows", ["Rainbow"], searches=2, cost=0.05)
-    monkeypatch.setattr(researcher, "research_web", fake_web)
-    monkeypatch.setattr(researcher, "decide", lambda brief, **k: researcher.Decision(mode="web", queries=["rainbow"], reason="test"))
-    monkeypatch.setattr(plan_handler, "_web_tools", lambda spent: (object(), lambda *a, **k: ([], "end_turn", {"cost_usd": 0.0})))
-    plan_handler.handler({**start_video(plan_env, "memo-1"), "planner": "v3", "target_minutes": 3}, None)
-    item = plan_env.Table("Videos").get_item(Key={"video_id": "memo-1"})["Item"]
-    assert item["planner"] == "v2-fallback" and len(made) == 1                    # v2 did not research again
-    assert item["v3_research_reused_usd"] == Decimal("0.05")
-    assert item["c_research"] == Decimal(str(round(2 * plan_handler.WEB_SEARCH_COST_USD, 6)))   # the two searches v3 made, billed once (they were not billed at all before)
-    # the same request on v2 alone researches once as well, so a fallback costs no more research than a v2 video
-    made.clear()
-    plan_handler.handler(start_video(plan_env, "memo-2"), None)
-    assert len(made) == 1
-
-
-def test_a_fallback_with_nothing_to_reuse_pays_exactly_as_before(plan_env, monkeypatch):
-    made = []
-    monkeypatch.setattr(researcher, "research_web", lambda brief, **k: (made.append(brief), researcher.Research(error="no sources"))[1])
-    monkeypatch.setattr(researcher, "decide", lambda brief, **k: researcher.Decision(mode="web", queries=["rainbow"], reason="test"))
-    monkeypatch.setattr(plan_handler, "_web_tools", lambda spent: (object(), lambda *a, **k: ([], "end_turn", {"cost_usd": 0.0})))
-    plan_handler.handler({**start_video(plan_env, "memo-3"), "planner": "v3", "target_minutes": 3}, None)
-    item = plan_env.Table("Videos").get_item(Key={"video_id": "memo-3"})["Item"]
-    assert len(made) == 2 and "v3_research_reused_usd" not in item               # v3 found nothing, so v2 tried again, as it always did
-
-
-# ---------------------------------------------------------------------------------------------- 3. the cartoon look's board answers
+# ---------------------------------------------------------------------------------------------- 2. the cartoon look's board answers (the research memo of the v3 to v2 fallback went with planner v2, R210; the checkpoint has its own tests in test_v3_director.py)
 def board_sheet(n: int = 8):
     beats = [{"narration": f"Hola amigos, hoy {k} cosas: un sol, una nube y un corazon.", "scene_type": "presenter", "intent": f"Saludo {k}", "speaker": ["fox", "priya", "bear"][k % 3]} for k in range(n)]
     items = [[{"id": "t", "write": "Hola", "zone": "top", "size": "l", "say": "amigos"}, {"id": "s", "draw": "sun", "zone": "top-right", "size": "l", "say": "sol"},
@@ -292,18 +194,19 @@ def test_every_envelope_a_model_may_give_a_cartoon_board_answer_is_read_without_
     assert all(p["board"]["items"] for p in good.values())
 
 
-def test_an_answer_with_no_board_in_it_still_fails_with_its_reason_and_the_reason_is_kept(monkeypatch):
+def test_an_answer_with_no_usable_board_in_it_is_asked_twice_more_and_then_each_board_gets_a_written_title(monkeypatch):
+    """R210: this was the failure of 29 November ("8 of 8 scenes have no usable props after 2 round(s)", then planner v2 rescued the video). Nothing rescues it now, so after the two repair rounds
+    each unusable board gets ONE written title from its own narration (deterministic) and the section goes on."""
     sheet, _ = board_sheet()
     unit = stages.Unit(minutes=1.5, tag=".sec1")
     run = cartoon_run({"beats": [{"n": k + 1, "scene_type": "presenter", "props": {"board": {"items": [{"id": "x", "fly": "away"}]}}} for k in range(8)]})
     from engine import presenter_policy as pp
     with pp.scope(pp.Policy(True, "asked", character="fox", asked=True, language="es")):
         props, problems, rounds = stages.write_props(run, unit, sheet)
-        assert props == [None] * 8 and rounds == 2
-        with pytest.raises(stages.V3Failure) as e:
-            monkeypatch.setattr(stages, "write_beat_sheet", lambda r, u: stages.SheetResult(sheet={"legit": True, **sheet}, problems=[], rounds=0, messages=[], system=""))
-            stages.write_unit(run, unit)
-    assert "8 of 8 scenes have no usable props after 2 round(s) (unusable: presenter needs a heading" in str(e.value)   # what the last round still said, not only how many
+        assert rounds == 2 and problems == [] and all(p and len(p["board"]["items"]) == 1 for p in props)
+        monkeypatch.setattr(stages, "write_beat_sheet", lambda r, u: stages.SheetResult(sheet={"legit": True, **sheet}, problems=[], rounds=0, messages=[], system=""))
+        out_sheet, out_props, info = stages.write_unit(run, unit)   # no V3Failure any more
+    assert len(out_props) == 8 and run.calls.ledger.events["board_salvaged"] == 16   # (write_props above, and write_unit again)
 
 
 def test_the_reader_takes_the_beats_it_was_asked_for_and_ignores_the_rest():
@@ -312,14 +215,3 @@ def test_the_reader_takes_the_beats_it_was_asked_for_and_ignores_the_rest():
     with pytest.raises(ValueError):
         stages.board_rows("no json here at all", [1])
     assert stages.board_rows(json.dumps({"beats": []}), [1]) == {}
-
-
-def test_a_research_the_memo_cannot_answer_runs_with_exactly_the_arguments_v2_gave_it(monkeypatch):
-    """(replaces the v2 half of a test in test_v3_small.py: before R198 v2 always researched again after a fallback.) On a miss nothing is changed: same callable, same keywords."""
-    got = []
-    monkeypatch.setattr(researcher, "research_web", lambda brief, **kw: (got.append((brief, kw)), researcher.Research())[1])
-    ask = lambda *a, **k: ([], "end_turn", {})   # noqa: E731
-    dec = researcher.Decision(mode="web", queries=["q"])
-    with research_memo.ResearchMemo("a request").replaying():
-        researcher.research_web("a request", decision=dec, language="en", region=None, today="2026-11-29", provider=None, ask_tools=ask, budget=None)
-    assert got and got[0][1]["ask_tools"] is ask and got[0][1]["decision"] is dec and got[0][0] == "a request"

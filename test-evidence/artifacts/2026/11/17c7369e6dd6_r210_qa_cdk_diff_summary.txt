@@ -1,0 +1,63 @@
+[-] AWS::Lambda::LayerVersion VideoDepsLayer VideoDepsLayerA2FAB0A5 destroy
+[-] AWS::IAM::Role IntentPlotFunction/ServiceRole IntentPlotFunctionServiceRoleAC29D670 destroy
+[-] AWS::IAM::Policy IntentPlotFunction/ServiceRole/DefaultPolicy IntentPlotFunctionServiceRoleDefaultPolicyE557F7E7 destroy
+[-] AWS::Lambda::Function IntentPlotFunction IntentPlotFunctionA29B7850 destroy
+[-] Custom::LogRetention IntentPlotFunction/LogRetention IntentPlotFunctionLogRetention0FD7090D destroy
+[-] AWS::IAM::Role AssetsPlanFunction/ServiceRole AssetsPlanFunctionServiceRoleC70A58FB destroy
+[-] AWS::Lambda::Function AssetsPlanFunction AssetsPlanFunctionB00700AF destroy
+[-] Custom::LogRetention AssetsPlanFunction/LogRetention AssetsPlanFunctionLogRetention9B48E104 destroy
+[-] AWS::IAM::Role AssetSceneFunction/ServiceRole AssetSceneFunctionServiceRole02368BC7 destroy
+[-] AWS::IAM::Policy AssetSceneFunction/ServiceRole/DefaultPolicy AssetSceneFunctionServiceRoleDefaultPolicyE60DD760 destroy
+[-] AWS::Lambda::Function AssetSceneFunction AssetSceneFunction32DD7898 destroy
+[-] Custom::LogRetention AssetSceneFunction/LogRetention AssetSceneFunctionLogRetentionD9996EDB destroy
+[-] AWS::IAM::Role AssetsCollectFunction/ServiceRole AssetsCollectFunctionServiceRoleAAF0805F destroy
+[-] AWS::IAM::Policy AssetsCollectFunction/ServiceRole/DefaultPolicy AssetsCollectFunctionServiceRoleDefaultPolicy281000F7 destroy
+[-] AWS::Lambda::Function AssetsCollectFunction AssetsCollectFunction035F7DAB destroy
+[-] Custom::LogRetention AssetsCollectFunction/LogRetention AssetsCollectFunctionLogRetentionDBFB2219 destroy
+[-] AWS::IAM::Role StoryboardRenderFunction/ServiceRole StoryboardRenderFunctionServiceRoleEE86789B destroy
+[-] AWS::IAM::Policy StoryboardRenderFunction/ServiceRole/DefaultPolicy StoryboardRenderFunctionServiceRoleDefaultPolicy44B015DD destroy
+[-] AWS::Lambda::Function StoryboardRenderFunction StoryboardRenderFunction4A3F332B destroy
+[-] Custom::LogRetention StoryboardRenderFunction/LogRetention StoryboardRenderFunctionLogRetentionC34427AA destroy
+[-] AWS::IAM::Role GenerateVideoWorkflow/Role GenerateVideoWorkflowRole17056847 destroy
+[-] AWS::IAM::Policy GenerateVideoWorkflow/Role/DefaultPolicy GenerateVideoWorkflowRoleDefaultPolicy16A80A24 destroy
+[-] AWS::StepFunctions::StateMachine GenerateVideoWorkflow GenerateVideoWorkflowE03EECEE destroy
+[~] AWS::Lambda::Function ListVideosFunction ListVideosFunctionF0C167BD
+[~] AWS::Lambda::Function GetVideoFunction GetVideoFunctionE844CD93
+[~] AWS::Lambda::Function WalletFunction WalletFunctionC0E412DB
+[~] AWS::Lambda::Function UploadsFunction UploadsFunction47DC01EA
+[~] AWS::Lambda::Function VideoGenerationSFLauncher VideoGenerationSFLauncherF7BBCDEF
+[~] AWS::Lambda::Function MarkFailedFunction MarkFailedFunctionAB21145B
+[~] AWS::Lambda::Function MarkRejectedFunction MarkRejectedFunction24838533
+[~] AWS::Lambda::Function ExecutionGuardFunction ExecutionGuardFunction251892E9
+[~] AWS::Lambda::Function V2PlanFn V2PlanFnDB4EE6CF
+[~] AWS::Lambda::Function V2BeatFn V2BeatFn1A57D822
+[~] AWS::Lambda::Function V2TimelineFn V2TimelineFn771C8FCE
+[~] AWS::Lambda::Function V2RenderChunkFn V2RenderChunkFn1D18EC0F
+[~] AWS::Lambda::Function V2AudioFn V2AudioFnEBF6266C
+[~] AWS::Lambda::Function V2FinalizeFn V2FinalizeFnF5A11A42
+[~] AWS::Lambda::Function V2EditPrepFn V2EditPrepFn90A8822D
+[~] AWS::Lambda::Function V2RecoverFn V2RecoverFnABF48906
+[~] AWS::Lambda::Function V2ReEnterFn V2ReEnterFn24F9E45D
+[~] AWS::Lambda::Function V2EditFailedFn V2EditFailedFnA4A1E7DF
+[~] AWS::Lambda::Function V2RenderChunkHdFn V2RenderChunkHdFn49C3DA3B
+[~] AWS::Lambda::Function V2EditorGetFn V2EditorGetFn687198AF
+[~] AWS::Lambda::Function V2EditorApplyFn V2EditorApplyFn9D40426B
+[~] AWS::Lambda::Function V2SelfTestFn V2SelfTestFn4F5E0EC8
+[~] AWS::Lambda::Function AuthPreSignUpFunction AuthPreSignUpFunctionFFD156DC
+[~] AWS::Lambda::Function UnconfirmedCleanupFunction UnconfirmedCleanupFunction7C25AF81
+[~] AWS::Lambda::Function CapabilitiesFunction CapabilitiesFunction3702EEF4
+[~] AWS::Lambda::Function DecksApiFunction DecksApiFunction1FCC912F
+[~] AWS::Lambda::Function LibraryApiFn LibraryApiFnA9CE1F1B
+[~] AWS::Lambda::Function LibraryIngestFn LibraryIngestFn937B8A73
+[~] AWS::Lambda::Function LibrarySweeperFn LibrarySweeperFn03D6AC7A
+[~] AWS::Lambda::Function WatermarkApiFunction WatermarkApiFunction693CAB8E
+[~] AWS::Lambda::Function VideoBriefFn VideoBriefFnD4A5742F
+[~] AWS::Lambda::Function FeedbackApiFunction FeedbackApiFunction89EA13B6
+[~] AWS::Lambda::Function FeedbackDigestFunction FeedbackDigestFunctionF4D0365B
+[~] AWS::Lambda::Function AccountApiFn AccountApiFn5EDF31AB
+[~] AWS::Lambda::Function AccountDeleterFn AccountDeleterFn8187D79F
+[~] AWS::Lambda::Function PlansApiFunction PlansApiFunction26DF7B63
+[~] AWS::Lambda::Function DictationFunction DictationFunctionB89434BD
+[~] AWS::Lambda::Function GalleryFunction GalleryFunction51F312EE
+[~] AWS::Lambda::Function PlansDailyFunction PlansDailyFunction4595897D
+✨  Number of stacks with differences: 1

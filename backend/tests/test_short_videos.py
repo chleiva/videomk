@@ -5,7 +5,8 @@ import re
 import pytest
 
 from common import wallet
-from engine import curate, director, format_options as fo, plan as plan_mod
+from engine import curate, format_options as fo, plan as plan_mod
+from engine.v3 import director
 from engine import timeline as tl_mod
 from tests.test_hardening import _event, launcher  # noqa: F401  (the fixture)
 
@@ -93,30 +94,6 @@ def test_repair_loops_at_short_lengths():
     t30 = plan_mod.expected_words(0.5)
     assert plan_mod.length_problem(beats(3, (t30 // 3) - 4), 0.5) and plan_mod.long_problem(beats(3, (t30 // 3) + 6), 0.5)
     assert plan_mod.length_problem(beats(3, t30 // 3), 0.5) is None and plan_mod.long_problem(beats(3, t30 // 3 + 1), 0.5) is None   # inside the tolerance
-
-
-# ---------- prompts ----------
-def test_short_form_block_and_user_prompt():
-    f = plan_mod.frame_prompt(None, 0.25)
-    assert "SHORT-FORM" in f and "15 seconds" in f and "first 2 seconds" in f and "call to action ONLY if the request has one" in f and "no timelines" in f
-    assert plan_mod.frame_prompt(None, 1) == "" and plan_mod.frame_prompt(None, 3) == "" and plan_mod.frame_prompt({}, None) == ""
-    u = plan_mod.build_user_prompt("Why we sleep", "", 0.5)
-    assert "30 seconds" in u and str(plan_mod.expected_words(0.5)) in u and "minute(s)" not in u
-    assert "2 minute(s)" in plan_mod.build_user_prompt("x", "", 2)
-
-
-def test_platform_hint_carries_recommendation_and_style_but_the_length_wins():
-    p = plan_mod.frame_prompt({"platform": "linkedin", "aspect": "4:5"}, 0.5)
-    assert "LinkedIn" in p and "about 1 minute" in p and "the length asked for wins" in p and "professional" in p and "SHORT-FORM" in p
-    t = plan_mod.frame_prompt({"platform": "tiktok", "aspect": "9:16"}, 3)
-    assert "about 30 seconds" in t and "hook in 2 seconds" in t and "SHORT-FORM" not in t   # a 3-minute TikTok is respected: no short-form rules
-    assert "Platform default" not in plan_mod.frame_prompt({"platform": "other", "aspect": "9:16"}, 1)
-
-
-def test_photo_video_prompt_adds_no_extra_scenes_when_short():
-    photos = [{"id": f"P{i}", "caption": "a beach", "orientation": "landscape"} for i in range(1, 4)]
-    assert "no extra scenes at all" in plan_mod.photos_prompt(photos, None, 0.5)
-    assert "up to 2 non-photo scenes" in plan_mod.photos_prompt(photos, None, 2)
 
 
 # ---------- capabilities and the platform table ----------
