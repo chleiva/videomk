@@ -1,0 +1,4 @@
+R196 vetting, QA, 29 Nov 2026 (deployed 58ba2ca). Actual spend USD 0.595 (plans 0.250; videos 0.345).
+Step A plan-only (v3, whiteboard, 30 s, 9:16, en): rainbow 0.0625, sky 0.0288, vaccines 0.0264, sleep 0.0486, moon 0.0837. Pre-render gate (first_video_vet.py plan): 4 pass; sky fails whiteboard_score (one board, the pen rests 2.8 s: a pacing complaint).
+Step B: rainbow #1 refused at the plan gate (whiteboard_score failed twice, 63 s, USD 0.072, credit refunded, failure_code stored as GateFailed: fixed). vaccines: pass attempt 1, 230 s wall, 32.8 s, USD 0.098. rainbow #2: plan regenerated once (whiteboard_score), pass, 230 s, 32.8 s, USD 0.109. from_video (vaccines as real footage): plan regenerated once (length_budget + hook), pass, 198 s, 32.8 s, USD 0.066.
+Real post-render values: audio peak -0.9/-1.0/-1.0 dB, motion first 3 s 12/12/22 percent of pixels, no silence, no black.
