@@ -1,0 +1,316 @@
+{
+ "hexagon": [
+  [
+   "stop_sign",
+   0.4452
+  ],
+  [
+   "snowflake",
+   0.3068
+  ]
+ ],
+ "honeycomb": [
+  [
+   "bee",
+   0.3105
+  ]
+ ],
+ "hive": [
+  [
+   "bee",
+   0.3376
+  ]
+ ],
+ "honey jar": [
+  [
+   "bottle",
+   0.3025
+  ]
+ ],
+ "spoon": [
+  [
+   "chef",
+   0.4293
+  ],
+  [
+   "fork_knife",
+   0.3796
+  ],
+  [
+   "funnel",
+   0.3589
+  ]
+ ],
+ "water drop": [
+  [
+   "water_drop",
+   0.6782
+  ],
+  [
+   "tap",
+   0.4828
+  ],
+  [
+   "bucket",
+   0.4053
+  ]
+ ],
+ "runny": [
+  [
+   "person_running",
+   0.3767
+  ]
+ ],
+ "jar": [
+  [
+   "bottle",
+   0.4588
+  ],
+  [
+   "medicine_bottle",
+   0.3976
+  ],
+  [
+   "milk",
+   0.3807
+  ]
+ ],
+ "cake": [
+  [
+   "cake",
+   0.4911
+  ],
+  [
+   "bread",
+   0.3831
+  ],
+  [
+   "banana",
+   0.3113
+  ]
+ ],
+ "leaf": [
+  [
+   "leaf",
+   0.5339
+  ],
+  [
+   "tree",
+   0.4565
+  ],
+  [
+   "apple",
+   0.4464
+  ]
+ ],
+ "house": [
+  [
+   "house",
+   0.4423
+  ],
+  [
+   "house_price",
+   0.4255
+  ],
+  [
+   "office_building",
+   0.3094
+  ]
+ ],
+ "sun": [
+  [
+   "sun",
+   0.5231
+  ],
+  [
+   "sunrise",
+   0.4575
+  ],
+  [
+   "desert_dune",
+   0.4264
+  ]
+ ],
+ "flower": [
+  [
+   "flower",
+   0.5069
+  ],
+  [
+   "cactus",
+   0.3282
+  ],
+  [
+   "compass_rose",
+   0.3242
+  ]
+ ],
+ "bee": [
+  [
+   "bee",
+   0.5381
+  ],
+  [
+   "ant",
+   0.3907
+  ],
+  [
+   "bird",
+   0.3653
+  ]
+ ],
+ "beehive": [
+  [
+   "bee",
+   0.404
+  ],
+  [
+   "barn",
+   0.3277
+  ],
+  [
+   "house",
+   0.3179
+  ]
+ ],
+ "wax": [
+  [
+   "candle",
+   0.3704
+  ]
+ ],
+ "liquid": [
+  [
+   "test_tube",
+   0.424
+  ],
+  [
+   "water_drop",
+   0.4213
+  ],
+  [
+   "beaker",
+   0.4166
+  ]
+ ],
+ "dripping honey": [],
+ "faucet": [
+  [
+   "tap",
+   0.5603
+  ],
+  [
+   "fountain",
+   0.3985
+  ],
+  [
+   "funnel",
+   0.3608
+  ]
+ ],
+ "puppy": [
+  [
+   "dog",
+   0.4836
+  ],
+  [
+   "bone",
+   0.3217
+  ]
+ ],
+ "sunshine": [
+  [
+   "sun",
+   0.4786
+  ],
+  [
+   "desert_dune",
+   0.3899
+  ],
+  [
+   "sunrise",
+   0.3412
+  ]
+ ],
+ "storm": [
+  [
+   "storm_cloud",
+   0.5007
+  ],
+  [
+   "lightning",
+   0.4854
+  ],
+  [
+   "rain_cloud",
+   0.4297
+  ]
+ ],
+ "dollar bill": [
+  [
+   "banknote",
+   0.4223
+  ]
+ ],
+ "cooking pot": [
+  [
+   "pot",
+   0.6237
+  ],
+  [
+   "funnel",
+   0.3304
+  ],
+  [
+   "chef",
+   0.3285
+  ]
+ ],
+ "pyramid": [
+  [
+   "gold_bars",
+   0.3532
+  ]
+ ],
+ "saxophone": [],
+ "octagon": [
+  [
+   "stop_sign",
+   0.561
+  ]
+ ],
+ "tulip": [
+  [
+   "flower",
+   0.301
+  ]
+ ],
+ "bumblebee": [
+  [
+   "bee",
+   0.4723
+  ],
+  [
+   "bug",
+   0.3372
+  ],
+  [
+   "ant",
+   0.3143
+  ]
+ ],
+ "kitchen spoon": [
+  [
+   "chef",
+   0.4097
+  ],
+  [
+   "fork_knife",
+   0.3328
+  ],
+  [
+   "broom",
+   0.3291
+  ]
+ ]
+}

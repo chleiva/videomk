@@ -433,12 +433,18 @@ def test_a_drawing_matched_only_by_meaning_is_replaced_by_the_real_thing(wb, mon
     from engine.scenes.elements import whiteboard as wbe
     bundled = wblib.ids()[0]
     monkeypatch.setattr(wblib, "search", lambda name, k=3, embed=None: [{"id": bundled, "score": 0.36, "title": "x"}])        # the library's closest thing, not the thing
+    # R215: a closest thing that shares no word with the name is not drawn at all (a stop sign for a honeycomb): the name is written, and `missing` still wants the real drawing
     props = wbe._sanitize({"items": [{"id": "a", "draw": "honeycomb"}, {"id": "b", "draw": bundled}]})
-    assert props["items"][0]["draw"] == bundled and props["items"][0]["asked"] == "honeycomb" and props["items"][0]["match"] == 0.36 and "asked" not in props["items"][1]
+    assert props["items"][0]["write"] == "honeycomb" and props["items"][0]["boxed"] and "draw" not in props["items"][0] and "asked" not in props["items"][1]
     plan = {"beats": [{"id": "w", "scene": {"type": "whiteboard", "props": props}}]}
-    assert oo.missing(plan, 6) == [("honeycomb", "honeycomb")] and oo.missing(plan, 6, sure=0.3) == []
+    assert oo.missing(plan, 6) == [("honeycomb", "honeycomb")]
     assert oo.fill(plan, video_id="v1", ctx=od.context("v1"))["made"] == ["honeycomb"]
     assert props["items"][0]["draw"] == "honeycomb" and "asked" not in props["items"][0] and props["items"][1]["draw"] == bundled
+    # a closest thing that shares a word with the name is still drawn, remembered as a match by meaning, and replaced when the real one is made
+    props = wbe._sanitize({"items": [{"id": "a", "draw": bundled.replace("_", " ") + " big"}, {"id": "b", "draw": bundled}]})
+    assert props["items"][0]["draw"] == bundled and props["items"][0]["asked"] == bundled + " big" and props["items"][0]["match"] == 0.36 and "asked" not in props["items"][1]
+    plan = {"beats": [{"id": "w", "scene": {"type": "whiteboard", "props": props}}]}
+    assert oo.missing(plan, 6) == [(bundled + "_big", bundled + " big")] and oo.missing(plan, 6, sure=0.3) == []
     monkeypatch.setenv("CLIPS_ON_DEMAND", "0")
     assert "asked" not in wbe._sanitize({"items": [{"id": "a", "draw": "kite"}]})["items"][0]                                      # without the flag the plan is exactly what it was
 
@@ -485,6 +491,7 @@ def test_a_new_name_that_was_not_made_is_written_not_left_as_a_stand_in(wb, monk
     from engine.scenes.elements import whiteboard as wbe
     bundled = wblib.ids()[0]
     monkeypatch.setattr(wblib, "search", lambda name, k=3, embed=None: [{"id": bundled, "score": 0.36, "title": "x"}])
+    monkeypatch.setattr(wblib, "accepts", lambda asked, hit: True)      # R215's minimum-match rule would already write these names; here the stand-ins it lets through (a shared word)
     props = wbe._sanitize({"items": [{"id": "a", "draw": "honeycomb"}, {"id": "b", "draw": "blob thing"}, {"id": "c", "draw": bundled}]})
     plan = {"beats": [{"id": "w", "scene": {"type": "whiteboard", "props": props}}]}
     assert oo.fill(plan, video_id="v1", ctx=od.context("v1"))["made"] == ["honeycomb"]            # the maker of the fixture rejects "blob thing"
