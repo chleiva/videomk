@@ -522,15 +522,27 @@ def asks_for_languages(prompt: str) -> bool:
     return lang_names.cue(prompt) or len(lang_names.codes(prompt)) >= 2
 
 
+def _confidently_foreign(prompt: str) -> bool:
+    try:
+        from engine import language
+        return language.confidently_unsupported(prompt)
+    except Exception:   # noqa: BLE001 - the engine package is always beside this one; if it is not, the model's answer stands as before
+        return True
+
+
 def settle_unsupported(unsupported: Optional[Dict[str, str]], prompt: str) -> Optional[Dict[str, str]]:
     """What is left of the model's "unsupported" after three rules the product holds whatever the model says:
     1. a wish about the LOOK or STYLE never makes a request unsupported (docs/CREATE_API.md "Looks"): an answer whose sentence is about cartoons, animation, characters,
        artwork or AI images is dropped, unless it is the language answer or names something the product cannot do at all (editing a video, live footage);
-    2. the product never speaks as "I": such a sentence is replaced with the fixed "VideoMK can't make this one as described." in the language of the request."""
+    2. the product never speaks as "I": such a sentence is replaced with the fixed "VideoMK can't make this one as described." in the language of the request.
+    4. a "language" answer needs evidence the code can check (engine/language.confidently_unsupported): a clear foreign script or a long Latin-script text with no sign of an enabled language."""
     if not unsupported:
         return None
     text = unsupported["message"] + " " + unsupported.get("suggestion", "")
     if unsupported["kind"] == "language" and asks_for_languages(prompt):   # 3. characters that speak different languages are a feature: the request names languages, it is not written in one we lack
+        return None
+    if unsupported["kind"] == "language" and not _confidently_foreign(prompt):   # 4. R225: the model's word alone never refuses a language: a short or name-heavy request ("Matria prep juice in blender") goes on
+        logger.warning("REQUEST_CHECK language refusal ignored (not confident: %d words)", len(prompt.split()))
         return None
     if unsupported["kind"] != "language" and looks.about_a_look(unsupported["message"]) and not _CANNOT_AT_ALL_RE.search(text):
         return None

@@ -100,7 +100,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     small = calls.small
     ask_tools = hooks.research_tools(ask_tools)   # v3 only: the research loop's history is cached (v2's director passes the same callable on unchanged)
     region = voices.clean_region(region)
-    s0 = hooks.small_decisions(prompt, region, minutes, calls.role_structured("s0", "s0"))   # ONE structured small call: the language, its variant, the craft guides and whether the topic is a visual one
+    s0 = hooks.small_decisions(prompt, region, minutes, calls.role_structured("s0", "s0"), fallback=(options or {}).get("locale"))   # ONE structured small call: the language, its variant, the craft guides and whether the topic is a visual one
     found, variant = s0.language, s0.variant
     language = language if language in voices.enabled() else found
     if language not in voices.enabled():
@@ -109,7 +109,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     region = voices.variant_region(language, variant) or region
 
     today = today or date.today().isoformat()
-    info: Dict[str, Any] = {"mode": "encyclopedia", **({"variant": variant} if variant else {})}
+    info: Dict[str, Any] = {"mode": "encyclopedia", **({"variant": variant} if variant else {}), **({"language_unsure": s0.settled_from} if s0.settled_from else {})}
     skill_ids = list(s0.skills)
     own = bool(photos or video_assets)
     if own and "photo-memories" not in skill_ids:

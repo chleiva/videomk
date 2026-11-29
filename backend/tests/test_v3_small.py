@@ -122,7 +122,7 @@ def test_s0_decides_language_variant_guides_and_the_visual_flag_in_one_call():
 @pytest.mark.parametrize("answer,expect", [
     ({"language": "es", "variant": "en-GB", "skills": [], "visual": False}, ("es", None, ["explainer-education"], False)),                       # a variant of another language is dropped, no guide: the default one
     ({"language": "en", "variant": "garbage", "skills": ["nope", "science-wonder", "science-wonder", "funny-light", "kids-family"], "visual": "yes"}, ("en", None, ["science-wonder", "funny-light"], False)),   # invalid ids dropped, at most two, only a real true
-    ({"language": "fr", "variant": "", "skills": ["news-explainer"], "visual": False}, ("fr", None, ["news-explainer"], False)),
+    ({"language": "fr", "variant": "", "skills": ["news-explainer"], "visual": False}, ("es", None, ["news-explainer"], False)),   # R225: a short, unsure text is never refused for a language that is not enabled: it goes on in the best enabled one (the words point to Spanish)
     ("not json", ("en", None, ["explainer-education"], False)),                                                                                  # unusable: the fail-open defaults
     (RuntimeError("boom"), ("en", None, ["explainer-education"], False)),
 ])
@@ -155,7 +155,8 @@ def test_the_director_makes_exactly_one_s0_call_and_none_of_the_three_v2_small_c
 
 
 def test_an_unsupported_language_from_s0_declines_without_the_script_calls():
-    fx = fixture("en_3min")
+    fx = copy.deepcopy(fixture("en_3min"))
+    fx["request"]["prompt"] = "Förklara hur tidvattnet fungerar och varför havet stiger och sjunker två gånger varje dag för barn"   # R225: a long text with no sign of an enabled language (Swedish)
     res, fake = run_v3(fx, Fake(fx, s0=lambda rec: {"language": "other", "variant": "", "skills": [], "visual": False}))
     assert res["legit"] is False and not fake.of("s1")
 

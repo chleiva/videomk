@@ -87,6 +87,78 @@ def _join(names) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
+# ----------------------------------------------------------------------------- when a "not a language we have" answer may refuse a request (R225)
+# The model's language answer has no confidence: a short request full of names and loanwords ("Matria prep juice in blender") came back as "other" and was refused as
+# if it were Russian. The model alone never decides a refusal. A request is refused as unsupported only on evidence the code can check: the text is mostly written in a
+# script none of the languages use, or it is a long Latin-script text that shows nothing of an enabled language.
+MIN_WORDS_TO_REFUSE = 8      # a shorter Latin-script text is never refused: the detector cannot be sure, and a wrong refusal costs more than a video in the wrong language
+_NON_LATIN_SHARE = 0.5       # at least this share of the letters in Cyrillic, Arabic, Hebrew, Greek, Thai, Hangul, kana, Han, Devanagari ... means a language we do not have
+_ENGLISH_EXTRA = set("my our in best easy quick new some".split())   # common in short English requests, and in none of the languages that are not enabled
+_LETTER_WORDS = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)?", re.UNICODE)
+
+
+def _non_latin_letters(text: str) -> Tuple[int, int]:
+    """(letters that are not Latin, all letters)."""
+    import unicodedata
+    letters = [c for c in text if c.isalpha()]
+    return sum(1 for c in letters if not unicodedata.name(c, "LATIN").startswith("LATIN")), len(letters)
+
+
+def _strong_other(text: str) -> bool:
+    """True when the common-word counts clearly point to ONE language that is not enabled here (the rule `heuristic` applies to the enabled ones: at least 4 hits, three times any other's)."""
+    words = _WORD.findall(text.lower())
+    score = {lang: sum(w in ws for w in words) + (3 * len(_CHARS[lang].findall(text)) if lang in _CHARS else 0) for lang, ws in _WORDS.items()}
+    best = max(score, key=lambda k: score[k])
+    rest = max(v for k, v in score.items() if k != best)
+    return best not in voices.enabled() and score[best] >= 4 and score[best] >= 3 * rest
+
+
+def confidently_unsupported(text: str) -> bool:
+    """True only when a request is clearly written in a language no video can be made in here: mostly a script that no enabled language uses, or at least
+    MIN_WORDS_TO_REFUSE Latin-script words with no sign of an enabled language and not mostly names. Short, ambiguous, name-heavy or loanword-heavy text is never confidently unsupported."""
+    text = str(text or "")
+    other, letters = _non_latin_letters(text)
+    if other >= 2 and other >= _NON_LATIN_SHARE * letters:
+        return True
+    words = _LETTER_WORDS.findall(text)
+    if _strong_other(text):
+        return True
+    if len(words) < MIN_WORDS_TO_REFUSE:
+        return False
+    low = [w.lower() for w in words]
+    shown = max((sum(w in _WORDS[l] for w in low) for l in voices.enabled() if l in _WORDS), default=0) + sum(w in _ENGLISH_EXTRA for w in low)
+    if shown >= 2:
+        return False
+    names = sum(1 for w in words[1:] if w[:1].isupper())
+    return names * 2 < len(words) - 1
+
+
+def weak_language(text: str) -> Optional[str]:
+    """The enabled language with strictly the most common-word hits in the text (at least one), else None: a hint for choosing the video's language when nothing is sure."""
+    low = [w.lower() for w in _LETTER_WORDS.findall(str(text or ""))]
+    hits = {l: sum(w in _WORDS[l] for w in low) for l in voices.enabled() if l in _WORDS}
+    ranked = sorted(hits.items(), key=lambda kv: -kv[1])
+    if ranked and ranked[0][1] >= 1 and (len(ranked) == 1 or ranked[0][1] > ranked[1][1]):
+        return ranked[0][0]
+    return None
+
+
+def settle(text: str, code: str, fallback: Optional[str] = None) -> str:
+    """The language a video is made in, given the detector's answer `code` ('other', or a language this stage has not enabled). An enabled language stays. Any other answer stands
+    (the caller refuses) only when `confidently_unsupported`; in every unsure case the video goes on in the best enabled language: the heuristic's, the one the text's own words
+    point to, the app's interface language (`fallback`) when enabled, else English. Deterministic, no model call."""
+    enabled = voices.enabled()
+    if code in enabled:
+        return code
+    if confidently_unsupported(text):
+        return code
+    for guess in (heuristic(text), weak_language(text)):
+        if guess in enabled:
+            return guess
+    fb = str(fallback or "").lower()[:2]
+    return fb if fb in enabled else "en"
+
+
 def unsupported_message(language: Optional[str] = None) -> str:
     """What a person reads when the request is in a language no video can be made in here: it names every language that can."""
     return f"VideoMK can make videos in {_join(voices.language_names())} for now. Try describing your video in one of those."
