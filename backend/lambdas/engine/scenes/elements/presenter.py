@@ -21,9 +21,10 @@ from typing import Any, Dict, List, Optional, Tuple
 from PIL import Image
 
 from ... import character_gestures as cg
+from ... import headline_motion as hm
 from ... import vector_presenter as vp
 from ...canvas import Canvas, with_alpha
-from ...easing import ease_out_cubic, progress, reveal_times
+from ...easing import ease_out_cubic, progress, reveal_times, smoothstep
 from ...theme import Theme
 from ..base import SceneCtx
 from ..registry import Element, PrepareCtx
@@ -544,12 +545,12 @@ def _draw_points(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, fl
     y = y0 + pad
     n_pts = len(points)
     if heading and not points:   # a single line: large, centred in the card
-        a = progress(lt, 0.25, 0.5)
         size, lines = cv.fit_text(heading, "bold", w, (y1 - y0) - 2 * pad, 92 * ts, 44 * ts)
         ty = (y0 + y1) / 2 - len(lines) * size * 1.16 / 2
-        for i, ln in enumerate(lines):
-            cv.text((x0 + x1) / 2, ty + i * size * 1.16 + (1 - ease_out_cubic(a)) * 18, ln, "bold", size, with_alpha(th.text, a), anchor="ma")
-        cv.rrect((x0 + x1) / 2 - 60 * ts, ty + len(lines) * size * 1.16 + 18 * ts, 120 * ts * ease_out_cubic(a), 8 * ts, 4 * ts, fill=with_alpha(th.accent, a))
+        for i, ln in enumerate(lines):   # the headline: the fixed motion of engine/headline_motion.py
+            hm.text(cv, (x0 + x1) / 2, ty + i * size * 1.16, ln, "bold", size, th.text, lt, i, len(lines), anchor="ma")
+        a = progress(lt, hm.SECONDARY_DELAY_S - 0.1, 0.5)
+        cv.rrect((x0 + x1) / 2 - 60 * ts, ty + len(lines) * size * 1.16 + 18 * ts, 120 * ts * ease_out_cubic(a), 8 * ts, 4 * ts, fill=with_alpha(th.accent, ease_out_cubic(a)))
         return
     n = len(points)
     times = _early(reveal_times(n, dur, props.get("cues")))
@@ -574,11 +575,11 @@ def _draw_points(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, fl
             hbottom = y_start + min(2, len(hlines)) * hsize * 1.14 + 16 * ts + 48 * ts
             if not points or fit_points(hbottom) >= 40 * ts:
                 break
-        a = progress(lt, 0.2, 0.45)
         for i, ln in enumerate(hlines[:2]):
-            cv.text(x0 + pad, y + i * hsize * 1.14, ln, "bold", hsize, with_alpha(th.text, a))
+            hm.text(cv, x0 + pad, y + i * hsize * 1.14, ln, "bold", hsize, th.text, lt, i, len(hlines[:2]))
         y += min(2, len(hlines)) * hsize * 1.14 + 16 * ts
-        cv.rrect(x0 + pad, y, 110 * ts * ease_out_cubic(a), 8 * ts, 4 * ts, fill=with_alpha(th.accent, a))
+        a = ease_out_cubic(progress(lt, hm.SECONDARY_DELAY_S - 0.1, 0.45))
+        cv.rrect(x0 + pad, y, 110 * ts * a, 8 * ts, 4 * ts, fill=with_alpha(th.accent, a))
         y += 48 * ts
     size = fit_points(y)
     chip = size * 1.14
@@ -610,10 +611,9 @@ def _draw_chart(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, flo
     labels, values, unit = ch["labels"], ch["values"], ch.get("unit", "")
     y = y0 + pad
     if props.get("heading"):
-        a = progress(lt, 0.2, 0.45)
         size, lines = cv.fit_text(props["heading"], "bold", x1 - x0 - 2 * pad, 130 * ts, 58 * ts, 38 * ts)
         for i, ln in enumerate(lines[:2]):
-            cv.text(x0 + pad, y + i * size * 1.14, ln, "bold", size, with_alpha(th.text, a))
+            hm.text(cv, x0 + pad, y + i * size * 1.14, ln, "bold", size, th.text, lt, i, len(lines[:2]))
         y += min(2, len(lines)) * size * 1.14 + 30 * ts
     n = len(values)
     times = _early(reveal_times(n, dur, props.get("cues")))
@@ -644,14 +644,15 @@ def _draw_picture(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, f
     if img is None:
         return False
     x0, y0, x1, y1 = rect
-    a = progress(lt, 0.1, 0.5)
+    a = smoothstep(progress(lt, 0.1, 0.5))
     ss = cv.ss
     pw, ph = int((x1 - x0) * ss), int((y1 - y0) * ss)
-    zoom = 1.0 + 0.04 * min(1.0, lt / 8.0)   # a slow push in
+    zoom = 1.0 + 0.04 * smoothstep(min(1.0, lt / 8.0))   # a slow push in, easing in and out
     sc = max(pw / img.width, ph / img.height) * zoom
-    im = img.resize((max(pw, int(img.width * sc) + 1), max(ph, int(img.height * sc) + 1)), Image.BILINEAR)
-    ox, oy = (im.width - pw) // 2, (im.height - ph) // 3
-    im = im.crop((ox, oy, ox + pw, oy + ph)).convert("RGB")
+    vw, vh = pw / sc, ph / sc                              # the visible part of the source, in source pixels: a float box, so the slow push moves by sub-pixel steps (no 1 px jumps)
+    bx = (img.width - vw) / 2
+    by = (img.height - vh) / 3
+    im = img.resize((pw, ph), Image.BILINEAR, box=(bx, by, bx + vw, by + vh)).convert("RGB")
     mask = Image.new("L", (pw, ph), 0)
     from PIL import ImageDraw
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, pw - 1, ph - 1), radius=int(32 * ss), fill=int(255 * a))

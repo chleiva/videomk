@@ -3,6 +3,7 @@
 Pillow's ImageDraw has no anti-aliasing, so everything is drawn at `ss`x and box-reduced at the end.
 Heavy things (gradients, blurred shadows) are cached sprites, never recomputed per frame.
 """
+import math
 import os
 from functools import lru_cache
 from typing import List, Sequence, Tuple
@@ -194,8 +195,25 @@ class Canvas:
     def measure(self, s: str, weight: str, size: float) -> float:
         return self.font(weight, size).getlength(s) / self.ss
 
-    def text(self, x, y, s: str, weight="regular", size=40, fill=(255, 255, 255, 255), anchor="la"):
-        """Draws text honouring the fill's alpha. (PIL's RGBA draw ignores the alpha of text on an RGB canvas: every fade-in used to appear at full
+    def _text_shifted(self, X: int, Y: int, fy: float, s: str, font, fill, anchor: str) -> None:
+        """Text drawn at the canvas pixel (X, Y) and then moved down by the fraction `fy` (0..1) of a canvas pixel. PIL snaps the origin of a string to whole pixels
+        (checked on 11.1: a 0.25 shift changes nothing, 0.5 jumps a whole pixel), so text that rises slowly moved in visible steps. The string is drawn into a mask and
+        the mask is shifted (bilinear): exact to a quarter pixel, one small transform. Only used while a headline is moving (engine/headline_motion.py)."""
+        a = int(fill[3]) if len(fill) == 4 else 255
+        l, t, r, b = self.d.textbbox((X, Y), s, font=font, anchor=anchor)
+        box = (max(0, int(l) - 4), max(0, int(t) - 4), min(self.im.width, int(r) + 5), min(self.im.height, int(b) + 6))
+        if box[2] <= box[0] or box[3] <= box[1]:
+            return
+        mask = Image.new("L", (box[2] - box[0], box[3] - box[1]), 0)
+        ImageDraw.Draw(mask).text((X - box[0], Y - box[1]), s, font=font, fill=255, anchor=anchor)
+        mask = mask.transform(mask.size, Image.AFFINE, (1, 0, 0, 0, 1, -fy), resample=Image.BILINEAR)
+        if a < 255:
+            mask = mask.point(lambda v: v * a // 255)
+        self.im.paste(tuple(fill[:3]), box, mask)
+
+    def text(self, x, y, s: str, weight="regular", size=40, fill=(255, 255, 255, 255), anchor="la", dy: float = 0.0):
+        """Draws text honouring the fill's alpha. `dy`: an extra offset down in design units, applied at sub-pixel precision; the position (x, y) itself snaps to the
+        pixel grid as ever, so text at rest (dy = 0) is drawn exactly as before and `dy` is for text that moves slowly (engine/headline_motion.py). (PIL's RGBA draw ignores the alpha of text on an RGB canvas: every fade-in used to appear at full
         strength from its first frame, and text with alpha 0 was fully visible. Shapes blend correctly; text is blended here through a mask.)"""
         a = int(fill[3]) if len(fill) == 4 else 255
         if a <= 0 or not s:
@@ -204,6 +222,10 @@ class Canvas:
             self.min_font = size
         font = self.font(weight, size)
         X, Y = self._s(x), self._s(y)
+        if dy:
+            off = dy * self.ss
+            yi = math.floor(off)
+            return self._text_shifted(X, Y + yi, off - yi, s, font, fill, anchor)
         if a >= 255:
             self.d.text((X, Y), s, font=font, fill=tuple(fill[:3]) + (255,), anchor=anchor)
             return

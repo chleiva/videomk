@@ -10,7 +10,7 @@ from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
 
 from ...canvas import Canvas, load_font, partial_polyline, with_alpha
-from ... import numfmt
+from ... import headline_motion as hm, numfmt
 from ...easing import COUNT_FLOOR, count_run, count_up, ease_out_back, ease_out_cubic, ease_out_expo, progress, reveal_times
 from ...theme import Theme
 from ..base import SceneCtx, format_number, heading, parse_number
@@ -154,11 +154,6 @@ def kinetic_sanitize(props: Props) -> Props:
     return _with_cues(clean, props, len(kinetic_groups(clean)))
 
 
-def kinetic_anchors(props: Props) -> List[str]:
-    words = str(props.get("text", "")).split()
-    return [" ".join(words[i] for i in idx) for idx, _ in kinetic_groups(props)]
-
-
 @lru_cache(maxsize=32)
 def _kinetic_layout(words: Tuple[str, ...], flags: Tuple[bool, ...], ss: int, max_h: int, max_w: int = 1560, start: int = 136):
     """Largest size at which the sentence fits; returns (size, lines, total_h) with lines = [(line_h, [(word index, x, width, font size)])], x centred on 0.
@@ -192,45 +187,7 @@ def _kinetic_layout(words: Tuple[str, ...], flags: Tuple[bool, ...], ss: int, ma
 
 
 def kinetic_cues(props: Props, dur: float) -> List[float]:
-    groups = kinetic_groups(props)
-    times = reveal_times(len(groups), dur, props.get("cues"), first=0.15, last=0.7)
-    pick = [times[0]] if times else []
-    pick += [times[k] for k, g in enumerate(groups) if g[1]][:1]
-    return pick
-
-
-KINETIC_FADE_S = 0.16      # each word fades in over ~160 ms ...
-KINETIC_MOVE_S = 0.32      # ... and settles up into place over ~320 ms, so neighbouring words overlap and the text flows
-KINETIC_MIN_STEP = 0.11    # words never start closer than this (no batch of 3 words popping together) ...
-KINETIC_MAX_STEP = 0.38    # ... nor further apart than this inside a group (about a quick speaking pace), so the text never looks stuck
-KINETIC_MAX_IDLE = 0.5     # between two groups the text may stand still for at most this long: a group whose cue is later comes in up to KINETIC_PULL early ...
-KINETIC_PULL = 0.5         # ... (never more than half a second ahead of the voice; a real pause in the narration stays a pause beyond that)
-
-
-def kinetic_word_times(groups: List[Tuple[List[int], bool]], n_words: int, dur: float, cues=None) -> List[float]:
-    """Start time of EVERY word. A group is the little words and the content word they lead to, and the group's cue (narration, engine/sync.py) is when its CONTENT
-    word is spoken. They used to pop together 70 ms apart at the cue and then nothing moved until the next cue: words came in lumps of 2-3 and the text looked stuck.
-    Now the words of a group arrive at an even pace that ends on the cue (so the little words come in just before the content word, as they are spoken); the pace is
-    between ~110 and ~380 ms a word; groups whose cues cluster are pushed apart so there is never a lump; and the text never holds still for more than half a second
-    between words (a group whose cue is far off comes in up to half a second early rather than leave the heading frozen).
-    Pure function of its arguments: the same times at every frame, in every chunk."""
-    times = reveal_times(len(groups), dur, cues, first=0.15, last=0.7)
-    when = [0.0] * n_words
-    prev: Optional[float] = None                         # start of the previous word
-    for g, (idx, _) in enumerate(groups):
-        n, cue = len(idx), times[g]
-        if prev is None:
-            step = KINETIC_MAX_STEP * 0.65
-            start = max(0.0, cue - (n - 1) * step)
-        else:
-            step = min(KINETIC_MAX_STEP, max(KINETIC_MIN_STEP, (cue - prev) / n))
-            start = max(prev + KINETIC_MIN_STEP, cue - (n - 1) * step)
-            if start - prev > KINETIC_MAX_IDLE:          # a long hold between two groups looks stuck: come in early (at most KINETIC_PULL ahead of the voice)
-                start = max(prev + KINETIC_MAX_IDLE, start - KINETIC_PULL)
-        for k, i in enumerate(idx):
-            when[i] = start + k * step
-        prev = when[idx[-1]]
-    return when
+    return [hm.HEADLINE_DELAY_S]   # the sentence comes in whole at the start of the scene, whatever the narration does (R190)
 
 
 def draw_kinetic(cv: Canvas, props: Props, lt: float, dur: float, th: Theme, ctx: SceneCtx) -> None:
@@ -248,19 +205,14 @@ def draw_kinetic(cv: Canvas, props: Props, lt: float, dur: float, th: Theme, ctx
     avail = ctx.bottom - ctx.top - 110
     # the sentence may use the whole width of the content box; narrow frames start larger (fewer words per line, bigger type)
     size, lines, total = _kinetic_layout(words, tuple(flags), cv.ss, int(avail), 1560 if land else fr.W - 2 * fr.margin_x, 136 if land else int(136 * fr.type_scale))
-    when = kinetic_word_times(groups, len(words), dur, props.get("cues"))
     top = _mid_y(ctx) - (total + 60) / 2
     y = top
-    for lh, items in lines:
+    for k, (lh, items) in enumerate(lines):   # the whole sentence comes in as one motion (line by line at most): never word by word, never on the voice (engine/headline_motion.py)
         base = y + lh * 0.84
         for i, ox, ww, fs in items:
-            p = ease_out_cubic(progress(lt, when[i], KINETIC_MOVE_S))
-            a = ease_out_cubic(progress(lt, when[i], KINETIC_FADE_S))
-            col = th.accent if flags[i] else th.text
-            cv.text(cx + ox, base + (1 - p) * 34, words[i], "bold", fs, with_alpha(col, a), anchor="ls")
+            hm.text(cv, cx + ox, base, words[i], "bold", fs, th.accent if flags[i] else th.text, lt, k, len(lines), anchor="ls")
         y += lh
-    end = max(when) + KINETIC_MOVE_S
-    bw = 220 * ease_out_expo(progress(lt, end, 0.6))
+    bw = 220 * ease_out_expo(progress(lt, hm.SECONDARY_DELAY_S, 0.6))
     cv.rrect(cx - bw / 2, y + 36, bw, 10, 5, fill=th.accent)
 
 
@@ -269,7 +221,7 @@ KINETIC = Element(
     doc=("- kinetic_text: {text (<=140, one sentence), emphasis (optional, a word or short phrase that occurs in text)}. The sentence appears word by word with the voice, "
          "large and centred, the emphasis bigger in the accent colour. Use for a thesis, a rule, a punchline, the one sentence to remember. "
          "Never for several ideas, never the same sentence the caption already shows alone, at most 3 per video."),
-    sanitize=kinetic_sanitize, draw=draw_kinetic, cues=kinetic_cues, anchors=kinetic_anchors, max_per_video=3,
+    sanitize=kinetic_sanitize, draw=draw_kinetic, cues=kinetic_cues, max_per_video=3,   # no `anchors`: the sentence is not tied to the narration (R190)
     formats=("16:9", "9:16", "1:1", "4:5"),   # converted: the reference example in docs/RESPONSIVE_LAYOUT.md
     samples=[{"text": "Compound interest rewards patience more than talent.", "emphasis": "patience"},
              {"text": "If you cannot explain it simply, you do not understand it well enough yet, and that is fine because understanding is a process, not a switch.",
@@ -378,9 +330,8 @@ def draw_definition(cv: Canvas, props: Props, lt: float, dur: float, th: Theme, 
         inner -= 14
         y = top + pad
         gap1 = 32
-    p = ease_out_cubic(progress(lt, t[0], 0.6))
-    for i, line in enumerate(t_lines):
-        cv.text(tx, y + i * t_size * 1.15 + (1 - p) * 26, line, "bold", t_size, with_alpha(th.accent, p))
+    for i, line in enumerate(t_lines):   # the term is the headline: the fixed headline motion (it was a fixed 0.15 s start already, never on the voice)
+        hm.text(cv, tx, y + i * t_size * 1.15, line, "bold", t_size, th.accent, lt, i, len(t_lines))
     y += t_h + gap1
     p = ease_out_cubic(progress(lt, t[1], 0.6))
     for i, line in enumerate(d_lines):
@@ -561,8 +512,8 @@ def draw_counter(cv: Canvas, props: Props, lt: float, dur: float, th: Theme, ctx
     block = size * 0.74 + (78 + len(l_lines) * l_size * 1.25 if label else 0) + (36 + chip_h if delta else 0)
     top = _mid_y(ctx) - block / 2 - 10
     base = top + size * 0.74
-    fade = ease_out_cubic(progress(lt, 0.0, 0.3))      # number, unit and prefix fade in together while it is already counting
-    rise = (1 - fade) * 24
+    fade, rise_f = hm.enter(lt)      # number, unit and prefix come in together while it is already counting: the fixed headline motion
+    rise = hm.dy(rise_f, size)
     x = cx - total_w / 2 + (total_w - wp - wu - wn) / 2   # keep the digits centred while they grow
     col = with_alpha(th.text, fade)
     if prefix:
@@ -572,9 +523,8 @@ def draw_counter(cv: Canvas, props: Props, lt: float, dur: float, th: Theme, ctx
         cv.text(x + wp + wn + 14, base - size * 0.18 + rise, unit, "bold", small, with_alpha(th.accent, fade), anchor="ls")
     y = base + 78
     if label:
-        a = ease_out_cubic(progress(lt, 0.05, 0.4))     # the label is there with the number: a figure is never shown without what it measures
-        for i, line in enumerate(l_lines):
-            cv.text(cx, y + i * l_size * 1.25 + (1 - a) * 16, line, "semibold", l_size, with_alpha(th.muted, a), anchor="ma")
+        for i, line in enumerate(l_lines):     # the label is there with the number: a figure is never shown without what it measures
+            hm.text(cv, cx, y + i * l_size * 1.25, line, "semibold", l_size, th.muted, lt, min(i + 1, 2), 3, anchor="ma")
         y += len(l_lines) * l_size * 1.25
     if delta:
         a = ease_out_back(progress(lt, start + cdur * 0.8, 0.5), 1.2)

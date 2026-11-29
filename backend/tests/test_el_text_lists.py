@@ -23,15 +23,16 @@ def test_kinetic_limits_and_emphasis():
         el.sanitize({"text": "one"})
 
 
-def test_kinetic_anchors_cover_every_word_in_order():
+def test_kinetic_has_no_anchors_and_keeps_old_cues_harmlessly():
+    """R190: the sentence enters whole at the start of the scene; it used to be tied word by word to the narration (anchors). Old plans may still carry `cues`:
+    they survive a re-sanitize and change nothing on screen."""
     el = ELEMENTS["kinetic_text"]
-    p = el.sanitize({"text": "Compound interest rewards patience more than talent.", "emphasis": "patience"})
-    a = el.anchors(p)
-    assert " ".join(a) == p["text"] and any(g == "patience" for g in a)
-    words = [["Compound", 0.5, 0.9], ["interest", 1.0, 1.4], ["rewards", 1.5, 1.9], ["patience", 2.5, 3.0], ["more", 3.1, 3.3], ["than", 3.3, 3.5], ["talent", 3.6, 4.0]]
-    found = sync.apply("kinetic_text", p, words, 8.0)
-    assert found["anchored"] >= 3 and len(p["cues"]) == len(a)
-    assert el.sanitize(copy.deepcopy(p)) == p, "cues survive a re-sanitize"
+    assert el.anchors is None
+    p = el.sanitize({"text": "Compound interest rewards patience more than talent.", "emphasis": "patience", "cues": [0.5, 1.5, 2.5, 3.5]})
+    assert el.sanitize(copy.deepcopy(p)) == p
+    q = copy.deepcopy(p)
+    q["cues"] = [4.0, 5.0, 6.0, 7.0]
+    assert changed(render("kinetic_text", p, 0.3, 8.0), render("kinetic_text", q, 0.3, 8.0), threshold=0) == 0.0
 
 
 def test_kinetic_end_state_has_every_word():

@@ -5,6 +5,7 @@ from typing import Any, Callable, Optional
 from PIL import Image
 
 from .. import numfmt
+from .. import headline_motion as hm
 from ..canvas import Canvas, with_alpha
 from ..easing import ease_out_cubic, progress
 from ..frame import DEFAULT_FRAME, Frame
@@ -48,7 +49,6 @@ def heading(cv: Canvas, th: Theme, text: str, lt: float, y: float = 96, size: fl
         return y
     fr = ctx.frame if ctx is not None else DEFAULT_FRAME
     x, wmax = (fr.margin_x, fr.W - 2 * fr.margin_x) if not fr.landscape else (140, 1400)
-    p = ease_out_cubic(progress(lt, 0.05, 0.55))
     if fr.landscape:
         lines = [text]
     else:
@@ -62,10 +62,10 @@ def heading(cv: Canvas, th: Theme, text: str, lt: float, y: float = 96, size: fl
         while max(cv.measure(l, "semibold", size) for l in lines) > wmax and size > 28:   # one very long word (hyphenated terms) must still fit the frame
             size -= 4
             lines = cv.wrap(text, "semibold", size, wmax)[:2]
-    for k, line in enumerate(lines):
-        cv.text(x, y + k * size * 1.2 + (1 - p) * 24, line, "semibold", size, with_alpha(th.text, p))
+    for k, line in enumerate(lines):   # one smooth entrance, line by line at most (engine/headline_motion.py)
+        hm.text(cv, x, y + k * size * 1.2, line, "semibold", size, th.text, lt, k, len(lines))
     yl = y + (len(lines) - 1) * size * 1.2
-    bw = min(max(cv.measure(l, "semibold", size) for l in lines), wmax) * ease_out_cubic(progress(lt, 0.25, 0.7))
+    bw = min(max(cv.measure(l, "semibold", size) for l in lines), wmax) * ease_out_cubic(progress(lt, 0.2, 0.7))
     cv.rrect(x, yl + size * 1.28, bw, 8, 4, fill=th.accent)
     return yl + size * 1.28 + 40
 

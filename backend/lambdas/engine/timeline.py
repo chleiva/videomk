@@ -15,7 +15,7 @@ TAIL = 0.55     # breathing room after the last word
 MIN_SCENE = 2.8
 END_HOLD = 1.4  # extra on the final scene for the outro fade
 GOP_SECONDS = 2
-RENDER_VERSION = "3"  # bump when scene/renderer code changes: invalidates every cached segment
+RENDER_VERSION = "4"  # bump (4: headline motion R190, sub-pixel headline text, eased outro fade) when scene/renderer code changes: invalidates every cached segment
 MIN_TAIL_CHUNK_S = 8.0
 
 

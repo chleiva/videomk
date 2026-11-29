@@ -539,7 +539,8 @@ def _draw_ranking_land(cv: Canvas, props: Dict[str, Any], lt: float, dur: float,
         if first and p > 0:                       # #1 lands with a ring that expands once
             rp = progress(lt, times[k] + 0.1, 0.9)
             if 0 < rp < 1:
-                cv.rrect(x0 - 14 * rp, y - 14 * rp, w + 28 * rp, h + 28 * rp, 24 + 14 * rp, outline=with_alpha(th.accent, 0.8 * (1 - rp)), width=5)
+                re_ = ease_out_cubic(rp)   # the ring expands fast and settles (it was linear)
+                cv.rrect(x0 - 14 * re_, y - 14 * re_, w + 28 * re_, h + 28 * re_, 24 + 14 * re_, outline=with_alpha(th.accent, 0.8 * (1 - rp) ** 2), width=5)
 
 
 def draw_ranking(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th, ctx) -> None:
@@ -1572,8 +1573,8 @@ def _draw_ranking_tall(cv: Canvas, props: Dict[str, Any], lt: float, dur: float,
         if first and p > 0:
             rp = progress(lt, times[k] + 0.1, 0.9)
             if 0 < rp < 1:
-                g = 10 * rp                        # the ring stays inside the box edge margin
-                cv.rrect(x0 - g, y - g, w + 2 * g, h + 2 * g, 24 + g, outline=with_alpha(th.accent, 0.8 * (1 - rp)), width=5)
+                g = 10 * ease_out_cubic(rp)        # the ring stays inside the box edge margin; it expands fast and settles (it was linear)
+                cv.rrect(x0 - g, y - g, w + 2 * g, h + 2 * g, 24 + g, outline=with_alpha(th.accent, 0.8 * (1 - rp) ** 2), width=5)
 
 
 # ---- matrix: the plot fills the box (a tall plot in 9:16), y axis label turned to read upward in a gutter

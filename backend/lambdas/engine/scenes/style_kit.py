@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw
 
+from .. import headline_motion as hm
 from ..canvas import Canvas, _shadow_sprite, with_alpha
 from ..easing import ease_in_out_cubic, ease_out_back, ease_out_cubic, progress
 from ..theme import Theme
@@ -412,17 +413,16 @@ def title_block(cv: Canvas, th: Theme, pal: Pal, text: str, lt: float, ctx=None)
     left, right = lr(fr)
     if not text:
         return 70.0 if land else float(fr.margin_top + 10)
-    p = ease_out_cubic(progress(lt, 0.05, 0.55))
     if land:
         size, lines = fit_lines(cv, text, "bold", right - left, 1, HEAD_SIZE, 44)
         head_y = HEAD_Y
     else:
         size, lines = fit_lines(cv, text, "bold", right - left, 2, HEAD_SIZE * fr.type_scale, 46, lh=1.12)
         head_y = fr.margin_top + HEAD_SIZE * fr.type_scale * 0.95
-    for k, line in enumerate(lines):
-        cv.text(left, head_y + k * size * 1.12 + (1 - p) * 22, line, "bold", size, with_alpha(th.text, p), anchor="ls")
+    for k, line in enumerate(lines):   # one smooth entrance, line by line at most (engine/headline_motion.py)
+        hm.text(cv, left, head_y + k * size * 1.12, line, "bold", size, th.text, lt, k, len(lines), anchor="ls")
     bar_y = head_y + (len(lines) - 1) * size * 1.12
-    bw = 132 * ease_out_cubic(progress(lt, 0.25, 0.6))
+    bw = 132 * ease_out_cubic(progress(lt, 0.2, 0.6))
     if bw > 2:
         spr = sprite(cv, 132, 9, 4.5, pal.c1, pal.c2)
         w = int(spr.width * bw / 132)

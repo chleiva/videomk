@@ -36,7 +36,7 @@ def _record(monkeypatch):
     out = []
     real_text, real_rrect = Canvas.text, Canvas.rrect
 
-    def text(self, x, y, s, weight="regular", size=40, fill=(255, 255, 255, 255), anchor="la"):
+    def text(self, x, y, s, weight="regular", size=40, fill=(255, 255, 255, 255), anchor="la", dy=0.0):
         a = int(fill[3]) if len(fill) == 4 else 255
         if a > 0 and s:
             w = self.measure(s, weight, size)
@@ -44,7 +44,7 @@ def _record(monkeypatch):
             x0 = x - (w / 2 if anchor[0] == "m" else w if anchor[0] == "r" else 0)
             y0 = y - (h * 0.8 if anchor[1] == "s" else h / 2 if anchor[1] == "m" else 0)
             out.append(("text", s[:30], (x0, y0, x0 + w, y0 + h * 0.8)))
-        return real_text(self, x, y, s, weight, size, fill, anchor)
+        return real_text(self, x, y, s, weight, size, fill, anchor, dy)
 
     def rrect(self, x, y, w, h, r, fill=None, outline=None, width=0):
         if w >= 120 and h >= 60 and fill is not None and (len(fill) < 4 or fill[3] > 40):

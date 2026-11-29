@@ -711,7 +711,8 @@ def draw_annotated(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th:
             x, yy = px0 + pins[i]["x"] * pw, py0 + pins[i]["y"] * ph
             pulse = progress(lt, times[i] + 0.15, 0.9)
             if 0 < pulse < 1:
-                cv.ellipse(x, yy, 26 + 40 * pulse, 26 + 40 * pulse, outline=with_alpha(th.accent2 if th.name != "paper" else th.accent, 0.8 * (1 - pulse)), width=4)
+                pe = ease_out_cubic(pulse)   # expands fast and settles (it was linear)
+                cv.ellipse(x, yy, 26 + 40 * pe, 26 + 40 * pe, outline=with_alpha(th.accent2 if th.name != "paper" else th.accent, 0.8 * (1 - pulse) ** 2), width=4)
             cv.ellipse(x, yy + 5, 30 * s, 30 * s, fill=(0, 0, 0, int(70 * a)))
             _pin_chip(cv, x, yy, 28 * s, i + 1, th, num_col, a)
 
