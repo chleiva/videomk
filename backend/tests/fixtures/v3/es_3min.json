@@ -1,0 +1,335 @@
+{
+ "request": {
+  "prompt": "Cómo funcionan las vacunas",
+  "minutes": 3.0,
+  "options": {},
+  "language": "es"
+ },
+ "notes": "## Vaccine\nA vaccine trains the immune system to recognise a pathogen without causing the disease. Smallpox was declared eradicated by the WHO in 1980. Edward Jenner introduced vaccination in 1796. Measles needs about 95 percent coverage for herd immunity.\n## Smallpox\nSmallpox killed an estimated 300 million people in the 20th century.",
+ "s1": [
+  {
+   "legit": true,
+   "sources_used": [
+    "Vaccine"
+   ],
+   "title": "Cómo funcionan las vacunas: el ensayo dentro de tu cuerpo",
+   "description": "Las vacunas enseñan a tu sistema inmune a vencer un germen antes de que ataque. Un viaje de la viruela a la inyección en tu brazo.",
+   "mood": "calm",
+   "theme": "midnight",
+   "voices": [
+    {
+     "id": "narrator"
+    }
+   ],
+   "beats": [
+    {
+     "narration": "La viruela mató a unos trescientos millones de personas en el siglo veinte. Luego desapareció, y la razón cabe dentro de una aguja diminuta.",
+     "scene_type": "image",
+     "intent": "una fotografía antigua de una sala de viruela"
+    },
+    {
+     "narration": "La OMS declaró erradicada la viruela en 1980, la única enfermedad humana eliminada a propósito. Una idea sencilla lo logró.",
+     "scene_type": "stat",
+     "intent": "el año en que se erradicó la viruela"
+    },
+    {
+     "narration": "Cada día tu sistema inmune combate invasores que ni notas, desde un pomo de puerta hasta un tren lleno de gente.",
+     "scene_type": "clip",
+     "intent": "pasajeros en un tren lleno"
+    },
+    {
+     "narration": "Así es la pelea. Entra un germen, un glóbulo blanco lo detecta, se fabrican anticuerpos a su medida y las células de memoria lo recuerdan durante años.",
+     "scene_type": "diagram",
+     "intent": "los cuatro pasos de la defensa"
+    },
+    {
+     "narration": "La primera vez es la lenta. Ante un germen nuevo, el cuerpo necesita días para aprender su forma, y justo entonces la gente enferma.",
+     "scene_type": "image",
+     "intent": "un niño en cama con fiebre"
+    },
+    {
+     "narration": "¿Qué lleva una vacuna? Un trozo inofensivo del germen, un poco de agua y sales, y una pizca de estabilizante para que se conserve fresca.",
+     "scene_type": "bullets",
+     "intent": "el contenido de una vacuna"
+    },
+    {
+     "narration": "No hace falta una enfermedad real. El cuerpo ve el trozo inofensivo, lo trata como enemigo y construye sus defensas en una semana tranquila.",
+     "scene_type": "clip",
+     "intent": "un laboratorio tranquilo"
+    },
+    {
+     "narration": "Mira el sarampión en Estados Unidos. En 1960 hubo cientos de miles de casos, en 1980 muchos menos, y en 2000 casi ninguno.",
+     "scene_type": "chart",
+     "intent": "los casos de sarampión bajando"
+    },
+    {
+     "narration": "Después llega el encuentro de verdad. Meses más tarde aparece el germen real, y tus células de memoria responden en horas en lugar de días.",
+     "scene_type": "image",
+     "intent": "una enfermera preparando una jeringa"
+    },
+    {
+     "narration": "La primera vacuna de Jenner llegó en 1796, la de la rabia de Pasteur en 1885, la de la polio de Salk en 1955, y la viruela quedó erradicada en 1980.",
+     "scene_type": "timeline",
+     "intent": "cuatro hitos de la vacunación"
+    },
+    {
+     "narration": "Pero el escudo de una persona también protege a otras. Con suficiente gente inmune, el germen se queda sin huéspedes.",
+     "scene_type": "image",
+     "intent": "gente en una plaza"
+    },
+    {
+     "narration": "Para frenar el sarampión hace falta proteger a cerca del noventa y cinco por ciento de la gente, por eso importa tanto.",
+     "scene_type": "stat",
+     "intent": "la cobertura necesaria"
+    },
+    {
+     "narration": "Los efectos secundarios existen pero suelen ser leves, un brazo dolorido o un día de cansancio. Las reacciones graves son raras.",
+     "scene_type": "image",
+     "intent": "una persona tocándose el brazo"
+    },
+    {
+     "narration": "Detrás de cada vacuna hay años de ensayos con miles de voluntarios, revisados muchas veces antes de que llegue una dosis.",
+     "scene_type": "clip",
+     "intent": "médicos revisando datos"
+    },
+    {
+     "narration": "De Boston a Delhi, las enfermeras ponen hoy miles de millones de dosis al año en clínicas, escuelas y carpas improvisadas.",
+     "scene_type": "gallery",
+     "intent": "vacunación en distintos lugares"
+    },
+    {
+     "narration": "No toda vacuna es una cerradura perfecta. Algunas, como la de la gripe, se actualizan cada año porque el virus cambia de abrigo.",
+     "scene_type": "image",
+     "intent": "el virus de la gripe"
+    },
+    {
+     "narration": "Para recordar: una vacuna muestra a tu cuerpo un retrato inofensivo del enemigo, y tus células de memoria guardan la lección.",
+     "scene_type": "image",
+     "intent": "una familia paseando"
+    },
+    {
+     "narration": "Así que la próxima vez que te arremangues, recuerda que es un ensayo para una pelea que tu cuerpo va a ganar.",
+     "scene_type": "image",
+     "intent": "una manga arremangada"
+    }
+   ]
+  }
+ ],
+ "s2": [
+  {
+   "beats": [
+    {
+     "n": 1,
+     "scene_type": "image",
+     "props": {
+      "image_query": "smallpox hospital ward old photograph",
+      "alt": "sala de hospital antigua"
+     }
+    },
+    {
+     "n": 2,
+     "scene_type": "stat",
+     "props": {
+      "value": "1980",
+      "label": "viruela erradicada"
+     }
+    },
+    {
+     "n": 3,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "crowded train commuters",
+      "alt": "people on a busy subway"
+     }
+    },
+    {
+     "n": 4,
+     "scene_type": "diagram",
+     "props": {
+      "title": "Cómo se defiende el cuerpo",
+      "nodes": [
+       {
+        "id": "g",
+        "label": "Germen"
+       },
+       {
+        "id": "w",
+        "label": "Glóbulo blanco"
+       },
+       {
+        "id": "a",
+        "label": "Anticuerpos"
+       },
+       {
+        "id": "m",
+        "label": "Células de memoria"
+       }
+      ],
+      "edges": [
+       [
+        "g",
+        "w"
+       ],
+       [
+        "w",
+        "a"
+       ],
+       [
+        "a",
+        "m"
+       ]
+      ]
+     }
+    },
+    {
+     "n": 5,
+     "scene_type": "image",
+     "props": {
+      "image_query": "child resting in bed with a cold",
+      "alt": "child resting in bed with a cold"
+     }
+    },
+    {
+     "n": 6,
+     "scene_type": "bullets",
+     "props": {
+      "heading": "Dentro de una vacuna",
+      "items": [
+       "Un trozo inofensivo del germen",
+       "Agua y sales",
+       "Una pizca de estabilizante"
+      ]
+     }
+    },
+    {
+     "n": 7,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "scientist working in laboratory",
+      "alt": "researcher with a microscope"
+     }
+    },
+    {
+     "n": 8,
+     "scene_type": "chart",
+     "props": {
+      "kind": "bar",
+      "title": "Casos de sarampión en EE. UU.",
+      "labels": [
+       "1960",
+       "1980",
+       "2000"
+      ],
+      "values": [
+       441,
+       13.5,
+       0.1
+      ],
+      "unit": "k"
+     }
+    },
+    {
+     "n": 9,
+     "scene_type": "image",
+     "props": {
+      "image_query": "nurse preparing a vaccine syringe",
+      "alt": "nurse preparing a vaccine syringe"
+     }
+    },
+    {
+     "n": 10,
+     "scene_type": "timeline",
+     "props": {
+      "title": "Hitos",
+      "events": [
+       {
+        "date": "1796",
+        "label": "Primera vacuna de Jenner"
+       },
+       {
+        "date": "1885",
+        "label": "Vacuna de la rabia de Pasteur"
+       },
+       {
+        "date": "1955",
+        "label": "Vacuna de la polio de Salk"
+       },
+       {
+        "date": "1980",
+        "label": "Viruela erradicada"
+       }
+      ]
+     }
+    },
+    {
+     "n": 11,
+     "scene_type": "image",
+     "props": {
+      "image_query": "crowd of people in a city square",
+      "alt": "crowd of people in a city square"
+     }
+    },
+    {
+     "n": 12,
+     "scene_type": "stat",
+     "props": {
+      "value": "95%",
+      "label": "protegidos para frenar el sarampión"
+     }
+    },
+    {
+     "n": 13,
+     "scene_type": "image",
+     "props": {
+      "image_query": "person rubbing sore upper arm",
+      "alt": "person rubbing sore upper arm"
+     }
+    },
+    {
+     "n": 14,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "doctors reviewing papers at a desk",
+      "alt": "medical team in a meeting"
+     }
+    },
+    {
+     "n": 15,
+     "scene_type": "gallery",
+     "props": {
+      "image_queries": [
+       "nurse vaccinating child in Boston clinic",
+       "school vaccination day in Delhi",
+       "pop-up vaccination tent"
+      ],
+      "alt": "vacunación en el mundo"
+     }
+    },
+    {
+     "n": 16,
+     "scene_type": "image",
+     "props": {
+      "image_query": "influenza virus electron microscope",
+      "alt": "influenza virus electron microscope"
+     }
+    },
+    {
+     "n": 17,
+     "scene_type": "image",
+     "props": {
+      "image_query": "family walking together in a park",
+      "alt": "family walking together in a park"
+     }
+    },
+    {
+     "n": 18,
+     "scene_type": "image",
+     "props": {
+      "image_query": "rolled up sleeve before vaccination",
+      "alt": "rolled up sleeve before vaccination"
+     }
+    }
+   ]
+  }
+ ]
+}

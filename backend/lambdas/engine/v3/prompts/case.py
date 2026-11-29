@@ -21,6 +21,7 @@ class Case:
     conversation: bool = False          # cartoon look: the characters talk to each other
     board: bool = False                 # cartoon look: a hand-drawn board beside the character
     language: str = "en"
+    keep: Tuple[str, ...] = ()          # scene types the short-form filter must keep in the menu (WP3: `code` for a coding topic under a minute)
 
     @property
     def tall(self) -> bool:

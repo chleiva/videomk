@@ -1,0 +1,145 @@
+{
+ "planner": "v3",
+ "beats": 19,
+ "words": 406,
+ "scene_types": [
+  "stat",
+  "clip",
+  "diagram",
+  "versus",
+  "timeline",
+  "definition",
+  "icons",
+  "steps",
+  "diagram",
+  "kinetic_text",
+  "image",
+  "chart",
+  "bullets",
+  "table",
+  "quote",
+  "steps",
+  "checklist",
+  "gallery",
+  "title"
+ ],
+ "title": "How Vaccines Teach Your Body to Fight a Disease",
+ "spend": {
+  "parts": {
+   "script": 0.116755
+  },
+  "tokens": {
+   "cache_write_tokens": 8584
+  }
+ },
+ "total_usd": 0.116755,
+ "music": {
+  "track": "documentary-wonder"
+ },
+ "v3_stages": {
+  "s1_rounds": 0,
+  "s2_rounds": 2,
+  "s1_left": [],
+  "s2_left": [],
+  "rejected": 0
+ },
+ "stages": {
+  "research_queries": {
+   "calls": 1,
+   "cost_usd": 1.8e-05,
+   "tokens_in": 76,
+   "tokens_out": 21,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  },
+  "s0_language": {
+   "calls": 1,
+   "cost_usd": 1.7e-05,
+   "tokens_in": 154,
+   "tokens_out": 3,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  },
+  "s0_producer": {
+   "calls": 1,
+   "cost_usd": 0.000137,
+   "tokens_in": 1244,
+   "tokens_out": 25,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  },
+  "s0_visual": {
+   "calls": 1,
+   "cost_usd": 1.4e-05,
+   "tokens_in": 123,
+   "tokens_out": 3,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  },
+  "s1": {
+   "calls": 1,
+   "cost_usd": 0.032514,
+   "tokens_in": 7187,
+   "tokens_out": 1814,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  },
+  "s2.g1": {
+   "calls": 1,
+   "cost_usd": 0.017604,
+   "tokens_in": 5562,
+   "tokens_out": 648,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  },
+  "s2.g2": {
+   "calls": 1,
+   "cost_usd": 0.017498,
+   "tokens_in": 5484,
+   "tokens_out": 653,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  },
+  "s2.g3": {
+   "calls": 1,
+   "cost_usd": 0.015458,
+   "tokens_in": 5279,
+   "tokens_out": 490,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  },
+  "s2.g4": {
+   "calls": 1,
+   "cost_usd": 0.008332,
+   "tokens_in": 3291,
+   "tokens_out": 175,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  },
+  "s2r.g1": {
+   "calls": 1,
+   "cost_usd": 0.015218,
+   "tokens_in": 4,
+   "tokens_out": 221,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 5200
+  },
+  "s2r.g4": {
+   "calls": 1,
+   "cost_usd": 0.009488,
+   "tokens_in": 4,
+   "tokens_out": 102,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 3384
+  },
+  "s4_music": {
+   "calls": 1,
+   "cost_usd": 0.000458,
+   "tokens_in": 4500,
+   "tokens_out": 15,
+   "cache_read_tokens": 0,
+   "cache_write_tokens": 0
+  }
+ },
+ "note": "QA live plan-only run 2026-11-29 (Sonnet 5.5 / Haiku 5.5 on Bedrock), prompt 'How vaccines work', 3 min, before the specialised-types check existed"
+}

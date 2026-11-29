@@ -216,13 +216,19 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                                      region=event.get("region"), theme=event.get("theme"), web_provider=provider, ask_tools=ask_tools, photos=photos, story=story,
                                      max_images_per_minute=event.get("max_images_per_minute", float(os.environ.get("MAX_IMAGES_PER_MINUTE", "10"))),
                                      music_tracks=catalog)
-    except Exception:
+    except Exception as e:
+        for part, usd in ((getattr(e, "v3_spend", None) or {}).get("parts") or {}).items():   # planner v3: what its calls cost before the request failed or fell back to v2 and then failed too
+            spent[part] = spent.get(part, 0.0) + float(usd)
         for part, usd in spent.items():
             try:
                 costs.add_cost(video_id, usd, part=part)
             except Exception:   # noqa: BLE001 - bookkeeping never hides the real failure
                 logging.exception("could not record the cost of a failed plan")
         raise
+    for part, usd in ((result.get("spend") or {}).get("parts") or {}).items():   # planner v3 returns what its own model calls cost (including the calls of a request that fell back to v2)
+        spent[part] = spent.get(part, 0.0) + float(usd)
+    for k, n in ((result.get("spend") or {}).get("tokens") or {}).items():
+        tokens[k] = tokens.get(k, 0) + int(n)
     r = result.get("research") or {}
     spent["research"] = spent.get("research", 0.0) + float(r.get("searches", 0)) * WEB_SEARCH_COST_USD  # the search provider's own price per search
     for part, usd in spent.items():
@@ -236,6 +242,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if not result["legit"]:
         return {**base, "plot": {"legit": False, "reason": result.get("reason", "")}}
     plan, language, region = result["plan"], result["plan"]["language"], result["plan"].get("region")
+    planner = plan.get("planner") if plan.get("planner") in ("v2", "v3", "v2-fallback") else planner   # v3 stamps "v2-fallback" itself when it handed a request to v2
     plan["planner"] = planner   # stamped in the stored plan: edits copy the plan, so an edited video keeps the planner it was made with
     if os.environ.get("CLIPS_ON_DEMAND") == "1":   # the boards' missing drawings: made once for OUR library (one call, bounded in time), then drawn in this video; anything else stays a written label
         from .. import clip_ondemand, object_ondemand
