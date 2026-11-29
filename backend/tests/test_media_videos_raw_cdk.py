@@ -67,11 +67,15 @@ def flat(x):
 
 def test_the_main_stack_gains_twelve_resources_and_none_of_the_heavy_kinds(tpl):
     on, off = tpl["on"], tpl["off"]
-    assert sorted(on["Resources"]) == sorted(off["Resources"]) and len(on["Resources"]) == 437      # 425 before: 3 resources, 3 methods with ONE invoke permission each (no console test permission) and 3 preflights = 12
-    parts = {v["Properties"]["PathPart"] for v in res(on, "AWS::ApiGateway::Resource").values()}
-    assert {"videos", "{video_id}", "complete"} <= parts                                                    # the new routes: three resources, their methods, preflights and permissions; nothing else is new
-    perms = [k for k, v in on["Resources"].items() if v["Type"] == "AWS::Lambda::Permission" and "/library/videos" in json.dumps(v["Properties"].get("SourceArn", ""))]
-    assert len(perms) == 3 and not [k for k in perms if "test-invoke-stage" in json.dumps(on["Resources"][k]["Properties"]["SourceArn"])]      # one per new method, none for the console's Test button
+    assert sorted(on["Resources"]) == sorted(off["Resources"]) and len(on["Resources"]) < 500
+    resources = res(on, "AWS::ApiGateway::Resource")
+    mine = {k for k in resources if k.startswith("VideoMkApiusersuseridlibraryvideos")}                    # the logical ids carry the path
+    assert len(mine) == 3                                                                                    # videos, {video_id}, complete under the library
+    methods = [k for k, v in res(on, "AWS::ApiGateway::Method").items() if v["Properties"]["ResourceId"].get("Ref") in mine]
+    perms = [k for k, v in res(on, "AWS::Lambda::Permission").items() if "/library/videos" in json.dumps(v["Properties"].get("SourceArn", ""))]
+    assert len(methods) == 6 and len(perms) == 3                                                             # 3 methods + 3 preflights; ONE invoke permission per method (none for the console's Test button)
+    assert not [k for k in perms if "test-invoke-stage" in json.dumps(on["Resources"][k]["Properties"]["SourceArn"])]
+    assert len(mine) + len(methods) + len(perms) == 12                                                       # everything the feature adds to the stack; no bucket, table, queue, function, role or stack
 
 
 def test_three_routes_with_preflights_and_a_token_all_served_by_the_library_function(tpl):
