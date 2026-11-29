@@ -17,6 +17,7 @@ SNAP_S = 1.5
 MIN_SEGMENT_S = 2.0
 TARGET_TOLERANCE = 0.15
 MAX_SEGMENTS_PER_MIN = 40
+TRIM_SNAP_S = 5.0   # a trimmed end moves to the nearest speech end within this many seconds (a spoken sentence is 5 to 9 s long)
 PAD_S = 0.15
 AUDIO_FADE_S = 0.10
 CRF = 18
@@ -81,7 +82,7 @@ def validate_selection(segments: Sequence[Dict[str, Any]], duration_s: float, ta
 
 
 def _trim_all(segs: List[Dict[str, Any]], total: float, target_s: float, speech: Sequence[Dict[str, Any]]):
-    """Every segment keeps its start and loses the same share of its length (at least MIN_SEGMENT_S stays); the new end moves back to the nearest speech end at most 3 s earlier, so a sentence is not cut in half."""
+    """Every segment keeps its start and loses the same share of its length (at least MIN_SEGMENT_S stays); the new end moves to the nearest speech end within TRIM_SNAP_S, so a sentence is not cut in half."""
     k = target_s / total
     out: List[Dict[str, Any]] = []
     ends = sorted(float(x["end"]) for x in speech)
@@ -89,8 +90,8 @@ def _trim_all(segs: List[Dict[str, Any]], total: float, target_s: float, speech:
         a, b = s["start_s"], s["end_s"]
         e = a + max(MIN_SEGMENT_S, (b - a) * k)
         if e < b:
-            near = [x for x in ends if e - 3.0 <= x <= e + 0.3 and x - a >= MIN_SEGMENT_S]
-            e = max(near) if near else e
+            near = [x for x in ends if abs(x - e) <= TRIM_SNAP_S and x - a >= MIN_SEGMENT_S and x <= b]
+            e = min(near, key=lambda x: (abs(x - e), x)) if near else e
         out.append({**s, "end_s": round(min(e, b), 2)})
     return out, sum(x["end_s"] - x["start_s"] for x in out)
 

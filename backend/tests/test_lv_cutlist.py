@@ -113,6 +113,8 @@ def test_real_summary_selection_is_trimmed_to_the_target_and_keeps_all_four_vide
     starts = [s["start_s"] for s in out["segments"]]
     assert out["total_s"] <= 60 * 1.15 and len(starts) == 5
     assert any(a < 123 for a in starts) and any(123.4 <= a < 199 for a in starts) and any(201 <= a < 262 for a in starts) and any(a >= 265 for a in starts)
+    speech_ends = [x["end"] for x in tr["segments"]]
+    assert all(any(abs(s["end_s"] - e) < 0.02 for e in speech_ends) for s in out["segments"])   # every cut ends on the end of a spoken sentence
     cl = cutlist.build_cut_list(out["segments"], 298.0)
     assert all(b["src_start"] >= a["src_end"] - 1e-9 for a, b in zip(cl, cl[1:]))
 
