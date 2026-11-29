@@ -25,6 +25,12 @@ from . import clip_brief, clip_gate, clip_gen, clip_library as lib
 
 from .ondemand import (NAMESPACE, PAYING_SOURCES, NO_CREDIT_STATUSES, _readers, set_readers, reset, emit, _stat, decision, context, plan_of, entitlement, credits_used,   # noqa: F401 - the shared framework
                        allowance_usd, reserve, release, spent_today)
+from . import ondemand as _ondemand
+
+
+def ondemand_record(video_id: str, usd: Any) -> None:
+    """The model cost of this video's media (brief, quality gate) onto the video: ondemand.record_model_cost, looked up at call time."""
+    _ondemand.record_model_cost(video_id, float(usd or 0.0))
 
 LOCK_S = 600
 WAIT_AFTER_S = 40.0                # after the provider's own limit: the gate, the embeddings and the writes
@@ -105,6 +111,7 @@ def _run(job: Job, *, store: cs.Store, cfg: Dict[str, Any], lines: List[Dict[str
         emit("GenerationSeconds", round(time.time() - t0, 1), "Seconds")
         provider_usd = clip_gen.usage_usd(made.get("usage"))
         gate = clip_gate.check(made["mp4"], brief["brief"], asked_seconds=seconds, aspect=aspect, min_score=float(cfg["gate_min_score"]))
+        ondemand_record(video_id, gate.get("cost_usd"))   # paid whatever the verdict
         if not gate["ok"]:
             outcome, reason = "gate_rejected", str(gate["reason"])
             emit("Rejected", Reason=reason.split(":")[0][:40])
@@ -175,7 +182,8 @@ def begin(*, video_id: str, beat_id: str, query: str, alt: str, narration: str, 
             decision(store, "retry", state=old.get("state"))
             return Job(store, clip_id=old.get("clip_id"), outcome="retry") if old.get("clip_id") else None
 
-        brief, _cost = clip_brief.generalise(query, alt, narration, complete=complete)
+        brief, brief_cost = clip_brief.generalise(query, alt, narration, complete=complete)
+        ondemand_record(video_id, brief_cost)   # paid whatever the answer
         if not brief["reusable"]:
             decision(store, brief["reason"], query=query)
             return None

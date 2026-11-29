@@ -543,3 +543,31 @@ def test_the_offer_wording_names_the_key_objects_first():
     for needle in ("KEY OBJECTS FIRST", "a clock is not a sundial", "describe", "At most 6", "the thing the video is about FIRST", "never spend them on small extras", "iron lattice tower"):
         assert needle in text, needle
     assert "KEY OBJECTS FIRST" not in wp.Policy(True, "asked").prompt_block()                    # offer off: the list only, as before
+
+
+# ================================================================= WP8 / F17: the model calls of the media on demand land on the video (c_stock), generated or not
+@pytest.fixture
+def recorded(monkeypatch):
+    from engine import costs
+    got = []
+    monkeypatch.setattr(costs, "add_cost", lambda video_id, usd, table_name=None, field="cost_usd", part=None: got.append((video_id, round(usd, 6), part)) or usd)
+    return got
+
+
+def test_an_image_made_on_demand_records_its_brief_and_its_quality_gate(env, recorded):
+    job = ask(env)
+    assert job.wait() and job.generated
+    assert recorded == [("v1", 0.0002, "stock"), ("v1", 0.0003, "stock")]                     # the library brief, then the quality gate: both were thrown away before
+
+
+def test_a_picture_the_gate_refuses_is_still_paid_for_on_the_video(env, recorded):
+    env.models.qa["text_visible"] = True
+    job = ask(env)
+    assert job.wait() is None
+    assert sorted(r[1] for r in recorded) == [0.0002, 0.0003] and {r[2] for r in recorded} == {"stock"}
+
+
+def test_drawings_on_demand_record_the_name_check_and_the_drawing_checks(wb, recorded):
+    got = oo.fill(_board_plan("honeycomb", "blob thing"), video_id="v1", ctx=od.context("v1"))
+    assert got["made"] == ["honeycomb"]
+    assert recorded == [("v1", 0.0002, "stock"), ("v1", 0.0002, "stock")]                     # judge_names (one call), then the vision check of the one drawing the maker kept

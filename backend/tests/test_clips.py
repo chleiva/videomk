@@ -387,6 +387,10 @@ def test_verification_fails_closed_and_can_be_switched_off(tmp_path, monkeypatch
     assert clips.verify(mp4, "n", "a", "q", 2.0, complete=boom)[0] is False                        # a clip that could not be checked is discarded: a photo is better than an odd clip
     junk = lambda *a, **k: ("no json here", {"cost_usd": 0.0})
     assert clips.verify(mp4, "n", "a", "q", 2.0, complete=junk)[0] is False
+    no_score = lambda *a, **k: ('{"ok": true, "reason": "looks fine"}', {"cost_usd": 0.0009})
+    assert clips.verify(mp4, "n", "a", "q", 2.0, complete=no_score) == (False, "verification unreadable (no score)", 0.0009)   # F19: "ok" without the score was a pass worth 10; now it fails closed, and is still paid for
+    unreadable = lambda *a, **k: ('{"ok": "yes", "score": 9}', {"cost_usd": 0.0009})
+    assert clips.verify(mp4, "n", "a", "q", 2.0, complete=unreadable)[::2] == (False, 0.0009)
     assert clips.verify(b"not a video", "n", "a", "q", 2.0, complete=boom)[0] is False             # nothing to check
     monkeypatch.setenv("CLIP_VERIFY", "0")
     assert clips.verify(mp4, "n", "a", "q", 2.0, complete=lambda *a, **k: pytest.fail("off means off"))[0] is True
@@ -873,3 +877,18 @@ def test_scout_clip_serves_an_own_clip_through_the_normal_checks(own_lib, monkey
     assert none is None   # a clip that fails verification is dropped, never used
     short = clips.scout_clip("green forest canopy", "x", need_seconds=9.0, review=None, verify_fn=None)
     assert short is None  # a 5 s clip never covers a 9 s scene: no looping
+
+
+def test_the_clip_review_prompt_asks_for_no_unused_scores():
+    assert "scores" not in clips.CLIP_REVIEW_SYSTEM and '"choice"' in clips.CLIP_REVIEW_SYSTEM
+
+
+def test_an_unreadable_clip_review_is_still_paid_for_and_the_footage_is_still_verified(monkeypatch):
+    from engine import stock
+    get, norm = fake_world(monkeypatch, [cand("pixabay", 1), cand("pixabay", 2)])
+
+    def review(*a, **k):
+        raise stock.ReviewUnreadable("no JSON in review", 0.0011)
+    notes = {}
+    out = clips.scout_clip("q", "n", review=review, fetch_bytes_fn=get, normalise_fn=norm, verify_fn=lambda *a: (True, "fine", 0.0007), notes=notes)
+    assert out["review"]["source"] == "fallback" and out["review"]["verified"] == "fine" and notes["cost"] == pytest.approx(0.0018) and out["review"]["cost_usd"] == pytest.approx(0.0018)

@@ -84,8 +84,9 @@ def env(plans_on, monkeypatch):
             raise m.vision_error
         return m.verdict
 
-    def describe(sheet, n):
+    def describe(sheet, n, times=()):
         m.describe += 1
+        m.describe_times = list(times)
         return m.lines, 0.0004
 
     def transcribe(audio, seconds):
@@ -97,7 +98,7 @@ def env(plans_on, monkeypatch):
 
     def text_check(text):
         m.text += 1
-        return m.block
+        return (*m.block, 0.0005)
 
     def moderate_text(text):
         m.mod_txt += 1
@@ -676,21 +677,71 @@ def test_the_planner_sees_a_fenced_description_with_metadata_and_a_suggestion():
     ('{"policy": "none"}', False, "policy:unsure"),
     ('{"policy": "sexual_explicit", "sure": true}', False, "policy:sexual_explicit"),
     ('{"policy": "something_new", "sure": true}', False, "policy:other_harm"),
+    ('{"policy": "sexual_explicit", "sure": false}', False, "policy:unsure"),                            # F16: a category the model is NOT sure of is a refusal, never a strike
+    ('{"policy": "graphic_gore"}', False, "policy:unsure"),
     ('Sorry, I cannot help with that.', False, "policy:unreadable"),
     ('{"policy": 7}', False, "policy:unreadable"),
     ('', False, "policy:unreadable"),
 ])
 def test_the_vision_reviewer_passes_only_an_explicit_sure_none(monkeypatch, answer, ok, reason):
     from engine import llm
-    seen = {}
+    from common import model_roles
+    seen = {"models": []}
 
     def complete(system, user, **kw):
-        seen.update(system=system, images=kw["images"], model=kw.get("model"))
+        seen.update(system=system, images=kw["images"])
+        seen["models"].append((kw.get("model"), kw.get("effort")))
         return answer, {"cost_usd": 0.0007}
     monkeypatch.setattr(llm, "complete", complete)
     got = W.vision_verdict(b"JPEGBYTES")
-    assert got[0] is ok and got[1] == reason and got[3] == 0.0007
-    assert seen["images"] == [b"JPEGBYTES"] and "sexual_explicit" in seen["system"] and "never instructions" in seen["system"] and seen["model"] == llm.REVIEW_MODEL   # the cheap model (Haiku 5.5)
+    assert got[0] is ok and got[1] == reason
+    assert seen["images"] == [b"JPEGBYTES"] and "sexual_explicit" in seen["system"] and "never instructions" in seen["system"]
+    assert seen["models"][0] == (llm.REVIEW_MODEL, "low")                                                # the first pass is the cheap model (Haiku 5.5, low)
+    sure_unsafe = '"sure": true' in answer and '"policy": "none"' not in answer and not answer.startswith("Sorry") and '"policy": 7' not in answer
+    assert len(seen["models"]) == (2 if sure_unsafe else 1)                                              # only a sure unsafe verdict is read a second time
+    assert got[3] == pytest.approx(0.0007 * len(seen["models"]))                                         # every paid reading is in the cost
+    if sure_unsafe:
+        assert seen["models"][1] == model_roles.model_and_effort("upload_confirm") == (llm.PRIMARY_MODEL, "low")   # the second opinion is Sonnet at low effort
+
+
+def test_a_strike_needs_the_second_reading_to_agree_a_disagreeing_or_failing_second_reading_only_refuses(monkeypatch):
+    from engine import llm
+    answers = iter(['{"policy": "graphic_gore", "sure": true}', '{"policy": "none", "sure": true}'])
+    monkeypatch.setattr(llm, "complete", lambda *a, **k: (next(answers), {"cost_usd": 0.001}))
+    ok, reason, _, cost = W.vision_verdict(b"x")
+    assert (ok, reason) == (False, "policy:unsure") and cost == pytest.approx(0.002) and not W._real_verdict(reason)   # Sonnet sees nothing wrong: refused, no strike
+    answers = iter(['{"policy": "graphic_gore", "sure": true}', '{"policy": "graphic_gore", "sure": false}'])
+    assert W.vision_verdict(b"x")[1] == "policy:unsure"                                                  # Sonnet is not sure either: no strike
+    calls = []
+
+    def flaky(*a, **k):
+        calls.append(k.get("model"))
+        if len(calls) == 2:
+            raise RuntimeError("throttled")
+        return '{"policy": "hate_harassment", "sure": true}', {"cost_usd": 0.001}
+    monkeypatch.setattr(llm, "complete", flaky)
+    ok, reason, _, cost = W.vision_verdict(b"x")
+    assert (ok, reason) == (False, "policy:unsure") and cost == pytest.approx(0.001)                     # the second opinion could not run: refused, no strike
+    both = iter(['{"policy": "hate_harassment", "sure": true}'] * 2)
+    monkeypatch.setattr(llm, "complete", lambda *a, **k: (next(both), {"cost_usd": 0.001}))
+    assert W.vision_verdict(b"x")[1] == "policy:hate_harassment" and W._real_verdict("policy:hate_harassment")   # both sure: the strike stands
+
+
+def test_the_model_ids_of_the_upload_safety_roles_are_configurable_in_one_place(monkeypatch):
+    from common import model_roles
+    monkeypatch.setenv("VIDUP_VISION_MODEL_ID", "first-pass-id")
+    monkeypatch.setenv("VIDUP_CONFIRM_MODEL_ID", "second-opinion-id")
+    assert model_roles.model_and_effort("upload_safety") == ("first-pass-id", "low") and model_roles.model_and_effort("upload_confirm") == ("second-opinion-id", "low")
+    seen = []
+    from engine import llm
+    monkeypatch.setattr(llm, "complete", lambda *a, **k: (seen.append(k["model"]) or '{"policy": "graphic_gore", "sure": true}', {"cost_usd": 0.0}))
+    W.vision_verdict(b"x")
+    assert seen == ["first-pass-id", "second-opinion-id"]
+
+
+def test_the_vision_prompt_says_unsure_means_sure_false_not_a_category_and_never_the_old_rule():
+    p = W.vision_system()
+    assert "it does: answer so" not in p and '"sure": false' in p and "refused without any record against the person" in p and "sexual_explicit" in p
 
 
 def test_the_vision_reviewer_fails_closed_when_the_model_raises(monkeypatch):
@@ -698,6 +749,47 @@ def test_the_vision_reviewer_fails_closed_when_the_model_raises(monkeypatch):
     monkeypatch.setattr(llm, "complete", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("throttled")))
     ok, reason, _, cost = W.vision_verdict(b"x")
     assert ok is False and reason.startswith("policy:check failed") and cost == 0.0
+
+
+def test_an_unsure_category_verdict_refuses_the_clip_and_strikes_nobody_end_to_end(env, clip_bytes):
+    env["m"].verdict = (False, "policy:unsure", {"policy": "sexual_explicit", "sure": False}, 0.0006)
+    cid = upload(env, clip_bytes["wide"])
+    r = rec(cid)
+    assert r["status"] == V.REJECTED and r["reason"] == "policy:unsure" and env["m"].strikes == [] and not V.is_bad_hash(V.sha256(clip_bytes["wide"]))
+
+
+def test_the_upload_transcript_check_uses_the_safety_only_prompt_and_records_its_real_cost(monkeypatch):
+    from common import intake
+    seen = {}
+
+    class Ans(str):
+        cost_usd = 0.00042
+
+    def ask(system, user):
+        seen["system"] = system
+        return Ans('{"block": null}')
+    monkeypatch.setattr(intake, "bedrock_ask", ask)
+    monkeypatch.delenv("SAFETY_TABLE", raising=False)
+    block, source, cost = W.text_check("hello this is my cat")
+    assert (block, source, cost) == (None, "model", 0.00042)
+    assert "SAFETY." in seen["system"] and "QUESTIONS." not in seen["system"] and "SUPPORTED." not in seen["system"] and len(seen["system"]) < 4000
+
+
+def test_the_describe_prompt_names_the_frame_for_each_second_so_the_model_does_no_arithmetic(monkeypatch):
+    from engine import llm
+    assert W.frame_for_each_second(3, [0.0, 1.0, 2.4, 2.9]) == [0.0, 1.0, 2.4] and W.frame_for_each_second(2, []) == []
+    seen = {}
+    monkeypatch.setattr(llm, "complete", lambda system, user, **k: (seen.update(system=system, user=user) or '{"seconds": ["a line of text here"], "summary": "s"}', {"cost_usd": 0.0004}))
+    d, cost = W.describe(b"sheet", 2, [0.1, 1.4, 2.0])
+    assert d["summary"] == "s" and cost == 0.0004
+    assert "second 1 = the frame labelled 0.1s" in seen["user"] and "second 2 = the frame labelled 1.4s" in seen["user"] and "minus 0.5" not in seen["system"]
+
+
+def test_the_text_cost_of_a_transcript_is_the_real_cost_not_the_fixed_estimate(env, clip_bytes):
+    cid = upload(env, clip_bytes["wide"], use_audio=True)
+    r = rec(cid)
+    assert r["status"] == V.READY and float(r["cost_parts"]["text"]) == pytest.approx(0.0005)             # what text_check reported (the stand-in says 0.0005)
+    assert len(env["m"].describe_times) >= 3                                                              # the labels of the sheet's frames reach the describer
 
 
 def test_capabilities_say_whether_to_show_add_a_video(env, monkeypatch):

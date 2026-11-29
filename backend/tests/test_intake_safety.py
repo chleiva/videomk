@@ -463,4 +463,5 @@ def test_option_labels_are_clipped_at_a_word_boundary_never_mid_word():
 def test_the_request_check_knows_the_app_fetches_stock_photos_itself():
     import inspect
     src = " ".join(inspect.getsource(intake).split())
-    assert "licensed stock PHOTOGRAPHS" in src and "never call any of this unsupported" in src and 'never promise "generated visuals"' in src
+    assert "licensed stock PHOTOGRAPHS" in src and "never call any of this unsupported" in src
+    assert "generated visuals" not in src and "does not generate new AI images" not in src   # F18: the product makes pictures and clips on demand now; the prompt must not say otherwise

@@ -111,12 +111,41 @@ def test_a_chosen_photo_that_cannot_be_downloaded_falls_to_the_next_group_not_to
     assert world.run()["chosen"] == "unsplash:u1"                                                            # inside the last group: the next candidate, as always
 
 
-def test_a_failing_reviewer_never_blocks_the_video_and_unreviewed_photos_come_from_the_curated_source(world):
+def test_a_failing_reviewer_fails_closed_no_photo_nobody_checked_is_used(world):
+    """F19 (docs/ENGINE_V3_REVIEW_2026-11-29.md): the reviewer failing used to let the first result of the provider order ship unchecked."""
     world.pick = lambda group: RuntimeError("throttled")
     out = world.run()
-    assert out["chosen"] == "unsplash:u0" and out["review"]["source"] == "fallback"
-    out = world.run(review=None)                                                                             # no reviewer at all: provider order, the other sources first
+    assert out["jpeg"] is None and out["rejected_all"] is True and out["review_failed"] is True and out["review"]["source"] == "review_failed"
+    assert len(out["candidates"]) == 14 and len(world.shown) == 2 and world.tracked == []                    # both groups were tried; the editor still gets the candidates; nothing was downloaded or pinged
+    out = world.run(review=None)                                                                             # no reviewer at all (not a failure: a caller's choice): provider order, the other sources first
     assert out["chosen"] == "openverse:o0" and out["review"]["source"] == "first-result"
+
+
+def test_a_reviewer_that_fails_on_the_first_group_only_lets_the_next_reviewed_group_decide(world):
+    answers = iter([RuntimeError("throttled"), 1])
+    world.pick = lambda group: next(answers)
+    out = world.run()
+    assert out["chosen"] == "unsplash:u1" and out["review"]["source"] == "llm"                               # the second group was reviewed and chosen from; the unreviewed first group was not used
+
+
+def test_an_unreadable_review_answer_is_still_paid_for_and_recorded(world, monkeypatch):
+    from engine import llm
+    monkeypatch.setattr(stock, "_thumb_jpeg", lambda raw: raw)
+    monkeypatch.setattr(llm, "complete", lambda *a, **k: ("no json at all", {"cost_usd": 0.0013}))
+    cands = _openverse(2)
+    with pytest.raises(stock.ReviewUnreadable) as e:
+        stock.llm_review(cands, "the sea", "waves", "sea", fetch_bytes_fn=lambda url, **kw: JPEG)
+    assert e.value.cost_usd == pytest.approx(0.0013)
+    results = iter([stock.ReviewUnreadable("x", 0.0013), stock.ReviewUnreadable("y", 0.0007)])
+
+    def review(group, narration, alt, query, *, fetch_bytes_fn=None):
+        raise next(results)
+    out = stock.scout_reviewed("sea waves", "the sea", "waves", unsplash_key="k", fetch_bytes_fn=lambda url, **kw: JPEG, review=review)
+    assert out["review"]["cost_usd"] == pytest.approx(0.002)                                                 # both unreadable answers are in the video's cost
+
+
+def test_the_photo_review_prompt_asks_for_no_unused_scores_and_not_for_a_landscape_photo():
+    assert "scores" not in stock.REVIEW_SYSTEM and "landscape" not in stock.REVIEW_SYSTEM and '"choice"' in stock.REVIEW_SYSTEM and '"reason"' in stock.REVIEW_SYSTEM
 
 
 def test_only_unsplash_or_only_others_behaves_as_before(world):

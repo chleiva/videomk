@@ -113,7 +113,7 @@ def world(venv, plans_on, monkeypatch, tmp_path):   # noqa: F811
         return m.verdict
     monkeypatch.setattr(W, "moderate_image", moderate_image)
     monkeypatch.setattr(W, "vision_verdict", vision)
-    monkeypatch.setattr(W, "describe", lambda sheet, n: (m.__dict__.__setitem__("describe", m.describe + 1) or {"seconds": ["a kitten walks across a sofa", "it stretches", "it sits", "it yawns", "it sleeps"], "summary": "A kitten on a sofa."}, 0.0004))
+    monkeypatch.setattr(W, "describe", lambda sheet, n, times=(): (m.__dict__.__setitem__("describe", m.describe + 1) or {"seconds": ["a kitten walks across a sofa", "it stretches", "it sits", "it yawns", "it sleeps"], "summary": "A kitten on a sofa."}, 0.0004))
     monkeypatch.setattr(W, "transcribe", lambda audio, seconds: (m.__dict__.__setitem__("stt", m.stt + 1) or {"text": "hello little cat", "seconds": 5.0, "cost_usd": stt.cost_usd(5.0), "language": "en", "model": "x"}))
     monkeypatch.setattr(W, "text_check", lambda text: (None, "model"))
     monkeypatch.setattr(W, "moderate_text", lambda text: None)

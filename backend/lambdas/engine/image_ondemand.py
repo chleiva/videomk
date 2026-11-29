@@ -250,7 +250,8 @@ def _run(job: Job, *, store: cs.Store, cat: Cat, cfg: Dict[str, Any], lines: Lis
             return
         ondemand.emit("GenerationSeconds", round(time.time() - t0, 1), "Seconds", Media=MEDIA)
         provider_usd = made.get("usd")
-        ok, verdict, _gate_cost = cm.qa_check(made["jpeg"], {"subject": brief["brief"]})
+        ok, verdict, gate_cost = cm.qa_check(made["jpeg"], {"subject": brief["brief"]})
+        ondemand.record_model_cost(video_id, gate_cost)   # paid whatever the verdict
         if not ok:
             bad = [k for k in ("text_visible", "logo_or_brand", "real_person_likeness", "anatomy_problem", "warped_objects", "unsafe") if verdict.get(k) is True] + \
                   [k for k in ("centre_subject", "calm_bottom", "style_ok") if verdict.get(k) is False]
@@ -338,7 +339,8 @@ def begin(*, video_id: str, beat_id: str, query: str, alt: str, narration: str, 
         if old is not None:
             ondemand.decision(store, "retry", MEDIA, state=old.get("state"))
             return Job(store, clip_id=old.get("clip_id"), outcome="retry", media=MEDIA) if old.get("clip_id") else None
-        brief, _c = clip_brief.generalise(query, alt, narration, media=MEDIA)
+        brief, brief_cost = clip_brief.generalise(query, alt, narration, media=MEDIA)
+        ondemand.record_model_cost(video_id, brief_cost)   # paid whatever the answer
         if not brief["reusable"]:
             ondemand.decision(store, brief["reason"], MEDIA, query=query)
             return None
