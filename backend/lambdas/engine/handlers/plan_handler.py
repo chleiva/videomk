@@ -92,7 +92,8 @@ def _deck_result(event: Dict[str, Any], video_id: str, user_id: str, prompt: str
     set_attributes(video_id, {"stage": "deck_reading"})
     deck, images, asset_for = deckio.load(user_id, str(event["deck"]), awsio.prefix(video_id) + "assets/", get=awsio.get_bytes, put=lambda k, b, c: awsio.put_bytes(k, b, c), delete=awsio.delete)
     text = " ".join(deck_plan.slide_text(s, "", 600) for s in deck["slides"])[:6000]   # the safety gate sees the deck's own words too (a deck can be harmful content)
-    chk = intake.check((prompt + " " + text)[:8000], options={}, attempts=1)
+    chk = intake.check((prompt + " " + text)[:8000], options={}, attempts=1, scope="safety")
+    spent["intake"] = spent.get("intake", 0.0) + chk.cost_usd   # the check's own cost, c_intake (R182)
     if chk.block:
         return {"legit": False, "reason": i18n.t("deck.blocked", loc), "blocked": chk.block}
 

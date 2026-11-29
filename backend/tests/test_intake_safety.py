@@ -465,3 +465,53 @@ def test_the_request_check_knows_the_app_fetches_stock_photos_itself():
     src = " ".join(inspect.getsource(intake).split())
     assert "licensed stock PHOTOGRAPHS" in src and "never call any of this unsupported" in src
     assert "generated visuals" not in src and "does not generate new AI images" not in src   # F18: the product makes pictures and clips on demand now; the prompt must not say otherwise
+
+
+# ----------------------------------------------------------------------------- WP8 handoff: the gates use the smaller prompts and record what the check cost (c_intake, R182)
+class _Costed(str):
+    cost_usd = 0.0007
+
+
+def test_the_create_gate_uses_the_safety_look_prompt_and_the_video_carries_c_intake(gated, monkeypatch):
+    from decimal import Decimal
+    seen = []
+
+    def model(system, user):
+        seen.append(system)
+        return _Costed(json.dumps({"block": None, "look": None}))
+    monkeypatch.setattr(intake, "bedrock_ask", model)
+    r = gated.handler(gen(), None)
+    assert r["statusCode"] == 202 and seen == [intake.system_prompt(scope="safety_look")] and "QUESTIONS." not in seen[0]
+    row = gated._dynamodb.Table("Videos").scan()["Items"][0]
+    assert row["c_intake"] == Decimal("0.0007") and row["cost_usd"] == Decimal("0.0007")
+
+
+def test_a_free_check_adds_no_c_intake_and_a_blocked_request_creates_no_video(gated, monkeypatch):
+    r = gated.handler(gen(), None)   # FakeModel answers a plain str: cost 0
+    assert r["statusCode"] == 202 and "c_intake" not in gated._dynamodb.Table("Videos").scan()["Items"][0]
+    monkeypatch.setattr(intake, "bedrock_ask", lambda s, u: _Costed(json.dumps({"block": "weapons_drugs"})))
+    assert gated.handler(gen(BOMB, crid="req-gate-9001"), None)["statusCode"] == 400
+    assert len(gated._dynamodb.Table("Videos").scan()["Items"]) == 1
+
+
+def test_the_deck_gate_uses_the_safety_prompt_and_records_intake_in_the_plans_spend(monkeypatch):
+    from engine.handlers import plan_handler
+    seen = {}
+
+    def fake_check(text, **kw):
+        seen.update(kw)
+        return intake.Check(block="weapons_drugs", cost_usd=0.0004)
+    monkeypatch.setattr(intake, "check", fake_check)
+    monkeypatch.setattr(plan_handler.deckio, "load", lambda *a, **k: ({"slides": []}, {}, None))
+    monkeypatch.setattr(plan_handler.deck_plan, "slide_text", lambda *a, **k: "")
+    monkeypatch.setattr("generate_video.db.set_attributes", lambda *a, **k: None)
+    spent = {}
+    out = plan_handler._deck_result({"deck": "d1", "locale": "en"}, "v1", "u1", "a deck", 3, spent, None, None, [])
+    assert out["legit"] is False and seen["scope"] == "safety" and spent == {"intake": 0.0004}
+
+
+def test_c_intake_is_a_cost_part_is_reset_on_retry_and_is_in_the_cost_report():
+    import video_retry
+    from engine import costs
+    from scripts import cost_report
+    assert "intake" in costs.PARTS and "c_intake" in video_retry.COST_ATTRS and "intake" in cost_report.PARTS

@@ -409,19 +409,19 @@ def safety_gate(user_id: str, prompt: str, brief: Dict[str, Any], options: Dict[
     return gate_and_look(user_id, prompt, brief, options, locale)[0]
 
 
-def gate_and_look(user_id: str, prompt: str, brief: Dict[str, Any], options: Dict[str, Any], locale: Optional[str] = None) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
-    """(the response that stops the request or None, the check's reading of a look wish or None). None to go on; else the response: 429 `paused` for a paused or held account, 400 `blocked` (recorded) for a request that must be stopped.
+def gate_and_look(user_id: str, prompt: str, brief: Dict[str, Any], options: Dict[str, Any], locale: Optional[str] = None) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]], float]:
+    """(the response that stops the request or None, the check's reading of a look wish or None, what the check cost in USD: the video's `c_intake`). The check is the safety-only prompt plus the look reading (intake scope "safety_look"). None to go on; else the response: 429 `paused` for a paused or held account, 400 `blocked` (recorded) for a request that must be stopped.
     One attempt with a 4 s timeout, then the deterministic screen (no retry here: the function has a 10 s budget and a clear prompt must never wait on this)."""
     if not safety.enabled():
-        return None, None
+        return None, None, 0.0
     lang = locale or safety.guess_language(prompt, options.get("language"))   # the app's language (X-Locale) when it sends one, else the language of the request
     stopped = intake.paused(user_id, lang)
     if stopped:
-        return json_response(429, stopped, {"Retry-After": str(stopped["retry_after"])}), None
-    chk = intake.check(prompt + " " + intake.brief_text(brief) if brief else prompt, options={}, attempts=1)
+        return json_response(429, stopped, {"Retry-After": str(stopped["retry_after"])}), None, 0.0
+    chk = intake.check(prompt + " " + intake.brief_text(brief) if brief else prompt, options={}, attempts=1, scope="safety_look")
     if chk.block:
-        return json_response(400, intake.stop(user_id, chk, prompt, lang)), None
-    return None, chk.look
+        return json_response(400, intake.stop(user_id, chk, prompt, lang)), None, chk.cost_usd
+    return None, chk.look, chk.cost_usd
 
 
 def look_note(prompt: str, options: Dict[str, Any], loc: str, read: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -504,7 +504,7 @@ def handler(event: Dict[str, Any], context: Any):
         return bad_lib
 
     # Safety gate: before any charge, copy or duplicate claim. The same check as POST .../videos/brief, so skipping `brief` skips nothing.
-    gated, look_read = gate_and_look(user_id, prompt, brief, options, i18n.explicit_locale(event))
+    gated, look_read, intake_usd = gate_and_look(user_id, prompt, brief, options, i18n.explicit_locale(event))
     if gated:
         return gated
     noted = look_note(prompt, options, i18n.explicit_locale(event) or looks.guess_lang(prompt, options.get("language")), look_read)   # a look wish that was adapted is said, never refused (docs/CREATE_API.md "Looks")
@@ -552,6 +552,9 @@ def handler(event: Dict[str, Any], context: Any):
         return bad_clip
     if vid_extra:   # one cost_usd on the record: dictation + clips
         stt_extra = {**stt_extra, **{k: v for k, v in vid_extra.items() if k != "cost_usd"}, "cost_usd": Decimal(str(stt_extra.get("cost_usd", 0))) + vid_extra["cost_usd"]}
+
+    if intake_usd > 0:   # the request check's own cost (R182): c_intake, and part of the video's cost_usd like the dictation and the clips
+        stt_extra = {**stt_extra, "c_intake": Decimal(str(round(intake_usd, 6))), "cost_usd": Decimal(str(stt_extra.get("cost_usd", 0))) + Decimal(str(round(intake_usd, 6)))}
 
     # The planner (docs/ENGINE_V3_SWITCH.md), settled once: the tester's own request, else the person's flag, else the stack default. It rides in `options`, so it is in the
     # workflow input AND in request_json ("Try again" plans with the same planner). v2 is what a video with no value means, so v2 is not written (nothing changes for v2 videos).
