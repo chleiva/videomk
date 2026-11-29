@@ -693,7 +693,11 @@ def draw_clip(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Them
         _placeholder(cv, th, ctx, str(props.get("alt") or props.get("title") or "Video unavailable"))
         return
     t = max(0.0, min(lt, dur))  # an outgoing scene holds its final frame during the crossfade; footage shorter than the scene holds its last frame (never loops)
-    src = frames.frame(int(t * frames.fps))
+    if props.get("user_clip"):   # the person's own clip may be a still frame, start later, play backwards or repeat (props freeze / start / reverse / loop: engine/own_media.py); without them this is frame t
+        from ..own_media import clip_frame_index
+        src = frames.frame(clip_frame_index(props, t, len(frames), frames.fps))
+    else:
+        src = frames.frame(int(t * frames.fps))
     p = ease_in_out_cubic(progress(t, 0.0, max(dur, 0.5)))
     if props.get("user_clip") and props.get("fit") == "card":   # the person's own small clip: at its own size in a card, never enlarged (common/vidup.placement_rule)
         _draw_clip_framed(cv, props, src, lt, dur, p, th, ctx)

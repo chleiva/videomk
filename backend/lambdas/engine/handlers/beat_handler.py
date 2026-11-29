@@ -37,6 +37,7 @@ def _wav_bytes(samples: np.ndarray) -> bytes:
 
 
 MIN_ALIGN_CONFIDENCE = 0.6
+STOCK_ELEMENTS = ("annotated_image", "presenter")   # elements whose prepare step fetches a stock photograph (own media only skips it)
 
 
 def _store_words(key: str, samples: np.ndarray, text: str) -> bool:
@@ -155,6 +156,9 @@ def make_photo(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
         if item and str(item.get("key", "")).startswith(pfx + "assets/"):
             out.update({"asset": item["key"], "photo": props["photo"]})
             return out
+    if plan.get("own_media_only"):   # own media only (docs/OWN_MEDIA_ONLY.md): nothing is searched or fetched, in any library; the scene degrades to a text card like any photo that was not found
+        out["no_photo"] = True
+        return out
     unsplash_key = get_secret_param("/videomk/unsplash_access_key", quiet=True)
     cands_key = f"{pfx}assets/cands_{beat['id']}.json"
 
@@ -245,6 +249,9 @@ def make_clip(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_fi
     queries = plan_mod.clip_queries(props)
     query = queries[0]
     out: Dict[str, Any] = {"query": plan_mod.clip_signature(props), "pick": None}
+    if plan.get("own_media_only"):   # no stock footage, no stock photograph in its place (docs/OWN_MEDIA_ONLY.md)
+        out["no_photo"] = True
+        return out
     need = timeline_mod.LEAD + speech + timeline_mod.TAIL + 0.6  # the scene's length, with a little margin for the crossfade
     keys = {"pexels_key": get_secret_param("/videomk/pexels_api_key", quiet=True), "pixabay_key": get_secret_param("/videomk/pixabay_api_key", quiet=True)}
     fr = plan.get("frame") or {}   # vertical and square videos ask the stock libraries for portrait or square footage; landscape calls are exactly as before
@@ -310,7 +317,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         media.update(make_clip(plan, beat, video_id, cost_field, float(media["duration"]), began))
     else:
         el = ELEMENTS.get(beat["scene"]["type"])
-        if el is not None and el.prepare is not None:   # an element that needs outside data (a map's places, ...): a failure falls back, it never fails the video
+        if el is not None and el.prepare is not None and plan.get("own_media_only") and beat["scene"]["type"] in STOCK_ELEMENTS:   # their pictures come from the stock libraries: not in this video (its fallback is shown)
+            media["element_failed"] = True
+        elif el is not None and el.prepare is not None:   # an element that needs outside data (a map's places, ...): a failure falls back, it never fails the video
             try:
                 patch = el.prepare(dict(beat["scene"]["props"]), PrepareCtx(video_id=video_id, beat_id=beat_id, narration=beat.get("narration", ""), duration=float(media["duration"]),
                                                                             sources=plan.get("sources") or [], language=plan.get("language", "en"), region=plan.get("region"),

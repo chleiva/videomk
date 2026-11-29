@@ -4,6 +4,7 @@ import json
 from typing import Any, Dict, List, Sequence
 
 from . import length as length_mod
+from . import own_media
 from . import plan_langs
 from . import sync as sync_mod
 from . import watermark_spec
@@ -155,7 +156,8 @@ def build_timeline(
                 props = {"asset": info["clip_asset"], "alt": props.get("alt", ""), **({"word": props["word"]} if props.get("word") else {}), **({"credit": info["credit"]} if info.get("credit") else {})}
                 if info.get("user_clip"):   # the person's own clip: how it is placed (fill / fit / card) and its own sound, when they chose it (docs/VIDEO_UPLOAD_2026-11-28.md)
                     uc = info["user_clip"]
-                    props = {**props, "fit": uc.get("fit") or "fill", **({"clip_audio": uc["audio_key"]} if uc.get("audio_key") else {}), "user_clip": True}
+                    fx = own_media.clip_fx(beat["scene"]["props"])   # a still frame, a start second, backwards or repeated: the clip's own sound would not match the picture, so it is left out
+                    props = {**props, "fit": uc.get("fit") or "fill", **({"clip_audio": uc["audio_key"]} if uc.get("audio_key") and not fx else {}), "user_clip": True, **fx}
             elif info.get("asset"):  # no footage found: a still photo of the same subject keeps the beat visual
                 stype, props = "image", {"asset": info["asset"], "alt": props.get("alt", ""), "ken_burns": "in", **({"credit": info["credit"]} if info.get("credit") else {})}
             else:

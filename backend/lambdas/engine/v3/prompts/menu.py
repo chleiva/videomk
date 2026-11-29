@@ -81,7 +81,7 @@ def _lines(case: Case) -> Dict[str, str]:
         out.update(PHOTO_TYPES)
     if not case.images:   # no stock photographs: the person's own photos still need image and gallery
         out = {k: v for k, v in out.items() if k not in NEEDS_IMAGES or (case.photos and k != "annotated_image")}
-    if not case.clips:
+    if not case.clips and not case.video_clips:   # no stock footage (current events, own media only) leaves `clip` on the menu when the person's own clips need it: they can only be placed as `clip` beats (R193)
         out.pop("clip", None)
     if case.short and not case.photos:
         out = {k: v for k, v in out.items() if k in SHORT_FORM_SIMPLE or k in case.keep}

@@ -1118,7 +1118,7 @@ def assemble(run: Run, head: Dict[str, Any], beats_raw: List[Dict[str, Any]], mi
     rate = min(plan_mod.MAX_IMAGES_PER_MINUTE, max(0.0, float(run.rate)))
     plan, warns = plan_mod.validate_plan({"legit": True, **head, "beats": beats_raw}, language=run.language, region=run.region, photo_ids=run.photo_ids,
                                          photo_captions={p["id"]: p.get("caption") or "" for p in run.photos or []}, silence_share=0.34 if run.photos else 0.25,
-                                         max_images=plan_mod.image_budget(minutes, rate), allow_clips=run.allow_clips, rejects=rejects)
+                                         max_images=None if run.case.own_only else plan_mod.image_budget(minutes, rate), allow_clips=run.allow_clips, rejects=rejects)   # own media only: stock beats are kept for engine/own_media.convert, not turned into cards
     replaced = [w for w in warns if "scene replaced" in w]
     if plan.get("legit") and plan.get("beats") and len(replaced) * 2 > len(plan["beats"]):
         raise V3Failure("most scenes were refused by the sanitizer: " + "; ".join(replaced[:3]))

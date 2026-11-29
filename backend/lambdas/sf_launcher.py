@@ -21,7 +21,7 @@ from common.http import json_response
 from common.identity import extract_cognito_sub
 import plan_gate
 import video_retry
-from common import deck_limits, dictation, i18n, planner_version, treatment_switch, recovery, vidup, intake, library, look_choice, looks, ops_switches, safety, usage, wallet, watermark_store
+from common import deck_limits, dictation, i18n, own_media_only, planner_version, treatment_switch, recovery, vidup, intake, library, look_choice, looks, ops_switches, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common.photo_ids import MAX_PHOTOS, PhotoError, upload_key, valid_media_ids, valid_media_meta
@@ -187,6 +187,10 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
         if not isinstance(body["treatment"], str) or body["treatment"] not in treatment_switch.VALUES:
             raise BadRequest("'treatment' must be one of: " + ", ".join(treatment_switch.VALUES))
         out["treatment"] = body["treatment"]
+    if "own_media_only" in body and body["own_media_only"] is not None:   # only the person's own photos and clips: no stock photograph or footage (docs/OWN_MEDIA_ONLY.md); absent = the normal behaviour
+        if not isinstance(body["own_media_only"], bool):
+            raise BadRequest("'own_media_only' must be true or false")
+        out["own_media_only"] = body["own_media_only"]
     if body.get("watermark") is not None:   # {mode, position, opacity, size, style, end_card}: docs/WATERMARK.md; who may use which mode is decided in the handler (it needs the account)
         try:
             out["watermark"] = watermark_spec.parse(body["watermark"], strict=True)
@@ -570,6 +574,12 @@ def handler(event: Dict[str, Any], context: Any):
     treatment = treatment_switch.resolve(user_id, options.pop("treatment", None), flags=flags)
     if treatment != treatment_switch.DEFAULT:
         options["treatment"] = treatment
+
+    # Own media only (docs/OWN_MEDIA_ONLY.md): the request's value, else the person's default when media is attached. Only True is written; nothing changes for a video without it.
+    own_only = own_media_only.resolve(options.pop("own_media_only", None), flags, bool(options.get("media") or options.get("library_media") or options.get("video_assets")))
+    if own_only:
+        options["own_media_only"] = True
+        stt_extra = {**stt_extra, "own_media_only": True}
 
     # Quote, then charge exactly the quote: the length that is billed is the length that is made.
     minutes = options.get("target_minutes") or float(os.environ.get("DEFAULT_TARGET_MINUTES", "3"))

@@ -237,7 +237,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             result = _deck_result(event, video_id, user_id, prompt, minutes, spent, ask_small, ask_big, catalog)
         else:
             result = direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=event.get("video_assets") or None, resolution=event.get("resolution"), language=None if event.get("language") in (None, "auto") else event.get("language"),   # auto: detected from the description
-                                     options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras")}},
+                                     options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras")}, **({"own_media_only": True} if event.get("own_media_only") is True else {})},   # own media only: docs/OWN_MEDIA_ONLY.md
                                      region=event.get("region"), theme=event.get("theme"), web_provider=provider, ask_tools=ask_tools, photos=photos, story=story,
                                      max_images_per_minute=event.get("max_images_per_minute", float(os.environ.get("MAX_IMAGES_PER_MINUTE", "10"))),
                                      music_tracks=catalog, **extra_kw)
@@ -268,6 +268,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         return {**base, "plot": {"legit": False, "reason": result.get("reason", "")}}
     plan, language, region = result["plan"], result["plan"]["language"], result["plan"].get("region")
     planner = plan.get("planner") if plan.get("planner") in ("v2", "v3", "v2-fallback") else planner   # v3 stamps "v2-fallback" itself when it handed a request to v2
+    own_only = event.get("own_media_only") is True and not event.get("deck")
+    if own_only:   # no stock picture in this video, ever: the beat stage reads this and searches nothing (docs/OWN_MEDIA_ONLY.md); a plan that fell back to v2 carries it too
+        plan["own_media_only"] = True
     plan["planner"] = planner   # stamped in the stored plan: edits copy the plan, so an edited video keeps the planner it was made with
     if treatment:   # the setting is kept with the plan too (what the treatment did is in plan["treatment"], written by the director; a v2 fallback wrote none)
         plan["treatment"] = {**(plan.get("treatment") or {}), "mode": "on"}
@@ -302,6 +305,6 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     key = awsio.prefix(video_id) + "plan_r1.json"
     awsio.put_json(key, plan)
     v3_attrs = _v3_attributes(r)
-    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {}), **v3_attrs})   # + the planned scenes for the Making screen
+    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {}), **({"own_media_only": True} if own_only else {}), **v3_attrs})   # + the planned scenes for the Making screen
     set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {})}, remove=[k for k in ("v3_stages", "v3_fallback_reason", "v3_fallback_cost") if k not in v3_attrs])   # a re-plan (Try again) leaves no stale v3 record
     return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": [b["id"] for b in plan["beats"]]}

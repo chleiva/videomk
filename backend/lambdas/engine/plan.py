@@ -654,7 +654,8 @@ def sanitize_props(stype: str, p: Dict[str, Any]) -> Dict[str, Any]:
             raise ValueError("a gallery needs at least 2 different image queries")
         return {"image_queries": clean[:6], "alt": _s(p.get("alt") or clean[0], 70), **_word_prop(p)}
     if stype == "clip" and re.match(r"^V[1-9]$", str(p.get("user_clip") or "").strip().upper()):   # the person's own uploaded clip (docs/VIDEO_UPLOAD_2026-11-28.md): ids are checked by ensure_video_clips
-        return {"user_clip": str(p["user_clip"]).strip().upper(), "fit": _s(p.get("fit"), 8).lower(), "alt": _s(p.get("alt") or "My video clip", 70), **_word_prop(p)}
+        from . import own_media   # the optional effects of an own clip (a still frame, reuse at another time, backwards, repeated): docs/OWN_MEDIA_ONLY.md
+        return {"user_clip": str(p["user_clip"]).strip().upper(), "fit": _s(p.get("fit"), 8).lower(), "alt": _s(p.get("alt") or "My video clip", 70), **_word_prop(p), **own_media.clip_fx(p)}
     if stype == "clip":
         many: List[str] = []   # a montage: 2-4 generic wordings of what is being talked about, in order, one clip each
         for q in (p.get("clip_queries") if isinstance(p.get("clip_queries"), list) else []):
@@ -1176,10 +1177,11 @@ def clips_missing(plan: Dict[str, Any], assets: List[Dict[str, Any]]) -> List[st
     return [a["id"] for a in assets if a["id"] not in shown]
 
 
-def ensure_video_clips(plan: Dict[str, Any], assets: List[Dict[str, Any]], aspect: str = "16:9", resolution: Optional[str] = "1080p", user_text: str = "") -> List[str]:
+def ensure_video_clips(plan: Dict[str, Any], assets: List[Dict[str, Any]], aspect: str = "16:9", resolution: Optional[str] = "1080p", user_text: str = "", own_media_only: bool = False) -> List[str]:
     """After the plan is valid: every `user_clip` scene names a clip that exists (else it becomes the stock clip of its alt text), its `fit` is the planner's choice when that is
     sensible and the rule's otherwise (common/vidup.settle_fit: never a blurry full-frame clip), and every clip the person gave is used (a clip nobody placed gets a beat of its
-    own before the closing one: their footage is never dropped). Returns warnings."""
+    own before the closing one: their footage is never dropped). A clip nobody placed goes right after the narrated beat that talks about what it shows (engine/own_media.place_with_match),
+    else where the rules below place every clip. `own_media_only`: a clip shown again stays the person's own (a still frame, set by engine/own_media.convert) and is never swapped for stock footage. Returns warnings."""
     from common import vidup
     by_id = {a["id"]: a for a in assets}
     warns: List[str] = []
@@ -1195,6 +1197,9 @@ def ensure_video_clips(plan: Dict[str, Any], assets: List[Dict[str, Any]], aspec
             continue
         pr = sc["props"]
         a = by_id.get(pr["user_clip"])
+        if a is not None and own_media_only and pr["user_clip"] in used:   # a clip shown again: still the person's own (the effect props say how it differs)
+            pr["fit"] = vidup.settle_fit(pr.get("fit"), a["w"], a["h"], aspect, resolution)
+            continue
         if a is None or pr["user_clip"] in used:   # an unknown or repeated clip: ordinary stock footage of what the alt says
             alt = str(pr.get("alt") or "").strip()
             b["scene"] = {"type": "clip", "props": {"clip_query": alt, "alt": alt[:70]}} if alt else {"type": "title", "props": {"title": "", "subtitle": ""}}
@@ -1204,6 +1209,7 @@ def ensure_video_clips(plan: Dict[str, Any], assets: List[Dict[str, Any]], aspec
         pr["fit"] = vidup.settle_fit(pr.get("fit"), a["w"], a["h"], aspect, resolution)
         pr["user_clip"] = a["id"]
     missing = [a for a in assets if a["id"] not in used]
+    added_beats: List[Dict[str, Any]] = []
     if missing:   # a clip nobody placed gets a silent beat of its own (never a made-up sentence), put where the rules below place every clip
         taken = {b["id"] for b in plan["beats"]}
         for a in missing:
@@ -1211,8 +1217,12 @@ def ensure_video_clips(plan: Dict[str, Any], assets: List[Dict[str, Any]], aspec
             taken.add(bid)
             said = (a.get("summary") or "").strip().rstrip(".")
             sc = {"type": "clip", "props": {"user_clip": a["id"], "fit": vidup.settle_fit(None, a["w"], a["h"], aspect, resolution), "alt": (said or "My video clip")[:70]}}
-            plan["beats"].append({"id": bid, "narration": "", "silent": True, "hold": clamp_hold(a.get("duration")), "scene": sc})
+            added_beats.append({"id": bid, "narration": "", "silent": True, "hold": clamp_hold(a.get("duration")), "scene": sc})
+            plan["beats"].append(added_beats[-1])
         warns.append("added scenes for unused video clips: " + ", ".join(a["id"] for a in missing))
     warns += settle_clip_order(plan, assets, user_text)
+    if added_beats:   # R193: a clip is shown where the story talks about it, not at a share of the video (the beat about "car number 86" came 30 s after the footage of it)
+        from . import own_media
+        warns += own_media.place_with_match(plan, added_beats, assets)
     plan["video_assets"] = [{k: a.get(k) for k in ("id", "key", "audio_key", "w", "h", "duration", "audio")} for a in assets]
     return warns
