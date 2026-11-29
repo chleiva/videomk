@@ -1,0 +1,58 @@
+{
+ "date": "2026-11-29",
+ "env": "QA, eu-west-1, local run on the Mac, Amazon Transcribe batch + Bedrock global.anthropic.claude-sonnet-5-5",
+ "source": "298.0 s, 1280x720 30 fps, concat of four QA videos (123.4 + 78.4 + 63.4 + 32.8 s), hard concat points at 123.4, 201.8, 265.2 s",
+ "scene_cuts": {
+  "detected": 11,
+  "concat_points_found": "3 of 3 within 0.1 s (123.4, 201.7, 265.2)",
+  "other_cuts": "8, checked by eye against before/after frames: end cards, title slides, footage changes (one, 283.2, is a small reframing of the same counter)",
+  "recall_concat": 1.0,
+  "precision_visual_check": "10 to 11 of 11",
+  "decode_wall_s": 3.477
+ },
+ "transcribe": {
+  "billed_minutes": 4.967,
+  "wall_s": 53.11,
+  "words": 537,
+  "segments": 37,
+  "speakers": 5,
+  "language_identified": "en-US (whole file; the Spanish video was therefore transcribed with an English model)"
+ },
+ "bedrock": {
+  "images_accepted_in_one_call": "200 (tested 1, 20, 21, 40, 100, 101, 200: none refused)",
+  "mosaic_1568x594_20_cells_tokens": 1241,
+  "tokens_per_pixel": "w*h/750 confirmed (1568*594/750 = 1242)",
+  "timeline_call": {
+   "tokens_in": 3695,
+   "tokens_out": 887,
+   "usd": 0.01626,
+   "wall_s": 9.299
+  },
+  "selection_call": {
+   "tokens_in": 1213,
+   "tokens_out": 341,
+   "usd": 0.005836,
+   "wall_s": 3.999
+  }
+ },
+ "spend_usd": {
+  "bedrock_total_all_calls": 0.0739,
+  "transcribe_at_0.024_per_min_conservative": 0.1192,
+  "transcribe_at_design_0.0060_per_min": 0.0298,
+  "total_conservative": 0.1931,
+  "total_at_design_transcribe_rate": 0.1037,
+  "compute_equivalent_not_billed": 0.0055,
+  "cap_per_run": 0.4,
+  "cap_total": 1.0
+ },
+ "final_cut": {
+  "duration_s": 59.84,
+  "expected_s": 59.8,
+  "duration_error_s": 0.04,
+  "video_s": 59.833333,
+  "audio_s": 59.84,
+  "av_sync_delta_s": 0.007,
+  "has_audio": true,
+  "ok": true
+ }
+}

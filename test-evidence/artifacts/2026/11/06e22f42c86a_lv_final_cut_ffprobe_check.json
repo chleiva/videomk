@@ -1,0 +1,10 @@
+{
+ "duration_s": 59.84,
+ "expected_s": 59.8,
+ "duration_error_s": 0.04,
+ "video_s": 59.833333,
+ "audio_s": 59.84,
+ "av_sync_delta_s": 0.007,
+ "has_audio": true,
+ "ok": true
+}

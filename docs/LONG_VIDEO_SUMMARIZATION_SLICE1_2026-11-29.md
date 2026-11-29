@@ -22,7 +22,7 @@ CLI: `lv_summarize.py VIDEO --out DIR [--prompt ...] [--target S] [--estimate | 
 
 ## 2. The live check (one 5-minute video, QA, eu-west-1)
 
-Source: four existing QA videos (parrot and turtle, sky, vaccines in Spanish, bathroom) normalised to 1280x720 30 fps and concatenated with ffmpeg: **298.0 s**, narrated, hard concat points at **123.4, 201.8, 265.2 s**. Prompt "a 60 second summary", `--target 60`; then an extraction prompt "every part where Spanish is spoken or taught" (`--target 0`). Artifacts: `test-evidence/artifacts/2026/11/lv_*`.
+Source: four existing QA videos (parrot and turtle, sky, vaccines in Spanish, bathroom) normalised to 1280x720 30 fps and concatenated with ffmpeg: **298.0 s**, narrated, hard concat points at **123.4, 201.8, 265.2 s**. Prompt "a 60 second summary", `--target 60`; then an extraction prompt "every part where Spanish is spoken or taught" (`--target 0`). Artifacts: `test-evidence/artifacts/2026/11/<hash>_lv_*` (record `lv-slice1-live-check-5min-artifacts`).
 
 ### 2.1 Measured numbers against the design
 

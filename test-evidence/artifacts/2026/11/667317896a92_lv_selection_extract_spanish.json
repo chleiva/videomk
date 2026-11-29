@@ -1,0 +1,24 @@
+{
+ "schema": "vmk.selection.slice1",
+ "mode": "extract",
+ "prompt": "every part where Spanish is spoken or taught",
+ "target_s": null,
+ "segments": [
+  {
+   "start_s": 0.0,
+   "end_s": 121.2,
+   "importance": 4,
+   "reason": "Parrot and Tula teach and compare Spanish and English words (hello, dog, cat, bird, greetings, banana)."
+  },
+  {
+   "start_s": 201.7,
+   "end_s": 262.9,
+   "importance": 5,
+   "reason": "Full explainer on how vaccines work, spoken entirely in Spanish."
+  }
+ ],
+ "total_s": 182.4,
+ "notes": [
+  "Kept the two spans where Spanish is taught or spoken: the bilingual vocabulary lesson (e1-e2) and the Spanish vaccine explainer (e6). Excluded the English-only sky explainer, the bathroom tips, and the branding cards; the 'Hecho con VideoMK' end card (262.9-265.2) is Spanish text but is silent branding, not speech or teaching, so it was left out."
+ ]
+}

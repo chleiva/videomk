@@ -1,0 +1,90 @@
+{
+  "bedrock_images": 1,
+  "bedrock_tokens_in": 4952,
+  "bedrock_tokens_out": 1346,
+  "by_kind": {
+    "bedrock": 0.023364,
+    "compute": 0.001362
+  },
+  "cap_usd": 0.4,
+  "compute_seconds": 13.62,
+  "entries": [
+    {
+      "equivalent": true,
+      "kind": "compute",
+      "seconds": 0.0,
+      "stage": "probe",
+      "usd": 0.0
+    },
+    {
+      "equivalent": true,
+      "kind": "compute",
+      "seconds": 0.0,
+      "stage": "scenes",
+      "usd": 0.0
+    },
+    {
+      "equivalent": true,
+      "kind": "compute",
+      "seconds": 4.222,
+      "stage": "mosaics",
+      "usd": 0.000422
+    },
+    {
+      "cache_read": 0,
+      "cache_write": 0,
+      "images": 1,
+      "kind": "bedrock",
+      "model": "global.anthropic.claude-sonnet-5-5",
+      "stage": "timeline",
+      "stop_reason": "end_turn",
+      "tokens_in": 3732,
+      "tokens_out": 943,
+      "usd": 0.016894,
+      "user_chars": 4038,
+      "window": [
+        0.0,
+        298.0
+      ]
+    },
+    {
+      "cache_read": 0,
+      "cache_write": 0,
+      "images": 0,
+      "kind": "bedrock",
+      "model": "global.anthropic.claude-sonnet-5-5",
+      "stage": "selection",
+      "stop_reason": "end_turn",
+      "tokens_in": 1220,
+      "tokens_out": 403,
+      "usd": 0.00647,
+      "user_chars": 1696
+    },
+    {
+      "equivalent": true,
+      "kind": "compute",
+      "seconds": 0.0,
+      "stage": "validate",
+      "usd": 0.0
+    },
+    {
+      "equivalent": true,
+      "kind": "compute",
+      "seconds": 9.4,
+      "stage": "render",
+      "usd": 0.00094
+    }
+  ],
+  "run_id": "run2",
+  "total_usd": 0.024726,
+  "transcribe_minutes": 0,
+  "wall_seconds_by_stage": {
+    "mosaics": 4.222,
+    "probe": 0.0,
+    "render": 9.4,
+    "scenes": 0.0,
+    "selection_call": 3.956,
+    "timeline_call": 8.958,
+    "validate": 0.0
+  }
+}
