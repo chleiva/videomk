@@ -100,22 +100,18 @@ class MediaLibrary(Construct):
         integration = apigw.LambdaIntegration(api_fn, proxy=True)
         integration_lean = apigw.LambdaIntegration(api_fn, proxy=True, allow_test_invoke=False)   # one invoke permission per method instead of two (the console's Test button): the main stack is close to its 500 resources
 
-        def route(res: apigw.IResource, *methods: str, lean: bool = False) -> apigw.IResource:
+        def route(res: apigw.IResource, *methods: str, lean: tuple = ()) -> apigw.IResource:
             for m in methods:
-                res.add_method(m, integration_lean if lean else integration, **cognito_auth)
+                res.add_method(m, integration_lean if m in lean else integration, **cognito_auth)
             # the web app (app.videomk.com) calls these with an Authorization header, so the browser asks first (OPTIONS): without this every library call from a browser is refused
             res.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=[*methods, "OPTIONS"], allow_headers=["Content-Type", "Authorization", "X-Locale", "X-Timezone", "X-Region"])
             return res
 
         route(lib.add_resource("summary"), "GET")
         route(lib.add_resource("uploads"), "POST")
-        videos_res = lib.add_resource("videos")   # raw videos (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): POST = the slot; {video_id} GET = the poll; complete POST = the file is there
-        route(videos_res, "POST", "GET", lean=True)   # GET ?ids= = the bulk poll
-        one_video = route(videos_res.add_resource("{video_id}"), "GET", lean=True)
-        route(one_video.add_resource("complete"), "POST", lean=True)
-        items = route(lib.add_resource("items"), "GET", "POST")   # POST = keep a clip in My media
+        items = route(lib.add_resource("items"), "GET", "POST")   # POST = keep a clip in My media, or the slot of a raw video (body decides); GET ?ids= = the poll of raw videos
         route(items.add_resource("delete"), "POST")
-        route(items.add_resource("{item_id}"), "GET")
+        route(items.add_resource("{item_id}"), "GET", "POST", lean=("POST",))   # POST = the file of a raw video has arrived (docs/MEDIA_VIDEOS_RAW_2026-11-29.md); raw videos have no resource of their own: the main stack is near its 500 resources
         route(lib.add_resource("search"), "POST")
         route(lib.add_resource("delete-all"), "POST")
         route(lib.add_resource("prefs"), "POST")

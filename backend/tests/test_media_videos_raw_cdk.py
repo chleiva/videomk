@@ -65,35 +65,19 @@ def flat(x):
     return json.dumps(x)
 
 
-def test_the_main_stack_gains_fourteen_resources_and_none_of_the_heavy_kinds(tpl):
+def test_the_main_stack_gains_two_resources_and_none_of_the_heavy_kinds(tpl):
+    """The stack is close to CloudFormation's 500 (QA with every flag is at 489 before this feature): raw videos have NO resource of their own. The slot is `POST /library/items` (the body decides:
+    `clip_id` keeps a clip, `size_bytes` or `items` adds a raw video), the poll is `GET /library/items?ids=`, and the one new method is `POST /library/items/{item_id}` (the file has arrived)."""
     on, off = tpl["on"], tpl["off"]
     assert sorted(on["Resources"]) == sorted(off["Resources"]) and len(on["Resources"]) < 500
     resources = res(on, "AWS::ApiGateway::Resource")
-    mine = {k for k in resources if k.startswith("VideoMkApiusersuseridlibraryvideos")}                    # the logical ids carry the path
-    assert len(mine) == 3                                                                                    # videos, {video_id}, complete under the library
-    methods = [k for k, v in res(on, "AWS::ApiGateway::Method").items() if v["Properties"]["ResourceId"].get("Ref") in mine]
-    perms = [k for k, v in res(on, "AWS::Lambda::Permission").items() if "/library/videos" in json.dumps(v["Properties"].get("SourceArn", ""))]
-    assert len(methods) == 7 and len(perms) == 4                                                             # 4 methods + 3 preflights; ONE invoke permission per method (none for the console's Test button)
-    assert not [k for k in perms if "test-invoke-stage" in json.dumps(on["Resources"][k]["Properties"]["SourceArn"])]
-    assert len(mine) + len(methods) + len(perms) == 14                                                       # everything the feature adds to the stack; no bucket, table, queue, function, role or stack
-
-
-def test_three_routes_with_preflights_and_a_token_all_served_by_the_library_function(tpl):
-    t = tpl["on"]
-    resources = res(t, "AWS::ApiGateway::Resource")
-    path = lambda rid: [resources[rid]["Properties"]["PathPart"]] + (path(resources[rid]["Properties"]["ParentId"]["Ref"]) if resources[rid]["Properties"]["ParentId"].get("Ref") in resources else [])   # noqa: E731
-    paths = {"/".join(reversed(path(k))): k for k in resources}
-    lib_uri = None
-    for p, methods in (("users/{user_id}/library/videos", ["GET", "OPTIONS", "POST"]), ("users/{user_id}/library/videos/{video_id}", ["GET", "OPTIONS"]), ("users/{user_id}/library/videos/{video_id}/complete", ["OPTIONS", "POST"])):
-        rid = paths[p]
-        got = {v["Properties"]["HttpMethod"]: v["Properties"] for v in res(t, "AWS::ApiGateway::Method").values() if v["Properties"]["ResourceId"] == {"Ref": rid}}
-        assert sorted(got) == methods, p
-        for m, props in got.items():
-            if m != "OPTIONS":
-                assert props["AuthorizationType"] == "COGNITO_USER_POOLS"
-                lib_uri = lib_uri or props["Integration"]["Uri"]
-                assert props["Integration"]["Uri"] == lib_uri                                                  # one function: the library's
-    assert any(v["Properties"]["Integration"]["Uri"] == lib_uri for v in res(t, "AWS::ApiGateway::Method").values() if v["Properties"]["HttpMethod"] == "GET" and "Uri" in v["Properties"]["Integration"])
+    assert not [k for k in resources if k.startswith("VideoMkApiusersuseridlibraryvideos")]
+    (item,) = [k for k in resources if k.startswith("VideoMkApiusersuseridlibraryitemsitemid") and not k.endswith("delete")]
+    methods = {v["Properties"]["HttpMethod"]: v["Properties"] for v in res(on, "AWS::ApiGateway::Method").values() if v["Properties"]["ResourceId"] == {"Ref": item}}
+    assert sorted(methods) == ["GET", "OPTIONS", "POST"] and methods["POST"]["AuthorizationType"] == "COGNITO_USER_POOLS" and methods["GET"]["AuthorizationType"] == "COGNITO_USER_POOLS"
+    assert methods["POST"]["Integration"]["Uri"] == methods["GET"]["Integration"]["Uri"]                        # the library function
+    perms = [k for k, v in res(on, "AWS::Lambda::Permission").items() if "/library/items/*" in json.dumps(v["Properties"].get("SourceArn", "")) and "POST" in json.dumps(v["Properties"].get("SourceArn", ""))]
+    assert len(perms) == 1 and "test-invoke-stage" not in json.dumps(on["Resources"][perms[0]]["Properties"]["SourceArn"])      # ONE invoke permission for the new method, none for the console's Test button
 
 
 def test_the_library_function_starts_the_analysis_function_by_name_and_has_multipart_rights_on_videos_only(tpl):

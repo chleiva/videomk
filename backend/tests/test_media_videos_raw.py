@@ -133,14 +133,21 @@ def lcall(user, method, resource, body=None, query=None, **params):
     return call(user, method, resource, body=body, query=query, **params)
 
 
+def vstatus(user, mid):
+    """The poll of one raw video: GET /items?ids=<id> (one answer per id)."""
+    code, b = lcall(user, "GET", "/items", query={"ids": mid})
+    assert code == 200, b
+    return b["items"][0]
+
+
 def add_raw(world, user, data, *, sha=True, taken=None, run=True, ctype="video/mp4"):
     """The whole add: slot, upload, complete, (the worker). Returns (id, the complete answer)."""
     body = {"size_bytes": len(data), "content_type": ctype, **({"sha256": sha_of(data)} if sha else {}), **({"taken": taken} if taken else {})}
-    code, b = lcall(user, "POST", "/videos", body)
+    code, b = lcall(user, "POST", "/items", body)
     assert code == 201, b
     mid = b["id"]
     world.s3.put_object(Bucket="media-bucket", Key=b["upload"]["fields"]["key"], Body=data, ContentType=ctype)
-    code, c = lcall(user, "POST", "/videos/{video_id}/complete", body={}, video_id=mid)
+    code, c = lcall(user, "POST", "/items/{item_id}", body={}, item_id=mid)
     assert code == 202 and c["status"] == "processing", c
     if run:
         payload = world.lam.calls[-1]
@@ -184,7 +191,7 @@ def run_clip(cid, user=A):
 # ======================================================================== the slot
 def test_a_small_file_gets_a_signed_post_that_fixes_key_type_size_and_storage_class_and_reserves_the_caps(world, clips):
     data = clips["end"]
-    code, b = lcall(A, "POST", "/videos", {"size_bytes": len(data), "content_type": "video/mp4", "sha256": sha_of(data), "taken": "2024-07-14T10:00:00"})
+    code, b = lcall(A, "POST", "/items", {"size_bytes": len(data), "content_type": "video/mp4", "sha256": sha_of(data), "taken": "2024-07-14T10:00:00"})
     assert code == 201 and b["status"] == "upload" and b["upload"]["type"] == "post" and b["expires_in"] == R.UPLOAD_SECONDS
     f = b["upload"]["fields"]
     assert f["key"] == f"v/{A}/{b['id']}/original.mp4" and f["Content-Type"] == "video/mp4" and f["x-amz-storage-class"] == "INTELLIGENT_TIERING"
@@ -194,7 +201,7 @@ def test_a_small_file_gets_a_signed_post_that_fixes_key_type_size_and_storage_cl
     assert r["kind"] == "video" and r["raw"] is True and r["st"] == "pending" and r["pend"] == "1" and r["size_b"] == len(data) and r["taken"] == "2024-07-14T10:00:00" and r["hash"] == sha_of(data)
     assert lib.stats(A) == {"used": len(data), "n": 0, "nv": 1, "vb": len(data)}                    # reserved at once: parallel adds cannot pass the caps
     assert lib.table().get_item(Key={"user_id": A, "sk": f"h#{sha_of(data)}"})["Item"]["mid"] == b["id"]
-    assert lcall(A, "GET", "/videos/{video_id}", video_id=b["id"])[1] == {"id": b["id"], "status": "uploading"}
+    assert vstatus(A, b["id"]) == {"id": b["id"], "status": "uploading"}
     assert lcall(A, "GET", "/items", query={"kind": "video"})[1]["items"] == []                      # not a tile before it is ready
 
 
@@ -202,7 +209,7 @@ def test_a_big_file_gets_multipart_links_whose_part_lengths_are_signed(world, cl
     monkeypatch.setattr(R, "POST_MAX", 1000)
     monkeypatch.setattr(R, "PART_SIZE", 5 * 1024 * 1024)
     data = clips["big"]
-    code, b = lcall(A, "POST", "/videos", {"size_bytes": len(data), "content_type": "video/quicktime"})
+    code, b = lcall(A, "POST", "/items", {"size_bytes": len(data), "content_type": "video/quicktime"})
     up = b["upload"]
     assert code == 201 and up["type"] == "multipart" and up["part_size"] == 5 * 1024 * 1024 and [p["n"] for p in up["parts"]] == [1, 2, 3]
     assert [p["bytes"] for p in up["parts"]] == [5 * 1024 * 1024, 5 * 1024 * 1024, len(data) - 10 * 1024 * 1024]
@@ -225,14 +232,14 @@ def test_a_big_file_gets_multipart_links_whose_part_lengths_are_signed(world, cl
     ({"size_bytes": 5_000_000, "content_type": "video/mp4", "taken": "yesterday"}, 400, None),
 ])
 def test_sanity_limits_refuse_before_anything_is_reserved(world, body, status, code):
-    c, b = lcall(A, "POST", "/videos", body)
+    c, b = lcall(A, "POST", "/items", body)
     assert c == status and (b.get("code") == code or code is None) and not any(w in b["message"].lower() for w in FORBIDDEN)
     assert lib.stats(A)["nv"] == 0 and keys(world) == []
 
 
 def test_the_two_gigabyte_ceiling_and_the_webm_and_m4v_types_are_accepted(world):
     for ctype, ext in (("video/webm", "webm"), ("video/x-m4v", "mp4"), ("video/quicktime", "mov")):
-        c, b = lcall(A, "POST", "/videos", {"size_bytes": 1_200_000_000, "content_type": ctype})
+        c, b = lcall(A, "POST", "/items", {"size_bytes": 1_200_000_000, "content_type": ctype})
         assert c == 201 and b["upload"]["type"] == "multipart" and row(A, b["id"])["ext"] == ext
         lcall(A, "POST", "/items/delete", {"ids": [b["id"]]})
     assert lib.stats(A) == {"used": 0, "n": 0, "nv": 0, "vb": 0} and world.s3.list_multipart_uploads(Bucket="media-bucket").get("Uploads", []) == []
@@ -241,11 +248,11 @@ def test_the_two_gigabyte_ceiling_and_the_webm_and_m4v_types_are_accepted(world)
 def test_the_plan_caps_in_gigabytes_apply_atomically_and_the_message_is_the_plans(world):
     give_plan(A, "free")
     lib.reset_clients()
-    code, b = lcall(A, "POST", "/videos", {"size_bytes": 1_000_000_001, "content_type": "video/mp4"})
+    code, b = lcall(A, "POST", "/items", {"size_bytes": 1_000_000_001, "content_type": "video/mp4"})
     assert code == 402 and b["code"] == "library_videos_full" and b["limit_bytes"] == 1_000_000_000 and b["used_bytes"] == 0 and b["requires_plan"] == "pro" and "1000 MB" in b["message"].replace(",", "")
-    code, ok = lcall(A, "POST", "/videos", {"size_bytes": 600_000_000, "content_type": "video/mp4"})
+    code, ok = lcall(A, "POST", "/items", {"size_bytes": 600_000_000, "content_type": "video/mp4"})
     assert code == 201 and lib.stats(A)["vb"] == 600_000_000
-    code, b = lcall(A, "POST", "/videos", {"size_bytes": 500_000_000, "content_type": "video/mp4"})      # 600 + 500 > 1 GB
+    code, b = lcall(A, "POST", "/items", {"size_bytes": 500_000_000, "content_type": "video/mp4"})      # 600 + 500 > 1 GB
     assert code == 402 and b["code"] == "library_videos_full" and b["used_bytes"] == 600_000_000
     assert lib.stats(A)["nv"] == 1 and lib.stats(A)["used"] == 600_000_000                                # the refused one reserved nothing
 
@@ -253,13 +260,13 @@ def test_the_plan_caps_in_gigabytes_apply_atomically_and_the_message_is_the_plan
 def test_the_item_cap_and_the_librarys_own_bytes_stop_an_add_too(world, monkeypatch):
     monkeypatch.setitem(plans.PLANS["pro"], "library_videos", 2)
     for i in range(2):
-        assert lcall(A, "POST", "/videos", {"size_bytes": 5_000_000 + i, "content_type": "video/mp4"})[0] == 201
-    code, b = lcall(A, "POST", "/videos", {"size_bytes": 5_000_003, "content_type": "video/mp4"})
+        assert lcall(A, "POST", "/items", {"size_bytes": 5_000_000 + i, "content_type": "video/mp4"})[0] == 201
+    code, b = lcall(A, "POST", "/items", {"size_bytes": 5_000_003, "content_type": "video/mp4"})
     assert code == 402 and b["code"] == "library_videos_full" and b["limit_items"] == 2 and b["used_items"] == 2
     monkeypatch.setitem(plans.PLANS["pro"], "library_videos", 10)
     monkeypatch.setattr(lib, "FREE_BYTES", 12_000_000)
     monkeypatch.setitem(plans.PLANS["pro"], "storage_bytes", 12_000_000)
-    code, b = lcall(A, "POST", "/videos", {"size_bytes": 5_000_004, "content_type": "video/mp4"})
+    code, b = lcall(A, "POST", "/items", {"size_bytes": 5_000_004, "content_type": "video/mp4"})
     assert code == 402 and b["code"] == "storage_full" and b["limit_bytes"] == 12_000_000
 
 
@@ -268,7 +275,7 @@ def test_a_parallel_race_for_the_last_bytes_cannot_overspend(world, monkeypatch)
     results = []
 
     def go():
-        results.append(lcall(A, "POST", "/videos", {"size_bytes": 6_000_000, "content_type": "video/mp4"})[0])
+        results.append(lcall(A, "POST", "/items", {"size_bytes": 6_000_000, "content_type": "video/mp4"})[0])
     ts = [threading.Thread(target=go) for _ in range(4)]
     [t.start() for t in ts]
     [t.join() for t in ts]
@@ -278,37 +285,37 @@ def test_a_parallel_race_for_the_last_bytes_cannot_overspend(world, monkeypatch)
 def test_the_kill_switch_stops_adding_but_not_viewing(world, clips):
     mid, _ = add_raw(world, A, clips["end"])
     ops_switches.set_state({V.STOP_SWITCH: True})
-    code, b = lcall(A, "POST", "/videos", {"size_bytes": 5_000_000, "content_type": "video/mp4"})
+    code, b = lcall(A, "POST", "/items", {"size_bytes": 5_000_000, "content_type": "video/mp4"})
     assert code == 503 and b["code"] == "video_upload_paused" and lib.stats(A)["nv"] == 1
     assert prepare(A, mid)[0] == 503
     assert lcall(A, "GET", "/items/{item_id}", item_id=mid)[0] == 200 and lcall(A, "GET", "/items", query={"kind": "video"})[1]["items"][0]["id"] == mid
     assert lcall(A, "GET", "/summary")[1]["videos"]["paused"] is True
     ops_switches.set_state({})
     plans.set_config({**(plans.config()), "vidup_enabled": False})                                       # the plan knob does the same
-    assert lcall(A, "POST", "/videos", {"size_bytes": 5_000_000, "content_type": "video/mp4"})[0] == 503
+    assert lcall(A, "POST", "/items", {"size_bytes": 5_000_000, "content_type": "video/mp4"})[0] == 503
 
 
 def test_a_daily_cap_of_adds_protects_against_loops(world, monkeypatch):
     monkeypatch.setattr(R, "DAILY_ADDS", 2)
-    codes = [lcall(A, "POST", "/videos", {"size_bytes": 5_000_000 + i, "content_type": "video/mp4"})[0] for i in range(3)]
+    codes = [lcall(A, "POST", "/items", {"size_bytes": 5_000_000 + i, "content_type": "video/mp4"})[0] for i in range(3)]
     assert codes == [201, 201, 429]
-    code, b = lcall(A, "POST", "/videos", {"size_bytes": 5_000_009, "content_type": "video/mp4"})
+    code, b = lcall(A, "POST", "/items", {"size_bytes": 5_000_009, "content_type": "video/mp4"})
     assert b["code"] == "library_video_adds" and lib.stats(A)["nv"] == 2
-    assert lcall(B, "POST", "/videos", {"size_bytes": 5_000_000, "content_type": "video/mp4"})[0] == 201     # another account has its own
+    assert lcall(B, "POST", "/items", {"size_bytes": 5_000_000, "content_type": "video/mp4"})[0] == 201     # another account has its own
 
 
 def test_a_plan_without_the_right_is_refused_with_the_plan_message(world, monkeypatch):
     monkeypatch.setitem(plans.PLANS["pro"], "video_upload", False)
-    code, b = lcall(A, "POST", "/videos", {"size_bytes": 5_000_000, "content_type": "video/mp4"})
+    code, b = lcall(A, "POST", "/items", {"size_bytes": 5_000_000, "content_type": "video/mp4"})
     assert code == 403 and b["code"] == "video_upload_plan"
 
 
 # ======================================================================== idempotent by hash
 def test_the_same_file_again_is_a_duplicate_before_anything_is_uploaded(world, clips):
     mid, _ = add_raw(world, A, clips["end"])
-    code, b = lcall(A, "POST", "/videos", {"size_bytes": len(clips["end"]), "content_type": "video/mp4", "sha256": sha_of(clips["end"])})
+    code, b = lcall(A, "POST", "/items", {"size_bytes": len(clips["end"]), "content_type": "video/mp4", "sha256": sha_of(clips["end"])})
     assert code == 200 and b["status"] == "duplicate" and b["item"]["id"] == mid and lib.stats(A)["nv"] == 1
-    other = lcall(B, "POST", "/videos", {"size_bytes": len(clips["end"]), "content_type": "video/mp4", "sha256": sha_of(clips["end"])})
+    other = lcall(B, "POST", "/items", {"size_bytes": len(clips["end"]), "content_type": "video/mp4", "sha256": sha_of(clips["end"])})
     assert other[0] == 201 and other[1]["id"] != mid                                                       # another account's copy is its own
 
 
@@ -316,9 +323,9 @@ def test_an_unfinished_add_of_the_same_file_resumes_with_a_fresh_link_and_the_sa
     monkeypatch.setattr(R, "POST_MAX", 1000)
     monkeypatch.setattr(R, "PART_SIZE", 5 * 1024 * 1024)
     data, h = clips["big"], sha_of(clips["big"])
-    code, first = lcall(A, "POST", "/videos", {"size_bytes": len(data), "content_type": "video/mp4", "sha256": h})
+    code, first = lcall(A, "POST", "/items", {"size_bytes": len(data), "content_type": "video/mp4", "sha256": h})
     up = world.s3.upload_part(Bucket="media-bucket", Key=f"v/{A}/{first['id']}/original.mp4", UploadId=row(A, first["id"])["mpu"], PartNumber=1, Body=data[:5 * 1024 * 1024])
-    code, again = lcall(A, "POST", "/videos", {"size_bytes": len(data), "content_type": "video/mp4", "sha256": h})
+    code, again = lcall(A, "POST", "/items", {"size_bytes": len(data), "content_type": "video/mp4", "sha256": h})
     assert code == 200 and again["id"] == first["id"] and again["status"] == "upload" and again["upload"]["type"] == "multipart" and lib.stats(A)["nv"] == 1
     assert again["parts_done"] == [{"n": 1, "bytes": 5 * 1024 * 1024, "etag": up["ETag"]}]                 # the client resumes where it was
 
@@ -328,7 +335,7 @@ def test_a_file_added_without_a_hash_is_recognised_by_the_server_fingerprint(wor
     assert row(A, first)["st"] == "ready" and row(A, first)["hash"] and row(A, first)["hash"] != sha_of(clips["end"])      # never equal to a real sha256
     second, _ = add_raw(world, A, clips["end"], sha=False)
     assert row(A, second)["st"] == "rejected" and row(A, second)["code"] == "duplicate" and lib.stats(A)["nv"] == 1
-    st = lcall(A, "GET", "/videos/{video_id}", video_id=second)[1]
+    st = vstatus(A, second)
     assert st["status"] == "duplicate" and st["item"]["id"] == first
     assert keys(world, f"v/{A}/{second}") == [] and lib.stats(A)["used"] == len(clips["end"])             # the copy's file is gone and its space is back
     third, _ = add_raw(world, A, clips["fast"], sha=False)                                                   # a different file is its own video
@@ -359,56 +366,56 @@ def test_complete_with_parts_builds_the_object_checks_its_size_and_starts_the_wo
     monkeypatch.setattr(R, "POST_MAX", 1000)
     monkeypatch.setattr(R, "PART_SIZE", 5 * 1024 * 1024)
     data = clips["big"]
-    code, b = lcall(A, "POST", "/videos", {"size_bytes": len(data), "content_type": "video/mp4", "sha256": sha_of(data)})
+    code, b = lcall(A, "POST", "/items", {"size_bytes": len(data), "content_type": "video/mp4", "sha256": sha_of(data)})
     mid, mpu, key = b["id"], row(A, b["id"])["mpu"], f"v/{A}/{b['id']}/original.mp4"
     cut = 5 * 1024 * 1024
     etags = [world.s3.upload_part(Bucket="media-bucket", Key=key, UploadId=mpu, PartNumber=i + 1, Body=data[i * cut:(i + 1) * cut])["ETag"] for i in range(3)]
-    assert lcall(A, "POST", "/videos/{video_id}/complete", {"parts": [{"n": 1, "etag": "x"}]}, video_id=mid)[0] == 400       # wrong etag: not complete
+    assert lcall(A, "POST", "/items/{item_id}", {"parts": [{"n": 1, "etag": "x"}]}, item_id=mid)[0] == 400       # wrong etag: not complete
     assert row(A, mid)["st"] == "pending"
-    code, c = lcall(A, "POST", "/videos/{video_id}/complete", {"parts": [{"n": i + 1, "etag": e} for i, e in enumerate(etags)]}, video_id=mid)
+    code, c = lcall(A, "POST", "/items/{item_id}", {"parts": [{"n": i + 1, "etag": e} for i, e in enumerate(etags)]}, item_id=mid)
     assert code == 202 and c == {"status": "processing", "id": mid} and row(A, mid)["st"] == "processing" and "mpu" not in row(A, mid)
     assert world.s3.head_object(Bucket="media-bucket", Key=key)["ContentLength"] == len(data) and world.s3.head_object(Bucket="media-bucket", Key=key)["StorageClass"] == "INTELLIGENT_TIERING"
-    code, c2 = lcall(A, "POST", "/videos/{video_id}/complete", {"parts": []}, video_id=mid)                                    # again (the answer got lost): no second work
+    code, c2 = lcall(A, "POST", "/items/{item_id}", {"parts": []}, item_id=mid)                                    # again (the answer got lost): no second work
     assert code == 202 and len(world.lam.calls) == 1
     assert V.spent_today() == pytest.approx(R.UPLOAD_RESERVE_USD)                                                             # the day's ceiling carries the reserve until the work settles it
 
 
 @pytest.mark.parametrize("case", ["missing", "wrong_size", "bad_parts", "other_user", "bad_id", "unknown"])
 def test_complete_refuses_what_is_not_this_accounts_finished_file(world, clips, case):
-    code, b = lcall(A, "POST", "/videos", {"size_bytes": len(clips["end"]), "content_type": "video/mp4"})
+    code, b = lcall(A, "POST", "/items", {"size_bytes": len(clips["end"]), "content_type": "video/mp4"})
     mid = b["id"]
     if case == "wrong_size":
         world.s3.put_object(Bucket="media-bucket", Key=b["upload"]["fields"]["key"], Body=clips["end"] + b"x")
-    c, r = {"missing": lambda: lcall(A, "POST", "/videos/{video_id}/complete", {}, video_id=mid),
-            "wrong_size": lambda: lcall(A, "POST", "/videos/{video_id}/complete", {}, video_id=mid),
-            "bad_parts": lambda: lcall(A, "POST", "/videos/{video_id}/complete", {"parts": "no"}, video_id=mid),
-            "other_user": lambda: lcall(B, "POST", "/videos/{video_id}/complete", {}, video_id=mid),
-            "bad_id": lambda: lcall(A, "POST", "/videos/{video_id}/complete", {}, video_id="../x"),
-            "unknown": lambda: lcall(A, "POST", "/videos/{video_id}/complete", {}, video_id="f" * 16)}[case]()
+    c, r = {"missing": lambda: lcall(A, "POST", "/items/{item_id}", {}, item_id=mid),
+            "wrong_size": lambda: lcall(A, "POST", "/items/{item_id}", {}, item_id=mid),
+            "bad_parts": lambda: lcall(A, "POST", "/items/{item_id}", {"parts": "no"}, item_id=mid),
+            "other_user": lambda: lcall(B, "POST", "/items/{item_id}", {}, item_id=mid),
+            "bad_id": lambda: lcall(A, "POST", "/items/{item_id}", {}, item_id="../x"),
+            "unknown": lambda: lcall(A, "POST", "/items/{item_id}", {}, item_id="f" * 16)}[case]()
     assert c in (400, 404) and world.lam.calls == []
     if case == "missing":
         assert r["code"] == "unfinished" and row(A, mid)["st"] == "pending"
     if case == "wrong_size":      # not the file that was reserved: refused, its bytes and space gone
         assert r["code"] == "unsupported" and row(A, mid)["st"] == "rejected" and lib.stats(A)["used"] == 0 and keys(world, f"v/{A}/{mid}") == []
     if case == "other_user":
-        assert row(A, mid)["st"] == "pending" and lcall(B, "GET", "/videos/{video_id}", video_id=mid)[0] == 404
+        assert row(A, mid)["st"] == "pending" and lcall(B, "GET", "/items/{item_id}", item_id=mid)[0] == 404
 
 
 def test_complete_cannot_start_a_work_the_days_budget_or_the_invoke_refuses(world, clips, monkeypatch):
-    code, b = lcall(A, "POST", "/videos", {"size_bytes": len(clips["end"]), "content_type": "video/mp4"})
+    code, b = lcall(A, "POST", "/items", {"size_bytes": len(clips["end"]), "content_type": "video/mp4"})
     world.s3.put_object(Bucket="media-bucket", Key=b["upload"]["fields"]["key"], Body=clips["end"])
     cfg = dict(plans.config())
     plans.set_config({**cfg, "vidup_global_daily_usd": 0.005})                                                   # below one reserve
     V._add_global(V.today(), 6000, None)                                                                           # the day already spent more than that
-    code, r = lcall(A, "POST", "/videos/{video_id}/complete", {}, video_id=b["id"])
+    code, r = lcall(A, "POST", "/items/{item_id}", {}, item_id=b["id"])
     assert code == 503 and r["code"] == "video_upload_paused" and row(A, b["id"])["st"] == "pending" and V.spent_today() == pytest.approx(0.006)
     plans.set_config(cfg)
     V._add_global(V.today(), -6000, None)
     world.lam.fail = True
-    code, r = lcall(A, "POST", "/videos/{video_id}/complete", {}, video_id=b["id"])
+    code, r = lcall(A, "POST", "/items/{item_id}", {}, item_id=b["id"])
     assert code == 502 and row(A, b["id"])["st"] == "failed" and V.spent_today() == pytest.approx(0)               # the reserve is given back
     world.lam.fail = False
-    code, r = lcall(A, "POST", "/videos/{video_id}/complete", {}, video_id=b["id"])                                # failed -> complete again is the retry
+    code, r = lcall(A, "POST", "/items/{item_id}", {}, item_id=b["id"])                                # failed -> complete again is the retry
     assert code == 202 and row(A, b["id"])["st"] == "processing"
 
 
@@ -424,7 +431,7 @@ def test_the_worker_makes_the_posters_reads_the_facts_embeds_the_poster_and_the_
     p720 = Image.open(io.BytesIO(world.s3.get_object(Bucket="media-bucket", Key=f"v/{A}/{mid}/poster.jpg")["Body"].read()))
     p360 = Image.open(io.BytesIO(world.s3.get_object(Bucket="media-bucket", Key=f"t/{A}/{mid}.jpg")["Body"].read()))
     assert p720.format == "JPEG" and p720.size == (320, 240) and p360.size == (320, 240) and "exif" not in p720.info      # (the clip is smaller than the poster sizes: never enlarged)
-    st = lcall(A, "GET", "/videos/{video_id}", video_id=mid)[1]
+    st = vstatus(A, mid)
     assert st["status"] == "ready" and st["item"]["id"] == mid
     it = lcall(A, "GET", "/items/{item_id}", item_id=mid)[1]
     assert it["kind"] == "video" and it["original"] is True and it["duration"] == 6.0 and it["has_audio"] is True and it["sound"] is False and it["used_seconds"] == 5 and it["description"] == ""
@@ -513,15 +520,15 @@ def test_a_refused_verdict_removes_the_file_gives_the_space_back_records_the_str
     assert r["st"] == "rejected" and r["code"] == "rejected" and r["size_b"] == 0
     assert keys(world, f"v/{A}/") == [] and keys(world, f"t/{A}/") == [] and f"{A}:{mid}" not in world.vec.data
     assert lib.stats(A) == {"used": 0, "n": 0, "nv": 0, "vb": 0} and lib.table().get_item(Key={"user_id": A, "sk": f"h#{sha_of(clips['end'])}"}).get("Item") is None
-    st = lcall(A, "GET", "/videos/{video_id}", video_id=mid)[1]
+    st = vstatus(A, mid)
     assert st["status"] == "rejected" and st["code"] == "rejected" and st["message"] == "We could not add this video. Try another one."
     assert not any(w in json.dumps(st).lower() for w in FORBIDDEN) and "other_harm" not in json.dumps(st)
     assert world.m.strikes == [(A, f"library:{mid}")] and V.is_bad_hash(sha_of(clips["end"]))                  # a real verdict is recorded like a stopped clip
-    code, b = lcall(A, "POST", "/videos", {"size_bytes": len(clips["end"]), "content_type": "video/mp4", "sha256": sha_of(clips["end"])})
+    code, b = lcall(A, "POST", "/items", {"size_bytes": len(clips["end"]), "content_type": "video/mp4", "sha256": sha_of(clips["end"])})
     assert code == 201                                                                                         # (the same file is tried again; the worker refuses it again with no model call)
     world.s3.put_object(Bucket="media-bucket", Key=b["upload"]["fields"]["key"], Body=clips["end"])
     before = world.m.vision
-    lcall(A, "POST", "/videos/{video_id}/complete", {}, video_id=b["id"])
+    lcall(A, "POST", "/items/{item_id}", {}, item_id=b["id"])
     assert W.handler(world.lam.calls[-1]) == {"status": "rejected"} and world.m.vision == before
 
 
@@ -544,10 +551,10 @@ def test_a_check_that_cannot_run_fails_closed_keeps_the_file_and_complete_again_
     # vision_verdict never raises in production (it answers 'check failed'); a raise from anywhere else is `failed`, never `ready`
     assert row(A, mid)["st"] == "failed" and row(A, mid)["code"] == "check_failed"
     assert keys(world, f"v/{A}/{mid}/") == [f"v/{A}/{mid}/original.mp4"] and lib.stats(A)["nv"] == 1
-    st = lcall(A, "GET", "/videos/{video_id}", video_id=mid)[1]
+    st = vstatus(A, mid)
     assert st["status"] == "failed" and st["message"] == "We could not add this video this time. Please try again."
     world.m.vision_error = None
-    code, c = lcall(A, "POST", "/videos/{video_id}/complete", {}, video_id=mid)
+    code, c = lcall(A, "POST", "/items/{item_id}", {}, item_id=mid)
     assert code == 202 and W.handler(world.lam.calls[-1]) == {"status": "ready"} and row(A, mid)["st"] == "ready"
 
 
@@ -557,7 +564,7 @@ def test_files_that_are_not_usable_videos_are_rejected_with_a_neutral_line(world
     if what == "long":
         monkeypatch.setattr(V, "MAX_SOURCE_SECONDS", 10.0)
     mid, _ = add_raw(world, A, data)
-    st = lcall(A, "GET", "/videos/{video_id}", video_id=mid)[1]
+    st = vstatus(A, mid)
     assert st["status"] == "rejected" and st["code"] == code and world.m.vision == 0 and lib.stats(A)["nv"] == 0 and keys(world, f"v/{A}/") == []
     assert not any(w in json.dumps(st).lower() for w in FORBIDDEN) and ("minutes" in st["message"]) == (what == "long")
 
@@ -767,7 +774,7 @@ def test_prepare_refuses_bad_choices_and_ids_before_anything_is_counted(world, c
 def test_only_a_ready_video_of_your_own_can_be_prepared(world, clips):
     mine, _ = add_raw(world, A, clips["end"])
     assert prepare(B, mine)[0] == 404 and V.used_today(B) == 0
-    pending = lcall(A, "POST", "/videos", {"size_bytes": 5_000_000, "content_type": "video/mp4"})[1]["id"]
+    pending = lcall(A, "POST", "/items", {"size_bytes": 5_000_000, "content_type": "video/mp4"})[1]["id"]
     assert prepare(A, pending)[0] == 404
     from tests.test_media_library import upload as upload_photo
     photo = upload_photo(A)
@@ -959,7 +966,7 @@ def test_deleting_a_raw_video_removes_every_file_vector_row_counter_and_what_was
 def test_deleting_an_unfinished_or_refused_video_returns_exactly_what_it_holds(world, clips, monkeypatch):
     monkeypatch.setattr(R, "POST_MAX", 1000)
     monkeypatch.setattr(R, "PART_SIZE", 5 * 1024 * 1024)
-    code, b = lcall(A, "POST", "/videos", {"size_bytes": len(clips["big"]), "content_type": "video/mp4"})
+    code, b = lcall(A, "POST", "/items", {"size_bytes": len(clips["big"]), "content_type": "video/mp4"})
     assert lib.stats(A)["nv"] == 1 and world.s3.list_multipart_uploads(Bucket="media-bucket")["Uploads"]
     assert lcall(A, "POST", "/items/delete", {"ids": [b["id"]]})[1]["deleted"] == 1
     assert lib.stats(A) == {"used": 0, "n": 0, "nv": 0, "vb": 0} and world.s3.list_multipart_uploads(Bucket="media-bucket").get("Uploads", []) == []
@@ -1000,17 +1007,17 @@ def test_the_sweeper_gives_back_abandoned_uploads_fails_dead_workers_and_removes
         names = {f"#k{i}": k for i, k in enumerate(sets)}
         lib.table().update_item(Key={"user_id": A, "sk": f"m#{mid}"}, UpdateExpression="SET " + ", ".join(f"#k{i} = :v{i}" for i in range(len(sets))), ExpressionAttributeNames=names,
                                 ExpressionAttributeValues={f":v{i}": v for i, v in enumerate(sets.values())})
-    fresh = lcall(A, "POST", "/videos", {"size_bytes": len(clips["big"]), "content_type": "video/mp4"})[1]["id"]
-    abandoned = lcall(A, "POST", "/videos", {"size_bytes": len(clips["big"]) + 1, "content_type": "video/mp4", "sha256": "a" * 64})[1]["id"]
+    fresh = lcall(A, "POST", "/items", {"size_bytes": len(clips["big"]), "content_type": "video/mp4"})[1]["id"]
+    abandoned = lcall(A, "POST", "/items", {"size_bytes": len(clips["big"]) + 1, "content_type": "video/mp4", "sha256": "a" * 64})[1]["id"]
     age(abandoned, created=old, upd=old)
     monkeypatch.setattr(R, "POST_MAX", 100_000_000)                                                                  # the rest are single-POST adds (no open multipart)
-    dead = lcall(A, "POST", "/videos", {"size_bytes": 5_000_000, "content_type": "video/mp4"})[1]["id"]
+    dead = lcall(A, "POST", "/items", {"size_bytes": 5_000_000, "content_type": "video/mp4"})[1]["id"]
     world.s3.put_object(Bucket="media-bucket", Key=f"v/{A}/{dead}/original.mp4", Body=b"x" * 5_000_000)
     age(dead, st="processing", created=old, upd=old)   # (older than the 2 hours a processing video may wait in the queue)
-    failed = lcall(A, "POST", "/videos", {"size_bytes": 5_000_001, "content_type": "video/mp4"})[1]["id"]
+    failed = lcall(A, "POST", "/items", {"size_bytes": 5_000_001, "content_type": "video/mp4"})[1]["id"]
     world.s3.put_object(Bucket="media-bucket", Key=f"v/{A}/{failed}/original.mp4", Body=b"x" * 5_000_001)
     age(failed, st="failed", created=old, upd=old)
-    rejected = lcall(A, "POST", "/videos", {"size_bytes": 5_000_002, "content_type": "video/mp4"})[1]["id"]
+    rejected = lcall(A, "POST", "/items", {"size_bytes": 5_000_002, "content_type": "video/mp4"})[1]["id"]
     R.mark_rejected(A, rejected, "unsupported")
     age(rejected, created=old, upd=old)
     used_before = lib.stats(A)
@@ -1028,11 +1035,11 @@ def test_the_sweeper_gives_back_abandoned_uploads_fails_dead_workers_and_removes
 
 def test_routes_are_the_callers_own(world, clips):
     mid, _ = add_raw(world, A, clips["end"])
-    ev = {"httpMethod": "GET", "resource": EVENT_BASE + "/videos/{video_id}", "pathParameters": {"user_id": B, "video_id": mid}, "queryStringParameters": None, "body": None,
+    ev = {"httpMethod": "GET", "resource": EVENT_BASE + "/items/{item_id}", "pathParameters": {"user_id": B, "video_id": mid}, "queryStringParameters": None, "body": None,
           "requestContext": {"authorizer": {"claims": {"sub": A}}}}
     assert library_api.handler(ev, None)["statusCode"] == 403                                                                        # the path user must be the caller
-    assert lcall(B, "GET", "/videos/{video_id}", video_id=mid)[0] == 404 and lcall(B, "GET", "/items/{item_id}", item_id=mid)[0] == 404
-    assert lcall(A, "GET", "/videos/{video_id}", video_id="nope")[0] == 400
+    assert vstatus(B, mid)["status"] == "not_found" and lcall(B, "GET", "/items/{item_id}", item_id=mid)[0] == 404
+    assert vstatus(A, "nope")["status"] == "error"
     assert lcall(B, "POST", "/items/delete", {"ids": [mid]})[1]["deleted"] == 0 and row(A, mid)["st"] == "ready"
 
 
@@ -1067,14 +1074,14 @@ def test_a_bulk_slot_request_answers_every_item_on_its_own_and_takes_no_clip_cap
     items = [{"size_bytes": len(c), "content_type": "video/mp4", "sha256": sha_of(c)} for c in many[:5]]
     items += [{"size_bytes": 5_000_000, "content_type": "video/x-matroska"}, {"size_bytes": 2_000_000_001, "content_type": "video/mp4"}, "not an object", {"size_bytes": 5_000_000, "content_type": "video/mp4", "taken": "yesterday"},
               {"size_bytes": len(many[0]), "content_type": "video/mp4", "sha256": sha_of(many[0])}]                                          # the first one again, in the same bulk
-    code, b = lcall(A, "POST", "/videos", {"items": items})
+    code, b = lcall(A, "POST", "/items", {"items": items})
     assert code == 200 and [i["index"] for i in b["items"]] == list(range(10))
     st = [(i["status"], i.get("code")) for i in b["items"]]
     assert st == [("upload", None)] * 5 + [("error", "unsupported_type"), ("error", "too_big"), ("error", "bad_request"), ("error", "bad_request"), ("upload", None)]
     assert b["items"][9]["id"] == b["items"][0]["id"]                                                                                      # the repeat is the same video, not a second slot
     assert all("message" in i and not any(w in i["message"].lower() for w in FORBIDDEN) for i in b["items"] if i["status"] == "error")
     assert lib.stats(A)["nv"] == 5 and V.used_today(A) == 0 and V.spent_today() == 0                                                         # no Create clip count, no analysis money
-    assert lcall(A, "POST", "/videos", {"items": []})[0] == 400 and lcall(A, "POST", "/videos", {"items": [{}] * (R.MAX_BATCH + 1)})[0] == 400
+    assert lcall(A, "POST", "/items", {"items": []})[0] == 400 and lcall(A, "POST", "/items", {"items": [{}] * (R.MAX_BATCH + 1)})[0] == 400
     assert R.DAILY_ADDS == 300 and R.MAX_BATCH == 50
 
 
@@ -1082,16 +1089,16 @@ def test_a_bulk_of_25_is_queued_and_worked_by_five_at_a_time_with_every_item_rea
     from concurrent.futures import ThreadPoolExecutor
     for plan in (A,):
         give_plan(plan, "pro")
-    code, b = lcall(A, "POST", "/videos", {"items": [{"size_bytes": len(c), "content_type": "video/mp4", "sha256": sha_of(c)} for c in many]})
+    code, b = lcall(A, "POST", "/items", {"items": [{"size_bytes": len(c), "content_type": "video/mp4", "sha256": sha_of(c)} for c in many]})
     ids = [i["id"] for i in b["items"]]
     assert code == 200 and len(set(ids)) == 25 and {i["status"] for i in b["items"]} == {"upload"}
     for c, i in zip(many, b["items"]):                                                                                                      # many uploads in flight at once
         world.s3.put_object(Bucket="media-bucket", Key=i["upload"]["fields"]["key"], Body=c)
     assert lib.stats(A)["nv"] == 25
     for mid in ids:
-        assert lcall(A, "POST", "/videos/{video_id}/complete", {}, video_id=mid)[0] == 202
+        assert lcall(A, "POST", "/items/{item_id}", {}, item_id=mid)[0] == 202
     assert len(world.lam.calls) == 25 and {c["mode"] for c in world.lam.calls} == {"library_ingest"}
-    polled = lcall(A, "GET", "/videos", query={"ids": ",".join(ids)})[1]["items"]
+    polled = lcall(A, "GET", "/items", query={"ids": ",".join(ids)})[1]["items"]
     assert [p["status"] for p in polled] == ["processing"] * 25                                                                            # one poll for the whole queue
     live, peak, lock = [0], [0], threading.Lock()
     real = W.moderate_image
@@ -1115,7 +1122,7 @@ def test_a_bulk_of_25_is_queued_and_worked_by_five_at_a_time_with_every_item_rea
     finally:
         W.moderate_image, R.mark_ready = real, real_ready
     assert {o["status"] for o in outcomes} == {"ready"} and 1 < peak[0] <= 5, peak
-    polled = lcall(A, "GET", "/videos", query={"ids": ",".join(ids)})[1]["items"]
+    polled = lcall(A, "GET", "/items", query={"ids": ",".join(ids)})[1]["items"]
     assert [p["status"] for p in polled] == ["ready"] * 25 and all(p["item"]["id"] == p["id"] for p in polled)
     assert lib.stats(A)["nv"] == 25 and lib.stats(A)["vb"] == sum(len(c) for c in many)
     assert V.used_today(A) == 0                                                                                                              # the Create clip caps were never involved
@@ -1125,11 +1132,11 @@ def test_a_bulk_of_25_is_queued_and_worked_by_five_at_a_time_with_every_item_rea
 
 
 def test_in_a_bulk_one_failure_is_its_own_and_only_that_one_is_sent_again(world, many, monkeypatch):
-    code, b = lcall(A, "POST", "/videos", {"items": [{"size_bytes": len(c), "content_type": "video/mp4", "sha256": sha_of(c)} for c in many[:6]]})
+    code, b = lcall(A, "POST", "/items", {"items": [{"size_bytes": len(c), "content_type": "video/mp4", "sha256": sha_of(c)} for c in many[:6]]})
     ids = [i["id"] for i in b["items"]]
     for c, i in zip(many, b["items"]):
         world.s3.put_object(Bucket="media-bucket", Key=i["upload"]["fields"]["key"], Body=c)
-        lcall(A, "POST", "/videos/{video_id}/complete", {}, video_id=i["id"])
+        lcall(A, "POST", "/items/{item_id}", {}, item_id=i["id"])
     real = W.library_source
     broken = {ids[1], ids[4]}
 
@@ -1140,24 +1147,24 @@ def test_in_a_bulk_one_failure_is_its_own_and_only_that_one_is_sent_again(world,
     monkeypatch.setattr(W, "library_source", src)
     for call_ in list(world.lam.calls):
         W.handler(call_)
-    polled = {p["id"]: p for p in lcall(A, "GET", "/videos", query={"ids": ",".join(ids)})[1]["items"]}
+    polled = {p["id"]: p for p in lcall(A, "GET", "/items", query={"ids": ",".join(ids)})[1]["items"]}
     assert [polled[i]["status"] for i in ids] == ["ready", "failed", "ready", "ready", "failed", "ready"] and polled[ids[1]]["code"] == "check_failed"
     monkeypatch.setattr(W, "library_source", real)
     world.lam.calls.clear()
     for mid in broken:                                                                                                                       # retry only those two: complete again, no new upload
-        assert lcall(A, "POST", "/videos/{video_id}/complete", {}, video_id=mid)[0] == 202
+        assert lcall(A, "POST", "/items/{item_id}", {}, item_id=mid)[0] == 202
     assert len(world.lam.calls) == 2
     for call_ in list(world.lam.calls):
         assert W.handler(call_) == {"status": "ready"}
-    assert lib.stats(A)["nv"] == 6 and {p["status"] for p in lcall(A, "GET", "/videos", query={"ids": ",".join(ids)})[1]["items"]} == {"ready"}
+    assert lib.stats(A)["nv"] == 6 and {p["status"] for p in lcall(A, "GET", "/items", query={"ids": ",".join(ids)})[1]["items"]} == {"ready"}
 
 
 def test_the_bulk_poll_knows_only_this_persons_videos_and_caps_its_size(world, many):
-    mine = lcall(A, "POST", "/videos", {"items": [{"size_bytes": len(many[0]), "content_type": "video/mp4", "sha256": sha_of(many[0])}]})[1]["items"][0]["id"]
-    got = lcall(B, "GET", "/videos", query={"ids": f"{mine},{'f' * 16},nope"})[1]["items"]
+    mine = lcall(A, "POST", "/items", {"items": [{"size_bytes": len(many[0]), "content_type": "video/mp4", "sha256": sha_of(many[0])}]})[1]["items"][0]["id"]
+    got = lcall(B, "GET", "/items", query={"ids": f"{mine},{'f' * 16},nope"})[1]["items"]
     assert [(g["status"], g["code"]) for g in got] == [("not_found", "not_found")] * 2 + [("error", "bad_request")]       # not found for anyone else's or unknown ids; a malformed id is its own error
-    assert lcall(A, "GET", "/videos", query={"ids": mine})[1]["items"][0]["status"] == "uploading"
-    assert lcall(A, "GET", "/videos")[0] == 400 and lcall(A, "GET", "/videos", query={"ids": ",".join(["a" * 16] * 3 + [f"{i:016x}" for i in range(R.MAX_BATCH)])})[0] == 400
+    assert lcall(A, "GET", "/items", query={"ids": mine})[1]["items"][0]["status"] == "uploading"
+    assert lcall(A, "GET", "/items", query={"ids": ",".join(["a" * 16] * 3 + [f"{i:016x}" for i in range(R.MAX_BATCH)])})[0] == 400
 
 
 def test_an_interrupted_bulk_resumes_each_item_from_its_completed_parts(world, clips, monkeypatch):
@@ -1165,9 +1172,9 @@ def test_an_interrupted_bulk_resumes_each_item_from_its_completed_parts(world, c
     monkeypatch.setattr(R, "PART_SIZE", 5 * 1024 * 1024)
     data = clips["big"]
     items = [{"size_bytes": len(data), "content_type": "video/mp4", "sha256": sha_of(data)}, {"size_bytes": len(data) + 7, "content_type": "video/mp4", "sha256": "b" * 64}]
-    first = lcall(A, "POST", "/videos", {"items": items})[1]["items"]
+    first = lcall(A, "POST", "/items", {"items": items})[1]["items"]
     world.s3.upload_part(Bucket="media-bucket", Key=f"v/{A}/{first[0]['id']}/original.mp4", UploadId=row(A, first[0]["id"])["mpu"], PartNumber=1, Body=data[:5 * 1024 * 1024])
-    again = lcall(A, "POST", "/videos", {"items": items})[1]["items"]                                                                       # the app was killed; the whole selection is sent again
+    again = lcall(A, "POST", "/items", {"items": items})[1]["items"]                                                                       # the app was killed; the whole selection is sent again
     assert [i["id"] for i in again] == [i["id"] for i in first] and again[0]["parts_done"][0]["n"] == 1 and again[1]["parts_done"] == []
     assert lib.stats(A)["nv"] == 2 and lib.stats(A)["vb"] == 2 * len(data) + 7
 
@@ -1215,15 +1222,15 @@ def test_the_hidden_ceiling_and_the_days_money_still_apply_to_an_unlimited_accou
 def test_an_unlimited_account_has_no_library_item_or_video_byte_cap_but_keeps_the_per_file_limits(world, monkeypatch):
     give_plan(A, "free")
     lib.reset_clients()
-    code, b = lcall(A, "POST", "/videos", {"size_bytes": 1_500_000_000, "content_type": "video/mp4"})
+    code, b = lcall(A, "POST", "/items", {"size_bytes": 1_500_000_000, "content_type": "video/mp4"})
     assert code == 402                                                                                                   # Free: 1 GB of videos
     _unlimited(monkeypatch, A)
     for size in (1_500_000_000, 700_000_000):
-        assert lcall(A, "POST", "/videos", {"size_bytes": size, "content_type": "video/mp4"})[0] == 201
-    assert lcall(A, "POST", "/videos", {"size_bytes": 2_000_000_001, "content_type": "video/mp4"})[0] == 413           # the per-file limit stays
+        assert lcall(A, "POST", "/items", {"size_bytes": size, "content_type": "video/mp4"})[0] == 201
+    assert lcall(A, "POST", "/items", {"size_bytes": 2_000_000_001, "content_type": "video/mp4"})[0] == 413           # the per-file limit stays
     v = lcall(A, "GET", "/summary")[1]["videos"]
     assert v["limit_items"] == 5000 and v["can_add"] is True and v["max_file_bytes"] == 2_000_000_000
     monkeypatch.setitem(plans.PLANS["free"], "library_videos", 2)
-    assert [lcall(A, "POST", "/videos", {"size_bytes": 5_000_000 + i, "content_type": "video/mp4"})[0] for i in range(3)] == [201] * 3   # more than the plan's 2 items
+    assert [lcall(A, "POST", "/items", {"size_bytes": 5_000_000 + i, "content_type": "video/mp4"})[0] for i in range(3)] == [201] * 3   # more than the plan's 2 items
     monkeypatch.setenv("ALLOW_UNLIMITED_ACCOUNTS", "0")                                                                  # in production the flag is ignored even if someone wrote it
-    assert lcall(A, "POST", "/videos", {"size_bytes": 5_000_009, "content_type": "video/mp4"})[0] == 402
+    assert lcall(A, "POST", "/items", {"size_bytes": 5_000_009, "content_type": "video/mp4"})[0] == 402

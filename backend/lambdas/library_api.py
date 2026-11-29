@@ -61,20 +61,8 @@ def route(event: Dict[str, Any], user: str) -> Any:   # a dict (200), or (status
         if out["uploads"] and all(u["status"] == "no_space" for u in out["uploads"]):
             raise lib.LibraryError(402, "Your storage is full.", code="storage_full", used_bytes=out["used_bytes"], limit_bytes=out["limit_bytes"])
         return out
-    if res == f"{base}/videos" and method == "POST":   # a video stored as it is: slot (docs/MEDIA_VIDEOS_RAW_2026-11-29.md)
-        def consume_add(u: str) -> None:
-            usage.consume(f"libvid:{u}", limit=raw_video.DAILY_ADDS)
-
-        b = _body(event)
-        if "items" in b:   # a bulk: one answer per item
-            return raw_video.init_batch(user, b["items"], consume=consume_add, loc=loc)
-        return raw_video.init_upload(user, b, consume=consume_add)
-    if res == f"{base}/videos" and method == "GET":
+    if res == f"{base}/items" and method == "GET" and q.get("ids"):   # the poll of raw videos being added (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): one answer per id
         return raw_video.status_many(user, q.get("ids"), loc)
-    if res == f"{base}/videos/{{video_id}}" and method == "GET":
-        return raw_video.status(user, lib.check_id(params.get("video_id")), loc)
-    if res == f"{base}/videos/{{video_id}}/complete" and method == "POST":
-        return raw_video.complete(user, lib.check_id(params.get("video_id")), _body(event))
     if res == f"{base}/items" and method == "GET":
         limit = _int(q.get("limit"), 60, 1, 100)
         kind = lib.check_kind(q.get("kind"))   # photo | video | all; none = photos only (apps built before videos)
@@ -90,10 +78,18 @@ def route(event: Dict[str, Any], user: str) -> Any:   # a dict (200), or (status
             if q.get("counts") in ("1", "true"):   # the filter chips' numbers for this view (free without filters, a bounded count with them)
                 counts = lib.kind_counts(user, date_from=q.get("from"), date_to=q.get("to"), countries=countries, places=plc)
         return {"items": _items_json(user, r["items"]), "cursor": r["cursor"], **({"counts": counts} if counts else {})}
-    if res == f"{base}/items" and method == "POST":   # keep a clip (added with the video-upload API) in My media
+    if res == f"{base}/items" and method == "POST":
         b = _body(event)
-        out = library_video.keep_clip(user, b.get("clip_id"), taken=b.get("taken"))
-        return out
+        if "clip_id" in b:   # keep a clip (added with the video-upload API) in My media
+            return library_video.keep_clip(user, b.get("clip_id"), taken=b.get("taken"))
+        def consume_add(u: str) -> None:   # a video stored as it is: the slot (docs/MEDIA_VIDEOS_RAW_2026-11-29.md); one video, or {items: [...]} for a bulk with one answer per item
+            usage.consume(f"libvid:{u}", limit=raw_video.DAILY_ADDS)
+
+        if "items" in b:
+            return raw_video.init_batch(user, b["items"], consume=consume_add, loc=loc)
+        return raw_video.init_upload(user, b, consume=consume_add)
+    if res == f"{base}/items/{{item_id}}" and method == "POST":   # the file of a video being added has arrived (all parts uploaded): start the work; also the retry of a failed one
+        return raw_video.complete(user, lib.check_id(params.get("item_id")), _body(event))
     if res == f"{base}/items/{{item_id}}" and method == "GET":
         it = lib.get_item(user, params.get("item_id"))
         if not it:
