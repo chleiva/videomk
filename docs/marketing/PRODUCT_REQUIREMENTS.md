@@ -1,6 +1,6 @@
-# Marketing module ("Campaigns"): product requirements (R200, 29 Nov 2026)
+# VideoMK Pulse (the marketing module): product requirements (R200, 29 Nov 2026; owner decisions D1-D6 applied)
 
-Status: draft for build. Working name **Campaigns** (code `mkt`); the name is owner decision D6 (`WORK_PACKAGES.md`). Pack index: `README_HANDOFF.md`.
+Status: draft for build. Product name **VideoMK Pulse** (owner decision D6, 29 Nov 2026; technical prefix `mkt` stays in stack, code and API names). **Positioning: VideoMK Pulse is the daily heartbeat of a brand's videos: tell it your brand once, and it plans, makes and (with your approval) publishes a steady stream of on-brand videos.** Pack index: `README_HANDOFF.md`; the six owner decisions and what they changed: `DECISIONS.md`.
 Labels used everywhere: **M** measured on QA, **L** list/documented value read on the date shown, **E** my estimate, **CNV** could not verify.
 Owner brief (29 Nov 2026, verbatim intent): an AI marketing module, **independent** of the VideoMK app, for business customers and content producers; it learns the brand once, works in **campaigns**, produces "your daily video", can publish automatically to YouTube and other networks **with consent** (or the person downloads), runs daily or as a whole month in one batch, and keeps cost low.
 
@@ -9,12 +9,12 @@ Owner brief (29 Nov 2026, verbatim intent): an AI marketing module, **independen
 | ID | Persona | Situation | Job to be done | What "done" feels like |
 |---|---|---|---|---|
 | P1 | **Small business owner** (beach bar, dentist, shop) | No time, no designer, 1-3 social accounts, one brand voice, 1-2 languages | "Keep my channels alive every day without me thinking about it." | Opens the app on Sunday, approves next week's 7 videos in 3 minutes, never edits |
-| P2 | **Agency / freelancer** (5-30 client brands) | Many brands, needs approval from clients, invoices per client | "Run 30-day plans for each client, show them a calendar, get sign-off, publish." | One workspace, one brand kit per client, client approval link, usage per client |
+| P2 | **Agency / freelancer** (5-30 client brands) | Many brands, needs approval from clients, invoices per client | "Run 30-day plans for each client, show them a calendar, get sign-off, publish." | One workspace with one brand kit per client brand (a client that needs separate billing or strict separation gets its own workspace), client approval link, usage per brand kit |
 | P3 | **Content creator** (YouTube, Shorts, TikTok) | Own face/voice rules, wants consistent series, own photos/clips | "Turn my themes and my footage into a steady stream of videos and keep my style." | Gives a theme + 20 photos, gets a month of Shorts, downloads or auto-publishes |
 
 ## 2. User stories (MoSCoW; phase = when it ships; see `WORK_PACKAGES.md`)
 
-Phases: **S1** first slice (QA, one tenant, no publishing), **S2** batch/scale and scheduling, **S3** YouTube publishing, **S4** more platforms and analytics, **L** later.
+Phases: **S1** first slice (QA, one tenant, no publishing), **S2** batch/scale and scheduling, **S3** YouTube publishing, **S4** LinkedIn and Instagram, analytics, **S5** TikTok and WhatsApp, **L** later. Order and reasons: `PUBLISHING_AND_COMPLIANCE.md` 2E.
 
 | ID | As a... | I want... | MoSCoW | Phase |
 |---|---|---|---|---|
@@ -24,11 +24,11 @@ Phases: **S1** first slice (QA, one tenant, no publishing), **S2** batch/scale a
 | US-B04 | owner | to give **do/don't examples** (a sentence I like, one I hate) that steer tone | Should | S2 |
 | US-B05 | owner | to upload **brand assets** (logo, product photos, clips) into a library and tick which a campaign may use | Must | S1 |
 | US-B06 | owner | to paste my website or a short brief and get a **draft brand kit** to correct | Could | S4 |
-| US-B07 | agency | several brand kits in one workspace, each with its own channels and credits view | Must | S2 |
+| US-B07 | agency or multi-brand owner | several **brand kits as records inside one workspace** (one workspace per customer company, decision D5), each with its own channels; usage shown per brand kit; a separate workspace per brand only on request (separate billing or strict separation) | Must | S2 |
 | US-C01 | owner | to create a **campaign** from a goal and topic ("30 days about beaches, show our photos") | Must | S1 |
 | US-C02 | owner | to choose **cadence**: daily, N per week, or **all at once** (whole month) | Must | S1 (all at once) / S2 (daily) |
 | US-C03 | owner | to choose with or **without my own assets** (own_media_only vs stock allowed) | Must | S1 |
-| US-C04 | owner | to see a **price quote** and expected finish time before launching | Must | S1 |
+| US-C04 | owner | to see a **credit quote** (how many credits the campaign will use) and an indicative time estimate before launching (no delivery-time promise, decision D1) | Must | S1 |
 | US-C05 | owner | an **AI content calendar**: N distinct ideas, a series structure, no near-duplicates, seasonality | Must | S1 |
 | US-C06 | owner | to reorder, edit, drop or add calendar items before launch | Must | S1 |
 | US-C07 | owner | to **pause, resume, stop** a campaign; stopped items are not charged | Must | S2 |
@@ -43,8 +43,10 @@ Phases: **S1** first slice (QA, one tenant, no publishing), **S2** batch/scale a
 | US-P02 | owner | to **connect YouTube** with explicit consent and publish at a chosen time | Must | S3 |
 | US-P03 | owner | caption, hashtags, description, chapters, thumbnail and **AI-content label** prepared for each platform | Must | S3 |
 | US-P04 | owner | a **kill switch**: one tap stops all publishing for a campaign, a channel or the workspace | Must | S3 |
-| US-P05 | owner | other networks (Instagram/Facebook Reels, TikTok, LinkedIn, X) | Should | S4 |
-| US-M01 | owner | to pay with a subscription plus credits, see balance and what each campaign cost | Must | S2 |
+| US-P05 | owner | publish to **LinkedIn** (member profile, then company page) and **Instagram Reels** (professional accounts) with consent and approval | Must | S4 |
+| US-P06 | owner | publish to **TikTok** with the creator's per-post confirmation (privacy, interactions, disclosure): review-then-publish only, no unattended auto-publish; blocked to private posts until TikTok's audit passes | Should | S5 |
+| US-P07 | owner | send a finished video (or its link) by **WhatsApp** to **my own opted-in contacts**, through my WhatsApp Business account, with a cost preview and a hard cap per send; this is messaging, not social publishing (`PUBLISHING_AND_COMPLIANCE.md` 2D) | Should | S5 |
+| US-M01 | owner | to pay on the web (Stripe, `PAYMENTS_STRIPE.md`) for a subscription and credit top-ups (plan names and prices not decided yet), see balance and what each campaign cost | Must | S2 |
 | US-M02 | owner | automatic top-up or stop when credits run out (my choice) | Should | S2 |
 | US-T01 | agency | **roles**: owner, editor, approver, viewer; invite by email | Should | S2 |
 | US-T02 | owner | an **audit log** of who approved, edited, published, connected, deleted | Must | S3 |
@@ -118,16 +120,16 @@ Rule (owner standing rule): **do not bias prompts**. The module passes VideoMK o
 YouTube Analytics/Data API read of views, watch time, likes per published video into `publication.metrics` (30-day refresh as the YouTube policy requires for stored API data). Used (a) on the calendar and (b) as an optional "what worked" digest (top 3 and bottom 3 titles with numbers) given to the **next** calendar call. No automatic prompt rewriting. Needs extra scopes (`yt-analytics.readonly`) and a second Google verification (`PUBLISHING_AND_COMPLIANCE.md`).
 
 ## 9. Usage and price quote before launch
-Quote (`POST /mkt/v1/campaigns/{id}/quote`) returns: videos, total credits, estimated company cost band, credit balance, ETA by SLA tier, publish quota check (e.g. YouTube uploads left today), and the plan limits hit. The VideoMK per-video quote is `S10`. Price depends only on length and resolution (VideoMK rule: started minutes x resolution multiplier). Table of the cost model: `ARCHITECTURE.md` section 9.
+Quote (`POST /mkt/v1/campaigns/{id}/quote`) returns: videos, total credits, estimated company cost band (internal), credit balance, an indicative time estimate (measured typical per-video time; **not** a commitment, decision D1), publish quota check (e.g. YouTube uploads left today), and the plan limits hit. The VideoMK per-video quote is `S10`. Price depends only on length and resolution (VideoMK rule: started minutes x resolution multiplier). Table of the cost model: `ARCHITECTURE.md` section 9.
 
-## 10. Credits, billing, margin (proposal; decision D4)
-* VideoMK sells credits only through the app stores today (`PURCHASES_LIVE = False`, no web checkout; `docs/LONG_VIDEO_SUMMARIZATION_DESIGN.md` D4). Business customers need **web billing** (a payment provider such as Stripe: not decided, needs the owner; legal entity and tax).
-* Model: **subscription (monthly videos included) + credit packs + volume discount**. A VideoMK credit buys one started minute (a 15-60 s video = 1 credit). Reference: credit worth USD 0.50 (Pro), 0.333 (Max), 0.40-0.50 packs (`docs/PLANS.md`, `docs/CREDITS.md`); measured company cost of a short 1080p video **USD 0.11** (M, 5 videos), a mixed bag including 4K and 2-3 minutes **USD 0.29** (M, 10 videos).
-* Suggested ladder (E, to be set by the owner): Starter 30 videos/month USD 29; Growth 90 videos USD 69; Agency 300 videos USD 189 with 5 brand kits; extra videos USD 0.50-0.70 each. Gross margin on COGS of USD 0.11-0.29 plus module overhead about 85-95 % before payment fees (E).
-* The module keeps its own money ledger (subscription, invoices); VideoMK keeps the credit ledger per workspace account (`S03` grant). Reconciliation job daily.
+## 10. Credits and web billing (pricing deliberately not decided: decision D4)
+* VideoMK sells credits only through the app stores today (`PURCHASES_LIVE = False`, no web checkout; `docs/LONG_VIDEO_SUMMARIZATION_DESIGN.md` D4). Business customers pay on the **web with Stripe** (decision made 29 Nov 2026: `PAYMENTS_STRIPE.md`): subscription and credit top-ups, webhooks grant credits into the workspace wallet (`S03`). Consumer in-app credits stay on the stores; web business purchases are separate.
+* **No prices, plan ladder, volume discounts or margin targets are set** ("too early"). Plan names are opaque codes until the owner decides.
+* Facts kept for later: a VideoMK credit buys one started minute (a 15-60 s video = 1 credit; 4K x2); measured company cost of a short 1080p video **USD 0.11** (M, 5 videos), a mixed bag including 4K and 2-3 minutes **USD 0.29** (M, 10 videos) (`ARCHITECTURE.md` section 11); existing consumer reference values in `docs/PLANS.md`, `docs/CREDITS.md`.
+* The module keeps its own money ledger (subscriptions, invoices as Stripe ids); VideoMK keeps the credit ledger per workspace account (`S03` grant). Reconciliation job daily.
 
 ## 11. Team, workspace, roles, audit
-Workspace -> members (owner, admin, editor, approver, viewer) -> brand kits -> campaigns. v1 (S1): one owner, one user. Roles from S2. Every state-changing call writes an `event` row (who, what, before/after ids, request id; no content) kept 2 years (`DATA_MODEL_AND_STATE.md`).
+**Workspace** = the container inside VideoMK Pulse that holds one business's media, credit balance, videos, brand kits and campaigns. **Default (decision D5): one workspace per customer company, brand kits are records inside it.** A separate workspace per brand only when a customer asks for separate billing or strict separation. Workspace -> members (owner, admin, editor, approver, viewer) -> brand kits -> campaigns. v1 (S1): one owner, one user. Roles from S2. Every state-changing call writes an `event` row (who, what, before/after ids, request id; no content) kept 2 years (`DATA_MODEL_AND_STATE.md`).
 
 ## 12. Non-functional requirements
 
@@ -139,5 +141,5 @@ Workspace -> members (owner, admin, editor, approver, viewer) -> brand kits -> c
 | NFR-04 | Spend safety: per-campaign and per-workspace caps, global daily USD ceiling, kill switches (create and publish), alarms; no unbounded retry on paid calls. |
 | NFR-05 | Privacy: GDPR processor for customer content; delete cascades; no content in logs. |
 | NFR-06 | Accessibility and i18n of the module's UI: EN and ES first (same as VideoMK clients). |
-| NFR-07 | SLA per tier (`BATCH_INFERENCE_AND_SLA.md` section 6), measured and published on a status view. |
+| NFR-07 | Timing: internal engineering targets only (`BATCH_INFERENCE_AND_SLA.md` section 6), measured and shown to the owner as information; **no SLA tiers, no compensation rules, no Economy tier in the MVP** (decision D1). |
 | NFR-08 | Observability: per-campaign dashboard (items by state, cost, failures by kind), alarms, structured logs with ids only. |
