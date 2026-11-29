@@ -256,8 +256,9 @@ public enum VideoClipRules {
     public static func decide(size: Int?, contentType: String?, duration: Double?, caps: VideoUploadCapabilities) -> ClipDecision {
         guard let t = contentType?.lowercased().split(separator: ";").first.map({ $0.trimmingCharacters(in: .whitespaces) }), caps.formats.contains(t) else { return .reject(.badFile) }
         if let size, size <= 0 { return .reject(.badFile) }
-        if let duration, duration > absurdSeconds { return .reject(.tooLong) }
-        if let size, size > absurdBytes { return .reject(.tooLarge) }
+        // R207: a long video is not refused: only its first seconds are used, and the cut is made from the original without copying it (a 30 minute clip is a fine source for 5 seconds)
+        if let size, size > absurdBytes, duration ?? .infinity <= cutAfterSeconds { return .reject(.tooLarge) }      // an already short file this big is not a clip
+        if duration == nil || (duration ?? 0) > cutAfterSeconds { return .trimFirst }
         if duration == nil || (duration ?? 0) > cutAfterSeconds { return .trimFirst }
         return .asIs
     }
@@ -486,7 +487,7 @@ public final class ClipsModel {
     public func isWanted(_ id: String) -> Bool { entry(id) != nil }
 
     /// The picker could not hand over a reserved clip: its tile says so in the plain words.
-    public func provideFailed(_ id: String) { if entry(id) != nil { fail(id, ClipFailure(.badFile)) } }
+    public func provideFailed(_ id: String, problem: ClipProblem = .badFile) { if entry(id) != nil { fail(id, ClipFailure(problem)) } }
 
     /// A reserved clip's file arrived (a private copy): read it, then ask about its sound with the others, or go straight up when it has none.
     public func provide(_ id: String, file: URL, name: String? = nil) {

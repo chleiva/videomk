@@ -283,6 +283,7 @@ final class AppModel {
         UserDefaults.standard.set(true, forKey: Self.signedOutKey)
         await auth?.signOut()
         await media?.wipe()      // another account must never see this one's cached photos or queued uploads
+        CapsCache().clear()      // the saved Create options are per account too
         createModel.deck.wipe()  // a presentation copy left in the temp folder
         composerLibrary = []; libraryIDs = [:]; libraryChoices = [:]; createModel.libraryClips.clear()
         lookNotes = [:]; startedLooks = [:]
@@ -304,7 +305,7 @@ final class AppModel {
         await signOut()                                   // tokens, explicit-sign-out flag, Media caches and queue, in-memory lists
         let fm = FileManager.default
         let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0], support = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        LocalWipe.clearContents(of: [caches.appendingPathComponent("VideoMKMedia"), caches.appendingPathComponent("VideoMKVideoImages"),
+        LocalWipe.clearContents(of: [caches.appendingPathComponent("VideoMKMedia"), caches.appendingPathComponent("VideoMKVideoImages"), CapsCache.defaultDirectory,
                                      support.appendingPathComponent("VideoMKUploadQueue"), DeckTempStore.defaultDirectory, fm.temporaryDirectory])
         await media?.wipe()                               // again: recreates the empty folders its stores expect
         StableImageStore.shared.removeAll()
@@ -1035,6 +1036,7 @@ final class AppModel {
             case "paused": caps = caps.withVideoUpload(VideoUploadCapabilities(available: false, paused: true, apiURL: url))
             case "daily": caps = caps.withVideoUpload(VideoUploadCapabilities(clipsLeftToday: 0, apiURL: url))
             case "plan": caps = caps.withVideoUpload(VideoUploadCapabilities(available: false, clipsPerDay: 0, clipsLeftToday: 0, apiURL: url, requiresPlan: "pro"))
+            case "six": caps = caps.withVideoUpload(VideoUploadCapabilities(clipsPerVideo: 6, apiURL: url))      // R207: room for all three picked clips
             case "off": break
             default: caps = caps.withVideoUpload(VideoUploadCapabilities(apiURL: url))
             }
@@ -1044,6 +1046,8 @@ final class AppModel {
         // `VMK_DEBUG_LOOKS=1|locked|lockedplain|soon|noboard|short` (comma list): the fake server lists the look picker. `VMK_DEBUG_LOOKS_FILE=/path/looks.json` is a saved
         // capabilities answer with the real pictures (VideoMKUITests/Fixtures); without it tiles and faces draw their placeholders.
         if let spec = env["VMK_DEBUG_LOOKS"] { caps = caps.withLooks((env["VMK_DEBUG_LOOKS_FILE"].flatMap(LookCapabilities.from(file:)) ?? .fake).variant(spec)) }
+        // `VMK_DEBUG_CAPS=fail`: the capabilities request fails (offline, a 5xx): the state in which the Create pills fall back to 16:9 only (R207).
+        if env["VMK_DEBUG_CAPS"] == "fail" { return FakeCreateAPI(capabilities: .failure(APIError.network), deck: script) }
         return FakeCreateAPI(capabilities: .success(caps), deck: script)
     }
 

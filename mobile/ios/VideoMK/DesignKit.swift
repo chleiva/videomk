@@ -554,7 +554,11 @@ struct FittedSheet<Header: View, Content: View>: View {
     @State private var height: CGFloat = 360
     @State private var headerHeight: CGFloat = 0
 
-    init(@ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content) { self.header = header(); self.content = content() }
+    /// false for the sheets without a pinned header: an empty top inset must not be there at all (R207: on iOS 26 the inset around an EmptyView took the height of the screen,
+    /// the sheet opened full height and its content sat below the screen edge: the Options sheet showed only the grab handle).
+    private let pinsHeader: Bool
+
+    init(@ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content) { self.header = header(); self.content = content(); pinsHeader = !(Header.self == EmptyView.self) }
 
     var body: some View {
         ScrollView {
@@ -565,9 +569,11 @@ struct FittedSheet<Header: View, Content: View>: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .top, spacing: 0) {
-            header
-                .padding(.horizontal, Theme.gutter).frame(maxWidth: .infinity, alignment: .leading).background(Theme.surface)
-                .background(GeometryReader { g in Color.clear.preference(key: SheetHeaderHeightKey.self, value: g.size.height) })
+            if pinsHeader {
+                header
+                    .padding(.horizontal, Theme.gutter).frame(maxWidth: .infinity, alignment: .leading).background(Theme.surface)
+                    .background(GeometryReader { g in Color.clear.preference(key: SheetHeaderHeightKey.self, value: g.size.height) })
+            }
         }
         .onPreferenceChange(SheetHeightKey.self) { h in Task { @MainActor in if h > 0, abs(h - height) > 0.5 { height = h } } }
         .onPreferenceChange(SheetHeaderHeightKey.self) { h in Task { @MainActor in if abs(h - headerHeight) > 0.5 { headerHeight = h } } }

@@ -54,6 +54,7 @@ final class CreateModel {
     private func applyFirstRun() { if firstRun { FirstRun.apply(to: &form, caps: caps, appLanguage: Localization.shared.language.rawValue) } }
     private(set) var userID: String?
     private var loaded = false
+    private var defaultsApplied = false      // the remembered platform, length and look are applied once real capabilities are known (a failed first request must not throw them away)
     private var openedMinutes: Double?     // a length chosen when the screen opened (an example's) survives the capabilities arriving
 
     init(api: (any CreateServing)?, deckUploader: (any DeckUploading)? = nil, deckStore: DeckTempStore = DeckTempStore()) {
@@ -75,18 +76,37 @@ final class CreateModel {
         #endif
     }
 
-    /// Capabilities from the server; any failure (not deployed yet, offline) falls back to 16:9 and 1080p with no request check.
+    /// R207: what the person sees while the options are unknown. `loading`: the request is on its way; `failed`: it failed (offline, a 5xx) and what is shown is the last answer
+    /// kept on this phone, or the bare 16:9 fallback; Create says so in one line with Try again, and never calls a format "coming soon" on a guess.
+    enum CapsState: Equatable { case loading, ready, failed }
+    private(set) var capsState: CapsState = .loading
+    @ObservationIgnored var capsCache = CapsCache()
+
+    /// Capabilities from the server. The last good answer is shown at once (kept per account and language); a failure keeps what is shown, says so (`capsState`) and is retried by the
+    /// screen, never swallowed. Only with neither an answer nor a saved one the app shows `fallback`: 16:9 and 1080p, no request check.
     func loadCapabilities(userID: String?) async {
         self.userID = userID
         let first = !loaded
-        if let api, let c = try? await api.capabilities() { caps = c } else if first { caps = .fallback }
+        let locale = Localization.shared.language.rawValue
+        if let userID, first || !caps.fromServer, let saved = capsCache.load(userID: userID, locale: locale) { caps = saved }
+        var answered = false
+        if let api {
+            do {
+                let r = try await api.capabilitiesWithBody()
+                caps = r.caps; answered = true
+                if let body = r.body, let userID { capsCache.save(body, userID: userID, locale: locale) }
+            } catch is CancellationError { return }      // the screen went away mid-request: neither an answer nor a failure
+            catch { answered = false }
+        }
+        capsState = answered || api == nil ? .ready : .failed
         loaded = true
         clips.setCaps(caps.videoUpload)
         let clipAPI = (api as? APIClient).flatMap { client in caps.videoUpload?.apiURL.map { ClipAPI(client: client, base: $0) } }
         clips.attach(api: clipAPI)
         // The stored choices are applied once, when the capabilities first arrive. Later loads (each time the screen opens) only keep the form inside
         // what the server lists: a chip the person already tapped is never reset.
-        if first, stage == .form, !form.hasContent, !form.userTouched {
+        if !defaultsApplied, caps.fromServer, stage == .form, !form.hasContent, !form.userTouched {
+            defaultsApplied = true
             form = CreateDefaults.load(userID: userID).form(caps)
             applyFirstRun()      // R196: a first video is 30 seconds, vertical, a sketch, in the app's language
             if let m = openedMinutes { form.minutes = m }
@@ -94,6 +114,16 @@ final class CreateModel {
             if let m = ProcessInfo.processInfo.environment["VMK_DEBUG_DEFAULT_MINUTES"].flatMap(Double.init) { form.minutes = m }
             #endif
         } else { form.normalize(caps) }
+    }
+
+    /// The failed request, tried again a few times while the screen is open (2, 5 and 12 seconds), then left to the Try again button.
+    func retryCapabilities(userID: String?) async {
+        for wait in [2.0, 5.0, 12.0] {
+            guard capsState == .failed else { return }
+            try? await Task.sleep(for: .seconds(wait))
+            if Task.isCancelled { return }
+            await loadCapabilities(userID: userID)
+        }
     }
 
     /// A fresh Create screen with the last used choices (the prompt and the photos are never remembered).

@@ -109,8 +109,11 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
         #expect(d(5_000_000, "video/mp4", 5.6) == .trimFirst)                                                  // small and long: still cut (saves data and cost)
         #expect(d(900 * 1024 * 1024, "video/mp4", 90) == .trimFirst)                                           // a 900 MB original is fine: the size check is on the cut
         #expect(d(nil, "VIDEO/MP4; codecs=avc1", nil) == .trimFirst)                                           // unknown length: try the cut
-        #expect(d(VideoClipRules.absurdBytes + 1, "video/mp4", 30) == .reject(.tooLarge))
-        #expect(d(5_000_000, "video/mp4", 601) == .reject(.tooLong))
+        // R207: a long or huge original is a fine source for the first 5 seconds: it is cut, never refused for its length or size
+        #expect(d(VideoClipRules.absurdBytes + 1, "video/mp4", 30) == .trimFirst)
+        #expect(d(VideoClipRules.absurdBytes + 1, "video/mp4", 4) == .reject(.tooLarge))      // a short file this big is not a clip
+        #expect(d(5_000_000, "video/mp4", 601) == .trimFirst)
+        #expect(d(8_000_000_000, "video/quicktime", 1800) == .trimFirst)                       // 30 minutes of 4K
         #expect(d(5_000_000, "image/jpeg", 3) == .reject(.badFile) && d(5_000_000, nil, 3) == .reject(.badFile) && d(0, "video/mp4", 3) == .reject(.badFile))
         #expect(VideoClipRules.afterTrim(bytes: 1_000_000, caps: bigCaps) == nil)
         #expect(VideoClipRules.afterTrim(bytes: bigCaps.maxBytes + 1, caps: bigCaps) == .tooLarge && VideoClipRules.afterTrim(bytes: nil, caps: bigCaps) == .cutFailed)   // a failed cut is NOT a size problem
@@ -308,11 +311,12 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
         #expect(f.problem == .tooLarge && !f.uploadAnyway && api.created.isEmpty)
     }
 
-    @Test func anAbsurdLengthTypeOrSizeIsRefusedBeforeAnythingIsSent() async throws {
+    @Test func anAbsurdTypeIsRefusedBeforeAnythingIsSentAndALongLengthIsNot() async throws {
+        // R207: 700 seconds is no reason to refuse: the first 5 seconds are cut from it
         let media = FakeMedia(); media.probeResult = ClipProbe(duration: 700, hasAudio: true)
         let m = model(media: media)
-        #expect(m.add(file: try clipFile())); await settle(m) { !($0.entries.first?.phase.isBusy ?? true) }
-        #expect(failure(m) == .tooLong)
+        #expect(m.add(file: try clipFile())); await settle(m) { $0.entries.first?.phase == .askSound }
+        #expect(failure(m) == nil && m.entries.first?.phase == .askSound)
         let m2 = model(); #expect(m2.add(file: try clipFile("a.png"))); await settle(m2) { !($0.entries.first?.phase.isBusy ?? true) }
         #expect(failure(m2) == .badFile)
     }

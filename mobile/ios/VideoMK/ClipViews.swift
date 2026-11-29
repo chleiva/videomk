@@ -3,13 +3,24 @@ import PhotosUI
 import SwiftUI
 import VideoMKCore
 
-/// What the Photos picker hands over for a video: the file copied once into our own private folder under a random name (the person's file name is never kept on disk).
+/// What the Photos picker hands over for a video: a private file under a random name in our own folder (the person's file name is never kept on disk).
+/// R207: only the first seconds of a clip are used, so a BIG original (a long video, 4K) is never copied whole into the temp folder (disk is tight, a 30 minute video is gigabytes):
+/// its first 5 seconds are cut straight from the file the picker handed over, and that small file is the clip. A small original is copied as before. When the cut cannot be made the
+/// original is copied only if it is small enough to be a clip; otherwise `PickedMovieError(.cutFailed)` says so in plain words.
 struct PickedMovie: Transferable {
     let url: URL
     static var directory: URL { FileManager.default.temporaryDirectory.appendingPathComponent("VMKClips", isDirectory: true) }
+    /// Above this the original is cut, not copied: a 5 second clip never needs more.
+    static let copyWholeUpTo = 40 * 1024 * 1024
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(contentType: .movie) { movie in SentTransferredFile(movie.url) } importing: { received in
             try FileManager.default.createDirectory(at: PickedMovie.directory, withIntermediateDirectories: true)
+            let size = (try? received.file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            if size > PickedMovie.copyWholeUpTo {
+                let cut = PickedMovie.directory.appendingPathComponent("\(UUID().uuidString).mp4")
+                if await ClipCutter.cut(received.file, to: cut, seconds: Double(VideoClipRules.usedSeconds), keepAudio: true) { return PickedMovie(url: cut) }
+                guard size <= 150 * 1024 * 1024 else { throw PickedMovieError(.cutFailed) }      // too big to be a clip as it is, and the first seconds could not be cut
+            }
             let ext = received.file.pathExtension.isEmpty ? "mov" : received.file.pathExtension.lowercased()
             let dest = PickedMovie.directory.appendingPathComponent("\(UUID().uuidString).\(ext)")
             try FileManager.default.copyItem(at: received.file, to: dest)
@@ -314,19 +325,24 @@ struct ClipSoundSheet: View {
     }
 }
 
+/// A video from the system picker, as the pick flow needs it (the file is copied into our own private folder inside the callback, see `PickedMovie`).
+struct PickerMovieSource: PickedMovieSource, @unchecked Sendable {
+    let item: PhotosPickerItem
+    func loadMovie() async throws -> URL {
+        guard let movie = try await item.loadTransferable(type: PickedMovie.self) else { throw CocoaError(.fileReadUnknown) }
+        return movie.url
+    }
+}
+
 /// The videos of one "From your phone" pick (the picker returns photos and videos together; the photos go the photo way): the tiles appear at once; the picker copies the files one
 /// after the other, and a silent clip starts its upload while the next is still being copied. Clips and VideoMK library videos share one cap (`VideoCap`), enforced by `allowance`.
+/// R207: whatever does not go in is said in one plain sentence under the strip (never only to VoiceOver, never nothing).
 @MainActor func attachPickedVideos(_ picked: [PhotosPickerItem], to create: CreateModel) {
     guard !picked.isEmpty else { return }
-    let ids = create.clips.reserve(picked.count)
-    if ids.isEmpty { Haptics.play(.warning); UIAccessibility.post(notification: .announcement, argument: VideoCap.message()); return }
-    if ids.count < picked.count { UIAccessibility.post(notification: .announcement, argument: VideoCap.message()) }
     Haptics.play(.selection)
     Task {
-        for (item, id) in zip(picked, ids) {
-            guard create.clips.isWanted(id) else { continue }
-            guard let movie = try? await item.loadTransferable(type: PickedMovie.self) else { create.clips.provideFailed(id); continue }
-            if create.clips.isWanted(id) { create.clips.provide(id, file: movie.url) } else { try? FileManager.default.removeItem(at: movie.url) }
+        await VideoPick.attach(picked.map(PickerMovieSource.init), to: create.clips) { message in
+            Haptics.play(.warning); UIAccessibility.post(notification: .announcement, argument: message); create.photos.say(message)
         }
     }
 }

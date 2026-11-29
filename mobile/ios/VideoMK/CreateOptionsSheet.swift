@@ -2,7 +2,8 @@ import SwiftUI
 import VideoMKCore
 
 /// The one Options sheet of Create (docs/UX_2026_REDESIGN.md 4.2): everything the pills do not carry. Quality, Subtitles, Language and the Format tiles.
-/// The platform and the look are the pills on the dock and are not repeated here (two ways to set one thing is how "Auto" gets confusing).
+/// The platform and the look are the pills on the dock and are not repeated here (two ways to set one thing is how "Auto" gets confusing). R207: like Android, Colors (the colour
+/// theme, which is not the look) and Background are here, only for a look that can show them (R197).
 /// Formats the account cannot use are hidden, not dimmed.
 struct CreateOptionsSheet: View {
     @Bindable var create: CreateModel
@@ -10,6 +11,8 @@ struct CreateOptionsSheet: View {
     var onPresentation: (() -> Void)?
     /// R194: something of the person's own (photos, clips, library items) is attached: "Only use my media" is shown, and the presentation row is not (they exclude each other).
     var ownMediaAttached = false
+    /// What is attached decides the sections (the person's own pictures or slides keep a still background, so there is no Background with them).
+    var attached = LookRules.Attached.nothing
     @AppStorage(OwnMediaPreference.key) private var ownMediaOnly = true
     @Environment(\.dismiss) private var dismiss
     private var form: CreateForm { create.form }
@@ -42,6 +45,8 @@ struct CreateOptionsSheet: View {
                     .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("deckButton")
                     Divider().overlay(Theme.outline)
                 }
+                colorsControl
+                backgroundControl
                 resolutionControl
                 VStack(spacing: 0) {
                     Toggle(isOn: $create.form.captions) { Label(tr("create.subtitles"), systemImage: "captions.bubble").font(.role(.body)).foregroundStyle(Theme.text) }
@@ -51,6 +56,7 @@ struct CreateOptionsSheet: View {
                 }
                 betterDictationRow
                 if readyFormats.count > 1 { group(tr("create.format")) { formatTiles }.id("format") }
+                if let note = footnote { Text(note).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("optionsFootnote") }
             }
         }
     }
@@ -71,6 +77,48 @@ struct CreateOptionsSheet: View {
 
     private func group<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) { SectionLabel(title); content() }
+    }
+
+    // colors and background (R197, R207)
+
+    private var sections: OptionsRules.Sections { OptionsRules.sections(form.lookChoice, caps: create.caps.looks, attached: attached) }
+    private var wishes: [LookCapabilities.Wish] { create.caps.looks?.wishes ?? [] }
+
+    private var footnote: String? {
+        switch sections.footnote { case .whiteboard: tr("create.note_whiteboard"); case .cartoon: tr("create.note_cartoon"); case nil: nil }
+    }
+
+    /// Auto, Midnight, Paper, Sunrise: the colours of the video's text, captions and closing card. Not the look (that is the pill).
+    @ViewBuilder private var colorsControl: some View {
+        if sections.colors {
+            group(tr("create.colors")) {
+                WrapLayout(spacing: Theme.Space.s) {
+                    ForEach([nil] + VideoLook.allCases.map(Optional.some), id: \.self) { l in
+                        ChoiceChip(title: l?.title ?? tr("look.auto"), selected: form.look == l, identifier: "colors-\(l?.rawValue ?? "auto")") {
+                            let r = OptionsRules.pickColors(l, wish: form.backgroundWish, wishes: wishes)
+                            create.form.look = l; create.form.backgroundWish = r.wish
+                            Haptics.play(.selection)
+                            // a Background that does not fit the new Colors goes back to Auto, and is said aloud (the chips below narrow to the ones that fit)
+                            if r.reset { UIAccessibility.post(notification: .announcement, argument: tr("create.background_reset")) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// A wish in the server's own words ("Purple 3D gas"); with Colors chosen only the loops that fit them.
+    @ViewBuilder private var backgroundControl: some View {
+        if sections.background {
+            group(tr("create.background")) {
+                WrapLayout(spacing: Theme.Space.s) {
+                    ChoiceChip(title: tr("look.auto"), selected: form.backgroundWish == nil, identifier: "wish-auto") { create.form.backgroundWish = nil; Haptics.play(.selection) }
+                    ForEach(OptionsRules.fit(wishes, colors: form.look)) { w in
+                        ChoiceChip(title: w.label, selected: form.backgroundWish == w.say, identifier: "wish-\(w.id)") { create.form.backgroundWish = w.say; Haptics.play(.selection) }
+                    }
+                }
+            }
+        }
     }
 
     // quality
