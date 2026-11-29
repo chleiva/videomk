@@ -26,6 +26,12 @@ class FakeSfn:
         self.started.append((stateMachineArn, name, json.loads(input)))
         return {"executionArn": f"{stateMachineArn}:{name}"}
 
+    stopped = None
+
+    def stop_execution(self, executionArn, error="", cause=""):
+        self.stopped = (self.stopped or []) + [executionArn]
+        return {}
+
 
 class FakeLauncher:
     def __init__(self):
@@ -110,7 +116,7 @@ def test_upload_slot_is_a_signed_post_under_the_persons_prefix(api):
     st, b = call("POST /long-videos/upload-slot", {"size_bytes": 80_000_000, "content_type": "video/mp4"})
     assert st == 201 and b["upload"]["url"] and b["upload"]["fields"]["key"] == f"orig/{USER}/{b['upload_id']}" and b["upload_id"].endswith(".mp4") and b["kept_days"] == 7
     assert call("POST /long-videos/upload-slot", {"size_bytes": 80_000_000, "content_type": "image/png"})[0] == 400
-    assert call("POST /long-videos/upload-slot", {"size_bytes": 9 * 1024 ** 3, "content_type": "video/mp4"})[0] == 413
+    assert call("POST /long-videos/upload-slot", {"size_bytes": 21 * 1024 ** 3, "content_type": "video/mp4"})[0] == 413      # over 20 GB; 5 to 20 GB is the multipart flow (test_lv_api_slice4.py)
 
 
 def test_start_reserves_then_starts_one_execution_named_by_the_job(api):

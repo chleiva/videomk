@@ -15,6 +15,9 @@ from lv import media
 
 SNAP_S = 1.5
 MIN_SEGMENT_S = 2.0
+MIN_OUT_SEGMENT_S = 2.5   # slice 4: no segment of the FINAL selection is shorter (the trim to the target used to leave 2.0 s pieces; a 2 s clip of a speaker reads as a glitch)
+EXTEND_SNAP_S = 3.0       # a short segment is extended to the nearest sentence or scene end within this many seconds after the minimum
+MERGE_GAP_S = 0.3
 TARGET_TOLERANCE = 0.15
 MAX_SEGMENTS_PER_MIN = 40
 TRIM_SNAP_S = 5.0   # a trimmed end moves to the nearest speech end within this many seconds (a spoken sentence is 5 to 9 s long)
@@ -58,11 +61,14 @@ def validate_selection(segments: Sequence[Dict[str, Any]], duration_s: float, ta
             m["reason"] = (m["reason"] + "; " + s["reason"]).strip("; ")[:240]
         else:
             merged.append(dict(s))
+    merged = lengthen_short(merged, duration_s, starts, ends, notes)
     total = sum(s["end_s"] - s["start_s"] for s in merged)
     if target_s:
         hi = target_s * (1 + TARGET_TOLERANCE)
         if total > hi and mode in ("summary", "highlights") and len(merged) > 1:
             merged, total = _trim_all(merged, total, target_s, speech)
+            merged = lengthen_short(merged, duration_s, starts, ends, notes)
+            total = sum(s["end_s"] - s["start_s"] for s in merged)
             notes.append(f"trimmed every segment to fit the target ({target_s:g} s)")
         while total > hi and len(merged) > 1:
             drop = min(range(len(merged)), key=lambda i: (merged[i]["importance"], merged[i]["end_s"] - merged[i]["start_s"], -i))
@@ -81,13 +87,50 @@ def validate_selection(segments: Sequence[Dict[str, Any]], duration_s: float, ta
     return {"segments": merged, "total_s": round(total, 2), "notes": notes}
 
 
+def lengthen_short(segs: Sequence[Dict[str, Any]], duration_s: float, starts: Sequence[float], ends: Sequence[float], notes: Optional[List[str]] = None, min_s: Optional[float] = None) -> List[Dict[str, Any]]:
+    """Slice 4, deterministic, no model: every segment shorter than `min_s` is made at least that long, never by dropping it (the total never goes down). In this order: (1) its end moves to the nearest sentence or scene end that
+    gives the minimum, within EXTEND_SNAP_S of it, when there is room before the next segment; (2) else its end moves to exactly the minimum when there is room; (3) else it is merged with the next segment (the gap is
+    too small to keep them apart); (4) else (the last one, no room after it) its start moves back over the room before the previous segment. Pure; segments stay sorted and apart."""
+    min_s = MIN_OUT_SEGMENT_S if min_s is None else min_s
+    out = [dict(s) for s in sorted(segs, key=lambda x: (x["start_s"], x["end_s"]))]
+    i = 0
+    while i < len(out):
+        s = out[i]
+        if s["end_s"] - s["start_s"] >= min_s - 1e-9:
+            i += 1
+            continue
+        a, b = s["start_s"], s["end_s"]
+        room_end = (out[i + 1]["start_s"] - MERGE_GAP_S) if i + 1 < len(out) else float(duration_s)
+        want = a + min_s
+        near = [e for e in ends if want - 1e-9 <= e <= want + EXTEND_SNAP_S and e <= room_end + 1e-9]
+        if near:
+            s["end_s"] = round(min(near), 2)
+        elif want <= room_end + 1e-9:
+            s["end_s"] = round(want, 2)
+        elif i + 1 < len(out):   # no room: one segment with the next
+            n = out.pop(i + 1)
+            s["end_s"] = max(s["end_s"], n["end_s"])
+            s["importance"] = max(s["importance"], n["importance"])
+            s["reason"] = (s["reason"] + "; " + n["reason"]).strip("; ")[:240]
+            if notes is not None:
+                notes.append(f"merged {a:g}-{b:g} with the next segment: too short and no room to extend")
+            continue   # the merged segment is checked again
+        else:
+            prev_end = out[i - 1]["end_s"] + MERGE_GAP_S if i > 0 else 0.0
+            s["start_s"] = round(max(prev_end, b - min_s), 2)
+        if notes is not None:
+            notes.append(f"lengthened {a:g}-{b:g} to {s['start_s']:g}-{s['end_s']:g} (minimum {min_s:g} s)")
+        i += 1
+    return out
+
+
 def _trim_at(segs: List[Dict[str, Any]], k: float, ends: Sequence[float]) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     for s in segs:
         a, b = s["start_s"], s["end_s"]
-        e = a + max(MIN_SEGMENT_S, (b - a) * k)
+        e = a + max(min(MIN_OUT_SEGMENT_S, b - a), (b - a) * k)   # never trimmed below MIN_OUT_SEGMENT_S (a segment that was already shorter keeps its length)
         if e < b:
-            near = [x for x in ends if abs(x - e) <= TRIM_SNAP_S and x - a >= MIN_SEGMENT_S and x <= b]
+            near = [x for x in ends if abs(x - e) <= TRIM_SNAP_S and x - a >= MIN_OUT_SEGMENT_S and x <= b]
             e = min(near, key=lambda x: (abs(x - e), x)) if near else e
         out.append({**s, "end_s": round(min(e, b), 2)})
     return out

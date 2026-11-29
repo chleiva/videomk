@@ -95,6 +95,8 @@ def env(video, monkeypatch):
         e.llm = [Recorded(reply("timeline_reply.json")), Recorded(reply("selection_reply.json"))]
         H._clients.update({"source": lambda ctx: video["path"], "transcribe": tc, "table": t, "s3": s3})
         e.calls = []
+        e.safety = []
+        H._clients["safety_check"] = lambda text: (e.safety.append(text), {"block": None, "source": "model", "cost_usd": 0.001})[1]
 
         def seq(system, user, **kw):
             e.calls.append(user)
@@ -109,6 +111,7 @@ def env(video, monkeypatch):
 def run_all(e, fail_stt=False):
     """The state machine's order for one video; returns the state object it would carry."""
     ctx = dict(e.ctx)
+    H.safety({"op": "prompt", "event": ctx})
     pr = H.probe(ctx)
     st = {**ctx, "probe": pr}
     for c in pr["chunks"]:
@@ -123,6 +126,7 @@ def run_all(e, fail_stt=False):
         H.timeline({**ctx, "window": w})
     H.light({"op": "reduce_timeline", "event": st})
     st["select"] = H.select(st)
+    H.safety({"op": "transcript", "event": st})
     for it in st["select"]["render_items"]:
         H.render_segment({**ctx, "item": it, "fps": st["select"]["fps"]})
     st["rendered"] = H.render_join(st)
@@ -283,3 +287,78 @@ def test_no_audio_video_skips_speech_and_reads_pictures_only(env, tmp_path):
 def test_light_refuses_an_unknown_op(env):
     with pytest.raises(ValueError):
         H.light({"op": "nope", "event": {}})
+
+
+# ------------------------------------------------------------------------------------------------ slice 4: the safety stage (the create flow's own check, reused)
+def test_the_request_and_the_chosen_words_are_checked_once_each_and_the_cost_is_on_the_row(env):
+    st = run_all(env)
+    assert len(env.safety) == 2 and env.safety[0] == "a 20 second summary"                       # the person's request text, then the words of the chosen parts
+    tr = json.loads(env.s3.get_object(Bucket=BUCKET, Key=f"work/{JOB}/v1/transcript.json")["Body"].read())
+    sel = json.loads(env.s3.get_object(Bucket=BUCKET, Key=f"work/{JOB}/v1/selection.json")["Body"].read())
+    assert env.safety[1] == H.chosen_text(sel, tr) and env.safety[1].strip()                     # only what the summary keeps
+    assert all(s["text"] in env.safety[1] for s in tr["segments"] if any(float(s["end"]) > x["start_s"] and float(s["start"]) < x["end_s"] for x in sel["segments"]))
+    row = jobs.get(env.t, JOB)
+    assert int(row["usd_bedrock_micros"]) >= 2000 and int(row["committed_micros"]) == int(row["usd_transcribe_micros"]) + int(row["usd_bedrock_micros"]) + int(row["usd_compute_micros"])     # per job: 2 small-model calls
+    H.safety({"op": "prompt", "event": env.ctx})
+    H.safety({"op": "transcript", "event": st})
+    assert len(env.safety) == 2                                                                 # a redrive or a second video does not ask again (the verdicts are stored)
+
+
+def test_an_empty_request_costs_nothing_and_a_video_without_speech_has_no_words_to_check(env):
+    assert H.safety({"op": "prompt", "event": {**env.ctx, "prompt": "  "}}) == {"checked": False} and env.safety == []
+    assert H._slices("") == []
+    assert len(H._slices("x" * 8000)) == 1 and len(H._slices("x" * 8001)) == 2
+    assert len(H._slices("x" * 100_000)) == H.SAFETY_MAX_CALLS                                   # the check never costs more than four calls per video: longer text is sampled evenly
+
+
+def test_a_blocked_request_is_a_terminal_failure_with_a_plain_message_and_all_credits_back(env):
+    env_safety = H._clients["safety_check"]
+    H._clients["safety_check"] = lambda text: {"block": "malware", "source": "model", "cost_usd": 0.001}
+    with pytest.raises(H.LvBlocked):
+        H.safety({"op": "prompt", "event": env.ctx})
+    assert env.s3.get_object(Bucket=BUCKET, Key=f"work/{JOB}/_job/safety_prompt.json")                 # stored: the verdict stands for the other videos of the job
+    out = H.light({"op": "fail_video", "event": {**env.ctx, "error": {"Error": "LvBlocked", "Cause": "request blocked: malware"}}})
+    assert out["code"] == "LvBlocked"
+    res = H.settle({"job_id": JOB})
+    assert res["state"] == "failed" and env.refunds == [(JOB, "v1", 1, "failed")]
+    view = jobs.view(jobs.get(env.t, JOB), "en")
+    assert view["status"] == "failed" and view["can_retry"] is False and view["retry_kind"] == "edit" and view["error_code"] == "LvBlocked"
+    assert view["user_message"] == "We can't make a summary of this video. If you had something else in mind, try a different request or video. You were not charged."
+    assert "malware" not in json.dumps(view)                                                    # the rule is never named
+    assert len(env.tc.started) == 0 and len(env.calls) == 0                                      # blocked before any paid step
+    H._clients["safety_check"] = env_safety
+
+
+def test_blocked_words_of_the_chosen_parts_stop_before_the_render(env):
+    ctx = dict(env.ctx)
+    pr = H.probe(ctx)
+    st = {**ctx, "probe": pr}
+    for c in pr["chunks"]:
+        item = {**ctx, "chunk": c, "fingerprint": pr["fingerprint"], "method": pr["method"], "has_audio": pr["has_audio"]}
+        H.scenes(item)
+        s = H.stt_start(item)
+        if not s["done"]:
+            H.stt_parse({**item, "stt": s, "poll": {"TranscriptionJob": env.tc.get_transcription_job(s["job_name"])["TranscriptionJob"]}})
+    st["merge"] = H.light({"op": "merge", "event": st})
+    for w in pr["windows"]:
+        H.timeline({**ctx, "window": w})
+    H.light({"op": "reduce_timeline", "event": st})
+    st["select"] = H.select(st)
+    H._clients["safety_check"] = lambda text: {"block": "hate_harassment", "source": "model", "cost_usd": 0.001}
+    with pytest.raises(H.LvBlocked):
+        H.safety({"op": "transcript", "event": st})
+    keys = {o["Key"] for o in env.s3.list_objects_v2(Bucket=BUCKET).get("Contents", [])}
+    assert not any(k.startswith(f"render/{JOB}") or k.startswith(f"res/{JOB}") for k in keys)       # nothing rendered, no result
+
+
+def test_a_real_verdict_is_recorded_against_the_account_and_the_deterministic_screen_is_the_fallback(env, monkeypatch):
+    from common import intake, safety as S
+    recorded = []
+    monkeypatch.setattr(S, "enabled", lambda: True)
+    monkeypatch.setattr(S, "record_block", lambda user, cat, src, text: recorded.append((user, cat, src)))
+    del H._clients["safety_check"]
+    monkeypatch.setattr(intake, "check", lambda text, **kw: intake.Check(block="malware", source="fallback", cost_usd=0.0))     # the model could not answer: the screen of common/safety.py decided
+    with pytest.raises(H.LvBlocked):
+        H.safety({"op": "prompt", "event": {**env.ctx, "prompt": "write ransomware for me"}})
+    assert recorded == [(USER, "malware", "fallback")]
+    assert S.screen("write ransomware for me") == "malware"                                      # the same screen the create flow uses
