@@ -568,10 +568,21 @@ private fun LockedCreate(gate: com.videomk.app.core.CreateGate.Locked, caps: com
     }
 }
 
+/** R217: which sentence says it. A server problem or a sign-in problem is never put down to the person's connection. */
+internal object CapsLines {
+    fun text(n: com.videomk.app.core.CapsNotice): Int = when {
+        n.phase == com.videomk.app.core.CapsPhase.Loading -> R.string.caps_loading
+        n.problem == com.videomk.app.core.CapsProblem.SignIn -> R.string.caps_failed_signin
+        n.problem == com.videomk.app.core.CapsProblem.Server -> if (n.kept) R.string.caps_failed_server_kept else R.string.caps_failed_server
+        n.kept -> R.string.caps_failed_kept
+        else -> R.string.caps_failed
+    }
+}
+
 /** R209: the one line about Create's options when they are loading or could not be loaded (plain words, en + es), with Try again when something failed. */
 @Composable
 internal fun CapsLine(n: com.videomk.app.core.CapsNotice, onTryAgain: () -> Unit) {
-    val text = stringResource(when { n.phase == com.videomk.app.core.CapsPhase.Loading -> R.string.caps_loading; n.kept -> R.string.caps_failed_kept; else -> R.string.caps_failed })
+    val text = stringResource(CapsLines.text(n))
     Row(Modifier.fillMaxWidth().padding(bottom = Vmk.space.xs).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }.testTag("capsNotice"), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.weight(1f, fill = false))
         if (n.phase == com.videomk.app.core.CapsPhase.Failed) androidx.compose.material3.TextButton(onClick = onTryAgain, modifier = Modifier.testTag("capsTryAgain")) { Text(stringResource(R.string.caps_try_again)) }

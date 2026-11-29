@@ -284,5 +284,8 @@
     <string name="caps_loading">Loading options…</string>
     <string name="caps_failed">We couldn\'t load the options. Check your connection, then tap Try again.</string>
     <string name="caps_failed_kept">We couldn\'t refresh the options, so these are the last ones we have. Check your connection, then tap Try again.</string>
+    <string name="caps_failed_server">The options did not load: our server had a problem, not your connection. We keep trying, or tap Try again.</string>
+    <string name="caps_failed_server_kept">We couldn\'t refresh the options (our server had a problem, not your connection), so these are the last ones we have. We keep trying, or tap Try again.</string>
+    <string name="caps_failed_signin">Please sign in again to load the options.</string>
     <string name="caps_try_again">Try again</string>
 </resources>

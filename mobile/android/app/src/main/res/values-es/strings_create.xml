@@ -284,5 +284,8 @@
     <string name="caps_loading">Cargando opciones…</string>
     <string name="caps_failed">No pudimos cargar las opciones. Revisa tu conexión y toca Reintentar.</string>
     <string name="caps_failed_kept">No pudimos actualizar las opciones, así que estas son las últimas que tenemos. Revisa tu conexión y toca Reintentar.</string>
+    <string name="caps_failed_server">No se cargaron las opciones: nuestro servidor tuvo un problema, no tu conexión. Seguimos intentando, o toca Reintentar.</string>
+    <string name="caps_failed_server_kept">No pudimos actualizar las opciones (nuestro servidor tuvo un problema, no tu conexión), así que estas son las últimas que tenemos. Seguimos intentando, o toca Reintentar.</string>
+    <string name="caps_failed_signin">Vuelve a iniciar sesión para cargar las opciones.</string>
     <string name="caps_try_again">Reintentar</string>
 </resources>

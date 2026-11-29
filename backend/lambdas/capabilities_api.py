@@ -11,7 +11,7 @@ import time
 from common import first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, ops_switches, plans, wallet, watermark_store
 from common.http import json_response
 from common.identity import extract_cognito_sub
-from engine import background, format_options
+from engine import background_wish, format_options   # NOT engine.background: it imports numpy, which this Lambda does not have (R217)
 
 logger = logging.getLogger()
 
@@ -51,7 +51,7 @@ def looks(loc: str) -> Dict[str, Any]:
         "backgrounds": {"animated": f["bg_animated"], "loops_3d": f["bg_loops"], "chosen_by": "director", "note": i18n.t("cap.look.backgrounds_note", loc),
                         # what a person can write in the request to ask for one (engine/background.request_wish reads the words; there is no request field)
                         # `theme` (R197): the Colors this 3D look needs (engine/background.WISH_LOOKS); a client shows only the phrases that fit the chosen Colors. null: fits any
-                        "ask": ([{"id": lid, "label": i18n.t(f"cap.look.bg.{key}", loc), "say": i18n.t(f"cap.look.bg.{key}_say", loc), "theme": background.WISH_LOOKS[wish][2]}
+                        "ask": ([{"id": lid, "label": i18n.t(f"cap.look.bg.{key}", loc), "say": i18n.t(f"cap.look.bg.{key}_say", loc), "theme": background_wish.WISH_LOOKS[wish][2]}
                                  for lid, key, wish in (("gas-brand-dark", "purple", "brand"), ("gas-ember-dark", "warm", "ember"), ("gas-aurora-dark", "green", "aurora"), ("gas-brand-light", "light", "light")) if f["bg_loops"]]
                                 + [{"id": k, "label": i18n.t(f"cap.look.bg.{k}", loc), "say": i18n.t(f"cap.look.bg.{k}_say", loc), "theme": None} for k in ("animated", "none") if f["bg_animated"] or f["bg_loops"]])},
     }

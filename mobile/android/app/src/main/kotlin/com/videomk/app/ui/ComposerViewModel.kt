@@ -37,6 +37,7 @@ import com.videomk.app.core.Txt
 import com.videomk.app.core.CapsLoader
 import com.videomk.app.core.CapsNotice
 import com.videomk.app.core.CapsPhase
+import com.videomk.app.core.CapsProblem
 import com.videomk.app.R
 import com.videomk.app.core.CreateOptions
 import com.videomk.app.core.PhotoIntake
@@ -309,10 +310,15 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** R209: whether Create's options are loading, shown or failed to load (the line under the pills reads this; see core/CapsLoader.kt). */
     var capsPhase by mutableStateOf(CapsPhase.Loading)
         private set
+    /** R217: WHY it failed (connection, server, sign in), so the line tells the truth; read with [capsNotice]. */
+    var capsProblem by mutableStateOf(CapsProblem.Connection)
+        private set
+    private var freshCaps = 0   // fresh server answers any caller got (the copy kept on the phone does not count): a late failure of one load never shows over a screen that was answered meanwhile
     private val capsLoader = CapsLoader()
-    /** Shows the copy kept on the phone at once, asks the server, retries 2/5/12 s, and says so when it cannot. Never replaces a good answer with the plain fallback. */
-    suspend fun loadCapabilities(api: IntakeApi) = capsLoader.load(api, hasAnswer = { caps.fromServer }, apply = ::applyCapabilities, state = { capsPhase = it })
-    val capsNotice: CapsNotice? get() = CapsLoader.notice(capsPhase, caps)
+    /** Shows the copy kept on the phone at once, asks the server, retries 2/5/12 s, says so when it cannot (and why), then keeps asking by itself. Never replaces a good answer with the plain fallback. */
+    suspend fun loadCapabilities(api: IntakeApi) = capsLoader.load(api, hasAnswer = { caps.fromServer }, apply = { applyCapabilities(it) }, state = { capsPhase = it },
+        problem = { p -> if (p != null) capsProblem = p }, showCached = { applyCapabilities(it, fresh = false) }, freshAnswers = { freshCaps })
+    val capsNotice: CapsNotice? get() = CapsLoader.notice(capsPhase, caps, capsProblem)
     /** Try again (the line under the pills and the Options sheet): bumps a counter the Create screen restarts the load on. */
     var capsRetry by mutableIntStateOf(0)
         private set
@@ -434,9 +440,10 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** Stops a running request check (nothing exists on the server yet, so this is clean). Does nothing while the send itself is in flight. */
     private fun cancelCheck() { checkJob?.cancel(); fire(E.Cancel) }
 
-    fun applyCapabilities(c: Capabilities) {
+    fun applyCapabilities(c: Capabilities, fresh: Boolean = true) {
         if (clipper.caps != c.videoUpload) clipper.setCaps(c.videoUpload)
         caps = c; capsLoaded = true
+        if (fresh && c.fromServer) freshCaps++
         if (c.fromServer && capsPhase != CapsPhase.Ready) capsPhase = CapsPhase.Ready   // any caller that got a server answer (Library, Media, Create) settles the line
         if (!touched) options = startOptions(c)
         else options = CreateDefaults.priced(options.copy(minutes = if (options.useSuggestedLength) options.minutes else CreateDefaults.withinPlan(options.minutes, c), style = if (c.lookPicker != null) "auto" else options.style), c)
