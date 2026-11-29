@@ -19,6 +19,7 @@ class FakeBackend : Backend {
     var startError: Exception? = null
     var startErrorOnce = false
     var uploadError: Exception? = null
+    var uploadHang: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     var startCalls = mutableListOf<Triple<String, String, List<String>>>()   // brief, request id, media
     var listCalls = 0
     var uploadCalls = 0
@@ -57,6 +58,7 @@ class FakeBackend : Backend {
     override suspend fun uploadPhotos(photos: List<ByteArray>, progress: (Int, Int) -> Unit): List<String> {
         uploadCalls++
         progress(0, photos.size)
+        uploadHang?.let { h -> h.await() }   // a send held in the middle of the upload (the person left the Create screen meanwhile)
         uploadError?.let { throw it }
         photos.indices.forEach { progress(it + 1, photos.size) }
         return photos.indices.map { "media$it" }

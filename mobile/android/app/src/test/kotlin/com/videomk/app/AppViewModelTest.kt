@@ -42,6 +42,7 @@ import java.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppViewModelTest {
+    private val mainDispatcher = UnconfinedTestDispatcher()
     private lateinit var backend: FakeBackend
     private lateinit var server: MockWebServer
     private lateinit var store: InMemoryTokenStore
@@ -51,7 +52,7 @@ class AppViewModelTest {
     private lateinit var undo: com.videomk.app.core.UndoCenter
 
     @Before fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        Dispatchers.setMain(mainDispatcher)
         backend = FakeBackend(); server = MockWebServer().apply { start() }; store = InMemoryTokenStore()
     }
     @After fun tearDown() { Dispatchers.resetMain(); server.close() }
@@ -136,6 +137,55 @@ class AppViewModelTest {
         assertEquals(listOf("new-video"), entries.map { it.id }); assertTrue(entries[0] is LibraryEntry.Video)
         assertEquals("Explain rainbows please", a.state.value.briefs["new-video"]); assertEquals(1.0, a.state.value.minutes["new-video"]!!, 0.0)
         assertTrue(a.state.value.pending.isEmpty())
+    }
+
+    // ---- R192: fire and forget
+
+    @Test fun `a request handed over in the background is accepted at once, shows its card, and the send goes on without any screen`() = runBlocking {
+        val a = vm(); a.start(); a.await { it.phase is Phase.SignedIn }
+        backend.videos = listOf(VideoItem("new-video", VideoStatus.Running(VideoStatus.Stage.Starting), preparing = true))
+        val hold = kotlinx.coroutines.CompletableDeferred<Unit>(); backend.uploadHang = hold   // the photos are still going up when the person leaves
+        val r = a.submitStart("A video of my cat at the beach", CreateOptions(), listOf(byteArrayOf(1)), emptyList(), listOf("L1"), libraryChoices = mapOf("L1" to com.videomk.app.core.LibraryChoice(2.0, true)), holdMillis = 0)
+        assertEquals(com.videomk.app.core.SubmitOutcome.Accepted, r)                                             // Create can close now (the photos are still going up: the card shows it)
+        val p = a.state.value.pending.single()
+        assertEquals(PendingVideo.State.Uploading(0, 1), p.state); assertTrue(backend.startCalls.isEmpty())    // "Sending your files, 1 of 1" on the Videos card
+        hold.complete(Unit)                                                                                       // nobody is on the Create screen any more: the send finishes by itself
+        assertEquals(1, backend.startCalls.size); assertEquals(listOf(listOf("L1")), backend.startLibrary)
+        assertEquals(listOf("new-video"), a.state.value.entries.map { it.id }); assertTrue(a.state.value.pending.isEmpty())
+        assertTrue(a.state.value.videos.single().preparing)                                                       // "Getting your videos ready"
+    }
+
+    @Test fun `a refusal after the screen has closed ends on the card in plain words, and the one that would fail again is edited, never sent again as it was`() = runBlocking {
+        val a = vm(); a.start(); a.await { it.phase is Phase.SignedIn }
+        backend.startError = ApiError.TooManyVideos(6)
+        a.submitStart("A video of my cat at the beach", CreateOptions(), emptyList(), emptyList(), listOf("L1"), holdMillis = 0)
+        val f = a.state.value.pending.single()
+        assertEquals(PendingVideo.State.Failed("One video can use up to 6 videos. Remove some and send it again.", editable = true), f.state)
+        assertEquals("A video of my cat at the beach", a.editPending(f.id)); assertTrue(a.state.value.pending.isEmpty())   // Create opens with the words, the card goes
+        backend.startError = ApiError.Server
+        a.submitStart("Another video of the beach", CreateOptions(), holdMillis = 0)
+        assertEquals(PendingVideo.State.Failed(ApiError.Server.message, editable = false), a.state.value.pending.single().state)      // a hiccup: Try again as before
+    }
+
+    @Test fun `a lost answer in the background is replayed once with the same request id, like the screen did`() = runBlocking {
+        val a = vm(); a.start(); a.await { it.phase is Phase.SignedIn }
+        backend.startError = ApiError.Network; backend.startErrorOnce = true
+        a.submitStart("Explain rainbows please", CreateOptions(), holdMillis = 0)
+        mainDispatcher.scheduler.advanceUntilIdle()   // the replay waits 1.5 s inside the app's own scope (virtual time here)
+        assertEquals(2, backend.startCalls.size); assertEquals(1, backend.startCalls.map { it.second }.toSet().size); assertTrue(a.state.value.pending.none { it.state is PendingVideo.State.Failed })
+    }
+
+    @Test fun `a quick refusal is still read on Create with the draft intact, but one that comes after Create let go ends on the card and never removes it`() = runBlocking {
+        val a = vm(); a.start(); a.await { it.phase is Phase.SignedIn }
+        backend.startError = ApiError.Blocked("We can't make this one.")
+        val quick = a.submitStart("A request the safety gate refuses", CreateOptions(), holdMillis = 5000)
+        assertEquals(com.videomk.app.core.SubmitOutcome.Stopped(ApiError.Blocked("We can't make this one.")), quick); assertTrue(a.state.value.pending.isEmpty())
+        val hold = kotlinx.coroutines.CompletableDeferred<Unit>(); backend.uploadHang = hold
+        val late = a.submitStart("Another request the gate refuses", CreateOptions(), listOf(byteArrayOf(1)), holdMillis = 0)   // Create let go while the photos were going up
+        assertEquals(com.videomk.app.core.SubmitOutcome.Accepted, late)
+        hold.complete(Unit)
+        val f = a.state.value.pending.single()
+        assertEquals(PendingVideo.State.Failed("We can't make this one.", editable = true), f.state)   // a card with Edit and send again, not a request that vanished
     }
 
     @Test fun `create waits for generate and a blocked answer leaves no card and nothing charged`() = runBlocking {

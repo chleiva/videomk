@@ -330,7 +330,7 @@ struct CreateView: View {
                                 // a video of My media: tap to change which 5 seconds and the sound (or to try again)
                                 LibraryClipTile(photo: photo, entry: create.libraryClips.entry(photo.id), media: model.media, showRemove: !locked, onRemove: {
                                     withAnimation(reduceMotion ? nil : Theme.Motion.spring) { model.composerLibrary.removeAll { $0.id == photo.id } }
-                                }, onTap: { if case .failed? = create.libraryClips.entry(photo.id)?.phase { create.libraryClips.retry(photo.id) } else { create.libraryClips.reopen(photo.id) } })
+                                }, onTap: { create.libraryClips.reopen(photo.id) })
                             } else {
                                 LibraryStripTile(photo: photo, media: model.media, label: tr("attach.library_photo_n_of", index + 1, model.composerLibrary.count), showRemove: !locked) {
                                     withAnimation(reduceMotion ? nil : Theme.Motion.spring) { model.composerLibrary.removeAll { $0.id == photo.id } }
@@ -357,7 +357,6 @@ struct CreateView: View {
                     .accessibilityIdentifier("photosNote") }
                 if libraryVideoCount > 0 {
                     Text(tr("mvid.videos.count", libraryVideoCount)).font(.role(.footnote).monospacedDigit()).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("libraryVideosNote")
-                    LibraryClipStatus(clips: create.libraryClips) { id in withAnimation(reduceMotion ? nil : Theme.Motion.spring) { model.composerLibrary.removeAll { $0.id == id } } }
                 }
                 if !create.clips.isEmpty {
                     ClipStatus(clips: create.clips, maxMB: create.caps.videoUpload?.maxMB ?? 25)
@@ -754,11 +753,7 @@ struct CreateView: View {
         case .remove: Haptics.play(.warning); create.startError = tr("vclip.remove_to_create"); UIAccessibility.post(notification: .announcement, argument: tr("vclip.remove_to_create")); return
         case .go: break
         }
-        switch create.libraryClips.gate {   // a My media video is sent as its prepared cut: Create waits for it, or asks to remove one that could not be prepared
-        case .wait: Haptics.play(.warning); create.startError = tr("mvid.create.preparing_wait"); UIAccessibility.post(notification: .announcement, argument: tr("mvid.create.preparing_wait")); return
-        case .remove: Haptics.play(.warning); create.startError = tr("vclip.remove_to_create"); UIAccessibility.post(notification: .announcement, argument: tr("vclip.remove_to_create")); return
-        case .go: break
-        }
+        // R192: a My media video never holds Create back: it is sent as {id, start, sound} and the server prepares the cut after it has accepted the request
         dictation.cancel(); focused = false; explaining = false
         Haptics.play(.send)
         create.create(mediaCount: totalPhotos, libraryMedia: LibraryAttach.mediaIDs(model.composerLibrary), submit: start)

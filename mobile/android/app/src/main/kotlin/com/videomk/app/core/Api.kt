@@ -106,7 +106,10 @@ class ApiClient(
             // a presentation made at its suggested length sends no length: the server charges exactly the suggestion it showed
             if (deck == null || !options.useSuggestedLength) put("target_minutes", options.minutes)
             if (media.isNotEmpty()) put("media", JsonArray(media.map { JsonPrimitive(it) }))
-            if (libraryMedia.isNotEmpty()) put("library_media", LibraryMediaRequests.json(libraryMedia, libraryChoices))
+            if (libraryMedia.isNotEmpty()) {
+                put("library_media", LibraryMediaRequests.json(libraryMedia, libraryChoices))
+                put("prepare_after_create", true)   // R192: the server prepares a My media video AFTER it has accepted this request (an older server ignores the field and answers 409 for one it has not prepared)
+            }
             if (media.isNotEmpty() && mediaMeta != null) put("media_meta", mediaMeta)
             options.look?.let { put("theme", it.wire) }
             if (!options.captions) put("captions", false)   // on is the server default: only the choice to turn them off is sent
@@ -357,6 +360,7 @@ class ApiClient(
                     // a raw video: the file did not fully arrive, or is not one the server takes (the library's own codes)
                     if (library && (o?.str("code") == "unfinished" || o?.str("code") == "unsupported")) throw ApiError.LibraryVideo(o.str("code")!!, o.str("message") ?: Txt.s(R.string.mvid_add_failed))
                     if (o?.str("status") == "blocked") throw ApiError.Blocked(o.str("message") ?: Txt.s(R.string.err_blocked_default))
+                    if (o?.str("code") == "too_many_video_clips") throw ApiError.TooManyVideos(o.int("max") ?: VideoCap.MAX)
                     if (deck && o?.str("code") != null) throw ApiError.Deck(o.str("code")!!, o.str("message") ?: "")
                     throw ApiError.Invalid(message(text) ?: Txt.s(R.string.err_brief_unusable))
                 }

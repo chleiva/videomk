@@ -199,7 +199,7 @@ fun LibraryScreen(app: AppViewModel, composer: ComposerViewModel, onOpenVideo: (
                             items(rows, key = { it.key }, contentType = { it::class }) { row ->
                                 when (row) {
                                     is com.videomk.app.core.FeedRow.Live -> when (val entry = row.entry) {
-                                        is LibraryEntry.Pending -> PendingCard(entry.pending, onRetry = { app.retry(entry.pending.id) }, onDismiss = { app.removePending(entry.pending.id) })
+                                        is LibraryEntry.Pending -> PendingCard(entry.pending, onRetry = { app.retry(entry.pending.id) }, onDismiss = { app.removePending(entry.pending.id) }, onEdit = { app.editPending(entry.pending.id)?.let { p -> newVideo(null); composer.text = p } })
                                         is LibraryEntry.Video -> MakingCard(rememberMakingSnapshot(entry.video, state), Modifier.animateItem().testTag("runningRow"), onClick = { onOpenVideo(entry.video.id) }, videoId = entry.video.id)
                                     }
                                     // the Making card settles into the poster: the same list item, cross-faded by the list's own item animation
@@ -247,6 +247,7 @@ private fun PosterCard(video: VideoItem, day: String, large: Boolean, onClick: (
         Column(Modifier.padding(horizontal = Vmk.space.xs).padding(bottom = Vmk.space.xs)) {
             Text(video.displayTitle, style = if (large) VmkType.makingTitle else MaterialTheme.typography.titleSmall, color = Vmk.colors.text, maxLines = if (isLargeText()) 3 else 2, overflow = TextOverflow.Ellipsis)
             Text(day, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
+            if (video.skippedMedia > 0) Text(pluralStringResource(R.plurals.lib_made_without, video.skippedMedia, video.skippedMedia), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("madeWithout"))
         }
     }
 }
@@ -354,14 +355,21 @@ fun rememberMakingSnapshot(video: VideoItem, state: AppState): MakingSnapshot {
     val card = VideoCardInfo.make(video, state.briefs[video.id], state.minutes[video.id], now)
     val title = if (card.title == stringResource(R.string.video_card_fallback_title)) stringResource(R.string.lib_making_title) else card.title
     val deck = (video.status as? VideoStatus.Running)?.deck
-    return (if (deck != null) MakingSnapshot.ofDeck(title, deck, inStage, minutes) else MakingSnapshot.of(title, stage, inStage, minutes)).with(video.making).copy(note = state.lookNotes[video.id], chips = card.chips)
+    val snapshot = (if (deck != null) MakingSnapshot.ofDeck(title, deck, inStage, minutes) else MakingSnapshot.of(title, stage, inStage, minutes)).with(video.making).copy(note = state.lookNotes[video.id], chips = card.chips)
+    // R192: the server is making the request's My media videos ready; no plan exists yet, so this is the only thing to say (the person does nothing and may leave)
+    return if (video.preparing && video.making == null && deck == null) snapshot.copy(stageLine = stringResource(R.string.lib_making_preparing)) else snapshot
 }
 
 /** The request is on its way (or failed before the server answered): the same card as a running one, so the list never jumps. */
 @Composable
-private fun PendingCard(pending: PendingVideo, onRetry: () -> Unit, onDismiss: () -> Unit) {
-    val failed = (pending.state as? PendingVideo.State.Failed)?.message
-    if (failed != null) { FailedRow(pending.shownTitle, false, failed, null, "failedRow", onRetry, onDismiss); return }
+private fun PendingCard(pending: PendingVideo, onRetry: () -> Unit, onDismiss: () -> Unit, onEdit: (() -> Unit)? = null) {
+    val failure = pending.state as? PendingVideo.State.Failed
+    if (failure != null) {
+        // the server refused the request itself: a plain sentence and "Edit and send again" (the same request would be refused the same way); a lost connection or a hiccup offers Try again
+        if (failure.editable && onEdit != null) FailedRow(pending.shownTitle, false, failure.message, null, "failedRow", onEdit, onDismiss, retryLabel = stringResource(R.string.reject_edit_send), retrySub = stringResource(R.string.reject_edit_send_sub), retryIcon = Sym.Edit, retryTag = "editSendButton")
+        else FailedRow(pending.shownTitle, false, failure.message, null, "failedRow", onRetry, onDismiss)
+        return
+    }
     val st = pending.state
     val line = when (st) {
         is PendingVideo.State.Uploading -> stringResource(R.string.lib_pending_uploading, minOf(st.done + 1, st.total), st.total)

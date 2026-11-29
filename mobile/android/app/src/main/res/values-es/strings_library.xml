@@ -37,8 +37,13 @@
     <string name="lib_making_desc">%1$s. Creando. %2$s</string>
     <string name="lib_failed_desc">%1$s. %2$s.</string>
     <string name="lib_no_credits_used">No se usaron créditos.</string>
-    <string name="lib_pending_uploading">Subiendo fotos %1$d de %2$d</string>
+    <string name="lib_pending_uploading">Enviando tus archivos, %1$d de %2$d</string>
     <string name="lib_pending_sending">Enviando tu solicitud…</string>
+    <string name="lib_making_preparing">Preparando tus videos</string>
+    <plurals name="lib_made_without">
+        <item quantity="one">Hecho sin %1$d clip que no se pudo usar</item>
+        <item quantity="other">Hecho sin %1$d clips que no se pudieron usar</item>
+    </plurals>
     <string name="lib_upload_pill">Subiendo %1$d de %2$d</string>
     <string name="lib_open_media">Abrir Biblioteca</string>
 

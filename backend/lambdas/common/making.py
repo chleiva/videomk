@@ -240,6 +240,21 @@ def shape(item: Dict[str, Any], locale: str, sign: Optional[Callable[[str], Opti
         return None
 
 
+SKIP_REASONS = ("gone", "unusable", "limit", "slow", "unavailable")   # plain codes of a library video left out of a video (prepare_media.py)
+
+
+def prepare_view(item: Dict[str, Any]) -> Dict[str, Any]:
+    """What the Create workflow's PrepareMedia step shows on a card (R192, docs/CREATE_FIRE_AND_FORGET_DESIGN.md): `phase: "preparing"` while the library videos of the request are being
+    made ready (before any plan exists), and `skipped_media: [{id, reason}]` on a video that was made without some of them (the app says "Made without 1 clip"). Empty for every other video."""
+    out: Dict[str, Any] = {}
+    if item.get("prepare_phase") == "preparing" and str(item.get("status") or "").upper() in ("", "STARTED_PROCESSING"):
+        out["phase"] = "preparing"
+    skipped = item.get("skipped_media")
+    if isinstance(skipped, list) and skipped:
+        out["skipped_media"] = [{"id": str(s.get("id") or ""), "reason": s.get("reason") if s.get("reason") in SKIP_REASONS else "unavailable"} for s in skipped[:12] if isinstance(s, dict)]
+    return out
+
+
 def for_owner(item: Dict[str, Any], user_id: Optional[str], locale: str) -> Optional[Dict[str, Any]]:
     """What the routes call: the Making status with signed thumbnail URLs, only when `user_id` (the authenticated caller) owns the record. Thumbnails are the person's own
     content (their photos, their slides): nobody else ever gets a URL, and the URLs are short-lived."""

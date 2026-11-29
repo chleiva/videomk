@@ -72,10 +72,6 @@ final class CreateModel {
         clips.setCaps(caps.videoUpload)
         let clipAPI = (api as? APIClient).flatMap { client in caps.videoUpload?.apiURL.map { ClipAPI(client: client, base: $0) } }
         clips.attach(api: clipAPI)
-        libraryClips.attach(api: clipAPI)
-        #if DEBUG
-        if api is FakeCreateAPI { libraryClips.attach(api: FakeLibraryPrepare()) }          // fake runs never reach the backend
-        #endif
         // The stored choices are applied once, when the capabilities first arrive. Later loads (each time the screen opens) only keep the form inside
         // what the server lists: a chip the person already tapped is never reset.
         if first, stage == .form, !form.hasContent, !form.userTouched {

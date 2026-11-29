@@ -16,6 +16,8 @@ public enum APIError: Error, Equatable, Sendable {
     case paused(String, retryAfter: Int?)
     /// Create said a video of My media is not ready as a clip: `video_preparing` (being prepared) or `video_not_prepared` (nobody asked). The app prepares it again and sends again.
     case libraryClip(code: String, message: String)
+    /// Create said `too_many_video_clips`: the hard backstop of `VideoCap.max` videos in one video. Edited, never sent again as it was; the sentence is the app's own, in the app's language.
+    case tooManyVideos(max: Int)
 
     public var message: String {
         switch self {
@@ -27,6 +29,7 @@ public enum APIError: Error, Equatable, Sendable {
         case .blocked(let m): m
         case .paused(let m, _): m
         case .libraryClip(_, let m): m
+        case .tooManyVideos(let n): tr("reject.too_many_videos", n)
         case .network: tr("err.network")
         case .server: tr("err.server")
         }
@@ -121,7 +124,10 @@ public struct APIClient: Sendable {
         if let deck { fields["deck"] = deck }
         if !media.isEmpty { fields["media"] = media }
         // photos and videos of My media: an id, or {id, start, sound} for a video whose 5 seconds and sound were chosen (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6)
-        if !libraryMedia.isEmpty { fields["library_media"] = LibraryMediaRequests.entries(libraryMedia, choices: libraryChoices) }
+        if !libraryMedia.isEmpty {
+            fields["library_media"] = LibraryMediaRequests.entries(libraryMedia, choices: libraryChoices)
+            fields["prepare_after_create"] = true      // R192: the server prepares a My media video AFTER it has accepted this request (an older server ignores the field and answers 409 for one it has not prepared)
+        }
         let meta = mediaMeta.filter { media.contains($0.key) && !$0.value.isEmpty }.mapValues(\.json).filter { !$0.value.isEmpty }
         if !meta.isEmpty { fields["media_meta"] = meta }
         if let look = options.look { fields["theme"] = look.rawValue }
@@ -233,6 +239,7 @@ public struct APIClient: Sendable {
         case 401, 403: throw APIError.unauthorized
         case 400:
             if (try? JSONDecoder().decode(MessageResponse.self, from: data))?.status == "blocked" { throw APIError.blocked(Self.message(data) ?? tr("err.blocked")) }
+            if Self.code(data) == "too_many_video_clips" { throw APIError.tooManyVideos(max: ((try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["max"] as? Int) ?? VideoCap.max) }
             throw APIError.invalid(Self.message(data) ?? tr("err.brief_invalid"))
         case 409 where conflictIsEdit: throw APIError.conflict(Self.message(data) ?? tr("err.video_changed"))
         case 409 where Self.code(data) == "video_preparing" || Self.code(data) == "video_not_prepared":

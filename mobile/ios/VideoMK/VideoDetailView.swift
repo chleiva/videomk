@@ -132,6 +132,7 @@ struct VideoDetailView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(video.displayTitle).textRole(.title).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader).accessibilityIdentifier("videoTitle")
             if let caption = caption(video) { Text(caption).font(.role(.footnote)).monospacedDigit().foregroundStyle(Theme.textSecondary).padding(.top, Theme.Space.xs).accessibilityIdentifier("videoCaption") }
+            if video.skippedMedia > 0 { Text(tr("videos.made_without", video.skippedMedia)).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).padding(.top, 2).accessibilityIdentifier("madeWithoutDetail") }
             actions(video).padding(.top, 22)
             if save == .failed { Label(tr("detail.save_failed"), systemImage: "exclamationmark.circle").labelStyle(DangerMarkLabel()).font(.role(.footnote)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).padding(.top, Theme.Space.m) }
             remix(video)

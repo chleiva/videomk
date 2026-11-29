@@ -2,8 +2,9 @@ import Foundation
 import Observation
 
 // A video of My media used in a new video (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6). The library keeps the whole video; here, once per video, the person says which 5 seconds
-// (`start`, default 0) and whether to use its sound (`sound`, default no). The app then asks the server to prepare that cut (`from-library`), follows the clip until it is ready, and
-// sends `library_media` entries as `{id, start, sound}`. A video with the same choices is prepared once (the server caches it), so a repeat costs nothing.
+// (`start`, default 0) and whether to use its sound (`sound`, default no). The app sends `library_media` entries as `{id, start, sound}` and the SERVER prepares that cut after Create
+// has been accepted (R192, docs/CREATE_FIRE_AND_FORGET_DESIGN.md); a video with the same choices is prepared once (the server caches it), so a repeat costs nothing. Nothing here calls
+// the server and nothing here ever holds Create back.
 // Wording: never check, scan, verify, safe or review.
 
 public struct LibraryChoice: Sendable, Equatable, Codable {
@@ -62,22 +63,19 @@ public enum LibraryCut {
 }
 
 public enum LibraryPhase: Sendable, Equatable {
-    /// Waiting for the one question.
+    /// Waiting for the one question (optional: closing the sheet uses the first 5 seconds, no sound).
     case needsChoice
-    /// The server is preparing the cut; `slow` after 45 seconds.
-    case preparing(slow: Bool)
+    /// The choice is made (or defaulted). Nothing is prepared by the app.
     case ready
-    case failed(ClipFailure)
 }
 
 public struct LibraryClip: Identifiable, Sendable, Equatable {
     public let video: LibraryPhoto
     public var choice: LibraryChoice?
     public var phase: LibraryPhase = .needsChoice
-    public var clipID: String?
     public var id: String { video.id }
     public var isReady: Bool { phase == .ready }
-    public init(video: LibraryPhoto, choice: LibraryChoice? = nil, phase: LibraryPhase = .needsChoice, clipID: String? = nil) { self.video = video; self.choice = choice; self.phase = phase; self.clipID = clipID }
+    public init(video: LibraryPhoto, choice: LibraryChoice? = nil, phase: LibraryPhase = .needsChoice) { self.video = video; self.choice = choice; self.phase = phase }
 }
 
 public enum LibraryClipWords {
@@ -88,47 +86,30 @@ public enum LibraryClipWords {
     public static func tile(_ e: LibraryClip) -> String {
         let base = [tr("mvid.a11y.video"), e.video.duration.flatMap { $0 > 0 ? DurationFormat.spoken($0) : nil }].compactMap { $0 }.joined(separator: ", ")
         switch e.phase {
-        case .needsChoice, .preparing: return tr("mvid.prep.a11y.preparing", base)
+        case .needsChoice: return base
         case .ready: return tr("mvid.prep.a11y.ready", base, [LibraryCut.range(start: e.choice?.start ?? 0, duration: e.video.duration), e.choice.map(sound) ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
-        case .failed: return tr("mvid.prep.a11y.failed", base)
         }
     }
-
-    /// The one line for a video that could not be prepared: what the server said when it said it (a limit is its words, never ours), else the app's own.
-    public static func failure(_ f: ClipFailure) -> String {
-        if let m = f.serverMessage, !m.trimmingCharacters(in: .whitespaces).isEmpty, [.dailyLimit, .plan, .paused, .other].contains(f.problem) { return m }
-        return f.body()
-    }
-
-    public static func preparingLine(_ n: Int) -> String { tr("mvid.prep.n", n) }
 }
 
-/// All the My media videos of the draft. Lives in the Create model. `sync` follows the draft's library list; a new video asks its one question (`asking`); an answer (`choose`) starts
-/// the preparation and the poll. `gate` is what Create may do (the same words as for clips taken in Create).
+/// All the My media videos of the draft. Lives in the Create model. `sync` follows the draft's library list; a new video asks its one question (`asking`); an answer (`choose`) records the cut.
+/// There is no preparing, no waiting and no gate: Create sends `{id, start, sound}` with `prepare_after_create` and the server prepares the cut after it has accepted the request.
 @MainActor @Observable
 public final class LibraryClipsModel {
     public private(set) var entries: [LibraryClip] = []
-    @ObservationIgnored private var api: (any ClipServing)?
-    @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var reopened: [String] = []
-    @ObservationIgnored private let timing: ClipTiming
 
-    public init(timing: ClipTiming = ClipTiming()) { self.timing = timing }
+    public init() {}
 
-    public func attach(api: (any ClipServing)?) { self.api = api }
-
-    /// The draft's My media items changed: new videos come in (asking), videos that left go (their preparation stops). Photos are ignored.
+    /// The draft's My media items changed: new videos come in (asking), videos that left go. Photos are ignored.
     public func sync(_ items: [LibraryPhoto]) {
         var seen = Set<String>()
         let videos = items.filter(\.isVideo).filter { seen.insert($0.id).inserted }
         let keep = Set(videos.map(\.id))
-        for e in entries where !keep.contains(e.id) { tasks[e.id]?.cancel(); tasks[e.id] = nil; reopened.removeAll { $0 == e.id } }
+        for e in entries where !keep.contains(e.id) { reopened.removeAll { $0 == e.id } }
         let byID = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let next = videos.map { v -> LibraryClip in
-            if var old = byID[v.id] {
-                // the list answer has the real length; the detail may arrive later: keep what is known
-                old = LibraryClip(video: v, choice: old.choice, phase: old.phase, clipID: old.clipID); return old
-            }
+            if let old = byID[v.id] { return LibraryClip(video: v, choice: old.choice, phase: old.phase) }   // the list answer has the real length; the detail may arrive later: keep what is known
             return LibraryClip(video: v)
         }
         if next != entries { entries = next }
@@ -149,15 +130,12 @@ public final class LibraryClipsModel {
         touch()
     }
 
-    /// The answer for one video. The same answer as before changes nothing.
+    /// The answer for one video.
     public func choose(_ id: String, _ choice: LibraryChoice) {
         guard let e = entry(id) else { return }
         reopened.removeAll { $0 == id }
         let c = LibraryChoice(start: LibraryCut.clamp(choice.start, duration: e.video.duration), sound: choice.sound && e.video.hasAudio)
-        if e.choice == c, e.phase == .ready || { if case .preparing = e.phase { true } else { false } }() { touch(); return }
-        tasks[id]?.cancel()
-        update(id) { $0.choice = c; $0.phase = .preparing(slow: false); $0.clipID = nil }
-        tasks[id] = Task { [weak self] in await self?.prepare(id) }
+        update(id) { $0.choice = c; $0.phase = .ready }
     }
 
     /// "Use for all": the same sound answer and start (kept inside each video's own length) for every video that is asking.
@@ -165,84 +143,19 @@ public final class LibraryClipsModel {
         for e in asking { choose(e.id, LibraryChoice(start: min(choice.start, LibraryCut.maxStart(duration: e.video.duration)), sound: choice.sound)) }
     }
 
-    /// The preparation again with the same answer (after a failure, or when Create says the cut was not ready). A cut prepared before is cached by the server: it answers at once.
-    public func retry(_ id: String) {
-        guard let e = entry(id), e.choice != nil else { return }
-        tasks[id]?.cancel()
-        update(id) { $0.phase = .preparing(slow: false); $0.clipID = nil }
-        tasks[id] = Task { [weak self] in await self?.prepare(id) }
-    }
+    public func remove(_ id: String) { reopened.removeAll { $0 == id }; entries.removeAll { $0.id == id } }
 
-    public func reprepareAll() { for e in entries where e.choice != nil { retry(e.id) } }
+    public func clear() { reopened = []; entries = [] }
 
-    public func remove(_ id: String) { tasks[id]?.cancel(); tasks[id] = nil; reopened.removeAll { $0 == id }; entries.removeAll { $0.id == id } }
-
-    public func clear() { tasks.values.forEach { $0.cancel() }; tasks = [:]; reopened = []; entries = [] }
-
-    /// What Create may do: wait while a cut is being prepared or still asked about; ask the person to remove one that could not be prepared.
-    public var gate: VideoClipRules.CreateGate {
-        if entries.contains(where: { e in
-            switch e.phase { case .needsChoice, .preparing: true; case .failed(let f): f.problem == .stalled; case .ready: false }
-        }) { return .wait }
-        return entries.contains { if case .failed = $0.phase { true } else { false } } ? .remove : .go
-    }
-
-    /// The choices of the videos that are ready, for `library_media`.
+    /// The choices of the videos the person answered, for `library_media` (an unanswered video is sent as its id: from the start, no sound).
     public func choices() -> [String: LibraryChoice] {
         var out: [String: LibraryChoice] = [:]
-        for e in entries where e.isReady { if let c = e.choice { out[e.id] = c } }
+        for e in entries { if let c = e.choice { out[e.id] = c } }
         return out
     }
 
-    /// Waits (at most `seconds`) until nothing is being prepared. True when the gate is `go`.
-    public func settled(timeout seconds: Double = 150) async -> Bool {
-        let started = timing.now()
-        while gate == .wait, timing.now() - started < seconds, !Task.isCancelled { try? await timing.sleep(1) }
-        return gate == .go
-    }
-
-    // MARK: the work
-
     private func touch() { let e = entries; entries = e }
     private func update(_ id: String, _ f: (inout LibraryClip) -> Void) { if let i = entries.firstIndex(where: { $0.id == id }) { f(&entries[i]) } }
-    private func fail(_ id: String, _ f: ClipFailure) { update(id) { $0.phase = .failed(f) } }
-
-    private func prepare(_ id: String) async {
-        guard let e = entry(id), let c = e.choice else { return }
-        guard let api else { fail(id, ClipFailure(.other)); return }
-        do {
-            let clip = try await api.fromLibrary(libraryID: id, start: c.start, sound: c.sound)
-            if clip.ready { ready(id, clip); return }
-            if clip.status == "rejected" || clip.status == "failed" { finish(id, clip); return }
-            await poll(id, clip.id)
-        } catch is CancellationError { return }
-        catch { fail(id, VideoClipRules.failure(for: error)) }
-    }
-
-    private func poll(_ id: String, _ clipID: String) async {
-        guard let api else { return }
-        let started = timing.now(); var errors = 0
-        while !Task.isCancelled {
-            let elapsed = timing.now() - started
-            if elapsed > VideoClipRules.giveUp { fail(id, ClipFailure(.stalled)); return }
-            if elapsed > VideoClipRules.slowAfter { update(id) { if $0.phase == .preparing(slow: false) { $0.phase = .preparing(slow: true) } } }
-            do { try await timing.sleep(VideoClipRules.pollInterval(elapsed: elapsed)) } catch { return }
-            do {
-                let s = try await api.status(id: clipID); errors = 0
-                if s.status != "analysing" && s.status != "pending" { finish(id, s); return }
-            } catch is CancellationError { return }
-            catch let r as ClipRefusal { fail(id, VideoClipRules.failure(for: r)); return }
-            catch { errors += 1; if errors >= VideoClipRules.maxStatusErrors { fail(id, ClipFailure(.stalled)); return } }
-        }
-    }
-
-    private func finish(_ id: String, _ clip: ClipInfo) {
-        if clip.ready { ready(id, clip) }
-        else if clip.status == "rejected" || clip.code == "rejected" { fail(id, ClipFailure(.rejected)) }
-        else { fail(id, ClipFailure(.prepFailed, serverMessage: clip.message)) }
-    }
-
-    private func ready(_ id: String, _ clip: ClipInfo) { update(id) { $0.phase = .ready; if !clip.id.isEmpty { $0.clipID = clip.id } } }
 
     #if DEBUG
     public func debugSet(_ list: [LibraryClip]) { entries = list }

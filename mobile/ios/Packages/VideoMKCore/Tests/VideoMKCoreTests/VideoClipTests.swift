@@ -21,6 +21,7 @@ private final class ScriptedAPI: ClipServing, @unchecked Sendable {
     var slotError: Error?, statusError: Error?, duplicate: ClipInfo?
     var created: [(Int, String, Bool)] = [], hashes: [String?] = [], deleted: [String] = []
     var analysed = 0, looks = 0, left = 2
+    var beforeStatus: (@Sendable () -> Void)?   // runs just before every status answer (a phone that slept through the wait)
     func createSlot(size: Int, contentType: String, useAudio: Bool, sha256: String?) async throws -> ClipSlotAnswer {
         if let slotError { throw slotError }
         created.append((size, contentType, useAudio)); hashes.append(sha256)
@@ -29,7 +30,7 @@ private final class ScriptedAPI: ClipServing, @unchecked Sendable {
         return .slot(id: "c1", url: URL(string: "https://s3.test/in")!, fields: ["key": "in/u/c1"], clipsLeftToday: left)
     }
     func analyse(id: String) async throws -> ClipInfo { analysed += 1; return ClipInfo(id: id, status: "analysing") }
-    func status(id: String) async throws -> ClipInfo { if let statusError { throw statusError }; defer { looks += 1 }; return statuses[min(looks, statuses.count - 1)] }
+    func status(id: String) async throws -> ClipInfo { beforeStatus?(); if let statusError { throw statusError }; defer { looks += 1 }; return statuses[min(looks, statuses.count - 1)] }
     func delete(id: String) async throws { deleted.append(id) }
 }
 
@@ -131,7 +132,8 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
         func e(_ phase: ClipPhase, _ sid: String? = nil) -> ClipEntry { ClipEntry(phase: phase, serverID: sid) }
         #expect(VideoClipRules.createGate([]) == .go && VideoClipRules.createGate([e(.ready, "s1")]) == .go)
         #expect(VideoClipRules.createGate([e(.ready, "s1"), e(.failed(ClipFailure(.rejected)))]) == .remove)   // the owner's case: a refused clip next to photos, Create used to send the photos alone
-        #expect(VideoClipRules.createGate([e(.failed(ClipFailure(.stalled)))]) == .wait && VideoClipRules.createGate([e(.analysing(slow: true))]) == .wait)
+        #expect(VideoClipRules.createGate([e(.failed(ClipFailure(.stalled)))]) == .go, "R192: a stalled clip (the server did not answer) never holds Create; it is not part of the video because it never was ready")
+        #expect(VideoClipRules.createGate([e(.analysing(slow: true))]) == .wait)
         #expect(VideoClipRules.createGate([e(.failed(ClipFailure(.rejected))), e(.preparing)]) == .wait)
     }
 
@@ -355,6 +357,13 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
         api.statuses = [readyInfo("c1")]; api.looks = 0
         m.keepWaiting(id); await settle(m) { $0.entries.first?.phase == .ready }
         #expect(m.entries[0].phase == .ready)
+    }
+
+    @Test func aPhoneThatSleptPastTheFiveMinutesAsksOnceMoreBeforeItGivesUpAndFindsTheClipReady() async throws {   // R192
+        let api = ScriptedAPI(); api.statuses = [readyInfo("c1")]; let clock = Clock()
+        api.beforeStatus = { clock.t += 10 * 60 }          // the wait was a nap: ten minutes passed before the call
+        let m = model(api, clock: clock); _ = try await addAnswered(m, keep: false)
+        #expect(m.entries[0].phase == .ready, "the give-up is judged after a status call, never before it")
     }
 
     @Test func fiveFailedLooksInARowStopTheWait() async throws {

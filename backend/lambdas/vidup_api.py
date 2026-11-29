@@ -21,6 +21,7 @@ from botocore.exceptions import ClientError
 from common import i18n, intake, plans, vidup as V
 from common import library as lib
 from common import library_video_raw as raw
+from common import vidup_prepare as prepare
 from common.identity import extract_cognito_sub
 
 logger = logging.getLogger()
@@ -129,78 +130,26 @@ def create(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
                        "use_audio": use_audio, "clips_left_today": left}, {"Content-Language": loc})
 
 
-PREPARE_STALE_S = 600   # a preparing clip that has not finished in this long is taken as lost (the worker died): the next request makes a new one
+PREPARE_STALE_S = prepare.PREPARE_STALE_S   # a preparing clip that has not finished in this long is taken as lost (the worker died): the next request makes a new one
 
 
 def from_library(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
     """PREPARE: make a clip of the first 5 s (from `start`) of a RAW library video, once per `hash + start + sound` (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6). The result is an ordinary clip
-    record that Create resolves by the same key; reuse is free; a new one counts as a clip of the day and is guarded by the global budget like any clip."""
+    record that Create resolves by the same key; reuse is free; a new one counts as a clip of the day and is guarded by the global budget like any clip. The work is common/vidup_prepare.py
+    (shared with the Create workflow's PrepareMedia step, which prepares a library video AFTER Create for the apps that no longer wait for it)."""
     body = _body(event)
-    mid, start, sound = body.get("library_id"), body.get("start", 0), body.get("sound", False)
-    if not isinstance(mid, str) or not lib.ID_RE.match(mid) or not isinstance(sound, bool) or isinstance(start, bool) or not isinstance(start, (int, float)) or not 0 <= float(start) <= V.MAX_SOURCE_SECONDS:
-        return _err(400, "bad_request", "vidup.bad_file", loc)
-    start = round(float(start), 1)
-    cfg = plans.config()
-    try:   # switches and the plan's right: before any cost
-        plan, rights = V.check(user, cfg)
+    try:
+        status, cid, rec = prepare.start(user, body.get("library_id"), body.get("start", 0), body.get("sound", False), loc=loc,
+                                         invoke=lambda fn, payload: lam().invoke(FunctionName=fn, InvocationType="Event", Payload=payload), files_there=_files_there)
     except V.Paused:
         return _err(503, "video_upload_paused", "vidup.paused", loc)
     except V.Refused as e:
-        return _resp(e.error.status, e.error.body(loc), {"Content-Language": loc})
-    stopped = intake.paused(user, loc) if os.environ.get("SAFETY_TABLE") else None
-    if stopped:
-        return _resp(429, stopped, {"Retry-After": str(stopped.get("retry_after", 3600))})
-    row = lib.get_item(user, mid)   # only this account's own READY video
-    if not raw.is_raw(row) or not row.get("hash"):
-        return _err(404, "not_found", "vidup.not_found", loc)
-    dur = float(row.get("dur") or 0)
-    if start > 0 and dur - start < 1.0:   # at least a second must remain after the start
-        return _err(400, "bad_request", "vidup.bad_file", loc)
-    digest = str(row["hash"])
-    if V.is_bad_hash(digest):
-        return _err(400, "rejected", "vidup.rejected", loc)
-    tag = V.lib_tag(digest, start, sound and bool(row.get("aud")))   # a video without sound is the same cut with or without the wish for it
-    prior = V.find_by_hash(user, tag)
-    old = V.get_record(user, prior) if prior else None
-    if old:
-        st = old.get("status")
-        if st == V.READY and _files_there(old):
-            return _resp(200, {"clip": view(old, loc)}, {"Content-Language": loc})
-        if st == V.REJECTED:
-            return _resp(200, {"clip": view(old, loc)}, {"Content-Language": loc})
-        if st in (V.PENDING, V.ANALYSING) and time.time() - int(old.get("created") or 0) < PREPARE_STALE_S:
-            return _resp(202, {"clip": view(old, loc)}, {"Content-Language": loc})
-        V.forget_hash(user, tag)   # failed, expired files, lost: make it again
-    try:
-        day = V.reserve_clip(user, plan, rights, cfg)
-    except V.Refused as e:
         return _resp(e.error.status, e.error.body(loc), {"Content-Language": loc, **({"Retry-After": "3600"} if e.error.status == 429 else {})})
-    try:
-        bday = V.reserve_budget(plan, rights, cfg)   # the budget guard: the worst case of one analysis against today's ceiling
-    except V.Refused as e:
-        V.release_clip(user, day)
-        return _resp(e.error.status, e.error.body(loc), {"Content-Language": loc})
-    import uuid
-    cid = uuid.uuid4().hex
-    use_audio = sound and bool(row.get("aud"))
-    V.put_record(user, cid, {"status": V.ANALYSING, "use_audio": use_audio, "size_bytes": int(row.get("size_b") or 0), "count_day": day, "created": int(time.time()), "plan": plan, "src_lib": mid,
-                             "start": start, "tag": tag, "budget_day": bday, "budget_reserved": V.WORST_CASE_USD, "started": int(time.time())})
-    if not V.claim_hash(user, tag, cid):   # another request for the same cut got there first: its clip is the answer, nothing is charged twice
-        V.delete_record(user, cid)
-        V.release_budget(bday, V.WORST_CASE_USD)
-        V.release_clip(user, day)
-        winner = V.get_record(user, V.find_by_hash(user, tag) or "")
-        return _resp(202 if not V.usable(winner) else 200, {"clip": view(winner, loc)} if winner else {}, {"Content-Language": loc})
-    try:
-        lam().invoke(FunctionName=os.environ["ANALYSE_FUNCTION"], InvocationType="Event", Payload=json.dumps({"user": user, "clip": cid}).encode())
-    except Exception:   # noqa: BLE001
-        logger.exception("VIDUP_INVOKE_FAILED")
-        V.forget_hash(user, tag)
-        V.delete_record(user, cid)
-        V.release_budget(bday, V.WORST_CASE_USD)
-        V.release_clip(user, day)
-        return _err(502, "check_failed", "vidup.failed", loc)
-    return _resp(202, {"clip": view(V.get_record(user, cid) or {"day": cid, "status": V.ANALYSING}, loc)}, {"Content-Language": loc})
+    except prepare.Failure as e:
+        if e.stopped:
+            return _resp(429, e.stopped, {"Retry-After": str(e.stopped.get("retry_after", 3600))})
+        return _err(e.status, e.code, e.key, loc)
+    return _resp(status, {"clip": view(rec, loc)} if rec else {}, {"Content-Language": loc})
 
 
 def _files_there(rec: Dict[str, Any]) -> bool:

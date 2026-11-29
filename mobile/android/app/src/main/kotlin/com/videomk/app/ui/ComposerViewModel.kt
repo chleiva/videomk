@@ -401,12 +401,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
             com.videomk.app.core.ClipCreate.Remove -> { inlineError = Txt.s(R.string.vclip_remove_to_create); return }
             com.videomk.app.core.ClipCreate.Go -> {}
         }
-        libraryResends = 0
-        when (libraryClipper.gate) {   // a My media video is sent as its prepared cut: Create waits for it, or asks to remove one that could not be prepared
-            com.videomk.app.core.ClipCreate.Wait -> { inlineError = Txt.s(R.string.mvid_create_preparing_wait); return }
-            com.videomk.app.core.ClipCreate.Remove -> { inlineError = Txt.s(R.string.vclip_remove_to_create); return }
-            com.videomk.app.core.ClipCreate.Go -> {}
-        }
+        // R192: a My media video never holds Create back: it is sent as `{id, start, sound}` and the server prepares the cut after it has accepted the request
         if (intake == null || !caps.intake || deckState.attached) { finish(null); return }   // the request check is about a description and photos: a presentation brings its own story
         fire(E.Tap(willCheck = true))
         checkJob = viewModelScope.launch {
@@ -441,30 +436,15 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val r = try { send(brief) } catch (e: kotlinx.coroutines.CancellationException) { fire(E.SendFailed); throw e } catch (e: Exception) { SubmitOutcome.Offline(com.videomk.app.core.Txt.s(com.videomk.app.R.string.err_network_create)) }
             when (r) {
-                is SubmitOutcome.Accepted -> { libraryResends = 0; fire(E.Accepted); clearAfterSend(); sheetKind = CreateSheetKind.None; stop = null; acceptedFn?.invoke() }
+                is SubmitOutcome.Accepted -> { fire(E.Accepted); clearAfterSend(); sheetKind = CreateSheetKind.None; stop = null; acceptedFn?.invoke() }
                 // every other end restores the form exactly as it was: the prompt, the photos and the options are untouched
-                is SubmitOutcome.Stopped -> if (r.error is ApiError.LibraryClip) resendAfterPrepare(brief, r.error) else if (showStop(r.error)) fire(E.SendRefused) else { fire(E.SendFailed); inlineError = ApiError.Server.message }
+                is SubmitOutcome.Stopped -> if (showStop(r.error)) fire(E.SendRefused) else { fire(E.SendFailed); inlineError = if (r.error is ApiError.LibraryClip) r.error.message else ApiError.Server.message }
                 is SubmitOutcome.Offline -> { fire(E.SendFailed); sheetKind = CreateSheetKind.None; inlineError = r.message }
             }
         }
     }
 
     fun clearInlineError() { inlineError = null }
-
-    private var libraryResends = 0
-
-    /** Create said a My media video was not ready as a clip (409 `video_preparing` or `video_not_prepared`): prepare them all again (a cut prepared before answers at once), wait, send again. Twice at most. */
-    private fun resendAfterPrepare(brief: kotlinx.serialization.json.JsonObject?, e: ApiError.LibraryClip) {
-        fire(E.SendFailed)
-        if (libraryResends >= 2) { inlineError = e.message; return }
-        libraryResends++
-        libraryClipper.reprepareAll()
-        viewModelScope.launch {
-            var waited = 0
-            while (libraryClipper.gate == com.videomk.app.core.ClipCreate.Wait && waited < 150) { kotlinx.coroutines.delay(1000); waited++ }
-            if (libraryClipper.gate == com.videomk.app.core.ClipCreate.Go) finish(brief) else inlineError = Txt.s(R.string.mvid_create_preparing_wait)
-        }
-    }
 
     /** generate itself answered blocked or paused (rare: the check already ran): the same kind sheets. */
     fun showStop(e: ApiError): Boolean { val s = CreateErrors.fromGenerate(e) ?: return false; stop = CreateErrors.withFix(s, caps, e); sheetKind = CreateSheetKind.Stop; return true }
@@ -530,10 +510,10 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** The videos the one question is open for (empty: closed). */
     var libraryAsking by mutableStateOf<List<String>>(emptyList())
         private set
-    val libraryClipper: com.videomk.app.core.LibraryClipController = com.videomk.app.core.LibraryClipController(viewModelScope, onState = { libraryClips = it; libraryAsking = libraryClipper.asking.map { e -> e.id } })
+    val libraryClipper: com.videomk.app.core.LibraryClipController = com.videomk.app.core.LibraryClipController(onState = { libraryClips = it; libraryAsking = libraryClipper.asking.map { e -> e.id } })
     /** The clip sheet is open for this entry (the sound question). */
     val askingClips: List<ClipEntry> get() = clips.filter { it.phase is ClipPhase.AskSound }
-    fun attachClipApi(api: ClipApi?, uploader: ClipUploader?) { clipper.attach(api, uploader); libraryClipper.attach(api) }
+    fun attachClipApi(api: ClipApi?, uploader: ClipUploader?) { clipper.attach(api, uploader) }
     /** Pick answered: false when the video already holds all its clips (the caller says so). */
     fun addVideo(pick: VideoPick): Boolean = clipper.add(pick)
     /** A batch from the picker: how many were taken (fewer than given when the video or today's clips run out). */

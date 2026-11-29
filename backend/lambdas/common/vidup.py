@@ -537,4 +537,5 @@ def capabilities(user: str, limits: Dict[str, Any], cfg: Optional[Dict[str, Any]
             logger.exception("VIDUP_USAGE_READ_FAILED")
     return {"enabled": on, "available": bool(on and has and cap and not is_paused and (left is None or left > 0)), "paused": bool(is_paused), "clips_per_day": cap, "clips_left_today": left,
             "clips_per_video": int(limits.get("video_clips_per_video") or 0), "max_bytes": MAX_BYTES, "used_seconds": USED_SECONDS, "formats": list(MIME_OK), "api_url": os.environ.get("VIDUP_API_URL") or None,
-            "requires_plan": None if has else plans.lowest_plan(lambda x: x.get("video_upload"), cfg)}
+            "requires_plan": None if has else plans.lowest_plan(lambda x: x.get("video_upload"), cfg),
+            "prepare_after_create": os.environ.get("PREPARE_MEDIA_STEP") == "1"}   # R192: this server prepares library videos AFTER Create (send `prepare_after_create: true`); otherwise Create still answers 409 for a video not prepared
