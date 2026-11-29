@@ -1,6 +1,6 @@
 # Long 4K/60 phone videos in My media (R216, 29 Nov 2026)
 
-**Status: backend, Android, iOS and web changed on branch `media-large-upload`; not deployed. One live check on QA is waiting for the deploy (section 8).**
+**Status: backend, Android, iOS and web changed on branch `media-large-upload`; deployed to QA (22:04Z) and live-checked on QA (section 8b). Production not deployed.**
 Trigger: the owner tried to add a 16:51 video from his Android phone (4K, 60 fps) and got "This video is larger than 2 GB. Try a smaller one."
 Builds on `docs/MEDIA_VIDEOS_RAW_2026-11-29.md` (R186: the library stores the video as it is, multipart, ranged reads).
 
@@ -77,3 +77,18 @@ Live check (after the deploy; `scripts/r216_large_upload_check.py`): a 3 GB synt
 * A real device pass: Android background upload of a multi-GB file (foreground service limit on Android 15: resumes when the app opens), iOS background URLSession with a 6 GB file, the iOS dialog and Android sheet layout, TalkBack and VoiceOver.
 * 8K and DCI 4K phones are still refused (pixel limits).
 * An upload paused for more than 2 days is aborted by S3's lifecycle rule and starts again.
+
+## 8b. Live check result (QA, 29 Nov 2026, 22:08Z)
+A 2.19 GB synthetic 4K 60 fps H.264 clip (not 3 GB: the Mac's 8 GB free-disk floor), 285 s, 33 parts of 64 MiB, a throwaway Pro user (deleted), the real API. All 11 steps passed.
+| Step | Result |
+|---|---|
+| Summary | `max_file_bytes` 20,000,000,000, `max_seconds` 14,400, plan video space 60 GB |
+| Slot (bulk, no hash) | multipart, 33 parts of 64 MiB, Lambda 129 ms (create + 33 signed links) |
+| Upload | 201 s for 2.19 GB (about 11 MB/s, 3.8 to 6.3 s per 64 MiB part), one part at a time |
+| Fresh links by id after 3 parts | same id, `parts_done` 1 to 3 with the same ETags, upload carried on |
+| Complete (one call) | 202; every API Lambda invocation in the window was under 0.45 s (the complete is one of them: CompleteMultipartUpload of 33 parts + head + one invoke), no gateway timeout |
+| Analysis | ready 13 s after complete: 3840x2160, 59.91 fps, 285.42 s, with sound |
+| Thumbnail, poster | both 200 image/jpeg |
+| Original | ranged read 206, `bytes 0-1023/2192196460` |
+| Library | counted 2,192,196,460 bytes; delete returned them to 0; no object or open multipart upload left |
+For 299 parts (20 GB): the slot signs 299 links locally (about 1 s at most); the complete should take about 1 to 3 s (S3 assembles by part list, no data moves), far under 29 s. Not verified at that size. Cost of the check: about USD 0.003 (analysis about 0.0025, 36 PUTs 0.0002, storage minutes under 0.0001).
