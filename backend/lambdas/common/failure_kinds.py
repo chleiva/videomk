@@ -49,6 +49,7 @@ CODES: Dict[str, Entry] = {
     "States.TaskFailed": Entry(RESUME_OK, "fail.continue"),
     "States.Runtime": Entry(RESUME_OK, "fail.continue"),
     "Sandbox.Timedout": Entry(RESUME_OK, "fail.continue"),
+    "FinalizeTimeout": Entry(RESUME_OK, "fail.continue", after=AFTER),   # R201: finalize ran out of time; the segments are cached, a resume redoes only probe/plan/mark/finalize; the same signature again is terminal
     "Runtime.ExitError": Entry(RESUME_OK, "fail.continue"),
     "Runtime.OutOfMemory": Entry(RESUME_OK, "fail.continue", after=AFTER),   # a function that ran out of memory will do so again
     "ReadTimeoutError": Entry(RESUME_OK, "fail.continue"),
