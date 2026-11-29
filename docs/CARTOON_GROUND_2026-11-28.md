@@ -1,5 +1,7 @@
 # Cartoon characters stand on the ground (2026-11-28)
 
+**Update 2026-11-29 (R206): placement, ground lines and the board are now deterministic STAGE PLANS, and the ground mask follows the scene's real zoom: see `docs/CARTOON_STAGE_PLANS_2026-11-29.md`. The functions `place`, `depth_scale` and the free-search `derive_lines` described below were replaced; the rest (zones, hazards, refusal, drawn ground) stands.**
+
 Owner report: in the 9:16 conversation "Sea request: French fox, German bear, Italian owl explain why the sea is salty" (QA video v3_sea) the three characters stood on the lighthouse cliff and the owl's
 feet were over the sea. "You cannot have 3 characters floating in the air; they need to be on the ground, so we need to know positionally where to put the characters on the background. I discard
 this background; I do not want them on the border of a cliff. If there is anything like this, remove it."

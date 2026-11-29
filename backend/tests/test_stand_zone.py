@@ -247,5 +247,5 @@ def test_16x9_shows_whole_figures_with_their_feet_on_the_ground_and_many_more_ba
     lay = sz.layout_for({"character": "fox", "side": "left", "backdrop": sid, "cast": ["fox", "bear", "owl"]}, "16:9")
     assert lay["floor"] is not None and lay["figures"] and all(f["ground"] == lay["floor"] for f in lay["figures"])   # whole figures, not cut at the waist
     assert lay["floor"] <= 1080 * 0.9
-    assert sum(sz.holds(s, "16:9", 3) for s in ZONES) >= 40      # was 3 with the figures cut at the waist
-    assert sum(sz.holds(s, "16:9", 1) for s in ZONES) >= 60      # was 33
+    assert sum(sz.holds(s, "16:9", 3) for s in ZONES) >= 40      # was 3 with the figures cut at the waist (R206: the stage plans also need the board's side, the true ground of the zoomed scene and the feet clear of the captions)
+    assert sum(sz.holds(s, "16:9", 1) for s in ZONES) >= 50      # was 33
