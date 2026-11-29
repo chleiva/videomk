@@ -1,0 +1,209 @@
+{
+ "request": {
+  "prompt": "Why the sky is blue, explained by a fox",
+  "minutes": 2.0,
+  "options": {
+   "look": "cartoon",
+   "cast": [
+    "fox"
+   ]
+  }
+ },
+ "notes": "## Rayleigh scattering\nBlue light is scattered by air molecules about ten times more than red light.",
+ "s1": [
+  {
+   "legit": true,
+   "sources_used": [
+    "Rayleigh scattering"
+   ],
+   "title": "Why the sky is blue",
+   "description": "A friendly fox explains why the sky is blue. Light, air and a little scattering.",
+   "mood": "bright",
+   "theme": "sunrise",
+   "voices": [
+    {
+     "id": "fox"
+    }
+   ],
+   "beats": [
+    {
+     "narration": "Hello, explorers! Today we ask a big question: why is the sky blue? Let's find out together!",
+     "scene_type": "presenter",
+     "intent": "Why is the sky blue?"
+    },
+    {
+     "narration": "Sunlight looks white, but it is secretly every colour at once, like a rainbow squeezed into a single beam.",
+     "scene_type": "presenter",
+     "intent": "Sunlight"
+    },
+    {
+     "narration": "When that beam enters the air, it bumps into tiny gas molecules, much smaller than a grain of dust, floating all around us.",
+     "scene_type": "presenter",
+     "intent": "Tiny molecules"
+    },
+    {
+     "narration": "Red light slides past them almost untouched, but blue light gets knocked around in every direction, again and again.",
+     "scene_type": "presenter",
+     "intent": "Red and blue"
+    },
+    {
+     "narration": "Scientists call this scattering, and blue scatters about ten times more than red, so blue reaches your eyes from the whole sky.",
+     "scene_type": "presenter",
+     "intent": "Scattering"
+    },
+    {
+     "narration": "Now picture the sky at sunset. The light has to travel through much more air, so most of the blue is scattered away before it reaches you.",
+     "scene_type": "presenter",
+     "intent": "Sunset"
+    },
+    {
+     "narration": "What is left are the oranges and reds, which is why the evening sky can look like it is on fire.",
+     "scene_type": "presenter",
+     "intent": "Oranges and reds"
+    },
+    {
+     "narration": "You might wonder why the sky is not violet, since violet scatters even more. Our eyes are simply less sensitive to it.",
+     "scene_type": "presenter",
+     "intent": "Why not violet?"
+    },
+    {
+     "narration": "On the Moon there is no air at all, so there is nothing to scatter the light, and the sky is black even at noon.",
+     "scene_type": "presenter",
+     "intent": "The Moon"
+    },
+    {
+     "narration": "Other planets have other skies. Mars has a butterscotch sky, because its thin air is full of fine reddish dust.",
+     "scene_type": "presenter",
+     "intent": "Mars"
+    },
+    {
+     "narration": "So the next time you look up, remember that you are seeing sunlight bounce off the air itself, one tiny molecule at a time.",
+     "scene_type": "presenter",
+     "intent": "Look up!"
+    },
+    {
+     "narration": "That is the secret of the blue sky. Thank you for exploring with me, and see you next time. Goodbye, friends!",
+     "scene_type": "presenter",
+     "intent": "Goodbye!"
+    }
+   ]
+  }
+ ],
+ "s2": [
+  {
+   "beats": [
+    {
+     "n": 1,
+     "scene_type": "presenter",
+     "props": {
+      "heading": "Why is the sky blue?"
+     }
+    },
+    {
+     "n": 2,
+     "scene_type": "presenter",
+     "props": {
+      "heading": "Sunlight",
+      "points": [
+       "Looks white",
+       "Is every colour"
+      ]
+     }
+    },
+    {
+     "n": 3,
+     "scene_type": "presenter",
+     "props": {
+      "heading": "Tiny molecules"
+     }
+    },
+    {
+     "n": 4,
+     "scene_type": "presenter",
+     "props": {
+      "heading": "Red and blue",
+      "points": [
+       "Red goes straight",
+       "Blue scatters"
+      ]
+     }
+    },
+    {
+     "n": 5,
+     "scene_type": "presenter",
+     "props": {
+      "heading": "Scattering",
+      "chart": {
+       "labels": [
+        "Red",
+        "Blue"
+       ],
+       "values": [
+        1,
+        10
+       ],
+       "unit": "x"
+      }
+     }
+    },
+    {
+     "n": 6,
+     "scene_type": "presenter",
+     "props": {
+      "heading": "Sunset"
+     }
+    },
+    {
+     "n": 7,
+     "scene_type": "presenter",
+     "props": {
+      "heading": "Oranges and reds",
+      "points": [
+       "Blue is gone",
+       "Red remains"
+      ]
+     }
+    },
+    {
+     "n": 8,
+     "scene_type": "presenter",
+     "props": {
+      "heading": "Why not violet?"
+     }
+    },
+    {
+     "n": 9,
+     "scene_type": "presenter",
+     "props": {
+      "heading": "The Moon",
+      "points": [
+       "No air",
+       "Black sky"
+      ]
+     }
+    },
+    {
+     "n": 10,
+     "scene_type": "presenter",
+     "props": {
+      "heading": "Mars"
+     }
+    },
+    {
+     "n": 11,
+     "scene_type": "presenter",
+     "props": {
+      "heading": "Look up!"
+     }
+    },
+    {
+     "n": 12,
+     "scene_type": "presenter",
+     "props": {
+      "heading": "Goodbye!"
+     }
+    }
+   ]
+  }
+ ]
+}

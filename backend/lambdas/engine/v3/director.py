@@ -1,9 +1,291 @@
-"""Planner v3 entry point. WP0 ships the switch inert: `direct` is v2's `direct`, unchanged, so a video planned with `planner=v3` is made exactly like a v2 video until the
-staged director lands here (WP3). Same signature and same result as engine.director.direct."""
-from typing import Any, Dict
+"""Planner v3 entry point (docs/ENGINE_V3_REVIEW_2026-11-29.md section 4): the same signature and the same result as engine.director.direct, a different way of writing the script.
 
-from .. import director as v2_director
+    S0   language, variant, producer, visual topic            Haiku 5.5 low, thinking OFF           hooks.language_and_variant / producer / visual_topic
+         research                                              unchanged (encyclopedia, or the web agent)
+         look (art direction, policies), polyglot request      hooks.art_direction / polyglot_extract (v2's decisions)
+    S1   beat sheet  -> checks -> S1r patch of the failing beats only (cached conversation, at most 2 rounds)      stages.write_beat_sheet
+    S2   scene props -> checks -> S2r patch of the failing scenes only                                            stages.write_props
+    S3   assembly through v2's validate_plan, then every deterministic step v2's director runs around the model (policies, enforce_opening, length fit ...)
+    S4   music from the catalogue                              hooks.music_choice
+
+The plan that comes out has the shape v2's has (the Beats, Timeline and Render steps, the editor and the edits do not know the difference); `plan["planner"]` is "v3". When a v3 stage cannot deliver
+(the answer is not a beat sheet, a hard check still fails after the patch rounds, the API refuses a schema, any exception) the request falls back to v2's director, stamped "v2-fallback": the
+research is paid twice, but the person gets the video. What the failed v3 calls cost is returned in `result["spend"]` (and attached to a raised error as `v3_spend`), so none of it is thrown away.
+"""
+import dataclasses
+import logging
+import re
+import threading
+from datetime import date
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from .. import (art_direction, background, length as length_mod, plan as plan_mod, polyglot as polyglot_mod, presenter_policy, research, researcher, staged as staged_mod, vector_policy, voices,
+                whiteboard_policy)
+from .. import director as v2_director, language as lang_mod
+from ..netsafe import quality_fixes
+from . import hooks, prompts, stages
+
+PLANNER = "v3"
+FALLBACK = "v2-fallback"
+
+_CODE_TOPIC = re.compile(r"\b(code|coding|programming|python|javascript|typescript|java|rust|golang|sql|html|css|git|api|function|algorithm|script|command line|terminal|bash|c\+\+|c#|código|programación|programar)\b", re.I)
 
 
-def direct(prompt: str, **kwargs: Any) -> Dict[str, Any]:
-    return v2_director.direct(prompt, **kwargs)
+def code_topic(prompt: str, skill_ids: List[str]) -> bool:
+    """A coding topic: under a minute the menu still offers `code` for it (WP1 risk 3). The simplest mechanism: the producer's guide, or a code word in the request, adds `code` to the short-form menu
+    (`Case.keep`); nothing else about the short-form rules changes."""
+    return "coding-tutorial" in skill_ids or bool(_CODE_TOPIC.search(prompt or ""))
+
+
+def _spend(ledger: stages.Ledger) -> Dict[str, Any]:
+    return {"parts": {"script": round(ledger.total, 6)} if ledger.total > 0 else {}, "tokens": ledger.tokens()}
+
+
+def direct(prompt: str, *, minutes: float, ask_small: Callable[..., str], ask_big: Callable[..., str], language: Optional[str] = None, region: Optional[str] = None, theme: Optional[str] = None,
+           web_provider: Any = None, ask_tools: Optional[researcher.AskTools] = None, today: Optional[str] = None, budget: Optional[researcher.Budget] = None,
+           photos: Optional[List[Dict[str, Any]]] = None, max_images_per_minute: Optional[float] = None, music_tracks: Optional[List[Dict[str, Any]]] = None, story: Optional[Dict[str, Any]] = None,
+           options: Optional[Dict[str, Any]] = None, vector_search: Optional[Callable[..., List[Dict[str, Any]]]] = None, ask_review: Optional[Callable[[str, str], str]] = None,
+           video_assets: Optional[List[Dict[str, Any]]] = None, resolution: Optional[str] = None, chat: Optional[stages.Chat] = None) -> Dict[str, Any]:
+    """Same arguments and result as engine.director.direct, plus `result["spend"] = {"parts": {"script": usd}, "tokens": {...}}` (what the v3 model calls cost, to be added to the video) and
+    `chat` (the model call, replaced by recorded answers in tests). `ask_small` / `ask_big` / `ask_review` are v2's callables of the Plan step: v3 uses `ask_big` and `ask_review` only where v2's code
+    still wants them (the length extension, the whiteboard self-check) and hands them to v2's director when it falls back."""
+    ledger = stages.Ledger()
+    calls = stages.Calls(chat, ledger)
+    v2_kwargs = dict(minutes=minutes, ask_small=ask_small, ask_big=ask_big, language=language, region=region, theme=theme, web_provider=web_provider, ask_tools=ask_tools, today=today, budget=budget,
+                     photos=photos, max_images_per_minute=max_images_per_minute, music_tracks=music_tracks, story=story, options=options, vector_search=vector_search, ask_review=ask_review,
+                     video_assets=video_assets, resolution=resolution)
+    try:
+        result = _direct_v3(prompt, calls=calls, **v2_kwargs)
+        if result.get("legit") and result.get("plan"):
+            result["plan"]["planner"] = PLANNER
+        planner = PLANNER
+    except Exception as e:   # noqa: BLE001 - any v3 failure: this request is written by v2
+        reason = f"{type(e).__name__}: {str(e)[:300]}"
+        logging.warning("PLANNER_V3_FALLBACK %s (spent $%.4f on %s call(s))", reason, ledger.total, sum(s["calls"] for s in ledger.stages.values()))
+        try:
+            result = v2_director.direct(prompt, **v2_kwargs)
+        except Exception as e2:
+            e2.v3_spend = _spend(ledger)   # the handler records it with the failed plan's costs
+            raise
+        if result.get("legit") and result.get("plan"):
+            result["plan"]["planner"] = FALLBACK
+        result.setdefault("research", {})["v3_fallback"] = reason
+        planner = FALLBACK
+    info = result.setdefault("research", {})
+    info["v3"] = {"planner": planner, **ledger.summary(), **({"split_schema": True} if calls.split_schema else {})}
+    result["spend"] = _spend(ledger)
+    return result
+
+
+def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: Callable[..., str], ask_big: Callable[..., str], language: Optional[str], region: Optional[str], theme: Optional[str],
+               web_provider: Any, ask_tools: Optional[researcher.AskTools], today: Optional[str], budget: Optional[researcher.Budget], photos: Optional[List[Dict[str, Any]]],
+               max_images_per_minute: Optional[float], music_tracks: Optional[List[Dict[str, Any]]], story: Optional[Dict[str, Any]], options: Optional[Dict[str, Any]],
+               vector_search: Optional[Callable[..., List[Dict[str, Any]]]], ask_review: Optional[Callable[[str, str], str]], video_assets: Optional[List[Dict[str, Any]]],
+               resolution: Optional[str]) -> Dict[str, Any]:
+    small = calls.small
+    region = voices.clean_region(region)
+    found, variant = hooks.language_and_variant(prompt, region, small("s0_language"))   # one small-model reply: the language and, when the text clearly points to a country, its variant
+    language = language if language in voices.enabled() else found
+    if language not in voices.enabled():
+        return {"legit": False, "reason": lang_mod.unsupported_message(language)}
+    device_region = region
+    region = voices.variant_region(language, variant) or region
+
+    today = today or date.today().isoformat()
+    info: Dict[str, Any] = {"mode": "encyclopedia", **({"variant": variant} if variant else {})}
+    skill_ids = hooks.producer(prompt, minutes, small("s0_producer"))
+    own = bool(photos or video_assets)
+    if own and "photo-memories" not in skill_ids:
+        skill_ids = ["photo-memories"] + skill_ids
+    info["skills"] = skill_ids
+    notes, sources = "", []
+    if web_provider is not None and ask_tools is not None:
+        decide_ask = small("research_decide")
+        decision = researcher.decide(prompt, language=language, region=device_region, today=today, ask=lambda s, u, n=260: decide_ask(s, u, n))
+        info.update({"decided": decision.mode, "reason": decision.reason, "queries": decision.queries})
+        if decision.mode == "web":
+            r = researcher.research_web(prompt, decision=decision, language=language, region=device_region, today=today, provider=web_provider, ask_tools=ask_tools,
+                                        budget=budget or (v2_director.SHORT_RESEARCH_BUDGET if plan_mod.is_short(minutes) else None))
+            info.update({"searches": r.searches, "reads": r.reads, "iterations": r.iterations, "seconds": round(r.seconds, 1), "cost_usd": r.cost_usd, "error": r.error})
+            if r.sources:
+                notes, sources, info["mode"] = r.notes, r.sources, "web"
+            else:
+                info["fallback"] = True
+    fetch_errors: List[Dict[str, Any]] = []
+    staged = staged_mod.is_staged(minutes, len(photos or []))
+    ask_query = small("research_queries")
+    if info["mode"] != "web":
+        notes, sources = research.gather_notes(prompt, language=language, ask=lambda s, u: ask_query(s, u, 120), errors=fetch_errors)
+        if plan_mod.is_short(minutes):
+            notes = notes[:v2_director.SHORT_NOTES_CHARS]
+        elif (quality_fixes() and web_provider is not None and ask_tools is not None and not staged and not own and not info.get("fallback")
+                and (len(notes) < research.MIN_USEFUL_NOTES_CHARS or not sources)):
+            dec = researcher.Decision(mode="web", queries=list(info.get("queries") or []), topic="general", reason="thin encyclopedia notes")
+            r = researcher.research_web(prompt, decision=dec, language=language, region=device_region, today=today, provider=web_provider, ask_tools=ask_tools, budget=budget)
+            info["searches"] = info.get("searches", 0) + r.searches
+            info["escalated"] = {"from_chars": len(notes), "searches": r.searches, "reads": r.reads, "sources": len(r.sources), "seconds": round(r.seconds, 1), "cost_usd": r.cost_usd, "error": r.error}
+            logging.warning("RESEARCH_ESCALATED from_chars=%s searches=%s sources=%s", len(notes), r.searches, len(r.sources))
+            if r.sources:
+                notes = (r.notes + ("\n\n" + notes if notes else ""))[:researcher.MAX_NOTES_CHARS + research.MAX_NOTES_CHARS]
+                have = {s["title"] for s in r.sources}
+                sources = r.sources + [s for s in sources if s["title"] not in have]
+    if plan_mod.is_short(minutes):
+        notes = notes[:v2_director.SHORT_NOTES_CHARS]
+
+    # the look: one for the whole video, decided before a word is written (v2's decision, behind the hook)
+    n_expected = plan_mod.expected_beats(minutes, len(photos or []))
+    poly, poly_options = None, options
+    if polyglot_mod.enabled() and not photos:
+        poly = hooks.polyglot_extract(prompt, options, main=language, ask=small("polyglot"))
+        if poly is not None:
+            poly_options, poly_note = polyglot_mod.shape_options(options, poly, prompt, skill_ids=skill_ids, language=language, minutes=minutes)
+            if poly_note:
+                poly.notes.append(poly_note)
+    direction, vpolicy, wpolicy, ppolicy = hooks.art_direction(prompt, options=options, decide_options=poly_options, skill_ids=skill_ids, photos=photos or video_assets or None, research_mode=info["mode"],
+                                                              minutes=minutes, language=language, expected_beats=n_expected, vector_search=vector_search, ask=small("s0_look"))
+    info["look"] = direction.summary()
+    if poly is not None:
+        polyglot_mod.bind(poly, direction, minutes=minutes, photos=bool(photos))
+    poly_notes = polyglot_mod.note_texts(poly) if poly is not None and not poly.speakers else []
+    if wpolicy.allowed:
+        from ..whiteboard import retrieval as wb_retrieval
+        wb_retrieval.set_context(prompt, notes)
+    visual = hooks.visual_topic(prompt, skill_ids, small("s0_visual"))
+
+    written_from = [notes]
+    aspect = (options or {}).get("aspect") or "16:9"
+    rate = plan_mod.DEFAULT_MAX_IMAGES_PER_MINUTE if max_images_per_minute is None else min(plan_mod.MAX_IMAGES_PER_MINUTE, max(0.0, float(max_images_per_minute)))
+    case = prompts.case_from_v2(direction=direction, vpolicy=vpolicy, options=options, minutes=minutes, allow_clips=info["mode"] != "web", max_images_per_minute=max_images_per_minute,
+                                photos=photos, video_assets=video_assets, language=language)
+    if case.short and code_topic(prompt, skill_ids):
+        case = dataclasses.replace(case, keep=("code",))
+    run = stages.Run(calls=calls, case=case, language=language, region=region, today=today if info["mode"] == "web" else None, topic=prompt, photos=photos, story=story, video_assets=video_assets,
+                     options=options, skill_ids=skill_ids, rate=rate, frame={"aspect": aspect, "resolution": resolution},
+                     poly_speakers=dict(poly.speakers) if poly is not None and poly.speakers else None, poly_translation=poly is None or poly.translation != "off", visual_topic=visual,
+                     allow_clips=info["mode"] != "web", vector_candidates=getattr(vpolicy, "candidates", None) if case.cartoon_scenes else None, minutes=minutes, own=own)
+    with vector_policy.scope(vpolicy), whiteboard_policy.scope(wpolicy), presenter_policy.scope(ppolicy):
+        if staged:
+            lock = threading.Lock()
+
+            def research_section(sec: Dict[str, Any]) -> Tuple[str, List[Dict[str, str]]]:
+                brief = f"{prompt}: {sec['title']}. {sec['goal']}"
+                if web_provider is not None and ask_tools is not None:
+                    dec = researcher.Decision(mode="web", queries=sec["queries"], topic="general", reason="research for one section of a long video")
+                    r = researcher.research_web(brief, decision=dec, language=language, region=device_region, today=today, provider=web_provider, ask_tools=ask_tools, budget=budget)
+                    with lock:
+                        info["searches"] = info.get("searches", 0) + r.searches
+                        info["section_searches"] = info.get("section_searches", 0) + r.searches
+                    if r.sources:
+                        return r.notes, r.sources
+                sec_errors: List[Dict[str, Any]] = []
+                out = research.gather_notes(f"{sec['title']} {prompt}", language=language, ask=lambda s, u: ask_query(s, u, 120), errors=sec_errors)
+                if sec_errors:
+                    with lock:
+                        fetch_errors.extend(sec_errors)
+                return out
+
+            plan, warnings, sinfo = stages.write_staged(run, notes, minutes, research=research_section)
+            if plan.get("legit"):
+                seen = {s["title"] for s in sources}
+                sources = sources + [s for s in sinfo["sources"] if s["title"] not in seen and not seen.add(s["title"])]
+                info["staged"] = {"sections": sinfo["sections"], "titles": sinfo["titles"]}
+                written_from = [notes] + list(sinfo.get("notes") or [])
+        else:
+            plan, warnings, sinfo = stages.write_script(run, notes, minutes)
+    if not plan.get("legit"):
+        return {"legit": False, "reason": plan.get("reason", "")}
+    info["v3_stages"] = {k: v for k, v in sinfo.items() if k not in ("sources", "notes", "titles")}
+
+    # everything below is what v2's director runs around the model, in the same order (deterministic steps and the small calls behind their hooks)
+    if video_assets:
+        warnings += plan_mod.ensure_video_clips(plan, video_assets, aspect, resolution, user_text=prompt)
+    if region:
+        plan["region"] = region
+    warnings += vector_policy.enforce(plan, vpolicy)
+    warnings += whiteboard_policy.enforce(plan, wpolicy)
+    if ppolicy.flag:
+        warnings += presenter_policy.enforce(plan, ppolicy)
+    if direction.look == "cartoon":
+        warnings = [w for w in warnings if "presenter twice in a row" not in w]
+    warnings += art_direction.enforce(plan, direction, backdrops=vpolicy.backdrop_ids(), aspect=vpolicy.aspect)
+    polyglot_mod.prepare(plan, poly)
+    plan.pop("_rejected_scenes", None)
+    if fetch_errors:
+        info["fetch_errors"] = fetch_errors[:20]
+        info["fetch_errors_n"] = len(fetch_errors)
+    if quality_fixes() and not own:
+        brief = options.get("brief") if isinstance((options or {}).get("brief"), dict) else {}
+        g = hooks.grounding_check_and_rewrite(plan, written_from, small("grounding"), request=prompt, brief=" ".join(str(v) for v in brief.values() if v), review_claims="product-marketing" in skill_ids)
+        info["grounding"] = g
+        if g["flagged"]:
+            warnings.append(f"grounding: {g['flagged']} beats had unsupported specifics, {g['repaired']} rewritten")
+    if quality_fixes() and not own and direction.look == "real":
+        opened = plan_mod.enforce_opening(plan["beats"], plan_mod.image_budget(minutes, rate))
+        if opened:
+            warnings += opened
+            info["opening"] = opened[0].split(": ", 1)[-1]
+    if theme in ("midnight", "paper", "sunrise"):
+        plan["theme"] = theme
+    if wpolicy.allowed:
+        plan["theme"] = whiteboard_policy.THEME
+    fetched: List[str] = [s["title"] for s in sources]
+    used = plan.pop("sources_used", None)
+    if used is not None:
+        sources = [s for s in sources if s["title"] in set(used)]
+    plan["skills"] = skill_ids
+    bg_wish = None if photos or wpolicy.allowed else background.request_wish(prompt)
+    if bg_wish and background.enabled() and theme not in ("midnight", "paper", "sunrise") and background.wish_theme(bg_wish):
+        plan["theme"] = background.wish_theme(bg_wish)
+    if background.enabled() and not photos and not wpolicy.allowed and (bg_wish or {}).get("kind") != "none" and (bg_wish or not background.data_heavy(plan)):
+        bg_menu = None
+        if background.loops_enabled():
+            from .. import bg_loops
+            bg_menu = bg_loops.load_index()
+        plan["background"] = hooks.background_choice(prompt, plan, small("background"), bg_menu, bg_wish)
+        info["background"] = {k: plan["background"][k] for k in ("style", "palette", "by", "loop") if k in plan["background"]}
+    elif bg_wish and background.enabled():
+        info["background"] = {"by": "request", "style": "none"}
+    if photos:
+        plan["intro_s"], plan["outro_s"] = ((v2_director.SHORT_PHOTO_INTRO_S, v2_director.SHORT_PHOTO_OUTRO_S) if plan_mod.is_short(minutes)
+                                            else (v2_director.PHOTO_INTRO_S, v2_director.PHOTO_OUTRO_S))
+    if v2_director.fit_to_target() and not own:
+        ext = hooks.length_extension(plan, minutes * 60.0, ask_big, max_beat_words=plan_mod.MAX_BEAT_WORDS, notes="\n\n".join(str(n) for n in written_from if n))
+        if ext["asked"]:
+            info["length_extended"] = ext
+            warnings.append(f"length: estimated {ext['before']:.0f} s for {ext['target']:.0f} s asked, {ext['extended']} of {ext['asked']} beats lengthened by {ext['added_words']} words to {ext['after']:.0f} s")
+    if v2_director.fit_to_target():
+        fit = length_mod.fit_script(plan, minutes * 60.0, min_beat_words=plan_mod.MIN_BEAT_WORDS, min_beats=plan_mod.expected_beats(minutes, len(photos or [])), drop_beats=not photos)
+        if fit["cut_words"] or not fit["fits"]:
+            info["length"] = fit
+        if fit["cut_words"]:
+            warnings.append(f"length: estimated {fit['before']:.0f} s for {fit['target']:.0f} s asked, cut {fit['cut_sentences']} sentences and {fit['cut_beats']} beats ({fit['cut_words']} words) to {fit['after']:.0f} s")
+    if region:
+        plan["region"] = region
+    if photos:
+        plan["media_items"] = [{**{k: p.get(k) for k in ("id", "key", "w", "h", "orientation", "caption")}, **{k: p[k] for k in ("taken", "where") if p.get(k)}} for p in photos]
+        if story and story.get("chapters"):
+            plan["photo_story"] = {"story": story.get("story", ""), "voice": story.get("voice"), "tone": story.get("tone", ""), "chapters": [{"title": c.get("title", ""), "summary": c.get("summary", "")} for c in story["chapters"]],
+                                   "unused": story.get("unused", [])}
+    plan["sources"] = sources
+    if direction.look != "real":
+        warnings += [w for w in art_direction.enforce(plan, direction, backdrops=vpolicy.backdrop_ids(), aspect=vpolicy.aspect) if w.startswith("look ")]
+    if poly is not None and poly.speakers:
+        warnings += hooks.polyglot_finish(plan, poly, small("polyglot_finish"))
+        info["polyglot"] = {**poly.summary(), "audit_ok": (plan.get("polyglot") or {}).get("audit", {}).get("ok")}
+    elif poly_notes:
+        warnings += [f"polyglot: {n}" for n in poly_notes]
+        info["polyglot"] = {**poly.summary(), "notes": poly_notes}
+    if direction.board:
+        art_direction.settle_boards(plan)
+    if wpolicy.allowed:
+        warnings = [w for w in warnings if "whiteboard twice in a row" not in w] + whiteboard_policy.settle(plan, wpolicy)
+        warnings += hooks.whiteboard_review(plan, wpolicy, ask_review or ask_big, language)
+    if video_assets:
+        lost = plan_mod.clips_missing(plan, video_assets)
+        if lost:
+            raise plan_mod.ClipDropped("attached video clips are not in the plan: " + ", ".join(lost))
+    # S4: the music of the finished script (the beat numbers are final here), one small call from the catalogue
+    music = hooks.music_choice(calls.small_structured("s4_music"), music_tracks or [], plan, minutes, skill_ids)
+    if music:
+        plan["music"] = music
+    return {"legit": True, "plan": plan, "warnings": warnings, "fetched": fetched, "research": info}

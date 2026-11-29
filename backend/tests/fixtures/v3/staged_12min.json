@@ -1,0 +1,1162 @@
+{
+ "request": {
+  "prompt": "The history of the Roman Empire",
+  "minutes": 12.0,
+  "options": {}
+ },
+ "notes": "## Roman Empire\nThe Roman Empire lasted from 27 BC to 476 AD in the west.",
+ "s1": [
+  {
+   "legit": true,
+   "sources_used": [
+    "Roman Empire"
+   ],
+   "beats": [
+    {
+     "narration": "In 27 BC, Augustus raised the taxes on the eastern provinces, which kept the city fed for a generation, and that mattered.",
+     "scene_type": "image",
+     "intent": "scene 1.1"
+    },
+    {
+     "narration": "In 38 BC, the Senate opened the granaries to the poor, which later historians called the turning point, and that mattered.",
+     "scene_type": "clip",
+     "intent": "scene 1.2"
+    },
+    {
+     "narration": "In 49 BC, a legion in Gaul repaired the aqueduct that fed the capital, and ordinary families felt the difference at the market.",
+     "scene_type": "stat",
+     "intent": "scene 1.3"
+    },
+    {
+     "narration": "In 60 BC, the grain fleet doubled the watch on the northern wall, though the costs weighed on the next ruler.",
+     "scene_type": "image",
+     "intent": "scene 1.4"
+    },
+    {
+     "narration": "In 71 BC, Trajan paid the soldiers a bonus in silver, so the frontier stayed quiet for decades, and that mattered.",
+     "scene_type": "quote",
+     "intent": "scene 1.5"
+    },
+    {
+     "narration": "In 82 BC, a merchant in Ostia sent an envoy to negotiate a border treaty, and trade doubled within ten years.",
+     "scene_type": "image",
+     "intent": "scene 1.6"
+    },
+    {
+     "narration": "In 93 BC, the Praetorian Guard freed a thousand captives after a victory, which kept the city fed for a generation.",
+     "scene_type": "clip",
+     "intent": "scene 1.7"
+    },
+    {
+     "narration": "In 104 BC, Hadrian built a new road across the Alps, which later historians called the turning point, and that mattered.",
+     "scene_type": "image",
+     "intent": "scene 1.8"
+    },
+    {
+     "narration": "In 115 BC, a farmer near Capua rebuilt the harbour after a storm, and ordinary families felt the difference at the market.",
+     "scene_type": "stat",
+     "intent": "scene 1.9"
+    }
+   ]
+  },
+  {
+   "legit": true,
+   "sources_used": [
+    "Roman Empire"
+   ],
+   "beats": [
+    {
+     "narration": "In 126 BC, the engineers of Rome reorganised the army into smaller units, though the costs weighed on the next ruler.",
+     "scene_type": "image",
+     "intent": "scene 2.1"
+    },
+    {
+     "narration": "In 137 BC, Augustus raised the taxes on the eastern provinces, so the frontier stayed quiet for decades, and that mattered.",
+     "scene_type": "clip",
+     "intent": "scene 2.2"
+    },
+    {
+     "narration": "In 148 BC, the Senate opened the granaries to the poor, and trade doubled within ten years, and that mattered, and that mattered.",
+     "scene_type": "stat",
+     "intent": "scene 2.3"
+    },
+    {
+     "narration": "In 159 BC, a legion in Gaul repaired the aqueduct that fed the capital, which kept the city fed for a generation.",
+     "scene_type": "image",
+     "intent": "scene 2.4"
+    },
+    {
+     "narration": "In 170 BC, the grain fleet doubled the watch on the northern wall, which later historians called the turning point, and that mattered.",
+     "scene_type": "quote",
+     "intent": "scene 2.5"
+    },
+    {
+     "narration": "In 181 BC, Trajan paid the soldiers a bonus in silver, and ordinary families felt the difference at the market, and that mattered.",
+     "scene_type": "image",
+     "intent": "scene 2.6"
+    },
+    {
+     "narration": "In 192 BC, a merchant in Ostia sent an envoy to negotiate a border treaty, though the costs weighed on the next ruler.",
+     "scene_type": "clip",
+     "intent": "scene 2.7"
+    },
+    {
+     "narration": "In 203 BC, the Praetorian Guard freed a thousand captives after a victory, so the frontier stayed quiet for decades, and that mattered.",
+     "scene_type": "image",
+     "intent": "scene 2.8"
+    },
+    {
+     "narration": "In 214 BC, Hadrian built a new road across the Alps, and trade doubled within ten years, and that mattered, and that mattered.",
+     "scene_type": "stat",
+     "intent": "scene 2.9"
+    }
+   ]
+  },
+  {
+   "legit": true,
+   "sources_used": [
+    "Roman Empire"
+   ],
+   "beats": [
+    {
+     "narration": "In 225 BC, a farmer near Capua rebuilt the harbour after a storm, which kept the city fed for a generation.",
+     "scene_type": "image",
+     "intent": "scene 3.1"
+    },
+    {
+     "narration": "In 236 BC, the engineers of Rome reorganised the army into smaller units, which later historians called the turning point, and that mattered.",
+     "scene_type": "clip",
+     "intent": "scene 3.2"
+    },
+    {
+     "narration": "In 247 BC, Augustus raised the taxes on the eastern provinces, and ordinary families felt the difference at the market, and that mattered.",
+     "scene_type": "stat",
+     "intent": "scene 3.3"
+    },
+    {
+     "narration": "In 258 BC, the Senate opened the granaries to the poor, though the costs weighed on the next ruler, and that mattered.",
+     "scene_type": "image",
+     "intent": "scene 3.4"
+    },
+    {
+     "narration": "In 269 BC, a legion in Gaul repaired the aqueduct that fed the capital, so the frontier stayed quiet for decades.",
+     "scene_type": "quote",
+     "intent": "scene 3.5"
+    },
+    {
+     "narration": "In 280 BC, the grain fleet doubled the watch on the northern wall, and trade doubled within ten years, and that mattered.",
+     "scene_type": "image",
+     "intent": "scene 3.6"
+    },
+    {
+     "narration": "In 291 BC, Trajan paid the soldiers a bonus in silver, which kept the city fed for a generation, and that mattered.",
+     "scene_type": "clip",
+     "intent": "scene 3.7"
+    },
+    {
+     "narration": "In 302 BC, a merchant in Ostia sent an envoy to negotiate a border treaty, which later historians called the turning point.",
+     "scene_type": "image",
+     "intent": "scene 3.8"
+    },
+    {
+     "narration": "In 313 BC, the Praetorian Guard freed a thousand captives after a victory, and ordinary families felt the difference at the market.",
+     "scene_type": "stat",
+     "intent": "scene 3.9"
+    }
+   ]
+  },
+  {
+   "legit": true,
+   "sources_used": [
+    "Roman Empire"
+   ],
+   "beats": [
+    {
+     "narration": "In 324 BC, Hadrian built a new road across the Alps, though the costs weighed on the next ruler, and that mattered.",
+     "scene_type": "image",
+     "intent": "scene 4.1"
+    },
+    {
+     "narration": "In 335 BC, a farmer near Capua rebuilt the harbour after a storm, so the frontier stayed quiet for decades, and that mattered.",
+     "scene_type": "clip",
+     "intent": "scene 4.2"
+    },
+    {
+     "narration": "In 346 BC, the engineers of Rome reorganised the army into smaller units, and trade doubled within ten years, and that mattered.",
+     "scene_type": "stat",
+     "intent": "scene 4.3"
+    },
+    {
+     "narration": "In 357 BC, Augustus raised the taxes on the eastern provinces, which kept the city fed for a generation, and that mattered.",
+     "scene_type": "image",
+     "intent": "scene 4.4"
+    },
+    {
+     "narration": "In 368 BC, the Senate opened the granaries to the poor, which later historians called the turning point, and that mattered.",
+     "scene_type": "quote",
+     "intent": "scene 4.5"
+    },
+    {
+     "narration": "In 379 BC, a legion in Gaul repaired the aqueduct that fed the capital, and ordinary families felt the difference at the market.",
+     "scene_type": "image",
+     "intent": "scene 4.6"
+    },
+    {
+     "narration": "In 390 BC, the grain fleet doubled the watch on the northern wall, though the costs weighed on the next ruler.",
+     "scene_type": "clip",
+     "intent": "scene 4.7"
+    },
+    {
+     "narration": "In 401 BC, Trajan paid the soldiers a bonus in silver, so the frontier stayed quiet for decades, and that mattered.",
+     "scene_type": "image",
+     "intent": "scene 4.8"
+    },
+    {
+     "narration": "In 412 BC, a merchant in Ostia sent an envoy to negotiate a border treaty, and trade doubled within ten years.",
+     "scene_type": "stat",
+     "intent": "scene 4.9"
+    }
+   ]
+  },
+  {
+   "legit": true,
+   "sources_used": [
+    "Roman Empire"
+   ],
+   "beats": [
+    {
+     "narration": "In 423 BC, the Praetorian Guard freed a thousand captives after a victory, which kept the city fed for a generation.",
+     "scene_type": "image",
+     "intent": "scene 5.1"
+    },
+    {
+     "narration": "In 434 BC, Hadrian built a new road across the Alps, which later historians called the turning point, and that mattered.",
+     "scene_type": "clip",
+     "intent": "scene 5.2"
+    },
+    {
+     "narration": "In 445 BC, a farmer near Capua rebuilt the harbour after a storm, and ordinary families felt the difference at the market.",
+     "scene_type": "stat",
+     "intent": "scene 5.3"
+    },
+    {
+     "narration": "In 456 BC, the engineers of Rome reorganised the army into smaller units, though the costs weighed on the next ruler.",
+     "scene_type": "image",
+     "intent": "scene 5.4"
+    },
+    {
+     "narration": "In 467 BC, Augustus raised the taxes on the eastern provinces, so the frontier stayed quiet for decades, and that mattered.",
+     "scene_type": "quote",
+     "intent": "scene 5.5"
+    },
+    {
+     "narration": "In 478 BC, the Senate opened the granaries to the poor, and trade doubled within ten years, and that mattered, and that mattered.",
+     "scene_type": "image",
+     "intent": "scene 5.6"
+    },
+    {
+     "narration": "In 489 BC, a legion in Gaul repaired the aqueduct that fed the capital, which kept the city fed for a generation.",
+     "scene_type": "clip",
+     "intent": "scene 5.7"
+    },
+    {
+     "narration": "In 500 BC, the grain fleet doubled the watch on the northern wall, which later historians called the turning point, and that mattered.",
+     "scene_type": "image",
+     "intent": "scene 5.8"
+    },
+    {
+     "narration": "In 511 BC, Trajan paid the soldiers a bonus in silver, and ordinary families felt the difference at the market, and that mattered.",
+     "scene_type": "stat",
+     "intent": "scene 5.9"
+    }
+   ]
+  },
+  {
+   "legit": true,
+   "sources_used": [
+    "Roman Empire"
+   ],
+   "beats": [
+    {
+     "narration": "In 522 BC, a merchant in Ostia sent an envoy to negotiate a border treaty, though the costs weighed on the next ruler.",
+     "scene_type": "image",
+     "intent": "scene 6.1"
+    },
+    {
+     "narration": "In 533 BC, the Praetorian Guard freed a thousand captives after a victory, so the frontier stayed quiet for decades, and that mattered.",
+     "scene_type": "clip",
+     "intent": "scene 6.2"
+    },
+    {
+     "narration": "In 544 BC, Hadrian built a new road across the Alps, and trade doubled within ten years, and that mattered, and that mattered.",
+     "scene_type": "stat",
+     "intent": "scene 6.3"
+    },
+    {
+     "narration": "In 555 BC, a farmer near Capua rebuilt the harbour after a storm, which kept the city fed for a generation.",
+     "scene_type": "image",
+     "intent": "scene 6.4"
+    },
+    {
+     "narration": "In 566 BC, the engineers of Rome reorganised the army into smaller units, which later historians called the turning point, and that mattered.",
+     "scene_type": "quote",
+     "intent": "scene 6.5"
+    },
+    {
+     "narration": "In 577 BC, Augustus raised the taxes on the eastern provinces, and ordinary families felt the difference at the market, and that mattered.",
+     "scene_type": "image",
+     "intent": "scene 6.6"
+    },
+    {
+     "narration": "In 588 BC, the Senate opened the granaries to the poor, though the costs weighed on the next ruler, and that mattered.",
+     "scene_type": "clip",
+     "intent": "scene 6.7"
+    },
+    {
+     "narration": "In 599 BC, a legion in Gaul repaired the aqueduct that fed the capital, so the frontier stayed quiet for decades.",
+     "scene_type": "image",
+     "intent": "scene 6.8"
+    },
+    {
+     "narration": "In 610 BC, the grain fleet doubled the watch on the northern wall, and trade doubled within ten years, and that mattered.",
+     "scene_type": "stat",
+     "intent": "scene 6.9"
+    }
+   ]
+  },
+  {
+   "legit": true,
+   "sources_used": [
+    "Roman Empire"
+   ],
+   "beats": [
+    {
+     "narration": "In 621 BC, Trajan paid the soldiers a bonus in silver, which kept the city fed for a generation, and that mattered.",
+     "scene_type": "image",
+     "intent": "scene 7.1"
+    },
+    {
+     "narration": "In 632 BC, a merchant in Ostia sent an envoy to negotiate a border treaty, which later historians called the turning point.",
+     "scene_type": "clip",
+     "intent": "scene 7.2"
+    },
+    {
+     "narration": "In 643 BC, the Praetorian Guard freed a thousand captives after a victory, and ordinary families felt the difference at the market.",
+     "scene_type": "stat",
+     "intent": "scene 7.3"
+    },
+    {
+     "narration": "In 654 BC, Hadrian built a new road across the Alps, though the costs weighed on the next ruler, and that mattered.",
+     "scene_type": "image",
+     "intent": "scene 7.4"
+    },
+    {
+     "narration": "In 665 BC, a farmer near Capua rebuilt the harbour after a storm, so the frontier stayed quiet for decades, and that mattered.",
+     "scene_type": "quote",
+     "intent": "scene 7.5"
+    },
+    {
+     "narration": "In 676 BC, the engineers of Rome reorganised the army into smaller units, and trade doubled within ten years, and that mattered.",
+     "scene_type": "image",
+     "intent": "scene 7.6"
+    },
+    {
+     "narration": "In 687 BC, Augustus raised the taxes on the eastern provinces, which kept the city fed for a generation, and that mattered.",
+     "scene_type": "clip",
+     "intent": "scene 7.7"
+    },
+    {
+     "narration": "In 698 BC, the Senate opened the granaries to the poor, which later historians called the turning point, and that mattered.",
+     "scene_type": "image",
+     "intent": "scene 7.8"
+    },
+    {
+     "narration": "In 709 BC, a legion in Gaul repaired the aqueduct that fed the capital, and ordinary families felt the difference at the market.",
+     "scene_type": "stat",
+     "intent": "scene 7.9"
+    }
+   ]
+  },
+  {
+   "legit": true,
+   "sources_used": [
+    "Roman Empire"
+   ],
+   "beats": [
+    {
+     "narration": "In 720 BC, the grain fleet doubled the watch on the northern wall, though the costs weighed on the next ruler.",
+     "scene_type": "image",
+     "intent": "scene 8.1"
+    },
+    {
+     "narration": "In 731 BC, Trajan paid the soldiers a bonus in silver, so the frontier stayed quiet for decades, and that mattered.",
+     "scene_type": "clip",
+     "intent": "scene 8.2"
+    },
+    {
+     "narration": "In 742 BC, a merchant in Ostia sent an envoy to negotiate a border treaty, and trade doubled within ten years.",
+     "scene_type": "stat",
+     "intent": "scene 8.3"
+    },
+    {
+     "narration": "In 753 BC, the Praetorian Guard freed a thousand captives after a victory, which kept the city fed for a generation.",
+     "scene_type": "image",
+     "intent": "scene 8.4"
+    },
+    {
+     "narration": "In 764 BC, Hadrian built a new road across the Alps, which later historians called the turning point, and that mattered.",
+     "scene_type": "quote",
+     "intent": "scene 8.5"
+    },
+    {
+     "narration": "In 775 BC, a farmer near Capua rebuilt the harbour after a storm, and ordinary families felt the difference at the market.",
+     "scene_type": "image",
+     "intent": "scene 8.6"
+    },
+    {
+     "narration": "In 786 BC, the engineers of Rome reorganised the army into smaller units, though the costs weighed on the next ruler.",
+     "scene_type": "clip",
+     "intent": "scene 8.7"
+    },
+    {
+     "narration": "In 797 BC, Augustus raised the taxes on the eastern provinces, so the frontier stayed quiet for decades, and that mattered.",
+     "scene_type": "image",
+     "intent": "scene 8.8"
+    },
+    {
+     "narration": "In 808 BC, the Senate opened the granaries to the poor, and trade doubled within ten years, and that mattered, and that mattered.",
+     "scene_type": "stat",
+     "intent": "scene 8.9"
+    }
+   ]
+  }
+ ],
+ "s2": [
+  {
+   "beats": [
+    {
+     "n": 1,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman the senate 0 illustration",
+      "alt": "roman the senate 0 illustration"
+     }
+    },
+    {
+     "n": 2,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "ancient ruins landscape 1",
+      "alt": "ruins 1"
+     }
+    },
+    {
+     "n": 3,
+     "scene_type": "stat",
+     "props": {
+      "value": "13%",
+      "label": "of section 1 point 2"
+     }
+    },
+    {
+     "n": 4,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman trajan 3 illustration",
+      "alt": "roman trajan 3 illustration"
+     }
+    },
+    {
+     "n": 5,
+     "scene_type": "quote",
+     "props": {
+      "text": "Rome was not built in a day, section 1",
+      "attribution": "Proverb"
+     }
+    },
+    {
+     "n": 6,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman the praetorian guard 5 illustration",
+      "alt": "roman the praetorian guard 5 illustration"
+     }
+    },
+    {
+     "n": 7,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "ancient ruins landscape 6",
+      "alt": "ruins 6"
+     }
+    },
+    {
+     "n": 8,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman a farmer near capua 7 illustration",
+      "alt": "roman a farmer near capua 7 illustration"
+     }
+    },
+    {
+     "n": 9,
+     "scene_type": "stat",
+     "props": {
+      "value": "19%",
+      "label": "of section 1 point 8"
+     }
+    }
+   ]
+  },
+  {
+   "beats": [
+    {
+     "n": 1,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman augustus 0 illustration",
+      "alt": "roman augustus 0 illustration"
+     }
+    },
+    {
+     "n": 2,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "ancient ruins landscape 1",
+      "alt": "ruins 1"
+     }
+    },
+    {
+     "n": 3,
+     "scene_type": "stat",
+     "props": {
+      "value": "22%",
+      "label": "of section 2 point 2"
+     }
+    },
+    {
+     "n": 4,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman the grain fleet 3 illustration",
+      "alt": "roman the grain fleet 3 illustration"
+     }
+    },
+    {
+     "n": 5,
+     "scene_type": "quote",
+     "props": {
+      "text": "Rome was not built in a day, section 2",
+      "attribution": "Proverb"
+     }
+    },
+    {
+     "n": 6,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman a merchant in ostia 5 illustration",
+      "alt": "roman a merchant in ostia 5 illustration"
+     }
+    },
+    {
+     "n": 7,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "ancient ruins landscape 6",
+      "alt": "ruins 6"
+     }
+    },
+    {
+     "n": 8,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman hadrian 7 illustration",
+      "alt": "roman hadrian 7 illustration"
+     }
+    },
+    {
+     "n": 9,
+     "scene_type": "stat",
+     "props": {
+      "value": "28%",
+      "label": "of section 2 point 8"
+     }
+    }
+   ]
+  },
+  {
+   "beats": [
+    {
+     "n": 1,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman the engineers of rome 0 illustration",
+      "alt": "roman the engineers of rome 0 illustration"
+     }
+    },
+    {
+     "n": 2,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "ancient ruins landscape 1",
+      "alt": "ruins 1"
+     }
+    },
+    {
+     "n": 3,
+     "scene_type": "stat",
+     "props": {
+      "value": "31%",
+      "label": "of section 3 point 2"
+     }
+    },
+    {
+     "n": 4,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman a legion in gaul 3 illustration",
+      "alt": "roman a legion in gaul 3 illustration"
+     }
+    },
+    {
+     "n": 5,
+     "scene_type": "quote",
+     "props": {
+      "text": "Rome was not built in a day, section 3",
+      "attribution": "Proverb"
+     }
+    },
+    {
+     "n": 6,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman trajan 5 illustration",
+      "alt": "roman trajan 5 illustration"
+     }
+    },
+    {
+     "n": 7,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "ancient ruins landscape 6",
+      "alt": "ruins 6"
+     }
+    },
+    {
+     "n": 8,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman the praetorian guard 7 illustration",
+      "alt": "roman the praetorian guard 7 illustration"
+     }
+    },
+    {
+     "n": 9,
+     "scene_type": "stat",
+     "props": {
+      "value": "37%",
+      "label": "of section 3 point 8"
+     }
+    }
+   ]
+  },
+  {
+   "beats": [
+    {
+     "n": 1,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman a farmer near capua 0 illustration",
+      "alt": "roman a farmer near capua 0 illustration"
+     }
+    },
+    {
+     "n": 2,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "ancient ruins landscape 1",
+      "alt": "ruins 1"
+     }
+    },
+    {
+     "n": 3,
+     "scene_type": "stat",
+     "props": {
+      "value": "40%",
+      "label": "of section 4 point 2"
+     }
+    },
+    {
+     "n": 4,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman the senate 3 illustration",
+      "alt": "roman the senate 3 illustration"
+     }
+    },
+    {
+     "n": 5,
+     "scene_type": "quote",
+     "props": {
+      "text": "Rome was not built in a day, section 4",
+      "attribution": "Proverb"
+     }
+    },
+    {
+     "n": 6,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman the grain fleet 5 illustration",
+      "alt": "roman the grain fleet 5 illustration"
+     }
+    },
+    {
+     "n": 7,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "ancient ruins landscape 6",
+      "alt": "ruins 6"
+     }
+    },
+    {
+     "n": 8,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman a merchant in ostia 7 illustration",
+      "alt": "roman a merchant in ostia 7 illustration"
+     }
+    },
+    {
+     "n": 9,
+     "scene_type": "stat",
+     "props": {
+      "value": "46%",
+      "label": "of section 4 point 8"
+     }
+    }
+   ]
+  },
+  {
+   "beats": [
+    {
+     "n": 1,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman hadrian 0 illustration",
+      "alt": "roman hadrian 0 illustration"
+     }
+    },
+    {
+     "n": 2,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "ancient ruins landscape 1",
+      "alt": "ruins 1"
+     }
+    },
+    {
+     "n": 3,
+     "scene_type": "stat",
+     "props": {
+      "value": "49%",
+      "label": "of section 5 point 2"
+     }
+    },
+    {
+     "n": 4,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman augustus 3 illustration",
+      "alt": "roman augustus 3 illustration"
+     }
+    },
+    {
+     "n": 5,
+     "scene_type": "quote",
+     "props": {
+      "text": "Rome was not built in a day, section 5",
+      "attribution": "Proverb"
+     }
+    },
+    {
+     "n": 6,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman a legion in gaul 5 illustration",
+      "alt": "roman a legion in gaul 5 illustration"
+     }
+    },
+    {
+     "n": 7,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "ancient ruins landscape 6",
+      "alt": "ruins 6"
+     }
+    },
+    {
+     "n": 8,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman trajan 7 illustration",
+      "alt": "roman trajan 7 illustration"
+     }
+    },
+    {
+     "n": 9,
+     "scene_type": "stat",
+     "props": {
+      "value": "55%",
+      "label": "of section 5 point 8"
+     }
+    }
+   ]
+  },
+  {
+   "beats": [
+    {
+     "n": 1,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman the praetorian guard 0 illustration",
+      "alt": "roman the praetorian guard 0 illustration"
+     }
+    },
+    {
+     "n": 2,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "ancient ruins landscape 1",
+      "alt": "ruins 1"
+     }
+    },
+    {
+     "n": 3,
+     "scene_type": "stat",
+     "props": {
+      "value": "58%",
+      "label": "of section 6 point 2"
+     }
+    },
+    {
+     "n": 4,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman the engineers of rome 3 illustration",
+      "alt": "roman the engineers of rome 3 illustration"
+     }
+    },
+    {
+     "n": 5,
+     "scene_type": "quote",
+     "props": {
+      "text": "Rome was not built in a day, section 6",
+      "attribution": "Proverb"
+     }
+    },
+    {
+     "n": 6,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman the senate 5 illustration",
+      "alt": "roman the senate 5 illustration"
+     }
+    },
+    {
+     "n": 7,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "ancient ruins landscape 6",
+      "alt": "ruins 6"
+     }
+    },
+    {
+     "n": 8,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman the grain fleet 7 illustration",
+      "alt": "roman the grain fleet 7 illustration"
+     }
+    },
+    {
+     "n": 9,
+     "scene_type": "stat",
+     "props": {
+      "value": "64%",
+      "label": "of section 6 point 8"
+     }
+    }
+   ]
+  },
+  {
+   "beats": [
+    {
+     "n": 1,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman a merchant in ostia 0 illustration",
+      "alt": "roman a merchant in ostia 0 illustration"
+     }
+    },
+    {
+     "n": 2,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "ancient ruins landscape 1",
+      "alt": "ruins 1"
+     }
+    },
+    {
+     "n": 3,
+     "scene_type": "stat",
+     "props": {
+      "value": "67%",
+      "label": "of section 7 point 2"
+     }
+    },
+    {
+     "n": 4,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman a farmer near capua 3 illustration",
+      "alt": "roman a farmer near capua 3 illustration"
+     }
+    },
+    {
+     "n": 5,
+     "scene_type": "quote",
+     "props": {
+      "text": "Rome was not built in a day, section 7",
+      "attribution": "Proverb"
+     }
+    },
+    {
+     "n": 6,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman augustus 5 illustration",
+      "alt": "roman augustus 5 illustration"
+     }
+    },
+    {
+     "n": 7,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "ancient ruins landscape 6",
+      "alt": "ruins 6"
+     }
+    },
+    {
+     "n": 8,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman a legion in gaul 7 illustration",
+      "alt": "roman a legion in gaul 7 illustration"
+     }
+    },
+    {
+     "n": 9,
+     "scene_type": "stat",
+     "props": {
+      "value": "73%",
+      "label": "of section 7 point 8"
+     }
+    }
+   ]
+  },
+  {
+   "beats": [
+    {
+     "n": 1,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman trajan 0 illustration",
+      "alt": "roman trajan 0 illustration"
+     }
+    },
+    {
+     "n": 2,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "ancient ruins landscape 1",
+      "alt": "ruins 1"
+     }
+    },
+    {
+     "n": 3,
+     "scene_type": "stat",
+     "props": {
+      "value": "76%",
+      "label": "of section 8 point 2"
+     }
+    },
+    {
+     "n": 4,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman hadrian 3 illustration",
+      "alt": "roman hadrian 3 illustration"
+     }
+    },
+    {
+     "n": 5,
+     "scene_type": "quote",
+     "props": {
+      "text": "Rome was not built in a day, section 8",
+      "attribution": "Proverb"
+     }
+    },
+    {
+     "n": 6,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman the engineers of rome 5 illustration",
+      "alt": "roman the engineers of rome 5 illustration"
+     }
+    },
+    {
+     "n": 7,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "ancient ruins landscape 6",
+      "alt": "ruins 6"
+     }
+    },
+    {
+     "n": 8,
+     "scene_type": "image",
+     "props": {
+      "image_query": "roman the senate 7 illustration",
+      "alt": "roman the senate 7 illustration"
+     }
+    },
+    {
+     "n": 9,
+     "scene_type": "stat",
+     "props": {
+      "value": "82%",
+      "label": "of section 8 point 8"
+     }
+    }
+   ]
+  }
+ ],
+ "outline": {
+  "legit": true,
+  "title": "How Rome ruled the world",
+  "description": "The rise, the rule and the fall of the Roman Empire. A story told through its roads, armies and ordinary people.",
+  "mood": "calm",
+  "theme": "sunrise",
+  "voices": [
+   {
+    "id": "narrator"
+   }
+  ],
+  "sections": [
+   {
+    "title": "A city on seven hills",
+    "goal": "Explain a city on seven hills with concrete examples.",
+    "key_points": [
+     "the key people",
+     "the numbers",
+     "the consequences"
+    ],
+    "queries": [
+     "roman empire a city on seven hills"
+    ],
+    "minutes": 1.5
+   },
+   {
+    "title": "From republic to empire",
+    "goal": "Explain from republic to empire with concrete examples.",
+    "key_points": [
+     "the key people",
+     "the numbers",
+     "the consequences"
+    ],
+    "queries": [
+     "roman empire from republic to empire"
+    ],
+    "minutes": 1.5
+   },
+   {
+    "title": "How an army ruled the world",
+    "goal": "Explain how an army ruled the world with concrete examples.",
+    "key_points": [
+     "the key people",
+     "the numbers",
+     "the consequences"
+    ],
+    "queries": [
+     "roman empire how an army ruled the world"
+    ],
+    "minutes": 1.5
+   },
+   {
+    "title": "Roads, ports and grain",
+    "goal": "Explain roads, ports and grain with concrete examples.",
+    "key_points": [
+     "the key people",
+     "the numbers",
+     "the consequences"
+    ],
+    "queries": [
+     "roman empire roads, ports and grain"
+    ],
+    "minutes": 1.5
+   },
+   {
+    "title": "Life for ordinary Romans",
+    "goal": "Explain life for ordinary romans with concrete examples.",
+    "key_points": [
+     "the key people",
+     "the numbers",
+     "the consequences"
+    ],
+    "queries": [
+     "roman empire life for ordinary romans"
+    ],
+    "minutes": 1.5
+   },
+   {
+    "title": "The weight of the frontier",
+    "goal": "Explain the weight of the frontier with concrete examples.",
+    "key_points": [
+     "the key people",
+     "the numbers",
+     "the consequences"
+    ],
+    "queries": [
+     "roman empire the weight of the frontier"
+    ],
+    "minutes": 1.5
+   },
+   {
+    "title": "Crisis and division",
+    "goal": "Explain crisis and division with concrete examples.",
+    "key_points": [
+     "the key people",
+     "the numbers",
+     "the consequences"
+    ],
+    "queries": [
+     "roman empire crisis and division"
+    ],
+    "minutes": 1.5
+   },
+   {
+    "title": "What Rome left behind",
+    "goal": "Explain what rome left behind with concrete examples.",
+    "key_points": [
+     "the key people",
+     "the numbers",
+     "the consequences"
+    ],
+    "queries": [
+     "roman empire what rome left behind"
+    ],
+    "minutes": 1.5
+   }
+  ]
+ }
+}

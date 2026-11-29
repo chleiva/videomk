@@ -1,0 +1,75 @@
+{
+ "request": {
+  "prompt": "Why cats purr",
+  "minutes": 0.5,
+  "options": {
+   "aspect": "9:16",
+   "platform": "tiktok"
+  }
+ },
+ "notes": "## Purr\nCats purr at frequencies between 25 and 150 Hz. Frequencies of 25 to 50 Hz are associated with bone healing.",
+ "s1": [
+  {
+   "legit": true,
+   "sources_used": [
+    "Purr"
+   ],
+   "title": "Why your cat's purr heals",
+   "description": "A cat's purr hums at the frequency of bone repair. Here is why that matters to you.",
+   "mood": "bright",
+   "theme": "sunrise",
+   "voices": [
+    {
+     "id": "narrator"
+    }
+   ],
+   "beats": [
+    {
+     "narration": "Your cat is not just happy when it purrs. It is healing itself, because that low hum vibrates at the frequency bones like.",
+     "scene_type": "clip",
+     "intent": "a cat purring on a lap"
+    },
+    {
+     "narration": "A purr hums at twenty-five to fifty hertz, the range doctors use to speed up bone repair.",
+     "scene_type": "stat",
+     "intent": "the purr frequency"
+    },
+    {
+     "narration": "So when your cat climbs on you at three in the morning, it is giving you a free repair session.",
+     "scene_type": "image",
+     "intent": "a cat asleep on a person"
+    }
+   ]
+  }
+ ],
+ "s2": [
+  {
+   "beats": [
+    {
+     "n": 1,
+     "scene_type": "clip",
+     "props": {
+      "clip_query": "cat purring on lap",
+      "alt": "close up of a cat"
+     }
+    },
+    {
+     "n": 2,
+     "scene_type": "stat",
+     "props": {
+      "value": "25-50 Hz",
+      "label": "the healing range of a purr"
+     }
+    },
+    {
+     "n": 3,
+     "scene_type": "image",
+     "props": {
+      "image_query": "cat sleeping on a person in bed",
+      "alt": "cat sleeping on a person in bed"
+     }
+    }
+   ]
+  }
+ ]
+}

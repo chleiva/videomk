@@ -1,0 +1,495 @@
+{
+ "legit": true,
+ "title": "How Vaccines Teach Your Body to Fight a Disease",
+ "description": "This explainer shows how a vaccine trains the immune system to recognize a germ before it ever infects you. It covers antibodies, memory cells, vaccine types such as mRNA, and what vaccination has achieved, including the eradication of smallpox.",
+ "mood": "calm",
+ "theme": "paper",
+ "language": "en",
+ "voices": {
+  "narrator": "Ruth"
+ },
+ "beats": [
+  {
+   "id": "b27cca3c",
+   "narration": "Smallpox once killed millions of people, and today it is gone from the world. What erased it was not a cure. It was a vaccine.",
+   "scene": {
+    "type": "stat",
+    "props": {
+     "value": "Eradicated",
+     "label": "Smallpox is gone from the world, erased by a vaccine"
+    }
+   },
+   "chapter": "The problem a vaccine solves"
+  },
+  {
+   "id": "4400959a",
+   "narration": "So how can a small injection of something harmless teach your body to beat a disease it has never met?",
+   "scene": {
+    "type": "clip",
+    "props": {
+     "clip_query": "nurse giving vaccine injection",
+     "alt": "patient receiving shot in clinic"
+    }
+   }
+  },
+  {
+   "id": "dae4dc92",
+   "narration": "Start with your immune system, a network that finds germs, such as viruses and bacteria, and tells them apart from your own healthy tissue.",
+   "scene": {
+    "type": "diagram",
+    "props": {
+     "title": "Your immune system at work",
+     "nodes": [
+      {
+       "id": "g",
+       "label": "Germs enter body",
+       "icon": "virus"
+      },
+      {
+       "id": "i",
+       "label": "Immune system detects",
+       "icon": "shield"
+      },
+      {
+       "id": "t",
+       "label": "Healthy tissue left alone",
+       "icon": "heart"
+      }
+     ],
+     "edges": [
+      [
+       "g",
+       "i",
+       "detects"
+      ],
+      [
+       "i",
+       "t",
+       "spares"
+      ]
+     ],
+     "style": "cards",
+     "accent": "teal",
+     "emphasis": 1
+    }
+   }
+  },
+  {
+   "id": "9a590a7b",
+   "narration": "It has two parts. The innate part reacts the same way to broad kinds of threat. The adaptive part learns each specific germ it meets.",
+   "scene": {
+    "type": "versus",
+    "props": {
+     "a": {
+      "name": "Innate",
+      "tagline": "Preset response"
+     },
+     "b": {
+      "name": "Adaptive",
+      "tagline": "Learned response"
+     },
+     "rows": [
+      {
+       "label": "Reaction",
+       "a": "Same every time",
+       "b": "Tailored to the germ"
+      },
+      {
+       "label": "Targets",
+       "a": "Broad kinds of threat",
+       "b": "Each specific germ"
+      },
+      {
+       "label": "Learning",
+       "a": "Preconfigured",
+       "b": "Learns from encounters"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "af33c16e",
+   "narration": "That learning is the key. But there is a catch: the first time a real germ arrives, learning takes time, and you may get sick meanwhile.",
+   "scene": {
+    "type": "timeline",
+    "props": {
+     "title": "The first infection",
+     "events": [
+      {
+       "date": "Day 0",
+       "label": "A real germ arrives"
+      },
+      {
+       "date": "Next",
+       "label": "The body learns slowly"
+      },
+      {
+       "date": "Meanwhile",
+       "label": "You may get sick"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "b7d66906",
+   "narration": "A vaccine skips that dangerous first lesson. It shows your body something that resembles the germ, without the disease.",
+   "scene": {
+    "type": "definition",
+    "props": {
+     "term": "Vaccine",
+     "definition": "A biological preparation that provides active acquired immunity to a particular disease.",
+     "example": "An agent that resembles a germ, such as a weakened form"
+    }
+   }
+  },
+  {
+   "id": "e933f2c1",
+   "narration": "That something is often a weakened or killed form of the microbe, its toxins, or just one of its surface proteins.",
+   "scene": {
+    "type": "icons",
+    "props": {
+     "items": [
+      {
+       "icon": "microbe",
+       "label": "Weakened microbe"
+      },
+      {
+       "icon": "skull",
+       "label": "Killed microbe"
+      },
+      {
+       "icon": "shield",
+       "label": "Surface protein",
+       "sub": "One piece of the microbe"
+      }
+     ],
+     "title": "What a vaccine can contain"
+    }
+   }
+  },
+  {
+   "id": "5658e4a6",
+   "narration": "Here is what happens next. Your immune cells spot the unfamiliar look-alike and treat it as a threat.",
+   "scene": {
+    "type": "steps",
+    "props": {
+     "title": "What happens next",
+     "steps": [
+      {
+       "label": "Vaccine given"
+      },
+      {
+       "label": "Look-alike spotted",
+       "detail": "Immune cells notice the unfamiliar agent"
+      },
+      {
+       "label": "Immune response begins",
+       "detail": "The look-alike is treated as a threat"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "697eedc5",
+   "narration": "B cells make antibodies, proteins that latch onto the invader. T cells help coordinate the attack and destroy infected cells.",
+   "scene": {
+    "type": "diagram",
+    "props": {
+     "title": "B cells and T cells",
+     "nodes": [
+      {
+       "id": "b",
+       "label": "B cells",
+       "icon": "tally-1"
+      },
+      {
+       "id": "a",
+       "label": "Antibodies",
+       "icon": "bacon"
+      },
+      {
+       "id": "i",
+       "label": "Invader",
+       "icon": "virus"
+      },
+      {
+       "id": "t",
+       "label": "T cells",
+       "icon": "tally-1"
+      },
+      {
+       "id": "d",
+       "label": "Destroy infected cells",
+       "icon": "target"
+      }
+     ],
+     "edges": [
+      [
+       "b",
+       "a",
+       "make"
+      ],
+      [
+       "a",
+       "i",
+       "latch onto"
+      ],
+      [
+       "t",
+       "d",
+       "destroy"
+      ]
+     ],
+     "style": "pills",
+     "accent": "violet",
+     "emphasis": 0
+    }
+   }
+  },
+  {
+   "id": "eb8a1a52",
+   "narration": "Then comes the part that matters most. Some of those cells stay behind as memory B cells and memory T cells.",
+   "scene": {
+    "type": "kinetic_text",
+    "props": {
+     "text": "Some of those cells stay behind as memory B cells and memory T cells.",
+     "emphasis": "memory"
+    }
+   }
+  },
+  {
+   "id": "bab62d99",
+   "narration": "Think of a wanted poster pinned in every police station. If the real criminal shows up, officers know the face at once.",
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "wanted poster on wall",
+     "alt": "A wanted poster pinned to a wall",
+     "ken_burns": "in"
+    }
+   }
+  },
+  {
+   "id": "e4d921ad",
+   "narration": "So when the real germ arrives, your body answers swiftly. Often the infection is stopped or made far milder.",
+   "scene": {
+    "type": "chart",
+    "props": {
+     "kind": "bar",
+     "title": "Response speed to the germ",
+     "labels": [
+      "First meeting",
+      "Second meeting ("
+     ],
+     "values": [
+      14.0,
+      3.0
+     ],
+     "unit": "days",
+     "highlight": 1
+    }
+   }
+  },
+  {
+   "id": "ac82db60",
+   "narration": "Not every vaccine is built the same way. Classical ones use inactivated virus or a protein piece of it.",
+   "scene": {
+    "type": "bullets",
+    "props": {
+     "heading": "Classical vaccine types",
+     "items": [
+      "Inactivated virus",
+      "Protein subunit"
+     ],
+     "style": "cards",
+     "accent": "teal",
+     "emphasis": 0
+    }
+   }
+  },
+  {
+   "id": "c088a8a5",
+   "narration": "COVID-19 brought newer designs, such as mRNA and viral vector vaccines. These were built on earlier research into SARS and MERS.",
+   "scene": {
+    "type": "table",
+    "props": {
+     "columns": [
+      "Platform",
+      "Example"
+     ],
+     "rows": [
+      [
+       "Inactivated virus",
+       "Inactivated virus vacc"
+      ],
+      [
+       "Protein subunit",
+       "Novavax"
+      ],
+      [
+       "mRNA",
+       "Pfizer–BioNTech, Moder"
+      ],
+      [
+       "Viral vector",
+       "Viral vector vaccine"
+      ]
+     ],
+     "title": "COVID-19 vaccine platforms",
+     "highlight": {
+      "row": 2
+     }
+    }
+   }
+  },
+  {
+   "id": "eda8682c",
+   "narration": "The 2023 Nobel Prize in Physiology or Medicine went to Katalin Karikó and Drew Weissman for their work on mRNA vaccines.",
+   "scene": {
+    "type": "quote",
+    "props": {
+     "text": "The 2023 Nobel Prize in Physiology or Medicine was awarded to Katalin Karikó and Drew Weissman for the development of effective mRNA vaccines.",
+     "attribution": "Nobel Prize in Physiology or Medicine, 2023"
+    }
+   }
+  },
+  {
+   "id": "934f77da",
+   "narration": "Were they rushed? Trials began in March 2020 and still had the standard three phases, though phases ran in parallel to save time.",
+   "scene": {
+    "type": "steps",
+    "props": {
+     "title": "Three trial phases, run in parallel",
+     "steps": [
+      {
+       "label": "Phase 1",
+       "detail": "Trials began in March 2020"
+      },
+      {
+       "label": "Phase 2",
+       "detail": "Run in parallel to save time"
+      },
+      {
+       "label": "Phase 3",
+       "detail": "Standard phase, still completed"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "bddfd12d",
+   "narration": "And the results are real. Vaccines reduce the risk of severe illness, hospitalization and death from COVID-19.",
+   "scene": {
+    "type": "checklist",
+    "props": {
+     "heading": "Lower risk from COVID-19",
+     "items": [
+      "Severe illness",
+      "Hospitalization",
+      "Death"
+     ]
+    }
+   }
+  },
+  {
+   "id": "979fa9ef",
+   "narration": "Widespread vaccination is largely why smallpox is gone, and why polio, measles and tetanus are far more restricted.",
+   "scene": {
+    "type": "gallery",
+    "props": {
+     "image_queries": [
+      "smallpox vaccination",
+      "polio vaccination child",
+      "measles vaccination",
+      "tetanus vaccine injection"
+     ],
+     "alt": "Vaccination against smallpox, polio, measles and tetanus"
+    }
+   }
+  },
+  {
+   "id": "2216d5f1",
+   "narration": "So a vaccine is a safe rehearsal: it shows your body a look-alike so it remembers the real thing. For your own situation, ask a health professional.",
+   "scene": {
+    "type": "title",
+    "props": {
+     "title": "A vaccine is a safe rehearsal",
+     "subtitle": "A look-alike teaches your body to remember the real thing. Ask a health professional about your situation."
+    }
+   }
+  }
+ ],
+ "whiteboard": {
+  "decision": "no",
+  "reason": "direction:footage",
+  "asked": false
+ },
+ "look": {
+  "chosen": "auto",
+  "applied": "real",
+  "recipe": "footage",
+  "by": "auto",
+  "why": "Real pictures tell this topic best.",
+  "reason": null,
+  "cast": [],
+  "extras": [],
+  "candidates": [
+   "footage"
+  ],
+  "share": 1.0,
+  "share_written": 1.0,
+  "min_share": 1.0,
+  "ok": true,
+  "systems": 2,
+  "families": {
+   "graphics": 0.851,
+   "media": 0.149
+  },
+  "repaired": 0,
+  "repairs": []
+ },
+ "skills": [
+  "health-wellbeing",
+  "explainer-education"
+ ],
+ "sources": [
+  {
+   "title": "Vaccine",
+   "url": "https://en.wikipedia.org/wiki/Vaccine",
+   "publisher": "Wikipedia",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "title": "COVID-19 vaccine",
+   "url": "https://en.wikipedia.org/wiki/COVID-19_vaccine",
+   "publisher": "Wikipedia",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Immunization",
+   "url": "https://en.wikipedia.org/wiki/Immunization",
+   "publisher": "Wikipedia",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Adaptive immune system",
+   "url": "https://en.wikipedia.org/wiki/Adaptive_immune_system",
+   "publisher": "Wikipedia",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Immune system",
+   "url": "https://en.wikipedia.org/wiki/Immune_system",
+   "publisher": "Wikipedia",
+   "license": "CC BY-SA 4.0"
+  }
+ ],
+ "music": {
+  "track": "documentary-wonder"
+ },
+ "planner": "v3"
+}

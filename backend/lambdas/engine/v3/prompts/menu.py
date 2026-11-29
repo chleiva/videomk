@@ -84,7 +84,7 @@ def _lines(case: Case) -> Dict[str, str]:
     if not case.clips:
         out.pop("clip", None)
     if case.short and not case.photos:
-        out = {k: v for k, v in out.items() if k in SHORT_FORM_SIMPLE}
+        out = {k: v for k, v in out.items() if k in SHORT_FORM_SIMPLE or k in case.keep}
     return out
 
 

@@ -241,14 +241,16 @@ def test_no_value_dispatches_to_v2_and_is_stamped_v2(plan_env, monkeypatch):
     assert plan["planner"] == "v2" and item["planner"] == "v2"
 
 
-def test_v3_dispatches_to_v3_which_is_v2_for_now_and_is_stamped_v3(plan_env, monkeypatch):
+def test_v3_dispatches_to_v3_and_a_request_it_cannot_write_is_stamped_v2_fallback(plan_env, monkeypatch):
+    """WP3: v3 is a real planner now. This fixture's model stub answers every call with a v2 plan, which is not a beat sheet, so v3 hands the request to v2's director (stamped `v2-fallback`)
+    and the plan is exactly the one v2 makes. (v3's own happy path through the handler is in tests/test_v3_director.py.)"""
     calls = _spy(monkeypatch)
     plan_handler.handler(start_video(plan_env, "p-a"), None)
     plan_handler.handler({**start_video(plan_env, "p-b"), "planner": "v3"}, None)
-    assert calls == ["v2", "v3", "v2"]   # v3's direct calls v2's, once
+    assert calls == ["v2", "v3", "v2"]   # v3 was asked, found no beat sheet in the answer, and v2's director wrote the video
     (ia, pa), (ib, pb) = _plan_of(plan_env, "p-a"), _plan_of(plan_env, "p-b")
-    assert (pa["planner"], ia["planner"], pb["planner"], ib["planner"]) == ("v2", "v2", "v3", "v3")
-    assert _narrations(pa) == _narrations(pb) and pa["title"] == pb["title"]   # inert: the same plan
+    assert (pa["planner"], ia["planner"], pb["planner"], ib["planner"]) == ("v2", "v2", "v2-fallback", "v2-fallback")
+    assert _narrations(pa) == _narrations(pb) and pa["title"] == pb["title"]   # the same plan
     assert {k: v for k, v in pa.items() if k not in ("planner", "beats")} == {k: v for k, v in pb.items() if k not in ("planner", "beats")}
 
 
@@ -265,7 +267,7 @@ def test_the_stored_plan_survives_an_edit_with_its_planner(plan_env):
     plan_handler.handler({**start_video(plan_env, "p-e"), "planner": "v3"}, None)
     _, plan = _plan_of(plan_env, "p-e")
     new, touched = edits.apply_ops(plan, [{"op": "set_narration", "id": plan["beats"][0]["id"], "text": "A different first line that has enough words in it."}])
-    assert touched and new["planner"] == "v3"
+    assert touched and new["planner"] == plan["planner"] == "v2-fallback"   # (this fixture's stub is not a v3 answer: tests/test_v3_director.py edits a plan v3 wrote)
 
 
 def test_the_video_status_names_v3_only(monkeypatch, aws):
@@ -316,13 +318,17 @@ def test_the_v2_prompt_is_byte_identical_to_the_day_the_switch_shipped():
     assert _sha(engagement.block("How vaccines work", 3.0, "en", False)) == V2_ENGAGEMENT_SHA256
 
 
-def test_v3_is_v2_until_it_is_built(monkeypatch):
+def test_v3_falls_back_to_v2s_director_with_the_same_arguments_and_stamps_it(monkeypatch):
     from engine import director
     from engine.v3 import director as v3
     seen = {}
-    monkeypatch.setattr(director, "direct", lambda prompt, **kw: seen.update(prompt=prompt, kw=kw) or {"legit": True, "plan": {"x": 1}})
-    out = v3.direct("hello there world", minutes=2.0, language="es")
-    assert out == {"legit": True, "plan": {"x": 1}} and seen == {"prompt": "hello there world", "kw": {"minutes": 2.0, "language": "es"}}
+    monkeypatch.setattr(director, "direct", lambda prompt, **kw: seen.update(prompt=prompt, kw=kw) or {"legit": True, "plan": {"x": 1}, "research": {}})
+    monkeypatch.setattr(v3.hooks, "language_and_variant", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("v3 is down")))
+    small = lambda s, u, n=120: ""   # noqa: E731
+    big = lambda s, u, **k: ""       # noqa: E731
+    out = v3.direct("hello there world", minutes=2.0, language="es", ask_small=small, ask_big=big)
+    assert out["plan"] == {"x": 1, "planner": "v2-fallback"} and out["research"]["v3_fallback"].startswith("RuntimeError: v3 is down")
+    assert seen["prompt"] == "hello there world" and seen["kw"]["minutes"] == 2.0 and seen["kw"]["language"] == "es" and seen["kw"]["ask_small"] is small and seen["kw"]["ask_big"] is big and "chat" not in seen["kw"]
 
 
 # ---------------------------------------------------------------------------------------------- code separation
