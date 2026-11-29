@@ -60,6 +60,7 @@
     <string name="vclip_keep_waiting">Keep waiting</string>
     <string name="vclip_usage_note">Each clip appears where your story talks about it.</string>
     <string name="vclip_wait_to_create">Your clips are almost ready. Create will be ready in a moment.</string>
+    <string name="vclip_remove_to_create">One of your videos could not be used. Remove it or try it again, then tap Create.</string>
     <string name="vclip_err_large_title">That clip is still too large</string>
     <string name="vclip_err_large_body">This clip is still too large after trimming (limit %1$d MB). Try a shorter or lower-resolution clip.</string>
     <string name="vclip_err_cut_title">We couldn\'t prepare this clip</string>

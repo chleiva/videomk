@@ -237,4 +237,8 @@ def direct(prompt: str, *, minutes: float, ask_small: Ask, ask_big: Callable[[st
     if wpolicy.allowed:   # the narration is final now: every board is tied to the words really said and gets emphasis marks where its pen would rest
         warnings = [w for w in warnings if "whiteboard twice in a row" not in w] + whiteboard_policy.settle(plan, wpolicy)
         warnings += whiteboard_policy.review(plan, wpolicy, ask_review or ask_big, language)   # the self-check: boards that fail (sparse, overlapping, pen resting) are written again once, with the complaint
+    if video_assets:   # the last word, after every repair, policy and length fit: each clip the person attached is in the plan or the video fails here, before anything is rendered
+        lost = plan_mod.clips_missing(plan, video_assets)
+        if lost:
+            raise plan_mod.ClipDropped("attached video clips are not in the plan: " + ", ".join(lost))
     return {"legit": True, "plan": plan, "warnings": warnings, "fetched": fetched, "research": info}
