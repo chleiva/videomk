@@ -1,0 +1,12 @@
+R196 read-only QA measurement (Videos table scan, projection of lengths, costs, times; no ids, prompts or emails). 29 Nov 2026.
+310 COMPLETE videos with duration; wall = last_rendered_at - created_at (rev 1, no edit, no retry). all-in = cost_usd + c_render (44 recent videos only).
+length    n(wall) wall med/p90   n(all-in) all-in med/p90
+~15 s     12      124/191 s      2         0.08/0.08
+~30 s     30      208/271 s      14        0.13/0.16 (max 0.27); whiteboard 0.15 (n=5)
+~45 s     49      187/227 s      1         0.15
+~60 s     109     233/332 s      20        0.22/0.30; whiteboard 0.25 (n=8)
+>75 s     33      252/350 s      5         0.34/0.51 (max 1.11)
+planner v3 ~63 s: n=5 wall med 312 s, all-in 0.26. No v3 sample at 30 s.
+Status counts: COMPLETE 310, FAILED 5, REJECTED 2, in progress 1 (324 rows).
+SSM /videomk/qa/plans/config = {"free_web": true} (all other knobs default: welcome 2, free_max_seconds 30, weekly 4, budget 15/day).
+Spend: USD 0.00 (no model, speech or render call).
