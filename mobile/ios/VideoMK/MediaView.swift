@@ -96,9 +96,12 @@ struct MediaView: View {
         .onChange(of: pickerItems) { _, items in
             guard !items.isEmpty else { return }
             let picked = items; pickerItems = []
-            Task { await media.add(picked) }
+            // R203: one picker for photos AND videos; the photos go the photo way, the videos are stored as they are (or one plain sentence says why not)
+            let (photos, videos) = AttachMenu.split(picked) { $0.supportedContentTypes.contains { $0.conforms(to: .movie) } }
+            if !photos.isEmpty { Task { await media.add(photos) } }
+            if !videos.isEmpty { addPickedVideos(videos) }
         }
-        .photosPicker(isPresented: $showPhotoPicker, selection: $pickerItems, maxSelectionCount: nil, matching: .images)
+        .photosPicker(isPresented: $showPhotoPicker, selection: $pickerItems, maxSelectionCount: nil, matching: .any(of: [.images, .videos]))
         // any number of videos (the server takes 50 per slot request and 300 a day; the queue sends them in bulks): no limit on the phone
         .photosPicker(isPresented: $showVideoPicker, selection: $videoItems, maxSelectionCount: nil, selectionBehavior: .ordered, matching: .videos, photoLibrary: .shared())
         .onChange(of: videoItems) { _, items in
@@ -187,6 +190,14 @@ struct MediaView: View {
     private var deleteDialogShown: Binding<Bool> { Binding(get: { pendingDelete != nil }, set: { on in if !on { pendingDelete = nil } }) }
 
     private var showVideoAdding: Bool { !feed.isSearching && !media.raw.isEmpty }
+
+    /// Videos that came back from the one picker together with photos: stored as they are when the library takes videos, else ONE plain sentence (the photos picked with them still go in).
+    private func addPickedVideos(_ videos: [PhotosPickerItem]) {
+        let entry = media.videoEntry
+        if entry == .enabled { Task { await media.addVideos(videos) }; return }
+        let m = entry.message ?? tr("vclip.reason.off")
+        Haptics.play(.warning); media.notice = m; UIAccessibility.post(notification: .announcement, argument: m)
+    }
 
     /// "Videos" in the Add menu: the picker, or (a limit) the calm sentence that says why not.
     private func addVideosTapped() {

@@ -26,7 +26,7 @@ import type { Capabilities } from "../../lib/create";
 import { planName } from "../../lib/plan";
 import { filesFromDrop } from "../../lib/droppedFiles";
 import { addGate, blockedWords, deleteTitleKey, kindTally, videoRoom } from "../../lib/mediaVideos";
-import { pictureFiles } from "../../lib/upload";
+import { deviceAccept, pictureFiles } from "../../lib/upload";
 import { libraryDeps } from "../../lib/uploadDeps";
 import { looksLikeVideo } from "../../lib/videoClips";
 import { useLocale } from "../../lib/useLocale";
@@ -251,7 +251,7 @@ export default function MediaPage() {
           {hasAny && <button type="button" className="btn btn-quiet" aria-pressed={selectMode} onClick={() => (selectMode ? endSelect() : setSelectMode(true))}>{t(selectMode ? "media.select_done" : "media.select")}</button>}
           {addControl()}
         </div>
-        <input ref={input} type="file" hidden tabIndex={-1} accept="image/*" multiple onChange={(e) => { addPhotos(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
+        <input ref={input} type="file" hidden tabIndex={-1} accept={deviceAccept(videosOffered)} multiple onChange={(e) => { add(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
         {videosOffered && <input ref={videoInput} type="file" hidden tabIndex={-1} multiple accept="video/mp4,video/quicktime,video/webm,video/x-m4v,.mp4,.m4v,.mov,.webm" onChange={(e) => { addVideos(Array.from(e.target.files ?? [])); e.target.value = ""; }} />}
       </header>
 

@@ -56,12 +56,22 @@ class AttachMenuTest {
         assertEquals("Desde VideoMK", Txt.s(R.string.photo_menu_videomk)); assertEquals("Desde tu teléfono", Txt.s(R.string.photo_menu_phone)); assertEquals("Biblioteca de VideoMK", Txt.s(R.string.photo_picker_title))
     }
 
-    @Test fun `From your phone picks photos and videos together, and says nothing is left only when both are full`() {
-        assertEquals(AttachMenu.PhoneKinds.PhotosAndVideos, AttachMenu.phoneKinds(true, 50, 2))
-        assertEquals(AttachMenu.PhoneKinds.PhotosOnly, AttachMenu.phoneKinds(false, 50, 2))     // videos off, paused or over the plan: photos only
-        assertEquals(AttachMenu.PhoneKinds.PhotosOnly, AttachMenu.phoneKinds(true, 50, 0))      // this video holds its clips already
-        assertEquals(AttachMenu.PhoneKinds.VideosOnly, AttachMenu.phoneKinds(true, 0, 2))
-        assertEquals(AttachMenu.PhoneKinds.Nothing, AttachMenu.phoneKinds(true, 0, 0))
+    @Test fun `From your phone always offers photos and videos together, whatever the plan says about clips (R203)`() {
+        assertEquals(AttachMenu.PhoneKinds.PhotosAndVideos, AttachMenu.phoneKinds(50, 2))
+        assertEquals(AttachMenu.PhoneKinds.PhotosAndVideos, AttachMenu.phoneKinds(50, VideoCap.room(0)))   // the room is the video cap (6), never the plan: videos are never left out of the picker
+        assertEquals(AttachMenu.PhoneKinds.PhotosOnly, AttachMenu.phoneKinds(50, 0))      // this video holds its 6 already
+        assertEquals(AttachMenu.PhoneKinds.VideosOnly, AttachMenu.phoneKinds(0, 2))
+        assertEquals(AttachMenu.PhoneKinds.Nothing, AttachMenu.phoneKinds(0, 0))
+    }
+
+    @Test fun `a video the plan cannot take is answered in one plain sentence, in English and Spanish`() {
+        val caps = VideoUploadCaps(true, false, false, 0, 0, 2, 150L * 1024 * 1024, 5, listOf("video/mp4"), null, "pro")
+        assertEquals("Available on the Pro plan", VideoRules.refusal(VideoRules.entry(caps, null, 0), caps))
+        assertEquals("Adding videos is not available right now. Photos still work.", VideoRules.refusal(VideoRules.entry(null, null, 0), null))     // caps unknown: still a sentence, never silence
+        assertEquals("Adding videos is not available right now. Photos still work.", VideoRules.refusal(VideoRules.entry(caps.copy(enabled = false), null, 0), caps))
+        assertEquals("Adding videos is paused for a while. Photos still work.", VideoRules.refusal(VideoRules.entry(caps.copy(available = true, paused = true), null, 0), caps))
+        Txt.provider = JvmStringProvider("es")
+        assertEquals("Agregar videos no está disponible por ahora. Las fotos siguen funcionando.", VideoRules.refusal(VideoEntry.Hidden, null))
     }
 
     @Test fun `one picker answer is split by type, order kept inside each group`() {

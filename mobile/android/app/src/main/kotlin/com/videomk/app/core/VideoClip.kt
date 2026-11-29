@@ -280,6 +280,17 @@ object VideoRules {
         return VideoEntry.Enabled
     }
 
+    /** The one plain sentence for a video the plan cannot take after the picker returned it (the picker itself always shows videos, R203). Photos picked with it are unaffected. */
+    fun refusal(entry: VideoEntry, caps: VideoUploadCaps?): String = when (entry) {
+        is VideoEntry.Disabled -> when (entry.reason) {
+            VideoEntry.Reason.Paused -> Txt.s(com.videomk.app.R.string.vclip_reason_paused)
+            VideoEntry.Reason.DailyLimit -> Txt.s(com.videomk.app.R.string.vclip_reason_daily)
+            VideoEntry.Reason.RequiresPlan -> Txt.s(com.videomk.app.R.string.vclip_reason_plan, entry.plan?.replaceFirstChar { it.uppercase() } ?: "")
+            VideoEntry.Reason.VideoFull -> Txt.n(com.videomk.app.R.plurals.vclip_reason_full, caps?.clipsPerVideo ?: 2)
+        }
+        else -> Txt.s(com.videomk.app.R.string.vclip_reason_off)
+    }
+
     /** How many more clips the picker may offer: [VideoUploadCaps.clipsPerVideo] minus the clips attached, and today's remaining minus clips still waiting for their place (never below 0). */
     fun allowance(caps: VideoUploadCaps?, leftToday: Int?, entries: List<ClipEntry>): Int {
         caps ?: return 0

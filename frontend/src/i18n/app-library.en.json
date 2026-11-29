@@ -212,7 +212,7 @@
  "gen.deleted": "Deleted",
  "gen.undo": "Undo",
  "gen.delete_error": "We couldn’t delete it. It’s back in your videos.",
- "media.v_menu_photos": "Photos",
+ "media.v_menu_photos": "Photos and videos",
  "media.v_menu_videos": "Videos",
  "media.v_menu_label": "Add to My media",
  "media.v_filter_label": "Show",

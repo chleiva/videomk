@@ -27,14 +27,21 @@ private final class NoMedia: ClipMediaTools, @unchecked Sendable {
         }
     }
 
-    @Test func fromYourPhoneOffersPhotosAndVideosTogetherOrPhotosOnlyWhenVideosCannotBeAdded() {
-        #expect(AttachMenu.phoneKinds(videosEnabled: true, photoRoom: 50, videoRoom: 2) == .photosAndVideos)
-        #expect(AttachMenu.phoneKinds(videosEnabled: false, photoRoom: 50, videoRoom: 2) == .photosOnly)
-        #expect(AttachMenu.phoneKinds(videosEnabled: true, photoRoom: 50, videoRoom: 0) == .photosOnly)
-        #expect(AttachMenu.phoneKinds(videosEnabled: true, photoRoom: 0, videoRoom: 2) == .videosOnly)
-        #expect(AttachMenu.phoneKinds(videosEnabled: true, photoRoom: 0, videoRoom: 0) == .nothing)
+    @Test func fromYourPhoneAlwaysOffersPhotosAndVideosTogetherWhateverThePlanSaysAboutClips() {
+        #expect(AttachMenu.phoneKinds(photoRoom: 50, videoRoom: 2) == .photosAndVideos)
+        #expect(AttachMenu.phoneKinds(photoRoom: 50, videoRoom: VideoCap.room(videos: 0)) == .photosAndVideos)   // the room is the video cap (6), never the plan
+        #expect(AttachMenu.phoneKinds(photoRoom: 50, videoRoom: 0) == .photosOnly)
+        #expect(AttachMenu.phoneKinds(photoRoom: 0, videoRoom: 2) == .videosOnly)
+        #expect(AttachMenu.phoneKinds(photoRoom: 0, videoRoom: 0) == .nothing)
         let (photos, videos) = AttachMenu.split(["a", "b.mov", "c", "d.mp4"]) { $0.hasSuffix(".mov") || $0.hasSuffix(".mp4") }
         #expect(photos == ["a", "c"] && videos == ["b.mov", "d.mp4"])
+    }
+
+    @Test func aVideoThePlanCannotTakeIsAnsweredInOnePlainSentenceInEnglishAndSpanish() {
+        #expect(VideoClipRules.refusal(.hidden, clipsPerVideo: nil) == "Adding videos is not available right now. Photos still work." || Localization.shared.language == .es)
+        #expect(VideoClipRules.refusal(.disabled(.paused), clipsPerVideo: 2) == "Adding videos is paused for a while. Photos still work." || Localization.shared.language == .es)
+        #expect(VideoClipRules.refusal(.disabled(.requiresPlan, plan: "pro"), clipsPerVideo: 2) == "Available on the Pro plan" || Localization.shared.language == .es)
+        spanish { #expect(VideoClipRules.refusal(.hidden, clipsPerVideo: nil) == "Agregar videos no está disponible por ahora. Las fotos siguen funcionando.") }
     }
 
     @Test func theCapIsSixAndTheCounterShowsOnceThereIsAVideo() {

@@ -36,8 +36,8 @@ struct KindFilterBar: View {
 
 // MARK: Add
 
-/// The one Add control. With videos offered it is a menu of two (Photos, Videos); otherwise it stays the old "Add photos" button. The pickers belong to the screen
-/// (`photosPicker(isPresented:)`), so the menu items only raise a flag.
+/// The one Add control. With videos offered it is one "Add" button (the phone's picker shows photos and videos together, R203); otherwise it stays the old "Add photos" button.
+/// The picker belongs to the screen (`photosPicker(isPresented:)`), so the button only raises a flag.
 struct AddMediaMenu: View {
     let media: MediaModel
     @Binding var pickerItems: [PhotosPickerItem]
@@ -49,10 +49,8 @@ struct AddMediaMenu: View {
         let entry = media.videoEntry
         VStack(spacing: Theme.Space.xs) {
             if entry.showsVideos {
-                Menu {
-                    Button(action: onPhotos) { Label(tr("mvid.add.photos"), systemImage: "photo") }.accessibilityIdentifier("addMenuPhotos")
-                    Button(action: onVideos) { Label(tr("mvid.add.videos"), systemImage: "video") }.disabled(entry == .paused).accessibilityHint(tr("mvid.add.videos.hint")).accessibilityIdentifier("addMenuVideos")
-                } label: {
+                // R203: ONE tap opens the phone's picker with photos and videos together (a video is told apart by its play badge and length); a video the plan cannot take is answered after the pick
+                Button(action: onPhotos) {
                     HStack(spacing: Theme.Space.s) { Image(systemName: "plus").accessibilityHidden(true); Text(tr("mvid.add")) }
                         .font(.role(.headline)).foregroundStyle(prominent ? Theme.onPrimary : Theme.primary)
                         .frame(maxWidth: prominent ? nil : .infinity, minHeight: Theme.primaryHeight - 6)
@@ -60,7 +58,7 @@ struct AddMediaMenu: View {
                         .background(prominent ? AnyShapeStyle(Theme.gradient) : AnyShapeStyle(Theme.primaryContainer), in: Capsule())
                         .contentShape(Capsule())
                 }
-                .menuOrder(.fixed)
+                .buttonStyle(.plain)
                 .accessibilityLabel(tr("mvid.add")).accessibilityHint(tr("mvid.add.hint")).accessibilityIdentifier("addToLibraryButton")
                 if entry == .paused {
                     Label { Text(tr("mvid.add.paused")).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "pause.circle") }

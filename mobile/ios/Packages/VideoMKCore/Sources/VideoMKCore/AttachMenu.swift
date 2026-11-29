@@ -12,11 +12,12 @@ public enum AttachMenu {
     /// Always these two, the library first.
     public static let items: [Item] = [.fromVideoMK, .fromPhone]
 
-    /// What "From your phone" lets the picker offer: photos and videos together when videos can still be added, else photos only (the row says why).
+    /// What "From your phone" lets the picker offer (R203): photos AND videos together whenever there is room for both, whatever the plan says about video clips. The picker never hides
+    /// videos (an images-only picker made people ask "where are the videos?"); a video the plan cannot take is answered after the pick with one plain sentence, and the photos still go in.
     public enum PhoneKinds: Equatable, Sendable { case photosAndVideos, photosOnly, videosOnly, nothing }
-    public static func phoneKinds(videosEnabled: Bool, photoRoom: Int, videoRoom: Int) -> PhoneKinds {
-        if videosEnabled && videoRoom > 0 && photoRoom > 0 { return .photosAndVideos }
-        if videosEnabled && videoRoom > 0 { return .videosOnly }
+    public static func phoneKinds(photoRoom: Int, videoRoom: Int) -> PhoneKinds {
+        if videoRoom > 0 && photoRoom > 0 { return .photosAndVideos }
+        if videoRoom > 0 { return .videosOnly }
         if photoRoom > 0 { return .photosOnly }
         return .nothing
     }

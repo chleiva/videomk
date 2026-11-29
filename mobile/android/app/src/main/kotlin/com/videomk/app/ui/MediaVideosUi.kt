@@ -134,43 +134,17 @@ fun KindSegments(kind: MediaKind, counts: MediaCounts?, onSelect: (MediaKind) ->
 
 // ---- the one Add button: a menu, Photos or Videos
 
-/** The big "Add" pill (same prominence as the old "Add photos"): a small menu with Photos and Videos. Videos is hidden when not enabled, says so when paused or full. */
+/** The big "Add" pill (same prominence as the old "Add photos"): ONE tap opens the phone's picker with photos and videos together (R203); a video the plan cannot take is answered after the pick. */
 @Composable
-fun AddMenuButton(
-    videos: VideoLibrary?, caps: VideoUploadCaps?, leftToday: Int?, firstTime: Boolean, onPhotos: () -> Unit, onVideos: () -> Unit, onExplain: (String) -> Unit, modifier: Modifier = Modifier,
-) {
-    var open by remember { mutableStateOf(false) }
-    val entry = AddMenu.videos(videos, caps, leftToday)
+fun AddMenuButton(onAdd: () -> Unit, modifier: Modifier = Modifier) {
     val label = stringResource(R.string.mvid_add)
-    Box(modifier) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = Vmk.primaryButton).clip(CircleShape).background(Vmk.colors.primaryContainer).clickable(role = Role.Button, onClick = { if (entry == AddVideoEntry.Hidden) onPhotos() else open = true })
-                .padding(horizontal = Vmk.space.xxl, vertical = Vmk.space.m).testTag("addMedia"),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s, Alignment.CenterHorizontally),
-        ) {
-            Icon(Sym.Add, null, Modifier.size(22.dp), tint = Vmk.colors.primary)
-            Text(label, style = VmkType.cta, color = Vmk.colors.primary)
-        }
-        VmkMenu(open, { open = false }) {
-            VmkMenuItem(stringResource(R.string.mvid_add_menu_photos), Sym.AddPhotoAlternate, Modifier.testTag("addPhotosItem")) { open = false; onPhotos() }
-            if (entry != AddVideoEntry.Hidden) {
-                val why = AddMenu.explanation(entry, videos, caps)
-                val ok = entry == AddVideoEntry.Available
-                androidx.compose.material3.DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(stringResource(R.string.mvid_add_menu_videos), style = MaterialTheme.typography.bodyLarge, color = if (ok) Vmk.colors.text else Vmk.colors.textSecondary)
-                            val sub = why ?: if (firstTime) stringResource(R.string.mvid_add_menu_videos_hint) else null
-                            if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.widthIn(max = 260.dp))
-                        }
-                    },
-                    leadingIcon = { Icon(Sym.Videocam, null, tint = if (ok) Vmk.colors.textSecondary else Vmk.colors.textTertiary, modifier = Modifier.size(22.dp)) },
-                    // a disabled-looking row still answers: it says why (a tap that cannot be honoured always speaks)
-                    onClick = { open = false; if (ok) onVideos() else why?.let(onExplain) },
-                    modifier = Modifier.heightIn(min = Vmk.minTouch).testTag("addVideosItem"),
-                )
-            }
-        }
+    Row(
+        modifier.fillMaxWidth().heightIn(min = Vmk.primaryButton).clip(CircleShape).background(Vmk.colors.primaryContainer).clickable(role = Role.Button, onClick = onAdd)
+            .padding(horizontal = Vmk.space.xxl, vertical = Vmk.space.m).testTag("addMedia"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s, Alignment.CenterHorizontally),
+    ) {
+        Icon(Sym.Add, null, Modifier.size(22.dp), tint = Vmk.colors.primary)
+        Text(label, style = VmkType.cta, color = Vmk.colors.primary)
     }
 }
 
