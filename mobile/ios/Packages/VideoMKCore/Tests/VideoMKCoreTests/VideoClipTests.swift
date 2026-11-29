@@ -233,7 +233,7 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
         let m = model(ScriptedAPI(), up: gate, media: media, caps: VideoUploadCapabilities(clipsPerDay: 10, clipsLeftToday: 10, clipsPerVideo: 6))
         let ids = m.reserve(4)
         for (i, id) in ids.enumerated() { m.provide(id, file: try clipFile("c\(i).mp4")) }
-        await settle(m) { $0.entries.filter { if case .uploading = $0.phase { true } else { false } }.count == 2 && $0.entries.filter { $0.phase == .queued }.count == 2 }
+        await settle(m) { gate.most == 2 && $0.entries.filter { if case .uploading = $0.phase { true } else { false } }.count == 2 && $0.entries.filter { $0.phase == .queued }.count == 2 }  // wait until both uploads have really entered the uploader, not only until the phase flips
         #expect(gate.most == 2 && m.isBusy)
         gate.open()
         await settle(m) { $0.entries.allSatisfy { $0.phase == .ready } }
