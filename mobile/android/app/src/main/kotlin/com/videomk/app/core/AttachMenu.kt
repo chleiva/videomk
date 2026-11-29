@@ -11,12 +11,15 @@ object AttachMenu {
     /** Always these two, in this order (the library is the first, the phone the second). */
     val items: List<Item> = listOf(Item.FromVideoMK, Item.FromPhone)
 
-    /** What the "From your phone" picker offers: photos and videos together when videos can still be added, else photos (the reason is said under the row). */
+    /**
+     * What the "From your phone" picker offers (R203): photos AND videos together whenever there is room for both, whatever the plan says about video clips. The picker never hides videos
+     * (an images-only picker made people ask "where are the videos?"); a video the plan cannot take is answered after the pick with one plain sentence, and the photos still go in.
+     */
     enum class PhoneKinds { PhotosAndVideos, PhotosOnly, VideosOnly, Nothing }
 
-    fun phoneKinds(videosEnabled: Boolean, photoRoom: Int, videoRoom: Int): PhoneKinds = when {
-        videosEnabled && videoRoom > 0 && photoRoom > 0 -> PhoneKinds.PhotosAndVideos
-        videosEnabled && videoRoom > 0 -> PhoneKinds.VideosOnly
+    fun phoneKinds(photoRoom: Int, videoRoom: Int): PhoneKinds = when {
+        videoRoom > 0 && photoRoom > 0 -> PhoneKinds.PhotosAndVideos
+        videoRoom > 0 -> PhoneKinds.VideosOnly
         photoRoom > 0 -> PhoneKinds.PhotosOnly
         else -> PhoneKinds.Nothing
     }

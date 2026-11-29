@@ -43,6 +43,8 @@ final class PhotoAttachments {
 
     func remove(_ id: UUID) { items.removeAll { $0.id == id } }
     func clear() { items = []; notice = nil }
+    /// One plain line under the strip (a video the plan cannot take, said after the pick).
+    func say(_ message: String) { notice = message }
 
     private func ingest() async {
         guard loading == 0 else { picked = []; return }       // the picker is disabled while preparing; ignore a late selection

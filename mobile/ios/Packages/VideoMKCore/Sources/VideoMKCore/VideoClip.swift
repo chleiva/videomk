@@ -242,6 +242,17 @@ public enum VideoClipRules {
         return .enabled
     }
 
+    /// The one plain sentence for a video the plan cannot take after the picker returned it (the picker itself always shows videos, R203). Photos picked with it are unaffected.
+    public static func refusal(_ e: VideoEntry, clipsPerVideo: Int?) -> String {
+        guard case .disabled(let reason, let plan) = e else { return tr("vclip.reason.off") }
+        switch reason {
+        case .paused: return tr("vclip.reason.paused")
+        case .dailyLimit: return tr("vclip.reason.daily")
+        case .requiresPlan: return tr("vclip.reason.plan", (plan ?? "").capitalized)
+        case .videoFull: return tr("vclip.reason.full", clipsPerVideo ?? 2)
+        }
+    }
+
     public static func decide(size: Int?, contentType: String?, duration: Double?, caps: VideoUploadCapabilities) -> ClipDecision {
         guard let t = contentType?.lowercased().split(separator: ";").first.map({ $0.trimmingCharacters(in: .whitespaces) }), caps.formats.contains(t) else { return .reject(.badFile) }
         if let size, size <= 0 { return .reject(.badFile) }

@@ -14076,6 +14076,23 @@
         }
       }
     },
+    "vclip.reason.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adding videos is not available right now. Photos still work."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agregar videos no está disponible por ahora. Las fotos siguen funcionando."
+          }
+        }
+      }
+    },
     "vclip.reason.paused" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -3,6 +3,7 @@
     <string name="vclip_menu_add">Agregar un video</string>
     <string name="vclip_reason_paused">Agregar videos está en pausa por un tiempo. Las fotos siguen funcionando.</string>
     <string name="vclip_reason_daily">Ya agregaste los clips de video de hoy. Vuelven mañana.</string>
+    <string name="vclip_reason_off">Agregar videos no está disponible por ahora. Las fotos siguen funcionando.</string>
     <string name="vclip_reason_plan">Disponible en el plan %1$s</string>
     <plurals name="vclip_reason_full">
         <item quantity="one">Este video ya tiene su clip. Es el máximo que puede usar.</item>

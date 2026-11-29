@@ -95,25 +95,48 @@ import com.videomk.app.data.PhotoSettings
 
 val PRIVACY_COPY: String get() = Txt.s(R.string.media_privacy_copy)
 
-/** Opens the chooser (the phone's gallery, Google Photos and Files side by side) and hands back the picked content uris. Falls back to the system photo picker. */
+/**
+ * Opens the chooser (the phone's gallery, Google Photos and Files side by side) and hands back the picked content uris. Falls back to the system photo picker.
+ * R203: with [onVideos] the chooser offers photos AND videos together (a video is told apart in the library by its play badge and length); what is a video goes to [onVideos], the rest to [onPicked].
+ * Without it, photos only (for a place that cannot take videos).
+ */
 @Composable
-fun rememberPhotoChooser(onPicked: (List<Uri>) -> Unit): () -> Unit {
+fun rememberPhotoChooser(onVideos: ((List<Uri>) -> Unit)? = null, onPicked: (List<Uri>) -> Unit): () -> Unit {
     val context = LocalContext.current
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(100.coerceAtMost(runCatching { pickImagesMaxLimit() }.getOrDefault(100)).coerceAtLeast(2))) { if (it.isNotEmpty()) onPicked(it) }
+    val both = onVideos != null
+    fun deliver(uris: List<Uri>) {
+        if (!both) { onPicked(uris); return }
+        val (photos, videos) = com.videomk.app.core.AttachMenu.split(uris) { runCatching { context.contentResolver.getType(it) }.getOrNull() }
+        if (photos.isNotEmpty()) onPicked(photos)
+        if (videos.isNotEmpty()) onVideos?.invoke(videos)
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(100.coerceAtMost(runCatching { pickImagesMaxLimit() }.getOrDefault(100)).coerceAtLeast(2))) { if (it.isNotEmpty()) deliver(it) }
     val chooser = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val data = r.data
         if (r.resultCode == Activity.RESULT_OK && data != null) {
             val clip = data.clipData?.let { c -> (0 until c.itemCount).mapNotNull { c.getItemAt(it).uri } } ?: emptyList()
             val uris = com.videomk.app.core.PhotoIntake.extract(data.data, clip)
             uris.forEach { runCatching { context.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
-            if (uris.isNotEmpty()) onPicked(uris)
+            if (uris.isNotEmpty()) deliver(uris)
         }
     }
     return {
-        val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "image/*"; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            type = if (both) "*/*" else "image/*"
+            if (both) putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*"))
+            addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
         val handled = try { context.packageManager.queryIntentActivities(intent, 0).isNotEmpty() } catch (e: Exception) { false }
-        try { if (handled) chooser.launch(Intent.createChooser(intent, Txt.s(R.string.media_add_photos))) else picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } catch (e: Exception) { /* nothing can pick photos here */ }
+        val type = if (both) ActivityResultContracts.PickVisualMedia.ImageAndVideo else ActivityResultContracts.PickVisualMedia.ImageOnly
+        try { if (handled) chooser.launch(Intent.createChooser(intent, Txt.s(R.string.media_add_photos))) else picker.launch(PickVisualMediaRequest(type)) } catch (e: Exception) { /* nothing can pick photos here */ }
     }
+}
+
+/** Videos that came back from the chooser together with photos: stored as they are when the library takes videos, else ONE plain sentence (the photos picked with them still go in). */
+fun addPickedVideos(uris: List<Uri>, library: com.videomk.app.core.VideoLibrary?, caps: com.videomk.app.core.VideoUploadCaps?, rawVideos: com.videomk.app.data.RawVideoController?, say: (String) -> Unit) {
+    val entry = AddMenu.videos(library, caps)
+    if (entry == AddVideoEntry.Available && rawVideos != null) rawVideos.add(uris)
+    else say(AddMenu.explanation(entry, library, caps) ?: Txt.s(R.string.vclip_reason_off))
 }
 
 /** The Media tab: title, storage, search, collections and the timeline, with the upload journey (local tiles, one bar, one toast) on top. */
@@ -137,10 +160,10 @@ fun MediaScreen(
     var storageOpen by rememberSaveable { mutableStateOf(false) }
     var barExpanded by rememberSaveable { mutableStateOf(false) }
     var toast by remember { mutableStateOf<String?>(null) }
-    val choose = rememberPhotoChooser { uris -> uploads?.add(context.contentResolver, uris) }
     // videos are added exactly as they are (no cut, no question): the queue (saved to disk, kept alive by a foreground service) does the rest
     var caps by remember { mutableStateOf<com.videomk.app.core.VideoUploadCaps?>(null) }
     LaunchedEffect(vm.summary?.videos?.enabled) { caps = clipCaps() }
+    val choose = rememberPhotoChooser(onVideos = { uris -> addPickedVideos(uris, vm.summary?.videos, caps, rawVideos) { vm.notice = it } }) { uris -> uploads?.add(context.contentResolver, uris) }
     val videoMax = runCatching { pickImagesMaxLimit() }.getOrDefault(100).coerceAtLeast(2)
     val videoPickerMany = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(videoMax)) { uris -> if (uris.isNotEmpty()) rawVideos?.add(uris) }
     fun launchVideoPicker() { runCatching { videoPickerMany.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) } }
@@ -229,7 +252,7 @@ fun MediaScreen(
                 // All | Photos | Videos with counts, right under the search bar; the choice is remembered for the session
                 KindSegments(vm.kind, vm.segmentCounts, { vm.chooseKind(it) }, Modifier.padding(horizontal = Vmk.space.screen, vertical = 4.dp))
                 if (!vm.selecting && s?.readOnly != true && (vm.photos.isNotEmpty() || items.isNotEmpty() || rawItems.isNotEmpty() || vm.kind == MediaKind.Video || s?.videos?.enabled == true)) AddMenuButton(
-                    s?.videos, caps, null, false, onPhotos = choose, onVideos = { launchVideoPicker() }, onExplain = { vm.notice = it },
+                    onAdd = choose,
                     modifier = Modifier.padding(horizontal = Vmk.space.screen, vertical = Vmk.space.s),
                 )
                 if (AddMenu.showPausedNote(s?.videos) && !vm.selecting) VideosPausedNote(Modifier.padding(horizontal = Vmk.space.screen, vertical = 4.dp))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BACKOFF_MS, UploadQueue, bannerLine, pictureFiles } from "./upload";
+import { BACKOFF_MS, UploadQueue, bannerLine, deviceAccept, pictureFiles } from "./upload";
 import type { PostResult, Prepared, QueueDeps, Slot, SlotAnswer } from "./upload";
 
 const file = (name: string, size = 1000, type = "image/jpeg") => new File([new Uint8Array(size)], name, { type });
@@ -141,6 +141,13 @@ describe("UploadQueue", () => {
   it("clearFinished forgets finished photos only", async () => {
     const f = fake(); const q = new UploadQueue(f.deps); q.add([file("a.jpg")]); await settled(q);
     q.clearFinished(); expect(q.snapshot().summary.total).toBe(0);
+  });
+});
+
+describe("the device chooser (R203)", () => {
+  it("offers pictures and videos together when videos are on offer, pictures only otherwise", () => {
+    expect(deviceAccept(true)).toBe("image/*,video/*");
+    expect(deviceAccept(false)).toBe("image/*");
   });
 });
 

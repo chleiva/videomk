@@ -293,7 +293,7 @@
  "create.clip_batch_skipped": "One file can’t be used and was left out.",
  "create.clip_batch_progress": "Preparing your clips… {done} of {total}",
  "create.add_media": "Add photos or a video",
- "create.photos_from_device": "Photos from this device",
+ "create.photos_from_device": "Photos and videos from this device",
  "create.photos_from_media": "Photos from My media",
  "create.lib_title": "Choose the {n} seconds to use",
  "create.lib_title_n": "Video {i} of {n}: choose the seconds",

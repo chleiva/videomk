@@ -131,7 +131,12 @@ struct CreateView: View {
             // "From your phone" brings photos AND videos in one pick: the photos go the photo way, the videos the clip way (sound question, first seconds, resumable upload)
             let (photos, videos) = AttachMenu.split(picked) { $0.supportedContentTypes.contains { $0.conforms(to: .movie) } }
             if !photos.isEmpty { create.photos.add(photos); Haptics.play(.selection) }
-            if !videos.isEmpty { attachPickedVideos(videos, to: create) }
+            if !videos.isEmpty {
+                // a video the plan cannot take (off, paused, over the plan, full for today) is answered in one plain sentence; the photos picked with it are already in
+                let entry = VideoClipRules.entry(create.caps.videoUpload, leftToday: create.clips.leftToday, clipsInVideo: create.clips.counted)
+                if entry != .enabled || create.deck.isActive { let m = VideoClipRules.refusal(entry, clipsPerVideo: create.caps.videoUpload?.clipsPerVideo); Haptics.play(.warning); UIAccessibility.post(notification: .announcement, argument: m); create.photos.say(m) }
+                else { attachPickedVideos(videos, to: create) }
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
@@ -301,15 +306,15 @@ struct CreateView: View {
 
     /// Videos in this video: clips from the phone (not the failed ones) and videos from the library. The one number the cap and the counter read.
     private var videoCount: Int { create.clips.counted + libraryVideoCount }
-    private var videosOn: Bool { VideoClipRules.entry(create.caps.videoUpload, leftToday: create.clips.leftToday, clipsInVideo: create.clips.counted) == .enabled && !create.deck.isActive }
-    private var phoneKinds: AttachMenu.PhoneKinds { AttachMenu.phoneKinds(videosEnabled: videosOn, photoRoom: create.photos.remaining, videoRoom: create.clips.allowance) }
+    /// R203: the picker is sized by what a video can still hold (the cap), never by the plan: it always shows photos AND videos. The plan only decides what is done with a video after the pick.
+    private var phoneKinds: AttachMenu.PhoneKinds { AttachMenu.phoneKinds(photoRoom: create.photos.remaining, videoRoom: VideoCap.room(videos: videoCount)) }
     private var phonePickerFilter: PHPickerFilter {
         switch phoneKinds { case .photosAndVideos: .any(of: [.images, .videos]); case .videosOnly: .videos; default: .images }
     }
     private var phonePickerMax: Int {
         switch phoneKinds {
-        case .photosAndVideos: max(1, create.photos.remaining + create.clips.allowance)
-        case .videosOnly: max(1, create.clips.allowance)
+        case .photosAndVideos: max(1, create.photos.remaining + VideoCap.room(videos: videoCount))
+        case .videosOnly: max(1, VideoCap.room(videos: videoCount))
         default: max(1, create.photos.remaining)
         }
     }

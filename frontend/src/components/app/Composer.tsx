@@ -44,7 +44,7 @@ import { announcementKey, effectiveLimitS, elapsedS, feedbackReduce, initialFeed
 import DictationPanel from "./DictationPanel";
 import { APP_PATHS } from "../../lib/links";
 import { rememberPrompt } from "../../lib/prompts";
-import { pictureFiles } from "../../lib/upload";
+import { deviceAccept, pictureFiles } from "../../lib/upload";
 import { directDeps } from "../../lib/uploadDeps";
 import { useLocale } from "../../lib/useLocale";
 import { isVideo, keepClip } from "../../lib/library";
@@ -632,7 +632,7 @@ export default function Composer() {
             {caption && <p className="compose-balance">{caption}</p>}
           </div>
         )}
-        <input ref={files} type="file" hidden tabIndex={-1} accept="image/*" multiple onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+        <input ref={files} type="file" hidden tabIndex={-1} accept={deviceAccept(!!vcaps)} multiple onChange={(e) => { if (vcaps) addMixed(Array.from(e.target.files ?? [])); else addFiles(e.target.files); e.target.value = ""; }} />
         {vcaps && <input ref={videoInput} type="file" hidden tabIndex={-1} multiple={clipRoom > 1} accept="video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm" onChange={(e) => { pickVideo(Array.from(e.target.files ?? [])); e.target.value = ""; }} />}
         {vcaps && canRecord && <input ref={recordInput} type="file" hidden tabIndex={-1} accept="video/*" capture="environment" onChange={(e) => { pickVideo(Array.from(e.target.files ?? [])); e.target.value = ""; }} />}
         {c.deck && <input ref={deckInput} type="file" hidden tabIndex={-1} accept={c.deck.formats.map((x) => (x === "pdf" ? ".pdf" : ".pptx")).join(",")} onChange={(e) => { const file = e.target.files?.[0]; if (file) void deck.begin(file); e.target.value = ""; }} />}

@@ -93,21 +93,25 @@ fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.
     }
     val phoneCount = composer.photos.size + composer.loading
     val photoRoom = AddPhotosLogic.room(phoneCount, composer.library.size)
-    val videoRoom = minOf(composer.clipper.allowance, com.videomk.app.core.VideoCap.room(composer.videoCount))
-    val videosOn = caps?.enabled == true && caps.available && !caps.paused
-    val kinds = AttachMenu.phoneKinds(videosOn, photoRoom, videoRoom)
+    // the picker is sized by what a video can still hold, not by the plan: it always shows photos AND videos (R203); the plan only decides what is done with a video after the pick
+    val videoRoom = com.videomk.app.core.VideoCap.room(composer.videoCount)
+    val kinds = AttachMenu.phoneKinds(photoRoom, videoRoom)
+    val entry = com.videomk.app.core.VideoRules.entry(caps, composer.clipper.leftToday, composer.clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed })
+    val videoRefused = if (composer.clipper.allowance <= 0 && entry !is com.videomk.app.core.VideoEntry.Enabled) com.videomk.app.core.VideoRules.refusal(entry, caps) else null
     val videoFull = pluralStringResource(R.plurals.vclip_reason_full, caps?.clipsPerVideo ?: 2, caps?.clipsPerVideo ?: 2)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(PhotoIntake.pickerMax(platformMax, photoRoom + videoRoom))) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         val (photos, videos) = AttachMenu.split(uris) { runCatching { context.contentResolver.getType(it) }.getOrNull() }
         if (photos.isNotEmpty()) composer.addPhotos(context.contentResolver, photos)
-        if (videos.isNotEmpty()) {
+        if (videos.isNotEmpty() && videoRefused != null) say(videoRefused)
+        else if (videos.isNotEmpty()) {
             val added = composer.addVideos(videos.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) })
             if (composer.videoCount >= com.videomk.app.core.VideoCap.MAX && added < videos.size) say(com.videomk.app.core.VideoCap.message())
             else if (added == 0) say(videoFull) else if (added < videos.size) say(context.getString(R.string.vclip_picked_some, added))
         }
     }
-    val chooser = rememberPhotoChooser { uris -> composer.addPhotos(context.contentResolver, uris) }
+    // only when the system picker is missing: the same two kinds through the chooser
+    val chooser = rememberPhotoChooser(onVideos = { videos -> if (videoRefused != null) say(videoRefused) else composer.addVideos(videos.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) }) }) { uris -> composer.addPhotos(context.contentResolver, uris) }
     return {
         val type = when (kinds) {
             AttachMenu.PhoneKinds.PhotosAndVideos -> ActivityResultContracts.PickVisualMedia.ImageAndVideo
@@ -145,7 +149,7 @@ fun AddPhotosSheet(composer: ComposerViewModel, api: MediaApi?, tracker: Arrival
     // live: the strip behind the sheet is always what is chosen
     LaunchedEffect(vm.selection.toList(), ready) { if (ready) composer.setLibrary(vm.selectedPhotos()) }
     DisposableEffect(vm) { onDispose { vm.stopWaiting() } }
-    val addToLibrary = rememberPhotoChooser { uris -> container?.mediaUploads?.add(context.contentResolver, uris) }
+    val addToLibrary = rememberPhotoChooser(onVideos = { uris -> addPickedVideos(uris, vm.summary?.videos, composer.caps.videoUpload, container?.rawVideos) { vm.notice = it } }) { uris -> container?.mediaUploads?.add(context.contentResolver, uris) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), shape = RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet), containerColor = Vmk.colors.surface,

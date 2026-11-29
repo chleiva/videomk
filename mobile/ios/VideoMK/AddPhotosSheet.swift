@@ -63,7 +63,13 @@ struct LibraryPickerSheet: View {
         .onChange(of: addingToLibrary) { _, items in
             guard !items.isEmpty, let media else { return }
             let picked = items; addingToLibrary = []
-            Task { await media.add(picked) }
+            // R203: photos AND videos; videos are stored as they are when the library takes them, else one plain sentence
+            let (photos, videos) = AttachMenu.split(picked) { $0.supportedContentTypes.contains { $0.conforms(to: .movie) } }
+            if !photos.isEmpty { Task { await media.add(photos) } }
+            if !videos.isEmpty {
+                let entry = media.videoEntry
+                if entry == .enabled { Task { await media.addVideos(videos) } } else { showToast(entry.message ?? tr("vclip.reason.off")) }
+            }
         }
     }
 
@@ -193,7 +199,7 @@ private struct LibraryChooser: View {
                         VStack(spacing: Theme.Space.l) {
                             Image(systemName: "photo.stack").font(.vmk(44)).foregroundStyle(Theme.gradient).accessibilityHidden(true)
                             Text(tr("add.your_private_library_is_empty")).textRole(.title).foregroundStyle(Theme.text).multilineTextAlignment(.center)
-                            PhotosPicker(selection: $addingToLibrary, maxSelectionCount: nil, matching: .images) { Label(tr("media.add_photos"), systemImage: "photo.badge.plus") }
+                            PhotosPicker(selection: $addingToLibrary, maxSelectionCount: nil, matching: .any(of: [.images, .videos])) { Label(tr("media.add_photos"), systemImage: "photo.badge.plus") }
                                 .buttonStyle(TonalButtonStyle(fullWidth: false)).accessibilityIdentifier("emptyAddToLibrary")
                         }.padding(Theme.Space.xxl).frame(maxWidth: .infinity)
                     }

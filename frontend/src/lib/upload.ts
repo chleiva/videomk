@@ -164,6 +164,9 @@ export function pictureFiles(files: Iterable<File>): File[] {
   return [...files].filter((f) => f.type.startsWith("image/") || (!f.type && IMAGE_EXT.test(f.name)) || IMAGE_EXT.test(f.name));
 }
 
+/** What the device file chooser offers (R203): pictures AND videos together wherever videos are on offer, so "where are the videos?" never comes up; pictures only otherwise. */
+export const deviceAccept = (videosOffered: boolean): string => (videosOffered ? "image/*,video/*" : "image/*");
+
 /** The one calm line of the banner: "Uploading 37 of 120", or the outcome. Returns the i18n key and its parameters. */
 export function bannerLine(s: QueueSummary): { key: string; params: Record<string, number> } {
   if (s.total === 0) return { key: "upload.none", params: {} };
