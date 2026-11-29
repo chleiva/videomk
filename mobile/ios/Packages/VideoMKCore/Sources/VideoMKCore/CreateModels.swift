@@ -76,8 +76,10 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
     public var videoUpload: VideoUploadCapabilities?
     /// "Continue a failed video from where it stopped" (`video_recovery`). nil from an older server, or one where it is off: only the old Try again is shown.
     public var videoRecovery: VideoRecoveryCapabilities?
+    /// R196: the first-video policy and its starter ideas. nil from a server that has it off.
+    public var firstVideo: FirstVideoCapabilities?
 
-    private enum LenientKeys: String, CodingKey { case looks, dictation }
+    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video" }
 
     enum CodingKeys: String, CodingKey { case aspects, resolutions, platforms, languages, lengths, maxPhotos = "max_photos", intake, deck, videoUpload = "video_upload", videoRecovery = "video_recovery" }
 
@@ -95,6 +97,7 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
         videoRecovery = try? c.decode(VideoRecoveryCapabilities.self, forKey: .videoRecovery)
         dictation = DictationCapabilities(json: try? d.container(keyedBy: LenientKeys.self).decode(AnyJSON.self, forKey: .dictation))
         looks = LookCapabilities(json: try? d.container(keyedBy: LenientKeys.self).decode(AnyJSON.self, forKey: .looks))      // lenient: a malformed "looks" never fails the capabilities
+        firstVideo = FirstVideoCapabilities(json: try? d.container(keyedBy: LenientKeys.self).decode(AnyJSON.self, forKey: .firstVideo))
     }
 
     /// The length chips: the server's presets from 15 seconds up, or 1, 2, 3, 5, 8, 12 when it does not say.

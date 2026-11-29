@@ -25,6 +25,8 @@ struct VideoDetailView: View {
     @State private var watcher: PlaybackWatcher?
     @State private var showFeedback = false
     @State private var wasMaking = false          // this screen watched the video being made: when it is ready it starts by itself (the reveal)
+    @State private var firstReveal = false        // R196: the first video of the person is being revealed (full screen, sound, a gentle haptic); once
+    @State private var revealCover = false
 
     enum SaveState { case idle, saving, saved, failed }
 
@@ -89,6 +91,9 @@ struct VideoDetailView: View {
         .onChange(of: model.isPlayingVideo) { _, playing in if playing { ended = false } }
         .sheet(isPresented: $showInfo) { VideoInfoSheet(description: videoDescription ?? "", look: model.appliedLook(for: videoID), looks: model.createModel.caps.looks) }
         .sheet(isPresented: $showFeedback) { FeedbackSheet(composer: model.makeFeedback(.afterVideo)) }
+        .fullScreenCover(isPresented: $revealCover, onDismiss: { player?.pause() }) {
+            if let player, let video { FirstRevealCover(player: player, portrait: video.isPortrait) }
+        }
         .fullScreenCover(isPresented: $editing, onDismiss: {
             watcher?.stop(); watcher = nil; player = nil; playbackURL = nil  // the edit may have published a new version
             Task { await model.refresh(); await loadPlayerIfReady() }
@@ -130,12 +135,17 @@ struct VideoDetailView: View {
         }
 
         VStack(alignment: .leading, spacing: 0) {
+            if firstReveal { Text(tr("first.reveal_title")).font(.role(.headline)).foregroundStyle(Theme.primary).padding(.bottom, Theme.Space.xs).accessibilityAddTraits(.isHeader).accessibilityIdentifier("revealTitle") }
             Text(video.displayTitle).textRole(.title).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader).accessibilityIdentifier("videoTitle")
             if let caption = caption(video) { Text(caption).font(.role(.footnote)).monospacedDigit().foregroundStyle(Theme.textSecondary).padding(.top, Theme.Space.xs).accessibilityIdentifier("videoCaption") }
             if video.skippedMedia > 0 { Text(tr("videos.made_without", video.skippedMedia)).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).padding(.top, 2).accessibilityIdentifier("madeWithoutDetail") }
             actions(video).padding(.top, 22)
             if save == .failed { Label(tr("detail.save_failed"), systemImage: "exclamationmark.circle").labelStyle(DangerMarkLabel()).font(.role(.footnote)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).padding(.top, Theme.Space.m) }
-            remix(video)
+            if let second = FirstRun.secondChip(video, caps: model.createModel.caps, firstIDs: model.firstVideoIDs, secondStarted: model.secondStartedIDs) {
+                // R196: the one suggested next video of a first video: the same idea in the other look, one tap (`generate {"from_video"}`); it stands in place of the Make another chips
+                SparkleChip(title: tr(second.titleKey), identifier: "secondVideo", hint: tr("first.second_hint")) { Haptics.play(.selection); player?.pause(); model.startSecond(video) { dismiss() } }
+                    .opacity(model.startingSecond.contains(video.id) ? 0.5 : 1).padding(.top, Theme.Space.xxl)
+            } else { remix(video) }
         }
         .padding(.horizontal, Theme.gutter).padding(.top, 22).padding(.bottom, Theme.Space.xxl)
     }
@@ -254,7 +264,12 @@ struct VideoDetailView: View {
             #if DEBUG
             if ProcessInfo.processInfo.environment["VMK_DEBUG_AUTOPLAY"] == "1" { p.play() }       // UI tests and screenshots: play to the end card without touching the system controls
             #endif
-            if wasMaking, !reduceMotion { wasMaking = false; await revealPlay(p) }       // the reveal: it starts by itself, from silent to full in 300 ms (Reduce Motion: nothing autoplays)
+            // R196: a first video that is opened for the first time is revealed once: full screen, the sound follows the phone's volume, a gentle haptic; Share and the one suggested next video stand under it
+            if let v = model.video(videoID), FirstRun.shouldReveal(v, firstIDs: model.firstVideoIDs, revealed: model.revealedIDs) {
+                model.markRevealed(v.id); firstReveal = true; wasMaking = false
+                if !reduceMotion { revealCover = true }
+            }
+            else if wasMaking, !reduceMotion { wasMaking = false; await revealPlay(p) }       // the reveal: it starts by itself, from silent to full in 300 ms (Reduce Motion: nothing autoplays)
         } catch let e as APIError where e == .unauthorized { await model.signOut()       // an expired session cannot be retried: the sign-in screen is the way on
         } catch let e as APIError { playbackError = e.message } catch { playbackError = APIError.server.message }
     }
@@ -281,6 +296,28 @@ struct VideoDetailView: View {
             try await PHPhotoLibrary.shared().performChanges { _ = PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: dest) }
             save = .saved
         } catch { save = .failed }
+    }
+}
+
+/// R196: the reveal of a person's first video: the player fills the screen and starts at once; the sound is on only where the phone's volume can be heard; one gentle haptic marks the moment.
+/// A close button (named for VoiceOver) leaves it for the page, where Share and the suggested next video wait.
+struct FirstRevealCover: View {
+    let player: AVPlayer
+    let portrait: Bool
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Theme.mediaInk.ignoresSafeArea()
+            PlayerController(player: player, landscape: !portrait).ignoresSafeArea().accessibilityIdentifier("revealPlayer")
+            IconButton(symbol: "xmark", label: tr("common.close"), style: .onMedia, size: 44, identifier: "revealClose") { dismiss() }.padding(Theme.Space.m)
+        }
+        .task {
+            PlaybackAudio.prepare()
+            player.volume = FirstRun.revealVolume(outputVolume: AVAudioSession.sharedInstance().outputVolume)
+            Haptics.play(.selection)
+            await player.seek(to: .zero)
+            player.play()
+        }
     }
 }
 

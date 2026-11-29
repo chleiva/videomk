@@ -25,32 +25,34 @@ public enum ResumeResult: Equatable, Sendable {
     /// 200: a second tap, it already runs. Handled like `.resumed`.
     case alreadyRunning
     /// 409 `not_resumable` or `resume_limit`: it cannot continue; show the server's words and offer Start again instead.
-    case cannotContinue(message: String)
+    case cannotContinue(message: String, friendly: Bool)
     /// 409 `not_failed`, 404 `not_found` and any other refusal that carries a code: show the words, then read the list again.
-    case refused(code: String, message: String)
+    case refused(code: String, message: String, friendly: Bool)
     /// A bare 403/404/405: API Gateway saying the server has no such route.
     case unsupported
 }
 
 public enum ResumeRules {
-    private struct Body: Decodable { let code: String?; let message: String?; let resumes_left: Int? }
+    private struct Body: Decodable { let code: String?; let message: String?; let user_message: String?; let resumes_left: Int? }
 
     /// Never a 402: a continue is not charged. 503 (maintenance) and anything unexpected throw `APIError.server`, as for Try again.
     public static func result(status: Int, body: Data) throws -> ResumeResult {
         let r = try? JSONDecoder().decode(Body.self, from: body)
         let fallback = tr("err.server")
+        let sentence = RetryRefusal.sentence(userMessage: r?.user_message, message: r?.message ?? fallback)
+        let friendly = RetryRefusal.isFinal(userMessage: r?.user_message)
         switch status {
         case 202: return .resumed(resumesLeft: r?.resumes_left)
         case 200: return .alreadyRunning
         case 401: throw APIError.unauthorized
-        case 409:
+        case 409, 422:
             switch r?.code {
-            case "not_resumable", "resume_limit": return .cannotContinue(message: r?.message ?? fallback)
-            default: return .refused(code: r?.code ?? "refused", message: r?.message ?? fallback)
+            case "not_resumable", "resume_limit": return .cannotContinue(message: sentence, friendly: friendly)
+            default: return .refused(code: r?.code ?? "refused", message: sentence, friendly: friendly)
             }
         case 403, 404, 405:
             guard let code = r?.code else { return .unsupported }
-            return .refused(code: code, message: r?.message ?? fallback)
+            return .refused(code: code, message: sentence, friendly: friendly)
         default: throw APIError.server
         }
     }
@@ -112,7 +114,8 @@ private extension String { var trimmed: String { trimmingCharacters(in: .whitesp
 /// The failed card, as words and one decision. Plain words, no jargon (docs/I18N.md): what the video is, what stopped, whether the person was charged, and what the
 /// main button does (`resume`: continue from where it stopped, free; `startAgain`: make it all again, charged like a new video).
 public struct FailedCardPresentation: Equatable, Sendable {
-    public enum Primary: Equatable, Sendable { case resume, startAgain, none }
+    /// `edit`: R199 `retry_kind: edit`: Create opens with the person's words (the same request would fail the same way).
+    public enum Primary: Equatable, Sendable { case resume, startAgain, edit, none }
 
     public let info: VideoCardInfo
     public var title: String { info.title }
@@ -131,26 +134,35 @@ public struct FailedCardPresentation: Equatable, Sendable {
     /// - Parameters:
     ///   - recoveryAvailable: `capabilities.video_recovery.available`; false shows the old Try again (and never Continue).
     ///   - resumeRefused: the server answered `not_resumable` or `resume_limit` for this video in this session: Start again, whatever the list says.
-    public static func make(_ item: VideoItem, recoveryAvailable: Bool, resumeRefused: Bool = false, localBrief: String? = nil, localMinutes: Double? = nil, now: Date = .now) -> FailedCardPresentation {
+    public static func make(_ item: VideoItem, recoveryAvailable: Bool, resumeRefused: Bool = false, localBrief: String? = nil, localMinutes: Double? = nil, now: Date = .now, retryRefused: Bool = false) -> FailedCardPresentation {
         let info = VideoCardInfo.make(item, localBrief: localBrief, localMinutes: localMinutes, now: now)
-        let stopped: String = switch item.failedStage {
-        case .planning?: tr("failed.stage.planning")
-        case .producing?: tr("failed.stage.producing")
-        case .finishing?: tr("failed.stage.finishing")
-        case nil: tr("failed.stage.unknown")
-        }
+        // R199: the server's friendly sentence replaces the generic "what stopped" line; the first-video gate has its own sentence (the free video is back)
+        let stopped: String = item.userMessage ?? (item.gateFailed ? tr("first.gate_failed") : {
+            switch item.failedStage {
+            case .planning?: tr("failed.stage.planning")
+            case .producing?: tr("failed.stage.producing")
+            case .finishing?: tr("failed.stage.finishing")
+            case nil: tr("failed.stage.unknown")
+            }
+        }())
         // refunded failures say so; an older server that does not say keeps the line the app always showed for a failed video
         let charged: String? = item.charged == false ? tr("failed.not_charged") : item.charged == nil ? tr("videos.no_credits_were_used") : nil
+        func card(_ p: Primary, _ label: String?, _ sub: String?) -> FailedCardPresentation { FailedCardPresentation(info: info, whatStopped: stopped, chargedLine: charged, primary: p, primaryLabelKey: label, primarySubKey: sub) }
+        // R199: a server that names the retry kind decides what the card offers, and nothing else is: no kind, a refused retry or `can_retry: false` leave only Remove
+        if let kind = item.retryKind {
+            if retryRefused || item.canRetry == false || kind == RetryKind.none { return card(.none, nil, nil) }
+            switch kind {
+            case .tryAgain: return card(.startAgain, "common.try_again", nil)
+            case .continue: return card(.resume, "failed.resume", "failed.resume_sub")
+            case .edit: return card(.edit, "reject.edit_send", "reject.edit_send_sub")
+            case .none: return card(.none, nil, nil)
+            }
+        }
         let canContinue = recoveryAvailable && item.resumable == true && !resumeRefused && (item.resumesLeft ?? 1) > 0
-        if canContinue {
-            return FailedCardPresentation(info: info, whatStopped: stopped, chargedLine: charged, primary: .resume, primaryLabelKey: "failed.resume", primarySubKey: "failed.resume_sub")
-        }
-        if item.canRetry == false {
-            return FailedCardPresentation(info: info, whatStopped: stopped, chargedLine: charged, primary: .none, primaryLabelKey: nil, primarySubKey: nil)
-        }
+        if canContinue { return card(.resume, "failed.resume", "failed.resume_sub") }
+        if item.canRetry == false || retryRefused { return card(.none, nil, nil) }
         // an older server (or recovery off): the old words; otherwise Start again, with what it does
-        return FailedCardPresentation(info: info, whatStopped: stopped, chargedLine: charged, primary: .startAgain,
-                                      primaryLabelKey: recoveryAvailable ? "failed.start_again" : "common.try_again", primarySubKey: recoveryAvailable ? "failed.start_again_sub" : nil)
+        return card(.startAgain, recoveryAvailable ? "failed.start_again" : "common.try_again", recoveryAvailable ? "failed.start_again_sub" : nil)
     }
 
     /// One line for VoiceOver: what it is, what stopped, the charge.

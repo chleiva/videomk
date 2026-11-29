@@ -323,11 +323,13 @@ public struct StartedVideo: Sendable, Equatable {
     public let videoID: String
     public var look: AppliedLook?
     public var note: String?
-    public init(videoID: String, look: AppliedLook? = nil, note: String? = nil) { self.videoID = videoID; self.look = look; self.note = note }
+    /// R196: the server says this is the person's first video.
+    public var firstVideo: Bool
+    public init(videoID: String, look: AppliedLook? = nil, note: String? = nil, firstVideo: Bool = false) { self.videoID = videoID; self.look = look; self.note = note; self.firstVideo = firstVideo }
 
     /// nil only when there is no `video_id`: a malformed `look` or `note` never fails the start.
     public static func decode(_ data: Data) -> StartedVideo? {
         guard case .object(let o)? = try? JSONDecoder().decode(AnyJSON.self, from: data), case .string(let id)? = o["video_id"], !id.isEmpty else { return nil }
-        return StartedVideo(videoID: id, look: AppliedLook(json: o["look"]), note: o["note"]?.line)
+        return StartedVideo(videoID: id, look: AppliedLook(json: o["look"]), note: o["note"]?.line, firstVideo: o["first_video"]?.flag == true)
     }
 }

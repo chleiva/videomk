@@ -44,6 +44,13 @@ final class AppModel {
     private var lookNotes: [String: String] = [:]          // the server's one sentence when the chosen look had to be adapted (shown on Making)
     private var startedLooks: [String: AppliedLook] = [:]  // what the start answer said the video gets, until the video record says it itself
     private(set) var revealing: String?                    // the video that has just become ready while its Making screen or card was showing
+    // R196: the person's first video (the server said so when it took the request), whether its reveal was shown, whether its second video was started (a small defaults suite; ids only)
+    @ObservationIgnored private let firstRun: any FirstRunStoring = DefaultsFirstRunStore()
+    private(set) var firstVideoIDs: Set<String> = DefaultsFirstRunStore().firstIDs()
+    private(set) var revealedIDs: Set<String> = DefaultsFirstRunStore().revealed()
+    private(set) var secondStartedIDs: Set<String> = DefaultsFirstRunStore().secondStarted()
+    private(set) var startingSecond: Set<String> = []          // the one-tap second video is being sent for these first videos (the chip waits)
+    private(set) var retryRefused: Set<String> = []            // R199: failed videos whose Try again or Continue the server refused with a friendly sentence: their card offers only Remove
     var createPrefill: CreatePrefill?                      // "Make another" on a finished video: Create opens with the same sentence and one choice changed
     struct CreatePrefill: Equatable { var text: String; var platformChip: String?; var minutes: Double?; var language: String?; var restore: RestoreSnapshot? = nil }
 
@@ -101,6 +108,7 @@ final class AppModel {
         #endif
         authOptions = options
         guard let config else { auth = nil; api = nil; createModel = CreateModel(api: nil); return }
+        defer { wireCreate() }
         let a = AuthService(config: config, store: store)
         auth = a
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
@@ -120,6 +128,9 @@ final class AppModel {
         #endif
     }
 
+    /// R196: Create asks the app whether anything is making or finished (the first-run Create is for a person with nothing yet).
+    private func wireCreate() { createModel.hasVideos = { [weak self] in self?.hasAnyVideo ?? true } }
+
     /// A fresh "Send feedback" form. Fake-library runs (screenshots, UI tests) never reach the real backend.
     func makeFeedback(_ context: FeedbackContext) -> FeedbackComposer {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
@@ -133,6 +144,12 @@ final class AppModel {
     /// The account has made a video (or the list is not known yet, which counts the same: nothing first-time is shown to someone who may be a regular).
     /// Create's example chips and its "2 credits. You have 11." caption are for the first video only.
     var hasFinishedVideo: Bool { loadState != .loaded || videos.contains { $0.status == .complete } }
+
+    /// R196: something is being made or finished (or on its way): with the server's `first_video` it decides whether Create is the first-run Create.
+    var hasAnyVideo: Bool { !pending.isEmpty || videos.contains { $0.status.isRunning || $0.status == .complete } }
+    /// R196: the first-run Create is on: the server says this person may make a first video here, and nothing exists yet.
+    var firstRunActive: Bool { FirstRun.active(createModel.caps, hasVideos: hasAnyVideo) }
+    func isFirstVideo(_ video: VideoItem) -> Bool { FirstRun.isFirst(video, firstIDs: firstVideoIDs) }
 
     var hasRunningVideos: Bool { videos.contains { $0.status.isRunning } || pending.contains { $0.state == .sending } }
     /// Videos that are being deleted (the Undo toast is still up): hidden everywhere, not yet removed on the server.
@@ -184,6 +201,7 @@ final class AppModel {
     /// The look the video was made in: the video record's own, else what the start answer said.
     func appliedLook(for id: String) -> AppliedLook? { video(id)?.look ?? startedLooks[id] }
     private func remember(_ started: StartedVideo) {
+        if started.firstVideo { firstRun.addFirst(started.videoID); firstVideoIDs.insert(started.videoID) }      // R196: the reveal and the second-video chip belong to this video
         if let note = started.note { lookNotes[started.videoID] = note }
         if let look = started.look { startedLooks[started.videoID] = look }
     }
@@ -269,7 +287,7 @@ final class AppModel {
         URLCache.shared.removeAllCachedResponses()
         HTTPCookieStorage.shared.removeCookies(since: .distantPast)
         LocalWipe.resetDefaults(.standard, domain: Bundle.main.bundleIdentifier ?? "com.videomk.app", then: [Self.signedOutKey: true])
-        createModel = CreateModel(api: api)               // drafts and remembered choices
+        createModel = CreateModel(api: api); wireCreate()   // drafts and remembered choices
         composerDraft = nil; createProblem = nil; requestCredits = false; createRequested = false; selectedTab = 0; mediaSelection = []; mediaSelecting = false; userID = nil; signInError = nil
         deletionNotice = DeletionNotice(apple: accepted.apple, assumed: accepted.assumed, revokeToken: accepted.idToken)
     }
@@ -381,6 +399,33 @@ final class AppModel {
         Task { try? await Task.sleep(for: .seconds(4)); if revealing == id { revealing = nil } }
     }
 
+    // MARK: R196 the reveal and the one-tap second video
+
+    /// The reveal of a first video was shown: never again.
+    func markRevealed(_ id: String) { firstRun.markRevealed(id); revealedIDs.insert(id) }
+
+    /// "See it as real footage" / "See it as a sketch" on a finished first video: `POST generate {"from_video": id}`. The new video appears on Videos like any other; `onStarted` runs when the
+    /// server took it. A refusal (today's first-video budget spent, a plain 403, a video that is gone) is said once in plain words and the chip stays for another try.
+    func startSecond(_ video: VideoItem, onStarted: @escaping () -> Void = {}) {
+        guard let api, !startingSecond.contains(video.id), !secondStartedIDs.contains(video.id) else { return }
+        startingSecond.insert(video.id)
+        Task {
+            defer { startingSecond.remove(video.id) }
+            do {
+                let started = try await api.startFollowUp(videoID: video.id)
+                firstRun.markSecondStarted(video.id); secondStartedIDs.insert(video.id)
+                briefs[started.videoID] = briefs[video.id] ?? video.displayTitle
+                await refresh()
+                onStarted()
+            } catch let e as AuthError where e == .signedOut { await signOut()
+            } catch let e as APIError where e == .unauthorized { await signOut()
+            } catch let e as APIError {
+                if case .insufficientCredits = e { await refreshWallet() }
+                retryNotice = RetryNotice(message: FirstRun.friendly(e))
+            } catch { retryNotice = RetryNotice(message: APIError.server.message) }
+        }
+    }
+
     // MARK: ask for a video without leaving the home screen
 
     /// Adds a placeholder row immediately and sends the request in the background; the user can keep browsing or ask for more.
@@ -475,7 +520,8 @@ final class AppModel {
                     if let brief = briefs[video.id], RetryRules.mayResendFromPrompt(attachments: attachments[video.id], briefIsValid: Brief.isValid(brief), fromPresentation: deckVideos.contains(video.id)) {
                         submit(brief: brief, options: CreateOptions(minutes: minutes[video.id] ?? CreateOptions.defaultMinutes))
                     } else { retryNotice = RetryNotice(message: tr("retry.unavailable")) }
-                case .refused(_, let message):
+                case .refused(_, let message, let friendly):
+                    if friendly || video.retryKind != nil { retryRefused.insert(video.id) }      // R199: a refusal with its friendly sentence ends the retry: the card keeps only Remove
                     retryNotice = RetryNotice(message: message); await refresh()
                 }
             } catch let e as AuthError where e == .signedOut { await signOut()
@@ -492,7 +538,7 @@ final class AppModel {
 
     /// What a failed card says and offers (the pure rules are `FailedCardPresentation`).
     func failedCard(_ video: VideoItem) -> FailedCardPresentation {
-        FailedCardPresentation.make(video, recoveryAvailable: recoveryAvailable, resumeRefused: resumeRefused.contains(video.id), localBrief: briefs[video.id], localMinutes: minutes[video.id])
+        FailedCardPresentation.make(video, recoveryAvailable: recoveryAvailable, resumeRefused: resumeRefused.contains(video.id), localBrief: briefs[video.id], localMinutes: minutes[video.id], retryRefused: retryRefused.contains(video.id))
     }
 
     /// The name and small facts of any card (failed, cancelled, being made).
@@ -505,7 +551,7 @@ final class AppModel {
         switch failedCard(video).primary {
         case .resume: resume(video)
         case .startAgain: tryAgain(video)
-        case .none: break
+        case .edit, .none: break      // Edit opens Create from the card itself
         }
     }
 
@@ -523,10 +569,12 @@ final class AppModel {
                 switch try await api.resumeVideo(videoID: video.id) {
                 case .resumed, .alreadyRunning:
                     markRunning(video.id); Haptics.play(.selection); await refresh()
-                case .cannotContinue(let message):
+                case .cannotContinue(let message, let friendly):
                     resumeRefused.insert(video.id)
+                    if friendly || video.retryKind != nil { retryRefused.insert(video.id) }
                     retryNotice = RetryNotice(message: message); await refresh()
-                case .refused(_, let message):
+                case .refused(_, let message, let friendly):
+                    if friendly || video.retryKind != nil { retryRefused.insert(video.id) }
                     retryNotice = RetryNotice(message: message); await refresh()
                 case .unsupported:
                     resumeRefused.insert(video.id)
@@ -719,11 +767,12 @@ final class AppModel {
         } catch let e as PhotoUploadFailure {
             uploadedMedia[id] = e.uploaded
             if let i = pending.firstIndex(where: { $0.id == id }) { pending[i].state = .failed(e.message) }
-        } catch let e as APIError where { if case .blocked = e { return true }; if case .paused = e { return true }; return false }() {
+        } catch let e as APIError where { if case .blocked = e { return true }; if case .paused = e { return true }; if case .firstVideoBudget = e { return true }; return false }() {
             // the safety check (or a pause) stopped it at the last step: nothing was charged; the kind sheet explains and offers Edit request
             if let i = pending.firstIndex(where: { $0.id == id }) { pending[i].state = .failed(e.message) }
             var retry: Int? = nil; var isPaused = false
             if case .paused(_, let t) = e { retry = t; isPaused = true }
+            if case .firstVideoBudget = e { isPaused = true }      // R196: today's first-video budget is spent: the calm "paused" sheet with the app's plain sentence
             let problem = CreateProblem(message: e.message, retryAfter: retry, paused: isPaused, prompt: p.brief)
             if heldStarts.contains(id) { heldProblems[id] = problem } else { createProblem = problem }      // Create is still open: it shows the kind sheet itself
         } catch let e as APIError {

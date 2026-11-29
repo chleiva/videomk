@@ -169,15 +169,19 @@ struct FailedVideoCard: View {
     var body: some View {
         let card = model.failedCard(video)
         let busy = model.retrying.contains(video.id)
+        // R199: a server that sends `user_message` or `retry_kind` is believed: its friendly sentence stands in for the generic lines and the card offers exactly the one action it names
+        let contract = video.retryKind != nil || video.userMessage != nil
         // a failure the server reports as a validation error (RejectText) is deterministic: its sentence is plain and the action edits the request instead of resending it
-        let plain = RejectText.plain(video.rejectReason)
-        if plain.editable, let sentence = model.brief(for: video.id) ?? video.title, !sentence.isEmpty {
-            FailedRow(title: card.title, retry: busy ? nil : { editAndSend(sentence) }, onRemove: onRemove, onPage: onPage, chips: card.chips, lines: [card.whatStopped, plain.text, card.chargedLine].compactMap { $0 },
+        let plain: RejectText.Plain? = contract ? nil : RejectText.plain(video.rejectReason)
+        let sentence = model.brief(for: video.id) ?? video.title
+        if (plain?.editable == true || card.primary == .edit), let sentence, !sentence.isEmpty {
+            FailedRow(title: card.title, retry: busy ? nil : { editAndSend(sentence) }, onRemove: onRemove, onPage: onPage, chips: card.chips, lines: [card.whatStopped, plain?.text, card.chargedLine].compactMap { $0 },
                       retryLabel: tr("reject.edit_send"), retrySub: tr("reject.edit_send_sub"), retrySymbol: "square.and.pencil", retryID: "editAndSend")
         } else {
-            FailedRow(title: card.title, retry: card.primary == .none || busy ? nil : { model.primaryAction(video) }, onRemove: onRemove, onPage: onPage,
+            let offered = card.primary != .none && card.primary != .edit && !busy
+            FailedRow(title: card.title, retry: offered ? { model.primaryAction(video) } : nil, onRemove: onRemove, onPage: onPage,
                       chips: card.chips, lines: [card.whatStopped, card.chargedLine].compactMap { $0 },
-                      retryLabel: card.primaryLabel, retrySub: card.primarySub,
+                      retryLabel: card.primary == .edit ? nil : card.primaryLabel, retrySub: card.primary == .edit ? nil : card.primarySub,
                       retrySymbol: card.primary == .resume ? "play.fill" : "arrow.clockwise", retryID: card.primary == .resume ? "resumeVideo" : "tryAgain",
                       retryHint: card.primary == .resume ? tr("failed.a11y_continue_hint") : nil)
         }

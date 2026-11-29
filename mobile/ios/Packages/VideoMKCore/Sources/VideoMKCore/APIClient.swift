@@ -18,6 +18,10 @@ public enum APIError: Error, Equatable, Sendable {
     case libraryClip(code: String, message: String)
     /// Create said `too_many_video_clips`: the hard backstop of `VideoCap.max` videos in one video. Edited, never sent again as it was; the sentence is the app's own, in the app's language.
     case tooManyVideos(max: Int)
+    /// R196: today's first-video budget is spent (HTTP 429 `first_video_budget_spent`). Nothing was charged; the sentence is the app's own.
+    case firstVideoBudget
+    /// The video (or its source) is not found.
+    case notFound
 
     public var message: String {
         switch self {
@@ -30,6 +34,8 @@ public enum APIError: Error, Equatable, Sendable {
         case .paused(let m, _): m
         case .libraryClip(_, let m): m
         case .tooManyVideos(let n): tr("reject.too_many_videos", n)
+        case .firstVideoBudget: tr("first.err_budget")
+        case .notFound: tr("first.err_gone")
         case .network: tr("err.network")
         case .server: tr("err.server")
         }
@@ -40,7 +46,8 @@ public enum RetryResult: Equatable, Sendable {
     case started(photos: Int?, unusable: Int)
     case alreadyRunning
     case unsupported
-    case refused(code: String, message: String)
+    /// `friendly`: the answer carried its own friendly sentence (`user_message`): the card hides the retry action (R199).
+    case refused(code: String, message: String, friendly: Bool)
 }
 
 /// The answer to `POST .../videos/{id}/cancel`.
@@ -122,6 +129,13 @@ public struct APIClient: Sendable {
         let (data, _) = try await send("POST", ["videos", "generate"], body: body)
         guard let started = StartedVideo.decode(data) else { throw APIError.server }
         return started
+    }
+
+    /// R196: "See it as real footage" / "See it as a sketch": the same idea again in the other look, from the finished first video (`POST generate {"from_video": id}`). Every refusal is an `APIError` with a plain sentence.
+    public func startFollowUp(videoID: String) async throws -> StartedVideo {
+        let body = try JSONSerialization.data(withJSONObject: FirstRun.secondBody(videoID))
+        let (data, http) = try await perform("POST", ["videos", "generate"], body: body)
+        return try FollowUpRules.result(status: http.statusCode, body: data)
     }
 
     /// "Try again" on a video that did not finish: the SAME video starts again on the server with everything it was made with (photos, options, language, watermark), no second row.
@@ -231,6 +245,7 @@ public struct APIClient: Sendable {
         case 429:
             struct Paused: Decodable { let status: String?; let message: String?; let retry_after: Int? }
             if let p = try? JSONDecoder().decode(Paused.self, from: data), p.status == "paused" { throw APIError.paused(p.message ?? tr("err.paused"), retryAfter: p.retry_after) }
+            if Self.code(data) == "first_video_budget_spent" { throw APIError.firstVideoBudget }      // R196: today's first-video budget is spent: the app's own plain sentence
             throw APIError.quota(Self.message(data) ?? tr("err.daily_limit"))
         default: throw APIError.server
         }

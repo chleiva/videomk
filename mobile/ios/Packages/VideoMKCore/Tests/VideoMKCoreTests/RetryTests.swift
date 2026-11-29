@@ -23,9 +23,9 @@ private func json(_ s: String) -> Data { Data(s.utf8) }
     }
 
     @Test func refusalsCarryTheServersWords() throws {
-        #expect(try RetryRules.result(status: 409, body: json(#"{"code":"attachments_unavailable","message":"The photos are gone.","photos":64,"missing":3}"#)) == .refused(code: "attachments_unavailable", message: "The photos are gone."))
-        #expect(try RetryRules.result(status: 409, body: json(#"{"code":"retry_limit","message":"Tried 3 times."}"#)) == .refused(code: "retry_limit", message: "Tried 3 times."))
-        #expect(try RetryRules.result(status: 404, body: json(#"{"code":"not_found","message":"No such video."}"#)) == .refused(code: "not_found", message: "No such video."))
+        #expect(try RetryRules.result(status: 409, body: json(#"{"code":"attachments_unavailable","message":"The photos are gone.","photos":64,"missing":3}"#)) == .refused(code: "attachments_unavailable", message: "The photos are gone.", friendly: false))
+        #expect(try RetryRules.result(status: 409, body: json(#"{"code":"retry_limit","message":"Tried 3 times."}"#)) == .refused(code: "retry_limit", message: "Tried 3 times.", friendly: false))
+        #expect(try RetryRules.result(status: 404, body: json(#"{"code":"not_found","message":"No such video."}"#)) == .refused(code: "not_found", message: "No such video.", friendly: false))
     }
 
     @Test func creditsAndSessionProblemsAreThrown() {

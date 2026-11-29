@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildOptions, creditsFor, defaultForm, fourKAdvice, lengthLabel, normalize, overPlatformLimit, parseBrief, selectPlatform, FALLBACK_CAPS } from "./create";
+import { buildOptions, creditsFor, defaultForm, fourKAdvice, lengthLabel, normalize, overPlatformLimit, parseBrief, parseFirstVideoCaps, selectPlatform, FALLBACK_CAPS } from "./create";
 import type { Capabilities } from "./create";
 
 const caps: Capabilities = {
@@ -201,5 +201,34 @@ describe("capabilities with the look picker and the plan", () => {
     const c = parseCapabilities(body({ resolutions: res }))!;
     expect(qualityChoices(c, { aspect: "16:9", platform: "youtube" }).map((r) => [r.id, r.available])).toEqual([["720p", true], ["1080p", true], ["2160p", false]]);
     expect(normalize({ ...defaultForm(c), platform: "youtube", resolution: "2160p" }, c).resolution).toBe("1080p");
+  });
+});
+
+describe("first video starters (R196)", () => {
+  const raw = {
+    enabled: true, eligible: true, allowed_here: true,
+    starters: [
+      { id: "rainbow", title: "How a rainbow forms", prompt: "How a rainbow forms: sunlight enters a raindrop.", tag: "Sketch" },
+      { id: "sky", title: "Why the sky is blue", prompt: "Why the sky is blue: the air scatters blue light." },
+      { id: "sky", prompt: "A duplicate" }, { id: "", prompt: "No id" }, { id: "x" }, "junk",
+    ],
+  };
+  it("lists the starters of a person who may make a first video here", () => {
+    const f = parseFirstVideoCaps(raw)!;
+    expect(f.active).toBe(true);
+    expect(f.starters.map((s) => s.id)).toEqual(["rainbow", "sky"]);
+    expect(f.starters[0]).toMatchObject({ title: "How a rainbow forms", tag: "Sketch" });
+  });
+  it("is not active for someone who already has a video, or where the policy is off", () => {
+    expect(parseFirstVideoCaps({ ...raw, eligible: false })!.active).toBe(false);
+    expect(parseFirstVideoCaps({ ...raw, allowed_here: false })!.active).toBe(false);
+    expect(parseFirstVideoCaps({ enabled: false })).toBeUndefined();
+    expect(parseFirstVideoCaps(undefined)).toBeUndefined();
+    expect(parseFirstVideoCaps({ enabled: true, eligible: true, allowed_here: true, starters: [] })!.active).toBe(false);
+  });
+  it("rides on the capabilities and never fails them", () => {
+    const c = parseCapabilities({ aspects: caps.aspects, resolutions: caps.resolutions, lengths: caps.lengths, first_video: raw })!;
+    expect(c.first_video?.starters).toHaveLength(2);
+    expect(parseCapabilities({ aspects: caps.aspects, resolutions: caps.resolutions, lengths: caps.lengths, first_video: "yes" })!.first_video).toBeUndefined();
   });
 });

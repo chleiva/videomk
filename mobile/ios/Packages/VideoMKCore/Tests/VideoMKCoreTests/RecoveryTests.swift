@@ -59,14 +59,14 @@ private func iso(_ ago: TimeInterval) -> String { ISO8601DateFormatter().string(
     }
 
     @Test func cannotContinueCarriesTheServersWords() throws {
-        #expect(try ResumeRules.result(status: 409, body: json(#"{"code":"not_resumable","message":"Nothing to continue from."}"#)) == .cannotContinue(message: "Nothing to continue from."))
-        #expect(try ResumeRules.result(status: 409, body: json(#"{"code":"resume_limit","message":"Continued 3 times."}"#)) == .cannotContinue(message: "Continued 3 times."))
+        #expect(try ResumeRules.result(status: 409, body: json(#"{"code":"not_resumable","message":"Nothing to continue from."}"#)) == .cannotContinue(message: "Nothing to continue from.", friendly: false))
+        #expect(try ResumeRules.result(status: 409, body: json(#"{"code":"resume_limit","message":"Continued 3 times."}"#)) == .cannotContinue(message: "Continued 3 times.", friendly: false))
     }
 
     @Test func otherRefusalsAreShownAndTheListIsReadAgain() throws {
-        #expect(try ResumeRules.result(status: 409, body: json(#"{"code":"not_failed","message":"It is running."}"#)) == .refused(code: "not_failed", message: "It is running."))
-        #expect(try ResumeRules.result(status: 404, body: json(#"{"code":"not_found","message":"No such video."}"#)) == .refused(code: "not_found", message: "No such video."))
-        #expect(try ResumeRules.result(status: 409, body: Data()) == .refused(code: "refused", message: tr("err.server")))
+        #expect(try ResumeRules.result(status: 409, body: json(#"{"code":"not_failed","message":"It is running."}"#)) == .refused(code: "not_failed", message: "It is running.", friendly: false))
+        #expect(try ResumeRules.result(status: 404, body: json(#"{"code":"not_found","message":"No such video."}"#)) == .refused(code: "not_found", message: "No such video.", friendly: false))
+        #expect(try ResumeRules.result(status: 409, body: Data()) == .refused(code: "refused", message: tr("err.server"), friendly: false))
     }
 
     @Test func aServerWithoutTheRouteIsUnsupported() throws {
@@ -234,6 +234,6 @@ private func iso(_ ago: TimeInterval) -> String { ISO8601DateFormatter().string(
         #expect(try await api.resumeVideo(videoID: "v1") == .resumed(resumesLeft: 2))
         #expect(Stub.seen.count == 1 && Stub.seen[0].hasPrefix("POST /prod/users/u1/videos/v1/resume ") && Stub.seen[0].hasSuffix(" 0"), "\(Stub.seen)")
         Stub.status = 409; Stub.body = #"{"code":"resume_limit","message":"Continued 3 times."}"#
-        #expect(try await api.resumeVideo(videoID: "v1") == .cannotContinue(message: "Continued 3 times."))
+        #expect(try await api.resumeVideo(videoID: "v1") == .cannotContinue(message: "Continued 3 times.", friendly: false))
     }
 }

@@ -3,7 +3,7 @@ import Foundation
 /// "Try again" and "Remove" on a video that did not finish: how the server's answers are read, and the one rule that protects attachments (docs/CREATE_API.md, retry).
 /// Pure, so the rules are unit-tested without a network.
 public enum RetryRules {
-    private struct Body: Decodable { let photos: Int?; let photos_unusable: Int?; let code: String?; let message: String?; let balance: Int?; let needed: Int? }
+    private struct Body: Decodable { let photos: Int?; let photos_unusable: Int?; let code: String?; let message: String?; let user_message: String?; let balance: Int?; let needed: Int? }
 
     /// The answer to `POST /users/{user}/videos/{video}/retry`.
     /// 202 started (with how many photos came back), 200 already running, 409/400/404-with-a-code refused (limit reached, attachments gone, not allowed),
@@ -19,12 +19,15 @@ public enum RetryRules {
         case 429: throw APIError.quota(r?.message ?? tr("err.daily_limit"))
         case 403, 404:
             guard let code = r?.code else { return .unsupported }
-            return .refused(code: code, message: r?.message ?? fallback)
-        case 409: return .refused(code: r?.code ?? "refused", message: r?.message ?? fallback)
-        case 400: return .refused(code: r?.code ?? "invalid", message: r?.message ?? fallback)
+            return .refused(code: code, message: sentence(r?.user_message, r?.message, fallback), friendly: RetryRefusal.isFinal(userMessage: r?.user_message))
+        // R199: a refusal with its friendly sentence (`user_message`) says that, never the raw text, and ends the retry for that video
+        case 409, 422: return .refused(code: r?.code ?? "refused", message: sentence(r?.user_message, r?.message, fallback), friendly: RetryRefusal.isFinal(userMessage: r?.user_message))
+        case 400: return .refused(code: r?.code ?? "invalid", message: sentence(r?.user_message, r?.message, fallback), friendly: RetryRefusal.isFinal(userMessage: r?.user_message))
         default: throw APIError.server
         }
     }
+
+    private static func sentence(_ friendly: String?, _ message: String?, _ fallback: String) -> String { RetryRefusal.sentence(userMessage: friendly, message: message ?? fallback) }
 
     /// The answer to `POST /users/{user}/videos/{video}/cancel`: 200 cancelled (also "already cancelled", refunded 0), 409 `not_cancellable` or
     /// `try_again`, a bare 403/404/405 is a server without the route.

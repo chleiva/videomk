@@ -306,6 +306,8 @@ struct SparkleChip: View {
     let title: String
     var identifier = ""
     var hint: String?
+    /// What VoiceOver says when it is more than the title (a starter idea says its look too: "How a rainbow forms, Sketch").
+    var spoken: String?
     let action: () -> Void
     var body: some View {
         Button(action: action) {
@@ -318,7 +320,7 @@ struct SparkleChip: View {
             .overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 1))
             .frame(minHeight: Theme.minTouch).contentShape(Capsule())
         }
-        .buttonStyle(.plain).accessibilityLabel(title).accessibilityHint(hint ?? "").accessibilityIdentifier(identifier)
+        .buttonStyle(.plain).accessibilityLabel(spoken ?? title).accessibilityHint(hint ?? "").accessibilityIdentifier(identifier)
     }
 }
 

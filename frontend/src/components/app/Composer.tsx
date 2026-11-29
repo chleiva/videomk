@@ -188,6 +188,7 @@ export default function Composer() {
   }, []);
 
   const c = caps ?? FALLBACK_CAPS;
+  const firstRun = c.first_video?.active === true;
   const f = form;
   textNow.current = f?.text ?? "";
   const set = useCallback((patch: Partial<Form>) => setForm((x) => (x ? normalize({ ...x, ...patch }, c) : x)), [c]);
@@ -638,9 +639,15 @@ export default function Composer() {
       </form>
 
       {/* the example chips are a first-run help: only while the field is empty and the account has no finished video */}
-      {empty && finished === false && (
+      {empty && finished === false && !firstRun && (
         <div className="chips compose-examples" role="group" aria-label={t("create.try_one")}>
           {EXAMPLES.map((k) => <button key={k} type="button" className="chip" onClick={() => { setHint(null); set({ text: t(k) }); area.current?.focus(); }}><Icon name="sparkle" size={15} />{t(k)}</button>)}
+        </div>
+      )}
+      {/* R196: a person's first video: the five starter ideas in place of the examples (a click fills the field, Create is one more click) */}
+      {empty && finished === false && firstRun && (
+        <div className="chips compose-examples" role="group" aria-label={t("create.first_welcome")} data-testid="starters">
+          {c.first_video!.starters.map((st) => <button key={st.id} type="button" className="chip" aria-label={st.tag ? `${st.title}, ${st.tag}` : st.title} onClick={() => { setHint(null); set({ text: st.prompt }); area.current?.focus(); }}><Icon name="sparkle" size={15} />{st.title}</button>)}
         </div>
       )}
 

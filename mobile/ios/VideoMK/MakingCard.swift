@@ -149,6 +149,8 @@ extension AppModel {
         var line = info?.liveLine ?? MakingProgress.info(stage: stage, secondsInStage: inStage, minutes: minutes).what
         // R192: the server is making the request's My media videos ready (no plan exists yet): the only thing to say, the person does nothing and may leave
         if info?.liveLine == nil, video.preparing { line = tr("making.line.preparing") }
+        // R196: the first video's own two phrases for the long middle and the end ("Sketching your video", "Almost there"); a line the server wrote itself always wins
+        if info?.liveLine == nil, !video.preparing, video.deckStage == nil, isFirstVideo(video), let key = FirstRun.phaseKey(stage) { line = tr(key) }
         // a video made from a presentation: the deck's own two stages come first, in the same line
         if info?.liveLine == nil, case .running(.writing) = video.status, let deck = video.deckStage { line = tr(deck == .reading ? "making.line.deck_reading" : "making.line.deck_writing") }
         return MakingSnapshot(title: title, line: line, minutesLeft: MakingProgress.minutesLeft(stage: stage, secondsInStage: inStage, minutes: minutes), info: info, note: lookNote(for: video.id), chips: card.chips)

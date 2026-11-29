@@ -26,6 +26,23 @@ export interface Capabilities {
   dictation?: DictationCaps;   // Better dictation (Pro, Max): docs/BETTER_DICTATION_CLIENTS_2026-11-28.md
   video_recovery?: VideoRecoveryCaps;   // continue a failed video from where it stopped (docs/VIDEO_RECOVERY_2026-11-29.md); absent or not available: the old "Try again" only
   video_upload?: VideoUploadCaps;   // the person's own clips (docs/VIDEO_UPLOAD_CLIENTS_2026-11-28.md); absent: no "Add a video"
+  first_video?: FirstVideoCaps;     // R196: the five starter ideas of a person's first video (docs/FIRST_VIDEO_EXPERIENCE_DESIGN.md); absent where the server has the policy off
+}
+
+/** `capabilities.first_video`: the starter ideas (title = the chip, prompt = what goes in the field, both in the app language) and whether this person may still make a first video here. */
+export interface FirstVideoStarter { id: string; title: string; prompt: string; tag?: string }
+export interface FirstVideoCaps { active: boolean; starters: FirstVideoStarter[] }
+export function parseFirstVideoCaps(raw: any): FirstVideoCaps | undefined {
+  if (!raw || typeof raw !== "object" || raw.enabled === false) return undefined;
+  const seen = new Set<string>();
+  const starters: FirstVideoStarter[] = [];
+  for (const s of Array.isArray(raw.starters) ? raw.starters : []) {
+    const id = typeof s?.id === "string" ? s.id.trim() : "", prompt = typeof s?.prompt === "string" ? s.prompt.trim() : "";
+    if (!id || !prompt || seen.has(id)) continue;
+    seen.add(id);
+    starters.push({ id, prompt, title: typeof s.title === "string" && s.title.trim() ? s.title.trim() : prompt, ...(typeof s.tag === "string" && s.tag.trim() ? { tag: s.tag.trim() } : {}) });
+  }
+  return { active: raw.eligible === true && raw.allowed_here === true && starters.length > 0, starters };
 }
 
 /** `capabilities.watermark` (docs/WATERMARK.md): present only where the stack has the feature on. Modes carry `available` (false: locked or hidden) and `requires`. */
@@ -241,7 +258,7 @@ export function parseCapabilities(b: any): Capabilities | null {
     aspects: b.aspects, resolutions: b.resolutions, platforms: Array.isArray(b.platforms) ? b.platforms : [], languages: Array.isArray(b.languages) ? b.languages : [], lengths: b.lengths,
     max_photos: b.max_photos, intake: b.intake !== false, deck: parseDeckCaps(b.deck), watermark: parseWatermarkCaps(b.watermark),
     looks: parseLooks(b.looks), ...(limits.planMaxSeconds != null || limits.locked.length ? { limits } : {}), ...(plans.plan || plans.free ? { plans } : {}), dictation: parseDictationCaps(b.dictation),
-    video_upload: parseVideoUploadCaps(b.video_upload), video_recovery: parseVideoRecoveryCaps(b.video_recovery),
+    video_upload: parseVideoUploadCaps(b.video_upload), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video),
   };
 }
 

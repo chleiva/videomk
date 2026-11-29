@@ -223,12 +223,22 @@ struct LibraryView: View {
                     .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radii.card, style: .continuous)).elevation(2)
                 }
                 .buttonStyle(PressScale()).padding(.top, Theme.Space.xxl).accessibilityLabel(tr("create.new_video")).accessibilityHint(tr("videos.opens_the_screen_where_you")).accessibilityIdentifier("firstVideoButton")
-                WrapLayout(spacing: Theme.Space.s) {
-                    ForEach(ExamplePrompt.all) { e in
-                        SparkleChip(title: e.label, identifier: "example", hint: tr("videos.fills_in_the_description_it")) { Haptics.play(.selection); openCreate(); model.createModel.typeIn = e.text }
+                if model.firstRunActive, let starters = model.createModel.caps.firstVideo?.starters, !starters.isEmpty {
+                    // R196: the five starter ideas stand where the three examples were; a tap opens Create with the idea typed in, one more tap makes the video
+                    WrapLayout(spacing: Theme.Space.s) {
+                        ForEach(starters) { st in
+                            SparkleChip(title: st.title, identifier: "starterCard-\(st.id)", hint: tr("videos.fills_in_the_description_it"), spoken: st.tag.map { tr("first.starter_a11y", st.title, $0) }) { Haptics.play(.selection); openCreate(); model.createModel.typeIn = st.prompt }
+                        }
                     }
+                    .padding(.top, Theme.Space.l).accessibilityIdentifier("emptyStarters")
+                } else {
+                    WrapLayout(spacing: Theme.Space.s) {
+                        ForEach(ExamplePrompt.all) { e in
+                            SparkleChip(title: e.label, identifier: "example", hint: tr("videos.fills_in_the_description_it")) { Haptics.play(.selection); openCreate(); model.createModel.typeIn = e.text }
+                        }
+                    }
+                    .padding(.top, Theme.Space.l)
                 }
-                .padding(.top, Theme.Space.l)
             }
             .padding(.horizontal, Theme.gutter).padding(.bottom, Theme.Space.xxl)
             .frame(maxWidth: 640).frame(maxWidth: .infinity)

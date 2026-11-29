@@ -89,6 +89,13 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
     public let preparing: Bool
     /// R192: how many of the request's My media videos the video was made without (one that could not be prepared is left out, the rest is made). 0 when none or unknown.
     public let skippedMedia: Int
+    /// R196: the server says this is the person's first video (`first_video: true`); absent on a list item today, so the app also remembers the id the start answer named.
+    public let firstVideo: Bool?
+    /// R199 (failed videos): what the card may offer (`retry_kind`) and the friendly sentence to show (`user_message`). nil from a server that does not say: the card behaves as it always did.
+    public let retryKind: RetryKind?
+    public let userMessage: String?
+    /// R196: the first-video gate refused it twice and the credit is back (`gate_failed`).
+    public let gateFailed: Bool
 
     public enum DeckStage: String, Sendable, Equatable { case reading = "deck_reading", writing = "deck_writing" }
 
@@ -97,12 +104,14 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
         case videoURL = "video_url", previewGifURL = "preview_gif_url", rejectReason = "reject_reason", editable, aspect, resolution, stage, canRetry = "can_retry", making, look
         case titleOrPreview = "title_or_preview", charged, requestedMinutes = "requested_minutes", requestedAspect = "requested_aspect", resumable, failedStage = "failed_stage", resumesLeft = "resumes_left"
         case phase, skippedMedia = "skipped_media"
+        case firstVideo = "first_video", retryKind = "retry_kind", userMessage = "user_message", gateFailed = "gate_failed"
     }
 
     public init(id: String, status: VideoStatus, title: String? = nil, durationSeconds: Double? = nil, createdAt: Date? = nil,
                 videoURL: URL? = nil, previewGifURL: URL? = nil, rejectReason: String? = nil, editable: Bool = false, aspect: String? = nil, resolution: String? = nil, deckStage: DeckStage? = nil, canRetry: Bool? = nil, making: MakingInfo? = nil, look: AppliedLook? = nil,
                 titleOrPreview: String? = nil, charged: Bool? = nil, requestedMinutes: Double? = nil, requestedAspect: String? = nil, resumable: Bool? = nil, failedStage: FailedStage? = nil, resumesLeft: Int? = nil,
-                preparing: Bool = false, skippedMedia: Int = 0) {
+                preparing: Bool = false, skippedMedia: Int = 0, firstVideo: Bool? = nil, retryKind: RetryKind? = nil, userMessage: String? = nil, gateFailed: Bool = false) {
+        self.firstVideo = firstVideo; self.retryKind = retryKind; self.userMessage = userMessage; self.gateFailed = gateFailed
         self.preparing = preparing; self.skippedMedia = skippedMedia
         self.titleOrPreview = titleOrPreview; self.charged = charged; self.requestedMinutes = requestedMinutes; self.requestedAspect = requestedAspect
         self.resumable = resumable; self.failedStage = failedStage; self.resumesLeft = resumesLeft
@@ -138,6 +147,10 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
         resumesLeft = try? c.decode(Int.self, forKey: .resumesLeft)
         preparing = (try? c.decode(String.self, forKey: .phase)) == "preparing"
         skippedMedia = (try? c.decode([SkippedMedia].self, forKey: .skippedMedia))?.count ?? 0
+        firstVideo = try? c.decode(Bool.self, forKey: .firstVideo)
+        retryKind = RetryKind.fromServer(try? c.decode(String.self, forKey: .retryKind))
+        userMessage = (try? c.decode(String.self, forKey: .userMessage)).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
+        gateFailed = (try? c.decode(Bool.self, forKey: .gateFailed)) ?? false
     }
 
     private struct SkippedMedia: Decodable { let id: String? }

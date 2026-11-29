@@ -47,6 +47,11 @@ final class CreateModel {
     /// Videos of My media attached to the draft: once per video, which 5 seconds and whether to use the sound; the server prepares that cut (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6).
     let libraryClips = LibraryClipsModel()
     private let api: (any CreateServing)?
+    /// R196: does this person have a video making or finished (the app answers); with the server's `first_video` it decides the first-run Create.
+    @ObservationIgnored var hasVideos: () -> Bool = { true }
+    /// The starter ideas and the first-run defaults are on: the server lets this person make a first video here and none exists yet.
+    var firstRun: Bool { FirstRun.active(caps, hasVideos: hasVideos()) }
+    private func applyFirstRun() { if firstRun { FirstRun.apply(to: &form, caps: caps, appLanguage: Localization.shared.language.rawValue) } }
     private(set) var userID: String?
     private var loaded = false
     private var openedMinutes: Double?     // a length chosen when the screen opened (an example's) survives the capabilities arriving
@@ -83,6 +88,7 @@ final class CreateModel {
         // what the server lists: a chip the person already tapped is never reset.
         if first, stage == .form, !form.hasContent, !form.userTouched {
             form = CreateDefaults.load(userID: userID).form(caps)
+            applyFirstRun()      // R196: a first video is 30 seconds, vertical, a sketch, in the app's language
             if let m = openedMinutes { form.minutes = m }
             #if DEBUG
             if let m = ProcessInfo.processInfo.environment["VMK_DEBUG_DEFAULT_MINUTES"].flatMap(Double.init) { form.minutes = m }
@@ -98,6 +104,7 @@ final class CreateModel {
         // Anything that opens Create with its own content (an example, "Make another", Try again) starts fresh.
         if prefill == nil, minutes == nil, platformChip == nil, language == nil, hasEdits { return }
         form = CreateDefaults.load(userID: userID).form(caps); lookNotice = nil
+        applyFirstRun()
         if let prefill { form.text = prefill }
         if let platformChip, let chip = PlatformChips.make(caps).first(where: { $0.id == platformChip && $0.supported }) { form.select(chip) }
         if let language, caps.languages.contains(where: { $0.id == language }) { form.language = language }

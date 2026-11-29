@@ -47,7 +47,13 @@ struct CreateView: View {
     private var unaffordable: Bool { status.kind == .notAffordable || status.kind == .noCredits }
     private var form: CreateForm { create.form }
     /// Chips are the first-run accelerator: only an empty prompt, and only until the account has made its first video.
-    private var showsExamples: Bool { !locked && !model.hasFinishedVideo && form.text.isEmpty && typingTarget == nil && totalPhotos == 0 && create.photos.loading == 0 && !form.hasDeck && !create.deck.isActive && create.clips.isEmpty }
+    private var showsExamples: Bool { !create.firstRun && !locked && !model.hasFinishedVideo && form.text.isEmpty && typingTarget == nil && totalPhotos == 0 && create.photos.loading == 0 && !form.hasDeck && !create.deck.isActive && create.clips.isEmpty }
+
+    /// R196: a person's first video: five starter ideas (a tap fills the field, one more tap creates) in place of the example chips.
+    private var showsStarters: Bool {
+        FirstRun.showStarters(active: create.firstRun, textEmpty: form.text.isEmpty, typing: typingTarget != nil, attached: totalPhotos > 0 || create.photos.loading > 0 || form.hasDeck || create.deck.isActive || !create.clips.isEmpty,
+                              listening: dictation.isListening, locked: locked)
+    }
 
     var body: some View {
         NavigationStack {
@@ -57,6 +63,7 @@ struct CreateView: View {
                         Group {         // locked and dimmed while the request is checked and started: nothing can change under the call
                             promptField.id("prompt")
                             if showsExamples { examples.transition(.opacity) }
+                            if showsStarters { starters.transition(.opacity) }
                             if form.hasDeck { Text(tr("deck.prompt_hint")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("deckPromptHint") }
                             attachments
                             deckSection
@@ -67,7 +74,7 @@ struct CreateView: View {
                     }
                     .padding(.horizontal, Theme.gutter).padding(.top, Theme.Space.l).padding(.bottom, Theme.Space.xxl)
                     .animation(reduceMotion ? Theme.Motion.fade : Theme.Motion.spring, value: locked)
-                    .animation(reduceMotion ? nil : Theme.Motion.select, value: showsExamples)
+                    .animation(reduceMotion ? nil : Theme.Motion.select, value: showsExamples || showsStarters)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: create.deck.state) { _, state in
@@ -186,6 +193,21 @@ struct CreateView: View {
             }
         }
         .padding(.top, Theme.Space.xs)
+    }
+
+    /// The five starter ideas of a first video, with one welcome line. A tap types the idea into the prompt (Reduce Motion and VoiceOver: it is simply there); Create is one more tap.
+    private var starters: some View {
+        let height = Double((UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.height ?? 800)
+        let list = create.caps.firstVideo?.starters ?? []
+        return VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Text(tr("first.welcome")).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("firstWelcome")
+            WrapLayout(spacing: Theme.Space.s) {
+                ForEach(list.prefix(FirstRun.starterCount(screenHeight: height, available: list.count, accessibilitySize: typeSize.isAccessibilitySize))) { st in
+                    SparkleChip(title: st.title, identifier: "starter-\(st.id)", hint: tr("videos.fills_in_the_description_it"), spoken: st.tag.map { tr("first.starter_a11y", st.title, $0) }) { Haptics.play(.selection); typeIn(st.prompt) }
+                }
+            }
+        }
+        .padding(.top, Theme.Space.xs).accessibilityIdentifier("firstRunStarters")
     }
 
     /// A short screen (iPhone SE, any large text size) shows two examples, not three.
