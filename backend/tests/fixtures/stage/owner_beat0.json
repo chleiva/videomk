@@ -1,0 +1,19 @@
+{
+ "note": "First scene of the QA video c1b69abd-9547-550d-be70-47dcb50b8830 (owner report 29 Nov 2026, R206): parrot, turtle, fox on playground_empty in 16:9. Before the stage plans the turtle stood in front of the board and the parrot's feet were on the stairs.",
+ "props": {
+  "character": "parrot",
+  "side": "left",
+  "framing": "auto",
+  "heading": "? = 3",
+  "points": [
+   "¿Cuántas maneras hay de decir hola?",
+   "Tres"
+  ],
+  "backdrop": "playground_empty",
+  "cast": [
+   "parrot",
+   "turtle",
+   "fox"
+  ]
+ }
+}

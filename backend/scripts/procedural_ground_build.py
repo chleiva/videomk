@@ -33,13 +33,13 @@ def main() -> None:
     data["zones"].update(zs)
     json.dump(data, open(PATH, "w"), separators=(",", ":"))
     sz.reload()
-    for sid, z in zs.items():
-        z["ground_line"] = sz.derive_lines(sid)
-    json.dump(data, open(PATH, "w"), separators=(",", ":"))
+    import vector_stage_build as vsb   # the ground lines and the stage plans (engine/stage_plan.py, no model call)
+
+    vsb.build(PATH, os.path.join(os.path.dirname(os.path.abspath(PATH)), "vector_stage_plans.json"), vsb.DEFAULT_OVERRIDES)
     sz.reload()
-    for sid, z in zs.items():
+    for sid in zs:
         for a in sz.ASPECT_RATIO:
-            print(sid, a, z["ground_line"].get(a), [n for n in (1, 2, 3) if sz.holds(sid, a, n)])
+            print(sid, a, sz.line(sid, a), [n for n in (1, 2, 3) if sz.holds(sid, a, n)])
 
 
 if __name__ == "__main__":

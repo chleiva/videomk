@@ -289,93 +289,48 @@ CARD_TOP = {"9:16": 320.0, "1:1": 160.0, "4:5": 160.0}   # design units: the car
 
 
 def layout(props: Dict[str, Any], ctx: SceneCtx) -> Dict[str, Any]:
-    """Where the character(s) stand and where the content goes. Over a catalog backdrop the feet are put ON ITS GROUND (engine/stand_zone.py): `unplaced` is set when the ground
-    cannot hold them (the backdrop is then not drawn, the plain background stays). The card starts at CARD_TOP at the earliest."""
-    lay = _layout_plain(props, ctx)
-    lay = _stand(props, ctx, lay) if props.get("backdrop") else lay
+    """Where the character(s) stand and where the content (the board) goes, in design units.
+    Over a catalog backdrop everything comes from the backdrop's STAGE PLAN (engine/stage_plan.py, docs/CARTOON_STAGE_PLANS_2026-11-29.md): one ground line, the feet on it, the x of every
+    figure and the board's rectangle are stored per backdrop, shape and cast size, never decided here and never by the planner (`side`, positions and any board placement the plan carries are
+    ignored for a conversation over a backdrop). `unplaced` is set when the backdrop has no plan for this cast (the backdrop is then not drawn, the plain background stays).
+    Without a backdrop: the plain layouts below, the card starts at CARD_TOP at the earliest."""
+    lay = _stand(props, ctx) if props.get("backdrop") else _layout_plain(props, ctx)
     top = CARD_TOP.get(ctx.frame.aspect)
     c = lay.get("content")
-    if top is not None and c and c[1] < top and c[3] - top >= 200.0:
+    if top is not None and c and c[1] < top and c[3] - top >= 200.0 and not lay.get("stage_mode"):
         lay = {**lay, "content": (c[0], top, c[2], c[3])}
     return lay
 
 
-def _stand(props: Dict[str, Any], ctx: SceneCtx, lay: Dict[str, Any]) -> Dict[str, Any]:
-    side = props.get("side") if props.get("side") in SIDES else "left"
-    tries = [(side, _stage(ctx, lay))]
-    if len(props.get("cast") or []) < 2:   # one character: the other side of the picture may have the ground
-        other = "right" if side == "left" else "left"
-        tries.append((other, _stage(ctx, _layout_plain({**props, "side": other}, ctx))))
-    for _, l in tries:
-        out = _stand_one(props["backdrop"], ctx, l)
-        if out is not None:
-            return out
-    return {**lay, "unplaced": True}
-
-
-STAGE_FIGURE = {1: 0.60, 2: 0.54, 3: 0.50}   # 16:9 over a backdrop: the whole figure as a share of the frame height
-
-
-def _stage(ctx: SceneCtx, lay: Dict[str, Any]) -> Dict[str, Any]:
-    """16:9 over a backdrop: the figures are shown WHOLE with their feet on the ground, standing just over the caption band, the card beside them as before (the waist-cut
-    figure of the plain background has its feet below the frame, where no backdrop's ground can be seen or checked). Other shapes keep their layout."""
-    fr = ctx.frame
-    if not fr.landscape or lay.get("floor") is not None:
-        return lay
-    floor = float(ctx.bottom) - (0 if ctx.captions else 40)
-    figs = lay.get("figures")
-    ppu = STAGE_FIGURE[len(figs) if figs else 1] * fr.H / 290.0
-    out = {**lay, "ppu": ppu, "ground": floor, "floor": floor, "lift": 0.0, "preset": "full"}
-    if figs:
-        out["figures"] = [{**f, "ppu": ppu, "ground": floor, "lift": 0.0} for f in figs]
-    return out
-
-
-def _stand_one(bd: str, ctx: SceneCtx, l: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    from ... import stand_zone as sz
+def _stand(props: Dict[str, Any], ctx: SceneCtx) -> Dict[str, Any]:
+    """The layout of a presenter scene over a backdrop, read from the stored stage plan. No plan for this cast in this shape -> the plain layout with `unplaced` set."""
+    from ... import stage_plan as sp
 
     fr = ctx.frame
+    cast = [c for c in (props.get("cast") or [])][:sp.MAX_N] if len(props.get("cast") or []) >= 2 else []
+    n = len(cast) if cast else 1
+    plan = sp.plan(props["backdrop"], fr.aspect, n, props.get("side") if n == 1 else None)
+    if plan is None:
+        return {**_layout_plain(props, ctx), "unplaced": True}
     W, H = float(fr.W), float(fr.H)
-    figs = l.get("figures")
-    full = l.get("floor") is not None
-    prefs = [f["x"] / W for f in figs] if figs else [l["x"] / W]
-    ppu = figs[0]["ppu"] if figs else l["ppu"]
-    top = float(ctx.top)
-
-    def accept(y: float, p: float) -> bool:   # the head stays in the picture and the card above keeps room
-        fh, yy = 290.0 * p, y * H
-        if fr.landscape:   # the card is beside the figures: only the head must stay in the picture
-            return yy - fh >= top + 10
-        return yy - fh >= top + 10 and (yy - fh * 1.05 - 20) - (top + 10) >= sz.MIN_CONTENT * H
-
-    shift = 0.25 if (full or not fr.landscape) else 0.07
-    pl = sz.place(bd, fr.aspect, prefs, foot_y=l["ground"] / H, ppu=ppu, W=W, H=H, full=full, max_shift=shift, accept=accept if full else None,
-                  cap_top=sz.caption_top(fr) if (full and ctx.captions) else None)
-    if pl is None:
-        return None
-    ppu2 = ppu * pl.scale
-    ground = pl.y * H if full else l["ground"]
-    out = {**l, "ppu": ppu2, "ground": ground}
-    if full:
-        figure = 290.0 * ppu2
-        out["floor"] = ground
-        if not fr.landscape:
-            out["content"] = (fr.margin_x * 0.8, ctx.top + 10, fr.W - fr.margin_x * 0.8, ground - figure * 1.05 - 20)
-    if not figs:
-        out["x"], out["ppu"] = pl.xs[0] * W, ppu2
-        return out
-    mid = (l["content"][0] + l["content"][2]) / 2 if fr.landscape else W / 2
-    speaker = next((f for f in figs if f["toward"] == 0.0), figs[0])
-    new = []
-    for f, x in zip(figs, pl.xs):
-        new.append({**f, "x": x * W, "ppu": ppu2, "ground": ground, "content_side": 1 if x * W < mid else -1})
-    sx = new[figs.index(speaker)]["x"]
-    for f in new:
-        if f["toward"] != 0.0:
-            f["toward"] = 1.0 if sx > f["x"] else -1.0
-    me = new[figs.index(speaker)]
-    out.update(figures=new, x=me["x"], ppu=ppu2, side="left" if me["content_side"] > 0 else "right")
-    return out
+    ppu = plan["fig_h"] * H / sp.FIG_UNITS
+    ground = plan["y"] * H
+    bx0, by0, bx1, by1 = plan["board"]
+    content = (bx0 * W, by0 * H if fr.landscape else fr.margin_top + 10.0, bx1 * W, by1 * H)   # (the stored share, rounded, is the frame's own top margin + 10 in the other shapes)
+    mid = (content[0] + content[2]) / 2
+    if not cast:   # one character: on its side of the frame, the board opposite (or above)
+        x = plan["xs"][0] * W
+        side = "left" if x < mid else "right"
+        return {"ppu": ppu, "x": x, "ground": ground, "content": content, "preset": "full", "side": side, "lift": 0.0, "floor": ground, "stage_mode": plan["mode"]}
+    speaker = props.get("character") if props.get("character") in cast else cast[0]
+    xs = [x * W for x in plan["xs"]]
+    sides = [1 if x < mid else -1 for x in xs] if plan["mode"] != "above" else [1 if x < W / 2 else -1 for x in xs]
+    sx = xs[cast.index(speaker)]
+    figures = [{"character": c, "x": x, "ppu": ppu, "ground": ground, "lift": 0.0, "content_side": sides[i], "slot": i, "toward": 0.0 if c == speaker else (1.0 if sx > x else -1.0)}
+               for i, (c, x) in enumerate(zip(cast, xs))]
+    me = figures[cast.index(speaker)]
+    return {"ppu": ppu, "x": me["x"], "ground": ground, "content": content, "preset": "group", "side": "left" if me["content_side"] > 0 else "right", "lift": 0.0, "floor": ground,
+            "figures": figures, "stage_mode": plan["mode"]}
 
 
 def _layout_plain(props: Dict[str, Any], ctx: SceneCtx) -> Dict[str, Any]:
@@ -410,9 +365,10 @@ def _layout_plain(props: Dict[str, Any], ctx: SceneCtx) -> Dict[str, Any]:
 
 
 # Where two or three characters stand (shares of the frame width, in screen order) and how large they are against a single presenter.
-GROUP_WIDE = {2: ((0.125, 0.875), 0.88, (0.262, 0.738)), 3: ((0.10, 0.285, 0.90), 0.78, (0.405, 0.785))}     # ..., the content between them (x0, x1 shares)
-GROUP_CUT = {2: 0.27, 3: 0.20}       # the share of a figure below the bottom edge in the wide two-shot and three-shot (a single presenter: 0.31)
-GROUP_ROW = {2: ((0.27, 0.73), 1.0), 3: ((0.18, 0.50, 0.82), 0.86)}
+GROUP_WIDE = {2: ((0.125, 0.875), 0.88, (0.262, 0.738)), 3: ((0.10, 0.285, 0.90), 0.78, (0.405, 0.785)),
+              4: ((0.08, 0.22, 0.78, 0.92), 0.70, (0.33, 0.67))}     # ..., the content between them (x0, x1 shares); 4: only the fallback of a backdrop with no stage plan (the product serves 3)
+GROUP_CUT = {2: 0.27, 3: 0.20, 4: 0.16}       # the share of a figure below the bottom edge in the wide two-shot and three-shot (a single presenter: 0.31)
+GROUP_ROW = {2: ((0.27, 0.73), 1.0), 3: ((0.18, 0.50, 0.82), 0.86), 4: ((0.14, 0.38, 0.62, 0.86), 0.74)}
 
 
 def group_layout(props: Dict[str, Any], ctx: SceneCtx) -> Dict[str, Any]:
@@ -421,7 +377,7 @@ def group_layout(props: Dict[str, Any], ctx: SceneCtx) -> Dict[str, Any]:
     content above their heads. 9:16: the whole figures in a row standing over the caption band, the content above. -> the single layout's keys plus `figures`:
     [{character, x, ppu, ground, lift, content_side, toward, slot}] (toward: where the speaker is, -1 left, +1 right, 0 for the speaker)."""
     fr = ctx.frame
-    cast = list(props["cast"])[:MAX_CAST]
+    cast = list(props["cast"])[:4]
     n = len(cast)
     speaker = props.get("character") if props.get("character") in cast else cast[0]
     floor = None

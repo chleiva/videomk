@@ -40,24 +40,15 @@ def merge(audits, overrides, prev):
 
 
 def lines_and_shapes(zones, path):
-    """Ground line per shape (engine/stand_zone.derive_lines) for every backdrop the audit accepted; a backdrop whose ground yields no line in any shape is not usable.
-    Then the per shape numbers the contact sheet shows."""
-    for sid, z in zones.items():
-        z.pop("ground_line", None)
+    """Ground line per shape, per cast sizes and the stage plans for every backdrop the audit accepted (engine/stage_plan.py through vector_stage_build.build: no model call); a backdrop whose
+    ground yields no plan in any shape is not usable. The per shape numbers the contact sheet shows are written by the same build."""
+    import vector_stage_build as vsb
+
     json.dump({"version": 1, "zones": zones}, open(path, "w"), separators=(",", ":"))
-    sz.reload()
-    for sid, z in zones.items():
-        if not z.get("usable"):
-            continue
-        z["ground_line"] = sz.derive_lines(sid)
-        if not z["ground_line"]:
-            z["usable"], z["reason"] = False, (z["reason"] + " | no shape has a ground line the engine can place on").strip(" |")
-    json.dump({"version": 1, "zones": zones}, open(path, "w"), separators=(",", ":"))
-    sz.reload()
-    for sid, z in zones.items():
-        z["shapes"] = {a: {"max_cast": (sz.max_cast(sid, a) if z.get("usable") else 0), "casts": [n for n in (1, 2, 3) if z.get("usable") and sz.holds(sid, a, n)]} for a in ("16:9", "9:16", "1:1", "4:5")}
-    json.dump({"version": 1, "zones": zones}, open(path, "w"), separators=(",", ":"))
-    sz.reload()
+    plans = os.path.join(os.path.dirname(os.path.abspath(path)), "vector_stage_plans.json")
+    vsb.build(path, plans, vsb.DEFAULT_OVERRIDES)
+    zones.clear()
+    zones.update(json.load(open(path))["zones"])
 
 
 def sheet(zones, thumbs, outdir):
