@@ -125,6 +125,12 @@ def test_selection_pass_default_prompt_and_target():
     assert "Wanted: only the guest" in llm.calls[1]["user"] and "about 12 seconds" in llm.calls[1]["user"] and out2["target_s"] == 12.0
 
 
+def test_a_target_of_zero_means_as_long_as_the_request_needs():
+    llm = Recorded(reply("selection_reply.json"))
+    out = passes.selection_pass([{"id": "e1", "start_s": 0, "end_s": 28, "importance": 3, "title": "t", "summary": "s", "speakers": []}], 28.0, Ledger(), prompt="every part about bees", target_s=0, llm_call=llm)
+    assert "as long as the request needs" in llm.calls[0]["user"] and out["target_s"] is None
+
+
 def test_default_target_is_ten_percent_between_30_s_and_5_min():
     assert passes.default_target(300) == 30 and passes.default_target(1800) == 180 and passes.default_target(7200) == 300 and passes.default_target(20) == 20
 

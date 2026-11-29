@@ -28,8 +28,9 @@ def _nearest(t: float, cands: Sequence[float], within: float) -> float:
     return best if best is not None and abs(best - t) <= within else t
 
 
-def validate_selection(segments: Sequence[Dict[str, Any]], duration_s: float, target_s: Optional[float] = None, cuts: Sequence[float] = (), speech: Sequence[Dict[str, Any]] = ()) -> Dict[str, Any]:
-    """Returns {segments: [{start_s, end_s, importance, reason}], total_s, notes: [...]}. Pure function."""
+def validate_selection(segments: Sequence[Dict[str, Any]], duration_s: float, target_s: Optional[float] = None, cuts: Sequence[float] = (), speech: Sequence[Dict[str, Any]] = (), mode: Optional[str] = None) -> Dict[str, Any]:
+    """Returns {segments: [{start_s, end_s, importance, reason}], total_s, notes: [...]}. Pure function. `mode` summary/highlights: too long a selection is shortened by trimming every segment (the whole video stays
+    covered); other modes drop the least important segments (an extraction keeps the parts that matter whole)."""
     notes: List[str] = []
     starts = sorted(set([float(c) for c in cuts] + [float(s["start"]) for s in speech] + [0.0]))
     ends = sorted(set([float(c) for c in cuts] + [float(s["end"]) for s in speech] + [float(duration_s)]))
@@ -59,6 +60,9 @@ def validate_selection(segments: Sequence[Dict[str, Any]], duration_s: float, ta
     total = sum(s["end_s"] - s["start_s"] for s in merged)
     if target_s:
         hi = target_s * (1 + TARGET_TOLERANCE)
+        if total > hi and mode in ("summary", "highlights") and len(merged) > 1:
+            merged, total = _trim_all(merged, total, target_s, speech)
+            notes.append(f"trimmed every segment to fit the target ({target_s:g} s)")
         while total > hi and len(merged) > 1:
             drop = min(range(len(merged)), key=lambda i: (merged[i]["importance"], merged[i]["end_s"] - merged[i]["start_s"], -i))
             notes.append(f"dropped {merged[drop]['start_s']:g}-{merged[drop]['end_s']:g} (importance {merged[drop]['importance']}) to fit the target")
@@ -74,6 +78,21 @@ def validate_selection(segments: Sequence[Dict[str, Any]], duration_s: float, ta
     if merged and len(merged) / max(total / 60.0, 1e-9) > MAX_SEGMENTS_PER_MIN:
         notes.append("more than 40 segments per output minute (a jump-cut machine)")
     return {"segments": merged, "total_s": round(total, 2), "notes": notes}
+
+
+def _trim_all(segs: List[Dict[str, Any]], total: float, target_s: float, speech: Sequence[Dict[str, Any]]):
+    """Every segment keeps its start and loses the same share of its length (at least MIN_SEGMENT_S stays); the new end moves back to the nearest speech end at most 3 s earlier, so a sentence is not cut in half."""
+    k = target_s / total
+    out: List[Dict[str, Any]] = []
+    ends = sorted(float(x["end"]) for x in speech)
+    for s in segs:
+        a, b = s["start_s"], s["end_s"]
+        e = a + max(MIN_SEGMENT_S, (b - a) * k)
+        if e < b:
+            near = [x for x in ends if e - 3.0 <= x <= e + 0.3 and x - a >= MIN_SEGMENT_S]
+            e = max(near) if near else e
+        out.append({**s, "end_s": round(min(e, b), 2)})
+    return out, sum(x["end_s"] - x["start_s"] for x in out)
 
 
 def build_cut_list(segments: Sequence[Dict[str, Any]], duration_s: float, pad_s: float = PAD_S) -> List[Dict[str, Any]]:

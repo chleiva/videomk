@@ -29,6 +29,18 @@ def test_validate_fits_the_target_dropping_the_least_important_first():
     assert any("under the target" in n for n in short["notes"])
 
 
+def test_a_summary_over_the_target_is_trimmed_everywhere_not_cut_down_to_two_parts():
+    speech = [{"start": 100.0, "end": 118.0, "speaker": "S1", "text": "x"}, {"start": 118.5, "end": 130.0, "speaker": "S1", "text": "y"}]
+    segs = [seg(0, 30, 3), seg(100, 140, 4), seg(200, 230, 3), seg(300, 340, 5)]       # 140 s asked for 70
+    out = cutlist.validate_selection(segs, 400.0, target_s=70, speech=speech, mode="summary")
+    assert len(out["segments"]) == 4 and [s["start_s"] for s in out["segments"]] == [0, 100, 200, 300] and out["total_s"] <= 70 * 1.15
+    assert out["segments"][1]["end_s"] == 118.0            # moved back (the cut at 120 s would be inside a sentence) to the end of a sentence
+    assert any("trimmed every segment" in n for n in out["notes"])
+    # an extraction keeps what matters whole and drops the rest
+    ex = cutlist.validate_selection(segs, 400.0, target_s=70, mode="extract")
+    assert len(ex["segments"]) < 4 and all(s["end_s"] - s["start_s"] in (30, 40) for s in ex["segments"])
+
+
 def test_validate_flags_a_jump_cut_machine(monkeypatch):
     monkeypatch.setattr(cutlist, "MIN_SEGMENT_S", 0.5)   # with the 2 s minimum the rule cannot trigger (30 a minute at most): it is the safety net for a lower minimum
     segs = [seg(i * 5.0, i * 5.0 + 1.0) for i in range(40)]
@@ -84,3 +96,32 @@ def test_filter_graph_has_one_trim_pair_per_segment_and_a_concat():
 def test_empty_cut_list_is_refused(vids):
     with pytest.raises(ValueError):
         cutlist.render(vids["audio"], [], str(vids["dir"] / "x.mp4"))
+
+
+# ---- the real model outputs of the slice-1 live check (29 Nov 2026, QA, a 298 s video made of four QA videos: concat points at 123.4, 201.8 and 265.2 s), replayed through the validators with no model
+def _live(name):
+    import json
+    import os
+    with open(os.path.join(os.path.dirname(__file__), "fixtures", "lv", "live_2026-11-29", name)) as f:
+        return json.load(f)
+
+
+def test_real_summary_selection_is_trimmed_to_the_target_and_keeps_all_four_videos():
+    raw, tr, sc = _live("selection_raw.json"), _live("transcript.json"), _live("scenes.json")
+    assert sum(s["end_s"] - s["start_s"] for s in raw["segments"]) > 100      # the model overshot: it asked for about 114 s when the target was 60
+    out = cutlist.validate_selection(raw["segments"], 298.0, raw["target_s"], cuts=[c["t"] for c in sc["cuts"]], speech=tr["segments"], mode=raw["mode"])
+    starts = [s["start_s"] for s in out["segments"]]
+    assert out["total_s"] <= 60 * 1.15 and len(starts) == 5
+    assert any(a < 123 for a in starts) and any(123.4 <= a < 199 for a in starts) and any(201 <= a < 262 for a in starts) and any(a >= 265 for a in starts)
+    cl = cutlist.build_cut_list(out["segments"], 298.0)
+    assert all(b["src_start"] >= a["src_end"] - 1e-9 for a, b in zip(cl, cl[1:]))
+
+
+def test_real_extraction_selection_keeps_the_two_spanish_parts_whole():
+    raw, tr, sc = _live("selection_raw_extract.json"), _live("transcript.json"), _live("scenes.json")
+    assert raw["mode"] == "extract" and raw["target_s"] is None
+    out = cutlist.validate_selection(raw["segments"], 298.0, raw["target_s"], cuts=[c["t"] for c in sc["cuts"]], speech=tr["segments"], mode=raw["mode"])
+    assert [(round(s["start_s"]), round(s["end_s"])) for s in out["segments"]] == [(0, 121), (202, 263)]
+    # all of the real scene cuts the detector found are real picture changes, and the three concat points are among them
+    ts = [c["t"] for c in sc["cuts"]]
+    assert all(any(abs(t - k) <= 0.25 for t in ts) for k in (123.4, 201.8, 265.2))

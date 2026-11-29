@@ -24,8 +24,9 @@ def main(argv=None) -> int:
     ap.add_argument("video")
     ap.add_argument("--out", required=True)
     ap.add_argument("--prompt", default="")
-    ap.add_argument("--target", type=float, default=None, help="target length of the cut in seconds (default: 10 %% of the source, 30 s to 5 min)")
+    ap.add_argument("--target", type=float, default=None, help="target length of the cut in seconds (default: 10 %% of the source, 30 s to 5 min; 0 = no target, as long as the request needs)")
     ap.add_argument("--language", default=None, help="Transcribe language code, e.g. en-US (default: identify)")
+    ap.add_argument("--language-options", default=None, help="comma separated Transcribe language codes to choose from when identifying the language, e.g. en-US,es-US")
     ap.add_argument("--cap", type=float, default=None, help="hard cost cap in USD (default env LV_MAX_USD or 0.40)")
     ap.add_argument("--no-render", action="store_true")
     ap.add_argument("--estimate", action="store_true")
@@ -56,9 +57,10 @@ def main(argv=None) -> int:
         for name in ("transcript.json",):
             if os.path.exists(os.path.join(a.replay, name)):
                 shutil.copy(os.path.join(a.replay, name), os.path.join(a.out, name))
+        ledger.run_id += " (REPLAY: the costs shown are those of the recorded run; nothing was spent now)"
         stt_obj, llm_call = None, pipeline.replay_llm(a.replay)
     else:
-        stt_obj = lvstt.TranscribeBatch()
+        stt_obj = lvstt.TranscribeBatch(language_options=[x for x in (a.language_options or "").split(",") if x])
         from lv import passes
         llm_call = pipeline.recording_llm(passes.default_llm, a.out)
     res = pipeline.run(a.video, a.out, a.prompt, a.target, stt=stt_obj, llm_call=llm_call, ledger=ledger, language=a.language, do_render=not a.no_render)

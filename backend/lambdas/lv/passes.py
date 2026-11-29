@@ -23,7 +23,7 @@ TIMELINE_SYSTEM = (
     "You index a long video from its transcript and from pictures. You get the transcript (lines: [start second] speaker: text), the scene cuts found by software, and numbered mosaic images: "
     "every cell is one frame, numbered row by row, and the time of each cell is given in the text. "
     "Return the timeline of the given window as consecutive entries without gaps, from the window start to its end. Start and end are in seconds; put boundaries where the scene or the topic really changes, "
-    "preferably at a scene cut or a pause in speech. Each entry has a short title, one or two plain sentences saying what is shown and what is said, who speaks (the speaker ids), a few topics, and an importance from 1 (filler) to 5 (essential)."
+    "preferably at a scene cut or a pause in speech, and split a long scene at every change of topic or speaker, so that an entry is rarely longer than about 30 seconds. Each entry has a short title, one or two plain sentences saying what is shown and what is said, who speaks (the speaker ids), a few topics, and an importance from 1 (filler) to 5 (essential)."
 )
 SELECT_SYSTEM = (
     "You choose which parts of a video to keep. You get the video's timeline and what the person wants. Return the segments to keep, in time order, each with start and end in seconds, an importance from 1 to 5 and a one-line reason. "
@@ -164,8 +164,9 @@ def selection_pass(entries: Sequence[Dict[str, Any]], duration_s: float, ledger:
                    llm_call: Optional[Callable[..., Tuple[str, Dict[str, Any]]]] = None) -> Dict[str, Any]:
     model, effort = model_roles.lv_model_and_effort("lv_select")
     wish = (prompt or "").strip() or DEFAULT_PROMPT
-    target = float(target_s) if target_s else default_target(duration_s)
-    user = f"Wanted: {wish[:600]}\nTarget length: about {target:g} seconds. The video is {duration_s:g} seconds long.\n\nTimeline:\n{timeline_text(entries)}"
+    target: Optional[float] = default_target(duration_s) if target_s is None else (float(target_s) if target_s > 0 else None)   # 0 = no target length: as long as the request needs
+    length = f"about {target:g} seconds" if target else "as long as the request needs"
+    user = f"Wanted: {wish[:600]}\nTarget length: {length}. The video is {duration_s:g} seconds long.\n\nTimeline:\n{timeline_text(entries)}"
     ledger.guard("selection", estimate_call_usd(model, user, SELECT_SYSTEM, 0, SELECT_MAX_TOKENS))
     with ledger.timed("selection_call", compute=False):
         text, meta = (llm_call or default_llm)(SELECT_SYSTEM, user, images=[], model=model, effort=effort, thinking=_thinking(), output_format=SELECTION_SCHEMA, max_tokens=SELECT_MAX_TOKENS)

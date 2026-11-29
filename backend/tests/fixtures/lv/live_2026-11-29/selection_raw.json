@@ -1,0 +1,45 @@
+{
+ "mode": "summary",
+ "prompt": "a 60 second summary",
+ "target_s": 60.0,
+ "segments": [
+  {
+   "start_s": 0,
+   "end_s": 14,
+   "importance": 3,
+   "reason": "Parrot and Tula greet each other and compare English/Spanish words, setting up the language lesson."
+  },
+  {
+   "start_s": 48,
+   "end_s": 66,
+   "importance": 3,
+   "reason": "Tula teaches bird, good morning and banana, and the parrot declares himself a polyglot."
+  },
+  {
+   "start_s": 123.4,
+   "end_s": 165,
+   "importance": 5,
+   "reason": "Core of the sky explainer: sunlight is a mix of colors and air molecules scatter blue light most."
+  },
+  {
+   "start_s": 201.7,
+   "end_s": 222,
+   "importance": 4,
+   "reason": "Spanish explainer states what a vaccine contains and how the body builds antibodies and immune memory."
+  },
+  {
+   "start_s": 265.2,
+   "end_s": 285,
+   "importance": 3,
+   "reason": "Bathroom tips: neatly folded towels and only essentials on the counter."
+  }
+ ],
+ "notes": "Total about 60 seconds (14+18+41.6+20.3+19.8 is roughly 114s raw, so trim each clip to its core sentences to fit); branding cards and transitions dropped. Cut points should be adjusted to the nearest sentence boundaries.",
+ "meta": {
+  "model": "global.anthropic.claude-sonnet-5-5",
+  "tokens_in": 1220,
+  "tokens_out": 403,
+  "cost_usd": 0.00647,
+  "stop_reason": "end_turn"
+ }
+}

@@ -149,13 +149,13 @@ def run(src: str, out_dir: str, prompt: str = "", target_s: Optional[float] = No
             sel = passes.selection_pass(entries, dur, ledger, prompt=prompt, target_s=target_s, llm_call=llm_call)
             _w(sp, sel)
         with ledger.timed("validate"):
-            val = cutlist.validate_selection(sel["segments"], dur, sel["target_s"], cuts=[c["t"] for c in sc["cuts"]], speech=segments)
+            val = cutlist.validate_selection(sel["segments"], dur, sel["target_s"], cuts=[c["t"] for c in sc["cuts"]], speech=segments, mode=sel["mode"])
             cl = cutlist.build_cut_list(val["segments"], dur)
         selection = {"schema": "vmk.selection.slice1", "mode": sel["mode"], "prompt": sel["prompt"], "target_s": sel["target_s"], "segments": val["segments"], "total_s": val["total_s"], "notes": val["notes"] + ([sel["notes"]] if sel.get("notes") else [])}
         _w(os.path.join(out_dir, "selection.json"), selection)
         _w(os.path.join(out_dir, "cut_list.json"), cl)
         result["selection"] = {"segments": len(val["segments"]), "total_s": val["total_s"], "target_s": sel["target_s"]}
-        log(f"selection: {len(val['segments'])} segments, {val['total_s']:g} s (target {sel['target_s']:g})")
+        log(f"selection: {len(val['segments'])} segments, {val['total_s']:g} s (target {sel['target_s'] or 'none'})")
 
         # --- render
         if do_render and cl:
