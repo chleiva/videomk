@@ -225,7 +225,7 @@ def test_the_stat_counts_up_at_once_and_does_not_wait_for_its_number_to_be_spoke
     text_rgb = np.array(get_theme("midnight").text[:3])
     count = lambda im: int((np.abs(np.asarray(im, dtype=int)[250:800] - text_rgb).sum(axis=2) < 40).sum())      # pixels in the number's own colour
     # owner 2026-11-27: the old wait showed a dim static zero for seconds. The count now starts with the scene; the cue is still recorded (sound effects) but does not delay it
-    assert count(before) > 3000 and count(after) > 3000 and count(r.frame_at(0.3)) > 1000
+    assert count(before) > 3000 and count(after) > 3000 and count(r.frame_at(0.6)) > 1000   # (R190: the figure fades in with the fixed headline motion, 0.05 to 0.55 s)
 
 
 # ================================================================= the percentage ring never overflows
@@ -427,11 +427,16 @@ def test_lead_in_paces_the_parts_of_an_element_the_narrator_reaches_late():
 
 
 def test_a_kinetic_text_closing_line_with_unrelated_narration_before_it_never_freezes():
-    from engine import sync
+    """R190: a big statement is not tied to the narration at all (it used to be paced on the words that named its parts): sync leaves it alone and it is whole on screen within
+    0.7 s of its scene starting, however late or unrelated the narrator is."""
+    from engine import headline_motion, sync
+    from tests.element_utils import render
 
     words = [("Fiestas,", 0.4, 0.97), ("palacios,", 1.1, 1.73), ("playas", 1.91, 2.25), ("y", 2.25, 2.31), ("montañas.", 2.31, 3.07), ("Lo", 3.64, 3.88), ("mejor", 3.88, 4.2), ("de", 4.2, 4.25),
              ("cada", 4.25, 4.55), ("aventura", 4.55, 5.29), ("es", 5.29, 5.34), ("hacerla", 5.34, 5.86), ("juntos.", 5.86, 6.15)]
     props = {"text": "Lo mejor de cada aventura es vivirla juntos.", "emphasis": "juntos"}
     sync.apply("kinetic_text", props, words, 10.9)
-    cues = props["cues"]
-    assert cues[0] <= sync.FIRST_REVEAL_S and all(b - a <= sync.LEAD_IN_GAP_S + 1e-6 for a, b in zip(cues, cues[1:])), cues
+    assert "cues" not in props                                                  # nothing was anchored to the voice
+    settled = np.asarray(render("kinetic_text", props, headline_motion.HEADLINE_DONE_S + 0.05, 10.9), dtype=int)
+    later = np.asarray(render("kinetic_text", props, 5.0, 10.9), dtype=int)
+    assert np.abs(settled[:800] - later[:800]).max() < 60 and (np.abs(settled[:800] - np.asarray(render("kinetic_text", props, 0.0, 10.9), dtype=int)[:800]).max() > 100)

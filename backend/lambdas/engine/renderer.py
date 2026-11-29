@@ -212,7 +212,7 @@ class Renderer:
                 img = Image.blend(held, img, a * a * (3 - 2 * a))
         if self.outro and t > self.total - OUTRO_FADE_S:
             k = max(0.0, min(1.0, (t - (self.total - OUTRO_FADE_S)) / OUTRO_FADE_S))
-            img = Image.blend(img, Image.new("RGB", img.size, BLACK), k)
+            img = Image.blend(img, Image.new("RGB", img.size, BLACK), k * k * (3 - 2 * k))   # eased like every other fade (it was linear: a hard-edged start and end)
         return img
 
     def frames(self, f0: int, f1: int) -> Iterator[bytes]:

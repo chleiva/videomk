@@ -3,6 +3,7 @@ can show nearly all of them. Drawing lives in `_photo_collage.py` and `_photo_fr
 the element notes are docs/ELEMENT_PHOTO_LAYOUTS.md."""
 from typing import Any, Dict, List, Tuple
 
+from ... import headline_motion as hm
 from ...canvas import Canvas, with_alpha
 from ...easing import ease_out_cubic, progress
 from ...theme import Theme
@@ -191,20 +192,12 @@ def draw_chapter(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: T
     ty = top + kh
     bar = ease_out_cubic(progress(lt, 0.2, 0.7))
     cv.rrect(left, ty + 6 + (th_h - 12) * (1 - bar) / 2, 12, (th_h - 12) * bar, 6, fill=with_alpha(th.accent, 1.0))
-    words = [(li, j, w) for li, l in enumerate(lines) for j, w in enumerate(l.split())]
-    step = min(0.13, 1.3 / max(1, len(words)))
-    t_word = 0.5
-    for k, (li, j, w) in enumerate(words):
-        pre = " ".join(lines[li].split()[:j])
-        wx = text_x + (cv.measure(pre + " ", "bold", size) if j else 0.0)
-        p = ease_out_cubic(progress(lt, t_word + k * step, 0.45))
-        if p <= 0.01:
-            continue
-        y = ty + li * size * 1.12 + (1 - p) * 26
-        if hero:
-            cv.text(wx + 3, y + 5, w, "bold", size, (0, 0, 0, int(110 * p)))
-        cv.text(wx, y, w, "bold", size, with_alpha(ink, p))
-    t_sub = t_word + len(words) * step + 0.25
+    for li, line in enumerate(lines):   # the title comes in as one motion (line by line at most), not word by word (engine/headline_motion.py)
+        a, rise = hm.enter(lt, li, len(lines))
+        if hero and a > 0:
+            cv.text(text_x + 3, ty + li * size * 1.12 + 5, line, "bold", size, (0, 0, 0, int(110 * a)), dy=hm.dy(rise, size))
+        hm.text(cv, text_x, ty + li * size * 1.12, line, "bold", size, ink, lt, li, len(lines))
+    t_sub = hm.SECONDARY_DELAY_S + 0.1
     if slines:
         p = ease_out_cubic(progress(lt, t_sub, 0.6))
         for i, l in enumerate(slines):
@@ -245,23 +238,14 @@ def _draw_chapter_flex(cv: Canvas, title: str, kicker: str, subtitle: str, hero:
         p = ease_out_cubic(progress(lt, 0.1, 0.6))
         K.spaced_text(cv, cx, top + ksize + (1 - p) * -14, kicker, "semibold", ksize, with_alpha(th.accent if not hero else th.accent2, p), track=0.2, anchor="m")
     ty = top + kh
-    words = [(li, j, w) for li, l in enumerate(lines) for j, w in enumerate(l.split())]
-    step = min(0.13, 1.3 / max(1, len(words)))
-    t_word = 0.5
-    for kk, (li, j, w) in enumerate(words):
-        line_w = cv.measure(lines[li], "bold", size)
-        pre = " ".join(lines[li].split()[:j])
-        wx = cx - line_w / 2 + (cv.measure(pre + " ", "bold", size) if j else 0.0)
-        p = ease_out_cubic(progress(lt, t_word + kk * step, 0.45))
-        if p <= 0.01:
-            continue
-        y = ty + li * size * 1.12 + (1 - p) * 26
-        if hero:
-            cv.text(wx + 3, y + 5, w, "bold", size, (0, 0, 0, int(110 * p)))
-        cv.text(wx, y, w, "bold", size, with_alpha(ink, p))
+    for li, line in enumerate(lines):   # the title comes in as one motion (line by line at most), not word by word (engine/headline_motion.py)
+        a, rise = hm.enter(lt, li, len(lines))
+        if hero and a > 0:
+            cv.text(cx + 3, ty + li * size * 1.12 + 5, line, "bold", size, (0, 0, 0, int(110 * a)), anchor="ma", dy=hm.dy(rise, size))
+        hm.text(cv, cx, ty + li * size * 1.12, line, "bold", size, ink, lt, li, len(lines), anchor="ma")
     bar = ease_out_cubic(progress(lt, 0.2, 0.7))
     cv.rrect(cx - 70 * bar, ty + th_h + 24, 140 * bar, 10, 5, fill=with_alpha(th.accent, 1.0))
-    t_sub = t_word + len(words) * step + 0.25
+    t_sub = hm.SECONDARY_DELAY_S + 0.1
     if slines:
         p = ease_out_cubic(progress(lt, t_sub, 0.6))
         for i, l in enumerate(slines):

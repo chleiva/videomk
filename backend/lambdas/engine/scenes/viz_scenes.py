@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from PIL import Image
 
-from .. import numfmt
+from .. import headline_motion as hm, numfmt
 from ..canvas import Canvas, partial_polyline, with_alpha
 from ..easing import ease_in_out_cubic, ease_out_back, ease_out_cubic, lerp, progress, reveal_times
 from ..theme import Theme
@@ -476,7 +476,7 @@ def _draw_word(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, ctx: Op
     word = str(props.get("word") or "").strip()
     if not word:
         return
-    a_in = ease_out_cubic(progress(lt, 0.45, 0.55))
+    a_in, rise = hm.enter(lt - 0.4)   # the word comes in with the fixed headline motion, a little after the picture (never on the narration)
     a = min(a_in, 1.0 - ease_out_cubic(progress(lt, max(0.8, dur - 0.55), 0.45)))
     if a <= 0.01:
         return
@@ -488,9 +488,9 @@ def _draw_word(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, ctx: Op
     else:
         cx, base_y, mw, start = fr.cx, ctx.top + (ctx.bottom - ctx.top) * 0.55, fr.W - 2 * fr.margin_x, 210 * fr.type_scale
     size, _ = cv.fit_text(word, "bold", mw, 260, start, 70)
-    y = base_y + (1 - a_in) * 26
-    cv.text(cx + 4, y + 7, word, "bold", size, (0, 0, 0, int(140 * a)), anchor="mm")
-    cv.text(cx, y, word, "bold", size, (255, 255, 255, int(255 * a)), anchor="mm")
+    d = hm.dy(rise, size)
+    cv.text(cx + 4, base_y + 7, word, "bold", size, (0, 0, 0, int(140 * a)), anchor="mm", dy=d)
+    cv.text(cx, base_y, word, "bold", size, (255, 255, 255, int(255 * a)), anchor="mm", dy=d)
 
 
 # ------------------------------------------------------------------ gallery (several photographs during one beat)

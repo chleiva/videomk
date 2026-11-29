@@ -8,12 +8,12 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "lambdas"))
 
-from engine import easing, numfmt, plan as plan_mod  # noqa: E402
+from engine import easing, headline_motion, numfmt, plan as plan_mod  # noqa: E402
 from engine.canvas import Canvas  # noqa: E402
 from engine.frame import Frame  # noqa: E402
 from engine.renderer import Renderer  # noqa: E402
 from engine.scenes import ELEMENTS  # noqa: E402
-from engine.scenes.elements.text_lists import kinetic_groups, kinetic_word_times  # noqa: E402
+from engine.scenes.elements.text_lists import kinetic_groups  # noqa: E402
 
 
 # ----------------------------------------------------------------------------- parsing and formatting
@@ -77,9 +77,9 @@ def _record(stype, props, lt, dur=8.0, language="en", aspect="16:9"):
     seen = []
     orig = Canvas.text
 
-    def spy(self, x, y, s, weight="regular", size=40, fill=(255, 255, 255, 255), anchor="la"):
+    def spy(self, x, y, s, weight="regular", size=40, fill=(255, 255, 255, 255), anchor="la", dy=0.0):
         seen.append((s, int(fill[3]) if len(fill) == 4 else 255))
-        return orig(self, x, y, s, weight, size, fill, anchor)
+        return orig(self, x, y, s, weight, size, fill, anchor, dy)
 
     Canvas.text = spy
     try:
@@ -129,7 +129,7 @@ def test_the_label_is_there_with_the_number():
 def test_counter_starts_immediately_eases_out_and_holds_the_exact_value():
     p = ELEMENTS["counter"].sanitize({"value": "73", "unit": "%", "label": "Share of adults"})
     vals = []
-    for lt in (0.05, 0.1, 0.2, 0.4, 0.8, 1.2, 1.6, 2.0, 7.9):
+    for lt in (0.1, 0.15, 0.2, 0.4, 0.8, 1.2, 1.6, 2.0, 7.9):     # (0.05 s: the figure is still invisible, it fades in with the fixed headline motion from 0.05 s on)
         j = _joined(_record("counter", p, lt))
         vals.append(int(j) if j else None)
     shown = [v for v in vals if v is not None]
@@ -169,68 +169,38 @@ def test_count_helpers_stay_inside_the_standard():
     assert ps == sorted(ps) and all(0.0 <= v <= 1.0 for v in ps)
 
 
-# ----------------------------------------------------------------------------- kinetic reveal
-def _kinetic_words(props, lt, dur=8.0):
-    """Words visible (alpha > 6%) at scene time lt."""
-    return sum(1 for s, a in _record("kinetic_text", props, lt, dur=dur) if a > 15 and s.strip() and s.split()[0] in props["text"].split())
-
-
-def _max_gap_between_changes(props, dur, step=1 / 30):
-    counts = [_kinetic_words(props, i * step, dur) for i in range(int(dur / step))]
-    changes = [i for i in range(1, len(counts)) if counts[i] != counts[i - 1]]
-    gaps = [b - a for a, b in zip(changes, changes[1:])]
-    return counts, max(gaps) * step if gaps else 0.0
+# ----------------------------------------------------------------------------- kinetic and quote: one smooth entrance (R190: no word-by-word reveal, no waiting for the voice)
+def _alphas_of_words(stype, props, lt, dur=8.0):
+    """alpha (0..255) of every drawn string that is part of the headline text, at scene time lt."""
+    words = set(props["text"].split())
+    return [a for s, a in _record(stype, props, lt, dur=dur) if s.strip() and set(s.split()) <= words | {props["text"]}]
 
 
 SENTENCE = "If you cannot explain it simply, you do not understand it well enough yet, and that is fine because understanding is a process."
 
 
-def test_kinetic_word_times_are_even_even_when_the_cues_cluster():
-    p = ELEMENTS["kinetic_text"].sanitize({"text": SENTENCE, "emphasis": "understanding is a process"})
-    groups = kinetic_groups(p)
-    n = len(p["text"].split())
-    clustered = [0.5 + 0.02 * g for g in range(len(groups))]                  # every group cued almost at the same moment
-    when = kinetic_word_times(groups, n, 8.0, clustered)
-    steps = [b - a for a, b in zip(sorted(when), sorted(when)[1:])]
-    assert min(steps) >= 0.1 and max(steps) <= 0.4 + 1e-9                    # no lumps, no stalls
-    assert when == sorted(when)                                              # words appear in reading order
-    cues = [0.5, 3.0, 5.5]                                                   # a real pause between cues: each content word still lands on its cue, the little words just before it
-    groups3 = groups[:3]
-    when3 = kinetic_word_times(groups3, sum(len(g[0]) for g in groups3), 8.0, cues)
-    assert when3 == sorted(when3)
-    ends = [when3[sum(len(g[0]) for g in groups3[:k + 1]) - 1] for k in range(3)]
-    assert all(e <= c + 1e-9 for e, c in zip(ends, cues)) and all(e >= c - 1.3 for e, c in zip(ends, cues))
+def test_kinetic_text_is_not_anchored_to_the_narration_and_enters_whole():
+    el = ELEMENTS["kinetic_text"]
+    assert el.anchors is None                                              # R190: a big statement never waits for the voice
+    p = el.sanitize({"text": SENTENCE, "emphasis": "understanding is a process"})
+    assert el.cues(p, 8.0) == [headline_motion.HEADLINE_DELAY_S]
+    assert kinetic_groups(p)                                               # the emphasis grouping still styles the emphasised words
+    for lt in (0.15, 0.2, 0.4):                                            # at every moment the words of one line share one opacity (never one word ahead of the next)
+        seen = _record("kinetic_text", p, lt)
+        per_line = {}
+        for s, a in seen:
+            per_line.setdefault(round(a / 8), []).append(s)
+        assert len(per_line) <= 5, per_line                                 # one opacity per line (this sentence has 5 lines)
+        if lt >= 0.4:
+            assert sum(len(v) for v in per_line.values()) == len(p["text"].split()), per_line   # every word of the sentence is drawn
+    assert all(a == 255 for a in _alphas_of_words("kinetic_text", p, 1.0))   # fully in by one second
 
 
-def test_kinetic_text_reveals_smoothly_at_every_frame():
-    p = ELEMENTS["kinetic_text"].sanitize({"text": "Compound interest rewards patience more than talent over time.", "emphasis": "patience"})
-    words = [["Compound", 0.5, 0.9], ["interest", 1.0, 1.4], ["rewards", 1.5, 1.9], ["patience", 2.5, 3.0], ["more", 3.1, 3.3], ["than", 3.3, 3.5], ["talent", 3.6, 4.0],
-             ["over", 4.1, 4.2], ["time", 4.3, 4.6]]
-    from engine import sync
-    sync.apply("kinetic_text", p, words, 8.0)
-    counts, gap = _max_gap_between_changes(p, 8.0)
-    assert counts == sorted(counts) and counts[-1] == len(p["text"].split())    # monotonic, ends with every word
-    assert gap <= 0.55, f"the text stood still for {gap:.2f}s between two words"
-    assert counts[0] <= 1 and next(i for i, c in enumerate(counts) if c) <= 25   # nothing stuck at the start
-
-
-def test_kinetic_text_with_clustered_narration_timings_never_lumps():
-    p = ELEMENTS["kinetic_text"].sanitize({"text": SENTENCE, "emphasis": "understanding is a process"})
-    groups = kinetic_groups(p)
-    p["cues"] = [1.0 + 0.01 * g for g in range(len(groups))]
-    counts, gap = _max_gap_between_changes(p, 8.0)
-    jumps = [b - a for a, b in zip(counts, counts[1:])]
-    assert max(jumps) <= 1, f"{max(jumps)} words appeared in one frame"      # at most one new word per frame (30 fps): no batch of 3
-    assert gap <= 0.5
-
-
-def test_chapter_card_and_quote_reveal_at_a_constant_pace():
-    from engine.scenes.elements import photo_layouts  # noqa: F401
+def test_quote_enters_whole_and_never_shows_half_a_word():
     q = {"text": "Never doubt that a small group of thoughtful committed citizens can change the world", "attribution": "M. Mead"}
-    counts = []
     for i in range(0, 200):
-        seen = _record("quote", q, i / 30.0, dur=8.0)
-        counts.append(sum(1 for s, a in seen if a > 15 and s in q["text"].split()))
-    assert counts == sorted(counts) and counts[-1] == len(q["text"].split())
-    jumps = [b - a for a, b in zip(counts, counts[1:])]
-    assert max(jumps) <= 1
+        lt = i / 30.0
+        seen = [(s, a) for s, a in _record("quote", q, lt, dur=8.0) if s.strip() and s not in ("\u201c", "M. Mead")]
+        assert all(s in q["text"] for s, _ in seen), seen                  # only whole lines of the quote are ever drawn (a line is a run of whole words)
+        if lt >= headline_motion.HEADLINE_DONE_S + 0.05:
+            assert all(a == 255 for _, a in seen) and len(seen) >= 1, (lt, seen)

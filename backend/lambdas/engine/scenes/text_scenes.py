@@ -2,6 +2,7 @@ import math
 from typing import Any, Dict, List
 
 from ..canvas import Canvas, with_alpha
+from .. import headline_motion as hm
 from ..easing import count_up, ease_out_back, ease_out_cubic, ease_out_expo, progress, reveal_times
 from ..theme import Theme
 from .base import SceneCtx, format_number, heading, parse_number
@@ -24,20 +25,14 @@ def draw_title(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: The
     line_h = size * 1.14
     block_h = len(lines) * line_h
     y0 = (ctx.bottom + ctx.top) / 2 - block_h / 2 - (36 if sub else 0)
-    idx = 0
-    for li, line in enumerate(lines):
-        x = cx - cv.measure(line, "bold", size) / 2
-        for word in line.split():
-            p = ease_out_cubic(progress(lt, 0.15 + idx * 0.07, 0.6))
-            cv.text(x, y0 + li * line_h + (1 - p) * 46, word, "bold", size, with_alpha(th.text, p))
-            x += cv.measure(word + " ", "bold", size)
-            idx += 1
-    t_after = 0.15 + idx * 0.07 + 0.15
+    for li, line in enumerate(lines):   # the title comes in as one calm motion, line by line at most, never word by word (engine/headline_motion.py)
+        hm.text(cv, cx, y0 + li * line_h, line, "bold", size, th.text, lt, li, len(lines), anchor="ma")
+    t_after = hm.SECONDARY_DELAY_S
     bw = (280 if land else 320) * ease_out_expo(progress(lt, t_after, 0.7))
     by = y0 + block_h + 22
     cv.rrect(cx - bw / 2, by, bw, 10, 5, fill=th.accent)
     if sub:
-        p = ease_out_cubic(progress(lt, t_after + 0.25, 0.6))
+        p = ease_out_cubic(progress(lt, t_after + 0.15, 0.6))
         sub_size, sub_lines = cv.fit_text(sub, "regular", 1300 if land else cw, 160 if land else ch * 0.22, 48 if land else 54, 30)
         for i, line in enumerate(sub_lines):
             cv.text(cx, by + 44 + i * sub_size * 1.3 + (1 - p) * 16, line, "regular", sub_size, with_alpha(th.muted, p), anchor="ma")
@@ -142,13 +137,13 @@ def draw_stat(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Them
         size = ring_text_size(cv, final, ring_r)
     else:
         size = cv.fit_text(shown, "bold", cw, 300, 250, 80)[0] if land else size_f
-    cv.text(cx, cy + (1 - ease_out_cubic(progress(lt, 0.0, 0.4))) * 24, shown, "bold", size, with_alpha(th.text, ease_out_cubic(progress(lt, 0.0, 0.3)) * dim), anchor="mm")
+    a_n, rise_n = hm.enter(lt)   # the figure and its label come in with the same fixed headline motion (no frame changes the opacity by more than 0.1)
+    cv.text(cx, cy, shown, "bold", size, with_alpha(th.text, a_n * dim), anchor="mm", dy=hm.dy(rise_n, size))
     if label:
-        p = ease_out_cubic(progress(lt, 0.05, 0.4))   # the label comes in with the number
         lines = lab_lines
         base = cy + ((330 if land else ring_r + RING_STROKE / 2 + 34) if is_pct else (190 if land else size * 0.4 + 46))
         for i, line in enumerate(lines):
-            cv.text(cx, base + i * lab_size * 1.25 + (1 - p) * 18, line, "semibold", lab_size, with_alpha(th.muted, min(1.0, p)), anchor="ma")
+            hm.text(cv, cx, base + i * lab_size * 1.25, line, "semibold", lab_size, th.muted, lt, min(i + 1, 2), 3, anchor="ma")
 
 
 # ------------------------------------------------------------------ quote
@@ -168,22 +163,14 @@ def draw_quote(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: The
     line_h = size * 1.28
     block_h = len(lines) * line_h + (80 if who else 0)
     y0 = (ctx.bottom + ctx.top) / 2 - block_h / 2 + (50 if land else 100)
-    qa = ease_out_cubic(progress(lt, 0.0, 0.6))
+    a0, rise0 = hm.enter(lt)
     if land:
-        cv.text(150, y0 - 20 + (1 - qa) * 30, "“", "bold", 260, with_alpha(th.accent, 0.9 * qa), anchor="ls")
+        cv.text(150, y0 - 20, "“", "bold", 260, with_alpha(th.accent, 0.9 * a0), anchor="ls", dy=hm.dy(rise0, 120))
     else:
-        cv.text(tx - 6, y0 + 20 + (1 - qa) * 30, "“", "bold", 300, with_alpha(th.accent, 0.9 * qa), anchor="ls")
-    words_total = sum(len(l.split()) for l in lines)
-    span = max(0.8, dur * 0.65)
-    n = 0
-    for li, line in enumerate(lines):
-        x = tx
-        for w in line.split():
-            a = ease_out_cubic(progress(lt, 0.25 + span * n / max(1, words_total), 0.4))
-            cv.text(x, y0 + li * line_h, w, "semibold", size, with_alpha(th.text, a))
-            x += cv.measure(w + " ", "semibold", size)
-            n += 1
+        cv.text(tx - 6, y0 + 20, "“", "bold", 300, with_alpha(th.accent, 0.9 * a0), anchor="ls", dy=hm.dy(rise0, 120))
+    for li, line in enumerate(lines):   # the whole quote comes in as one motion (line by line at most): it never waits for the narrator and never shows half a word
+        hm.text(cv, tx, y0 + li * line_h, line, "semibold", size, th.text, lt, li, len(lines))
     if who:
-        a = ease_out_cubic(progress(lt, 0.25 + span + 0.1, 0.5))
+        a = ease_out_cubic(progress(lt, hm.SECONDARY_DELAY_S, 0.5))
         cv.rrect(tx, y0 + len(lines) * line_h + 30, 60, 6, 3, fill=with_alpha(th.accent, a))
         cv.text(tx + 80, y0 + len(lines) * line_h + 10, who if land else cv.wrap(who, "regular", 40 * fr.type_scale, cw - 80)[0], "regular", 40 if land else 40 * fr.type_scale, with_alpha(th.muted, a))
