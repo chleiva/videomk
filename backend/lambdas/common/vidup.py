@@ -268,8 +268,8 @@ def is_bad_hash(digest: str) -> bool:
     return bool(HASH_RE.match(digest or "") and _table().get_item(Key={"user_id": "vidbad", "day": digest}).get("Item"))
 
 
-def mark_bad_hash(digest: str, code: str) -> None:
-    _table().put_item(Item={"user_id": "vidbad", "day": digest, "code": code, "ttl": int(time.time()) + TTL_BAD_S})
+def mark_bad_hash(digest: str, code: str, reason: str = "") -> None:
+    _table().put_item(Item={"user_id": "vidbad", "day": digest, "code": code, **({"reason": reason[:60]} if reason else {}), "ttl": int(time.time()) + TTL_BAD_S})
 
 
 def claim_cost(user: str, cid: str, video_id: str) -> bool:
