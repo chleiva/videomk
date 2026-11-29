@@ -1,0 +1,432 @@
+{
+ "jobName": "x",
+ "accountId": "000000000000",
+ "status": "COMPLETED",
+ "results": {
+  "transcripts": [
+   {
+    "transcript": "..."
+   }
+  ],
+  "language_code": "en-US",
+  "speaker_labels": {
+   "speakers": 2,
+   "channel_label": "ch_0",
+   "segments": [
+    {
+     "start_time": "0.50",
+     "end_time": "9.0",
+     "speaker_label": "spk_0",
+     "items": [
+      {
+       "speaker_label": "spk_0",
+       "start_time": "0.50",
+       "end_time": "0.85"
+      },
+      {
+       "speaker_label": "spk_0",
+       "start_time": "0.90",
+       "end_time": "1.25"
+      },
+      {
+       "speaker_label": "spk_0",
+       "start_time": "1.30",
+       "end_time": "1.65"
+      },
+      {
+       "speaker_label": "spk_0",
+       "start_time": "1.70",
+       "end_time": "2.05"
+      },
+      {
+       "speaker_label": "spk_0",
+       "start_time": "2.20",
+       "end_time": "2.55"
+      },
+      {
+       "speaker_label": "spk_0",
+       "start_time": "2.60",
+       "end_time": "2.95"
+      },
+      {
+       "speaker_label": "spk_0",
+       "start_time": "3.00",
+       "end_time": "3.35"
+      },
+      {
+       "speaker_label": "spk_0",
+       "start_time": "3.40",
+       "end_time": "3.75"
+      },
+      {
+       "speaker_label": "spk_0",
+       "start_time": "3.80",
+       "end_time": "4.15"
+      }
+     ]
+    },
+    {
+     "start_time": "5.70",
+     "end_time": "20.0",
+     "speaker_label": "spk_1",
+     "items": [
+      {
+       "speaker_label": "spk_1",
+       "start_time": "5.70",
+       "end_time": "6.05"
+      },
+      {
+       "speaker_label": "spk_1",
+       "start_time": "6.10",
+       "end_time": "6.45"
+      },
+      {
+       "speaker_label": "spk_1",
+       "start_time": "6.50",
+       "end_time": "6.85"
+      },
+      {
+       "speaker_label": "spk_1",
+       "start_time": "6.90",
+       "end_time": "7.25"
+      },
+      {
+       "speaker_label": "spk_1",
+       "start_time": "7.50",
+       "end_time": "7.85"
+      },
+      {
+       "speaker_label": "spk_1",
+       "start_time": "7.90",
+       "end_time": "8.25"
+      },
+      {
+       "speaker_label": "spk_1",
+       "start_time": "8.30",
+       "end_time": "8.65"
+      },
+      {
+       "speaker_label": "spk_1",
+       "start_time": "8.70",
+       "end_time": "9.05"
+      },
+      {
+       "speaker_label": "spk_1",
+       "start_time": "9.10",
+       "end_time": "9.45"
+      },
+      {
+       "speaker_label": "spk_1",
+       "start_time": "9.50",
+       "end_time": "9.85"
+      },
+      {
+       "speaker_label": "spk_1",
+       "start_time": "12.40",
+       "end_time": "12.75"
+      },
+      {
+       "speaker_label": "spk_1",
+       "start_time": "12.80",
+       "end_time": "13.15"
+      },
+      {
+       "speaker_label": "spk_1",
+       "start_time": "13.20",
+       "end_time": "13.55"
+      }
+     ]
+    }
+   ]
+  },
+  "items": [
+   {
+    "start_time": "0.50",
+    "end_time": "0.85",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "Welcome"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "start_time": "0.90",
+    "end_time": "1.25",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "to"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "start_time": "1.30",
+    "end_time": "1.65",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "the"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "start_time": "1.70",
+    "end_time": "2.05",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "show"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "alternatives": [
+     {
+      "confidence": "0.0",
+      "content": "."
+     }
+    ],
+    "type": "punctuation"
+   },
+   {
+    "start_time": "2.20",
+    "end_time": "2.55",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "Today"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "start_time": "2.60",
+    "end_time": "2.95",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "we"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "start_time": "3.00",
+    "end_time": "3.35",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "talk"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "start_time": "3.40",
+    "end_time": "3.75",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "about"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "start_time": "3.80",
+    "end_time": "4.15",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "bees"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "alternatives": [
+     {
+      "confidence": "0.0",
+      "content": "."
+     }
+    ],
+    "type": "punctuation"
+   },
+   {
+    "start_time": "5.70",
+    "end_time": "6.05",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "Thanks"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "start_time": "6.10",
+    "end_time": "6.45",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "for"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "start_time": "6.50",
+    "end_time": "6.85",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "having"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "start_time": "6.90",
+    "end_time": "7.25",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "me"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "alternatives": [
+     {
+      "confidence": "0.0",
+      "content": "."
+     }
+    ],
+    "type": "punctuation"
+   },
+   {
+    "start_time": "7.50",
+    "end_time": "7.85",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "Bees"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "start_time": "7.90",
+    "end_time": "8.25",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "make"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "start_time": "8.30",
+    "end_time": "8.65",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "honey"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "start_time": "8.70",
+    "end_time": "9.05",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "in"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "start_time": "9.10",
+    "end_time": "9.45",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "the"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "start_time": "9.50",
+    "end_time": "9.85",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "hive"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "alternatives": [
+     {
+      "confidence": "0.0",
+      "content": "."
+     }
+    ],
+    "type": "punctuation"
+   },
+   {
+    "start_time": "12.40",
+    "end_time": "12.75",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "And"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "start_time": "12.80",
+    "end_time": "13.15",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "they"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "start_time": "13.20",
+    "end_time": "13.55",
+    "alternatives": [
+     {
+      "confidence": "0.99",
+      "content": "dance"
+     }
+    ],
+    "type": "pronunciation"
+   },
+   {
+    "alternatives": [
+     {
+      "confidence": "0.0",
+      "content": "."
+     }
+    ],
+    "type": "punctuation"
+   }
+  ]
+ }
+}
