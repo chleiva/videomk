@@ -256,3 +256,120 @@ def test_the_first_item_of_a_board_is_not_held_back_past_a_late_first_word():
     w = [("Well", 0.4, 0.8)] * 1 + [("then", 1.0, 1.2), ("hmm", 2.0, 2.2), ("so", 3.0, 3.2), ("anyway", 4.0, 4.4), ("late", 8.0, 8.4), ("bee", 8.6, 9.0)]
     sync.apply("presenter", p, w, 12.0)
     assert p["cues"][0] <= sync.BOARD_FIRST_S + 1e-6
+
+
+# ================================================================== R220: a heading must not take the mention a later label names
+R219 = None
+
+
+def r219():
+    global R219
+    if R219 is None:
+        with open(os.path.join(os.path.dirname(__file__), "fixtures", "late_label", "r219_video.json"), encoding="utf-8") as f:
+            R219 = json.load(f)
+    return R219
+
+
+def r219_timeline(new):
+    scenes = []
+    for sc in r219()["scenes"]:
+        if sc["type"] != "presenter":
+            continue
+        props = {"board": copy.deepcopy(sc["board"]), **({"held": True} if sc["held"] else {})}
+        wds = [tuple(w) for w in sc["words"]]
+        if new:
+            sync.apply("presenter", props, wds, sc["duration"])
+        else:
+            props["cues"] = sc["cues"]
+        scenes.append({"id": sc["id"], "type": "presenter", "props": props, "words": [list(w) for w in wds], "duration": sc["duration"]})
+    return {"scenes": scenes}
+
+
+def scene_of(tl, sid):
+    return next(s for s in tl["scenes"] if s["id"] == sid)
+
+
+def cue_of(sc, item):
+    ids = [i["id"] for i in sc["props"]["board"]["items"] if i.get("say")]
+    return sc["props"]["cues"][ids.index(item)]
+
+
+def test_scene_15_the_label_runny_is_written_on_its_word_not_behind_the_drawing():
+    """R219: 'Runny to thick?' took the only saying of 'runny', the label 'runny' fell back to the planner's 'turn' and came 3.17 s late (after the drawing and the '?')."""
+    old, new = scene_of(r219_timeline(False), "564b0a2d"), scene_of(r219_timeline(True), "564b0a2d")
+    words = {w[0]: w[1] for w in new["words"]}
+    assert abs(cue_of(old, "r") - (words["turn"] - 0.15)) < 0.01 and abs((cue_of(old, "r") - words["runny"]) - 3.17) < 0.01      # what it was: on 'turn', 3.17 s after 'runny'
+    assert abs(cue_of(new, "r") - (words["runny"] - 0.15)) < 0.01                                           # now: the cue before its word, like every other item
+    assert cue_of(new, "title") < cue_of(new, "r")                                                          # the heading is up first (the beat's start: nothing of its words is free before the first drawing)
+    heading = new["props"]["board"]["items"][0]
+    assert heading["id"] == "title" and heading["say"] == "But"
+    got = [(i["id"], i["say"]) for i in new["props"]["board"]["items"]]
+    assert got == [("title", "But"), ("r", "runny"), ("q", "first"), ("d", "juice"), ("s", "sticky")]
+    for k in ("q", "d", "s"):                                                                               # nothing else moved (the drawing stays on 'juice', the '?' on 'first')
+        assert abs(cue_of(new, k) - cue_of(old, k)) < 0.01
+
+
+def test_the_whole_real_video_does_not_get_worse():
+    """board_report on the saved R219 video, before (the cues the deployed code wrote) and after: 67 labelled, 49 named; early 0 -> 0, late 1 -> 0, mean gap 0.527 -> 0.489 s; the one more
+    heading kept first on purpose (early_all 6 -> 7) is scene 15's heading, now at the start of the beat."""
+    b0, b1 = ba.board_report(r219_timeline(False)), ba.board_report(r219_timeline(True))
+    assert (b0["labelled"], b0["named"], b0["early"], b0["early_all"], b0["late"], b0["mean_abs_delta"]) == (67, 49, 0, 6, 1, 0.527)
+    assert (b1["labelled"], b1["named"], b1["early"], b1["early_all"], b1["late"]) == (67, 49, 0, 7, 0) and b1["mean_abs_delta"] <= 0.49
+    keys = lambda rep: {(r["scene"], r["item"]): r for r in rep["rows"]}   # noqa: E731
+    k0, k1 = keys(b0), keys(b1)
+    changed = [k for k in k0 if abs(k0[k]["cue"] - k1[k]["cue"]) > 0.011]
+    assert sorted(changed) == [("564b0a2d", "r"), ("564b0a2d", "title")]                                    # every other cue of the 20 scenes is exactly what it was
+    rest = [r["delta"] for k, r in k1.items() if r["delta"] is not None and not r["heading_first"]]
+    assert len(rest) == 36 and sum(1 for d in rest if abs(d) <= 0.3) == 36                                  # of the 36 named labels outside the headings: all within 0.3 s (was 35)
+
+
+def test_replay_cues_stay_in_order_and_arrows_and_marks_after_their_targets_on_the_real_video():
+    for sc in r219_timeline(True)["scenes"]:
+        if sc["props"].get("held"):
+            continue
+        cues = sc["props"]["cues"]
+        assert all(b - a >= sync.MIN_GAP_S - 1e-6 for a, b in zip(cues, cues[1:])), (sc["id"], cues)
+        ids = [i["id"] for i in sc["props"]["board"]["items"]]
+        for it in sc["props"]["board"]["items"]:
+            for t in ba._after(it):
+                assert t not in ids or ids.index(t) < ids.index(it["id"]), (sc["id"], it["id"])
+
+
+def said_words(b):
+    return {i["id"]: i["say"] for i in b["items"]}
+
+
+def test_a_heading_still_keeps_its_word_when_no_later_label_needs_it():
+    b = board({"id": "t", "write": "Honey", "zone": "top", "say": "honey"}, {"id": "b", "draw": "bee", "say": "bee"})
+    narr = "Look at honey and the bee".split()
+    wds = [(x, round(0.4 + 0.45 * k, 3), round(0.7 + 0.45 * k, 3)) for k, x in enumerate(narr)]
+    ba.reanchor(b, wds)
+    assert said_words(b) == {"t": "honey", "b": "bee"}
+
+
+def test_a_heading_gives_up_the_only_saying_of_a_label_and_goes_to_the_beat_start():
+    b = board({"id": "t", "write": "Bees", "zone": "top", "say": "bees"}, {"id": "f", "draw": "flower", "zone": "left", "say": "flower"}, {"id": "h", "write": "bees", "zone": "right", "say": "x"})
+    narr = "Oh bees make honey from each flower".split()
+    wds = [(x, round(0.4 + 0.45 * k, 3), round(0.7 + 0.45 * k, 3)) for k, x in enumerate(narr)]
+    ba.reanchor(b, wds)
+    assert [(i["id"], i["say"]) for i in b["items"]] == [("t", "Oh"), ("h", "bees"), ("f", "flower")]       # the label has the first (and only) 'bees', the heading is up at the start
+
+
+def test_the_heading_takes_the_last_free_mention_of_its_own_words_before_the_first_drawing():
+    b = board({"id": "t", "write": "Honey bees", "zone": "top", "say": "bees"}, {"id": "f", "draw": "flower", "zone": "left", "say": "flower"}, {"id": "h", "write": "bees", "zone": "right", "say": "x"})
+    narr = "Bees make honey from the nectar of each flower and bees dance".split()
+    wds = [(x, round(0.4 + 0.45 * k, 3), round(0.7 + 0.45 * k, 3)) for k, x in enumerate(narr)]
+    ba.reanchor(b, wds)
+    assert [(i["id"], i["say"]) for i in b["items"]] == [("h", "bees"), ("t", "honey"), ("f", "flower")]     # 'bees' (first) to the label, the heading on 'honey', before the flower
+
+
+def test_a_written_label_is_not_held_behind_its_drawing_but_an_arrow_and_a_mark_are():
+    items = [{"id": "d", "draw": "bee", "zone": "left", "say": "bee"}, {"id": "l", "write": "tiny", "near": "d", "side": "below", "say": "tiny"},
+             {"id": "a", "connect": "arrow", "from": "d", "to": "l", "say": "bee"}, {"id": "m", "mark": "circle", "on": "d", "say": "bee"}]
+    narr = "A tiny helper called the bee flies away".split()
+    wds = [(x, round(0.4 + 0.45 * k, 3), round(0.7 + 0.45 * k, 3)) for k, x in enumerate(narr)]
+    b = {"items": [dict(i) for i in items]}
+    ba.reanchor(b, wds)
+    order = [i["id"] for i in b["items"]]
+    assert order.index("l") < order.index("d")                                                      # 'tiny' is said before 'bee': the label is written first
+    assert order.index("d") < order.index("a") and order.index("l") < order.index("a") and order.index("d") < order.index("m")
