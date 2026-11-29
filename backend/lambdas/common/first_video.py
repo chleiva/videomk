@@ -205,7 +205,7 @@ def followup_body(user: str, body: Dict[str, Any], *, table: Any = None) -> Tupl
         out["brief"] = opts["brief"]
     crid = body.get("client_request_id")
     out["client_request_id"] = crid if isinstance(crid, str) and 8 <= len(crid) <= 64 else f"fv2-{src_id}-{style}"[:64]
-    return out, {"source": src_id, "style": style}
+    return out, {"source": src_id, "style": style, "first_budget": item.get("first_video") is True}   # a second video made from a FIRST video draws on the first-video budget too (R196 follow-up, owner/lead 29 Nov)
 
 
 def decide(user: str, video_id: str, prompt: str, options: Dict[str, Any], *, followup: Optional[Dict[str, Any]] = None, query: Any = None) -> Optional[Dict[str, Any]]:
@@ -216,6 +216,8 @@ def decide(user: str, video_id: str, prompt: str, options: Dict[str, Any], *, fo
         return None
     if followup:
         options["fv_followup"] = followup["source"]
+        if followup.get("first_budget"):
+            options["fv_first_budget"] = True   # kept in the stored request: Try again charges the same budget
         kind = "second"
     else:
         if options.get("deck") or options.get("media") or options.get("library_media") or options.get("video_assets") or options.get("prepare_media"):
@@ -229,7 +231,7 @@ def decide(user: str, video_id: str, prompt: str, options: Dict[str, Any], *, fo
         if "style" not in options and "look" not in options and not looks.wishes(prompt) and looks.flags().get("whiteboard"):
             options["style"] = FIRST_LOOK
     options["no_web_research"] = True
-    return {"kind": kind, "starter": starter_for_prompt(prompt)}
+    return {"kind": kind, "starter": starter_for_prompt(prompt), "first_budget": kind == "first" or options.get("fv_first_budget") is True}
 
 
 def engine_options(options: Dict[str, Any]) -> None:
@@ -248,6 +250,13 @@ def record(decision: Dict[str, Any]) -> Dict[str, Any]:
     else:
         out["fv_second"] = True
     return out
+
+
+def uses_first_budget(decision: Optional[Dict[str, Any]] = None, options: Optional[Dict[str, Any]] = None) -> bool:
+    """Do this video's free credits come out of the first-video budget? A first video, and the one-tap second video made from a first video (not one made from any later video)."""
+    if decision is not None:
+        return bool(decision.get("first_budget"))
+    return bool(options and (options.get("first_video") is True or options.get("fv_first_budget") is True))
 
 
 def web_context(ctx: Dict[str, Any]) -> Dict[str, Any]:

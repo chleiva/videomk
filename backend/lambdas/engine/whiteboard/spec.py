@@ -197,10 +197,13 @@ def _edge_point(box, towards, gap: float, cap: float = 0.42):
     return (cx + dx * t, cy + dy * t)
 
 
+FIRST_REST_S = 2.0   # the longest the pen may rest after a title drawn at once (R196). Measured on the four recorded plans: 2.0 adds no "pen rests" complaint (2.7 s did, 1 board of 19); a board whose next thing comes later than that starts its title later than 0.15 s
+
+
 def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur: float, size_units: Tuple[float, float], scale: float, load: Callable[[str], Dict[str, Any]], *,
                   hand: str = "neat", tool: str = "marker", chalk: bool = False, camera: str = "auto", pad: Tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0),
                   frame_aspect: Optional[float] = None, tail: float = 0.0, done: Sequence[str] = (), hidden: Sequence[str] = (), t_min: float = 0.3,
-                  layout_only: bool = False, tidy: bool = True) -> Tuple[Optional[bd.Board], bd.Camera, Dict[str, Any]]:
+                  layout_only: bool = False, tidy: bool = True, first_at: Optional[float] = None) -> Tuple[Optional[bd.Board], bd.Camera, Dict[str, Any]]:
     """-> (board, camera, report). Deterministic: the same items, anchor times, size and scale give the same board on any machine.
     `anchors`: item id -> scene-local time its narration word starts (items without one are drawn right after the previous item). `size_units`: the board's
     width and height in board units (the content box). `scale`: raster pixels per unit. `pad`: paper around the content (left, top, right, bottom, units). `tail`: seconds at the end of the
@@ -209,7 +212,8 @@ def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur
     is drawn before this time (the camera is still arriving). `layout_only`: no raster (board is None): layout, timing and the report only. `camera` is kept
     for callers of the first version: the framing is always one still view. `tidy` (always on in the product): emphasis marks and arrows are fitted to the
     REAL ink of what is on the board and never touch anything ("Marks and arrows" in docs/WHITEBOARD.md); off, they are drawn where the plan asks whatever is
-    there, which is only for measuring a plan as it was written (the report's `collisions` says what touches what, either way)."""
+    there, which is only for measuring a plan as it was written (the report's `collisions` says what touches what, either way). `first_at` (R196): the FIRST thing of a new board (its title)
+    starts at this scene-local time at its natural pen speed instead of waiting to END on its word, so the first seconds of a video are never an empty board; every other item keeps its word."""
     dur = max(2.0, dur - tail)
     items_in = centred(items_in)
     L = Layout(size_units[0], size_units[1], *weights(items_in, tall=size_units[1] >= TALL * size_units[0]))
@@ -733,6 +737,18 @@ def compile_board(items_in: List[Dict[str, Any]], anchors: Dict[str, float], dur
             k += len(blk_ops)
         else:
             k += 1
+    if first_at is not None and live and live[0]["start"] > first_at + 0.1:   # the board's first thing (a title) is drawn at once, quickly, not slowed down to land on its word
+        head = [x for x in live if x["g"] is live[0]["g"] and "text" not in x]
+        span, t = [], 0.0
+        for x in head:
+            span.append((t, t + x["nat"]))
+            t += x["nat"] + (0.05 if "word" in x else 0.0)
+        t0 = first_at
+        if len(live) > len(head):   # ... but never so early that the pen then rests longer than FIRST_REST_S before the next thing (that rest would be a new one: the title used to land on its word)
+            t0 = max(t0, live[len(head)]["start"] - GAP - span[-1][1] - FIRST_REST_S)
+        if t0 < head[0]["start"] - 0.1 and t0 + span[-1][1] <= head[-1]["end"] + 1e-6:   # never later than before
+            for x, (a, b_) in zip(head, span):
+                x["start"], x["end"], x["how"] = t0 + a, t0 + b_, "first, early"
     limit = max(1.0, dur - 0.5)
     last_tied = max((i for i, o in enumerate(live) if o["anchor"] is not None), default=-1)
     trail = live[last_tied + 1:]

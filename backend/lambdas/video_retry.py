@@ -27,7 +27,7 @@ from botocore.exceptions import ClientError
 from common.http import json_response
 from common.identity import extract_cognito_sub
 import plan_gate
-from common import i18n, library, recovery, share_revoke, usage, wallet
+from common import first_video as first_video_mod, i18n, library, recovery, share_revoke, usage, wallet
 from common.photo_ids import upload_key
 from engine import format_options
 
@@ -359,7 +359,7 @@ def retry_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         return refused
     try:
         if gate is not None:
-            charged, refused = plan_gate.charge(gate, user, credits, loc, tz=sl.request_timezone(event), first_video=options.get("first_video") is True)
+            charged, refused = plan_gate.charge(gate, user, credits, loc, tz=sl.request_timezone(event), first_video=first_video_mod.uses_first_budget(options=options), web_first=options.get("first_video") is True)
             if refused:
                 _revert(video_id, item, retries)
                 return refused

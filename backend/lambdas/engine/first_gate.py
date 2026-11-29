@@ -33,7 +33,7 @@ THRESHOLDS: Dict[str, float] = {
     "dur_lo": 0.85, "dur_hi": 1.25,              # finished length against the asked length (the closing card adds about 2.4 s)
     "peak_db": 0.0,                              # a max volume at or above this is clipping (hard); between the note level and this it is only noted
     "peak_note_db": -0.5,                        # the mix is limited to about -1 dBFS (measured -0.9 to -1.0 on three QA videos), so -1.0 would flag every video
-    "silence_s": 1.5, "silence_db": -45.0, "end_card_s": 2.6,   # a silent stretch this long inside the video (not the closing card) is a dropout
+    "silence_s": 1.5, "silence_db": -45.0, "closing_card_s": 2.6,   # a silent stretch this long inside the video (not the closing card) is a dropout
     "black_s": 0.5, "black_head_s": 0.3,         # a black picture this long after the first 0.3 s
     "motion_window_s": 3.0, "motion_changed": 0.005,   # in the first 3 s at least this share of pixels (160x90) changes by more than 16 levels
     "narration_start_s": 1.2,                    # the first spoken word starts by then (soft)
@@ -221,7 +221,7 @@ def post_checks(mp4: str, *, duration: float, target_seconds: float, tl: Optiona
         out.append(_check("audio_peak", not loud, f"peak {st['max_db']:.1f} dB"))
         if not loud and st["max_db"] > T["peak_note_db"]:
             out.append(_check("audio_headroom", False, f"peak {st['max_db']:.1f} dB", hard=False))
-        gaps = [(a, b) for a, b in st["silences"] if a < duration - T["end_card_s"]]
+        gaps = [(a, b) for a, b in st["silences"] if a < duration - T["closing_card_s"]]
         out.append(_check("audio_silence", not gaps, f"{len(gaps)} gap(s), first at {gaps[0][0]:.1f} s" if gaps else "none"))
     dark = [(a, b) for a, b in (black or black_intervals)(mp4) if not (a < T["black_head_s"] and b - a < 1.0) and a < duration - 1.5]   # a fade in from black (under a second) or out to black (the last 1.5 s) is not a defect
     out.append(_check("black_frames", not dark, f"black {dark[0][0]:.1f}-{dark[0][1]:.1f} s" if dark else "none"))

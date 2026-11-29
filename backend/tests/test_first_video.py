@@ -708,3 +708,112 @@ def test_the_record_keeps_what_the_first_plan_failed_on_when_the_plan_step_regen
     plan2 = g.record(stage="plan", attempt=2, checks=ok_checks(), cost=0.14, action="pass", prev=plan1)
     video = g.record(stage="video", attempt=2, checks=ok_checks(), cost=0.2, action="pass", prev=plan2)
     assert video["prev"]["stage"] == "plan" and video["first"]["fail"] == ["black_frames"] and len(g.dumps(video)) < 700
+
+
+# ---------------------------------------------------------------------------- the one-tap second video draws on the first-video budget (only when its source is a first video)
+def test_a_second_video_made_from_a_first_video_uses_the_first_video_budget(policy, launcher):
+    src = _finished_first(policy, launcher)
+    assert fv_budget_spent() == 1 and global_budget_spent() == 0
+    assert launcher.handler(app_event(body={"from_video": src}), None)["statusCode"] == 202
+    assert fv_budget_spent() == 2 and global_budget_spent() == 0   # the global 15 a day is not used by the first-run experience
+    assert json.loads(item_of(launcher)["request_json"])["options"]["fv_first_budget"] is True   # Try again charges the same budget
+
+
+def test_a_second_video_made_from_a_later_video_keeps_the_global_budget(policy, launcher):
+    launch(launcher, prompt=IDEA)
+    set_status(launcher, started(launcher)["video_id"], "COMPLETE")
+    assert launch(launcher, prompt="A short explainer about volcanoes and lava")["statusCode"] == 202   # not a first video
+    later = started(launcher)["video_id"]
+    set_status(launcher, later, "COMPLETE")
+    before = (fv_budget_spent(), global_budget_spent())
+    assert launcher.handler(app_event(body={"from_video": later}), None)["statusCode"] == 202
+    assert (fv_budget_spent(), global_budget_spent()) == (before[0], before[1] + 1)
+    assert "fv_first_budget" not in started(launcher)
+
+
+def test_the_first_video_budget_also_stops_the_second_video_with_the_plain_message(policy, launcher):
+    plans.set_config({**OPEN, "first_video_daily_budget": 1, "free_daily_budget_credits": 1000})
+    src = _finished_first(policy, launcher)
+    r = launcher.handler(app_event(body={"from_video": src}), None)
+    assert r["statusCode"] == 429 and body_of(r)["code"] == "first_video_budget_spent" and len(launcher.fake.calls) == 1
+    assert global_budget_spent() == 0
+
+
+def test_on_the_web_only_the_first_video_may_spend_the_free_credit_not_the_second(policy, launcher):
+    plans.set_config({**OPEN, "free_web": False, "require_device_proof": True})
+    assert launcher.handler(_web(USER, federated=True), None)["statusCode"] == 202
+    src = started(launcher)["video_id"]
+    set_status(launcher, src, "COMPLETE")
+    second = _web(USER, federated=True)
+    second["body"] = json.dumps({"from_video": src})
+    r = launcher.handler(second, None)
+    assert r["statusCode"] == 403 and body_of(r)["code"] == "free_not_available"
+
+
+def test_try_again_of_a_second_video_charges_the_first_video_budget(policy, launcher):
+    assert fv.uses_first_budget(options={"fv_first_budget": True}) and fv.uses_first_budget(options={"first_video": True}) and not fv.uses_first_budget(options={"fv_followup": "x"})
+
+
+# ======================================================================== the first seconds of a sketch video (R196 follow-up): the title is drawn at once
+def _first_board(sid, real_library=False):
+    from engine import whiteboard_policy as wp
+    from engine.frame import Frame
+    from engine.scenes.base import SceneCtx
+    from engine.scenes.elements import whiteboard as wbe
+    from engine.whiteboard import score
+    plan = json.load(open(os.path.join(HERE, "fixtures", "first_video", f"{sid}_v3_30s_9x16.plan.json"), encoding="utf-8"))
+    ctx = SceneCtx(frame=Frame.parse("9:16", "1080p"), captions=True)
+    beats = plan["beats"]
+    groups = score.boards_of(beats)
+    timed, durs = [], []
+    for i in [x for gr in groups for x in gr]:
+        p = dict(beats[i]["scene"]["props"])
+        p["cues"], dur = score.estimated_cues(p, beats[i]["narration"])
+        timed.append(p)
+        durs.append(dur)
+    linked = wp.linked_props(timed, [len(gr) for gr in groups], [d - 0.5 for d in durs])
+    p = dict(linked[0])
+    p.pop("prev", None)
+    p.pop("wall", None)
+    return p, durs[0], wbe, ctx, score._stub_loader()
+
+
+def test_only_the_first_scene_of_the_first_board_is_told_to_start_at_once():
+    from engine import whiteboard_policy as wp
+    props = [{"items": [{"id": "t", "write": "A title", "zone": "top", "say": "title"}, {"id": "s", "draw": "sun", "zone": "left", "say": "sun"}], "cues": [3.0, 4.0]},
+             {"items": [{"id": "p", "draw": "plant_sprout", "zone": "centre", "say": "plant"}], "cues": [2.0]}]
+    out = wp.linked_props(props, [1, 1])
+    assert out[0]["first_at"] == wp.FIRST_AT_S == 0.15 and "first_at" not in out[1] and out[1]["prev"]
+
+
+@pytest.mark.parametrize("sid", STARTERS)
+def test_the_title_of_each_starter_board_starts_at_once_unless_the_next_thing_comes_late(sid):
+    p, dur, wbe, ctx, load = _first_board(sid)
+    _, _, _, rep = wbe.build(p, dur, ctx, 480, 270, load=load, layout_only=True)
+    first = p["items"][0]["id"]
+    start, end = rep["times"][first]
+    p2 = dict(p)
+    p2.pop("first_at")
+    _, _, _, old = wbe.build(p2, dur, ctx, 480, 270, load=load, layout_only=True)
+    assert start <= old["times"][first][0] and start < 1.0 and end - start < 1.6, (sid, start, old["times"][first])   # never later than before, drawn quickly
+    assert start <= 0.2 or rep["longest_idle_s"] <= 2.2   # 0.15 s, unless the pen would then rest over about 2 s before the next thing
+    assert rep["longest_idle_s"] <= max(2.2, old["longest_idle_s"]) and all(x in old["late"] for x in rep["late"])   # no long new rest, nothing newly late (rainbow: its title was late before, now it is not)
+
+
+def test_every_other_item_keeps_its_word_and_the_title_is_drawn_at_the_natural_pen_speed():
+    p, dur, wbe, ctx, load = _first_board("rainbow")
+    _, _, _, new = wbe.build(p, dur, ctx, 480, 270, load=load, layout_only=True)
+    p2 = dict(p)
+    p2.pop("first_at")
+    _, _, _, old = wbe.build(p2, dur, ctx, 480, 270, load=load, layout_only=True)
+    first = p["items"][0]["id"]
+    assert {k: v for k, v in new["times"].items() if k != first} == {k: v for k, v in old["times"].items() if k != first}   # every other item: the same times to the hundredth
+    assert new["times"][first][0] == 0.15 and old["times"][first][0] >= 0.3
+
+
+def test_without_first_at_the_board_is_exactly_what_it_was():
+    from engine.scenes.elements import whiteboard as wbe
+    items = [{"id": "w", "write": "three words here", "zone": "right", "say": "c"}]
+    a = wbe.build({"items": items, "cues": [6.0]}, 10.0, __import__("engine.scenes.base", fromlist=["SceneCtx"]).SceneCtx(frame=__import__("engine.frame", fromlist=["Frame"]).Frame.parse("16:9", "1080p"), captions=True), 480, 270,
+                  load=_first_board("rainbow")[4], layout_only=True)[3]
+    assert a["times"]["w"][0] > 3.0   # a title with idle time before it is still slowed to land on its word where `first_at` is not set (continued and later boards)
