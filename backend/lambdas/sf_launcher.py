@@ -633,7 +633,7 @@ def handler(event: Dict[str, Any], context: Any):
     multiplier = format_options.credits_multiplier(resolution)
     try:
         if gate is not None:
-            charged, refused = plan_gate.charge(gate, user_id, credits, loc, tz=request_timezone(event), first_video=bool(fv and fv["kind"] == "first"))
+            charged, refused = plan_gate.charge(gate, user_id, credits, loc, tz=request_timezone(event), first_video=first_video.uses_first_budget(fv), web_first=bool(fv and fv["kind"] == "first"))
             if refused:
                 usage.release_recent(user_id, fingerprint)
                 return refused

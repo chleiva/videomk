@@ -838,7 +838,7 @@ def linked_props(props_list: List[Dict[str, Any]], sizes: List[int], ends: Optio
                 q["items"] = _renamed(q["items"], j)
             if ends is not None:
                 seen = dict(q, before=[it for i in range(j) for it in untied(grp[i]["items"])])
-                if fill_rests(seen, q.get("cues"), ends[k + j], tag=f"{j}." if len(grp) > 1 else ""):
+                if fill_rests(seen, q.get("cues"), ends[k + j], tag=f"{j}." if len(grp) > 1 else "", early=not boards and j == 0):
                     q["items"] = seen["items"]
         boards.append(grp)
         k += n
@@ -853,23 +853,27 @@ def linked_props(props_list: List[Dict[str, Any]], sizes: List[int], ends: Optio
                 q["panel"] = [bi, len(boards)]
             if bi > 0 and j == 0:
                 q["prev"] = whole[bi - 1]
+            if bi == 0 and j == 0:
+                q["first_at"] = FIRST_AT_S   # R196: the video's first thing is drawn at once (spec.compile_board `first_at`); the later boards come in with the camera pan
             out.append(q)
     if len(boards) > 1 and out:
         out[-1]["wall"] = whole[:-1][-8:]
     return out
 
 
+FIRST_AT_S = 0.15          # R196: the video's first thing (the title of its first board) starts drawing this early: `first_at` in the first scene's props (linked_props) -> spec.compile_board
+FIRST_NEXT_COVER_S = 1.2    # R196: see fill_rests
 REST_S = 1.6               # the pen may rest this long between two things; a longer rest gets an emphasis mark (`fill_rests`)
 COVER_S = {"draw": 2.2, "chart": 3.0, "write": 1.2, "connect": 0.9, "mark": 0.5}      # how long before its word the pen is already busy with a thing (a drawing is drawn slowly when there is time)
 MAX_REST_MARKS = 3
 
 
-def fill_rests(props: Dict[str, Any], cues: Optional[List[float]], end: Optional[float] = None, tag: str = "") -> int:
+def fill_rests(props: Dict[str, Any], cues: Optional[List[float]], end: Optional[float] = None, tag: str = "", early: bool = False) -> int:
     """Pacing with the REAL word times (they exist only once the voice is made: the timeline's `link` calls this; the self-check calls it with estimated
     times). Wherever the pen would rest for more than REST_S between two tied things, at the start of a beat that continues a board, or between the last
     thing and the last word (`end`), an emphasis mark is added at a fixed time of the rest: a circle, underline, box or tick on something already on the
     board (this beat's or an earlier beat's of the same board) that has no mark yet: a thing has at most one emphasis mark, so when all are marked the pen
-    rests. At most MAX_REST_MARKS a scene. Deterministic. -> marks added."""
+    rests. At most MAX_REST_MARKS a scene. `early` (R196): this is the first scene of the video's first board, whose first thing is drawn at FIRST_AT_S. Deterministic. -> marks added."""
     items: List[Dict[str, Any]] = list(props.get("items") or [])
     before = list(props.get("before") or [])
     if not cues or any("+r" in str(it.get("id", "")) for it in items):
@@ -881,11 +885,15 @@ def fill_rests(props: Dict[str, Any], cues: Optional[List[float]], end: Optional
         return 0
     spans = []                                    # (rest starts, rest ends, index in items to insert before)
     prev_t = 0.0 if before else None              # a new board's first thing is brought forward by the timeline; a continued board must not wait
-    for i, t in tied:
+    for n, (i, t) in enumerate(tied):
         busy_from = t - COVER_S[kind_of(items[i])]
+        if early and n == 1:   # the thing after an early title: its drawing time is not stretched over the idle time before it (the title no longer fills it), so the rest after the title is measured to where it is really drawn
+            busy_from = t - min(COVER_S[kind_of(items[i])], FIRST_NEXT_COVER_S)
         if prev_t is not None and busy_from - prev_t > REST_S:
             spans.append((prev_t, busy_from, i))
         prev_t = t + 0.3
+        if early and n == 0 and i == 0 and not before:   # R196: the first thing of the video is drawn at FIRST_AT_S, whatever its word's time (spec.compile_board `first_at`): the pen is free again when it is done, not at its word
+            prev_t = min(prev_t, FIRST_AT_S + COVER_S[kind_of(items[0])])
     if end is not None and end - prev_t > REST_S:
         spans.append((prev_t, end, len(items)))
     added: List[Any] = []
