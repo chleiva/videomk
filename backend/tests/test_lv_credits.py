@@ -44,10 +44,10 @@ def test_a_half_refund_for_a_degraded_video_comes_from_the_same_buckets(aws):
 def test_plan_limits_are_checked_before_anything_is_charged(aws):
     wallet.grant_paid("u", 30, "ref1")
     before = wallet.balance("u")["balance"]
-    r = reserve(minutes=(31,))                         # the Pro plan allows 30 minutes per video (plans off: every account is treated as Pro)
-    assert r["ok"] is False and r["code"] == "plan_limit" and r["max_minutes"] == 30 and wallet.balance("u")["balance"] == before
+    r = reserve(minutes=(32,))                         # the Pro plan allows 30 minutes per video, 31:30 with the tolerance (plans off: every account is treated as Pro)
+    assert r["ok"] is False and r["code"] == "plan_limit" and r["max_minutes"] == 30 and r["max_minutes_allowed"] == 31.5 and wallet.balance("u")["balance"] == before
     assert reserve(minutes=(30,))["ok"]                # exactly the limit is allowed
-    q = lv_credits.handle({"op": "lv_quote_check", "user_id": "u", "videos": [{"minutes": 31}]})
+    q = lv_credits.handle({"op": "lv_quote_check", "user_id": "u", "videos": [{"minutes": 32}]})
     assert q["ok"] and q["quote"]["ok"] is False and q["plan"] == "pro"
 
 
@@ -102,9 +102,9 @@ def test_the_plan_limits_free_5_pro_30_max_120_are_enforced_on_the_launcher_side
         wallet.grant_paid(u, 100, "p-" + u[:4])
     for user, plan, limit in ((FREE_USER, "free", 5), (PRO_USER, "pro", 30), (MAX_USER, "max", 120)):
         before = wallet.balance(user)["balance"]
-        over = reserve_for(user, limit + 0.5, job="over-" + plan)
+        over = reserve_for(user, limit * 1.05 + 2, job="over-" + plan)        # beyond the tolerance (limit + max(90 s, 3 %))
         assert over["ok"] is False and over["code"] == "plan_limit" and over["plan"] == plan and over["max_minutes"] == limit and wallet.balance(user)["balance"] == before     # refused, nothing charged
-        q = lv_credits.handle({"op": "lv_quote_check", "user_id": user, "videos": [{"minutes": limit + 0.5}]})
+        q = lv_credits.handle({"op": "lv_quote_check", "user_id": user, "videos": [{"minutes": limit * 1.05 + 2}]})
         assert q["plan"] == plan and q["quote"]["ok"] is False
         ok = reserve_for(user, limit, job="ok-" + plan)
         assert ok["ok"] is True and ok["plan"] == plan and wallet.balance(user)["balance"] == before - ok["credits"]                                                        # exactly the limit is allowed

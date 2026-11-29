@@ -1,0 +1,1010 @@
+{
+ "source": "R189 live 30-minute test on QA, 29 Nov 2026 (result_v1.json timeline and selection)",
+ "duration_s": 1816.17,
+ "timeline": {
+  "schema": "vmk.timeline.slice2",
+  "model_entries": 13,
+  "max_entry_s": 45.0,
+  "duration_s": 1816.17,
+  "language": "en",
+  "degraded": false,
+  "entries": [
+   {
+    "start_s": 0.0,
+    "end_s": 44.53,
+    "title": "Event title card (1/6)",
+    "summary": "A title slide announces the Expedition 61 interview with Neil deGrasse Tyson's StarTalk Radio. No speech in this stretch.",
+    "speakers": [],
+    "topics": [
+     "title card",
+     "StarTalk Radio",
+     "Expedition 61"
+    ],
+    "importance": 1,
+    "id": "e1",
+    "split_from": "e1",
+    "part": [
+     1,
+     6
+    ]
+   },
+   {
+    "start_s": 44.53,
+    "end_s": 89.07,
+    "title": "Event title card (2/6)",
+    "summary": "A title slide announces the Expedition 61 interview with Neil deGrasse Tyson's StarTalk Radio. No speech in this stretch.",
+    "speakers": [],
+    "topics": [
+     "title card",
+     "StarTalk Radio",
+     "Expedition 61"
+    ],
+    "importance": 1,
+    "id": "e2",
+    "split_from": "e1",
+    "part": [
+     2,
+     6
+    ]
+   },
+   {
+    "start_s": 89.07,
+    "end_s": 133.6,
+    "title": "Event title card (3/6)",
+    "summary": "A title slide announces the Expedition 61 interview with Neil deGrasse Tyson's StarTalk Radio. No speech in this stretch.",
+    "speakers": [],
+    "topics": [
+     "title card",
+     "StarTalk Radio",
+     "Expedition 61"
+    ],
+    "importance": 1,
+    "id": "e3",
+    "split_from": "e1",
+    "part": [
+     3,
+     6
+    ]
+   },
+   {
+    "start_s": 133.6,
+    "end_s": 178.13,
+    "title": "Event title card (4/6)",
+    "summary": "A title slide announces the Expedition 61 interview with Neil deGrasse Tyson's StarTalk Radio. No speech in this stretch.",
+    "speakers": [],
+    "topics": [
+     "title card",
+     "StarTalk Radio",
+     "Expedition 61"
+    ],
+    "importance": 1,
+    "id": "e4",
+    "split_from": "e1",
+    "part": [
+     4,
+     6
+    ]
+   },
+   {
+    "start_s": 178.13,
+    "end_s": 222.67,
+    "title": "Event title card (5/6)",
+    "summary": "A title slide announces the Expedition 61 interview with Neil deGrasse Tyson's StarTalk Radio. No speech in this stretch.",
+    "speakers": [],
+    "topics": [
+     "title card",
+     "StarTalk Radio",
+     "Expedition 61"
+    ],
+    "importance": 1,
+    "id": "e5",
+    "split_from": "e1",
+    "part": [
+     5,
+     6
+    ]
+   },
+   {
+    "start_s": 222.67,
+    "end_s": 267.2,
+    "title": "Event title card (6/6)",
+    "summary": "A title slide announces the Expedition 61 interview with Neil deGrasse Tyson's StarTalk Radio. No speech in this stretch.",
+    "speakers": [],
+    "topics": [
+     "title card",
+     "StarTalk Radio",
+     "Expedition 61"
+    ],
+    "importance": 1,
+    "id": "e6",
+    "split_from": "e1",
+    "part": [
+     6,
+     6
+    ]
+   },
+   {
+    "start_s": 267.2,
+    "end_s": 306.9,
+    "title": "Mission Control and call setup",
+    "summary": "Mission Control in Houston is shown while the team checks that the station is ready and does a voice check with Neil deGrasse Tyson.",
+    "speakers": [
+     "S1",
+     "S2",
+     "S3"
+    ],
+    "topics": [
+     "mission control",
+     "voice check",
+     "event start"
+    ],
+    "importance": 2,
+    "id": "e7"
+   },
+   {
+    "start_s": 306.9,
+    "end_s": 346.84,
+    "title": "Interview begins (1/2)",
+    "summary": "Tyson greets the two astronauts on the station and asks what science and engineering work they are doing.",
+    "speakers": [
+     "S1",
+     "S2",
+     "S3"
+    ],
+    "topics": [
+     "introduction",
+     "science tasks"
+    ],
+    "importance": 2,
+    "id": "e8",
+    "split_from": "e3",
+    "part": [
+     1,
+     2
+    ]
+   },
+   {
+    "start_s": 346.84,
+    "end_s": 385.0,
+    "title": "Interview begins (2/2)",
+    "summary": "Tyson greets the two astronauts on the station and asks what science and engineering work they are doing.",
+    "speakers": [
+     "S3"
+    ],
+    "topics": [
+     "introduction",
+     "science tasks"
+    ],
+    "importance": 2,
+    "id": "e9",
+    "split_from": "e3",
+    "part": [
+     2,
+     2
+    ]
+   },
+   {
+    "start_s": 385.0,
+    "end_s": 427.08,
+    "title": "Science aboard: lettuce, medicine, combustion (1/3)",
+    "summary": "The astronauts describe growing Mizuna lettuce, protein crystal and ultrasound studies, and combustion experiments. Flames burn differently in microgravity, which informs fuel efficiency and space safety.",
+    "speakers": [
+     "S2"
+    ],
+    "topics": [
+     "plant growth",
+     "combustion",
+     "microgravity research"
+    ],
+    "importance": 4,
+    "id": "e10",
+    "split_from": "e4",
+    "part": [
+     1,
+     3
+    ]
+   },
+   {
+    "start_s": 427.08,
+    "end_s": 469.67,
+    "title": "Science aboard: lettuce, medicine, combustion (2/3)",
+    "summary": "The astronauts describe growing Mizuna lettuce, protein crystal and ultrasound studies, and combustion experiments. Flames burn differently in microgravity, which informs fuel efficiency and space safety.",
+    "speakers": [
+     "S2",
+     "S3",
+     "S4"
+    ],
+    "topics": [
+     "plant growth",
+     "combustion",
+     "microgravity research"
+    ],
+    "importance": 4,
+    "id": "e11",
+    "split_from": "e4",
+    "part": [
+     2,
+     3
+    ]
+   },
+   {
+    "start_s": 469.67,
+    "end_s": 512.0,
+    "title": "Science aboard: lettuce, medicine, combustion (3/3)",
+    "summary": "The astronauts describe growing Mizuna lettuce, protein crystal and ultrasound studies, and combustion experiments. Flames burn differently in microgravity, which informs fuel efficiency and space safety.",
+    "speakers": [
+     "S4"
+    ],
+    "topics": [
+     "plant growth",
+     "combustion",
+     "microgravity research"
+    ],
+    "importance": 4,
+    "id": "e12",
+    "split_from": "e4",
+    "part": [
+     3,
+     3
+    ]
+   },
+   {
+    "start_s": 512.0,
+    "end_s": 555.0,
+    "title": "Zero-G vs micro-G (1/3)",
+    "summary": "Tyson asks why NASA says micro-g when the station is in freefall. The astronauts explain that everything has mass and gravity, and that the crew's own motion disturbs the environment.",
+    "speakers": [
+     "S3",
+     "S4"
+    ],
+    "topics": [
+     "microgravity",
+     "freefall",
+     "gravity"
+    ],
+    "importance": 3,
+    "id": "e13",
+    "split_from": "e5",
+    "part": [
+     1,
+     3
+    ]
+   },
+   {
+    "start_s": 555.0,
+    "end_s": 597.7,
+    "title": "Zero-G vs micro-G (2/3)",
+    "summary": "Tyson asks why NASA says micro-g when the station is in freefall. The astronauts explain that everything has mass and gravity, and that the crew's own motion disturbs the environment.",
+    "speakers": [
+     "S3",
+     "S4"
+    ],
+    "topics": [
+     "microgravity",
+     "freefall",
+     "gravity"
+    ],
+    "importance": 3,
+    "id": "e14",
+    "split_from": "e5",
+    "part": [
+     2,
+     3
+    ]
+   },
+   {
+    "start_s": 597.7,
+    "end_s": 640.0,
+    "title": "Zero-G vs micro-G (3/3)",
+    "summary": "Tyson asks why NASA says micro-g when the station is in freefall. The astronauts explain that everything has mass and gravity, and that the crew's own motion disturbs the environment.",
+    "speakers": [
+     "S1",
+     "S2"
+    ],
+    "topics": [
+     "microgravity",
+     "freefall",
+     "gravity"
+    ],
+    "importance": 3,
+    "id": "e15",
+    "split_from": "e5",
+    "part": [
+     3,
+     3
+    ]
+   },
+   {
+    "start_s": 640.0,
+    "end_s": 676.65,
+    "title": "Food in space (1/4)",
+    "summary": "The crew chooses food from NASA, Russian and European supplies and trades favorites for variety. Fresh lettuce harvests are a treat, with another planned before Thanksgiving.",
+    "speakers": [
+     "S2",
+     "S3"
+    ],
+    "topics": [
+     "food",
+     "variety",
+     "lettuce harvest"
+    ],
+    "importance": 3,
+    "id": "e16",
+    "split_from": "e6",
+    "part": [
+     1,
+     4
+    ]
+   },
+   {
+    "start_s": 676.65,
+    "end_s": 713.42,
+    "title": "Food in space (2/4)",
+    "summary": "The crew chooses food from NASA, Russian and European supplies and trades favorites for variety. Fresh lettuce harvests are a treat, with another planned before Thanksgiving.",
+    "speakers": [
+     "S2",
+     "S3"
+    ],
+    "topics": [
+     "food",
+     "variety",
+     "lettuce harvest"
+    ],
+    "importance": 3,
+    "id": "e17",
+    "split_from": "e6",
+    "part": [
+     2,
+     4
+    ]
+   },
+   {
+    "start_s": 713.42,
+    "end_s": 750.79,
+    "title": "Food in space (3/4)",
+    "summary": "The crew chooses food from NASA, Russian and European supplies and trades favorites for variety. Fresh lettuce harvests are a treat, with another planned before Thanksgiving.",
+    "speakers": [
+     "S3"
+    ],
+    "topics": [
+     "food",
+     "variety",
+     "lettuce harvest"
+    ],
+    "importance": 3,
+    "id": "e18",
+    "split_from": "e6",
+    "part": [
+     3,
+     4
+    ]
+   },
+   {
+    "start_s": 750.79,
+    "end_s": 787.0,
+    "title": "Food in space (4/4)",
+    "summary": "The crew chooses food from NASA, Russian and European supplies and trades favorites for variety. Fresh lettuce harvests are a treat, with another planned before Thanksgiving.",
+    "speakers": [
+     "S2",
+     "S3"
+    ],
+    "topics": [
+     "food",
+     "variety",
+     "lettuce harvest"
+    ],
+    "importance": 3,
+    "id": "e19",
+    "split_from": "e6",
+    "part": [
+     4,
+     4
+    ]
+   },
+   {
+    "start_s": 787.0,
+    "end_s": 830.0,
+    "title": "Growing food and organs for the future (1/5)",
+    "summary": "Closed-loop life support and protein crops such as legumes are the next step. Biofabrication of human organs and 3D-printed meat are being tested in orbit.",
+    "speakers": [
+     "S1",
+     "S2"
+    ],
+    "topics": [
+     "closed-loop systems",
+     "biofabrication",
+     "3D printing",
+     "protein"
+    ],
+    "importance": 4,
+    "id": "e20",
+    "split_from": "e7",
+    "part": [
+     1,
+     5
+    ]
+   },
+   {
+    "start_s": 830.0,
+    "end_s": 873.0,
+    "title": "Growing food and organs for the future (2/5)",
+    "summary": "Closed-loop life support and protein crops such as legumes are the next step. Biofabrication of human organs and 3D-printed meat are being tested in orbit.",
+    "speakers": [
+     "S1"
+    ],
+    "topics": [
+     "closed-loop systems",
+     "biofabrication",
+     "3D printing",
+     "protein"
+    ],
+    "importance": 4,
+    "id": "e21",
+    "split_from": "e7",
+    "part": [
+     2,
+     5
+    ]
+   },
+   {
+    "start_s": 873.0,
+    "end_s": 913.69,
+    "title": "Growing food and organs for the future (3/5)",
+    "summary": "Closed-loop life support and protein crops such as legumes are the next step. Biofabrication of human organs and 3D-printed meat are being tested in orbit.",
+    "speakers": [
+     "S1",
+     "S2",
+     "S3"
+    ],
+    "topics": [
+     "closed-loop systems",
+     "biofabrication",
+     "3D printing",
+     "protein"
+    ],
+    "importance": 4,
+    "id": "e22",
+    "split_from": "e7",
+    "part": [
+     3,
+     5
+    ]
+   },
+   {
+    "start_s": 913.69,
+    "end_s": 958.51,
+    "title": "Growing food and organs for the future (4/5)",
+    "summary": "Closed-loop life support and protein crops such as legumes are the next step. Biofabrication of human organs and 3D-printed meat are being tested in orbit.",
+    "speakers": [
+     "S3"
+    ],
+    "topics": [
+     "closed-loop systems",
+     "biofabrication",
+     "3D printing",
+     "protein"
+    ],
+    "importance": 4,
+    "id": "e23",
+    "split_from": "e7",
+    "part": [
+     4,
+     5
+    ]
+   },
+   {
+    "start_s": 958.51,
+    "end_s": 1002.0,
+    "title": "Growing food and organs for the future (5/5)",
+    "summary": "Closed-loop life support and protein crops such as legumes are the next step. Biofabrication of human organs and 3D-printed meat are being tested in orbit.",
+    "speakers": [
+     "S2"
+    ],
+    "topics": [
+     "closed-loop systems",
+     "biofabrication",
+     "3D printing",
+     "protein"
+    ],
+    "importance": 4,
+    "id": "e24",
+    "split_from": "e7",
+    "part": [
+     5,
+     5
+    ]
+   },
+   {
+    "start_s": 1002.0,
+    "end_s": 1043.84,
+    "title": "Mars colony outlook (1/3)",
+    "summary": "Return to the Moon in the 2020s and Mars in the late 2030s are goals, and a self-sustaining colony is decades away. It would use local resources but still need resupply, much like supply chains on Earth.",
+    "speakers": [
+     "S1"
+    ],
+    "topics": [
+     "Mars",
+     "Moon",
+     "sustainability"
+    ],
+    "importance": 4,
+    "id": "e25",
+    "split_from": "e8",
+    "part": [
+     1,
+     3
+    ]
+   },
+   {
+    "start_s": 1043.84,
+    "end_s": 1087.98,
+    "title": "Mars colony outlook (2/3)",
+    "summary": "Return to the Moon in the 2020s and Mars in the late 2030s are goals, and a self-sustaining colony is decades away. It would use local resources but still need resupply, much like supply chains on Earth.",
+    "speakers": [
+     "S1",
+     "S2"
+    ],
+    "topics": [
+     "Mars",
+     "Moon",
+     "sustainability"
+    ],
+    "importance": 4,
+    "id": "e26",
+    "split_from": "e8",
+    "part": [
+     2,
+     3
+    ]
+   },
+   {
+    "start_s": 1087.98,
+    "end_s": 1123.0,
+    "title": "Mars colony outlook (3/3)",
+    "summary": "Return to the Moon in the 2020s and Mars in the late 2030s are goals, and a self-sustaining colony is decades away. It would use local resources but still need resupply, much like supply chains on Earth.",
+    "speakers": [
+     "S2"
+    ],
+    "topics": [
+     "Mars",
+     "Moon",
+     "sustainability"
+    ],
+    "importance": 4,
+    "id": "e27",
+    "split_from": "e8",
+    "part": [
+     3,
+     3
+    ]
+   },
+   {
+    "start_s": 1123.0,
+    "end_s": 1157.3,
+    "title": "Robots versus humans (1/3)",
+    "summary": "The answer is a blend: rovers return valuable data, but astronauts can solve problems in real time in minutes what takes rovers months.",
+    "speakers": [
+     "S3"
+    ],
+    "topics": [
+     "robotics",
+     "human spaceflight",
+     "exploration"
+    ],
+    "importance": 4,
+    "id": "e28",
+    "split_from": "e9",
+    "part": [
+     1,
+     3
+    ]
+   },
+   {
+    "start_s": 1157.3,
+    "end_s": 1202.3,
+    "title": "Robots versus humans (2/3)",
+    "summary": "The answer is a blend: rovers return valuable data, but astronauts can solve problems in real time in minutes what takes rovers months.",
+    "speakers": [
+     "S1",
+     "S3"
+    ],
+    "topics": [
+     "robotics",
+     "human spaceflight",
+     "exploration"
+    ],
+    "importance": 4,
+    "id": "e29",
+    "split_from": "e9",
+    "part": [
+     2,
+     3
+    ]
+   },
+   {
+    "start_s": 1202.3,
+    "end_s": 1245.0,
+    "title": "Robots versus humans (3/3)",
+    "summary": "The answer is a blend: rovers return valuable data, but astronauts can solve problems in real time in minutes what takes rovers months.",
+    "speakers": [
+     "S1",
+     "S2"
+    ],
+    "topics": [
+     "robotics",
+     "human spaceflight",
+     "exploration"
+    ],
+    "importance": 4,
+    "id": "e30",
+    "split_from": "e9",
+    "part": [
+     3,
+     3
+    ]
+   },
+   {
+    "start_s": 1245.0,
+    "end_s": 1284.47,
+    "title": "Overview effect and international cooperation (1/4)",
+    "summary": "Seeing Earth without borders inspires hope, and the crew says working together on the station can model cooperation on the ground, even though they launched on Russian vehicles.",
+    "speakers": [
+     "S1",
+     "S2"
+    ],
+    "topics": [
+     "overview effect",
+     "politics",
+     "international cooperation"
+    ],
+    "importance": 4,
+    "id": "e31",
+    "split_from": "e10",
+    "part": [
+     1,
+     4
+    ]
+   },
+   {
+    "start_s": 1284.47,
+    "end_s": 1319.47,
+    "title": "Overview effect and international cooperation (2/4)",
+    "summary": "Seeing Earth without borders inspires hope, and the crew says working together on the station can model cooperation on the ground, even though they launched on Russian vehicles.",
+    "speakers": [
+     "S1",
+     "S3"
+    ],
+    "topics": [
+     "overview effect",
+     "politics",
+     "international cooperation"
+    ],
+    "importance": 4,
+    "id": "e32",
+    "split_from": "e10",
+    "part": [
+     2,
+     4
+    ]
+   },
+   {
+    "start_s": 1319.47,
+    "end_s": 1354.43,
+    "title": "Overview effect and international cooperation (3/4)",
+    "summary": "Seeing Earth without borders inspires hope, and the crew says working together on the station can model cooperation on the ground, even though they launched on Russian vehicles.",
+    "speakers": [
+     "S2",
+     "S3"
+    ],
+    "topics": [
+     "overview effect",
+     "politics",
+     "international cooperation"
+    ],
+    "importance": 4,
+    "id": "e33",
+    "split_from": "e10",
+    "part": [
+     3,
+     4
+    ]
+   },
+   {
+    "start_s": 1354.43,
+    "end_s": 1394.0,
+    "title": "Overview effect and international cooperation (4/4)",
+    "summary": "Seeing Earth without borders inspires hope, and the crew says working together on the station can model cooperation on the ground, even though they launched on Russian vehicles.",
+    "speakers": [
+     "S2"
+    ],
+    "topics": [
+     "overview effect",
+     "politics",
+     "international cooperation"
+    ],
+    "importance": 4,
+    "id": "e34",
+    "split_from": "e10",
+    "part": [
+     4,
+     4
+    ]
+   },
+   {
+    "start_s": 1394.0,
+    "end_s": 1432.1,
+    "title": "Fun questions: hair and motion sickness (1/4)",
+    "summary": "The astronaut's hair stands straight up in zero-g. Neither astronaut has been sick, but motion sickness bags are carried, and they recall the parabolic-flight 'vomit comet'. Tyson thanks them.",
+    "speakers": [
+     "S1"
+    ],
+    "topics": [
+     "hair in zero-g",
+     "motion sickness",
+     "humor"
+    ],
+    "importance": 2,
+    "id": "e35",
+    "split_from": "e11",
+    "part": [
+     1,
+     4
+    ]
+   },
+   {
+    "start_s": 1432.1,
+    "end_s": 1467.62,
+    "title": "Fun questions: hair and motion sickness (2/4)",
+    "summary": "The astronaut's hair stands straight up in zero-g. Neither astronaut has been sick, but motion sickness bags are carried, and they recall the parabolic-flight 'vomit comet'. Tyson thanks them.",
+    "speakers": [
+     "S1",
+     "S3"
+    ],
+    "topics": [
+     "hair in zero-g",
+     "motion sickness",
+     "humor"
+    ],
+    "importance": 2,
+    "id": "e36",
+    "split_from": "e11",
+    "part": [
+     2,
+     4
+    ]
+   },
+   {
+    "start_s": 1467.62,
+    "end_s": 1507.66,
+    "title": "Fun questions: hair and motion sickness (3/4)",
+    "summary": "The astronaut's hair stands straight up in zero-g. Neither astronaut has been sick, but motion sickness bags are carried, and they recall the parabolic-flight 'vomit comet'. Tyson thanks them.",
+    "speakers": [
+     "S1",
+     "S2"
+    ],
+    "topics": [
+     "hair in zero-g",
+     "motion sickness",
+     "humor"
+    ],
+    "importance": 2,
+    "id": "e37",
+    "split_from": "e11",
+    "part": [
+     3,
+     4
+    ]
+   },
+   {
+    "start_s": 1507.66,
+    "end_s": 1546.0,
+    "title": "Fun questions: hair and motion sickness (4/4)",
+    "summary": "The astronaut's hair stands straight up in zero-g. Neither astronaut has been sick, but motion sickness bags are carried, and they recall the parabolic-flight 'vomit comet'. Tyson thanks them.",
+    "speakers": [
+     "S1",
+     "S2"
+    ],
+    "topics": [
+     "hair in zero-g",
+     "motion sickness",
+     "humor"
+    ],
+    "importance": 2,
+    "id": "e38",
+    "split_from": "e11",
+    "part": [
+     4,
+     4
+    ]
+   },
+   {
+    "start_s": 1546.0,
+    "end_s": 1589.7,
+    "title": "Event wrap-up (1/2)",
+    "summary": "Houston concludes the event as the station nears 20 continuous years of human presence, and normal operational communications resume, with the NASA logo shown.",
+    "speakers": [
+     "S2",
+     "S4",
+     "S5"
+    ],
+    "topics": [
+     "closing",
+     "ISS 20 years"
+    ],
+    "importance": 2,
+    "id": "e39",
+    "split_from": "e12",
+    "part": [
+     1,
+     2
+    ]
+   },
+   {
+    "start_s": 1589.7,
+    "end_s": 1633.4,
+    "title": "Event wrap-up (2/2)",
+    "summary": "Houston concludes the event as the station nears 20 continuous years of human presence, and normal operational communications resume, with the NASA logo shown.",
+    "speakers": [
+     "S4",
+     "S5"
+    ],
+    "topics": [
+     "closing",
+     "ISS 20 years"
+    ],
+    "importance": 2,
+    "id": "e40",
+    "split_from": "e12",
+    "part": [
+     2,
+     2
+    ]
+   },
+   {
+    "start_s": 1633.4,
+    "end_s": 1669.95,
+    "title": "Earth from the station (1/5)",
+    "summary": "Footage of Earth's clouds and horizon seen from the space station plays with no speech.",
+    "speakers": [],
+    "topics": [
+     "Earth view",
+     "b-roll"
+    ],
+    "importance": 1,
+    "id": "e41",
+    "split_from": "e13",
+    "part": [
+     1,
+     5
+    ]
+   },
+   {
+    "start_s": 1669.95,
+    "end_s": 1706.51,
+    "title": "Earth from the station (2/5)",
+    "summary": "Footage of Earth's clouds and horizon seen from the space station plays with no speech.",
+    "speakers": [],
+    "topics": [
+     "Earth view",
+     "b-roll"
+    ],
+    "importance": 1,
+    "id": "e42",
+    "split_from": "e13",
+    "part": [
+     2,
+     5
+    ]
+   },
+   {
+    "start_s": 1706.51,
+    "end_s": 1743.06,
+    "title": "Earth from the station (3/5)",
+    "summary": "Footage of Earth's clouds and horizon seen from the space station plays with no speech.",
+    "speakers": [],
+    "topics": [
+     "Earth view",
+     "b-roll"
+    ],
+    "importance": 1,
+    "id": "e43",
+    "split_from": "e13",
+    "part": [
+     3,
+     5
+    ]
+   },
+   {
+    "start_s": 1743.06,
+    "end_s": 1779.62,
+    "title": "Earth from the station (4/5)",
+    "summary": "Footage of Earth's clouds and horizon seen from the space station plays with no speech.",
+    "speakers": [],
+    "topics": [
+     "Earth view",
+     "b-roll"
+    ],
+    "importance": 1,
+    "id": "e44",
+    "split_from": "e13",
+    "part": [
+     4,
+     5
+    ]
+   },
+   {
+    "start_s": 1779.62,
+    "end_s": 1816.17,
+    "title": "Earth from the station (5/5)",
+    "summary": "Footage of Earth's clouds and horizon seen from the space station plays with no speech.",
+    "speakers": [],
+    "topics": [
+     "Earth view",
+     "b-roll"
+    ],
+    "importance": 1,
+    "id": "e45",
+    "split_from": "e13",
+    "part": [
+     5,
+     5
+    ]
+   }
+  ]
+ },
+ "selection": {
+  "schema": "vmk.selection.slice1",
+  "mode": "summary",
+  "prompt": "a 3-minute summary of the main points",
+  "target_s": 180.0,
+  "segments": [
+   {
+    "start_s": 385.06,
+    "end_s": 411.67,
+    "importance": 4,
+    "reason": "Science aboard: lettuce, medicine and combustion experiments"
+   },
+   {
+    "start_s": 555.46,
+    "end_s": 582.21,
+    "importance": 3,
+    "reason": "Why NASA says micro-g instead of zero-g"
+   },
+   {
+    "start_s": 787.38,
+    "end_s": 809.76,
+    "importance": 4,
+    "reason": "Closed-loop food growing and biofabrication of organs and meat"
+   },
+   {
+    "start_s": 1002.94,
+    "end_s": 1032.5,
+    "importance": 4,
+    "reason": "Moon and Mars goals and the outlook for a self-sustaining colony"
+   },
+   {
+    "start_s": 1123.73,
+    "end_s": 1143.53,
+    "importance": 4,
+    "reason": "Robots versus humans: astronauts solve problems in minutes, rovers take months"
+   },
+   {
+    "start_s": 1245.0,
+    "end_s": 1274.47,
+    "importance": 4,
+    "reason": "Overview effect and international cooperation on the station"
+   },
+   {
+    "start_s": 1546.4,
+    "end_s": 1573.82,
+    "importance": 2,
+    "reason": "Wrap-up as the station nears 20 years of continuous human presence"
+   }
+  ],
+  "total_s": 181.99,
+  "notes": [
+   "trimmed every segment to fit the target (180 s)",
+   "Segments total about 280 seconds, longer than the 180 s target, so trim each to its core sentences (about 25 s each) to fit. The title card (0-267 s), call setup, food, fun questions and closing Earth footage were left out as low-value for a main-points summary."
+  ]
+ }
+}

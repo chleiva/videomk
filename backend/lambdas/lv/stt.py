@@ -11,9 +11,9 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional, Sequence
 
-# THE Transcribe batch price, one constant for the whole `lv` package (pricing.py, the ledger and the estimates all read it). 0.024 USD per minute is the lead's conservative value PENDING CONFIRMATION in Cost Explorer
-# (usage of 29 Nov: 4.97 batch minutes); the design used 0.0060 (Price List API read 29 Nov) and the public pricing page text fetched 29 Nov also shows 0.006 for its batch example, tier table not readable. Override with the env var.
-LV_TRANSCRIBE_USD_PER_MIN = float(os.environ.get("LV_TRANSCRIBE_USD_PER_MIN", "0.024"))
+# THE Transcribe batch price, one constant for the whole `lv` package (pricing.py, the ledger and the estimates all read it). 0.006 USD per minute (USD 0.0001 per second) is the AWS Price List value, read on
+# 29 Nov 2026 (service code `transcribe`, usage type EU-TranscribeAudio, eu-west-1 and us-east-1, flat, no tiers, effective 2026-11-01). Slices 2 to 4 assumed 0.024 (4x too high) pending that check. Override with the env var.
+LV_TRANSCRIBE_USD_PER_MIN = float(os.environ.get("LV_TRANSCRIBE_USD_PER_MIN", "0.006"))
 RATE_PER_MINUTE_USD = LV_TRANSCRIBE_USD_PER_MIN                                       # old name, same value
 MIN_BILLED_S = 15                                                                    # kept as a conservative floor per job (the pricing page says batch has no minimum: billed per second); matters for per-chunk jobs
 GAP_SPLIT_S = 1.0          # a pause this long starts a new segment

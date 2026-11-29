@@ -145,3 +145,43 @@ def test_selection_pass_sends_the_transcript_and_still_works_without_it():
     assert "Transcript by scene" in seen[0][1] and "transcript of each scene" in seen[0][0] and r["segments"][0]["end_s"] == 20
     passes.selection_pass(es, 60.0, Ledger(cap_usd=1), prompt="x", target_s=20, llm_call=llm)
     assert "Transcript by scene" not in seen[1][1]
+
+
+# ---- slice 5a: identical consecutive entries are one line in the selection prompt
+def _ent(i, a, b, title, summary, imp=3, spk=(), topics=()):
+    return {"id": f"e{i}", "start_s": a, "end_s": b, "title": title, "summary": summary, "speakers": list(spk), "topics": list(topics), "importance": imp}
+
+
+def test_merge_identical_joins_consecutive_equal_texts_and_keeps_the_cut_points():
+    es = [_ent(1, 0, 40, "Title card (1/3)", "A slide.", 1), _ent(2, 40, 80, "Title card (2/3)", "A slide.", 2, ["S1"]), _ent(3, 80, 100, "Title card (3/3)", "a  slide", 1, ["S2"]),
+          _ent(4, 100, 130, "Talk", "Words.", 4)]
+    m = E.merge_identical(es)
+    assert len(m) == 2 and (m[0]["start_s"], m[0]["end_s"]) == (0, 100) and m[0]["title"] == "Title card" and m[0]["id"] == "e1" and m[0]["merged_ids"] == ["e1", "e2", "e3"]
+    assert m[0]["cut_points"] == [40, 80] and m[0]["importance"] == 2 and m[0]["speakers"] == ["S1", "S2"] and "part" not in m[0]
+    assert m[1] == es[3] and es[1]["end_s"] == 80                               # a single entry is unchanged, the input is not touched
+    assert E.merge_identical([]) == []
+
+
+def test_merge_identical_only_merges_neighbours_not_a_text_that_comes_back_later():
+    es = [_ent(1, 0, 10, "A", "same"), _ent(2, 10, 20, "B", "other"), _ent(3, 20, 30, "A", "same")]
+    assert [e["id"] for e in E.merge_identical(es)] == ["e1", "e2", "e3"]
+
+
+def test_merge_identical_on_the_recorded_30_minute_timeline():
+    rec = live("lv_live_a_timeline.json")["timeline"]["entries"]
+    m = E.merge_identical(rec)
+    assert len(rec) == 45 and len(m) == 13                                       # one entry per model entry again
+    assert m[0]["merged_ids"][0] == "e1" and (m[0]["start_s"], m[0]["end_s"]) == (0.0, 267.2) and len(m[0]["cut_points"]) == 5     # the six title cards
+    assert m[-1]["end_s"] == rec[-1]["end_s"] and all(a["end_s"] == b["start_s"] for a, b in zip(m, m[1:]))      # no gap, no overlap, same span
+    before, after = passes.timeline_text(rec), passes.timeline_text(m)
+    assert len(after) < 0.4 * len(before)                                        # about 3x fewer prompt characters
+    user = passes.selection_user(rec, 1816.17, "a 3-minute summary", 180.0)
+    assert "[e1-e6] 0-267.2" in user and "(1/6)" not in user and user.count("Footage of Earth") == 1
+
+
+def test_the_split_still_works_and_the_selection_prompt_sees_the_merged_text(monkeypatch):
+    es = [{"id": "e1", "start_s": 0, "end_s": 100, "title": "Talk", "summary": "s", "speakers": [], "topics": [], "importance": 3}]
+    parts = E.split_long_entries(es, [], [], 45.0)
+    assert len(parts) == 3 and all(p["title"].startswith("Talk (") for p in parts)
+    m = E.merge_identical(parts)
+    assert len(m) == 1 and (m[0]["start_s"], m[0]["end_s"]) == (0, 100) and m[0]["cut_points"] == [p["start_s"] for p in parts[1:]]

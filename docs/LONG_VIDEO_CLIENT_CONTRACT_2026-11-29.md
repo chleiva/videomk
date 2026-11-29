@@ -28,12 +28,12 @@ What the apps must remember: **nothing here is charged before Start**, a quote i
 
 ```
 { "credits": 4, "videos": [{"minutes": 12.15, "credits": 3, "upload_id": "..."}, {"minutes": 4.9, "credits": 1}],
-  "ok": true, "issues": [], "plan": "pro", "max_video_minutes": 30, "balance": 12, "unlimited": false, "enough_credits": true,
+  "ok": true, "issues": [], "plan": "pro", "max_video_minutes": 30, "max_video_minutes_allowed": 31.5, "balance": 12, "unlimited": false, "enough_credits": true,
   "credit_rule": "1 credit per started 5 minutes of each video",
   "eta_seconds_p50": 374, "eta_seconds_p90": 561, "eta_note": "This takes about 6 to 10 minutes.", "eta_long": true }
 ```
 * **Price rule** (owner, 29 Nov): 1 credit per started 5 minutes of each video, at least 1 per video (4:59 -> 1, 5:00 -> 1, 5:01 -> 2, 12 min -> 3, 2 h -> 24). Exact: the Start charges exactly this. 4K and long videos are **never blocked and have no multiplier**.
-* **Limits** by plan, per video: Free 5 / Pro 30 / Max 120 minutes, 20 GB per file. A video over the limit makes `ok` false and `issues` says which; the app offers the plan change. Start refuses it with 403 `plan_limit`.
+* **Limits** by plan, per video: Free 5 / Pro 30 / Max 120 minutes, 20 GB per file, **with a tolerance** *(slice 5a)*: a video is within the limit up to the limit + max(90 seconds, 3 %), i.e. Free 6:30, Pro 31:30, Max 123:36 (a "30-minute" phone video is often 30:16; features are priced, not blocked). The quote returns `max_video_minutes` (the plan's 30) and `max_video_minutes_allowed` (31.5, with the tolerance); show the second as the limit. **Credits still follow the real length** in started 5-minute blocks (30:16 = 7 credits, exactly what the quote says). A video over the limit with the tolerance makes `ok` false and `issues` says which; the app offers the plan change. Start refuses it with 403 `plan_limit` (carries both numbers).
 * `balance` is `null` when it could not be read; `unlimited` accounts are never charged. **No cost, margin or model name is ever returned.**
 * The time fields (below) are in the quote too, so the app can say it BEFORE the person starts.
 

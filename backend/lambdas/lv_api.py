@@ -2,7 +2,7 @@
 no user id in the path.
 
   POST /long-videos/upload-slot  {size_bytes, content_type}                          -> 201 {upload_id, upload: {url, fields}, max_bytes}
-  POST /long-videos/quote        {videos: [{upload_id} | {minutes, width?, height?, codec?, bit_depth?, has_audio?, size_bytes?}], render?}   -> {credits, videos, ok, issues, plan, max_video_minutes, balance, enough_credits, eta_*}
+  POST /long-videos/quote        {videos: [{upload_id} | {minutes, width?, height?, codec?, bit_depth?, has_audio?, size_bytes?}], render?}   -> {credits, videos, ok, issues, plan, max_video_minutes, max_video_minutes_allowed, balance, enough_credits, eta_*}
   POST /long-videos              {videos: [{upload_id}], prompt?, target_seconds?, language?, mixed_languages?, render?, client_request_id}  (or header Idempotency-Key)  -> 202 {id, status, credits, eta_*}
   GET  /long-videos/{id}         -> {id, status, stage, progress, credits, eta_*, can_retry/retry_kind/user_message when failed, result when done}
   POST /long-videos/{id}/cancel  {delete_originals?}  (slice 4)  stops the execution, returns the credits of everything not finished (once), deletes the originals when asked        -> the job
@@ -272,7 +272,7 @@ def quote(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
     rows = [{"minutes": round(r["minutes"], 2), "credits": r["credits"], **({"issues": r["issues"]} if r["issues"] else {}), **({"upload_id": f["upload_id"]} if f.get("upload_id") else {})} for f, r in zip(facts, q["videos"])]
     limit_issues = [i for r in q["videos"] for i in r["issues"]]
     out = {"credits": q["credits"], "videos": rows, "ok": not limit_issues, "issues": limit_issues, "plan": plan, "max_video_minutes": pricing.PLAN_MAX_VIDEO_MIN.get(plan, pricing.PLAN_MAX_VIDEO_MIN["free"]),
-           "balance": chk.get("balance"), "unlimited": bool(chk.get("unlimited")), "enough_credits": chk.get("enough_credits"), "credit_rule": "1 credit per started 5 minutes of each video",
+           "max_video_minutes_allowed": pricing.limit_allowed_minutes(pricing.PLAN_MAX_VIDEO_MIN.get(plan, pricing.PLAN_MAX_VIDEO_MIN["free"])), "balance": chk.get("balance"), "unlimited": bool(chk.get("unlimited")), "enough_credits": chk.get("enough_credits"), "credit_rule": "1 credit per started 5 minutes of each video",
            **_eta(facts, _render_minutes(facts, _num(b.get("target_seconds"), 1, 3600), render), loc)}
     return _resp(200, out, {"Content-Language": loc})
 
@@ -333,7 +333,7 @@ def start(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
         code = res.get("code")
         if code == "plan_limit":
             worst = max(v["minutes"] for v in videos)
-            return _resp(403, {"code": "plan_limit", "message": i18n.t("lv.err.plan_limit", loc, minutes=int(round(worst)), max=int(res.get("max_minutes") or 0)), "plan": res.get("plan"), "max_video_minutes": res.get("max_minutes"),
+            return _resp(403, {"code": "plan_limit", "message": i18n.t("lv.err.plan_limit", loc, minutes=int(round(worst)), max=int(res.get("max_minutes") or 0)), "plan": res.get("plan"), "max_video_minutes": res.get("max_minutes"), "max_video_minutes_allowed": res.get("max_minutes_allowed") or pricing.limit_allowed_minutes(res.get("max_minutes") or 0),
                                "issues": res.get("issues") or []}, {"Content-Language": loc})
         if code == "free_not_available":   # the free credits exist but cannot be spent here (no device context, web, denied): a plain sentence, not the arithmetic of the credits
             return _resp(402, {"code": code, "message": i18n.t("lv.err.free_app_only" if res.get("reason") == "web" else "lv.err.free_not_available", loc), "balance": res.get("balance"), "needed": res.get("needed")}, {"Content-Language": loc})

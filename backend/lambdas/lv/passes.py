@@ -162,7 +162,12 @@ def merge_windows(parts: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def timeline_text(entries: Sequence[Dict[str, Any]]) -> str:
-    return "\n".join(f"[{e['id']}] {e['start_s']:g}-{e['end_s']:g} importance {e['importance']} {e['title']}: {e['summary']}" + (f" (speakers {', '.join(e['speakers'])})" if e.get("speakers") else "") for e in entries)
+    """One line per entry; an entry merged from identical consecutive ones (entries.merge_identical) shows its first and last id and the cut points inside it."""
+    def line(e: Dict[str, Any]) -> str:
+        ids = e["id"] if not e.get("merged_ids") else f"{e['merged_ids'][0]}-{e['merged_ids'][-1]}"
+        cuts = f" (cut points {', '.join(f'{c:g}' for c in e['cut_points'])})" if e.get("cut_points") else ""
+        return f"[{ids}] {e['start_s']:g}-{e['end_s']:g} importance {e['importance']} {e['title']}: {e['summary']}" + (f" (speakers {', '.join(e['speakers'])})" if e.get("speakers") else "") + cuts
+    return "\n".join(line(e) for e in entries)
 
 
 def default_target(duration_s: float) -> float:
@@ -173,7 +178,7 @@ def default_target(duration_s: float) -> float:
 def selection_user(entries: Sequence[Dict[str, Any]], duration_s: float, wish: str, target: Optional[float], segments: Sequence[Dict[str, Any]] = (), scenes: Sequence[Dict[str, Any]] = (),
                    transcript_chars: int = lventries.TRANSCRIPT_CHARS) -> str:
     length = f"about {target:g} seconds" if target else "as long as the request needs"
-    user = f"Wanted: {wish[:600]}\nTarget length: {length}. The video is {duration_s:g} seconds long.\n\nTimeline:\n{timeline_text(entries)}"
+    user = f"Wanted: {wish[:600]}\nTarget length: {length}. The video is {duration_s:g} seconds long.\n\nTimeline:\n{timeline_text(lventries.merge_identical(entries))}"   # slice 5a: identical consecutive entries are one line
     tr = lventries.transcript_by_scene(segments, scenes, transcript_chars) if segments else ""
     if tr:
         user += "\n\nTranscript by scene (seconds):\n" + tr
