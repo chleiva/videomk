@@ -66,3 +66,8 @@ What the plan step keeps on the video item (`engine/handlers/plan_handler.py`, `
 Precedence matrix; invalid values rejected; v2 as default; stamping of plan and video; the v2 prompt text is byte-identical (golden SHA-256, so v3 work cannot change v2);
 v2 never imports `engine/v3` except the one dispatch in `engine/handlers/plan_handler.py`, and v3 never reads v2 prompt text; retry, resume and edits keep the planner;
 the stack gains an environment variable and no resource.
+
+## A second switch: `treatment` (on | off)
+
+Whether planner v3 writes a producer's plan (the treatment) before the beat sheet has its own switch with the same mechanism (request option for testers, the person's flag, `TREATMENT_DEFAULT` on the launcher, off where nothing
+is set, only `on` is written, "Try again" keeps it): `docs/ENGINE_V3_TREATMENT.md`.

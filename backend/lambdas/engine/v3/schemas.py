@@ -515,3 +515,35 @@ def apply_patch(sheet: Dict[str, Any], patch: Dict[str, Any], only: Sequence[int
             if "props" in e:
                 beat["props"] = e["props"]
     return out
+
+
+# ---------------------------------------------------------------------------------------------- the treatment (stage S1a, docs/ENGINE_V3_TREATMENT.md)
+TREATMENT_MAX_SECTIONS = 12
+
+
+def treatment_schema() -> Schema:
+    """The producer's plan, in plain English: the promise, the opening and ending, who speaks, the sections (each with its points, the facts and numbers to use, its sources, who speaks, the person's own
+    pictures placed by id and what each shows) and what the research brought that is left out. Nothing about pictures, effects or music. Constant (it does not depend on the request), every key required
+    (an empty list says "none"), so the API's grammar for it is small and cached."""
+    voice = _obj({"id": _STR, "role": _STR, "says": _STR})
+    placed = _obj({"id": _STR, "shows": _STR})
+    section = _obj({"heading": _STR, "purpose": _STR, "points": _arr(_STR), "sources": _arr(_STR), "voices": _arr(_STR), "media": _arr(placed), "share": _NUM})
+    return _obj({"promise": _STR, "audience": _STR, "opening": _STR, "ending": _STR, "voices": _arr(voice), "sections": _arr(section), "dropped": _arr(_obj({"item": _STR, "why": _STR}))})
+
+
+def check_treatment(raw: Any) -> List[str]:
+    """Problems of a treatment answer ([] when it can be used): it fits the schema, has at least one section with at least one point, and a promise."""
+    if not isinstance(raw, dict):
+        return ["$: the answer is not an object"]
+    errs = check(raw, treatment_schema())
+    if errs:
+        return errs[:4]
+    out = []
+    if not str(raw["promise"]).strip():
+        out.append("$.promise: empty")
+    secs = raw["sections"]
+    if not secs or len(secs) > TREATMENT_MAX_SECTIONS:
+        out.append(f"$.sections: {len(secs)} sections (1 to {TREATMENT_MAX_SECTIONS} wanted)")
+    elif not any(s["points"] for s in secs):
+        out.append("$.sections: no section has a point")
+    return out

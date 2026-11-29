@@ -45,9 +45,9 @@ def direct(prompt: str, *, minutes: float, ask_small: Callable[..., str], ask_bi
            web_provider: Any = None, ask_tools: Optional[researcher.AskTools] = None, today: Optional[str] = None, budget: Optional[researcher.Budget] = None,
            photos: Optional[List[Dict[str, Any]]] = None, max_images_per_minute: Optional[float] = None, music_tracks: Optional[List[Dict[str, Any]]] = None, story: Optional[Dict[str, Any]] = None,
            options: Optional[Dict[str, Any]] = None, vector_search: Optional[Callable[..., List[Dict[str, Any]]]] = None, ask_review: Optional[Callable[[str, str], str]] = None,
-           video_assets: Optional[List[Dict[str, Any]]] = None, resolution: Optional[str] = None, chat: Optional[stages.Chat] = None) -> Dict[str, Any]:
+           video_assets: Optional[List[Dict[str, Any]]] = None, resolution: Optional[str] = None, chat: Optional[stages.Chat] = None, treatment: bool = False) -> Dict[str, Any]:
     """Same arguments and result as engine.director.direct, plus `result["spend"] = {"parts": {"script": usd}, "tokens": {...}}` (what the v3 model calls cost, to be added to the video) and
-    `chat` (the model call, replaced by recorded answers in tests). `ask_small` / `ask_big` / `ask_review` are v2's callables of the Plan step: v3 uses `ask_big` and `ask_review` only where v2's code
+    `chat` (the model call, replaced by recorded answers in tests). `treatment` (docs/ENGINE_V3_TREATMENT.md): write the producer's plan before the beat sheet; False, the default, is v3 exactly as it was. `ask_small` / `ask_big` / `ask_review` are v2's callables of the Plan step: v3 uses `ask_big` and `ask_review` only where v2's code
     still wants them (the whiteboard self-check) and hands them to v2's director when it falls back; every other small call is a v3 role (engine/v3/small.py, common/model_roles.V3_ROLES)."""
     ledger = stages.Ledger()
     calls = stages.Calls(chat, ledger)
@@ -55,7 +55,7 @@ def direct(prompt: str, *, minutes: float, ask_small: Callable[..., str], ask_bi
                      photos=photos, max_images_per_minute=max_images_per_minute, music_tracks=music_tracks, story=story, options=options, vector_search=vector_search, ask_review=ask_review,
                      video_assets=video_assets, resolution=resolution)
     try:
-        result = _direct_v3(prompt, calls=calls, **v2_kwargs)
+        result = _direct_v3(prompt, calls=calls, treatment=treatment, **v2_kwargs)
         if result.get("legit") and result.get("plan"):
             result["plan"]["planner"] = PLANNER
         planner = PLANNER
@@ -82,7 +82,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
                web_provider: Any, ask_tools: Optional[researcher.AskTools], today: Optional[str], budget: Optional[researcher.Budget], photos: Optional[List[Dict[str, Any]]],
                max_images_per_minute: Optional[float], music_tracks: Optional[List[Dict[str, Any]]], story: Optional[Dict[str, Any]], options: Optional[Dict[str, Any]],
                vector_search: Optional[Callable[..., List[Dict[str, Any]]]], ask_review: Optional[Callable[[str, str], str]], video_assets: Optional[List[Dict[str, Any]]],
-               resolution: Optional[str]) -> Dict[str, Any]:
+               resolution: Optional[str], treatment: bool = False) -> Dict[str, Any]:
     small = calls.small
     ask_tools = hooks.research_tools(ask_tools)   # v3 only: the research loop's history is cached (v2's director passes the same callable on unchanged)
     region = voices.clean_region(region)
@@ -166,6 +166,13 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
                      options=options, skill_ids=skill_ids, rate=rate, frame={"aspect": aspect, "resolution": resolution},
                      poly_speakers=dict(poly.speakers) if poly is not None and poly.speakers else None, poly_translation=poly is None or poly.translation != "off", visual_topic=visual,
                      allow_clips=info["mode"] != "web", vector_candidates=getattr(vpolicy, "candidates", None) if case.cartoon_scenes else None, minutes=minutes, own=own)
+    treat = None
+    if treatment:   # S1a: the producer's plan (docs/ENGINE_V3_TREATMENT.md); the stage is skipped for a very short video or with nothing to work from, and a failed call leaves the writer on the raw notes
+        skip = stages.treatment_skip(minutes, notes, photos, video_assets)
+        info["treatment"] = {"mode": "on", "ran": False, **({"skipped": skip} if skip else {})}
+        if not skip:
+            treat, tinfo = stages.write_treatment(run, notes, minutes, fixed_sections=stages.staged_sections(minutes) if staged else None)
+            info["treatment"].update(tinfo, ran=treat is not None)
     with vector_policy.scope(vpolicy), whiteboard_policy.scope(wpolicy), presenter_policy.scope(ppolicy):
         if staged:
             lock = threading.Lock()
@@ -187,17 +194,19 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
                         fetch_errors.extend(sec_errors)
                 return out
 
-            plan, warnings, sinfo = stages.write_staged(run, notes, minutes, research=research_section)
+            plan, warnings, sinfo = stages.write_staged(run, notes, minutes, research=research_section, treatment=treat)
             if plan.get("legit"):
                 seen = {s["title"] for s in sources}
                 sources = sources + [s for s in sinfo["sources"] if s["title"] not in seen and not seen.add(s["title"])]
                 info["staged"] = {"sections": sinfo["sections"], "titles": sinfo["titles"]}
                 written_from = [notes] + list(sinfo.get("notes") or [])
         else:
-            plan, warnings, sinfo = stages.write_script(run, notes, minutes)
+            plan, warnings, sinfo = stages.write_script(run, notes, minutes, treatment=treat)
     if not plan.get("legit"):
         return {"legit": False, "reason": plan.get("reason", "")}
     info["v3_stages"] = {k: v for k, v in sinfo.items() if k not in ("sources", "notes", "titles")}
+    if treatment:
+        plan["treatment"] = {k: v for k, v in info["treatment"].items() if k in ("mode", "ran", "skipped", "failed", "seconds", "sections", "voices", "dropped", "document")}   # kept with the plan: what the treatment did, and the treatment itself (a few kB)
 
     # everything below is what v2's director runs around the model, in the same order (deterministic steps and the small calls behind their hooks)
     if video_assets:

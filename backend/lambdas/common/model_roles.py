@@ -60,3 +60,13 @@ V3_ROLES = {
 def v3_model_and_effort(role: str) -> Tuple[str, str]:
     var, family, effort = V3_ROLES[role]
     return os.environ.get(var) or (haiku() if family == "haiku" else sonnet()), os.environ.get(var.replace("MODEL_ID", "EFFORT")) or effort
+
+
+# The producer of planner v3 (stage S1a, docs/ENGINE_V3_TREATMENT.md): the plan of what is said, by whom, with which facts, written before the beat sheet. A stage of the plan, not a small call, so it is
+# not in V3_ROLES; the same rules: the id by V3_TREATMENT_MODEL_ID, the effort by V3_TREATMENT_EFFORT, no code change.
+TREATMENT_ROLE = ("V3_TREATMENT_MODEL_ID", "sonnet", "medium")
+
+
+def treatment_model_and_effort() -> Tuple[str, str]:
+    var, family, effort = TREATMENT_ROLE
+    return os.environ.get(var) or (haiku() if family == "haiku" else sonnet()), os.environ.get(var.replace("MODEL_ID", "EFFORT")) or effort

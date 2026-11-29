@@ -31,9 +31,10 @@ def beat_sheet_prompt(topic: str, notes: str, minutes: float, case: Case, *, lan
                       photos: Optional[List[Dict[str, Any]]] = None, story: Optional[Dict[str, Any]] = None, video_assets: Optional[List[Dict[str, Any]]] = None,
                       options: Optional[Dict[str, Any]] = None, skill_ids: Sequence[str] = (), max_images_per_minute: Optional[float] = None,
                       frame: Optional[Dict[str, Any]] = None, poly_speakers: Optional[Dict[str, str]] = None, poly_translation: bool = True,
-                      dialogue: Optional[bool] = None, visual_topic: Optional[bool] = None) -> BeatSheetPrompt:
+                      dialogue: Optional[bool] = None, visual_topic: Optional[bool] = None, treatment: str = "") -> BeatSheetPrompt:
     """`skill_ids` are the producer's picks (`engine.skills.select`), `dialogue` whether the request asks for people talking (default: `snippets.wants_dialogue(topic)`), `visual_topic` the small
-    decision step's flag (default: the guide's own). Everything not listed is derived from `case`."""
+    decision step's flag (default: the guide's own). `treatment` (planner v3 with the treatment on, docs/ENGINE_V3_TREATMENT.md): the producer's plan as text, the writer's main input; the notes passed
+    are then the pages it drew on, the angle is its own (no vague-request rule) and the notes are for exact numbers and names. Empty: the prompt is exactly what it was. Everything not listed is derived from `case`."""
     from ... import plan as plan_mod
     menu_text = menu_mod.scene_menu(case)
     look = snippets.look_snippet(case)
@@ -55,11 +56,12 @@ def beat_sheet_prompt(topic: str, notes: str, minutes: float, case: Case, *, lan
         ("dialogue", snippets.dialogue_snippet(language) if wants_talk else ""),
         ("polyglot", snippets.polyglot_snippet(poly_speakers, language, minutes, translation=poly_translation) if poly_speakers else ""),
         ("genre", genres.genre_guide(skill_ids, case, visual_topic=visual_topic)),
-        ("vague", snippets.vague_snippet(topic)),
+        ("vague", "" if treatment else snippets.vague_snippet(topic)),
         ("brief", snippets.brief_snippet(options)),
         ("photos", snippets.photos_snippet(photos, story, minutes) if photos else ""),
         ("clips", snippets.clips_snippet(video_assets or [], frame or {"aspect": case.aspect}) if video_assets else ""),
-        ("notes", snippets.notes_snippet(notes)),
+        ("treatment", treatment),
+        ("notes", snippets.notes_snippet(notes, treatment=bool(treatment))),
         ("go", "Return the JSON beat sheet now."),
     ]
     user = "\n\n".join(text for _, text in pieces if text)

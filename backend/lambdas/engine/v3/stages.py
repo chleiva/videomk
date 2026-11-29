@@ -19,6 +19,7 @@ import json
 import logging
 import re
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
@@ -349,6 +350,7 @@ class Run:
     minutes: float = 3.0   # the whole video
     own: bool = False      # the person's own photos or clips are the pictures
     board_sessions: List[Any] = field(default_factory=list)   # the board-pass conversations (engine/v3/whiteboard.py), continued by the score loop
+    talk: Optional[bool] = None   # the treatment gave the video several voices (docs/ENGINE_V3_TREATMENT.md): the beat sheet is asked for a conversation; None: the request's words decide, as before
 
     def __post_init__(self) -> None:
         self.types = P.allowed_scene_types(self.case)
@@ -382,6 +384,7 @@ class Unit:
     notes: str = ""
     section: Optional[Dict[str, Any]] = None   # staged: {idx, n, title, goal, key_points, outline}
     tag: str = ""
+    treatment: str = ""   # the producer's plan as text (the whole video, or this section's slice), "" when there is none (docs/ENGINE_V3_TREATMENT.md)
 
     @property
     def first(self) -> bool:
@@ -395,6 +398,93 @@ class Unit:
 def max_tokens_for(minutes: float) -> int:
     """The output limit of a script call (the thinking of the model counts against it): v2's room for a script of this length."""
     return int(min(32000, 6000 + 2600 * float(minutes)))
+
+
+# ---------------------------------------------------------------------------------------------- S1a: the treatment (docs/ENGINE_V3_TREATMENT.md)
+def treatment_skip(minutes: float, notes: str, photos: Optional[Sequence[Any]], video_assets: Optional[Sequence[Any]]) -> str:
+    """Why this video gets no treatment ("" = it gets one). The rule: under 45 seconds the beat-sheet writer needs no producer (one idea, a few lines); and with no research notes and no
+    pictures of the person's own there is nothing to select, place or drop, so the call would only restate the request."""
+    if float(minutes) < P.treatment.MIN_MINUTES - 1e-9:
+        return "short"
+    if not (notes or "").strip() and not (photos or video_assets):
+        return "nothing_to_work_from"
+    return ""
+
+
+def speakers_line(run: Run) -> str:
+    """The voices the video itself fixes (a conversation between set characters, a multilingual one), for the producer: who they are, never how they look."""
+    if run.poly_speakers:
+        from ... import voices as voice_mod
+        who = ", ".join(f'"{sid}" speaks {voice_mod.LANGUAGES.get(lang, lang)}' for sid, lang in run.poly_speakers.items())
+        return f"Voices fixed for this video: {who}. Every line is one of them talking to the others; there is no narrator."
+    if run.speakers:
+        from ... import presenter_policy
+        names = ", ".join(f'"{sid}" ({presenter_policy.CAST.get(sid, {}).get("name", sid)})' for sid in run.speakers)
+        return f"Voices fixed for this video: {names}. They talk to each other; there is no narrator."
+    return ""
+
+
+def normalise_treatment(raw: Dict[str, Any], run: Run) -> Dict[str, Any]:
+    """The deterministic touch-ups: text trimmed, an own picture the person does not have is dropped, a picture named twice is kept where it is first placed, voices without an id are dropped."""
+    t = copy.deepcopy(raw)
+    known = {x.upper() for x in run.photo_ids + run.asset_ids}
+    seen: set = set()
+    for k, n in (("promise", 400), ("audience", 300), ("opening", 400), ("ending", 400)):
+        t[k] = _trim(t.get(k), n)
+    t["voices"] = [{"id": _trim(v["id"], 30).lower().replace(" ", "_"), "role": _trim(v["role"], 80), "says": _trim(v["says"], 300)} for v in t["voices"] if str(v.get("id") or "").strip()]
+    for sec in t["sections"]:
+        sec["heading"], sec["purpose"] = _trim(sec["heading"], 100), _trim(sec["purpose"], 300)
+        sec["points"] = [_trim(p, 500) for p in sec["points"] if str(p).strip()][:8]
+        sec["sources"] = [_trim(x, 120) for x in sec["sources"] if str(x).strip()]
+        sec["voices"] = [_trim(x, 30).lower().replace(" ", "_") for x in sec["voices"] if str(x).strip()]
+        media = []
+        for m in sec["media"]:
+            mid = str(m.get("id") or "").strip().upper()
+            if mid in known and mid not in seen:
+                seen.add(mid)
+                media.append({"id": mid, "shows": _trim(m.get("shows"), 200)})
+        sec["media"] = media
+        sec["share"] = max(0.0, min(100.0, float(sec["share"])))
+    t["dropped"] = [{"item": _trim(d["item"], 160), "why": _trim(d["why"], 160)} for d in t["dropped"] if str(d.get("item") or "").strip()][:12]
+    return t
+
+
+def treatment_max_tokens(n_sections: int) -> int:
+    """The output room of the treatment call (its thinking counts against it): a plan of n sections is about 150 tokens a section."""
+    return min(12000, 5000 + 600 * int(n_sections))
+
+
+def write_treatment(run: Run, notes: str, minutes: float, *, fixed_sections: Optional[int] = None) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
+    """S1a: ONE call, the producer (model and effort from common/model_roles.V3_ROLES["treatment"]: Sonnet 5.5 medium), structured output. It sees the request, the brief, the length and language, the
+    voices the video fixes, the person's own photos and videos (what they show) and the research notes; never the scene types, the look, the music or the formats. -> (the treatment or None, info).
+    ANY failure is None: the beat sheet then runs on the raw notes as it did before the treatment existed, and `info["failed"]` says why. The cost is in the ledger under "treatment" either way."""
+    n = P.treatment.sections_for(minutes, fixed_sections)
+    info: Dict[str, Any] = {"sections_asked": n}
+    t0 = time.monotonic()
+    try:
+        user = P.treatment.treatment_user(run.topic, notes, minutes, language=run.language, n_sections=n, fixed_sections=bool(fixed_sections), today=run.today, options=run.options, skill_ids=run.skill_ids,
+                                          photos=run.photos, video_assets=run.video_assets, story=run.story, speakers=speakers_line(run))
+        model, effort = model_roles.treatment_model_and_effort()
+        reply = run.calls.call("treatment", P.TREATMENT_PROMPT, [{"role": "user", "content": user}], schema=S.treatment_schema(), model=model, effort=effort, max_tokens=treatment_max_tokens(n))
+        raw = parse_json(reply.text)
+        errs = S.check_treatment(raw)
+        if errs:
+            raise ValueError("; ".join(errs[:3]))
+        t = normalise_treatment(raw, run)
+        if fixed_sections and len(t["sections"]) != fixed_sections:
+            raise ValueError(f"{len(t['sections'])} sections for a video that has {fixed_sections}")
+    except Exception as e:   # noqa: BLE001 - a producer that cannot deliver is never a failed video: the writer works from the notes as before
+        info.update(seconds=round(time.monotonic() - t0, 1), failed=f"{type(e).__name__}: {str(e)[:200]}")
+        logging.warning("TREATMENT_FAILED %s", info["failed"])
+        return None, info
+    kept = P.treatment.select_notes(notes, t)
+    info.update(document=t, seconds=round(time.monotonic() - t0, 1), sections=len(t["sections"]), voices=len(t["voices"]), dropped=len(t["dropped"]), media_placed=sum(len(s["media"]) for s in t["sections"]),
+                notes_chars=len(notes or ""), notes_kept_chars=len(kept))
+    if len(t["voices"]) >= 2 and not run.speakers and run.case.look == "real":   # several voices: the beat sheet is asked for a conversation (speaker per beat), as it is when the request says so
+        run.talk = True
+        run.free_speakers = True
+        info["conversation"] = True
+    return t, info
 
 
 # ---------------------------------------------------------------------------------------------- S1: the beat sheet
@@ -413,7 +503,7 @@ def section_block(unit: Unit) -> str:
 def s1_prompt(run: Run, unit: Unit) -> P.BeatSheetPrompt:
     bs = P.beat_sheet_prompt(run.topic, unit.notes, unit.minutes, run.case, language=run.language, region=run.region, today=run.today, photos=run.photos or None, story=run.story,
                              video_assets=run.video_assets or None, options=run.options, skill_ids=run.skill_ids, max_images_per_minute=run.rate, frame=run.frame, poly_speakers=run.poly_speakers,
-                             poly_translation=run.poly_translation, visual_topic=run.visual_topic)
+                             poly_translation=run.poly_translation, visual_topic=run.visual_topic, treatment=unit.treatment, dialogue=run.talk)
     extra = FORMAT_NOTE + (("\n\n" + section_block(unit)) if unit.section else "")
     return dataclasses.replace(bs, user=bs.user.replace("Return the JSON beat sheet now.", extra + "\n\nReturn the JSON beat sheet now."))
 
@@ -1062,9 +1152,10 @@ def write_unit(run: Run, unit: Unit) -> Tuple[Dict[str, Any], List[Optional[Dict
     return res.sheet, props, {"s1_rounds": res.rounds, "s2_rounds": rounds, "s1_left": [(p["beat"], p["field"]) for p in res.problems][:8], "s2_left": [(p["beat"], p["field"]) for p in problems][:8]}
 
 
-def write_script(run: Run, notes: str, minutes: float) -> Tuple[Dict[str, Any], List[str], Dict[str, Any]]:
-    """One video in one go (under STAGE_MIN_MINUTES, or with the person's photos): -> (plan, warnings, info). `{"legit": False, "reason"}` as plan when the model refuses."""
-    unit = Unit(minutes=minutes, notes=notes)
+def write_script(run: Run, notes: str, minutes: float, treatment: Optional[Dict[str, Any]] = None) -> Tuple[Dict[str, Any], List[str], Dict[str, Any]]:
+    """One video in one go (under STAGE_MIN_MINUTES, or with the person's photos): -> (plan, warnings, info). `{"legit": False, "reason"}` as plan when the model refuses.
+    `treatment`: the producer's plan (docs/ENGINE_V3_TREATMENT.md): the beat sheet's main input, with only the note pages it drew on."""
+    unit = Unit(minutes=minutes, notes=P.treatment.select_notes(notes, treatment) if treatment else notes, treatment=P.treatment.render(treatment) if treatment else "")
     sheet, props, info = write_unit(run, unit)
     if sheet.get("legit") is False:
         return {"legit": False, "reason": plan_mod._s(sheet.get("reason") or "This request can't be turned into a video.", 300)}, [], info
@@ -1085,17 +1176,22 @@ Otherwise answer with the outline: title (specific, at most 60 characters, promi
 - Every number, date, name or quote comes from the notes or the request; do not invent specifics."""
 
 
-def outline_user(run: Run, notes: str, minutes: float, n: int) -> str:
+TREATMENT_OUTLINE_NOTE = ("The treatment above is the plan: make the sections follow its sections one for one, in its order, with its headings as the titles, its purposes as the goals and its points as the key points; "
+                          "the queries find more grounding for each.")
+
+
+def outline_user(run: Run, notes: str, minutes: float, n: int, treatment: str = "") -> str:
     sn = snip
     parts = [f"Topic: {run.topic}", f"Target length: {minutes:g} minutes in exactly {n} sections (about {minutes / n:.1f} minutes each).", sn.today_snippet(run.today), sn.language_snippet(run.language),
-             sn.voices_snippet(run.language, run.region), P.genre_guide(run.skill_ids, run.case, visual_topic=run.visual_topic), sn.brief_snippet(run.options), sn.notes_snippet(notes),
+             sn.voices_snippet(run.language, run.region), P.genre_guide(run.skill_ids, run.case, visual_topic=run.visual_topic), sn.brief_snippet(run.options),
+             *((treatment, TREATMENT_OUTLINE_NOTE) if treatment else ()), sn.notes_snippet(notes, treatment=bool(treatment)),
              "The title is at most 60 characters; `voices` is a list as in the schema.", "Return the outline now."]
     return "\n\n".join(p for p in parts if p)
 
 
-def write_outline(run: Run, notes: str, minutes: float, n: int) -> Dict[str, Any]:
+def write_outline(run: Run, notes: str, minutes: float, n: int, treatment: str = "") -> Dict[str, Any]:
     from .. import staged as staged_mod
-    messages = [{"role": "user", "content": outline_user(run, notes, minutes, n)}]
+    messages = [{"role": "user", "content": outline_user(run, notes, minutes, n, treatment)}]
     reply = run.calls.call("s1o", OUTLINE_SYSTEM, messages, schema=outline_schema(), model=llm.PRIMARY_MODEL, effort="medium", max_tokens=6000)
     try:
         raw = parse_json(reply.text)
@@ -1111,13 +1207,20 @@ def write_outline(run: Run, notes: str, minutes: float, n: int) -> Dict[str, Any
         raise V3Failure(f"s1o: {e}") from e
 
 
+def staged_sections(minutes: float) -> int:
+    """How many sections a long video has (the outline asks for exactly this many; the treatment is asked for the same number)."""
+    from .. import staged as staged_mod
+    return staged_mod.section_count(minutes)
+
+
 def write_staged(run: Run, notes: str, minutes: float, research: Optional[Callable[[Dict[str, Any]], Tuple[str, List[Dict[str, str]]]]] = None,
-                 workers: int = 6) -> Tuple[Dict[str, Any], List[str], Dict[str, Any]]:
+                 workers: int = 6, treatment: Optional[Dict[str, Any]] = None) -> Tuple[Dict[str, Any], List[str], Dict[str, Any]]:
     """A long video: the outline, then each section through S1, S1r, S2 and S2r with its own research. The first section is written alone, so the others read the cached prefix;
-    the rest run in parallel. -> (plan, warnings, {sections, sources, titles, notes, ...})."""
+    the rest run in parallel. -> (plan, warnings, {sections, sources, titles, notes, ...}). `treatment`: ONE plan for the whole video (docs/ENGINE_V3_TREATMENT.md): the outline follows it and each
+    section's call gets its own slice (the whole promise and voices, the one-line outline, the detail of that section only)."""
     from .. import staged as staged_mod
     n = staged_mod.section_count(minutes)
-    outline = write_outline(run, notes, minutes, n)
+    outline = write_outline(run, P.treatment.select_notes(notes, treatment) if treatment else notes, minutes, n, P.treatment.render(treatment) if treatment else "")
     if outline.get("legit") is False:
         return {"legit": False, "reason": outline["reason"]}, [], {"sections": 0, "sources": []}
     sections = outline["sections"]
@@ -1137,7 +1240,8 @@ def write_staged(run: Run, notes: str, minutes: float, research: Optional[Callab
         sec = sections[idx]
         merged = notes if not section_notes[idx] else (section_notes[idx] + ("\n\n" + notes if notes else ""))
         lines = "\n".join(f"  {k + 1}. {x['title']}: {x['goal']}" + ("   <- THIS ONE" if k == idx else "") for k, x in enumerate(sections))
-        unit = Unit(minutes=sec["minutes"], notes=merged[:24000], tag=f".sec{idx + 1}",
+        slice_ = (P.treatment.render(treatment, idx) if len(treatment.get("sections") or []) == len(sections) else P.treatment.render(treatment)) if treatment else ""
+        unit = Unit(minutes=sec["minutes"], notes=merged[:24000], tag=f".sec{idx + 1}", treatment=slice_,
                     section={"idx": idx, "n": len(sections), "title": sec["title"], "goal": sec["goal"], "key_points": sec["key_points"], "outline": lines})
         sheet, props, info = write_unit(run, unit)
         if sheet.get("legit") is False:

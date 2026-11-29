@@ -21,7 +21,7 @@ from common.http import json_response
 from common.identity import extract_cognito_sub
 import plan_gate
 import video_retry
-from common import deck_limits, dictation, i18n, planner_version, recovery, vidup, intake, library, look_choice, looks, ops_switches, safety, usage, wallet, watermark_store
+from common import deck_limits, dictation, i18n, planner_version, treatment_switch, recovery, vidup, intake, library, look_choice, looks, ops_switches, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common.photo_ids import MAX_PHOTOS, PhotoError, upload_key, valid_media_ids, valid_media_meta
@@ -183,6 +183,10 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
         if not isinstance(body["planner"], str) or body["planner"] not in planner_version.VERSIONS:
             raise BadRequest("'planner' must be one of: " + ", ".join(planner_version.VERSIONS))
         out["planner"] = body["planner"]
+    if "treatment" in body and body["treatment"] is not None:   # whether planner v3 writes a treatment before the beat sheet (docs/ENGINE_V3_TREATMENT.md): "on" or "off"; who may choose it is decided in the handler
+        if not isinstance(body["treatment"], str) or body["treatment"] not in treatment_switch.VALUES:
+            raise BadRequest("'treatment' must be one of: " + ", ".join(treatment_switch.VALUES))
+        out["treatment"] = body["treatment"]
     if body.get("watermark") is not None:   # {mode, position, opacity, size, style, end_card}: docs/WATERMARK.md; who may use which mode is decided in the handler (it needs the account)
         try:
             out["watermark"] = watermark_spec.parse(body["watermark"], strict=True)
@@ -558,9 +562,14 @@ def handler(event: Dict[str, Any], context: Any):
 
     # The planner (docs/ENGINE_V3_SWITCH.md), settled once: the tester's own request, else the person's flag, else the stack default. It rides in `options`, so it is in the
     # workflow input AND in request_json ("Try again" plans with the same planner). v2 is what a video with no value means, so v2 is not written (nothing changes for v2 videos).
-    planner = planner_version.resolve(user_id, options.pop("planner", None))
+    flags = planner_version.flags_item(user_id)   # the person's row, read once for both switches
+    planner = planner_version.resolve(user_id, options.pop("planner", None), flags=flags)
     if planner != planner_version.DEFAULT:
         options["planner"] = planner
+    # The treatment (docs/ENGINE_V3_TREATMENT.md): the same rules. off is what no value means, so only "on" is written.
+    treatment = treatment_switch.resolve(user_id, options.pop("treatment", None), flags=flags)
+    if treatment != treatment_switch.DEFAULT:
+        options["treatment"] = treatment
 
     # Quote, then charge exactly the quote: the length that is billed is the length that is made.
     minutes = options.get("target_minutes") or float(os.environ.get("DEFAULT_TARGET_MINUTES", "3"))
