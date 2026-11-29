@@ -421,3 +421,21 @@ def test_the_stack_gets_an_environment_variable_and_no_new_resource(tmp_path):
 def test_stages_json_keeps_v2_as_the_default_everywhere():
     stages = json.load(open(os.path.join(BACKEND, "stages.json")))
     assert all(cfg.get("planner", "v2") == "v2" for cfg in stages.values())
+
+
+# ---------------------------------------------------------------------------------------------- the admin helper must not wipe the planner flags
+def test_set_unlimited_keeps_planner_and_planner_beta_on_and_off(aws):
+    from common import wallet
+    _flags(aws, "u1", planner="v3", planner_beta=True)
+    wallet.set_unlimited("u1")
+    row = aws.Table("Flags").get_item(Key={"user_id": "u1"})["Item"]
+    assert row["unlimited"] is True and row["planner"] == "v3" and row["planner_beta"] is True and wallet.is_unlimited("u1")
+    wallet.set_unlimited("u1", False)
+    row = aws.Table("Flags").get_item(Key={"user_id": "u1"})["Item"]
+    assert row == {"user_id": "u1", "planner": "v3", "planner_beta": True} and not wallet.is_unlimited("u1")
+    # a row that held nothing else is removed when switched off, as before; switching off a person with no row is a no-op
+    wallet.set_unlimited("u2")
+    wallet.set_unlimited("u2", False)
+    assert "Item" not in aws.Table("Flags").get_item(Key={"user_id": "u2"})
+    wallet.set_unlimited("never-seen", False)
+    assert "Item" not in aws.Table("Flags").get_item(Key={"user_id": "never-seen"})

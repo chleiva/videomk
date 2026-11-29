@@ -295,10 +295,18 @@ def is_unlimited(user_id: str) -> bool:
 
 
 def set_unlimited(user_id: str, on: bool = True) -> None:
-    """Admin only (needs write access to FLAGS_TABLE, which no Lambda role has)."""
+    """Admin only (needs write access to FLAGS_TABLE, which no Lambda role has). Touches only its own attributes (`unlimited`, `set_at`): the row may also hold other
+    admin-written flags (`planner`, `planner_beta`: common/planner_version.py), which a put or a delete of the whole row would wipe."""
     if on:
-        _flags().put_item(Item={"user_id": user_id, "unlimited": True, "set_at": int(time.time())})
-    else:
+        _flags().update_item(Key={"user_id": user_id}, UpdateExpression="SET unlimited = :t, set_at = :n", ExpressionAttributeValues={":t": True, ":n": int(time.time())})
+        return
+    try:
+        row = _flags().update_item(Key={"user_id": user_id}, UpdateExpression="REMOVE unlimited, set_at", ConditionExpression="attribute_exists(user_id)", ReturnValues="ALL_NEW").get("Attributes") or {}
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return   # no row: nothing to switch off
+        raise
+    if set(row) <= {"user_id"}:   # nothing else on the row: remove it, as before
         _flags().delete_item(Key={"user_id": user_id})
 
 
