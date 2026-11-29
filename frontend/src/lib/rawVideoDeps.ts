@@ -2,12 +2,13 @@
 // the callers show the server's `message` (already in the person's language) or our own sentence.
 import { isExpectedS3Url, uploadToSlot } from "./deck";
 import { libraryCall } from "./library";
-import { parsePoll, parseSlotAnswer, parseSlotError, rawFail } from "./rawVideos";
-import type { CompleteResult, PartResult, PollEntry, RawDeps, SlotsResult } from "./rawVideos";
+import { parseLinksAnswer, parsePoll, parseSlotAnswer, parseSlotError, rawFail } from "./rawVideos";
+import type { CompleteResult, LinksResult, PartResult, PollEntry, RawDeps, SlotsResult } from "./rawVideos";
 import { parsePhoto } from "./library";
 import type { Photo } from "./library";
 import { probeVideo } from "./localVideo";
 import { sha256Hex } from "./videoClipDeps";
+import { browserSpeedStore, recordSpeed } from "./uploadAdvice";
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -34,6 +35,7 @@ export function putPart(url: string, part: Blob, onProgress: (loaded: number) =>
 export function rawVideoDeps(onReady: (items: Photo[]) => Promise<void> | void): RawDeps {
   return {
     sleep, now: () => Date.now(), onReady,
+    onSpeed: (bytes, ms) => { recordSpeed(browserSpeedStore, bytes, ms); },   // the moving average behind "about 25 min on this connection"
     async sha256(file) { return sha256Hex(file); },
     async slots(items): Promise<SlotsResult> {
       const r = await libraryCall("/items", { body: { items } });
@@ -55,6 +57,10 @@ export function rawVideoDeps(onReady: (items: Photo[]) => Promise<void> | void):
       if (code === "unfinished") return { ok: false, reupload: true, failure: rawFail("upload") };
       if (r.status === 502) return { ok: false, failure: rawFail("processing") };
       return { ok: false, failure: parseSlotError(code, r.status, r.body) };
+    },
+    async links(id): Promise<LinksResult> {   // R216: fresh links for the slot the server already holds (same id, same space, no hash)
+      const r = await libraryCall(`/items/${encodeURIComponent(id)}`, { body: { links: true } });
+      return parseLinksAnswer(r.status, r.body);
     },
     async poll(ids): Promise<PollEntry[] | null> {
       const r = await libraryCall(`/items?ids=${ids.map(encodeURIComponent).join(",")}`);

@@ -92,7 +92,7 @@
     <string name="mvid_add_menu_videos_hint">Agrega todos los que quieras. Se quedan tal como están.</string>
     <string name="mvid_empty_videos_text">Agrega los videos que quieras usar en tus propios videos. Se quedan tal como están.</string>
     <string name="mvid_raw_err_unsupported">Este archivo no es un video que podamos agregar. Elige otro.</string>
-    <string name="mvid_raw_err_too_big">Este video es demasiado grande para agregarlo. El límite es 2 GB.</string>
+    <string name="mvid_raw_err_too_big">Este video es demasiado grande para agregarlo.</string>
     <string name="mvid_raw_err_daily">Hoy agregaste muchos videos. Inténtalo de nuevo mañana.</string>
     <string name="mvid_raw_err_offline">Sin conexión. Inténtalo de nuevo y sigue desde donde se detuvo.</string>
     <string name="mvid_raw_err_upload">La subida no terminó. Inténtalo de nuevo.</string>
@@ -163,4 +163,19 @@
     <string name="mvid_prep_sound_on">Con sonido</string>
     <string name="mvid_prep_sound_off">Sin sonido</string>
     <string name="mvid_prep_change">Cambiar los 5 segundos</string>
+    <string name="mvid_raw_err_too_big_size">Este video pesa %1$s. Lo máximo que podemos agregar es %2$s.</string>
+    <string name="mvid_status_wifi">Esperando Wi-Fi</string>
+    <string name="mvid_raw_a11y_wifi">%1$s, esperando Wi-Fi</string>
+    <string name="mvid_estimate_under_minute">Menos de un minuto con esta conexión</string>
+    <string name="mvid_estimate_min">Unos %1$d min con esta conexión</string>
+    <string name="mvid_estimate_h">Unas %1$d h con esta conexión</string>
+    <string name="mvid_estimate_h_min">Unas %1$d h %2$d min con esta conexión</string>
+    <plurals name="mvid_offer_title">
+        <item quantity="one">¿Agregar %1$d video?</item>
+        <item quantity="other">¿Agregar %1$d videos?</item>
+    </plurals>
+    <string name="mvid_offer_mobile">Estás con datos móviles. Esto usará %1$s.</string>
+    <string name="mvid_offer_wifi">Agregar con Wi-Fi</string>
+    <string name="mvid_offer_now">Agregar ahora</string>
+    <string name="mvid_offer_add">Agregar</string>
 </resources>

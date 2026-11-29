@@ -36,15 +36,20 @@ public struct VideoLibraryStatus: Codable, Sendable, Equatable {
     public var limitItems: Int, usedItems: Int
     public var limitBytes: Int, usedBytes: Int
     public var canAdd: Bool
-    enum CodingKeys: String, CodingKey { case enabled, paused, limitItems = "limit_items", usedItems = "used_items", limitBytes = "limit_bytes", usedBytes = "used_bytes", canAdd = "can_add" }
-    public init(enabled: Bool = true, paused: Bool = false, limitItems: Int = 10, usedItems: Int = 0, limitBytes: Int = 100_000_000, usedBytes: Int = 0, canAdd: Bool = true) {
+    /// R216: the largest file and the longest video the server takes (20 GB and 4 hours at first); an older server says nothing and the defaults hold.
+    public var maxFileBytes: Int, maxSeconds: Int
+    enum CodingKeys: String, CodingKey { case enabled, paused, limitItems = "limit_items", usedItems = "used_items", limitBytes = "limit_bytes", usedBytes = "used_bytes", canAdd = "can_add", maxFileBytes = "max_file_bytes", maxSeconds = "max_seconds" }
+    public init(enabled: Bool = true, paused: Bool = false, limitItems: Int = 10, usedItems: Int = 0, limitBytes: Int = 100_000_000, usedBytes: Int = 0, canAdd: Bool = true,
+                maxFileBytes: Int = RawVideoRules.defaultMaxFileBytes, maxSeconds: Int = RawVideoRules.defaultMaxSeconds) {
         self.enabled = enabled; self.paused = paused; self.limitItems = limitItems; self.usedItems = usedItems; self.limitBytes = limitBytes; self.usedBytes = usedBytes; self.canAdd = canAdd
+        self.maxFileBytes = maxFileBytes; self.maxSeconds = maxSeconds
     }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         func int(_ k: CodingKeys) -> Int { (try? c.decodeIfPresent(Int.self, forKey: k)) ?? 0 }
         func flag(_ k: CodingKeys, _ dflt: Bool) -> Bool { (try? c.decodeIfPresent(Bool.self, forKey: k)) ?? dflt }
-        self.init(enabled: flag(.enabled, false), paused: flag(.paused, false), limitItems: int(.limitItems), usedItems: int(.usedItems), limitBytes: int(.limitBytes), usedBytes: int(.usedBytes), canAdd: flag(.canAdd, false))
+        self.init(enabled: flag(.enabled, false), paused: flag(.paused, false), limitItems: int(.limitItems), usedItems: int(.usedItems), limitBytes: int(.limitBytes), usedBytes: int(.usedBytes), canAdd: flag(.canAdd, false),
+                  maxFileBytes: int(.maxFileBytes) > 0 ? int(.maxFileBytes) : RawVideoRules.defaultMaxFileBytes, maxSeconds: int(.maxSeconds) > 0 ? int(.maxSeconds) : RawVideoRules.defaultMaxSeconds)
     }
 }
 

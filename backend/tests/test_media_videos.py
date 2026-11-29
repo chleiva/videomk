@@ -173,7 +173,7 @@ def test_the_plan_caps_the_number_and_the_bytes_of_videos_and_the_library_bytes_
 
 
 def test_a_higher_plan_has_higher_caps_and_the_caps_are_in_the_plan_limits(venv):
-    assert [(p, plans.PLANS[p]["library_videos"], plans.PLANS[p]["library_video_bytes"]) for p in plans.ORDER] == [("free", 10, 1 * plans.GB), ("pro", 500, 20 * plans.GB), ("max", 1000, 50 * plans.GB)]   # raw originals (R186): 1 / 20 / 50 GB
+    assert [(p, plans.PLANS[p]["library_videos"], plans.PLANS[p]["library_video_bytes"]) for p in plans.ORDER] == [("free", 10, 1 * plans.GB), ("pro", 500, 60 * plans.GB), ("max", 1000, 200 * plans.GB)]   # raw originals (R186: 1 / 20 / 50 GB; R216: 1 / 60 / 200 GB so a few 6 GB phone videos fit)
     assert {"library_videos", "library_video_bytes"} <= set(plans.public_limits(plans.rights("pro")))
     s = call(A, "GET", "/summary")[1]["videos"]
     assert s["enabled"] is True and s["limit_items"] == 10 and s["limit_bytes"] == 1_000_000_000 and s["can_add"] is True and s["paused"] is False
@@ -558,7 +558,7 @@ def test_the_proposed_caps_cost_a_few_percent_of_the_plan_price_at_list_prices()
     """R186 (raw originals): S3 list prices (us/eu): Intelligent-Tiering frequent $0.023 per GB-month (the first 30 days), infrequent $0.0125, archive-instant $0.004 (after 90 days); monitoring $0.0025
     per 1,000 objects. The table of docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 5 is computed here."""
     first_month, at_rest, old = 0.023, 0.0125, 0.004
-    expect = {"free": (0.023, 0.013, 0.004), "pro": (0.46, 0.25, 0.08), "max": (1.15, 0.63, 0.20)}
+    expect = {"free": (0.023, 0.013, 0.004), "pro": (1.38, 0.75, 0.24), "max": (4.60, 2.50, 0.80)}   # R216: 60 and 200 GB
     for plan in plans.ORDER:
         r = plans.PLANS[plan]
         items, nbytes = r["library_videos"], r["library_video_bytes"]
@@ -567,6 +567,6 @@ def test_the_proposed_caps_cost_a_few_percent_of_the_plan_price_at_list_prices()
         assert [round(x, 3) for x in (month, rest, cold)] == pytest.approx(expect[plan], abs=0.006)
         price = {"free": None, "pro": 14.99, "max": 39.99}[plan]
         if price:
-            assert month / price < 0.032                                                                           # the first month at the byte cap, the dearest storage rate: 3.1 % and 2.9 % of the price
+            assert month / price < 0.12                                                                            # the first month at the byte cap, the dearest storage rate: 9.2 % and 11.5 % of the price (R216)
         assert items / 1000 * 0.0025 < 0.003                                                                       # monitoring of every object at the item cap: a third of a cent
-    assert plans.PLANS["max"]["library_video_bytes"] / 1e9 * first_month < 1.2
+    assert plans.PLANS["max"]["library_video_bytes"] / 1e9 * first_month < 4.7

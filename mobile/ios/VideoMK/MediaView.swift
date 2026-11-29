@@ -109,6 +109,7 @@ struct MediaView: View {
             let picked = items; videoItems = []
             Task { await media.addVideos(picked) }
         }
+        .rawOfferDialog(media.raw, host: "media")
         .onChange(of: media.kindFilter) { _, _ in Task { await feed.kindDidChange() } }
         .onAppear { model.syncVideoAdding() }
         .onChange(of: model.createModel.caps.videoUpload) { _, _ in model.syncVideoAdding() }

@@ -17,6 +17,9 @@ public protocol LibraryAPI: Sendable {
     func rawComplete(id: String, parts: [RawPart]) async throws -> RawPoll
     /// The state of up to 50 videos in one call.
     func rawPoll(ids: [String]) async throws -> [RawPoll]
+    /// R216: fresh upload links for a slot that already exists (`POST items/{id} {"links": true}`): the same id and reserved space, the parts that arrived (`parts_done`). No new slot, no hash.
+    /// Throws `LibraryAPIError.notFound` when the server does not know the id (then a new slot is asked for).
+    func rawLinks(id: String) async throws -> RawLinks
     func collections() async throws -> [LibraryCollection]
     func createCollection(name: String, emoji: String?) async throws -> LibraryCollection
     func updateCollection(id: String, name: String?, emoji: String?) async throws -> LibraryCollection
@@ -126,6 +129,10 @@ public struct LibraryClient: LibraryAPI {
         let o = try await json("POST", ["items", id], body: RawRequests.completeBody(parts))
         let p = RawPoll.parse(o)
         return p.id.isEmpty ? RawPoll(id: id, status: p.status, item: p.item, code: p.code, message: p.message) : p
+    }
+
+    public func rawLinks(id: String) async throws -> RawLinks {
+        RawLinks.parse(try await json("POST", ["items", id], body: RawRequests.linksBody()), id: id)
     }
 
     public func rawPoll(ids: [String]) async throws -> [RawPoll] {

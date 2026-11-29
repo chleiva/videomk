@@ -28,11 +28,14 @@ from common import vidup as V
 
 logger = logging.getLogger()
 
-MAX_FILE_BYTES = 2 * lib.GB          # one file
+MAX_FILE_BYTES = LV.MAX_FILE_BYTES   # one file (20 GB since R216, was 2 GB)
 MIN_BYTES = 1000
-MAX_SECONDS = 600.0                  # measured by the worker on the container (the same limit as V.MAX_SOURCE_SECONDS)
+MAX_SECONDS = LV.MAX_SECONDS         # measured by the worker on the container (4 hours since R216, was 10 minutes)
 POST_MAX = 100_000_000               # up to this a single presigned POST; larger is multipart
 PART_SIZE = 32 * 1024 * 1024
+BIG_PART_SIZE = 64 * 1024 * 1024     # R216: files over BIG_FROM use bigger parts, so a 20 GB file is 299 links, not 597 (one answer stays small, an app makes fewer calls)
+BIG_FROM = 2 * 1024 ** 3
+MAX_LINKS_PER_ANSWER = 2000          # a bulk answer carries every part link (about 1.5 KB each); Lambda's response limit is 6 MB. Items beyond this get `batch_full` and are asked again
 UPLOAD_SECONDS = 2 * 3600            # links are signed with the function's temporary credentials: a long upload resumes with a fresh link (same hash, `parts_done`)
 LINK_SECONDS = 3600                  # the original for playback (a player makes new ranged requests while it plays)
 DAILY_ADDS = int(os.environ.get("LIBRARY_VIDEO_ADDS_PER_DAY", "300"))   # the abuse ceiling per account and day (not a Create clip cap): a bulk of 100 is normal, a loop of thousands is not
@@ -103,20 +106,31 @@ def release_video(user: str, size: int) -> None:
 
 
 # ----------------------------------------------------------------------------- the slot
+def part_size(size: int) -> int:
+    """The part length of a multipart upload of `size` bytes (a pure function of the size: a resumed slot always has the same parts)."""
+    return BIG_PART_SIZE if size > BIG_FROM else PART_SIZE
+
+
+def link_count(size: int) -> int:
+    """How many part links a file of `size` bytes needs (0 for a single presigned POST)."""
+    return 0 if size <= POST_MAX else max(1, math.ceil(size / part_size(size)))
+
+
 def _instructions(user: str, mid: str, ext: str, ctype: str, size: int, mpu: Optional[str]) -> Dict[str, Any]:
     key = original_key(user, mid, ext)
     if not mpu:
         post = lib.s3().generate_presigned_post(Bucket=lib.bucket(), Key=key, Fields={"Content-Type": ctype, "x-amz-storage-class": IT},
                                                 Conditions=[{"Content-Type": ctype}, {"x-amz-storage-class": IT}, ["content-length-range", size, size]], ExpiresIn=UPLOAD_SECONDS)
         return {"type": "post", "url": post["url"], "fields": post["fields"]}
-    n = max(1, math.ceil(size / PART_SIZE))
+    ps = part_size(size)
+    n = max(1, math.ceil(size / ps))
     parts = []
     for i in range(1, n + 1):
-        length = PART_SIZE if i < n else size - PART_SIZE * (n - 1)
+        length = ps if i < n else size - ps * (n - 1)
         # the part's exact length is part of the signature: no part can be larger than the slot says, so the object can never be larger than the size that was reserved
         url = lib.s3().generate_presigned_url("upload_part", Params={"Bucket": lib.bucket(), "Key": key, "UploadId": mpu, "PartNumber": i, "ContentLength": length}, ExpiresIn=UPLOAD_SECONDS)
         parts.append({"n": i, "url": url, "bytes": length})
-    return {"type": "multipart", "part_size": PART_SIZE, "parts": parts}
+    return {"type": "multipart", "part_size": ps, "parts": parts}
 
 
 def _upload_answer(user: str, row: Dict[str, Any]) -> Dict[str, Any]:
@@ -149,6 +163,14 @@ def _known(user: str, sha: str) -> Optional[Tuple[Dict[str, Any], Optional[Dict[
     return found, owner
 
 
+def _touch(user: str, mid: str) -> None:
+    try:
+        lib.table().update_item(Key={"user_id": user, "sk": f"m#{mid}"}, UpdateExpression="SET upd = :u", ConditionExpression="st = :p", ExpressionAttributeValues={":u": lib.now_iso(), ":p": PENDING})
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+
+
 def _already(user: str, owner: Dict[str, Any], loc: Any = None) -> Optional[Dict[str, Any]]:
     """The answer for a file that is already in the library (or on its way): None when the owner is not a raw video that can still be used."""
     if not is_raw(owner):
@@ -157,6 +179,7 @@ def _already(user: str, owner: Dict[str, Any], loc: Any = None) -> Optional[Dict
     if st == READY:
         return {"status": "duplicate", "item": lib.video_json(user, owner)}
     if st == PENDING:
+        _touch(user, owner["sk"][2:])   # asked again = the person is still on it: a long upload is not abandoned by the sweeper while it carries on
         return _upload_answer(user, owner)
     if st in (PROCESSING, FAILED):
         return {"status": st, "id": owner["sk"][2:]}
@@ -255,8 +278,13 @@ def init_batch(user: str, items: Any, *, consume, loc: Any = None) -> Tuple[int,
     message), never all-or-nothing: the app shows exactly which ones failed and sends only those again. Items are independent; many multipart uploads can be in flight at once."""
     if not isinstance(items, list) or not 1 <= len(items) <= MAX_BATCH:
         raise lib.LibraryError(400, f"'items' must be a list of 1 to {MAX_BATCH}", code="bad_request")
-    out = []
+    out, links = [], 0
     for i, it in enumerate(items):
+        n = link_count(it["size_bytes"]) if isinstance(it, dict) and isinstance(it.get("size_bytes"), int) and not isinstance(it.get("size_bytes"), bool) and it["size_bytes"] <= MAX_FILE_BYTES else 0
+        if n and links and links + n > MAX_LINKS_PER_ANSWER:   # the answer would be too big for one response: nothing is reserved, the app asks for this one in its next bulk
+            out.append({"index": i, "status": "error", "code": "batch_full", "message": i18n.t("library.video.batch_full", loc)})
+            continue
+        links += n
         try:
             _code, ans = init_upload(user, it if isinstance(it, dict) else {}, consume=consume)
             out.append({"index": i, **ans})
@@ -302,7 +330,8 @@ def _parts(raw: Any) -> List[Dict[str, Any]]:
 
 
 def complete(user: str, mid: str, body: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
-    """POST /library/videos/{id}/complete. Idempotent; also the retry of a `failed` video. -> (http status, answer)."""
+    """POST /library/videos/{id}/complete. Idempotent; also the retry of a `failed` video. With `{links: true}` it is instead "give me fresh upload links for this unfinished slot" (answer = the slot's
+    answer: `status: "upload"`, `upload`, `parts_done`, `expires_in`). -> (http status, answer)."""
     lib.check_user(user)
     row = lib.get_item(user, mid, ready_only=False)
     if not is_raw(row):
@@ -317,6 +346,11 @@ def complete(user: str, mid: str, body: Dict[str, Any]) -> Tuple[int, Dict[str, 
         raise lib.LibraryError(503, i18n.Localized("vidup.paused"), code="video_upload_paused") from None
     except V.Refused as e:
         raise LV._plan_error(e) from None
+    if (body or {}).get("links") is True:   # R216: fresh upload links for the SAME slot (same id, `parts_done` says what arrived): a long upload outlives its 2 hour links, and a big file need not be hashed again to resume
+        if st == PENDING:
+            _touch(user, mid)
+            return 200, _upload_answer(user, row)
+        return 202, {"status": "failed", "id": mid}
     key = original_key(user, mid, str(row["ext"]))
     if st == PENDING:
         if row.get("mpu"):
@@ -375,7 +409,7 @@ def status(user: str, mid: str, loc: Any = None) -> Dict[str, Any]:
         other = lib.get_item(user, str(row["dup"]))
         if is_raw(other):
             return {"id": mid, "status": "duplicate", "item": lib.video_json(user, other)}
-    keys = {"too_long": ("library.video.too_long", {"minutes": int(MAX_SECONDS // 60)}), "too_big": ("library.video.too_big", {"max_gb": MAX_FILE_BYTES // lib.GB})}
+    keys = {"too_long": ("library.video.too_long", {"hours": int(MAX_SECONDS // 3600)}), "too_big": ("library.video.too_big", {"max_gb": MAX_FILE_BYTES // lib.GB})}
     key, params = keys.get(code, ("library.video.unsupported", {}))
     return {"id": mid, "status": "rejected", "code": "too_long" if code == "too_long" else "too_big" if code == "too_big" else "rejected" if code == "rejected" else "unsupported", "message": i18n.t(key, loc, **params)}
 

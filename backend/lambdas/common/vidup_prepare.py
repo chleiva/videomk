@@ -33,7 +33,7 @@ def start(user: str, mid: Any, start_s: Any, sound: Any, *, loc: str, invoke: Ca
           cfg: Optional[Dict[str, Any]] = None) -> Tuple[int, Optional[str], Optional[Dict[str, Any]]]:
     """-> (200 | 202, the clip id, its record). 200: already decided (ready with its files, or refused); 202: being prepared (by this call or an earlier one).
     `invoke(function_name, payload)` starts the analysis asynchronously; `files_there(record)` says whether a cached clip's files still exist."""
-    if not isinstance(mid, str) or not lib.ID_RE.match(mid) or not isinstance(sound, bool) or isinstance(start_s, bool) or not isinstance(start_s, (int, float)) or not 0 <= float(start_s) <= V.MAX_SOURCE_SECONDS:
+    if not isinstance(mid, str) or not lib.ID_RE.match(mid) or not isinstance(sound, bool) or isinstance(start_s, bool) or not isinstance(start_s, (int, float)) or not 0 <= float(start_s) <= V.LIBRARY_MAX_SOURCE_SECONDS:
         raise Failure(400, "bad_request", "vidup.bad_file")
     start_s = round(float(start_s), 1)
     cfg = cfg if cfg is not None else plans.config()

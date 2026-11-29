@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import KindFilter from "./KindFilter";
+import BigAddDialog from "./BigAddDialog";
 import MediaGrid from "./MediaGrid";
 import MediaViewer from "./MediaViewer";
 import { finishedLine, PendingGrid, PendingNotes, summaryLine } from "./PendingVideos";
@@ -69,7 +70,7 @@ describe("a video tile", () => {
 const tile = (o: Partial<RawTile> = {}): RawTile => ({ key: "r1", name: "a.mp4", bytes: 1, poster: "blob:p", stage: "uploading", pct: 42, ...o });
 const snap = (tiles: RawTile[], extra: Partial<RawSnapshot> = {}): RawSnapshot => ({ tiles, active: tiles.filter((x) => x.stage !== "failed").length, added: 0, already: 0, failed: tiles.filter((x) => x.stage === "failed").length, ...extra });
 const grid = (s: RawSnapshot, t = en) => html(<PendingGrid snap={s} adder={null} t={t} />);
-const notes = (s: RawSnapshot) => html(<PendingNotes snap={s} adder={null} limits={{ maxBytes: 2 * 1024 ** 3, maxMinutes: 10 }} />);
+const notes = (s: RawSnapshot) => html(<PendingNotes snap={s} adder={null} limits={{ maxBytes: 20_000_000_000, maxMinutes: 240 }} />);
 
 describe("videos on their way in", () => {
   it("nothing on its way, nothing drawn", () => { expect(grid(snap([]))).toBe(""); });
@@ -155,4 +156,33 @@ describe("Keep in my media in Create", () => {
     expect(html(<ClipNotes items={[ready()]} t={en} onRetry={noop} onRemove={noop} />)).not.toContain("Keep in my media");
   });
   it("Spanish", () => { expect(view([ready()], keep("idle"), es)).toContain("Guardar en mis medios"); expect(view([ready()], keep("kept"), es)).toContain("En mis medios"); });
+});
+
+// ---------------------------------------------------------------- R216: the one question before a big add
+describe("the big-add dialog", () => {
+  const f = (size: number) => ({ size } as File);
+  const dlg = (t: typeof en, o: { files?: File[]; bps?: number | null; mobile?: boolean } = {}) =>
+    html(<BigAddDialog files={o.files ?? [f(6_400_000_000)]} bytesPerSecond={o.bps ?? null} mobile={o.mobile ?? false} t={t} onAdd={noop} onCancel={noop} />);
+  it("a labelled modal: title with the count, size, a calm line to keep the tab open, Add and Cancel", () => {
+    const m = dlg(en);
+    expect(m).toContain('role="dialog"'); expect(m).toContain('aria-modal="true"');
+    expect(m).toContain("Add 1 video?"); expect(m).toContain("6.4 GB"); expect(m).toContain("Keep this tab open until it finishes."); expect(m).toContain(">Add<"); expect(m).toContain(">Cancel<");
+    expect(m).not.toContain("on this connection");   // no measured speed: no time line, no invented number
+    expect(m).not.toContain("mobile data");
+    expect(m.indexOf("data-autofocus")).toBeLessThan(m.indexOf(">Add<"));   // the first action holds the focus
+  });
+  it("several files: the plural title; with a measured speed the time is in the sentence", () => {
+    const m = dlg(en, { files: [f(900_000_000), f(1_100_000_000)], bps: 35 * 125_000 });
+    expect(m).toContain("Add 2 videos?"); expect(m).toContain("2 GB · About 1 h 5 min on this connection".replace("About 1 h 5 min", "About 8 min"));
+  });
+  it("mobile data adds one line with the size; in Spanish everything is Spanish", () => {
+    const m = dlg(en, { mobile: true });
+    expect(m).toContain("You are on mobile data. This will use 6.4 GB.");
+    const e = dlg(es, { mobile: true, bps: 35 * 125_000 });
+    expect(e).toContain("¿Agregar 1 video?"); expect(e).toContain("Estás con datos móviles. Esto usará 6.4 GB."); expect(e).toContain("Unos 25 min con esta conexión");
+    expect(e).toContain("Mantén esta pestaña abierta hasta que termine."); expect(e).toContain(">Agregar<"); expect(e).toContain(">Cancelar<");
+  });
+  it("never says check, scan, verify, safe or review", () => {
+    for (const m of [dlg(en, { mobile: true, bps: 1e6 }), dlg(es, { mobile: true, bps: 1e6 })]) expect(m.toLowerCase()).not.toMatch(/check|scan|verif|safe|safety|review|revis|segur/);
+  });
 });

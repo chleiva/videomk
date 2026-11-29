@@ -18,6 +18,9 @@ import kotlinx.serialization.json.put
 import java.io.InputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** The bulk answer's code for "too many big files for one answer: ask again" (nothing was reserved). */
+private const val BATCH_FULL = "batch_full"
+
 enum class RawPhase {
     /** Queued (no link yet), or has its link and waits for a place. */
     Waiting,
@@ -43,6 +46,10 @@ data class RawItem(
     val uploaded: Boolean = false,
     val sent: Long = 0L, val reslots: Int = 0, val processingSince: Long = 0L,
     val failure: RawFailure? = null, val item: MediaPhoto? = null,
+    /** The person chose "Add when on Wi-Fi": this video never uses mobile data. */
+    val wifiOnly: Boolean = false,
+    /** Memory only: a Wi-Fi-only video that waits because the connection is metered right now. */
+    val held: Boolean = false,
 ) {
     val percent: Int get() = if (size <= 0) 0 else (sent * 100 / size).toInt().coerceIn(0, 100)
     fun toInit() = RawInit(size, mime, sha, taken)
@@ -51,6 +58,7 @@ data class RawItem(
         put("id", id); put("uri", uri); put("size", size); put("mime", mime)
         taken?.let { put("taken", it) }; sha?.let { put("sha", it) }; durationMs?.let { put("dur", it) }; poster?.let { put("poster", it) }
         if (hasAudio) put("aud", true)
+        if (wifiOnly) put("wifi", true)
         put("phase", phase.name); serverId?.let { put("sid", it) }; put("slot_at", slotAt)
         when (val p = plan) {
             is RawPlan.Post -> put("plan", buildJsonObject { put("type", "post"); put("url", p.url); put("fields", JsonObject(p.fields.mapValues { JsonPrimitive(it.value) })) })
@@ -74,7 +82,7 @@ data class RawItem(
             }
             return RawItem(
                 id = o.requireString("id"), uri = o.requireString("uri"), size = o.num("size")?.toLong() ?: 0L, mime = o.str("mime") ?: "video/mp4", taken = o.str("taken"), sha = o.str("sha"),
-                durationMs = o.num("dur")?.toLong(), poster = o.str("poster"), hasAudio = o.bool("aud") ?: false,
+                durationMs = o.num("dur")?.toLong(), poster = o.str("poster"), hasAudio = o.bool("aud") ?: false, wifiOnly = o.bool("wifi") ?: false,
                 phase = runCatching { RawPhase.valueOf(o.str("phase") ?: "Waiting") }.getOrDefault(RawPhase.Waiting),
                 serverId = o.str("sid"), plan = plan, slotAt = o.num("slot_at")?.toLong() ?: 0L,
                 etags = o.obj("etags")?.mapNotNull { (k, v) -> k.toIntOrNull()?.let { n -> (v as? JsonPrimitive)?.takeIf { x -> x.isString }?.let { x -> n to x.content } } }?.toMap() ?: emptyMap(),
@@ -86,7 +94,7 @@ data class RawItem(
 }
 
 /** What the one status line says: "Adding 25 videos, 7 done". [total] and [done] count the whole batch, even after finished tiles handed over to the grid. */
-data class RawBatch(val total: Int, val done: Int, val failed: Int, val duplicates: Int, val active: Boolean) {
+data class RawBatch(val total: Int, val done: Int, val failed: Int, val duplicates: Int, val active: Boolean, val held: Int = 0) {
     companion object { val EMPTY = RawBatch(0, 0, 0, 0, false) }
 }
 
@@ -126,7 +134,13 @@ class RawVideoQueue(
     private val wait: suspend (Long) -> Unit = { delay(it) }, private val now: () -> Long = System::currentTimeMillis,
     private val parallel: Int = RawVideoRules.PARALLEL, private val tries: Int = 3, private val backoffMillis: (Int) -> Long = { 500L * it },
     private val batchSize: Int = RawVideoRules.BATCH,
+    /** Is the connection metered (mobile data) right now? Videos the person chose to add on Wi-Fi only wait while it is. */
+    private val metered: () -> Boolean = { false },
+    /** Keeps the measured upload speed (for the time estimate before a big add). */
+    private val speed: SpeedStore? = null,
 ) {
+    /** The largest file the server takes (the summary's `max_file_bytes` when known). A bigger pick fails at once, with no call. */
+    @Volatile var maxBytes: Long = RawVideoRules.DEFAULT_MAX_FILE_BYTES
     private val lock = Any()
     private val _items = MutableStateFlow<List<RawItem>>(emptyList())
     val items: StateFlow<List<RawItem>> = _items.asStateFlow()
@@ -140,7 +154,8 @@ class RawVideoQueue(
 
     init {
         val loaded = runCatching { storage.load()?.let { parseObject(it).arr("items")?.mapNotNull { e -> e.asObject()?.let { o -> runCatching { RawItem.fromJson(o) }.getOrNull() } } } }.getOrNull().orEmpty()
-        _items.value = loaded.map { if (it.phase == RawPhase.Uploading) it.copy(phase = RawPhase.Waiting) else it }
+        val m = metered()
+        _items.value = loaded.map { if (it.phase == RawPhase.Uploading) it.copy(phase = RawPhase.Waiting) else it }.map { x -> if (x.wifiOnly && x.phase == RawPhase.Waiting && m) x.copy(held = true) else x }
         batchTotal = _items.value.size
         publish()
     }
@@ -151,7 +166,8 @@ class RawVideoQueue(
 
     private fun mutate(persist: Boolean = true, f: (List<RawItem>) -> List<RawItem>) {
         synchronized(lock) {
-            _items.update(f)
+            val m = metered()
+            _items.update { l -> f(l).map { x -> val h = x.wifiOnly && x.phase == RawPhase.Waiting && m; if (x.held == h) x else x.copy(held = h) } }
             if (_items.value.isEmpty()) { batchTotal = 0; batchDone = 0; batchDuplicates = 0 }
             if (persist) save()
         }
@@ -160,7 +176,7 @@ class RawVideoQueue(
 
     private fun publish() {
         val l = _items.value
-        _batch.value = RawBatch(maxOf(batchTotal, l.size), batchDone, l.count { it.phase == RawPhase.Failed }, batchDuplicates, l.any { it.phase.active })
+        _batch.value = RawBatch(maxOf(batchTotal, l.size), batchDone, l.count { it.phase == RawPhase.Failed }, batchDuplicates, l.any { it.phase.active && !it.held }, l.count { it.held })
     }
 
     private fun get(id: String) = _items.value.firstOrNull { it.id == id }
@@ -169,8 +185,11 @@ class RawVideoQueue(
     // ---- what the screen asks for
 
     /** New videos: each one is a waiting tile at once. */
-    fun enqueue(list: List<RawItem>) {
-        if (list.isEmpty()) return
+    fun enqueue(input: List<RawItem>) {
+        if (input.isEmpty()) return
+        // a file over the true maximum fails at once, with the plain words and no call to the server (it stays as a card until Remove)
+        val limit = maxBytes
+        val list = input.map { if (it.size > limit) it.copy(phase = RawPhase.Failed, failure = RawFailure(RawProblem.TooBig, RawWords.tooBig(it.size, limit))) else it }
         synchronized(lock) { if (_items.value.none { it.phase.active || it.phase == RawPhase.Failed }) { batchTotal = 0; batchDone = 0; batchDuplicates = 0 }; batchTotal += list.size }
         mutate { it + list }
         kick.set(true)
@@ -179,7 +198,17 @@ class RawVideoQueue(
     /** The phone's own poster and length for a waiting tile (found after the tile appeared). */
     fun annotate(id: String, poster: String?, durationMs: Long?, hasAudio: Boolean) { if (get(id) != null) set(id) { it.copy(poster = poster ?: it.poster, durationMs = durationMs ?: it.durationMs, hasAudio = hasAudio) } }
 
-    fun hasWork(): Boolean = _items.value.any { it.phase.active }
+    /** Something can move now (a video held for Wi-Fi is not work: it waits for the connection, not for a call). */
+    fun hasWork(): Boolean = _items.value.any { it.phase.active && !it.held }
+
+    /** The connection changed (Wi-Fi came or went): videos held for Wi-Fi are looked at again. */
+    fun networkChanged() { mutate(persist = false) { it }; if (_items.value.any { it.wifiOnly && it.phase == RawPhase.Waiting && !it.held }) kick.set(true) }
+
+    /** The measured upload speed in bytes per second, when this phone has measured one. */
+    fun observedSpeed(): Double? = speed?.load()
+
+    /** Changes the choice for videos still waiting ("Add now" on mobile data lets a held one go). */
+    fun setWifiOnly(id: String, on: Boolean) { set(id) { it.copy(wifiOnly = on) }; kick.set(true) }
 
     /** Try again on one failed video: it carries on from where it stopped (a fresh link when the old one is old). */
     fun retry(id: String) {
@@ -231,15 +260,24 @@ class RawVideoQueue(
     private suspend fun uploadLoop() {
         while (true) {
             if (!slotPass()) return
-            val ready = _items.value.filter { it.phase == RawPhase.Waiting && (it.plan != null || it.uploaded) }
-            if (ready.isEmpty()) { if (_items.value.none { it.phase == RawPhase.Waiting }) return else continue }
+            val ready = _items.value.filter { it.phase == RawPhase.Waiting && !it.held && (it.plan != null || it.uploaded) }
+            if (ready.isEmpty()) { if (_items.value.none { it.phase == RawPhase.Waiting && !it.held }) return else continue }
             boundedMap(ready, parallel) { _, it -> uploadOne(it.id) }
         }
     }
 
-    /** Asks for the links of every video that has none, up to 50 at a time. False when the session is over (nothing more can be done). */
+    private var stalledPasses = 0
+
+    /** Asks for the links of every video that has none, up to 50 at a time. False when the session is over (nothing more can be done). A video that already has a server id gets fresh links for
+     *  the SAME slot (no new slot, no hash of a multi-GB file). */
     private suspend fun slotPass(): Boolean {
-        val need = _items.value.filter { it.phase == RawPhase.Waiting && it.plan == null && !it.uploaded }
+        val waiting = _items.value.filter { it.phase == RawPhase.Waiting && !it.held && it.plan == null && !it.uploaded }
+        for (it in waiting.filter { it.serverId != null }) {
+            if (!refreshLinks(it.id) && get(it.id)?.serverId != null && get(it.id)?.phase == RawPhase.Waiting) fail(it.id, RawFailure(RawProblem.Offline))
+        }
+        val need = _items.value.filter { it.phase == RawPhase.Waiting && !it.held && it.plan == null && !it.uploaded && it.serverId == null }
+        var gotSlot = false
+        var again = 0
         for (chunk in need.chunked(batchSize)) {
             val live = boundedMap(chunk, parallel) { _, it -> withHash(it) }.filterNotNull()
             if (live.isEmpty()) continue
@@ -249,14 +287,36 @@ class RawVideoQueue(
             catch (e: Exception) { live.forEach { fail(it.id, failureOf(e)) }; continue }
             live.forEachIndexed { i, it ->
                 when (val a = answers.getOrNull(i)) {
-                    is RawSlot.Upload -> set(it.id) { x -> x.copy(serverId = a.id, plan = a.plan, slotAt = now(), etags = a.done, uploaded = false, sent = sentOf(a)) }
-                    is RawSlot.Duplicate -> done(it.id, RawPhase.Duplicate, a.item)
-                    is RawSlot.Processing -> set(it.id) { x -> x.copy(serverId = a.id, uploaded = true, plan = null, phase = RawPhase.Processing, processingSince = now(), sent = x.size) }
-                    is RawSlot.Failed -> set(it.id) { x -> x.copy(serverId = a.id, uploaded = true, plan = null, sent = x.size) }   // the file is there: only "finish" again
-                    is RawSlot.Refused -> fail(it.id, RawFailure(RawProblem.ofCode(a.code), a.message))
-                    null -> fail(it.id, RawFailure(RawProblem.Other))
+                    is RawSlot.Upload -> { gotSlot = true; set(it.id) { x -> x.copy(serverId = a.id, plan = a.plan, slotAt = now(), etags = a.done, uploaded = false, sent = sentOf(a)) } }
+                    is RawSlot.Duplicate -> { gotSlot = true; done(it.id, RawPhase.Duplicate, a.item) }
+                    is RawSlot.Processing -> { gotSlot = true; set(it.id) { x -> x.copy(serverId = a.id, uploaded = true, plan = null, phase = RawPhase.Processing, processingSince = now(), sent = x.size) } }
+                    is RawSlot.Failed -> { gotSlot = true; set(it.id) { x -> x.copy(serverId = a.id, uploaded = true, plan = null, sent = x.size) } }   // the file is there: only "finish" again
+                    is RawSlot.Refused -> if (a.code == BATCH_FULL) again++   // too many big links for one answer: it stays waiting and is asked again in the next pass (nothing was reserved)
+                                          else { gotSlot = true; fail(it.id, RawFailure(RawProblem.ofCode(a.code), a.message)) }
+                    null -> { gotSlot = true; fail(it.id, RawFailure(RawProblem.Other)) }
                 }
             }
+        }
+        // the server always lets the first big file of a bulk through; this only stops a fault from looping for ever
+        stalledPasses = if (again > 0 && !gotSlot) stalledPasses + 1 else 0
+        if (stalledPasses >= 3) { stalledPasses = 0; _items.value.filter { it.phase == RawPhase.Waiting && it.plan == null && !it.uploaded && it.serverId == null }.forEach { fail(it.id, RawFailure(RawProblem.Other)) } }
+        return true
+    }
+
+    /** Fresh links for the slot this video already has (same id, what arrived is kept). True when it now has links; false when it could not be done (the slot is gone: it starts again as a new one). */
+    private suspend fun refreshLinks(id: String): Boolean {
+        val x = get(id) ?: return false
+        val sid = x.serverId ?: return false
+        val a = try { api.rawLinks(sid) }
+        catch (e: CancellationException) { throw e }
+        catch (e: ApiError.NotFound) { set(id) { it.copy(serverId = null, plan = null, uploaded = false, etags = emptyMap(), sent = 0L) }; return false }   // swept: a new slot (hashed if big)
+        catch (e: ApiError.Network) { return false }
+        catch (e: Exception) { set(id) { it.copy(serverId = null, plan = null, uploaded = false, etags = emptyMap(), sent = 0L) }; return false }
+        when (a) {
+            is RawSlot.Upload -> set(id) { it.copy(plan = a.plan, slotAt = now(), etags = a.done, uploaded = false, sent = sentOf(a)) }
+            is RawSlot.Duplicate, is RawSlot.Processing -> set(id) { it.copy(uploaded = true, plan = null, phase = RawPhase.Processing, processingSince = now(), sent = it.size) }
+            is RawSlot.Failed -> set(id) { it.copy(uploaded = true, plan = null, sent = it.size) }
+            is RawSlot.Refused -> { set(id) { it.copy(serverId = null, plan = null, uploaded = false, etags = emptyMap(), sent = 0L) }; return false }
         }
         return true
     }
@@ -287,12 +347,28 @@ class RawVideoQueue(
             val src = sources.open(start) ?: run { fail(id, RawFailure(RawProblem.FileGone)); return }
             try {
                 when (plan) {
-                    is RawPlan.Post -> withNet { uploader.post(plan.url, plan.fields, start.mime, src) { sent -> progress(id, sent) } }
-                    is RawPlan.Multipart -> for (p in plan.parts) {
-                        if (get(id)?.etags?.containsKey(p.n) == true) continue
-                        val offset = (p.n - 1) * plan.partSize
-                        val etag = withNet { uploader.putPart(p.url, src, offset, p.bytes) { sent -> progress(id, offset + sent) } }
-                        set(id) { it.copy(etags = it.etags + (p.n to etag), sent = maxOf(it.sent, offset + p.bytes)) }
+                    is RawPlan.Post -> { val t0 = now(); withNet { uploader.post(plan.url, plan.fields, start.mime, src) { sent -> progress(id, sent) } }; learn(start.size, now() - t0) }
+                    is RawPlan.Multipart -> {
+                        var parts: RawPlan.Multipart = plan
+                        var i = 0
+                        while (i < parts.parts.size) {
+                            val p = parts.parts[i]
+                            val cur = get(id) ?: return
+                            if (cur.etags.containsKey(p.n)) { i++; continue }
+                            // a Wi-Fi-only video stops between parts when the connection turns metered; what arrived is kept
+                            if (cur.wifiOnly && metered()) { set(id) { it.copy(phase = RawPhase.Waiting) }; return }
+                            // links older than they should be are renewed BEFORE a part is sent (by id: the same slot, no hash, not counted as a failure)
+                            if (cur.serverId != null && now() - cur.slotAt > RawVideoRules.LINK_FRESH_MILLIS) {
+                                if (refreshLinks(id)) { (get(id)?.plan as? RawPlan.Multipart)?.let { parts = it; i = 0 }; if (get(id)?.phase != RawPhase.Uploading) return; continue }
+                                if (get(id)?.serverId == null) { set(id) { it.copy(phase = RawPhase.Waiting) }; return }   // the slot is gone: start again as a new one
+                            }
+                            val offset = (p.n - 1) * parts.partSize
+                            val t0 = now()
+                            val etag = withNet { uploader.putPart(p.url, src, offset, p.bytes) { sent -> progress(id, offset + sent) } }
+                            learn(p.bytes, now() - t0)
+                            set(id) { it.copy(etags = it.etags + (p.n to etag), sent = maxOf(it.sent, offset + p.bytes)) }
+                            i++
+                        }
                     }
                 }
             } catch (e: CancellationException) { set(id) { it.copy(phase = RawPhase.Waiting) }; throw e
@@ -305,11 +381,19 @@ class RawVideoQueue(
         finish(id)
     }
 
-    /** The links are not good any more: a fresh slot is asked for (the same hash gives the same id and what already arrived). Not forever. */
-    private fun reslot(id: String) {
+    private fun learn(bytes: Long, millis: Long) {
+        val st = speed ?: return
+        val next = RawUploadAdvice.learn(st.load(), bytes, millis) ?: return
+        if (next != st.load()) runCatching { st.save(next) }
+    }
+
+    /** The links are not good any more: fresh ones are asked for BY ID (the same slot, what arrived is kept); only a slot that is gone starts again as a new one (the same hash gives the same id). Not for ever. */
+    private suspend fun reslot(id: String) {
         val x = get(id) ?: return
-        if (x.reslots >= 2) { fail(id, RawFailure(RawProblem.Upload)); return }
-        set(id) { it.copy(phase = RawPhase.Waiting, plan = null, uploaded = false, etags = emptyMap(), sent = 0L, reslots = it.reslots + 1) }
+        if (x.reslots >= RawVideoRules.MAX_RESLOTS) { fail(id, RawFailure(RawProblem.Upload)); return }
+        set(id) { it.copy(reslots = it.reslots + 1) }
+        if (x.serverId != null && refreshLinks(id)) { set(id) { it.copy(phase = RawPhase.Waiting) }; return }
+        set(id) { it.copy(phase = RawPhase.Waiting, plan = null, uploaded = false, etags = emptyMap(), sent = 0L, serverId = null) }
     }
 
     private fun progress(id: String, sent: Long) {

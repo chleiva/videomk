@@ -70,6 +70,7 @@ final class BackgroundRawUploader: NSObject, RawUploading, URLSessionTaskDelegat
             let body = scratch.appendingPathComponent(Self.fileName(key) + ".body")
             try await Task.detached(priority: .utility) { try Self.writeForm(to: body, fields: fields, file: file, mimeType: item.mime, boundary: boundary) }.value
             var req = URLRequest(url: url); req.httpMethod = "POST"
+            Self.limit(&req, wifiOnly: item.wifiOnly)
             req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
             // deliberately no Authorization header: the presigned fields are the credential
             let task = self.session.uploadTask(with: req, fromFile: body)
@@ -85,10 +86,19 @@ final class BackgroundRawUploader: NSObject, RawUploading, URLSessionTaskDelegat
             let part = scratch.appendingPathComponent(Self.fileName(key) + ".part")
             try await Task.detached(priority: .utility) { try Self.copyRange(of: file, offset: offset, length: length, to: part) }.value
             var req = URLRequest(url: url); req.httpMethod = "PUT"
+            Self.limit(&req, wifiOnly: item.wifiOnly)
             let task = self.session.uploadTask(with: req, fromFile: part)
             task.taskDescription = key
             return task
         }
+    }
+
+    /// "Add when on Wi-Fi": the request itself may not use mobile data or a constrained path (the queue also holds the video, this is the belt on top of the braces).
+    nonisolated static func limit(_ req: inout URLRequest, wifiOnly: Bool) {
+        guard wifiOnly else { return }
+        req.allowsCellularAccess = false
+        req.allowsExpensiveNetworkAccess = false
+        req.allowsConstrainedNetworkAccess = false
     }
 
     private func run(key: String, progress: @escaping @Sendable (Int) -> Void, make: () async throws -> URLSessionUploadTask) async throws -> String {
@@ -208,6 +218,40 @@ final class BackgroundRawUploader: NSObject, RawUploading, URLSessionTaskDelegat
     static func fire() { if let handler { handler() } else { pending = true } }
 }
 
+// MARK: the connection
+
+/// `NWPathMonitor` behind the queue's `RawNetworkState`: metered = expensive or constrained. `onChange` fires on every path update (the queue then looks again at what waits for Wi-Fi).
+final class PathMeter: RawNetworkState, @unchecked Sendable {
+    private let monitor = NWPathMonitor()
+    private let lock = NSLock()
+    private var metered = false
+    private var satisfied = true
+    private var handler: (@Sendable (_ satisfied: Bool) -> Void)?
+
+    init() {
+        monitor.pathUpdateHandler = { [weak self] path in
+            guard let self else { return }
+            let h: (@Sendable (Bool) -> Void)? = self.lock.withLock {
+                self.metered = RawNetworkRule.metered(expensive: path.isExpensive, constrained: path.isConstrained)
+                self.satisfied = path.status == .satisfied
+                return self.handler
+            }
+            h?(path.status == .satisfied)
+        }
+        monitor.start(queue: DispatchQueue(label: "vmk.raw.path"))
+    }
+
+    func isMetered() -> Bool { lock.withLock { metered } }
+    func onChange(_ h: @escaping @Sendable (Bool) -> Void) { lock.withLock { handler = h } }
+}
+
+/// Picks that wait for the person's answer (the size reached `RawVideoRules.confirmBytes`): the files are already inside the queue's folder, nothing was sent or asked of the server.
+struct RawOffer: Identifiable {
+    let id = UUID()
+    var items: [RawItem]
+    var advice: RawUploadAdvice
+}
+
 // MARK: the model
 
 /// The raw uploads of the Media tab for one session: the queue, what the tiles show, and the steps a person takes (pick, Try again, Remove).
@@ -234,33 +278,45 @@ final class RawUploadsModel {
     @ObservationIgnored private var runner: Task<Void, Never>?
     @ObservationIgnored private var started = false
     @ObservationIgnored private var posters: [String: UIImage] = [:]
-    @ObservationIgnored private let monitor = NWPathMonitor()
+    @ObservationIgnored private let meter: PathMeter?
+    @ObservationIgnored private let speed: any UploadSpeedStoring
+    @ObservationIgnored private var hosts: [String] = []
     @ObservationIgnored private var settledBatch = false
     @ObservationIgnored private var announced = false
 
+    /// The largest file the server takes (`summary.videos.max_file_bytes`, else 20 GB); set by the Media model when the summary arrives.
+    @ObservationIgnored var maxFileBytes = RawVideoRules.defaultMaxFileBytes
+    /// Set when the person has to answer "Add 2 videos? 6.4 GB": the screen shows the question; `accept` and `decline` end it.
+    private(set) var offer: RawOffer?
+
     init(api: any LibraryAPI, fake: Bool = false) {
         let dir = fake ? FileManager.default.temporaryDirectory.appendingPathComponent("VMKRawFake-\(UUID().uuidString)", isDirectory: true) : Self.directory
-        if fake { uploader = nil; queue = RawVideoQueue(directory: dir, api: api, uploader: FakeRawUploader()) }
-        else { uploader = .shared; queue = RawVideoQueue(directory: dir, api: api, uploader: BackgroundRawUploader.shared) }
+        if fake {
+            uploader = nil; meter = nil; speed = MemorySpeedStore()
+            queue = RawVideoQueue(directory: dir, api: api, uploader: FakeRawUploader())
+        } else {
+            let m = PathMeter(), s = DefaultsSpeedStore()
+            uploader = .shared; meter = m; speed = s
+            queue = RawVideoQueue(directory: dir, api: api, uploader: BackgroundRawUploader.shared, network: m, speed: s)
+        }
         directoryURL = dir
     }
     let directoryURL: URL
 
     /// What the tiles and the status line show: the queue's batch plus the picks still being moved in.
-    var shownBatch: RawBatch { RawBatch(total: batch.total + picking, done: batch.done, failed: batch.failed, duplicates: batch.duplicates, active: batch.active || picking > 0) }
+    var shownBatch: RawBatch { RawBatch(total: batch.total + picking, done: batch.done, failed: batch.failed, duplicates: batch.duplicates, active: batch.active || picking > 0, held: batch.held) }
     var isEmpty: Bool { items.isEmpty && picking == 0 }
     var failedItems: [RawItem] { items.filter { $0.phase == .failed } }
 
     func start() async {
-        guard !started else { kick(); return }
+        guard !started else { await queue.networkChanged(); kick(); return }
         started = true
         await queue.setObserver { [weak self] items, batch in Task { @MainActor in self?.apply(items, batch) } }
         RawUploadWake.register { [weak self] in self?.kick() }
-        monitor.pathUpdateHandler = { [weak self] path in
-            guard path.status == .satisfied else { return }
-            Task { @MainActor in guard let self else { return }; _ = await self.queue.retryOffline(); self.kick() }      // the connection is back: what only waited for it carries on
+        meter?.onChange { [weak self] satisfied in
+            // the connection is back, or Wi-Fi came or went: what only waited for it carries on, and videos that wait for Wi-Fi are looked at again
+            Task { @MainActor in guard let self else { return }; if satisfied { _ = await self.queue.retryOffline() }; await self.queue.networkChanged(); self.kick() }
         }
-        monitor.start(queue: DispatchQueue(label: "vmk.raw.path"))
         kick()
     }
 
@@ -277,12 +333,15 @@ final class RawUploadsModel {
 
     // MARK: the picker
 
-    /// The system picker's videos, in the order chosen: a quiet tile at once for each; each file is moved in, read for its length and poster, and goes up while the next is moved.
+    /// The system picker's videos, in the order chosen: a quiet tile at once for each; each file is moved in and read for its length and poster. Then ONE gate (`RawPickGate`): a video above
+    /// the largest size is refused at once in plain words; small picks go up straight away; from 1 GB together the person is asked once (size, time, Wi-Fi only). Every way of adding
+    /// videos ends here.
     func add(_ picked: [PhotosPickerItem]) async {
         guard !picked.isEmpty else { return }
         picking += picked.count; settledBatch = false; announced = false
         let dates = PhotoMetaSettings.dates()
         var unreadable = 0
+        var moved: [RawItem] = []
         for item in picked {
             defer { picking = max(0, picking - 1) }
             guard let movie = try? await item.loadTransferable(type: PickedRawMovie.self) else { unreadable += 1; continue }
@@ -291,13 +350,44 @@ final class RawUploadsModel {
             var poster: String?
             if let data = probe.poster { let name = movie.url.deletingPathExtension().lastPathComponent + ".jpg"; try? data.write(to: directoryURL.appendingPathComponent(name)); poster = name }
             let ext = movie.url.pathExtension
-            let raw = RawItem(file: movie.url.lastPathComponent, size: size, mime: RawVideoRules.contentType(mime: UTType(filenameExtension: ext)?.preferredMIMEType, ext: ext), taken: probe.taken,
-                              duration: probe.duration, posterFile: poster, hasAudio: probe.hasAudio)
-            await queue.enqueue([raw])
-            kick()
+            moved.append(RawItem(file: movie.url.lastPathComponent, size: size, mime: RawVideoRules.contentType(mime: UTType(filenameExtension: ext)?.preferredMIMEType, ext: ext), taken: probe.taken,
+                                 duration: probe.duration, posterFile: poster, hasAudio: probe.hasAudio))
         }
         if unreadable > 0 { await queue.addUnreadable(count: unreadable) }
+        await gate(moved)
     }
+
+    private func gate(_ moved: [RawItem]) async {
+        guard !moved.isEmpty else { return }
+        let out = RawPickGate.decide(moved + (offer?.items ?? []), maxBytes: maxFileBytes, metered: meter?.isMetered() ?? false, bytesPerSecond: speed.bytesPerSecond)
+        if !out.tooBig.isEmpty { await queue.enqueue(out.tooBig, maxBytes: maxFileBytes); kick() }          // the plain refusal, no call, no byte
+        guard !out.ok.isEmpty else { offer = nil; return }
+        if out.needsConfirm { offer = RawOffer(items: out.ok, advice: out.advice); UIAccessibility.post(notification: .announcement, argument: out.advice.title); return }
+        offer = nil
+        await queue.enqueue(out.ok, maxBytes: maxFileBytes); kick()
+    }
+
+    /// The answer "Add" or "Add when on Wi-Fi" / "Add now": the videos go into the queue (`wifiOnly`: not over mobile data).
+    func accept(wifiOnly: Bool) {
+        guard let o = offer else { return }
+        offer = nil
+        Task { await queue.enqueue(o.items, maxBytes: maxFileBytes, wifiOnly: wifiOnly); kick() }
+    }
+
+    /// "Cancel": nothing was sent, so nothing is left behind (the private copies and posters go).
+    func decline() {
+        guard let o = offer else { return }
+        offer = nil
+        for x in o.items {
+            try? FileManager.default.removeItem(at: directoryURL.appendingPathComponent(x.file))
+            if let p = x.posterFile { try? FileManager.default.removeItem(at: directoryURL.appendingPathComponent(p)) }
+        }
+    }
+
+    /// The screens that can show the question register while they are visible; only the one on top asks (a sheet over the Media tab, not both).
+    func registerHost(_ id: String) { hosts.removeAll { $0 == id }; hosts.append(id) }
+    func unregisterHost(_ id: String) { hosts.removeAll { $0 == id } }
+    func isHost(_ id: String) -> Bool { hosts.last == id }
 
     // MARK: what the tiles do
 
@@ -320,7 +410,7 @@ final class RawUploadsModel {
         uploader?.cancelAll()
         await queue.clear()
         runner?.cancel(); runner = nil
-        posters = [:]; picking = 0
+        posters = [:]; picking = 0; offer = nil
         if let names = try? FileManager.default.contentsOfDirectory(atPath: directoryURL.path) { for n in names where n != "parts" { try? FileManager.default.removeItem(at: directoryURL.appendingPathComponent(n)) } }
     }
 
@@ -378,4 +468,39 @@ enum RawProbe {
         }
         return f
     }
+}
+
+// MARK: the question before a big add
+
+/// "Add 2 videos?  6.4 GB · About 25 min on this connection" with the choice of Wi-Fi only. Shown only from 1 GB together (small picks never ask). On Wi-Fi: Add / Cancel. On mobile data
+/// (expensive or constrained): the first button is "Add when on Wi-Fi", then "Add now", then Cancel. A native confirmation dialog: Dynamic Type, VoiceOver and the 44 pt targets come with it.
+private struct RawOfferDialog: ViewModifier {
+    let raw: RawUploadsModel?
+    let host: String
+
+    private var shown: Binding<Bool> {
+        Binding(get: { raw?.offer != nil && raw?.isHost(host) == true }, set: { on in if !on { raw?.decline() } })   // a tap outside is Cancel; after a button the offer is already gone
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { raw?.registerHost(host) }
+            .onDisappear { raw?.unregisterHost(host) }
+            .confirmationDialog(raw?.offer?.advice.title ?? "", isPresented: shown, titleVisibility: .visible, presenting: raw?.offer) { o in
+                if o.advice.metered {
+                    Button(tr("mvid.advice.wifi")) { Haptics.play(.selection); raw?.accept(wifiOnly: true) }
+                    Button(tr("mvid.advice.now")) { Haptics.play(.selection); raw?.accept(wifiOnly: false) }
+                } else {
+                    Button(tr("mvid.advice.add")) { Haptics.play(.selection); raw?.accept(wifiOnly: false) }
+                }
+                Button(tr("mvid.advice.cancel"), role: .cancel) { raw?.decline() }
+            } message: { o in
+                Text([o.advice.body, o.advice.mobileDataLine].compactMap { $0 }.joined(separator: "\n"))
+            }
+    }
+}
+
+extension View {
+    /// The question before a big add; `host` names the screen (only the one on top asks).
+    func rawOfferDialog(_ raw: RawUploadsModel?, host: String) -> some View { modifier(RawOfferDialog(raw: raw, host: host)) }
 }

@@ -414,7 +414,7 @@ def _analyse_library(user: str, cid: str, rec: Dict[str, Any], parts: Dict[str, 
 
     src = library_source(user, mid, row)
     with tempfile.TemporaryDirectory() as tmp:
-        facts = M.validate(M.probe(src))
+        facts = M.validate(M.probe(src), V.LIBRARY_MAX_SOURCE_SECONDS)
         lap("probe")
         facts["duration"] = round(max(0.5, min(V.USED_SECONDS, facts["source_duration"] - start)), 2)
         mezz, audio_path = os.path.join(tmp, "mezz.mp4"), os.path.join(tmp, "audio.m4a")
@@ -467,7 +467,7 @@ def _ingest(user: str, mid: str, row: Dict[str, Any], parts: Dict[str, float]) -
         raise Outcome("rejected")
     src = library_source(user, mid, row)
     info = M.probe(src)
-    facts = M.validate(info)
+    facts = M.validate(info, V.LIBRARY_MAX_SOURCE_SECONDS)
     facts.update({"created": info.get("created"), "rotation": int((info.get("video") or {}).get("rotation") or 0), "audio_codec": (info.get("audio") or {}).get("codec")})
     samples = M.sample(src, facts["source_duration"])
     sheet = M.contact_sheet(samples)

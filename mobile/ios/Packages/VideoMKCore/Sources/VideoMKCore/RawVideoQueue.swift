@@ -19,7 +19,9 @@ public protocol RawUploading: Sendable {
 ///  - `parallel` videos go up at a time, one part at a time each; each is completed the moment it has arrived;
 ///  - one poll call (every 2 s) follows every video the server is working on;
 ///  - the state is saved at every step: a restart carries on from the last part that arrived (`parts_done` from the server fills in what the phone lost);
-///  - nothing is ever dropped silently: a failed video stays with its own sentence until Try again or Remove.
+///  - nothing is ever dropped silently: a failed video stays with its own sentence until Try again or Remove;
+///  - (R216) a video the person chose to add "when on Wi-Fi" waits while the path is metered (no slot, no byte), and the queue is not "active" for it; `networkChanged()` lets it go;
+///  - (R216) a pick above the largest size fails at once, before any call; a slot answered `batch_full` is asked for again in the next pass; part offsets follow the slot's `part_size`.
 public actor RawVideoQueue {
     public typealias Observer = @Sendable ([RawItem], RawBatch) -> Void
 
@@ -31,6 +33,8 @@ public actor RawVideoQueue {
     private let now: @Sendable () -> Double
     private let parallel: Int, tries: Int, batchSize: Int
     private let backoff: @Sendable (Int) -> Double
+    private let network: any RawNetworkState
+    private let speed: any UploadSpeedStoring
     private var items: [RawItem] = []
     private var batchTotal = 0, batchDone = 0, batchDuplicates = 0
     private var observer: Observer?
@@ -40,7 +44,9 @@ public actor RawVideoQueue {
                 hasher: @escaping @Sendable (URL) async throws -> String = { url in try await Task.detached { try VideoClipRules.sha256(of: url) }.value },
                 wait: @escaping @Sendable (Double) async -> Void = { try? await Task.sleep(for: .seconds($0)) },
                 now: @escaping @Sendable () -> Double = { Date().timeIntervalSince1970 },
-                parallel: Int = RawVideoRules.parallel, tries: Int = 3, backoff: @escaping @Sendable (Int) -> Double = { 0.5 * Double($0) }, batchSize: Int = RawVideoRules.batch) {
+                parallel: Int = RawVideoRules.parallel, tries: Int = 3, backoff: @escaping @Sendable (Int) -> Double = { 0.5 * Double($0) }, batchSize: Int = RawVideoRules.batch,
+                network: any RawNetworkState = AlwaysUnmetered(), speed: any UploadSpeedStoring = MemorySpeedStore()) {
+        self.network = network; self.speed = speed
         self.directory = directory; self.api = api; self.uploader = uploader; self.hasher = hasher; self.wait = wait; self.now = now
         self.parallel = max(1, parallel); self.tries = tries; self.backoff = backoff; self.batchSize = min(batchSize, RawVideoRules.batch)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -57,19 +63,34 @@ public actor RawVideoQueue {
     }
 
     public func setObserver(_ f: Observer?) { observer = f; if f != nil { publish() } }
-    public func snapshot() -> [RawItem] { items }
+    public func snapshot() -> [RawItem] { marked(items) }
     public func batch() -> RawBatch { currentBatch() }
-    public func hasWork() -> Bool { items.contains { $0.phase.isActive } }
+    /// Something to do right now (a video that only waits for Wi-Fi is not work: the caller must not loop on it).
+    public func hasWork() -> Bool { items.contains { $0.phase.isActive && !isHeld($0) } }
+    /// The connection changed (Wi-Fi came or went): videos waiting for Wi-Fi are looked at again by the next `run()`, and the screen learns who waits.
+    public func networkChanged() { kick = true; publish() }
+    /// The last observed upload speed in bytes per second (nil until one part of at least 8 MiB went up).
+    public func observedSpeed() -> Double? { speed.bytesPerSecond }
     public func fileURL(_ item: RawItem) -> URL { directory.appendingPathComponent(item.file) }
     public func posterURL(_ item: RawItem) -> URL? { item.posterFile.map { directory.appendingPathComponent($0) } }
 
     // MARK: state
 
-    private func currentBatch() -> RawBatch {
-        RawBatch(total: max(batchTotal, items.count), done: batchDone, failed: items.filter { $0.phase == .failed }.count, duplicates: batchDuplicates, active: items.contains { $0.phase.isActive })
+    private func isHeld(_ x: RawItem) -> Bool { x.wifiOnly && x.phase == .waiting && !x.uploaded && network.isMetered() }
+
+    private func marked(_ list: [RawItem]) -> [RawItem] {
+        guard list.contains(where: { $0.wifiOnly }) else { return list }
+        let metered = network.isMetered()
+        return list.map { x in var y = x; y.held = metered && x.wifiOnly && x.phase == .waiting && !x.uploaded; return y }
     }
 
-    private func publish() { observer?(items, currentBatch()) }
+    private func currentBatch() -> RawBatch {
+        let held = items.filter { isHeld($0) }.count
+        return RawBatch(total: max(batchTotal, items.count), done: batchDone, failed: items.filter { $0.phase == .failed }.count, duplicates: batchDuplicates,
+                        active: items.contains { $0.phase.isActive && !isHeld($0) }, held: held)
+    }
+
+    private func publish() { observer?(marked(items), currentBatch()) }
 
     private func save() {
         let keep = items.filter { $0.phase != .ready && $0.phase != .duplicate }
@@ -89,12 +110,26 @@ public actor RawVideoQueue {
 
     // MARK: what the screen asks for
 
-    /// New videos: each one is a waiting tile at once.
-    public func enqueue(_ list: [RawItem]) {
+    /// New videos: each one is a waiting tile at once. One above `maxBytes` (the server's `max_file_bytes`, else the default 20 GB) is a failed tile at once with the plain words:
+    /// nothing is asked of the server and nothing is sent. `wifiOnly`: the person chose to add them when on Wi-Fi.
+    public func enqueue(_ list: [RawItem], maxBytes: Int = RawVideoRules.defaultMaxFileBytes, wifiOnly: Bool = false) {
         guard !list.isEmpty else { return }
         if !items.contains(where: { $0.phase.isActive || $0.phase == .failed }) { batchTotal = 0; batchDone = 0; batchDuplicates = 0 }
         batchTotal += list.count
-        mutate { $0 += list }
+        let marked = list.map { x -> RawItem in
+            var y = x
+            if y.size > maxBytes { y.phase = .failed; y.failure = RawFailure(.tooBig, serverText: RawVideoRules.tooBigText(size: y.size, max: maxBytes)) }
+            else if wifiOnly { y.wifiOnly = true }
+            return y
+        }
+        mutate { $0 += marked }
+        kick = true
+    }
+
+    /// Videos not yet sent that were chosen to wait for Wi-Fi (or not): "Add now" on a metered path.
+    public func setWifiOnly(_ on: Bool, ids: [String]) {
+        let s = Set(ids)
+        mutate { l in for i in l.indices where s.contains(l[i].id) && l[i].phase == .waiting { l[i].wifiOnly = on } }
         kick = true
     }
 
@@ -180,18 +215,39 @@ public actor RawVideoQueue {
         }
     }
 
+    private var deferred = 0, noProgress = 0
+
     private func uploadLoop() async {
         while true {
+            deferred = 0
             if !(await slotPass()) { return }
-            let ready = items.filter { $0.phase == .waiting && ($0.plan != nil || $0.uploaded) }.map(\.id)
-            if ready.isEmpty { return }
+            let ready = items.filter { $0.phase == .waiting && !isHeld($0) && ($0.plan != nil || $0.uploaded) }.map(\.id)
+            if ready.isEmpty {
+                // answered `batch_full` and nothing else went through: ask again (the server always lets the first of a bulk through; three passes without progress is a fault, not a queue)
+                guard deferred > 0 else { return }
+                noProgress += 1
+                if noProgress >= 3 { noProgress = 0; for x in items where x.phase == .waiting && x.plan == nil && !x.uploaded && !isHeld(x) { fail(x.id, RawFailure(.other)) }; return }
+                continue
+            }
+            noProgress = 0
             _ = await boundedMap(ready, concurrency: parallel) { _, id in await self.uploadOne(id) }
         }
     }
 
     /// Asks for the links of every video that has none, up to 50 at a time. False when the session is over (nothing more can be done).
     private func slotPass() async -> Bool {
-        let need = items.filter { $0.phase == .waiting && $0.plan == nil && !$0.uploaded }.map(\.id)
+        var need: [String] = []
+        for x in items.filter({ $0.phase == .waiting && $0.plan == nil && !$0.uploaded && !isHeld($0) }) {
+            // R216: a slot that already exists (a stale plan, expired links, a restart) gets fresh links by its id: the same space, the parts that arrived, no hash, no second slot
+            guard x.serverID != nil else { need.append(x.id); continue }
+            switch await refresh(x.id) {
+            case .renewed, .settled: continue
+            case .gone: need.append(x.id)                        // the server does not know it any more: a new slot, the old way
+            case .failed(let e):
+                if case LibraryAPIError.unauthorized = e { return false }
+                fail(x.id, RawFailure.of(error: e))              // offline and the like: retryable, and never a reason to read 20 GB
+            }
+        }
         var start = 0
         while start < need.count {
             let chunk = Array(need[start..<min(start + batchSize, need.count)]); start += batchSize
@@ -211,11 +267,46 @@ public actor RawVideoQueue {
                 case .duplicate(let item)?: finishItem(x.id, .duplicate, item)
                 case .processing(let sid)?: let t = now(); set(x.id) { $0.serverID = sid; $0.uploaded = true; $0.plan = nil; $0.phase = .processing; $0.processingSince = t; $0.sent = $0.size }
                 case .failed(let sid)?: set(x.id) { $0.serverID = sid; $0.uploaded = true; $0.plan = nil; $0.sent = $0.size }      // the file is there: only "finish" again
+                case .refused(code: "batch_full", _)?: deferred += 1                                  // too many large videos for one answer: nothing was reserved, it is asked for again in the next pass
                 case .refused(let code, let message)?: fail(x.id, RawFailure(.of(code: code), serverText: message))
                 case nil: fail(x.id, RawFailure(.other))
                 }
             }
         }
+        return true
+    }
+
+    private enum Refresh { case renewed, settled, gone, failed(Error) }
+    private var refreshTried: [String: Double] = [:]
+
+    /// Fresh links for the slot this video already has (`rawLinks`). Restores what arrived (`parts_done`) and keeps the id. `.gone`: the server does not know it (ids are cleared).
+    private func refresh(_ id: String) async -> Refresh {
+        guard let x = get(id), let sid = x.serverID else { return .gone }
+        do {
+            switch try await withNet({ try await self.api.rawLinks(id: sid) }) {
+            case .upload(let plan, let done):
+                let t = now()
+                set(id) { $0.plan = plan; $0.slotAt = t; $0.etags = done; $0.uploaded = false; $0.sent = Self.sent(plan, done) }
+                return .renewed
+            case .state(let p):
+                if p.status == .failed { set(id) { $0.uploaded = true; $0.plan = nil; $0.sent = $0.size } }       // the file is there: only "finish" again
+                else { apply(id, RawPoll(id: sid, status: p.status, item: p.item, code: p.code, message: p.message)) }
+                return .settled
+            }
+        } catch LibraryAPIError.notFound {
+            set(id) { $0.serverID = nil; $0.plan = nil; $0.etags = [:]; $0.sent = 0; $0.uploaded = false }
+            return .gone
+        } catch { return .failed(error) }
+    }
+
+    /// Before a part: links older than 100 minutes are renewed by id (not a reslot: it does not count against `maxReslots`). True when the caller must start over with what changed; a renewal
+    /// that fails keeps the old links (a 4xx then asks again), and is not tried again for five minutes.
+    private func refreshIfStale(_ id: String) async -> Bool {
+        guard let x = get(id), x.serverID != nil, !x.uploaded, x.plan != nil else { return false }
+        let t = now()
+        guard t - x.slotAt > RawVideoRules.linkFresh, t - (refreshTried[id] ?? -1e12) > 300 else { return false }
+        refreshTried[id] = t
+        if case .failed = await refresh(id) { return false }
         return true
     }
 
@@ -227,7 +318,7 @@ public actor RawVideoQueue {
     /// A video of a size worth hashing is hashed now (a known duplicate then costs no byte); a bigger one only when a fresh link is asked for again.
     private func withHash(_ id: String) async -> RawItem? {
         guard let it = get(id) else { return nil }
-        if it.sha != nil || (it.size > RawVideoRules.hashLimitBytes && it.reslots == 0) { return it }
+        if it.sha != nil || it.size > RawVideoRules.hashLimitBytes { return it }      // R216: a big file is never hashed on the phone (a resume asks for fresh links by id; the server fingerprints it)
         let url = directory.appendingPathComponent(it.file)
         guard FileManager.default.fileExists(atPath: url.path) else { fail(id, RawFailure(.fileGone)); return nil }
         if let h = try? await hasher(url) { set(id) { $0.sha = h } }
@@ -245,7 +336,8 @@ public actor RawVideoQueue {
     private func uploadOne(_ id: String) async {
         guard let start = get(id), start.phase == .waiting else { return }
         if !start.uploaded {
-            guard let plan = start.plan else { return }
+            if await refreshIfStale(id) { return }               // the next pass of the upload loop starts it again with the fresh links
+            guard let plan = get(id)?.plan else { return }
             let file = directory.appendingPathComponent(start.file)
             guard FileManager.default.fileExists(atPath: file.path) else { fail(id, RawFailure(.fileGone)); return }
             set(id) { $0.phase = .uploading; $0.failure = nil }
@@ -253,13 +345,20 @@ public actor RawVideoQueue {
                 switch plan {
                 case .post(let url, let fields):
                     guard let u = URL(string: url) else { throw RawUploadRefused() }
+                    let t0 = now()
                     try await withNet { try await self.uploader.post(item: start, file: file, url: u, fields: fields) { sent in Task { await self.progress(id, sent) } } }
+                    UploadSpeed.record(bytes: start.size, seconds: now() - t0, into: speed)
                 case .multipart(let partSize, let parts):
                     for p in parts {
                         if get(id)?.etags[p.n] != nil { continue }
+                        // "Add when on Wi-Fi": the path turned metered between two parts: the video waits where it is (the parts that arrived stay) and goes on with Wi-Fi
+                        if let cur = get(id), cur.wifiOnly, network.isMetered() { set(id) { $0.phase = .waiting }; return }
+                        if await refreshIfStale(id) { if get(id)?.phase == .uploading { set(id) { $0.phase = .waiting } }; return }
                         guard let u = URL(string: p.url) else { throw RawUploadRefused() }
-                        let offset = (p.n - 1) * partSize
+                        let offset = (p.n - 1) * partSize      // the slot's own part size (32 MiB, or 64 MiB for a file over 2 GiB): never a constant
+                        let t0 = now()
                         let etag = try await withNet { try await self.uploader.putPart(item: start, n: p.n, file: file, offset: offset, length: p.bytes, url: u) { sent in Task { await self.progress(id, offset + sent) } } }
+                        UploadSpeed.record(bytes: p.bytes, seconds: now() - t0, into: speed)
                         set(id) { $0.etags[p.n] = etag; $0.sent = max($0.sent, offset + p.bytes) }
                     }
                 }
@@ -276,8 +375,8 @@ public actor RawVideoQueue {
     /// The links are not good any more: a fresh slot is asked for (the same hash gives the same id and what already arrived). Not forever.
     private func reslot(_ id: String) {
         guard let x = get(id) else { return }
-        if x.reslots >= 2 { fail(id, RawFailure(.upload)); return }
-        set(id) { $0.phase = .waiting; $0.plan = nil; $0.uploaded = false; $0.etags = [:]; $0.sent = 0; $0.reslots += 1 }
+        if x.reslots >= RawVideoRules.maxReslots { fail(id, RawFailure(.upload)); return }
+        set(id) { $0.phase = .waiting; $0.plan = nil; $0.uploaded = false; $0.etags = [:]; $0.sent = 0; $0.reslots += 1 }      // the server id stays: fresh links are asked for by it
     }
 
     private func progress(_ id: String, _ sent: Int) {
