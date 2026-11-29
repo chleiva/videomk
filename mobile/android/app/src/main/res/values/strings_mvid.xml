@@ -12,7 +12,7 @@
     </plurals>
     <string name="mvid_seg_selected">%1$s, selected</string>
     <string name="mvid_add">Add</string>
-    <string name="mvid_add_menu_title">Add to Media</string>
+    <string name="mvid_add_menu_title">Add to VideoMK library</string>
     <string name="mvid_add_menu_photos">Photos</string>
     <string name="mvid_add_menu_videos">Videos</string>
     <string name="mvid_add_a_video">Add a video</string>

@@ -59,6 +59,9 @@ sealed interface LoadState {
     data class Failed(val message: String) : LoadState
 }
 
+/** The words of a request that came back for editing, and what it was made with. */
+data class EditAgain(val prompt: String, val restore: com.videomk.app.core.RestoreSnapshot = com.videomk.app.core.RestoreSnapshot())
+
 data class StageInfo(val stage: VideoStatus.Stage, val sinceMillis: Long, val deck: VideoStatus.DeckStage? = null)
 
 data class AppState(
@@ -135,6 +138,8 @@ class AppViewModel(
     private val clipData = HashMap<String, List<String>>()   // the ready video clips of a Create, kept for a retry
     private val dictationData = HashMap<String, List<String>>()   // the better dictations behind the brief, kept for a retry
     private val briefData = HashMap<String, kotlinx.serialization.json.JsonObject>()   // the answers of the request check, kept for a retry
+    /** R194 client: what a request was made with (My media items, ready clips), kept in memory so "Edit and send again" can bring the attachments back, by request id and then by video id. */
+    private val restoreData = object : LinkedHashMap<String, com.videomk.app.core.RestoreSnapshot>() { override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, com.videomk.app.core.RestoreSnapshot>?) = size > 20 }
     private val deckData = HashMap<String, String>()   // the ready presentation's id of a pending request (the file is already on the server)
     private val photoMeta = HashMap<String, List<PhotoMeta?>>()   // what was read from each photo, same order as photoData
     private val attachments = HashMap<String, Int>()   // videos made in this session: how many photos (uploaded, library) and presentations they were made with, so an older server's fallback never drops them
@@ -340,7 +345,7 @@ class AppViewModel(
     // ask for a video without leaving the home screen
 
     /** Adds a placeholder row immediately and sends the request in the background; the user can keep browsing or ask for more. */
-    private fun register(brief: String, options: CreateOptions, photos: List<ByteArray>, meta: List<PhotoMeta?>, libraryMedia: List<String>, intake: kotlinx.serialization.json.JsonObject?, deck: String? = null, title: String? = null, dictationIds: List<String> = emptyList(), requestId: String? = null, clipIds: List<String> = emptyList(), libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap()): PendingVideo {
+    private fun register(brief: String, options: CreateOptions, photos: List<ByteArray>, meta: List<PhotoMeta?>, libraryMedia: List<String>, intake: kotlinx.serialization.json.JsonObject?, deck: String? = null, title: String? = null, dictationIds: List<String> = emptyList(), requestId: String? = null, clipIds: List<String> = emptyList(), libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap(), restore: com.videomk.app.core.RestoreSnapshot? = null): PendingVideo {
         val p = PendingVideo(
             id = requestId ?: java.util.UUID.randomUUID().toString(),
             brief = Brief.normalized(brief), options = options, photoCount = photos.size, createdAtMillis = clock(), title = title,
@@ -353,6 +358,7 @@ class AppViewModel(
         if (deck != null) deckData[p.id] = deck
         if (dictationIds.isNotEmpty()) dictationData[p.id] = dictationIds
         if (clipIds.isNotEmpty()) clipData[p.id] = clipIds
+        if (restore != null && !restore.isEmpty) restoreData[p.id] = restore
         update { it.copy(pending = listOf(p) + it.pending) }
         return p
     }
@@ -370,10 +376,10 @@ class AppViewModel(
      * "Edit and send again" where sending the same thing again would fail the same way). Accepted means: Create may close now.
      * What still ends it: the OS killing the process before the photos are up (they are in memory only until the durable upload of design WP3).
      */
-    suspend fun submitStart(brief: String, options: CreateOptions, photos: List<ByteArray> = emptyList(), meta: List<PhotoMeta?> = emptyList(), libraryMedia: List<String> = emptyList(), intake: kotlinx.serialization.json.JsonObject? = null, deck: String? = null, deckTitle: String? = null, dictationIds: List<String> = emptyList(), clipIds: List<String> = emptyList(), libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap(), holdMillis: Long = if (photos.isEmpty()) HOLD_MILLIS else UPLOAD_HOLD_MILLIS): SubmitOutcome {
+    suspend fun submitStart(brief: String, options: CreateOptions, photos: List<ByteArray> = emptyList(), meta: List<PhotoMeta?> = emptyList(), libraryMedia: List<String> = emptyList(), intake: kotlinx.serialization.json.JsonObject? = null, deck: String? = null, deckTitle: String? = null, dictationIds: List<String> = emptyList(), clipIds: List<String> = emptyList(), libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap(), restore: com.videomk.app.core.RestoreSnapshot? = null, holdMillis: Long = if (photos.isEmpty()) HOLD_MILLIS else UPLOAD_HOLD_MILLIS): SubmitOutcome {
         val fingerprint = attemptFingerprint(brief, options, photos, libraryMedia, deck, dictationIds, clipIds, libraryChoices)
         val reuse = lostAnswer?.takeIf { it.first == fingerprint }?.second   // the same Create tapped again after a lost answer keeps its request id (no second video, no second charge)
-        val p = register(brief, options, photos, meta, libraryMedia, intake, deck, deckTitle, dictationIds, requestId = reuse, clipIds = clipIds, libraryChoices = libraryChoices)
+        val p = register(brief, options, photos, meta, libraryMedia, intake, deck, deckTitle, dictationIds, requestId = reuse, clipIds = clipIds, libraryChoices = libraryChoices, restore = restore)
         held += p.id
         val answer = kotlinx.coroutines.CompletableDeferred<SubmitOutcome>()
         viewModelScope.launch { answer.complete(send(p.id)) }   // this scope, not the caller's: the send does not depend on any screen
@@ -385,12 +391,17 @@ class AppViewModel(
     /** Requests the Create screen is still waiting on: a refusal of these goes back to it (and the card goes away); once Create has let go, a failure ends on the card. */
     private val held = HashSet<String>()
 
-    /** "Edit and send again" on a card that failed before the server took the request: the words go back to Create and the card goes away. */
-    fun editPending(id: String): String? {
+    /** "Edit and send again" on a card that failed before the server took the request: the words (and the attachments the request had) go back to Create and the card goes away. */
+    fun editPending(id: String): EditAgain? {
         val p = _state.value.pending.firstOrNull { it.id == id } ?: return null
+        val held = restoreData[id] ?: com.videomk.app.core.RestoreSnapshot()
+        val photos = photoData[id].orEmpty().mapIndexed { i, b -> com.videomk.app.core.RestoredPhoto(b, photoMeta[id]?.getOrNull(i)) }   // still in memory: the request never got past the upload
         dismissPending(id)
-        return p.brief
+        return EditAgain(p.brief, held.copy(photos = photos))
     }
+
+    /** "Edit and send again" on a video the server refused or failed: what its request was made with, while this app session remembers it (an empty snapshot otherwise). */
+    fun restoreFor(videoId: String): com.videomk.app.core.RestoreSnapshot = restoreData[videoId] ?: com.videomk.app.core.RestoreSnapshot()
 
     /**
      * The Create screen's send: waits for generate's answer. Blocked, paused and network errors leave no card behind
@@ -590,6 +601,7 @@ class AppViewModel(
     fun dismissRetryNotice() = update { it.copy(retryNotice = null) }
 
     fun dismissPending(id: String) {
+        restoreData.remove(id)
         photoData.remove(id); photoMeta.remove(id); libraryData.remove(id); libraryChoiceData.remove(id); briefData.remove(id); deckData.remove(id); dictationData.remove(id); clipData.remove(id)
         update { s -> s.copy(pending = s.pending.filterNot { it.id == id }) }
     }
@@ -615,6 +627,7 @@ class AppViewModel(
             val videoId = started.videoId
             val wasDeck = deckData[id] != null
             attachments[videoId] = media.size + libraryData[id].orEmpty().size + (if (wasDeck) 1 else 0)
+            restoreData.remove(id)?.let { restoreData[videoId] = it }   // the attachments stay findable by the video's id for "Edit and send again"
             photoData.remove(id); photoMeta.remove(id); libraryData.remove(id); libraryChoiceData.remove(id); briefData.remove(id); deckData.remove(id); dictationData.remove(id); clipData.remove(id)
             update { s ->
                 s.copy(

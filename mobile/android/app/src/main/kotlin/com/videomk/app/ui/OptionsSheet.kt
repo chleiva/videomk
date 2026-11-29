@@ -54,6 +54,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.videomk.app.core.displayName
 import com.videomk.app.core.CreateOptions
+import com.videomk.app.core.OptionsRules
+import androidx.compose.animation.animateContentSize
 import com.videomk.app.core.VideoLook
 
 /**
@@ -69,15 +71,27 @@ fun CreateOptionsSheet(composer: ComposerViewModel, caps: com.videomk.app.core.C
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false), shape = RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet), containerColor = Vmk.colors.surface) {
         Column(Modifier.padding(horizontal = Vmk.space.sheet).verticalScroll(rememberScrollState()).navigationBarsPadding().semantics { if (com.videomk.app.BuildConfig.DEBUG) testTagsAsResourceId = true }.testTag("optionsSheet"), verticalArrangement = Arrangement.spacedBy(Vmk.space.xl)) {
             SheetHeader(stringResource(R.string.create_options), onDismiss, closeTag = "optionsDone", closeLabel = stringResource(R.string.common_done))
-            // a presentation (PowerPoint, PDF) is made into a video from here, not from the attach menu (which is two words: From VideoMK, From your phone)
-            if (onPresentation != null) VmkGroup(onSheet = true) {
-                VmkRow(stringResource(R.string.photo_menu_presentation), Modifier.testTag("addDeck"), icon = Sym.Slideshow, subtitle = stringResource(R.string.photo_menu_presentation_hint), trailing = Sym.ChevronRight, onClick = onPresentation, onClickLabel = stringResource(R.string.photo_menu_presentation))
+            // R197: what the chosen look can show. A control that cannot change the video is not here (hidden, never greyed); a choice that is hidden is kept but never sent (OptionsRules.forRequest)
+            val sections = OptionsRules.sections(o.lookChoice, caps, composer.attached)
+            val ownMedia = OptionsRules.ownMediaShown(composer.attached)
+            // the Source group: inputs of the video. A presentation (PowerPoint, PDF) is made into a video from here, not from the attach menu (which is two words: From VideoMK, From your phone);
+            // with media of the person's own attached the group holds "Only use my media" instead (a presentation and photos exclude each other)
+            if (ownMedia || onPresentation != null) VmkGroup(onSheet = true) {
+                if (onPresentation != null && !ownMedia) VmkRow(stringResource(R.string.photo_menu_presentation), Modifier.testTag("addDeck"), icon = Sym.Slideshow, subtitle = stringResource(R.string.photo_menu_presentation_hint), trailing = Sym.ChevronRight, onClick = onPresentation, onClickLabel = stringResource(R.string.photo_menu_presentation))
+                if (ownMedia) VmkRow(stringResource(R.string.opt_own_media), Modifier.testTag("ownMediaRow"), icon = Sym.PhotoLibrary, subtitle = stringResource(if (composer.ownMediaOnly) R.string.opt_own_media_on else R.string.opt_own_media_off), checked = composer.ownMediaOnly, onCheckedChange = { composer.chooseOwnMediaOnly(it) })
             }
             // the format and the look are pills on Create and are not repeated here; with the look picker, "Colours" is the colour theme (not the look)
-            if (caps.lookPicker != null) Section(stringResource(R.string.looks_colours)) {
+            if (sections.colors) Section(stringResource(R.string.looks_colours)) {
                 val looks = listOf<VideoLook?>(null) + VideoLook.entries
+                val view = androidx.compose.ui.platform.LocalView.current
+                val resetLine = stringResource(R.string.opt_background_reset)
                 for (row in if (isLargeText()) looks.chunked(2) else listOf(looks)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
-                    for (l in row) LookSwatch(l?.displayName() ?: stringResource(R.string.create_look_auto), l?.displayName() ?: stringResource(R.string.create_look_auto_desc), l, o.look == l, Modifier.weight(1f).testTag("look-${l?.wire ?: "auto"}")) { composer.updateOptions(o.copy(look = l)) }
+                    for (l in row) LookSwatch(l?.displayName() ?: stringResource(R.string.create_look_auto), l?.displayName() ?: stringResource(R.string.create_look_auto_desc), l, o.look == l, Modifier.weight(1f).testTag("look-${l?.wire ?: "auto"}")) {
+                        // a Background that does not fit the new Colors goes back to Auto, and is said aloud (the chips below narrow to the ones that fit)
+                        val picked = OptionsRules.pickColors(o, l, caps.looks?.wishes.orEmpty())
+                        composer.updateOptions(picked.options)
+                        if (picked.reset) view.announceForAccessibility(resetLine)
+                    }
                 }
             }
             // SCENES: the server's own styles (Auto, Illustrated, Real, Whiteboard...), only where it lists a real choice; the chosen one says what it means
@@ -90,12 +104,13 @@ fun CreateOptionsSheet(composer: ComposerViewModel, caps: com.videomk.app.core.C
                     looks.style(o.style)?.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("styleNote")) }
                 }
             }
-            // BACKGROUND: a wish in the server's own words; never for a video made from the person's photos or slides (they keep a still background)
-            caps.looks?.wishes?.takeIf { it.isNotEmpty() && !ownPictures }?.let { wishes ->
+            // BACKGROUND: a wish in the server's own words; never for a video made from the person's photos or slides (they keep a still background), never on a look that draws its own backdrop.
+            // With Colors chosen, only the 3D looks that fit them (and "any moving", "still") are offered (R197).
+            if (sections.background) caps.looks?.wishes?.let { wishes ->
                 Section(stringResource(R.string.opt_background)) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Vmk.space.s), verticalArrangement = Arrangement.spacedBy(Vmk.space.s), modifier = Modifier.fillMaxWidth().testTag("backgroundChips")) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Vmk.space.s), verticalArrangement = Arrangement.spacedBy(Vmk.space.s), modifier = Modifier.fillMaxWidth().animateContentSize().testTag("backgroundChips")) {
                         ChoiceChip(stringResource(R.string.create_look_auto), o.backgroundWish == null, Modifier.testTag("wish-auto")) { composer.updateOptions(o.copy(backgroundWish = null)) }
-                        for (w in wishes) ChoiceChip(w.label, o.backgroundWish == w.say, Modifier.testTag("wish-${w.id}")) { composer.updateOptions(o.copy(backgroundWish = w.say)) }
+                        for (w in OptionsRules.fit(wishes, o.look)) ChoiceChip(w.label, o.backgroundWish == w.say, Modifier.testTag("wish-${w.id}")) { composer.updateOptions(o.copy(backgroundWish = w.say)) }
                     }
                 }
             }
@@ -158,6 +173,10 @@ fun CreateOptionsSheet(composer: ComposerViewModel, caps: com.videomk.app.core.C
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
                     for (id in formats) FormatTile(id, CreatePlatforms.aspectName(id, caps), beta = caps.aspect(id)?.beta == true, selected = o.aspect == id, Modifier.weight(1f)) { composer.updateOptions(o.copy(aspect = id)) }
                 }
+            }
+            // one quiet line where a person might look for a control that is not there (plain text, read in order after Format)
+            sections.footnote?.let { f ->
+                Text(stringResource(if (f == OptionsRules.Footnote.Whiteboard) R.string.opt_note_whiteboard else R.string.opt_note_cartoon), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("optionsFootnote"))
             }
             Box(Modifier.size(Vmk.space.s))
         }

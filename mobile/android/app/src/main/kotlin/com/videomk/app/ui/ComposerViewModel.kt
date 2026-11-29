@@ -76,12 +76,14 @@ import java.util.UUID
 class AttachedPhoto(val id: String = UUID.randomUUID().toString(), val data: ByteArray, val thumbnail: Bitmap?, val meta: PhotoMeta? = null)
 
 /** What the composer hands over when the user sends: the text, the prepared photos and (parallel to them) what was read from each original. */
-class Outgoing(val brief: String, val photos: List<ByteArray>, val meta: List<PhotoMeta?>, val libraryIds: List<String> = emptyList(), val deckId: String? = null, val deckTitle: String? = null, val dictationIds: List<String> = emptyList(), val clipIds: List<String> = emptyList(), val libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap())
+class Outgoing(val brief: String, val photos: List<ByteArray>, val meta: List<PhotoMeta?>, val libraryIds: List<String> = emptyList(), val deckId: String? = null, val deckTitle: String? = null, val dictationIds: List<String> = emptyList(), val clipIds: List<String> = emptyList(), val libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap(), val restore: com.videomk.app.core.RestoreSnapshot = com.videomk.app.core.RestoreSnapshot())
 
 /**
  * Everything about the video being composed: the text, the length and look, the attached photos (up to 100) and dictation.
  * Lives in the ViewModelStore, so a rotation keeps the half-typed brief, the photos and a running dictation.
  */
+private const val OWN_MEDIA_KEY = "default"
+
 class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     var text by mutableStateOf("")
     var options by mutableStateOf(CreateOptions())
@@ -98,6 +100,11 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     var betterDictationOn by mutableStateOf(runCatching { betterPrefs.getBoolean(BetterDictationRules.PREFERENCE_KEY, true) }.getOrDefault(true))
         private set
     fun setBetterDictation(on: Boolean) { betterDictationOn = on; runCatching { betterPrefs.edit().putBoolean(BetterDictationRules.PREFERENCE_KEY, on).apply() } }
+    /** R194 "Only use my media": on by default; the person's last explicit choice is remembered as the next default (shown only while something of their own is attached). */
+    private val ownMediaPrefs = app.getSharedPreferences("own_media_only", android.content.Context.MODE_PRIVATE)
+    var ownMediaOnly by mutableStateOf(runCatching { ownMediaPrefs.getBoolean(OWN_MEDIA_KEY, true) }.getOrDefault(true))
+        private set
+    fun chooseOwnMediaOnly(on: Boolean) { ownMediaOnly = on; runCatching { ownMediaPrefs.edit().putBoolean(OWN_MEDIA_KEY, on).apply() } }
     /** The real call (null in a build without a server): without it the mic is the phone's own. */
     fun attachDictationService(service: DictationService?) { dictationService = service }
 
@@ -244,7 +251,36 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
             deckId = ready?.id, deckTitle = ready?.let { DeckOptions.title((deckState as? DeckState.Ready)?.name) ?: Txt.s(R.string.deck_title_fallback) },
             dictationIds = better.ids.list, clipIds = if (ready != null) emptyList() else clipper.readyIds,
             libraryChoices = if (ready != null) emptyMap() else libraryClipper.choices(),
+            // what "Edit and send again" brings back if the request is refused or fails (the words always come back; this is the rest)
+            restore = com.videomk.app.core.RestoreSnapshot(library.toList(), libraryClipper.choices(), if (ready != null) emptyList() else clipper.entries.filter { it.ready && it.serverId != null }),
         )
+    }
+
+    /**
+     * "Edit and send again": the library items and the ready clips (and photos still held in memory) the request had come back to the draft, each asked about once; one that is gone
+     * is left out and one line says so. Never blocks: the draft is usable at once and the items arrive as the answers do.
+     */
+    fun restoreAttachments(snapshot: com.videomk.app.core.RestoreSnapshot, media: com.videomk.app.core.MediaApi?) {
+        if (snapshot.isEmpty) return
+        notice = null
+        if (snapshot.photos.isNotEmpty()) {
+            attachment.photosChosen()
+            snapshot.photos.take(remaining).forEach { p -> photos.add(AttachedPhoto(data = p.data, thumbnail = PhotoPrep.thumbnail(p.data), meta = p.meta)) }
+        }
+        viewModelScope.launch {
+            var gone = 0
+            if (snapshot.library.isNotEmpty()) {
+                val r = com.videomk.app.core.AttachRestore.library(snapshot.library) { id -> if (media == null) com.videomk.app.core.Check.Unknown else com.videomk.app.core.AttachRestore.ask { media.item(id) } }
+                gone += r.gone
+                if (r.items.isNotEmpty()) {
+                    attachment.photosChosen()
+                    setLibrary(library + r.items)
+                    for (item in r.items) snapshot.libraryChoices[item.id]?.let { c -> libraryClipper.choose(item.id, c) }
+                }
+            }
+            if (snapshot.clips.isNotEmpty()) gone += clipper.restore(snapshot.clips)
+            if (gone > 0) notice = (listOfNotNull(notice) + Txt.s(R.string.restore_left_out)).joinToString(" ")
+        }
     }
 
     fun clearAfterSend() {

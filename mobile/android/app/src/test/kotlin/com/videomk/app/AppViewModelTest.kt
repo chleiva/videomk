@@ -161,10 +161,35 @@ class AppViewModelTest {
         a.submitStart("A video of my cat at the beach", CreateOptions(), emptyList(), emptyList(), listOf("L1"), holdMillis = 0)
         val f = a.state.value.pending.single()
         assertEquals(PendingVideo.State.Failed("One video can use up to 6 videos. Remove some and send it again.", editable = true), f.state)
-        assertEquals("A video of my cat at the beach", a.editPending(f.id)); assertTrue(a.state.value.pending.isEmpty())   // Create opens with the words, the card goes
+        assertEquals("A video of my cat at the beach", a.editPending(f.id)?.prompt); assertTrue(a.state.value.pending.isEmpty())   // Create opens with the words, the card goes
         backend.startError = ApiError.Server
         a.submitStart("Another video of the beach", CreateOptions(), holdMillis = 0)
         assertEquals(PendingVideo.State.Failed(ApiError.Server.message, editable = false), a.state.value.pending.single().state)      // a hiccup: Try again as before
+    }
+
+    @Test fun `Edit and send again brings the attachments back - library items, clips and the photos still held in memory`() = runBlocking {
+        val a = vm(); a.start(); a.await { it.phase is Phase.SignedIn }
+        val item = com.videomk.app.core.MediaPhoto("L1", null, "2026-11-29", null, 1, 1, 1, null, kind = com.videomk.app.core.MediaKind.Video)
+        val clip = com.videomk.app.core.ClipEntry("e1", phase = com.videomk.app.core.ClipPhase.Ready, serverId = "c1")
+        val snap = com.videomk.app.core.RestoreSnapshot(listOf(item), mapOf("L1" to com.videomk.app.core.LibraryChoice(2.0, true)), listOf(clip))
+        backend.startError = ApiError.TooManyVideos(6)
+        a.submitStart("Six clips of the fun fair", CreateOptions(), listOf(byteArrayOf(7)), listOf(null), listOf("L1"), clipIds = listOf("c1"), restore = snap, holdMillis = 0)
+        val f = a.state.value.pending.single()
+        val again = a.editPending(f.id)!!
+        assertEquals("Six clips of the fun fair", again.prompt)
+        assertEquals(listOf("L1"), again.restore.library.map { it.id }); assertEquals(2.0, again.restore.libraryChoices["L1"]!!.start, 0.0)
+        assertEquals(listOf("c1"), again.restore.clips.map { it.serverId }); assertEquals(1, again.restore.photos.size); assertTrue(again.restore.photos[0].data.contentEquals(byteArrayOf(7)))
+        assertTrue(a.state.value.pending.isEmpty())
+    }
+
+    @Test fun `a request the server accepted keeps its attachments for a refused video's Edit and send again, and a request without any leaves nothing`() = runBlocking {
+        val a = vm(); a.start(); a.await { it.phase is Phase.SignedIn }
+        val item = com.videomk.app.core.MediaPhoto("L1", null, "2026-11-29", null, 1, 1, 1, null)
+        a.submitStart("A video of my cat at the beach", CreateOptions(), emptyList(), emptyList(), listOf("L1"), restore = com.videomk.app.core.RestoreSnapshot(listOf(item)), holdMillis = 0)
+        val id = backend.newVideoId
+        assertEquals(listOf("L1"), a.restoreFor(id).library.map { it.id })
+        a.submitStart("Another video of the beach", CreateOptions(), holdMillis = 0)
+        assertTrue(a.restoreFor("unknown-video").isEmpty)
     }
 
     @Test fun `a lost answer in the background is replayed once with the same request id, like the screen did`() = runBlocking {

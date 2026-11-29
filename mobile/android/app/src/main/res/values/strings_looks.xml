@@ -27,4 +27,12 @@
     <string name="looks_reset_photos">Look set to Auto. %1$s can\'t use your photos.</string>
     <string name="looks_colours">Colors</string>
     <string name="looks_not_available">Not available</string>
+    <!-- R197 look-aware Options and R194 "Only use my media" (docs/LOOK_AWARE_OPTIONS_DESIGN.md, docs/OWN_MEDIA_ONLY.md) -->
+    <string name="opt_own_media">Only use my media</string>
+    <string name="opt_own_media_on">Extra pictures from open libraries are not added. Your clips and photos may repeat as still frames.</string>
+    <string name="opt_own_media_off">Add stock photos and clips</string>
+    <string name="opt_background_reset">Background set to Auto</string>
+    <string name="opt_note_whiteboard">Whiteboard videos are drawn on paper, so colors and background are set for you.</string>
+    <string name="opt_note_cartoon">Cartoon scenes come with their own backdrops, so there is no background to choose.</string>
+    <string name="restore_left_out">Some of your files are no longer available and were left out.</string>
 </resources>

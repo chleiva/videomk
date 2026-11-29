@@ -379,6 +379,14 @@ class ClipController(
     private val uncut = HashMap<String, File>()
 
     fun attach(api: ClipApi?, uploader: ClipUploader?) { this.api = api; this.uploader = uploader }
+
+    /** Asks the server about clips of an earlier request ("Edit and send again"): the ones still ready (at most the video's room) come back on the draft as ready; returns how many were left out. */
+    suspend fun restore(previous: List<ClipEntry>): Int {
+        val a = api
+        val r = AttachRestore.clips(previous.filter { p -> entries.none { it.serverId == p.serverId } }, vacancies.coerceAtLeast(0)) { sid -> if (a == null) Check.Unknown else AttachRestore.ask { a.status(sid) } }
+        if (r.entries.isNotEmpty()) { entries = entries + r.entries.map { it.copy(id = UUID.randomUUID().toString()) }; onState(entries) }
+        return r.gone
+    }
     fun setCaps(c: VideoUploadCaps?) { caps = c; leftToday = c?.clipsLeftToday }
 
     private fun update(id: String, f: (ClipEntry) -> ClipEntry) { entries = entries.map { if (it.id == id) f(it) else it }; onState(entries) }

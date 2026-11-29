@@ -118,6 +118,7 @@ import com.videomk.app.core.PhotoLimits
 import com.videomk.app.core.PlatformChip
 import com.videomk.app.core.StatusKind
 import com.videomk.app.core.VideoLook
+import com.videomk.app.core.OptionsRules
 import com.videomk.app.core.DictationEngine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -261,9 +262,10 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
 
     /** Hands the request to the app (R192, fire and forget): the card is on Videos at once and the send goes on there, whatever happens to this screen. */
     suspend fun send(brief: kotlinx.serialization.json.JsonObject?): com.videomk.app.core.SubmitOutcome {
-        val o = composer.options
+        // R197 / R194: the request carries only what applies to the chosen look and what is attached (a hidden choice is kept on the screen, never sent)
+        val o = OptionsRules.forRequest(composer.options, composer.caps, composer.attached, composer.ownMediaOnly)
         val out = composer.peekForSend()
-        return app.submitStart(out.brief, o, out.photos, out.meta, out.libraryIds, brief, out.deckId, out.deckTitle, out.dictationIds, out.clipIds, out.libraryChoices)   // R192: the app sends it from here on; Create closes on accept (or when the photos are still going up)
+        return app.submitStart(out.brief, o, out.photos, out.meta, out.libraryIds, brief, out.deckId, out.deckTitle, out.dictationIds, out.clipIds, out.libraryChoices, out.restore)   // R192: the app sends it from here on; Create closes on accept (or when the photos are still going up)
     }
     /** Accepted: the library shows the Making card, Create closes. */
     fun accepted() {

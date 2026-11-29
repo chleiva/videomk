@@ -96,37 +96,7 @@ class ApiClient(
 
     /** The same call with everything its answer says: the video, and (optional) the look it gets and one sentence when the look had to be adapted. */
     suspend fun startVideo(prompt: String, clientRequestId: String, options: CreateOptions = CreateOptions(), media: List<String> = emptyList(), mediaMeta: JsonObject? = null, libraryMedia: List<String> = emptyList(), brief: JsonObject? = null, deck: String? = null, dictationIds: List<String> = emptyList(), clipIds: List<String> = emptyList(), libraryChoices: Map<String, LibraryChoice> = emptyMap()): StartedVideo {
-        val body = buildJsonObject {
-            // a presentation needs no description: an empty one is simply not sent (the server then uses its short default)
-            // a background wish is asked for in words: the server's own phrase goes at the end of the description (docs/CREATE_API.md "Looks")
-            val text = Brief.normalized(listOfNotNull(prompt, options.backgroundWish?.takeIf { deck == null && media.isEmpty() && libraryMedia.isEmpty() }).joinToString(" ")).take(Brief.MAX_LENGTH)
-            if (deck == null || text.isNotEmpty()) put("prompt", text)
-            deck?.let { put("deck", it) }
-            put("client_request_id", clientRequestId)
-            // a presentation made at its suggested length sends no length: the server charges exactly the suggestion it showed
-            if (deck == null || !options.useSuggestedLength) put("target_minutes", options.minutes)
-            if (media.isNotEmpty()) put("media", JsonArray(media.map { JsonPrimitive(it) }))
-            if (libraryMedia.isNotEmpty()) {
-                put("library_media", LibraryMediaRequests.json(libraryMedia, libraryChoices))
-                put("prepare_after_create", true)   // R192: the server prepares a My media video AFTER it has accepted this request (an older server ignores the field and answers 409 for one it has not prepared)
-            }
-            if (media.isNotEmpty() && mediaMeta != null) put("media_meta", mediaMeta)
-            options.look?.let { put("theme", it.wire) }
-            if (!options.captions) put("captions", false)   // on is the server default: only the choice to turn them off is sent
-            // creation options: absent means today's behaviour, so only choices away from the defaults are sent
-            if (options.platform != "other") put("platform", options.platform)
-            if (options.aspect != "16:9") put("aspect", options.aspect)
-            if (options.resolution != "1080p") put("resolution", options.resolution)
-            if (options.language != "auto") put("language", options.language)
-            if (options.style != "auto" && options.lookChoice.isAuto) put("style", options.style)   // a chosen look replaces the older style wish
-            options.lookChoice.putInto(this)   // look, cast, extras (docs/CREATE_API.md "Video look"): nothing at all for Auto, so an older server sees no new key
-            options.watermarkMode?.let { mode -> put("watermark", buildJsonObject { put("mode", mode); if (mode == "videomk") options.watermarkPresence?.let { put("presence", it) } }) }
-            brief?.let { put("brief", it) }
-            // every better dictation that produced text for this brief: the server adds its cost to the video (docs/SPEECH_TO_TEXT_2026-11-28.md section 10)
-            // the person's own ready video clips (docs/VIDEO_UPLOAD_2026-11-28.md): ids only, ready ones only, never more than the plan's clips per video (the server checks)
-            if (clipIds.isNotEmpty()) put("video_assets", ClipRequests.assetsJson(clipIds))
-            if (dictationIds.isNotEmpty()) put("dictation_ids", JsonArray(dictationIds.take(DictationIds.MAXIMUM).map { JsonPrimitive(it) }))
-        }
+        val body = GenerateBody.build(prompt, clientRequestId, options, media, mediaMeta, libraryMedia, brief, deck, dictationIds, clipIds, libraryChoices)
         return StartedVideo.fromJson(send("POST", listOf("videos", "generate"), body = body, deck = deck != null))
     }
 

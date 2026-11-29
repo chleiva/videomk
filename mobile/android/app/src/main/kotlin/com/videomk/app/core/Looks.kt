@@ -31,6 +31,8 @@ data class LookOption(
     val minSeconds: Double = 0.0, val aspects: List<String> = emptyList(), val bestAspects: List<String> = emptyList(),
     /** true: Create shows the Characters pill. */
     val cast: Boolean = false, val extras: List<LookExtra> = emptyList(),
+    /** R197: the Options sections this look can show (`colors`, `background`). Null: the server does not say (an older one): both are shown, as before. */
+    val honours: Set<String>? = null,
 ) {
     val isAuto: Boolean get() = id == LookChoice.AUTO
 }
@@ -67,6 +69,7 @@ data class LookCaps(val options: List<LookOption>, val cast: CastCaps? = null) {
                 LookOption(
                     id, o.line("label") ?: id, o.line("note"), o.dataUri("preview"), o.bool("available") ?: true, o.bool("allowed") ?: true, o.line("requires_plan"),
                     o.bool("with_photos") ?: true, o.bool("with_deck") ?: true, o.seconds("min_seconds") ?: 0.0, o.words("aspects"), o.words("best_aspects"), o.bool("cast") ?: false, extras,
+                    if (o["honours"] is JsonArray) o.words("honours").toSet() else null,
                 )
             }
             if (options.isEmpty()) return null

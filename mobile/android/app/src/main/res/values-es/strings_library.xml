@@ -45,7 +45,7 @@
         <item quantity="other">Hecho sin %1$d clips que no se pudieron usar</item>
     </plurals>
     <string name="lib_upload_pill">Subiendo %1$d de %2$d</string>
-    <string name="lib_open_media">Abrir Biblioteca</string>
+    <string name="lib_open_media">Abrir biblioteca de VideoMK</string>
 
     <!-- progress estimate and steps -->
     <string name="lib_left_less_than_minute">Falta menos de un minuto.</string>
