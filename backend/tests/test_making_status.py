@@ -357,7 +357,7 @@ def test_the_list_carries_making_for_a_video_in_flight_in_the_apps_language(clou
     assert code == 200
     items = {i["video_id"]: i for i in body["items"]}
     assert "making" not in items["done-1"] and "making" not in items["planning-1"]            # additive: other items are exactly as before
-    assert set(items["done-1"]) == {"user_id", "video_id", "status", "created_at", "editable"}
+    assert set(items["done-1"]) == {"user_id", "video_id", "status", "created_at", "editable", "title_or_preview", "charged"}   # + what the card says it is (docs/VIDEO_RECOVERY_2026-11-29.md)
     mk = items[VID]["making"]
     assert mk["scene_total"] == 5 and mk["scene_done"] == 2 and mk["live_line"] == "Grabando la narración"
     assert mk["narration_line"] == "A single oak moves four hundred litres of water a day."
@@ -395,7 +395,7 @@ def test_nobody_else_gets_the_making_status_or_a_thumbnail_url(cloud):
 
 def test_the_one_video_route_is_unchanged_for_a_video_that_is_not_ready_and_has_no_plan(cloud):
     _put(cloud, status="PLOT_CREATION", with_plan=False)
-    assert _get(_event(video_id=VID)) == (409, {"message": "Video not ready", "status": "PLOT_CREATION"})
+    assert _get(_event(video_id=VID)) == (409, {"message": "Video not ready", "status": "PLOT_CREATION", "title_or_preview": "", "charged": False})   # + what the card says it is
 
 
 # ----------------------------------------------------------------------------- the pipeline's own handlers (plan -> beats), with the stubs of the end-to-end test

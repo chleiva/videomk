@@ -5,6 +5,8 @@ generate:  Plan ─ legit? ─ no ─▶ MarkRejected ─▶ Succeed
 edit:      EditPrep (which beats changed?) ─▶ TAIL
 TAIL:      Beats (Map: TTS + photo scout, only what changed) ─▶ Timeline ─▶ Parallel{ Chunks (Map: ~30 s each, cached by content hash) | Audio } ─▶ Finalize
 Any generate failure ─▶ MarkFailed (refunds the quota) ─▶ Fail.   Any edit failure ─▶ EditFailed (the video stays playable) ─▶ Fail.
+Recovery (`recovery=True`, docs/VIDEO_RECOVERY_2026-11-29.md): a failure in the TAIL goes to Recover (bounded) and then ReEnter ─▶ the TAIL again with everything that exists reused, before it
+goes to MarkFailed; an execution started with {resume: true} (POST .../resume) begins at ReEnter instead of Plan.
 """
 from typing import Callable, Dict
 
@@ -33,6 +35,7 @@ class EngineV2(Construct):
         render_concurrency: int = 32,
         beat_concurrency: int = 12,
         hd_render_memory: int = 4096,
+        recovery: bool = False,
     ) -> None:
         super().__init__(scope, construct_id)
         layers = [engine_layer]
@@ -46,8 +49,10 @@ class EngineV2(Construct):
         chunk_fn = make_fn("V2RenderChunkFn", "v2_render_chunk", f"{base}.render_chunk_handler.handler", timeout=Duration.minutes(10), memory=10240, env=env, layers=layers, ephemeral_mb=1024)
         audio_fn = make_fn("V2AudioFn", "v2_audio", f"{base}.audio_handler.handler", timeout=Duration.minutes(5), memory=10240, env=env, layers=layers, ephemeral_mb=2048)
         # 8 GB of /tmp: the segments and the stitched MP4 are on disk together; a 12-minute 4K video is about 0.9 GB (measured), at most 2.2 GB at its bitrate ceiling, so up to 4.4 GB (docs/FOUR_K.md)
-        finalize_fn = make_fn("V2FinalizeFn", "v2_finalize", f"{base}.finalize_handler.handler", timeout=Duration.minutes(10), memory=10240, env=env, layers=layers, ephemeral_mb=8192)
+        finalize_fn = make_fn("V2FinalizeFn", "v2_finalize", f"{base}.finalize_handler.handler", timeout=Duration.minutes(15 if recovery else 10), memory=10240, env=env, layers=layers, ephemeral_mb=8192)   # recovery: the Lambda maximum (a 4K video with the mark took 183 s for 63 s of picture)
         edit_prep_fn = make_fn("V2EditPrepFn", "v2_edit_prep", f"{base}.edit_prep_handler.handler", timeout=Duration.seconds(30), memory=512, env=env, layers=layers)
+        recover_fn = make_fn("V2RecoverFn", "v2_recover", f"{base}.recover_handler.decide", timeout=Duration.seconds(30), memory=512, env=env, layers=layers) if recovery else None
+        reenter_fn = make_fn("V2ReEnterFn", "v2_reenter", f"{base}.recover_handler.prep", timeout=Duration.seconds(30), memory=512, env=env, layers=layers) if recovery else None
         edit_failed_fn = make_fn("V2EditFailedFn", "v2_edit_failed", f"{base}.edit_failed_handler.handler", timeout=Duration.seconds(10), memory=256, env=env, layers=layers)
         # A second render function for HD (720p, 1080p): the same code on less memory, because a render keeps about 1.4 cores busy and peaks at 1.4 GB (docs/COST_LEVERS_2026-11-28.md),
         # while a function of 10,240 MB bills 2.5 times the GB-seconds for the same seconds. 4K (chunks marked `big` by the timeline step) stays on the 10 GB function.
@@ -91,6 +96,10 @@ class EngineV2(Construct):
                 actions=["s3:ListBucket"], resources=[f"arn:aws:s3:::{assets_bucket}"],
                 conditions={"StringLike": {"s3:prefix": ["generation/v2/*"]}},
             ))
+        if recover_fn is not None:
+            videos_table.grant_read_write_data(recover_fn)
+            videos_table.grant_read_data(reenter_fn)
+            reenter_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[v2_objects]))
         edit_prep_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[v2_objects]))
         videos_table.grant_read_write_data(edit_failed_fn)
         videos_table.grant_read_data(self.editor_get_fn)
@@ -104,8 +113,9 @@ class EngineV2(Construct):
             t.add_retry(errors=TRANSIENT, interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)
             return t
 
-        def tail(p: str, failure: sfn.IChainable):
-            """Beats -> Timeline -> Parallel{Chunks, Audio} -> Finalize. Returns (first, last); state objects can't be shared across machines."""
+        def tail(p: str, failure: sfn.IChainable, recover: bool = False):
+            """Beats -> Timeline -> Parallel{Chunks, Audio} -> Finalize. Returns (first, last); state objects can't be shared across machines.
+            `recover`: a failure goes to Recover (bounded, never the same error twice) and, when it says so, ReEnter and the tail again, before it goes to `failure`."""
             beat_t = invoke(f"{p}Beat", beat_fn, result_path="$")
             beat_t.add_retry(errors=["States.TaskFailed"], interval=Duration.seconds(4), max_attempts=3, backoff_rate=2.0)  # TTS/provider 429s
             beats_map = sfn.Map(
@@ -134,8 +144,27 @@ class EngineV2(Construct):
             render.branch(chunks_map)
             render.branch(audio_t)
             finalize_t = invoke(f"{p}Finalize", finalize_fn, result_path="$")
-            for t in (beats_map, timeline_t, render, finalize_t):
-                t.add_catch(failure, errors=["States.ALL"], result_path="$.error")
+            if recover and recover_fn is not None:
+                finalize_t.add_retry(errors=["States.TaskFailed"], interval=Duration.seconds(5), max_attempts=1, backoff_rate=2.0)   # one more try of the last step before the recovery path
+                decide = tasks.LambdaInvoke(self, f"{p}Recover", lambda_function=recover_fn, payload_response_only=True, result_path="$.recover",
+                                            payload=sfn.TaskInput.from_object({"video_id.$": "$.video_id", "error.$": "$.error", "failed_state.$": "$.failed_state"}))
+                decide.add_retry(errors=TRANSIENT, interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)
+                decide.add_catch(failure, errors=["States.ALL"], result_path="$.recover_error")   # a broken recovery step never hides the failure: MarkFailed still runs and refunds
+                reenter = tasks.LambdaInvoke(self, f"{p}ReEnter", lambda_function=reenter_fn, payload_response_only=True, result_path="$",
+                                             payload=sfn.TaskInput.from_object({"video_id.$": "$.video_id"}))
+                reenter.add_retry(errors=TRANSIENT, interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)
+                reenter.add_catch(failure, errors=["States.ALL"], result_path="$.error")
+                again = sfn.Choice(self, f"{p}Again?")
+                again.when(sfn.Condition.boolean_equals("$.recover.again", True), reenter).otherwise(failure)
+                decide.next(again)
+                reenter.next(beats_map)
+                for t, stage, state in ((beats_map, "producing", "Beats"), (timeline_t, "producing", "Timeline"), (render, "producing", "Render"), (finalize_t, "finishing", "Finalize")):
+                    tag = sfn.Pass(self, f"{p}FailedAt{state}", parameters={"video_id.$": "$.video_id", "error.$": "$.error", "failed_stage": stage, "failed_state": state}, result_path="$")
+                    t.add_catch(tag, errors=["States.ALL"], result_path="$.error")
+                    tag.next(decide)
+            else:
+                for t in (beats_map, timeline_t, render, finalize_t):
+                    t.add_catch(failure, errors=["States.ALL"], result_path="$.error")
             beats_map.next(timeline_t).next(render).next(finalize_t)
             return beats_map, finalize_t
 
@@ -144,15 +173,24 @@ class EngineV2(Construct):
         failure = sfn.Chain.start(mark_failed).next(sfn.Fail(self, "V2Failed"))
         plan_t = invoke("V2Plan", plan_fn, result_path="$")
         plan_t.add_catch(failure, errors=["States.ALL"], result_path="$.error")
-        first, _ = tail("V2", failure)
+        first, _ = tail("V2", failure, recover=recovery)
         mark_rejected = tasks.LambdaInvoke(self, "V2MarkRejected", lambda_function=mark_rejected_fn, payload_response_only=True, result_path="$.rejected")
         mark_rejected.add_catch(failure, errors=["States.ALL"], result_path="$.error")
         rejected = sfn.Chain.start(mark_rejected).next(sfn.Succeed(self, "V2Rejected"))
         legit = sfn.Choice(self, "V2PromptLegit?")
         legit.when(sfn.Condition.boolean_equals("$.plot.legit", True), first).otherwise(rejected)
+        entry: sfn.IChainable = sfn.Chain.start(plan_t).next(legit)
+        if recovery:   # {resume: true} (POST .../resume): the plan is stored, so start at the tail with the input the plan step would have given (no model, nothing made twice)
+            resume_t = tasks.LambdaInvoke(self, "V2ResumeStart", lambda_function=reenter_fn, payload_response_only=True, result_path="$", payload=sfn.TaskInput.from_object({"video_id.$": "$.video_id"}))
+            resume_t.add_retry(errors=TRANSIENT, interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)
+            resume_t.add_catch(failure, errors=["States.ALL"], result_path="$.error")
+            resume_t.next(first)
+            pick_entry = sfn.Choice(self, "V2Resume?")
+            pick_entry.when(sfn.Condition.and_(sfn.Condition.is_present("$.resume"), sfn.Condition.boolean_equals("$.resume", True)), resume_t).otherwise(plan_t)
+            entry = pick_entry
         self.state_machine = sfn.StateMachine(
             self, "GenerateVideoWorkflowV2", state_machine_name="generate_video_workflow_v2",
-            definition_body=sfn.DefinitionBody.from_chainable(sfn.Chain.start(plan_t).next(legit)), timeout=Duration.minutes(45),
+            definition_body=sfn.DefinitionBody.from_chainable(entry), timeout=Duration.minutes(60 if recovery else 45),
         )
 
         # ---- edit (same tail; a failed edit never touches the video's own status)

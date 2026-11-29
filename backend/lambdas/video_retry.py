@@ -27,7 +27,7 @@ from botocore.exceptions import ClientError
 from common.http import json_response
 from common.identity import extract_cognito_sub
 import plan_gate
-from common import i18n, library, share_revoke, usage, wallet
+from common import i18n, library, recovery, share_revoke, usage, wallet
 from common.photo_ids import upload_key
 from engine import format_options
 
@@ -43,7 +43,8 @@ CLEAR_MAX_KEYS = 2000
 
 # what the failed attempt left on the item (the retry builds all of it again); `title` stays so the row does not change its name
 STALE_ATTRS = ("failure_code", "plan_key", "rev", "n_beats", "photos_skipped", "assets", "plot", "stage", "reject_reason", "video_uri", "preview_gif_uri", "cover_uri", "cover_og_uri", "duration_s",
-               "edit_state", "edit_error", "preview_uri", "preview_rev", "cancel_reason", "cancelled_at")
+               "edit_state", "edit_error", "preview_uri", "preview_rev", "cancel_reason", "cancelled_at",
+               "failed_stage", "failed_state", "resumes", "resumed_at", "auto_recoveries", "last_error_sig", "last_error_state", "recovery_base_usd", "recovery_base_render")   # recovery (docs/VIDEO_RECOVERY_2026-11-29.md): a new attempt starts them again
 COST_ATTRS = ("cost_usd", "c_speech", "c_script", "c_research", "c_photos", "c_stock", "c_deck", "c_stt", "c_render", "render_gbs", "cache_read_tokens", "cache_write_tokens")
 
 _s3 = boto3.client("s3")
@@ -398,13 +399,78 @@ def retry_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
                                "startDate": start_date.isoformat() if hasattr(start_date, "isoformat") else ""})
 
 
+def resume_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
+    """POST /users/{user_id}/videos/{video_id}/resume (docs/VIDEO_RECOVERY_2026-11-29.md): "Try again from where it stopped". The SAME video continues from its stored plan: the plan, the
+    speech, the render segments and the timeline that exist are used as they are, nothing is made twice and no model is called. Never charged: the failed attempt was refunded when it failed
+    (the `refunded` flag stays, so a second failure refunds nothing twice). At most MAX_RESUMES per video; one conditional write moves FAILED -> making (two taps: one wins)."""
+    loc = i18n.pick_locale(event)
+    user, video_id, bad = _auth(event, loc)
+    if bad:
+        return bad
+    item = _own_item(user, video_id)
+    if not item:
+        return json_response(404, {"code": "not_found", "message": i18n.t("retry.not_found", loc)})
+    status = str(item.get("status") or "")
+    if status in recovery.MAKING:   # a second tap, or another phone: nothing is started
+        return json_response(200, {"message": "already running", **_state(item), "resumes": recovery.resumes_used(item)})
+    if status != "FAILED":
+        return json_response(409, {"code": "not_failed", "message": i18n.t("retry.not_failed", loc), **_state(item)})
+    if not recovery.enabled() or not item.get("plan_key"):
+        return json_response(409, {"code": "not_resumable", "message": i18n.t("retry.resume_not_resumable", loc), **_state(item)})
+    if recovery.resumes_used(item) >= recovery.MAX_RESUMES:
+        return json_response(409, {"code": "resume_limit", "message": i18n.t("retry.resume_limit", loc), **_state(item), "resumes": recovery.resumes_used(item)})
+    sm_arn = os.environ.get("STATE_MACHINE_ARN")
+    if not sm_arn:
+        return json_response(500, {"message": i18n.t("err.server_config", loc)})
+    if not _have(str(item["plan_key"])):   # the working files were cleared (cancel, delete, an old video): nothing to continue from
+        return json_response(409, {"code": "not_resumable", "message": i18n.t("retry.resume_not_resumable", loc), **_state(item)})
+    n = recovery.resumes_used(item)
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    stage = recovery.failed_stage(item)
+    try:
+        _table().update_item(
+            Key={"video_id": video_id},
+            UpdateExpression="SET #s = :making, resumes = :n, resumed_at = :now, created_at = :now, auto_recoveries = :zero, first_created_at = if_not_exists(first_created_at, :was), "
+                             "recovery_base_usd = if_not_exists(recovery_base_usd, :cost), recovery_base_render = if_not_exists(recovery_base_render, :render) "
+                             "REMOVE failure_code, failed_stage, failed_state, last_error_sig, last_error_state",
+            ConditionExpression="#s = :f AND (attribute_not_exists(resumes) OR resumes = :prev) AND user_id = :u",
+            ExpressionAttributeNames={"#s": "status"},
+            ExpressionAttributeValues={":making": "ASSETS_CREATION", ":n": n + 1, ":prev": n, ":now": now, ":zero": 0, ":was": item.get("created_at") or now, ":f": "FAILED", ":u": user,
+                                       ":cost": item.get("cost_usd") or 0, ":render": item.get("c_render") or 0})
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return json_response(200, {"message": "already running", **_state(_own_item(user, video_id) or item)})
+        raise
+    claimed = {**item, "resumes": n + 1}
+    try:
+        started = _sfn.start_execution(stateMachineArn=sm_arn, name=recovery.execution_name(claimed),
+                                       input=json.dumps({"user_id": user, "video_id": video_id, "usage_day": item.get("usage_day") or time.strftime("%Y-%m-%d", time.gmtime()), "resume": True}))
+    except ClientError as e:
+        started = None
+        if e.response.get("Error", {}).get("Code") == "ExecutionAlreadyExists":   # the same resume started twice: the first one is running
+            return json_response(200, {"message": "already running", **_state(_own_item(user, video_id) or claimed)})
+        logger.exception("VIDEO_RESUME_START_FAILED video=%s", video_id)
+    except Exception:   # noqa: BLE001
+        started = None
+        logger.exception("VIDEO_RESUME_START_FAILED video=%s", video_id)
+    if started is None:   # nothing started: the video is as it was, and the attempt does not count
+        try:
+            _table().update_item(Key={"video_id": video_id}, UpdateExpression="SET #s = :f, resumes = :n, failed_stage = :st, failure_code = :fc",
+                                 ConditionExpression="#s = :m AND resumes = :next", ExpressionAttributeNames={"#s": "status"},
+                                 ExpressionAttributeValues={":f": "FAILED", ":n": n, ":st": stage, ":fc": "START_FAILED", ":m": "ASSETS_CREATION", ":next": n + 1})
+        except ClientError:
+            logger.exception("VIDEO_RESUME_REVERT_FAILED video=%s", video_id)
+        return json_response(500, {"message": i18n.t("create.start_failed", loc)})
+    logger.info("VIDEO_RESUMED video=%s stage=%s resumes=%s", video_id, stage, n + 1)
+    return json_response(202, {"message": "resumed", "video_id": video_id, "status": "ASSETS_CREATION", "resumes": n + 1, "resumes_left": max(0, recovery.MAX_RESUMES - n - 1), "failed_stage": stage})
+
+
 def _execution_arn(item: Dict[str, Any]) -> Optional[str]:
     """The workflow run that is making this video now: `<video id>` for the first attempt, `<video id>-r<n>` after n retries."""
     arn = os.environ.get("STATE_MACHINE_ARN", "")
     if not arn or ":stateMachine:" not in arn:
         return None
-    n = int(item.get("retries") or 0)
-    return arn.replace(":stateMachine:", ":execution:") + ":" + str(item["video_id"]) + (f"-r{n}" if n else "")
+    return arn.replace(":stateMachine:", ":execution:") + ":" + recovery.execution_name(item)   # <id>, <id>-r<n> after retries, -x<m> after resumes
 
 
 def clear_published(user: str, video_id: str) -> int:

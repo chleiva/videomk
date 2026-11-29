@@ -1,9 +1,10 @@
 import json
 import logging
 import os
+import re
 from typing import Any, Dict
 
-from common import wallet
+from common import recovery, wallet
 from ..db import get_video_item, update_status
 
 
@@ -19,7 +20,12 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if not video_id:
         return {"status": "FAILED", "video_id": ""}
 
-    updated = update_status(video_id, "FAILED", extra_attributes={"failure_code": _error_summary(event) or "UNKNOWN"})
+    extra: Dict[str, Any] = {"failure_code": _error_summary(event) or "UNKNOWN"}
+    if event.get("failed_stage") in ("planning", "producing", "finishing"):   # where it stopped, for "Try again from where it stopped" (common/recovery.py)
+        extra["failed_stage"] = event["failed_stage"]
+    if event.get("failed_state"):
+        extra["failed_state"] = str(event["failed_state"])[:40]
+    updated = update_status(video_id, "FAILED", extra_attributes=extra)
     if updated:  # only refund when we actually moved the video to FAILED
         item = get_video_item(video_id)
         keep_uploads(item)
@@ -54,3 +60,23 @@ def keep_uploads(item: Dict[str, Any]) -> int:
 
     with ThreadPoolExecutor(max_workers=16) as ex:
         return sum(ex.map(one, [str(m) for m in media[:200]]))
+
+
+_EXECUTION_NAME = re.compile(r"^([0-9a-fA-F-]{36})(?:-r(\d+))?(?:-x(\d+))?$")
+
+
+def guard(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
+    """EventBridge `Step Functions Execution Status Change` (FAILED, TIMED_OUT, ABORTED) of the generate workflow: an execution that ended WITHOUT going through MarkFailed (the
+    45 or 60 minute limit, an operator's abort, a state that failed outside every Catch) leaves its video "being made" for ever with the credits taken. If the video is still being
+    made and the ended execution is its CURRENT one, it is marked FAILED and refunded here, exactly as MarkFailed does (docs/VIDEO_RECOVERY_2026-11-29.md)."""
+    detail = (event or {}).get("detail") or {}
+    m = _EXECUTION_NAME.match(str(detail.get("name") or ""))
+    if not m:
+        return {"action": "ignored"}
+    video_id = m.group(1)
+    item = get_video_item(video_id)
+    if not item or str(item.get("status") or "") not in recovery.MAKING or recovery.execution_name(item) != str(detail.get("name")):
+        return {"action": "none"}   # another execution is the current one, or the video already has its end state (MarkFailed ran, or it was cancelled)
+    logging.warning("EXECUTION_GUARD video=%s execution=%s status=%s", video_id, detail.get("name"), detail.get("status"))
+    handler({"video_id": video_id, "failed_stage": recovery.failed_stage(item), "error": {"Error": str(detail.get("status") or "ENDED")}}, None)
+    return {"action": "failed", "video_id": video_id}

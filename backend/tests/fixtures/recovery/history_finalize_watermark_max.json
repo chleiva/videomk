@@ -1,0 +1,303 @@
+{
+ "execution": "finalize_watermark_max",
+ "note": "QA 2026-11-29: 3-minute video, watermark presence moments, failed in Finalize (ffmpeg max() with 3+ arguments) after the whole render; the pre-fix state machine went straight to MarkFailed",
+ "events": [
+  {
+   "type": "ExecutionStarted",
+   "timestamp": "2026-11-29T00:52:38.400000+00:00"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:52:38.420000+00:00",
+   "state": "V2Plan"
+  },
+  {
+   "type": "ChoiceStateEntered",
+   "timestamp": "2026-11-29T00:53:44.481000+00:00",
+   "state": "V2PromptLegit?"
+  },
+  {
+   "type": "MapStateEntered",
+   "timestamp": "2026-11-29T00:53:44.481000+00:00",
+   "state": "V2Beats"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:44.481000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:44.481000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:44.481000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:44.481000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:44.481000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:44.481000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:44.481000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:44.481000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:44.549000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:44.549000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:44.549000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:44.549000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:49.609000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:49.609000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:49.808000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:49.808000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:49.907000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:50.017000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:53:50.017000+00:00",
+   "state": "V2Beat"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:55:11.683000+00:00",
+   "state": "V2Timeline"
+  },
+  {
+   "type": "ParallelStateEntered",
+   "timestamp": "2026-11-29T00:55:14.914000+00:00",
+   "state": "V2Render"
+  },
+  {
+   "type": "MapStateEntered",
+   "timestamp": "2026-11-29T00:55:14.914000+00:00",
+   "state": "V2Chunks"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:55:14.914000+00:00",
+   "state": "V2Audio"
+  },
+  {
+   "type": "ChoiceStateEntered",
+   "timestamp": "2026-11-29T00:55:14.914000+00:00",
+   "state": "V2ChunkSize?"
+  },
+  {
+   "type": "ChoiceStateEntered",
+   "timestamp": "2026-11-29T00:55:14.914000+00:00",
+   "state": "V2ChunkSize?"
+  },
+  {
+   "type": "ChoiceStateEntered",
+   "timestamp": "2026-11-29T00:55:14.914000+00:00",
+   "state": "V2ChunkSize?"
+  },
+  {
+   "type": "ChoiceStateEntered",
+   "timestamp": "2026-11-29T00:55:14.914000+00:00",
+   "state": "V2ChunkSize?"
+  },
+  {
+   "type": "ChoiceStateEntered",
+   "timestamp": "2026-11-29T00:55:14.914000+00:00",
+   "state": "V2ChunkSize?"
+  },
+  {
+   "type": "ChoiceStateEntered",
+   "timestamp": "2026-11-29T00:55:14.914000+00:00",
+   "state": "V2ChunkSize?"
+  },
+  {
+   "type": "ChoiceStateEntered",
+   "timestamp": "2026-11-29T00:55:14.914000+00:00",
+   "state": "V2ChunkSize?"
+  },
+  {
+   "type": "ChoiceStateEntered",
+   "timestamp": "2026-11-29T00:55:14.957000+00:00",
+   "state": "V2ChunkSize?"
+  },
+  {
+   "type": "ChoiceStateEntered",
+   "timestamp": "2026-11-29T00:55:14.957000+00:00",
+   "state": "V2ChunkSize?"
+  },
+  {
+   "type": "ChoiceStateEntered",
+   "timestamp": "2026-11-29T00:55:14.957000+00:00",
+   "state": "V2ChunkSize?"
+  },
+  {
+   "type": "ChoiceStateEntered",
+   "timestamp": "2026-11-29T00:55:14.957000+00:00",
+   "state": "V2ChunkSize?"
+  },
+  {
+   "type": "ChoiceStateEntered",
+   "timestamp": "2026-11-29T00:55:14.957000+00:00",
+   "state": "V2ChunkSize?"
+  },
+  {
+   "type": "ChoiceStateEntered",
+   "timestamp": "2026-11-29T00:55:14.957000+00:00",
+   "state": "V2ChunkSize?"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:55:14.957000+00:00",
+   "state": "V2RenderChunkHd"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:55:14.957000+00:00",
+   "state": "V2RenderChunkHd"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:55:14.957000+00:00",
+   "state": "V2RenderChunkHd"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:55:14.957000+00:00",
+   "state": "V2RenderChunkHd"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:55:15.018000+00:00",
+   "state": "V2RenderChunkHd"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:55:15.018000+00:00",
+   "state": "V2RenderChunkHd"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:55:15.018000+00:00",
+   "state": "V2RenderChunkHd"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:55:15.018000+00:00",
+   "state": "V2RenderChunkHd"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:55:15.018000+00:00",
+   "state": "V2RenderChunkHd"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:55:15.018000+00:00",
+   "state": "V2RenderChunkHd"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:55:15.018000+00:00",
+   "state": "V2RenderChunkHd"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:55:15.018000+00:00",
+   "state": "V2RenderChunkHd"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:55:15.018000+00:00",
+   "state": "V2RenderChunkHd"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:59:00.395000+00:00",
+   "state": "V2Finalize"
+  },
+  {
+   "type": "LambdaFunctionFailed",
+   "timestamp": "2026-11-29T00:59:15.196000+00:00",
+   "error": "RuntimeError",
+   "cause": {
+    "errorMessage": "ffmpeg watermark overlay failed: p(min((T-57.945)/0.6,(63.145-T)/0.6),0,1)*clip(min((T-57.945)/0.6,(63.145-T)/0.6),0,1)*(3-2*clip(min((T-57.945)/0.6,(63.145-T)/0.6),0,1))),(clip(min((T-92.274)/0.6,(97.474-T)/0.6),0,1)*clip(min((T-92.274)/0.6,(97.474-T)/0.6),0,1)*(3-2*clip(min((T-92.274)/0.6,(97.474- [...] 0.6,(155.846-T)/0.6),0,1)*(3-2*clip(min((T-150.646)/0.6,(155.846-T)/0.6),0,1)))))*(1-(0)))'\n[AVFilterGraph @ 0x1d087e00] Error initializing filters\nFailed to set value '/tmp/tmpexjbdmap/wm_graph.txt' for option 'filter_complex_script': Invalid argument\nError parsing global options: Invalid argument\n",
+    "errorType": "RuntimeError",
+    "stackTrace": [
+     "  File \"/var/task/engine/handlers/finalize_handler.py\", line 71, in handler\n    final_stage.export(tl, mp4, audio_path, marked, draft=(mode == \"preview\"), image_loader=make_image_loader(video_id), tmp=tmp)\n",
+     "  File \"/var/task/engine/final_stage.py\", line 223, in export\n    draw_mark(master, body, tl, spec, art, size, draft, work)\n",
+     "  File \"/var/task/engine/final_stage.py\", line 164, in draw_mark\n    raise RuntimeError(f\"ffmpeg watermark overlay failed: {proc.stderr[-800:]}\")\n"
+    ]
+   }
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:59:15.208000+00:00",
+   "state": "V2MarkFailed"
+  },
+  {
+   "type": "FailStateEntered",
+   "timestamp": "2026-11-29T00:59:15.382000+00:00",
+   "state": "V2Failed"
+  },
+  {
+   "type": "ExecutionFailed",
+   "timestamp": "2026-11-29T00:59:15.397000+00:00"
+  }
+ ]
+}

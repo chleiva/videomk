@@ -8,7 +8,7 @@ import boto3
 from botocore.exceptions import ClientError
 from botocore.config import Config
 
-from common import i18n, making
+from common import i18n, making, recovery
 
 try:
     # Reuse validation semantics from generation flow
@@ -136,6 +136,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         mk = making.for_owner(item, user_id, loc)   # the same Making status the list carries, for a screen that follows one video (the owner only: checked above)
         if mk:
             body["making"] = mk
+        body.update(recovery.card_fields(item))   # FAILED: resumable, failed_stage, resumes_left (docs/VIDEO_RECOVERY_2026-11-29.md)
         return _json_response(409, body)
 
     try:

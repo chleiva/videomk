@@ -21,6 +21,11 @@ def plan_max_tokens(minutes: float) -> int:
     return int(min(32000, 6000 + 2600 * float(minutes)))
 
 
+def retry_max_tokens(minutes: float, cut: int = 0) -> int:
+    """The output limit for the script: 1.5 times higher after each answer that was cut off (up to the model limit we use)."""
+    return int(min(32000, plan_max_tokens(minutes) * 1.5 ** max(0, cut)))
+
+
 def _web_tools(spent: Dict[str, float]):
     """The web research tools, or (None, None) when no search key is configured (the encyclopedia path is used)."""
     key = get_secret_param("/videomk/tavily_api_key", quiet=True)
@@ -160,10 +165,14 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             if meta.get(k):
                 tokens[k] = tokens.get(k, 0) + int(meta[k])
 
+    cut = [0]   # how many script answers were cut off at the output limit so far: the next one gets more room and less thinking, never the same call again
+
     def ask_big(system: str, user: str, effort: Optional[str] = None) -> str:
         # room for the whole script: a long video is about 100 tokens per spoken beat plus its scene, and the model's own thinking counts against the limit too
-        text, meta = llm.complete(system, user, max_tokens=plan_max_tokens(minutes), effort=effort)
+        # (QA 27-29 Nov: three answers in a row cut off at 11,200 tokens by the thinking alone, each paid for, then "no JSON object": docs/VIDEO_RECOVERY_2026-11-29.md)
+        text, meta = llm.complete(system, user, max_tokens=retry_max_tokens(minutes, cut[0]), effort=effort or ("low" if cut[0] else None))
         if meta.get("stop_reason") == "max_tokens":
+            cut[0] += 1
             logging.warning("the plan was cut off at the output limit (%s tokens) for a %s-minute video", meta.get("tokens_out"), minutes)
         spent["script"] = spent.get("script", 0.0) + meta["cost_usd"]
         note_tokens(meta)
@@ -191,14 +200,22 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         object_ondemand.load_dynamic()
         new_names = object_ondemand.offer(clip_ondemand.context(video_id))   # may THIS video have missing drawings made? Then the director may name a few (0: the list only, as before)
         whiteboard_policy.allow_new_drawings(new_names)                      # set for every video: a warm function never keeps the last video's answer
-    if event.get("deck") and os.environ.get("DECK_TO_VIDEO") == "1":
-        result = _deck_result(event, video_id, user_id, prompt, minutes, spent, ask_small, ask_big, catalog)
-    else:
-        result = director.direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=event.get("video_assets") or None, resolution=event.get("resolution"), language=None if event.get("language") in (None, "auto") else event.get("language"),   # auto: detected from the description
-                                 options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras")}},
-                                 region=event.get("region"), theme=event.get("theme"), web_provider=provider, ask_tools=ask_tools, photos=photos, story=story,
-                                 max_images_per_minute=event.get("max_images_per_minute", float(os.environ.get("MAX_IMAGES_PER_MINUTE", "10"))),
-                                 music_tracks=catalog)
+    try:   # what a failed plan cost is kept on the video too (it was spent, and the money wasted by a failure must be visible)
+        if event.get("deck") and os.environ.get("DECK_TO_VIDEO") == "1":
+            result = _deck_result(event, video_id, user_id, prompt, minutes, spent, ask_small, ask_big, catalog)
+        else:
+            result = director.direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=event.get("video_assets") or None, resolution=event.get("resolution"), language=None if event.get("language") in (None, "auto") else event.get("language"),   # auto: detected from the description
+                                     options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras")}},
+                                     region=event.get("region"), theme=event.get("theme"), web_provider=provider, ask_tools=ask_tools, photos=photos, story=story,
+                                     max_images_per_minute=event.get("max_images_per_minute", float(os.environ.get("MAX_IMAGES_PER_MINUTE", "10"))),
+                                     music_tracks=catalog)
+    except Exception:
+        for part, usd in spent.items():
+            try:
+                costs.add_cost(video_id, usd, part=part)
+            except Exception:   # noqa: BLE001 - bookkeeping never hides the real failure
+                logging.exception("could not record the cost of a failed plan")
+        raise
     r = result.get("research") or {}
     spent["research"] = spent.get("research", 0.0) + float(r.get("searches", 0)) * WEB_SEARCH_COST_USD  # the search provider's own price per search
     for part, usd in spent.items():

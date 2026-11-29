@@ -21,7 +21,7 @@ from common.http import json_response
 from common.identity import extract_cognito_sub
 import plan_gate
 import video_retry
-from common import deck_limits, dictation, i18n, vidup, intake, library, look_choice, looks, ops_switches, safety, usage, wallet, watermark_store
+from common import deck_limits, dictation, i18n, recovery, vidup, intake, library, look_choice, looks, ops_switches, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common.photo_ids import MAX_PHOTOS, PhotoError, upload_key, valid_media_ids, valid_media_meta
 
@@ -341,6 +341,7 @@ def _register_intent(user_id: str, prompt: str, video_id: str, usage_day: str, *
         "video_id": video_id,
         "user_id": user_id,
         "prompt": prompt,
+        "prompt_preview": recovery.preview_of(prompt),   # what the card shows while there is no title yet (or ever: a plan that failed): the first words of the person's own request
         "status": "STARTED_PROCESSING",
         "usage_day": usage_day,
         "credits_charged": credits,
@@ -405,6 +406,8 @@ def handler(event: Dict[str, Any], context: Any):
             return stopped
     if resource.endswith("/{video_id}/retry"):   # POST /users/{user_id}/videos/{video_id}/retry: the same video again (lambdas/video_retry.py)
         return video_retry.retry_handler(event, context)
+    if resource.endswith("/{video_id}/resume"):   # POST /users/{user_id}/videos/{video_id}/resume: the same video from where it stopped, no charge (docs/VIDEO_RECOVERY_2026-11-29.md)
+        return video_retry.resume_handler(event, context)
     if resource.endswith("/{video_id}/cancel"):   # POST /users/{user_id}/videos/{video_id}/cancel: stop a video that is being made, credits back
         return video_retry.cancel_handler(event, context)
     if resource.endswith("/{video_id}") and method == "DELETE":   # DELETE /users/{user_id}/videos/{video_id}: remove a video (finished, failed, cancelled or rejected) and its files

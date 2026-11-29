@@ -1,0 +1,43 @@
+{
+ "execution": "plan_cut_off",
+ "note": "QA 2026-11-29: 2-minute video, the plan answer was cut off at the output limit three times, then no JSON; no plan stored",
+ "events": [
+  {
+   "type": "ExecutionStarted",
+   "timestamp": "2026-11-29T00:50:05.594000+00:00"
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:50:05.612000+00:00",
+   "state": "V2Plan"
+  },
+  {
+   "type": "LambdaFunctionFailed",
+   "timestamp": "2026-11-29T00:54:23.433000+00:00",
+   "error": "ValueError",
+   "cause": {
+    "errorMessage": "could not obtain a valid plan: no JSON object in model output",
+    "errorType": "ValueError",
+    "stackTrace": [
+     "  File \"/var/task/engine/handlers/plan_handler.py\", line 197, in handler\n    result = director.direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=event.get(\"video_assets\") or None, resolution=event.get(\"resolution\"), language=None if event.get(\"language\") in (None, \"auto\") else event.get(\"language\"),   # auto: detected from the description\n",
+     "  File \"/var/task/engine/director.py\", line 145, in direct\n    plan, warnings = plan_mod.generate_plan(prompt, notes, minutes, ask_big, language=language, region=region, today=today if info[\"mode\"] == \"web\" else None, photos=photos,\n",
+     "  File \"/var/task/engine/plan.py\", line 1126, in generate_plan\n    raise ValueError(f\"could not obtain a valid plan: {last_err}\")\n"
+    ]
+   }
+  },
+  {
+   "type": "TaskStateEntered",
+   "timestamp": "2026-11-29T00:54:23.446000+00:00",
+   "state": "V2MarkFailed"
+  },
+  {
+   "type": "FailStateEntered",
+   "timestamp": "2026-11-29T00:54:24.558000+00:00",
+   "state": "V2Failed"
+  },
+  {
+   "type": "ExecutionFailed",
+   "timestamp": "2026-11-29T00:54:24.585000+00:00"
+  }
+ ]
+}

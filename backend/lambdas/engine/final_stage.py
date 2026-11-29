@@ -44,13 +44,23 @@ def _ss(x: str) -> str:
     return f"({c}*{c}*(3-2*{c}))"
 
 
+def _max_tree(terms: List[str]) -> str:
+    """The largest of `terms` as an ffmpeg expression. ffmpeg's max() takes exactly TWO arguments: `max(a,b,c)` is a parse error that fails the whole filter graph (the final stage
+    failed this way for every watermarked video with three or more appearances, i.e. longer than about 70 s, after the whole video was rendered: docs/VIDEO_RECOVERY_2026-11-29.md).
+    Nested as a balanced tree so a long video (20 appearances in ten minutes) stays shallow."""
+    if len(terms) == 1:
+        return terms[0]
+    mid = len(terms) // 2
+    return f"max({_max_tree(terms[:mid])},{_max_tree(terms[mid:])})"
+
+
 def envelope_expr(spec: Dict[str, Any], duration: float) -> str:
     """The mark's visibility 0..1 as an ffmpeg expression of the time T (seconds of the content): `moments` = the timeline's appearances (eased ramps), `always` = eased fade in over FADE_IN_S
     and gone with the closing fade to black (the last OUTRO_FADE_S of the content)."""
     if spec.get("mode") == "videomk" and spec.get("presence") == "moments":
         f = ws.MOMENT_FADE_S
         terms = [_ss(f"min((T-{a:.3f})/{f},({b:.3f}-T)/{f})") for a, b in ws.clean_windows(spec.get("windows"))]
-        return "max(" + ",".join(terms) + ")" if len(terms) > 1 else (terms[0] if terms else "0")
+        return _max_tree(terms) if terms else "0"
     return f"{_ss(f'T/{ws.FADE_IN_S}')}*(1-clip((T-({duration:.3f}-{OUTRO_FADE_S}))/{OUTRO_FADE_S},0,1))"
 
 
@@ -161,7 +171,8 @@ def draw_mark(master: str, out_ts: str, tl: Dict[str, Any], spec: Dict[str, Any]
            "-output_ts_offset", "0", "-muxdelay", "0", "-muxpreload", "0", "-f", "mpegts", out_ts]
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
-        raise RuntimeError(f"ffmpeg watermark overlay failed: {proc.stderr[-800:]}")
+        err = proc.stderr or ""
+        raise RuntimeError(f"ffmpeg watermark overlay failed: {err[:300] + ' [...] ' + err[-300:] if len(err) > 700 else err}")   # the first line names the problem; the tail is only the expression echoed back
 
 
 def render_end_card(tl: Dict[str, Any], out_ts: str, draft: bool, image_loader: Any = None) -> int:
@@ -220,7 +231,22 @@ def export(tl: Dict[str, Any], master: str, audio: Optional[str], out_mp4: str, 
                 shutil.copyfile(master, out_mp4)
             return info
         body = os.path.join(work, "final_body.ts")
-        draw_mark(master, body, tl, spec, art, size, draft, work)
+        try:
+            draw_mark(master, body, tl, spec, art, size, draft, work)
+        except Exception:   # noqa: BLE001 - the mark is never worth a lost video (QA 29 Nov: a rejected filter graph failed 3-minute videos after the whole render)
+            log.exception("WATERMARK_OVERLAY_FAILED video mode=%s presence=%s: trying the plain always-on mark", spec.get("mode"), spec.get("presence"))
+            try:   # fallback 1: the same mark, always visible, white only (no per-appearance expression, no brightness-following ink)
+                plain = {**spec, "presence": "always"} if spec.get("mode") == "videomk" else spec
+                plain_art = wm_mod.build(plain, frame, size, bool(tl.get("captions", True)), image_loader)
+                plain_art.layer_ink = None
+                draw_mark(master, body, tl, plain, plain_art, size, draft, work)
+                info["watermark"], info["fallback"] = plain, "plain_mark"
+            except Exception:   # noqa: BLE001
+                log.exception("WATERMARK_FALLBACK_FAILED: delivering the video without the mark")
+                if out_mp4 != master:   # fallback 2: the finished master as it is (no mark, no closing card)
+                    shutil.copyfile(master, out_mp4)
+                info.update({"watermark": None, "end_card": False, "fallback": "no_mark"})
+                return info
         if not card:
             media.mux_final([body], audio, out_mp4, fps=int(tl.get("fps") or 30))
             return info

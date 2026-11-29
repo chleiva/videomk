@@ -20,6 +20,8 @@ from aws_cdk import (
     aws_certificatemanager as acm,
     aws_route53 as route53,
     aws_route53_targets as targets,
+    aws_events as events,
+    aws_events_targets as event_targets,
 )
 from constructs import Construct
 
@@ -163,6 +165,12 @@ class BackendStack(Stack):
             "ASSETS_BUCKET": ASSETS_BUCKET,
             "OPENAI_SSM_PARAM": OPENAI_SSM_PARAM,
         }
+        # Video recovery (docs/VIDEO_RECOVERY_2026-11-29.md): "Try again from where it stopped", automatic recovery inside the workflow, the safety net for a workflow that ends
+        # without marking its video. ON on QA, OFF elsewhere until the owner says; -c videoRecovery=1|0 decides.
+        recovery_ctx = self.node.try_get_context("videoRecovery")
+        video_recovery = str(recovery_ctx if recovery_ctx is not None else ("1" if stage == "qa" or stage_cfg.get("videoRecovery") else "")).lower() in ("1", "true")
+        if video_recovery:
+            common_env["VIDEO_RECOVERY"] = "1"
 
         # ============================
         # Lambda layer (built by layers/build_layer.sh for linux/x86_64)
@@ -303,6 +311,15 @@ class BackendStack(Stack):
             wallet_table.grant_read_write_data(fn)
         mark_failed_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[uploads_objects]))   # a failed video keeps its uploads for "Try again": copied under its own prefix (handlers/mark_failed_handler.keep_uploads)
         mark_failed_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject"], resources=[f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*"]))
+        # the safety net for a workflow that ends without MarkFailed (its time limit, an abort): marks the video FAILED and refunds it (mark_failed_handler.guard; wired to the workflow below)
+        guard_fn = None
+        if video_recovery:
+            guard_fn = make_fn("ExecutionGuardFunction", "execution_guard", "generate_video.handlers.mark_failed_handler.guard", timeout=Duration.seconds(30))
+            videos_table.grant_read_write_data(guard_fn)
+            usage_table.grant_read_write_data(guard_fn)
+            wallet_table.grant_read_write_data(guard_fn)
+            guard_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[uploads_objects]))
+            guard_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject"], resources=[f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*"]))
 
         intent_plot_fn.add_to_role_policy(bedrock_policy)
         for fn in (asset_scene_fn, storyboard_render_fn):
@@ -457,9 +474,15 @@ class BackendStack(Stack):
                 mark_failed_fn=mark_failed_fn, mark_rejected_fn=mark_rejected_fn, usage_table=usage_table, env=engine_env,
                 account=self.account, region=self.region,
                 hd_render_memory=int(self.node.try_get_context("hdRenderMemoryMb") if self.node.try_get_context("hdRenderMemoryMb") is not None else 4096),   # HD renders on a smaller function (docs/COST_LEVERS_2026-11-28.md); 0 = off
+                recovery=video_recovery,
                 render_concurrency=int(self.node.try_get_context("renderConcurrency") or 32),   # Step Functions inline Map allows at most 40; the account needs the Lambda concurrency
             )
             active_machine = v2.state_machine
+            if guard_fn is not None:   # any generate execution that ends badly: the guard checks whether its video still waits (no cost while nothing fails)
+                events.Rule(self, "GenerateEndedBadly", event_pattern=events.EventPattern(
+                    source=["aws.states"], detail_type=["Step Functions Execution Status Change"],
+                    detail={"status": ["FAILED", "TIMED_OUT", "ABORTED"], "stateMachineArn": [v2.state_machine.state_machine_arn]}),
+                    targets=[event_targets.LambdaFunction(guard_fn, retry_attempts=2)])
 
         # Library clips on demand (docs/CLIPS_ON_DEMAND.md): only with `-c clipsOnDemand=1` or stages.json "clipsOnDemand" (off everywhere by default). NO new resource:
         # variables on the beat function and statements on its existing policy. The clips live under cliplib/ in the assets bucket, the budgets and the index in the
@@ -561,6 +584,7 @@ class BackendStack(Stack):
         generate = videos.add_resource("generate")
         video_item = videos.add_resource("{video_id}")
         cancel_res = video_item.add_resource("cancel")   # POST: stop a video that is being made, credits back (lambdas/video_retry.py cancel_handler, served by the launcher)
+        resume_res = video_item.add_resource("resume")   # POST: "Try again from where it stopped" (lambdas/video_retry.py resume_handler, served by the launcher; docs/VIDEO_RECOVERY_2026-11-29.md)
         retry_res = video_item.add_resource("retry")   # POST: "Try again" reuses the failed video (lambdas/video_retry.py, served by the launcher)
         wallet_res = user_id.add_resource("wallet")
         uploads_res = user_id.add_resource("uploads")
@@ -626,7 +650,7 @@ class BackendStack(Stack):
         CfnOutput(self, "AssetsBucketName", value=assets_bucket.bucket_name)
         authorizer = apigw.CognitoUserPoolsAuthorizer(self, "ApiAuthorizer", cognito_user_pools=[user_pool])
 
-        for resource, methods in ((users, ["GET", "POST", "OPTIONS"]), (user_id, ["GET", "POST", "OPTIONS"]), (videos, ["GET", "POST", "OPTIONS"]), (generate, ["POST", "OPTIONS"]), (video_item, ["GET", "DELETE", "OPTIONS"]), (retry_res, ["POST", "OPTIONS"]), (cancel_res, ["POST", "OPTIONS"]), (wallet_res, ["GET", "OPTIONS"]), (uploads_res, ["POST", "OPTIONS"])):
+        for resource, methods in ((users, ["GET", "POST", "OPTIONS"]), (user_id, ["GET", "POST", "OPTIONS"]), (videos, ["GET", "POST", "OPTIONS"]), (generate, ["POST", "OPTIONS"]), (video_item, ["GET", "DELETE", "OPTIONS"]), (retry_res, ["POST", "OPTIONS"]), (resume_res, ["POST", "OPTIONS"]), (cancel_res, ["POST", "OPTIONS"]), (wallet_res, ["GET", "OPTIONS"]), (uploads_res, ["POST", "OPTIONS"])):
             resource.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=methods, allow_headers=["Content-Type", "Authorization", "X-Region", "X-Timezone", "X-Locale"])
 
         cognito_auth = dict(authorization_type=apigw.AuthorizationType.COGNITO, authorizer=authorizer)
@@ -825,6 +849,7 @@ class BackendStack(Stack):
         )
         # "Try again" on a video that did not finish reuses that video (no second row): POST .../videos/{id}/retry; DELETE .../videos/{id} removes a failed one. Both are served by the launcher (lambdas/video_retry.py).
         retry_res.add_method("POST", apigw.LambdaIntegration(launcher_fn, proxy=True), **cognito_auth)
+        resume_res.add_method("POST", apigw.LambdaIntegration(launcher_fn, proxy=True), **cognito_auth)   # the same video from where it stopped, no charge (video_retry.resume_handler)
         video_item.add_method("DELETE", apigw.LambdaIntegration(launcher_fn, proxy=True), **cognito_auth)
         cancel_res.add_method("POST", apigw.LambdaIntegration(launcher_fn, proxy=True), **cognito_auth)   # stop a video that is being made, credits back (lambdas/video_retry.py cancel_handler)
 
