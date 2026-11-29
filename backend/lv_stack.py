@@ -186,7 +186,9 @@ class LongVideoStack(Stack):
         allow(self.api_fn, ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem"], [jobs.table_arn])
         allow(self.api_fn, ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload"], [orig])   # the upload slot (presigned POST, multipart create/parts/complete), the facts of an upload, the signed read of an original, "delete my originals" on cancel
         allow(self.api_fn, ["s3:GetObject"], [res])                                   # the signed links of the result
-        allow(self.api_fn, ["dynamodb:GetItem"], [arn("dynamodb", "table/" + main["flags_table"])])   # the kill switch `stop_long_video` (item ops:switches), read only
+        allow(self.api_fn, ["dynamodb:GetItem"], [arn("dynamodb", "table/" + main["flags_table"])])   # the kill switch `stop_long_video` (item ops:switches), read only; also `safety:<sub>` (staff hold / cleared_at) for the account pause (slice 4b)
+        if main.get("safety_table"):   # slice 4b: the account pause of the normal create flow (3 stops in 24 h) is READ when a long video starts or resumes; the API never writes a stop
+            allow(self.api_fn, ["dynamodb:Query"], [arn("dynamodb", "table/" + main["safety_table"])])
 
         # ---- the state machine
         def inv(sid: str, f: _lambda.Function, payload: Any = None, result_path: Optional[str] = None, op: Optional[str] = None) -> tasks.LambdaInvoke:

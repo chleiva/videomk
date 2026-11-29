@@ -9,7 +9,7 @@ no user id in the path.
   POST /long-videos/{id}/resume  (slice 4)  continues the failed videos of a job whose failure is temporary (failure_kinds "continue"); their credits are charged again; chunk results are reused  -> 202 the job
   POST /long-videos/upload-slot/parts     {upload_id, part_numbers}   (slice 4)  signed URLs for parts of a multipart upload (files over 5 GB, or `multipart: true` on the slot)
   POST /long-videos/upload-slot/complete  {upload_id, parts: [{part_number, etag}]}   closes the multipart upload
-Refusals carry `code`: bad_request 400, unreadable 400, too_big 413, plan_limit 403, insufficient_credits 402, free_not_available 402, daily_limit 429, paused 503, not_ready 503, not_found 404, not_running 409, not_resumable 409, not_retryable 409.
+Refusals carry `code`: bad_request 400, unreadable 400, too_big 413, plan_limit 403, insufficient_credits 402, free_not_available 402, daily_limit 429, paused 503, account_paused 403 (slice 4b: terminal, can_retry false, retry_kind none), not_ready 503, not_found 404, not_running 409, not_resumable 409, not_retryable 409.
 
 What the answers never contain: any cost figure, margin, charge breakdown, bucket key or model name. The quote shows credits (an exact function of the lengths: 1 per started 5 minutes per video), the plan's limit, the balance and
 how long it will take (never a made-up number: eta.py).
@@ -26,7 +26,7 @@ from typing import Any, Dict, List, Optional
 
 from botocore.client import Config
 
-from common import i18n, ops_switches
+from common import i18n, intake, ops_switches
 from common.identity import extract_cognito_sub
 from common import failure_kinds
 from lv import credits as lvcredits, eta as lveta, jobs, media, pricing, s3store, settle as lvsettle
@@ -97,6 +97,17 @@ def _stopped() -> bool:
         return ops_switches.state().get(SWITCH) is True
     except Exception:   # noqa: BLE001 - fails open, like every switch
         return False
+
+
+def _account_paused(user: str, loc: str) -> Optional[Dict[str, Any]]:
+    """The account-level safety pause, by the SAME rule and function the normal create flow uses (common/intake.paused -> common/safety.account_state: 3 standard stops in 24 h, a zero-tolerance stop or a staff hold).
+    The stops of the long-video safety stage are recorded in the same table (safety.record_block), so they count towards it. Checked BEFORE any charge or paid step. A terminal, plain refusal: nothing to retry.
+    Fails open (account_state never raises: an unreadable table never stops a paying person) and does nothing where SAFETY_TABLE is not set."""
+    stopped = intake.paused(user, loc)
+    if not stopped:
+        return None
+    body = {"code": "account_paused", "message": stopped["message"], "can_retry": False, "retry_kind": failure_kinds.NONE}
+    return _resp(403, body, {"Content-Language": loc})
 
 
 def _num(v: Any, lo: float, hi: float) -> Optional[float]:
@@ -285,6 +296,9 @@ def start(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
     first = jobs.get(t, job_id)
     if first:   # a repeated start (a retry of the app, a double tap): the first job, nothing new is charged
         return _resp(200, {**jobs.view(first, loc), "duplicate": True}, {"Content-Language": loc})
+    refused = _account_paused(user, loc)   # slice 4b: a paused account starts nothing (before the original is read, the job row and any charge)
+    if refused:
+        return refused
     facts = _facts_from_request(user, b.get("videos"), loc)
     if isinstance(facts, dict):
         return facts
@@ -416,6 +430,9 @@ def resume(user: str, job_id: str, event: Dict[str, Any], loc: str) -> Dict[str,
     `<job>~r<n>`); the chunk results of the file are still stored, so only what did not finish is paid for again. Order: lock -> original still there -> credits -> row reopened -> execution `<job>-r<n>`."""
     if _stopped():
         return _err(503, "paused", "lv.err.paused", loc)
+    refused = _account_paused(user, loc)   # slice 4b: a resume charges again and runs paid steps, so a paused account cannot resume either
+    if refused:
+        return refused
     row = _own_job(user, job_id)
     if not row:
         return _err(404, "not_found", "lv.err.not_found", loc)
