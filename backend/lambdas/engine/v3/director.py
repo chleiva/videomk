@@ -279,7 +279,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         art_direction.settle_boards(plan)
     if wpolicy.allowed:
         warnings = [w for w in warnings if "whiteboard twice in a row" not in w] + whiteboard_policy.settle(plan, wpolicy)
-        warnings += hooks.whiteboard_review(plan, wpolicy, ask_review or ask_big, language)
+        warnings += hooks.whiteboard_review(plan, wpolicy, ask_review or ask_big, language, calls=calls, sessions=run.board_sessions)
     if video_assets:
         lost = plan_mod.clips_missing(plan, video_assets)
         if lost:
