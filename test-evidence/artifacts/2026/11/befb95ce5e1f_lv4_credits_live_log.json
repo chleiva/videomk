@@ -1,0 +1,80 @@
+{
+  "stage": "qa",
+  "cases": {
+    "a_quote": {
+      "status": 200,
+      "balance": 17,
+      "credits": 4,
+      "videos": [
+        {
+          "minutes": 0.55,
+          "credits": 1
+        },
+        {
+          "minutes": 12.15,
+          "credits": 3
+        }
+      ],
+      "plan": "pro",
+      "max_video_minutes": 30.0,
+      "enough_credits": true
+    },
+    "b_start": {
+      "status": 202,
+      "job": "d592f20b-5e67-55bf-9d58-642bf7155ea6",
+      "reserved": 1,
+      "balance_before": 17,
+      "balance_after_start": 16,
+      "charged": 1,
+      "charge_records": 1,
+      "final_status": "done",
+      "refunded": 0,
+      "balance_final": 16,
+      "refund_records": 0
+    },
+    "c_duplicate": {
+      "status": 200,
+      "duplicate": true,
+      "same_job": true,
+      "balance_after_duplicate": 16,
+      "extra_charge": 0,
+      "charge_records": 1
+    },
+    "d_forced_failure": {
+      "start_status": 202,
+      "reserved": 1,
+      "balance_before": 16,
+      "balance_after_start": 15,
+      "final_status": "failed",
+      "error_code": "LvUnreadable",
+      "can_retry": false,
+      "retry_kind": "edit",
+      "user_message": "We could not read this video file. Choose another file, or export it again, and send it again. You were not charged.",
+      "refunded": 1,
+      "balance_after_failure": 16,
+      "balance_after_second_settle": 16,
+      "returned_credits": 1,
+      "direct_second_settle": {
+        "ok": true,
+        "refunded": 0,
+        "already": true
+      },
+      "balance_after_direct_second_settle": 16,
+      "refund_records_for_this_job": 1
+    },
+    "g_free_without_device": {
+      "plan": "free",
+      "balance_shown": 3,
+      "status": 402,
+      "code": "free_not_available",
+      "message": "This needs 1 credits and you have 0.",
+      "balance_after": 3
+    }
+  },
+  "restored": {
+    "wallet_rows_left": [
+      0,
+      0
+    ]
+  }
+}
