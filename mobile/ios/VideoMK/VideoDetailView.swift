@@ -56,7 +56,7 @@ struct VideoDetailView: View {
                             FailedRow(title: model.cardInfo(video).title, message: tr("videos.credits_back"), retry: video.canRetry == false || model.retrying.contains(video.id) ? nil : { model.tryAgain(video) }, onRemove: { dismiss(); model.deleteVideo(video) }, cancelled: true, onPage: true)
                                 .padding(.horizontal, Theme.gutter).padding(.top, Theme.Space.s).accessibilityIdentifier("cancelledPage")
                         case .rejected:
-                            FailedRow(title: model.cardInfo(video).title, message: video.rejectReason ?? tr("detail.rejected_body"), onRemove: { dismiss(); model.deleteVideo(video) }, rejected: true, onPage: true)
+                            RejectedCard(video: video, onPage: true, onRemove: { dismiss(); model.deleteVideo(video) })
                                 .padding(.horizontal, Theme.gutter).padding(.top, Theme.Space.s).accessibilityIdentifier("rejectedPage")
                         }
                     }

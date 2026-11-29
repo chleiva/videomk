@@ -193,7 +193,7 @@ struct LibraryView: View {
                 FailedRow(title: model.cardInfo(v).title, message: tr("videos.credits_back"), retry: v.canRetry == false || model.retrying.contains(v.id) ? nil : { model.tryAgain(v) }, onRemove: { model.deleteVideo(v) }, cancelled: true)
                     .accessibilityIdentifier("cancelledVideo")
             case .rejected:
-                FailedRow(title: model.cardInfo(v).title, message: v.rejectReason ?? tr("detail.rejected_body"), onRemove: { model.deleteVideo(v) }, rejected: true)
+                RejectedCard(video: v, onRemove: { model.deleteVideo(v) })
             }
         }
     }

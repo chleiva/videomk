@@ -314,31 +314,29 @@ struct ClipSoundSheet: View {
     }
 }
 
-/// The video picker (system Photos picker, videos only, no permission prompt; several at once up to what the video and today still allow), the one sound question for the batch,
-/// and the "Clip ready" announcement, as one modifier so the Create screen stays light.
+/// The videos of one "From your phone" pick (the picker returns photos and videos together; the photos go the photo way): the tiles appear at once; the picker copies the files one
+/// after the other, and a silent clip starts its upload while the next is still being copied. Clips and VideoMK library videos share one cap (`VideoCap`), enforced by `allowance`.
+@MainActor func attachPickedVideos(_ picked: [PhotosPickerItem], to create: CreateModel) {
+    guard !picked.isEmpty else { return }
+    let ids = create.clips.reserve(picked.count)
+    if ids.isEmpty { Haptics.play(.warning); UIAccessibility.post(notification: .announcement, argument: VideoCap.message()); return }
+    if ids.count < picked.count { UIAccessibility.post(notification: .announcement, argument: VideoCap.message()) }
+    Haptics.play(.selection)
+    Task {
+        for (item, id) in zip(picked, ids) {
+            guard create.clips.isWanted(id) else { continue }
+            guard let movie = try? await item.loadTransferable(type: PickedMovie.self) else { create.clips.provideFailed(id); continue }
+            if create.clips.isWanted(id) { create.clips.provide(id, file: movie.url) } else { try? FileManager.default.removeItem(at: movie.url) }
+        }
+    }
+}
+
+/// The one sound question for the batch, and the "Clip ready" announcement, as one modifier so the Create screen stays light.
 struct ClipAttachments: ViewModifier {
     let create: CreateModel
-    @Binding var showingPicker: Bool
-    @State private var items: [PhotosPickerItem] = []
 
     func body(content: Content) -> some View {
         content
-            .photosPicker(isPresented: $showingPicker, selection: $items, maxSelectionCount: max(1, create.clips.allowance), selectionBehavior: .ordered, matching: .videos, photoLibrary: .shared())
-            .onChange(of: items) { _, picked in
-                guard !picked.isEmpty else { return }
-                items = []
-                // the tiles appear at once; the picker copies the files one after the other, and a silent clip starts its upload while the next is still being copied
-                let ids = create.clips.reserve(picked.count)
-                if ids.isEmpty { Haptics.play(.warning); return }
-                Haptics.play(.selection)
-                Task {
-                    for (item, id) in zip(picked, ids) {
-                        guard create.clips.isWanted(id) else { continue }
-                        guard let movie = try? await item.loadTransferable(type: PickedMovie.self) else { create.clips.provideFailed(id); continue }
-                        if create.clips.isWanted(id) { create.clips.provide(id, file: movie.url) } else { try? FileManager.default.removeItem(at: movie.url) }
-                    }
-                }
-            }
             .sheet(isPresented: Binding(get: { !create.clips.asking.isEmpty }, set: { if !$0, !create.clips.asking.isEmpty { create.clips.dismissAsking() } })) {
                 let asking = create.clips.asking
                 if !asking.isEmpty { ClipSoundSheet(clips: create.clips, entries: asking) }

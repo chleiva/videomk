@@ -1,5 +1,6 @@
 package com.videomk.app.ui
 
+import com.videomk.app.core.AttachMenu
 import com.videomk.app.core.LibraryPhase
 import com.videomk.app.core.AddPhotosLogic
 import android.Manifest
@@ -207,23 +208,8 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     // a video is made from photos or from a presentation: picking a presentation replaces the photos (no question; the bar says so)
     val replacedText = stringResource(R.string.deck_replaced_photos)
     fun addDeck() { if (composer.totalPhotos > 0) container?.undo?.say(replacedText); launchDeckPicker() }
-    val pickFromPhone = rememberPhonePhotoPicker(composer)
-    // the person's own video clips: the system photo picker, videos only (no permission needed); the answer is the sound question, then the upload
-    val videoFullText = androidx.compose.ui.res.pluralStringResource(R.plurals.vclip_reason_full, caps.videoUpload?.clipsPerVideo ?: 2, caps.videoUpload?.clipsPerVideo ?: 2)
-    // several clips in one go: up to what the video and today still allow (the multi picker needs at least 2; exactly one uses the single picker)
-    val videoRoom = composer.clipper.allowance
-    val videoMax = minOf(videoRoom, runCatching { pickImagesMaxLimit() }.getOrDefault(100).coerceAtLeast(2))
-    fun takeVideos(uris: List<android.net.Uri>) {
-        if (uris.isEmpty()) return
-        val added = composer.addVideos(uris.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) })
-        if (added == 0) container?.undo?.say(videoFullText) else if (added < uris.size) container?.undo?.say(context.getString(R.string.vclip_picked_some, added))
-    }
-    val videoPickerOne = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) takeVideos(listOf(uri)) }
-    val videoPickerMany = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(videoMax.coerceAtLeast(2))) { uris -> takeVideos(uris) }
-    fun launchVideoPicker() {
-        val req = androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly)
-        if (videoMax >= 2) videoPickerMany.launch(req) else videoPickerOne.launch(req)
-    }
+    // "From your phone": ONE system picker for photos and videos (videos go the clip way: sound question, first seconds, resumable upload)
+    val pickFromPhone = rememberPhoneMediaPicker(composer, caps.videoUpload) { container?.undo?.say(it) }
     LaunchedEffect(composer.focusRequests) { if (composer.focusRequests > 0) { runCatching { focus.requestFocus() }; keyboard?.show() } }
     LaunchedEffect(tip) { if (tip != null) { delay(2500); tip = null } }
     LaunchedEffect(pulse) {
@@ -412,14 +398,14 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                 Modifier.fillMaxWidth(),
                 tools = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        // the photo icon is a menu, each row goes straight to its picker: the phone's own photo picker, Media, and a presentation where the server offers it
+                        // the attach icon is a menu of exactly two rows (R191): From VideoMK (the library, photos and videos) and From your phone (the system picker, photos and videos); a presentation is in Options
                         if (!deckState.attached) Box {
                             GlassIconButton(Sym.AddPhotoAlternate, stringResource(R.string.create_add_photos), { haptics.play(DesignTokens.Haptic.Selection); photoMenu = true }, Modifier.testTag("photoButton"), enabled = !listening, badge = AddPhotosLogic.badge(photoTotal))
                             VmkMenu(photoMenu, { photoMenu = false }) {
-                                VmkMenuItem(stringResource(R.string.photo_menu_library), Sym.Image, Modifier.testTag("photoMenuLibrary")) { photoMenu = false; pickFromPhone() }
-                                if (container?.mediaApi != null) VmkMenuItem(stringResource(R.string.nav_tab_media), Sym.PhotoLibrary, Modifier.testTag("photoMenuMedia")) { photoMenu = false; composer.openAddPhotos(1) }
-                                VideoMenuRow(com.videomk.app.core.VideoRules.entry(caps.videoUpload, composer.clipper.leftToday, composer.clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed }), caps.videoUpload) { photoMenu = false; launchVideoPicker() }
-                                if (caps.deck != null) VmkMenuItem(stringResource(R.string.photo_menu_presentation), Sym.Slideshow, Modifier.testTag("addDeck")) { photoMenu = false; addDeck() }
+                                for (item in AttachMenu.items) when (item) {
+                                    AttachMenu.Item.FromVideoMK -> VmkMenuItem(stringResource(R.string.photo_menu_videomk), Sym.PhotoLibrary, Modifier.testTag(item.tag)) { photoMenu = false; composer.openAddPhotos(1) }
+                                    AttachMenu.Item.FromPhone -> PhoneMenuRow(com.videomk.app.core.VideoRules.entry(caps.videoUpload, composer.clipper.leftToday, composer.clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed }), caps.videoUpload, capReached = composer.videoCount >= com.videomk.app.core.VideoCap.MAX) { photoMenu = false; pickFromPhone() }
+                                }
                             }
                         }
                         GlassIconButton(if (listening) Sym.Stop else Sym.Mic, stringResource(if (listening) R.string.create_stop_dictation else R.string.create_dictate_desc), ::onMic, Modifier.testTag("micButton"), danger = listening)
@@ -452,6 +438,10 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                     if (deckState.attached) DeckCard(
                         deckState, caps.deck, onRemove = { composer.removeDeck() }, onPickAgain = { composer.removeDeck(); launchDeckPicker() }, onRetry = { composer.deck.retry() }, onKeepWaiting = { composer.deck.keepWaiting() },
                     ) else if (photoTotal > 0 || composer.clips.isNotEmpty()) PhotoStrip(composer, locked) { photoMenu = true }
+                    // once there is a video: how many of the most one video can take (clips from the phone and VideoMK videos together)
+                    com.videomk.app.core.VideoCap.counter(composer.videoCount)?.takeIf { !deckState.attached }?.let { c ->
+                        Text(c, style = MaterialTheme.typography.bodySmall, color = if (composer.videoCount >= com.videomk.app.core.VideoCap.MAX) Vmk.colors.warning else Vmk.colors.textSecondary, modifier = Modifier.testTag("videoCounter"))
+                    }
                     tip?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.semantics { contentDescription = it }) }
                     // only when there is something to say: slides are wide, a platform's limit, what the photos can fill
                     if (composer.deckVerticalWarning) Column(Modifier.fillMaxWidth().testTag("deckVerticalWarning")) {
@@ -485,7 +475,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                 composer.inlineError?.let { m ->
                     Row(Modifier.fillMaxWidth().testTag("createError").semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Assertive }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
                         Icon(Sym.Warning, null, tint = Vmk.colors.danger, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.create_error_retry, m), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text)
+                        Text(stringResource(R.string.create_error_retry, com.videomk.app.core.RejectText.plain(m).text ?: m), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text)
                     }
                 }
                 androidx.compose.animation.AnimatedContent(if (creating) 2 else if (voiceVisible) 1 else 0, transitionSpec = { androidx.compose.animation.fadeIn(tween(if (still) DesignTokens.Motion.reducedFade else 220)) togetherWith androidx.compose.animation.fadeOut(tween(DesignTokens.Motion.reducedFade)) }, label = "capsule") { mode ->
@@ -515,7 +505,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     if (castSheet) CharactersSheet(composer) { castSheet = false }
     if (composer.addPhotosRequest == null) LibraryChoiceSheet(composer)   // opens by itself for a My media video not asked about yet (never over the picker that is still choosing)
     composer.askingClips.takeIf { it.isNotEmpty() }?.let { asking -> ClipSoundSheet(asking, onAnswer = { composer.clipper.answerAll(it) }, onDismiss = { composer.clipper.dismissAsking() }) }
-    if (optionsOpen) CreateOptionsSheet(composer, caps, options, photoTotal > 0 || deckState.attached, onCostInfo = { costInfo = true }, onDismiss = { optionsOpen = false })
+    if (optionsOpen) CreateOptionsSheet(composer, caps, options, photoTotal > 0 || deckState.attached, onPresentation = if (caps.deck != null && !deckState.attached) ({ optionsOpen = false; addDeck() }) else null, onCostInfo = { costInfo = true }, onDismiss = { optionsOpen = false })
 
     if (composer.addPhotosRequest != null && container?.mediaApi != null) AddPhotosSheet(composer, container.mediaApi, container.mediaUploads?.arrivals, onDismiss = { composer.closeAddPhotos() })
     CreateSheetsHost(composer, balance, options, onSubmitEdit = {}, onWallet = onOpenWallet)

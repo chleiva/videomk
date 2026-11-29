@@ -62,13 +62,17 @@ import com.videomk.app.core.VideoLook
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun CreateOptionsSheet(composer: ComposerViewModel, caps: com.videomk.app.core.Capabilities, o: CreateOptions, ownPictures: Boolean, onCostInfo: () -> Unit, onDismiss: () -> Unit) {
+fun CreateOptionsSheet(composer: ComposerViewModel, caps: com.videomk.app.core.Capabilities, o: CreateOptions, ownPictures: Boolean, onPresentation: (() -> Unit)? = null, onCostInfo: () -> Unit, onDismiss: () -> Unit) {
     var languageMenu by remember { mutableStateOf(false) }
     var watermarkMenu by remember { mutableStateOf(false) }
     var presenceMenu by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false), shape = RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet), containerColor = Vmk.colors.surface) {
         Column(Modifier.padding(horizontal = Vmk.space.sheet).verticalScroll(rememberScrollState()).navigationBarsPadding().semantics { if (com.videomk.app.BuildConfig.DEBUG) testTagsAsResourceId = true }.testTag("optionsSheet"), verticalArrangement = Arrangement.spacedBy(Vmk.space.xl)) {
             SheetHeader(stringResource(R.string.create_options), onDismiss, closeTag = "optionsDone", closeLabel = stringResource(R.string.common_done))
+            // a presentation (PowerPoint, PDF) is made into a video from here, not from the attach menu (which is two words: From VideoMK, From your phone)
+            if (onPresentation != null) VmkGroup(onSheet = true) {
+                VmkRow(stringResource(R.string.photo_menu_presentation), Modifier.testTag("addDeck"), icon = Sym.Slideshow, subtitle = stringResource(R.string.photo_menu_presentation_hint), trailing = Sym.ChevronRight, onClick = onPresentation, onClickLabel = stringResource(R.string.photo_menu_presentation))
+            }
             // the format and the look are pills on Create and are not repeated here; with the look picker, "Colours" is the colour theme (not the look)
             if (caps.lookPicker != null) Section(stringResource(R.string.looks_colours)) {
                 val looks = listOf<VideoLook?>(null) + VideoLook.entries

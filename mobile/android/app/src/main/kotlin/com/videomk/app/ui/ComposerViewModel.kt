@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.videomk.app.DebugHooks
+import com.videomk.app.core.VideoCap
 import com.videomk.app.core.Brief
 import com.videomk.app.core.CreateCapsule
 import com.videomk.app.core.CreateCapsule.Event as E
@@ -137,7 +138,18 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     val libraryRoom: Int get() = maxOf(0, PhotoLimits.MAX_PHOTOS - photos.size - loading)
 
     /** The picker's answer: exactly this selection replaces the library photos (never beyond the 100 total). */
-    fun setLibrary(list: List<MediaPhoto>) { if (list.isNotEmpty()) attachment.photosChosen(); library.clear(); library.addAll(list.distinctBy { it.id }.take(libraryRoom)); libraryClipper.sync(library.toList()) }
+    fun setLibrary(list: List<MediaPhoto>) {
+        if (list.isNotEmpty()) attachment.photosChosen()
+        // clips from the phone and videos from the library share one cap (VideoCap): the library videos beyond it are left out, said in plain words
+        val room = VideoCap.room(clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed })
+        var videos = 0
+        val kept = list.distinctBy { it.id }.take(libraryRoom).filter { !it.isVideo || (videos < room).also { ok -> if (ok) videos++ } }
+        if (kept.size < list.distinctBy { it.id }.take(libraryRoom).size) notice = VideoCap.message()
+        library.clear(); library.addAll(kept); libraryClipper.sync(library.toList())
+    }
+
+    /** Videos in this video: clips from the phone (not the failed ones) and videos from the library. The one number the cap and the counter read. */
+    val videoCount: Int get() = clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed } + library.count { it.isVideo }
 
     /** "Make a video from this": adds to the library photos already chosen. */
     fun addLibrary(list: List<MediaPhoto>) { setLibrary(library + list) }
@@ -383,6 +395,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         if (run.phase != CreateSubmit.Phase.Idle) return
         dictation.stop()
         intakeApi = intake; submitFn = submitter; acceptedFn = onAccepted; inlineError = null
+        if (videoCount > VideoCap.MAX) { inlineError = VideoCap.message(); return }   // never reaches the server over the cap
         when (clipper.createGate) {   // only ready clips are sent: one that is not must never vanish from the video silently. Create waits or asks, nothing is lost
             com.videomk.app.core.ClipCreate.Wait -> { inlineError = Txt.s(R.string.vclip_wait_to_create); return }
             com.videomk.app.core.ClipCreate.Remove -> { inlineError = Txt.s(R.string.vclip_remove_to_create); return }
@@ -524,7 +537,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** Pick answered: false when the video already holds all its clips (the caller says so). */
     fun addVideo(pick: VideoPick): Boolean = clipper.add(pick)
     /** A batch from the picker: how many were taken (fewer than given when the video or today's clips run out). */
-    fun addVideos(picks: List<VideoPick>): Int = clipper.addAll(picks)
+    fun addVideos(picks: List<VideoPick>): Int = clipper.addAll(picks.take(VideoCap.room(videoCount)))
     fun addVideoNote(): String? = null
     /** "Keep in my media" for the ready clips of this draft: entry id -> state. A clip the server already holds in My media (`kept`) is kept from the start. */
     enum class KeepUi { Keeping, Kept, Failed }

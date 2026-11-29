@@ -36,6 +36,8 @@ import kotlinx.coroutines.launch
 class MediaViewModel(
     private val api: MediaApi?, private val collectionId: String? = null, private val cache: MediaCache? = null,
     private var limit: Int = Int.MAX_VALUE, private val tracker: ArrivalTracker = ArrivalTracker(),
+    /** The attach picker on Create ("From VideoMK") passes [MediaKind.All]: it always opens on everything, and its filter choice is its own (never the Media tab's, never kept for the next time). */
+    private val pickerKind: MediaKind? = null,
 ) : ViewModel() {
     private val listing = MediaListing()
     /** The album chip chosen in the picker (null: all photos). A collection screen has its own fixed [collectionId]. */
@@ -46,7 +48,7 @@ class MediaViewModel(
     fun setLimit(n: Int) { limit = n }
 
     /** The segmented filter All | Photos | Videos: remembered for the session ([KindSession]); every call below sends it. */
-    var kind by mutableStateOf(KindSession.kind); private set
+    var kind by mutableStateOf(pickerKind ?: KindSession.kind); private set
     /** What the view holds, by kind: from the listing or the search (`counts`), else the summary's. Drives the segment numbers. */
     var counts by mutableStateOf<MediaCounts?>(null); private set
     private val shownCounts: MediaCounts? get() = counts ?: summary?.counts
@@ -54,12 +56,14 @@ class MediaViewModel(
 
     fun chooseKind(k: MediaKind) {
         if (k == kind) return
-        kind = k; KindSession.kind = k
+        kind = k; if (pickerKind == null) KindSession.kind = k
         // the list of the other kind is fetched fresh; what was loaded belongs to the old kind
         listing.replace(com.videomk.app.core.MediaPage(emptyList(), null)); photos = emptyList()
         if (search.active) { viewModelScope.launch { runSearch(search.query.trim(), search.dropped) } }
         refresh()
     }
+    /** The attach picker was opened again: back to All, so photos AND videos are in front of the person every time. */
+    fun reopenPicker() { pickerKind?.let { if (kind != it) chooseKind(it) } }
     private fun filter() = MediaFilter(collection = col, kind = kind, counts = true)
 
     fun setCollectionFilter(id: String?) { activeCollection = id; clearSearchOnly(); refresh() }
@@ -231,9 +235,23 @@ class MediaViewModel(
     /** The toolbar's "Select": selection mode with nothing chosen yet. */
     fun beginSelecting() { selecting = true }
 
-    fun startSelecting(id: String) { selecting = true; if (id !in selection && selection.size < limit) { selection.add(id); photos.firstOrNull { it.id == id }?.let { picked[id] = it } } }
+    /** How many more videos this selection may take (VideoCap: the phone's clips and the library's videos share one cap); photos are never held back by it. */
+    private var videoLimit = Int.MAX_VALUE
+    fun setVideoLimit(n: Int) { videoLimit = n; trimVideos() }
+    private fun selectedVideos(): Int = selection.count { id -> (picked[id] ?: photos.firstOrNull { it.id == id })?.isVideo == true }
+    private fun videoBlocked(id: String): Boolean = (photos.firstOrNull { it.id == id }?.isVideo == true) && selectedVideos() >= videoLimit
+    /** Videos past the cap leave the selection (the newest first), with the plain sentence. */
+    private fun trimVideos() {
+        var over = selectedVideos() - videoLimit
+        if (over <= 0) return
+        for (id in selection.toList().reversed()) { if (over <= 0) break; if ((picked[id] ?: photos.firstOrNull { it.id == id })?.isVideo == true) { selection.remove(id); picked.remove(id); over-- } }
+        notice = com.videomk.app.core.VideoCap.message()
+    }
+
+    fun startSelecting(id: String) { selecting = true; if (id !in selection && selection.size < limit && !videoBlocked(id)) { selection.add(id); photos.firstOrNull { it.id == id }?.let { picked[id] = it } } }
     fun toggle(id: String) {
-        if (id in selection) selection.remove(id) else if (selection.size < limit) { selection.add(id); photos.firstOrNull { it.id == id }?.let { picked[id] = it } } else notice = com.videomk.app.core.AddPhotosLogic.LIMIT_MESSAGE
+        if (id in selection) selection.remove(id) else if (videoBlocked(id)) notice = com.videomk.app.core.VideoCap.message()
+        else if (selection.size < limit) { selection.add(id); photos.firstOrNull { it.id == id }?.let { picked[id] = it } } else notice = com.videomk.app.core.AddPhotosLogic.LIMIT_MESSAGE
         if (selection.isEmpty() && limit == Int.MAX_VALUE) selecting = false
     }
     /** Photos in the view: exact when everything is loaded, else the library's or the collection's known count, else unknown (null). */
@@ -257,6 +275,7 @@ class MediaViewModel(
                     if (selection.size >= limit || !hasMore) break
                     if (!loadNextPage()) break
                 }
+                trimVideos()
                 val more = hasMore || photos.any { it.id !in selection }
                 if (selection.size >= limit && more) notice = SelectAll.limitNote(limit)
             } finally { selectingAll = false }

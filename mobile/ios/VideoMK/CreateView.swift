@@ -18,7 +18,7 @@ struct CreateView: View {
     @State private var showingLibrary = false          // "Media": the person's own library, as a picker
     @State private var showingPhonePicker = false      // "Photo library": the system picker, directly
     @State private var phoneItems: [PhotosPickerItem] = []
-    @State private var showingVideoPicker = false      // the person's own video clips: the system picker, videos only
+    @State private var pendingPresentation = false      // "Presentation to video" in Options: the file picker opens when the sheet has closed
     @State private var pendingSource: PhotoSource?     // what to open once a presentation was replaced (after asking)
     @State private var keyboardUp = false
     @State private var explaining = false              // a tap on the inactive Create: the line says what is missing, for a few seconds
@@ -109,8 +109,9 @@ struct CreateView: View {
             }
         }
         // "Photo library" is the system picker itself: no sheet of ours in between. It only lets through what still fits in one video.
-        .photosPicker(isPresented: $showingPhonePicker, selection: $phoneItems, maxSelectionCount: max(1, create.photos.remaining), selectionBehavior: .ordered, matching: .images, photoLibrary: .shared())
-        .modifier(ClipAttachments(create: create, showingPicker: $showingVideoPicker))
+        .photosPicker(isPresented: $showingPhonePicker, selection: $phoneItems, maxSelectionCount: phonePickerMax, selectionBehavior: .ordered, matching: phonePickerFilter, photoLibrary: .shared())
+        .modifier(ClipAttachments(create: create))
+        .onChange(of: libraryVideoCount, initial: true) { _, n in create.clips.libraryVideos = n }
         // videos of My media: the one question (which 5 seconds, the sound), then the server prepares the cut
         .onChange(of: model.composerLibrary, initial: true) { _, list in create.libraryClips.sync(list) }
         .sheet(isPresented: Binding(get: { !create.libraryClips.asking.isEmpty }, set: { if !$0 { create.libraryClips.dismiss() } })) { LibraryCutSheet(clips: create.libraryClips, media: model.media) }
@@ -118,7 +119,10 @@ struct CreateView: View {
         .onChange(of: phoneItems) { _, items in
             guard !items.isEmpty else { return }
             let picked = items; phoneItems = []
-            create.photos.add(picked); Haptics.play(.selection)
+            // "From your phone" brings photos AND videos in one pick: the photos go the photo way, the videos the clip way (sound question, first seconds, resumable upload)
+            let (photos, videos) = AttachMenu.split(picked) { $0.supportedContentTypes.contains { $0.conforms(to: .movie) } }
+            if !photos.isEmpty { create.photos.add(photos); Haptics.play(.selection) }
+            if !videos.isEmpty { attachPickedVideos(videos, to: create) }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
@@ -137,7 +141,9 @@ struct CreateView: View {
             Button(tr("deck.replace_deck.keep"), role: .cancel) {}
         } message: { Text(tr("deck.replace_deck.message")) }
         .onChange(of: create.deck.state, initial: true) { _, _ in create.syncDeck() }
-        .sheet(isPresented: $create.showMore) { CreateOptionsSheet(create: create) }
+        .sheet(isPresented: $create.showMore, onDismiss: { if pendingPresentation { pendingPresentation = false; startDeckPick() } }) {
+            CreateOptionsSheet(create: create, onPresentation: create.deckAvailable && !create.deck.isActive ? { pendingPresentation = true; create.showMore = false } : nil)
+        }
         .sheet(isPresented: $create.showLook) { LookSheet(create: create, attached: attached) }
         .sheet(isPresented: $create.showCast) { CharactersSheet(create: create) }
         .onChange(of: attached, initial: true) { _, a in create.syncLook(attached: a) }
@@ -246,8 +252,8 @@ struct CreateView: View {
 
     // photos
 
-    /// One photo icon ("Add photos"). It is a two-item menu: "Photo library" opens the system picker at once, "Media" opens the person's own library.
-    /// (A third item, "Add a presentation", only where the server offers it.) No explainer in between: photo icon, pick, Create.
+    /// One attach icon ("Add photos or videos"). It is a menu of exactly two rows (R191), in plain words: "From VideoMK" opens the person's VideoMK library (photos and videos, All first),
+    /// "From your phone" opens the system picker (photos and videos together). A presentation is in Options ("Presentation to video"). No explainer in between.
     private var photoButton: some View {
         Menu { photoMenuItems } label: { IconButtonFace(symbol: "photo.badge.plus") }
             .menuOrder(.fixed)
@@ -255,22 +261,38 @@ struct CreateView: View {
     }
 
     @ViewBuilder private var photoMenuItems: some View {
-        Button { open(.phone) } label: { Label(tr("create.photo_library"), systemImage: "photo.on.rectangle") }.disabled(create.photos.remaining <= 0).accessibilityIdentifier("photosMenuItem")
-        if model.media != nil { Button { open(.library) } label: { Label(tr("media.media"), systemImage: "photo.stack") }.disabled(create.photos.remaining <= 0).accessibilityIdentifier("mediaMenuItem") }
-        videoMenuItem
-        if create.deckAvailable && !create.deck.isActive { Button { startDeckPick() } label: { Label(tr("create.add_presentation"), systemImage: "rectangle.on.rectangle") }.accessibilityIdentifier("deckButton") }
+        ForEach(AttachMenu.items, id: \.self) { item in
+            switch item {
+            case .fromVideoMK:
+                Button { open(.library) } label: { Label(tr(item.titleKey), systemImage: "photo.stack") }.disabled(model.media == nil || (create.photos.remaining <= 0 && VideoCap.room(videos: videoCount) <= 0)).accessibilityIdentifier(item.identifier)
+            case .fromPhone:
+                Button { open(.phone) } label: {
+                    Label(tr(item.titleKey), systemImage: "iphone")
+                    if let why = phoneReason { Text(why) }
+                }
+                .disabled(phoneKinds == .nothing).accessibilityIdentifier(item.identifier)
+            }
+        }
     }
 
-    /// "Add a video": only where the server offers it; where it is off for now (paused, today's clips used, another plan) the row stays and says why.
-    @ViewBuilder private var videoMenuItem: some View {
-        let entry = VideoClipRules.entry(create.caps.videoUpload, leftToday: create.clips.leftToday, clipsInVideo: create.clips.counted)
-        if entry != .hidden && !create.deck.isActive {
-            Button { focused = false; showingVideoPicker = true } label: {
-                Label(tr("vclip.add"), systemImage: "video.badge.plus")
-                if let why = videoReason(entry) { Text(why) }
-            }
-            .disabled(entry != .enabled).accessibilityIdentifier("addVideo")
+    /// Videos in this video: clips from the phone (not the failed ones) and videos from the library. The one number the cap and the counter read.
+    private var videoCount: Int { create.clips.counted + libraryVideoCount }
+    private var videosOn: Bool { VideoClipRules.entry(create.caps.videoUpload, leftToday: create.clips.leftToday, clipsInVideo: create.clips.counted) == .enabled && !create.deck.isActive }
+    private var phoneKinds: AttachMenu.PhoneKinds { AttachMenu.phoneKinds(videosEnabled: videosOn, photoRoom: create.photos.remaining, videoRoom: create.clips.allowance) }
+    private var phonePickerFilter: PHPickerFilter {
+        switch phoneKinds { case .photosAndVideos: .any(of: [.images, .videos]); case .videosOnly: .videos; default: .images }
+    }
+    private var phonePickerMax: Int {
+        switch phoneKinds {
+        case .photosAndVideos: max(1, create.photos.remaining + create.clips.allowance)
+        case .videosOnly: max(1, create.clips.allowance)
+        default: max(1, create.photos.remaining)
         }
+    }
+    /// Under "From your phone": why videos are not part of this pick right now (the row stays usable for photos). Where the server does not offer clips: nothing.
+    private var phoneReason: String? {
+        if videoCount >= VideoCap.max { return VideoCap.message() }
+        return videoReason(VideoClipRules.entry(create.caps.videoUpload, leftToday: create.clips.leftToday, clipsInVideo: create.clips.counted))
     }
 
     private func videoReason(_ e: VideoEntry) -> String? {
@@ -341,6 +363,9 @@ struct CreateView: View {
                     ClipStatus(clips: create.clips, maxMB: create.caps.videoUpload?.maxMB ?? 25)
                     // "Keep in my media": one tap saves the ready clips in the library (a limit or a pause is said calmly; where videos are not offered, nothing shows)
                     if let m = model.media, m.videoEntry.allowsKeep { KeepInMediaRow(clips: create.clips, keeper: m.keeper) }
+                }
+                if let c = VideoCap.counter(videos: videoCount) {
+                    Text(c).font(.role(.footnote).monospacedDigit()).foregroundStyle(videoCount >= VideoCap.max ? Theme.warning : Theme.textSecondary).accessibilityIdentifier("videoCounter")
                 }
                 if let n = create.photos.notice { Label(n, systemImage: "exclamationmark.circle").font(.role(.footnote)).foregroundStyle(Theme.text).accessibilityIdentifier("photosNotice") }
                 if let p = create.photos.preparingText { Text(p).font(.role(.footnote, weight: .semibold)).foregroundStyle(Theme.primary).accessibilityIdentifier("photosPreparing") }

@@ -579,7 +579,7 @@ private actor CallLog { var n = 0; func hit() -> Int { n += 1; return n } }
         #expect(sel.selected == 4 && sel.buttonTitle() == "Add 4" && sel.title() == "4 selected")
         for id in ["a", "b", "c"] { sel.toggleLibrary(id) }
         #expect(sel.selected == 7 && sel.buttonTitle() == "Add 7")
-        #expect(sel.subline(minutes: 1) == "4 from this phone, 3 from My media. About 51 fit in 1 minute.")
+        #expect(sel.subline(minutes: 1) == "4 from your phone, 3 from VideoMK. About 51 fit in 1 minute.")
         #expect(sel.libraryOrder("b") == 2 && sel.libraryOrder("zzz") == nil)
     }
 

@@ -59,8 +59,8 @@
     <string name="mvid_viewer_video_page">Video, %1$s</string>
     <string name="mvid_what_happens">Qué pasa</string>
     <string name="mvid_use_in_video">Usar en un video</string>
-    <string name="mvid_keep">Guardar en mis medios</string>
-    <string name="mvid_kept">En mis medios</string>
+    <string name="mvid_keep">Guardar en la biblioteca de VideoMK</string>
+    <string name="mvid_kept">En la biblioteca de VideoMK</string>
     <string name="mvid_keeping">Guardando</string>
     <string name="mvid_cannot_play">Este video no se pudo reproducir ahora.</string>
     <plurals name="mvid_n_photos">
@@ -84,7 +84,7 @@
         <item quantity="one">1 de tus videos cabe en un video con este plan.</item>
         <item quantity="other">%1$d de tus videos caben en un video con este plan.</item>
     </plurals>
-    <string name="mvid_attached_video">De Mis medios, video</string>
+    <string name="mvid_attached_video">Desde VideoMK, video</string>
     <string name="mvid_delete_this_video">Eliminar este video</string>
     <string name="mvid_storage_videos_value">%1$d de %2$d</string>
 
@@ -119,8 +119,8 @@
         <item quantity="other">%1$d videos agregados</item>
     </plurals>
     <plurals name="mvid_status_dupes">
-        <item quantity="one">%1$d video ya estaba en Mis medios.</item>
-        <item quantity="other">%1$d videos ya estaban en Mis medios.</item>
+        <item quantity="one">%1$d video ya estaba en tu biblioteca de VideoMK.</item>
+        <item quantity="other">%1$d videos ya estaban en tu biblioteca de VideoMK.</item>
     </plurals>
     <plurals name="mvid_viewer_used_note">
         <item quantity="one">Un video usa %1$d segundo de este. Tú eliges qué parte al crear un video.</item>
@@ -133,7 +133,7 @@
     <string name="mvid_raw_a11y_failed">%1$s, no agregado. %2$s</string>
     <string name="mvid_raw_a11y_failed_retry">%1$s, no agregado. %2$s Toca dos veces para intentar de nuevo.</string>
     <string name="mvid_channel_uploads">Agregando videos</string>
-    <string name="mvid_notify_adding_one">Agregando videos a Mis medios</string>
+    <string name="mvid_notify_adding_one">Agregando videos a tu biblioteca de VideoMK</string>
 
     <string name="mvid_create_preparing_wait">Tus videos se están preparando. Crear estará listo en un momento.</string>
     <string name="mvid_pick_title">¿Qué 5 segundos?</string>

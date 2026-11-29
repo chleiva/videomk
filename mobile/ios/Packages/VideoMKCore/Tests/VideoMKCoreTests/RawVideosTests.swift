@@ -447,7 +447,7 @@ private func phases(_ q: RawVideoQueue) async -> [RawPhase] { await q.snapshot()
             #expect(RawFailure(.offline).text == "Sin conexión. Inténtalo de nuevo y sigue desde donde se detuvo.")
             #expect(RawFailure(.server).text == "No pudimos terminar de agregar este video. Inténtalo de nuevo.")
             #expect(tr("mvid.pick.title") == "¿Qué 5 segundos?")
-            #expect(RawWords.settled(RawBatch(total: 2, done: 1, duplicates: 1)) == "1 video agregado. 1 video ya estaba en tu biblioteca.")
+            #expect(RawWords.settled(RawBatch(total: 2, done: 1, duplicates: 1)) == "1 video agregado. 1 video ya estaba en tu biblioteca de VideoMK.")
         }
         #expect(RawWords.status(RawBatch(total: 25, done: 7)) == "Adding 25 videos, 7 done" || Localization.shared.language == .es)
     }
