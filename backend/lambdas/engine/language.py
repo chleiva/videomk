@@ -6,7 +6,7 @@ German, Italian, Portuguese, Dutch, Polish and Finnish where switched on: docs/L
 supported, instead of getting a video in the wrong language.
 """
 import re
-from typing import Callable, Dict, Optional
+from typing import Callable, Dict, Optional, Tuple
 
 from . import voices
 from .voices import LANGUAGES
@@ -51,22 +51,38 @@ def heuristic(text: str) -> Optional[str]:
     return None
 
 
+_ASK = ("Reply with ONLY the ISO 639-1 code (two lowercase letters) of the main language the text is written in. Reply xx if you cannot tell. "
+        "If the text is clearly ABOUT, or aimed at people of, one country that has its own regional variant of that language (Spanish of Spain or of Mexico, "
+        "British or Australian English, Canadian or Belgian French, Swiss or Austrian German ...), add a hyphen and that country's ISO 3166 code, e.g. es-ES or en-AU. "
+        "Never guess: when the subject or audience does not clearly point to one country, or the place could be in several (the same name in Spain and in Argentina), "
+        "reply with the language code alone.")
+
+
+def detect_variant(text: str, ask: Optional[Detector] = None) -> Tuple[str, Optional[str]]:
+    """(language code as `detect`, a variant tag like 'es-ES' or None). The variant comes from the SAME small-model reply as the language (no extra call when the
+    heuristic was unsure); a tag whose language differs from the code is dropped. Without `ask`, or when it fails: (as `detect`, None)."""
+    h = heuristic(text)
+    if ask is None:
+        return h or "en", None
+    try:
+        out = ask(_ASK, text[:400]).strip().lower()
+    except Exception:
+        return h or "en", None
+    m = re.match(r"([a-z]{2})(?:[-_]([a-z]{2})\b)?", out)
+    code = m.group(1) if m else "xx"
+    code = code if code in LANGUAGES else ("en" if code == "xx" else "other")
+    code = h or code   # a sure heuristic keeps its answer (as before); only the variant is read from the model
+    tag = f"{code}-{m.group(2).upper()}" if m and m.group(2) and m.group(1) == code and voices.variant_region(code, f"{code}-{m.group(2)}") else None
+    return code, tag
+
+
 def detect(text: str, ask: Optional[Detector] = None) -> str:
     """A language code that has voices ('en', 'es', 'fr', ...; the caller checks it is enabled), or 'other'. `ask` is the model call; without it an unsure
     heuristic falls back to English."""
     h = heuristic(text)
     if h:
         return h
-    if ask is None:
-        return "en"
-    try:
-        out = ask("Reply with ONLY the ISO 639-1 code (two lowercase letters) of the main language the text is written in. Reply xx if you cannot tell.",
-                  text[:400]).strip().lower()
-    except Exception:
-        return "en"
-    m = re.match(r"[a-z]{2}", out)
-    code = m.group(0) if m else "xx"
-    return code if code in LANGUAGES else ("en" if code == "xx" else "other")
+    return detect_variant(text, ask)[0]
 
 
 def _join(names) -> str:

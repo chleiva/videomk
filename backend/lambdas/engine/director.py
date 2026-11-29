@@ -41,13 +41,21 @@ def direct(prompt: str, *, minutes: float, ask_small: Ask, ask_big: Callable[[st
     """Returns {"legit": False, "reason": ...} or {"legit": True, "plan": ..., "warnings": [...], "fetched": [titles], "research": {...}}.
     With a `web_provider` the brief is first classified: time-sensitive briefs get a web research agent, the rest the cheap encyclopedia path."""
     region = voices.clean_region(region)
-    if language not in voices.enabled():  # not chosen by the caller (or not offered on this stage): work it out from the brief (free for clear briefs)
-        language = lang_mod.detect(prompt, lambda s, u: ask_small(s, u, 20))
-        if language not in voices.enabled():
-            return {"legit": False, "reason": lang_mod.unsupported_message(language)}
+    variant = None
+    given = language if language in voices.enabled() else None   # not chosen by the caller (or not offered on this stage): work it out from the brief (free for clear briefs)
+    language = given or lang_mod.heuristic(prompt)
+    if language is None or (voices.has_accents(language) and not voices.region_picks_accent(language, region)):
+        # one small-model reply gives the language when the heuristic was unsure and, when the text clearly points to a country, its variant (es-ES); a clear brief on a device
+        # whose region does not say the accent (a Spanish video on a UK phone) is asked too, for the variant only: the language of a sure heuristic is kept
+        found, variant = lang_mod.detect_variant(prompt, lambda s, u: ask_small(s, u, 20))
+        language = language or found
+    if language not in voices.enabled():
+        return {"legit": False, "reason": lang_mod.unsupported_message(language)}
+    device_region = region   # where the viewer is: what research is told. `region` from here is the region whose accent the voices follow
+    region = voices.effective_region(language, region, variant)   # the accent follows the subject or audience of the text when the model read one, else the device (docs/LANGUAGES.md "Which accent a video gets")
 
     today = today or date.today().isoformat()
-    info: Dict[str, Any] = {"mode": "encyclopedia"}
+    info: Dict[str, Any] = {"mode": "encyclopedia", **({"variant": variant} if variant else {})}   # the variant read from the text, when there was one (es-ES)
     skill_ids = skills_mod.select(prompt, lambda s, u: ask_small(s, u, 120), minutes)   # the producer: which kind of video is this, and so which craft guides apply
     own = bool(photos or video_assets)   # the person's own pictures are the subject of the video: it is not an explainer, nothing is researched to pad it
     if own and "photo-memories" not in skill_ids:   # a video of the person's own photos or clips always follows the guide for them (pacing, pauses, music), whatever else it is about
@@ -57,10 +65,10 @@ def direct(prompt: str, *, minutes: float, ask_small: Ask, ask_big: Callable[[st
     info["skills"] = skill_ids
     notes, sources = "", []
     if web_provider is not None and ask_tools is not None:
-        decision = researcher.decide(prompt, language=language, region=region, today=today, ask=lambda s, u, n=260: ask_small(s, u, n))
+        decision = researcher.decide(prompt, language=language, region=device_region, today=today, ask=lambda s, u, n=260: ask_small(s, u, n))
         info.update({"decided": decision.mode, "reason": decision.reason, "queries": decision.queries})
         if decision.mode == "web":
-            r = researcher.research_web(prompt, decision=decision, language=language, region=region, today=today, provider=web_provider, ask_tools=ask_tools,
+            r = researcher.research_web(prompt, decision=decision, language=language, region=device_region, today=today, provider=web_provider, ask_tools=ask_tools,
                                         budget=budget or (SHORT_RESEARCH_BUDGET if plan_mod.is_short(minutes) else None))
             info.update({"searches": r.searches, "reads": r.reads, "iterations": r.iterations, "seconds": round(r.seconds, 1), "cost_usd": r.cost_usd, "error": r.error})
             if r.sources:
@@ -77,7 +85,7 @@ def direct(prompt: str, *, minutes: float, ask_small: Ask, ask_big: Callable[[st
                 and (len(notes) < research.MIN_USEFUL_NOTES_CHARS or not sources)):
             # thin notes (the audit: 16 of 40 videos had under 1,500 characters, 14 none): escalate to the web research agent, within its own budget, before writing
             dec = researcher.Decision(mode="web", queries=list(info.get("queries") or []), topic="general", reason="thin encyclopedia notes")
-            r = researcher.research_web(prompt, decision=dec, language=language, region=region, today=today, provider=web_provider, ask_tools=ask_tools, budget=budget)
+            r = researcher.research_web(prompt, decision=dec, language=language, region=device_region, today=today, provider=web_provider, ask_tools=ask_tools, budget=budget)
             info["searches"] = info.get("searches", 0) + r.searches
             info["escalated"] = {"from_chars": len(notes), "searches": r.searches, "reads": r.reads, "sources": len(r.sources), "seconds": round(r.seconds, 1), "cost_usd": r.cost_usd, "error": r.error}
             logging.warning("RESEARCH_ESCALATED from_chars=%s searches=%s sources=%s", len(notes), r.searches, len(r.sources))
@@ -122,7 +130,7 @@ def direct(prompt: str, *, minutes: float, ask_small: Ask, ask_big: Callable[[st
                 brief = f"{prompt}: {sec['title']}. {sec['goal']}"
                 if web_provider is not None and ask_tools is not None:
                     dec = researcher.Decision(mode="web", queries=sec["queries"], topic="general", reason="research for one section of a long video")
-                    r = researcher.research_web(brief, decision=dec, language=language, region=region, today=today, provider=web_provider, ask_tools=ask_tools, budget=budget)
+                    r = researcher.research_web(brief, decision=dec, language=language, region=device_region, today=today, provider=web_provider, ask_tools=ask_tools, budget=budget)
                     with lock:
                         info["searches"] = info.get("searches", 0) + r.searches
                         info["section_searches"] = info.get("section_searches", 0) + r.searches
