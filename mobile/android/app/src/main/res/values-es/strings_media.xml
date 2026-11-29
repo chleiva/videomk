@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="media_title">Medios</string>
+    <string name="media_title">Biblioteca</string>
     <string name="media_privacy_copy">Tus fotos son privadas. Solo tú puedes verlas y nadie en VideoMK las revisa. Se usan para encontrarlas y para crear los videos que pidas. Elimina una foto o todo cuando quieras.</string>
     <string name="media_add_photos">Agregar fotos</string>
     <string name="media_add_to_library">Agregar fotos a tu biblioteca de VideoMK</string>
@@ -28,7 +28,7 @@
     <string name="media_clear_search">Borrar búsqueda</string>
     <string name="media_empty_title">Tus fotos, en un lugar privado</string>
     <string name="media_empty_text">Agrega fotos una vez, encuéntralas describiéndolas y crea videos con ellas.</string>
-    <string name="media_empty_text_pick">Aún no hay fotos. Agrégalas en la pestaña Medios.</string>
+    <string name="media_empty_text_pick">Aún no hay fotos. Agrégalas en la pestaña Biblioteca.</string>
     <string name="media_offline">Sin conexión. Se muestran las fotos guardadas en este teléfono.</string>
     <string name="media_select_all_in_view">Seleccionar todo aquí</string>
     <string name="media_private_title">Privado por diseño</string>
@@ -175,7 +175,7 @@
     <string name="upload_resume">Reanudar</string>
     <string name="upload_pause_all">Pausar todas</string>
     <string name="photos_tab_phone">Este teléfono</string>
-    <string name="photos_tab_media">Medios</string>
+    <string name="photos_tab_media">Biblioteca</string>
     <string name="photos_tab_desc">%1$s, pestaña %2$d de 2</string>
     <string name="photos_choose_title">Elige fotos de tu teléfono</string>
     <string name="photos_picker_explain">El selector de fotos del sistema muestra tu galería. VideoMK solo recibe las fotos que elijas y nunca necesita acceso al resto.</string>

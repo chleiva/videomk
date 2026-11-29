@@ -20,6 +20,9 @@ final class AppModel {
     private var photoMeta: [String: [PhotoMeta?]] = [:]       // capture time / approximate place per photo, same order as photoData
     private var uploadedMedia: [String: [Int: String]] = [:]   // photos already uploaded per pending request, so a retry sends only the rest
     private var libraryIDs: [String: [String]] = [:]      // library photo ids per pending request (kept for a retry)
+    /// R194 client: what a request was made with (library items, ready clips), kept in memory so "Edit and send again" brings the attachments back; by request id, then by video id (at most 20).
+    private var restoreData: [String: RestoreSnapshot] = [:]
+    private var restoreOrder: [String] = []
     private var libraryChoices: [String: [String: LibraryChoice]] = [:]      // the 5 seconds and the sound chosen for each library video, per pending request
     private(set) var media: MediaModel?
     private(set) var createModel: CreateModel                                 // the Create screen's state
@@ -42,7 +45,7 @@ final class AppModel {
     private var startedLooks: [String: AppliedLook] = [:]  // what the start answer said the video gets, until the video record says it itself
     private(set) var revealing: String?                    // the video that has just become ready while its Making screen or card was showing
     var createPrefill: CreatePrefill?                      // "Make another" on a finished video: Create opens with the same sentence and one choice changed
-    struct CreatePrefill: Equatable { var text: String; var platformChip: String?; var minutes: Double?; var language: String? }
+    struct CreatePrefill: Equatable { var text: String; var platformChip: String?; var minutes: Double?; var language: String?; var restore: RestoreSnapshot? = nil }
 
     /// How a held start ended (see `startOutcome`).
     enum StartOutcome: Equatable { case accepted, handedOff, failed(String), refused(CreateProblem) }
@@ -382,12 +385,13 @@ final class AppModel {
 
     /// Adds a placeholder row immediately and sends the request in the background; the user can keep browsing or ask for more.
     /// `held`: the Create screen stays open on "Starting your video" until the outcome is known (`startOutcome`), then calls `releaseStart` or `abandonStart`.
-    @discardableResult func submit(brief: String, options: CreateOptions, photos: [Data] = [], meta: [PhotoMeta?] = [], libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], intake: [String: String]? = nil, deckID: String? = nil, deckName: String? = nil, sendsMinutes: Bool = true, held: Bool = false, dictationIDs: [String] = [], clipIDs: [String] = []) -> String {
+    @discardableResult func submit(brief: String, options: CreateOptions, photos: [Data] = [], meta: [PhotoMeta?] = [], libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], intake: [String: String]? = nil, deckID: String? = nil, deckName: String? = nil, sendsMinutes: Bool = true, held: Bool = false, dictationIDs: [String] = [], clipIDs: [String] = [], restore: RestoreSnapshot? = nil) -> String {
         let title = Brief.normalized(brief).isEmpty && deckID != nil ? tr("deck.video_title", deckName ?? "") : Brief.normalized(brief)
         let p = PendingVideo(brief: title, options: options, photoCount: photos.count, state: photos.isEmpty ? .sending : .uploading(done: 0, total: photos.count))
         if !photos.isEmpty { photoData[p.id] = photos; photoMeta[p.id] = meta }
         if !libraryMedia.isEmpty { libraryIDs[p.id] = libraryMedia }
         if !libraryChoices.isEmpty { self.libraryChoices[p.id] = libraryChoices }
+        if let restore, !restore.isEmpty { restoreData[p.id] = restore }
         if let intake, !intake.isEmpty { intakeBriefs[p.id] = intake }
         if !dictationIDs.isEmpty { dictationIDsByStart[p.id] = dictationIDs }
         if !clipIDs.isEmpty { clipIDsByStart[p.id] = clipIDs }
@@ -644,7 +648,42 @@ final class AppModel {
         } catch { retryNotice = RetryNotice(title: tr("undo.not_deleted"), message: APIError.server.message) }
     }
 
-    func dismissPending(_ id: String) { pending.removeAll { $0.id == id }; deckIDs[id] = nil; deckMinutes[id] = nil; deckPrompts[id] = nil; photoData[id] = nil; photoMeta[id] = nil; uploadedMedia[id] = nil; libraryIDs[id] = nil; libraryChoices[id] = nil }
+    func dismissPending(_ id: String) { restoreData[id] = nil; pending.removeAll { $0.id == id }; deckIDs[id] = nil; deckMinutes[id] = nil; deckPrompts[id] = nil; photoData[id] = nil; photoMeta[id] = nil; uploadedMedia[id] = nil; libraryIDs[id] = nil; libraryChoices[id] = nil }
+
+    /// "Edit and send again" on a card that failed before the server took the request: the words and what the request had (library items, clips, photos still in memory) go back to Create, the card goes.
+    func editPending(_ id: String) -> CreatePrefill? {
+        guard let p = pending.first(where: { $0.id == id }) else { return nil }
+        var held = restoreData[id] ?? RestoreSnapshot()
+        held.photos = (photoData[id] ?? []).enumerated().map { RestoredPhoto(data: $0.element, meta: (photoMeta[id] ?? []).indices.contains($0.offset) ? photoMeta[id]?[$0.offset] : nil) }
+        dismissPending(id)
+        return CreatePrefill(text: p.brief, platformChip: nil, minutes: nil, language: nil, restore: held)
+    }
+
+    /// "Edit and send again" on a video the server refused or failed: what its request was made with, while this app session remembers it (empty otherwise).
+    func restoreFor(_ videoID: String) -> RestoreSnapshot { restoreData[videoID] ?? RestoreSnapshot() }
+
+    /// The person's draft gets the attachments of the request back: each library item and clip is asked about once, one that is gone is left out and one line says so.
+    func restoreAttachments(_ snapshot: RestoreSnapshot) {
+        guard !snapshot.isEmpty else { return }
+        let create = createModel
+        create.restorePhotos(snapshot.photos)
+        Task {
+            var gone = 0
+            if !snapshot.library.isEmpty {
+                let media = self.media
+                let r = await AttachRestore.library(snapshot.library) { id in
+                    guard let media else { return .unknown }
+                    return await AttachRestore.ask { try await media.item(id) }
+                }
+                gone += r.gone
+                let known = Set(composerLibrary.map(\.id))
+                composerLibrary += librarySelection(r.items.filter { !known.contains($0.id) })
+                for item in r.items { if let c = snapshot.libraryChoices[item.id] { create.libraryClips.choose(item.id, c) } }
+            }
+            if !snapshot.clips.isEmpty { gone += await create.clips.restore(snapshot.clips) }
+            if gone > 0 { create.restoreNotice = tr("restore.left_out") }
+        }
+    }
 
     private func setProgress(_ id: String, done: Int, total: Int) {
         if let i = pending.firstIndex(where: { $0.id == id }), case .uploading = pending[i].state { pending[i].state = .uploading(done: done, total: total) }
@@ -671,6 +710,7 @@ final class AppModel {
             remember(started)
             if deckIDs[id] != nil { deckVideos.insert(videoID) }
             attachments[videoID] = media.count + (libraryIDs[id] ?? []).count + (deckIDs[id] != nil ? 1 : 0)
+            if let held = restoreData.removeValue(forKey: id) { restoreData[videoID] = held; restoreOrder.append(videoID); while restoreOrder.count > 20 { restoreData[restoreOrder.removeFirst()] = nil } }
             deckIDs[id] = nil; deckMinutes[id] = nil; deckPrompts[id] = nil
             photoData[id] = nil; photoMeta[id] = nil; uploadedMedia[id] = nil; libraryIDs[id] = nil; libraryChoices[id] = nil
             briefs[videoID] = p.brief; minutes[videoID] = p.options.minutes

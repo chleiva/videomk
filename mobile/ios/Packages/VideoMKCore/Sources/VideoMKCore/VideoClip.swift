@@ -671,6 +671,18 @@ public final class ClipsModel {
         if let sid = e?.serverID, let api { Task { try? await api.delete(id: sid) } }
     }
 
+    /// Asks the server about clips of an earlier request ("Edit and send again"): the ones still ready (at most the video's room) come back on the draft as ready; returns how many were left out.
+    public func restore(_ previous: [ClipEntry]) async -> Int {
+        let known = Set(entries.compactMap(\.serverID))
+        let api = self.api
+        let r = await AttachRestore.clips(previous.filter { $0.serverID.map { !known.contains($0) } ?? false }, room: max(0, (caps?.clipsPerVideo ?? 0) - counted)) { sid in
+            guard let api else { return .unknown }
+            return await AttachRestore.ask { try await api.status(id: sid) }
+        }
+        entries.append(contentsOf: r.entries.map { ClipEntry(id: UUID().uuidString, name: $0.name, phase: .ready, useAudio: $0.useAudio, hasAudio: $0.hasAudio, duration: $0.duration, width: $0.width, height: $0.height, thumbnail: $0.thumbnail, serverID: $0.serverID, info: $0.info) })
+        return r.gone
+    }
+
     /// The clip left the screen but its record stays (the library keeps it now): only the local copy goes, the server is not asked to delete anything.
     public func forget(_ id: String) {
         tasks[id]?.cancel(); tasks[id] = nil; types[id] = nil; uncut[id] = nil

@@ -39,6 +39,8 @@ struct CreateView: View {
     private var libraryCount: Int { model.composerLibrary.filter { !$0.isVideo }.count }
     private var libraryVideoCount: Int { model.composerLibrary.filter(\.isVideo).count }
     private var totalPhotos: Int { create.totalPhotos(library: libraryCount) }
+    /// R194: something of the person's own is attached (photos, clips, library photos or videos): "Only use my media" is on the Options sheet.
+    private var ownMediaAttached: Bool { totalPhotos > 0 || libraryVideoCount > 0 || !create.clips.isEmpty }
     private var capsule: CreateCapsule { create.capsule }
     private var locked: Bool { capsule.isLocked }
     private var status: ComposerStatus { create.status(balance: balance, dictating: dictation.isListening) }
@@ -142,7 +144,7 @@ struct CreateView: View {
         } message: { Text(tr("deck.replace_deck.message")) }
         .onChange(of: create.deck.state, initial: true) { _, _ in create.syncDeck() }
         .sheet(isPresented: $create.showMore, onDismiss: { if pendingPresentation { pendingPresentation = false; startDeckPick() } }) {
-            CreateOptionsSheet(create: create, onPresentation: create.deckAvailable && !create.deck.isActive ? { pendingPresentation = true; create.showMore = false } : nil)
+            CreateOptionsSheet(create: create, onPresentation: create.deckAvailable && !create.deck.isActive ? { pendingPresentation = true; create.showMore = false } : nil, ownMediaAttached: ownMediaAttached)
         }
         .sheet(isPresented: $create.showLook) { LookSheet(create: create, attached: attached) }
         .sheet(isPresented: $create.showCast) { CharactersSheet(create: create) }
@@ -367,6 +369,7 @@ struct CreateView: View {
                     Text(c).font(.role(.footnote).monospacedDigit()).foregroundStyle(videoCount >= VideoCap.max ? Theme.warning : Theme.textSecondary).accessibilityIdentifier("videoCounter")
                 }
                 if let n = create.photos.notice { Label(n, systemImage: "exclamationmark.circle").font(.role(.footnote)).foregroundStyle(Theme.text).accessibilityIdentifier("photosNotice") }
+                if let n = create.restoreNotice { Label(n, systemImage: "exclamationmark.circle").font(.role(.footnote)).foregroundStyle(Theme.text).accessibilityIdentifier("restoreNotice") }
                 if let p = create.photos.preparingText { Text(p).font(.role(.footnote, weight: .semibold)).foregroundStyle(Theme.primary).accessibilityIdentifier("photosPreparing") }
             }
         } else if model.selectedTab == 1, !form.hasDeck, !create.deck.isActive, !locked {
@@ -767,8 +770,10 @@ struct CreateView: View {
         guard create.beginStart() else { return }
         UIAccessibility.post(notification: .announcement, argument: tr("create.starting_your_video"))
         let uploads = !create.photos.items.isEmpty
-        let id = model.submit(brief: form.text, options: form.options, photos: create.photos.items.map(\.data), meta: create.photos.items.map(\.meta), libraryMedia: model.composerLibrary.map(\.id), libraryChoices: create.libraryClips.choices(), intake: brief,
-                              deckID: create.deck.ready == nil ? nil : create.deck.deckID, deckName: create.deck.fileName, sendsMinutes: form.sendsDeckMinutes, held: true, dictationIDs: dictation.ids.list, clipIDs: create.deck.ready == nil ? create.clips.readyIDs : [])
+        // R197 / R194: the request carries only what applies to the chosen look; the toggle is explicit (true or false) when it was shown
+        let options = OptionsRules.forRequest(form.options, caps: create.caps.looks, ownMediaAttached: ownMediaAttached, ownMediaOnly: OwnMediaPreference.isOn())
+        let id = model.submit(brief: form.text, options: options, photos: create.photos.items.map(\.data), meta: create.photos.items.map(\.meta), libraryMedia: model.composerLibrary.map(\.id), libraryChoices: create.libraryClips.choices(), intake: brief,
+                              deckID: create.deck.ready == nil ? nil : create.deck.deckID, deckName: create.deck.fileName, sendsMinutes: form.sendsDeckMinutes, held: true, dictationIDs: dictation.ids.list, clipIDs: create.deck.ready == nil ? create.clips.readyIDs : [], restore: create.restoreSnapshot(library: model.composerLibrary))
         Task {
             switch await model.startOutcome(id, wait: uploads ? .milliseconds(900) : .seconds(8), minimum: .milliseconds(900)) {
             case .accepted, .handedOff:

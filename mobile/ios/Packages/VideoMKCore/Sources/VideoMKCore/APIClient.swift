@@ -117,28 +117,7 @@ public struct APIClient: Sendable {
 
     /// The same request, with what the answer says about the look: `look` (what the video gets) and `note` (one sentence when the chosen look had to be adapted).
     public func startVideo(prompt: String, clientRequestID: String, options: CreateOptions = CreateOptions(), media: [String] = [], mediaMeta: [String: PhotoMeta] = [:], libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], brief: [String: String]? = nil, deck: String? = nil, sendMinutes: Bool = true, dictationIDs: [String] = [], videoAssets: [String] = []) async throws -> StartedVideo {
-        var fields: [String: Any] = ["client_request_id": clientRequestID]
-        // a presentation: the prompt is optional (who it is for) and the length is only sent when the person chose one (absent: the deck's own, charged exactly that)
-        if deck == nil || Brief.isValid(prompt) { fields["prompt"] = Brief.normalized(prompt) }
-        if sendMinutes { fields["target_minutes"] = options.minutes }
-        if let deck { fields["deck"] = deck }
-        if !media.isEmpty { fields["media"] = media }
-        // photos and videos of My media: an id, or {id, start, sound} for a video whose 5 seconds and sound were chosen (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6)
-        if !libraryMedia.isEmpty {
-            fields["library_media"] = LibraryMediaRequests.entries(libraryMedia, choices: libraryChoices)
-            fields["prepare_after_create"] = true      // R192: the server prepares a My media video AFTER it has accepted this request (an older server ignores the field and answers 409 for one it has not prepared)
-        }
-        let meta = mediaMeta.filter { media.contains($0.key) && !$0.value.isEmpty }.mapValues(\.json).filter { !$0.value.isEmpty }
-        if !meta.isEmpty { fields["media_meta"] = meta }
-        if let look = options.look { fields["theme"] = look.rawValue }
-        fields.merge(options.lookChoice.fields) { _, new in new }     // look, cast, extras: nothing at all for Auto
-        if !options.captions { fields["captions"] = false }   // on is the server default: only the choice to turn them off is sent
-        fields["platform"] = options.platform; fields["aspect"] = options.aspect; fields["resolution"] = options.resolution
-        if options.language != "auto" { fields["language"] = options.language }
-        if let brief, !brief.isEmpty { fields["brief"] = brief }
-        // the person's own ready video clips (docs/VIDEO_UPLOAD_2026-11-28.md): ids only, ready ones only (the server checks the plan's limit)
-        if !videoAssets.isEmpty { fields["video_assets"] = videoAssets }
-        if !dictationIDs.isEmpty { fields["dictation_ids"] = Array(dictationIDs.suffix(DictationIDs.maximum)) }   // the Better dictation clips behind this prompt: their cost is recorded on the video
+        let fields = GenerateBody.fields(prompt: prompt, clientRequestID: clientRequestID, options: options, media: media, mediaMeta: mediaMeta, libraryMedia: libraryMedia, libraryChoices: libraryChoices, brief: brief, deck: deck, sendMinutes: sendMinutes, dictationIDs: dictationIDs, videoAssets: videoAssets)
         let body = try JSONSerialization.data(withJSONObject: fields)
         let (data, _) = try await send("POST", ["videos", "generate"], body: body)
         guard let started = StartedVideo.decode(data) else { throw APIError.server }

@@ -33,6 +33,13 @@ final class CreateModel {
     var autoOpenPhotos: AutoOpen?
     struct AutoOpen: Equatable { var library: Bool }
     let photos = PhotoAttachments()
+    /// One line under the attachments when "Edit and send again" could not bring everything back (an item that is gone was left out).
+    var restoreNotice: String?
+    func restorePhotos(_ list: [RestoredPhoto]) { restoreNotice = nil; if !list.isEmpty { photos.restore(list) } }
+    /// What this request is made with, for "Edit and send again" if it is refused or fails: the library items (and the 5 seconds chosen for each video) and the ready clips.
+    func restoreSnapshot(library: [LibraryPhoto]) -> RestoreSnapshot {
+        RestoreSnapshot(library: library, libraryChoices: libraryClips.choices(), clips: deck.ready == nil ? clips.entries.filter { $0.isReady && $0.serverID != nil } : [])
+    }
     /// "Add a presentation": the deck being uploaded and read. A video is made from a deck or from photos, never both.
     let deck: DeckJourney
     /// The person's own short video clips: picked, asked about their sound, uploaded and checked. Photos and clips share the strip.

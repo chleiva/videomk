@@ -8,6 +8,9 @@ struct CreateOptionsSheet: View {
     @Bindable var create: CreateModel
     /// "Presentation to video": a presentation is not a row of the attach menu (that is two words), it is here. Nil where the server does not offer it or one is attached.
     var onPresentation: (() -> Void)?
+    /// R194: something of the person's own (photos, clips, library items) is attached: "Only use my media" is shown, and the presentation row is not (they exclude each other).
+    var ownMediaAttached = false
+    @AppStorage(OwnMediaPreference.key) private var ownMediaOnly = true
     @Environment(\.dismiss) private var dismiss
     private var form: CreateForm { create.form }
 
@@ -15,7 +18,15 @@ struct CreateOptionsSheet: View {
         FittedSheet {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 SheetHeader(title: tr("create.options"), closeLabel: tr("common.done"), closeID: "optionsDone") { dismiss() }
-                if let onPresentation {
+                if ownMediaAttached {
+                    // the Source group: inputs of the video. The last explicit choice is kept on this phone and is the default of the next video.
+                    VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                        Toggle(isOn: $ownMediaOnly) { Label(tr("create.own_media"), systemImage: "photo.on.rectangle.angled").font(.role(.body)).foregroundStyle(Theme.text) }
+                            .tint(Theme.primary).frame(minHeight: 52).accessibilityIdentifier("ownMediaToggle")
+                        Text(tr(ownMediaOnly ? "create.own_media_on" : "create.own_media_off")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Divider().overlay(Theme.outline)
+                } else if let onPresentation {
                     Button(action: onPresentation) {
                         HStack(spacing: Theme.Space.m) {
                             Image(systemName: "rectangle.on.rectangle").font(.role(.body)).foregroundStyle(Theme.textSecondary).frame(width: 28).accessibilityHidden(true)
