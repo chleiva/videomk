@@ -180,58 +180,74 @@ def outcome_of(status: Any, code: str) -> str:
 
 
 def costly_items(rows: List[Dict[str, Any]], records: Dict[str, Dict[str, Any]], known: Dict[str, Dict[str, Any]], *, exclude_test: bool) -> List[Dict[str, Any]]:
-    """One small record per video that passed its soft cost threshold (and, when it did, the hard cap), from the engine's cost-alert rows of one day joined with the video records (status, current cost,
-    failure code). No prompt, no account id. `known`: what an earlier run stored for the same video (kept when its record is not among the days read now)."""
+    """One small record per video that passed its soft cost threshold, hit the hard cap or cost more than it earned, from the engine's cost-alert rows of one day joined with the video records (status,
+    tracked cost, failure code). All costs are TOTALS: tracked (`cost_usd`) + render (`c_render`, which the day index does not carry: the engine's rows do). No prompt, no account id.
+    `known`: what an earlier run stored for the same video (kept when its record is not among the days read now)."""
     by: Dict[str, Dict[str, Any]] = {}
     for r in rows:
         vid = str(r.get("video_id") or "")
         if not vid:
             continue
-        e = by.setdefault(vid, {})
-        e["hard" if r.get("kind") == "hard" else "soft"] = r
+        by.setdefault(vid, {})[r.get("kind") if r.get("kind") in ("soft", "hard", "loss") else "soft"] = r
     out = []
     for vid, e in by.items():
         rec = records.get(vid)
         if rec is not None and exclude_test and is_test(rec):
             continue
-        first = e.get("soft") or e.get("hard") or {}
+        first = e.get("soft") or e.get("hard") or e.get("loss") or {}
         old = known.get(vid) or {}
         code = clean_code(rec.get("failure_code")) if rec and rec.get("status") == "FAILED" else str(old.get("code") or "") if not rec else ""
         status = rec.get("status") if rec else old.get("status")
-        at_stop = f(e["hard"].get("usd")) if e.get("hard") else 0.0
-        cost = f(rec.get("cost_usd")) if rec else f(old.get("cost_usd")) or at_stop or f(first.get("usd"))
-        out.append({"video_id": vid, "at": str(first.get("at") or ""), "kind": "hard" if e.get("hard") else "soft", "threshold": f(first.get("threshold")) or None,
-                    "cap": f((e.get("hard") or {}).get("cap")) or None, "cost_at_cross": round(f(first.get("usd")), 6), "cost_usd": round(cost, 6), "minutes": f(first.get("minutes")) or None,
+        render = max([f(x.get("render_usd")) for x in e.values()] + [f(old.get("render_usd"))])
+        tracked = f(rec.get("cost_usd")) if rec else max([f(x.get("tracked_usd")) for x in e.values()] + [f(old.get("tracked_usd"))])
+        seen_total = max([f(x.get("total_usd")) or f(x.get("usd")) for x in e.values()] + [f(old.get("total_usd"))])
+        total = max(seen_total, tracked + render)
+        marks = [m for m in ("soft", "hard", "loss") if e.get(m)]
+        revenue = f(first.get("revenue"))
+        out.append({"video_id": vid, "at": str(first.get("at") or ""), "kind": "hard" if e.get("hard") else "soft" if e.get("soft") else "loss", "marks": marks,
+                    "threshold": f((e.get("soft") or {}).get("threshold")) or None, "cap": f((e.get("hard") or {}).get("cap")) or None,
+                    "total_at_cross": round(f(first.get("usd")), 6), "total_usd": round(total, 6), "tracked_usd": round(tracked, 6), "render_usd": round(render, 6),
+                    "revenue_usd": round(revenue, 6) or None, "credits": f(first.get("credits")) or None, "free_credits": f(first.get("free_credits")) or None,
+                    "unprofitable": bool(e.get("loss")) or bool(revenue and total > revenue), "minutes": f(first.get("minutes")) or None,
                     "planner": str(first.get("planner") or "unknown"), "look": str(first.get("look") or "auto"), "resolution": str(first.get("resolution") or "default"),
                     "stage": str((e.get("hard") or first).get("stage") or "unknown"), "status": status or "", "code": code, "outcome": outcome_of(status, code)})
     return sorted(out, key=lambda x: x["at"])
 
 
 def costly_counts(items: Optional[List[Dict[str, Any]]]) -> Dict[str, Any]:
-    """The day's tiles: videos above the soft threshold (a hard stop is also above it), hard stops, and what the costly videos cost in all."""
+    """The day's tiles: videos above the soft threshold (a hard stop is also above it), hard stops, unprofitable videos (total cost above what the person paid), what the costly videos cost in all, and what the
+    unprofitable ones lost (their cost above their revenue)."""
     if items is None:
-        return {"cost_alerts": None, "hard_stops": None, "costly_usd": None}
-    return {"cost_alerts": len(items), "hard_stops": len([x for x in items if x["kind"] == "hard"]), "costly_usd": round(sum(x["cost_usd"] for x in items), 6)}
+        return {"cost_alerts": None, "hard_stops": None, "unprofitable": None, "costly_usd": None, "loss_usd": None}
+    return {"cost_alerts": len([x for x in items if "soft" in x["marks"] or "hard" in x["marks"]]), "hard_stops": len([x for x in items if x["kind"] == "hard"]),
+            "unprofitable": len([x for x in items if x["unprofitable"]]), "costly_usd": round(sum(x["total_usd"] for x in items), 6),
+            "loss_usd": round(sum(max(0.0, x["total_usd"] - (x["revenue_usd"] or 0)) for x in items if x["unprofitable"]), 6)}
 
 
 def cost_digest(snap: Dict[str, Any], prev: Dict[str, Any]) -> Tuple[List[Tuple[str, str]], List[str]]:
-    """The one email of an hour that saw NEW costly videos (the CloudWatch alarms say THAT it happened within minutes; this says which videos): (emails, every key seen now). A video is told once per kind
-    (above the threshold, then hard stop)."""
+    """The one email of an hour that saw NEW costly videos (the CloudWatch alarms say THAT it happened within minutes; this says which videos): (emails, every key seen now). A video is told once per mark
+    (above the threshold, hard stop, cost above revenue)."""
     items = [x for day in sorted(snap.get("costly") or {}) for x in (snap["costly"][day] or [])]
     seen_before = set(prev.get("costly_seen") or [])
-    keys = sorted({"%s:%s" % (x["video_id"], x["kind"]) for x in items})
-    fresh = [x for x in items if "%s:%s" % (x["video_id"], x["kind"]) not in seen_before]
+    keys = sorted({"%s:%s" % (x["video_id"], m) for x in items for m in x["marks"]})
+    fresh = [x for x in items if any("%s:%s" % (x["video_id"], m) not in seen_before for m in x["marks"])]
     if not fresh:
         return [], keys
-    hard = [x for x in fresh if x["kind"] == "hard"]
-    line = lambda x: "- %s: %s so far for %s, threshold %s%s, step %s, planner %s, look %s, %s. %s." % (   # noqa: E731
-        x["video_id"][:8], "$%.2f" % x["cost_usd"], ("%g min" % x["minutes"]) if x["minutes"] else "length n/a", "$%.2f" % x["threshold"] if x["threshold"] else "n/a",
-        (", hard cap $%.2f" % x["cap"]) if x["cap"] else "", x["stage"], x["planner"], x["look"], x["resolution"], x["outcome"].capitalize())
+    hard = [x for x in fresh if "hard" in x["marks"] and "%s:hard" % x["video_id"] not in seen_before]
+    loss = [x for x in fresh if x["unprofitable"] and "%s:loss" % x["video_id"] not in seen_before]
+    line = lambda x: "- %s: $%s in all (tracked $%.2f + render $%.2f) for %s%s, threshold %s%s%s, step %s, planner %s, look %s, %s. %s%s." % (   # noqa: E731
+        x["video_id"][:8], "%.2f" % x["total_usd"], x["tracked_usd"], x["render_usd"], ("%g min" % x["minutes"]) if x["minutes"] else "length n/a", (" (%g credits)" % x["credits"]) if x["credits"] else "",
+        "$%.2f" % x["threshold"] if x["threshold"] else "n/a", (", hard cap $%.2f" % x["cap"]) if x["cap"] else "", (", it earned $%.2f" % x["revenue_usd"]) if x["revenue_usd"] else "", x["stage"], x["planner"], x["look"],
+        x["resolution"], x["outcome"].capitalize(), " UNPROFITABLE" if x["unprofitable"] else "")
+    n = len(fresh)
     subject = ("hard stop: %d video%s stopped at the cost cap" % (len(hard), "" if len(hard) == 1 else "s")) if hard else \
-        ("%d video%s above the cost threshold" % (len(fresh), "" if len(fresh) == 1 else "s"))
-    text = "%d new video%s past the cost threshold this hour%s.\n\n%s\n\nA video above the threshold is NOT stopped: it finishes, and this is only to look at. A hard stop fails the video, gives the credits back, "\
-           "and the person is told it is on our side (no retry is offered). Open the console, \"Costly videos\", for the list." % (
-               len(fresh), "" if len(fresh) == 1 else "s", (" (%d hit the hard cap)" % len(hard)) if hard else "", "\n".join(line(x) for x in fresh[:15]) + ("\n(and %d more)" % (len(fresh) - 15) if len(fresh) > 15 else ""))
+        ("%d video%s costing more than %s earned" % (len(loss), "" if len(loss) == 1 else "s", "it" if len(loss) == 1 else "they")) if loss else \
+        ("%d video%s above the cost threshold" % (n, "" if n == 1 else "s"))
+    text = "%d new video%s past a cost limit this hour%s%s.\n\n%s\n\nCosts are TOTALS: tracked (models, speech, searches) plus the render. A video above the threshold is NOT stopped: it finishes, and this is only to look at. "\
+           "Unprofitable = the total cost passed what the person paid (paid credits x $%s). A hard stop fails the video, gives the credits back, and the person is told it is on our side (no retry is offered). "\
+           "Open the console, \"Costly videos\", for the list." % (
+               n, "" if n == 1 else "s", (" (%d hit the hard cap)" % len(hard)) if hard else "", (" (%d cost more than they earned)" % len(loss)) if loss else "",
+               "\n".join(line(x) for x in fresh[:15]) + ("\n(and %d more)" % (n - 15) if n > 15 else ""), os.environ.get("CREDIT_VALUE_USD", "0.278"))
     return [(subject, text)], keys
 
 

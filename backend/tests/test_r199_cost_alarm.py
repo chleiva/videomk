@@ -23,20 +23,23 @@ import admin_rollup as rollup   # noqa: E402
 USER = "u1"
 
 
-def row(video_id: str, minutes: Any = None, **more: Any) -> Dict[str, Any]:
+def row(video_id: str, minutes: Any = None, resolution: str = "1080p", **more: Any) -> Dict[str, Any]:
     out = {"video_id": video_id, "user_id": USER, "status": "ASSETS_CREATION", **more}
     if minutes is not None:
-        out["request_json"] = json.dumps({"options": {"target_minutes": minutes, "aspect": "16:9", "resolution": "2160p", "look": "cartoon"}, "library_media": []})
+        out["request_json"] = json.dumps({"options": {"target_minutes": minutes, "aspect": "16:9", "resolution": resolution, "look": "cartoon"}, "library_media": []})
     return out
+
+
+BOOKS = (costs._LENGTHS, costs._BASIS, costs._ALERTED, costs._HARD_NOTED, costs._LOSS_NOTED, costs._RENDER_KNOWN)
 
 
 @pytest.fixture(autouse=True)
 def fresh(monkeypatch):
-    for book in (costs._LENGTHS, costs._ALERTED, costs._HARD_NOTED):
+    for book in BOOKS:
         book.clear()
     monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "v2_beat")
     yield
-    for book in (costs._LENGTHS, costs._ALERTED, costs._HARD_NOTED):
+    for book in BOOKS:
         book.clear()
 
 
@@ -45,10 +48,14 @@ def video(aws, vid):
 
 
 # ------------------------------------------------------------------------------------------------ A. the two thresholds
-@pytest.mark.parametrize("minutes,soft,hard", [(0.25, 1.5, 3.0), (1, 1.5, 3.0), (3, 1.5, 3.0), (5, 1.5, 3.0), (7.5, 1.5, 3.0), (8, 1.6, 3.2), (10, 2.0, 4.0), (12, 2.4, 4.8), (30, 6.0, 8.0), (600, 6.0, 8.0)])
-def test_the_thresholds_table_soft_is_the_r198_formula_and_hard_is_forty_cents_a_minute_with_a_floor_and_a_ceiling(minutes, soft, hard):
-    assert costs.soft_for(minutes) == pytest.approx(soft) and costs.cap_for(minutes) == pytest.approx(soft)   # cap_for is the R198 name of the soft formula
-    assert costs.hard_for(minutes) == pytest.approx(hard)
+@pytest.mark.parametrize("minutes,mult,soft,hard", [(0.25, 1, 1.5, 3.0), (1, 1, 1.5, 3.0), (3, 1, 1.5, 3.0), (3, 2, 1.5, 3.0), (5, 2, 2.0, 4.0), (7.5, 1, 1.5, 3.0), (8, 1, 1.6, 3.2), (10, 1, 2.0, 4.0),
+                                                   (12, 1, 2.4, 4.8), (12, 2, 4.8, 9.6), (30, 1, 6.0, 10.0), (600, 2, 6.0, 10.0)])
+def test_the_thresholds_table_in_credit_minutes_soft_is_twenty_cents_and_hard_forty_with_a_floor_and_a_ceiling(minutes, mult, soft, hard):
+    """On the TOTAL cost (tracked + render), in credit-minutes: the minutes asked x 2 for 4K."""
+    assert costs.soft_for(minutes, mult) == pytest.approx(soft)
+    assert costs.hard_for(minutes, mult) == pytest.approx(hard)
+    if mult == 1:
+        assert costs.cap_for(minutes) == pytest.approx(soft)   # cap_for is the R198 name of the soft formula
 
 
 @pytest.mark.parametrize("bad", [None, 0, -3, "x", float("nan"), [], {}])
@@ -63,7 +70,7 @@ def test_the_hard_cap_is_never_below_the_soft_threshold_and_the_settings_move_it
     assert costs.hard_for(12) == 3.0
     monkeypatch.setattr(costs, "HARD_COST_PER_MIN_USD", 1.0)
     monkeypatch.setattr(costs, "HARD_COST_CEILING_USD", 5.0)
-    assert costs.hard_for(2) == 3.0 and costs.hard_for(4) == 4.0 and costs.hard_for(12) == 5.0
+    assert costs.hard_for(2) == 3.0 and costs.hard_for(4) == 4.0 and costs.hard_for(12) == 5.0 and costs.hard_for(6, 2) == 5.0
 
 
 def test_crossing_the_soft_threshold_records_it_once_and_never_stops_the_video(aws, caplog, capsys):
@@ -76,7 +83,7 @@ def test_crossing_the_soft_threshold_records_it_once_and_never_stops_the_video(a
     assert total == pytest.approx(2.5)
     alert = video(aws, "long")["cost_alert"]
     assert alert["threshold"] == Decimal("2.4") and alert["cost_usd_at_cross"] == Decimal("2.5") and alert["minutes"] == Decimal("12.0")
-    assert (alert["stage"], alert["planner"], alert["look"], alert["resolution"], alert["part"]) == ("producing", "v3", "cartoon", "2160p", "speech") and alert["first_crossed_at"].endswith("Z")
+    assert (alert["stage"], alert["planner"], alert["look"], alert["resolution"], alert["part"]) == ("producing", "v3", "cartoon", "1080p", "speech") and alert["first_crossed_at"].endswith("Z")
     line = [r.getMessage() for r in caplog.records if "VIDEO_COST_ALERT" in r.getMessage()]
     assert len(line) == 1 and "video=long" in line[0] and "usd=2.5000" in line[0] and "threshold=2.40" in line[0] and "stage=producing" in line[0]   # the stable line a metric filter counts
     emf = [json.loads(x) for x in capsys.readouterr().out.splitlines() if x.startswith("{")]
@@ -97,12 +104,12 @@ def test_the_alert_is_recorded_once_even_when_two_containers_cross_together(aws)
     assert video(aws, "race")["cost_alert"] == first   # the conditional write keeps the first record
 
 
-def test_a_video_under_the_soft_floor_pays_no_extra_read_or_write(aws, monkeypatch):
+def test_a_video_under_the_value_of_one_credit_pays_no_extra_read_or_write(aws, monkeypatch):
     aws.Table("Videos").put_item(Item=row("small", 3))
     reads = []
     monkeypatch.setattr(costs, "requested_minutes", lambda *a, **k: reads.append(a) or 3)
     for _ in range(10):
-        costs.add_cost("small", 0.1)
+        costs.add_cost("small", 0.02)   # 0.20 in all: under 0.278, what one paid credit earns
     assert reads == [] and "cost_alert" not in video(aws, "small")
 
 
@@ -351,7 +358,7 @@ def test_a_different_failure_after_a_resume_may_be_continued_again(env):
 
 
 def test_a_new_attempt_forgets_the_signature_and_the_alert(env):
-    for name in ("failure_sig", "resumed_from_sig", "cost_alert", "cost_hard_stop"):
+    for name in ("failure_sig", "resumed_from_sig", "cost_alert", "cost_hard_stop", "unprofitable"):
         assert name in env.vr.STALE_ATTRS
 
 
@@ -371,55 +378,60 @@ def test_the_workflow_does_not_retry_the_hard_cap():
 
 def test_the_engine_may_leave_the_console_rows_and_nothing_else_of_the_usage_table():
     src = open(os.path.join(os.path.dirname(__file__), "..", "engine_v2.py")).read()
-    assert '"dynamodb:LeadingKeys": ["costalert:*"]' in src and 'for fn in (plan_fn, beat_fn, finalize_fn):\n            fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:PutItem"]' in src
+    assert '"dynamodb:LeadingKeys": ["costalert:*"]' in src and 'for fn in (plan_fn, beat_fn, finalize_fn, *self.chunk_fns):\n            fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:PutItem", "dynamodb:UpdateItem"]' in src
+    assert 'fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:GetItem", "dynamodb:UpdateItem"], resources=[videos_table.table_arn]))' in src   # the render chunks read and update the video's row (their cost, the total check)
 
 
 def test_the_new_settings_reach_the_engine_functions():
     src = open(os.path.join(os.path.dirname(__file__), "..", "backend_stack.py")).read()
-    for name, default in (("HARD_VIDEO_COST_USD", "3.00"), ("HARD_VIDEO_COST_PER_MIN_USD", "0.40"), ("HARD_VIDEO_COST_CEILING_USD", "8.00")):
+    for name, default in (("HARD_VIDEO_COST_USD", "3.00"), ("HARD_VIDEO_COST_PER_MIN_USD", "0.40"), ("HARD_VIDEO_COST_CEILING_USD", "10.00"), ("CREDIT_VALUE_USD", "0.278")):
         assert f'"{name}"' in src and default in src
 
 
 # ------------------------------------------------------------------------------------------------ C. the console
 def alert_row(vid, kind="soft", usd=2.5, at="2026-11-29T12:00:00Z", **more):
-    base = {"video_id": vid, "kind": kind, "usd": usd, "stage": "producing", "minutes": 12.0, "planner": "v3", "look": "cartoon", "resolution": "2160p", "at": at}
-    if kind == "soft":
-        base["threshold"] = 2.4
-    else:
-        base["cap"] = 4.8
+    base = {"video_id": vid, "kind": kind, "usd": usd, "total_usd": usd, "tracked_usd": usd, "render_usd": 0.0, "stage": "producing", "minutes": 12.0, "planner": "v3", "look": "cartoon", "resolution": "1080p", "at": at,
+            "credits": 12.0, "free_credits": 0.0, "revenue": 3.336}
+    base["threshold" if kind == "soft" else "cap" if kind == "hard" else "revenue_usd"] = {"soft": 2.4, "hard": 4.8, "loss": 3.336}[kind]
     return {**base, **more}
 
 
 def test_costly_videos_join_the_alert_rows_with_the_video_records():
-    rows = [alert_row("a1", "soft", 2.5), alert_row("b2", "soft", 2.6, at="2026-11-29T13:00:00Z"), alert_row("b2", "hard", 4.8, at="2026-11-29T14:00:00Z"), alert_row("c3", "soft", 2.45, at="2026-11-29T15:00:00Z")]
+    rows = [alert_row("a1", "soft", 2.5), alert_row("b2", "soft", 2.6, at="2026-11-29T13:00:00Z"), alert_row("b2", "hard", 4.8, at="2026-11-29T14:00:00Z"), alert_row("c3", "soft", 2.45, at="2026-11-29T15:00:00Z"),
+            alert_row("d4", "loss", 3.4, at="2026-11-29T16:00:00Z")]
     records = {"a1": {"video_id": "a1", "status": "COMPLETE", "cost_usd": 3.1}, "b2": {"video_id": "b2", "status": "FAILED", "failure_code": "CostHardCapExceeded", "cost_usd": 4.8},
               "c3": {"video_id": "c3", "status": "ASSETS_CREATION", "cost_usd": 2.9}}
     items = rollup.costly_items(rows, records, {}, exclude_test=False)
-    assert [x["video_id"] for x in items] == ["a1", "b2", "c3"]
-    a, b, c = items
-    assert (a["kind"], a["outcome"], a["cost_usd"], a["threshold"], a["minutes"], a["planner"], a["look"], a["resolution"], a["stage"]) == ("soft", "finished", 3.1, 2.4, 12.0, "v3", "cartoon", "2160p", "producing")
-    assert (b["kind"], b["outcome"], b["cap"], b["cost_at_cross"]) == ("hard", "stopped at the hard cost cap", 4.8, 2.6) and c["outcome"] == "still being made"
-    assert rollup.costly_counts(items) == {"cost_alerts": 3, "hard_stops": 1, "costly_usd": pytest.approx(10.8)}
-    assert rollup.costly_counts(None) == {"cost_alerts": None, "hard_stops": None, "costly_usd": None}
+    assert [x["video_id"] for x in items] == ["a1", "b2", "c3", "d4"]
+    a, b, c, d = items
+    assert (a["kind"], a["outcome"], a["total_usd"], a["threshold"], a["minutes"], a["planner"], a["look"], a["resolution"], a["stage"], a["unprofitable"]) == ("soft", "finished", 3.1, 2.4, 12.0, "v3", "cartoon", "1080p", "producing", False)
+    assert a["marks"] == ["soft"] and (b["kind"], b["outcome"], b["cap"], b["total_at_cross"], b["marks"]) == ("hard", "stopped at the hard cost cap", 4.8, 2.6, ["soft", "hard"]) and c["outcome"] == "still being made"
+    assert d["kind"] == "loss" and d["unprofitable"] is True and d["marks"] == ["loss"] and d["revenue_usd"] == 3.336   # under its soft threshold but above what it earned
+    counts = rollup.costly_counts(items)
+    assert counts["cost_alerts"] == 3 and counts["hard_stops"] == 1 and counts["unprofitable"] == 2 and counts["costly_usd"] == pytest.approx(3.1 + 4.8 + 2.9 + 3.4)   # b2 (4.8 against 3.336 earned) and d4
+    assert counts["loss_usd"] == pytest.approx((4.8 - 3.336) + (3.4 - 3.336)) and next(x for x in items if x["video_id"] == "b2")["unprofitable"] is True
+    assert rollup.costly_counts(None) == {"cost_alerts": None, "hard_stops": None, "unprofitable": None, "costly_usd": None, "loss_usd": None}
     assert "user" not in json.dumps(items)
 
 
-def test_costly_videos_of_test_accounts_are_left_out_where_asked_and_old_facts_are_kept():
-    rows = [alert_row("t1"), alert_row("k1")]
-    records = {"t1": {"video_id": "t1", "plan": "test", "status": "COMPLETE", "cost_usd": 3}}
-    assert [x["video_id"] for x in rollup.costly_items(rows, records, {}, exclude_test=True)] == ["k1"]
-    kept = rollup.costly_items([alert_row("k1")], {}, {"k1": {"status": "COMPLETE", "cost_usd": 3.3, "code": ""}}, exclude_test=False)
-    assert kept[0]["outcome"] == "finished" and kept[0]["cost_usd"] == 3.3   # its record is outside the two days read now: what the last run knew
+def test_the_total_of_a_costly_video_includes_the_render_the_day_index_does_not_carry():
+    """The owner's 12-minute 4K video: tracked 1.58, render 13.00 (c_render is not on the day index: the engine's row carries it)."""
+    row_soft = alert_row("own", "soft", 4.9, resolution="2160p", threshold=4.8, render_usd=3.0, tracked_usd=1.9, total_usd=4.9, credits=24.0, revenue=6.672)
+    row_final = alert_row("own", "hard", 14.59, resolution="2160p", cap=9.6, render_usd=13.0, tracked_usd=1.58, total_usd=14.59, credits=24.0, revenue=6.672, at="2026-11-29T15:00:00Z")
+    item = rollup.costly_items([row_soft, row_final], {"own": {"video_id": "own", "status": "FAILED", "failure_code": "CostHardCapExceeded", "cost_usd": 1.58}}, {}, exclude_test=False)[0]
+    assert (item["tracked_usd"], item["render_usd"], item["total_usd"], item["unprofitable"], item["revenue_usd"]) == (1.58, 13.0, 14.59, True, 6.672)
 
 
 def test_the_hourly_digest_tells_which_videos_once_and_a_hard_stop_first():
     snap = {"costly": {"2026-11-29": rollup.costly_items([alert_row("a1"), alert_row("b2"), alert_row("b2", "hard", 4.8, at="2026-11-29T14:00:00Z")], {}, {}, exclude_test=False)}}
     mails, seen = rollup.cost_digest(snap, {})
-    assert len(mails) == 1 and mails[0][0].startswith("hard stop: 1 video stopped at the cost cap") and "a1" in mails[0][1] and "b2" in mails[0][1] and "NOT stopped" in mails[0][1]
-    assert seen == ["a1:soft", "b2:hard"]
+    assert len(mails) == 1 and mails[0][0].startswith("hard stop: 1 video stopped at the cost cap") and "a1" in mails[0][1] and "b2" in mails[0][1] and "NOT stopped" in mails[0][1] and "TOTALS" in mails[0][1]
+    assert seen == ["a1:soft", "b2:hard", "b2:soft"]
     assert rollup.cost_digest(snap, {"costly_seen": seen}) == ([], seen)   # told once
     soft_only = {"costly": {"2026-11-29": rollup.costly_items([alert_row("z9")], {}, {}, exclude_test=False)}}
     assert rollup.cost_digest(soft_only, {})[0][0][0] == "1 video above the cost threshold"
+    loss = {"costly": {"2026-11-29": rollup.costly_items([alert_row("z9"), alert_row("z9", "loss", 3.4)], {}, {}, exclude_test=False)}}
+    assert rollup.cost_digest(loss, {"costly_seen": ["z9:soft"]})[0][0][0] == "1 video costing more than it earned" and "UNPROFITABLE" in rollup.cost_digest(loss, {})[0][0][1]
     storm = {"costly": {"d": rollup.costly_items([alert_row(f"v{i:02d}") for i in range(40)], {}, {}, exclude_test=False)}}
     mails, _ = rollup.cost_digest(storm, {})
     assert len(mails) == 1 and "and 25 more" in mails[0][1]   # a storm is ONE email
@@ -461,14 +473,14 @@ def test_the_rollup_reads_the_engines_rows_and_writes_the_costly_list_and_the_da
     rollup.write(snap)
     t = ddb.Table("Rollups")
     stored = t.query(KeyConditionExpression=boto3.dynamodb.conditions.Key("pk").eq(f"costly#{today}"))["Items"]
-    assert len(stored) == 1 and stored[0]["outcome"] == "stopped at the hard cost cap" and stored[0]["ttl"] > 0
+    assert len(stored) == 1 and stored[0]["outcome"] == "stopped at the hard cost cap" and stored[0]["ttl"] > 0 and stored[0]["total_usd"] == Decimal("4.8")
     day = t.get_item(Key={"pk": f"day#{today}", "sk": "all"})["Item"]
-    assert day["hard_stops"] == 1 and day["cost_alerts"] == 1 and day["costly_usd"] == Decimal("4.8")
+    assert day["hard_stops"] == 1 and day["cost_alerts"] == 1 and day["costly_usd"] == Decimal("4.8") and day["unprofitable"] == 0
     import admin_read
     monkeypatch.setattr(admin_read.c, "table", c.table)
     listed = admin_read.costly(now)
-    assert listed[0]["video_id"] == "a1" and listed[0]["kind"] == "hard" and "user_id" not in listed[0]
-    assert "cost_alerts" in admin_read.DAY_FIELDS and "hard_stops" in admin_read.DAY_FIELDS
+    assert listed[0]["video_id"] == "a1" and listed[0]["kind"] == "hard" and float(listed[0]["total_usd"]) == 4.8 and "user_id" not in listed[0]
+    assert {"cost_alerts", "hard_stops", "unprofitable", "loss_usd"} <= set(admin_read.DAY_FIELDS)
 
 
 def test_a_failed_read_of_the_alert_rows_is_reported_as_not_available_not_as_zero(aws, monkeypatch):
@@ -488,5 +500,130 @@ def test_a_failed_read_of_the_alert_rows_is_reported_as_not_available_not_as_zer
 
 def test_the_console_page_has_the_tiles_and_the_list():
     page = open(os.path.join(os.path.dirname(__file__), "..", "admin_console", "site", "app.js")).read()
-    for needle in ("'Above threshold'", "'Hard stops'", "function costlyCard", "Costly videos", "h.costly"):
+    for needle in ("'Above threshold'", "'Unprofitable'", "'Hard stops'", "function costlyCard", "Costly videos", "h.costly", "UNPROFITABLE"):
         assert needle in page
+
+
+# ------------------------------------------------------------------------------------------------ A2. the TOTAL cost: tracked + render, in credit-minutes, against what the video earned
+def owners_video(aws, vid="own", **more):
+    """The owner's 12-minute 4K video of 29 November: cost_usd 1.58, c_render 13.00, 24 credits."""
+    aws.Table("Videos").put_item(Item=row(vid, 12, "2160p", cost_usd=Decimal("1.58"), c_render=Decimal("13.00"), credits_charged=24, free_credits=0, credits_multiplier=2, **more))
+
+
+def test_total_cost_is_the_tracked_cost_plus_the_render_and_the_parts_are_inside_the_tracked_cost():
+    item = {"cost_usd": Decimal("1.58"), "c_render": Decimal("13.00"), "c_speech": Decimal("0.34"), "c_stt": Decimal("0.1"), "c_vidup": Decimal("0.2")}
+    assert costs.total_cost(item) == pytest.approx(14.58)   # c_speech, c_stt, c_vidup are parts OF cost_usd (stt and vidup are charged into it): not added again
+    assert costs.total_cost({}) == 0.0 and costs.total_cost({"cost_usd": "x", "c_render": None}) == 0.0
+
+
+def test_revenue_is_the_paid_credits_times_the_value_of_a_credit_and_free_credits_earn_nothing():
+    assert costs.revenue_of(24, 0) == pytest.approx(24 * 0.278) and costs.revenue_of(24, 24) == 0.0 and costs.revenue_of(3, 1) == pytest.approx(2 * 0.278) and costs.revenue_of(None, None) == 0.0
+    assert costs.revenue_of(10, 0, credit_value=0.5) == 5.0
+
+
+def test_a_4k_video_has_twice_the_allowance_of_the_same_video_in_1080p(aws):
+    aws.Table("Videos").put_item(Item=row("hd", 12, "1080p"))
+    aws.Table("Videos").put_item(Item=row("uhd", 12, "2160p"))
+    assert (costs.limits("hd")["soft"], costs.limits("hd")["hard"]) == (pytest.approx(2.4), pytest.approx(4.8))
+    assert (costs.limits("uhd")["soft"], costs.limits("uhd")["hard"], costs.limits("uhd")["multiplier"]) == (pytest.approx(4.8), pytest.approx(9.6), 2.0)
+
+
+def test_the_owners_video_is_stopped_by_the_next_charge_because_its_total_is_past_the_hard_cap(aws):
+    owners_video(aws)   # tracked 1.58 alone is under every threshold; with its render it is 14.58 against a hard cap of 9.60 and 6.67 earned
+    with pytest.raises(costs.CostHardCapExceeded) as e:
+        costs.add_cost("own", 0.01, part="speech")
+    assert "$9.60" in str(e.value) and "render $13.00" in str(e.value)
+    item = video(aws, "own")
+    assert item["cost_hard_stop"]["cap"] == Decimal("9.6") and item["cost_hard_stop"]["render_usd_at_cross"] == Decimal("13.0") and item["cost_hard_stop"]["total_usd_at_cross"] == Decimal("14.59")
+    assert item["cost_alert"]["threshold"] == Decimal("4.8") and item["unprofitable"]["revenue_usd"] == Decimal("6.672") and item["unprofitable"]["credits_charged"] == Decimal("24")
+    assert {r["day"] for r in aws.Table("Usage").scan()["Items"]} == {"own:soft", "own:hard", "own:loss"}
+
+
+def test_a_normal_4k_video_total_stays_quiet_and_the_alerts_come_at_their_thresholds(aws):
+    aws.Table("Videos").put_item(Item=row("n4k", 12, "2160p", credits_charged=24, free_credits=0, credits_multiplier=2, c_render=Decimal("2.05")))
+    costs.add_cost("n4k", 1.5, part="script")   # 3.55 in all: the normal 12-minute 4K video
+    assert "cost_alert" not in video(aws, "n4k") and "unprofitable" not in video(aws, "n4k")
+    costs.add_cost("n4k", 1.3, part="speech")   # 4.85: past the soft threshold 4.80 (render included), not stopped
+    assert video(aws, "n4k")["cost_alert"]["total_usd_at_cross"] == Decimal("4.85") and "unprofitable" not in video(aws, "n4k")
+    costs.add_cost("n4k", 1.9, part="stock")    # 6.75: more than the 6.672 it earned: unprofitable, still not stopped
+    assert video(aws, "n4k")["unprofitable"]["total_usd_at_cross"] == Decimal("6.75") and "cost_hard_stop" not in video(aws, "n4k")
+
+
+def test_a_video_made_on_free_credits_is_never_called_unprofitable_but_still_has_its_thresholds(aws):
+    aws.Table("Videos").put_item(Item=row("free", 12, "1080p", credits_charged=12, free_credits=12))
+    costs.add_cost("free", 2.6, part="script")
+    item = video(aws, "free")
+    assert "cost_alert" in item and "unprofitable" not in item
+
+
+def test_a_short_video_that_cost_more_than_it_earned_is_flagged_even_under_the_soft_floor(aws):
+    aws.Table("Videos").put_item(Item=row("tiny", 1, "1080p", credits_charged=1, free_credits=0, c_render=Decimal("0.10")))
+    costs.add_cost("tiny", 0.3, part="script")   # 0.40 in all against 0.278 earned (the render is read with the row)
+    assert video(aws, "tiny")["unprofitable"] is not None and "cost_alert" not in video(aws, "tiny")
+
+
+def test_the_render_chunk_adds_its_cost_when_it_finishes_and_records_the_alerts_without_stopping(aws, caplog):
+    aws.Table("Videos").put_item(Item=row("rend", 3, "2160p", credits_charged=6, free_credits=0, credits_multiplier=2, cost_usd=Decimal("0.4")))
+    assert costs.add_render("rend", 10000.0) == pytest.approx(10000 * 0.0000166667)   # 0.17
+    assert "unprofitable" not in video(aws, "rend")
+    costs.add_render("rend", 100000.0)   # +1.67: 2.24 in all against 1.668 earned and a soft threshold of 1.50
+    item = video(aws, "rend")
+    assert float(item["c_render"]) == pytest.approx(110000 * 0.0000166667, abs=1e-5) and item["cost_alert"]["stage"] in ("producing", "unknown") and item["unprofitable"] is not None
+    costs.add_render("rend", 1_000_000.0)   # +16.7: far past the hard cap: recorded, never raised (the render is already paid)
+    assert video(aws, "rend")["cost_hard_stop"]["cap"] == Decimal("3.0")
+
+
+def test_a_render_chunk_starts_only_while_the_total_is_under_the_hard_cap(aws, monkeypatch):
+    from engine.handlers import render_chunk_handler as h
+    monkeypatch.setattr(h.awsio, "head", lambda k: False)
+    monkeypatch.setattr(h.awsio, "get_json", lambda k: {"frame": {"resolution": "1080p"}})
+    monkeypatch.setattr(h, "chunk_timeline", lambda tl, lo, hi: {})
+    rendered = []
+    monkeypatch.setattr(h.pipeline, "render_chunk", lambda *a, **k: rendered.append(1) or {"frames": 3})
+    monkeypatch.setattr(h.awsio, "upload", lambda *a, **k: None)
+
+    class Ctx:
+        memory_limit_in_mb = 4096
+    owners_video(aws)
+    ev = {"video_id": "own", "k": 0, "hash": "a" * 24, "timeline_key": "t", "lo": 0, "hi": 1, "frames": 3}
+    with pytest.raises(costs.CostHardCapExceeded):
+        h.handler(ev, Ctx())
+    assert rendered == [] and float(video(aws, "own")["c_render"]) == 13.0   # nothing was rendered or paid for
+    aws.Table("Videos").update_item(Key={"video_id": "own"}, UpdateExpression="SET #s = :c", ExpressionAttributeNames={"#s": "status"}, ExpressionAttributeValues={":c": "COMPLETE"})
+    h.handler({**ev, "k": 1}, Ctx())   # an edit of a finished video is not a video being made: it renders
+    assert rendered == [1]
+    aws.Table("Videos").update_item(Key={"video_id": "own"}, UpdateExpression="SET #s = :c, c_render = :z", ExpressionAttributeNames={"#s": "status"}, ExpressionAttributeValues={":c": "ASSETS_CREATION", ":z": Decimal("2")})
+    h.handler({**ev, "k": 2}, Ctx())   # a normal total: it renders and adds its own cost
+    assert rendered == [1, 1]
+
+
+def test_finalize_checks_the_total_before_it_stitches_and_refreshes_the_console_rows(aws, monkeypatch):
+    from engine.handlers import finalize_handler as fh
+    owners_video(aws)
+    monkeypatch.setattr(fh.awsio, "get_json", lambda k: {"fps": 30, "duration": 1.0})
+    with pytest.raises(costs.CostHardCapExceeded):
+        fh.handler({"video_id": "own", "user_id": USER, "rev": 1, "mode": "final", "timeline_key": "t", "render": {"segments": [{"k": 0, "key": "k", "gbs": 5}], "audio": {"key": "a"}}}, None)
+    assert float(video(aws, "own")["c_render"]) == 13.0   # finalize no longer adds the chunks' cost a second time
+    src = open(os.path.join(os.path.dirname(__file__), "..", "lambdas", "engine", "handlers", "finalize_handler.py")).read()
+    assert "costs.add_render(" not in src and "check_total(video_id, final=True)" in src
+
+
+def test_the_console_rows_are_refreshed_with_the_total_at_the_end(aws):
+    aws.Table("Videos").put_item(Item=row("fin", 12, "1080p", credits_charged=12, free_credits=0))
+    costs.add_cost("fin", 2.6, part="script")   # 2.60: past the soft 2.40
+    row0 = aws.Table("Usage").scan()["Items"][0]
+    assert row0["total_usd"] == Decimal("2.6") and row0["render_usd"] == 0
+    aws.Table("Videos").update_item(Key={"video_id": "fin"}, UpdateExpression="SET c_render = :r", ExpressionAttributeValues={":r": Decimal("0.45")})
+    assert costs.check_total("fin", final=True) == pytest.approx(3.05)
+    row1 = aws.Table("Usage").get_item(Key={"user_id": row0["user_id"], "day": row0["day"]})["Item"]
+    assert row1["total_usd"] == Decimal("3.05") and row1["render_usd"] == Decimal("0.45") and row1["tracked_usd"] == Decimal("2.6")
+
+
+def test_the_unprofitable_marker_and_the_log_line_are_stable(aws, caplog, capsys):
+    aws.Table("Videos").put_item(Item=row("loss", 1, "1080p", credits_charged=1, free_credits=0))
+    with caplog.at_level("WARNING"):
+        costs.add_cost("loss", 0.3, part="script")
+    line = [r.getMessage() for r in caplog.records if "VIDEO_UNPROFITABLE" in r.getMessage()]
+    assert len(line) == 1 and "video=loss" in line[0] and "usd=0.3000" in line[0] and "revenue=0.28" in line[0] and "credits=1.0" in line[0]
+    emf = [json.loads(x) for x in capsys.readouterr().out.splitlines() if x.startswith("{")]
+    assert any(e.get("VideoCostUnprofitable") == 1 and e["_aws"]["CloudWatchMetrics"][0]["Metrics"][0]["Name"] == "VideoCostUnprofitable" for e in emf)

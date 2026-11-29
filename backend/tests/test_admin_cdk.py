@@ -268,12 +268,14 @@ def test_the_alarms_exist_and_notify_the_owner(t):
     sub = one(t, "AWS::SNS::Subscription")
     assert sub["Protocol"] == "email" and sub["Endpoint"] == "hello@videomk.com" and sub["TopicArn"] == {"Ref": topic}
     alarms = {a["Properties"]["AlarmName"]: a["Properties"] for a in of(t, "AWS::CloudWatch::Alarm").values()}
-    assert set(alarms) == {"videomk-admin-qa-rollup-stopped", "videomk-admin-qa-rollup-errors", "videomk-admin-qa-console-errors", "videomk-admin-qa-cost-above-threshold", "videomk-admin-qa-cost-hard-stop"}
+    assert set(alarms) == {"videomk-admin-qa-rollup-stopped", "videomk-admin-qa-rollup-errors", "videomk-admin-qa-console-errors", "videomk-admin-qa-cost-above-threshold", "videomk-admin-qa-cost-hard-stop", "videomk-admin-qa-cost-above-revenue"}
     above, hard = alarms["videomk-admin-qa-cost-above-threshold"], alarms["videomk-admin-qa-cost-hard-stop"]   # R199: from the engine's embedded-metric lines; one email per episode, not per video
     assert (above["Namespace"], above["MetricName"], above["Period"], above["Statistic"], above["Threshold"], above["TreatMissingData"], above["ComparisonOperator"]) == \
         ("videomk/Cost", "VideoCostAlert", 3600, "Sum", 1, "notBreaching", "GreaterThanOrEqualToThreshold")
     assert (hard["Namespace"], hard["MetricName"], hard["Period"], hard["Statistic"], hard["Threshold"]) == ("videomk/Cost", "VideoCostHardStop", 300, "Sum", 1)
-    assert "Dimensions" not in above and "Dimensions" not in hard
+    loss = alarms["videomk-admin-qa-cost-above-revenue"]   # the total cost passed what the person paid
+    assert (loss["Namespace"], loss["MetricName"], loss["Period"], loss["Threshold"]) == ("videomk/Cost", "VideoCostUnprofitable", 3600, 1)
+    assert "Dimensions" not in above and "Dimensions" not in hard and "Dimensions" not in loss
     for a in alarms.values():
         assert a["AlarmActions"] == [{"Ref": topic}]
     stopped = alarms["videomk-admin-qa-rollup-stopped"]

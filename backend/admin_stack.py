@@ -14,7 +14,7 @@ What it creates
     an authenticator code as the recovery way, 10-minute tokens, no hosted page, no social sign-in. One user, created from the command line;
   * the data: one small rollup table and an hourly job;
   * the audit log: a bucket with Object Lock (compliance mode, 400 days);
-  * alerts: one SNS topic that emails the owner; five alarms of its own (rollup stopped, rollup errors, console errors, a video above its cost threshold, a hard cost stop); every alarm of the main stack is forwarded to it by an EventBridge rule
+  * alerts: one SNS topic that emails the owner; six alarms of its own (rollup stopped, rollup errors, console errors, a video above its cost threshold, a hard cost stop, a video costing more than it earned); every alarm of the main stack is forwarded to it by an EventBridge rule
     (so the main stack's alarms notify without changing the main stack).
 
 Who may do what (least privilege; tests/test_admin_cdk.py reads this from the synthesized template)
@@ -284,14 +284,19 @@ class AdminStack(Stack):
         cost_above = cw.Alarm(
             self, "CostAboveThreshold", alarm_name=f"{prefix}-cost-above-threshold", evaluation_periods=1, threshold=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
             treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
-            alarm_description="A video passed its soft cost threshold (0.20 USD a minute asked, at least 1.50). It is NOT stopped; this is the alarm that it is becoming expensive. Open the console, Costly videos.",
+            alarm_description="A video's TOTAL cost (tracked + render) passed its soft threshold (0.20 USD per credit-minute asked, a 4K minute counts twice, at least 1.50). It is NOT stopped; this is the alarm that it is becoming expensive. Open the console, Costly videos.",
             metric=cw.Metric(namespace="videomk/Cost", metric_name="VideoCostAlert", statistic="Sum", period=Duration.hours(1)))
         cost_hard = cw.Alarm(
             self, "CostHardStop", alarm_name=f"{prefix}-cost-hard-stop", evaluation_periods=1, threshold=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
             treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
-            alarm_description="A video hit its HARD cost cap (0.40 USD a minute asked, at least 3.00, at most 8.00) and was failed: not retryable, credits given back, the person told it is on our side. Open the console, Costly videos.",
+            alarm_description="A video's TOTAL cost (tracked + render) hit its HARD cap (0.40 USD per credit-minute asked, at least 3.00, at most 10.00) and was failed: not retryable, credits given back, the person told it is on our side. Open the console, Costly videos.",
             metric=cw.Metric(namespace="videomk/Cost", metric_name="VideoCostHardStop", statistic="Sum", period=Duration.minutes(5)))
-        for alarm in (stopped, failed, console, cost_above, cost_hard):
+        cost_loss = cw.Alarm(
+            self, "CostAboveRevenue", alarm_name=f"{prefix}-cost-above-revenue", evaluation_periods=1, threshold=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+            treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
+            alarm_description="A video's TOTAL cost (tracked cost + render) passed what the person paid for it (paid credits x 0.278 USD). It is NOT stopped; it is unprofitable. Open the console, Costly videos.",
+            metric=cw.Metric(namespace="videomk/Cost", metric_name="VideoCostUnprofitable", statistic="Sum", period=Duration.hours(1)))
+        for alarm in (stopped, failed, console, cost_above, cost_hard, cost_loss):
             alarm.add_alarm_action(to_topic)
         stopped.add_ok_action(to_topic)
         # The main stack's alarms (account deletion, free spend, and any added later) have no action of their own: their state changes are forwarded here,

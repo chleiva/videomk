@@ -6,12 +6,13 @@ import threading
 import time
 from collections import OrderedDict
 from decimal import Decimal
-from typing import Optional
+from typing import Any, Optional
 
 import boto3
 from botocore.exceptions import ClientError
 
-# Two thresholds per video, both length-aware (R199, docs/COST_CAP_AND_FALLBACK_2026-11-29.md "R199"):
+# Two thresholds per video, both on the video's TOTAL cost = cost_usd + c_render (`total_cost`: the render is NOT inside cost_usd; a 12-minute 4K video of the owner had cost_usd 1.58 and c_render 13.00), both length-aware in
+# CREDIT-minutes (minutes asked x the resolution's credit multiplier, 4K = 2: what the video was sold for) and both checked where money is spent (`add_cost`, the start of each render chunk, `add_render`, finalize). (R199, docs/COST_CAP_AND_FALLBACK_2026-11-29.md "R199"):
 #   SOFT (the alert threshold, the R198 formula): min(ceiling, max(floor, allowance x minutes asked)). Crossing it NEVER stops a video: it is recorded once (`cost_alert` on the video row, a log line,
 #   a CloudWatch metric, a row for the owner console) so a video that is becoming unprofitable is seen. MAX_VIDEO_COST_USD is its floor, MAX_VIDEO_COST_PER_MIN_USD its allowance per minute asked,
 #   MAX_VIDEO_COST_CEILING_USD its ceiling; MAX_VIDEO_COST_PER_MIN_USD=0 gives a flat soft threshold. Edits (`cost_r<n>` fields) keep their flat per-revision budget MAX_VIDEO_COST_USD as a hard stop.
@@ -20,8 +21,9 @@ MAX_COST_USD = float(os.environ.get("MAX_VIDEO_COST_USD", "1.50"))   # the SOFT 
 MAX_COST_PER_MIN_USD = float(os.environ.get("MAX_VIDEO_COST_PER_MIN_USD", "0.20"))
 MAX_COST_CEILING_USD = float(os.environ.get("MAX_VIDEO_COST_CEILING_USD", "6.00"))
 HARD_COST_USD = float(os.environ.get("HARD_VIDEO_COST_USD", "3.00"))   # the HARD floor: no video is ever stopped below it, whatever length it asked for or whether the length is known
-HARD_COST_PER_MIN_USD = float(os.environ.get("HARD_VIDEO_COST_PER_MIN_USD", "0.40"))   # 12 minutes: 4.80, the owner's "about USD 5"; QA measured 1.3 to 1.6 for a 12-minute video
-HARD_COST_CEILING_USD = float(os.environ.get("HARD_VIDEO_COST_CEILING_USD", "8.00"))   # nothing is allowed past this, whatever the settings say (the longest video is 12 minutes)
+HARD_COST_PER_MIN_USD = float(os.environ.get("HARD_VIDEO_COST_PER_MIN_USD", "0.40"))   # per CREDIT-minute (minutes asked x 4K's 2): 12 minutes 1080p 4.80, the owner's "about USD 5"; 12 minutes 4K 9.60
+CREDIT_VALUE_USD = float(os.environ.get("CREDIT_VALUE_USD", "0.278"))   # what a PAID credit earns us at worst (Max yearly, USD 0.278; Max monthly 0.333, packs 0.40 to 0.50): a video whose total cost passes paid credits x this is flagged `unprofitable`
+HARD_COST_CEILING_USD = float(os.environ.get("HARD_VIDEO_COST_CEILING_USD", "10.00"))   # nothing is allowed past this, whatever the settings say (the longest video is 12 minutes)
 
 # $ per unit, estimates: override via env for your negotiated/current rates
 TTS_PER_CHAR = {"gemini": float(os.environ.get("TTS_GEMINI_PER_CHAR", "0.000016")),    # ~$10/M audio tokens at ~25 tok/s, ~15 chars/s
@@ -41,11 +43,13 @@ class CostHardCapExceeded(CostCapExceeded):
 _LENGTHS: "OrderedDict[str, Optional[float]]" = OrderedDict()   # video id -> the minutes asked for (None: the row says none), kept for this container: the length never changes while a video is made
 _LENGTHS_MAX = 256
 _lengths_lock = threading.Lock()
+_BASIS: "OrderedDict[str, dict]" = OrderedDict()   # video id -> {multiplier, credits, free_credits}: what the video was sold for (does not change while it is made)
+MAKING = ("STARTED_PROCESSING", "PLOT_CREATION", "ASSETS_CREATION")   # the statuses of a video being made (common/recovery.MAKING): thresholds are about the making of a video, not an edit of a finished one
 
 
-def _length_cap(minutes: Optional[float], floor: float, per_min: float, ceiling: float) -> float:
+def _length_cap(minutes: Optional[float], floor: float, per_min: float, ceiling: float, multiplier: float = 1.0) -> float:
     try:
-        m = float(minutes) if minutes is not None else 0.0
+        m = float(minutes) * float(multiplier) if minutes is not None else 0.0   # credit-minutes: the minutes asked x the resolution's credit multiplier (4K: 2), so a 4K video's allowance grows with what it was sold for
     except (TypeError, ValueError):
         return floor
     if not (m > 0) or m != m or per_min <= 0:
@@ -53,18 +57,38 @@ def _length_cap(minutes: Optional[float], floor: float, per_min: float, ceiling:
     return round(max(floor, min(max(ceiling, floor), per_min * m)), 6)
 
 
-def soft_for(minutes: Optional[float]) -> float:
-    """The SOFT (alert) threshold of a video that was asked to be `minutes` long: the floor (MAX_COST_USD) for every video up to 7.5 minutes or whose length is unknown, more for a longer one, never
-    above the ceiling (and never below the floor, whatever the settings say). Crossing it records an alert; it never stops the video."""
-    return _length_cap(minutes, MAX_COST_USD, MAX_COST_PER_MIN_USD, MAX_COST_CEILING_USD)
+def soft_for(minutes: Optional[float], multiplier: float = 1.0) -> float:
+    """The SOFT (alert) threshold on the video's TOTAL cost (`total_cost`) for a video asked to be `minutes` long at a resolution of credit `multiplier`: the floor (MAX_COST_USD) up to 7.5 credit-minutes or when
+    the length is unknown, more for a longer or dearer one, never above the ceiling (and never below the floor). Crossing it records an alert; it never stops the video."""
+    return _length_cap(minutes, MAX_COST_USD, MAX_COST_PER_MIN_USD, MAX_COST_CEILING_USD, multiplier)
 
 
 cap_for = soft_for   # the R198 name: that formula is now the soft threshold
 
 
-def hard_for(minutes: Optional[float]) -> float:
-    """The HARD cap: max(HARD floor, 0.40 x minutes asked), at most the hard ceiling, and never below the soft threshold of the same video. Crossing it fails the video (CostHardCapExceeded)."""
-    return round(max(_length_cap(minutes, HARD_COST_USD, HARD_COST_PER_MIN_USD, HARD_COST_CEILING_USD), soft_for(minutes)), 6)
+def hard_for(minutes: Optional[float], multiplier: float = 1.0) -> float:
+    """The HARD cap on the TOTAL cost: max(HARD floor, 0.40 x credit-minutes), at most the hard ceiling, and never below the soft threshold of the same video. Crossing it fails the video (CostHardCapExceeded)."""
+    return round(max(_length_cap(minutes, HARD_COST_USD, HARD_COST_PER_MIN_USD, HARD_COST_CEILING_USD, multiplier), soft_for(minutes, multiplier)), 6)
+
+
+def total_cost(item: dict) -> float:
+    """The real cost of making a video: its tracked cost (`cost_usd`: models, speech, searches, photo and clip analysis, dictation; the parts c_script, c_speech, c_research, c_photos, c_stock, c_deck, c_stt, c_vidup,
+    c_intake are INSIDE it) plus its render (`c_render`, Lambda compute of the render chunks; NOT in `cost_usd`)."""
+    def f(k: str) -> float:
+        try:
+            return float((item or {}).get(k) or 0)
+        except (TypeError, ValueError):
+            return 0.0
+    return round(f("cost_usd") + f("c_render"), 6)
+
+
+def revenue_of(credits: float, free_credits: float, credit_value: Optional[float] = None) -> float:
+    """What the video earned: the PAID credits it was charged x the value of a credit (CREDIT_VALUE_USD; 0 for a video made on free credits only: that is marketing, not an unprofitable sale)."""
+    try:
+        paid = max(0.0, float(credits or 0) - float(free_credits or 0))
+    except (TypeError, ValueError):
+        return 0.0
+    return round(paid * (CREDIT_VALUE_USD if credit_value is None else credit_value), 6)
 
 
 def requested_minutes(video_id: str, table_name: Optional[str] = None) -> Optional[float]:
@@ -91,6 +115,38 @@ def requested_minutes(video_id: str, table_name: Optional[str] = None) -> Option
     return m
 
 
+def _basis(video_id: str, table_name: Optional[str] = None) -> dict:
+    """What the video was sold for: the credit multiplier of its resolution, the credits charged and how many of them were free. Read once per video per container; unknown = multiplier 1, no revenue."""
+    with _lengths_lock:
+        if video_id in _BASIS:
+            return _BASIS[video_id]
+    out = {"multiplier": 1.0, "credits": 0.0, "free_credits": 0.0, "resolution": "default"}
+    try:
+        item = boto3.resource("dynamodb").Table(table_name or os.environ.get("VIDEOS_TABLE", "Videos")).get_item(
+            Key={"video_id": video_id}, ProjectionExpression="credits_charged, free_credits, credits_multiplier, resolution, request_json").get("Item") or {}
+        opts = (json.loads(item.get("request_json") or "{}") or {}).get("options") or {}
+        res = str(item.get("resolution") or opts.get("resolution") or "default")
+        mult = item.get("credits_multiplier")
+        if not isinstance(mult, (int, float, Decimal)) or isinstance(mult, bool) or not mult:
+            from . import format_options
+            mult = format_options.credits_multiplier(res)
+        out = {"multiplier": float(mult), "credits": float(item.get("credits_charged") or 0), "free_credits": float(item.get("free_credits") or 0), "resolution": res[:10]}
+    except Exception:   # noqa: BLE001 - not remembered: the next call reads again
+        return out
+    with _lengths_lock:
+        _BASIS[video_id] = out
+        while len(_BASIS) > _LENGTHS_MAX:
+            _BASIS.popitem(last=False)
+    return out
+
+
+def limits(video_id: str, table_name: Optional[str] = None) -> dict:
+    """The soft threshold, the hard cap and the revenue of THIS video, all on its TOTAL cost: {soft, hard, revenue, minutes, multiplier, credits, free_credits}."""
+    minutes, b = requested_minutes(video_id, table_name), _basis(video_id, table_name)
+    return {"soft": soft_for(minutes, b["multiplier"]), "hard": hard_for(minutes, b["multiplier"]), "revenue": revenue_of(b["credits"], b["free_credits"]), "minutes": minutes,
+            "multiplier": b["multiplier"], "credits": b["credits"], "free_credits": b["free_credits"], "resolution": b["resolution"]}
+
+
 PARTS = ("speech", "script", "research", "photos", "stock", "deck", "stt", "vidup", "intake")   # what a cost paid for: narration, the script's language models, web research, the user's photos, stock photo/clip reviews (and the library brief, quality gate and policy checks of media on demand), the request check
 
 
@@ -105,18 +161,20 @@ def stage_of_function() -> str:
 
 _ALERTED: "OrderedDict[str, bool]" = OrderedDict()   # videos whose soft alert this container knows is recorded: no read or write per charge after the first
 _HARD_NOTED: "OrderedDict[str, bool]" = OrderedDict()   # the same for the hard stop
+_LOSS_NOTED: "OrderedDict[str, bool]" = OrderedDict()   # the same for "cost above revenue"
+_RENDER_KNOWN: "OrderedDict[str, float]" = OrderedDict()   # the video's c_render as this container last saw it (so the atomic charge can leave room for it)
 _alert_lock = threading.Lock()
 
 
-def _remember(book: "OrderedDict[str, bool]", video_id: str) -> None:
+def _remember(book: "OrderedDict[str, Any]", video_id: str, value: Any = True) -> None:
     with _alert_lock:
-        book[video_id] = True
+        book[video_id] = value
         book.move_to_end(video_id)
         while len(book) > _LENGTHS_MAX:
             book.popitem(last=False)
 
 
-def _seen(book: "OrderedDict[str, bool]", video_id: str) -> bool:
+def _seen(book: "OrderedDict[str, Any]", video_id: str) -> bool:
     with _alert_lock:
         return video_id in book
 
@@ -126,19 +184,16 @@ def _now_iso() -> str:
 
 
 def _facts(video_id: str, table_name: Optional[str]) -> dict:
-    """What the alert says about the video: the minutes asked, the planner, the look, the resolution (small fields of the row; the prompt is never copied)."""
-    out: dict = {"minutes": None, "planner": "unknown", "look": "auto", "resolution": "default"}
+    """What the alert says about the video: the planner and the look (small fields of the row; the prompt is never copied). Minutes, resolution and credits come from `limits`."""
+    out: dict = {"planner": "unknown", "look": "auto"}
     try:
         item = boto3.resource("dynamodb").Table(table_name or os.environ.get("VIDEOS_TABLE", "Videos")).get_item(
-            Key={"video_id": video_id}, ProjectionExpression="request_json, planner, #l, resolution", ExpressionAttributeNames={"#l": "look"}).get("Item") or {}
+            Key={"video_id": video_id}, ProjectionExpression="request_json, planner, #l", ExpressionAttributeNames={"#l": "look"}).get("Item") or {}
         opts = (json.loads(item.get("request_json") or "{}") or {}).get("options") or {}
-        v = opts.get("target_minutes")
-        out["minutes"] = float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else None
         if item.get("planner") in ("v2", "v3", "v2-fallback"):
             out["planner"] = item["planner"]
         lk = item.get("look")
         out["look"] = str((lk.get("chosen") if isinstance(lk, dict) else None) or opts.get("look") or "auto")[:30]
-        out["resolution"] = str(item.get("resolution") or opts.get("resolution") or "default")[:10]
     except Exception:   # noqa: BLE001 - the facts are information
         pass
     return out
@@ -154,7 +209,7 @@ def emit_metric(name: str, **props) -> None:
 
 
 def _console_row(kind: str, video_id: str, fields: dict) -> None:
-    """The row the owner console reads (usage table, partition `costalert:<UTC day>`, sort key `<video id>:<soft|hard>`: counts and small facts, no account id, no text). Best effort."""
+    """The row the owner console reads (usage table, partition `costalert:<UTC day>`, sort key `<video id>:<soft|hard|loss>`: counts and small facts, no account id, no text). Best effort."""
     table = os.environ.get("USAGE_TABLE")
     if not table:
         return
@@ -167,15 +222,21 @@ def _console_row(kind: str, video_id: str, fields: dict) -> None:
         logging.warning("COST_ALERT_ROW_NOT_SAVED video=%s kind=%s", video_id, kind)
 
 
-def _record(kind: str, video_id: str, total: float, threshold: float, part: Optional[str], table_name: Optional[str]) -> None:
-    """Write `cost_alert` (soft) or `cost_hard_stop` (hard) on the video row ONCE (the first writer wins), then the log line, the metric and the console row. Never raises."""
-    attr = "cost_alert" if kind == "soft" else "cost_hard_stop"
-    book = _ALERTED if kind == "soft" else _HARD_NOTED
+ATTR = {"soft": "cost_alert", "hard": "cost_hard_stop", "loss": "unprofitable"}
+BOOK = {"soft": _ALERTED, "hard": _HARD_NOTED, "loss": _LOSS_NOTED}
+
+
+def _record(kind: str, video_id: str, cost: float, render: float, threshold: float, part: Optional[str], table_name: Optional[str], lim: dict) -> None:
+    """Write `cost_alert` (soft), `cost_hard_stop` (hard) or `unprofitable` (total cost above revenue) on the video row ONCE (the first writer wins), then the log line, the metric and the console row.
+    `cost` is the tracked cost (cost_usd), `render` the render cost (c_render): the total is their sum. Never raises."""
+    attr, book, total = ATTR[kind], BOOK[kind], round(cost + render, 6)
     try:
         facts = _facts(video_id, table_name)
-        rec = {("threshold" if kind == "soft" else "cap"): Decimal(str(round(threshold, 6))), "cost_usd_at_cross": Decimal(str(round(total, 6))), "stage": stage_of_function(), "part": part or "",
-               "minutes": Decimal(str(facts["minutes"])) if facts["minutes"] is not None else None, "planner": facts["planner"], "look": facts["look"], "resolution": facts["resolution"],
-               "first_crossed_at": _now_iso()}
+        key = {"soft": "threshold", "hard": "cap", "loss": "revenue_usd"}[kind]
+        rec = {key: Decimal(str(round(threshold, 6))), "total_usd_at_cross": Decimal(str(total)), "cost_usd_at_cross": Decimal(str(round(cost, 6))), "render_usd_at_cross": Decimal(str(round(render, 6))),
+               "stage": stage_of_function(), "part": part or "", "minutes": Decimal(str(lim["minutes"])) if lim["minutes"] is not None else None, "planner": facts["planner"], "look": facts["look"],
+               "resolution": lim["resolution"], "credits_charged": Decimal(str(lim["credits"])), "free_credits": Decimal(str(lim["free_credits"])), "credit_value_usd": Decimal(str(CREDIT_VALUE_USD)),
+               "revenue_usd": Decimal(str(lim["revenue"])), "first_crossed_at": _now_iso()}
         rec = {k: v for k, v in rec.items() if v is not None}
         try:
             boto3.resource("dynamodb").Table(table_name or os.environ.get("VIDEOS_TABLE", "Videos")).update_item(
@@ -187,35 +248,85 @@ def _record(kind: str, video_id: str, total: float, threshold: float, part: Opti
                 return
             raise
         _remember(book, video_id)
-        flat = {("threshold" if kind == "soft" else "cap"): float(threshold), "usd": float(total), "stage": rec["stage"], "part": part or "", "minutes": facts["minutes"], "planner": facts["planner"], "look": facts["look"],
-                "resolution": facts["resolution"], "at": rec["first_crossed_at"]}
+        flat = {("cap" if kind == "hard" else "threshold" if kind == "soft" else "revenue_usd"): float(threshold), "usd": total, "total_usd": total, "tracked_usd": round(cost, 6), "render_usd": round(render, 6),
+                "stage": rec["stage"], "part": part or "", "minutes": lim["minutes"], "planner": facts["planner"], "look": facts["look"], "resolution": lim["resolution"], "credits": lim["credits"],
+                "free_credits": lim["free_credits"], "revenue": lim["revenue"], "at": rec["first_crossed_at"]}
         if kind == "soft":
-            logging.warning("VIDEO_COST_ALERT video=%s usd=%.4f threshold=%.2f stage=%s minutes=%s planner=%s", video_id, total, threshold, rec["stage"], facts["minutes"], facts["planner"])
+            logging.warning("VIDEO_COST_ALERT video=%s usd=%.4f threshold=%.2f stage=%s minutes=%s planner=%s render=%.2f", video_id, total, threshold, rec["stage"], lim["minutes"], facts["planner"], render)
             emit_metric("VideoCostAlert", video=video_id, usd=round(total, 4), threshold=round(threshold, 2), stage=rec["stage"])
-        else:
-            logging.error("VIDEO_COST_HARD_STOP video=%s usd=%.4f cap=%.2f stage=%s minutes=%s planner=%s", video_id, total, threshold, rec["stage"], facts["minutes"], facts["planner"])
+        elif kind == "hard":
+            logging.error("VIDEO_COST_HARD_STOP video=%s usd=%.4f cap=%.2f stage=%s minutes=%s planner=%s render=%.2f", video_id, total, threshold, rec["stage"], lim["minutes"], facts["planner"], render)
             emit_metric("VideoCostHardStop", video=video_id, usd=round(total, 4), cap=round(threshold, 2), stage=rec["stage"])
+        else:
+            logging.warning("VIDEO_UNPROFITABLE video=%s usd=%.4f revenue=%.2f credits=%s stage=%s minutes=%s render=%.2f", video_id, total, threshold, lim["credits"], rec["stage"], lim["minutes"], render)
+            emit_metric("VideoCostUnprofitable", video=video_id, usd=round(total, 4), revenue=round(threshold, 2), stage=rec["stage"])
         _console_row(kind, video_id, flat)
     except Exception:   # noqa: BLE001 - recording must never fail a charge or hide the stop itself
         logging.warning("COST_ALERT_NOT_RECORDED video=%s kind=%s", video_id, kind)
 
 
-def _after_charge(video_id: str, total: float, part: Optional[str], table_name: Optional[str]) -> None:
-    """After a successful charge to the video's `cost_usd`: if the total is past the SOFT threshold of this video, record it once. Costs nothing for a video under the soft floor (every charge of almost every video)."""
-    if total <= MAX_COST_USD or _seen(_ALERTED, video_id):
+def _touch_rows(video_id: str, item: dict, cost: float, render: float) -> None:
+    """The finishing step refreshes the console rows of a video that was recorded: its total cost now (the render is added after the alert), so the list shows what the video really cost. Best effort."""
+    table = os.environ.get("USAGE_TABLE")
+    if not table:
         return
+    for kind in ("soft", "hard", "loss"):
+        rec = item.get(ATTR[kind])
+        if not isinstance(rec, dict) or not rec.get("first_crossed_at"):
+            continue
+        try:
+            boto3.resource("dynamodb").Table(table).update_item(
+                Key={"user_id": "costalert:" + str(rec["first_crossed_at"])[:10], "day": f"{video_id}:{kind}"}, UpdateExpression="SET total_usd = :t, tracked_usd = :c, render_usd = :r",
+                ConditionExpression="attribute_exists(user_id)", ExpressionAttributeValues={":t": Decimal(str(round(cost + render, 6))), ":c": Decimal(str(round(cost, 6))), ":r": Decimal(str(round(render, 6)))})
+        except Exception:   # noqa: BLE001
+            pass
+
+
+def check_total(video_id: str, *, cost: Optional[float] = None, render: Optional[float] = None, part: Optional[str] = None, table_name: Optional[str] = None, enforce: bool = True,
+                final: bool = False) -> float:
+    """The check of the TOTAL cost (`cost_usd` + `c_render`) of a video that is being made, run where money is spent: after a charge past the soft floor, at the start of every render chunk, when a chunk's
+    render cost is added, and when finalize starts. Records the soft alert, the hard stop and "cost above revenue" once each; with `enforce` raises CostHardCapExceeded past the hard cap. `final`: also refresh
+    the console rows with the total as it is now. A video that is not being made (an edit of a finished one) is left alone. -> the total (0.0 when it could not be read)."""
+    item = None
+    if cost is None or render is None or final:
+        try:
+            item = boto3.resource("dynamodb").Table(table_name or os.environ.get("VIDEOS_TABLE", "Videos")).get_item(
+                Key={"video_id": video_id}, ProjectionExpression="cost_usd, c_render, #s, cost_alert, cost_hard_stop, unprofitable", ExpressionAttributeNames={"#s": "status"}, ConsistentRead=True).get("Item") or {}
+        except Exception:   # noqa: BLE001 - an unreadable row never stops a video
+            return 0.0
+        if str(item.get("status") or "") not in MAKING:
+            return total_cost(item)
+        cost = float(item.get("cost_usd") or 0) if cost is None else cost
+        render = float(item.get("c_render") or 0) if render is None else render
+    _remember(_RENDER_KNOWN, video_id, render)
+    total = round(cost + render, 6)
     try:
-        soft = soft_for(requested_minutes(video_id, table_name))
-        if total > soft:
-            _record("soft", video_id, total, soft, part, table_name)
-    except Exception:   # noqa: BLE001
-        pass
+        lim = limits(video_id, table_name)
+        if total > lim["soft"] and not _seen(_ALERTED, video_id):
+            _record("soft", video_id, cost, render, lim["soft"], part, table_name, lim)
+        if lim["revenue"] > 0 and total > lim["revenue"] and not _seen(_LOSS_NOTED, video_id):
+            _record("loss", video_id, cost, render, lim["revenue"], part, table_name, lim)
+        if total > lim["hard"]:
+            if not _seen(_HARD_NOTED, video_id):
+                if not _seen(_ALERTED, video_id):
+                    _record("soft", video_id, cost, render, lim["soft"], part, table_name, lim)
+                _record("hard", video_id, cost, render, lim["hard"], part, table_name, lim)
+            if enforce:
+                raise CostHardCapExceeded(f"video exceeded the ${lim['hard']:.2f} hard cost cap (total ${total:.2f}: cost ${cost:.2f} + render ${render:.2f})")
+        if final and item is not None:
+            _touch_rows(video_id, item, cost, render)
+    except CostHardCapExceeded:
+        raise
+    except Exception:   # noqa: BLE001 - the check never breaks a video by itself
+        logging.warning("COST_CHECK_FAILED video=%s", video_id)
+    return total
 
 
 def add_cost(video_id: str, usd: float, table_name: str | None = None, field: str = "cost_usd", part: str | None = None) -> float:
-    """Atomically add `usd`. For the making of a video (`cost_usd`): it is refused only past the HARD cap (`hard_for`: the hard floor, or more for a long video; the length is read only when the floor
-    refuses) with CostHardCapExceeded (the job fails, not retryable, quota refunded); a total past the SOFT threshold (`soft_for`) is recorded once as `cost_alert` and never stops the video.
-    An edit's own field (`cost_r<n>`) keeps its flat budget and raises CostCapExceeded. With `part` the same amount is also added to the video's `c_<part>` attribute, so each video carries its own breakdown."""
+    """Atomically add `usd` to the video's tracked cost. For the making of a video (`cost_usd`) the HARD cap is on the TOTAL cost (`total_cost`: cost_usd + c_render): the charge is refused (CostHardCapExceeded: the job fails,
+    not retryable, quota refunded) when it would pass the hard cap minus the render cost this container knows about, and after a charge past the soft floor `check_total` reads the whole row (the render cost too), records
+    the soft alert and "cost above revenue" once each and raises past the hard cap. A total past the SOFT threshold never stops the video. An edit's own field (`cost_r<n>`) keeps its flat budget and raises
+    CostCapExceeded. With `part` the same amount is also added to the video's `c_<part>` attribute, so each video carries its own breakdown."""
     if not field.replace("_", "").isalnum():
         raise ValueError("bad cost field")
     if part is not None and part not in PARTS:
@@ -245,27 +356,38 @@ def add_cost(video_id: str, usd: float, table_name: str | None = None, field: st
             if not refused(e):
                 raise
             raise CostCapExceeded(f"video exceeded the ${MAX_COST_USD:.2f} cost cap") from e
+    render_known = _RENDER_KNOWN.get(video_id, 0.0)   # the render cost this container has seen for the video (0 before it has looked)
     try:
-        total = charge(HARD_COST_USD)   # the hard floor first: no extra call for any video that is under it (almost every charge)
+        total = charge(max(0.0, HARD_COST_USD - render_known))   # the hard floor first: no extra call for any video that is under it (almost every charge)
     except ClientError as e:
         if not refused(e):
             raise
         floor_error = e
-        cap = hard_for(requested_minutes(video_id, table_name))
+        lim = limits(video_id, table_name)
+        render = current_render(video_id, table_name)
         total = None
-        if cap > HARD_COST_USD:
+        if lim["hard"] - render > HARD_COST_USD - render_known:
             try:
-                total = charge(cap)
+                total = charge(lim["hard"] - render)
             except ClientError as e2:
                 if not refused(e2):
                     raise
                 floor_error = e2
         if total is None:
-            _record("hard", video_id, current_cost(video_id, table_name, default=cap), cap, part, table_name)   # once per video; also makes sure the soft alert exists
-            if not _seen(_ALERTED, video_id):
-                _record("soft", video_id, current_cost(video_id, table_name, default=cap), soft_for(requested_minutes(video_id, table_name)), part, table_name)
-            raise CostHardCapExceeded(f"video exceeded the ${cap:.2f} hard cost cap") from floor_error
-    _after_charge(video_id, total, part, table_name)
+            cost_now = current_cost(video_id, table_name, default=lim["hard"])
+            _remember(_RENDER_KNOWN, video_id, render)
+            if not _seen(_HARD_NOTED, video_id):
+                if not _seen(_ALERTED, video_id):
+                    _record("soft", video_id, cost_now, render, lim["soft"], part, table_name, lim)
+                _record("hard", video_id, cost_now, render, lim["hard"], part, table_name, lim)
+            raise CostHardCapExceeded(f"video exceeded the ${lim['hard']:.2f} hard cost cap") from floor_error
+    if video_id in _RENDER_KNOWN:   # this container has already looked at the whole row: from here the atomic charge keeps the hard cap, and only the alerts are decided locally (no read)
+        total_now = total + _RENDER_KNOWN[video_id]
+        lim = limits(video_id, table_name)
+        if (total_now > lim["soft"] and not _seen(_ALERTED, video_id)) or (lim["revenue"] > 0 and total_now > lim["revenue"] and not _seen(_LOSS_NOTED, video_id)):
+            check_total(video_id, cost=total, render=_RENDER_KNOWN[video_id], part=part, table_name=table_name)
+    elif total > min(MAX_COST_USD, CREDIT_VALUE_USD) or HARD_COST_USD - render_known < total:   # past the value of one paid credit (a 1-minute video earns that much) or the soft floor: the whole row is looked at once (the render cost too)
+        check_total(video_id, cost=total, part=part, table_name=table_name)
     return total
 
 
@@ -276,6 +398,15 @@ def current_cost(video_id: str, table_name: Optional[str] = None, default: float
         return float(item.get("cost_usd") or default)
     except Exception:   # noqa: BLE001
         return default
+
+
+def current_render(video_id: str, table_name: Optional[str] = None) -> float:
+    """The video's `c_render` right now (one projected read, consistent): 0 when it has none or cannot be read."""
+    try:
+        item = boto3.resource("dynamodb").Table(table_name or os.environ.get("VIDEOS_TABLE", "Videos")).get_item(Key={"video_id": video_id}, ProjectionExpression="c_render", ConsistentRead=True).get("Item") or {}
+        return float(item.get("c_render") or 0)
+    except Exception:   # noqa: BLE001
+        return 0.0
 
 
 def add_tokens(video_id: str, tokens: dict, table_name: str | None = None) -> None:
@@ -299,16 +430,23 @@ def render_cost(gbs: float) -> float:
 
 
 def add_render(video_id: str, gbs: float, table_name: str | None = None) -> float:
-    """Add the render chunks' compute to the video: `render_gbs` (GB-seconds) and `c_render` (USD, estimated from wall time x memory; the bill rounds to 1 ms and adds cold starts).
-    NOT part of `cost_usd` and not under its hard cap (a 12-minute 4K render alone is about $1.9): the plans economics read `cost_usd + c_render`. Never raises."""
+    """Add a render chunk's compute to the video: `render_gbs` (GB-seconds) and `c_render` (USD, estimated from wall time x memory; the bill rounds to 1 ms and adds cold starts).
+    Called by every render chunk when it has rendered (R199; it used to be added once by finalize, after the money was spent and never when finalize did not run), so the render cost is on the row while the
+    video is being made. NOT part of `cost_usd` (the plans economics read `cost_usd + c_render`: `total_cost`), but under the TOTAL thresholds: the soft alert, "cost above revenue" and a hard stop are recorded
+    here (this call never raises: the render is already paid; the next chunk's `check_total` stops the video). Never raises."""
     usd = render_cost(gbs)
     if usd <= 0:
         return 0.0
     try:
-        boto3.resource("dynamodb").Table(table_name or os.environ.get("VIDEOS_TABLE", "Videos")).update_item(
-            Key={"video_id": video_id}, UpdateExpression="ADD c_render :c, render_gbs :g",
+        res = boto3.resource("dynamodb").Table(table_name or os.environ.get("VIDEOS_TABLE", "Videos")).update_item(
+            Key={"video_id": video_id}, UpdateExpression="ADD c_render :c, render_gbs :g", ReturnValues="UPDATED_NEW",
             ExpressionAttributeValues={":c": Decimal(str(usd)), ":g": Decimal(str(round(float(gbs), 2)))})
+        attrs = res.get("Attributes", {})
     except Exception:   # noqa: BLE001
         logging.warning("RENDER_COST_NOT_SAVED video=%s", video_id)
         return 0.0
+    try:
+        check_total(video_id, render=float(attrs.get("c_render") or usd), table_name=table_name, enforce=False)
+    except Exception:   # noqa: BLE001
+        pass
     return usd

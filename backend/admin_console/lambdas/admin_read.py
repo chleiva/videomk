@@ -18,8 +18,9 @@ logger.setLevel(logging.INFO)
 DAYS = 7
 MAX_FAILURES = 50
 DAY_FIELDS = ("day", "started", "complete", "failed", "cancelled", "rejected", "in_progress", "failure_rate", "cost_tracked", "compute_usd", "cost_all_in", "cost_per_video", "lost_usd",
-              "cost_failed", "cost_cancelled", "cost_alerts", "hard_stops", "costly_usd", "make_p50_s", "make_p95_s", "make_n", "signups", "active_accounts", "credits_charged", "free_credits", "updated_at", "source", "partial")
-COSTLY_FIELDS = ("at", "kind", "video_id", "cost_usd", "cost_at_cross", "threshold", "cap", "minutes", "planner", "look", "resolution", "stage", "status", "code", "outcome")
+              "cost_failed", "cost_cancelled", "cost_alerts", "hard_stops", "unprofitable", "costly_usd", "loss_usd", "make_p50_s", "make_p95_s", "make_n", "signups", "active_accounts", "credits_charged", "free_credits", "updated_at", "source", "partial")
+COSTLY_FIELDS = ("at", "kind", "marks", "video_id", "total_usd", "tracked_usd", "render_usd", "total_at_cross", "revenue_usd", "credits", "free_credits", "unprofitable", "threshold", "cap", "minutes", "planner", "look",
+                 "resolution", "stage", "status", "code", "outcome")
 FAIL_FIELDS = ("at", "status", "step", "cause", "code", "cost_usd", "plan", "length_s", "credits", "aspect", "resolution", "retries", "video_id")
 
 

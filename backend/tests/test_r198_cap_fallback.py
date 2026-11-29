@@ -21,15 +21,17 @@ USER = "u1"
 def row(video_id: str, minutes: Any = None, **more: Any) -> Dict[str, Any]:
     out = {"video_id": video_id, "user_id": USER, "status": "ASSETS_CREATION", **more}
     if minutes is not None:
-        out["request_json"] = json.dumps({"options": {"target_minutes": minutes, "aspect": "16:9"}, "library_media": []})
+        out["request_json"] = json.dumps({"options": {"target_minutes": minutes, "aspect": "16:9", "resolution": "1080p"}, "library_media": []})
     return out
 
 
 @pytest.fixture(autouse=True)
 def fresh_lengths():
-    costs._LENGTHS.clear()
+    for book in (costs._LENGTHS, costs._BASIS, costs._ALERTED, costs._HARD_NOTED, costs._LOSS_NOTED, costs._RENDER_KNOWN):
+        book.clear()
     yield
-    costs._LENGTHS.clear()
+    for book in (costs._LENGTHS, costs._BASIS, costs._ALERTED, costs._HARD_NOTED, costs._LOSS_NOTED, costs._RENDER_KNOWN):
+        book.clear()
 
 
 # ---------------------------------------------------------------------------------------------- 1. the cap
@@ -124,13 +126,19 @@ def test_the_length_is_read_only_when_the_floor_refuses_and_then_once_per_video(
                 return t
         return Wrap()
     monkeypatch.setattr(costs.boto3, "resource", counting)
-    costs.add_cost("once", 1.0)
+    costs.add_cost("once", 0.1)
+    costs.add_cost("once", 0.1)
+    assert gets == []                       # under the value of one credit (0.278): no extra call at all
+    costs.add_cost("once", 1.0)             # past it: the whole row is looked at once (R199: its total cost, the length, what it was sold for), then remembered
     costs.add_cost("once", 0.4)
-    assert gets == []                       # under the floor: no extra call at all
-    costs.add_cost("once", 0.3)             # past 1.50: the floor refuses, the length is read, the charge goes through
     costs.add_cost("once", 0.3)
-    costs.add_cost("once", 0.3)
-    assert len(gets) == 1                   # read once, then remembered
+    assert len(gets) == 3
+    costs.add_cost("once", 0.3)             # 2.3
+    costs.add_cost("once", 0.1)             # 2.4: not past the soft threshold of 2.40
+    assert len(gets) == 3
+    costs.add_cost("once", 0.1)             # 2.5: past it -> the alert is recorded (one more read, for the planner and the look), once
+    costs.add_cost("once", 0.1)
+    assert len(gets) == 4
 
 
 def test_an_edit_budget_is_not_length_aware(aws, monkeypatch):

@@ -107,8 +107,11 @@ class EngineV2(Construct):
         videos_table.grant_read_write_data(self.editor_apply_fn)
         usage_table.grant_read_write_data(self.editor_apply_fn)
         # R199: a video past its soft cost threshold (or stopped at its hard cap) leaves one small row for the owner console in the usage table, partition `costalert:<day>`: no other partition can be written
-        for fn in (plan_fn, beat_fn, finalize_fn):
-            fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:PutItem"], resources=[usage_table.table_arn], conditions={"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["costalert:*"]}}))
+        for fn in (plan_fn, beat_fn, finalize_fn, *self.chunk_fns):
+            fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:PutItem", "dynamodb:UpdateItem"], resources=[usage_table.table_arn], conditions={"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["costalert:*"]}}))
+        # R199: every render chunk adds its own compute to the video's c_render as it finishes and checks the video's TOTAL cost before it starts (engine/costs.py): it reads and updates the video's row
+        for fn in self.chunk_fns:
+            fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:GetItem", "dynamodb:UpdateItem"], resources=[videos_table.table_arn]))
         self.editor_get_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject", "s3:GetBucketLocation"], resources=[v2_objects, videos_objects, f"arn:aws:s3:::{assets_bucket}"]))
         self.editor_apply_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject", "s3:PutObject"], resources=[v2_objects]))
 

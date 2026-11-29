@@ -78,7 +78,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if rev == 1 and mode != "preview":
         making_progress.finishing(video_id)   # the Making screen: "Adding the finishing touches" (only while the video is being made; never raises)
     segs = sorted(event["render"]["segments"], key=lambda s: int(s["k"]))
-    costs.add_render(video_id, sum(float(s.get("gbs") or 0) for s in segs))   # what the render chunks of this run cost (estimate; information, never fails a video)
+    if rev == 1 and mode != "preview":   # R199: the render chunks add their own compute to c_render as they finish (engine/costs, see render_chunk_handler); here the TOTAL cost is checked once more before the file is stitched and the console rows are refreshed
+        costs.check_total(video_id, final=True)
     with tempfile.TemporaryDirectory() as tmp:
         paths = []
         for s in segs:
