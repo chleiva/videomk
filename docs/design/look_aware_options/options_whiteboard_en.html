@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Options with Look = Whiteboard</title><style>
+:root{--bg:#06070D;--surface:#11131D;--s2:#1A1D2B;--s3:#242838;--text:#F4F5FA;--text2:#A2A8BC;--text3:#70768C;--primary:#AAA8FF;--pc:#22224A;--green:#4ADE80;--warn:#FBBF24;--warnc:#3A2B0C}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#000;font-family:Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
+.phone{position:relative;width:390px;height:844px;background:var(--bg);overflow:hidden;border-radius:0}
+.status{position:absolute;top:10px;left:20px;right:20px;display:flex;justify-content:space-between;font-size:14px;font-weight:500}
+.back{position:absolute;top:56px;left:20px;right:20px;color:#3b4054}
+.back .x{width:44px;height:44px;border-radius:22px;background:#121420}
+.back h1{font-size:28px;font-weight:700;margin-top:14px;color:#3a4056}
+.pills{display:flex;gap:8px}.pill{height:32px;padding:0 12px;border-radius:16px;background:#151826;color:#6b728c;font-size:13px;display:flex;align-items:center;gap:6px}
+.pill.on{color:#AAA8FF;background:#1b1d3a}
+.sheet{position:absolute;left:0;right:0;top:118px;bottom:0;background:var(--surface);border-radius:28px 28px 0 0;padding:0 20px;overflow:hidden}
+.handle{width:40px;height:4px;border-radius:2px;background:#4a4f66;margin:10px auto 14px}
+.head{display:flex;align-items:center;justify-content:space-between;height:48px}
+.head h2{font-size:24px;font-weight:700}
+.circle{width:44px;height:44px;border-radius:22px;background:var(--s2);display:flex;align-items:center;justify-content:center}
+.stack{display:flex;flex-direction:column;gap:18px;margin-top:14px}
+.over{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--text2);font-weight:500}
+.sec{display:flex;flex-direction:column;gap:8px}
+.swatches{display:flex;gap:10px}
+.sw{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:500}
+.tile{width:100%;aspect-ratio:3/3.6;border-radius:16px;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:0 16px;margin:3px 0 0}
+.tile i{display:block;height:3px;border-radius:2px}
+.sw.sel .tile{box-shadow:0 0 0 2px var(--primary),0 0 0 5px var(--pc)}
+.sw.sel span{color:var(--primary);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{height:44px;padding:0 18px;border-radius:22px;background:var(--s2);display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500}
+.chip.sel{background:var(--pc);color:var(--primary)}
+.seg{display:flex;background:var(--s2);border-radius:24px;padding:3px;height:48px}
+.seg div{flex:1;border-radius:22px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:15px;font-weight:500;color:var(--text2)}
+.seg .sel{background:var(--s3);color:var(--text)}
+.tag{font-size:11px;background:var(--pc);color:var(--primary);border-radius:8px;padding:1px 6px}
+.qhead{display:flex;align-items:center;justify-content:space-between}
+.qhead .circle{width:36px;height:36px}
+.group{background:var(--s2);border-radius:22px;padding:2px 16px;margin:0}
+.row{display:flex;align-items:center;gap:14px;min-height:56px}
+.row+.row{border-top:1px solid #242838}
+.row .ic{width:24px;height:24px;color:var(--text2);flex:none}
+.row .t{flex:1;font-size:16px}
+.row .sub{font-size:13px;color:var(--text2);margin-top:2px}
+.row .v{font-size:14px;color:var(--text2)}
+.sw-on{width:46px;height:28px;border-radius:14px;background:var(--green);position:relative;flex:none}
+.sw-on:after{content:"";position:absolute;right:3px;top:3px;width:22px;height:22px;border-radius:11px;background:#fff}
+.fmt{display:flex;gap:8px}
+.f{flex:1;height:84px;border-radius:14px;background:var(--s2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px;font-weight:500}
+.f.sel{background:var(--pc);color:var(--primary)}
+.f b{display:block;border:2px solid currentColor;border-radius:4px}
+.note{font-size:13px;line-height:18px;color:var(--text2);padding:0 4px}
+.fade{position:absolute;left:0;right:0;bottom:0;height:70px;background:linear-gradient(to bottom,rgba(17,19,29,0),var(--surface) 85%);pointer-events:none}
+.navpill{position:absolute;left:50%;bottom:8px;width:120px;height:4px;border-radius:2px;background:#8a8fa8;transform:translateX(-50%)}
+.ignored{outline:1.5px dashed var(--warn);outline-offset:6px;border-radius:14px;position:relative}
+.ignored:after{content:attr(data-badge);position:absolute;right:0;top:-6px;font-size:11px;font-weight:600;color:var(--warn);background:var(--warnc);border-radius:9px;padding:2px 8px}
+.lbl{color:#cfd3e6;font-size:15px;font-weight:600;margin:0 0 10px}
+.wrap{display:flex;gap:28px;padding:20px;background:#000;align-items:flex-start}
+.col{display:flex;flex-direction:column}
+.cap{font-size:12px;color:#8a8fb0;margin-top:10px;max-width:390px;line-height:17px}
+</style></head><body><div class="phone"><div class="status"><span>10:46</span><span>93</span></div><div class="back"><div class="pills"><div class="pill">For: Just a video</div><div class="pill">1 min</div><div class="pill on"><svg width="15" height="15" viewBox="0 0 24 24" fill="#AAA8FF"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>Whiteboard</div></div></div><div class="sheet"><div class="handle"></div><div class="head"><h2>Options</h2><div class="circle"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F4F5FA" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></div></div><div class="stack"><div class="group"><div class="row"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg><div class="t">Presentation to video<div class="sub">From a PowerPoint or PDF on your phone</div></div><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A2A8BC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></div></div><div class="sec"><div class="qhead"><div class="over">Quality</div><div class="circle"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F4F5FA" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5" stroke-linecap="round"/></svg></div></div><div class="seg"><div class="">720p</div><div class="sel">1080p</div><div class="">4K<span class="tag">2x</span></div></div></div><div class="group"><div class="row"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 10.5c-.6-.6-2.5-.8-2.5 1.5s1.9 2.1 2.5 1.5M17 10.5c-.6-.6-2.5-.8-2.5 1.5s1.9 2.1 2.5 1.5" stroke-linecap="round"/></svg><div class="t">Subtitles</div><div class="sw-on"></div></div><div class="row"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><div class="t">Language</div><div class="v">Same as my description</div><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A2A8BC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div><div class="row"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.2 7.7-8 9-4.8-1.3-8-4.5-8-9V6z"/></svg><div class="t">Watermark</div><div class="v">Default</div><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A2A8BC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div></div><div class="sec"><div class="over">Format</div><div class="fmt"><div class="f sel"><b style="width:22px;height:13px"></b>16:9</div><div class="f"><b style="width:13px;height:22px"></b>9:16</div><div class="f"><b style="width:17px;height:17px"></b>1:1</div><div class="f"><b style="width:16px;height:20px"></b>4:5</div></div></div><p class="note">Whiteboard videos are drawn on paper, so colors and background are set for you.</p></div></div><div class="navpill"></div></div></body></html>
