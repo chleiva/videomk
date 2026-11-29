@@ -7,7 +7,7 @@ function en(): LegalContent {
 		`VideoMK is provided by ${COMPANY}. You must be at least ${MIN_AGE}, and have a parent’s permission if you are under 18.`,
 		"Videos are made by AI from what you ask for. You are responsible for what you ask for, for the photos you attach and for checking and labelling the result before you publish it.",
 		"You own your prompts and photos and, between you and us, your videos. We only use your content to run the service, as the Privacy Policy explains.",
-		"Credits pay for videos: 1 credit per started minute (double for 4K). A video that fails or is stopped is refunded. Credits have no cash value.",
+		"Credits pay for videos: 1 credit per started minute (more for 4K; the app shows the cost before you create). A video that fails or is stopped is refunded. Credits have no cash value.",
 		"Some pictures and clips come from VideoMK’s own AI-generated library, which you may use inside your videos. Stock pictures and clips come from other providers under their own licences: keep the credits we list in the video description if you post it.",
 		"No harmful, deceptive or unlawful videos, and nothing that puts words in a real person’s mouth. Section 8 lists what is not allowed. Section 9 says what we may do about it, up to closing an account, and how to appeal.",
 	];
@@ -23,7 +23,7 @@ function en(): LegalContent {
 			"You describe a video by typing or speaking, and optionally attach photos or pick them from your private My media library. VideoMK checks the request, researches facts where needed, writes a script, finds pictures and clips, adds a synthetic narrator voice, background music and subtitles, and produces a video you can watch, edit and share.",
 			"VideoMK is a new service. Features, languages, lengths, limits and prices can change, and some things may not work as hoped."] },
 		{ title: "Credits", bullets: [
-			"Videos are paid for with credits. 1 credit covers one started minute of video (a video of 61 seconds is 2 credits), up to 12 minutes. A 4K video costs double. The app shows the cost before you make a video, and the length you choose is the length we make and bill. Editing a video you already made is free.",
+			"Videos are paid for with credits. 1 credit covers one started minute of video (a video of 61 seconds is 2 credits), up to 12 minutes. A 4K video costs more credits than the same video in 1080p. The app shows the cost before you make a video, and the length you choose is the length we make and bill. Editing a video you already made is free.",
 			"Free credits: new accounts get welcome credits that expire after 30 days, and you can claim a small daily free credit that expires the same night. Free credits may be changed, reduced or stopped, and we may refuse them where we see abuse, such as many accounts made to collect credits. Free credits are limited to one set per person. Free and promotional credits, including extra credits we may choose to give to some accounts, are given at our discretion, and we may change, limit or withdraw them for the future at any time. Free or promotional credits already in your balance stay until they expire, unless they were obtained by breaking these Terms.",
 			"If a video fails or is stopped by our safety check, the credits it used are returned. If the credits you spent had already expired, we return them as credits that last 24 hours.",
 			"Credits have no cash value, cannot be sold or transferred, and are lost if your account is deleted or closed for breaking these Terms.",

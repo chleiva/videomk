@@ -42,7 +42,7 @@ class UxBudgetTest {
     @Test fun `failed video state stays within 8 words`() = check("Failed video", 8, "video_failed_title", "video_failed_body")
 
     /** Credits: the explanation is one popover, not four paragraphs. Budget 18 for the rules; the question sheets drop the helper lines. */
-    @Test fun `credit rules fit one short popover`() = check("Credit rules", 18, "wallet_how_short")
+    @Test fun `credit rules fit one short popover`() = check("Credit rules", 18, "wallet_how_short", "wallet_how_4k")
 
     /** The Media tab's selection flow: the one primary button and the one-time tip stay short. */
     @Test fun `media selection button stays within 4 words`() = check("Make a video button", 4, "media_make_video_count")

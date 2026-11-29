@@ -527,7 +527,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
 
     if (composer.addPhotosRequest != null && container?.mediaApi != null) AddPhotosSheet(composer, container.mediaApi, container.mediaUploads?.arrivals, onDismiss = { composer.closeAddPhotos() })
     CreateSheetsHost(composer, balance, options, onSubmitEdit = {}, onWallet = onOpenWallet)
-    if (costInfo) CostSheet(fourK = caps.resolutions.any { it.multiplier > 1 && it.available }) { costInfo = false }
+    if (costInfo) CostSheet(fourKMultiplier = caps.fourKMultiplier) { costInfo = false }
 }
 
 /**

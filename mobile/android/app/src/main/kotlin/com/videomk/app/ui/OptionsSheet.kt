@@ -220,7 +220,7 @@ private fun FormatTile(id: String, label: String, beta: Boolean, selected: Boole
     }
 }
 
-/** 720p | 1080p | 4K: one dimension, the server's labels. A quality that costs more says so ("2x"); one the plan does not have says the plan and cannot be picked. */
+/** 720p | 1080p | 4K: one dimension, the server's labels. A quality that costs more says so ("3x", the server's multiplier); one the plan does not have says the plan and cannot be picked. */
 @Composable
 private fun Segmented(items: List<com.videomk.app.core.ResolutionInfo>, selected: String, planName: (String?) -> String?, onSelect: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = Vmk.minTouch).clip(CircleShape).background(Vmk.colors.surfaceRaised).padding(3.dp)) {

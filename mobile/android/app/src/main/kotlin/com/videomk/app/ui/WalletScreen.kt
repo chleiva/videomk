@@ -58,7 +58,7 @@ import java.util.Date
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun CreditsSheet(app: AppViewModel, onDismiss: () -> Unit) {
+fun CreditsSheet(app: AppViewModel, onDismiss: () -> Unit, fourKMultiplier: Int? = null) {
     val state by app.state.collectAsState()
     LaunchedEffect(Unit) { app.refreshWallet() }
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Vmk.colors.surface, shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet)) {
@@ -96,7 +96,7 @@ fun CreditsSheet(app: AppViewModel, onDismiss: () -> Unit) {
                 // what the balance is made of and when each part ends; never "no credits" above a balance
                 for (b in w.buckets.filter { it.remaining > 0 }) VmkRow(bucketTitle(b.kind), Modifier.testTag("bucketRow"), subtitle = expiry(b), value = "${b.remaining}")
             }
-            Text(stringResource(R.string.wallet_how_short), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("creditsExplainer"))
+            Text(listOfNotNull(stringResource(R.string.wallet_how_short), fourKMultiplier?.let { stringResource(R.string.wallet_how_4k, it) }).joinToString(" "), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("creditsExplainer"))
             if (w.plans.plan != null && !w.plans.canUpgrade) Text(stringResource(R.string.plans_coming_soon), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("plansSoon"))
         }
     }

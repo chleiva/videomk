@@ -7,9 +7,9 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
         public init(from d: Decoder) throws { let c = try d.container(keyedBy: CodingKeys.self); id = try c.decode(String.self, forKey: .id); label = (try? c.decode(String.self, forKey: .label)) ?? id; ready = (try? c.decode(Bool.self, forKey: .ready)) ?? false; beta = (try? c.decode(Bool.self, forKey: .beta)) ?? false } }
     public struct Resolution: Codable, Sendable, Equatable {
         public let id: String, label: String
-        public let creditsMultiplier: Int      // the price relative to 1080p: 2 for 4K (1 when an older server does not say)
+        public let creditsMultiplier: Int      // the price relative to 1080p: 3 for 4K (1 when an older server does not say)
         public let aspects: [String]           // the shapes it can be made in; empty = every ready shape (older servers)
-        public let note: String?               // a line to show when it is selected ("4K costs twice the credits…")
+        public let note: String?               // a line to show when it is selected ("4K costs 3x the credits…")
         enum CodingKeys: String, CodingKey { case id, label, creditsMultiplier = "credits_multiplier", aspects, note }
         public init(id: String, label: String? = nil, creditsMultiplier: Int = 1, aspects: [String] = [], note: String? = nil) { self.id = id; self.label = label ?? id; self.creditsMultiplier = max(1, creditsMultiplier); self.aspects = aspects; self.note = note }
         public init(from d: Decoder) throws {
@@ -118,6 +118,8 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
     public var readyAspects: [Aspect] { aspects.filter(\.ready) }
     public func aspect(_ id: String) -> Aspect? { aspects.first { $0.id == id } }
     public func isSupported(aspect: String, resolution: String) -> Bool { aspects.contains { $0.id == aspect && $0.ready } && resolutions.contains { $0.id == resolution && $0.supports(aspect: aspect) } }
+    /// What 4K costs relative to 1080p, from the server (`credits_multiplier`); nil when no resolution costs more than 1x (4K not offered).
+    public var fourKMultiplier: Int? { resolutions.map(\.creditsMultiplier).filter { $0 > 1 }.max() }
     public func resolution(_ id: String) -> Resolution? { resolutions.first { $0.id == id } }
     /// "4K" for 2160p; the id itself when the server does not list it.
     public func resolutionLabel(_ id: String) -> String { resolution(id)?.label ?? id }
@@ -225,7 +227,7 @@ public struct CreateForm: Equatable, Sendable {
     /// The resolutions to show for the chosen shape, in the server's order (one that cannot be made in this shape is left out).
     public func resolutionChoices(_ caps: CreateCapabilities) -> [CreateCapabilities.Resolution] { caps.resolutions.filter { $0.supports(aspect: aspect) } }
 
-    /// The line under the resolution chips when the chosen one has a note ("4K (2160p) costs twice the credits…").
+    /// The line under the resolution chips when the chosen one has a note ("4K (2160p) costs 3x the credits…").
     public func resolutionNote(_ caps: CreateCapabilities) -> String? { caps.resolution(resolution)?.note }
 
     /// 4K is chosen for a platform that does not deliver it: the server's sentence recommending against it, and the resolution to go back to.

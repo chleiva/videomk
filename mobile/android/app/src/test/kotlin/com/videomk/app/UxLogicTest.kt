@@ -78,6 +78,24 @@ class UxLogicTest {
         assertTrue(CreateOptions(resolution = "2160p").isFourK)
     }
 
+    /** R204: the 4K price text is the server's multiplier (`credits_multiplier`); the catalogs hold a placeholder, never a number or the word "double". */
+    @Test fun fourKCostTextTakesTheServersMultiplier() {
+        val base = com.videomk.app.core.Capabilities.FALLBACK
+        assertNull(base.fourKMultiplier)
+        val g = com.videomk.app.core.ResolutionInfo("1080p", "1080p")
+        val k = com.videomk.app.core.ResolutionInfo("2160p", "4K", 3)
+        assertEquals(3, base.copy(resolutions = listOf(g, k)).fourKMultiplier)
+        assertNull(base.copy(resolutions = listOf(g, k.copy(available = false))).fourKMultiplier)
+        for (dir in listOf("values", "values-es")) {
+            val c = JvmStringProvider.Catalog.load(dir).strings
+            for (name in listOf("create_cost_4k", "wallet_cost_4k", "wallet_how_4k", "wallet_how_short")) {
+                val t = c[name] ?: error("missing $name in $dir")
+                assertFalse("$name ($dir) must not hard-code the 4K price: $t", Regex("(?i)double|doble|\\b2x|\\b2 cr").containsMatchIn(t))
+            }
+            assertTrue(c["create_cost_4k"]!!.contains("%1\$d") && c["wallet_cost_4k"]!!.contains("%1\$d") && c["wallet_how_4k"]!!.contains("%1\$d"))
+        }
+    }
+
     @Test fun `the videos screen puts making first, fresh failures next, the newest video large, the rest in pairs, old failures last`() {
         val now = Instant.parse("2026-11-27T12:00:00Z")
         fun v(id: String, status: com.videomk.app.core.VideoStatus, hoursAgo: Long) = com.videomk.app.core.LibraryEntry.Video(com.videomk.app.core.VideoItem(id, status, id, createdAt = now.minusSeconds(hoursAgo * 3600)))

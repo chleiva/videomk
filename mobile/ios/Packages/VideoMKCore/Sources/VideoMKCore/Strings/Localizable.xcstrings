@@ -1439,19 +1439,19 @@
         }
       }
     },
-    "create.cost_4k_double" : {
+    "create.cost_4k" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4K costs double the credits."
+            "value" : "4K costs %lldx the credits."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "4K cuesta el doble de créditos."
+            "value" : "4K cuesta %lldx los créditos."
           }
         }
       }
@@ -11928,13 +11928,30 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 minute costs 1 credit. 4K costs double."
+            "value" : "1 minute costs 1 credit."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 minuto cuesta 1 crédito. 4K cuesta el doble."
+            "value" : "1 minuto cuesta 1 crédito."
+          }
+        }
+      }
+    },
+    "wallet.rules_4k" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4K costs %lldx."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4K cuesta %lldx."
           }
         }
       }

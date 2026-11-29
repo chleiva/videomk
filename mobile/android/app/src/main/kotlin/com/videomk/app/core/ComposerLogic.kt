@@ -30,7 +30,7 @@ object ComposerLogic {
         lengths.sorted().lastOrNull { Lengths.credits(it) * maxOf(1, multiplier) <= balance && (atMost == null || it <= atMost + 1e-9) }
 
     /**
-     * The one-tap fix for "needs N credits, you have M". It prices a length the way the server does (4K doubles) and never offers a LONGER video than the one
+     * The one-tap fix for "needs N credits, you have M". It prices a length the way the server does (4K costs the server's multiplier) and never offers a LONGER video than the one
      * asked for (a person who chose 30 s at 4K with 1 credit was once sent to "1 min", which still costs 2): no length that pays, or a balance of 0, is "See credits".
      */
     fun affordableFix(balance: Int, lengths: List<Double>, multiplier: Int, chosen: Double): StatusFix =
