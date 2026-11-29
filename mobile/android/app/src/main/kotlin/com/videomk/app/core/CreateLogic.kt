@@ -158,7 +158,7 @@ object CreateDefaults {
     fun withinPlan(minutes: Double, caps: Capabilities): Double =
         if (caps.lengthAllowed(minutes)) minutes else caps.presets.filter { caps.lengthAllowed(it) }.maxOrNull() ?: caps.presets.first()
 
-    /** The same options carrying what their resolution costs (the server's multiplier: 2 for 4K). */
+    /** The same options carrying what their resolution costs (the server's multiplier: 3 for 4K). */
     fun priced(o: CreateOptions, caps: Capabilities): CreateOptions = o.copy(creditsMultiplier = caps.resolution(o.resolution)?.multiplier ?: 1)
 
     private fun firstRes(caps: Capabilities, preferred: String) = caps.resolutions.firstOrNull { it.id == preferred && it.available }?.id ?: caps.resolutions.firstOrNull { it.available }?.id ?: caps.resolutions.first().id

@@ -8,7 +8,7 @@ struct CostLine: View {
     let text: String
     var tint: Color = Theme.textSecondary
     var symbol = "bolt.fill"
-    var fourKNote = false
+    var fourKMultiplier: Int? = nil   // the server's credits_multiplier for 4K; the note shows only when set
     var onExplain: (() -> Void)?
 
     var body: some View {
@@ -18,7 +18,7 @@ struct CostLine: View {
                 Text(text).font(.role(.subhead, weight: .medium)).foregroundStyle(tint).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
             }
-            if fourKNote { Text(tr("create.cost_4k_double")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).padding(.leading, 22).fixedSize(horizontal: false, vertical: true) }
+            if let n = fourKMultiplier { Text(tr("create.cost_4k", n)).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).padding(.leading, 22).fixedSize(horizontal: false, vertical: true) }
             if let onExplain {
                 Button(action: onExplain) { Text(tr("create.cost_why")).font(.role(.footnote, weight: .semibold)).foregroundStyle(Theme.primary).frame(minHeight: Theme.minTouch, alignment: .leading) }
                     .buttonStyle(.plain).padding(.leading, 22).accessibilityIdentifier("costWhy")

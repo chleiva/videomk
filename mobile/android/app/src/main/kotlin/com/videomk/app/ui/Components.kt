@@ -231,13 +231,13 @@ fun <T> SettleCrossfade(state: T, modifier: Modifier = Modifier, content: @Compo
  * applies and "What does this cost?" ([text] null: only the last two, used on Create where the status bar already shows the receipt). [onWhy] opens the "How credits work" sheet (the same text the wallet shows).
  */
 @Composable
-fun CostLine(text: String?, fourK: Boolean, onWhy: () -> Unit, modifier: Modifier = Modifier, showWhy: Boolean = true) {
+fun CostLine(text: String?, fourKMultiplier: Int?, onWhy: () -> Unit, modifier: Modifier = Modifier, showWhy: Boolean = true) {
     Column(modifier.fillMaxWidth().testTag("costHelp"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (text != null) Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(Sym.Bolt, null, tint = Vmk.colors.primary, modifier = Modifier.size(18.dp).padding(top = 2.dp))
             Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Vmk.colors.text, modifier = Modifier.weight(1f))
         }
-        if (fourK) Text(stringResource(R.string.create_cost_4k_double), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
+        if (fourKMultiplier != null) Text(stringResource(R.string.create_cost_4k, fourKMultiplier), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
         if (showWhy) TextButton(onClick = onWhy, modifier = Modifier.heightIn(min = Vmk.minTouch).testTag("costWhy")) {
             Text(stringResource(R.string.create_cost_why), style = MaterialTheme.typography.labelLarge, color = Vmk.colors.primary)
         }
@@ -246,12 +246,15 @@ fun CostLine(text: String?, fourK: Boolean, onWhy: () -> Unit, modifier: Modifie
 
 /** "How credits work": the one explanation, shown in the wallet body and in the sheet behind CostLine. */
 @Composable
-fun CreditsExplainer(modifier: Modifier = Modifier, showTitle: Boolean = true, fourK: Boolean = false) {
+fun CreditsExplainer(modifier: Modifier = Modifier, showTitle: Boolean = true, fourKMultiplier: Int? = null) {
     Column(modifier.fillMaxWidth().testTag("creditsExplainer"), verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
         if (showTitle) Text(stringResource(R.string.wallet_cost_title), style = MaterialTheme.typography.titleMedium, color = Vmk.colors.text, modifier = Modifier.semantics { heading() })
         // the 4K rule is only told where a 4K resolution can be chosen (the app offers 720p and 1080p unless the server lists more)
-        for (id in listOfNotNull(R.string.wallet_cost_minute, R.string.wallet_cost_example, R.string.wallet_cost_4k.takeIf { fourK }, R.string.wallet_cost_expiry))
-            Text(stringResource(id), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
+        // and it says the server's multiplier (`credits_multiplier`), never a number kept in the app
+        Text(stringResource(R.string.wallet_cost_minute), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
+        Text(stringResource(R.string.wallet_cost_example), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
+        if (fourKMultiplier != null) Text(stringResource(R.string.wallet_cost_4k, fourKMultiplier), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
+        Text(stringResource(R.string.wallet_cost_expiry), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
     }
 }
 
@@ -278,10 +281,10 @@ fun WalletHero(balanceText: String, label: String, modifier: Modifier = Modifier
 /** The "How credits work" sheet behind "What does this cost?". */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun CostSheet(fourK: Boolean, onDismiss: () -> Unit) {
+fun CostSheet(fourKMultiplier: Int?, onDismiss: () -> Unit) {
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Vmk.colors.surface, modifier = Modifier.testTag("costSheet")) {
         Column(Modifier.padding(horizontal = Vmk.space.sheet).padding(bottom = Vmk.space.xxl), verticalArrangement = Arrangement.spacedBy(Vmk.space.m)) {
-            CreditsExplainer(fourK = fourK)
+            CreditsExplainer(fourKMultiplier = fourKMultiplier)
             androidx.compose.material3.TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = Vmk.minTouch).align(Alignment.End)) { Text(stringResource(R.string.common_done), color = Vmk.colors.primary) }
         }
     }

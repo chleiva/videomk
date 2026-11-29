@@ -9,7 +9,7 @@ import com.videomk.app.R
 
 /** `GET /users/{id}/capabilities` (docs/CREATE_API.md): what the app may offer. Absent endpoint means [FALLBACK]. */
 data class AspectInfo(val id: String, val label: String, val ready: Boolean, val beta: Boolean)
-/** [multiplier]: what it costs relative to 1080p (2 for 4K). [available] false with [requiresPlan]: listed but locked for this account's plan (the tile shows the plan's name). */
+/** [multiplier]: what it costs relative to 1080p (3 for 4K). [available] false with [requiresPlan]: listed but locked for this account's plan (the tile shows the plan's name). */
 data class ResolutionInfo(val id: String, val label: String, val multiplier: Int = 1, val available: Boolean = true, val requiresPlan: String? = null)
 
 /** A scene style the server offers (`looks.style.options`): Auto, Illustrated, Real, Whiteboard... Labels and notes arrive in the app language. */
@@ -89,6 +89,9 @@ data class Capabilities(
     fun resolution(id: String) = resolutions.firstOrNull { it.id == id }
     /** The plan's name as people read it ("Pro", "Max"). */
     fun planName(id: String?): String? = id?.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() }
+
+    /** What 4K costs relative to 1080p, from the server (`credits_multiplier`); null when no available resolution costs more than 1x (4K not offered). */
+    val fourKMultiplier: Int? get() = resolutions.filter { it.available && it.multiplier > 1 }.maxOfOrNull { it.multiplier }
 
     val readyAspects: List<AspectInfo> get() = aspects.filter { it.ready }
     fun aspect(id: String) = aspects.firstOrNull { it.id == id }

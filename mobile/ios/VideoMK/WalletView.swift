@@ -25,13 +25,19 @@ struct WalletView: View {
                             }
                         }
                     }
-                    Text(tr("wallet.rules_short")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("walletInfo")
+                    Text(Self.rules(fourKMultiplier: model.createModel.caps.fourKMultiplier)).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("walletInfo")
                 } else {
                     LiveSpinner().frame(maxWidth: .infinity).padding(.vertical, Theme.Space.xxxl)
                 }
             }
         }
         .task { await model.refreshWallet() }
+    }
+
+    /// "1 minute costs 1 credit." and, only when the server offers 4K, "4K costs 3x." (the server's multiplier, never a number kept here).
+    static func rules(fourKMultiplier n: Int?) -> String {
+        guard let n else { return tr("wallet.rules_short") }
+        return tr("wallet.rules_short") + " " + tr("wallet.rules_4k", n)
     }
 
     /// "1 free credit tomorrow" (the server's `next_free_credit_at` and `next_free_credits`, said in the phone's own day). Hidden when the server

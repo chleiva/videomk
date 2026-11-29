@@ -114,7 +114,7 @@ fun DeckCard(
                         style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = Vmk.colors.text, modifier = Modifier.testTag("deckSummary"),
                     )
                 }
-                CostLine(pluralStringResource(R.plurals.deck_cost, info.suggestedCredits, info.suggestedCredits), false, onWhy = {}, showWhy = false, modifier = Modifier.testTag("deckCost"))
+                CostLine(pluralStringResource(R.plurals.deck_cost, info.suggestedCredits, info.suggestedCredits), null, onWhy = {}, showWhy = false, modifier = Modifier.testTag("deckCost"))
                 Text(stringResource(R.string.deck_promise), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("deckPromise"))
             }
             is DeckState.Failed -> {

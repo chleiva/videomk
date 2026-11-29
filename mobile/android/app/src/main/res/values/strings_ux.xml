@@ -27,12 +27,12 @@
     <string name="video_make_another_sub">Describe your next idea.</string>
     <string name="video_edit_desc">Edit this video</string>
     <string name="create_cost_why">What does this cost?</string>
-    <string name="create_cost_4k_double">4K costs double the credits.</string>
+    <string name="create_cost_4k">4K costs %1$dx the credits.</string>
     <string name="create_cost_line">%1$s · %2$s</string>
     <string name="wallet_cost_title">How credits work</string>
     <string name="wallet_cost_minute">1 credit makes up to 1 minute of video, rounded up.</string>
     <string name="wallet_cost_example">A 10-second and a 60-second video cost 1 credit. A 61-second video costs 2.</string>
-    <string name="wallet_cost_4k">4K costs double: a 1-minute video in 4K is 2 credits.</string>
+    <string name="wallet_cost_4k">4K costs %1$dx: a 1-minute video in 4K is %1$d credits.</string>
     <string name="wallet_cost_expiry">Free credits expire. Credits you buy never do.</string>
     <string name="wallet_hero_desc">You have %1$s</string>
     <string name="settings_support">Support</string>

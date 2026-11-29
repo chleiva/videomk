@@ -36,6 +36,17 @@ private func inSpanish<T>(_ body: () throws -> T) rethrows -> T { try Localizati
         }
     }
 
+    /// R204: the 4K price text takes the server's multiplier; no number is written into the strings.
+    @Test func fourKCostTextsTakeTheServersMultiplier() {
+        inSpanish {
+            #expect(tr("create.cost_4k", 3) == "4K cuesta 3x los créditos.")
+            #expect(tr("wallet.rules_4k", 3) == "4K cuesta 3x.")
+            #expect(!tr("wallet.rules_short").contains("4K"))
+        }
+        #expect(CreateCapabilities.fallback.fourKMultiplier == nil)
+        #expect(FakeCreateAPI.fourKCapabilities.fourKMultiplier == FakeCreateAPI.fourKCapabilities.multiplier("2160p"))
+    }
+
     @Test func statusLineAndErrorsAreSpanish() {
         inSpanish {
             let s = ComposerPlan.status(text: "How bees make honey", balance: 0, options: CreateOptions(minutes: 1), photos: 0)
