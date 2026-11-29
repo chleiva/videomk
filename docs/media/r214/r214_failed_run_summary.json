@@ -1,0 +1,13 @@
+{
+  "video_id": "f705c0f1-6282-5229-8b61-949bc5543d1b",
+  "qa_commit": "4a8d5df",
+  "request": {"look": "cartoon", "cast": ["parrot", "turtle", "fox"], "extras": ["board"], "aspect": "16:9", "resolution": "1080p", "target_minutes": 3.0, "language": "en"},
+  "launcher_answer": {"first_video": true, "recipe": "conversation_board", "enforced": true},
+  "result": "FAILED / FirstVideoGateFailed (refunded, credits back)",
+  "planner": "v3 (no fallback; planner v2 no longer exists)",
+  "cost": {"cost_usd": 0.192973, "c_script": 0.192819, "c_intake": 0.000154, "c_render": 0, "c_stt": 0, "c_vidup": 0},
+  "first_video_gate": {"action": "refund", "attempt": 2, "fail": ["beats", "length_budget"], "plan": "20 beats (gate allows 2-5), estimated 0.80 then 0.83 of the 180 s asked", "gate_limits_source": "backend/lambdas/engine/first_gate.py T (beats_min 2, beats_max 5; designed for 30 s)"},
+  "board_extra": "s2.board answered in ONE call (3897 tokens out, JSON array of boards, one per presenter beat: title + drawings + labels); no repair round, no V3_BOARD_SALVAGED log line",
+  "log_lines": ["VECTOR_SCENES decision=offered style=cartoon used=['flower_meadow'] beats=20", "ART_DIRECTION recipe=conversation_board by=you chosen=cartoon share=1.0 written=0.939 repaired=1 systems=1", "GROUNDING flagged=6 repaired=6 candidates=6 checked=6", "FIRST_GATE_REGEN stage=plan failed=['beats','length_budget'] cost=0.108", "FirstVideoGateFailed: the plan failed the first-video checks twice: beats, length_budget"],
+  "alarms": "videomk-admin-qa-cost-above-threshold / cost-above-revenue / cost-hard-stop all OK after the run"
+}
