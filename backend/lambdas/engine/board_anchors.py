@@ -156,6 +156,13 @@ def _targets(it: Dict[str, Any]) -> List[str]:
     return [str(it[f]) for f in ("from", "to", "on", "near") if it.get(f)]
 
 
+def _after(it: Dict[str, Any]) -> List[str]:
+    """What must be drawn before this item: what an arrow joins and what a mark is on, and a drawing's own host. A written label next to a drawing (R220) is NOT held behind it: the
+    narrator names the label ("runny") before the drawing ("juice") and the label is written on that word, the drawing follows on its own."""
+    fields = ("from", "to", "on") if it.get("write") and not it.get("boxed") else ("from", "to", "on", "near")
+    return [str(it[f]) for f in fields if it.get(f)]
+
+
 def reanchor(board: Dict[str, Any], words: Sequence[Word]) -> Tuple[Dict[str, int], List[int]]:
     """Re-ties `board["items"]` (reordered in place when the narrator names things in another order) to the words of this beat's narration, as explicit word positions.
     -> (stats {"kept", "moved", "unnamed", "reordered", "placed", "untied"}, the word index of every item that has a tie, in the items' final order)."""
@@ -181,20 +188,21 @@ def reanchor(board: Dict[str, Any], words: Sequence[Word]) -> Tuple[Dict[str, in
             pos[i] = p
             claimed.add(p)
             stats["moved"] += 1
+    _heading_yields(items, pos, cands, labs, claimed)
     _heading_first(items, pos, planner, claimed)
     stats["unnamed"] = sum(1 for i in range(n) if pos[i] is None and any(labs[i].values()))
     # 3. the order things are drawn in: narration order for the tied ones; an item with no word of its own stays behind the one it followed; never before what it points at
     key: List[float] = []
     last = -1.0
     for i in range(n):
-        last = float(pos[i]) if pos[i] is not None else last + 1e-3
+        last = float(pos[i]) if pos[i] is not None else max(last + 1e-3, float(planner[i]) if planner[i] is not None else -1.0)   # R220: an item with no word of its own keeps the place of the planner's word
         key.append(last)
     order = sorted(range(n), key=lambda i: (key[i], i))
     placed: List[int] = []
     waiting = list(order)
     while waiting:
         ids = {items[k]["id"] for k in placed}
-        k = next((k for k in waiting if all(t in ids for t in _targets(items[k]))), waiting[0])
+        k = next((k for k in waiting if all(t in ids for t in _after(items[k]))), waiting[0])
         placed.append(k)
         waiting.remove(k)
     stats["reordered"] = sum(1 for a_, b_ in zip(placed, range(n)) if a_ != b_)
@@ -236,6 +244,30 @@ def reanchor(board: Dict[str, Any], words: Sequence[Word]) -> Tuple[Dict[str, in
 
 def _is_heading(it: Dict[str, Any]) -> bool:
     return bool(it.get("write")) and not it.get("boxed") and str(it.get("zone") or "").startswith("top")
+
+
+def _heading_yields(items: List[Dict[str, Any]], pos: List[Optional[int]], cands: List[List[Tuple[int, int, int]]], labs: List[Dict[str, Any]], claimed: set) -> None:
+    """R220: the heading must not consume the mention a labelled item that comes after it names ("Runny to thick?" took the first "runny", so the label "runny" waited behind the drawing
+    for the planner's 'turn', 3.2 s later). An item (not a heading, with a `say`) that is left with no word because the heading has the only saying of its label takes that saying; the heading moves to the last
+    unused mention of its own words before the first thing drawn, else to the start of the beat. The heading is still never after the first drawing (`_heading_first`)."""
+    if not items or not _is_heading(items[0]) or pos[0] is None:
+        return
+    n = len(items)
+    for i in range(1, n):
+        it = items[i]
+        if _is_heading(it) or not it.get("say") or not cands[i]:
+            continue
+        if pos[i] is not None or not any(c[2] == pos[0] for c in cands[i]):
+            continue                                            # only an item the heading left with no word at all, and only the heading's word
+        pos[i] = pos[0]
+        first = min(p for j, p in enumerate(pos) if j and p is not None)
+        mine = [c[2] for c in cands[0] if c[2] < first and c[2] not in claimed]
+        free = [q for q in range(0, first) if q not in claimed]
+        new = max(mine) if mine else (free[0] if free else None)
+        if new is not None:
+            pos[0] = new
+            claimed.add(new)
+        return
 
 
 def _heading_first(items: List[Dict[str, Any]], pos: List[Optional[int]], planner: List[Optional[int]], claimed: set) -> None:

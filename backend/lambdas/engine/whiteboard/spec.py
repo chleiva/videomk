@@ -20,6 +20,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from . import board as bd
+from . import chart_text as ct
 from . import core
 from . import hand as wr
 from . import primitives as pr
@@ -1108,37 +1109,44 @@ def _route(it, box_a, box_c, others, L) -> Tuple[Optional[List[np.ndarray]], str
 
 def _chart(it: Dict[str, Any], rect, hand: str, seed: int) -> Dict[str, Any]:
     """Numbers drawn by hand: `bars` (a baseline and one outlined, coloured bar per value, its value above, its label below) or `line` (two axes and a rising
-    or falling line with an arrow head). -> the pen strokes, the bar areas to colour, the texts and the box."""
+    or falling line with an arrow head). -> the pen strokes, the bar areas to colour, the texts and the box. R220: the labels and the numbers are fitted to the room of their bar
+    (engine/whiteboard/chart_text.py): one label per bar, one shared size, wrapped to two lines or cut with an ellipsis rather than written over a neighbour, and always inside the box."""
     x0, y0, x1, y1 = rect
-    vals, labels = [float(v) for v in it["values"]], list(it.get("labels") or [])
+    vals, labels = [float(v) for v in it["values"]], list(it.get("labels") or [])[:len(it["values"])]
     n = len(vals)
     lab = float(np.clip((y1 - y0) * 0.13, CHART_TEXT, 96.0))      # the numbers are read in the one framing of the board: never tiny
-    has_labels = any(labels)
-    yb = y1 - (lab * 1.12 if has_labels else 8.0)
-    top = y0 + lab * 1.3
     slot = (x1 - x0) / n
+    lsize, llines = ct.fit_labels([str(s_ or "") for s_ in labels] + [""] * (n - len(labels)), hand, lab * 0.9, slot, y1 - y0)
+    has_labels = any(llines)
+    room = 0.0
+    if has_labels:   # the room under the baseline: what the 1.12 lab it always had needs, or more for two lines
+        room = max(lab * 1.12, lab * 0.02 + ct.block_height(lsize, max(len(ln) for ln in llines)) + 0.1 * lab)
+    yb = y1 - (room if has_labels else 8.0)
+    top = y0 + lab * 1.3
     vmax = max(vals) or 1.0
     strokes: List[np.ndarray] = []
     bars, texts = [], []
 
-    def text(s_: str, cx: float, y: float, size: float, k: int):
-        blk = wr.layout(s_, hand, size, max_width=slot * 0.98, align="center", seed=seed + k, min_size=min(size, CHART_TEXT * 0.8))
-        texts.append((blk, (cx - blk["w"] / 2, y)))
+    def put(blk, cx: float, y: float, role: str, k: int):
+        if blk is not None:
+            blk["role"], blk["bar"] = role, k      # what the text is (a value over its bar or a label under it) and whose bar: the checks of the tests
+            texts.append((blk, (cx - blk["w"] / 2, y)))
 
     if it.get("chart") == "line":
         strokes += [pr.line((x0, top - lab), (x0, yb), seed, 3.0), pr.line((x0, yb), (x1, yb), seed + 1, 3.0)]
         pts = [(x0 + slot * (k + 0.5), yb - (yb - top) * (0.06 + 0.94 * v / vmax)) for k, v in enumerate(vals)]
         strokes += pr.arrow(pts, seed=seed + 2, size=44.0)
     else:
+        vsize, vtexts = ct.fit_numbers(vals, hand, lab, slot)
         strokes.append(pr.line((x0, yb), (x1, yb), seed, 3.0))
         for k, v in enumerate(vals):
             bx0, bx1, by = x0 + slot * (k + 0.2), x0 + slot * (k + 0.8), yb - max(14.0, (yb - top) * v / vmax)
             strokes += [pr.line((bx0, yb), (bx0, by), seed + 3 * k + 2, 2.5), pr.line((bx0, by), (bx1, by), seed + 3 * k + 3, 2.5), pr.line((bx1, by), (bx1, yb), seed + 3 * k + 4, 2.5)]
             bars.append((bx0 + 8, by + 8, bx1 - 8, yb - 6))
-            text(f"{v:,.10g}", (bx0 + bx1) / 2, by - lab * 1.25, lab, 100 + k)
-    for k, s_ in enumerate(labels[:n]):
-        if s_:
-            text(s_, x0 + slot * (k + 0.5), yb + lab * 0.02, lab * 0.9, k)
+            if vtexts[k]:
+                put(ct.layout_label([[vtexts[k]]], hand, vsize, slot, seed + 100 + k, ct.NUMBER_GAP_EM), (bx0 + bx1) / 2, by - vsize * 1.25, "value", k)
+    for k, lines in enumerate(llines):
+        put(ct.layout_label(lines, hand, lsize, slot, seed + k), x0 + slot * (k + 0.5), yb + lab * 0.02, "label", k)
     return {"strokes": strokes, "bars": [b_ for b_ in bars if b_[2] - b_[0] > 12 and b_[3] - b_[1] > 12], "texts": texts, "box": (x0, y0, x1, y1)}
 
 

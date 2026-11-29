@@ -32,6 +32,7 @@ SIDES = ("below", "above", "left", "right", "over")
 MAX_ITEMS, MAX_SOLID, MIN_SOLID = 20, 9, 1
 CHARTS = ("bars", "line")
 MAX_BARS = 6
+MAX_LABEL = 28
 MAX_TEXT = 70
 LEAD_IN_S = 0.15          # engine/sync.py puts a cue this long before its word; the board wants the word itself
 _ID = re.compile(r"[^a-z0-9_]")
@@ -40,6 +41,15 @@ _STATE: Dict[str, Any] = {}      # one built board per container: {"key", "board
 
 def _clean_text(v: Any, n: int = MAX_TEXT) -> str:
     return " ".join(str(v or "").split())[:n]
+
+
+def _chart_label(v: Any) -> str:
+    """A bar's label: one line of plain text, at most MAX_LABEL characters; a longer one is cut at a word with an ellipsis (the renderer fits it to the bar's room, engine/whiteboard/chart_text.py)."""
+    t = _clean_text(v, 400)
+    if len(t) <= MAX_LABEL:
+        return t
+    cut = t[:MAX_LABEL + 1].rsplit(" ", 1)[0] if " " in t[:MAX_LABEL + 1] else t[:MAX_LABEL]
+    return cut.rstrip(" ,.;:-") + "\u2026"
 
 
 def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
@@ -64,10 +74,13 @@ def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
         o: Dict[str, Any] = {"id": iid}
         say = _clean_text(it.get("say"), 40)
         if it.get("chart") and not (it.get("draw") or it.get("write")):
-            vals = [float(v) for v in (it.get("values") or []) if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) < 1e12][:MAX_BARS]
+            raw_labels = it.get("labels") if isinstance(it.get("labels"), list) else []
+            pairs = [(float(v), raw_labels[k] if k < len(raw_labels) else "") for k, v in enumerate(it.get("values") or [])
+                     if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) < 1e12][:MAX_BARS]      # R220: a label stays with ITS value when a bad value is skipped
+            vals = [v for v, _ in pairs]
             if len(vals) < 2 or solid >= MAX_SOLID or max(vals) <= 0 or min(vals) < 0:
                 continue
-            labels = [_clean_text(x, 14) for x in (it.get("labels") if isinstance(it.get("labels"), list) else [])][:len(vals)]
+            labels = [_chart_label(x) for _, x in pairs]
             o.update(chart=it["chart"] if it["chart"] in CHARTS else "bars", values=vals, labels=labels + [""] * (len(vals) - len(labels)))
             zone = it.get("zone") if it.get("zone") in ZONES + SPANS else None
             if zone is None or used_zones.get(zone):

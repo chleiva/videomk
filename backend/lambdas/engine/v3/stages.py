@@ -28,7 +28,7 @@ from botocore.exceptions import ClientError
 
 from common import model_roles
 
-from .. import llm, plan as plan_mod, quality, sync as sync_mod, vector_policy
+from .. import dup_beats, llm, plan as plan_mod, quality, sync as sync_mod, vector_policy
 from . import hooks, prompts as P, schemas as S
 from .prompts import snippets as snip
 
@@ -723,6 +723,9 @@ def apply_beat_patch(sheet: Dict[str, Any], patch: Dict[str, Any], only: Sequenc
             continue
         b = out["beats"][n - 1]
         for k in ("narration", "scene_type", "intent", "translation"):
+            if k == "narration" and isinstance(e.get(k), str) and str(b.get("narration") or "").strip() and dup_beats.patch_is_echo([str(x.get("narration") or "") for x in sheet["beats"]], n - 1, e[k]):
+                logging.warning("V3_PATCH_ECHO beat=%d: the rewrite repeats the beat next to it, the beat keeps its text", n)   # R220: the patch wrote the NEIGHBOUR's line for this beat
+                continue
             if k in e and isinstance(e[k], str) and (e[k].strip() or k == "translation") and (k != "scene_type" or types is None or e[k] in types):
                 b[k] = e[k]
         if str(b.get("narration") or "").strip():
@@ -1233,9 +1236,16 @@ def assemble(run: Run, head: Dict[str, Any], beats_raw: List[Dict[str, Any]], mi
     (plan, warnings, rejected scenes). Raises V3Failure when most scenes were refused."""
     rejects: List[Dict[str, Any]] = []
     rate = min(plan_mod.MAX_IMAGES_PER_MINUTE, max(0.0, float(run.rate)))
+    beats_raw, repeats = dup_beats.drop_repeats(beats_raw)   # R220: a line said twice in a row (a patch that wrote the next beat's text) is said once
+    for d in repeats:
+        logging.warning("V3_DUP_BEAT_DROPPED beat=%d repeats beat=%d similarity=%.2f words=%d kept=%s", d["index"] + 1, d["of"] + 1, d["similarity"], d["words"], d["kept"])
+        ledger = getattr(getattr(run, "calls", None), "ledger", None)
+        if ledger is not None:
+            ledger.note("v3_dup_beat_dropped")   # counted on the video's row with the other v3 events
     plan, warns = plan_mod.validate_plan({"legit": True, **head, "beats": beats_raw}, language=run.language, region=run.region, photo_ids=run.photo_ids,
                                          photo_captions={p["id"]: p.get("caption") or "" for p in run.photos or []}, silence_share=0.34 if run.photos else 0.25,
                                          max_images=None if run.case.own_only else plan_mod.image_budget(minutes, rate), allow_clips=run.allow_clips, rejects=rejects)   # own media only: stock beats are kept for engine/own_media.convert, not turned into cards
+    warns += [f"beat {d['index']}: repeats beat {d['of']}, dropped (V3_DUP_BEAT_DROPPED)" for d in repeats]
     replaced = [w for w in warns if "scene replaced" in w]
     if plan.get("legit") and plan.get("beats") and len(replaced) * 2 > len(plan["beats"]):
         raise V3Failure("most scenes were refused by the sanitizer: " + "; ".join(replaced[:3]))
