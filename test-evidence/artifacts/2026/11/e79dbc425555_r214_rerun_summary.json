@@ -1,0 +1,349 @@
+{
+ "video_id": "af444f93-a2e3-54d0-8793-5733405f62ca",
+ "qa_commit": "2f2f64c (R210+R212+gate fix)",
+ "request": {
+  "look": "cartoon",
+  "cast": [
+   "parrot",
+   "turtle",
+   "fox"
+  ],
+  "extras": [
+   "board"
+  ],
+  "aspect": "16:9",
+  "resolution": "1080p",
+  "target_minutes": 3.0,
+  "plan": "max (throwaway user)"
+ },
+ "row": {
+  "status": "COMPLETE",
+  "planner": "v3",
+  "title": "From Flower to Honey: How Bees Make It",
+  "duration_s": 181.0,
+  "n_beats": 20.0,
+  "resolution": "1080p",
+  "aspect": "16:9",
+  "cost_usd": 0.194415,
+  "c_script": 0.094301,
+  "c_intake": 0.000154,
+  "c_speech": 0.09996,
+  "c_render": 0.293698,
+  "render_gbs": 17621.71,
+  "credits_charged": 3.0
+ },
+ "cost_total_usd": 0.4881,
+ "no_first_video_stamp": true,
+ "v3_stages": {
+  "background": [
+   1,
+   0.0001,
+   662,
+   30,
+   0,
+   0
+  ],
+  "grounding_flag": [
+   1,
+   0.0003,
+   2185,
+   135,
+   0,
+   0
+  ],
+  "research_decide": [
+   1,
+   0.0001,
+   392,
+   111,
+   0,
+   0
+  ],
+  "research_queries": [
+   1,
+   0.0,
+   161,
+   26,
+   0,
+   0
+  ],
+  "s0": [
+   1,
+   0.0002,
+   2007,
+   35,
+   0,
+   0
+  ],
+  "s0_look": [
+   1,
+   0.0016,
+   516,
+   61,
+   0,
+   0
+  ],
+  "s1": [
+   1,
+   0.0287,
+   2145,
+   1679,
+   0,
+   3066
+  ],
+  "s1r": [
+   1,
+   0.0221,
+   4,
+   438,
+   0,
+   7090
+  ],
+  "s2.board": [
+   1,
+   0.0405,
+   3177,
+   3414,
+   0,
+   0
+  ],
+  "s4_music": [
+   1,
+   0.0006,
+   162,
+   68,
+   0,
+   4381
+  ]
+ },
+ "salvage_boards": "did not fire (no V3_BOARD_SALVAGED log line; s2.board answered in 1 call, 20 boards)",
+ "look": {
+  "chosen": "cartoon",
+  "applied": "cartoon",
+  "recipe": "conversation_board",
+  "by": "you",
+  "why": "You chose this look.",
+  "reason": null,
+  "cast": [
+   "parrot",
+   "turtle",
+   "fox"
+  ],
+  "extras": [
+   "board"
+  ],
+  "places": {
+   "cut": 6,
+   "beat": 6,
+   "by": "chapter",
+   "first": "rainbow_meadow",
+   "second": "spring_orchard"
+  },
+  "share": 1.0,
+  "share_written": 1.0,
+  "min_share": 0.8,
+  "ok": true,
+  "systems": 1,
+  "families": {
+   "characters": 1.0
+  },
+  "repaired": 0,
+  "repairs": []
+ },
+ "places": {
+  "cut": 6,
+  "beat": 6,
+  "by": "chapter",
+  "first": "rainbow_meadow",
+  "second": "spring_orchard"
+ },
+ "scenes": [
+  {
+   "i": 0,
+   "start": 0.0,
+   "dur": 8.3,
+   "speaker": "parrot",
+   "side": "left",
+   "backdrop": "rainbow_meadow"
+  },
+  {
+   "i": 1,
+   "start": 8.3,
+   "dur": 11.68,
+   "speaker": "turtle",
+   "side": "left",
+   "backdrop": "rainbow_meadow"
+  },
+  {
+   "i": 2,
+   "start": 19.98,
+   "dur": 9.32,
+   "speaker": "fox",
+   "side": "left",
+   "backdrop": "rainbow_meadow"
+  },
+  {
+   "i": 3,
+   "start": 29.3,
+   "dur": 7.77,
+   "speaker": "parrot",
+   "side": "left",
+   "backdrop": "rainbow_meadow"
+  },
+  {
+   "i": 4,
+   "start": 37.07,
+   "dur": 9.54,
+   "speaker": "turtle",
+   "side": "left",
+   "backdrop": "rainbow_meadow"
+  },
+  {
+   "i": 5,
+   "start": 46.62,
+   "dur": 8.4,
+   "speaker": "fox",
+   "side": "left",
+   "backdrop": "rainbow_meadow"
+  },
+  {
+   "i": 6,
+   "start": 55.01,
+   "dur": 8.64,
+   "speaker": "parrot",
+   "side": "left",
+   "backdrop": "spring_orchard"
+  },
+  {
+   "i": 7,
+   "start": 63.66,
+   "dur": 11.5,
+   "speaker": "turtle",
+   "side": "left",
+   "backdrop": "spring_orchard"
+  },
+  {
+   "i": 8,
+   "start": 75.16,
+   "dur": 8.15,
+   "speaker": "fox",
+   "side": "left",
+   "backdrop": "spring_orchard"
+  },
+  {
+   "i": 9,
+   "start": 83.31,
+   "dur": 8.99,
+   "speaker": "turtle",
+   "side": "left",
+   "backdrop": "spring_orchard"
+  },
+  {
+   "i": 10,
+   "start": 92.3,
+   "dur": 9.38,
+   "speaker": "parrot",
+   "side": "left",
+   "backdrop": "spring_orchard"
+  },
+  {
+   "i": 11,
+   "start": 101.67,
+   "dur": 8.74,
+   "speaker": "turtle",
+   "side": "left",
+   "backdrop": "spring_orchard"
+  },
+  {
+   "i": 12,
+   "start": 110.41,
+   "dur": 8.64,
+   "speaker": "fox",
+   "side": "left",
+   "backdrop": "spring_orchard"
+  },
+  {
+   "i": 13,
+   "start": 119.06,
+   "dur": 6.42,
+   "speaker": "parrot",
+   "side": "left",
+   "backdrop": "spring_orchard"
+  },
+  {
+   "i": 14,
+   "start": 125.48,
+   "dur": 8.48,
+   "speaker": "turtle",
+   "side": "left",
+   "backdrop": "spring_orchard"
+  },
+  {
+   "i": 15,
+   "start": 133.96,
+   "dur": 9.38,
+   "speaker": "fox",
+   "side": "left",
+   "backdrop": "spring_orchard"
+  },
+  {
+   "i": 16,
+   "start": 143.33,
+   "dur": 9.67,
+   "speaker": "parrot",
+   "side": "left",
+   "backdrop": "spring_orchard"
+  },
+  {
+   "i": 17,
+   "start": 153.0,
+   "dur": 8.21,
+   "speaker": "turtle",
+   "side": "left",
+   "backdrop": "spring_orchard"
+  },
+  {
+   "i": 18,
+   "start": 161.22,
+   "dur": 7.71,
+   "speaker": "fox",
+   "side": "left",
+   "backdrop": "spring_orchard"
+  },
+  {
+   "i": 19,
+   "start": 168.93,
+   "dur": 12.07,
+   "speaker": "parrot",
+   "side": "left",
+   "backdrop": "spring_orchard"
+  }
+ ],
+ "music": {
+  "segments": [
+   {
+    "start": 0.0,
+    "track": "documentary-wonder"
+   },
+   {
+    "start": 55.014,
+    "track": "bright-pluck-morning"
+   },
+   {
+    "start": 143.331,
+    "track": "calm-pad-dawn"
+   }
+  ]
+ },
+ "sync": {
+  "items": 109,
+  "anchored": 107,
+  "aligned_beats": 20,
+  "early": 26,
+  "late": 0,
+  "mean_abs_delta": 0.521,
+  "ok": false
+ },
+ "loudness_lufs": -13.8,
+ "mp4_bytes": 48662081
+}
