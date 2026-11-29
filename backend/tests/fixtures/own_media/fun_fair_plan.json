@@ -1,0 +1,287 @@
+{
+ "note": "R193: the beats of a QA video made from 6 own clips (saved plan_r1.json, planner v3, web research so no `clip` on the menu): all 6 clips were silent beats added by the rules; the narrated beats are stock images that describe the clips. Texts trimmed to what the tests need.",
+ "assets": [
+  {
+   "id": "V1",
+   "w": 2160,
+   "h": 3840,
+   "duration": 5.0,
+   "summary": "A child in a patterned jacket and knit hat rides a carousel, gripping a gold pole, with fairground lights and crowds behind.",
+   "lines": [
+    "A child in a patterned jacket and knit hat grips a gold carousel pole, blue dragon figure beside.",
+    "The child holds the gold pole on the carousel, fairground lights and a red stall behind.",
+    "The child grips the pole while the camera shifts; crowds and a ride appear behind.",
+    "The child sits on the carousel holding the pole, looking ahead, with a crowded fairground behind.",
+    "The child holds the pole, facing forward; blue dragon-scale figure and fairground lights are visible."
+   ],
+   "key": "generation/v2/v/assets/uclip_V1.mp4",
+   "audio_key": null,
+   "audio": false
+  },
+  {
+   "id": "V2",
+   "w": 2160,
+   "h": 3840,
+   "duration": 3.85,
+   "summary": "A handheld clip follows a child in a blue patterned jacket across a wet paved fairground square, with crowds and lights behind.",
+   "lines": [
+    "A child in a blue patterned jacket walks across a paved square, Energizer sign behind.",
+    "The child in a hooded blue jacket keeps walking; crowds and lit fairground stalls behind.",
+    "The child walks along wet pavement beside a wooden fence with an Energizer sign.",
+    "The child walks away from the camera, hood up, past the Energizer sign and fairground lights."
+   ],
+   "key": "generation/v2/v/assets/uclip_V2.mp4",
+   "audio_key": null,
+   "audio": false
+  },
+  {
+   "id": "V3",
+   "w": 2160,
+   "h": 3840,
+   "duration": 2.3,
+   "summary": "A child rides a green Cars-themed kiddie car, numbered 86, along a wet track beside a red car at a fairground, with the camera following closely.",
+   "lines": [
+    "Green Cars-themed kiddie ride car moves on a dark wet track beside a red car.",
+    "Child in blue patterned pajamas sits in the green number 86 car, fairground lights behind.",
+    "Green car with the child rolls forward onto a wooden ramp; camera follows low and close."
+   ],
+   "key": "generation/v2/v/assets/uclip_V3.mp4",
+   "audio_key": null,
+   "audio": false
+  },
+  {
+   "id": "V4",
+   "w": 2160,
+   "h": 3840,
+   "duration": 5.0,
+   "summary": "A child in a patterned blue hooded jacket stands in a glass cabin, looking over a city and fairground while the handheld camera drifts.",
+   "lines": [
+    "A child in a blue patterned hooded jacket stands on a bench in a glass cabin.",
+    "The child in the patterned jacket looks out over the city and fairground below.",
+    "Child stands by the cabin window, looking down, with a fairground visible outside.",
+    "Child stays on the cabin bench, gazing down at the fairground and city view.",
+    "Child stands still at the window; the handheld camera holds steady on the cabin."
+   ],
+   "key": "generation/v2/v/assets/uclip_V4.mp4",
+   "audio_key": null,
+   "audio": false
+  },
+  {
+   "id": "V5",
+   "w": 2160,
+   "h": 3840,
+   "duration": 3.8,
+   "summary": "Child in blue hooded raincoat walks away along a wooden fence at a fairground; camera follows from behind.",
+   "lines": [
+    "Child in blue hooded raincoat stands by wooden fence, fairground behind.",
+    "Child in blue raincoat with hood up reaches toward wooden fence railing.",
+    "Child walks away from camera past yellow-lit fence toward Energizer sign.",
+    "Child continues walking along wooden fence, camera following from behind, hood up."
+   ],
+   "key": "generation/v2/v/assets/uclip_V5.mp4",
+   "audio_key": null,
+   "audio": false
+  },
+  {
+   "id": "V6",
+   "w": 3840,
+   "h": 2160,
+   "duration": 5.0,
+   "summary": "A fairground ride train with a turquoise locomotive travels a curved, brightly lit track against red and pink lights, filmed from a steady, low camera.",
+   "lines": [
+    "A turquoise toy-style locomotive with green and blue lights sits on a red-lit ride track.",
+    "The same turquoise locomotive on a curved track, with blue and green string lights overhead.",
+    "Magenta and pink lights frame the locomotive; the green-lit track curves toward the right side.",
+    "The turquoise locomotive sits on its track under pink and magenta lights, camera steady.",
+    "The locomotive's cab and wheels are visible against red walls and pink-violet string lights."
+   ],
+   "key": "generation/v2/v/assets/uclip_V6.mp4",
+   "audio_key": null,
+   "audio": false
+  }
+ ],
+ "saved_beats": [
+  {
+   "id": "6e7ada22",
+   "narration": "You can get into Winter Wonderland in London for just one pound, if you book an off-peak slot.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "stat",
+    "props": {
+     "value": "£1",
+     "label": "Off-peak entry to Winter Wonderland, Hyde Park"
+    }
+   }
+  },
+  {
+   "id": "fd9e20fc",
+   "narration": "",
+   "silent": true,
+   "hold": 2.5,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V3",
+     "fit": "fill",
+     "alt": "A child rides a green Cars-themed kiddie car, numbered 86, along a wet"
+    }
+   }
+  },
+  {
+   "id": "d59a5f9b",
+   "narration": "",
+   "silent": true,
+   "hold": 5.0,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V4",
+     "fit": "fill",
+     "alt": "A child in a patterned blue hooded jacket stands in a glass cabin, loo"
+    }
+   }
+  },
+  {
+   "id": "a23e842c",
+   "narration": "Gold poles, spinning lights, and one very serious grip.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "child riding fairground carousel",
+     "alt": "Child gripping a gold pole on a carousel",
+     "ken_burns": "in"
+    }
+   }
+  },
+  {
+   "id": "5aed6b37",
+   "narration": "",
+   "silent": true,
+   "hold": 3.8,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V5",
+     "fit": "fill",
+     "alt": "Child in blue hooded raincoat walks away along a wooden fence at a fai"
+    }
+   }
+  },
+  {
+   "id": "d11815ec",
+   "narration": "",
+   "silent": true,
+   "hold": 5.0,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V6",
+     "fit": "fit",
+     "alt": "A fairground ride train with a turquoise locomotive travels a curved, "
+    }
+   }
+  },
+  {
+   "id": "fc01e178",
+   "narration": "Then a wet wander past glowing stalls and crowds.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "wet fairground square glowing stalls",
+     "alt": "Child walking across a wet fairground square",
+     "ken_burns": "in"
+    }
+   }
+  },
+  {
+   "id": "262fbc25",
+   "narration": "Car number 86 goes full speed ahead!",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "child green kiddie car ride",
+     "alt": "Child in green car number 86",
+     "ken_burns": "in",
+     "word": "86"
+    }
+   }
+  },
+  {
+   "id": "05edb4a8",
+   "narration": "Up high in a glass cabin, the whole city and fairground spread out below.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "glass cabin view over fairground",
+     "alt": "Child in a glass cabin above the city",
+     "ken_burns": "in"
+    }
+   }
+  },
+  {
+   "id": "1da3ddfc",
+   "narration": "Back down, hood up, along the fence toward the next ride.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "child walking wooden fence fairground",
+     "alt": "Child in hooded raincoat walking along a fence",
+     "ken_burns": "in"
+    }
+   }
+  },
+  {
+   "id": "86772a8c",
+   "narration": "And a turquoise train circling under pink and red lights.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "turquoise fairground train lit track",
+     "alt": "Turquoise ride train on a brightly lit curved track",
+     "ken_burns": "in"
+    }
+   }
+  },
+  {
+   "id": "9fe5b0dc",
+   "narration": "",
+   "silent": true,
+   "hold": 5.0,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V1",
+     "fit": "fill",
+     "alt": "A child in a patterned jacket and knit hat rides a carousel, gripping "
+    }
+   }
+  },
+  {
+   "id": "4027e877",
+   "narration": "",
+   "silent": true,
+   "hold": 3.85,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V2",
+     "fit": "fill",
+     "alt": "A handheld clip follows a child in a blue patterned jacket across a we"
+    }
+   }
+  }
+ ]
+}

@@ -11,7 +11,7 @@ from datetime import date
 
 import logging
 
-from . import art_direction, background, engagement, language as lang_mod, length as length_mod, plan as plan_mod, polyglot as polyglot_mod, quality, research, researcher, skills as skills_mod, staged as staged_mod, presenter_policy, vector_policy, voices, whiteboard_policy
+from . import art_direction, background, own_media, engagement, language as lang_mod, length as length_mod, plan as plan_mod, polyglot as polyglot_mod, quality, research, researcher, skills as skills_mod, staged as staged_mod, presenter_policy, vector_policy, voices, whiteboard_policy
 from .netsafe import quality_fixes
 
 def fit_to_target() -> bool:
@@ -149,8 +149,12 @@ def direct(prompt: str, *, minutes: float, ask_small: Ask, ask_big: Callable[[st
                                                       frame={"aspect": (options or {}).get("aspect") or "16:9", "resolution": resolution}, **rate)
     if not plan.get("legit"):
         return {"legit": False, "reason": plan.get("reason", "")}
+    own_only = (options or {}).get("own_media_only") is True   # docs/OWN_MEDIA_ONLY.md: no stock picture; what the script left as one becomes the person's own media (model-free)
+    if own_only:
+        warnings += own_media.convert(plan, video_assets or [], photos or [], aspect=(options or {}).get("aspect") or "16:9", resolution=resolution)
+        plan["own_media_only"] = True
     if video_assets:   # the person's own clips: placed, never dropped, fit settled by the rules (engine/plan.ensure_video_clips)
-        warnings += plan_mod.ensure_video_clips(plan, video_assets, (options or {}).get("aspect") or "16:9", resolution, user_text=prompt)
+        warnings += plan_mod.ensure_video_clips(plan, video_assets, (options or {}).get("aspect") or "16:9", resolution, user_text=prompt, own_media_only=own_only)
     if region:   # before the cast is given its voices: the characters of a video speak with the viewer's accent (presenter_policy.voice_for)
         plan["region"] = region
     warnings += vector_policy.enforce(plan, vpolicy)   # only catalog ids, the share cap, never two in a row; records plan["vector"]

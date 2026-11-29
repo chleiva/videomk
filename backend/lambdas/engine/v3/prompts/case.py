@@ -21,6 +21,7 @@ class Case:
     conversation: bool = False          # cartoon look: the characters talk to each other
     board: bool = False                 # cartoon look: a hand-drawn board beside the character
     language: str = "en"
+    own_only: bool = False              # own media only (R194, docs/OWN_MEDIA_ONLY.md): no stock photographs, no stock footage
     keep: Tuple[str, ...] = ()          # scene types the short-form filter must keep in the menu (WP3: `code` for a coding topic under a minute)
 
     @property
@@ -35,6 +36,8 @@ def case_from_v2(*, direction: Any = None, vpolicy: Any = None, options: Optiona
     aspect = o.get("aspect") if o.get("aspect") in ASPECTS else "16:9"
     look = getattr(direction, "look", "real") or "real"
     per_minute = 10.0 if max_images_per_minute is None else float(max_images_per_minute)
-    return Case(look=look, aspect=aspect, short=float(minutes) < SHORT_FORM_MINUTES - 1e-9, images=per_minute > 0, clips=bool(allow_clips), photos=bool(photos), video_clips=bool(video_assets),
+    own_only = o.get("own_media_only") is True
+    return Case(look=look, aspect=aspect, short=float(minutes) < SHORT_FORM_MINUTES - 1e-9, images=per_minute > 0 and not own_only, clips=bool(allow_clips) and not own_only, photos=bool(photos), video_clips=bool(video_assets),
+                own_only=own_only,
                 cartoon_scenes=bool(vpolicy is not None and getattr(vpolicy, "allowed", False) and getattr(vpolicy, "candidates", None)),
                 cast=tuple(getattr(direction, "cast", ()) or ()), conversation=bool(getattr(direction, "conversation", False)), board=bool(getattr(direction, "board", False)), language=language)

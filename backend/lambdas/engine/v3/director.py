@@ -19,7 +19,7 @@ import threading
 from datetime import date
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from .. import (art_direction, background, length as length_mod, plan as plan_mod, polyglot as polyglot_mod, presenter_policy, research, researcher, staged as staged_mod, vector_policy, voices,
+from .. import (art_direction, background, own_media, length as length_mod, plan as plan_mod, polyglot as polyglot_mod, presenter_policy, research, researcher, staged as staged_mod, vector_policy, voices,
                 whiteboard_policy)
 from .. import director as v2_director, language as lang_mod
 from ..netsafe import quality_fixes
@@ -209,8 +209,12 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         plan["treatment"] = {k: v for k, v in info["treatment"].items() if k in ("mode", "ran", "skipped", "failed", "seconds", "sections", "voices", "dropped", "document")}   # kept with the plan: what the treatment did, and the treatment itself (a few kB)
 
     # everything below is what v2's director runs around the model, in the same order (deterministic steps and the small calls behind their hooks)
+    own_only = (options or {}).get("own_media_only") is True   # docs/OWN_MEDIA_ONLY.md: no stock picture; what the beat sheet left as one becomes the person's own media (model-free)
+    if own_only:
+        warnings += own_media.convert(plan, video_assets or [], photos or [], aspect=aspect, resolution=resolution)
+        plan["own_media_only"] = True
     if video_assets:
-        warnings += plan_mod.ensure_video_clips(plan, video_assets, aspect, resolution, user_text=prompt)
+        warnings += plan_mod.ensure_video_clips(plan, video_assets, aspect, resolution, user_text=prompt, own_media_only=own_only)
     if region:
         plan["region"] = region
     warnings += vector_policy.enforce(plan, vpolicy)
