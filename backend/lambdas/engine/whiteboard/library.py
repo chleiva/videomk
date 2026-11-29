@@ -49,19 +49,60 @@ def _norm(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", "".join(c for c in s if unicodedata.category(c) != "Mn")).strip()
 
 
+SURE_SCORE = 0.55   # a match by meaning at or above this is a sure one (the figure engine/object_ondemand.py already uses); under it the drawing must also share a keyword with what was asked
+
+
 def by_name(phrase: str) -> Optional[str]:
-    """An id for a plain name: the id itself, or an exact title or synonym (English or Spanish). No model call."""
+    """An id for a plain name: the id itself, or an exact title or synonym (English or Spanish). No model call.
+    An id or a title always wins over another drawing's synonym ("water drop" is the water drop, not the tap that lists it as a synonym); a synonym that is also
+    a word of a drawing's own id wins over one that is not ("water" -> water_drop)."""
     q = _norm(phrase)
     if not q:
         return None
     table = getattr(by_name, "_t", None)
     if table is None:
         table = {}
-        for it in index()["items"]:
-            for name in [it["id"].replace("_", " "), it.get("title") or "", it.get("title_es") or ""] + list(it.get("synonyms_en") or []) + list(it.get("synonyms_es") or []):
+        items = index()["items"]
+        for it in items:                                   # 1. ids and titles
+            for name in [it["id"].replace("_", " "), it.get("title") or "", it.get("title_es") or ""]:
+                table.setdefault(_norm(name), it["id"])
+        for it in items:                                   # 2. synonyms that are part of the drawing's own id, 3. every other synonym
+            own = set(it["id"].split("_"))
+            for name in list(it.get("synonyms_en") or []) + list(it.get("synonyms_es") or []):
+                if set(_norm(name).split()) <= own:
+                    table.setdefault(_norm(name), it["id"])
+        for it in items:
+            for name in list(it.get("synonyms_en") or []) + list(it.get("synonyms_es") or []):
                 table.setdefault(_norm(name), it["id"])
         by_name._t = table      # type: ignore[attr-defined]
     return table.get(q) or table.get(q.rstrip("s"))
+
+
+def keywords(oid: str) -> List[str]:
+    """Every word a drawing is known by (id, titles, synonyms, tags; English and Spanish), folded and stemmed like the search's lexical side. [] for an unknown id."""
+    from . import retrieval
+
+    for it in index()["items"]:
+        if it["id"] == oid:
+            texts = [it["id"].replace("_", " "), it.get("title") or "", it.get("title_es") or ""] + list(it.get("synonyms_en") or []) + list(it.get("synonyms_es") or []) + list(it.get("tags") or [])
+            return sorted({t for text in texts for t in retrieval.tokens(text)})
+    return []
+
+
+def shares_keyword(asked: str, oid: str) -> bool:
+    """True when at least half of the content words of what was asked are among the drawing's own words: 'water drop' and the water drop, 'road sign' and the stop sign;
+    'honeycomb' and the stop sign share nothing."""
+    from . import retrieval
+
+    want = retrieval.tokens(asked)
+    have = set(keywords(oid))
+    return bool(want) and sum(1 for t in want if t in have) * 2 >= len(want)
+
+
+def accepts(asked: str, hit: Dict[str, Any]) -> bool:
+    """The minimum-match rule for a drawing found by MEANING: it is used only when the search is sure (score >= SURE_SCORE) or the drawing is known by at least one of the asked
+    words. Otherwise the item is written as a label: a wrong picture is worse than none (a stop sign for a honeycomb, a tap for 'runny')."""
+    return float(hit.get("score") or 0.0) >= SURE_SCORE or shares_keyword(asked, str(hit.get("id") or ""))
 
 
 def search(phrase: str, k: int = 3, embed=None) -> List[Dict[str, Any]]:

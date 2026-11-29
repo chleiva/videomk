@@ -79,7 +79,7 @@ def find_mentions(anchors: Sequence[str], words: Sequence[Word], min_share: floa
                 hits = [k for k, w in enumerate(window) if w in toks]
                 score = len({window[k] for k in hits})
                 if score >= need:
-                    cand = (score, -max(hits), p)
+                    cand = (score, -max(hits) if len(toks) > 1 else 0, p)   # a one-word anchor has no cluster: the first saying wins (R215; "flower ... flower" was tied to the second)
                     if best is None or cand[:2] > best[:2]:
                         best = cand
             if best:
@@ -100,12 +100,14 @@ def _spread(n: int, lo: float, hi: float) -> List[float]:
     return [lo + (hi - lo) * i / (n - 1) for i in range(n)]
 
 
-def anchor_times(anchors: Sequence[str], words: Sequence[Word], scene_dur: float, *, after: float = -LEAD_IN_S, min_share: float = 0.5) -> Tuple[List[float], List[Optional[int]]]:
-    """Scene-local reveal time for each anchor: the mention (+`after`) when found, interpolated otherwise, monotonic with a minimum gap."""
+def anchor_times(anchors: Sequence[str], words: Sequence[Word], scene_dur: float, *, after: float = -LEAD_IN_S, min_share: float = 0.5,
+                 positions: Optional[Sequence[Optional[int]]] = None) -> Tuple[List[float], List[Optional[int]]]:
+    """Scene-local reveal time for each anchor: the mention (+`after`) when found, interpolated otherwise, monotonic with a minimum gap. `positions` are the word indices
+    already decided (engine/board_anchors.py), used instead of looking the anchors up."""
     n = len(anchors)
     if not words:
         return _spread(n, scene_dur * 0.1, scene_dur * 0.72), [None] * n
-    idx = find_mentions(anchors, words, min_share)
+    idx = list(positions) if positions is not None and len(positions) == n else find_mentions(anchors, words, min_share)
     first_w, last_w = words[0][1], words[-1][1]
     times: List[Optional[float]] = [None if i is None else max(0.1, words[i][1] + after) for i in idx]
     if all(t is None for t in times):                    # nothing is named: spread over the spoken part, not the whole scene
@@ -147,6 +149,7 @@ FIRST_REVEAL_S = 1.0   # the latest an element\'s first part may appear (an elem
 WHITEBOARD_FIRST_S = FIRST_REVEAL_S   # a NEW whiteboard board has its first thing by then, like every element; a beat that continues a board keeps its words (below)
 
 
+BOARD_FIRST_S = 4.5   # a hand-drawn board beside a character (R215): the first item may wait this long for the word that names it; later than that it comes up here, the rest stay on their words
 LEAD_IN_GAP_S = 0.9   # the longest pause between the parts of an element that is shown ahead of its narration
 
 
@@ -219,15 +222,24 @@ def apply(stype: str, props: Dict[str, Any], words: Sequence[Word], scene_dur: f
         return {"items": n, "anchored": sum(i is not None for i in idx) + 1}
     el = _element(stype)
     if el is not None and el.anchors is not None:   # an element's own reveal list, anchored like bullets
+        decided = None
+        if stype == "presenter" and props.get("board") and words:
+            from . import board_anchors
+
+            got = board_anchors.reanchor_props(props, words)   # R215: each board item is tied to the word that names it, before its reveal is timed
+            decided = got[0] if got else None
         texts = item_texts(stype, props)
         if not texts:
             return {}
-        cues, idx = anchor_times(texts, words, scene_dur)
+        cues, idx = anchor_times(texts, words, scene_dur, positions=decided)
         if stype == "whiteboard":
             # a whiteboard draws each thing so that it ENDS on its word: only the first thing of a NEW board is brought forward (an empty board must not wait; the camera
             # arrives in 0.8 s); a beat that goes on drawing on a board already in the picture keeps every word
             if cues and cues[0] > WHITEBOARD_FIRST_S and props.get("board") != "same":
                 cues = [WHITEBOARD_FIRST_S] + list(cues[1:])
+        elif stype == "presenter" and props.get("board"):   # R215: a board item finishes on the word that names it; the pen starts before that, so only a very late first word is brought forward
+            if cues and cues[0] > BOARD_FIRST_S:
+                cues = [BOARD_FIRST_S] + [max(c, BOARD_FIRST_S + MIN_GAP_S) for c in cues[1:]]
         elif cues and cues[0] > FIRST_REVEAL_S:   # a scene must never sit empty: if the narrator names the first part late in a long beat, it still appears at the start, and the rest follows at a steady pace
             cues = lead_in(cues)
         props["cues"] = cues

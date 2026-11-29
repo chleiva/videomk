@@ -53,6 +53,7 @@ def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
     out: List[Dict[str, Any]] = []
     ids: set = set()
     used_zones: Dict[str, int] = {}
+    boxed_names: set = set()
     solid = 0
     for k, it in enumerate(raw[:MAX_ITEMS * 2]):
         if not isinstance(it, dict) or len(out) >= MAX_ITEMS:
@@ -87,6 +88,8 @@ def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
                 guess = None
                 if oid is None:
                     hit = library.search(name, 1)
+                    if hit and not library.accepts(name, hit[0]):      # R215: found by meaning only, not sure, and no shared word (a stop sign for a honeycomb): written, not drawn
+                        hit = []
                     oid = hit[0]["id"] if hit else None
                     guess = hit[0]["score"] if hit else None
                 if oid is not None:
@@ -97,8 +100,11 @@ def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
                         o["ink"] = it["ink"]
                     if it.get("fill") is False:
                         o["fill"] = False
-                else:                                  # not in the library: its name, written in a box
+                else:                                  # not in the library (or only something that is not it): its name, written in a box, once per board (R215)
                     o["write"], o["boxed"] = name.replace("_", " ")[:28], True
+                    if o["write"].lower() in boxed_names:
+                        continue
+                    boxed_names.add(o["write"].lower())
                 if ("boxed" in o or "asked" in o) and isinstance(it.get("describe"), str):      # what the director says it looks like: sent to the drawer if it is made (engine/object_ondemand.py)
                     text_ = " ".join(re.sub(r"[^A-Za-z ,\-]", " ", it["describe"]).split())[:160]
                     if len(text_.split()) >= 3:
