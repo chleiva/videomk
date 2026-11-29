@@ -1,0 +1,8 @@
+QA verification 2026-11-29 (profile qa, eu-west-1), commit 6ec0f96 (deployed c5f2d74 then 6ec0f96)
+Video ebc05cc8 (75 s target, 1080p, owner QA account, watermark moments). Fault injection: v2_finalize timeout set to 3 s only while this video rendered (restored to 900 s afterwards).
+1. First run: Finalize failed (Sandbox.Timedout) -> one Step Functions retry -> V2Recover again (n=1) -> V2ReEnter -> tail again -> Finalize failed -> V2Recover again (n=2) -> again -> V2Recover stop (cap 2) -> V2MarkFailed.
+   Item: FAILED, failed_stage=finishing, failed_state=Finalize, auto_recoveries=2, refunded=true, title and prompt_preview stored. List answer: resumable=true, charged=false, title_or_preview set.
+2. POST /resume (launcher invoked with the owner's claims): 202 resumed (resumes=1, resumes_left=2); second tap 200 already running.
+3. Resume execution <id>-x1: V2Resume? -> V2ResumeStart -> Beats (cached) -> Timeline -> Render (all 5 chunks cached) -> Audio -> Finalize (85 s) -> SUCCEEDED in 92 s. No V2Plan state, no model call.
+   Item: COMPLETE, duration_s=78, resumes=1, refunded=true (no new charge), cost_usd unchanged by the resume (0.2597), c_render 0.0792.
+Spend: cost_usd 0.26 + c_render 0.08 + finalize compute about 0.02 = about USD 0.36 (cap 0.50).
