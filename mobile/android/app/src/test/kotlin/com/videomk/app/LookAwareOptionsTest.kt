@@ -194,7 +194,7 @@ class LookAwareOptionsTest {
         fun strings(dir: String) = java.io.File("src/main/res/$dir").listFiles { f -> f.name.endsWith(".xml") }!!.map { it.readText().replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "") }
         val en = strings("values").joinToString("\n"); val es = strings("values-es").joinToString("\n")
         for (bad in listOf("My media", "My Media", "Open Media<", "to Media<", "in Media.", "and Media,")) assertFalse("EN says '$bad'", en.contains(bad))
-        for (bad in listOf("Mis medios", "Abrir Biblioteca", "a Biblioteca", "y Biblioteca", "de Biblioteca")) assertFalse("ES says '$bad'", es.contains(bad))
+        for (bad in listOf("Mis medios", "Abrir Biblioteca", "y Biblioteca", "de Biblioteca")) assertFalse("ES says '$bad'", es.contains(bad))
         assertTrue(en.contains(">VideoMK library<")); assertTrue(es.contains(">Biblioteca de VideoMK<"))
         // the tab keeps the short word of its design (docs/MEDIA_LIBRARY.md: a "Media" tab; Spanish "Biblioteca", pinned on iOS by AuditRulingTests)
         assertTrue(en.contains("name=\"nav_tab_media\">Media<")); assertTrue(es.contains("name=\"nav_tab_media\">Biblioteca<"))

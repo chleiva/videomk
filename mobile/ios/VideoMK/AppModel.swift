@@ -670,10 +670,10 @@ final class AppModel {
         Task {
             var gone = 0
             if !snapshot.library.isEmpty {
-                let media = self.media
+                let library = self.media?.api
                 let r = await AttachRestore.library(snapshot.library) { id in
-                    guard let media else { return .unknown }
-                    return await AttachRestore.ask { try await media.item(id) }
+                    guard let library else { return .unknown }
+                    return await AttachRestore.ask { try await library.item(id: id) }
                 }
                 gone += r.gone
                 let known = Set(composerLibrary.map(\.id))
