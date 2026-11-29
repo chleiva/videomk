@@ -68,6 +68,9 @@ def ensure_cover(video_id: str, tl: Dict[str, Any]) -> Optional[Dict[str, str]]:
 
 
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
+    if event.get("op"):   # the per-segment watermark steps run in this function too (engine/segment_mark.py): no new function in the stack
+        from . import mark_ops
+        return mark_ops.run(event, context)
     t_start = time.time()
     video_id, k = str(event["video_id"]), int(event["k"])
     draft = bool(event.get("draft"))

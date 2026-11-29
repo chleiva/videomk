@@ -8,7 +8,7 @@ import boto3
 from botocore.exceptions import ClientError
 from botocore.config import Config
 
-from common import i18n, making, recovery
+from common import eta, i18n, making, recovery
 
 try:
     # Reuse validation semantics from generation flow
@@ -137,6 +137,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         if mk:
             body["making"] = mk
         body.update(making.prepare_view(item))   # R192: phase "preparing", skipped_media
+        body.update(eta.fields(item, loc))   # how long it is expected to take, by length and resolution (common/eta.py); {} when it is not being made
         body.update(recovery.card_fields(item))   # FAILED: resumable, failed_stage, resumes_left (docs/VIDEO_RECOVERY_2026-11-29.md)
         if status == "FAILED" and item.get("failure_code") == "FirstVideoGateFailed":   # R196: the first-video gate refused it twice; the credit is back (MarkFailed refunded it)
             body.update({"message": i18n.t("plan.fv.gate_failed", loc), "gate_failed": True, "first_video": True})

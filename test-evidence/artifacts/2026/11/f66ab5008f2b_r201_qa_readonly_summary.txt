@@ -1,0 +1,8 @@
+R201 QA read-only investigation, 29 Nov 2026 (video 59952656, 12 min 4K cartoon). No paid or live call. Sources: Videos table (scan with projection, 331 rows), Step Functions history of the generate_video_workflow_v2 executions of that video (x0..x3), CloudWatch REPORT lines of v2_finalize, v2_render_chunk, v2_beat, v2_timeline, v2_audio, S3 list of its segments, Lambda configuration (names, memory, timeout).
+- c_render 13.00399 / render_gbs 780237.78 = exactly 2 x 390118.89 GB-s (170 render chunks, each reported gbs; finalize ran twice and add_render was not idempotent). Real render USD 6.50 (REPORT billed 39064 s x 10 GB = USD 6.51).
+- 170 chunks: duration p50 230 s, p90 294 s, max 330 s; memory used max 2.54 GB of 10 GB; no failure; 170 segments, 370,781,120 bytes in S3.
+- finalize attempts 13:18:29 and 13:33:36: Sandbox.Timedout at 900 s, Max Memory 3.5 GB; third attempt after recovery killed by States.Timeout at 13:54:37; video FAILED failure_code TIMED_OUT, refunded, resumes 3.
+- finalize seconds per second of picture (QA REPORT lines matched to videos): 4K 1.9 to 2.9 (183 s of 4K = 360 s); 1080p 0.6 to 1.4; 12-minute 1080p before the decoupled mark 8 to 12 s.
+- c_render per output minute (49 videos): 1080p whiteboard 0.028, real 0.035, cartoon 0.089; 4K whiteboard 0.233, real 0.160; 4K cartoon 12 min 0.542 (counted once).
+- wall time of 315 completed videos: <=1 min p50 203 s p90 305 s; 2-3 min 237/340; 4-6 min 243/343; 12 min 1080p 350/419; 4K <=1 min 254/392; 4K 2-3 min 230/513 (max 791).
+Spend: USD 0.00.

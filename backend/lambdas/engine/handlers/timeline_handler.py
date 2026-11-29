@@ -18,6 +18,11 @@ CHUNK_MAX_FRAMES_4K = int(os.environ.get("CHUNK_MAX_FRAMES_4K", "180"))
 CHUNK_MAX_FRAMES_VECTOR = int(os.environ.get("CHUNK_MAX_FRAMES_VECTOR", "150"))
 
 
+def _fanout(tl: Dict[str, Any], mode: str) -> bool:
+    from ..segment_mark import fanout_wanted   # lazy: the watermark modules (Pillow) are not needed by the rest of this step
+    return fanout_wanted(tl, mode)
+
+
 def credits_ledger(plan: Dict[str, Any]) -> list:
     """Every licensed photograph or clip the video shows, for the credits in its description: image and clip scenes, each photo of a gallery, and the photo
     of any element that fetches one (its `prepare` patch carries a `ledger`, e.g. annotated_image)."""
@@ -183,4 +188,5 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         "timeline_key": key,
         "duration": tl["duration"],
         "chunks": [{**c, "video_id": video_id, "timeline_key": key, "big": big} for c in chunks],
+        "mark_fanout": _fanout(tl, mode),   # a long (or 4K) watermarked video draws the mark per cached segment, in parallel (engine/segment_mark.py): one function cannot do it in 15 minutes
     }

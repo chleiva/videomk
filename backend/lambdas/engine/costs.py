@@ -4,7 +4,7 @@ import os
 import threading
 from collections import OrderedDict
 from decimal import Decimal
-from typing import Optional
+from typing import Any, Dict, Optional
 
 import boto3
 from botocore.exceptions import ClientError
@@ -134,18 +134,37 @@ def render_cost(gbs: float) -> float:
     return round(max(0.0, float(gbs)) * LAMBDA_GBS_USD, 6)
 
 
-def add_render(video_id: str, gbs: float, table_name: str | None = None) -> float:
+def add_render(video_id: str, gbs: float, table_name: str | None = None, token: str | None = None) -> float:
     """Add the render chunks' compute to the video: `render_gbs` (GB-seconds) and `c_render` (USD, estimated from wall time x memory; the bill rounds to 1 ms and adds cold starts).
-    NOT part of `cost_usd` and not under its hard cap (a 12-minute 4K render alone is about $1.9): the plans economics read `cost_usd + c_render`. Never raises."""
+    NOT part of `cost_usd` and not under its hard cap (a 12-minute 4K cartoon render is about $6.5, measured 29 Nov: docs/LONG_RENDER_COST_AND_FINALIZE_2026-11-29.md): the plans economics read `cost_usd + c_render`. Never raises.
+    `token` makes the add idempotent: the same token is counted ONCE per video (`render_billed`, a string set). The finalize step runs again after a Step Functions retry, a recovery or a
+    resume with the SAME render result: without a token a retried finalize counted the whole render twice (QA 29 Nov: 2 x USD 6.50 = the USD 13.00 on a video whose finalize timed out)."""
     usd = render_cost(gbs)
     if usd <= 0:
         return 0.0
+    values: Dict[str, Any] = {":c": Decimal(str(usd)), ":g": Decimal(str(round(float(gbs), 2)))}
+    expr, cond = "ADD c_render :c, render_gbs :g", None
+    if token:
+        expr += ", render_billed :set"
+        cond = "attribute_not_exists(render_billed) OR NOT contains(render_billed, :tok)"
+        values.update({":set": {str(token)[:64]}, ":tok": str(token)[:64]})
     try:
-        boto3.resource("dynamodb").Table(table_name or os.environ.get("VIDEOS_TABLE", "Videos")).update_item(
-            Key={"video_id": video_id}, UpdateExpression="ADD c_render :c, render_gbs :g",
-            ExpressionAttributeValues={":c": Decimal(str(usd)), ":g": Decimal(str(round(float(gbs), 2)))})
+        kw: Dict[str, Any] = {"ConditionExpression": cond} if cond else {}
+        boto3.resource("dynamodb").Table(table_name or os.environ.get("VIDEOS_TABLE", "Videos")).update_item(Key={"video_id": video_id}, UpdateExpression=expr, ExpressionAttributeValues=values, **kw)
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return 0.0   # already counted (a finalize that ran again): nothing to add
+        import logging
+        logging.warning("RENDER_COST_NOT_SAVED video=%s", video_id)
+        return 0.0
     except Exception:   # noqa: BLE001
         import logging
         logging.warning("RENDER_COST_NOT_SAVED video=%s", video_id)
         return 0.0
     return usd
+
+
+def render_token(parts: Any) -> str:
+    """A short stable token of what was billed: the sorted (key, gbs) pairs of the segments of one run (the same render result gives the same token, a different run another one)."""
+    import hashlib
+    return hashlib.sha1(repr(sorted((str(k), round(float(g), 2)) for k, g in parts)).encode("utf-8")).hexdigest()[:20]

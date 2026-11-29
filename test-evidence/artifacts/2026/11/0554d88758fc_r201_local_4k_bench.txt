@@ -1,0 +1,16 @@
+R201 local benchmark, synthetic 2160p (testsrc2), production x264 settings, Mac under load (another process held ~5 cores). Script: bench/bench.py (scratchpad, not committed); code: backend/lambdas/engine/segment_mark.py
+
+== 60 s, 15 segments, presence moments, ink on, closing card ==
+OLD  mux 0.5s  export(probe+overlay+encode+card) 333.0s  total 333.5s for 60s of 4K  = 5.60 s/s
+NEW  probe sum 10.1s (max 0.8)  plan 0.08s  mark sum 149.6s over 4 of 15 segments (max 43.9, 11 skipped)  assemble (concat copy+mux+card) 16.2s
+NEW  total compute 176.1s ; critical path with one Lambda per segment 61.0s ; the single finalize Lambda only does the assemble 16.2s
+RATIO finalize-function time old/new = 20.6x ; wall old/new(parallel) = 5.5x
+durations old 61.96 new 61.96 ink (1, [[3.97, 0], [11.91, 1], [15.88, 0], [23.82, 1], [27.79, 0], [35.73, 1]])
+
+
+== 16 s, 4 segments, presence always, ink on, closing card ==
+OLD  mux 0.2s  export(probe+overlay+encode+card) 52.7s  total 52.9s for 16s of 4K  = 3.33 s/s
+NEW  probe sum 1.4s (max 0.4)  plan 0.07s  mark sum 47.2s over 4 of 4 segments (max 15.2, 0 skipped)  assemble (concat copy+mux+card) 7.9s
+NEW  total compute 56.6s ; critical path with one Lambda per segment 23.6s ; the single finalize Lambda only does the assemble 7.9s
+RATIO finalize-function time old/new = 6.7x ; wall old/new(parallel) = 2.2x
+durations old 18.23 new 18.28 ink (1, [[3.97, 0], [11.91, 1]])

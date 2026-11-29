@@ -147,6 +147,13 @@ class EngineV2(Construct):
             render.branch(chunks_map)
             render.branch(audio_t)
             finalize_t = invoke(f"{p}Finalize", finalize_fn, result_path="$")
+            # A Lambda time limit is deterministic: the same input takes the same time, so it is NEVER retried (QA 29 Nov: a 12-minute 4K video ran the 15-minute finalize twice, 30 minutes and
+            # USD 0.30 for nothing). It ends the run at once with the failure code `FinalizeTimeout` (docs/LONG_RENDER_COST_AND_FINALIZE_2026-11-29.md); a person can still resume it once the cause is fixed.
+            finalize_t.add_retry(errors=["Sandbox.Timedout"], interval=Duration.seconds(1), max_attempts=0)
+            timeout_tag = sfn.Pass(self, f"{p}FinalizeTimedOut", parameters={"video_id.$": "$.video_id", "error": {"Error": "FinalizeTimeout", "Cause": "the finishing step ran past its time limit"},
+                                                                              "failed_stage": "finishing", "failed_state": "Finalize"}, result_path="$")
+            timeout_tag.next(failure)
+            finalize_t.add_catch(timeout_tag, errors=["Sandbox.Timedout"], result_path="$.error")
             if recover and recover_fn is not None:
                 finalize_t.add_retry(errors=["States.TaskFailed"], interval=Duration.seconds(5), max_attempts=1, backoff_rate=2.0)   # one more try of the last step before the recovery path
                 decide = tasks.LambdaInvoke(self, f"{p}Recover", lambda_function=recover_fn, payload_response_only=True, result_path="$.recover",
@@ -168,7 +175,38 @@ class EngineV2(Construct):
             else:
                 for t in (beats_map, timeline_t, render, finalize_t):
                     t.add_catch(failure, errors=["States.ALL"], result_path="$.error")
-            beats_map.next(timeline_t).next(render).next(finalize_t)
+            # A long or 4K watermarked video draws its mark per cached segment, in parallel, before Finalize (engine/segment_mark.py; `mark_fanout` is set by the timeline step): one function cannot
+            # decode and encode 12 minutes of 4K inside 15 minutes. Probe (brightness under the mark) -> Plan (ink schedule) -> Mark (re-encode only the segments that show the mark). A failure
+            # of any of the three skips the mark: Finalize then delivers the video without it (a mark problem never loses a video). States only: no new resource.
+            mark_fn = chunk_hd_fn if chunk_hd_fn is not None else chunk_fn   # decode and one small encode per segment: the smaller function is plenty
+            probe_t = invoke(f"{p}MarkProbeOne", mark_fn)
+            probe_t.add_retry(errors=["States.TaskFailed"], interval=Duration.seconds(3), max_attempts=2, backoff_rate=2.0)
+            probe_map = sfn.Map(
+                self, f"{p}MarkProbe", items_path="$.render.segments", max_concurrency=render_concurrency, result_path="$.probe",
+                item_selector={"op": "mark_probe", "video_id.$": "$.video_id", "timeline_key.$": "$.timeline_key", "mode.$": "$.mode", "k.$": "$$.Map.Item.Value.k", "key.$": "$$.Map.Item.Value.key"},
+            )
+            probe_map.item_processor(probe_t)
+            plan_mark_t = tasks.LambdaInvoke(
+                self, f"{p}MarkPlan", lambda_function=mark_fn, payload_response_only=True, result_path="$.mark",
+                payload=sfn.TaskInput.from_object({"op": "mark_plan", "video_id.$": "$.video_id", "timeline_key.$": "$.timeline_key", "rev.$": "$.rev", "mode.$": "$.mode", "probe.$": "$.probe"}),
+            )
+            plan_mark_t.add_retry(errors=TRANSIENT, interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)
+            mark_t = invoke(f"{p}MarkOne", mark_fn)
+            mark_t.add_retry(errors=["States.TaskFailed"], interval=Duration.seconds(3), max_attempts=2, backoff_rate=2.0)
+            mark_map = sfn.Map(
+                self, f"{p}MarkSegments", items_path="$.render.segments", max_concurrency=render_concurrency, result_path="$.marked",
+                item_selector={"op": "mark", "video_id.$": "$.video_id", "timeline_key.$": "$.timeline_key", "mode.$": "$.mode", "plan_key.$": "$.mark.plan_key",
+                               "k.$": "$$.Map.Item.Value.k", "key.$": "$$.Map.Item.Value.key"},
+            )
+            mark_map.item_processor(mark_t)
+            mark_skipped = sfn.Pass(self, f"{p}MarkSkipped", result=sfn.Result.from_boolean(True), result_path="$.mark_failed")
+            for t in (probe_map, plan_mark_t, mark_map):
+                t.add_catch(mark_skipped, errors=["States.ALL"], result_path="$.mark_error")
+            mark_skipped.next(finalize_t)
+            probe_map.next(plan_mark_t).next(mark_map).next(finalize_t)
+            fan = sfn.Choice(self, f"{p}MarkFanOut?")
+            fan.when(sfn.Condition.and_(sfn.Condition.is_present("$.mark_fanout"), sfn.Condition.boolean_equals("$.mark_fanout", True)), probe_map).otherwise(finalize_t)
+            beats_map.next(timeline_t).next(render).next(fan)
             if replan is not None and reenter_fn is not None:
                 replan_prep = tasks.LambdaInvoke(self, f"{p}Replan", lambda_function=reenter_fn, payload_response_only=True, result_path="$",
                                                  payload=sfn.TaskInput.from_object({"video_id.$": "$.video_id", "replan": True}))

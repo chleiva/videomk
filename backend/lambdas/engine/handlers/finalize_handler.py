@@ -9,7 +9,7 @@ from generate_video.db import get_video_item, set_attributes, update_status
 
 from common import making
 
-from .. import assets, awsio, costs, final_stage, first_gate, making_progress, media, pipeline
+from .. import assets, awsio, costs, final_stage, first_gate, making_progress, media, pipeline, segment_mark
 
 OUTPUT_BUCKET = os.environ.get("ASSETS_BUCKET", "videomk.com")
 
@@ -71,33 +71,66 @@ def first_video_gate(video_id: str, tl: Dict[str, Any], mp4: str, got: float) ->
     return None
 
 
+def _billed(event: Dict[str, Any], segs: List[Dict[str, Any]]) -> List[Any]:
+    """[(what, gbs)] of every compute step of this run that reports its GB-seconds: the render chunks, and (long watermarked videos) the probe, plan and mark steps."""
+    out = [(str(s.get("key") or f"k{s.get('k')}"), float(s.get("gbs") or 0)) for s in segs]
+    out += [(f"probe{p.get('k')}", float(p.get("gbs") or 0)) for p in event.get("probe") or [] if isinstance(p, dict)]
+    out += [(f"mark{m.get('k')}", float(m.get("gbs") or 0)) for m in event.get("marked") or [] if isinstance(m, dict)]
+    if isinstance(event.get("mark"), dict):
+        out.append(("plan", float(event["mark"].get("gbs") or 0)))
+    return out
+
+
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
+    t_start = time.time()
     video_id, user_id = str(event["video_id"]), str(event["user_id"])
     rev, mode = int(event.get("rev", 1)), event.get("mode", "final")
     tl = awsio.get_json(event["timeline_key"])
     if rev == 1 and mode != "preview":
         making_progress.finishing(video_id)   # the Making screen: "Adding the finishing touches" (only while the video is being made; never raises)
     segs = sorted(event["render"]["segments"], key=lambda s: int(s["k"]))
-    costs.add_render(video_id, sum(float(s.get("gbs") or 0) for s in segs))   # what the render chunks of this run cost (estimate; information, never fails a video)
+    billed = _billed(event, segs)
+    costs.add_render(video_id, sum(g for _, g in billed), token=costs.render_token(billed))   # what the compute of this run cost (estimate; information, never fails a video). Counted ONCE per run: a retried or resumed finalize carries the same result
     with tempfile.TemporaryDirectory() as tmp:
-        paths = []
-        for s in segs:
-            p = os.path.join(tmp, f"seg_{int(s['k']):03d}.ts")
-            awsio.download(s["key"], p)
-            paths.append(p)
         audio_path = os.path.join(tmp, "mix.m4a")
         awsio.download(event["render"]["audio"]["key"], audio_path)
         mp4 = os.path.join(tmp, "out.mp4")
-        media.mux_final(paths, audio_path, mp4, fps=tl["fps"])
-        got = media.ffprobe_duration(mp4)
-        if abs(got - float(tl["duration"])) > 1.0:
-            raise RuntimeError(f"stitched duration {got:.2f}s != timeline {tl['duration']:.2f}s")
-        if tl.get("watermark"):   # the watermark and the closing card are the LAST step, on the finished watermark-free master (engine/final_stage.py; docs/WATERMARK_DECOUPLED_2026-11-28.md)
+        fanned = bool(event.get("mark_fanout")) and mode != "preview"
+        plan_key = (event.get("mark") or {}).get("plan_key") if isinstance(event.get("mark"), dict) else None
+        if fanned and event.get("marked") and plan_key and not event.get("mark_failed"):
+            # a long or 4K video whose mark was drawn per segment, in parallel (engine/segment_mark.py): this function only concatenates (stream copy), muxes the audio and adds the closing card
             from .render_chunk_handler import make_image_loader
-            marked = os.path.join(tmp, "out_marked.mp4")
-            final_stage.export(tl, mp4, audio_path, marked, draft=(mode == "preview"), image_loader=make_image_loader(video_id), tmp=tmp)
-            mp4 = marked
+            plan = awsio.get_json(plan_key)
+            if not str(plan_key).startswith(awsio.prefix(video_id)):
+                raise ValueError("bad mark plan key")
+            paths = []
+            for m in sorted(event["marked"], key=lambda x: int(x["k"])):
+                p = os.path.join(tmp, f"seg_{int(m['k']):03d}.ts")
+                awsio.download(m["key"], p)
+                paths.append(p)
+            segment_mark.assemble(tl, plan, paths, audio_path, mp4, image_loader=make_image_loader(video_id), tmp=tmp)
             got = media.ffprobe_duration(mp4)
+            expected = float(tl["duration"]) + (segment_mark.CARD_S if plan.get("card") else 0.0)
+            if abs(got - expected) > 1.0:
+                raise RuntimeError(f"stitched duration {got:.2f}s != timeline {expected:.2f}s")
+        else:
+            paths = []
+            for s in segs:
+                p = os.path.join(tmp, f"seg_{int(s['k']):03d}.ts")
+                awsio.download(s["key"], p)
+                paths.append(p)
+            media.mux_final(paths, audio_path, mp4, fps=tl["fps"])
+            got = media.ffprobe_duration(mp4)
+            if abs(got - float(tl["duration"])) > 1.0:
+                raise RuntimeError(f"stitched duration {got:.2f}s != timeline {tl['duration']:.2f}s")
+            if fanned and event.get("mark_failed"):   # the per-segment mark failed (it is retried inside the workflow first): the finished master without mark or closing card, never a lost video (as final_stage's own last fallback)
+                logging.error("MARK_FANOUT_FAILED video=%s: delivering the video without the mark", video_id)
+            elif tl.get("watermark"):   # the watermark and the closing card are the LAST step, on the finished watermark-free master (engine/final_stage.py; docs/WATERMARK_DECOUPLED_2026-11-28.md)
+                from .render_chunk_handler import make_image_loader
+                marked = os.path.join(tmp, "out_marked.mp4")
+                final_stage.export(tl, mp4, audio_path, marked, draft=(mode == "preview"), image_loader=make_image_loader(video_id), tmp=tmp)
+                mp4 = marked
+                got = media.ffprobe_duration(mp4)
 
         base = f"videos/{user_id}/{video_id}/"
         if mode == "preview":
@@ -126,6 +159,11 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         **({"preview_gif_uri": f"s3://{OUTPUT_BUCKET}/{gkey}"} if have_gif else {}),
         **covers,   # the designed cover (docs/SHARE_PREVIEWS_2026-11-28.md): poster in the apps and the web, og:image of a share page
     }
+    try:   # this step's own compute (a long video's concatenation is minutes of a 10 GB function); once per invocation
+        rid = str(getattr(context, "aws_request_id", "") or "")
+        costs.add_render(video_id, (time.time() - t_start) * float(getattr(context, "memory_limit_in_mb", 0) or 0) / 1024.0, token=("fin" + rid) if rid else None)
+    except Exception:   # noqa: BLE001
+        pass
     update_status(video_id, "COMPLETE", extra_attributes=attrs)  # first render: flips status (no-op once COMPLETE)
     set_attributes(video_id, attrs, remove=["edit_error", *making.ATTRS])   # edits: refresh the playable video on an already-COMPLETE item; the Making status is over
     return {"video_id": video_id, "status": "COMPLETE", "rev": rev, "duration_s": got}
