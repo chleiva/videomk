@@ -1,8 +1,10 @@
 // The Create form's logic (docs/CREATE_API.md): what the server offers (capabilities), the choices, the price, the request check (brief) and the options sent to generate.
 // Pure functions first (tested in create.test.ts); the network calls below. The web works with only what capabilities lists; with none it falls back to 16:9 and 1080p.
-import { getAuthorizationHeader } from "./auth";
+import { getAuthorizationHeader, refreshAuthorizationNow } from "./auth";
+import { readCapsCache, requestCaps, saveCapsCache } from "./capsLoad";
+import type { KV } from "./capsLoad";
 import { apiGateway } from "./config";
-import { currentLocaleHeaders } from "./i18n";
+import { currentLocaleHeaders, getLocale } from "./i18n";
 import { AUTO, colorsApply, lookRequest, normalizeChoice, parseLooks } from "./looks";
 import type { LookChoice, LookContext, LooksCaps } from "./looks";
 import { lengthLock, parseLengthLimits, parsePlanState } from "./plan";
@@ -262,17 +264,37 @@ export function parseCapabilities(b: any): Capabilities | null {
   };
 }
 
+/** How many fresh server answers this page got (any caller): a late failure of one load is never shown over a screen another call has answered (R218). */
+let freshCapsAnswers = 0;
+export const freshCapsCount = (): number => freshCapsAnswers;
+
+/** One request for the capabilities that says why it failed (R218: a `CapsError` with "connection", "server" or "signin"). A 401 refreshes the token once and asks again. A good answer is kept on this device for this account and language. */
+export async function fetchCapabilities(): Promise<Capabilities> {
+  const { caps, body, userId } = await requestCaps<Capabilities>({
+    auth: getAuthorizationHeader,
+    refresh: refreshAuthorizationNow,
+    get: (userId, Authorization) => fetch(apiGateway.capabilities(userId), { headers: { Authorization, ...currentLocaleHeaders() } }),
+    parse: parseCapabilities,
+  });
+  freshCapsAnswers++;
+  saveCapsCache(capsStore(), userId, getLocale(), body);
+  return caps;
+}
+
+/** The capabilities, or null when they could not be had (the other pages ask this way; Create uses `fetchCapabilities` through the loader and says why). */
 export async function getCapabilities(): Promise<Capabilities | null> {
+  try { return await fetchCapabilities(); } catch { return null; }
+}
+
+const capsStore = (): KV | null => { try { return typeof localStorage === "undefined" ? null : localStorage; } catch { return null; } };
+
+/** The copy of the last good answer kept on this device for this account and language (already parsed), or null. */
+export async function cachedCapabilities(): Promise<Capabilities | null> {
   try {
-    const { Authorization, userId } = await getAuthorizationHeader();
-    if (!userId) return null;
-    const res = await fetch(apiGateway.capabilities(userId), { headers: { Authorization, ...currentLocaleHeaders() } });
-    if (!res.ok) return null;
-    const b = await res.json();
-    return parseCapabilities(b);
-  } catch {
-    return null;
-  }
+    const { userId } = await getAuthorizationHeader();
+    const raw = userId ? readCapsCache(capsStore(), userId, getLocale()) : null;
+    return raw ? parseCapabilities(JSON.parse(raw)) : null;
+  } catch { return null; }
 }
 
 /** The key of one Create: the same text, options (length and resolution included), clips and brief keep the request id after a lost answer; any other length is a new request. */

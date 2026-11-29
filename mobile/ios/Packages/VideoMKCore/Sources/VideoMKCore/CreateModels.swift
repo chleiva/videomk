@@ -477,6 +477,7 @@ extension APIClient: CreateServing {
     /// The decoded answer and the raw bytes it came from (R207: the app keeps the last good answer on the phone, see `CapsCache`).
     public func capabilitiesWithBody() async throws -> (caps: CreateCapabilities, body: Data?) {
         let (data, http) = try await perform("GET", ["capabilities"])
+        if http.statusCode == 401 { throw APIError.unauthorized }      // R218: still refused after `perform` refreshed the token once: a sign-in problem, not a server one
         guard (200..<300).contains(http.statusCode), let caps = try? JSONDecoder().decode(CreateCapabilities.self, from: data), !caps.aspects.isEmpty else { throw APIError.server }
         return (caps, data)
     }

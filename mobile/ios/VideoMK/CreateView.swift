@@ -31,6 +31,7 @@ struct CreateView: View {
     @State private var pendingDeckPick = false
     @State private var typing: Task<Void, Never>?      // an example typing itself into the prompt
     @State private var typingTarget: String?
+    @State private var lastCapsAnnouncement: String?   // R218: the options sentence already spoken aloud (a failure is announced once, not on every quiet try)
     @FocusState private var focused: Bool
     @Namespace private var morph
 
@@ -106,7 +107,6 @@ struct CreateView: View {
                 try? await Task.sleep(for: .milliseconds(450)); if !create.form.hasContent, typingTarget == nil { focused = true }
             }
         }
-        .task(id: create.capsState) { if create.capsState == .failed { await create.retryCapabilities(userID: model.userID) } }
         .onAppear { dictation.onText = { create.form.text = $0 }; dictation.textProvider = { create.form.text }; dictation.onKeyboardFallback = { focused = true }; dictation.announce = { UIAccessibility.post(notification: .announcement, argument: $0) }; dictation.configure(service: model.dictationService, caps: create.caps.dictation) }
         .task { debugDictation() }
         .onChange(of: create.caps.dictation) { _, d in dictation.configure(service: model.dictationService, caps: d) }
@@ -537,9 +537,10 @@ struct CreateView: View {
     // notices: at most one, only when something needs a decision
 
     @ViewBuilder private var notice: some View {
-        if create.capsState == .failed {
-            // R207: the options could not be loaded: said once, with the way to try again (the last answer kept on this phone, or the basics, is what is shown meanwhile)
-            noticeRow(tr("create.caps_failed"), id: "capsFailed", fix: tr("common.try_again"), fixID: "capsRetry") { Task { await create.loadCapabilities(userID: model.userID) } }
+        if let n = create.capsNotice {
+            // R207/R218: the options are loading again or could not be loaded: said once, with the true reason and the way to try again (the last answer kept on this phone, or the
+            // basics, is what is shown meanwhile). The model keeps asking by itself; the line ends the moment one try works.
+            capsRow(n)
         } else if form.deckVerticalWarning {
             noticeRow(tr("deck.vertical_warning"), id: "deckVerticalWarning", fix: tr("create.use", "16:9"), fixID: "deckUse169") { create.form.aspect = "16:9"; create.form.normalize(create.caps); Haptics.play(.selection) }
         } else if let advice = form.fourKAdvice(create.caps) {
@@ -550,6 +551,30 @@ struct CreateView: View {
             // the length was shortened after the look was chosen: the video would still be made (one character presents), so this only offers the way back
             noticeRow(LookWords.needs(nudge, form: form, caps: create.caps), id: "lookLengthHint", fix: tr("create.use", LengthLabel.chip(nudge.minutes)), fixID: "lookLengthFix") { create.form.setMinutes(nudge.minutes); Haptics.play(.selection) }
         }
+    }
+
+    /// The options line (R218). One element for VoiceOver (the sentence, announced politely when a failure first appears), then Try again as its own button, 44 pt high.
+    private func capsRow(_ n: CapsNotice) -> some View {
+        HStack(alignment: .center, spacing: Theme.Space.m) {
+            if n.phase == .loading { ProgressView().controlSize(.small).accessibilityHidden(true) }
+            else { Image(systemName: "info.circle").font(.role(.subhead)).foregroundStyle(Theme.warning).accessibilityHidden(true) }
+            Text(tr(n.stringKey)).font(.role(.subhead)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier(n.phase == .loading ? "capsLoading" : "capsFailed")
+            Spacer(minLength: Theme.Space.xs)
+            if n.offersTryAgain { FixChip(title: tr("create.caps_try_again")) { create.retryCapabilities(userID: model.userID) }.accessibilityIdentifier("capsRetry") }
+        }
+        .padding(Theme.Space.m).background(n.phase == .loading ? Theme.surface : Theme.warningContainer, in: RoundedRectangle(cornerRadius: Theme.Radii.field, style: .continuous))
+        .onAppear { announceCaps(n) }
+        .onChange(of: n.stringKey) { _, _ in announceCaps(n) }
+        .onDisappear { lastCapsAnnouncement = nil }
+    }
+
+    /// A failure is said aloud once when it appears (and again only when the reason changes), never on every quiet try: the line flips between the sentence and "Loading options…" by itself.
+    private func announceCaps(_ n: CapsNotice) {
+        guard n.phase == .failed else { return }
+        let text = tr(n.stringKey)
+        guard text != lastCapsAnnouncement else { return }
+        lastCapsAnnouncement = text
+        UIAccessibility.post(notification: .announcement, argument: text)
     }
 
     private func noticeRow(_ text: String, id: String, fix: String, fixID: String, action: @escaping () -> Void) -> some View {

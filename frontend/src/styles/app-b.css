@@ -87,6 +87,13 @@
 .compose-notes { margin: var(--space-2) 0 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .compose-notes:not(:has(.hint)) { margin: 0; }
 .compose-examples { justify-content: center; margin-top: var(--space-5); }
+/* R218: the options line: why Create's options did not load, and Try again (48 px target) */
+.caps-line { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-field); font-size: var(--fs-footnote); line-height: var(--lh-snug); color: var(--text); background: var(--surface-2); }
+.caps-line.caps-failed { background: var(--warning-container); }
+.caps-line .caps-text { flex: 1 1 14rem; min-width: 0; }
+.caps-retry { min-height: 3rem; min-width: 3rem; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill); background: var(--primary-container); color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; }
+.caps-retry:hover { filter: brightness(0.97); }
+.caps-retry:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .attach-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-3); }
 .attach { position: relative; width: 3.5rem; height: 3.5rem; border-radius: var(--radius-field); overflow: hidden; background: var(--surface-3); flex: none; }
 .attach img { width: 100%; height: 100%; object-fit: cover; display: block; }

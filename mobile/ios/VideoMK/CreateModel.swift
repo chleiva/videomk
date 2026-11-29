@@ -76,35 +76,64 @@ final class CreateModel {
         #endif
     }
 
-    /// R207: what the person sees while the options are unknown. `loading`: the request is on its way; `failed`: it failed (offline, a 5xx) and what is shown is the last answer
-    /// kept on this phone, or the bare 16:9 fallback; Create says so in one line with Try again, and never calls a format "coming soon" on a guess.
-    enum CapsState: Equatable { case loading, ready, failed }
+    /// R207/R218: what the person sees while the options are unknown. `loading`: the request is on its way; `failed`: it failed (offline, a 5xx, a refused session) and what is shown is the
+    /// last answer kept on this phone, or the bare 16:9 fallback; Create says why in one line with Try again, and never calls a format "coming soon" on a guess.
+    typealias CapsState = CapsPhase
     private(set) var capsState: CapsState = .loading
+    /// Why the last try failed (nil before any failure and after a success): the sentence tells the truth about it (connection, server, sign-in).
+    private(set) var capsProblem: CapsProblem?
     @ObservationIgnored var capsCache = CapsCache()
+    @ObservationIgnored private let capsRunner = CapsRunner(loader: CreateModel.capsLoader())      // one load at a time: a newer call ends an older one without a word
+    private static func capsLoader() -> CapsLoader {
+        #if DEBUG
+        // screenshot runs with `VMK_DEBUG_CAPS=fail`: the quick tries are short, so the failure line is on screen within a second
+        if ProcessInfo.processInfo.environment["VMK_DEBUG_CAPS"] == "fail" { return CapsLoader(quick: [0.1, 0.1, 0.1], slow: [30], wait: { try await Task.sleep(for: .seconds($0)) }) }
+        #endif
+        return CapsLoader()
+    }
+    @ObservationIgnored private var freshCaps = 0          // fresh server answers so far (the copy kept on the phone does not count)
 
-    /// Capabilities from the server. The last good answer is shown at once (kept per account and language); a failure keeps what is shown, says so (`capsState`) and is retried by the
-    /// screen, never swallowed. Only with neither an answer nor a saved one the app shows `fallback`: 16:9 and 1080p, no request check.
+    /// The line under the pills, or nil when there is nothing to say.
+    var capsNotice: CapsNotice? { CapsNotice.make(phase: capsState, fromServer: caps.fromServer, problem: capsProblem) }
+
+    /// Capabilities from the server. The last good answer is shown at once (kept per account and language); a failure keeps what is shown, says why (`capsNotice`) and the app goes on asking by
+    /// itself (2, 5, 12 s, then 30 s x3, 60 s x3, 120 s x3) until one answer works. The loading runs in a task of the model, not of the screen that asked: leaving Create does not stop it.
+    /// A new call (language change, Try again) starts over and ends the older load. Returns once the first try has ended (an answer or a failure). With neither an answer nor a saved
+    /// one the app shows `fallback`: 16:9 and 1080p, no request check.
     func loadCapabilities(userID: String?) async {
         self.userID = userID
+        guard let api else { capsState = .ready; capsProblem = nil; loaded = true; applyLoadedCaps(); return }
         let first = !loaded
         let locale = Localization.shared.language.rawValue
-        if let userID, first || !caps.fromServer, let saved = capsCache.load(userID: userID, locale: locale) { caps = saved }
-        var answered = false
-        if let api {
-            do {
+        let io = CapsLoaderIO(
+            cached: { [capsCache] in userID.flatMap { id in first || !self.caps.fromServer ? capsCache.load(userID: id, locale: locale) : nil } },
+            fetch: { [capsCache] in
                 let r = try await api.capabilitiesWithBody()
-                caps = r.caps; answered = true
                 if let body = r.body, let userID { capsCache.save(body, userID: userID, locale: locale) }
-            } catch is CancellationError { return }      // the screen went away mid-request: neither an answer nor a failure
-            catch { answered = false }
-        }
-        capsState = answered || api == nil ? .ready : .failed
-        loaded = true
+                return r.caps
+            },
+            hasAnswer: { self.caps.fromServer },
+            showCached: { self.caps = $0; self.applyLoadedCaps() },
+            apply: { self.caps = $0; self.freshCaps += 1; self.applyLoadedCaps() },
+            setState: { self.capsState = $0 },
+            setProblem: { self.capsProblem = $0 },
+            freshAnswers: { self.freshCaps },
+            firstTryDone: { self.loaded = true; self.applyLoadedCaps() })
+        await capsRunner.start(io)
+    }
+
+    /// Stops the loading (sign-out): nothing of this account is asked for or kept any more.
+    func stopCapsLoading() { capsRunner.stop() }
+
+    /// Try again: starts the load over at once (the quiet tries begin again as well).
+    func retryCapabilities(userID: String?) { Task { await loadCapabilities(userID: userID) } }
+
+    /// What follows whenever the options on screen change: the clip rules, and the stored choices (applied once, when real capabilities first arrive; later only the form is kept inside
+    /// what the server lists: a chip the person already tapped is never reset).
+    private func applyLoadedCaps() {
         clips.setCaps(caps.videoUpload)
         let clipAPI = (api as? APIClient).flatMap { client in caps.videoUpload?.apiURL.map { ClipAPI(client: client, base: $0) } }
         clips.attach(api: clipAPI)
-        // The stored choices are applied once, when the capabilities first arrive. Later loads (each time the screen opens) only keep the form inside
-        // what the server lists: a chip the person already tapped is never reset.
         if !defaultsApplied, caps.fromServer, stage == .form, !form.hasContent, !form.userTouched {
             defaultsApplied = true
             form = CreateDefaults.load(userID: userID).form(caps)
@@ -114,16 +143,6 @@ final class CreateModel {
             if let m = ProcessInfo.processInfo.environment["VMK_DEBUG_DEFAULT_MINUTES"].flatMap(Double.init) { form.minutes = m }
             #endif
         } else { form.normalize(caps) }
-    }
-
-    /// The failed request, tried again a few times while the screen is open (2, 5 and 12 seconds), then left to the Try again button.
-    func retryCapabilities(userID: String?) async {
-        for wait in [2.0, 5.0, 12.0] {
-            guard capsState == .failed else { return }
-            try? await Task.sleep(for: .seconds(wait))
-            if Task.isCancelled { return }
-            await loadCapabilities(userID: userID)
-        }
     }
 
     /// A fresh Create screen with the last used choices (the prompt and the photos are never remembered).

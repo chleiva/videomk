@@ -73,8 +73,13 @@ async function tokenRequest(params: Record<string, string>): Promise<any> {
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: COGNITO_CLIENT_ID, ...params }).toString(),
   });
-  if (!res.ok) throw new Error(`token request failed: ${res.status}`);
+  if (!res.ok) throw new TokenRequestError(res.status);
   return res.json();
+}
+
+/** The sign-in server answered, but not with tokens (`status` 400/401: the refresh token is no longer accepted). */
+export class TokenRequestError extends Error {
+  constructor(readonly status: number) { super(`token request failed: ${status}`); }
 }
 
 function toTokens(json: any, previous?: Tokens | null): Tokens {
@@ -221,6 +226,25 @@ export async function getTokensIfAvailable(): Promise<Tokens | null> {
     signOut();
     return null;
   }
+}
+
+/**
+ * The server refused a token this page still believed in (R218): get a new one now, whatever its expiry says. Returns the new header, or null when the session cannot be renewed
+ * (no refresh token, or the sign-in server no longer accepts it: the tokens are removed). THROWS when the sign-in server could not be reached (offline, 5xx): that is a connection problem, not a sign-out.
+ */
+export async function refreshAuthorizationNow(): Promise<{ Authorization: string; userId: string | null } | null> {
+  const t = readTokens();
+  if (!t?.refresh_token) return null;
+  let json: any;
+  try {
+    json = await tokenRequest({ grant_type: "refresh_token", refresh_token: t.refresh_token });
+  } catch (e) {
+    if (e instanceof TokenRequestError && (e.status === 400 || e.status === 401)) { signOut(); return null; }
+    throw e;
+  }
+  const next = toTokens(json, t);
+  writeTokens(next);
+  return { Authorization: `Bearer ${next.id_token}`, userId: userIdFromIdToken(next.id_token) };
 }
 
 export function userIdFromIdToken(idToken: string): string | null {

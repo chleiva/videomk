@@ -283,6 +283,7 @@ final class AppModel {
         UserDefaults.standard.set(true, forKey: Self.signedOutKey)
         await auth?.signOut()
         await media?.wipe()      // another account must never see this one's cached photos or queued uploads
+        createModel.stopCapsLoading()      // R218: the quiet tries of this account's options stop with the session
         CapsCache().clear()      // the saved Create options are per account too
         createModel.deck.wipe()  // a presentation copy left in the temp folder
         composerLibrary = []; libraryIDs = [:]; libraryChoices = [:]; createModel.libraryClips.clear()

@@ -28,10 +28,13 @@ import type { Clip } from "../../lib/videoClips";
 import { newRequestId, startGeneration, getWallet } from "../../lib/api";
 import type { Wallet } from "../../lib/api";
 import {
-  FALLBACK_CAPS, LOOKS, MAX_VIDEO_PHOTOS, buildOptions, checkRequest, creditsFor, defaultForm, fourKAdvice, getCapabilities, lengthLabel, lengthMenu, loadSaved, requestKey, mediaExtras, minutesForPhotos,
+  FALLBACK_CAPS, LOOKS, MAX_VIDEO_PHOTOS, buildOptions, cachedCapabilities, checkRequest, creditsFor, defaultForm, fetchCapabilities, fourKAdvice, freshCapsCount, getCapabilities, lengthLabel, lengthMenu, loadSaved, requestKey, mediaExtras, minutesForPhotos,
   normalize, overPlatformLimit, photoCapacity, pillValues, platformOf, qualityChoices, resolutionOf, resolutionsFor, saveChoices, selectPlatform,
 } from "../../lib/create";
 import type { Answer, Capabilities, Form, Question } from "../../lib/create";
+import { capsNotice, classifyCaps, loadCaps } from "../../lib/capsLoad";
+import type { CapsPhase, CapsProblem } from "../../lib/capsLoad";
+import CapsLine, { SpokenCaps, spokenCaps } from "./CapsLine";
 import { AUTO, colorsApply, loadLook, lookHints, normalizeChoice, optionOf, presetFor, rememberNote, saveLook } from "../../lib/looks";
 import type { LookChoice } from "../../lib/looks";
 import { createLock, planName } from "../../lib/plan";
@@ -87,6 +90,15 @@ export default function Composer() {
   const { t, locale } = useLocale();
   const [caps, setCaps] = useState<Capabilities | null>(null);
   const [live, setLive] = useState(false);
+  // R218: Create's options: loading / ready / failed, why it failed, and Try again (a counter the load effect restarts on); `capsRef`/`liveRef`: what is on screen, for the loader
+  const [capsPhase, setCapsPhase] = useState<CapsPhase>("loading");
+  const [capsProblem, setCapsProblem] = useState<CapsProblem | null>(null);
+  const [capsTry, setCapsTry] = useState(0);
+  const [capsSpoken, setCapsSpoken] = useState("");
+  const capsRef = useRef<Capabilities | null>(null);
+  const liveRef = useRef(false);
+  const formNow = useRef<Form | null>(null);
+  const builtForm = useRef<string | null>(null);   // the form as the options built it (text left out): while it is unchanged a later, better answer rebuilds it
   const [form, setForm] = useState<Form | null>(null);
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [walletRead, setWalletRead] = useState(false);
@@ -160,33 +172,69 @@ export default function Composer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clipKey]);
   const clipsReadyN = clips.items.filter((i) => i.state === "ready").length;
-  useEffect(() => { if (clipsReadyN > 0) void getCapabilities().then((x) => { if (x) setCaps(x); }); }, [clipsReadyN]);   // today's clips left changed
+  const gotFresh = (x: Capabilities) => { capsRef.current = x; liveRef.current = true; setCaps(x); setLive(true); setCapsProblem(null); setCapsPhase("ready"); };   // a fresh answer from anywhere ends the options line
+  useEffect(() => { if (clipsReadyN > 0) void getCapabilities().then((x) => { if (x) gotFresh(x); }); }, [clipsReadyN]);   // eslint-disable-line react-hooks/exhaustive-deps -- today's clips left changed
   const lockedNow = sending || stage.k === "checking";
   useEffect(() => { const el = topEl.current; if (!el) return; el.toggleAttribute("inert", lockedNow); if (lockedNow) (document.activeElement as HTMLElement | null)?.blur?.(); }, [lockedNow]);
 
   useEffect(() => { if (!hint?.soft) return; const id = window.setTimeout(() => setHint(null), 4500); return () => window.clearTimeout(id); }, [hint]);
 
+  // Create's options (R218): the copy kept for this account and language at once, then the server; a failure says why and the page keeps asking by itself (2/5/12 s, then every 30 to 120 s)
   useEffect(() => {
     let alive = true;
+    const timers = new Set<number>();
     const qs = new URLSearchParams(location.search);
     const prompt = qs.get("prompt")?.slice(0, 500) ?? "";
-    getCapabilities().then((c) => {
-      if (!alive) return;
-      const cc = c ?? FALLBACK_CAPS; setLive(!!c); setCaps(cc);
+    const base = (cc: Capabilities): Form => {
       // "Make another" on the video page opens Create with one thing changed (shape, length or language); anything the stack does not offer is ignored
       const pre: Partial<Form> = {};
       const a = qs.get("aspect"), m = Number(qs.get("minutes")), l = qs.get("language");
       if (a && cc.aspects.some((x) => x.id === a && x.ready)) pre.aspect = a;
       if (m > 0 && m <= 12) pre.minutes = m;
       if (l && cc.languages.some((x) => x.id === l)) pre.language = l;
-      setForm(normalize({ ...defaultForm(cc, loadSaved()), pick: loadLook() ?? AUTO, ...pre, text: prompt }, cc));   // the look chosen last time, when it is still offered
+      return normalize({ ...defaultForm(cc, loadSaved()), pick: loadLook() ?? AUTO, ...pre, text: "" }, cc);   // the look chosen last time, when it is still offered
+    };
+    const show = (cc: Capabilities, fromServer: boolean) => {
+      capsRef.current = cc; liveRef.current = fromServer; setLive(fromServer); setCaps(cc);
+      const x = formNow.current;
+      if (x && JSON.stringify({ ...x, text: "" }) !== builtForm.current) setForm((y) => (y ? normalize(y, cc) : y));   // the person already changed something: keep it, only inside what is offered
+      else { const b = base(cc); builtForm.current = JSON.stringify(b); setForm((y) => ({ ...b, text: y?.text ?? prompt })); }
+    };
+    void cachedCapabilities().then((kept) => {
+      if (!alive) return;
+      return loadCaps<Capabilities>({
+        cached: () => kept,
+        fetch: async () => {
+          try { return await fetchCapabilities(); } catch (e) {
+            if (alive) { setCapsProblem(classifyCaps(e)); if (!capsRef.current) show(FALLBACK_CAPS, false); }   // nothing known: the basics, never "coming soon"; the line says why
+            throw e;
+          }
+        },
+        hasAnswer: () => liveRef.current,
+        showCached: (k) => show(k, true),
+        apply: (c) => show(c, true),
+        setPhase: (p) => { if (alive) setCapsPhase(p); },
+        setProblem: (p) => { if (alive) setCapsProblem(p); },
+        freshAnswers: freshCapsCount,
+        isCurrent: () => alive,
+        wait: (ms) => new Promise<void>((resolve) => { const id = window.setTimeout(() => { timers.delete(id); resolve(); }, ms); timers.add(id); }),
+      });
     });
+    return () => { alive = false; timers.forEach((id) => window.clearTimeout(id)); };
+  }, [capsTry]);
+
+  useEffect(() => {
+    let alive = true;
     getWallet().then((w) => { if (alive) { setWallet(w); setWalletRead(true); } });
     hasFinishedVideo().then((v) => { if (alive) setFinished(v); });
     setLibPicks(readHandoff());
     return () => { alive = false; dict.current?.stop(); urls.current.forEach((u) => URL.revokeObjectURL(u)); };
   }, []);
 
+  const notice = capsNotice(capsPhase, live, capsProblem);
+  useEffect(() => { setCapsSpoken((prev) => spokenCaps(prev, notice, t)); }, [notice?.phase, notice?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  formNow.current = form;
   const c = caps ?? FALLBACK_CAPS;
   const firstRun = c.first_video?.active === true;
   const f = form;
@@ -320,7 +368,7 @@ export default function Composer() {
           else if (r.id) { dictIds.current.add(r.id); fbDispatch({ type: "ok" }); setInserted(true); setTimeout(() => setInserted(false), 1300); buzz(10); if (r.limit) setMicNote(t("create.better_limit")); }
           else { fbDispatch({ type: "cancel" }); const k = r.kind ? betterErrorKey(r.kind) : null; setMicNote(r.limit ? t("create.better_limit") : k ? t(k) : null); }
           area.current?.focus();
-          if (r.kind === "quota" || r.kind === "plan" || r.kind === "paused") void getCapabilities().then((x) => { if (x) setCaps(x); });
+          if (r.kind === "quota" || r.kind === "plan" || r.kind === "paused") void getCapabilities().then((x) => { if (x) gotFresh(x); });
         },
       });
       if (h) { dict.current = h; bh.current = h; fbDispatch({ type: "granted", nowMs: Date.now(), limitS: limitS || dc.maxClipSeconds }); buzz(10); } else { setListening(false); fbDispatch({ type: "denied" }); }
@@ -545,6 +593,8 @@ export default function Composer() {
 
         {/* status: only what there is to say (nothing persistent: the placeholder says what to do) */}
         <div className="sr-only-vmk" role="status" aria-live="polite">{announce}</div>
+        <SpokenCaps text={capsSpoken} />
+        {notice && <CapsLine notice={notice} t={t} onTryAgain={() => setCapsTry((n) => n + 1)} />}
         <div className="compose-notes" aria-live="polite">
           {micNote && !micError && <p className="hint" role="status">{micNote}</p>}
           {micError && <p className="hint hint-bad" role="status">{t(micError === "language" ? "create.dictate_language" : "create.dictate_denied")}</p>}
