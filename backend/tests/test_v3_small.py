@@ -395,8 +395,9 @@ def test_the_v3_director_hands_the_researcher_the_cached_loop_and_v2s_director_t
         seen.append(kw)
         return [], "end_turn", {"cost_usd": 0.0}
     run_v3(fx, web_provider=object(), ask_tools=ask_tools)
-    # (web research allows no stock clips, so the recorded beat sheet, which has clips, makes v3 hand the request to v2: v2's director then researches with the callable as it was given)
-    assert seen[0] == {"cache_history": True} and seen[1:] == [{}]
+    # (web research allows no stock clips, so the recorded beat sheet, which has clips, makes v3 hand the request to v2; R198: v2's director then takes the research v3 already made from the memo
+    # instead of paying for it again, so the callable is called once; a research that found nothing is made again with the callable as it was given: tests/test_r198_cap_fallback.py)
+    assert seen == [{"cache_history": True}]
     # the same callable, handed to v2's own director path, is not wrapped: v2 calls it with no extra argument (engine/director.py is byte-identical, tests/test_v3_director.py)
     import inspect
     from engine import director as v2_director

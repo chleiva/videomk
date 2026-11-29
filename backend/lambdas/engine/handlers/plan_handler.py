@@ -149,6 +149,9 @@ def _v3_attributes(research: Dict[str, Any]) -> Dict[str, Any]:
             stage = str(research.get("v3_fallback_stage") or "")
             out["v3_fallback_reason"] = ((f"[{stage}] " if stage else "") + str(research["v3_fallback"]))[:300]
             out["v3_fallback_cost"] = Decimal(str(round(float(v3.get("cost_usd", 0.0)), 6)))
+            reused = float((research.get("v3_research_reused") or {}).get("usd") or 0.0)   # research v3 had paid for that v2 took over instead of paying again (engine/research_memo.py)
+            if reused > 0:
+                out["v3_research_reused_usd"] = Decimal(str(round(reused, 6)))
         return out
     except Exception:   # noqa: BLE001 - bookkeeping never fails the plan
         logger.exception("V3_ATTRIBUTES_FAILED")
@@ -320,5 +323,5 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     v3_attrs = _v3_attributes(r)
     update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {}), **({"own_media_only": True} if own_only else {}), **v3_attrs,
                                                                         **({"first_video_gate": first_gate.dumps(gate_rec), "fv_attempts": attempt} if fv_gate and gate_rec else {})})   # + the planned scenes for the Making screen
-    set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {})}, remove=[k for k in ("v3_stages", "v3_fallback_reason", "v3_fallback_cost") if k not in v3_attrs])   # a re-plan (Try again) leaves no stale v3 record
+    set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {})}, remove=[k for k in ("v3_stages", "v3_fallback_reason", "v3_fallback_cost", "v3_research_reused_usd") if k not in v3_attrs])   # a re-plan (Try again) leaves no stale v3 record
     return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": [b["id"] for b in plan["beats"]]}

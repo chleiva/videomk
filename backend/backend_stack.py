@@ -448,7 +448,9 @@ class BackendStack(Stack):
             video_languages = str(self.node.try_get_context("videoLanguages") or stage_cfg.get("videoLanguages") or "")
             engine_env = {
                 "TTS_PROVIDER": str(self.node.try_get_context("ttsProvider") or "polly"),
-                "MAX_VIDEO_COST_USD": str(self.node.try_get_context("maxVideoCostUsd") or "1.50"),
+                "MAX_VIDEO_COST_USD": str(self.node.try_get_context("maxVideoCostUsd") or "1.50"),   # the floor of the cap (videos up to 7.5 minutes); longer ones get more, see below
+                "MAX_VIDEO_COST_PER_MIN_USD": str(self.node.try_get_context("maxVideoCostPerMinUsd") or "0.20"),   # R198: cap = min(ceiling, max(floor, this x the minutes asked)); 0 = the old flat cap
+                "MAX_VIDEO_COST_CEILING_USD": str(self.node.try_get_context("maxVideoCostCeilingUsd") or "6.00"),   # the absolute limit of one video's cost_usd
                 "DEFAULT_TARGET_MINUTES": str(self.node.try_get_context("defaultMinutes") or "3"),
                 "CHUNK_SECONDS": str(self.node.try_get_context("chunkSeconds") or 10),   # about one scene per chunk: the render takes as long as its slowest chunk, so small chunks run in parallel
             }

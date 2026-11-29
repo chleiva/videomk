@@ -948,6 +948,90 @@ def structured_props(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int
     return good, problems, rounds
 
 
+_ROW_KEYS = ("beat", "n", "number", "index", "id")
+_LIST_KEYS = ("beats", "boards", "scenes", "rows", "results", "answer")
+
+
+def _beat_number(row: Any) -> Optional[int]:
+    """The beat a row is for, from whichever key the answer used (an integer, an integral float or a string of digits)."""
+    if not isinstance(row, dict):
+        return None
+    for key in _ROW_KEYS:
+        v = row.get(key)
+        if isinstance(v, bool):
+            continue
+        if isinstance(v, int):
+            return v
+        if isinstance(v, float) and v == int(v):
+            return int(v)
+        if isinstance(v, str) and v.strip().isdigit():
+            return int(v.strip())
+    return None
+
+
+def _rows_of(data: Any) -> List[Any]:
+    """The rows of an answer in any of the envelopes models use when none is asked for: {"beats": [...]} (or boards, scenes ...), a bare list, {"1": {...}, "2": {...}}, one row on its own."""
+    if isinstance(data, list):
+        return data
+    if not isinstance(data, dict):
+        return []
+    for key in _LIST_KEYS:
+        if isinstance(data.get(key), list):
+            return data[key]
+    if data and all(isinstance(k, str) and k.strip().isdigit() and isinstance(v, (dict, list)) for k, v in data.items()):
+        return [({"n": int(k), **v} if isinstance(v, dict) else {"n": int(k), "items": v}) for k, v in data.items()]
+    return [data] if _beat_number(data) is not None else []
+
+
+def board_rows(text: str, wanted: Sequence[int]) -> Dict[int, Any]:
+    """Beat number -> the row the answer gave for it (S2 of a scene whose props are a drawn board: no schema, the answer is read tolerantly). `wanted` are the beat numbers asked for: rows
+    that carry no number at all are matched to them in order when there are exactly as many. ValueError when the answer has no JSON in it."""
+    try:
+        data = hooks.whiteboard_parse(text)
+    except ValueError:
+        data = None
+    t = str(text or "")
+    a, b = t.find("["), t.rfind("]")
+    if a >= 0 and (t.find("{") < 0 or a < t.find("{")) and b > a:   # a bare list: the first brace in it is the first row's, not the answer's
+        try:
+            data = json.loads(t[a:b + 1])
+        except ValueError:
+            try:
+                data = hooks.whiteboard_parse('{"beats": ' + t[a:b + 1] + "}")
+            except ValueError:
+                pass
+    if data is None:
+        raise ValueError("no JSON in the answer")
+    rows = _rows_of(data)
+    out: Dict[int, Any] = {}
+    for row in rows:
+        k = _beat_number(row)
+        if k is not None:
+            out.setdefault(k, row)
+    if not out and rows and len(rows) == len(wanted):
+        out = {n: row for n, row in zip(wanted, rows) if isinstance(row, (dict, list))}
+    return out
+
+
+def board_props(row: Any, stype: str) -> Dict[str, Any]:
+    """The props of one beat out of its row. A whiteboard beat: {items, board}. A cartoon presenter's board: {"board": {"items": [...]}}, whether the row says `props.board.items`, `props.items`,
+    `board.items` or `items`; a row that carries other presenter props (a heading, points) and no items keeps them."""
+    if isinstance(row, list):
+        return {"items": row, "board": None} if stype == "whiteboard" else {"board": {"items": row}}
+    props = row.get("props") if isinstance(row.get("props"), dict) else None
+    if stype == "whiteboard":
+        return props if props is not None else {"items": row.get("items"), "board": row.get("board")}
+    for src in (props, row):
+        if not isinstance(src, dict):
+            continue
+        board = src.get("board")
+        if isinstance(board, dict) and isinstance(board.get("items"), list):
+            return {"board": {"items": board["items"]}}
+        if isinstance(src.get("items"), list) and src["items"] and all(isinstance(i, dict) for i in src["items"]):
+            return {"board": {"items": src["items"]}}
+    return props if props is not None else {"board": {"items": row.get("items")}}
+
+
 def free_props(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int], system: str, tag: str, per_beat_tokens: int = 3200) -> Tuple[Dict[int, Dict[str, Any]], List[Dict[str, Any]], int]:
     """S2 for a scene whose props are a drawn board (the whiteboard look, the cartoon look's board): the answer is JSON read tolerantly (its items are free-form, which a strict schema cannot
     say). Each row is {"beat" or "n", "board", "items"} or {"n", "props"}. Boards the sanitizer refuses are asked for again, in the same conversation, at most MAX_ROUNDS times."""
@@ -963,16 +1047,11 @@ def free_props(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int], sys
     while True:
         reply = run.calls.call(("s2" if rounds == 0 else "s2r") + unit.tag + tag, system, messages, schema=None, model=llm.PRIMARY_MODEL, effort="medium", max_tokens=budget)
         try:
-            data = hooks.whiteboard_parse(reply.text)
+            rows = board_rows(reply.text, [i + 1 for i in wanted])
         except ValueError as e:
             if rounds == 0:
                 raise V3Failure(f"s2{unit.tag}{tag}: {e}") from e
-            data = {}
-        rows = {}
-        for row in (data.get("beats") if isinstance(data, dict) else None) or []:
-            k = row.get("beat", row.get("n")) if isinstance(row, dict) else None
-            if isinstance(k, int) and not isinstance(k, bool):
-                rows.setdefault(k, row)
+            rows = {}
         problems = []
         for i in wanted:
             n = i + 1
@@ -980,7 +1059,7 @@ def free_props(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int], sys
             try:
                 if row is None:
                     raise ValueError("no board for this beat")
-                props = row["props"] if isinstance(row.get("props"), dict) else {"items": row.get("items"), "board": row.get("board")} if stype == "whiteboard" else {"board": {"items": row.get("items")}}
+                props = board_props(row, stype)
                 if stype == "whiteboard":
                     hooks.whiteboard_sanitize(props.get("items"), props.get("board"))
                 else:
@@ -1148,7 +1227,8 @@ def write_unit(run: Run, unit: Unit) -> Tuple[Dict[str, Any], List[Optional[Dict
     props, problems, rounds = write_props(run, unit, res.sheet)
     missing = [i for i, p in enumerate(props) if p is None]
     if res.sheet["beats"] and len(missing) > HARD_SHARE * len(res.sheet["beats"]) and not any(b["scene_type"] == "whiteboard" for b in res.sheet["beats"]):
-        raise V3Failure(f"s2{unit.tag}: {len(missing)} of {len(props)} scenes have no usable props after {rounds} round(s)")
+        first = next((str(p.get("error") or "") for p in problems if p.get("error")), "")   # what the last round still said was wrong: the reason on the video row says WHY, not only how many
+        raise V3Failure(f"s2{unit.tag}: {len(missing)} of {len(props)} scenes have no usable props after {rounds} round(s)" + (f" ({first[:90]})" if first else ""))
     return res.sheet, props, {"s1_rounds": res.rounds, "s2_rounds": rounds, "s1_left": [(p["beat"], p["field"]) for p in res.problems][:8], "s2_left": [(p["beat"], p["field"]) for p in problems][:8]}
 
 
