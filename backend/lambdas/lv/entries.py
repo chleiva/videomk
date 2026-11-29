@@ -91,7 +91,7 @@ def _shorten(text: str, limit: int) -> str:
 
 
 def transcript_by_scene(segments: Sequence[Dict[str, Any]], scenes: Sequence[Dict[str, Any]], max_chars: int = TRANSCRIPT_CHARS) -> str:
-    """One line per scene that has speech: `12-19 S1 [12]: text | S2 [16]: text` (scene start-end in seconds; the number in brackets is the second a speech segment starts). A speech segment belongs to the scene it starts in.
+    """One line per scene that has speech: `12-19 S1 [12.4-15.0]: text | S2 [16.1-18.9]: text` (scene start-end in seconds; in brackets the start and the END of each speech segment, so a cut can be placed where a sentence ends). A speech segment belongs to the scene it starts in.
     The text of a scene is shortened to its share of `max_chars` (at least MIN_SCENE_CHARS, at most MAX_SCENE_CHARS characters). No speech at all: an empty string."""
     if not segments:
         return ""
@@ -109,7 +109,7 @@ def transcript_by_scene(segments: Sequence[Dict[str, Any]], scenes: Sequence[Dic
     budget = max(MIN_SCENE_CHARS, min(MAX_SCENE_CHARS, max_chars // len(used)))
     lines = []
     for i in used:
-        parts = [f"{(s.get('speaker') or '?')} [{int(float(s['start']))}]: {str(s['text']).strip()}" for s in per[i]]
+        parts = [f"{(s.get('speaker') or '?')} [{float(s['start']):.1f}-{float(s['end']):.1f}]: {str(s['text']).strip()}" for s in per[i]]
         body = _shorten(" | ".join(parts), budget)
         lines.append(f"{float(scenes[i]['t0']):g}-{float(scenes[i]['t1']):g} {body}")
     return "\n".join(lines)

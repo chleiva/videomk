@@ -29,13 +29,13 @@ SELECT_FIXED_IN, SELECT_IN_PER_MIN, SELECT_FIXED_OUT, SELECT_OUT_PER_MIN, SELECT
 TRANSCRIPT_TOKENS_MAX = 2300             # the selection prompt carries at most LV_SELECT_TRANSCRIPT_CHARS (8000) characters of transcript, 3.5 characters a token
 PROFILE_TOKEN_FACTOR = {"A": 0.8, "B": 1.0, "C": 1.5}   # E: A lecture (few frames), B phone vlog (the measured one), C fast cuts / 4K (more frames and entries)
 
-# seconds of a 6 GB Lambda per source minute: scene pass (60 / x, x = real-time multiple of the keyframe-first pass, M on the 16 GB Mac, 3 threads, other agents running) + frame grabbing (M) + audio (M, 0.12)
+# seconds of a 6 GB Lambda per source minute: scene pass (60 / x, x = real-time multiple of the keyframe-first pass, M on the 16 GB Mac, 3 threads, other agents running (load average 4 to 8), synthetic 3-minute files with a cut every 15 s: 22 % of the video was examined at full rate) + frame grabbing (M) + audio (M, 0.12)
 VIDEO_CLASSES = {
-    "720p_h264": {"scene_x": 140.0, "frames_s_per_min": 0.68},      # frames: slice 1 (streamed decode, 3.4 s for 5 min)
-    "1080p_h264": {"scene_x": 38.0, "frames_s_per_min": 0.40},      # frames: seek per frame, 24 frames per 3 min, 1.2 s
-    "4k_h264": {"scene_x": 11.0, "frames_s_per_min": 1.17},
-    "4k_hevc": {"scene_x": 5.6, "frames_s_per_min": 1.43},
-    "4k_hevc10": {"scene_x": 3.2, "frames_s_per_min": 1.60},        # E (as 4k_hevc plus the 10-bit factor of the scene pass)
+    "720p_h264": {"scene_x": 146.0, "frames_s_per_min": 0.68},      # frames: slice 1 (streamed decode, 3.4 s for 5 min)
+    "1080p_h264": {"scene_x": 38.7, "frames_s_per_min": 0.40},      # frames: seek per frame, 24 frames per 3 min, 1.2 s
+    "4k_h264": {"scene_x": 13.1, "frames_s_per_min": 1.17},
+    "4k_hevc": {"scene_x": 10.9, "frames_s_per_min": 1.43},
+    "4k_hevc10": {"scene_x": 7.4, "frames_s_per_min": 1.60},        # frames: E (as 4k_hevc, a little more for 10-bit)
 }
 AUDIO_S_PER_MIN = 0.12
 RENDER_S_PER_OUTPUT_MIN = 0.14 * 60    # M: 9.3 s for 67 s of output at 720p (0.14x real time). NOT measured for 1080p/4K sources: see the slice-2 doc (the single-graph render decodes the whole source)

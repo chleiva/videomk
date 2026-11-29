@@ -60,6 +60,17 @@ def main(argv=None):
                                                  "within_15_percent": abs(val["total_s"] - raw["target_s"]) <= raw["target_s"] * 0.15, "each_cut_ends_on_a_spoken_sentence_end": all(any(abs(s["end_s"] - x) < 0.02 for x in ends) for s in val["segments"]),
                                                  "notes": val["notes"]},
            "split_entries": [{"id": e["id"], "start_s": e["start_s"], "end_s": e["end_s"], "title": e["title"]} for e in after_entries]}
+    # the LIVE after: the two real selection replies recorded in the slice-2 live check (one paid call each, USD 0.0105 and 0.0085), validated now
+    live = {}
+    d2 = os.path.join(HERE, "..", "backend", "tests", "fixtures", "lv", "live_2026-11-29-slice2")
+    for name in ("selection_raw_summary_60.json", "selection_raw_parts_30.json"):
+        with open(os.path.join(d2, name)) as f:
+            r = json.load(f)
+        v = cutlist.validate_selection(r["segments"], dur, r["target_s"], cuts=cuts, speech=tr["segments"], mode=r["mode"])
+        live[r["prompt"]] = {"model_segments": len(r["segments"]), "model_total_s": round(sum(x["end_s"] - x["start_s"] for x in r["segments"]), 1), "target_s": r["target_s"], "model_ends_on_speech_end": sum(1 for x in r["segments"] if any(abs(x["end_s"] - e) < 0.3 for e in ends)),
+                             "validated_total_s": v["total_s"], "validated_segments": len(v["segments"]), "dropped": [n for n in v["notes"] if "dropped" in n], "tokens_in": r["meta"]["tokens_in"], "tokens_out": r["meta"]["tokens_out"], "cost_usd": r["meta"]["cost_usd"],
+                             "videos_present": sum(1 for lo, hi in ((0, 123.4), (123.4, 201.7), (201.7, 265.2), (265.2, 298.0)) if any(lo <= x["start_s"] < hi for x in v["segments"]))}
+    out["live_after_slice2_prompt"] = live
     text = json.dumps(out, indent=1)
     if a.out:
         with open(a.out, "w") as f:

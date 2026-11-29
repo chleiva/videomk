@@ -114,3 +114,16 @@ def test_coarse_windows_pure():
     assert w[0][0] == 0.0 and w[-1][1] == 3.7
     # continuous motion: every pair scores about the same, so none stands out
     assert scenes.coarse_windows([float(i) for i in range(40)], [0.0] + [0.12] * 39, 0.0, 39.0) == []
+
+
+def test_probe_without_ffprobe_gives_the_same_facts(vids, monkeypatch):
+    """The Lambda layer has only the static ffmpeg: the facts come from the text of `ffmpeg -i`."""
+    from common import vidup_media as VM
+    names = ["h264", "h264_10bit", "rot90", "vfr"] + [n for n in ("hevc_10bit",) if n in vids]
+    with_probe = {n: media.probe(vids[n]) for n in names}
+    monkeypatch.setattr(VM, "ffprobe_bin", lambda: None)
+    for n in names:
+        t = media.probe(vids[n])
+        p = with_probe[n]
+        assert (t["width"], t["height"]) == (p["width"], p["height"]) and t["codec"] == p["codec"] and t["bit_depth"] == p["bit_depth"] and t["has_audio"] == p["has_audio"] and t["vfr"] == p["vfr"], n
+        assert abs(t["duration_s"] - p["duration_s"]) < 0.05 and abs(t["fps"] - p["fps"]) < 0.6 and t["rotation"] == p["rotation"], n

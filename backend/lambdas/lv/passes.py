@@ -26,9 +26,9 @@ TIMELINE_SYSTEM = (
     "preferably at a scene cut or a pause in speech, and split a long scene at every change of topic or speaker, so that an entry is rarely longer than about 30 seconds. Each entry has a short title, one or two plain sentences saying what is shown and what is said, who speaks (the speaker ids), a few topics, and an importance from 1 (filler) to 5 (essential)."
 )
 SELECT_SYSTEM = (
-    "You choose which parts of a video to keep. You get the video's timeline, the transcript of each scene (the number in brackets is the second a line starts) and what the person wants. "
+    "You choose which parts of a video to keep. You get the video's timeline, the transcript of each scene (in brackets the start and end second of each line) and what the person wants. "
     "Return the segments to keep, in time order, each with start and end in seconds, an importance from 1 to 5 and a one-line reason. "
-    "Use whole timeline entries or parts of them, start and end where a sentence or a scene starts and ends, and aim at the target length."
+    "Use whole timeline entries or parts of them, start and end where a sentence or a scene starts and ends, and let the segments together add up to the target length."
 )
 
 

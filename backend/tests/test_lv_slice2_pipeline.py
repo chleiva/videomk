@@ -24,7 +24,7 @@ def test_timeline_is_split_and_the_selection_prompt_carries_the_transcript(video
     assert tl["schema"] == "vmk.timeline.slice2" and tl["max_entry_s"] == 4.0 and tl["model_entries"] < len(tl["entries"])
     assert all(e["end_s"] - e["start_s"] <= 4.0 + 1e-6 for e in tl["entries"]) and tl["entries"][0]["start_s"] == 0
     sel_user = llm.calls[1][0]
-    assert "Transcript by scene (seconds):" in sel_user and "S1 [0]: Welcome to the show." in sel_user and "Timeline:" in sel_user
+    assert "Transcript by scene (seconds):" in sel_user and "S1 [0.5-5.5]: Welcome to the show." in sel_user and "Timeline:" in sel_user
     assert "[e1]" in sel_user and "(1/" in sel_user                # the selection pass sees the split entries
 
 

@@ -2,6 +2,7 @@
 import json
 import math
 import os
+import re
 import subprocess
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -39,8 +40,34 @@ def _fraction(s: Any) -> float:
             return 0.0
 
 
+_PIX = re.compile(r"Video:\s*[A-Za-z0-9_]+[^,]*,\s*([a-z0-9]+)[(,]")
+_FPS_TBR = re.compile(r"([\d.]+)\s*fps,\s*([\d.]+)\s*tbr")
+
+
+def probe_text(path: str) -> Dict[str, Any]:
+    """The same facts when there is NO ffprobe (the Lambda layer carries only the static ffmpeg): parsed from the text of `ffmpeg -i` (common.vidup_media.parse_ffmpeg_text plus pixel format, bit depth and VFR from the stream line)."""
+    proc = run([ffmpeg(), "-hide_banner", "-nostdin", "-i", path], timeout=60)
+    text = proc.stderr.decode("utf-8", "replace")
+    if "Stream #" not in text or "Invalid data found" in text:
+        raise ValueError("unreadable: " + text[-200:])
+    f = VM.parse_ffmpeg_text(text)
+    out: Dict[str, Any] = {"duration_s": float(f["duration"]), "has_audio": f["audio"] is not None, "has_video": f["video"] is not None, "size_bytes": os.path.getsize(path)}
+    if f["video"]:
+        v = f["video"]
+        line = next((ln for ln in text.splitlines() if "Video:" in ln and "Stream #" in ln), "")
+        pm = _PIX.search(line)
+        pix = pm.group(1) if pm else None
+        ft = _FPS_TBR.search(line)
+        avg, nominal = (float(ft.group(1)), float(ft.group(2))) if ft else (v["fps"], v["fps"])
+        out.update(width=v["w"], height=v["h"], fps=avg or nominal, vfr=bool(avg and nominal and abs(avg - nominal) / nominal > 0.02), codec=v["codec"], pix_fmt=pix,
+                   bit_depth=10 if pix and "10" in pix else (12 if pix and "12" in pix else 8), rotation=v["rotation"])
+    return out
+
+
 def probe(path: str) -> Dict[str, Any]:
     """Facts of a local file: duration_s, width, height (after rotation is NOT applied: ffmpeg autorotates on decode, so these are the display size), fps (average), has_audio, vfr (average and nominal rates differ), size_bytes."""
+    if not VM.ffprobe_bin():
+        return probe_text(path)
     proc = run([ffprobe(), "-v", "error", "-print_format", "json", "-show_format", "-show_streams", path], timeout=60)
     if proc.returncode != 0:
         raise ValueError("unreadable: " + proc.stderr.decode("utf-8", "replace")[-200:])

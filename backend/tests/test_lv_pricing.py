@@ -48,7 +48,7 @@ def test_estimate_parts_and_scaling():
 
 def test_4k_hevc_costs_more_compute_than_720p_but_stays_a_small_part():
     lo, hi = P.estimate_cost(30, cls="720p_h264"), P.estimate_cost(30, cls="4k_hevc10")
-    assert hi["compute"] > 10 * lo["compute"] and hi["total"] < 1.2 * lo["total"]
+    assert hi["compute"] > 5 * lo["compute"] and hi["total"] < 1.2 * lo["total"]
     assert P.video_class(3840, 2160, "hevc", 10) == "4k_hevc10" and P.video_class(3840, 2160, "hevc", 8) == "4k_hevc" and P.video_class(3840, 2160, "h264", 8) == "4k_h264"
     assert P.video_class(1080, 1920, "h264", 8) == "1080p_h264" and P.video_class(1280, 720) == "720p_h264" and P.video_class(0, 0) == "720p_h264"
 

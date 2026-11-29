@@ -90,7 +90,7 @@ def test_transcript_by_scene_one_line_per_scene_with_speech():
     scenes = [{"t0": 0, "t1": 10}, {"t0": 10, "t1": 20}, {"t0": 20, "t1": 30}]
     segs = [seg(1, 4, "Hello there."), seg(5, 9, "How are you?", "S2"), seg(22, 25, "Third scene.")]
     t = E.transcript_by_scene(segs, scenes)
-    assert t.splitlines() == ["0-10 S1 [1]: Hello there. | S2 [5]: How are you?", "20-30 S1 [22]: Third scene."]
+    assert t.splitlines() == ["0-10 S1 [1.0-4.0]: Hello there. | S2 [5.0-9.0]: How are you?", "20-30 S1 [22.0-25.0]: Third scene."]
     assert E.transcript_by_scene([], scenes) == ""
     assert E.transcript_by_scene(segs, []).startswith("0-")       # no scene list: one scene
 
@@ -131,7 +131,7 @@ def test_selection_prompt_carries_the_transcript_only_when_there_is_one():
     base = passes.selection_user(es, 60.0, "summary", 20.0)
     assert "Transcript by scene" not in base and base.startswith("Wanted: summary\nTarget length: about 20 seconds") and "[e1] 0-30" in base
     with_t = passes.selection_user(es, 60.0, "summary", 20.0, [seg(1, 3, "Hi.")], [{"t0": 0, "t1": 30}, {"t0": 30, "t1": 60}])
-    assert with_t.startswith(base) and with_t.endswith("Transcript by scene (seconds):\n0-30 S1 [1]: Hi.")
+    assert with_t.startswith(base) and with_t.endswith("Transcript by scene (seconds):\n0-30 S1 [1.0-3.0]: Hi.")
 
 
 def test_selection_pass_sends_the_transcript_and_still_works_without_it():

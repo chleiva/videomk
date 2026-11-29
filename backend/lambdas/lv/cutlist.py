@@ -81,11 +81,8 @@ def validate_selection(segments: Sequence[Dict[str, Any]], duration_s: float, ta
     return {"segments": merged, "total_s": round(total, 2), "notes": notes}
 
 
-def _trim_all(segs: List[Dict[str, Any]], total: float, target_s: float, speech: Sequence[Dict[str, Any]]):
-    """Every segment keeps its start and loses the same share of its length (at least MIN_SEGMENT_S stays); the new end moves to the nearest speech end within TRIM_SNAP_S, so a sentence is not cut in half."""
-    k = target_s / total
+def _trim_at(segs: List[Dict[str, Any]], k: float, ends: Sequence[float]) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
-    ends = sorted(float(x["end"]) for x in speech)
     for s in segs:
         a, b = s["start_s"], s["end_s"]
         e = a + max(MIN_SEGMENT_S, (b - a) * k)
@@ -93,7 +90,21 @@ def _trim_all(segs: List[Dict[str, Any]], total: float, target_s: float, speech:
             near = [x for x in ends if abs(x - e) <= TRIM_SNAP_S and x - a >= MIN_SEGMENT_S and x <= b]
             e = min(near, key=lambda x: (abs(x - e), x)) if near else e
         out.append({**s, "end_s": round(min(e, b), 2)})
-    return out, sum(x["end_s"] - x["start_s"] for x in out)
+    return out
+
+
+def _trim_all(segs: List[Dict[str, Any]], total: float, target_s: float, speech: Sequence[Dict[str, Any]]):
+    """Every segment keeps its start and keeps the same share k of its length (at least MIN_SEGMENT_S stays); each new end moves to the nearest speech end within TRIM_SNAP_S so a sentence is not cut in half.
+    Snapping moves the total up and down by a few seconds, so k is not simply target / total: 60 values of k are tried and the one whose snapped total is closest to the target wins (ties: the longer one). Deterministic."""
+    ends = sorted(float(x["end"]) for x in speech)
+    best, best_err = None, None
+    for i in range(60, 0, -1):
+        cand = _trim_at(segs, i / 60.0, ends)
+        t = sum(x["end_s"] - x["start_s"] for x in cand)
+        err = abs(t - target_s)
+        if best is None or err < best_err - 1e-9:
+            best, best_err = cand, err
+    return best, sum(x["end_s"] - x["start_s"] for x in best)
 
 
 def build_cut_list(segments: Sequence[Dict[str, Any]], duration_s: float, pad_s: float = PAD_S) -> List[Dict[str, Any]]:
@@ -163,3 +174,89 @@ def check_output(path: str, expected_s: float) -> Dict[str, Any]:
     sync = abs(dur["video"] - dur["audio"]) if "audio" in dur and "video" in dur else None
     return {"duration_s": round(fmt, 3), "expected_s": round(expected_s, 3), "duration_error_s": round(abs(fmt - expected_s), 3), "video_s": dur.get("video"), "audio_s": dur.get("audio"),
             "av_sync_delta_s": None if sync is None else round(sync, 3), "has_audio": "audio" in dur, "ok": abs(fmt - expected_s) < 0.25 and (sync is None or sync < 0.15)}
+
+
+# ------------------------------------------------------------------------------------------------ segmented render (slice 2)
+# `render` above is ONE ffmpeg graph with trim/atrim: it decodes the source from 0 to the end of the LAST segment, so a cut near the end of a 2 h 4K file costs the decode of the whole file (measured: 84 s for a 30 s
+# cut from a 3 min 4K HEVC 10-bit file, last segment at 168 s; 4K HEVC decodes at about 2x real time on the Mac: a 2 h source would be an hour). `render_segmented` is the shape of the Step Functions Map: every segment is its own
+# ffmpeg run with an input seek (cost = the segment), video only, all with the same encode settings; the audio of the whole cut is ONE cheap audio-only graph (audio decodes at hundreds of times real time); the video segments are joined with
+# the concat demuxer (stream copy) and muxed with the audio. Every segment is rounded to a whole number of frames at the output frame rate, and the audio uses the same lengths, so the sum of the parts is exact and picture
+# and sound cannot drift apart however many cuts there are.
+
+def quantize_cut_list(cut_list: Sequence[Dict[str, Any]], fps: float) -> List[Dict[str, Any]]:
+    """Segment lengths rounded to whole frames (at least 1 frame); out_start/out_end recomputed from them."""
+    out: List[Dict[str, Any]] = []
+    t = 0.0
+    for c in cut_list:
+        frames = max(1, int(round((c["src_end"] - c["src_start"]) * fps)))
+        d = frames / fps
+        out.append({**c, "frames": frames, "dur": d, "out_start": round(t, 6), "out_end": round(t + d, 6)})
+        t += d
+    return out
+
+
+def segment_command(src: str, seg: Dict[str, Any], out: str, info: Dict[str, Any], fps: float, threads: Optional[int] = None) -> List[str]:
+    long_edge = max(info.get("width") or 0, info.get("height") or 0)
+    vf = []
+    if long_edge > MAX_LONG_EDGE:
+        vf.append(f"scale='if(gt(iw,ih),{MAX_LONG_EDGE},-2)':'if(gt(iw,ih),-2,{MAX_LONG_EDGE})'")
+    vf.append(f"fps={fps:g}")
+    cmd = [media.ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-ss", f"{seg['src_start']:.3f}"] + (["-threads", str(int(threads))] if threads else []) + ["-i", src, "-an", "-vf", ",".join(vf),
+           "-frames:v", str(seg["frames"]), "-c:v", "libx264", "-crf", str(CRF), "-preset", "medium", "-pix_fmt", "yuv420p", "-r", f"{fps:g}"] + (["-x264-params", f"threads={int(threads)}"] if threads else []) + [out]
+    return cmd
+
+
+def audio_graph(cut_list: Sequence[Dict[str, Any]], input_index: int = 1) -> str:
+    parts = []
+    for i, c in enumerate(cut_list):
+        d = c["dur"]
+        f = min(AUDIO_FADE_S, d / 2)
+        parts.append(f"[{input_index}:a]atrim=start={c['src_start']:.3f}:end={c['src_start'] + d:.3f},asetpts=PTS-STARTPTS,apad=whole_dur={d:.6f},atrim=duration={d:.6f},afade=t=in:st=0:d={f:.3f},afade=t=out:st={max(0.0, d - f):.3f}:d={f:.3f}[a{i}]")
+    parts.append("".join(f"[a{i}]" for i in range(len(cut_list))) + f"concat=n={len(cut_list)}:v=0:a=1[a]")
+    return ";".join(parts)
+
+
+def render_segmented(src: str, cut_list: Sequence[Dict[str, Any]], out: str, workdir: str, info: Optional[Dict[str, Any]] = None, threads: Optional[int] = None,
+                     run: Any = None) -> Dict[str, Any]:
+    """Same result as `render` (same encode settings, 0.1 s audio fades, constant frame rate, long edge capped), built from independent per-segment runs. `run(cmd)` executes one command (default: media.run, one after the other;
+    the `lv` stack runs the segment commands as a Map). Files in `workdir` are removed at the end. Returns check_output(...) plus {"segments": n}."""
+    if not cut_list:
+        raise ValueError("empty cut list")
+    info = info or media.probe(src)
+    run = run or (lambda cmd: media.run(cmd, timeout=3600))
+    has_audio = bool(info.get("has_audio"))
+    fps = float(info.get("fps") or 30.0)
+    fps = float(round(fps)) if (info.get("vfr") or abs(fps - round(fps)) < 0.01) else fps
+    q = quantize_cut_list(cut_list, fps)
+    os.makedirs(workdir, exist_ok=True)
+    files: List[str] = []
+    try:
+        for i, seg in enumerate(q):
+            p = os.path.join(workdir, f"seg{i:04d}.mp4")
+            r = run(segment_command(src, seg, p, info, fps, threads))
+            if r.returncode != 0 or not os.path.exists(p):
+                raise RuntimeError(f"segment {i} failed: " + r.stderr.decode("utf-8", "replace")[-300:])
+            files.append(p)
+        lst = os.path.join(workdir, "list.txt")
+        with open(lst, "w") as f:
+            f.write("".join(f"file '{p}'\n" for p in files))
+        joined = os.path.join(workdir, "video.mp4")
+        r = run([media.ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", joined])
+        if r.returncode != 0:
+            raise RuntimeError("join failed: " + r.stderr.decode("utf-8", "replace")[-300:])
+        cmd = [media.ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", joined]
+        if has_audio:
+            cmd += ["-i", src, "-filter_complex", audio_graph(q), "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
+        else:
+            cmd += ["-c", "copy"]
+        cmd += ["-movflags", "+faststart", out]
+        r = run(cmd)
+        if r.returncode != 0 or not os.path.exists(out):
+            raise RuntimeError("mux failed: " + r.stderr.decode("utf-8", "replace")[-300:])
+    finally:
+        for p in files + [os.path.join(workdir, "list.txt"), os.path.join(workdir, "video.mp4")]:
+            if os.path.exists(p):
+                os.remove(p)
+    res = check_output(out, q[-1]["out_end"])
+    res["segments"] = len(q)
+    return res
