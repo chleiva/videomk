@@ -94,7 +94,10 @@ fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.
     val phoneCount = composer.photos.size + composer.loading
     val photoRoom = AddPhotosLogic.room(phoneCount, composer.library.size)
     // the picker is sized by what a video can still hold, not by the plan: it always shows photos AND videos (R203); the plan only decides what is done with a video after the pick
-    val videoRoom = com.videomk.app.core.VideoCap.room(composer.videoCount)
+    val lvOn = composer.lvOn
+    val lvMax = composer.caps.longVideo?.maxVideos ?: 4
+    // R228: where videos are summarized the room is the summary's own (up to 4 videos), not the old clip cap
+    val videoRoom = if (lvOn) com.videomk.app.core.LvComposerRules.room(composer.lv.footage.size, lvMax) else com.videomk.app.core.VideoCap.room(composer.videoCount)
     val kinds = AttachMenu.phoneKinds(photoRoom, videoRoom)
     val entry = com.videomk.app.core.VideoRules.entry(caps, composer.clipper.leftToday, composer.clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed }, known = capsKnown)
     val videoRefused = if (composer.clipper.allowance <= 0 && entry !is com.videomk.app.core.VideoEntry.Enabled) com.videomk.app.core.VideoRules.refusal(entry, caps) else null
@@ -103,7 +106,12 @@ fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         val (photos, videos) = AttachMenu.split(uris) { runCatching { context.contentResolver.getType(it) }.getOrNull() }
         if (photos.isNotEmpty()) composer.addPhotos(context.contentResolver, photos)
-        if (videos.isNotEmpty() && videoRefused != null) say(videoRefused)
+        if (videos.isNotEmpty() && lvOn) {
+            // the whole video is the footage of a summary: no 5 seconds, no sound question; the chip, the brief and the live price are on Create
+            val r = composer.addLongVideos(videos.map { com.videomk.app.data.LvPicker.pickOf(context.contentResolver, it) })
+            if (r.leftOut > 0) say(context.getString(R.string.lv_max_videos, lvMax))
+        }
+        else if (videos.isNotEmpty() && videoRefused != null) say(videoRefused)
         else if (videos.isNotEmpty()) {
             val added = composer.addVideos(videos.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) })
             if (composer.videoCount >= com.videomk.app.core.VideoCap.MAX && added < videos.size) say(com.videomk.app.core.VideoCap.message())
@@ -111,7 +119,7 @@ fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.
         }
     }
     // only when the system picker is missing: the same two kinds through the chooser
-    val chooser = rememberPhotoChooser(onVideos = { videos -> if (videoRefused != null) say(videoRefused) else composer.addVideos(videos.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) }) }) { uris -> composer.addPhotos(context.contentResolver, uris) }
+    val chooser = rememberPhotoChooser(onVideos = { videos -> if (lvOn) { val r = composer.addLongVideos(videos.map { com.videomk.app.data.LvPicker.pickOf(context.contentResolver, it) }); if (r.leftOut > 0) say(context.getString(R.string.lv_max_videos, lvMax)) } else if (videoRefused != null) say(videoRefused) else composer.addVideos(videos.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) }) }) { uris -> composer.addPhotos(context.contentResolver, uris) }
     return {
         val type = when (kinds) {
             AttachMenu.PhoneKinds.PhotosAndVideos -> ActivityResultContracts.PickVisualMedia.ImageAndVideo
@@ -145,7 +153,10 @@ fun AddPhotosSheet(composer: ComposerViewModel, api: MediaApi?, tracker: Arrival
     LaunchedEffect(Unit) { vm.start(); vm.reopenPicker(); vm.startPicker(initialLibrary); ready = true; vm.onVisible() }
     LaunchedEffect(phoneCount) { vm.setLimit(PhotoLimits.MAX_PHOTOS - phoneCount) }
     val phoneClips = composer.clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed }
-    LaunchedEffect(phoneClips) { vm.setVideoLimit(com.videomk.app.core.VideoCap.room(phoneClips)) }
+    // R228: with summaries on, a My media video cannot be footage yet (gap G3): it stays visible, a tap says so in one honest line, never silently ignored
+    val lvOnHere = composer.lvOn
+    val lvLibraryHint = stringResource(R.string.lv_library_hint)
+    LaunchedEffect(phoneClips, lvOnHere) { vm.videoBlockedText = if (lvOnHere) lvLibraryHint else null; vm.setVideoLimit(if (lvOnHere) 0 else com.videomk.app.core.VideoCap.room(phoneClips)) }
     // live: the strip behind the sheet is always what is chosen
     LaunchedEffect(vm.selection.toList(), ready) { if (ready) composer.setLibrary(vm.selectedPhotos()) }
     DisposableEffect(vm) { onDispose { vm.stopWaiting() } }

@@ -1,0 +1,25 @@
+{
+ "id": "5c88fb0f-51fb-5225-ac85-fd2e148017a1",
+ "status": "queued",
+ "stage": "queued",
+ "progress": [
+  {
+   "video_id": "v1",
+   "stage": "queued",
+   "pct": 0,
+   "status": "queued"
+  }
+ ],
+ "credits": {
+  "reserved": 24,
+  "refunded": 0,
+  "charged": 24
+ },
+ "created_at": "2026-11-29T20:31:54Z",
+ "videos": 1,
+ "eta_seconds_p50": 335,
+ "eta_seconds_p90": 503,
+ "eta_note": "This takes about 6 to 9 minutes.",
+ "eta_seconds": 333,
+ "can_cancel": true
+}

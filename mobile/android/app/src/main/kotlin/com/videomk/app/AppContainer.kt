@@ -82,6 +82,18 @@ class AppContainer(
         val base = url?.let { it.toHttpUrlOrNull() } ?: return null
         return if (config != null && a != null) com.videomk.app.core.ApiClipApi(ApiClient(config, a, http, appVersion = BuildConfig.VERSION_NAME), base) else null
     }
+    /**
+     * R228: the long-video API (stack `videomk-<stage>-lv`; BuildConfig.LV_API_BASE, empty where that stack is not deployed). Same token as the main API. Null without a server address or a usable
+     * URL: a video attached in Create then goes the way it always went. The debug build can swap in a fake (see DebugHooks).
+     */
+    val longVideoApi: com.videomk.app.core.LongVideoApi? by lazy {
+        val a = auth
+        val base = BuildConfig.LV_API_BASE.takeIf { it.isNotBlank() }?.toHttpUrlOrNull()
+        if (config != null && a != null && base != null) com.videomk.app.core.HttpLongVideoApi(base, a, http, appVersion = BuildConfig.VERSION_NAME) else null
+    }
+    /** R228: the long-video requests saved on the phone (the durable queue entry type `LongVideoRequest`; slice C adds the runner). */
+    val longVideoStore: com.videomk.app.core.LvRequestStore by lazy { com.videomk.app.core.FileLvRequestStore(java.io.File(appContext.filesDir, "lv_queue")) }
+    val longVideoPrefs: com.videomk.app.data.LongVideoPrefs by lazy { com.videomk.app.data.LongVideoPrefs(appContext) }
     val clipUploader: com.videomk.app.core.ClipUploader by lazy { com.videomk.app.core.HttpClipUploader(http) }
     val deckUploader: com.videomk.app.core.DeckUploader? by lazy { DebugHooks.fakeDeckUploader(appContext) ?: com.videomk.app.core.HttpDeckUploader(http) }
     /** The paid "Better dictation" call (the API client itself). Null when the app has no server address or runs on fake data: the mic is then the phone's own. */

@@ -69,8 +69,9 @@ import com.videomk.app.core.VideoUploadCaps
  * the row stays tappable for photos and says why in one line under it; where the server does not offer clips it is just the label.
  */
 @Composable
-fun PhoneMenuRow(entry: VideoEntry, caps: VideoUploadCaps?, capReached: Boolean = false, onClick: () -> Unit) {
-    val reason: String? = if (capReached) com.videomk.app.core.VideoCap.message() else when (entry) {
+fun PhoneMenuRow(entry: VideoEntry, caps: VideoUploadCaps?, capReached: Boolean = false, longVideo: Boolean = false, longVideoFullAt: Int? = null, onClick: () -> Unit) {
+    // R228: where videos are summarized the row is only its label (the clip rules do not apply); a full set of videos says so in the design's own words
+    val reason: String? = if (longVideo) (longVideoFullAt?.let { stringResource(R.string.lv_max_videos, it) }) else if (capReached) com.videomk.app.core.VideoCap.message() else when (entry) {
         is VideoEntry.Disabled -> when (entry.reason) {
             VideoEntry.Reason.Paused -> stringResource(R.string.vclip_reason_paused)
             VideoEntry.Reason.DailyLimit -> stringResource(R.string.vclip_reason_daily)

@@ -1,0 +1,25 @@
+{
+ "id": "5c88fb0f-51fb-5225-ac85-fd2e148017a1",
+ "status": "running",
+ "stage": "render",
+ "progress": [
+  {
+   "video_id": "v1",
+   "stage": "render",
+   "pct": 88,
+   "status": "running"
+  }
+ ],
+ "credits": {
+  "reserved": 24,
+  "refunded": 0,
+  "charged": 24
+ },
+ "created_at": "2026-11-29T20:31:54Z",
+ "videos": 1,
+ "eta_seconds_p50": 335,
+ "eta_seconds_p90": 503,
+ "eta_seconds": null,
+ "eta_overrun": true,
+ "can_cancel": true
+}

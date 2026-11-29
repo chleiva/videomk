@@ -1,0 +1,28 @@
+{
+ "credits": 4,
+ "videos": [
+  {
+   "minutes": 12.15,
+   "credits": 3,
+   "upload_id": "a1.mp4"
+  },
+  {
+   "minutes": 4.9,
+   "credits": 1,
+   "upload_id": "b2.mp4"
+  }
+ ],
+ "ok": true,
+ "issues": [],
+ "plan": "pro",
+ "max_video_minutes": 30,
+ "max_video_minutes_allowed": 31.5,
+ "balance": 12,
+ "unlimited": false,
+ "enough_credits": true,
+ "credit_rule": "1 credit per started 5 minutes of each video",
+ "eta_seconds_p50": 374,
+ "eta_seconds_p90": 561,
+ "eta_note": "This takes about 6 to 10 minutes.",
+ "eta_long": true
+}

@@ -1,0 +1,11 @@
+{
+ "status": 403,
+ "headers": {},
+ "body": {
+  "code": "account_paused",
+  "message": "Video creation is paused on your account for now. Please try again later.",
+  "can_retry": false,
+  "retry_kind": "none"
+ },
+ "expect": "AccountPaused"
+}

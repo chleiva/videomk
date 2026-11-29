@@ -1,0 +1,14 @@
+{
+ "status": 403,
+ "headers": {},
+ "body": {
+  "code": "plan_no_long_video",
+  "message": "Long-video summaries are not available right now.",
+  "feature": "long_video",
+  "plan": "free",
+  "requires_plan": null,
+  "limit": {},
+  "can_upgrade": false
+ },
+ "expect": "PlanNoLongVideo"
+}

@@ -237,6 +237,9 @@ class MediaViewModel(
 
     /** How many more videos this selection may take (VideoCap: the phone's clips and the library's videos share one cap); photos are never held back by it. */
     private var videoLimit = Int.MAX_VALUE
+    /** R228: when a video here cannot be footage of a summary yet (a My media video has no server-side start: gap G3) the sentence that says so, instead of the cap's own; a tap is never silently ignored. */
+    var videoBlockedText: String? = null
+    private fun videoBlockedMessage() = videoBlockedText ?: com.videomk.app.core.VideoCap.message()
     fun setVideoLimit(n: Int) { videoLimit = n; trimVideos() }
     private fun selectedVideos(): Int = selection.count { id -> (picked[id] ?: photos.firstOrNull { it.id == id })?.isVideo == true }
     private fun videoBlocked(id: String): Boolean = (photos.firstOrNull { it.id == id }?.isVideo == true) && selectedVideos() >= videoLimit
@@ -245,12 +248,12 @@ class MediaViewModel(
         var over = selectedVideos() - videoLimit
         if (over <= 0) return
         for (id in selection.toList().reversed()) { if (over <= 0) break; if ((picked[id] ?: photos.firstOrNull { it.id == id })?.isVideo == true) { selection.remove(id); picked.remove(id); over-- } }
-        notice = com.videomk.app.core.VideoCap.message()
+        notice = videoBlockedMessage()
     }
 
-    fun startSelecting(id: String) { selecting = true; if (id !in selection && selection.size < limit && !videoBlocked(id)) { selection.add(id); photos.firstOrNull { it.id == id }?.let { picked[id] = it } } }
+    fun startSelecting(id: String) { selecting = true; if (id !in selection && videoBlocked(id)) notice = videoBlockedMessage() else if (id !in selection && selection.size < limit) { selection.add(id); photos.firstOrNull { it.id == id }?.let { picked[id] = it } } }
     fun toggle(id: String) {
-        if (id in selection) selection.remove(id) else if (videoBlocked(id)) notice = com.videomk.app.core.VideoCap.message()
+        if (id in selection) selection.remove(id) else if (videoBlocked(id)) notice = videoBlockedMessage()
         else if (selection.size < limit) { selection.add(id); photos.firstOrNull { it.id == id }?.let { picked[id] = it } } else notice = com.videomk.app.core.AddPhotosLogic.LIMIT_MESSAGE
         if (selection.isEmpty() && limit == Int.MAX_VALUE) selecting = false
     }

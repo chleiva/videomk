@@ -1,0 +1,9 @@
+{
+ "status": 400,
+ "headers": {},
+ "body": {
+  "code": "bad_request",
+  "message": "The upload did not finish. Start it again."
+ },
+ "expect": "BadRequest"
+}

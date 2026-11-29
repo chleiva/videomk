@@ -516,7 +516,7 @@ fun ProblemCard(app: AppViewModel, v: VideoItem, state: AppState, modifier: Modi
         val contract = v.retryKind != null || v.userMessage != null
         // a failure the server reports as a validation error (RejectText) is deterministic: its sentence is plain, and the action edits the request instead of resending it
         val plain = if (contract) null else com.videomk.app.core.RejectText.plain(v.rejectReason).takeIf { it.editable }
-        val editPrompt = if (plain != null || card.primary == FailedCardPresentation.Primary.Edit) com.videomk.app.core.Remix.prompt(state.briefs[v.id], v.titleOrPreview ?: v.title) else null
+        val editPrompt = if (plain != null || card.primary == FailedCardPresentation.Primary.Edit) com.videomk.app.core.Remix.prompt(state.briefs[v.id], v.titleOrPreview ?: v.title).orEmpty() else null   // R228: the edit is offered even when no words are known
         val edit = editPrompt != null && onEditAndSend != null && canAct
         val offered = card.primary != FailedCardPresentation.Primary.None && card.primary != FailedCardPresentation.Primary.Edit
         FailedRow(
@@ -531,8 +531,11 @@ fun ProblemCard(app: AppViewModel, v: VideoItem, state: AppState, modifier: Modi
     } else {
         // a refused request never shows the server's own text for a validation error (RejectText), and a resend of the same request would be refused the same way:
         // the action is "Edit and send again" (Create opens with the person's words), never an identical Try again
-        val plain = if (v.status == VideoStatus.Rejected) com.videomk.app.core.RejectText.plain(v.rejectReason) else null
-        val prompt = if (plain?.editable == true) com.videomk.app.core.Remix.prompt(state.briefs[v.id], v.titleOrPreview ?: v.title) else null
+        val refused = v.status == VideoStatus.Rejected
+        val plain = if (refused) com.videomk.app.core.RejectText.plain(v.rejectReason) else null
+        // R228 (owner): a refused card ALWAYS offers "Edit and send again", whatever the reason reads like (a human sentence, a machine-shaped one, none at all): Create opens with the person's words
+        // (an empty field when none are known) and the attachments of the request. A resend of the same request is never offered for a refusal.
+        val prompt = if (refused || plain?.editable == true) com.videomk.app.core.Remix.prompt(state.briefs[v.id], v.titleOrPreview ?: v.title).orEmpty() else null
         val edit = prompt != null && onEditAndSend != null && canAct
         FailedRow(
             title = VideoCardInfo.title(v, state.briefs[v.id]), rejected = v.status == VideoStatus.Rejected, detail = if (v.status == VideoStatus.Rejected) plain?.text else v.rejectReason, cancelled = cancelled,

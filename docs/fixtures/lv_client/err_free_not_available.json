@@ -1,0 +1,11 @@
+{
+ "status": 402,
+ "headers": {},
+ "body": {
+  "code": "free_not_available",
+  "message": "Your free credits can't be used for this. See the plans.",
+  "balance": 5,
+  "needed": 24
+ },
+ "expect": "FreeNotAvailable"
+}

@@ -1,0 +1,9 @@
+{
+ "status": 400,
+ "headers": {},
+ "body": {
+  "code": "bad_trim",
+  "message": "The part you chose is outside the video."
+ },
+ "expect": "BadTrim"
+}

@@ -1,0 +1,26 @@
+{
+ "credits": 24,
+ "videos": [
+  {
+   "minutes": 120.0,
+   "credits": 24,
+   "issues": [
+    "video 1 is 120.00 min, the pro plan allows 30 min per video (31.5 min with the usual tolerance)"
+   ]
+  }
+ ],
+ "ok": false,
+ "issues": [
+  "video 1 is 120.00 min, the pro plan allows 30 min per video (31.5 min with the usual tolerance)"
+ ],
+ "plan": "pro",
+ "max_video_minutes": 30,
+ "max_video_minutes_allowed": 31.5,
+ "balance": 60,
+ "unlimited": false,
+ "enough_credits": true,
+ "credit_rule": "1 credit per started 5 minutes of each video",
+ "eta_seconds_p50": 335,
+ "eta_seconds_p90": 503,
+ "eta_note": "This takes about 6 to 9 minutes."
+}

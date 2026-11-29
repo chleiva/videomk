@@ -1,0 +1,10 @@
+{
+ "status": 429,
+ "headers": {
+  "Retry-After": "7"
+ },
+ "body": {
+  "message": "Too Many Requests"
+ },
+ "expect": "Server"
+}

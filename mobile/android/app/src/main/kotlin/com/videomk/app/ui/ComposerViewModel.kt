@@ -242,6 +242,14 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun removePhoto(id: String) { photos.removeAll { it.id == id }; cleanupIfIdle() }
 
+    /** R228: removes the photos (phone and My media) with these ids in one go (the grid's "Remove selected"). */
+    fun removePhotoIds(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        photos.removeAll { it.id in ids }
+        setLibrary(library.filter { it.id !in ids })
+        cleanupIfIdle()
+    }
+
     val canSend: Boolean get() = Brief.isValid(text) || deckState is DeckState.Ready
 
     /** Hands back what to send and clears the composer, ready for the next request. */
@@ -292,7 +300,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun clearAfterSend() {
         lookNotice = null
         better.abandon(); better.clearIds()   // the video took the dictations: they count once, and nothing lands in the emptied field
-        photos.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.clearAfterSend()
+        photos.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.clearAfterSend(); longVideo.clear()
         cleanupIfIdle()
         notice = null
         text = ""
@@ -451,9 +459,9 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Anything entered that Cancel should ask about. */
-    val hasDraft: Boolean get() = text.isNotBlank() || totalPhotos > 0 || deckState.attached || clips.isNotEmpty()
+    val hasDraft: Boolean get() = text.isNotBlank() || totalPhotos > 0 || deckState.attached || clips.isNotEmpty() || lv.any
 
-    fun discardDraft() { better.abandon(); text = ""; photos.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.discard(); notice = null; cleanupIfIdle(); sheetKind = CreateSheetKind.None; cancelCheck() }
+    fun discardDraft() { better.abandon(); text = ""; photos.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.discard(); longVideo.clear(); notice = null; cleanupIfIdle(); sheetKind = CreateSheetKind.None; cancelCheck() }
 
     private fun request(answers: List<Answer>) = IntakeRequest(text, options, totalPhotos - library.count { it.isVideo }, answers, clipIds = if (deck.ready != null) emptyList() else clipper.readyIds, libraryVideoIds = MediaVideoRequests.briefVideoIds(library.toList()), libraryChoices = libraryClipper.choices())
 
@@ -610,6 +618,26 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** Debug and tests only: puts entries on screen as the journey would. */
     fun debugSetClips(list: List<ClipEntry>) { clips = list }
 
+
+    // ---- R228: summarize a whole video. A video attached in Create is the footage of a summary (docs/LONG_VIDEO_APP_SCREENS_2026-11-29.md), not a 5-second clip.
+    /** What Create shows about the attached video(s): chips, the live price, the trim, the length, the language. Immutable snapshots from [longVideo]. */
+    var lv by mutableStateOf(com.videomk.app.core.LvDraftState())
+        private set
+    private var lvApi: com.videomk.app.core.LongVideoApi? = null
+    /** Reads a picked video's length, picture and sound; also gives the Trim screen its frames. */
+    val lvReader = com.videomk.app.data.AndroidLvMediaReader(app)
+    val longVideo = com.videomk.app.core.LongVideoDraft(viewModelScope, lvReader, api = { lvApi }, caps = { caps.longVideo }, onState = { lv = it })
+    /** The real long-video API (null in a build without its address): without it a video keeps going the old way. */
+    fun attachLongVideoApi(api: com.videomk.app.core.LongVideoApi?) { lvApi = api }
+    /** A video attached in Create is footage of a summary only where the server says `long_video.available` AND this build can reach its API. Otherwise the released behaviour stands. */
+    val lvOn: Boolean get() = caps.longVideo?.available == true && lvApi != null
+    /** The server accepts a trim (R227): Trim is drawn only when this is true. Absent means false. */
+    val lvTrimOn: Boolean get() = caps.longVideo?.trim == true
+    /** The video(s) just picked on the phone become footage chips; the photos picked with them keep their own path. */
+    fun addLongVideos(picks: List<com.videomk.app.core.LvPick>): com.videomk.app.core.LvAddResult { dictation.stop(); return longVideo.add(picks) }
+    /** Removes every photo of the draft (the one tap of "Remove photos" under a video). */
+    fun removeAllPhotos() { photos.clear(); library.clear(); libraryClipper.clear(); cleanupIfIdle() }
+
     fun attachDeckApi(api: DeckApi?, uploader: DeckUploader?) = deck.attach(api, uploader)
 
     val deckVerticalWarning: Boolean get() = DeckOptions.verticalWarning(options, deckState.attached)
@@ -619,7 +647,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         val c = caps.deck ?: return false
         dictation.stop()
         val ok = attachment.add(pick, c, replacePhotos)
-        if (ok) { options = DeckOptions.landscape(options, caps); touched = true }   // slides are wide: 16:9 unless the person picks another shape later
+        if (ok) { longVideo.clear(); options = DeckOptions.landscape(options, caps); touched = true }   // slides are wide: 16:9 unless the person picks another shape later; a presentation and a video to summarize are different stories (last choice wins)
         return ok
     }
 

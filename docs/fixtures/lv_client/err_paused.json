@@ -1,0 +1,11 @@
+{
+ "status": 503,
+ "headers": {
+  "Retry-After": "300"
+ },
+ "body": {
+  "code": "paused",
+  "message": "Long-video summaries are briefly paused. Please try again in a little while."
+ },
+ "expect": "Paused"
+}

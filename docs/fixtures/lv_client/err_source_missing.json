@@ -1,0 +1,11 @@
+{
+ "status": 409,
+ "headers": {},
+ "body": {
+  "code": "source_missing",
+  "message": "The original is gone. Upload it again.",
+  "can_retry": false,
+  "retry_kind": "edit"
+ },
+ "expect": "SourceMissing"
+}
