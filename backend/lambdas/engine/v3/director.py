@@ -19,8 +19,8 @@ import threading
 from datetime import date
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from .. import (art_direction, background, own_media, length as length_mod, plan as plan_mod, polyglot as polyglot_mod, presenter_policy, research, researcher, staged as staged_mod, vector_policy, voices,
-                whiteboard_policy)
+from .. import (art_direction, background, own_media, length as length_mod, plan as plan_mod, polyglot as polyglot_mod, presenter_policy, research, research_memo, researcher, staged as staged_mod, vector_policy,
+                voices, whiteboard_policy)
 from .. import director as v2_director, language as lang_mod
 from ..netsafe import quality_fixes
 from . import hooks, prompts, stages
@@ -54,8 +54,10 @@ def direct(prompt: str, *, minutes: float, ask_small: Callable[..., str], ask_bi
     v2_kwargs = dict(minutes=minutes, ask_small=ask_small, ask_big=ask_big, language=language, region=region, theme=theme, web_provider=web_provider, ask_tools=ask_tools, today=today, budget=budget,
                      photos=photos, max_images_per_minute=max_images_per_minute, music_tracks=music_tracks, story=story, options=options, vector_search=vector_search, ask_review=ask_review,
                      video_assets=video_assets, resolution=resolution)
+    memo = research_memo.ResearchMemo(prompt)   # what v3's research finds is kept, so a fallback to v2 does not pay for it again (engine/research_memo.py)
     try:
-        result = _direct_v3(prompt, calls=calls, treatment=treatment, **v2_kwargs)
+        with memo.recording():
+            result = _direct_v3(prompt, calls=calls, treatment=treatment, **v2_kwargs)
         if result.get("legit") and result.get("plan"):
             result["plan"]["planner"] = PLANNER
         planner = PLANNER
@@ -63,7 +65,8 @@ def direct(prompt: str, *, minutes: float, ask_small: Callable[..., str], ask_bi
         reason = f"{type(e).__name__}: {str(e)[:300]}"
         logging.warning("PLANNER_V3_FALLBACK %s (spent $%.4f on %s call(s))", reason, ledger.total, sum(s["calls"] for s in ledger.stages.values()))
         try:
-            result = v2_director.direct(prompt, **v2_kwargs)
+            with memo.replaying():
+                result = v2_director.direct(prompt, **v2_kwargs)
         except Exception as e2:
             e2.v3_spend = _spend(ledger)   # the handler records it with the failed plan's costs
             raise
@@ -71,6 +74,8 @@ def direct(prompt: str, *, minutes: float, ask_small: Callable[..., str], ask_bi
             result["plan"]["planner"] = FALLBACK
         result.setdefault("research", {})["v3_fallback"] = reason
         result["research"]["v3_fallback_stage"] = ledger.current   # the stage whose call started last: where it failed (kept on the video item by the plan step)
+        if memo.reused["web"] or memo.reused["gather"]:   # research v3 had already paid for and v2 took over: not paid twice
+            result["research"]["v3_research_reused"] = memo.summary()
         planner = FALLBACK
     info = result.setdefault("research", {})
     info["v3"] = {"planner": planner, **ledger.summary(), **({"split_schema": True} if calls.split_schema else {})}

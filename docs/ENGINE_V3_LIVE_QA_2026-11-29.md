@@ -139,3 +139,7 @@ Fix first, in order: (1) record the fallback reason and expose `v2-fallback` to 
 * Plans: `backend/tests/fixtures/v3/live_wp7_en_lighthouse_3min.plan.json`, `live_wp7_es_vacunas_916_whiteboard.plan.json` (real v3 outputs, usable as recorded fixtures for the validators).
 * Stills (JPEG, 8 per video): `test-evidence/artifacts/2026/11/` via two manual records `wp7-v3-live` (labels `v3-live-qa-en-lighthouse`, `v3-live-qa-es-vacunas-wb`).
 * Spend: 0.3230 + 0.2603 = USD 0.583 (`cost_usd` + `c_render`; no `c_stt`, no `c_vidup`; no direct Polly or Bedrock calls from this session).
+
+## Addendum (R198): the first live cartoon + staged video fell back to v2
+
+QA video of 29 November, a 12-minute Spanish cartoon (cast fox, priya, bear; board extras; 4K; 85 beats; staged): v3 failed in section 1 (`[s2r.sec1.board] ... 8 of 8 scenes have no usable props after 2 round(s)`), v2 planned it again, and the video then hit the flat $1.50 cap at its Beats step. Findings, numbers and fixes: `docs/COST_CAP_AND_FALLBACK_2026-11-29.md`. In short: the cartoon look with boards and staged long videos had never run live (WP7 covered EN 3-min real and ES 1-min whiteboard only); the board answer of the props call was read in one envelope only (fixed in code, no prompt change; a prompt option is listed there).
