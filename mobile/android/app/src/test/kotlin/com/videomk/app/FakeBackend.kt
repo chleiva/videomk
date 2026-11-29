@@ -7,6 +7,7 @@ import com.videomk.app.core.EditOp
 import com.videomk.app.core.EditorSnapshot
 import com.videomk.app.core.PlaybackInfo
 import com.videomk.app.core.RenderMode
+import com.videomk.app.core.ResumeResult
 import com.videomk.app.core.RetryResult
 import com.videomk.app.core.VideoItem
 import com.videomk.app.core.WalletInfo
@@ -64,6 +65,14 @@ class FakeBackend : Backend {
         retryCalls += videoId; retryError?.let { throw it }
         if (retryResult is RetryResult.Started || retryResult == RetryResult.AlreadyRunning) videos = videos.map { if (it.id == videoId) it.copy(status = com.videomk.app.core.VideoStatus.Running(com.videomk.app.core.VideoStatus.Stage.Starting)) else it }   // the server list shows the same video making
         return retryResult
+    }
+    var resumeResult: ResumeResult = ResumeResult.Resumed(resumesLeft = 2)
+    var resumeError: Exception? = null
+    val resumeCalls = mutableListOf<String>()
+    override suspend fun resumeVideo(videoId: String): ResumeResult {
+        resumeCalls += videoId; resumeError?.let { throw it }
+        if (resumeResult is ResumeResult.Resumed || resumeResult == ResumeResult.AlreadyRunning) videos = videos.map { if (it.id == videoId) it.copy(status = com.videomk.app.core.VideoStatus.Running(com.videomk.app.core.VideoStatus.Stage.VoiceAndVisuals), canRetry = null, resumable = null, failedStage = null) else it }   // the same video, making again
+        return resumeResult
     }
     override suspend fun deleteVideo(videoId: String): Boolean { deleteCalls += videoId; if (deleteResult) videos = videos.filterNot { it.id == videoId }; return deleteResult }
     var cancelResult: com.videomk.app.core.CancelResult = com.videomk.app.core.CancelResult.Unsupported

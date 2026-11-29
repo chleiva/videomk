@@ -7,7 +7,9 @@ import android.net.Network
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.videomk.app.R
+import com.videomk.app.core.FailedCardPresentation
 import com.videomk.app.core.RelativeTime
+import com.videomk.app.core.VideoCardInfo
 import com.videomk.app.core.Txt
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -213,13 +215,7 @@ fun LibraryScreen(app: AppViewModel, composer: ComposerViewModel, onOpenVideo: (
                                     }
                                     is com.videomk.app.core.FeedRow.Problem -> {
                                         val v = row.video
-                                        FailedRow(
-                                            title = state.briefs[v.id] ?: v.displayTitle, rejected = v.status == VideoStatus.Rejected, detail = v.rejectReason, cancelled = v.status == VideoStatus.Cancelled,
-                                            thumb = v.previewGifUrl, tag = "problemRow", modifier = Modifier.animateItem(),
-                                            // "Try again" starts THIS video again on the server (all its photos and options): no new row. Not offered for a refused video, a used-up presentation or one out of retries.
-                                            onRetry = if ((v.status == VideoStatus.Failed || v.status == VideoStatus.Cancelled) && v.canRetry != false && v.id !in state.deckVideos && v.id !in state.retrying) { { app.tryAgain(v) } } else null,
-                                            onDismiss = { app.delete(v) }, onOpen = { onOpenVideo(v.id) },
-                                        )
+                                        ProblemCard(app, v, state, Modifier.animateItem(), "problemRow", onOpen = { onOpenVideo(v.id) })
                                     }
                                 }
                             }
@@ -354,9 +350,11 @@ fun rememberMakingSnapshot(video: VideoItem, state: AppState): MakingSnapshot {
     val since = state.stageSince[video.id]?.sinceMillis
     val inStage = since?.let { (now - it) / 1000.0 } ?: 0.0
     val minutes = state.minutes[video.id] ?: CreateOptions.DEFAULT_MINUTES
-    val title = state.briefs[video.id] ?: video.title?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.lib_making_title)
+    // what the video is: the server's title or the first words of the request; "Making your video" only when nothing at all is known
+    val card = VideoCardInfo.make(video, state.briefs[video.id], state.minutes[video.id], now)
+    val title = if (card.title == stringResource(R.string.video_card_fallback_title)) stringResource(R.string.lib_making_title) else card.title
     val deck = (video.status as? VideoStatus.Running)?.deck
-    return (if (deck != null) MakingSnapshot.ofDeck(title, deck, inStage, minutes) else MakingSnapshot.of(title, stage, inStage, minutes)).with(video.making).copy(note = state.lookNotes[video.id])
+    return (if (deck != null) MakingSnapshot.ofDeck(title, deck, inStage, minutes) else MakingSnapshot.of(title, stage, inStage, minutes)).with(video.making).copy(note = state.lookNotes[video.id], chips = card.chips)
 }
 
 /** The request is on its way (or failed before the server answered): the same card as a running one, so the list never jumps. */
@@ -449,4 +447,36 @@ internal fun StableImage(url: String, scale: ContentScale, modifier: Modifier = 
         coil3.request.ImageRequest.Builder(context).data(latest).memoryCacheKey(key).diskCacheKey(key).build()
     }
     coil3.compose.AsyncImage(request, null, contentScale = scale, colorFilter = colorFilter, modifier = modifier, onError = { if (!retried) retried = true })
+}
+
+/**
+ * A video that did not finish, was cancelled or was refused: what it is (its name, length, shape, when), what stopped, the charge, and the main button in words that say what it
+ * does. "Try again" starts THIS video again on the server (all its photos and options): no new row. Not offered for a refused video, a used-up presentation or one out of retries.
+ * A failed video on a server with video recovery offers "Continue from where it stopped" (free) first, and "Start again" (charged like a new video) when it cannot continue.
+ */
+@Composable
+fun ProblemCard(app: AppViewModel, v: VideoItem, state: AppState, modifier: Modifier, tag: String, onOpen: (() -> Unit)? = null) {
+    val failed = v.status == VideoStatus.Failed
+    val cancelled = v.status == VideoStatus.Cancelled
+    val canAct = v.id !in state.deckVideos && v.id !in state.retrying
+    if (failed) {
+        val card = app.failedCard(v, state)
+        val resume = card.primary == FailedCardPresentation.Primary.Resume
+        FailedRow(
+            title = card.title, rejected = false, detail = null, thumb = v.previewGifUrl, tag = tag, modifier = modifier,
+            onRetry = if (card.primary != FailedCardPresentation.Primary.None && canAct) { { app.primaryAction(v) } } else null,
+            onDismiss = { app.delete(v) }, onOpen = onOpen,
+            chips = card.chips, lines = card.lines,
+            retryLabel = card.primaryLabel?.let { stringResource(it) }, retrySub = card.primarySub?.let { stringResource(it) },
+            retryIcon = if (resume) Sym.PlayArrow else Sym.Refresh, retryTag = if (resume) "resumeButton" else "retryButton",
+            retryHint = if (resume) stringResource(R.string.failed_a11y_continue_hint) else null,
+        )
+    } else {
+        FailedRow(
+            title = VideoCardInfo.title(v, state.briefs[v.id]), rejected = v.status == VideoStatus.Rejected, detail = v.rejectReason, cancelled = cancelled,
+            thumb = v.previewGifUrl, tag = tag, modifier = modifier,
+            onRetry = if (cancelled && v.canRetry != false && canAct) { { app.tryAgain(v) } } else null,
+            onDismiss = { app.delete(v) }, onOpen = onOpen,
+        )
+    }
 }

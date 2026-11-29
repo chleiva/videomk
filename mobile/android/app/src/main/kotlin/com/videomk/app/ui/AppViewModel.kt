@@ -3,6 +3,8 @@ package com.videomk.app.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.videomk.app.R
+import com.videomk.app.core.FailedCardPresentation
+import com.videomk.app.core.ResumeResult
 import com.videomk.app.core.RetryResult
 import com.videomk.app.core.ApiError
 import com.videomk.app.core.Txt
@@ -86,6 +88,10 @@ data class AppState(
     val retryNotice: String? = null,
     /** Failed videos whose Try again is being sent (the button waits; the server also answers a second tap with the current state). */
     val retrying: Set<String> = emptySet(),
+    /** `capabilities.video_recovery.available`: is "Continue from where it stopped" offered at all (false on an older server: the old "Try again" only). */
+    val recoveryAvailable: Boolean = false,
+    /** Failed videos the server said cannot continue (`not_resumable`, `resume_limit`) in this session: "Start again" is offered instead, whatever the list says. */
+    val resumeRefused: Set<String> = emptySet(),
     /** Videos taken off the screen by "Delete" or "Remove" while their undo time runs (the server still has them until it is over). */
     val hidden: Set<String> = emptySet(),
     /** Videos whose "Cancel video" is being sent. */
@@ -390,6 +396,59 @@ class AppViewModel(
      * watermark): no new row, nothing resent from the phone. An older server without the route: only a video known to have had no attachments is asked for again the old
      * way; any other is never rebuilt without its photos (that is how a 60-photo video once came back with none): the person is told instead.
      */
+    fun setRecovery(caps: com.videomk.app.core.VideoRecoveryCaps?) { val on = caps?.available == true; if (_state.value.recoveryAvailable != on) update { it.copy(recoveryAvailable = on) } }
+
+    /** What a failed card says and offers (the pure rules are [FailedCardPresentation]). */
+    fun failedCard(video: VideoItem, state: AppState = _state.value, nowMillis: Long = clock()): FailedCardPresentation =
+        FailedCardPresentation.make(video, state.recoveryAvailable, video.id in state.resumeRefused, state.briefs[video.id], state.minutes[video.id], nowMillis)
+
+    /** The failed card's main button: Continue (the same video goes on from what is already made, free) or Start again (the old retry route, charged like a new video). */
+    fun primaryAction(video: VideoItem) {
+        when (failedCard(video).primary) {
+            FailedCardPresentation.Primary.Resume -> resume(video)
+            FailedCardPresentation.Primary.StartAgain -> tryAgain(video)
+            FailedCardPresentation.Primary.None -> Unit
+        }
+    }
+
+    /** The row turns into the making card at once; it keeps its name, length and shape, and drops what only a failed card has. */
+    private fun markRunning(id: String) = update { s ->
+        s.copy(videos = s.videos.map { v ->
+            if (v.id != id) v else v.copy(status = VideoStatus.Running(VideoStatus.Stage.Starting), canRetry = null, resumable = null, failedStage = null, resumesLeft = null,
+                requestedMinutes = v.requestedMinutes ?: v.durationSeconds?.let { it / 60 }, requestedAspect = v.requestedAspect ?: v.aspect)
+        })
+    }
+
+    /**
+     * "Continue from where it stopped": the SAME video, no charge, nothing sent from the phone. The row turns into the making card at once and the usual polling carries on.
+     * If the server says it cannot continue (nothing stored to continue from, or it was continued as many times as allowed) its words are shown and the card offers "Start again".
+     */
+    fun resume(video: VideoItem) {
+        val b = backend ?: return
+        if (video.id in _state.value.retrying) return
+        update { it.copy(retrying = it.retrying + video.id) }
+        viewModelScope.launch {
+            try {
+                when (val r = b.resumeVideo(video.id)) {
+                    is ResumeResult.Resumed, ResumeResult.AlreadyRunning -> { markRunning(video.id); refresh() }
+                    is ResumeResult.CannotContinue -> { update { it.copy(retryNotice = r.message, resumeRefused = it.resumeRefused + video.id) }; refresh() }
+                    is ResumeResult.Refused -> { update { it.copy(retryNotice = r.message) }; refresh() }
+                    ResumeResult.Unsupported -> update { it.copy(retryNotice = Txt.s(R.string.failed_resume_unavailable), resumeRefused = it.resumeRefused + video.id) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiError.Unauthorized) {
+                signOut()
+            } catch (e: ApiError) {
+                update { it.copy(retryNotice = e.message) }
+            } catch (e: Exception) {
+                update { it.copy(retryNotice = ApiError.Server.message) }
+            } finally {
+                update { it.copy(retrying = it.retrying - video.id) }
+            }
+        }
+    }
+
     fun tryAgain(video: VideoItem) {
         val b = backend ?: return
         if (video.id in _state.value.retrying) return
@@ -398,7 +457,7 @@ class AppViewModel(
             try {
                 when (val r = b.retryVideo(video.id)) {
                     is RetryResult.Started, RetryResult.AlreadyRunning -> {
-                        update { s -> s.copy(videos = s.videos.map { if (it.id == video.id) it.copy(status = VideoStatus.Running(VideoStatus.Stage.Starting), canRetry = null) else it }) }   // the row turns into the making card at once
+                        markRunning(video.id)   // the row turns into the making card at once
                         refresh()
                         if (r is RetryResult.Started && r.unusable > 0) update { it.copy(retryNotice = Txt.n(R.plurals.retry_photos_unusable, r.unusable, r.unusable)) }
                     }

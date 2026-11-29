@@ -14,6 +14,8 @@ interface Backend {
     suspend fun applyEdits(videoId: String, baseRev: Int, ops: List<EditOp>, mode: RenderMode): Int
     /** "Try again" reuses the failed video on the server (all its photos and options); [RetryResult.Unsupported] from an older server. */
     suspend fun retryVideo(videoId: String): RetryResult = RetryResult.Unsupported
+    /** "Continue from where it stopped" on a failed video (docs/VIDEO_RECOVERY_2026-11-29.md); [ResumeResult.Unsupported] from an older server. */
+    suspend fun resumeVideo(videoId: String): ResumeResult = ResumeResult.Unsupported
     /** Removes a video (finished or not); false when the server cannot. */
     suspend fun deleteVideo(videoId: String): Boolean = false
     /** Stops a video that is being made and gives its credits back. */
@@ -45,6 +47,7 @@ class ApiBackend(private val api: ApiClient, private val uploader: PhotoUploader
     override suspend fun editorSnapshot(videoId: String) = guarded { api.editorSnapshot(videoId) }
     override suspend fun applyEdits(videoId: String, baseRev: Int, ops: List<EditOp>, mode: RenderMode) = guarded { api.applyEdits(videoId, baseRev, ops, mode) }
     override suspend fun retryVideo(videoId: String) = guarded { api.retryVideo(videoId) }
+    override suspend fun resumeVideo(videoId: String) = guarded { api.resumeVideo(videoId) }
     override suspend fun deleteVideo(videoId: String) = guarded { api.deleteVideo(videoId) }
     override suspend fun cancelVideo(videoId: String) = guarded { api.cancelVideo(videoId) }
     override suspend fun gallery() = api.gallery()

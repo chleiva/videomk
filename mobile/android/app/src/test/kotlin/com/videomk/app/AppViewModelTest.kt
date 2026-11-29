@@ -6,6 +6,8 @@ import com.videomk.app.core.CreateOptions
 import com.videomk.app.core.InMemoryTokenStore
 import com.videomk.app.core.LibraryEntry
 import com.videomk.app.core.PendingVideo
+import com.videomk.app.core.FailedCardPresentation
+import com.videomk.app.core.ResumeResult
 import com.videomk.app.core.RetryResult
 import com.videomk.app.core.Tokens
 import com.videomk.app.core.VideoItem
@@ -311,6 +313,60 @@ class AppViewModelTest {
         assertEquals(listOf("v-failed"), backend.retryCalls)
         assertTrue(backend.startCalls.isEmpty())                 // nothing is built from the phone: no prompt, no photos, no new row
         assertEquals(1, a.state.value.videos.size)
+    }
+
+    // ---- "Continue from where it stopped" (docs/VIDEO_RECOVERY_2026-11-29.md)
+
+    private fun resumable(id: String = "v-failed") = failed(id).copy(titleOrPreview = "Why octopuses are so clever", resumable = true, failedStage = com.videomk.app.core.FailedStage.Finishing, resumesLeft = 3, charged = false, canRetry = true)
+
+    @Test fun `continue resumes the SAME video in place, never charges and never touches retry`() = runBlocking {
+        backend.videos = listOf(resumable()); val a = vm(); a.start(); a.setRecovery(com.videomk.app.core.VideoRecoveryCaps(true)); runBlocking { a.refresh() }; a.await { it.videos.size == 1 }
+        val v = a.state.value.videos.single()
+        assertEquals(FailedCardPresentation.Primary.Resume, a.failedCard(v).primary)
+        a.primaryAction(v)
+        a.await { it.videos.single().status.isRunning }
+        assertEquals(listOf("v-failed"), backend.resumeCalls); assertTrue(backend.retryCalls.isEmpty()); assertTrue(backend.startCalls.isEmpty())
+        assertEquals(1, a.state.value.videos.size)
+        assertEquals("Why octopuses are so clever", a.state.value.videos.single().titleOrPreview)   // the card keeps saying what the video is while it is made
+        assertNull(a.state.value.videos.single().resumable)
+    }
+
+    @Test fun `without recovery the main button is the old retry`() = runBlocking {
+        backend.videos = listOf(resumable()); val a = vm(); a.start(); runBlocking { a.refresh() }; a.await { it.videos.size == 1 }
+        val v = a.state.value.videos.single()
+        assertEquals(FailedCardPresentation.Primary.StartAgain, a.failedCard(v).primary)
+        a.primaryAction(v); a.await { it.videos.single().status.isRunning }
+        assertEquals(listOf("v-failed"), backend.retryCalls); assertTrue(backend.resumeCalls.isEmpty())
+    }
+
+    @Test fun `a refusal says why, offers Start again and starts nothing`() = runBlocking {
+        backend.videos = listOf(resumable()); backend.resumeResult = ResumeResult.CannotContinue("This video can't continue any more.")
+        val a = vm(); a.start(); a.setRecovery(com.videomk.app.core.VideoRecoveryCaps(true)); runBlocking { a.refresh() }; a.await { it.videos.size == 1 }
+        a.primaryAction(a.state.value.videos.single())
+        a.await { it.retryNotice != null }
+        assertEquals("This video can't continue any more.", a.state.value.retryNotice)
+        assertEquals(VideoStatus.Failed, a.state.value.videos.single().status)
+        assertEquals(FailedCardPresentation.Primary.StartAgain, a.failedCard(a.state.value.videos.single()).primary)
+        assertTrue(backend.retryCalls.isEmpty())
+    }
+
+    @Test fun `an older server without the route says so and offers Start again`() = runBlocking {
+        backend.videos = listOf(resumable()); backend.resumeResult = ResumeResult.Unsupported
+        val a = vm(); a.start(); a.setRecovery(com.videomk.app.core.VideoRecoveryCaps(true)); runBlocking { a.refresh() }; a.await { it.videos.size == 1 }
+        a.resume(a.state.value.videos.single())
+        a.await { it.retryNotice != null }
+        assertEquals(com.videomk.app.core.Txt.s(com.videomk.app.R.string.failed_resume_unavailable), a.state.value.retryNotice)
+        assertTrue("v-failed" in a.state.value.resumeRefused)
+    }
+
+    @Test fun `a second tap on a running video and a network failure leave the card honest`() = runBlocking {
+        backend.videos = listOf(resumable()); backend.resumeResult = ResumeResult.AlreadyRunning
+        val a = vm(); a.start(); runBlocking { a.refresh() }; a.await { it.videos.size == 1 }
+        a.resume(a.state.value.videos.single()); a.await { it.videos.single().status.isRunning }
+        backend.videos = listOf(resumable("v2")); backend.resumeError = com.videomk.app.core.ApiError.Network
+        runBlocking { a.refresh() }; a.await { it.videos.single().id == "v2" }
+        a.resume(a.state.value.videos.single()); a.await { it.retryNotice != null }
+        assertEquals(VideoStatus.Failed, a.state.value.videos.single().status); assertTrue(a.state.value.retrying.isEmpty())
     }
 
     @Test fun `a refused retry says why and starts nothing`() = runBlocking {

@@ -154,6 +154,12 @@ class ApiClient(
         }
     }
 
+    /** "Continue from where it stopped": the SAME failed video goes on with what is already made (plan, speech, scenes). Never charged, nothing sent from the phone. */
+    suspend fun resumeVideo(videoId: String): ResumeResult {
+        val (code, text) = authed("POST", listOf("videos", videoId, "resume"))
+        return ResumeRules.result(code, text)
+    }
+
     /**
      * Stops a video that is being made; the credits of this attempt come back (docs/CREATE_API.md "Cancel a video"). A second call answers the same with 0 refunded.
      * `try_again` (the video moved between two steps while we asked) is sent once more by itself.

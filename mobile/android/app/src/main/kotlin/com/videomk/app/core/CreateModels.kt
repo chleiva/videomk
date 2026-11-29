@@ -75,7 +75,12 @@ data class Capabilities(
     val dictation: DictationCaps? = null,
     /** The person's own video clips: absent where the server does not have the feature (then nothing about it is drawn). */
     val videoUpload: VideoUploadCaps? = null,
+    /** `video_recovery`: absent (older server, or the switch is off) means the old "Try again" only. */
+    val videoRecovery: VideoRecoveryCaps? = null,
 ) {
+    /** Is "Continue from where it stopped" offered at all. */
+    val recoveryAvailable: Boolean get() = videoRecovery?.available == true
+
     /** A length this plan can make (every length where the server names no cap). */
     fun lengthAllowed(minutes: Double): Boolean = planMaxSeconds == null || minutes * 60 <= planMaxSeconds + 0.5
     fun resolution(id: String) = resolutions.firstOrNull { it.id == id }
@@ -107,6 +112,7 @@ data class Capabilities(
             longerPlan = o.obj("lengths")?.arr("locked")?.firstNotNullOfOrNull { it.asObject()?.str("requires_plan") },
             dictation = DictationCaps.fromJson(o.obj("dictation")),
             videoUpload = VideoUploadCaps.fromJson(o.obj("video_upload")),
+            videoRecovery = VideoRecoveryCaps.fromJson(o.obj("video_recovery")),
         ).let { c -> if (c.readyAspects.isEmpty() || c.resolutions.isEmpty()) FALLBACK else c }
     }
 }

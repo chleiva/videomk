@@ -27,6 +27,8 @@ data class MakingSnapshot(
     val live: Boolean = false,
     /** The chosen look was adapted: the server's one sentence, shown quietly on the Making screen. */
     val note: String? = null,
+    /** Length, shape and when it was asked for (the list card only; empty for a request that was just sent). */
+    val chips: List<String> = emptyList(),
 ) {
     /** The estimate without its full stop, for the corner of the card ("About 2 min left"). */
     val etaShort: String? get() = eta?.trimEnd('.', ' ')

@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -69,6 +70,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.videomk.app.R
 import com.videomk.app.core.DesignTokens
@@ -364,7 +366,7 @@ fun Modifier.vmkAura(strength: Float): Modifier = this.then(
  * [danger]: a destructive choice (delete), in the danger colour on its container. Never more prominent than the screen's primary.
  */
 @Composable
-fun TonalButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, onSurface: Boolean = false, danger: Boolean = false, enabled: Boolean = true, fill: Boolean = false) {
+fun TonalButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, onSurface: Boolean = false, danger: Boolean = false, enabled: Boolean = true, fill: Boolean = false, sub: String? = null) {
     val fg = if (!enabled) Vmk.colors.textSecondary else if (danger) Vmk.colors.danger else Vmk.colors.primary
     val bg = if (!enabled) Vmk.colors.surface3 else if (danger) Vmk.colors.dangerContainer else if (onSurface) Vmk.colors.surface else Vmk.colors.primaryContainer
     Row(
@@ -373,7 +375,11 @@ fun TonalButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s, Alignment.CenterHorizontally),
     ) {
         if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
-        Text(text, style = MaterialTheme.typography.titleSmall, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (sub == null) Text(text, style = MaterialTheme.typography.titleSmall, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {   // the button says what it does, in one more line
+            Text(text, style = MaterialTheme.typography.titleSmall, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.85f), textAlign = TextAlign.Center)
+        }
     }
 }
 

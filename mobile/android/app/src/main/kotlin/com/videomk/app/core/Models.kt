@@ -62,6 +62,17 @@ data class VideoItem(
     val making: MakingInfo? = null,
     /** The look the video was made in and why (docs/CREATE_API.md "Video look", the video record). Null from an older server or before the plan exists. */
     val look: AppliedLook? = null,
+    /** What the card says this video is: its title, else the first words of the person's own request. Null from an older server (docs/VIDEO_RECOVERY_2026-11-29.md). */
+    val titleOrPreview: String? = null,
+    /** False once a failed or cancelled video was refunded; null from a server that does not say. */
+    val charged: Boolean? = null,
+    /** What was asked for, on a video that is not finished (it has no `duration_s` yet): minutes and frame shape. Null from an older server. */
+    val requestedMinutes: Double? = null,
+    val requestedAspect: String? = null,
+    /** A failed video only: can it continue from where it stopped, which part stopped, and how many continues are left. Null from a server without video recovery. */
+    val resumable: Boolean? = null,
+    val failedStage: FailedStage? = null,
+    val resumesLeft: Int? = null,
 ) {
     /** Width over height of the frame, from the server's `aspect` ("16:9", "9:16", "1:1", "4:5"); landscape 16:9 when it is absent (older videos). */
     val frameRatio: Float get() = VideoItem.ratioOf(aspect)
@@ -82,6 +93,14 @@ data class VideoItem(
             aspect = o.str("aspect"), resolution = o.str("resolution"), canRetry = o.bool("can_retry"),
             making = MakingInfo.fromJson(o.obj("making")),
             look = AppliedLook.fromJson(o.obj("look")),
+            // video recovery: each one read on its own, a wrong type in one never fails the video
+            titleOrPreview = o.str("title_or_preview")?.takeIf { it.isNotBlank() },
+            charged = o.bool("charged"),
+            requestedMinutes = o.num("requested_minutes")?.takeIf { it > 0 },
+            requestedAspect = o.str("requested_aspect")?.takeIf { it.isNotEmpty() },
+            resumable = o.bool("resumable"),
+            failedStage = FailedStage.fromServer(o.str("failed_stage")),
+            resumesLeft = o.int("resumes_left"),
         )
 
         fun ratioOf(aspect: String?): Float {

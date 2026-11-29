@@ -6,4 +6,17 @@
         <item quantity="one">%1$d photo couldn\'t be used the first time and was left out.</item>
         <item quantity="other">%1$d photos couldn\'t be used the first time and were left out.</item>
     </plurals>
+    <!-- Continue a failed video from where it stopped (docs/VIDEO_RECOVERY_2026-11-29.md): what stopped, the charge, and what each button does -->
+    <string name="failed_stage_planning">Writing the story didn\'t work</string>
+    <string name="failed_stage_producing">Making the scenes didn\'t work</string>
+    <string name="failed_stage_finishing">Finishing the video didn\'t work</string>
+    <string name="failed_stage_unknown">This video didn\'t finish</string>
+    <string name="failed_not_charged">You weren\'t charged.</string>
+    <string name="failed_resume">Continue from where it stopped</string>
+    <string name="failed_resume_sub">Uses what is already made. No new charge.</string>
+    <string name="failed_start_again">Start again</string>
+    <string name="failed_start_again_sub">Starts over. Uses credits, like a new video.</string>
+    <string name="failed_resume_unavailable">Continuing isn\'t available for this video right now. You can start it again.</string>
+    <string name="failed_a11y_continue_hint">Picks up where it stopped, with no new charge</string>
+    <string name="video_card_fallback_title">Your video</string>
 </resources>

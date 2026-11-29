@@ -99,6 +99,8 @@ fun VideoDetailScreen(
     LaunchedEffect(video?.status) { if (video?.status == VideoStatus.Complete) detail.load() }
     LaunchedEffect(editRevision) { if (editRevision != initialRevision && video?.status == VideoStatus.Complete) { app.refresh(); detail.reload() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { detail.pause() }
+    // why Continue or Start again could not be done (the server's own words): said once, here as on the list
+    LaunchedEffect(state.retryNotice) { state.retryNotice?.let { app.undo.say(it); app.dismissRetryNotice() } }
 
     // deleted from here (or cancelled and removed): the page has nothing left to show
     LaunchedEffect(video?.id, state.hidden) { if (video != null && video.id in state.hidden) onBack() }
@@ -128,12 +130,7 @@ fun VideoDetailScreen(
                         0 -> MakingBody(rememberMakingSnapshot(video, state), video.id, video.frameRatio, LocalContainerOrNull.current?.readyNotifier, Modifier.testTag("progressCard"))
                         // a video that did not finish names itself and keeps its two ways on: the same card as on the list
                         else -> Column(Modifier.padding(horizontal = Vmk.space.screen)) {
-                            FailedRow(
-                                title = state.briefs[video.id] ?: video.displayTitle, rejected = video.status == VideoStatus.Rejected, cancelled = video.status == VideoStatus.Cancelled,
-                                detail = video.rejectReason ?: if (video.status == VideoStatus.Failed) stringResource(R.string.lib_no_credits_used) else null, thumb = video.previewGifUrl, tag = "problemPage",
-                                onRetry = if ((video.status == VideoStatus.Failed || video.status == VideoStatus.Cancelled) && video.canRetry != false && video.id !in state.deckVideos && video.id !in state.retrying) { { app.tryAgain(video) } } else null,
-                                onDismiss = { app.delete(video) },
-                            )
+                            ProblemCard(app, video, state, Modifier, "problemPage")
                         }
                     }
                 }

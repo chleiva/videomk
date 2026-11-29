@@ -29,6 +29,25 @@ class FakeDebugBackend(private val deckDemo: Boolean = false) : Backend {
         VideoItem("v5", VideoStatus.Complete, "Why is the sky blue?", 61.0, now.minusSeconds(604800), "https://example.com/v5.mp4", pic("mountain_lake.jpg"), null, true, "1:1", "720p"),
     )
 
+    /**
+     * `files/fake_failed` (any content; a comma list of ids shows only those): the failed and in-progress cards of docs/VIDEO_RECOVERY_2026-11-29.md, each with what the video is,
+     * what stopped and what the main button does. `files/fake_resume` holds how the server answers Continue: `refused` (409 not_resumable), `unsupported` (an older server); empty: it goes on.
+     */
+    private fun failedFile() = java.io.File("/data/data/com.videomk.app/files/fake_failed")
+    private fun failedOn() = failedFile().exists()
+    private val failedVideos: MutableList<VideoItem> by lazy {
+        val only = runCatching { failedFile().readText().trim() }.getOrDefault("").split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        mutableListOf(
+            VideoItem("f1", VideoStatus.Running(VideoStatus.Stage.VoiceAndVisuals), null, null, now.minusSeconds(300), titleOrPreview = "A calm tour of the old town in Lisbon, with fado at sunset and the tram", requestedMinutes = 2.0, requestedAspect = "16:9"),
+            VideoItem("f2", VideoStatus.Failed, null, null, now.minusSeconds(3 * 3600), canRetry = true, titleOrPreview = "Why octopuses are so clever", charged = false, requestedMinutes = 3.0, requestedAspect = "16:9", resumable = true, failedStage = FailedStage.Finishing, resumesLeft = 3),
+            VideoItem("f3", VideoStatus.Failed, null, null, now.minusSeconds(26 * 3600), canRetry = true, titleOrPreview = "Three focus tips for students before exams", charged = false, requestedMinutes = 1.0, requestedAspect = "9:16", resumable = false, failedStage = FailedStage.Planning, resumesLeft = 3),
+            VideoItem("f4", VideoStatus.Failed, "How honey is made", null, now.minusSeconds(50 * 3600), canRetry = true, titleOrPreview = "How honey is made", charged = true, requestedMinutes = 2.0, requestedAspect = "1:1", resumable = true, failedStage = FailedStage.Producing, resumesLeft = 1),
+            VideoItem("f5", VideoStatus.Failed, null, null, now.minusSeconds(80 * 3600), canRetry = true, titleOrPreview = "Make a video about my grandmother's recipes", resumable = false),
+        ).also { l -> if (only.isNotEmpty()) l.retainAll { it.id in only } }
+    }
+    /** The list the calls work on: the canned one, or the failed-card fixtures. */
+    private fun store(): MutableList<VideoItem> = if (failedOn()) failedVideos else videos
+
     /** With the fake presentation switch on, two videos made from a deck are being prepared: one reading the slides, one writing the narration. */
     private val deckVideos = listOf(
         VideoItem("d1", VideoStatus.Running(VideoStatus.Stage.Writing, VideoStatus.DeckStage.Reading), "Annual plan", null, now.minusSeconds(20), null, null, null, false, "16:9", "1080p"),
@@ -48,7 +67,7 @@ class FakeDebugBackend(private val deckDemo: Boolean = false) : Backend {
     }
     /** `files/fake_no_finished`: an account with no finished video yet (Create shows the example chips and the first-video caption). */
     private fun noFinished(): Boolean = java.io.File("/data/data/com.videomk.app/files/fake_no_finished").exists()
-    override suspend fun listVideos(): List<VideoItem> = withLooks(allVideos()).let { l -> if (noFinished()) l.filter { it.status !is VideoStatus.Complete } else l }
+    override suspend fun listVideos(): List<VideoItem> = if (failedOn()) failedVideos.toList() else withLooks(allVideos()).let { l -> if (noFinished()) l.filter { it.status !is VideoStatus.Complete } else l }
     private fun allVideos(): List<VideoItem> {
         val list = if (finished()) videos.map { if (it.id == "v2") it.copy(status = VideoStatus.Complete, durationSeconds = 62.0, making = null, editable = true, videoUrl = "https://example.com/v2.mp4", previewGifUrl = pic("s_forest.jpg")) else it } else videos.toList()
         return if (deckDemo) deckVideos + list else list
@@ -56,13 +75,28 @@ class FakeDebugBackend(private val deckDemo: Boolean = false) : Backend {
     /** "Try again" on the canned failed video: the SAME row turns into a making one (as the server does), so the in-place change can be looked at. */
     override suspend fun retryVideo(videoId: String): RetryResult {
         kotlinx.coroutines.delay(1200)
-        val i = videos.indexOfFirst { it.id == videoId }
+        val l = store()
+        val i = l.indexOfFirst { it.id == videoId }
         if (i < 0) return RetryResult.Refused("not_found", "This video is gone.")
-        if (videos[i].status is VideoStatus.Running) return RetryResult.AlreadyRunning
-        videos[i] = videos[i].copy(status = VideoStatus.Running(VideoStatus.Stage.Writing))
+        if (l[i].status is VideoStatus.Running) return RetryResult.AlreadyRunning
+        l[i] = l[i].copy(status = VideoStatus.Running(VideoStatus.Stage.Writing), canRetry = null, resumable = null, failedStage = null, resumesLeft = null)
         return RetryResult.Started(45, 0)
     }
-    override suspend fun deleteVideo(videoId: String): Boolean { videos.removeAll { it.id == videoId }; return true }
+    /** "Continue from where it stopped": the same row goes on making (as the server does); `files/fake_resume` can make the server refuse or not know the route. */
+    override suspend fun resumeVideo(videoId: String): ResumeResult {
+        kotlinx.coroutines.delay(1200)
+        val l = store()
+        val i = l.indexOfFirst { it.id == videoId }
+        if (i < 0) return ResumeResult.Refused("not_found", "This video is gone.")
+        if (l[i].status is VideoStatus.Running) return ResumeResult.AlreadyRunning
+        when (runCatching { java.io.File("/data/data/com.videomk.app/files/fake_resume").readText().trim() }.getOrDefault("")) {
+            "refused" -> return ResumeResult.CannotContinue("This video can't continue any more. You can start it again.")
+            "unsupported" -> return ResumeResult.Unsupported
+        }
+        l[i] = l[i].copy(status = VideoStatus.Running(VideoStatus.Stage.VoiceAndVisuals), canRetry = null, resumable = null, failedStage = null, resumesLeft = null)
+        return ResumeResult.Resumed(2)
+    }
+    override suspend fun deleteVideo(videoId: String): Boolean { store().removeAll { it.id == videoId }; return true }
     /** "Cancel video" on the canned making video: it becomes the cancelled card and two credits come back. */
     override suspend fun cancelVideo(videoId: String): CancelResult {
         kotlinx.coroutines.delay(600)

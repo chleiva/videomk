@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -149,12 +150,18 @@ fun FailedRow(
     onRetry: (() -> Unit)?, onDismiss: (() -> Unit)?, modifier: Modifier = Modifier,
     /** The person stopped it: a calm card (nothing went wrong), "Cancelled" and the credits line. */
     cancelled: Boolean = false, onOpen: (() -> Unit)? = null,
+    /** What the video is (length, shape, when it was asked for), under the title. */
+    chips: List<String> = emptyList(),
+    /** A failed video: what stopped and the charge, one line each (replaces [detail]). */
+    lines: List<String>? = null,
+    /** The main button's words when they are not the plain "Try again", the short line under them, its icon, test tag and the hint TalkBack reads. */
+    retryLabel: String? = null, retrySub: String? = null, retryIcon: androidx.compose.ui.graphics.vector.ImageVector = Sym.Refresh, retryTag: String = "retryButton", retryHint: String? = null,
 ) {
     val shape = RoundedCornerShape(Vmk.radii.card)
     val container = if (cancelled) Vmk.colors.surface else if (rejected) Vmk.colors.warningContainer else Vmk.colors.dangerContainer
     val accent = if (cancelled) Vmk.colors.textSecondary else if (rejected) Vmk.colors.warning else Vmk.colors.danger
     val statusLabel = stringResource(if (cancelled) R.string.lib_status_cancelled else if (rejected) R.string.lib_status_not_allowed else R.string.lib_status_didnt_finish)
-    val desc = stringResource(R.string.lib_failed_desc, title, statusLabel)
+    val desc = if (lines != null) (listOf(title) + lines).joinToString(". ") else stringResource(R.string.lib_failed_desc, title, statusLabel)
     val grey = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) }
     Column(
         modifier.fillMaxWidth().clip(shape).background(container).padding(Vmk.space.m).semantics(mergeDescendants = false) { contentDescription = desc }.testTag(tag),
@@ -171,13 +178,27 @@ fun FailedRow(
                     Text(statusLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = accent)
                 }
                 Text(title, style = MaterialTheme.typography.titleMedium, color = Vmk.colors.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                (detail ?: if (cancelled) stringResource(R.string.video_cancelled_body) else null)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary) }
+                if (chips.isNotEmpty()) FactChips(chips, onBrand = false, modifier = Modifier.padding(vertical = 4.dp).clearAndSetSemantics { })
+                if (lines != null) for (line in lines) Text(line, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
+                else (detail ?: if (cancelled) stringResource(R.string.video_cancelled_body) else null)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary) }
             }
         }
         if (onRetry != null || onDismiss != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(Vmk.space.s), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-            if (onRetry != null) TonalButton(stringResource(R.string.common_try_again), onRetry, Modifier.testTag("retryButton"), icon = Sym.Refresh, onSurface = !cancelled)
+            if (onRetry != null) TonalButton(retryLabel ?: stringResource(R.string.common_try_again), onRetry, Modifier.testTag(retryTag).then(if (retryHint != null) Modifier.semantics { stateDescription = retryHint } else Modifier), icon = retryIcon, onSurface = !cancelled, sub = retrySub)
             if (onDismiss != null) TextAction(stringResource(R.string.common_remove), onDismiss, Modifier.testTag("removeButton"), color = Vmk.colors.textSecondary)
         }
+    }
+}
+
+/** Small quiet pills with one fact each (length, shape, when it was asked for). Never carry meaning alone: the title and the lines say the rest. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun FactChips(chips: List<String>, onBrand: Boolean, modifier: Modifier = Modifier) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (c in chips) Text(
+            c, style = MaterialTheme.typography.labelMedium, maxLines = 1, color = if (onBrand) Color.White.copy(alpha = 0.92f) else Vmk.colors.textSecondary,
+            modifier = Modifier.clip(CircleShape).background(if (onBrand) Color.White.copy(alpha = 0.18f) else Vmk.colors.surfaceRaised).heightIn(min = 24.dp).padding(horizontal = 8.dp, vertical = 3.dp),
+        )
     }
 }
 

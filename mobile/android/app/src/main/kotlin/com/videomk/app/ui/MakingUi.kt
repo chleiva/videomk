@@ -128,6 +128,7 @@ fun MakingCard(snapshot: MakingSnapshot, modifier: Modifier = Modifier, layout: 
                 Text(snapshot.title, style = VmkType.makingTitle, color = Color.White, maxLines = if (isLargeText()) 4 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = !isLargeText()))
                 snapshot.etaShort?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.86f), modifier = Modifier.padding(top = 2.dp)) }
             }
+            if (snapshot.chips.isNotEmpty()) FactChips(snapshot.chips, onBrand = true, modifier = Modifier.clearAndSetSemantics { }.testTag("makingChips"))
             if (snapshot.tiles.isNotEmpty()) Row(Modifier.fillMaxWidth().testTag("sceneTiles"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
                 val shown = MakingStrip.window(snapshot.tiles, CARD_TILES)
                 for (t in shown) SceneTile(t, videoId, onBrand = true, modifier = Modifier.weight(1f).aspectRatio(1f))

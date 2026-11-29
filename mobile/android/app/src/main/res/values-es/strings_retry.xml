@@ -6,4 +6,17 @@
         <item quantity="one">%1$d foto no se pudo usar la primera vez y se dejó fuera.</item>
         <item quantity="other">%1$d fotos no se pudieron usar la primera vez y se dejaron fuera.</item>
     </plurals>
+    <!-- Continuar un video que falló desde donde se quedó (docs/VIDEO_RECOVERY_2026-11-29.md) -->
+    <string name="failed_stage_planning">No se pudo escribir la historia</string>
+    <string name="failed_stage_producing">No se pudieron crear las escenas</string>
+    <string name="failed_stage_finishing">No se pudo terminar el video</string>
+    <string name="failed_stage_unknown">Este video no terminó</string>
+    <string name="failed_not_charged">No se te cobró.</string>
+    <string name="failed_resume">Continuar desde donde se quedó</string>
+    <string name="failed_resume_sub">Usa lo que ya está hecho. Sin nuevo cargo.</string>
+    <string name="failed_start_again">Empezar de nuevo</string>
+    <string name="failed_start_again_sub">Empieza de cero. Usa créditos, como un video nuevo.</string>
+    <string name="failed_resume_unavailable">Ahora no se puede continuar este video. Puedes empezarlo de nuevo.</string>
+    <string name="failed_a11y_continue_hint">Sigue donde se quedó, sin nuevo cargo</string>
+    <string name="video_card_fallback_title">Tu video</string>
 </resources>

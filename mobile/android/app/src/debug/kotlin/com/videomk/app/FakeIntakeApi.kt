@@ -28,6 +28,8 @@ class FakeIntakeApi(private val deck: Boolean = false, private val looksJson: ((
         val free = planMode == "free" || planMode == "locked"
         return base().copy(
             videoUpload = videoCaps(),
+            // `files/fake_failed` (the failed-card fixtures) and `files/fake_recovery` switch "Continue from where it stopped" on; `fake_recovery` holding "off" is an older server
+            videoRecovery = if (java.io.File("/data/data/com.videomk.app/files/fake_recovery").let { f -> if (f.exists()) f.readText().trim() != "off" else java.io.File("/data/data/com.videomk.app/files/fake_failed").exists() }) VideoRecoveryCaps(true, 3) else null,
             lookPicker = lookPicker(),
             resolutions = listOf(ResolutionInfo("720p", "720p"), ResolutionInfo("1080p", "1080p"), ResolutionInfo("2160p", "4K", 2, !free && planMode != "pro" && planMode.isNotEmpty() || planMode.isEmpty(), if (planMode.isEmpty()) null else "max")),
             looks = LooksCaps(
