@@ -137,14 +137,17 @@ private func utc() -> Calendar { var c = Calendar(identifier: .gregorian); c.tim
         var bytes = live; bytes.usedBytes = 100_000_000; bytes.canAdd = false
         #expect(VideoAddMenu.entry(bytes) == .explain(.storageFull))
         #expect(VideoAddMenu.entry(live, readOnly: true) == .explain(.storageFull))
-        #expect(VideoAddMenu.entry(live, clipCaps: VideoUploadCapabilities(clipsLeftToday: 0)) == .explain(.dailyLimit))
-        #expect(VideoAddMenu.entry(live, clipCaps: VideoUploadCapabilities(clipsLeftToday: 3), leftToday: 0) == .explain(.dailyLimit))
+        #expect(VideoAddMenu.entry(live, clipCaps: VideoUploadCapabilities(available: false, clipsLeftToday: 0, requiresPlan: "pro")) == .explain(.plan("pro")))
         #expect(VideoAddMenu.entry(full).message == tr("mvid.err.full", 10))
     }
 
-    @Test func theLibraryAdderIsNotLimitedByTheClipsAVideoHolds() {
-        let caps = VideoUploadCapabilities(clipsPerVideo: 2)
-        #expect(VideoAddMenu.clipCapsForLibrary(caps).clipsPerVideo >= 10 && VideoAddMenu.clipCapsForLibrary(caps).clipsLeftToday == caps.clipsLeftToday)
+    /// Raw videos take no clip count: an account with no cap (or today's clips used up) still adds videos, and never reads "back tomorrow".
+    @Test func aDaysClipCountIsNeverALimitForAddingAVideo() {
+        #expect(VideoAddMenu.entry(live, clipCaps: VideoUploadCapabilities(available: true, clipsPerDay: 500, clipsLeftToday: 0)) == .enabled)
+        #expect(VideoAddMenu.entry(live, clipCaps: VideoUploadCapabilities(available: false, clipsPerDay: 3, clipsLeftToday: 0)) == .enabled, "no plan named: the server decides per video")
+        #expect(VideoAddMenu.entry(live, clipCaps: VideoUploadCapabilities(clipsPerDay: 500, clipsLeftToday: 497)) == .enabled)
+        var odd = live; odd.canAdd = false; odd.usedItems = 1
+        #expect(VideoAddMenu.entry(odd) == .explain(.other) && VideoAddMenu.entry(odd).message == tr("mvid.reason.other"))
     }
 }
 
@@ -352,103 +355,6 @@ extension CoreTests {
     }
 }
 
-// MARK: adding a video in Media: the clip pipeline, then keep
-
-private final class ScriptedClipAPI: ClipServing, @unchecked Sendable {
-    var duplicate: ClipInfo?
-    var statuses: [ClipInfo] = [ClipInfo(id: "c1", status: "analysing"), ClipInfo(id: "c1", status: "ready", duration: 4, trimmed: false, hasAudio: false, audioUsed: false, width: 1080, height: 1920)]
-    var looks = 0
-    func createSlot(size: Int, contentType: String, useAudio: Bool, sha256: String?) async throws -> ClipSlotAnswer {
-        if let duplicate { return .duplicate(duplicate) }
-        return .slot(id: "c1", url: URL(string: "https://s3.test/in")!, fields: [:], clipsLeftToday: 2)
-    }
-    func analyse(id: String) async throws -> ClipInfo { ClipInfo(id: id, status: "analysing") }
-    func status(id: String) async throws -> ClipInfo { defer { looks += 1 }; return statuses[min(looks, statuses.count - 1)] }
-    func delete(id: String) async throws {}
-}
-private final class OKUploader: ClipUploading, @unchecked Sendable {
-    func upload(file: URL, to url: URL, fields: [String: String], contentType: String, progress: @escaping @Sendable (Double) -> Void) async throws { progress(0.5); progress(1) }
-}
-private final class SilentMedia: ClipMediaTools, @unchecked Sendable {
-    func probe(_ file: URL) async -> ClipProbe? { ClipProbe(duration: 4, hasAudio: false, width: 1080, height: 1920, thumbnail: Data([1])) }
-    func trim(_ src: URL, to dst: URL, seconds: Double, keepAudio: Bool) async -> Bool { false }
-    func thumbnail(_ file: URL) async -> Data? { Data([9]) }
-}
-private func clipFile() throws -> URL {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("MediaVideo-\(UUID().uuidString)", isDirectory: true)
-    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    let url = dir.appendingPathComponent("a.mp4"); try Data((0..<2048).map { UInt8($0 % 251) }).write(to: url); return url
-}
-@MainActor private func adder(_ api: any LibraryAPI, clipAPI: ScriptedClipAPI = ScriptedClipAPI()) -> LibraryVideoAdder {
-    var timing = ClipTiming(); timing.sleep = { _ in await Task.yield() }
-    let clips = ClipsModel(media: SilentMedia(), directory: FileManager.default.temporaryDirectory.appendingPathComponent("clips-\(UUID().uuidString)"), uploader: OKUploader(), timing: timing)
-    clips.attach(api: clipAPI); clips.setCaps(VideoAddMenu.clipCapsForLibrary(VideoUploadCapabilities()))
-    return LibraryVideoAdder(clips: clips, api: api)
-}
-@MainActor private func settle(_ a: LibraryVideoAdder, until done: (LibraryVideoAdder) -> Bool) async { for _ in 0..<600 where !done(a) { try? await Task.sleep(for: .milliseconds(5)) } }
-
-@Suite struct AddAVideoToMediaTests {
-    @Test @MainActor func aSilentClipGoesUpIsPreparedAndKeptWithoutAQuestion() async throws {
-        let lib = FakeLibraryAPI.demo(count: 2, videos: 1)
-        let a = adder(lib)
-        #expect(a.clips.add(file: try clipFile()))
-        await settle(a) { $0.entries.first.map { a.state(of: $0) == .done } ?? false }
-        #expect(a.entries.first.map { a.state(of: $0) } == .done)
-        #expect(await lib.keeps == ["c1"])
-        #expect(a.settleKept().count == 1 && a.entries.isEmpty, "the finished tile hands over to the grid")
-        #expect(a.clips.entries.isEmpty)
-    }
-
-    @Test @MainActor func aClipThatIsAlreadyInTheLibraryIsDoneWithoutAKeepCall() async throws {
-        let lib = FakeLibraryAPI.demo(count: 2, videos: 1)
-        let api = ScriptedClipAPI(); api.duplicate = ClipInfo(id: "c9", status: "ready", duration: 4, kept: true, libraryID: "v77")
-        let a = adder(lib, clipAPI: api)
-        #expect(a.clips.add(file: try clipFile()))
-        await settle(a) { $0.entries.first.map { a.state(of: $0) == .done } ?? false }
-        #expect(a.entries.first.map { a.state(of: $0) } == .done && a.settleKept() == ["v77"])
-        #expect(await lib.keeps.isEmpty)
-    }
-
-    @Test @MainActor func aFullLibraryShowsItsOwnSentenceAndNoRetry() async throws {
-        let lib = FakeLibraryAPI.demo(count: 2, videos: 10)
-        let a = adder(lib)
-        #expect(a.clips.add(file: try clipFile()))
-        await settle(a) { $0.entries.first.map { a.state(of: $0).isFailed } ?? false }
-        guard case .failed(let line, let canRetry, let isLimit)? = a.entries.first.map({ a.state(of: $0) }) else { Issue.record("expected a failed tile"); return }
-        #expect(isLimit && !canRetry && line.contains("10"))
-        #expect(!a.isBusy)
-    }
-
-    @Test @MainActor func aFailedKeepCanBeTriedAgain() async throws {
-        let lib = FakeLibraryAPI.demo(count: 2, videos: 1)
-        await lib.setFailNext(.keepFailed)
-        let a = adder(lib)
-        #expect(a.clips.add(file: try clipFile()))
-        await settle(a) { $0.entries.first.map { a.state(of: $0).isFailed } ?? false }
-        guard case .failed(let line, let canRetry, _)? = a.entries.first.map({ a.state(of: $0) }) else { Issue.record("expected a failed tile"); return }
-        #expect(canRetry && line == tr("mvid.err.generic"))
-        a.retry(a.entries[0].id)
-        await settle(a) { $0.entries.first.map { a.state(of: $0) == .done } ?? false }
-        #expect(a.entries.first.map { a.state(of: $0) } == .done && a.settleKept().count == 1)
-    }
-
-    @Test func theTileStatesAreOneWordAndCalm() {
-        func e(_ phase: ClipPhase) -> ClipEntry { ClipEntry(phase: phase, serverID: "c1") }
-        #expect(AddingState.of(e(.uploading(0.4)), keep: nil) == .uploading(0.4))
-        for p in [ClipPhase.inspecting, .askSound, .preparing, .queued, .analysing(slow: false), .analysing(slow: true)] { #expect(AddingState.of(e(p), keep: nil) == .preparing) }
-        #expect(AddingState.of(e(.ready), keep: nil) == .preparing && AddingState.of(e(.ready), keep: .keeping) == .preparing, "saving into the library is still 'Adding'")
-        #expect(AddingState.of(e(.ready), keep: .kept(libraryID: "v1")) == .done)
-        #expect(AddingState.of(e(.failed(ClipFailure(.stalled))), keep: nil) == .preparing, "slow is not wrong")
-        guard case .failed(let line, let retry, let limit) = AddingState.of(e(.failed(ClipFailure(.prepFailed))), keep: nil) else { Issue.record("expected failed"); return }
-        #expect(line == tr("mvid.err.generic") && retry && !limit)
-        guard case .failed(_, let r2, let l2) = AddingState.of(e(.failed(ClipFailure(.dailyLimit))), keep: nil) else { Issue.record("expected failed"); return }
-        #expect(!r2 && l2)
-        #expect(AddingSummary.announcement([.preparing, .uploading(0.2)]) == "Adding 2 videos" || Localization.shared.language == .es)
-        #expect(AddingSummary.announcement([.done]) == "Added" || Localization.shared.language == .es)
-        #expect(AddingSummary.announcement([]) == nil && AddingSummary.announcement([.failed(line: "x", canRetry: true, isLimit: false)]) == nil)
-    }
-}
-
 // MARK: the wording gate
 
 /// The processing of a video is never described as a check: no string about videos in My media, in any language of the catalog, says check, scan, verify, safe, safety, review or moderation.
@@ -479,7 +385,7 @@ private func clipFile() throws -> URL {
         let video = LibraryPhoto(id: "v", taken: "2024-07-14T10:00:00", kind: "video", duration: 4, hasAudio: true, sound: true, descriptionText: "Waves.")
         func texts() -> [String] {
             errors.map(\.message) + [VideoAddEntry.paused, .explain(.videosFull(limit: 10)), .explain(.storageFull), .explain(.dailyLimit)].compactMap(\.message)
-                + [VideoLabels.accessibility(video), SelectionKinds.deleteTitle(.init(photos: 3, videos: 1)), VideoRoom.line(.over(room: 2, selected: 3)) ?? "", AddingSummary.title(count: 2), AddingState.failureLine(ClipFailure(.prepFailed))]
+                + [VideoLabels.accessibility(video), SelectionKinds.deleteTitle(.init(photos: 3, videos: 1)), VideoRoom.line(.over(room: 2, selected: 3)) ?? "", RawWords.status(RawBatch(total: 25, done: 7)), RawWords.settled(RawBatch(total: 3, done: 3)) ?? "", RawFailure(.server).text, RawFailure(.offline).text, RawFailure(.unsupported).text, RawFailure(.fileGone).text, tr("mvid.pick.title"), tr("mvid.pick.note"), tr("mvid.viewer.used_note", 5)]
         }
         let both = texts() + Localization.$override.withValue(.es, operation: texts)
         do {

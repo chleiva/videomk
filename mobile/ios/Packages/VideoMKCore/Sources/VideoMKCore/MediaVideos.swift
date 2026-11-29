@@ -1,8 +1,9 @@
 import Foundation
 import Observation
 
-// Videos in My media (R185, docs/MEDIA_VIDEOS_2026-11-28.md). A library video is a Create clip that was kept: the pipeline (pick, cut of the first 5 seconds on the phone,
-// the sound question, upload, preparing) is the clip pipeline (`ClipsModel`); `POST /library/items {clip_id}` then moves the READY clip into the library.
+// Videos in My media (R185, docs/MEDIA_VIDEOS_2026-11-28.md; R186, docs/MEDIA_VIDEOS_RAW_2026-11-29.md). "Add" in Media stores a video exactly as it is (`RawVideoQueue`): no cut, no sound
+// question. The 5 seconds and the sound are asked when a library video is used in a video (`LibraryClipsModel`). "Keep in my media" from Create still keeps the 5 second cut
+// of a clip (`POST /library/items {clip_id}`).
 // Wording rule (same as clips): no string a person can see, or VoiceOver reads, for a video says check, scan, verify, safe, safety, review or moderation.
 
 /// What a list shows. `all` is the default; the apps ALWAYS send the kind (an app that sends none gets photos only).
@@ -103,7 +104,7 @@ public enum VideoAddEntry: Sendable, Equatable {
     case paused
     /// The row stays and explains (a limit or today's clips).
     case explain(Reason)
-    public enum Reason: Sendable, Equatable { case videosFull(limit: Int), storageFull, dailyLimit }
+    public enum Reason: Sendable, Equatable { case videosFull(limit: Int), storageFull, dailyLimit, plan(String?), other }
 
     public var showsVideos: Bool { self != .hidden }
     public var isEnabled: Bool { self == .enabled }
@@ -117,32 +118,31 @@ public enum VideoAddEntry: Sendable, Equatable {
         case .explain(.videosFull(let n)): tr("mvid.err.full", n)
         case .explain(.storageFull): tr("lib.err.storage_full")
         case .explain(.dailyLimit): tr("mvid.err.quota")
+        case .explain(.plan(let p)): tr("vclip.reason.plan", (p ?? "pro").capitalized)
+        case .explain(.other): tr("mvid.reason.other")
         }
     }
 }
 
 public enum VideoAddMenu {
-    /// What "Videos" does in the Add menu. `clipCaps` (the Create capabilities' clip block, same kill switch and daily count) is optional: when it is missing only the summary decides.
-    public static func entry(_ v: VideoLibraryStatus?, readOnly: Bool = false, clipCaps: VideoUploadCapabilities? = nil, leftToday: Int? = nil) -> VideoAddEntry {
+    /// What "Videos" does in the Add menu, from `summary.videos` and the clip capabilities. Adding a video stores it as it is: the day's clip count is NOT a limit here (an account with no cap
+    /// must never read "back tomorrow", docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 5b); the server answers anything else per video, in the person's language.
+    public static func entry(_ v: VideoLibraryStatus?, readOnly: Bool = false, clipCaps: VideoUploadCapabilities? = nil) -> VideoAddEntry {
         guard let v, v.enabled else { return .hidden }
         if let c = clipCaps, !c.enabled { return .hidden }
         if v.paused || clipCaps?.paused == true { return .paused }
         if readOnly { return .explain(.storageFull) }
         if !v.canAdd {
             if v.limitBytes > 0, v.usedBytes >= v.limitBytes, !(v.limitItems > 0 && v.usedItems >= v.limitItems) { return .explain(.storageFull) }
-            return .explain(.videosFull(limit: v.limitItems))
+            if v.limitItems > 0, v.usedItems >= v.limitItems { return .explain(.videosFull(limit: v.limitItems)) }
+            return .explain(.other)
         }
-        if let c = clipCaps, c.clipsPerDay > 0, (leftToday ?? c.clipsLeftToday) <= 0 { return .explain(.dailyLimit) }
+        if let c = clipCaps, !c.available, let plan = c.requiresPlan { return .explain(.plan(plan)) }
         return .enabled
     }
 
     /// The "Add" control: a menu of two when videos are offered, otherwise the old single "Add photos".
     public static func isMenu(_ e: VideoAddEntry) -> Bool { e.showsVideos }
-
-    /// Library caps for the media-adding `ClipsModel`: a library video is not limited by the clips a video holds, only by the day and the library.
-    public static func clipCapsForLibrary(_ c: VideoUploadCapabilities) -> VideoUploadCapabilities {
-        var out = c; out.clipsPerVideo = 50; return out
-    }
 }
 
 // MARK: keep
@@ -202,104 +202,6 @@ public final class LibraryKeeper {
     public func reset() { states = [:] }
 }
 
-// MARK: adding a video in Media
-
-/// What one tile of "Adding" shows.
-public enum AddingState: Sendable, Equatable {
-    /// Bytes are moving: a ring with the percent (0...1).
-    case uploading(Double)
-    /// Cutting, waiting for a place, preparing on the server, saving into the library: one word, "Adding", with a calm shimmer.
-    case preparing
-    case done
-    /// A calm retry mark; `line` is the one sentence for the sheet.
-    case failed(line: String, canRetry: Bool, isLimit: Bool)
-
-    public var isFailed: Bool { if case .failed = self { true } else { false } }
-    public var isFinished: Bool { self == .done }
-
-    public static func of(_ e: ClipEntry, keep: LibraryKeeper.State?) -> AddingState {
-        switch e.phase {
-        case .uploading(let f): return .uploading(f)
-        case .inspecting, .askSound, .preparing, .queued, .analysing: return .preparing
-        case .failed(let f):
-            if f.problem == .stalled { return .preparing }        // slow, not wrong: it keeps waiting
-            return .failed(line: failureLine(f), canRetry: f.problem.canRetry, isLimit: [.dailyLimit, .paused, .plan].contains(f.problem))
-        case .ready:
-            switch keep {
-            case nil, .keeping?: return .preparing
-            case .kept?: return .done
-            case .failed(let err)?: return .failed(line: err.isVideoLimit || err == .clipNotReady ? err.message : tr("mvid.err.generic"), canRetry: err.canRetry, isLimit: err.isVideoLimit)
-            }
-        }
-    }
-
-    /// "We could not add this video. Try again, or choose another." for what a person cannot fix; a limit or a pause says itself.
-    public static func failureLine(_ f: ClipFailure) -> String {
-        switch f.problem {
-        case .dailyLimit: tr("mvid.err.quota")
-        case .paused: tr("mvid.err.paused")
-        case .plan, .tooLarge, .tooLong, .badFile: f.body()
-        case .offline: tr("vclip.err.network.body")
-        default: tr("mvid.err.generic")
-        }
-    }
-}
-
-public enum AddingSummary {
-    /// The polite line for VoiceOver ("Adding 2 videos"); nil when nothing is going on. A finished batch says "Added".
-    public static func announcement(_ states: [AddingState]) -> String? {
-        guard !states.isEmpty else { return nil }
-        let working = states.filter { if case .uploading = $0 { true } else if $0 == .preparing { true } else { false } }.count
-        if working > 0 { return tr("mvid.adding.a11y", working) }
-        if states.allSatisfy(\.isFinished) { return tr("mvid.added.a11y") }
-        return nil
-    }
-    /// The header over the tiles ("Adding 2 videos").
-    public static func title(count: Int) -> String { tr("mvid.adding.title", count) }
-}
-
-/// The Add-a-video pipeline of the Media tab: a `ClipsModel` (pick, cut, sound question, upload, prepare) whose READY clips are kept in the library at once.
-@MainActor @Observable
-public final class LibraryVideoAdder {
-    public let clips: ClipsModel
-    public let keeper: LibraryKeeper
-    @ObservationIgnored private var kept: Set<String> = []
-
-    public init(clips: ClipsModel, api: any LibraryAPI) {
-        self.clips = clips
-        keeper = LibraryKeeper(api: api)
-        clips.onReady = { [weak self] e in self?.ready(e) }
-    }
-
-    public var entries: [ClipEntry] { clips.entries }
-    public func state(of e: ClipEntry) -> AddingState { AddingState.of(e, keep: keeper.state(of: e.serverID)) }
-    public var states: [AddingState] { entries.map(state(of:)) }
-    public var isBusy: Bool { states.contains { !$0.isFailed && !$0.isFinished } }
-
-    private func ready(_ e: ClipEntry) {
-        guard let sid = e.serverID else { return }
-        Task { _ = await keeper.keep(clipID: sid, info: e.info) }
-    }
-
-    /// "Try again" on a tile: a failed keep asks again; a failed clip runs again.
-    public func retry(_ id: String) {
-        guard let e = clips.entries.first(where: { $0.id == id }) else { return }
-        if e.isReady, let sid = e.serverID, case .failed(let err)? = keeper.state(of: sid), err.canRetry { keeper.forget(sid); ready(e); return }
-        clips.retry(id)
-    }
-
-    /// Tiles that are finished (kept) leave the strip once the grid lists them; the server keeps its record (the library owns it). Returns the library ids that were kept.
-    @discardableResult public func settleKept() -> [String] {
-        var out: [String] = []
-        for e in clips.entries where e.isReady {
-            if case .kept(let lib)? = keeper.state(of: e.serverID) { out.append(lib); clips.forget(e.id) } else if e.info?.kept == true { out.append(e.info?.libraryID ?? ""); clips.forget(e.id) }
-        }
-        return out
-    }
-
-    public func remove(_ id: String) { clips.remove(id) }
-}
-
 // MARK: labels
 
 public enum DurationFormat {
@@ -320,7 +222,8 @@ public enum VideoLabels {
     /// "Video, 4 seconds, with sound, 14 July 2024. Waves roll onto a beach." The mute state is only said when the file has sound the person did not keep.
     public static func accessibility(_ p: LibraryPhoto, calendar: Calendar = .current) -> String {
         var parts = [tr("mvid.a11y.video"), DurationFormat.spoken(p.duration)]
-        if p.sound { parts.append(tr("mvid.a11y.with_sound")) } else if p.hasAudio { parts.append(tr("mvid.a11y.sound_off")) }
+        if p.original { /* a video stored as it is: the sound is chosen when it is used in a video */ }
+        else if p.sound { parts.append(tr("mvid.a11y.with_sound")) } else if p.hasAudio { parts.append(tr("mvid.a11y.sound_off")) }
         if let d = MediaGrouping.day(of: p, calendar: calendar) { parts.append(MediaGrouping.title(y: d.y, m: d.m, d: d.d, calendar: calendar)) }
         var text = parts.joined(separator: ", ")
         if let place = p.place, !place.isEmpty { text += ", " + place }
@@ -329,10 +232,10 @@ public enum VideoLabels {
     }
 
     /// The speaker mark of a tile when the sound was kept (same as Android). A file without sound shows neither mark.
-    public static func showsSoundMark(_ p: LibraryPhoto) -> Bool { p.isVideo && p.hasAudio && p.sound }
+    public static func showsSoundMark(_ p: LibraryPhoto) -> Bool { p.isVideo && !p.original && p.hasAudio && p.sound }
 
     /// The muted speaker of a tile: the file has sound the person did not keep.
-    public static func showsMutedMark(_ p: LibraryPhoto) -> Bool { p.isVideo && p.hasAudio && !p.sound }
+    public static func showsMutedMark(_ p: LibraryPhoto) -> Bool { p.isVideo && !p.original && p.hasAudio && !p.sound }
 }
 
 // MARK: selection, delete, attach

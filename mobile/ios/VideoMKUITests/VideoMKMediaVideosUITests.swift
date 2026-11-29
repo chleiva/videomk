@@ -166,24 +166,26 @@ final class VideoMKMediaVideosUITests: XCTestCase {
     func testVideosOnTheirWayInShowRingsAndShimmer() {
         let app = launch(env: ["VMK_DEBUG_VIDEO_SCENE": "adding"])
         XCTAssertTrue(el(app, "videoAddingHeader").waitForExistence(timeout: 25))
-        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "videoAddingTile").count, 4)
-        XCTAssertTrue(el(app, "videoAddingHeader").label.contains("Adding"))
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "videoAddingTile").count, 6)
+        XCTAssertEqual(el(app, "videoAddingHeader").label, "Adding 13 videos, 7 done", "one line for the whole batch")
         shot(app, "15-adding-uploading-preparing")
     }
 
     func testAVideoThatDidNotGoInIsCalmAndHasItsOwnWayOut() {
         let failed = launch(env: ["VMK_DEBUG_VIDEO_SCENE": "failed"])
         XCTAssertTrue(el(failed, "videoAddFailure").waitForExistence(timeout: 25))
-        XCTAssertTrue(failed.staticTexts["We could not add this video. Try again, or choose another."].exists)
-        XCTAssertTrue(failed.buttons["videoAddRetry"].exists)
+        XCTAssertTrue(failed.staticTexts["We could not finish adding this video. Try again."].exists, "what failed, in plain words")
+        XCTAssertTrue(failed.staticTexts["This file is not a video we can add. Choose another."].exists, "each video says its own")
+        XCTAssertTrue(failed.buttons["videoAddRetry"].exists && failed.buttons["videoAddRemove"].exists)
         shot(failed, "16-adding-failed")
     }
 
     func testALimitIsSaidAsALimitAndNeverAsAWarningOfTheClip() {
         let app = launch(env: ["VMK_DEBUG_VIDEO_SCENE": "limit"])
         XCTAssertTrue(el(app, "videoAddFailure").waitForExistence(timeout: 25))
-        XCTAssertTrue(app.staticTexts["You have added today's clips. They come back tomorrow."].exists)
-        XCTAssertFalse(app.buttons["videoAddRetry"].exists, "nothing to retry: it comes back tomorrow")
+        XCTAssertTrue(app.staticTexts["Adding videos is not part of your plan."].exists)
+        XCTAssertFalse(app.buttons["videoAddRetry"].exists, "nothing to retry: only Remove")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'tomorrow'")).firstMatch.exists, "a day's clip count is never a limit for adding a video")
         shot(app, "17-limit-daily")
     }
 

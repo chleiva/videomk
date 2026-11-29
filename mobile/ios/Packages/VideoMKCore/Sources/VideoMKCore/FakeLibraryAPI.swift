@@ -200,6 +200,80 @@ public actor FakeLibraryAPI: LibraryAPI {
         return KeepResult(status: .added, item: listItem(item))
     }
 
+    // MARK: raw videos (docs/MEDIA_VIDEOS_RAW_2026-11-29.md)
+
+    public private(set) var rawInitCalls: [[RawInit]] = []
+    public private(set) var rawCompletes: [(id: String, parts: [RawPart])] = []
+    public private(set) var rawPollCalls: [[String]] = []
+    /// Items of this size are refused at the slot (code, message): the way a test makes one video of a bulk fail.
+    public var rawRefuseSizes: [Int: (code: String, message: String?)] = [:]
+    /// What the poll answers for a server id (otherwise: processing for `rawReadyAfterPolls` polls, then ready).
+    public var rawPollOverride: [String: RawPoll] = [:]
+    public var rawReadyAfterPolls = 1
+    /// Sizes whose `complete` answers with this error.
+    public var rawCompleteErrors: [Int: LibraryAPIError] = [:]
+    /// Sizes that the slot answers as `parts_done` for part 1 (a resumed multipart).
+    public var rawResumeSizes: Set<Int> = []
+    /// Videos bigger than this go up in parts of `rawPartSize` (the real server: 100 MB and 32 MiB); small numbers let a test use small files.
+    public var rawMultipartAbove = 100_000_000
+    public var rawPartSize = 32 << 20
+    public func setRawMultipart(above: Int, partSize: Int) { rawMultipartAbove = above; rawPartSize = partSize }
+    private var rawRows: [String: (req: RawInit, polls: Int, completed: Bool)] = [:]
+    private var rawBySHA: [String: String] = [:]
+    public func setRawRefuse(size: Int, code: String, message: String? = nil) { rawRefuseSizes[size] = (code, message) }
+    public func setRawPollOverride(_ id: String, _ p: RawPoll?) { rawPollOverride[id] = p }
+    public func setRawReadyAfterPolls(_ n: Int) { rawReadyAfterPolls = n }
+    public func setRawCompleteError(size: Int, _ e: LibraryAPIError?) { rawCompleteErrors[size] = e }
+    public func setRawResume(size: Int) { rawResumeSizes.insert(size) }
+    public func registerRawDuplicate(sha256: String, item: LibraryPhoto) { rawBySHA[sha256] = item.id; if !photos.contains(where: { $0.id == item.id }) { photos.append(item) } }
+
+    public func rawInit(_ items: [RawInit]) async throws -> [RawSlot] {
+        try check(); rawInitCalls.append(items)
+        precondition((1...RawVideoRules.batch).contains(items.count))
+        return items.map { i in
+            if let r = rawRefuseSizes[i.sizeBytes] { return .refused(code: r.code, message: r.message) }
+            if let h = i.sha256, let id = rawBySHA[h], let p = photos.first(where: { $0.id == id }) { return .duplicate(p) }
+            // the same file again (same hash, or the same size without a hash): the same id with a fresh link
+            let key = i.sha256 ?? "size\(i.sizeBytes)"
+            let id: String
+            if let known = rawBySHA[key] { id = known } else { serial += 1; id = "r\(serial)"; rawBySHA[key] = id }
+            rawRows[id] = rawRows[id] ?? (i, 0, false)
+            let big = i.sizeBytes > rawMultipartAbove
+            let plan: RawPlan = big ? .multipart(partSize: rawPartSize, parts: Self.fakeParts(i.sizeBytes, id, part: rawPartSize)) : .post(url: "https://fake.invalid/post/\(id)", fields: ["key": id])
+            let done: [Int: String] = big && rawResumeSizes.contains(i.sizeBytes) ? [1: "\"etag-1\""] : [:]
+            return .upload(id: id, plan: plan, done: done)
+        }
+    }
+
+    static func fakeParts(_ size: Int, _ id: String, part: Int) -> [RawPartLink] {
+        let n = max(1, (size + part - 1) / part)
+        return (1...n).map { RawPartLink(n: $0, url: "https://fake.invalid/part/\(id)/\($0)", bytes: $0 < n ? part : size - part * (n - 1)) }
+    }
+
+    public func rawComplete(id: String, parts: [RawPart]) async throws -> RawPoll {
+        try check(); rawCompletes.append((id, parts))
+        guard let row = rawRows[id] else { throw LibraryAPIError.notFound }
+        if let e = rawCompleteErrors[row.req.sizeBytes] { throw e }
+        rawRows[id]?.completed = true
+        return RawPoll(id: id, status: .processing)
+    }
+
+    public func rawPoll(ids: [String]) async throws -> [RawPoll] {
+        try check(); rawPollCalls.append(ids)
+        precondition((1...RawVideoRules.batch).contains(ids.count))
+        return ids.map { id in
+            if let o = rawPollOverride[id] { return o }
+            guard var row = rawRows[id] else { return RawPoll(id: id, status: .notFound, code: "not_found") }
+            guard row.completed else { return RawPoll(id: id, status: .uploading) }
+            row.polls += 1; rawRows[id] = row
+            if row.polls < rawReadyAfterPolls { return RawPoll(id: id, status: .processing) }
+            let item = LibraryPhoto(id: id, taken: row.req.taken, added: "2026-11-29T10:00:00Z", w: 1920, h: 1080, bytes: row.req.sizeBytes, thumbURL: URL(string: "fake://thumb/\(id)"), kind: "video", duration: 42, hasAudio: true, sound: false,
+                                original: true, usedSeconds: 5)
+            if !photos.contains(where: { $0.id == id }) { photos.append(item) }
+            return RawPoll(id: id, status: .ready, item: item)
+        }
+    }
+
     public func collections() async throws -> [LibraryCollection] { try check(); refreshCollections(); return collectionList }
 
     public func createCollection(name: String, emoji: String?) async throws -> LibraryCollection {
@@ -486,5 +560,18 @@ public enum FakeLook {
                                 note: spanish ? "Presenta un solo personaje. Una conversación necesita 20 s o más." : "One character presents. A conversation needs 20 s or more.")
         }
         return StartedVideo(videoID: videoID, look: AppliedLook(chosen: c.look, applied: c.look, cast: c.cast, extras: c.extras))
+    }
+}
+
+/// Fake runs (screenshots, UI tests): a library video is "prepared" after a short pause, like a cut the server had made before.
+public struct FakeLibraryPrepare: ClipServing {
+    public init() {}
+    public func createSlot(size: Int, contentType: String, useAudio: Bool, sha256: String?) async throws -> ClipSlotAnswer { throw APIError.server }
+    public func analyse(id: String) async throws -> ClipInfo { throw APIError.server }
+    public func status(id: String) async throws -> ClipInfo { ClipInfo(id: id, status: "ready", duration: 5) }
+    public func delete(id: String) async throws {}
+    public func fromLibrary(libraryID: String, start: Double, sound: Bool) async throws -> ClipInfo {
+        try await Task.sleep(for: .milliseconds(700))
+        return ClipInfo(id: "fake-\(libraryID)-\(Int(start * 10))-\(sound ? "s" : "n")", status: "ready", duration: 5, hasAudio: sound, audioUsed: sound)
     }
 }

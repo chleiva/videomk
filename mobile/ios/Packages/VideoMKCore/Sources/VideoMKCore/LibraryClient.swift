@@ -11,6 +11,12 @@ public protocol LibraryAPI: Sendable {
     func search(query: String, limit: Int?, drop: [String], cursor: String?, kind: MediaKind) async throws -> SearchResponse
     /// "Keep in my media": moves a READY clip into the library (`POST .../library/items {clip_id, taken?}`). Idempotent: the same clip answers `duplicate` with the existing item.
     func keepClip(clipID: String, taken: String?) async throws -> KeepResult
+    /// Raw videos (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): up to 50 slots in one call, one answer each (the answers are in the order of `items`).
+    func rawInit(_ items: [RawInit]) async throws -> [RawSlot]
+    /// The file of a video has arrived (all parts uploaded): the server starts its work. Idempotent; also the retry of a failed one.
+    func rawComplete(id: String, parts: [RawPart]) async throws -> RawPoll
+    /// The state of up to 50 videos in one call.
+    func rawPoll(ids: [String]) async throws -> [RawPoll]
     func collections() async throws -> [LibraryCollection]
     func createCollection(name: String, emoji: String?) async throws -> LibraryCollection
     func updateCollection(id: String, name: String?, emoji: String?) async throws -> LibraryCollection
@@ -95,6 +101,38 @@ public struct LibraryClient: LibraryAPI {
 
     public func keepClip(clipID: String, taken: String?) async throws -> KeepResult {
         try await call("POST", ["items"], body: KeepRequest.body(clipID: clipID, taken: taken))
+    }
+
+    private func json(_ method: String, _ path: [String], query: [URLQueryItem] = [], body: [String: Any]? = nil) async throws -> [String: Any] {
+        let payload = try body.map { try JSONSerialization.data(withJSONObject: $0) }
+        let data: Data, http: HTTPURLResponse
+        do { (data, http) = try await api.perform(method, ["library"] + path, query: query, body: payload) }
+        catch let e as APIError { throw e == .network ? LibraryAPIError.network : e == .unauthorized ? LibraryAPIError.unauthorized : LibraryAPIError.server }
+        guard (200..<300).contains(http.statusCode) else { throw LibraryAPIError.map(status: http.statusCode, body: data, retryAfter: http.value(forHTTPHeaderField: "Retry-After").flatMap { Int($0) }) }
+        guard let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { throw LibraryAPIError.server }
+        return o
+    }
+
+    public func rawInit(_ items: [RawInit]) async throws -> [RawSlot] {
+        guard (1...RawVideoRules.batch).contains(items.count) else { throw LibraryAPIError.invalid(tr("lib.err.batch_range")) }
+        let o = try await json("POST", ["items"], body: RawRequests.initBody(items))
+        guard let list = o["items"] as? [[String: Any]] else { throw LibraryAPIError.server }
+        var byIndex: [Int: [String: Any]] = [:]
+        for e in list { if let i = RawPlan.int(e["index"]) { byIndex[i] = e } }
+        return items.indices.map { i in byIndex[i].map(RawSlot.parse) ?? .refused(code: "bad_request", message: nil) }
+    }
+
+    public func rawComplete(id: String, parts: [RawPart]) async throws -> RawPoll {
+        let o = try await json("POST", ["items", id], body: RawRequests.completeBody(parts))
+        let p = RawPoll.parse(o)
+        return p.id.isEmpty ? RawPoll(id: id, status: p.status, item: p.item, code: p.code, message: p.message) : p
+    }
+
+    public func rawPoll(ids: [String]) async throws -> [RawPoll] {
+        guard (1...RawVideoRules.batch).contains(ids.count) else { throw LibraryAPIError.invalid(tr("lib.err.batch_range")) }
+        let o = try await json("GET", ["items"], query: [URLQueryItem(name: "ids", value: RawRequests.pollIDs(ids))])
+        guard let list = o["items"] as? [[String: Any]] else { throw LibraryAPIError.server }
+        return list.map(RawPoll.parse)
     }
 
     public func collections() async throws -> [LibraryCollection] {

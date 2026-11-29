@@ -11,8 +11,10 @@ final class MediaModel {
     let queue: LibraryUploadQueue
     let organizer: OrganizeRunner
     let isFake: Bool
-    /// "Add a video" in Media: the clip pipeline (pick, cut, sound question, upload, prepare) whose ready clips are kept in the library at once.
-    let videos: LibraryVideoAdder
+    /// "Add" > Videos: the video is stored exactly as it is (no cut, no question): a bulk queue with per-video progress, saved to disk, sent through a background URLSession.
+    let raw: RawUploadsModel
+    /// "Keep in my media" under the clips of Create (the 5 second cut of a clip is kept as a library item).
+    let keeper: LibraryKeeper
     /// What the Media tab shows: All, Photos or Videos. Kept for the session, shared by the tab, a collection and the picker.
     var kindFilter: MediaKind = .all
     private(set) var clipCaps: VideoUploadCapabilities?
@@ -85,10 +87,16 @@ final class MediaModel {
         store = PhotoLibraryStore(directory: caches, api: api, fetch: fake ? MediaModel.fakeFetch : MediaModel.fetch)
         queue = LibraryUploadQueue(directory: support, api: api, poster: fake ? FakePoster() : S3FilePoster())
         organizer = OrganizeRunner(api: api, file: fake ? nil : support.appendingPathComponent("organize-job.json"))
-        let clips = ClipsModel(media: AVClipMedia(), directory: fm.temporaryDirectory.appendingPathComponent("VMKLibraryClips", isDirectory: true))
-        clips.wipe()          // an app start removes what a killed process left
-        videos = LibraryVideoAdder(clips: clips, api: api)
-        videos.keeper.onKept = { [weak self] _ in Task { @MainActor in await self?.afterKept() } }
+        raw = RawUploadsModel(api: api, fake: fake)
+        keeper = LibraryKeeper(api: api)
+        keeper.onKept = { [weak self] _ in Task { @MainActor in await self?.afterKept() } }
+        raw.onSettled = { [weak self] ready in await self?.afterRawReady(ready) }
+        raw.onSummary = { [weak self] line in
+            guard let self else { return }
+            let t = ToastMessage(text: line, action: nil); toast = t
+            Task { try? await Task.sleep(for: .seconds(6)); if self.toast == t { self.toast = nil } }
+        }
+        try? fm.removeItem(at: fm.temporaryDirectory.appendingPathComponent("VMKLibraryClips", isDirectory: true))          // what the old add flow left in the temp folder
     }
 
     // MARK: videos
@@ -101,35 +109,26 @@ final class MediaModel {
         #endif
         guard c != clipCaps else { return }
         clipCaps = c
-        videos.clips.setCaps(c.map(VideoAddMenu.clipCapsForLibrary))
-        videos.clips.attach(api: client.flatMap { cl in c?.apiURL.map { ClipAPI(client: cl, base: $0) } })
     }
 
-    /// What "Videos" does in the Add menu right now.
-    var videoEntry: VideoAddEntry { VideoAddMenu.entry(summary?.videos, readOnly: summary?.readOnly == true, clipCaps: clipCaps, leftToday: videos.clips.leftToday) }
+    /// What "Videos" does in the Add menu right now. The day's clip count is never a limit here: only what the server says (`summary.videos`, `capabilities.video_upload`).
+    var videoEntry: VideoAddEntry { VideoAddMenu.entry(summary?.videos, readOnly: summary?.readOnly == true, clipCaps: clipCaps) }
 
-    /// The picker (system Photos picker, videos only): the tiles appear at once, the files are copied one after the other, a silent clip starts its upload while the next is copied,
-    /// the clips with sound ask ONE question together (see `ClipSoundSheet`).
+    /// The system picker (videos only, any number): each pick is a tile at once; the files go in untouched, one after the other, and each goes up while the next is moved in.
     func addVideos(_ picked: [PhotosPickerItem]) async {
         guard !picked.isEmpty else { return }
-        let clips = videos.clips
-        let ids = clips.reserve(picked.count)
-        if ids.isEmpty { Haptics.play(.warning); notice = videoEntry.message ?? tr("mvid.err.quota"); return }
         Haptics.play(.selection)
-        for (item, id) in zip(picked, ids) {
-            guard clips.isWanted(id) else { continue }
-            guard let movie = try? await item.loadTransferable(type: PickedMovie.self) else { clips.provideFailed(id); continue }
-            if clips.isWanted(id) { clips.provide(id, file: movie.url) } else { try? FileManager.default.removeItem(at: movie.url) }
-        }
+        await raw.add(picked)
     }
 
-    /// A clip is in the library: the lists reload, the tile hands over to the grid once it is listed.
-    private func afterKept() async {
+    /// A clip kept from Create is in the library: the lists reload.
+    private func afterKept() async { await loadSummary(); version += 1 }
+
+    /// Videos finished (ready, or already there): the lists reload, the tiles hand over to the grid once it lists them.
+    private func afterRawReady(_ ids: [String]) async {
         await loadSummary(); version += 1
-        try? await Task.sleep(for: .milliseconds(900))
-        _ = videos.settleKept()
-        Haptics.play(.uploadDone)
-        if let line = AddingSummary.announcement(videos.states) { UIAccessibility.post(notification: .announcement, argument: line) }
+        try? await Task.sleep(for: .milliseconds(1100))
+        raw.acknowledge(ids)
     }
 
     /// The single item with its mp4 link and its per-second lines (valid 10 minutes, never stored).
@@ -151,6 +150,7 @@ final class MediaModel {
             await organizer.resumeIfNeeded()           // a job that was running when the app closed carries on
         }
         await queue.start()          // continues what a previous launch left in the queue
+        await raw.start()            // and the videos that were on their way
         await loadSummary()
     }
 
@@ -452,7 +452,7 @@ final class MediaModel {
         images.removeAllObjects()
         watcher.stop(); waiting = false; readyTarget = nil; baseline = nil; watching = []; queueItems = []; toast = nil; localImages.removeAllObjects()
         summary = nil; collections = []; upload = QueueProgress(); started = false
-        for e in videos.entries { videos.clips.remove(e.id) }; videos.keeper.reset(); videos.clips.wipe(); kindFilter = .all
+        await raw.wipe(); keeper.reset(); kindFilter = .all
     }
 
     // MARK: network
@@ -489,15 +489,17 @@ final class MediaModel {
     #if DEBUG
     /// Screenshots: `VMK_DEBUG_VIDEO_SCENE=adding|saving|failed|limit` shows tiles of videos on their way into the library without any network.
     func loadDebugVideoScene(_ name: String) {
-        func entry(_ n: Int, _ phase: ClipPhase, ready: Bool = false) -> ClipEntry {
-            let poster = Self.fakeImage(seed: "adding\(n)", size: CGSize(width: 240, height: 240)).jpegData(compressionQuality: 0.8)
-            return ClipEntry(id: "dbgclip\(n)", phase: phase, hasAudio: false, duration: 4, width: 1080, height: 1920, thumbnail: poster, serverID: "dbgc\(n)")
+        func item(_ n: Int, _ phase: RawPhase, sent: Double = 0, failure: RawFailure? = nil, duration: Double = 42) -> RawItem {
+            var x = RawItem(id: "dbgraw\(n)", file: "dbg\(n).mov", size: 1000, mime: "video/quicktime", duration: duration + Double(n), hasAudio: true)
+            x.phase = phase; x.sent = Int(sent * 1000); x.failure = failure
+            return x
         }
+        func scene(_ list: [RawItem], done: Int = 0) { raw.debugShow(list, batch: RawBatch(total: list.count + done, done: done, failed: list.filter { $0.phase == .failed }.count, active: list.contains { $0.phase.isActive })) }
         switch name {
-        case "adding": videos.clips.debugSet([entry(0, .uploading(0.42)), entry(1, .analysing(slow: false)), entry(2, .preparing), entry(3, .uploading(0.87))])
-        case "saving": videos.clips.debugSet([entry(0, .ready), entry(1, .analysing(slow: false))])
-        case "failed": videos.clips.debugSet([entry(0, .failed(ClipFailure(.prepFailed))), entry(1, .uploading(0.7))])
-        case "limit": videos.clips.debugSet([entry(0, .failed(ClipFailure(.dailyLimit)))])
+        case "adding": scene([item(0, .uploading, sent: 0.42), item(1, .processing), item(2, .waiting), item(3, .uploading, sent: 0.87), item(4, .waiting), item(5, .waiting)], done: 7)
+        case "saving": scene([item(0, .ready), item(1, .processing)])
+        case "failed": scene([item(0, .failed, failure: RawFailure(.server)), item(1, .uploading, sent: 0.7), item(2, .failed, failure: RawFailure(.unsupported)), item(3, .failed, failure: RawFailure(.offline))])
+        case "limit": scene([item(0, .failed, failure: RawFailure(.plan))])
         default: break
         }
     }

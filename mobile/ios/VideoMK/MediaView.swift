@@ -99,16 +99,12 @@ struct MediaView: View {
             Task { await media.add(picked) }
         }
         .photosPicker(isPresented: $showPhotoPicker, selection: $pickerItems, maxSelectionCount: nil, matching: .images)
-        .photosPicker(isPresented: $showVideoPicker, selection: $videoItems, maxSelectionCount: max(1, media.videos.clips.allowance), selectionBehavior: .ordered, matching: .videos, photoLibrary: .shared())
+        // any number of videos (the server takes 50 per slot request and 300 a day; the queue sends them in bulks): no limit on the phone
+        .photosPicker(isPresented: $showVideoPicker, selection: $videoItems, maxSelectionCount: nil, selectionBehavior: .ordered, matching: .videos, photoLibrary: .shared())
         .onChange(of: videoItems) { _, items in
             guard !items.isEmpty else { return }
             let picked = items; videoItems = []
             Task { await media.addVideos(picked) }
-        }
-        // one question for the whole batch: "Keep this clip's sound?" (the same sheet as in Create)
-        .sheet(isPresented: Binding(get: { !media.videos.clips.asking.isEmpty }, set: { if !$0, !media.videos.clips.asking.isEmpty { media.videos.clips.dismissAsking() } })) {
-            let asking = media.videos.clips.asking
-            if !asking.isEmpty { ClipSoundSheet(clips: media.videos.clips, entries: asking) }
         }
         .onChange(of: media.kindFilter) { _, _ in Task { await feed.kindDidChange() } }
         .onAppear { model.syncVideoAdding() }
@@ -143,7 +139,7 @@ struct MediaView: View {
         case .failed(let message):
             MediaMessage(symbol: "wifi.exclamationmark", title: tr("add.couldnt_load_your_photos"), text: message, button: tr("common.try_again")) { Task { await feed.reload() } }
         case .loaded:
-            if showVideoAdding { VideoAddingSection(media: media) }
+            if showVideoAdding { RawVideosSection(media: media) }
             if showBatch { UploadBatchSection(media: media, listed: listed).padding(.bottom, 4) }
             if feed.photos.isEmpty {
                 if showBatch || showVideoAdding { EmptyView() }
@@ -190,7 +186,7 @@ struct MediaView: View {
     }
     private var deleteDialogShown: Binding<Bool> { Binding(get: { pendingDelete != nil }, set: { on in if !on { pendingDelete = nil } }) }
 
-    private var showVideoAdding: Bool { !feed.isSearching && !media.videos.entries.isEmpty }
+    private var showVideoAdding: Bool { !feed.isSearching && !media.raw.isEmpty }
 
     /// "Videos" in the Add menu: the picker, or (a limit) the calm sentence that says why not.
     private func addVideosTapped() {

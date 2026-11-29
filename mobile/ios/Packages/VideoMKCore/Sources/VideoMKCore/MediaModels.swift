@@ -19,13 +19,20 @@ public struct LibraryPhoto: Codable, Sendable, Equatable, Identifiable, Hashable
     public var sound: Bool
     public var descriptionText: String?
     public var lines: [String]
+    /// A video stored as it is (raw, `original: true`, docs/MEDIA_VIDEOS_RAW_2026-11-29.md): `duration` is its real length, it carries no sound choice, `url` is the original and
+    /// `posterURL` its 720 px poster (both on GET items/{id} only). A video uses only `usedSeconds` of it.
+    public var original: Bool
+    public var usedSeconds: Int?
+    public var posterURL: URL?
 
-    enum CodingKeys: String, CodingKey { case id, taken, added, place, w, h, bytes, thumbURL = "thumb_url", collections, url, kind, duration, hasAudio = "has_audio", sound, descriptionText = "description", lines }
+    enum CodingKeys: String, CodingKey { case id, taken, added, place, w, h, bytes, thumbURL = "thumb_url", collections, url, kind, duration, hasAudio = "has_audio", sound, descriptionText = "description", lines, original, usedSeconds = "used_seconds", posterURL = "poster_url" }
 
     public init(id: String, taken: String? = nil, added: String = "1970-01-01T00:00:00Z", place: String? = nil, w: Int = 0, h: Int = 0, bytes: Int = 0, thumbURL: URL? = nil, collections: [String] = [], url: URL? = nil,
-                kind: String = "photo", duration: Double? = nil, hasAudio: Bool = false, sound: Bool = false, descriptionText: String? = nil, lines: [String] = []) {
+                kind: String = "photo", duration: Double? = nil, hasAudio: Bool = false, sound: Bool = false, descriptionText: String? = nil, lines: [String] = [],
+                original: Bool = false, usedSeconds: Int? = nil, posterURL: URL? = nil) {
         self.id = id; self.taken = taken; self.added = added; self.place = place; self.w = w; self.h = h; self.bytes = bytes; self.thumbURL = thumbURL; self.collections = collections; self.url = url
         self.kind = kind; self.duration = duration; self.hasAudio = hasAudio; self.sound = sound; self.descriptionText = descriptionText; self.lines = lines
+        self.original = original; self.usedSeconds = usedSeconds; self.posterURL = posterURL
     }
 
     public var isVideo: Bool { kind == "video" }
@@ -48,6 +55,9 @@ public struct LibraryPhoto: Codable, Sendable, Equatable, Identifiable, Hashable
         sound = (try? c.decodeIfPresent(Bool.self, forKey: .sound)) ?? false
         descriptionText = (try? c.decodeIfPresent(String.self, forKey: .descriptionText)).flatMap { $0.isEmpty ? nil : $0 }
         lines = (try? c.decodeIfPresent([String].self, forKey: .lines)) ?? []
+        original = (try? c.decodeIfPresent(Bool.self, forKey: .original)) ?? false
+        usedSeconds = (try? c.decodeIfPresent(Int.self, forKey: .usedSeconds)).flatMap { $0 }
+        posterURL = (try? c.decodeIfPresent(URL.self, forKey: .posterURL)).flatMap { $0 }
     }
 }
 
@@ -238,6 +248,9 @@ public enum LibraryAPIError: Error, Equatable, Sendable {
     case clipNotReady
     /// 502 `keep_failed`: try again.
     case keepFailed
+    /// A raw video the server does not take, or could not finish (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): `unsupported_type`, `unsupported`, `unfinished`, `too_big`, `library_video_adds`
+    /// (the abuse ceiling of a day), `check_failed`. Each carries the server's own sentence (in the person's language).
+    case rawRefused(code: String, message: String?)
 
     public var message: String {
         switch self {
@@ -256,6 +269,7 @@ public enum LibraryAPIError: Error, Equatable, Sendable {
         case .videoQuota(let m): Self.nonEmpty(m) ?? tr("mvid.err.quota")
         case .clipNotReady: tr("mvid.err.not_ready")
         case .keepFailed: tr("mvid.err.keep_failed")
+        case .rawRefused(_, let m): Self.nonEmpty(m) ?? tr("mvid.err.generic")
         }
     }
 
@@ -264,7 +278,7 @@ public enum LibraryAPIError: Error, Equatable, Sendable {
     /// True for an answer that is a limit or a pause (a calm line, never an alarm), and says nothing is wrong with the clip.
     public var isVideoLimit: Bool { switch self { case .videosFull, .videoPaused, .videoPlan, .videoQuota, .storageFull: true; default: false } }
     /// "Try again" makes sense (nothing about the clip or the plan stands in the way).
-    public var canRetry: Bool { switch self { case .network, .keepFailed, .server: true; default: false } }
+    public var canRetry: Bool { switch self { case .network, .keepFailed, .server: true; case .rawRefused(let code, _): code == "check_failed"; default: false } }
 
     /// The one place that turns a library answer (status, JSON body, Retry-After) into an error. The `code` of the body picks the video cases; every other status keeps its old meaning.
     public static func map(status: Int, body: Data, retryAfter: Int? = nil) -> LibraryAPIError {
@@ -274,6 +288,7 @@ public enum LibraryAPIError: Error, Equatable, Sendable {
         }
         let b = try? JSONDecoder().decode(Body.self, from: body)
         switch (status, b?.code) {
+        case (_, "unsupported_type"), (_, "unsupported"), (_, "unfinished"), (_, "too_big"), (_, "library_video_adds"), (_, "check_failed"): return .rawRefused(code: b?.code ?? "", message: b?.message)
         case (402, "library_videos_full"): return .videosFull(message: b?.message, limitItems: b?.limit_items ?? 0, usedItems: b?.used_items ?? 0, requiresPlan: b?.requires_plan)
         case (402, _): return .storageFull(usedBytes: b?.used_bytes ?? 0, limitBytes: b?.limit_bytes ?? 0)
         case (403, "video_upload_plan"): return .videoPlan(b?.message)

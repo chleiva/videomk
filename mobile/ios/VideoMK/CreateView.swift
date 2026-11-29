@@ -111,6 +111,10 @@ struct CreateView: View {
         // "Photo library" is the system picker itself: no sheet of ours in between. It only lets through what still fits in one video.
         .photosPicker(isPresented: $showingPhonePicker, selection: $phoneItems, maxSelectionCount: max(1, create.photos.remaining), selectionBehavior: .ordered, matching: .images, photoLibrary: .shared())
         .modifier(ClipAttachments(create: create, showingPicker: $showingVideoPicker))
+        // videos of My media: the one question (which 5 seconds, the sound), then the server prepares the cut
+        .onChange(of: model.composerLibrary, initial: true) { _, list in create.libraryClips.sync(list) }
+        .sheet(isPresented: Binding(get: { !create.libraryClips.asking.isEmpty }, set: { if !$0 { create.libraryClips.dismiss() } })) { LibraryCutSheet(clips: create.libraryClips, media: model.media) }
+        .onChange(of: create.libraryClips.asking.isEmpty) { _, empty in if !empty { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) } }
         .onChange(of: phoneItems) { _, items in
             guard !items.isEmpty else { return }
             let picked = items; phoneItems = []
@@ -300,8 +304,15 @@ struct CreateView: View {
                                 .accessibilityElement(children: .contain).accessibilityLabel(tr("attach.photo_n_of", index + 1, create.photos.items.count)).accessibilityIdentifier("attachedPhoto")
                         }
                         ForEach(Array(model.composerLibrary.enumerated()), id: \.element.id) { index, photo in
-                            LibraryStripTile(photo: photo, media: model.media, label: photo.isVideo ? tr("mvid.attached.video") : tr("attach.library_photo_n_of", index + 1, model.composerLibrary.count), showRemove: !locked) {
-                                withAnimation(reduceMotion ? nil : Theme.Motion.spring) { model.composerLibrary.removeAll { $0.id == photo.id } }
+                            if photo.isVideo {
+                                // a video of My media: tap to change which 5 seconds and the sound (or to try again)
+                                LibraryClipTile(photo: photo, entry: create.libraryClips.entry(photo.id), media: model.media, showRemove: !locked, onRemove: {
+                                    withAnimation(reduceMotion ? nil : Theme.Motion.spring) { model.composerLibrary.removeAll { $0.id == photo.id } }
+                                }, onTap: { if case .failed? = create.libraryClips.entry(photo.id)?.phase { create.libraryClips.retry(photo.id) } else { create.libraryClips.reopen(photo.id) } })
+                            } else {
+                                LibraryStripTile(photo: photo, media: model.media, label: tr("attach.library_photo_n_of", index + 1, model.composerLibrary.count), showRemove: !locked) {
+                                    withAnimation(reduceMotion ? nil : Theme.Motion.spring) { model.composerLibrary.removeAll { $0.id == photo.id } }
+                                }
                             }
                         }
                         ForEach(create.clips.entries) { clip in
@@ -322,11 +333,14 @@ struct CreateView: View {
                 .padding(.horizontal, -Theme.gutter).contentMargins(.horizontal, Theme.gutter, for: .scrollContent)      // the strip runs to the screen edge
                 if totalPhotos > 0 || create.photos.loading > 0 { Text(tr("photos.count", totalPhotos)).font(.role(.footnote).monospacedDigit()).foregroundStyle(Theme.textSecondary)
                     .accessibilityIdentifier("photosNote") }
-                if libraryVideoCount > 0 { Text(tr("mvid.videos.count", libraryVideoCount)).font(.role(.footnote).monospacedDigit()).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("libraryVideosNote") }
+                if libraryVideoCount > 0 {
+                    Text(tr("mvid.videos.count", libraryVideoCount)).font(.role(.footnote).monospacedDigit()).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("libraryVideosNote")
+                    LibraryClipStatus(clips: create.libraryClips) { id in withAnimation(reduceMotion ? nil : Theme.Motion.spring) { model.composerLibrary.removeAll { $0.id == id } } }
+                }
                 if !create.clips.isEmpty {
                     ClipStatus(clips: create.clips, maxMB: create.caps.videoUpload?.maxMB ?? 25)
                     // "Keep in my media": one tap saves the ready clips in the library (a limit or a pause is said calmly; where videos are not offered, nothing shows)
-                    if let m = model.media, m.videoEntry.allowsKeep { KeepInMediaRow(clips: create.clips, keeper: m.videos.keeper) }
+                    if let m = model.media, m.videoEntry.allowsKeep { KeepInMediaRow(clips: create.clips, keeper: m.keeper) }
                 }
                 if let n = create.photos.notice { Label(n, systemImage: "exclamationmark.circle").font(.role(.footnote)).foregroundStyle(Theme.text).accessibilityIdentifier("photosNotice") }
                 if let p = create.photos.preparingText { Text(p).font(.role(.footnote, weight: .semibold)).foregroundStyle(Theme.primary).accessibilityIdentifier("photosPreparing") }
@@ -715,6 +729,11 @@ struct CreateView: View {
         case .remove: Haptics.play(.warning); create.startError = tr("vclip.remove_to_create"); UIAccessibility.post(notification: .announcement, argument: tr("vclip.remove_to_create")); return
         case .go: break
         }
+        switch create.libraryClips.gate {   // a My media video is sent as its prepared cut: Create waits for it, or asks to remove one that could not be prepared
+        case .wait: Haptics.play(.warning); create.startError = tr("mvid.create.preparing_wait"); UIAccessibility.post(notification: .announcement, argument: tr("mvid.create.preparing_wait")); return
+        case .remove: Haptics.play(.warning); create.startError = tr("vclip.remove_to_create"); UIAccessibility.post(notification: .announcement, argument: tr("vclip.remove_to_create")); return
+        case .go: break
+        }
         dictation.cancel(); focused = false; explaining = false
         Haptics.play(.send)
         create.create(mediaCount: totalPhotos, libraryMedia: LibraryAttach.mediaIDs(model.composerLibrary), submit: start)
@@ -728,14 +747,14 @@ struct CreateView: View {
         guard create.beginStart() else { return }
         UIAccessibility.post(notification: .announcement, argument: tr("create.starting_your_video"))
         let uploads = !create.photos.items.isEmpty
-        let id = model.submit(brief: form.text, options: form.options, photos: create.photos.items.map(\.data), meta: create.photos.items.map(\.meta), libraryMedia: model.composerLibrary.map(\.id), intake: brief,
+        let id = model.submit(brief: form.text, options: form.options, photos: create.photos.items.map(\.data), meta: create.photos.items.map(\.meta), libraryMedia: model.composerLibrary.map(\.id), libraryChoices: create.libraryClips.choices(), intake: brief,
                               deckID: create.deck.ready == nil ? nil : create.deck.deckID, deckName: create.deck.fileName, sendsMinutes: form.sendsDeckMinutes, held: true, dictationIDs: dictation.ids.list, clipIDs: create.deck.ready == nil ? create.clips.readyIDs : [])
         Task {
             switch await model.startOutcome(id, wait: uploads ? .milliseconds(900) : .seconds(8), minimum: .milliseconds(900)) {
             case .accepted, .handedOff:
                 model.releaseStart(id); dictation.clearIDs()      // those clips now belong to this video
                 create.started(); create.remember()
-                create.photos.clear(); model.composerLibrary = []; create.clips.clearAfterSend()
+                create.photos.clear(); model.composerLibrary = []; create.clips.clearAfterSend(); create.libraryClips.clear()
                 create.deck.consume(); create.form.clearDeck()
                 create.form.text = ""
                 dismiss()
