@@ -13,6 +13,7 @@ Status: pending (slot made, nothing uploaded) -> analysing -> ready | rejected |
 nothing passed on). `failed` = the checks could not run (fails closed, same result for the video; the daily count is given back).
 """
 import hashlib
+import json
 import logging
 import os
 import re
@@ -121,22 +122,35 @@ def is_unlimited(user: str) -> bool:
         return False
 
 
+def unlimited_rights(cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """What an unlimited (staff / test) account may do with video clips: Max's rights, clips never held by the plan table, only the hidden daily ceiling. ONE definition for
+    `check` (the clip API and My media), `plans.check_create` (the launcher) and `capabilities` (what the apps are told), so the three can never disagree (R209)."""
+    cfg = plans.config() if cfg is None else cfg
+    r = plans.rights("max", cfg)
+    r["video_upload"] = True
+    r["video_clips_per_day"] = unlimited_clips_per_day()
+    r["video_clips_per_video"] = max(int(r.get("video_clips_per_video") or 0), 1)
+    return r
+
+
 def plan_rights(user: str, cfg: Optional[Dict[str, Any]] = None) -> Tuple[str, Dict[str, Any]]:
     cfg = plans.config() if cfg is None else cfg
     ent = entitlements.effective(user)
-    r = plans.rights(ent["plan"], cfg)
-    if ent["unlimited"]:   # staff and test accounts (never in production): Max's rights, a ceiling of their own
-        r["video_clips_per_day"] = unlimited_clips_per_day()
-    return ent["plan"], r
+    unlimited = bool(ent["unlimited"]) or (not plans.enabled() and is_unlimited(user))   # where plans are off `effective` knows no flag; capabilities always read it, so check must too
+    if unlimited:   # staff and test accounts (never in production): Max's rights, a ceiling of their own
+        return "max", unlimited_rights(cfg)
+    return ent["plan"], plans.rights(ent["plan"], cfg)
 
 
 def check(user: str, cfg: Optional[Dict[str, Any]] = None) -> Tuple[str, Dict[str, Any]]:
-    """The plan and its rights, or raises Paused / Refused (the plan lacks the right). Before any cost."""
+    """The plan and its rights, or raises Paused / Refused (the plan lacks the right). Before any cost. Every refusal leaves one VIDEO_CLIP_REFUSED log line."""
     cfg = plans.config() if cfg is None else cfg
     if paused(cfg):
+        plans.log_clip_refusal("vidup.check", "video_upload_paused", user=user, status=503)
         raise Paused()
     plan, r = plan_rights(user, cfg)
     if not r.get("video_upload") or int(r.get("video_clips_per_day") or 0) <= 0:
+        plans.log_clip_refusal("vidup.check", "video_upload_plan", user=user, plan=plan, status=403)
         raise Refused(plans.PlanError("video_upload_plan", "plan.video_upload", plan=plan, requires_plan=plans.lowest_plan(lambda x: x.get("video_upload"), cfg), feature="video_upload"))
     return plan, r
 
@@ -163,6 +177,7 @@ def reserve_clip(user: str, plan: str, r: Dict[str, Any], cfg: Dict[str, Any]) -
                              ConditionExpression="attribute_not_exists(n) OR n < :cap", ExpressionAttributeValues={":one": 1, ":cap": cap, ":ttl": int(time.time()) + TTL_COUNTER_S})
     except ClientError as e:
         if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            plans.log_clip_refusal("vidup.reserve_clip", "video_upload_quota", user=user, plan=plan, status=429)
             raise Refused(_quota_error(plan, r, cfg, "user")) from e
         raise
     return day
@@ -198,6 +213,7 @@ def reserve_budget(plan: str, r: Dict[str, Any], cfg: Dict[str, Any], usd: float
         _add_global(day, _micros(usd), _micros(float(cfg["vidup_global_daily_usd"])))
     except ClientError as e:
         if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            plans.log_clip_refusal("vidup.reserve_budget", "video_upload_paused", plan=plan, unlimited=False, status=503)   # the day's money ceiling: nobody in particular
             raise Refused(_quota_error(plan, r, cfg, "global")) from e
         raise
     return day
@@ -524,10 +540,11 @@ def capabilities(user: str, limits: Dict[str, Any], cfg: Optional[Dict[str, Any]
     """What the apps need to show or hide "Add a video" (GET .../capabilities, field `video_upload`). Needs the feature deployed (VIDUP_BUCKET). Reading usage never stops the answer."""
     cfg = plans.config() if cfg is None else cfg
     on = bool(os.environ.get("VIDUP_BUCKET"))
-    has, cap = bool(limits.get("video_upload")), int(limits.get("video_clips_per_day") or 0)
+    has, cap, per_video = bool(limits.get("video_upload")), int(limits.get("video_clips_per_day") or 0), int(limits.get("video_clips_per_video") or 0)
     unlimited = bool(on and is_unlimited(user))
-    if unlimited:   # an unlimited account is never held by its plan's daily clips (the apps grey the menu row from `available`): only the hidden ceiling, same calm wording if truly hit
-        has, cap = True, unlimited_clips_per_day()
+    if unlimited:   # an unlimited account is never held by its plan's table (the apps grey the menu row from `available`): the same rights `check` and the launcher apply (unlimited_rights), only the hidden ceiling
+        ur = unlimited_rights(cfg)
+        has, cap, per_video = True, int(ur["video_clips_per_day"]), int(ur["video_clips_per_video"])
     is_paused = paused(cfg)
     left = None
     if on and has and cap:
@@ -535,7 +552,10 @@ def capabilities(user: str, limits: Dict[str, Any], cfg: Optional[Dict[str, Any]
             left = max(0, cap - used_today(user))
         except Exception:   # noqa: BLE001
             logger.exception("VIDUP_USAGE_READ_FAILED")
-    return {"enabled": on, "available": bool(on and has and cap and not is_paused and (left is None or left > 0)), "paused": bool(is_paused), "clips_per_day": cap, "clips_left_today": left,
-            "clips_per_video": int(limits.get("video_clips_per_video") or 0), "max_bytes": MAX_BYTES, "used_seconds": USED_SECONDS, "formats": list(MIME_OK), "api_url": os.environ.get("VIDUP_API_URL") or None,
+    available = bool(on and has and cap and not is_paused and (left is None or left > 0))
+    if not available and on:   # the apps will say "not available": leave the reason in the log (no tokens, only 6 hex characters of the account)
+        plans.log_clip_refusal("vidup.capabilities", "paused" if is_paused else "no_clips_left" if has and cap else "video_upload_plan", user=user, unlimited=unlimited)
+    return {"enabled": on, "available": available, "paused": bool(is_paused), "clips_per_day": cap, "clips_left_today": left,
+            "clips_per_video": per_video, "max_bytes": MAX_BYTES, "used_seconds": USED_SECONDS, "formats": list(MIME_OK), "api_url": os.environ.get("VIDUP_API_URL") or None,
             "requires_plan": None if has else plans.lowest_plan(lambda x: x.get("video_upload"), cfg),
             "prepare_after_create": os.environ.get("PREPARE_MEDIA_STEP") == "1"}   # R192: this server prepares library videos AFTER Create (send `prepare_after_create: true`); otherwise Create still answers 409 for a video not prepared

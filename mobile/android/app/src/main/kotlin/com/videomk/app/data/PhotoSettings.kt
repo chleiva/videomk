@@ -41,3 +41,10 @@ class CreatePrefsStore(context: Context) {
     fun save(person: String?, p: com.videomk.app.core.CreatePrefs) { runCatching { prefs.edit().putString(key(person), p.toJson()).apply() } }
     private fun key(person: String?) = "create_${person ?: "me"}"
 }
+
+/** R209: the last good capabilities answer, one copy per account and language, so Create shows its options at once on a slow or failing network (core/CapsLoader.kt). */
+class CapsPrefsStore(context: Context) : com.videomk.app.core.CapsStore {
+    private val prefs = context.applicationContext.getSharedPreferences("videomk_caps", Context.MODE_PRIVATE)
+    override fun read(key: String): String? = runCatching { prefs.getString(key, null) }.getOrNull()
+    override fun write(key: String, json: String) { runCatching { prefs.edit().putString(key, json).apply() } }
+}

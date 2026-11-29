@@ -77,6 +77,7 @@ fun PhoneMenuRow(entry: VideoEntry, caps: VideoUploadCaps?, capReached: Boolean 
             VideoEntry.Reason.RequiresPlan -> stringResource(R.string.vclip_reason_plan, entry.plan?.replaceFirstChar { it.uppercase() } ?: "")
             VideoEntry.Reason.VideoFull -> (caps?.clipsPerVideo ?: 2).let { pluralStringResource(R.plurals.vclip_reason_full, it, it) }
         }
+        VideoEntry.Unknown -> stringResource(R.string.caps_loading)   // R209: not loaded is not "off"
         else -> null
     }
     val label = stringResource(R.string.photo_menu_phone)

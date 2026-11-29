@@ -71,6 +71,7 @@ fun CreateOptionsSheet(composer: ComposerViewModel, caps: com.videomk.app.core.C
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false), shape = RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet), containerColor = Vmk.colors.surface) {
         Column(Modifier.padding(horizontal = Vmk.space.sheet).verticalScroll(rememberScrollState()).navigationBarsPadding().semantics { if (com.videomk.app.BuildConfig.DEBUG) testTagsAsResourceId = true }.testTag("optionsSheet"), verticalArrangement = Arrangement.spacedBy(Vmk.space.xl)) {
             SheetHeader(stringResource(R.string.create_options), onDismiss, closeTag = "optionsDone", closeLabel = stringResource(R.string.common_done))
+            composer.capsNotice?.let { n -> CapsLine(n, onTryAgain = composer::retryCapabilities) }   // R209: loading, or could not load: said here too, never an empty-looking sheet
             // R197: what the chosen look can show. A control that cannot change the video is not here (hidden, never greyed); a choice that is hidden is kept but never sent (OptionsRules.forRequest)
             val sections = OptionsRules.sections(o.lookChoice, caps, composer.attached)
             val ownMedia = OptionsRules.ownMediaShown(composer.attached)

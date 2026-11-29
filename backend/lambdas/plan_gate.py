@@ -43,7 +43,7 @@ def check(gate: Optional[Gate], options: Dict[str, Any], loc: str, *, explicit_l
     if not explicit_length and options.get("target_minutes") is not None and gate.cfg["enforce"]:   # a length the server chose (a deck's suggestion): shortened, never refused
         options["target_minutes"] = min(float(options["target_minutes"]), gate.rights["max_seconds"] / 60.0)
     try:
-        plans.check_create(options, gate.plan, gate.cfg, default_minutes=default_minutes)
+        plans.check_create(options, gate.plan, gate.cfg, default_minutes=default_minutes, unlimited=bool(gate.ent.get("unlimited")), user=gate.user)
     except plans.PlanError as e:
         logger.info("PLAN_REFUSED code=%s plan=%s user=%s", e.code, gate.plan, gate.user)
         free_grants.emit("PlanRefused", Code=e.code)

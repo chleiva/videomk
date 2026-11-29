@@ -22,7 +22,7 @@ from common.identity import extract_cognito_sub
 import plan_gate
 import prepare_media
 import video_retry
-from common import deck_limits, dictation, i18n, own_media_only, planner_version, treatment_switch, recovery, vidup, intake, library, look_choice, looks, ops_switches, safety, usage, wallet, watermark_store
+from common import deck_limits, dictation, i18n, own_media_only, planner_version, treatment_switch, recovery, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
@@ -47,6 +47,14 @@ TOO_MANY_CLIPS = {"code": "too_many_video_clips", "key": "vidup.too_many_clips"}
 
 def too_many_clips_text() -> str:
     return f"'video_assets' must be a list of at most {vidup.MAX_IDS_PER_VIDEO} different clip ids"   # the text released apps match: unchanged
+
+
+def _body_code(resp: Dict[str, Any]) -> str:
+    """The machine code of one of our own JSON error responses (for the clip-refusal log line); '' when it has none."""
+    try:
+        return str(json.loads(resp.get("body") or "{}").get("code") or "")
+    except Exception:   # noqa: BLE001
+        return ""
 
 
 def too_many_clips_response(loc: str) -> Dict[str, Any]:
@@ -518,6 +526,7 @@ def handler(event: Dict[str, Any], context: Any):
         brief = intake.clean_brief(body.get("brief"))   # the answers to the clarifying questions: known keys, short strings, at most 2 KB
     except (BadRequest, intake.Invalid) as e:
         if getattr(e, "code", "") == TOO_MANY_CLIPS["code"]:
+            plans.log_clip_refusal("sf_launcher.validate_options", TOO_MANY_CLIPS["code"], user=user_id, status=400)
             return too_many_clips_response(loc)
         return json_response(400, {"message": i18n.error_text(e, loc)})
     except first_video.FollowupError as e:
@@ -551,6 +560,7 @@ def handler(event: Dict[str, Any], context: Any):
 
     bad_lib = split_library_videos(user_id, options, loc, defer=prepare_media.wants(body))   # library videos become clips (before the gate: the check sees what they show, the plan counts them as clips)
     if bad_lib:
+        plans.log_clip_refusal("sf_launcher.split_library_videos", _body_code(bad_lib), user=user_id, status=bad_lib.get("statusCode"))
         return bad_lib
     fv = first_video.decide(user_id, video_id, prompt, options, followup=followup)   # R196: a person's first video (or the one-tap second) gets its length, look and engine settings here; None = nothing changes
 
@@ -601,6 +611,7 @@ def handler(event: Dict[str, Any], context: Any):
 
     bad_clip, vid_extra = bring_video_clips(user_id, video_id, options, loc)   # after the duplicate claim: the copies' keys name this video
     if bad_clip:
+        plans.log_clip_refusal("sf_launcher.bring_video_clips", _body_code(bad_clip), user=user_id, status=bad_clip.get("statusCode"))
         usage.release_recent(user_id, fingerprint)
         return bad_clip
     if vid_extra:   # one cost_usd on the record: dictation + clips

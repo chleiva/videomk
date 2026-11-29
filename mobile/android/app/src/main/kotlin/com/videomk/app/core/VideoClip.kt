@@ -60,6 +60,8 @@ enum class ClipCreate { Go, Wait, Remove }
 /** What the "Add a video" row does. [reason] says why a disabled row is disabled. */
 sealed interface VideoEntry {
     data object Hidden : VideoEntry
+    /** R209: the options have not loaded (yet): neither "on" nor "off". The row says "Loading options…"; only a server answer may say that clips are not available. */
+    data object Unknown : VideoEntry
     data object Enabled : VideoEntry
     data class Disabled(val reason: Reason, val plan: String? = null) : VideoEntry
     enum class Reason { Paused, DailyLimit, RequiresPlan, VideoFull }
@@ -260,16 +262,20 @@ sealed interface ClipDecision {
 
 object VideoRules {
     const val USED_SECONDS = 5
-    /** An original this big is not worth even copying (the phone would only fill its cache): said plainly. The only size check on an ORIGINAL; the server's cap applies to the cut. */
-    const val ABSURD_BYTES = 2L * 1024 * 1024 * 1024
-    /** A clip longer than this is always cut to its first seconds on the phone (saves the person's data and our cost); a shorter one goes up as it is. */
+    /**
+     * R209: an original over this size (or one whose size the provider will not say) is NEVER copied whole into our cache folder: the first seconds are cut straight from the picker's file
+     * (MediaExtractor + MediaMuxer passthrough, then a Media3 re-encode), and only the small cut is kept. A 30-minute 4K file is gigabytes and the phone's disk is tight.
+     */
+    const val DIRECT_CUT_BYTES = 40L * 1024 * 1024
+    /** The copy path (a small original) stops here: a provider that lied about the size makes the cut go straight from the file after all. */
+    const val COPY_GUARD_BYTES = 120L * 1024 * 1024
+    /** A clip longer than this is always cut to its first seconds on the phone (saves the person's data and our cost); a shorter one goes up as it is. No video is ever refused for its length or size (R209). */
     const val CUT_AFTER_MILLIS = 5_500L
-    /** The server's own limit on length is 600 s. */
-    const val ABSURD_MILLIS = 600_000L
 
     fun extension(contentType: String): String = when (contentType.lowercase()) { "video/quicktime" -> "mov"; "video/webm" -> "webm"; else -> "mp4" }
 
-    fun entry(caps: VideoUploadCaps?, leftToday: Int?, clipsInVideo: Int): VideoEntry {
+    fun entry(caps: VideoUploadCaps?, leftToday: Int?, clipsInVideo: Int, known: Boolean = true): VideoEntry {
+        if (!known) return VideoEntry.Unknown   // R209: not loaded is not "off"
         caps ?: return VideoEntry.Hidden
         if (!caps.enabled) return VideoEntry.Hidden
         if (caps.paused) return VideoEntry.Disabled(VideoEntry.Reason.Paused)
@@ -288,6 +294,7 @@ object VideoRules {
             VideoEntry.Reason.RequiresPlan -> Txt.s(com.videomk.app.R.string.vclip_reason_plan, entry.plan?.replaceFirstChar { it.uppercase() } ?: "")
             VideoEntry.Reason.VideoFull -> Txt.n(com.videomk.app.R.plurals.vclip_reason_full, caps?.clipsPerVideo ?: 2)
         }
+        VideoEntry.Unknown -> Txt.s(com.videomk.app.R.string.vclip_loading_options)
         else -> Txt.s(com.videomk.app.R.string.vclip_reason_off)
     }
 
@@ -307,8 +314,6 @@ object VideoRules {
     fun decide(size: Long?, mime: String?, durationMs: Long?, caps: VideoUploadCaps): ClipDecision {
         if (contentType(mime, caps) == null) return ClipDecision.Reject(VideoProblem.BadFile)
         if (size != null && size <= 0) return ClipDecision.Reject(VideoProblem.BadFile)
-        if (durationMs != null && durationMs > ABSURD_MILLIS) return ClipDecision.Reject(VideoProblem.TooLong)
-        if (size != null && size > ABSURD_BYTES) return ClipDecision.Reject(VideoProblem.TooLarge)
         if (durationMs == null || durationMs > CUT_AFTER_MILLIS) return ClipDecision.TrimFirst
         return ClipDecision.AsIs
     }
@@ -355,6 +360,8 @@ interface ClipMedia {
     fun probe(pick: VideoPick): ClipProbe?
     /** Writes the first [seconds] to [dst] (an MP4), without the sound when [keepAudio] is false: a lossless remux where possible, a re-encode where not. False when the phone cannot do it. */
     fun trim(src: File, dst: File, seconds: Double, keepAudio: Boolean): Boolean
+    /** R209: the same cut, read STRAIGHT from the picker's file (no copy of the original first). False when the phone cannot do it. */
+    fun trimFrom(pick: VideoPick, dst: File, seconds: Double, keepAudio: Boolean): Boolean = false
     fun thumbnail(file: File): ByteArray?
 }
 
@@ -537,22 +544,30 @@ class ClipController(
 
     private sealed interface Prepared { class Done(val file: File, val thumb: ByteArray?, val trimmed: Boolean) : Prepared; class Bad(val problem: VideoProblem, val uncut: File? = null) : Prepared }
 
-    /** Streams the pick into our own cache folder (hard stop at the absurd size, no name kept on disk), cuts the first seconds when the file is over the limit, takes a poster frame. */
+    /**
+     * What the clip becomes on the phone. A big original (or one whose size nobody says) that needs the cut is cut STRAIGHT from the picker's file and only the small cut is kept
+     * ([cutFromPick]); a small one is streamed into our own cache folder (no name kept on disk) and cut there. A copy that grows past [VideoRules.COPY_GUARD_BYTES] is dropped and the cut
+     * goes straight from the file after all. Never a refusal for length or size; the poster frame is taken from the cut.
+     */
     private fun prepare(id: String, pick: VideoPick, c: VideoUploadCaps, ctype: String): Prepared {
+        val needsCut = VideoRules.decide(pick.size, ctype, entry(id)?.durationMs, c) == ClipDecision.TrimFirst
+        if (needsCut && (pick.size == null || pick.size > VideoRules.DIRECT_CUT_BYTES)) return cutFromPick(id, pick, c)
         val input = pick.open() ?: return Prepared.Bad(VideoProblem.BadFile)
         root.mkdirs()
         val raw = File(root, UUID.randomUUID().toString() + ".src")
         try {
             var total = 0L
+            var tooBig = false
             input.use { ins -> raw.outputStream().use { o ->
                 val buf = ByteArray(64 * 1024)
                 while (true) {
                     val n = ins.read(buf); if (n < 0) break
                     total += n
-                    if (total > VideoRules.ABSURD_BYTES) { raw.delete(); return Prepared.Bad(VideoProblem.TooLarge) }
+                    if (total > VideoRules.COPY_GUARD_BYTES) { tooBig = true; break }
                     o.write(buf, 0, n)
                 }
             } }
+            if (tooBig) { raw.delete(); return cutFromPick(id, pick, c) }
             if (total == 0L) { raw.delete(); return Prepared.Bad(VideoProblem.BadFile) }
             val keepAudio = entry(id)?.useAudio == true
             val cutIt = VideoRules.decide(total, ctype, entry(id)?.durationMs, c) == ClipDecision.TrimFirst
@@ -572,6 +587,17 @@ class ClipController(
             if (total > c.maxBytes) { raw.delete(); return Prepared.Bad(VideoProblem.TooLarge) }   // a clip that is already short but still over the cap
             return Prepared.Done(raw, media.thumbnail(raw), false)
         } catch (e: Exception) { raw.delete(); throw e }
+    }
+
+    /** The cut of the first seconds read straight from the picker's file: nothing but the small result ever lands in our cache folder (R209). */
+    private fun cutFromPick(id: String, pick: VideoPick, c: VideoUploadCaps): Prepared {
+        root.mkdirs()
+        val cut = File(root, UUID.randomUUID().toString() + ".mp4")
+        val keepAudio = entry(id)?.useAudio == true
+        val ok = try { media.trimFrom(pick, cut, c.usedSeconds.toDouble(), keepAudio) } catch (e: Exception) { false }
+        val problem = VideoRules.afterTrim(if (ok) cut.length() else null, c)
+        if (problem != null) { cut.delete(); return Prepared.Bad(problem) }
+        return Prepared.Done(cut, media.thumbnail(cut), true)
     }
 
     private suspend fun poll(id: String, serverId: String) {

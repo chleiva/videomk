@@ -34,6 +34,9 @@ import com.videomk.app.core.DeckPick
 import com.videomk.app.core.DeckState
 import com.videomk.app.core.DeckUploader
 import com.videomk.app.core.Txt
+import com.videomk.app.core.CapsLoader
+import com.videomk.app.core.CapsNotice
+import com.videomk.app.core.CapsPhase
 import com.videomk.app.R
 import com.videomk.app.core.CreateOptions
 import com.videomk.app.core.PhotoIntake
@@ -137,7 +140,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private val prepLock = kotlinx.coroutines.sync.Mutex()   // batches queue up, so at most PREP_PARALLELISM photos are ever in flight
 
     /** The capabilities were read at least once this session. */
-    val capsRead: Boolean get() = capsLoaded
+    val capsRead: Boolean get() = capsLoaded && caps.fromServer
     val loading: Int get() = preparing - prepared
     /** Photos picked from My media (they count towards the same 100 as the phone's photos). */
     val library: SnapshotStateList<MediaPhoto> = mutableStateListOf()
@@ -303,6 +306,17 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         private set
     private var touched = false
     private var capsLoaded = false
+    /** R209: whether Create's options are loading, shown or failed to load (the line under the pills reads this; see core/CapsLoader.kt). */
+    var capsPhase by mutableStateOf(CapsPhase.Loading)
+        private set
+    private val capsLoader = CapsLoader()
+    /** Shows the copy kept on the phone at once, asks the server, retries 2/5/12 s, and says so when it cannot. Never replaces a good answer with the plain fallback. */
+    suspend fun loadCapabilities(api: IntakeApi) = capsLoader.load(api, hasAnswer = { caps.fromServer }, apply = ::applyCapabilities, state = { capsPhase = it })
+    val capsNotice: CapsNotice? get() = CapsLoader.notice(capsPhase, caps)
+    /** Try again (the line under the pills and the Options sheet): bumps a counter the Create screen restarts the load on. */
+    var capsRetry by mutableIntStateOf(0)
+        private set
+    fun retryCapabilities() { capsRetry++ }
     /** The run between the tap on Create and its answer: the state machine of core/CreateSubmit.kt (CreateCapsule) is the one source of "is something running". */
     var run by mutableStateOf(CreateCapsule.State())
         private set
@@ -423,6 +437,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun applyCapabilities(c: Capabilities) {
         if (clipper.caps != c.videoUpload) clipper.setCaps(c.videoUpload)
         caps = c; capsLoaded = true
+        if (c.fromServer && capsPhase != CapsPhase.Ready) capsPhase = CapsPhase.Ready   // any caller that got a server answer (Library, Media, Create) settles the line
         if (!touched) options = startOptions(c)
         else options = CreateDefaults.priced(options.copy(minutes = if (options.useSuggestedLength) options.minutes else CreateDefaults.withinPlan(options.minutes, c), style = if (c.lookPicker != null) "auto" else options.style), c)
         waitingDeck?.let { if (c.deck != null) { waitingDeck = null; addDeck(it, true) } }
