@@ -41,7 +41,7 @@ def summarise(items: Iterable[Dict[str, Any]], since: str) -> Dict[str, Any]:
             continue
         out["by_action"][f"{rec.get('stage')}:{rec.get('action')}"] += 1
         out["attempts"][int(it.get("fv_attempts") or rec.get("attempt") or 1)] += 1
-        for name in list(rec.get("fail") or []) + list((rec.get("prev") or {}).get("fail") or []):
+        for name in list(rec.get("fail") or []) + list((rec.get("prev") or {}).get("fail") or []) + list((rec.get("first") or {}).get("fail") or []):
             out["failed_checks"][name] += 1
         if it.get("fv_starter"):
             out["by_starter"][str(it["fv_starter"])] += 1

@@ -1,0 +1,475 @@
+{
+ "legit": true,
+ "title": "Why We Sleep: What Your Brain and Body Do at Night",
+ "description": "Sleep is when the brain sorts memories, the body repairs itself and energy is restored. This short explainer shows what happens while we rest.",
+ "mood": "calm",
+ "theme": "paper",
+ "language": "en",
+ "voices": {
+  "narrator": "Ruth"
+ },
+ "beats": [
+  {
+   "id": "f18428b4",
+   "narration": "Why do we spend a third of our lives asleep? Because while you rest, your body is busy working.",
+   "scene": {
+    "type": "whiteboard",
+    "props": {
+     "items": [
+      {
+       "id": "title",
+       "write": "Why do we sleep?",
+       "tool": "marker",
+       "ink": "black",
+       "zone": "top-row",
+       "size": "l",
+       "say": "spend"
+      },
+      {
+       "id": "q",
+       "draw": "question_mark",
+       "zone": "centre",
+       "size": "l",
+       "say": "third"
+      },
+      {
+       "id": "bed",
+       "draw": "bed",
+       "zone": "left",
+       "size": "l",
+       "say": "lives"
+      },
+      {
+       "id": "bedl",
+       "write": "asleep",
+       "tool": "pen",
+       "ink": "blue",
+       "near": "bed",
+       "side": "below",
+       "size": "s",
+       "say": "asleep"
+      },
+      {
+       "id": "moon",
+       "draw": "moon",
+       "zone": "right",
+       "size": "l",
+       "say": "Because"
+      },
+      {
+       "id": "a1",
+       "connect": "arrow",
+       "from": "moon",
+       "to": "bed",
+       "color": "blue",
+       "say": "rest"
+      },
+      {
+       "id": "body",
+       "draw": "heartbeat",
+       "zone": "bottom",
+       "size": "l",
+       "say": "body"
+      },
+      {
+       "id": "bodyl",
+       "write": "body works",
+       "tool": "pen",
+       "ink": "green",
+       "near": "body",
+       "side": "below",
+       "size": "s",
+       "say": "busy"
+      },
+      {
+       "id": "m1",
+       "mark": "underline",
+       "on": "bodyl",
+       "color": "red",
+       "say": "working"
+      }
+     ]
+    }
+   },
+   "chapter": "Why we sleep"
+  },
+  {
+   "id": "df7343e3",
+   "narration": "First, your brain sorts the day's memories. It keeps what matters, files it away, and clears out clutter.",
+   "scene": {
+    "type": "whiteboard",
+    "props": {
+     "items": [
+      {
+       "id": "brain",
+       "draw": "brain",
+       "zone": "bottom-left",
+       "size": "l",
+       "say": "brain"
+      },
+      {
+       "id": "brl",
+       "write": "MEMORY",
+       "tool": "pen",
+       "ink": "blue",
+       "near": "brain",
+       "side": "below",
+       "size": "s",
+       "say": "sorts"
+      },
+      {
+       "id": "doc",
+       "draw": "document",
+       "zone": "bottom-right",
+       "size": "l",
+       "say": "memories"
+      },
+      {
+       "id": "docl",
+       "write": "keep",
+       "tool": "pen",
+       "ink": "green",
+       "near": "doc",
+       "side": "below",
+       "size": "s",
+       "say": "keeps"
+      },
+      {
+       "id": "m2",
+       "mark": "circle",
+       "on": "brl",
+       "color": "red",
+       "say": "matters"
+      },
+      {
+       "id": "a2",
+       "connect": "arrow",
+       "from": "brain",
+       "to": "doc",
+       "color": "blue",
+       "say": "files"
+      },
+      {
+       "id": "em0_doc",
+       "mark": "circle",
+       "on": "doc",
+       "color": "red",
+       "say": "away"
+      },
+      {
+       "id": "m3",
+       "mark": "underline",
+       "on": "docl",
+       "color": "orange",
+       "say": "clutter"
+      }
+     ],
+     "board": "same"
+    }
+   }
+  },
+  {
+   "id": "123314f4",
+   "narration": "Second, your body repairs itself. Third, your energy is restored, so tomorrow you wake up ready to go. Sleep is how you recharge.",
+   "scene": {
+    "type": "whiteboard",
+    "props": {
+     "items": [
+      {
+       "id": "title3",
+       "write": "Sleep = Recharge",
+       "tool": "marker",
+       "ink": "black",
+       "zone": "top-row",
+       "size": "l",
+       "say": "repairs"
+      },
+      {
+       "id": "tl",
+       "draw": "tools",
+       "zone": "left",
+       "size": "l",
+       "say": "energy"
+      },
+      {
+       "id": "rl",
+       "write": "REPAIR",
+       "tool": "pen",
+       "ink": "red",
+       "near": "tl",
+       "side": "below",
+       "size": "s",
+       "say": "restored"
+      },
+      {
+       "id": "bat",
+       "draw": "battery",
+       "zone": "centre",
+       "size": "l",
+       "say": "wake"
+      },
+      {
+       "id": "el",
+       "write": "ENERGY",
+       "tool": "pen",
+       "ink": "green",
+       "near": "bat",
+       "side": "below",
+       "size": "s",
+       "say": "ready"
+      },
+      {
+       "id": "sun",
+       "draw": "sunrise",
+       "zone": "bottom",
+       "size": "l",
+       "say": "Sleep"
+      },
+      {
+       "id": "a3",
+       "connect": "arrow",
+       "from": "bat",
+       "to": "sun",
+       "color": "orange"
+      },
+      {
+       "id": "key",
+       "write": "Recharge",
+       "tool": "marker",
+       "ink": "red",
+       "zone": "bottom-right",
+       "size": "xl"
+      },
+      {
+       "id": "m4",
+       "mark": "double_underline",
+       "on": "key",
+       "color": "red",
+       "say": "recharge"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "whiteboard": {
+  "decision": "whiteboard",
+  "reason": "asked",
+  "asked": true,
+  "boards": 3,
+  "other_scenes": 0,
+  "written_instead_of_drawn": 0,
+  "moved": 2,
+  "retied": 0,
+  "untied": 1,
+  "marks_added": 2,
+  "panels": 2,
+  "beats_sharing_a_board": 1,
+  "rezoned": 4,
+  "split_for_room": 0,
+  "score": {
+   "boards": 2,
+   "failed": 0,
+   "items_per_board": 12.5,
+   "solid_per_board": 9.0,
+   "coverage": 0.489,
+   "min_text": 0.058,
+   "pen_busy": 0.64,
+   "longest_idle_s": 2.2,
+   "overlaps": 0,
+   "close_texts": 0,
+   "off_board": 0,
+   "not_laid_out": 0,
+   "crossed": 0,
+   "collisions": 0,
+   "arrows_blocked": 0,
+   "marks_degraded": 1,
+   "marks_dropped": 1,
+   "seconds_per_board": 14.9,
+   "replanned": true,
+   "director_calls": 1,
+   "patch_rounds": [
+    {
+     "round": 1,
+     "boards": [
+      2
+     ],
+     "beats": [
+      3
+     ],
+     "continued": true,
+     "kept": "new",
+     "after": {
+      "boards": 2,
+      "failed": 0,
+      "items_per_board": 12.5,
+      "solid_per_board": 9.0,
+      "coverage": 0.489,
+      "min_text": 0.058,
+      "pen_busy": 0.64,
+      "longest_idle_s": 2.2,
+      "overlaps": 0,
+      "close_texts": 0,
+      "off_board": 0,
+      "not_laid_out": 0,
+      "crossed": 0,
+      "collisions": 0,
+      "arrows_blocked": 0,
+      "marks_degraded": 1,
+      "marks_dropped": 1,
+      "seconds_per_board": 14.9
+     }
+    }
+   ],
+   "mended": {
+    "kept": [
+     {
+      "board": 1,
+      "kind": "arrow",
+      "item": "bed",
+      "field": "swap",
+      "from": "centre",
+      "to": "q"
+     }
+    ],
+    "tries": 1
+   },
+   "failed_before_director": 1,
+   "beats": [
+    3
+   ],
+   "second": {
+    "boards": 2,
+    "failed": 0,
+    "items_per_board": 12.5,
+    "solid_per_board": 9.0,
+    "coverage": 0.489,
+    "min_text": 0.058,
+    "pen_busy": 0.64,
+    "longest_idle_s": 2.2,
+    "overlaps": 0,
+    "close_texts": 0,
+    "off_board": 0,
+    "not_laid_out": 0,
+    "crossed": 0,
+    "collisions": 0,
+    "arrows_blocked": 0,
+    "marks_degraded": 1,
+    "marks_dropped": 1,
+    "seconds_per_board": 14.9
+   },
+   "kept": "new",
+   "first": {
+    "boards": 2,
+    "failed": 2,
+    "items_per_board": 13.0,
+    "solid_per_board": 9.5,
+    "coverage": 0.517,
+    "min_text": 0.058,
+    "pen_busy": 0.63,
+    "longest_idle_s": 1.37,
+    "overlaps": 0,
+    "close_texts": 0,
+    "off_board": 0,
+    "not_laid_out": 0,
+    "crossed": 0,
+    "collisions": 0,
+    "arrows_blocked": 1,
+    "marks_degraded": 3,
+    "marks_dropped": 1,
+    "seconds_per_board": 14.9
+   },
+   "planner": "v3",
+   "boards_detail": [
+    {
+     "board": 1,
+     "beats": [
+      1,
+      2
+     ],
+     "complaints": [],
+     "kinds": [],
+     "notes": [],
+     "seconds": 18.7,
+     "items": 16,
+     "solid": 11,
+     "coverage": 0.562,
+     "min_text": 0.058,
+     "min_drawing": 0.239,
+     "arrow_cross": [],
+     "close_texts": [],
+     "marks": {
+      "kept": 2,
+      "degraded": 1,
+      "dropped": 1,
+      "moved": 1
+     },
+     "pen_busy": 0.58,
+     "longest_idle_s": 2.2,
+     "rests": [],
+     "arrows_readable": [],
+     "ok": true,
+     "needs_director": false
+    },
+    {
+     "board": 2,
+     "beats": [
+      3
+     ],
+     "complaints": [],
+     "kinds": [],
+     "notes": [],
+     "seconds": 11.2,
+     "items": 9,
+     "solid": 7,
+     "coverage": 0.366,
+     "min_text": 0.058,
+     "min_drawing": 0.247,
+     "arrow_cross": [],
+     "close_texts": [],
+     "marks": {
+      "kept": 1,
+      "degraded": 0,
+      "dropped": 0,
+      "moved": 0
+     },
+     "pen_busy": 0.73,
+     "longest_idle_s": 0.72,
+     "rests": [],
+     "arrows_readable": [],
+     "ok": true,
+     "needs_director": false
+    }
+   ]
+  }
+ },
+ "look": {
+  "chosen": "whiteboard",
+  "applied": "whiteboard",
+  "recipe": "whiteboard",
+  "by": "you",
+  "why": "You chose this look.",
+  "reason": null,
+  "cast": [],
+  "extras": [],
+  "share": 1.0,
+  "share_written": 1.0,
+  "min_share": 0.8,
+  "ok": true,
+  "systems": 1,
+  "families": {
+   "whiteboard": 1.0
+  },
+  "repaired": 0,
+  "repairs": []
+ },
+ "skills": [
+  "explainer-education",
+  "health-wellbeing"
+ ],
+ "sources": [],
+ "music": {
+  "track": "calm-pad-dawn"
+ },
+ "planner": "v3"
+}

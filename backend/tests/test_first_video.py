@@ -355,9 +355,16 @@ def good_plan(**kw):
     beats = [{"id": "a1", "narration": "Why is there a rainbow after rain? Sunlight meets water drops in the air.", "scene": {"type": "whiteboard", "props": {"items": []}}},
              {"id": "b2", "narration": "Each drop bends the light, bounces it inside, and bends it again as it leaves. Different colors bend by different amounts, so they spread apart.", "scene": {"type": "whiteboard", "props": {"items": []}}},
              {"id": "c3", "narration": "Your eyes catch red from the higher drops and violet from the lower ones, so you see a band of colors across the sky.", "scene": {"type": "whiteboard", "props": {"items": []}}}]
-    plan = {"language": "en", "planner": "v3", "beats": beats, "whiteboard": {"score": {"boards": 3, "failed": 0, "overlaps": 0, "off_board": 0, "collisions": 0, "not_laid_out": 0}}}
+    plan = {"language": "en", "planner": "v3", "beats": beats, "_boards": [{"ok": True, "kinds": [], "overlaps": [], "off_board": [], "collisions": [], "complaints": []}] * 3}   # `_boards`: what the fake scorer returns
     plan.update(kw)
     return plan
+
+
+@pytest.fixture(autouse=True)
+def fake_scorer(monkeypatch):
+    """The whiteboard scorer needs the real renderer layout; the unit tests of the rules give each plan the boards it should score as (`_boards`). The saved real plans use the real scorer."""
+    real = g.board_scores
+    monkeypatch.setattr(g, "board_scores", lambda plan, aspect: plan["_boards"] if "_boards" in plan else real(plan, aspect))
 
 
 def by_name(checks):
@@ -380,8 +387,9 @@ def test_a_good_plan_passes_every_hard_check():
     ("the notes leak", lambda p: p["beats"][1].update(narration="According to the notes, light bends when it enters a drop of water and then it splits into colors."), "no_leaks"),
     ("an unfilled placeholder", lambda p: p["beats"][1].update(narration="Light bends when it enters a drop of {topic} and splits into colors in the sky above us."), "no_leaks"),
     ("a placeholder on a board", lambda p: p["beats"][1]["scene"]["props"].update(items=[{"id": "t", "write": "[TODO]"}]), "no_leaks"),
-    ("whiteboard boards fail", lambda p: p["whiteboard"]["score"].update(failed=2, overlaps=4), "whiteboard_score"),
-    ("a board does not lay out", lambda p: p["whiteboard"]["score"].update(not_laid_out=1), "whiteboard_score"),
+    ("a board has overlaps", lambda p: p["_boards"].__setitem__(0, {"ok": False, "kinds": ["overlap"], "overlaps": [["a", "b"]], "off_board": [], "collisions": [], "complaints": ["x"]}), "whiteboard_score"),
+    ("a board does not lay out", lambda p: p["_boards"].__setitem__(1, {"ok": False, "kinds": ["layout"], "overlaps": [], "off_board": [], "collisions": [], "complaints": ["x"]}), "whiteboard_score"),
+    ("a board looks empty", lambda p: p["_boards"].__setitem__(2, {"ok": False, "kinds": ["empty"], "overlaps": [], "off_board": [], "collisions": [], "complaints": ["x"]}), "whiteboard_score"),
 ])
 def test_each_hard_failure_is_named(what, mutate, failing):
     from engine import length
@@ -408,6 +416,28 @@ def test_a_v3_request_that_fell_back_to_v2_is_noted_not_refused():
     plan = good_plan(planner="v2-fallback")
     checks = g.pre_checks(plan, target_seconds=length.estimate_total(plan))
     assert g.failed(checks) == [] and g.failed(checks, hard_only=False) == ["planner_v3"]
+
+
+def test_a_board_that_only_fails_on_pacing_is_noted_not_refused():
+    from engine import length
+    plan = good_plan()
+    plan["_boards"][2] = {"ok": False, "kinds": ["rest"], "overlaps": [], "off_board": [], "collisions": [], "complaints": ["in beat 3 the pen rests for about 2.8 s"]}
+    checks = g.pre_checks(plan, target_seconds=length.estimate_total(plan))
+    assert g.failed(checks) == [] and g.failed(checks, hard_only=False) == ["whiteboard_pacing"]
+    plan["_boards"][2]["kinds"] = ["rest", "small"]   # a pace problem AND an unreadable text: refused
+    assert "whiteboard_score" in g.failed(g.pre_checks(plan, target_seconds=length.estimate_total(plan)))
+
+
+STARTERS = ("rainbow", "sky", "vaccines", "sleep", "moon")
+
+
+@pytest.mark.parametrize("sid", STARTERS)
+def test_the_five_starters_saved_from_the_live_vetting_run_pass_the_pre_render_gate(sid):
+    """Saved v3 plans (USD 0.03-0.08 each, QA, 29 Nov 2026, 30 s, 9:16, sketch) of the five starters: the real scorer, no model. The sky plan has a board whose pen rests 2.8 s: noted, not refused."""
+    plan = json.load(open(os.path.join(HERE, "fixtures", "first_video", f"{sid}_v3_30s_9x16.plan.json"), encoding="utf-8"))
+    checks = g.pre_checks(plan, target_seconds=30, aspect="9:16")
+    assert g.failed(checks) == [], by_name(checks)
+    assert ("whiteboard_pacing" in g.failed(checks, hard_only=False)) == (sid == "sky")
 
 
 def test_a_real_saved_plan_with_failing_boards_is_caught_by_the_whiteboard_score():
@@ -550,9 +580,9 @@ def test_the_finished_length_is_never_over_a_minute_and_stays_near_the_length_as
 
 
 def test_sound_that_ends_within_the_closing_card_and_a_fade_at_the_edges_are_not_failures():
-    stub = dict(audio=lambda p, d: {"max_db": -0.5, "silences": [(d - 2.0, d)]}, black=lambda p: [(0.0, 0.8), (31.0, 32.5)], motion=lambda p: 0.5)
+    stub = dict(audio=lambda p, d: {"max_db": -0.3, "silences": [(d - 2.0, d)]}, black=lambda p: [(0.0, 0.8), (31.0, 32.5)], motion=lambda p: 0.5)
     checks = by_name(g.post_checks("x.mp4", duration=32.5, target_seconds=30.0, **stub))
-    assert checks["audio_silence"]["ok"] and checks["black_frames"]["ok"] and checks["audio_headroom"]["hard"] is False and checks["audio_peak"]["ok"]   # -0.5 dB: noted, not refused
+    assert checks["audio_silence"]["ok"] and checks["black_frames"]["ok"] and checks["audio_headroom"]["hard"] is False and checks["audio_peak"]["ok"]   # -0.3 dB: noted, not refused (the real mix sits at -0.9 to -1.0 dB: no note)
 
 
 def test_captions_and_fallback_cards_are_read_from_the_timeline_and_the_plan():
@@ -665,3 +695,16 @@ def test_the_vetting_tool_checks_a_saved_plan_and_summarises_gate_records(tmp_pa
     vet.print_summary(s)
     printed = capsys.readouterr().out
     assert "first videos: 3" in printed and "duration=1" in printed and "median" in printed
+
+
+def test_the_step_functions_error_name_is_the_failure_code_the_apps_read():
+    """QA vetting 29 Nov: a plan refused by the gate stored failure_code `GateFailed` (the exception CLASS name is the workflow's error name), so get_video's message never fired."""
+    e = g.GateFailed("x")
+    assert type(e).__name__ == g.FAILURE_CODE == "FirstVideoGateFailed" and g.GateFailed is g.FirstVideoGateFailed
+
+
+def test_the_record_keeps_what_the_first_plan_failed_on_when_the_plan_step_regenerated():
+    plan1 = g.record(stage="plan", attempt=1, checks=bad_checks(), cost=0.07, action="regen")
+    plan2 = g.record(stage="plan", attempt=2, checks=ok_checks(), cost=0.14, action="pass", prev=plan1)
+    video = g.record(stage="video", attempt=2, checks=ok_checks(), cost=0.2, action="pass", prev=plan2)
+    assert video["prev"]["stage"] == "plan" and video["first"]["fail"] == ["black_frames"] and len(g.dumps(video)) < 700

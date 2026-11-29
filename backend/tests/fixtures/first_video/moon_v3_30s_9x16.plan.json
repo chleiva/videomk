@@ -1,0 +1,452 @@
+{
+ "legit": true,
+ "title": "Why the Moon Changes Shape Every Night",
+ "description": "The Moon circles the Earth every 29.5 days while the sun always lights half of it. Each night we see a different part of that lit half, which creates the lunar phases.",
+ "mood": "calm",
+ "theme": "paper",
+ "language": "en",
+ "voices": {
+  "narrator": "Ruth"
+ },
+ "beats": [
+  {
+   "id": "0c135efd",
+   "narration": "The Moon never actually changes shape. So why does it shrink from a full circle to a thin sliver and back again?",
+   "scene": {
+    "type": "whiteboard",
+    "props": {
+     "items": [
+      {
+       "id": "title",
+       "write": "Moon phases?",
+       "tool": "marker",
+       "ink": "black",
+       "zone": "top-left-wide",
+       "size": "l",
+       "say": "shape"
+      },
+      {
+       "id": "q",
+       "draw": "question_mark",
+       "zone": "top-right",
+       "size": "m",
+       "say": "shrink"
+      },
+      {
+       "id": "moonfull",
+       "draw": "moon",
+       "zone": "left",
+       "size": "l",
+       "say": "full"
+      },
+      {
+       "id": "lblfull",
+       "write": "full moon",
+       "tool": "pen",
+       "ink": "black",
+       "near": "moonfull",
+       "side": "below",
+       "size": "s",
+       "say": "circle"
+      },
+      {
+       "id": "moonthin",
+       "draw": "moon",
+       "zone": "right",
+       "size": "l",
+       "say": "sliver"
+      },
+      {
+       "id": "lblthin",
+       "write": "thin sliver",
+       "tool": "pen",
+       "ink": "black",
+       "near": "moonthin",
+       "side": "below",
+       "size": "s",
+       "say": "back"
+      },
+      {
+       "id": "ul",
+       "mark": "double_underline",
+       "on": "title",
+       "color": "red"
+      }
+     ]
+    }
+   },
+   "chapter": "Why the Moon seems to change"
+  },
+  {
+   "id": "03be3717",
+   "narration": "Here's the secret. The Moon circles the Earth about every 29.5 days, and the sun always lights exactly half of it.",
+   "scene": {
+    "type": "whiteboard",
+    "props": {
+     "items": [
+      {
+       "id": "earth",
+       "draw": "earth_globe",
+       "zone": "centre",
+       "size": "l",
+       "say": "circles"
+      },
+      {
+       "id": "lblearth",
+       "write": "Earth",
+       "tool": "pen",
+       "ink": "black",
+       "near": "earth",
+       "side": "above",
+       "size": "s",
+       "say": "Earth"
+      },
+      {
+       "id": "days",
+       "write": "29.5 days",
+       "tool": "marker",
+       "ink": "blue",
+       "near": "earth",
+       "side": "below",
+       "size": "l",
+       "say": "29.5"
+      },
+      {
+       "id": "circ",
+       "mark": "circle",
+       "on": "days",
+       "color": "red",
+       "say": "days"
+      },
+      {
+       "id": "sun",
+       "write": "Sun",
+       "tool": "marker",
+       "ink": "orange",
+       "near": "earth",
+       "side": "right",
+       "size": "m",
+       "say": "sun"
+      },
+      {
+       "id": "arr",
+       "connect": "arrow",
+       "from": "sun",
+       "to": "earth",
+       "color": "orange",
+       "say": "lights"
+      },
+      {
+       "id": "half",
+       "write": "half lit",
+       "tool": "marker",
+       "ink": "green",
+       "near": "earth",
+       "side": "left",
+       "size": "m",
+       "say": "half"
+      },
+      {
+       "id": "ul2",
+       "mark": "underline",
+       "on": "half",
+       "color": "green"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "38d0259f",
+   "narration": "From Earth, we see a different slice of that lit half each night. All lit is a full moon. Barely any lit is a new moon.",
+   "scene": {
+    "type": "whiteboard",
+    "props": {
+     "items": [
+      {
+       "id": "moonmid",
+       "draw": "moon",
+       "zone": "bottom",
+       "size": "l",
+       "say": "slice"
+      },
+      {
+       "id": "moonr",
+       "draw": "moon",
+       "zone": "bottom-right",
+       "size": "l",
+       "say": "lit"
+      },
+      {
+       "id": "moonl",
+       "draw": "moon",
+       "zone": "bottom-left",
+       "size": "l",
+       "say": "lit"
+      },
+      {
+       "id": "arrr",
+       "connect": "arrow",
+       "from": "moonmid",
+       "to": "moonr",
+       "color": "blue",
+       "say": "full"
+      },
+      {
+       "id": "arrl",
+       "connect": "arrow",
+       "from": "moonmid",
+       "to": "moonl",
+       "color": "blue"
+      },
+      {
+       "id": "lblmid",
+       "write": "lit half",
+       "tool": "pen",
+       "ink": "black",
+       "near": "moonmid",
+       "side": "above",
+       "size": "s"
+      },
+      {
+       "id": "lblr",
+       "write": "full moon",
+       "tool": "pen",
+       "ink": "black",
+       "near": "moonr",
+       "side": "below",
+       "size": "s",
+       "say": "moon"
+      },
+      {
+       "id": "em0_lblr",
+       "mark": "underline",
+       "on": "lblr",
+       "color": "red",
+       "say": "lit"
+      },
+      {
+       "id": "sum",
+       "write": "Phases",
+       "tool": "marker",
+       "ink": "red",
+       "near": "moonmid",
+       "side": "below",
+       "size": "xl",
+       "say": "moon"
+      },
+      {
+       "id": "lbll",
+       "write": "new moon",
+       "tool": "pen",
+       "ink": "black",
+       "near": "moonl",
+       "side": "below",
+       "size": "s"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "whiteboard": {
+  "decision": "whiteboard",
+  "reason": "asked",
+  "asked": true,
+  "boards": 3,
+  "other_scenes": 0,
+  "written_instead_of_drawn": 0,
+  "moved": 7,
+  "retied": 1,
+  "untied": 5,
+  "marks_added": 1,
+  "panels": 3,
+  "beats_sharing_a_board": 0,
+  "rezoned": 0,
+  "split_for_room": 2,
+  "score": {
+   "boards": 3,
+   "failed": 0,
+   "items_per_board": 8.0,
+   "solid_per_board": 6.0,
+   "coverage": 0.34,
+   "min_text": 0.058,
+   "pen_busy": 0.63,
+   "longest_idle_s": 1.05,
+   "overlaps": 0,
+   "close_texts": 0,
+   "off_board": 0,
+   "not_laid_out": 0,
+   "crossed": 0,
+   "collisions": 0,
+   "arrows_blocked": 2,
+   "marks_degraded": 2,
+   "marks_dropped": 0,
+   "seconds_per_board": 11.2,
+   "replanned": false,
+   "director_calls": 0,
+   "patch_rounds": [],
+   "failed_before_director": 0,
+   "first": {
+    "boards": 3,
+    "failed": 0,
+    "items_per_board": 8.0,
+    "solid_per_board": 6.0,
+    "coverage": 0.34,
+    "min_text": 0.058,
+    "pen_busy": 0.63,
+    "longest_idle_s": 1.05,
+    "overlaps": 0,
+    "close_texts": 0,
+    "off_board": 0,
+    "not_laid_out": 0,
+    "crossed": 0,
+    "collisions": 0,
+    "arrows_blocked": 2,
+    "marks_degraded": 2,
+    "marks_dropped": 0,
+    "seconds_per_board": 11.2
+   },
+   "planner": "v3",
+   "boards_detail": [
+    {
+     "board": 1,
+     "beats": [
+      1
+     ],
+     "complaints": [],
+     "kinds": [],
+     "notes": [],
+     "seconds": 10.8,
+     "items": 7,
+     "solid": 6,
+     "coverage": 0.335,
+     "min_text": 0.058,
+     "min_drawing": 0.208,
+     "arrow_cross": [],
+     "close_texts": [],
+     "marks": {
+      "kept": 1,
+      "degraded": 0,
+      "dropped": 0,
+      "moved": 0
+     },
+     "pen_busy": 0.67,
+     "longest_idle_s": 1.0,
+     "rests": [],
+     "arrows_readable": [],
+     "ok": true,
+     "needs_director": false
+    },
+    {
+     "board": 2,
+     "beats": [
+      2
+     ],
+     "complaints": [],
+     "kinds": [],
+     "notes": [
+      "arrow 'arr' could not be drawn in full: kept as it is, both of its ends are labelled so the relation is still read from the words"
+     ],
+     "seconds": 10.4,
+     "items": 8,
+     "solid": 5,
+     "coverage": 0.352,
+     "min_text": 0.084,
+     "min_drawing": 0.326,
+     "arrow_cross": [],
+     "close_texts": [],
+     "marks": {
+      "kept": 1,
+      "degraded": 2,
+      "dropped": 0,
+      "moved": 0
+     },
+     "pen_busy": 0.53,
+     "longest_idle_s": 0.99,
+     "rests": [],
+     "arrows_readable": [
+      "arr"
+     ],
+     "ok": true,
+     "needs_director": false
+    },
+    {
+     "board": 3,
+     "beats": [
+      3
+     ],
+     "complaints": [],
+     "kinds": [],
+     "notes": [
+      "arrow 'arrl' could not be drawn in full: kept as it is, both of its ends are labelled so the relation is still read from the words"
+     ],
+     "seconds": 12.5,
+     "items": 9,
+     "solid": 7,
+     "coverage": 0.335,
+     "min_text": 0.058,
+     "min_drawing": 0.222,
+     "arrow_cross": [],
+     "close_texts": [],
+     "marks": {
+      "kept": 1,
+      "degraded": 0,
+      "dropped": 0,
+      "moved": 0
+     },
+     "pen_busy": 0.69,
+     "longest_idle_s": 1.05,
+     "rests": [],
+     "arrows_readable": [
+      "arrl"
+     ],
+     "ok": true,
+     "needs_director": false
+    }
+   ]
+  }
+ },
+ "look": {
+  "chosen": "whiteboard",
+  "applied": "whiteboard",
+  "recipe": "whiteboard",
+  "by": "you",
+  "why": "You chose this look.",
+  "reason": null,
+  "cast": [],
+  "extras": [],
+  "share": 1.0,
+  "share_written": 1.0,
+  "min_share": 0.8,
+  "ok": true,
+  "systems": 1,
+  "families": {
+   "whiteboard": 1.0
+  },
+  "repaired": 0,
+  "repairs": []
+ },
+ "skills": [
+  "science-wonder",
+  "explainer-education"
+ ],
+ "sources": [
+  {
+   "title": "Lunar phase",
+   "url": "https://en.wikipedia.org/wiki/Lunar_phase",
+   "publisher": "Wikipedia",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Moon",
+   "url": "https://en.wikipedia.org/wiki/Moon",
+   "publisher": "Wikipedia",
+   "license": "CC BY-SA 4.0"
+  }
+ ],
+ "music": {
+  "track": "calm-pad-dawn"
+ },
+ "planner": "v3"
+}

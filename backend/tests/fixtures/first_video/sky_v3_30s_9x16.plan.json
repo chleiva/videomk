@@ -1,0 +1,482 @@
+{
+ "legit": true,
+ "title": "Why the Sky Is Blue: Sunlight and Scattering",
+ "description": "Sunlight holds every color, and air molecules scatter blue light more than red. This is Rayleigh scattering, and it fills the whole sky with blue.",
+ "mood": "bright",
+ "theme": "paper",
+ "language": "en",
+ "voices": {
+  "narrator": "Ruth"
+ },
+ "beats": [
+  {
+   "id": "69d87205",
+   "narration": "Why is the sky blue, when sunlight looks plain white? Because that white light secretly holds every color at once.",
+   "scene": {
+    "type": "whiteboard",
+    "props": {
+     "items": [
+      {
+       "id": "title",
+       "write": "Why blue?",
+       "tool": "marker",
+       "ink": "blue",
+       "zone": "top-row",
+       "size": "l",
+       "say": "sky"
+      },
+      {
+       "id": "m1",
+       "mark": "underline",
+       "on": "title",
+       "color": "red",
+       "say": "blue"
+      },
+      {
+       "id": "sun",
+       "draw": "sun",
+       "zone": "bottom-left",
+       "size": "l",
+       "say": "sunlight"
+      },
+      {
+       "id": "sunlbl",
+       "write": "white light",
+       "tool": "pen",
+       "ink": "black",
+       "near": "sun",
+       "side": "below",
+       "size": "s",
+       "say": "white"
+      },
+      {
+       "id": "prism",
+       "draw": "prism",
+       "zone": "centre",
+       "size": "l",
+       "say": "light"
+      },
+      {
+       "id": "a1",
+       "connect": "arrow",
+       "from": "sun",
+       "to": "prism",
+       "color": "orange",
+       "say": "secretly"
+      },
+      {
+       "id": "rb",
+       "draw": "rainbow",
+       "zone": "bottom",
+       "size": "l",
+       "say": "color"
+      },
+      {
+       "id": "a2",
+       "connect": "arrow",
+       "from": "prism",
+       "to": "rb",
+       "color": "blue"
+      },
+      {
+       "id": "rblbl",
+       "write": "every color",
+       "tool": "pen",
+       "ink": "red",
+       "near": "rb",
+       "side": "below",
+       "size": "s"
+      }
+     ]
+    }
+   },
+   "chapter": "Why the sky is blue"
+  },
+  {
+   "id": "12c49035",
+   "narration": "Air molecules are tiny, and they bounce short blue waves around far more than long red ones. Scientists call this Rayleigh scattering.",
+   "scene": {
+    "type": "whiteboard",
+    "props": {
+     "items": [
+      {
+       "id": "air",
+       "draw": "molecule",
+       "zone": "centre",
+       "size": "l",
+       "say": "molecules"
+      },
+      {
+       "id": "airl",
+       "write": "air molecules",
+       "tool": "pen",
+       "ink": "black",
+       "near": "air",
+       "side": "below",
+       "size": "s",
+       "say": "tiny"
+      },
+      {
+       "id": "bw",
+       "write": "short blue waves",
+       "tool": "marker",
+       "ink": "blue",
+       "zone": "bottom-left-wide",
+       "size": "m",
+       "say": "bounce"
+      },
+      {
+       "id": "a3",
+       "connect": "wavy",
+       "from": "air",
+       "to": "bw",
+       "color": "blue",
+       "say": "around"
+      },
+      {
+       "id": "m2",
+       "mark": "circle",
+       "on": "air",
+       "color": "green",
+       "say": "far"
+      },
+      {
+       "id": "rw",
+       "write": "long red waves",
+       "tool": "marker",
+       "ink": "red",
+       "zone": "right",
+       "size": "m",
+       "say": "red"
+      },
+      {
+       "id": "a4",
+       "connect": "arrow",
+       "from": "air",
+       "to": "rw",
+       "color": "red",
+       "say": "ones"
+      },
+      {
+       "id": "t2",
+       "write": "Rayleigh scattering",
+       "tool": "marker",
+       "ink": "blue",
+       "zone": "top-row",
+       "size": "l",
+       "say": "Scientists"
+      },
+      {
+       "id": "m3",
+       "mark": "double_underline",
+       "on": "t2",
+       "color": "red",
+       "say": "scattering"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "126631ca",
+   "narration": "So blue light reaches your eyes from every direction overhead. That scattered glow is the blue sky you see.",
+   "scene": {
+    "type": "whiteboard",
+    "props": {
+     "items": [
+      {
+       "id": "eye",
+       "draw": "eye",
+       "zone": "centre",
+       "size": "l",
+       "say": "eyes"
+      },
+      {
+       "id": "eyel",
+       "write": "your eyes",
+       "tool": "pen",
+       "ink": "black",
+       "near": "eye",
+       "side": "below",
+       "size": "m",
+       "say": "every"
+      },
+      {
+       "id": "t3",
+       "write": "Blue everywhere",
+       "tool": "marker",
+       "ink": "blue",
+       "zone": "top-row",
+       "size": "l",
+       "say": "direction"
+      },
+      {
+       "id": "sky",
+       "draw": "cloud",
+       "zone": "centre",
+       "size": "l",
+       "say": "overhead"
+      },
+      {
+       "id": "a5",
+       "connect": "arrow",
+       "from": "sky",
+       "to": "eye",
+       "color": "blue"
+      },
+      {
+       "id": "skyl",
+       "write": "sky",
+       "tool": "pen",
+       "ink": "blue",
+       "near": "sky",
+       "side": "right",
+       "size": "s"
+      },
+      {
+       "id": "m4",
+       "mark": "underline",
+       "on": "t3",
+       "color": "red",
+       "say": "scattered"
+      },
+      {
+       "id": "m5",
+       "mark": "double_underline",
+       "on": "t3",
+       "color": "blue",
+       "say": "sky"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "whiteboard": {
+  "decision": "whiteboard",
+  "reason": "asked",
+  "asked": true,
+  "boards": 3,
+  "other_scenes": 0,
+  "written_instead_of_drawn": 0,
+  "moved": 20,
+  "retied": 1,
+  "untied": 4,
+  "marks_added": 0,
+  "panels": 3,
+  "beats_sharing_a_board": 0,
+  "rezoned": 3,
+  "split_for_room": 0,
+  "score": {
+   "boards": 3,
+   "failed": 1,
+   "items_per_board": 8.0,
+   "solid_per_board": 5.3,
+   "coverage": 0.332,
+   "min_text": 0.059,
+   "pen_busy": 0.55,
+   "longest_idle_s": 2.76,
+   "overlaps": 0,
+   "close_texts": 0,
+   "off_board": 0,
+   "not_laid_out": 0,
+   "crossed": 0,
+   "collisions": 0,
+   "arrows_blocked": 2,
+   "marks_degraded": 2,
+   "marks_dropped": 2,
+   "seconds_per_board": 10.1,
+   "replanned": false,
+   "director_calls": 0,
+   "patch_rounds": [],
+   "filled_out": [
+    {
+     "board": 3,
+     "larger": 1,
+     "coverage": [
+      0.298,
+      0.317
+     ]
+    }
+   ],
+   "mended": {
+    "kept": [
+     {
+      "board": 1,
+      "kind": "arrow",
+      "item": "sun",
+      "field": "zone",
+      "from": "left",
+      "to": "bottom-left"
+     }
+    ],
+    "tries": 7
+   },
+   "failed_before_director": 1,
+   "first": {
+    "boards": 3,
+    "failed": 2,
+    "items_per_board": 7.7,
+    "solid_per_board": 5.3,
+    "coverage": 0.33,
+    "min_text": 0.06,
+    "pen_busy": 0.55,
+    "longest_idle_s": 2.76,
+    "overlaps": 0,
+    "close_texts": 0,
+    "off_board": 0,
+    "not_laid_out": 0,
+    "crossed": 0,
+    "collisions": 0,
+    "arrows_blocked": 3,
+    "marks_degraded": 2,
+    "marks_dropped": 2,
+    "seconds_per_board": 10.1
+   },
+   "planner": "v3",
+   "boards_detail": [
+    {
+     "board": 1,
+     "beats": [
+      1
+     ],
+     "complaints": [],
+     "kinds": [],
+     "notes": [],
+     "seconds": 10.0,
+     "items": 10,
+     "solid": 6,
+     "coverage": 0.303,
+     "min_text": 0.059,
+     "min_drawing": 0.252,
+     "arrow_cross": [],
+     "close_texts": [],
+     "marks": {
+      "kept": 1,
+      "degraded": 1,
+      "dropped": 0,
+      "moved": 0
+     },
+     "pen_busy": 0.63,
+     "longest_idle_s": 0.57,
+     "rests": [],
+     "arrows_readable": [],
+     "ok": true,
+     "needs_director": false
+    },
+    {
+     "board": 2,
+     "beats": [
+      2
+     ],
+     "complaints": [],
+     "kinds": [],
+     "notes": [
+      "arrow 'a4' could not be drawn in full: kept as it is, both of its ends are labelled so the relation is still read from the words"
+     ],
+     "seconds": 10.8,
+     "items": 7,
+     "solid": 5,
+     "coverage": 0.371,
+     "min_text": 0.06,
+     "min_drawing": 0.259,
+     "arrow_cross": [],
+     "close_texts": [],
+     "marks": {
+      "kept": 1,
+      "degraded": 0,
+      "dropped": 1,
+      "moved": 0
+     },
+     "pen_busy": 0.53,
+     "longest_idle_s": 0.89,
+     "rests": [],
+     "arrows_readable": [
+      "a4"
+     ],
+     "ok": true,
+     "needs_director": false
+    },
+    {
+     "board": 3,
+     "beats": [
+      3
+     ],
+     "complaints": [
+      "in beat 3 the pen rests for about 2.8 s: tie an item (a drawing, a key word, an arrow or an underline/circle/tick) to a word said in that stretch"
+     ],
+     "kinds": [
+      "rest"
+     ],
+     "notes": [
+      "arrow 'a5' could not be drawn in full: kept as it is, both of its ends are labelled so the relation is still read from the words"
+     ],
+     "seconds": 9.6,
+     "items": 7,
+     "solid": 5,
+     "coverage": 0.317,
+     "min_text": 0.076,
+     "min_drawing": 0.164,
+     "arrow_cross": [],
+     "close_texts": [],
+     "marks": {
+      "kept": 1,
+      "degraded": 1,
+      "dropped": 1,
+      "moved": 0
+     },
+     "pen_busy": 0.49,
+     "longest_idle_s": 2.76,
+     "rests": [
+      [
+       2.8,
+       3,
+       -1.0
+      ]
+     ],
+     "arrows_readable": [
+      "a5"
+     ],
+     "ok": false,
+     "needs_director": false
+    }
+   ]
+  }
+ },
+ "look": {
+  "chosen": "whiteboard",
+  "applied": "whiteboard",
+  "recipe": "whiteboard",
+  "by": "you",
+  "why": "You chose this look.",
+  "reason": null,
+  "cast": [],
+  "extras": [],
+  "share": 1.0,
+  "share_written": 1.0,
+  "min_share": 0.8,
+  "ok": true,
+  "systems": 1,
+  "families": {
+   "whiteboard": 1.0
+  },
+  "repaired": 0,
+  "repairs": []
+ },
+ "skills": [
+  "explainer-education",
+  "science-wonder"
+ ],
+ "sources": [
+  {
+   "title": "Rayleigh scattering",
+   "url": "https://en.wikipedia.org/wiki/Rayleigh_scattering",
+   "publisher": "Wikipedia",
+   "license": "CC BY-SA 4.0"
+  }
+ ],
+ "music": {
+  "track": "documentary-wonder"
+ },
+ "planner": "v3"
+}
