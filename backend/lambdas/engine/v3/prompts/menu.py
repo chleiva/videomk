@@ -1,0 +1,103 @@
+"""The scene MENU of the beat-sheet prompt: one line for each scene type this video may use, nothing else (the v2 prompt listed all 40 types with their props, whatever the look).
+
+`allowed_scene_types(case)` is the single list: it feeds the menu here and is what the schema's `scene_type` enum is built from (a whiteboard video cannot choose `chart`).
+The props of a type are NOT here: they come from `specs.scene_specs`, for the types the beat sheet chose, in the props stage. A test checks that every scene type the registry
+offers to a director has a line here, so a new element cannot be left out of the menu by accident."""
+from typing import Dict, List
+
+from .case import Case
+
+# One line each: what it shows and when. Order is the order of the menu. The plain types come first: they are the default.
+PLAIN: Dict[str, str] = {
+    "title": "a card with a heading and subtitle; a chapter opener or section break",
+    "bullets": "2-5 short points; lists and key points",
+    "diagram": "3-7 nodes joined by arrows; causes and effects, flows, architectures",
+    "chart": "bars or a line of real numbers",
+    "timeline": "3-6 dated events; history, sequences over time",
+    "stat": "one striking number with its label",
+    "quote": "a real, well-known quote with its author",
+    "image": "one real photograph of a named place, object or person-type (or the person's own photo)",
+    "gallery": "2-6 photographs in sequence within one beat; narration that names or compares several places, objects or moments",
+    "clip": "stock footage of generic things that move (places, nature, animals, work, weather) for general or atmospheric narration of under about 35 words; never a named person, place, brand or event, never a number or an idea",
+}
+SPECIAL: Dict[str, str] = {
+    "steps": "a numbered procedure",
+    "flowchart": "a procedure with decisions and branches",
+    "sequence": "who sends what to whom, in order",
+    "funnel": "stages that narrow, with a value each",
+    "checklist": "requirements, dos and don'ts, what is included",
+    "ranking": "a top-N list counted down from last to first",
+    "table": "specs, prices, schedules; up to 6 rows and 4 columns",
+    "versus": "two things compared row by row",
+    "matrix": "options placed on two qualities (cost against value)",
+    "pie": "shares of one whole",
+    "stacked": "how a total is made of parts across categories or years",
+    "area": "one value over time as a smooth trend",
+    "bar_race": "who led when: bars that re-rank over periods",
+    "scale_compare": "things drawn to the same scale (sizes, heights, areas)",
+    "scatter": "a relationship between two measures",
+    "pictogram": "one proportion ('1 in 5') as a grid of icons",
+    "counter": "one big number that counts up",
+    "definition": "a term, its plain definition, an example",
+    "kinetic_text": "one sentence to remember, word by word (at most 3 per video)",
+    "icons": "2-6 features or categories that each have an obvious everyday symbol",
+    "map": "named places, a route, a spread or connections",
+    "annotated_image": "one real photograph with numbered pins on its named parts (at most 3 per video)",
+    "dialogue": "chat bubbles for two or three voices that really talk",
+    "headline": "news headlines of a named outlet that appear in the notes",
+    "code": "a real, short snippet or command, typed on (at most 4 per video)",
+    "equation": "a standard formula or a derivation, step by step (at most 3 per video)",
+}
+PHOTO_TYPES: Dict[str, str] = {   # only when the person's own photos are the pictures
+    "photo_frame": "ONE of the person's photos as a framed piece: the opening, the high point",
+    "photo_collage": "3-9 of the person's photos together on one screen",
+    "chapter_card": "a full-screen opener for one chapter of the person's story, only with 3 or more chapters",
+}
+CARTOON: Dict[str, str] = {
+    "presenter": "the character beside a card (a heading and 0-4 points, a small chart or a picture) that it speaks about; every beat",
+    "vector_scene": "a cartoon landscape for a general, atmospheric beat (a place, a mood, a transition); never a named real thing, a number or a serious moment; at most one beat in five, never the first or the last, never twice in a row",
+}
+WHITEBOARD: Dict[str, str] = {"whiteboard": "a board a marker draws and writes on while the narrator speaks; every beat"}
+
+NEEDS_IMAGES = ("image", "gallery", "annotated_image")
+SHORT_FORM_SIMPLE = {"title", "bullets", "stat", "quote", "image", "gallery", "clip", "counter", "kinetic_text", "checklist"}   # under a minute: no timelines, diagrams, charts, maps, code, equations, long lists
+
+MENU_INTRO = ("SCENE TYPES. Choose the type of each beat's picture from this list only. The plain types come first and are the default. For structured content prefer a diagram, chart or timeline to bullets. Use a specialised type only where it makes the idea clearer "
+              "than a plain one and only when the narration at that moment names what it shows: at most about one beat in four. "
+              "Photographs are for named people, places and things, clips for motion and atmosphere, charts, diagrams and text for numbers and ideas. What the person's request says about pictures "
+              "(many photos, only photos, footage, no text cards) wins over these defaults.")
+
+
+def _lines(case: Case) -> Dict[str, str]:
+    if case.look == "whiteboard":
+        return dict(WHITEBOARD)
+    if case.look == "cartoon":
+        out = {"presenter": CARTOON["presenter"]}
+        if case.cartoon_scenes:
+            out["vector_scene"] = CARTOON["vector_scene"]
+        return out
+    out = {**PLAIN, **SPECIAL}
+    if case.photos:
+        out.update(PHOTO_TYPES)
+    if not case.images:   # no stock photographs: the person's own photos still need image and gallery
+        out = {k: v for k, v in out.items() if k not in NEEDS_IMAGES or (case.photos and k != "annotated_image")}
+    if not case.clips:
+        out.pop("clip", None)
+    if case.short and not case.photos:
+        out = {k: v for k, v in out.items() if k in SHORT_FORM_SIMPLE}
+    return out
+
+
+def allowed_scene_types(case: Case) -> List[str]:
+    """The scene types the beat sheet may choose for this video, in menu order."""
+    return list(_lines(case))
+
+
+def scene_menu(case: Case) -> str:
+    """The menu text. Static for a given look, format and set of allowed pictures, so it can sit in the cached prefix."""
+    lines = _lines(case)
+    if case.look in ("whiteboard", "cartoon"):   # one look for the whole video: the intro about plain and specialised types does not apply
+        head = "SCENE TYPES. This whole video is in one look; choose only from this list.\n"
+    else:
+        head = MENU_INTRO + "\n"
+    return head + "\n".join(f"- {k}: {v}" for k, v in lines.items())
