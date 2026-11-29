@@ -1,0 +1,211 @@
+{
+ "video_id": "29aecd74-c535-5653-b4fb-072d161741bc",
+ "qa_commit": "914b52e (R215 board anchors deployed 21:50Z)",
+ "request": "cartoon parrot+turtle+fox, board, 3.0 min, 16:9 1080p, Max throwaway user",
+ "row": {
+  "status": "COMPLETE",
+  "planner": "v3",
+  "title": "From Flower to Honey: How Bees Make Honey",
+  "duration_s": 181.0,
+  "n_beats": 20.0,
+  "cost_usd": 0.199224,
+  "c_script": 0.10139,
+  "c_intake": 0.000154,
+  "c_speech": 0.09768,
+  "c_render": 0.291286,
+  "credits_charged": 3.0
+ },
+ "cost_total_usd": 0.4905,
+ "v3_fallback": null,
+ "first_video_stamp": null,
+ "v3_stages": {
+  "background": [
+   1,
+   0.0001,
+   664,
+   30,
+   0,
+   0
+  ],
+  "grounding_flag": [
+   1,
+   0.0003,
+   2037,
+   114,
+   0,
+   0
+  ],
+  "grounding_rewrite": [
+   1,
+   0.004,
+   747,
+   254,
+   0,
+   0
+  ],
+  "research_decide": [
+   1,
+   0.0001,
+   392,
+   116,
+   0,
+   0
+  ],
+  "research_queries": [
+   1,
+   0.0,
+   161,
+   26,
+   0,
+   0
+  ],
+  "s0": [
+   1,
+   0.0002,
+   2007,
+   35,
+   0,
+   0
+  ],
+  "s0_look": [
+   1,
+   0.0016,
+   516,
+   55,
+   0,
+   0
+  ],
+  "s1": [
+   1,
+   0.0286,
+   2145,
+   1664,
+   0,
+   3066
+  ],
+  "s1r": [
+   1,
+   0.0221,
+   4,
+   438,
+   0,
+   7075
+  ],
+  "s2.board": [
+   1,
+   0.0438,
+   3183,
+   3748,
+   0,
+   0
+  ],
+  "s4_music": [
+   1,
+   0.0006,
+   122,
+   22,
+   0,
+   4381
+  ]
+ },
+ "old_sync_check": {
+  "items": 108,
+  "anchored": 107,
+  "early": 0,
+  "late": 0,
+  "mean_abs_delta": 0.145,
+  "ok": true
+ },
+ "board_report": {
+  "labelled": 67,
+  "named": 49,
+  "early": 0,
+  "early_all": 6,
+  "late": 1,
+  "mean_abs_delta": 0.527
+ },
+ "board_report_excluding_headings_kept_first": {
+  "named": 36,
+  "early": 0,
+  "late": 1,
+  "within_0.3s": 35,
+  "mean_abs_delta": 0.228
+ },
+ "late_item": [
+  {
+   "scene": "564b0a2d",
+   "item": "r",
+   "cue": 4.78,
+   "named": 1.61,
+   "delta": 3.17,
+   "heading_first": false
+  }
+ ],
+ "headings_first_early": [
+  {
+   "scene": "306fd6ee",
+   "item": "title",
+   "cue": 0.26,
+   "named": 5.97,
+   "delta": -5.71,
+   "heading_first": true
+  },
+  {
+   "scene": "9e15564d",
+   "item": "title",
+   "cue": 0.29,
+   "named": 3.14,
+   "delta": -2.85,
+   "heading_first": true
+  },
+  {
+   "scene": "f8ef3be4",
+   "item": "title",
+   "cue": 0.28,
+   "named": 1.17,
+   "delta": -0.89,
+   "heading_first": true
+  },
+  {
+   "scene": "01873761",
+   "item": "title",
+   "cue": 0.76,
+   "named": 1.75,
+   "delta": -0.99,
+   "heading_first": true
+  },
+  {
+   "scene": "16138b57",
+   "item": "title",
+   "cue": 0.28,
+   "named": 1.84,
+   "delta": -1.56,
+   "heading_first": true
+  },
+  {
+   "scene": "0d5c4b2f",
+   "item": "title",
+   "cue": 0.54,
+   "named": 5.09,
+   "delta": -4.55,
+   "heading_first": true
+  }
+ ],
+ "places": {
+  "cut": 10,
+  "beat": 10,
+  "by": "topic",
+  "first": "rainbow_meadow",
+  "second": "spring_orchard"
+ },
+ "music": {
+  "segments": [
+   {
+    "start": 0.0,
+    "track": "bright-pluck-morning"
+   }
+  ]
+ },
+ "loudness_lufs": -13.8,
+ "mp4_bytes": 48513298
+}
