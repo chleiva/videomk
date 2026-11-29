@@ -39,9 +39,11 @@ def test_parse_without_speaker_labels_and_with_a_long_monologue():
     assert stt.parse_transcribe({})["segments"] == []
 
 
-def test_cost_estimate_uses_the_design_list_price_and_the_15_second_minimum():
-    assert stt.estimate_cost(300) == pytest.approx(0.03)          # 5 minutes at 0.0060 a minute
-    assert stt.estimate_cost(5) == pytest.approx(15 / 60 * 0.0060)
+def test_cost_estimate_uses_the_single_price_constant_and_the_15_second_floor():
+    rate = stt.LV_TRANSCRIBE_USD_PER_MIN                           # the single price constant (0.024 pending confirmation in Cost Explorer)
+    assert rate == 0.024 and stt.RATE_PER_MINUTE_USD == rate
+    assert stt.estimate_cost(300) == pytest.approx(5 * rate)
+    assert stt.estimate_cost(5) == pytest.approx(15 / 60 * rate)
     assert stt.billed_seconds(5) == 15 and stt.billed_seconds(100) == 100
 
 
@@ -85,7 +87,7 @@ def test_transcribe_batch_starts_a_job_with_speaker_labels_polls_downloads_and_c
     k = tc.started
     assert k["LanguageCode"] == "en-US" and k["Settings"]["ShowSpeakerLabels"] is True and k["OutputBucketName"] == "work-bucket"
     assert k["Media"]["MediaFileUri"].startswith("s3://work-bucket/lv-scratch/lv-") and k["OutputKey"].startswith("lv-scratch/lv-") and k["MediaFormat"] == "flac"
-    assert out["provider"] == "amazon-transcribe" and out["cost_usd"] == pytest.approx(0.03) and out["billed_seconds"] == 300.0 and len(out["segments"]) == 3
+    assert out["provider"] == "amazon-transcribe" and out["cost_usd"] == pytest.approx(5 * stt.LV_TRANSCRIBE_USD_PER_MIN) and out["billed_seconds"] == 300.0 and len(out["segments"]) == 3
     assert tc.deleted and s3.objects == {}   # the job and both objects are gone
 
 
@@ -109,7 +111,7 @@ def test_no_bucket_is_an_error_not_a_call(monkeypatch):
 def test_fake_stt_replays_segments_and_a_transcribe_document():
     f = stt.FakeStt(segments=[{"start": 0.0, "end": 3.0, "speaker": "S1", "text": "hello there"}])
     out = f.transcribe("/x.flac", duration_s=60.0)
-    assert out["segments"][0]["text"] == "hello there" and out["cost_usd"] == pytest.approx(0.006) and f.calls[0]["speakers"] is True
+    assert out["segments"][0]["text"] == "hello there" and out["cost_usd"] == pytest.approx(stt.LV_TRANSCRIBE_USD_PER_MIN) and f.calls[0]["speakers"] is True
     assert len(stt.FakeStt(transcribe_doc=doc()).transcribe("/x.flac")["segments"]) == 3
 
 

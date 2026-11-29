@@ -61,7 +61,8 @@ def probe(path: str) -> Dict[str, Any]:
         if rot in (90, 270):
             w, h = h, w
         avg, nominal = _fraction(v.get("avg_frame_rate")), _fraction(v.get("r_frame_rate"))
-        out.update(width=w, height=h, fps=avg or nominal, vfr=bool(avg and nominal and abs(avg - nominal) / nominal > 0.02), codec=v.get("codec_name"))
+        out.update(width=w, height=h, fps=avg or nominal, vfr=bool(avg and nominal and abs(avg - nominal) / nominal > 0.02), codec=v.get("codec_name"),
+                   pix_fmt=v.get("pix_fmt"), bit_depth=int(v.get("bits_per_raw_sample") or (10 if "10" in str(v.get("pix_fmt") or "") else 8)), rotation=rot)
     return out
 
 

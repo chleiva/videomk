@@ -10,7 +10,7 @@ import os
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from common import model_roles
-from lv import stt as lvstt
+from lv import entries as lventries, stt as lvstt
 from lv.ledger import Ledger
 
 DEFAULT_PROMPT = "A summary of the whole video."
@@ -26,7 +26,8 @@ TIMELINE_SYSTEM = (
     "preferably at a scene cut or a pause in speech, and split a long scene at every change of topic or speaker, so that an entry is rarely longer than about 30 seconds. Each entry has a short title, one or two plain sentences saying what is shown and what is said, who speaks (the speaker ids), a few topics, and an importance from 1 (filler) to 5 (essential)."
 )
 SELECT_SYSTEM = (
-    "You choose which parts of a video to keep. You get the video's timeline and what the person wants. Return the segments to keep, in time order, each with start and end in seconds, an importance from 1 to 5 and a one-line reason. "
+    "You choose which parts of a video to keep. You get the video's timeline, the transcript of each scene (the number in brackets is the second a line starts) and what the person wants. "
+    "Return the segments to keep, in time order, each with start and end in seconds, an importance from 1 to 5 and a one-line reason. "
     "Use whole timeline entries or parts of them, start and end where a sentence or a scene starts and ends, and aim at the target length."
 )
 
@@ -160,13 +161,23 @@ def default_target(duration_s: float) -> float:
     return float(min(duration_s, max(30.0, min(300.0, duration_s * 0.10))))
 
 
+def selection_user(entries: Sequence[Dict[str, Any]], duration_s: float, wish: str, target: Optional[float], segments: Sequence[Dict[str, Any]] = (), scenes: Sequence[Dict[str, Any]] = (),
+                   transcript_chars: int = lventries.TRANSCRIPT_CHARS) -> str:
+    length = f"about {target:g} seconds" if target else "as long as the request needs"
+    user = f"Wanted: {wish[:600]}\nTarget length: {length}. The video is {duration_s:g} seconds long.\n\nTimeline:\n{timeline_text(entries)}"
+    tr = lventries.transcript_by_scene(segments, scenes, transcript_chars) if segments else ""
+    if tr:
+        user += "\n\nTranscript by scene (seconds):\n" + tr
+    return user
+
+
 def selection_pass(entries: Sequence[Dict[str, Any]], duration_s: float, ledger: Ledger, prompt: str = "", target_s: Optional[float] = None,
-                   llm_call: Optional[Callable[..., Tuple[str, Dict[str, Any]]]] = None) -> Dict[str, Any]:
+                   llm_call: Optional[Callable[..., Tuple[str, Dict[str, Any]]]] = None, segments: Sequence[Dict[str, Any]] = (), scenes: Sequence[Dict[str, Any]] = ()) -> Dict[str, Any]:
+    """`segments` (the transcript) and `scenes` (the scene list) are optional: with them the model also reads what is said, scene by scene (entries.transcript_by_scene)."""
     model, effort = model_roles.lv_model_and_effort("lv_select")
     wish = (prompt or "").strip() or DEFAULT_PROMPT
     target: Optional[float] = default_target(duration_s) if target_s is None else (float(target_s) if target_s > 0 else None)   # 0 = no target length: as long as the request needs
-    length = f"about {target:g} seconds" if target else "as long as the request needs"
-    user = f"Wanted: {wish[:600]}\nTarget length: {length}. The video is {duration_s:g} seconds long.\n\nTimeline:\n{timeline_text(entries)}"
+    user = selection_user(entries, duration_s, wish, target, segments, scenes)
     ledger.guard("selection", estimate_call_usd(model, user, SELECT_SYSTEM, 0, SELECT_MAX_TOKENS))
     with ledger.timed("selection_call", compute=False):
         text, meta = (llm_call or default_llm)(SELECT_SYSTEM, user, images=[], model=model, effort=effort, thinking=_thinking(), output_format=SELECTION_SCHEMA, max_tokens=SELECT_MAX_TOKENS)

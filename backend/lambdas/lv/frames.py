@@ -4,7 +4,8 @@ Sampling rule (design section 5): a scene of L seconds gets n = clamp(ceil(L / 5
 (L cut into equal strata, one frame per stratum, the jitter seeded by the scene id and a seed, so the same file always gives the same frames). A scene longer than SUB_SPAN_S is sampled as
 consecutive sub-spans (a lecture still yields frames; it stays ONE scene). Black, blurred and near-duplicate (dHash distance <= DUP_BITS) frames are dropped, never the last one of a scene.
 A global budget per source minute (FRAMES_PER_MIN_MIN..MAX, by cuts per minute: static content 2, fast cuts 8) takes frames from the scenes that have most, longest scenes first.
-Frames are grabbed in ONE streamed decode per 10-minute chunk at GRID_FPS (times snap to that grid: the first frame of a scene rounds up, the last rounds down, so a sample never lands in the neighbour scene).
+Frames are grabbed in ONE streamed decode per 10-minute chunk at GRID_FPS (slice 2: for files with a long edge above SEEK_MIN_EDGE, one `-ss` seek per frame instead: decoding 4K at 4 fps all through the chunk costs
+as much as the plain scene pass, while a seek decodes only the frames between a keyframe and the wanted one) (times snap to that grid: the first frame of a scene rounds up, the last rounds down, so a sample never lands in the neighbour scene).
 Mosaic: cols x rows cells (default 6 x 6 = 36), canvas 1568 px wide (the long edge a model reads without downscaling), cells 16:9 letter/pillar-boxed, 2 px gutters, the cell number burned in a corner.
 The TIME of every cell is never read off the picture: it is given as text next to the image (passes.mosaic_legend).
 """
@@ -105,12 +106,35 @@ def cell_size(cols: int = COLS, canvas_w: int = CANVAS_W) -> Tuple[int, int]:
     return cw, int(round(cw * 9 / 16))
 
 
-def grab(path: str, times: Sequence[float], cw: int, ch: int, chunk_s: float = media.CHUNK_S) -> Dict[float, np.ndarray]:
+SEEK_MIN_EDGE = 1920   # a file with a long edge above this is grabbed frame by frame with a seek
+
+
+def _vf(cw: int, ch: int) -> str:
+    return f"scale={cw}:{ch}:force_original_aspect_ratio=decrease:flags=area,pad={cw}:{ch}:(ow-iw)/2:(oh-ih)/2:color=black,format=rgb24"
+
+
+def grab_seek(path: str, times: Sequence[float], cw: int, ch: int, threads: Optional[int] = None) -> Dict[float, np.ndarray]:
+    """Same result as `grab`, one ffmpeg per frame with an accurate seek (-ss before -i: the decoder starts at the keyframe before t and drops frames until t). Cost per frame: the frames between the keyframe and t,
+    not the whole chunk. Times that could not be decoded are missing."""
+    out: Dict[float, np.ndarray] = {}
+    size = cw * ch * 3
+    for t in sorted(set(times)):
+        cmd = [media.ffmpeg(), "-hide_banner", "-loglevel", "error", "-nostdin", "-ss", f"{max(0.0, t):.3f}"] + (["-threads", str(int(threads))] if threads else []) + ["-i", path, "-an", "-frames:v", "1",
+               "-vf", _vf(cw, ch), "-f", "rawvideo", "-"]
+        proc = media.run(cmd, timeout=300)
+        if proc.returncode == 0 and len(proc.stdout) >= size:
+            out[t] = np.frombuffer(proc.stdout[:size], dtype=np.uint8).reshape(ch, cw, 3).copy()
+    return out
+
+
+def grab(path: str, times: Sequence[float], cw: int, ch: int, chunk_s: float = media.CHUNK_S, seek: Optional[bool] = None, threads: Optional[int] = None) -> Dict[float, np.ndarray]:
     """{time: RGB array (ch, cw, 3)} for the given times (on the GRID_FPS grid), one streamed decode per chunk, letter/pillar-boxed to cw x ch. Times that could not be decoded are missing."""
     import subprocess
     out: Dict[float, np.ndarray] = {}
     if not times:
         return out
+    if seek:
+        return grab_seek(path, times, cw, ch, threads)
     groups: Dict[int, List[float]] = {}
     for t in sorted(set(times)):
         groups.setdefault(int(t // chunk_s), []).append(t)
@@ -120,7 +144,7 @@ def grab(path: str, times: Sequence[float], cw: int, ch: int, chunk_s: float = m
         want = {int(round((t - start) * GRID_FPS)): t for t in ts}
         last = max(want)
         cmd = [media.ffmpeg(), "-hide_banner", "-loglevel", "error", "-nostdin", "-ss", f"{start:.3f}", "-i", path, "-an",
-               "-vf", f"fps={GRID_FPS},scale={cw}:{ch}:force_original_aspect_ratio=decrease:flags=area,pad={cw}:{ch}:(ow-iw)/2:(oh-ih)/2:color=black,format=rgb24",
+               "-vf", f"fps={GRID_FPS}," + _vf(cw, ch),
                "-frames:v", str(last + 1), "-f", "rawvideo", "-"]
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
         try:
@@ -222,13 +246,14 @@ def build_mosaics(samples: Sequence[Dict[str, Any]], images: Dict[float, np.ndar
 
 
 def sample_and_pack(path: str, scenes: Sequence[Dict[str, Any]], duration: float, seed: str = "lv", cols: int = COLS, rows: int = ROWS, fpm: Optional[int] = None,
-                    span: Optional[Tuple[float, float]] = None) -> Dict[str, Any]:
+                    span: Optional[Tuple[float, float]] = None, info: Optional[Dict[str, Any]] = None, threads: Optional[int] = None) -> Dict[str, Any]:
     """Plan (for the whole file: the budget is global), keep the samples inside `span` if given, grab, filter per scene, pack. Returns {mosaics, samples (kept), planned, dropped}."""
     cw, ch = cell_size(cols)
     planned = plan_samples(scenes, duration, seed, fpm)
     if span is not None:
         planned = [p for p in planned if span[0] <= p["t"] < span[1]]
-    imgs = grab(path, [p["t"] for p in planned], cw, ch)
+    seek = max((info or {}).get("width") or 0, (info or {}).get("height") or 0) > SEEK_MIN_EDGE
+    imgs = grab(path, [p["t"] for p in planned], cw, ch, seek=seek, threads=threads)
     by_scene: Dict[int, List[Tuple[float, np.ndarray]]] = {}
     for p in planned:
         if p["t"] in imgs:
