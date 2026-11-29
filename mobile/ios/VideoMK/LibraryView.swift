@@ -186,13 +186,14 @@ struct LibraryView: View {
             case .complete: link(v) { VideoRow(video: v) }
             case .failed:
                 // "Try again" starts THIS video again on the server (all its photos and options): no new row. Not offered for a used-up presentation or one out of retries.
-                FailedRow(title: model.brief(for: v.id) ?? v.displayTitle, message: tr("videos.no_credits_were_used"), retry: v.canRetry == false || model.retrying.contains(v.id) ? nil : { model.tryAgain(v) }, onRemove: { model.deleteVideo(v) })
+                // says what the video is, what stopped and the charge; the main button is Continue (free) or Start again, in words that say what they do
+                FailedVideoCard(video: v, onRemove: { model.deleteVideo(v) })
                     .accessibilityIdentifier("failedVideo")
             case .cancelled:
-                FailedRow(title: model.brief(for: v.id) ?? v.displayTitle, message: tr("videos.credits_back"), retry: v.canRetry == false || model.retrying.contains(v.id) ? nil : { model.tryAgain(v) }, onRemove: { model.deleteVideo(v) }, cancelled: true)
+                FailedRow(title: model.cardInfo(v).title, message: tr("videos.credits_back"), retry: v.canRetry == false || model.retrying.contains(v.id) ? nil : { model.tryAgain(v) }, onRemove: { model.deleteVideo(v) }, cancelled: true)
                     .accessibilityIdentifier("cancelledVideo")
             case .rejected:
-                FailedRow(title: model.brief(for: v.id) ?? v.displayTitle, message: v.rejectReason ?? tr("detail.rejected_body"), onRemove: { model.deleteVideo(v) }, rejected: true)
+                FailedRow(title: model.cardInfo(v).title, message: v.rejectReason ?? tr("detail.rejected_body"), onRemove: { model.deleteVideo(v) }, rejected: true)
             }
         }
     }

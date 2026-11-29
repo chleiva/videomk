@@ -168,8 +168,8 @@ public extension Localization {
 
 public extension Localization {
     /// "2 hr. ago", "hace 2 h": a short relative time for list rows.
-    func relativeShort(_ d: Date) -> String {
+    func relativeShort(_ d: Date, now: Date = .now) -> String {
         let f = RelativeDateTimeFormatter(); f.unitsStyle = .short; f.locale = locale
-        return f.localizedString(for: d, relativeTo: .now)
+        return f.localizedString(for: d, relativeTo: now)
     }
 }

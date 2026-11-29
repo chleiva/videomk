@@ -222,9 +222,10 @@ final class PlatformStub: URLProtocol, @unchecked Sendable {
         _ = try await api.capabilities()
         _ = try await api.startGeneration(prompt: "A tour of Paris, calm and warm", clientRequestID: "r1")
         _ = try await api.retryVideo(videoID: "v1")
+        _ = try await api.resumeVideo(videoID: "v1")
         _ = try await api.cancelVideo(videoID: "v1")
         _ = try await api.deleteVideo(videoID: "v1")
-        #expect(PlatformStub.seen.count == 7, "\(PlatformStub.seen.keys.sorted())")
+        #expect(PlatformStub.seen.count == 8, "\(PlatformStub.seen.keys.sorted())")
         for (call, platform) in PlatformStub.seen { #expect(platform == "ios", "\(call) sent X-Platform: \(platform)") }
         #expect(PlatformStub.seen["POST /prod/users/u1/videos/generate"] == "ios" && PlatformStub.seen["GET /prod/users/u1/wallet"] == "ios")
     }

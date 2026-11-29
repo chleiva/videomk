@@ -50,6 +50,9 @@ public enum VideoStatus: Sendable, Equatable {
     public var isRunning: Bool { if case .running = self { true } else { false } }
 }
 
+/// Which part of making a video stopped (`failed_stage`). An unknown word from a newer server reads as "not said".
+public enum FailedStage: String, Sendable, Equatable { case planning, producing, finishing }
+
 public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
     public let id: String
     public let status: VideoStatus
@@ -71,16 +74,31 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
     public let making: MakingInfo?
     /// The look the video was made in (the video record's `look`, once the plan exists): shown in Info. nil from a server that does not say.
     public let look: AppliedLook?
+    /// What the card says this video is: its title, else the first words of the person's own request (the server never sends it empty for new videos). nil from an older server.
+    public let titleOrPreview: String?
+    /// false once a failed or cancelled video was refunded; nil from a server that does not say.
+    public let charged: Bool?
+    /// What was asked for, on a video that is not finished (it has no `duration_s` yet): length in minutes and frame shape. nil from an older server.
+    public let requestedMinutes: Double?
+    public let requestedAspect: String?
+    /// A failed video only: can it continue from where it stopped, which part stopped, and how many continues are left. nil from a server without video recovery.
+    public let resumable: Bool?
+    public let failedStage: FailedStage?
+    public let resumesLeft: Int?
 
     public enum DeckStage: String, Sendable, Equatable { case reading = "deck_reading", writing = "deck_writing" }
 
     enum CodingKeys: String, CodingKey {
         case videoID = "video_id", status, title, durationS = "duration_s", createdAt = "created_at"
         case videoURL = "video_url", previewGifURL = "preview_gif_url", rejectReason = "reject_reason", editable, aspect, resolution, stage, canRetry = "can_retry", making, look
+        case titleOrPreview = "title_or_preview", charged, requestedMinutes = "requested_minutes", requestedAspect = "requested_aspect", resumable, failedStage = "failed_stage", resumesLeft = "resumes_left"
     }
 
     public init(id: String, status: VideoStatus, title: String? = nil, durationSeconds: Double? = nil, createdAt: Date? = nil,
-                videoURL: URL? = nil, previewGifURL: URL? = nil, rejectReason: String? = nil, editable: Bool = false, aspect: String? = nil, resolution: String? = nil, deckStage: DeckStage? = nil, canRetry: Bool? = nil, making: MakingInfo? = nil, look: AppliedLook? = nil) {
+                videoURL: URL? = nil, previewGifURL: URL? = nil, rejectReason: String? = nil, editable: Bool = false, aspect: String? = nil, resolution: String? = nil, deckStage: DeckStage? = nil, canRetry: Bool? = nil, making: MakingInfo? = nil, look: AppliedLook? = nil,
+                titleOrPreview: String? = nil, charged: Bool? = nil, requestedMinutes: Double? = nil, requestedAspect: String? = nil, resumable: Bool? = nil, failedStage: FailedStage? = nil, resumesLeft: Int? = nil) {
+        self.titleOrPreview = titleOrPreview; self.charged = charged; self.requestedMinutes = requestedMinutes; self.requestedAspect = requestedAspect
+        self.resumable = resumable; self.failedStage = failedStage; self.resumesLeft = resumesLeft
         self.look = look; self.deckStage = deckStage; self.canRetry = canRetry; self.making = making
         self.id = id; self.status = status; self.title = title; self.durationSeconds = durationSeconds; self.createdAt = createdAt
         self.videoURL = videoURL; self.previewGifURL = previewGifURL; self.rejectReason = rejectReason; self.editable = editable; self.aspect = aspect; self.resolution = resolution
@@ -103,6 +121,14 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
         canRetry = try? c.decode(Bool.self, forKey: .canRetry)
         making = MakingInfo(json: try? c.decode(AnyJSON.self, forKey: .making))       // lenient: a malformed "making" never fails the video
         look = AppliedLook(json: try? c.decode(AnyJSON.self, forKey: .look))
+        // video recovery (all optional, each one read on its own: a wrong type in one never fails the video)
+        titleOrPreview = (try? c.decode(String.self, forKey: .titleOrPreview)).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        charged = try? c.decode(Bool.self, forKey: .charged)
+        requestedMinutes = (try? c.decode(Double.self, forKey: .requestedMinutes)).flatMap { $0 > 0 ? $0 : nil }
+        requestedAspect = (try? c.decode(String.self, forKey: .requestedAspect)).flatMap { $0.isEmpty ? nil : $0 }
+        resumable = try? c.decode(Bool.self, forKey: .resumable)
+        failedStage = (try? c.decode(String.self, forKey: .failedStage)).flatMap(FailedStage.init(rawValue:))
+        resumesLeft = try? c.decode(Int.self, forKey: .resumesLeft)
     }
 
     static func parseDate(_ s: String) -> Date? {

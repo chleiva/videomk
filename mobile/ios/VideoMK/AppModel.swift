@@ -51,7 +51,8 @@ final class AppModel {
     var tabBarHidden = false                               // a video is open: the floating bar steps aside
     var composerDraft: String?                             // text to put in the composer (Try again on a failed video)
     var retryNotice: RetryNotice?                          // why "Try again" or Remove could not be done (shown once)
-    private(set) var retrying: Set<String> = []            // failed videos whose Try again is on its way
+    private(set) var retrying: Set<String> = []            // failed videos whose Try again (or Continue) is on its way
+    private(set) var resumeRefused: Set<String> = []       // failed videos the server said cannot continue (`not_resumable`, `resume_limit`): Start again is offered instead
     private var attachments: [String: Int] = [:]           // videos made in this session: how many photos and presentations they were made with (an older server's fallback never drops them)
     struct RetryNotice: Identifiable, Equatable { let id = UUID(); var title: String = tr("retry.notice_title"); let message: String }
     /// The Better dictation clips behind a start that is under way (sent as `dictation_ids`).
@@ -478,14 +479,76 @@ final class AppModel {
         }
     }
 
+    /// Is "Continue from where it stopped" offered at all (`capabilities.video_recovery.available`); false on an older server.
+    var recoveryAvailable: Bool { createModel.caps.videoRecovery?.available == true }
+
+    /// What a failed card says and offers (the pure rules are `FailedCardPresentation`).
+    func failedCard(_ video: VideoItem) -> FailedCardPresentation {
+        FailedCardPresentation.make(video, recoveryAvailable: recoveryAvailable, resumeRefused: resumeRefused.contains(video.id), localBrief: briefs[video.id], localMinutes: minutes[video.id])
+    }
+
+    /// The name and small facts of any card (failed, cancelled, being made).
+    func cardInfo(_ video: VideoItem, now: Date = .now) -> VideoCardInfo {
+        VideoCardInfo.make(video, localBrief: briefs[video.id], localMinutes: minutes[video.id], now: now)
+    }
+
+    /// The failed card's main button: Continue (the same video goes on from what is already made, free) or Start again (the old retry route, charged like a new video).
+    func primaryAction(_ video: VideoItem) {
+        switch failedCard(video).primary {
+        case .resume: resume(video)
+        case .startAgain: tryAgain(video)
+        case .none: break
+        }
+    }
+
+    /// "Continue from where it stopped": the SAME video, no charge. The row turns into the making card at once and the usual polling carries on. If the server says it
+    /// cannot continue (nothing stored to continue from, or it was continued as many times as allowed) its words are shown and the card offers Start again.
+    func resume(_ video: VideoItem) {
+        guard let api, !retrying.contains(video.id) else { return }
+        #if DEBUG
+        if media?.isFake == true { fakeResume(video); return }     // fake-library runs never call the real backend
+        #endif
+        retrying.insert(video.id)
+        Task {
+            defer { retrying.remove(video.id) }
+            do {
+                switch try await api.resumeVideo(videoID: video.id) {
+                case .resumed, .alreadyRunning:
+                    markRunning(video.id); Haptics.play(.selection); await refresh()
+                case .cannotContinue(let message):
+                    resumeRefused.insert(video.id)
+                    retryNotice = RetryNotice(message: message); await refresh()
+                case .refused(_, let message):
+                    retryNotice = RetryNotice(message: message); await refresh()
+                case .unsupported:
+                    resumeRefused.insert(video.id)
+                    retryNotice = RetryNotice(message: tr("failed.resume_unavailable"))
+                }
+            } catch let e as AuthError where e == .signedOut { await signOut()
+            } catch let e as APIError where e == .unauthorized { await signOut()
+            } catch let e as APIError { retryNotice = RetryNotice(message: e.message)
+            } catch { retryNotice = RetryNotice(message: APIError.server.message) }
+        }
+    }
+
     private func markRunning(_ id: String) {
         guard let i = videos.firstIndex(where: { $0.id == id }) else { return }
         let v = videos[i]
-        videos[i] = VideoItem(id: v.id, status: .running(.starting), title: v.title, durationSeconds: nil, createdAt: v.createdAt, videoURL: nil, previewGifURL: nil, rejectReason: nil, editable: false, aspect: v.aspect, resolution: v.resolution, deckStage: nil, canRetry: nil)
+        videos[i] = VideoItem(id: v.id, status: .running(.starting), title: v.title, durationSeconds: nil, createdAt: v.createdAt, videoURL: nil, previewGifURL: nil, rejectReason: nil, editable: false, aspect: v.aspect, resolution: v.resolution, deckStage: nil, canRetry: nil,
+                              titleOrPreview: v.titleOrPreview, requestedMinutes: v.requestedMinutes ?? (v.durationSeconds.map { $0 / 60 }), requestedAspect: v.requestedAspect ?? v.aspect)
         stageSince[id] = (.starting, .now)
     }
 
     #if DEBUG
+    /// Fake-library runs: what the server would answer to Continue. `VMK_DEBUG_FAKE_RESUME=refused|unsupported` (default: the video goes on).
+    private func fakeResume(_ video: VideoItem) {
+        switch ProcessInfo.processInfo.environment["VMK_DEBUG_FAKE_RESUME"] {
+        case "refused": resumeRefused.insert(video.id); retryNotice = RetryNotice(message: "This video can’t continue any more. You can start it again.")
+        case "unsupported": resumeRefused.insert(video.id); retryNotice = RetryNotice(message: tr("failed.resume_unavailable"))
+        default: markRunning(video.id)
+        }
+    }
+
     /// Fake-library runs: what the server would answer to Try again. `VMK_DEBUG_FAKE_RETRY=unusable|unsupported|refused` (default: the video starts again).
     private func fakeTryAgain(_ video: VideoItem) {
         switch ProcessInfo.processInfo.environment["VMK_DEBUG_FAKE_RETRY"] {
@@ -703,6 +766,8 @@ final class AppModel {
             default: caps = caps.withVideoUpload(VideoUploadCapabilities(apiURL: url))
             }
         }
+        // `VMK_DEBUG_RECOVERY=1`: the fake server offers "Continue from where it stopped" (also on for `VMK_DEBUG_FAKE_VIDEOS=failed`); `off` forces the older server
+        if env["VMK_DEBUG_RECOVERY"] == "1" || (env["VMK_DEBUG_FAKE_VIDEOS"] == "failed" && env["VMK_DEBUG_RECOVERY"] != "off") { caps = caps.withVideoRecovery() }
         // `VMK_DEBUG_LOOKS=1|locked|lockedplain|soon|noboard|short` (comma list): the fake server lists the look picker. `VMK_DEBUG_LOOKS_FILE=/path/looks.json` is a saved
         // capabilities answer with the real pictures (VideoMKUITests/Fixtures); without it tiles and faces draw their placeholders.
         if let spec = env["VMK_DEBUG_LOOKS"] { caps = caps.withLooks((env["VMK_DEBUG_LOOKS_FILE"].flatMap(LookCapabilities.from(file:)) ?? .fake).variant(spec)) }
@@ -815,6 +880,19 @@ final class AppModel {
             briefs["v1"] = "How honey is made"; minutes["v1"] = 2
             if env["VMK_DEBUG_LOOK_NOTE"] == "1" { lookNotes["v1"] = Localization.shared.language == .es ? "Presenta un solo personaje. Una conversación necesita 20 s o más." : "One character presents. A conversation needs 20 s or more." }
             stageSince["v1"] = (.voiceAndVisuals, Date().addingTimeInterval(-40))
+        }
+        if env["VMK_DEBUG_FAKE_VIDEOS"] == "failed" {
+            // the failed and in-progress cards of docs/VIDEO_RECOVERY_2026-11-29.md: what each one is, what stopped, and what the main button does
+            videos = [
+                VideoItem(id: "f1", status: .running(.voiceAndVisuals), title: nil, createdAt: .now.addingTimeInterval(-300), titleOrPreview: "A calm tour of the old town in Lisbon, with fado at sunset and the tram", requestedMinutes: 2, requestedAspect: "16:9"),
+                VideoItem(id: "f2", status: .failed, title: nil, createdAt: .now.addingTimeInterval(-3 * 3600), canRetry: true, titleOrPreview: "Why octopuses are so clever", charged: false, requestedMinutes: 3, requestedAspect: "16:9", resumable: true, failedStage: .finishing, resumesLeft: 3),
+                VideoItem(id: "f3", status: .failed, title: nil, createdAt: .now.addingTimeInterval(-26 * 3600), canRetry: true, titleOrPreview: "Three focus tips for students before exams", charged: false, requestedMinutes: 1, requestedAspect: "9:16", resumable: false, failedStage: .planning, resumesLeft: 3),
+                VideoItem(id: "f4", status: .failed, title: "How honey is made", createdAt: .now.addingTimeInterval(-50 * 3600), canRetry: true, titleOrPreview: "How honey is made", charged: true, requestedMinutes: 2, requestedAspect: "1:1", resumable: true, failedStage: .producing, resumesLeft: 1),
+                VideoItem(id: "f5", status: .failed, title: nil, createdAt: .now.addingTimeInterval(-80 * 3600), canRetry: true, titleOrPreview: "Make a video about my grandmother’s recipes", resumable: false),
+            ]
+            if let only = env["VMK_DEBUG_FAILED_SHOW"] { let ids = only.split(separator: ",").map(String.init); videos = videos.filter { ids.contains($0.id) } }     // screenshots: only these cards
+            briefs["f1"] = "A calm tour of the old town in Lisbon, with fado at sunset and the tram"; minutes["f1"] = 2
+            stageSince["f1"] = (.voiceAndVisuals, Date().addingTimeInterval(-40))
         }
         if env["VMK_DEBUG_FAKE_VIDEOS"] == "1" {
             videos = [

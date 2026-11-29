@@ -81,8 +81,20 @@ struct VideoRow: View {
     static func duration(_ s: Double) -> String { Localization.shared.clock(seconds: s) }
 }
 
-/// Did not finish (or was not allowed): one calm card. The mark carries the colour; the words stay in the text colours. One action (Try again) and
-/// Remove in the menu. Nothing was lost: Try again restarts the same video with everything it was made with.
+/// A small quiet pill with one fact on a card (length, shape, when it was asked for). Never carries meaning alone: the title and the lines say the rest.
+struct FactChip: View {
+    let text: String
+    var onGradient = false
+    var body: some View {
+        Text(text).font(.role(.caption, weight: .medium)).lineLimit(1).monospacedDigit()
+            .foregroundStyle(onGradient ? Theme.onPrimary.opacity(0.92) : Theme.textSecondary)
+            .padding(.horizontal, 8).frame(minHeight: 24)
+            .background(onGradient ? Theme.onPrimary.opacity(0.18) : Theme.surfaceRaised, in: Capsule())
+    }
+}
+
+/// Did not finish (or was not allowed): one calm card. The mark carries the colour; the words stay in the text colours. One main action and
+/// Remove in the menu. Nothing was lost: Continue goes on from what is already made (free); Start again makes the whole video again.
 struct FailedRow: View {
     let title: String
     var message: String?
@@ -91,6 +103,16 @@ struct FailedRow: View {
     var rejected = false
     var cancelled = false       // the person stopped it: a calm mark and its own word, not an error
     var onPage = false          // on the video's own page: Remove is a labelled button beside Try again (no menu), and the card has no shadow of its own
+    /// Length, shape and when: what the video is.
+    var chips: [String] = []
+    /// A failed video: what stopped and the charge, one line each (replaces "status · message").
+    var lines: [String]?
+    /// The main button's words when they are not the plain "Try again", and the short line under them.
+    var retryLabel: String?
+    var retrySub: String?
+    var retrySymbol = "arrow.clockwise"
+    var retryID = "tryAgain"
+    var retryHint: String?
 
     private var status: String { rejected ? tr("videos.not_allowed") : cancelled ? tr("videos.cancelled") : tr("videos.didnt_finish") }
 
@@ -101,7 +123,12 @@ struct FailedRow: View {
                     .frame(width: Theme.iconButton, height: Theme.iconButton).background(rejected ? Theme.warningContainer : cancelled ? Theme.surfaceRaised : Theme.dangerContainer, in: Circle()).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.role(.headline)).foregroundStyle(Theme.text).lineLimit(3).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    Text(message.map { tr("videos.row_meta", status, $0) } ?? status).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    if !chips.isEmpty { WrapLayout(spacing: 6) { ForEach(chips, id: \.self) { FactChip(text: $0) } }.padding(.vertical, 4).accessibilityHidden(true) }
+                    if let lines {
+                        ForEach(lines, id: \.self) { Text($0).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true) }
+                    } else {
+                        Text(message.map { tr("videos.row_meta", status, $0) } ?? status).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let onRemove, !onPage {
@@ -110,8 +137,14 @@ struct FailedRow: View {
                 }
             }
             if let retry {
-                Button(action: retry) { Label(tr("common.try_again"), systemImage: "arrow.clockwise") }
-                    .buttonStyle(TonalButtonStyle()).accessibilityIdentifier("tryAgain")
+                Button(action: retry) {
+                    VStack(spacing: 2) {
+                        Label(retryLabel ?? tr("common.try_again"), systemImage: retrySymbol)
+                        if let retrySub { Text(retrySub).font(.role(.footnote, weight: .regular)).foregroundStyle(Theme.primary.opacity(0.85)) }
+                    }
+                }
+                .buttonStyle(TonalButtonStyle()).accessibilityIdentifier(retryID)
+                .accessibilityHint(retryHint ?? retrySub ?? "")
             }
             if onPage, let onRemove {
                 Button(tr("videos.remove"), action: onRemove).buttonStyle(TextButtonStyle(tint: Theme.danger)).frame(maxWidth: .infinity).accessibilityIdentifier("removeVideo")
@@ -121,7 +154,25 @@ struct FailedRow: View {
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radii.card, style: .continuous))
         .elevation(2)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(tr("videos.failed_row_a11y", title, status, message ?? tr("videos.no_credits_were_used")))
+        .accessibilityLabel(lines.map { ([title] + $0).joined(separator: ". ") } ?? tr("videos.failed_row_a11y", title, status, message ?? tr("videos.no_credits_were_used")))
+    }
+}
+
+/// A video that did not finish, on the list and on its own page: what it is, what stopped, the charge, and the main button that says what it does.
+struct FailedVideoCard: View {
+    @Environment(AppModel.self) private var model
+    let video: VideoItem
+    var onPage = false
+    var onRemove: () -> Void
+
+    var body: some View {
+        let card = model.failedCard(video)
+        let busy = model.retrying.contains(video.id)
+        FailedRow(title: card.title, retry: card.primary == .none || busy ? nil : { model.primaryAction(video) }, onRemove: onRemove, onPage: onPage,
+                  chips: card.chips, lines: [card.whatStopped, card.chargedLine].compactMap { $0 },
+                  retryLabel: card.primaryLabel, retrySub: card.primarySub,
+                  retrySymbol: card.primary == .resume ? "play.fill" : "arrow.clockwise", retryID: card.primary == .resume ? "resumeVideo" : "tryAgain",
+                  retryHint: card.primary == .resume ? tr("failed.a11y_continue_hint") : nil)
     }
 }
 

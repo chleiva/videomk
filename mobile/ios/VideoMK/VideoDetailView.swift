@@ -50,13 +50,13 @@ struct VideoDetailView: View {
                         case .running: makingSection(video).padding(.horizontal, Theme.gutter).transition(.opacity)
                         // the same card as in the list (the title says which video; one word for each idea), with Try again and Remove
                         case .failed:
-                            FailedRow(title: model.brief(for: video.id) ?? video.displayTitle, message: tr("videos.no_credits_were_used"), retry: video.canRetry == false || model.retrying.contains(video.id) ? nil : { model.tryAgain(video) }, onRemove: { dismiss(); model.deleteVideo(video) }, onPage: true)
+                            FailedVideoCard(video: video, onPage: true, onRemove: { dismiss(); model.deleteVideo(video) })
                                 .padding(.horizontal, Theme.gutter).padding(.top, Theme.Space.s).accessibilityIdentifier("failedPage")
                         case .cancelled:
-                            FailedRow(title: model.brief(for: video.id) ?? video.displayTitle, message: tr("videos.credits_back"), retry: video.canRetry == false || model.retrying.contains(video.id) ? nil : { model.tryAgain(video) }, onRemove: { dismiss(); model.deleteVideo(video) }, cancelled: true, onPage: true)
+                            FailedRow(title: model.cardInfo(video).title, message: tr("videos.credits_back"), retry: video.canRetry == false || model.retrying.contains(video.id) ? nil : { model.tryAgain(video) }, onRemove: { dismiss(); model.deleteVideo(video) }, cancelled: true, onPage: true)
                                 .padding(.horizontal, Theme.gutter).padding(.top, Theme.Space.s).accessibilityIdentifier("cancelledPage")
                         case .rejected:
-                            FailedRow(title: model.brief(for: video.id) ?? video.displayTitle, message: video.rejectReason ?? tr("detail.rejected_body"), onRemove: { dismiss(); model.deleteVideo(video) }, rejected: true, onPage: true)
+                            FailedRow(title: model.cardInfo(video).title, message: video.rejectReason ?? tr("detail.rejected_body"), onRemove: { dismiss(); model.deleteVideo(video) }, rejected: true, onPage: true)
                                 .padding(.horizontal, Theme.gutter).padding(.top, Theme.Space.s).accessibilityIdentifier("rejectedPage")
                         }
                     }

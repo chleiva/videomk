@@ -142,6 +142,13 @@ public struct APIClient: Sendable {
         return try RetryRules.result(status: http.statusCode, body: data)
     }
 
+    /// "Continue from where it stopped" on a failed video: the SAME video goes on with what is already made (plan, speech, scenes). Never charged, nothing sent from the phone.
+    /// `.unsupported` is a server without the route.
+    public func resumeVideo(videoID: String) async throws -> ResumeResult {
+        let (data, http) = try await perform("POST", ["videos", videoID, "resume"])
+        return try ResumeRules.result(status: http.statusCode, body: data)
+    }
+
     /// Stops a video that is being made. The credits of this attempt come back (`refunded`). "try_again" from the server is sent once more here.
     public func cancelVideo(videoID: String) async throws -> CancelResult {
         var (data, http) = try await perform("POST", ["videos", videoID, "cancel"])

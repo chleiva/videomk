@@ -15,6 +15,8 @@ public extension VideoItem {
             && rejectReason == o.rejectReason && editable == o.editable && aspect == o.aspect && resolution == o.resolution && deckStage == o.deckStage
             && ImageKey.stable(previewGifURL) == ImageKey.stable(o.previewGifURL) && ImageKey.stable(videoURL) == ImageKey.stable(o.videoURL)
             && canRetry == o.canRetry && Self.sameMaking(making, o.making)
+            && titleOrPreview == o.titleOrPreview && charged == o.charged && requestedMinutes == o.requestedMinutes && requestedAspect == o.requestedAspect
+            && resumable == o.resumable && failedStage == o.failedStage && resumesLeft == o.resumesLeft
     }
 }
 

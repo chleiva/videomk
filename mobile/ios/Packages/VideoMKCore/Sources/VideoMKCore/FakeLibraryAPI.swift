@@ -466,6 +466,8 @@ public extension LookCapabilities {
 
 public extension CreateCapabilities {
     /// The same capabilities with the look picker (the server sends `looks.look` once the engine has it).
+    /// The same capabilities with "continue a failed video from where it stopped" (the server sends `video_recovery` once it is on).
+    func withVideoRecovery(_ r: VideoRecoveryCapabilities? = VideoRecoveryCapabilities()) -> CreateCapabilities { var c = self; c.videoRecovery = r; return c }
     func withLooks(_ looks: LookCapabilities? = .fake) -> CreateCapabilities { var c = self; c.looks = looks; return c }
 }
 

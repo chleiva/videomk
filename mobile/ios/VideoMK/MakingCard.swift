@@ -14,6 +14,8 @@ struct MakingSnapshot: Equatable {
     var info: MakingInfo?
     /// One sentence from the server when the chosen look had to be adapted ("In a video this short one character presents…"). Shown on the Making screen only.
     var note: String?
+    /// Length, shape and when it was asked for (the card only; empty for a request that was just sent).
+    var chips: [String] = []
 
     var sceneLine: String? {
         guard let info, let total = info.sceneTotal, let current = info.counterScene else { return nil }
@@ -41,6 +43,7 @@ struct MakingCard: View {
                 Spacer(minLength: Theme.Space.xs)
                 if let time = snapshot.timeLeft, !typeSize.isAccessibilitySize { Text(time).font(.role(.footnote, weight: .medium)).monospacedDigit().foregroundStyle(Theme.onPrimary.opacity(0.84)).lineLimit(1).fixedSize() }
             }
+            if !snapshot.chips.isEmpty { WrapLayout(spacing: 6) { ForEach(snapshot.chips, id: \.self) { FactChip(text: $0, onGradient: true) } }.accessibilityHidden(true) }
             if let info = snapshot.info, !info.tiles.isEmpty { SceneTiles(tiles: info.window(7), surface: .gradient, size: 46) }
             else { CalmTrack() }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -140,11 +143,12 @@ extension AppModel {
         let stage: VideoStatus.Stage = { if case .running(let s) = video.status { s } else { .starting } }()
         let inStage = since.map { now.timeIntervalSince($0.since) } ?? 0
         let minutes = requestedMinutes(for: video.id)
-        let title = brief(for: video.id) ?? (video.title.flatMap { $0.isEmpty ? nil : $0 } ?? tr("detail.making"))
+        let card = cardInfo(video, now: now)
+        let title = card.title == tr("videos.card_fallback_title") ? tr("detail.making") : card.title
         let info = making(for: video)
         var line = info?.liveLine ?? MakingProgress.info(stage: stage, secondsInStage: inStage, minutes: minutes).what
         // a video made from a presentation: the deck's own two stages come first, in the same line
         if info?.liveLine == nil, case .running(.writing) = video.status, let deck = video.deckStage { line = tr(deck == .reading ? "making.line.deck_reading" : "making.line.deck_writing") }
-        return MakingSnapshot(title: title, line: line, minutesLeft: MakingProgress.minutesLeft(stage: stage, secondsInStage: inStage, minutes: minutes), info: info, note: lookNote(for: video.id))
+        return MakingSnapshot(title: title, line: line, minutesLeft: MakingProgress.minutesLeft(stage: stage, secondsInStage: inStage, minutes: minutes), info: info, note: lookNote(for: video.id), chips: card.chips)
     }
 }

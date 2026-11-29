@@ -74,10 +74,12 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
     public var dictation: DictationCapabilities?
     /// The person's own video clips. nil from a server without the feature: nothing about it is drawn.
     public var videoUpload: VideoUploadCapabilities?
+    /// "Continue a failed video from where it stopped" (`video_recovery`). nil from an older server, or one where it is off: only the old Try again is shown.
+    public var videoRecovery: VideoRecoveryCapabilities?
 
     private enum LenientKeys: String, CodingKey { case looks, dictation }
 
-    enum CodingKeys: String, CodingKey { case aspects, resolutions, platforms, languages, lengths, maxPhotos = "max_photos", intake, deck, videoUpload = "video_upload" }
+    enum CodingKeys: String, CodingKey { case aspects, resolutions, platforms, languages, lengths, maxPhotos = "max_photos", intake, deck, videoUpload = "video_upload", videoRecovery = "video_recovery" }
 
     public init(aspects: [Aspect], resolutions: [Resolution], platforms: [Platform], languages: [Language] = [], maxPhotos: Int = 100, intake: Bool = true, lengths: Lengths = Lengths(), deck: DeckCapabilities? = nil) {
         self.deck = deck; self.lengths = lengths; self.aspects = aspects; self.resolutions = resolutions; self.platforms = platforms; self.languages = languages; self.maxPhotos = maxPhotos; self.intake = intake
@@ -90,6 +92,7 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
         lengths = (try? c.decode(Lengths.self, forKey: .lengths)) ?? Lengths()
         deck = try? c.decode(DeckCapabilities.self, forKey: .deck)
         videoUpload = try? c.decode(VideoUploadCapabilities.self, forKey: .videoUpload)
+        videoRecovery = try? c.decode(VideoRecoveryCapabilities.self, forKey: .videoRecovery)
         dictation = DictationCapabilities(json: try? d.container(keyedBy: LenientKeys.self).decode(AnyJSON.self, forKey: .dictation))
         looks = LookCapabilities(json: try? d.container(keyedBy: LenientKeys.self).decode(AnyJSON.self, forKey: .looks))      // lenient: a malformed "looks" never fails the capabilities
     }
