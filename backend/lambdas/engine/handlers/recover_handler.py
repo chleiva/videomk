@@ -70,8 +70,24 @@ def decide(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     return {"again": True, "n": n}
 
 
+def replan_input(event: Dict[str, Any]) -> Dict[str, Any]:
+    """R196: the PLAN step's own input again, rebuilt from the stored request (what the launcher started the workflow with), for the first-video gate's one regeneration (engine/first_gate.py).
+    `fv_attempt` tells the Plan step this is the second plan, so it never regenerates a third time. No model is called here."""
+    video_id = str(event["video_id"])
+    item = get_video_item(video_id)
+    req = json.loads(item.get("request_json") or "{}")
+    options = req.get("options") if isinstance(req.get("options"), dict) else None
+    if not options:
+        raise RuntimeError("no stored request to plan again from")
+    return {"user_id": str(item.get("user_id") or ""), "video_id": video_id, "prompt": str(item.get("prompt") or ""), "usage_day": item.get("usage_day"), **options,
+            "fv_attempt": int(item.get("fv_attempts") or 1) + 1}
+
+
 def prep(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
-    """The same answer the Plan step gives, rebuilt from what it stored: the item (plan key, revision, owner) and the plan (the beats)."""
+    """The same answer the Plan step gives, rebuilt from what it stored: the item (plan key, revision, owner) and the plan (the beats).
+    With `replan` (the first-video gate, R196) it is the Plan step's INPUT instead."""
+    if event.get("replan"):
+        return replan_input(event)
     video_id = str(event["video_id"])
     item = get_video_item(video_id)
     plan_key = str(item.get("plan_key") or "")

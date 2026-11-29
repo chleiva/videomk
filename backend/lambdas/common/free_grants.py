@@ -260,6 +260,12 @@ def free_credits_in(takes: List[Dict[str, Any]]) -> int:
 
 
 # ----------------------------------------------------------------------------- eligibility
+def web_first_ok(ctx: Optional[Dict[str, Any]]) -> bool:
+    """R196: where the first-video policy is on, a verified Google or Apple account on the WEB (no device proof exists in a browser) may receive the welcome allowance; spending it on the web
+    is allowed for a first video only (`fv_web` in the charge context, set by plan_gate). Off elsewhere: the rules above stay exactly as they were."""
+    return bool(ctx and ctx.get("platform") == "web" and ctx.get("federated") and os.environ.get("FIRST_VIDEO_POLICY", "0") == "1")
+
+
 def device_ok(meta: Dict[str, Any], cfg: Dict[str, Any], now: float) -> bool:
     return (not cfg["require_device_proof"]) or int(meta.get("device_pass_until") or 0) > now
 
@@ -268,11 +274,11 @@ def spend_gate(ctx: Optional[Dict[str, Any]], meta: Dict[str, Any], cfg: Dict[st
     """May this Free account SPEND free credits on this request? None, or the reason it may not (web, no_device, denied)."""
     if ctx is None:
         return "no_context"
-    if ctx["platform"] == "web" and not cfg["free_web"]:
+    if ctx["platform"] == "web" and not cfg["free_web"] and not ctx.get("fv_web"):   # fv_web: a FIRST video from a verified Google/Apple account on the web (R196, common/first_video.py)
         return "web"
     if str(meta.get("welcome_state") or "").startswith("denied"):
         return "denied"
-    if not device_ok(meta, cfg, now):
+    if not device_ok(meta, cfg, now) and not ctx.get("fv_web"):
         return "no_device"
     return None
 
@@ -281,14 +287,15 @@ def evaluate(ctx: Optional[Dict[str, Any]], meta: Dict[str, Any], cfg: Dict[str,
     """(None, claim keys) when this account may be granted its free allowance now; else (reason, []). Reads only; the velocity counters are taken in `claim()`."""
     if ctx is None:
         return "no_context", []
-    if ctx["platform"] == "web" and not cfg["free_web"]:
+    web_ok = web_first_ok(ctx)
+    if ctx["platform"] == "web" and not cfg["free_web"] and not web_ok:
         return "web", []
     if not ctx.get("email") or not ctx.get("email_verified"):
         if not ctx.get("federated"):
             return "identity", []
     if ctx.get("email") and is_disposable(ctx["email"], cfg):
         return "disposable", []
-    if not device_ok(meta, cfg, now):
+    if not device_ok(meta, cfg, now) and not web_ok:
         return "no_device", []
     if meta.get("device_claimed"):   # Apple's DeviceCheck bit or Google's device recall says this DEVICE already had an allowance
         return "duplicate_device", []
@@ -475,7 +482,7 @@ def summary(user: str, *, plan: str, unlimited: bool, meta: Dict[str, Any], buck
     mode = "weekly" if weekly_on(cfg) else "daily" if int(cfg["free_daily_credits"]) > 0 else ("welcome" if int(cfg["welcome_credits"]) > 0 else "none")
     left = sum(int(b["remaining"]) for b in buckets if b["kind"] in FREE_KINDS)
     budget = budget_state(cfg, now)
-    out = {"mode": mode, "credits_left": left, "max_seconds": int(cfg["free_max_seconds"]), "budget_paused": bool(budget["paused"]), "resumes_at": budget["resumes_at"] if budget["paused"] else None,
+    out = {"mode": mode, "credits_left": left, "max_seconds": int(plans.rights("free", cfg)["max_seconds"]), "budget_paused": bool(budget["paused"]), "resumes_at": budget["resumes_at"] if budget["paused"] else None,
            "available": True, "reason": None, "pending": False}
     if plan != "free" or unlimited:
         return out

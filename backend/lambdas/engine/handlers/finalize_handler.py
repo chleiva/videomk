@@ -1,14 +1,15 @@
 """Step 5: stitch segments (stream copy) + audio -> MP4, preview GIF, credits. Final or preview, initial or edit."""
+import logging
 import os
 import tempfile
 import time
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
-from generate_video.db import set_attributes, update_status
+from generate_video.db import get_video_item, set_attributes, update_status
 
 from common import making
 
-from .. import assets, awsio, costs, final_stage, making_progress, media, pipeline
+from .. import assets, awsio, costs, final_stage, first_gate, making_progress, media, pipeline
 
 OUTPUT_BUCKET = os.environ.get("ASSETS_BUCKET", "videomk.com")
 
@@ -42,6 +43,32 @@ def copy_cover(event: Dict[str, Any], base: str, rev: int) -> Dict[str, str]:
         import logging
         logging.exception("COVER_COPY_FAILED video=%s", event.get("video_id"))
         return {}
+
+
+def first_video_gate(video_id: str, tl: Dict[str, Any], mp4: str, got: float) -> Optional[Dict[str, Any]]:
+    """R196, engine/first_gate.py: the finished MP4 of a person's FIRST video is checked here, on disk, BEFORE it is uploaded and before the video turns COMPLETE. None = go on (not a first
+    video, the checks passed, or a probe could not run: a broken check never refuses a video). Else the step's answer: `gate_retry` (the workflow plans it once more) or `gate_failed` (MarkFailed
+    refunds the credit; `error.Error` becomes the failure code). The verdict and the checks stay on the row as `first_video_gate`."""
+    item = get_video_item(video_id)
+    if not first_gate.applies_item(item):
+        return None
+    attempt = int(item.get("fv_attempts") or 1)
+    try:
+        plan = awsio.get_json(str(item["plan_key"])) if item.get("plan_key") else {}
+        target = float(plan.get("target_seconds") or 30)
+        checks = first_gate.post_checks(mp4, duration=got, target_seconds=target, tl=tl, plan=plan)
+    except Exception:   # noqa: BLE001 - the gate must never be the reason a video is lost
+        logging.exception("FIRST_GATE_UNCHECKED video=%s", video_id)
+        set_attributes(video_id, {"first_video_gate": first_gate.dumps({"stage": "video", "attempt": attempt, "action": "unchecked"})})
+        return None
+    verdict, rec = first_gate.post_render(checks, attempt=attempt, item=item, can_replan=bool(item.get("request_json")))
+    set_attributes(video_id, {"first_video_gate": first_gate.dumps(rec), "fv_attempts": attempt})
+    logging.warning("FIRST_GATE video=%s verdict=%s attempt=%s fail=%s", video_id, verdict, attempt, rec.get("fail"))
+    if verdict == "regen":
+        return {"video_id": video_id, "status": "GATE_RETRY", "gate_retry": True}
+    if verdict == "refund":
+        return {"video_id": video_id, "status": "GATE_FAILED", "gate_failed": True, "error": {"Error": first_gate.FAILURE_CODE, "Cause": ", ".join(rec.get("fail") or [])[:200]}}
+    return None
 
 
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
@@ -79,6 +106,10 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             set_attributes(video_id, {"preview_uri": f"s3://{OUTPUT_BUCKET}/{vkey}", "preview_rev": rev, "edit_state": "READY"}, remove=["edit_error"])
             return {"video_id": video_id, "status": "PREVIEW_READY", "rev": rev, "duration_s": got}
 
+        if rev == 1:   # a person's first video is checked before anyone can see it (R196); edits (rev > 1) never are
+            held = first_video_gate(video_id, tl, mp4, got)
+            if held:
+                return held
         gif = os.path.join(tmp, "preview.gif")
         have_gif = pipeline.preview_gif(mp4, gif, got)
         vkey, gkey = f"{base}r{rev}.mp4", f"{base}r{rev}.gif"

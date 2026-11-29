@@ -171,6 +171,14 @@ class BackendStack(Stack):
         video_recovery = str(recovery_ctx if recovery_ctx is not None else ("1" if stage == "qa" or stage_cfg.get("videoRecovery") else "")).lower() in ("1", "true")
         if video_recovery:
             common_env["VIDEO_RECOVERY"] = "1"
+        # The first-video experience (R196, docs/FIRST_VIDEO_EXPERIENCE_DESIGN.md): the server policy (30 s, sketch, planner v3, no web research, own budget, Free 45 s cap, starters) and its quality gate
+        # with one regeneration. ON on QA only, OFF elsewhere (production unchanged): `-c firstVideoPolicy=1|0` or stages.json "firstVideoPolicy". A variable on every function: no resource.
+        fvp_ctx = self.node.try_get_context("firstVideoPolicy")
+        first_video_policy = str(fvp_ctx if fvp_ctx is not None else ("1" if stage == "qa" or stage_cfg.get("firstVideoPolicy") else "")).lower() in ("1", "true")
+        if first_video_policy and not video_recovery:   # the gate's one regeneration loops through the recovery states of the workflow (engine_v2.py `replan`)
+            raise ValueError("firstVideoPolicy needs videoRecovery (-c videoRecovery=1): the first-video gate regenerates through the recovery steps of the workflow")
+        if first_video_policy:
+            common_env["FIRST_VIDEO_POLICY"] = "1"
 
         # ============================
         # Lambda layer (built by layers/build_layer.sh for linux/x86_64)
@@ -747,6 +755,9 @@ class BackendStack(Stack):
             self, "RequestIntake", account=self.account, is_prod=is_prod, make_fn=make_fn, flags_table=flags_table, usage_table=usage_table, videos_resource=videos, cognito_auth=cognito_auth,
             launcher_fn=launcher_fn, extra_env={"REVIEW_MODEL_ID": str(self.node.try_get_context("reviewModelId"))} if self.node.try_get_context("reviewModelId") else {},
         )
+        if first_video_policy:   # "is this still the person's first video?" reads the owner's rows by GSI_UserVideos (common/first_video.py): capabilities and the request check, read only. Policy statements only: no new resource
+            for fn in (req_options.fn, intake.brief_fn):
+                videos_table.grant_read_data(fn)
         if media is not None:   # the check also reads what a library video shows (stored on the item: lines and summary), so the questions fit it
             media.table.grant_read_data(intake.brief_fn)
             intake.brief_fn.add_environment("MEDIA_TABLE", media.table.table_name)

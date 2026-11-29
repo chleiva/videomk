@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "note": "R196 starter ideas for a person's first video: timeless, encyclopedia-grounded, no names, dates, numbers or news, drawn well as a sketch (whiteboard). Each is one idea a 30 second video can finish. The prompt is the request text sent to the engine (so the same words are the request check's and the planner's input). Changing a prompt means the vetting run (docs/FIRST_VIDEO_EXPERIENCE_DESIGN.md) is repeated for it.",
+  "starters": [
+    {
+      "id": "rainbow",
+      "look": "whiteboard",
+      "title": {"en": "How a rainbow forms", "es": "Cómo se forma un arcoíris"},
+      "prompt": {
+        "en": "How a rainbow forms: sunlight enters a raindrop, bends, bounces off the back and splits into its colors.",
+        "es": "Cómo se forma un arcoíris: la luz del sol entra en una gota de lluvia, se desvía, rebota en el fondo y se separa en sus colores."
+      }
+    },
+    {
+      "id": "sky",
+      "look": "whiteboard",
+      "title": {"en": "Why the sky is blue", "es": "Por qué el cielo es azul"},
+      "prompt": {
+        "en": "Why the sky is blue: sunlight holds every color, and the air scatters blue light across the sky more than the rest.",
+        "es": "Por qué el cielo es azul: la luz del sol tiene todos los colores, y el aire dispersa la luz azul por todo el cielo más que el resto."
+      }
+    },
+    {
+      "id": "vaccines",
+      "look": "whiteboard",
+      "title": {"en": "How vaccines work", "es": "Cómo funcionan las vacunas"},
+      "prompt": {
+        "en": "How vaccines work: a harmless piece of a germ shows the body what to look for, so the immune system is ready to respond fast.",
+        "es": "Cómo funcionan las vacunas: una parte inofensiva de un germen le muestra al cuerpo qué buscar, y así el sistema inmune está listo para responder rápido."
+      }
+    },
+    {
+      "id": "sleep",
+      "look": "whiteboard",
+      "title": {"en": "Why we sleep", "es": "Por qué dormimos"},
+      "prompt": {
+        "en": "Why we sleep: while we rest, the brain sorts memories, the body repairs itself and energy is restored for the next day.",
+        "es": "Por qué dormimos: mientras descansamos, el cerebro ordena los recuerdos, el cuerpo se repara y se recupera la energía para el día siguiente."
+      }
+    },
+    {
+      "id": "moon",
+      "look": "whiteboard",
+      "title": {"en": "How the moon changes shape", "es": "Por qué la luna cambia de forma"},
+      "prompt": {
+        "en": "How the moon changes shape: the moon circles the Earth, the sun always lights half of it, and we see a different part of that lit half each night.",
+        "es": "Por qué la luna cambia de forma: la luna gira alrededor de la Tierra, el sol siempre ilumina la mitad, y cada noche vemos una parte distinta de esa mitad iluminada."
+      }
+    }
+  ]
+}

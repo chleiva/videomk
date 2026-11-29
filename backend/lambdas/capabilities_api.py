@@ -8,7 +8,7 @@ from typing import Any, Dict
 import logging
 import time
 
-from common import recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, ops_switches, plans, wallet, watermark_store
+from common import first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, ops_switches, plans, wallet, watermark_store
 from common.http import json_response
 from common.identity import extract_cognito_sub
 from engine import format_options
@@ -113,6 +113,12 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                                                       plan_max_seconds=plan_max_s))
     except Exception:   # noqa: BLE001
         logger.exception("CAPABILITIES_LOOK_PICKER_FAILED")
+    if first_video.enabled():   # R196: the five starter ideas, the first-video policy and whether THIS account is still eligible (only where the stack switches it on); a read failure never stops the creation options
+        try:
+            ctx = free_grants.context(event)
+            body["first_video"] = first_video.capabilities(user, loc, platform=ctx["platform"], federated=bool(ctx.get("federated")))
+        except Exception:   # noqa: BLE001
+            logger.exception("CAPABILITIES_FIRST_VIDEO_FAILED")
     creation = ops_switches.creation_state(loc)   # the owner's switch "stop all new videos" (the launcher then answers 503 `maintenance`); fails open
     if creation["paused"]:   # only then: `creation: {"paused": true, "code": "maintenance", "message": ...}`, so the apps can say it before the tap (absent = running)
         body["creation"] = creation

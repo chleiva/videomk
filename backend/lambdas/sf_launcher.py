@@ -24,6 +24,7 @@ import video_retry
 from common import deck_limits, dictation, i18n, own_media_only, planner_version, treatment_switch, recovery, vidup, intake, library, look_choice, looks, ops_switches, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
+from common import first_video   # R196: the first-video experience (common/first_video.py); every hook below does nothing unless FIRST_VIDEO_POLICY=1
 from common.photo_ids import MAX_PHOTOS, PhotoError, upload_key, valid_media_ids, valid_media_meta
 
 logger = logging.getLogger()
@@ -472,8 +473,13 @@ def handler(event: Dict[str, Any], context: Any):
         return json_response(403, {"message": i18n.t("err.forbidden", loc)})
     user_id = auth_user_id
 
+    followup = None
     try:
         body = parse_body(event)
+        if body.get("from_video") is not None:   # R196: the one-tap SECOND video, the same idea in the other look; its prompt, length and shape come from the first video's stored request
+            if not first_video.enabled():
+                raise BadRequest("'from_video' is not available")
+            body, followup = first_video.followup_body(user_id, body)
         if body.get("deck") is not None and not body.get("prompt"):   # a deck needs no description: the request only steers audience and tone
             body = {**body, "prompt": DEFAULT_DECK_PROMPT}
         prompt = validate_prompt(body)
@@ -481,6 +487,8 @@ def handler(event: Dict[str, Any], context: Any):
         brief = intake.clean_brief(body.get("brief"))   # the answers to the clarifying questions: known keys, short strings, at most 2 KB
     except (BadRequest, intake.Invalid) as e:
         return json_response(400, {"message": i18n.error_text(e, loc)})
+    except first_video.FollowupError as e:
+        return json_response(e.status, {"code": e.code, "message": i18n.t(e.key, loc)})
 
     sm_arn = os.environ.get("STATE_MACHINE_ARN")
     if not sm_arn:
@@ -510,6 +518,7 @@ def handler(event: Dict[str, Any], context: Any):
     bad_lib = split_library_videos(user_id, options, loc)   # library videos become clips (before the gate: the check sees what they show, the plan counts them as clips)
     if bad_lib:
         return bad_lib
+    fv = first_video.decide(user_id, video_id, prompt, options, followup=followup)   # R196: a person's first video (or the one-tap second) gets its length, look and engine settings here; None = nothing changes
 
     # Safety gate: before any charge, copy or duplicate claim. The same check as POST .../videos/brief, so skipping `brief` skips nothing.
     gated, look_read, intake_usd = gate_and_look(user_id, prompt, brief, options, i18n.explicit_locale(event))
@@ -574,6 +583,9 @@ def handler(event: Dict[str, Any], context: Any):
     treatment = treatment_switch.resolve(user_id, options.pop("treatment", None), flags=flags)
     if treatment != treatment_switch.DEFAULT:
         options["treatment"] = treatment
+    if fv:   # R196: planner v3, no treatment, whatever the stack default says; the row says it is a first video (the quality gate reads it)
+        first_video.engine_options(options)
+        stt_extra = {**stt_extra, **first_video.record(fv)}
 
     # Own media only (docs/OWN_MEDIA_ONLY.md): the request's value, else the person's default when media is attached. Only True is written; nothing changes for a video without it.
     own_only = own_media_only.resolve(options.pop("own_media_only", None), flags, bool(options.get("media") or options.get("library_media") or options.get("video_assets")))
@@ -589,7 +601,7 @@ def handler(event: Dict[str, Any], context: Any):
     multiplier = format_options.credits_multiplier(resolution)
     try:
         if gate is not None:
-            charged, refused = plan_gate.charge(gate, user_id, credits, loc, tz=request_timezone(event))
+            charged, refused = plan_gate.charge(gate, user_id, credits, loc, tz=request_timezone(event), first_video=bool(fv and fv["kind"] == "first"))
             if refused:
                 usage.release_recent(user_id, fingerprint)
                 return refused
@@ -641,6 +653,7 @@ def handler(event: Dict[str, Any], context: Any):
             "message": "workflow started",
             "video_id": video_id,
             "startDate": start_date.isoformat() if hasattr(start_date, "isoformat") else "",
+            **({"first_video": True} if fv and fv["kind"] == "first" else {}),
             **noted,   # optional `note` + `look`: a look the person asked for that was adapted (a line on the Making screen or a toast)
         },
     )

@@ -8,7 +8,7 @@ import logging
 import os
 from typing import Any, Dict, Optional
 
-from common import i18n, intake, lang_names, look_choice, looks, safety, usage
+from common import first_video, i18n, intake, lang_names, look_choice, looks, safety, usage
 from common.http import json_response
 from common.identity import extract_cognito_sub
 
@@ -139,6 +139,6 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
     look = _look(prompt, options, media_count, note_lang, chk)
     if look.get("note"):
         logger.info("BRIEF_LOOK asked=%s adapted=%s style=%s", look["look"]["asked"], look["look"]["adapted"], look["look"]["style"])
-    if chk.questions:
+    if chk.questions and not (first_video.enabled() and not media_count and first_video.is_first(user_id)):   # R196: never a question on a person's first video (the safety check above still ran)
         return json_response(200, {"status": "questions", "questions": chk.questions, **look})
     return _ok(brief, look)

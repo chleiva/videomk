@@ -8,7 +8,7 @@ Any generate failure ─▶ MarkFailed (refunds the quota) ─▶ Fail.   Any ed
 Recovery (`recovery=True`, docs/VIDEO_RECOVERY_2026-11-29.md): a failure in the TAIL goes to Recover (bounded) and then ReEnter ─▶ the TAIL again with everything that exists reused, before it
 goes to MarkFailed; an execution started with {resume: true} (POST .../resume) begins at ReEnter instead of Plan.
 """
-from typing import Callable, Dict
+from typing import Callable, Dict, Optional
 
 from aws_cdk import Duration, aws_iam as iam, aws_lambda as _lambda, aws_stepfunctions as sfn, aws_stepfunctions_tasks as tasks
 from constructs import Construct
@@ -113,9 +113,11 @@ class EngineV2(Construct):
             t.add_retry(errors=TRANSIENT, interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)
             return t
 
-        def tail(p: str, failure: sfn.IChainable, recover: bool = False):
+        def tail(p: str, failure: sfn.IChainable, recover: bool = False, replan: Optional[sfn.IChainable] = None):
             """Beats -> Timeline -> Parallel{Chunks, Audio} -> Finalize. Returns (first, last); state objects can't be shared across machines.
-            `recover`: a failure goes to Recover (bounded, never the same error twice) and, when it says so, ReEnter and the tail again, before it goes to `failure`."""
+            `recover`: a failure goes to Recover (bounded, never the same error twice) and, when it says so, ReEnter and the tail again, before it goes to `failure`.
+            `replan` (the first-video gate, R196, engine/first_gate.py; needs `recover`): Finalize may answer `gate_retry` (the finished video failed the checks: plan it ONCE more, back to the Plan step with
+            its input rebuilt from the stored request by the ReEnter function) or `gate_failed` (refused: MarkFailed refunds). Any other answer ends the workflow as before. States only: no new resource."""
             beat_t = invoke(f"{p}Beat", beat_fn, result_path="$")
             beat_t.add_retry(errors=["States.TaskFailed"], interval=Duration.seconds(4), max_attempts=3, backoff_rate=2.0)  # TTS/provider 429s
             beats_map = sfn.Map(
@@ -166,6 +168,17 @@ class EngineV2(Construct):
                 for t in (beats_map, timeline_t, render, finalize_t):
                     t.add_catch(failure, errors=["States.ALL"], result_path="$.error")
             beats_map.next(timeline_t).next(render).next(finalize_t)
+            if replan is not None and reenter_fn is not None:
+                replan_prep = tasks.LambdaInvoke(self, f"{p}Replan", lambda_function=reenter_fn, payload_response_only=True, result_path="$",
+                                                 payload=sfn.TaskInput.from_object({"video_id.$": "$.video_id", "replan": True}))
+                replan_prep.add_retry(errors=TRANSIENT, interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)
+                replan_prep.add_catch(failure, errors=["States.ALL"], result_path="$.error")
+                replan_prep.next(replan)
+                gate = sfn.Choice(self, f"{p}Gate?")
+                gate.when(sfn.Condition.and_(sfn.Condition.is_present("$.gate_failed"), sfn.Condition.boolean_equals("$.gate_failed", True)), failure)
+                gate.when(sfn.Condition.and_(sfn.Condition.is_present("$.gate_retry"), sfn.Condition.boolean_equals("$.gate_retry", True)), replan_prep)
+                gate.otherwise(sfn.Succeed(self, f"{p}Done"))
+                finalize_t.next(gate)
             return beats_map, finalize_t
 
         # ---- generate
@@ -173,7 +186,7 @@ class EngineV2(Construct):
         failure = sfn.Chain.start(mark_failed).next(sfn.Fail(self, "V2Failed"))
         plan_t = invoke("V2Plan", plan_fn, result_path="$")
         plan_t.add_catch(failure, errors=["States.ALL"], result_path="$.error")
-        first, _ = tail("V2", failure, recover=recovery)
+        first, _ = tail("V2", failure, recover=recovery, replan=plan_t if recovery else None)
         mark_rejected = tasks.LambdaInvoke(self, "V2MarkRejected", lambda_function=mark_rejected_fn, payload_response_only=True, result_path="$.rejected")
         mark_rejected.add_catch(failure, errors=["States.ALL"], result_path="$.error")
         rejected = sfn.Chain.start(mark_rejected).next(sfn.Succeed(self, "V2Rejected"))

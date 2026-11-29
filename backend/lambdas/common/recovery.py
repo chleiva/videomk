@@ -21,7 +21,7 @@ def resumes_used(item: Dict[str, Any]) -> int:
 
 
 def resumable(item: Dict[str, Any]) -> bool:
-    return bool(enabled() and str(item.get("status") or "") == "FAILED" and item.get("plan_key") and resumes_used(item) < MAX_RESUMES)
+    return bool(enabled() and str(item.get("status") or "") == "FAILED" and item.get("plan_key") and resumes_used(item) < MAX_RESUMES and item.get("failure_code") != "FirstVideoGateFailed")   # a video the first-video gate refused is not continued (R196)
 
 
 def failed_stage(item: Dict[str, Any]) -> str:
@@ -35,7 +35,8 @@ def status_fields(item: Dict[str, Any]) -> Dict[str, Any]:
     """What a FAILED item adds for the apps: {} where recovery is off."""
     if not enabled() or str(item.get("status") or "") != "FAILED":
         return {}
-    return {"resumable": resumable(item), "failed_stage": failed_stage(item), "resumes_left": max(0, MAX_RESUMES - resumes_used(item)) if item.get("plan_key") else 0}
+    return {"resumable": resumable(item), "failed_stage": failed_stage(item), "resumes_left": max(0, MAX_RESUMES - resumes_used(item)) if item.get("plan_key") else 0,
+            **({"gate_failed": True} if item.get("failure_code") == "FirstVideoGateFailed" else {})}   # R196: refused by the first-video gate (the credit is back); the apps say so and offer another idea
 
 
 def capabilities() -> Dict[str, Any]:

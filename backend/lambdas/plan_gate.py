@@ -14,6 +14,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from common import entitlements, free_grants, i18n, plans, wallet
+from common import first_video as first_video_mod
 from common.http import json_response
 
 logger = logging.getLogger()
@@ -28,6 +29,7 @@ class Gate:
         self.plan = self.ent["plan"]
         self.rights = plans.rights(self.plan, self.cfg)
         self.free_credits = 0
+        self.fv_credits = 0   # free credits taken from the FIRST-VIDEO budget instead of the global one (R196, common/first_video.py)
         self.monthly_taken = False
 
 
@@ -57,11 +59,12 @@ def free_refusal(reason: str, loc: str, gate: Gate, status: int = 403, **extra: 
                          {"Retry-After": "3600"} if status == 429 else None)
 
 
-def charge(gate: Optional[Gate], user: str, credits: int, loc: str, *, tz: Optional[str]) -> Tuple[Optional[List[Dict[str, Any]]], Optional[Dict[str, Any]]]:
-    """Plans on only (the callers keep their own code for plans off). InsufficientCredits is left to the caller, which already answers it."""
+def charge(gate: Optional[Gate], user: str, credits: int, loc: str, *, tz: Optional[str], first_video: bool = False) -> Tuple[Optional[List[Dict[str, Any]]], Optional[Dict[str, Any]]]:
+    """Plans on only (the callers keep their own code for plans off). InsufficientCredits is left to the caller, which already answers it.
+    `first_video` (R196): the free credits of a person's FIRST video come out of the separate first-video budget, not the global one; on the web a verified Google/Apple account may spend them."""
     assert gate is not None
     try:
-        charged = wallet.charge(user, credits, tz=tz, ctx=gate.ctx)
+        charged = wallet.charge(user, credits, tz=tz, ctx=first_video_mod.web_context(gate.ctx) if first_video else gate.ctx)
     except wallet.FreeNotAvailable as e:
         logger.info("FREE_SPEND result=refused reason=%s user=%s", e.reason, user)
         free_grants.emit("FreeSpendRefused", Reason=e.reason)
@@ -75,7 +78,15 @@ def charge(gate: Optional[Gate], user: str, credits: int, loc: str, *, tz: Optio
             free_grants.stat("cap_refused", time.time())
             return None, free_refusal("monthly_cap", loc, gate, 429)
         gate.monthly_taken = int(now_cfg["free_monthly_videos_cap"]) > 0
-        if not free_grants.budget_take(free_n, now_cfg):
+        if first_video:   # R196: its own counter; "spent" is a plain message, logged for the admin console, and the credit stays in the wallet
+            if not first_video_mod.budget_take(free_n, now_cfg):
+                wallet.refund(user, charged)
+                if gate.monthly_taken:
+                    free_grants.monthly_return(user)
+                    gate.monthly_taken = False
+                return None, first_video_mod.refused_response(loc, now_cfg, gate.plan)
+            gate.fv_credits = free_n
+        elif not free_grants.budget_take(free_n, now_cfg):
             wallet.refund(user, charged)
             if gate.monthly_taken:
                 free_grants.monthly_return(user)
@@ -92,7 +103,11 @@ def give_back(gate: Optional[Gate]) -> None:
     if gate is None:
         return
     if gate.free_credits:
-        free_grants.budget_return(gate.free_credits)
+        if gate.fv_credits:
+            first_video_mod.budget_return(gate.fv_credits)
+            gate.fv_credits = 0
+        else:
+            free_grants.budget_return(gate.free_credits)
         gate.free_credits = 0
     if gate.monthly_taken:
         free_grants.monthly_return(gate.user)

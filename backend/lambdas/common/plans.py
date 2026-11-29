@@ -21,6 +21,7 @@ PURCHASES_LIVE = False   # phase 2 flips this (store verification and webhooks e
 GB = 1_000_000_000
 MB = 1_000_000
 ORDER = ("free", "pro", "max")
+FREE_POLICY_MAX_SECONDS = 45   # the Free length cap where FIRST_VIDEO_POLICY=1 (rights()); the knob `free_max_seconds` is ignored there
 
 # The approved ladder. `max_seconds` of Free is the plan's ceiling; the ACTIVE free cap is the knob `free_max_seconds` (rights()).
 PLANS: Dict[str, Dict[str, Any]] = {
@@ -66,6 +67,7 @@ KNOBS: Dict[str, tuple] = {
     "plan_weekly_release": (True, "bool", None, None),           # R178: a paid plan's monthly bundle is released in four weekly parts (exact total, remainder in week 4); False = the whole bundle at the start of the month
     "free_daily_budget_credits": (15, "int", 0, 1_000_000),      # ALL free credits spent by ALL accounts in one UTC day; reached = free creation pauses until 00:00 UTC. 0 = no free creation at all
     "free_budget_unlimited": (False, "bool", None, None),        # True switches the global budget off (no ceiling)
+    "first_video_daily_budget": (100, "int", 0, 1_000_000),      # R196: free credits ALL accounts may spend on a person's FIRST video in one UTC day (a separate counter from the global budget above; docs/FIRST_VIDEO_EXPERIENCE_DESIGN.md). Reached = new first videos are refused with a plain message until 00:00 UTC. 0 = none. Only read where the first-video policy is on
     "cost_per_credit_usd": (0.15, "float", 0.0, 10.0),           # measured p50 (docs/PLANS_PROPOSAL_2026-11-27.md): only used to SHOW dollars next to credits
     "free_monthly_videos_cap": (0, "int", 0, 1000),              # per account and calendar month (UTC), videos paid with free credits. 0 = no cap
     "free_web": (False, "bool", None, None),                     # may the WEB grant or spend free credits? (a browser cannot be attested)
@@ -201,6 +203,8 @@ def rights(plan: str, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     if out["id"] == "free":
         cfg = config() if cfg is None else cfg
         out["max_seconds"] = int(cfg["free_max_seconds"])
+        if os.environ.get("FIRST_VIDEO_POLICY", "0") == "1":   # R196 (owner, 29 Nov 2026): where the first-video policy is on, EVERY Free video is at most 45 s asked (the finished video is about 3 s longer, so never over a minute); Pro 60 s and up
+            out["max_seconds"] = FREE_POLICY_MAX_SECONDS
         top = RESOLUTION_ORDER.index(cfg["free_max_resolution"])
         out["resolutions"] = [r for r in RESOLUTION_ORDER if RESOLUTION_ORDER.index(r) <= top and r != "2160p"] or ["720p"]
     return out

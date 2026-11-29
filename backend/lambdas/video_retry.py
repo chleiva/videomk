@@ -358,7 +358,7 @@ def retry_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         return refused
     try:
         if gate is not None:
-            charged, refused = plan_gate.charge(gate, user, credits, loc, tz=sl.request_timezone(event))
+            charged, refused = plan_gate.charge(gate, user, credits, loc, tz=sl.request_timezone(event), first_video=options.get("first_video") is True)
             if refused:
                 _revert(video_id, item, retries)
                 return refused

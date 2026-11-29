@@ -5,12 +5,12 @@ import os
 from decimal import Decimal
 from typing import Any, Dict, Optional
 
-from generate_video.db import set_attributes, update_status
+from generate_video.db import get_video_item, set_attributes, update_status
 
 from common import planner_version, treatment_switch
 from common.secrets import get_secret_param
 
-from .. import curate, deck_plan, deckio, library, awsio, costs, director, format_options, llm, making_progress, plan as plan_mod, usermedia, voices, websearch
+from .. import curate, deck_plan, deckio, first_gate, library, awsio, costs, director, format_options, llm, making_progress, plan as plan_mod, usermedia, voices, websearch
 from ..v3 import director as v3_director   # the ONE place v2 code reaches engine/v3 (planner switch, docs/ENGINE_V3_SWITCH.md); tests/test_planner_switch.py guards it
 
 logger = logging.getLogger(__name__)
@@ -181,6 +181,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     treatment = treatment_switch.of_event(event) == treatment_switch.ON and planner == planner_version.V3   # a treatment before the beat sheet: planner v3 only, fixed when the video was created (docs/ENGINE_V3_TREATMENT.md)
     extra_kw = {"treatment": True} if treatment else {}   # nothing is passed when it is off: the call is exactly what it was
 
+    fv_gate = first_gate.applies(event)   # a first video (R196): checked before render and, in Finalize, after it
+    attempt = int(event.get("fv_attempt") or 1) if fv_gate else 1
+    gate_rec: Dict[str, Any] = {}
     update_status(video_id, "PLOT_CREATION")
     making_progress.begin(video_id)   # the Making status of an earlier attempt is forgotten (docs/CREATE_API.md "Making status")
     spent: Dict[str, float] = {}   # what was spent, by what it paid for (costs.PARTS)
@@ -224,7 +227,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         photos, skipped, story = _user_photos(video_id, user_id, event["media"], spent, prompt, minutes, event.get("media_meta"), big=format_options.is_4k(event.get("resolution")))
         if not photos:
             return {**base, "plot": {"legit": False, "reason": "None of your photos could be used" + (f" ({skipped[0]['reason']})" if skipped else "") + ". Try different photos."}}
-    provider, ask_tools = _web_tools(spent)
+    provider, ask_tools = (None, None) if event.get("no_web_research") is True else _web_tools(spent)   # a first video reads the encyclopedia only (R196): no web agent, no search cost
     catalog = library.load_catalog(awsio.get_json)
     if os.environ.get("CLIPS_ON_DEMAND") == "1":   # whiteboard drawings made on demand so far are part of the library the director may draw from (docs/LIBRARY_ON_DEMAND.md part B)
         from .. import clip_ondemand, object_ondemand, whiteboard_policy
@@ -236,12 +239,22 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             planner = planner_version.V2   # the deck path has its own planner (deck_plan): v3 does not apply to it
             result = _deck_result(event, video_id, user_id, prompt, minutes, spent, ask_small, ask_big, catalog)
         else:
-            result = direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=event.get("video_assets") or None, resolution=event.get("resolution"), language=None if event.get("language") in (None, "auto") else event.get("language"),   # auto: detected from the description
+            run_direct = lambda: direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=event.get("video_assets") or None, resolution=event.get("resolution"), language=None if event.get("language") in (None, "auto") else event.get("language"),   # auto: detected from the description
                                      options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras")}, **({"own_media_only": True} if event.get("own_media_only") is True else {})},   # own media only: docs/OWN_MEDIA_ONLY.md
                                      region=event.get("region"), theme=event.get("theme"), web_provider=provider, ask_tools=ask_tools, photos=photos, story=story,
                                      max_images_per_minute=event.get("max_images_per_minute", float(os.environ.get("MAX_IMAGES_PER_MINUTE", "10"))),
                                      music_tracks=catalog, **extra_kw)
+            result = run_direct()
+            if fv_gate and result.get("legit") and result.get("plan"):   # the first-video gate before any speech or render money is spent (engine/first_gate.py): at most one more plan
+                prev_gate = first_gate.loads((get_video_item(video_id) or {}).get("first_video_gate")) if attempt > 1 else None
+                result, gate_rec, attempt = first_gate.pre_render(result, run_direct, attempt=attempt, target_seconds=minutes * 60, aspect=event.get("aspect") or "16:9",
+                                                                  cost_fn=lambda r: sum(spent.values()) + sum(((r.get("spend") or {}).get("parts") or {}).values()), prev=prev_gate)
     except Exception as e:
+        if isinstance(e, first_gate.GateFailed):   # refused: the record stays on the row for the admin console; MarkFailed refunds the credit
+            try:
+                set_attributes(video_id, {"first_video_gate": first_gate.dumps(e.record), "fv_attempts": e.record.get("attempt", attempt)})
+            except Exception:   # noqa: BLE001
+                logging.exception("FIRST_GATE_RECORD_FAILED")
         for part, usd in ((getattr(e, "v3_spend", None) or {}).get("parts") or {}).items():   # planner v3: what its calls cost before the request failed or fell back to v2 and then failed too
             spent[part] = spent.get(part, 0.0) + float(usd)
         for part, usd in spent.items():
@@ -305,6 +318,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     key = awsio.prefix(video_id) + "plan_r1.json"
     awsio.put_json(key, plan)
     v3_attrs = _v3_attributes(r)
-    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {}), **({"own_media_only": True} if own_only else {}), **v3_attrs})   # + the planned scenes for the Making screen
+    update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {}), **({"own_media_only": True} if own_only else {}), **v3_attrs,
+                                                                        **({"first_video_gate": first_gate.dumps(gate_rec), "fv_attempts": attempt} if fv_gate and gate_rec else {})})   # + the planned scenes for the Making screen
     set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {})}, remove=[k for k in ("v3_stages", "v3_fallback_reason", "v3_fallback_cost") if k not in v3_attrs])   # a re-plan (Try again) leaves no stale v3 record
     return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": [b["id"] for b in plan["beats"]]}
