@@ -21,6 +21,18 @@ def test_eta_is_waves_not_proportional_to_length():
     assert eta.estimate(12, "1080p_h264", has_audio=False)[0] < p50_12
 
 
+def test_chunk_concurrency_covers_a_max_plan_video_in_one_wave_and_the_table_of_r213(monkeypatch):
+    """R213: a 123.6-minute video (the Max limit with the tolerance) is 13 chunks; all 13 run at once, so the 2-hour estimate has no second wave (it was 335 / 503 s at a concurrency of 10)."""
+    from lv import passes, pricing
+    assert eta.CHUNK_CONCURRENCY == 13 and len(media.chunk_plan(pricing.limit_allowed_seconds(120))) == 13 == eta.CHUNK_CONCURRENCY
+    table = {m: eta.estimate(m, "1080p_h264", True, passes.default_target(m * 60.0) / 60.0) for m in (5, 30, 60, 120, 123.6)}
+    assert table == {5: (148, 221), 30: (220, 330), 60: (260, 390), 120: (260, 390), 123.6: (260, 390)}      # 5 / 30 / 60 minutes did not change: they never had a second wave
+    monkeypatch.setattr(eta, "CHUNK_CONCURRENCY", 10)
+    assert eta.estimate(120, "1080p_h264", True, 5.0) == (335, 503)                                          # the old numbers, one wave of 12 chunks needing 2 waves
+    monkeypatch.setattr(eta, "CHUNK_CONCURRENCY", 13)
+    assert eta.minutes_range(*table[120]) == (4, 7) and "4 to 7 minutes" in eta.note(*table[120], "en")
+
+
 def test_the_note_says_long_only_when_it_is_long_and_the_range_never_promises_less_than_the_p90():
     lo, hi = eta.minutes_range(480, 720)
     assert (lo, hi) == (8, 12)

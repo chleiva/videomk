@@ -20,6 +20,8 @@ GAP_SPLIT_S = 1.0          # a pause this long starts a new segment
 MAX_SEGMENT_S = 20.0
 SENTENCE_SPLIT_S = 6.0     # after this length, a sentence end starts a new segment
 MAX_SPEAKERS = 10
+PAUSE_MIN_S = 0.25         # R213: a gap between two spoken words this long is kept as a PAUSE (a place where a cut does not split a word)
+SENTENCE_END_CHARS = (".", "?", "!", "。", "？", "！", "…")
 
 
 class SttError(Exception):
@@ -115,6 +117,18 @@ def speaker_id(label: Optional[str]) -> Optional[str]:
         return str(label)
 
 
+def pauses_from_words(words: Sequence[Dict[str, Any]], min_gap: float = PAUSE_MIN_S) -> List[List[Any]]:
+    """R213: the PAUSES of a word list (start, end, text): every gap between two consecutive words of at least `min_gap` seconds, as [gap_start, gap_end, sentence_end] with times rounded to 10 ms and sentence_end 1 when the
+    word before the gap ends a sentence (. ? ! and the full-width forms), else 0. Compact (about 20 bytes a pause, a 10-minute chunk keeps a few hundred) so it travels in the chunk result and the transcript object in S3,
+    never in a Step Functions payload. Words overlapping or touching (gap below `min_gap`, even negative) make no pause. Pure."""
+    out: List[List[Any]] = []
+    for a, b in zip(words, words[1:]):
+        g0, g1 = float(a["end"]), float(b["start"])
+        if g1 - g0 >= min_gap - 1e-9:
+            out.append([round(g0, 2), round(g1, 2), 1 if str(a.get("text") or "")[-1:] in SENTENCE_END_CHARS else 0])
+    return out
+
+
 def parse_transcribe(doc: Dict[str, Any]) -> Dict[str, Any]:
     """Transcribe's output JSON -> {"segments": [...], "language": "en-US", "words": n, "speakers": n}.
     Words come from results.items (pronunciation items have start_time/end_time; punctuation items are glued to the word before). The speaker of a word is its own `speaker_label` if present, else the one the
@@ -162,7 +176,7 @@ def parse_transcribe(doc: Dict[str, Any]) -> Dict[str, Any]:
         s.pop("_sent_end", None)
         s["start"], s["end"] = round(s["start"], 2), round(s["end"], 2)
     spk_count = len({s["speaker"] for s in segments if s["speaker"]})
-    out = {"segments": segments, "language": res.get("language_code"), "words": len(words), "speakers": spk_count}
+    out = {"segments": segments, "language": res.get("language_code"), "words": len(words), "speakers": spk_count, "pauses": pauses_from_words(words)}
     codes = res.get("language_codes")        # multi-language identification: [{language_code, duration_in_seconds}]
     if codes:
         out["languages"] = [{"code": c.get("language_code"), "seconds": round(float(c.get("duration_in_seconds") or 0.0), 2)} for c in codes]

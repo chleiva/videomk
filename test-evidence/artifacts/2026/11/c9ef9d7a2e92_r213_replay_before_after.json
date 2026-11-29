@@ -1,0 +1,650 @@
+{
+ "res": {
+  "before": {
+   "n": 28,
+   "in_segment_0_5_realtranscript": 9,
+   "in_segment_0_5_minitranscript": 10,
+   "in_word": 10,
+   "no_dip_lt6db": 14,
+   "starts_in_word": 5,
+   "ends_in_word": 5,
+   "rows": [
+    {
+     "t": 152.6,
+     "kind": "start",
+     "in_segment_0_5": true,
+     "in_segment_mini": true,
+     "in_word": true,
+     "dip_db": 5.515638595258849
+    },
+    {
+     "t": 1250.8,
+     "kind": "start",
+     "in_segment_0_5": true,
+     "in_segment_mini": true,
+     "in_word": true,
+     "dip_db": -1.4232751203919989
+    },
+    {
+     "t": 1452.9,
+     "kind": "start",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 29.308240426195795
+    },
+    {
+     "t": 1804.82,
+     "kind": "start",
+     "in_segment_0_5": false,
+     "in_segment_mini": true,
+     "in_word": false,
+     "dip_db": 4.77882430122807
+    },
+    {
+     "t": 2359.85,
+     "kind": "start",
+     "in_segment_0_5": true,
+     "in_segment_mini": true,
+     "in_word": false,
+     "dip_db": -2.178384886952287
+    },
+    {
+     "t": 3094.2,
+     "kind": "start",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": -6.734666785524212
+    },
+    {
+     "t": 3765.03,
+     "kind": "start",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": true,
+     "dip_db": 8.958916588379623
+    },
+    {
+     "t": 4120.53,
+     "kind": "start",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 5.291705534988658
+    },
+    {
+     "t": 4581.17,
+     "kind": "start",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 26.607368352441554
+    },
+    {
+     "t": 5664.26,
+     "kind": "start",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 46.5608754228035
+    },
+    {
+     "t": 5954.99,
+     "kind": "start",
+     "in_segment_0_5": true,
+     "in_segment_mini": true,
+     "in_word": true,
+     "dip_db": 1.7046411946198816
+    },
+    {
+     "t": 6240.96,
+     "kind": "start",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 32.09467865152621
+    },
+    {
+     "t": 6739.5,
+     "kind": "start",
+     "in_segment_0_5": true,
+     "in_segment_mini": true,
+     "in_word": true,
+     "dip_db": -4.891024573287254
+    },
+    {
+     "t": 7007.04,
+     "kind": "start",
+     "in_segment_0_5": true,
+     "in_segment_mini": true,
+     "in_word": false,
+     "dip_db": 7.006204685918377
+    },
+    {
+     "t": 163.39,
+     "kind": "end",
+     "in_segment_0_5": true,
+     "in_segment_mini": true,
+     "in_word": true,
+     "dip_db": 3.7047788443574774
+    },
+    {
+     "t": 1271.14,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": true,
+     "dip_db": 1.416706577482607
+    },
+    {
+     "t": 1473.35,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 13.269094114933992
+    },
+    {
+     "t": 1820.66,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 23.682467282921067
+    },
+    {
+     "t": 2376.81,
+     "kind": "end",
+     "in_segment_0_5": true,
+     "in_segment_mini": true,
+     "in_word": true,
+     "dip_db": 0.22832766801586502
+    },
+    {
+     "t": 3114.78,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 15.548772140568566
+    },
+    {
+     "t": 3805.69,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 2.068335895787122
+    },
+    {
+     "t": 4147.36,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 32.26246380069497
+    },
+    {
+     "t": 4601.6,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": true,
+     "dip_db": 0.0012563352472838574
+    },
+    {
+     "t": 5678.77,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 6.717421435012241
+    },
+    {
+     "t": 5970.85,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 23.09791338903576
+    },
+    {
+     "t": 6269.05,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 25.076155886932007
+    },
+    {
+     "t": 6760.65,
+     "kind": "end",
+     "in_segment_0_5": true,
+     "in_segment_mini": true,
+     "in_word": true,
+     "dip_db": -0.5337934810405542
+    },
+    {
+     "t": 7033.98,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 24.114780010599596
+    }
+   ],
+   "segments": [
+    {
+     "start_s": 152.75,
+     "end_s": 163.24,
+     "importance": 4,
+     "reason": "Emotional final phone call and start of crew ingress"
+    },
+    {
+     "start_s": 1250.95,
+     "end_s": 1270.99,
+     "importance": 4,
+     "reason": "Formal comm checks completed with SpaceX"
+    },
+    {
+     "start_s": 1453.05,
+     "end_s": 1473.2,
+     "importance": 4,
+     "reason": "Seat rotation to launch position"
+    },
+    {
+     "start_s": 1804.97,
+     "end_s": 1820.51,
+     "importance": 4,
+     "reason": "Crew strapped in; first Dragon and booster reuse, first European aboard"
+    },
+    {
+     "start_s": 2360.0,
+     "end_s": 2376.66,
+     "importance": 4,
+     "reason": "Side hatch closed and leak check begins"
+    },
+    {
+     "start_s": 3094.35,
+     "end_s": 3114.63,
+     "importance": 4,
+     "reason": "Leak check passed; plan for final hour"
+    },
+    {
+     "start_s": 3765.18,
+     "end_s": 3805.54,
+     "importance": 4,
+     "reason": "ISS science montage and Hopkins welcome message"
+    },
+    {
+     "start_s": 4120.68,
+     "end_s": 4147.21,
+     "importance": 4,
+     "reason": "Countdown status: weather, propellant plan"
+    },
+    {
+     "start_s": 4581.32,
+     "end_s": 4601.45,
+     "importance": 4,
+     "reason": "Closeout crew departs; crew waiting in Dragon"
+    },
+    {
+     "start_s": 5664.41,
+     "end_s": 5678.62,
+     "importance": 4,
+     "reason": "T-1:14 status: checks complete, final weather checks"
+    },
+    {
+     "start_s": 5955.14,
+     "end_s": 5970.7,
+     "importance": 4,
+     "reason": "T-1:09 coverage: all green, liftoff 5:49:02"
+    },
+    {
+     "start_s": 6241.11,
+     "end_s": 6268.9,
+     "importance": 4,
+     "reason": "Pre-propellant milestones and instantaneous window"
+    },
+    {
+     "start_s": 6739.65,
+     "end_s": 6760.5,
+     "importance": 3,
+     "reason": "Propellant load milestones and go for launch polls"
+    },
+    {
+     "start_s": 7007.19,
+     "end_s": 7033.83,
+     "importance": 3,
+     "reason": "Acting NASA Administrator on crew flights and Artemis"
+    }
+   ],
+   "total_s": 295.23
+  },
+  "after": {
+   "n": 28,
+   "in_segment_0_5_realtranscript": 7,
+   "in_segment_0_5_minitranscript": 8,
+   "in_word": 2,
+   "no_dip_lt6db": 9,
+   "starts_in_word": 1,
+   "ends_in_word": 1,
+   "rows": [
+    {
+     "t": 152.07,
+     "kind": "start",
+     "in_segment_0_5": true,
+     "in_segment_mini": true,
+     "in_word": false,
+     "dip_db": 4.859982969890531
+    },
+    {
+     "t": 1250.8,
+     "kind": "start",
+     "in_segment_0_5": true,
+     "in_segment_mini": true,
+     "in_word": true,
+     "dip_db": -1.4232751203919989
+    },
+    {
+     "t": 1452.9,
+     "kind": "start",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 29.308240426195795
+    },
+    {
+     "t": 1804.82,
+     "kind": "start",
+     "in_segment_0_5": false,
+     "in_segment_mini": true,
+     "in_word": false,
+     "dip_db": 4.77882430122807
+    },
+    {
+     "t": 2359.85,
+     "kind": "start",
+     "in_segment_0_5": true,
+     "in_segment_mini": true,
+     "in_word": false,
+     "dip_db": -2.178384886952287
+    },
+    {
+     "t": 3094.2,
+     "kind": "start",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": -6.734666785524212
+    },
+    {
+     "t": 3765.28,
+     "kind": "start",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 7.891066087351497
+    },
+    {
+     "t": 4120.53,
+     "kind": "start",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 5.291705534988658
+    },
+    {
+     "t": 4581.17,
+     "kind": "start",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 26.607368352441554
+    },
+    {
+     "t": 5664.26,
+     "kind": "start",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 46.5608754228035
+    },
+    {
+     "t": 5953.14,
+     "kind": "start",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 11.337153921386758
+    },
+    {
+     "t": 6240.96,
+     "kind": "start",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 32.09467865152621
+    },
+    {
+     "t": 6738.34,
+     "kind": "start",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 19.059375263957897
+    },
+    {
+     "t": 7007.04,
+     "kind": "start",
+     "in_segment_0_5": true,
+     "in_segment_mini": true,
+     "in_word": false,
+     "dip_db": 7.006204685918377
+    },
+    {
+     "t": 164.09,
+     "kind": "end",
+     "in_segment_0_5": true,
+     "in_segment_mini": true,
+     "in_word": false,
+     "dip_db": 5.60346132332532
+    },
+    {
+     "t": 1275.11,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 31.761580399800692
+    },
+    {
+     "t": 1473.35,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 13.269094114933992
+    },
+    {
+     "t": 1820.66,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 23.682467282921067
+    },
+    {
+     "t": 2376.81,
+     "kind": "end",
+     "in_segment_0_5": true,
+     "in_segment_mini": true,
+     "in_word": true,
+     "dip_db": 0.22832766801586502
+    },
+    {
+     "t": 3114.78,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 15.548772140568566
+    },
+    {
+     "t": 3805.69,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 2.068335895787122
+    },
+    {
+     "t": 4147.36,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 32.26246380069497
+    },
+    {
+     "t": 4604.13,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 20.528970495067632
+    },
+    {
+     "t": 5678.77,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 6.717421435012241
+    },
+    {
+     "t": 5970.85,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 23.09791338903576
+    },
+    {
+     "t": 6269.05,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 25.076155886932007
+    },
+    {
+     "t": 6762.96,
+     "kind": "end",
+     "in_segment_0_5": true,
+     "in_segment_mini": true,
+     "in_word": false,
+     "dip_db": 6.957211943017668
+    },
+    {
+     "t": 7033.98,
+     "kind": "end",
+     "in_segment_0_5": false,
+     "in_segment_mini": false,
+     "in_word": false,
+     "dip_db": 24.114780010599596
+    }
+   ],
+   "segments": [
+    {
+     "start_s": 152.22,
+     "end_s": 163.94,
+     "importance": 4,
+     "reason": "Emotional final phone call and start of crew ingress"
+    },
+    {
+     "start_s": 1250.95,
+     "end_s": 1274.96,
+     "importance": 4,
+     "reason": "Formal comm checks completed with SpaceX"
+    },
+    {
+     "start_s": 1453.05,
+     "end_s": 1473.2,
+     "importance": 4,
+     "reason": "Seat rotation to launch position"
+    },
+    {
+     "start_s": 1804.97,
+     "end_s": 1820.51,
+     "importance": 4,
+     "reason": "Crew strapped in; first Dragon and booster reuse, first European aboard"
+    },
+    {
+     "start_s": 2360.0,
+     "end_s": 2376.66,
+     "importance": 4,
+     "reason": "Side hatch closed and leak check begins"
+    },
+    {
+     "start_s": 3094.35,
+     "end_s": 3114.63,
+     "importance": 4,
+     "reason": "Leak check passed; plan for final hour"
+    },
+    {
+     "start_s": 3765.43,
+     "end_s": 3805.54,
+     "importance": 4,
+     "reason": "ISS science montage and Hopkins welcome message"
+    },
+    {
+     "start_s": 4120.68,
+     "end_s": 4147.21,
+     "importance": 4,
+     "reason": "Countdown status: weather, propellant plan"
+    },
+    {
+     "start_s": 4581.32,
+     "end_s": 4603.98,
+     "importance": 4,
+     "reason": "Closeout crew departs; crew waiting in Dragon"
+    },
+    {
+     "start_s": 5664.41,
+     "end_s": 5678.62,
+     "importance": 4,
+     "reason": "T-1:14 status: checks complete, final weather checks"
+    },
+    {
+     "start_s": 5953.29,
+     "end_s": 5970.7,
+     "importance": 4,
+     "reason": "T-1:09 coverage: all green, liftoff 5:49:02"
+    },
+    {
+     "start_s": 6241.11,
+     "end_s": 6268.9,
+     "importance": 4,
+     "reason": "Pre-propellant milestones and instantaneous window"
+    },
+    {
+     "start_s": 6738.49,
+     "end_s": 6762.81,
+     "importance": 3,
+     "reason": "Propellant load milestones and go for launch polls"
+    },
+    {
+     "start_s": 7007.19,
+     "end_s": 7033.83,
+     "importance": 3,
+     "reason": "Acting NASA Administrator on crew flights and Artemis"
+    }
+   ],
+   "total_s": 308.03
+  }
+ },
+ "words_n": 1705,
+ "pauses_n": 102
+}

@@ -107,7 +107,7 @@ def test_quote_gives_credits_plan_balance_and_how_long_never_a_cost(api):
 
 def test_a_4k_two_hour_video_is_never_blocked_it_is_priced_and_says_it_takes_long(api, monkeypatch):
     from lv import eta
-    monkeypatch.setattr(eta, "LONG_FROM_S", 300)        # the live median of a 2-hour job is only a few minutes: the note is switched by this one constant
+    monkeypatch.setattr(eta, "LONG_FROM_S", 240)        # the live median of a 2-hour job is only a few minutes: the note is switched by this one constant (R213: 300 -> 240, the 4K median is now 276 s with all 13 chunks in one wave)
     st, b = call("POST /long-videos/quote", {"videos": [{"minutes": 120, "width": 3840, "height": 2160, "codec": "hevc", "bit_depth": 10}]})
     assert st == 200 and b["credits"] == 24 and b["eta_long"] is True and "You can leave" in b["eta_note"]
 

@@ -17,7 +17,7 @@ from typing import Any, Dict, Optional, Tuple
 
 from lv import media, pricing
 
-CHUNK_CONCURRENCY = 10
+CHUNK_CONCURRENCY = 13      # R213: a Max-plan video (123.6 min) is 13 chunks, all run at once (it was 10: the last 2 waited for a second wave, about 75 s). Same number as the Map in lv_stack.py (test_lv_stack_cdk.py pins both)
 WINDOW_CONCURRENCY = 4
 FIXED_S = 20.0              # probe, merge, reduce, result, state machine overhead
 STT_BASE_S = 30.0           # fitted on the first live job (12.15 minutes, 2 chunks, mixed languages: Transcribe 600 s of audio about 75 s, 131 s of audio about 25 s); one data point: re-fit with more

@@ -2,6 +2,7 @@
 
 validate_selection (design section 6): inside the source, start before end, 2 s minimum, starts and ends snapped to the nearest scene cut or speech boundary within SNAP_S (never cut mid-sentence when a boundary
 is near), overlaps merged, total within +-15 % of the target (the lowest-importance segments go first; a single over-long segment is trimmed at its end), at most 40 segments per output minute (else a note).
+R213: after all of that, snap_to_pauses moves every cut that falls inside a spoken word to the nearest pause (word timing from Transcribe; sentence ends preferred), within a few seconds, never below 10 s per segment.
 build_cut_list: pads each segment by PAD_S (clipped to the source, never into the neighbour) and returns the cut list [{src_start, src_end, out_start, out_end}].
 render: ONE ffmpeg run from the ORIGINAL file: trim/atrim per segment, 0.1 s audio fade in and out at every cut (no overlap: the video cut stays a hard cut and the audio keeps exact sync, so the output length is
 the exact sum of the segments), concat, H.264 CRF 18 at source resolution (long edge capped at 1920), constant frame rate (variable frame rate is normalised), AAC 192k, faststart. The source's audio is padded
@@ -9,7 +10,8 @@ with silence if it ends early, so audio and video never drift. A file without au
 """
 import json
 import os
-from typing import Any, Dict, List, Optional, Sequence
+from bisect import bisect_right
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from lv import media
 
@@ -22,6 +24,13 @@ TARGET_TOLERANCE = 0.15
 MAX_SEGMENTS_PER_MIN = 40
 TRIM_SNAP_S = 5.0   # a trimmed end moves to the nearest speech end within this many seconds (a spoken sentence is 5 to 9 s long)
 PAD_S = 0.15
+# R213 (word-level pause snapping, see snap_to_pauses): the Transcribe words give the PAUSES of the speech (lv.stt.pauses_from_words); a cut that falls inside a spoken word moves to the nearest pause
+PAUSE_START_WINDOW_S = 3.0    # a start moves at most this far (earlier or later)
+PAUSE_END_WINDOW_S = 4.0      # an end moves at most this far
+PAUSE_MIN_SEGMENT_S = 10.0    # a snap never leaves a segment shorter than min(its own length, this)
+PAUSE_SENTENCE_GAP_S = 1.0    # a pause this wide is a sentence break whatever the word before it ends with
+PAUSE_EDGE_S = 0.5            # in a wide pause the cut sits this far inside it, on the speech side (start: before the speech that follows, end: after the speech that ended)
+PAUSE_TOL_S = 0.05            # Transcribe word times are good to about 50 ms: a cut this close to a word edge counts as in the pause
 AUDIO_FADE_S = 0.10
 CRF = 18
 MAX_LONG_EDGE = 1920
@@ -32,7 +41,8 @@ def _nearest(t: float, cands: Sequence[float], within: float) -> float:
     return best if best is not None and abs(best - t) <= within else t
 
 
-def validate_selection(segments: Sequence[Dict[str, Any]], duration_s: float, target_s: Optional[float] = None, cuts: Sequence[float] = (), speech: Sequence[Dict[str, Any]] = (), mode: Optional[str] = None) -> Dict[str, Any]:
+def validate_selection(segments: Sequence[Dict[str, Any]], duration_s: float, target_s: Optional[float] = None, cuts: Sequence[float] = (), speech: Sequence[Dict[str, Any]] = (), mode: Optional[str] = None,
+                       pauses: Sequence[Sequence[Any]] = ()) -> Dict[str, Any]:
     """Returns {segments: [{start_s, end_s, importance, reason}], total_s, notes: [...]}. Pure function. `mode` summary/highlights: too long a selection is shortened by trimming every segment (the whole video stays
     covered); other modes drop the least important segments (an extraction keeps the parts that matter whole)."""
     notes: List[str] = []
@@ -81,6 +91,8 @@ def validate_selection(segments: Sequence[Dict[str, Any]], duration_s: float, ta
             notes.append("trimmed the only segment to the target")
         if sum(s["end_s"] - s["start_s"] for s in merged) < target_s * (1 - TARGET_TOLERANCE):
             notes.append(f"selection is {sum(s['end_s'] - s['start_s'] for s in merged):g} s, under the target {target_s:g} s")
+    if pauses and merged:   # R213: the last word on where a cut goes: out of the middle of a spoken word, into a pause (after the trim and the length rules, which only know segment edges)
+        merged = snap_to_pauses(merged, pauses, duration_s, speech, target_s, notes)
     total = sum(s["end_s"] - s["start_s"] for s in merged)
     if merged and len(merged) / max(total / 60.0, 1e-9) > MAX_SEGMENTS_PER_MIN:
         notes.append("more than 40 segments per output minute (a jump-cut machine)")
@@ -148,6 +160,130 @@ def _trim_all(segs: List[Dict[str, Any]], total: float, target_s: float, speech:
         if best is None or err < best_err - 1e-9:
             best, best_err = cand, err
     return best, sum(x["end_s"] - x["start_s"] for x in best)
+
+
+
+# ------------------------------------------------------------------------------------------------ R213: cut points at pauses, from the word timing of the transcript (deterministic, no model)
+class PauseMap:
+    """The pauses of a transcript, [gap_start, gap_end, sentence_end] sorted (lv.stt.pauses_from_words), plus the spoken stretches (the transcript segments) for the ends of the file. Question answered: is a moment of the source
+    inside a spoken word, in a plain pause, or in a pause that ends a sentence?"""
+
+    def __init__(self, pauses: Sequence[Sequence[Any]], speech: Sequence[Dict[str, Any]] = ()):
+        self.p: List[Tuple[float, float, int]] = sorted((float(a), float(b), int(s)) for a, b, s in pauses if float(b) > float(a))
+        self.starts = [x[0] for x in self.p]
+        iv: List[List[float]] = []
+        for sp in sorted(speech, key=lambda x: (x["start"], x["end"])):
+            if iv and float(sp["start"]) <= iv[-1][1] + PAUSE_TOL_S:
+                iv[-1][1] = max(iv[-1][1], float(sp["end"]))
+            else:
+                iv.append([float(sp["start"]), float(sp["end"])])
+        self.speech = iv
+
+    def __bool__(self) -> bool:
+        return bool(self.p)
+
+    def containing(self, e: float) -> Optional[Tuple[float, float, int]]:
+        """The pause that holds moment `e` (with PAUSE_TOL_S of slack at both edges), or None."""
+        i = bisect_right(self.starts, e + PAUSE_TOL_S) - 1
+        for j in range(i, max(-1, i - 4), -1):
+            if self.p[j][1] + PAUSE_TOL_S >= e:
+                return self.p[j]
+        return None
+
+    def in_speech(self, e: float) -> bool:
+        """True when `e` is inside a spoken stretch and in no pause. Where the transcript has no speech at all around `e` (silence, music, before the first word) the cut is not inside speech."""
+        if self.containing(e) is not None:
+            return False
+        if not self.speech:
+            return True
+        return any(a + PAUSE_TOL_S < e < b - PAUSE_TOL_S for a, b in self.speech)
+
+    @staticmethod
+    def sentence_break(p: Tuple[float, float, int]) -> bool:
+        return bool(p[2]) or (p[1] - p[0]) >= PAUSE_SENTENCE_GAP_S
+
+    def target(self, p: Tuple[float, float, int], is_start: bool) -> float:
+        """The moment inside pause `p` where a cut goes: its centre, or for a pause wider than 2 x PAUSE_EDGE_S the point PAUSE_EDGE_S inside the edge on the speech side."""
+        a, b = p[0], p[1]
+        m = min((b - a) / 2.0, PAUSE_EDGE_S)
+        return b - m if is_start else a + m
+
+
+def _pause_move(t: float, is_start: bool, pm: PauseMap, lo: float, hi: float, window: float, direction: int = 0) -> float:
+    """The new time of one cut (a start_s or an end_s) or `t` itself. Rules: a cut whose PLAYED moment (start - PAD_S, end + PAD_S) is already in a pause stays. Otherwise the target is a pause within `window` seconds
+    and inside [lo, hi]: the nearest one that ends a sentence, else the nearest plain one. `direction` -1 / +1 allows only earlier / later times (0 both). None found: `t`."""
+    shift = -PAD_S if is_start else PAD_S
+    if not pm.in_speech(t + shift):
+        return t
+    best: Dict[bool, Optional[Tuple[float, float]]] = {True: None, False: None}
+    for p in pm.p:
+        tt = pm.target(p, is_start) - shift      # the pad is added back by build_cut_list: the PLAYED cut lands on the target
+        if abs(tt - t) > window or tt < lo - 1e-9 or tt > hi + 1e-9:
+            continue
+        if direction and (tt - t) * direction < -1e-9:
+            continue
+        k = pm.sentence_break(p)
+        d = abs(tt - t)
+        if best[k] is None or d < best[k][0] - 1e-9:
+            best[k] = (d, tt)
+    pick = best[True] or best[False]
+    return round(pick[1], 2) if pick else t
+
+
+def _snap_pass(segs: Sequence[Dict[str, Any]], pm: PauseMap, duration_s: float, mode: str) -> Tuple[List[Dict[str, Any]], int]:
+    """One left-to-right pass. `mode`: both | inward (the segment may only get shorter) | outward (only longer)."""
+    out = [dict(s) for s in segs]
+    moved = 0
+    for i, s in enumerate(out):
+        a0, b0 = s["start_s"], s["end_s"]
+        floor = min(b0 - a0, PAUSE_MIN_SEGMENT_S)
+        prev_end = out[i - 1]["end_s"] + MERGE_GAP_S if i > 0 else 0.0
+        next_start = (out[i + 1]["start_s"] - MERGE_GAP_S) if i + 1 < len(out) else float(duration_s)
+        d_start = {"both": 0, "inward": 1, "outward": -1}[mode]
+        a1 = _pause_move(a0, True, pm, max(0.0, prev_end), min(b0 - floor, float(duration_s)), PAUSE_START_WINDOW_S, d_start)
+        d_end = {"both": 0, "inward": -1, "outward": 1}[mode]
+        b1 = _pause_move(b0, False, pm, max(a1 + floor, 0.0), min(next_start, float(duration_s)), PAUSE_END_WINDOW_S, d_end)
+        moved += int(a1 != a0) + int(b1 != b0)
+        s["start_s"], s["end_s"] = a1, b1
+    return out, moved
+
+
+def snap_to_pauses(segs: Sequence[Dict[str, Any]], pauses: Sequence[Sequence[Any]], duration_s: float, speech: Sequence[Dict[str, Any]] = (), target_s: Optional[float] = None,
+                   notes: Optional[List[str]] = None) -> List[Dict[str, Any]]:
+    """R213, deterministic, no model. Word-level cut points: the Transcribe words give the PAUSES (gaps of 0.25 s or more between two words, `pauses`: [start, end, sentence_end]); the snapping above only knew segment
+    edges (5 to 20 s apart), so about a third of the cuts of the 2-hour run fell inside a spoken word. Every start and end whose played moment (start - PAD_S, end + PAD_S, see build_cut_list) is inside a word moves to a pause:
+    the nearest within PAUSE_START_WINDOW_S (start) / PAUSE_END_WINDOW_S (end) that ENDS A SENTENCE (the word before it ends with . ? ! or the pause is 1 s or wider), else the nearest plain pause. A cut already in a pause stays; no pause
+    in the window keeps the cut as it is (the old behaviour). Constraints: a segment never gets shorter than min(its length, PAUSE_MIN_SEGMENT_S); segments never touch (MERGE_GAP_S) and stay in order; nothing leaves [0, duration].
+    `target_s`: a snap that takes the total out of the +-15 % band the selection was already in is redone moving cuts only inward (too long) or only outward (too short); if that does not fit either, the unsnapped list is kept.
+    Pure; with no pauses (a transcript stored before R213, no speech) the list is returned as it is."""
+    base = [dict(s) for s in segs]
+    pm = PauseMap(pauses, speech)
+    if not pm or not base:
+        return base
+
+    def total(x: Sequence[Dict[str, Any]]) -> float:
+        return sum(s["end_s"] - s["start_s"] for s in x)
+
+    lo, hi = (target_s * (1 - TARGET_TOLERANCE), target_s * (1 + TARGET_TOLERANCE)) if target_s else (0.0, float("inf"))
+
+    def dev(t: float) -> float:
+        return max(0.0, lo - t, t - hi)
+
+    snapped, moved = _snap_pass(base, pm, duration_s, "both")
+    if moved and dev(total(snapped)) > dev(total(base)) + 1e-9:
+        mode = "inward" if total(snapped) > hi else "outward"
+        alt, alt_moved = _snap_pass(base, pm, duration_s, mode)
+        if dev(total(alt)) <= dev(total(base)) + 1e-9:
+            snapped, moved = alt, alt_moved
+            if notes is not None:
+                notes.append(f"pause snapping kept to {mode} moves to stay inside the target band")
+        else:
+            snapped, moved = base, 0
+            if notes is not None:
+                notes.append("pause snapping skipped: it would take the total out of the target band")
+    if moved and notes is not None:
+        notes.append(f"moved {moved} cut points out of spoken words to the nearest pause (word timing)")
+    return snapped
 
 
 def build_cut_list(segments: Sequence[Dict[str, Any]], duration_s: float, pad_s: float = PAD_S) -> List[Dict[str, Any]]:
