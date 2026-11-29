@@ -20,6 +20,8 @@ final class AppModel {
     private var photoMeta: [String: [PhotoMeta?]] = [:]       // capture time / approximate place per photo, same order as photoData
     private var uploadedMedia: [String: [Int: String]] = [:]   // photos already uploaded per pending request, so a retry sends only the rest
     private var libraryIDs: [String: [String]] = [:]      // library photo ids per pending request (kept for a retry)
+    private var libraryChoices: [String: [String: LibraryChoice]] = [:]      // the 5 seconds and the sound chosen for each library video, per pending request
+    private var libraryResends: [String: Int] = [:]       // how often Create answered "not ready yet" for a pending request (prepare again and send again, twice at most)
     private(set) var media: MediaModel?
     private(set) var createModel: CreateModel                                 // the Create screen's state
     private(set) var userID: String?
@@ -202,6 +204,7 @@ final class AppModel {
         #endif
         phase = await auth.isSignedIn ? .signedIn(email: await auth.email) : .signedOut
         if userID == nil { userID = (try? await auth.authorization())?.userID }
+        if case .signedIn = phase { Task { await media?.raw.start() } }          // videos that were on their way into My media when the app closed carry on
     }
 
     private static let signedOutKey = "vmk.explicitSignOut"
@@ -238,7 +241,7 @@ final class AppModel {
         await auth?.signOut()
         await media?.wipe()      // another account must never see this one's cached photos or queued uploads
         createModel.deck.wipe()  // a presentation copy left in the temp folder
-        composerLibrary = []; libraryIDs = [:]
+        composerLibrary = []; libraryIDs = [:]; libraryChoices = [:]; libraryResends = [:]; createModel.libraryClips.clear()
         lookNotes = [:]; startedLooks = [:]
         wallet = nil; videos = []; pending = []; deckIDs = [:]; deckMinutes = [:]; deckPrompts = [:]; deckVideos = []; photoData = [:]; photoMeta = [:]; stageSince = [:]; briefs = [:]; minutes = [:]; loadState = .idle
         phase = .signedOut
@@ -308,6 +311,7 @@ final class AppModel {
     /// expired token is refreshed inside the call (`APIClient.perform`).
     func appBecameActive() async {
         guard case .signedIn = phase else { return }
+        Task { await media?.raw.start() }          // (idempotent) carries on with any video still on its way into My media
         let away = wasInBackground; wasInBackground = false
         guard away || Date().timeIntervalSince(lastForegroundRefresh) > 10 else { return }       // Control Centre or a banner: not every flicker asks the server
         lastForegroundRefresh = .now
@@ -379,11 +383,12 @@ final class AppModel {
 
     /// Adds a placeholder row immediately and sends the request in the background; the user can keep browsing or ask for more.
     /// `held`: the Create screen stays open on "Starting your video" until the outcome is known (`startOutcome`), then calls `releaseStart` or `abandonStart`.
-    @discardableResult func submit(brief: String, options: CreateOptions, photos: [Data] = [], meta: [PhotoMeta?] = [], libraryMedia: [String] = [], intake: [String: String]? = nil, deckID: String? = nil, deckName: String? = nil, sendsMinutes: Bool = true, held: Bool = false, dictationIDs: [String] = [], clipIDs: [String] = []) -> String {
+    @discardableResult func submit(brief: String, options: CreateOptions, photos: [Data] = [], meta: [PhotoMeta?] = [], libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], intake: [String: String]? = nil, deckID: String? = nil, deckName: String? = nil, sendsMinutes: Bool = true, held: Bool = false, dictationIDs: [String] = [], clipIDs: [String] = []) -> String {
         let title = Brief.normalized(brief).isEmpty && deckID != nil ? tr("deck.video_title", deckName ?? "") : Brief.normalized(brief)
         let p = PendingVideo(brief: title, options: options, photoCount: photos.count, state: photos.isEmpty ? .sending : .uploading(done: 0, total: photos.count))
         if !photos.isEmpty { photoData[p.id] = photos; photoMeta[p.id] = meta }
         if !libraryMedia.isEmpty { libraryIDs[p.id] = libraryMedia }
+        if !libraryChoices.isEmpty { self.libraryChoices[p.id] = libraryChoices }
         if let intake, !intake.isEmpty { intakeBriefs[p.id] = intake }
         if !dictationIDs.isEmpty { dictationIDsByStart[p.id] = dictationIDs }
         if !clipIDs.isEmpty { clipIDsByStart[p.id] = clipIDs }
@@ -640,7 +645,7 @@ final class AppModel {
         } catch { retryNotice = RetryNotice(title: tr("undo.not_deleted"), message: APIError.server.message) }
     }
 
-    func dismissPending(_ id: String) { pending.removeAll { $0.id == id }; deckIDs[id] = nil; deckMinutes[id] = nil; deckPrompts[id] = nil; photoData[id] = nil; photoMeta[id] = nil; uploadedMedia[id] = nil; libraryIDs[id] = nil }
+    func dismissPending(_ id: String) { pending.removeAll { $0.id == id }; deckIDs[id] = nil; deckMinutes[id] = nil; deckPrompts[id] = nil; photoData[id] = nil; photoMeta[id] = nil; uploadedMedia[id] = nil; libraryIDs[id] = nil; libraryChoices[id] = nil; libraryResends[id] = nil }
 
     private func setProgress(_ id: String, done: Int, total: Int) {
         if let i = pending.firstIndex(where: { $0.id == id }), case .uploading = pending[i].state { pending[i].state = .uploading(done: done, total: total) }
@@ -661,17 +666,25 @@ final class AppModel {
             if self.media?.isFake == true, deckIDs[id] != nil { acceptFakeDeck(p); return }        // fake runs never reach the backend
             if self.media?.isFake == true { try await acceptFake(p); return }
             #endif
-            let started = try await create(brief: deckIDs[id] != nil ? (deckPrompts[id] ?? "") : p.brief, requestID: p.id, options: p.options, media: media, mediaMeta: PhotoMetaReader.mediaMeta(ids: media, metas: photoMeta[id] ?? []), libraryMedia: libraryIDs[id] ?? [], intake: intakeBriefs[id], deck: deckIDs[id], sendMinutes: deckMinutes[id] ?? true, dictationIDs: dictationIDsByStart[id] ?? [], videoAssets: clipIDsByStart[id] ?? [])
+            let started = try await create(brief: deckIDs[id] != nil ? (deckPrompts[id] ?? "") : p.brief, requestID: p.id, options: p.options, media: media, mediaMeta: PhotoMetaReader.mediaMeta(ids: media, metas: photoMeta[id] ?? []), libraryMedia: libraryIDs[id] ?? [], libraryChoices: libraryChoices[id] ?? [:], intake: intakeBriefs[id], deck: deckIDs[id], sendMinutes: deckMinutes[id] ?? true, dictationIDs: dictationIDsByStart[id] ?? [], videoAssets: clipIDsByStart[id] ?? [])
             dictationIDsByStart[id] = nil; clipIDsByStart[id] = nil
             let videoID = started.videoID
             remember(started)
             if deckIDs[id] != nil { deckVideos.insert(videoID) }
             attachments[videoID] = media.count + (libraryIDs[id] ?? []).count + (deckIDs[id] != nil ? 1 : 0)
             deckIDs[id] = nil; deckMinutes[id] = nil; deckPrompts[id] = nil
-            photoData[id] = nil; photoMeta[id] = nil; uploadedMedia[id] = nil; libraryIDs[id] = nil
+            photoData[id] = nil; photoMeta[id] = nil; uploadedMedia[id] = nil; libraryIDs[id] = nil; libraryChoices[id] = nil; libraryResends[id] = nil
             briefs[videoID] = p.brief; minutes[videoID] = p.options.minutes
             if let i = pending.firstIndex(where: { $0.id == id }) { pending[i].state = .accepted(videoID: videoID) }
             await refresh()  // also re-reads the credits the video just used
+        } catch let e as APIError where { if case .libraryClip = e { return true }; return false }() {
+            // Create says a video of My media is not ready as a clip (409 video_preparing / video_not_prepared): prepare the cuts again (a cut prepared before answers at once), wait, send again. Twice at most.
+            if libraryResends[id, default: 0] < 2, !(libraryChoices[id] ?? [:]).isEmpty || !createModel.libraryClips.isEmpty {
+                libraryResends[id, default: 0] += 1
+                createModel.libraryClips.reprepareAll()
+                if await createModel.libraryClips.settled() { await send(id); return }
+            }
+            if let i = pending.firstIndex(where: { $0.id == id }) { pending[i].state = .failed(e.message) }
         } catch let e as PhotoUploadFailure {
             uploadedMedia[id] = e.uploaded
             if let i = pending.firstIndex(where: { $0.id == id }) { pending[i].state = .failed(e.message) }
@@ -701,10 +714,10 @@ final class AppModel {
 
     // MARK: create / play
 
-    func create(brief: String, requestID: String, options: CreateOptions, media: [String] = [], mediaMeta: [String: PhotoMeta] = [:], libraryMedia: [String] = [], intake: [String: String]? = nil, deck: String? = nil, sendMinutes: Bool = true, dictationIDs: [String] = [], videoAssets: [String] = []) async throws -> StartedVideo {
+    func create(brief: String, requestID: String, options: CreateOptions, media: [String] = [], mediaMeta: [String: PhotoMeta] = [:], libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], intake: [String: String]? = nil, deck: String? = nil, sendMinutes: Bool = true, dictationIDs: [String] = [], videoAssets: [String] = []) async throws -> StartedVideo {
         guard let api else { throw APIError.server }
         do {
-            return try await StartReplay.once { try await api.startVideo(prompt: brief, clientRequestID: requestID, options: options, media: media, mediaMeta: mediaMeta, libraryMedia: libraryMedia, brief: intake, deck: deck, sendMinutes: sendMinutes, dictationIDs: dictationIDs, videoAssets: videoAssets) }
+            return try await StartReplay.once { try await api.startVideo(prompt: brief, clientRequestID: requestID, options: options, media: media, mediaMeta: mediaMeta, libraryMedia: libraryMedia, libraryChoices: libraryChoices, brief: intake, deck: deck, sendMinutes: sendMinutes, dictationIDs: dictationIDs, videoAssets: videoAssets) }
         }
         catch let e as AuthError where e == .signedOut { await signOut(); throw APIError.unauthorized }
     }

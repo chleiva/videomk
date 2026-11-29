@@ -14,6 +14,8 @@ public enum APIError: Error, Equatable, Sendable {
     case blocked(String)
     /// Creation is paused for this account for a while.
     case paused(String, retryAfter: Int?)
+    /// Create said a video of My media is not ready as a clip: `video_preparing` (being prepared) or `video_not_prepared` (nobody asked). The app prepares it again and sends again.
+    case libraryClip(code: String, message: String)
 
     public var message: String {
         switch self {
@@ -24,6 +26,7 @@ public enum APIError: Error, Equatable, Sendable {
         case .insufficientCredits(let have, let need): tr("err.insufficient_credits", need, have)
         case .blocked(let m): m
         case .paused(let m, _): m
+        case .libraryClip(_, let m): m
         case .network: tr("err.network")
         case .server: tr("err.server")
         }
@@ -105,19 +108,20 @@ public struct APIClient: Sendable {
     }
 
     /// `clientRequestID` makes a retry of the same attempt idempotent (no double charge, no second video).
-    public func startGeneration(prompt: String, clientRequestID: String, options: CreateOptions = CreateOptions(), media: [String] = [], mediaMeta: [String: PhotoMeta] = [:], libraryMedia: [String] = [], brief: [String: String]? = nil, deck: String? = nil, sendMinutes: Bool = true, dictationIDs: [String] = []) async throws -> String {
-        try await startVideo(prompt: prompt, clientRequestID: clientRequestID, options: options, media: media, mediaMeta: mediaMeta, libraryMedia: libraryMedia, brief: brief, deck: deck, sendMinutes: sendMinutes, dictationIDs: dictationIDs).videoID
+    public func startGeneration(prompt: String, clientRequestID: String, options: CreateOptions = CreateOptions(), media: [String] = [], mediaMeta: [String: PhotoMeta] = [:], libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], brief: [String: String]? = nil, deck: String? = nil, sendMinutes: Bool = true, dictationIDs: [String] = []) async throws -> String {
+        try await startVideo(prompt: prompt, clientRequestID: clientRequestID, options: options, media: media, mediaMeta: mediaMeta, libraryMedia: libraryMedia, libraryChoices: libraryChoices, brief: brief, deck: deck, sendMinutes: sendMinutes, dictationIDs: dictationIDs).videoID
     }
 
     /// The same request, with what the answer says about the look: `look` (what the video gets) and `note` (one sentence when the chosen look had to be adapted).
-    public func startVideo(prompt: String, clientRequestID: String, options: CreateOptions = CreateOptions(), media: [String] = [], mediaMeta: [String: PhotoMeta] = [:], libraryMedia: [String] = [], brief: [String: String]? = nil, deck: String? = nil, sendMinutes: Bool = true, dictationIDs: [String] = [], videoAssets: [String] = []) async throws -> StartedVideo {
+    public func startVideo(prompt: String, clientRequestID: String, options: CreateOptions = CreateOptions(), media: [String] = [], mediaMeta: [String: PhotoMeta] = [:], libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], brief: [String: String]? = nil, deck: String? = nil, sendMinutes: Bool = true, dictationIDs: [String] = [], videoAssets: [String] = []) async throws -> StartedVideo {
         var fields: [String: Any] = ["client_request_id": clientRequestID]
         // a presentation: the prompt is optional (who it is for) and the length is only sent when the person chose one (absent: the deck's own, charged exactly that)
         if deck == nil || Brief.isValid(prompt) { fields["prompt"] = Brief.normalized(prompt) }
         if sendMinutes { fields["target_minutes"] = options.minutes }
         if let deck { fields["deck"] = deck }
         if !media.isEmpty { fields["media"] = media }
-        if !libraryMedia.isEmpty { fields["library_media"] = libraryMedia }
+        // photos and videos of My media: an id, or {id, start, sound} for a video whose 5 seconds and sound were chosen (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6)
+        if !libraryMedia.isEmpty { fields["library_media"] = LibraryMediaRequests.entries(libraryMedia, choices: libraryChoices) }
         let meta = mediaMeta.filter { media.contains($0.key) && !$0.value.isEmpty }.mapValues(\.json).filter { !$0.value.isEmpty }
         if !meta.isEmpty { fields["media_meta"] = meta }
         if let look = options.look { fields["theme"] = look.rawValue }
@@ -231,6 +235,8 @@ public struct APIClient: Sendable {
             if (try? JSONDecoder().decode(MessageResponse.self, from: data))?.status == "blocked" { throw APIError.blocked(Self.message(data) ?? tr("err.blocked")) }
             throw APIError.invalid(Self.message(data) ?? tr("err.brief_invalid"))
         case 409 where conflictIsEdit: throw APIError.conflict(Self.message(data) ?? tr("err.video_changed"))
+        case 409 where Self.code(data) == "video_preparing" || Self.code(data) == "video_not_prepared":
+            throw APIError.libraryClip(code: Self.code(data) ?? "video_preparing", message: Self.message(data) ?? tr("mvid.create.preparing_wait"))
         case 409: throw APIError.notReady(VideoStatus(serverStatus: (try? JSONDecoder().decode(MessageResponse.self, from: data))?.status ?? ""))
         case 402:
             struct Short: Decodable { let balance: Int?; let needed: Int? }
@@ -244,6 +250,7 @@ public struct APIClient: Sendable {
         }
     }
 
+    private static func code(_ data: Data) -> String? { (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["code"] as? String }
     private static func message(_ data: Data) -> String? { (try? JSONDecoder().decode(MessageResponse.self, from: data))?.message }
 
     private func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {

@@ -37,6 +37,8 @@ final class CreateModel {
     let deck: DeckJourney
     /// The person's own short video clips: picked, asked about their sound, uploaded and checked. Photos and clips share the strip.
     let clips: ClipsModel
+    /// Videos of My media attached to the draft: once per video, which 5 seconds and whether to use the sound; the server prepares that cut (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6).
+    let libraryClips = LibraryClipsModel()
     private let api: (any CreateServing)?
     private(set) var userID: String?
     private var loaded = false
@@ -68,7 +70,12 @@ final class CreateModel {
         if let api, let c = try? await api.capabilities() { caps = c } else if first { caps = .fallback }
         loaded = true
         clips.setCaps(caps.videoUpload)
-        clips.attach(api: (api as? APIClient).flatMap { client in caps.videoUpload?.apiURL.map { ClipAPI(client: client, base: $0) } })
+        let clipAPI = (api as? APIClient).flatMap { client in caps.videoUpload?.apiURL.map { ClipAPI(client: client, base: $0) } }
+        clips.attach(api: clipAPI)
+        libraryClips.attach(api: clipAPI)
+        #if DEBUG
+        if api is FakeCreateAPI { libraryClips.attach(api: FakeLibraryPrepare()) }          // fake runs never reach the backend
+        #endif
         // The stored choices are applied once, when the capabilities first arrive. Later loads (each time the screen opens) only keep the form inside
         // what the server lists: a chip the person already tapped is never reset.
         if first, stage == .form, !form.hasContent, !form.userTouched {
@@ -178,7 +185,7 @@ final class CreateModel {
 
     var checker: CreateChecker? { api.map { CreateChecker(api: $0) } }
 
-    private func request(answers: [IntakeAnswer], mediaCount: Int, libraryMedia: [String]) -> BriefRequest { BriefRequest(prompt: form.text, options: form.options, mediaCount: mediaCount, answers: answers, videoAssets: deck.ready == nil ? clips.readyIDs : [], libraryMedia: libraryMedia) }
+    private func request(answers: [IntakeAnswer], mediaCount: Int, libraryMedia: [String]) -> BriefRequest { BriefRequest(prompt: form.text, options: form.options, mediaCount: mediaCount, answers: answers, videoAssets: deck.ready == nil ? clips.readyIDs : [], libraryMedia: libraryMedia, libraryChoices: libraryClips.choices()) }
 
     /// Taps Create: the form locks at once and the button becomes the capsule. The request check runs (skipped when the server has none), then it ends in
     /// exactly one of: questions, a kind refusal, the start of the video (`submit`), or, on Cancel, the form as it was.

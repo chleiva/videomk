@@ -51,7 +51,7 @@ struct AddMediaMenu: View {
             if entry.showsVideos {
                 Menu {
                     Button(action: onPhotos) { Label(tr("mvid.add.photos"), systemImage: "photo") }.accessibilityIdentifier("addMenuPhotos")
-                    Button(action: onVideos) { Label(tr("mvid.add.videos"), systemImage: "video") }.disabled(entry == .paused).accessibilityIdentifier("addMenuVideos")
+                    Button(action: onVideos) { Label(tr("mvid.add.videos"), systemImage: "video") }.disabled(entry == .paused).accessibilityHint(tr("mvid.add.videos.hint")).accessibilityIdentifier("addMenuVideos")
                 } label: {
                     HStack(spacing: Theme.Space.s) { Image(systemName: "plus").accessibilityHidden(true); Text(tr("mvid.add")) }
                         .font(.role(.headline)).foregroundStyle(prominent ? Theme.onPrimary : Theme.primary)
@@ -126,12 +126,14 @@ final class LoopingPlayer {
     @ObservationIgnored private var observer: Any?
     @ObservationIgnored private var length = 5.0
 
-    func start(url: URL, duration: Double?, muted: Bool = true) {
+    /// `limit`: loop only the first seconds (the peek of a video kept whole: a few seconds of it, never all of a long file).
+    func start(url: URL, duration: Double?, muted: Bool = true, limit: Double? = nil) {
         stop()
-        length = max(0.5, duration ?? 5)
+        length = max(0.5, min(duration ?? 5, limit ?? .infinity))
         let queue = AVQueuePlayer()
         queue.isMuted = muted
-        looper = AVPlayerLooper(player: queue, templateItem: AVPlayerItem(url: url))
+        let range = limit.map { CMTimeRange(start: .zero, duration: CMTime(seconds: $0, preferredTimescale: 600)) } ?? .invalid
+        looper = AVPlayerLooper(player: queue, templateItem: AVPlayerItem(url: url), timeRange: range)
         observer = queue.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main) { [weak self] t in
             let seconds = t.seconds
             MainActor.assumeIsolated { guard let self else { return }; if seconds.isFinite { self.progress = min(1, max(0, seconds.truncatingRemainder(dividingBy: self.length) / self.length)) } }
@@ -204,7 +206,7 @@ struct VideoPeek: View {
             poster = await media.thumbnail(for: photo)
             guard !reduceMotion else { return }
             guard let item = await media.fullItem(photo), let url = media.playableURL(item.url) else { return }
-            looping.start(url: url, duration: photo.duration, muted: true)
+            looping.start(url: url, duration: photo.duration, muted: true, limit: photo.original ? Double(VideoClipRules.usedSeconds) : nil)
             try? await Task.sleep(for: .milliseconds(450))
             withAnimation(.easeOut(duration: 0.2)) { showPoster = false }
         }
@@ -230,9 +232,12 @@ struct VideoPage: View {
     @State private var unavailable = false
     @State private var linesOpen = false
     @State private var hide: Task<Void, Never>?
+    /// A video stored as it is plays as itself (its own sound, the system's controls); only a kept 5 second cut loops silently.
+    @State private var original: AVPlayer?
 
     private var item: LibraryPhoto { detail ?? photo }
-    private var playing: Bool { looping.isPlaying }
+    private var isOriginal: Bool { item.original || photo.original }
+    private var playing: Bool { isOriginal ? (original?.timeControlStatus != .paused && original != nil) : looping.isPlaying }
 
     var body: some View {
         GeometryReader { geo in
@@ -252,7 +257,7 @@ struct VideoPage: View {
             sync()
         }
         .onChange(of: active) { _, _ in sync() }
-        .onDisappear { looping.stop(); showPoster = true }
+        .onDisappear { looping.stop(); original?.pause(); original = nil; showPoster = true }
     }
 
     private func stage(width: CGFloat, maxHeight: CGFloat) -> some View {
@@ -260,12 +265,13 @@ struct VideoPage: View {
         let h = max(120, min(maxHeight, width / a)), w = min(width, h * a)
         return ZStack {
             Theme.mediaInk
-            if let p = looping.player { PlayerLayerView(player: p) }
-            if let poster, showPoster { Image(uiImage: poster).resizable().scaledToFit().transition(.opacity) }
+            if let o = original { InlinePlayer(player: o, landscape: a > 1) }
+            else if let p = looping.player { PlayerLayerView(player: p) }
+            if let poster, showPoster { Image(uiImage: poster).resizable().scaledToFit().transition(.opacity).allowsHitTesting(false) }
             if unavailable {
                 Text(tr("mvid.cannot_play")).font(.role(.subhead)).foregroundStyle(Theme.onMedia).multilineTextAlignment(.center).padding(Theme.Space.l)
             }
-            if controls || (reduceMotion && !playing) || (!unavailable && looping.player == nil && reduceMotion) {
+            if original == nil, controls || (reduceMotion && !playing) || (!unavailable && looping.player == nil && reduceMotion) {
                 Button { tapPlay() } label: {
                     Image(systemName: playing ? "pause.fill" : "play.fill").font(.vmk(22, weight: .bold)).foregroundStyle(Theme.onMedia)
                         .frame(width: 60, height: 60).background(Theme.mediaInk.opacity(0.55), in: Circle()).frame(width: Theme.minTouch + 16, height: Theme.minTouch + 16).contentShape(Circle())
@@ -273,16 +279,16 @@ struct VideoPage: View {
                 .buttonStyle(.plain).transition(.opacity)
                 .accessibilityLabel(playing ? tr("mvid.pause") : tr("mvid.play")).accessibilityIdentifier("videoPlayPause")
             }
-            VStack { Spacer()
+            if !isOriginal { VStack { Spacer()
                 Capsule().fill(Theme.onMedia.opacity(0.25)).frame(height: 3).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(Theme.onMedia).frame(width: g.size.width * looping.progress) } }
                     .padding(.horizontal, Theme.Space.m).padding(.bottom, Theme.Space.s).opacity(looping.player == nil ? 0 : 1)
-            }
+            } }
         }
         .frame(width: w, height: h)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.card, style: .continuous))
         .contentShape(Rectangle())
-        .onTapGesture { toggleControls() }
-        .accessibilityElement(children: .ignore)
+        .onTapGesture { if original == nil { toggleControls() } }
+        .accessibilityElement(children: original == nil ? .ignore : .contain)
         .accessibilityLabel(MediaGrouping.accessibilityLabel(photo))
         .accessibilityAddTraits(.startsMediaSession)
         .accessibilityAction(named: Text(playing ? tr("mvid.pause") : tr("mvid.play"))) { tapPlay() }
@@ -291,6 +297,11 @@ struct VideoPage: View {
 
     @ViewBuilder private var info: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
+            if isOriginal {
+                // the video is kept whole; a new video uses a part of it, chosen when it is made
+                Label { Text(tr("mvid.viewer.used_note", item.usedSeconds ?? VideoClipRules.usedSeconds)).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "clock").foregroundStyle(Theme.textSecondary) }
+                    .accessibilityIdentifier("videoUsedNote")
+            }
             if let d = item.descriptionText, !d.isEmpty {
                 Text(d).font(.role(.body)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("videoDescription")
             }
@@ -313,6 +324,10 @@ struct VideoPage: View {
     }
 
     private func tapPlay() {
+        if isOriginal {
+            if let o = original { if o.timeControlStatus == .paused { o.play() } else { o.pause() }; Haptics.play(.selection) } else { startNow() }
+            return
+        }
         if looping.player == nil { startNow() } else { looping.toggle(); Haptics.play(.selection) }
         scheduleHide()
     }
@@ -330,150 +345,185 @@ struct VideoPage: View {
 
     private func startNow() {
         guard let url = media.playableURL(detail?.url) else { unavailable = detail != nil; return }
+        if isOriginal {
+            PlaybackAudio.prepare()
+            let p = AVPlayer(url: url)
+            original = p; p.play()
+            Task { try? await Task.sleep(for: .milliseconds(450)); withAnimation(.easeOut(duration: 0.2)) { showPoster = false } }
+            return
+        }
         looping.start(url: url, duration: item.duration, muted: true)
         Task { try? await Task.sleep(for: .milliseconds(450)); withAnimation(.easeOut(duration: 0.2)) { showPoster = false } }
     }
 
     /// The page in view plays (unless Reduce Motion); a page swiped away stops.
     private func sync() {
-        if !active { looping.stop(); showPoster = true; return }
+        if !active { looping.stop(); original?.pause(); original = nil; showPoster = true; return }
         guard !reduceMotion, detail != nil else { return }
-        if looping.player == nil { startNow() } else { looping.resume() }
+        if isOriginal { if original == nil { startNow() } } else if looping.player == nil { startNow() } else { looping.resume() }
     }
 }
 
 // MARK: Adding
 
-/// The strip of videos on their way into the library, over the month grid: a tile at once (the phone's own poster), a ring while bytes move, a shimmer while it is made ready, a calm
-/// retry mark when it did not work. One word for all of it: "Adding".
-struct VideoAddingSection: View {
+/// The videos on their way into the library, over the month grid: a tile at once (the phone's own poster and the real length), ONE status line for the whole batch ("Adding 25 videos,
+/// 7 done"), a ring while bytes move, a quiet shimmer while the server finishes, and for each video that did not go in its own sentence with Try again and Remove. One failure never
+/// stops the others. Nothing here says check, scan, verify, safe or review.
+struct RawVideosSection: View {
     let media: MediaModel
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var columns: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 2), count: sizeClass == .regular ? 4 : 3) }
 
     var body: some View {
-        let adder = media.videos
-        let entries = adder.entries
-        if !entries.isEmpty {
-            let states = entries.map { adder.state(of: $0) }
+        let raw = media.raw
+        let batch = raw.shownBatch
+        if !raw.isEmpty {
             VStack(spacing: 0) {
+                statusLine(batch, count: raw.items.count)
                 LazyVGrid(columns: columns, spacing: 2) {
-                    Section {
-                        ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in
-                            VideoAddingTile(entry: e, state: states[i], onRetry: { adder.retry(e.id) }, onRemove: { adder.remove(e.id) })
-                        }
-                    } header: {
-                        HStack {
-                            Text(AddingSummary.title(count: entries.count)).font(.role(.body, weight: .bold)).foregroundStyle(Theme.text)
-                            Spacer()
-                        }
-                        .padding(.horizontal, Theme.gutter).padding(.vertical, 10)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(AddingSummary.announcement(states) ?? AddingSummary.title(count: entries.count))
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("videoAddingHeader")
+                    ForEach(raw.items) { x in
+                        RawVideoTile(item: x, poster: raw.poster(for: x), onRetry: { raw.retry(x.id) }, onRemove: { raw.remove(x.id) })
                     }
+                    ForEach(0..<raw.picking, id: \.self) { _ in RawPlaceholderTile() }
                 }
-                // a clip that did not go in says why in one calm sentence, with its own way out
-                ForEach(Array(entries.enumerated()), id: \.element.id) { i, e in
-                    if case .failed(let line, let canRetry, _) = states[i] {
-                        HStack(alignment: .top, spacing: Theme.Space.m) {
-                            Image(systemName: "info.circle").font(.role(.subhead)).foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(line).font(.role(.footnote)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
-                                HStack(spacing: Theme.Space.s) {
-                                    if canRetry { Button(tr("vclip.try_again")) { adder.retry(e.id) }.buttonStyle(TextButtonStyle()).accessibilityIdentifier("videoAddRetry") }
-                                    Button(tr("mvid.adding.remove")) { adder.remove(e.id) }.buttonStyle(TextButtonStyle(tint: Theme.textSecondary)).accessibilityIdentifier("videoAddRemove")
-                                }
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.horizontal, Theme.Space.m).padding(.vertical, Theme.Space.s)
-                        .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: Theme.Radii.field, style: .continuous))
-                        .padding(.horizontal, Theme.gutter).padding(.top, Theme.Space.s)
-                        .accessibilityElement(children: .contain).accessibilityIdentifier("videoAddFailure")
-                    }
-                }
+                ForEach(raw.failedItems) { x in failure(x, raw) }
             }
             .padding(.bottom, 4)
+            .animation(reduceMotion ? nil : .snappy, value: raw.items.map(\.phase))
         }
+    }
+
+    @ViewBuilder private func statusLine(_ b: RawBatch, count: Int) -> some View {
+        let text: String? = b.active ? RawWords.status(b) : (RawWords.settled(b) ?? (b.failed > 0 ? RawWords.failedLine(b.failed) : nil))
+        if let text {
+            HStack(spacing: Theme.Space.s) {
+                if b.active { LiveSpinner(size: 16) }
+                Text(text).font(.role(.body, weight: .bold)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Theme.gutter).padding(.vertical, 10)
+            .accessibilityElement(children: .ignore).accessibilityLabel(text).accessibilityAddTraits(.isHeader).accessibilityIdentifier("videoAddingHeader")
+        }
+    }
+
+    /// One calm card for a video that did not go in: what failed in plain words, then its own way out.
+    private func failure(_ x: RawItem, _ raw: RawUploadsModel) -> some View {
+        let f = x.failure ?? RawFailure(.other)
+        return HStack(alignment: .top, spacing: Theme.Space.m) {
+            RawThumb(poster: raw.poster(for: x)).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: Theme.Radii.thumb, style: .continuous)).saturation(0.4).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(f.text).font(.role(.footnote)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: Theme.Space.s) {
+                    if f.problem.retry { Button(tr("mvid.tile.retry")) { Haptics.play(.selection); raw.retry(x.id) }.buttonStyle(TextButtonStyle()).accessibilityIdentifier("videoAddRetry") }
+                    Button(tr("mvid.adding.remove")) { raw.remove(x.id) }.buttonStyle(TextButtonStyle(tint: Theme.textSecondary)).accessibilityIdentifier("videoAddRemove")
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Theme.Space.m).padding(.vertical, Theme.Space.s)
+        .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: Theme.Radii.field, style: .continuous))
+        .padding(.horizontal, Theme.gutter).padding(.top, Theme.Space.s)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("videoAddFailure")
+        .onAppear { UIAccessibility.post(notification: .announcement, argument: f.text) }
     }
 }
 
-struct VideoAddingTile: View {
-    let entry: ClipEntry
-    let state: AddingState
+/// The phone's own picture of a video (or a calm square while there is none).
+struct RawThumb: View {
+    let poster: UIImage?
+    var body: some View {
+        ZStack {
+            Rectangle().fill(Theme.surfaceRaised)
+            if let poster { Image(uiImage: poster).resizable().scaledToFill() }
+        }
+        .clipped()
+    }
+}
+
+/// A pick whose file is still being moved in: a quiet tile that says it waits.
+struct RawPlaceholderTile: View {
+    var body: some View {
+        Color.clear.aspectRatio(1, contentMode: .fit)
+            .overlay { ZStack { Rectangle().fill(Theme.surfaceRaised); ProcessingShimmer() }.clipped() }
+            .accessibilityElement(children: .ignore).accessibilityLabel(tr("mvid.raw.a11y.waiting", tr("mvid.a11y.video"))).accessibilityIdentifier("videoAddingTile")
+    }
+}
+
+struct RawVideoTile: View {
+    let item: RawItem
+    let poster: UIImage?
     let onRetry: () -> Void
     let onRemove: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var poster: UIImage? { entry.thumbnail.flatMap(UIImage.init(data:)) }
+    private var canRetry: Bool { item.phase == .failed && (item.failure?.problem.retry ?? true) }
 
     var body: some View {
         Color.clear.aspectRatio(1, contentMode: .fit)
             .overlay {
                 ZStack {
-                    Rectangle().fill(Theme.surfaceRaised)
-                    if let poster { Image(uiImage: poster).resizable().scaledToFill() }
+                    RawThumb(poster: poster)
                     overlay
+                    duration
                 }
                 .clipped()
             }
             .clipped()
-            .saturation(state.isFailed ? 0.4 : 1)
+            .saturation(item.phase == .failed ? 0.4 : 1)
             .contentShape(Rectangle())
-            .onTapGesture { if case .failed(_, let retry, _) = state, retry { UIImpactFeedbackGenerator(style: .light).impactOccurred(); onRetry() } }
+            .onTapGesture { if canRetry { Haptics.play(.selection); onRetry() } }
             .contextMenu { Button(role: .destructive, action: onRemove) { Label(tr("mvid.adding.remove"), systemImage: "xmark") } }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(spoken)
-            .accessibilityAddTraits(state.isFailed ? .isButton : [])
+            .accessibilityLabel(RawWords.tile(item))
+            .accessibilityAddTraits(canRetry ? .isButton : [])
             .accessibilityAction(named: Text(tr("mvid.adding.remove"))) { onRemove() }
             .accessibilityIdentifier("videoAddingTile")
     }
 
-    private var spoken: String {
-        switch state {
-        case .uploading(let f): tr("mvid.tile.adding_pct", Int((f * 100).rounded()))
-        case .preparing, .done: tr("mvid.tile.adding")
-        case .failed: tr("mvid.tile.failed")
+    /// The real length, bottom left, on every tile (the same chip as a finished video).
+    @ViewBuilder private var duration: some View {
+        if let d = item.duration, d > 0 {
+            VStack { Spacer(minLength: 0)
+                HStack {
+                    Text(DurationFormat.clock(d)).font(.vmk(12, weight: .semibold).monospacedDigit()).foregroundStyle(Theme.onMedia).padding(.horizontal, 6).frame(height: 20)
+                        .background(Theme.mediaInk.opacity(0.6), in: Capsule())
+                    Spacer(minLength: 0)
+                }
+            }
+            .padding(5).dynamicTypeSize(...DynamicTypeSize.xLarge).accessibilityHidden(true)
         }
     }
 
     @ViewBuilder private var overlay: some View {
-        switch state {
-        case .uploading(let f):
+        switch item.phase {
+        case .waiting:
+            Theme.mediaInk.opacity(0.3)
+            Image(systemName: "clock").font(.role(.subhead, weight: .semibold)).foregroundStyle(Theme.onMedia).frame(width: 34, height: 34).background(Theme.mediaInk.opacity(0.35), in: Circle())
+        case .uploading:
             Theme.mediaInk.opacity(0.38)
             ZStack {
                 Circle().fill(Theme.mediaInk.opacity(0.3))
                 Circle().stroke(Theme.onMedia.opacity(0.3), lineWidth: 3)
-                Circle().trim(from: 0, to: max(0.03, f)).stroke(Theme.onMedia, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
-                    .animation(reduceMotion ? nil : .linear(duration: 0.3), value: f)
-                Text(verbatim: "\(Int((f * 100).rounded()))%").font(.vmk(12, weight: .bold).monospacedDigit()).foregroundStyle(Theme.onMedia)
+                Circle().trim(from: 0, to: max(0.03, item.fraction)).stroke(Theme.onMedia, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
+                    .animation(reduceMotion ? nil : .linear(duration: 0.3), value: item.sent)
+                Text(verbatim: "\(item.percent)%").font(.vmk(12, weight: .bold).monospacedDigit()).foregroundStyle(Theme.onMedia)
             }
             .frame(width: 46, height: 46)
-            word
-        case .preparing:
+        case .processing:
             Theme.mediaInk.opacity(0.22)
             ProcessingShimmer()
-            word
-        case .done:
+        case .ready, .duplicate:
             Theme.mediaInk.opacity(0.1)
             Image(systemName: "checkmark").font(.role(.caption, weight: .bold)).foregroundStyle(Theme.success).frame(width: 24, height: 24).background(Theme.onMedia, in: Circle())
-        case .failed(_, let canRetry, _):
+        case .failed:
             Theme.mediaInk.opacity(0.55)
             VStack(spacing: 6) {
                 Image(systemName: canRetry ? "arrow.clockwise" : "exclamationmark").font(.role(.headline, weight: .semibold)).foregroundStyle(Theme.onMedia)
                     .frame(width: 44, height: 44).background(Theme.onMedia.opacity(0.22), in: Circle())
-                if canRetry { Text(tr("mvid.tile.retry")).font(.role(.caption, weight: .semibold)).foregroundStyle(Theme.onMedia).lineLimit(1).minimumScaleFactor(0.7) }
+                if canRetry { Text(tr("mvid.tile.retry")).font(.role(.caption, weight: .semibold)).foregroundStyle(Theme.onMedia).lineLimit(1).minimumScaleFactor(0.7).dynamicTypeSize(...DynamicTypeSize.xLarge) }
             }
         }
-    }
-
-    private var word: some View {
-        VStack { Spacer(); HStack {
-            Text(tr("mvid.adding.word")).font(.role(.caption, weight: .semibold)).foregroundStyle(Theme.onMedia).lineLimit(1).minimumScaleFactor(0.8)
-                .padding(.horizontal, 8).frame(minHeight: 22).background(Theme.mediaInk.opacity(0.5), in: Capsule())
-            Spacer() } }.padding(6).dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
 

@@ -1,0 +1,360 @@
+import Foundation
+
+/// The storage refused the bytes (HTTP 4xx): the link has expired or was never valid. A fresh link is asked for.
+public struct RawUploadRefused: Error, Sendable, Equatable { public init() {} }
+/// The phone's file could not be read any more.
+public struct RawSourceGone: Error, Sendable, Equatable { public init() {} }
+
+/// Sends the bytes. The real one (`BackgroundRawUploader` in the app) uses a background URLSession so the transfer goes on while the app is not in front;
+/// tests use a script. Throws `LibraryAPIError.network` when the connection fails, `RawUploadRefused` on a 4xx from storage, `RawSourceGone` when the file is not there.
+public protocol RawUploading: Sendable {
+    /// One presigned POST: the fields first, the file last. `progress` gets the bytes sent so far.
+    func post(item: RawItem, file: URL, url: URL, fields: [String: String], progress: @escaping @Sendable (Int) -> Void) async throws
+    /// One presigned PUT of `length` bytes of `file` from `offset`; returns the `ETag` header.
+    func putPart(item: RawItem, n: Int, file: URL, offset: Int, length: Int, url: URL, progress: @escaping @Sendable (Int) -> Void) async throws -> String
+}
+
+/// The queue of videos going into My media. Logic over ports (`LibraryAPI`, `RawUploading`, the folder), so every rule is tested without a phone. Same rules as Android's `RawVideoQueue`:
+///  - slots are asked for in bulks of up to 50, one answer per video; a refused one fails ALONE, the others go on;
+///  - `parallel` videos go up at a time, one part at a time each; each is completed the moment it has arrived;
+///  - one poll call (every 2 s) follows every video the server is working on;
+///  - the state is saved at every step: a restart carries on from the last part that arrived (`parts_done` from the server fills in what the phone lost);
+///  - nothing is ever dropped silently: a failed video stays with its own sentence until Try again or Remove.
+public actor RawVideoQueue {
+    public typealias Observer = @Sendable ([RawItem], RawBatch) -> Void
+
+    private let directory: URL
+    private let api: any LibraryAPI
+    private let uploader: any RawUploading
+    private let hasher: @Sendable (URL) async throws -> String
+    private let wait: @Sendable (Double) async -> Void
+    private let now: @Sendable () -> Double
+    private let parallel: Int, tries: Int, batchSize: Int
+    private let backoff: @Sendable (Int) -> Double
+    private var items: [RawItem] = []
+    private var batchTotal = 0, batchDone = 0, batchDuplicates = 0
+    private var observer: Observer?
+    private var running = false, kick = false
+
+    public init(directory: URL, api: any LibraryAPI, uploader: any RawUploading,
+                hasher: @escaping @Sendable (URL) async throws -> String = { url in try await Task.detached { try VideoClipRules.sha256(of: url) }.value },
+                wait: @escaping @Sendable (Double) async -> Void = { try? await Task.sleep(for: .seconds($0)) },
+                now: @escaping @Sendable () -> Double = { Date().timeIntervalSince1970 },
+                parallel: Int = RawVideoRules.parallel, tries: Int = 3, backoff: @escaping @Sendable (Int) -> Double = { 0.5 * Double($0) }, batchSize: Int = RawVideoRules.batch) {
+        self.directory = directory; self.api = api; self.uploader = uploader; self.hasher = hasher; self.wait = wait; self.now = now
+        self.parallel = max(1, parallel); self.tries = tries; self.backoff = backoff; self.batchSize = min(batchSize, RawVideoRules.batch)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        if let data = try? Data(contentsOf: directory.appendingPathComponent("raw-queue.json")), let saved = try? JSONDecoder().decode([RawItem].self, from: data) {
+            // Whatever was in flight when the app closed goes back in line; a file that vanished is failed (never silently dropped).
+            items = saved.map { i in
+                var x = i
+                if x.phase == .uploading { x.phase = .waiting }
+                if (x.phase == .waiting || x.phase == .failed) && !x.uploaded && !FileManager.default.fileExists(atPath: directory.appendingPathComponent(x.file).path) { x.phase = .failed; x.failure = RawFailure(.fileGone) }
+                return x
+            }
+            batchTotal = items.count
+        }
+    }
+
+    public func setObserver(_ f: Observer?) { observer = f; if f != nil { publish() } }
+    public func snapshot() -> [RawItem] { items }
+    public func batch() -> RawBatch { currentBatch() }
+    public func hasWork() -> Bool { items.contains { $0.phase.isActive } }
+    public func fileURL(_ item: RawItem) -> URL { directory.appendingPathComponent(item.file) }
+    public func posterURL(_ item: RawItem) -> URL? { item.posterFile.map { directory.appendingPathComponent($0) } }
+
+    // MARK: state
+
+    private func currentBatch() -> RawBatch {
+        RawBatch(total: max(batchTotal, items.count), done: batchDone, failed: items.filter { $0.phase == .failed }.count, duplicates: batchDuplicates, active: items.contains { $0.phase.isActive })
+    }
+
+    private func publish() { observer?(items, currentBatch()) }
+
+    private func save() {
+        let keep = items.filter { $0.phase != .ready && $0.phase != .duplicate }
+        guard let data = try? JSONEncoder().encode(keep) else { return }
+        try? data.write(to: directory.appendingPathComponent("raw-queue.json"), options: .atomic)
+    }
+
+    private func mutate(persist: Bool = true, _ f: (inout [RawItem]) -> Void) {
+        f(&items)
+        if items.isEmpty { batchTotal = 0; batchDone = 0; batchDuplicates = 0 }
+        if persist { save() }
+        publish()
+    }
+
+    private func get(_ id: String) -> RawItem? { items.first { $0.id == id } }
+    private func set(_ id: String, persist: Bool = true, _ f: (inout RawItem) -> Void) { mutate(persist: persist) { l in if let i = l.firstIndex(where: { $0.id == id }) { f(&l[i]) } } }
+
+    // MARK: what the screen asks for
+
+    /// New videos: each one is a waiting tile at once.
+    public func enqueue(_ list: [RawItem]) {
+        guard !list.isEmpty else { return }
+        if !items.contains(where: { $0.phase.isActive || $0.phase == .failed }) { batchTotal = 0; batchDone = 0; batchDuplicates = 0 }
+        batchTotal += list.count
+        mutate { $0 += list }
+        kick = true
+    }
+
+    /// The phone's own poster and length for a waiting tile (found after the tile appeared).
+    public func annotate(_ id: String, posterFile: String?, duration: Double?, hasAudio: Bool) {
+        guard get(id) != nil else { return }
+        set(id) { $0.posterFile = posterFile ?? $0.posterFile; $0.duration = duration ?? $0.duration; $0.hasAudio = hasAudio }
+    }
+
+    /// A picked video that could not be read at all: a failed tile with its own sentence (no file).
+    public func addUnreadable(count: Int = 1) {
+        guard count > 0 else { return }
+        for _ in 0..<count {
+            var x = RawItem(file: "none-" + UUID().uuidString, size: 0, mime: "video/mp4"); x.phase = .failed; x.failure = RawFailure(.unsupported)
+            batchTotal += 1
+            mutate { $0.append(x) }
+        }
+    }
+
+    /// Try again on one failed video: it carries on from where it stopped (a fresh link when the old one is old).
+    public func retry(_ id: String) {
+        guard let it = get(id), it.phase == .failed, let f = it.failure, f.problem.retry else { return }
+        let t = now()
+        set(id) { x in x.phase = .waiting; x.failure = nil; if let p = x.plan, t - x.slotAt >= RawVideoRules.linkFresh { _ = p; x.plan = nil }; x.processingSince = 0 }
+        kick = true
+    }
+
+    /// Try again on every failed video that can be retried (`problem` nil: all of them; else only that problem). Returns how many were put back.
+    @discardableResult public func retryAll(_ problem: RawProblem? = nil) -> Int {
+        let ids = items.filter { $0.phase == .failed && $0.failure?.problem.retry == true && (problem == nil || $0.failure?.problem == problem) }.map(\.id)
+        ids.forEach { retry($0) }
+        return ids.count
+    }
+
+    /// The connection came back: videos that failed only for want of it carry on by themselves.
+    @discardableResult public func retryOffline() -> Int { retryAll(.offline) }
+
+    /// Takes one video out (a failed one, or one still waiting); its private copy goes with it.
+    public func remove(_ id: String) {
+        if let x = get(id) { drop(files: x) }
+        mutate { $0.removeAll { $0.id == id } }
+    }
+
+    /// The grid showed these (ready or already there): their tiles go.
+    public func acknowledge(_ ids: [String]) {
+        guard !ids.isEmpty else { return }
+        let s = Set(ids)
+        for x in items where s.contains(x.id) && (x.phase == .ready || x.phase == .duplicate) { drop(files: x) }
+        mutate { $0.removeAll { s.contains($0.id) && ($0.phase == .ready || $0.phase == .duplicate) } }
+    }
+
+    /// Everything goes (account deletion, sign-out).
+    public func clear() {
+        for x in items { drop(files: x) }
+        mutate { $0 = [] }
+    }
+
+    private func drop(files x: RawItem) {
+        try? FileManager.default.removeItem(at: directory.appendingPathComponent(x.file))
+        if let p = x.posterFile { try? FileManager.default.removeItem(at: directory.appendingPathComponent(p)) }
+    }
+
+    // MARK: the work
+
+    /// Runs until nothing is waiting, uploading or being finished by the server. A second call while running only asks the first to look again. Safe to call at any time.
+    public func run() async {
+        kick = true
+        guard !running else { return }
+        running = true
+        while kick { kick = false; await cycle() }
+        running = false
+    }
+
+    private var uploadsDone = false
+
+    private func cycle() async {
+        uploadsDone = false
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.pollLoop() }
+            await uploadLoop()
+            uploadsDone = true
+            await group.waitForAll()
+        }
+    }
+
+    private func uploadLoop() async {
+        while true {
+            if !(await slotPass()) { return }
+            let ready = items.filter { $0.phase == .waiting && ($0.plan != nil || $0.uploaded) }.map(\.id)
+            if ready.isEmpty { return }
+            _ = await boundedMap(ready, concurrency: parallel) { _, id in await self.uploadOne(id) }
+        }
+    }
+
+    /// Asks for the links of every video that has none, up to 50 at a time. False when the session is over (nothing more can be done).
+    private func slotPass() async -> Bool {
+        let need = items.filter { $0.phase == .waiting && $0.plan == nil && !$0.uploaded }.map(\.id)
+        var start = 0
+        while start < need.count {
+            let chunk = Array(need[start..<min(start + batchSize, need.count)]); start += batchSize
+            var live: [RawItem] = []
+            for id in chunk { if let x = await withHash(id) { live.append(x) } }
+            if live.isEmpty { continue }
+            let answers: [RawSlot]
+            do { answers = try await api.rawInit(live.map { $0.toInit() }) }
+            catch is CancellationError { return false }
+            catch LibraryAPIError.unauthorized { return false }
+            catch { let f = RawFailure.of(error: error); for x in live { fail(x.id, f) }; continue }
+            for (i, x) in live.enumerated() {
+                switch i < answers.count ? answers[i] : nil {
+                case .upload(let sid, let plan, let done)?:
+                    let t = now()
+                    set(x.id) { $0.serverID = sid; $0.plan = plan; $0.slotAt = t; $0.etags = done; $0.uploaded = false; $0.sent = Self.sent(plan, done) }
+                case .duplicate(let item)?: finishItem(x.id, .duplicate, item)
+                case .processing(let sid)?: let t = now(); set(x.id) { $0.serverID = sid; $0.uploaded = true; $0.plan = nil; $0.phase = .processing; $0.processingSince = t; $0.sent = $0.size }
+                case .failed(let sid)?: set(x.id) { $0.serverID = sid; $0.uploaded = true; $0.plan = nil; $0.sent = $0.size }      // the file is there: only "finish" again
+                case .refused(let code, let message)?: fail(x.id, RawFailure(.of(code: code), serverText: message))
+                case nil: fail(x.id, RawFailure(.other))
+                }
+            }
+        }
+        return true
+    }
+
+    private static func sent(_ plan: RawPlan, _ done: [Int: String]) -> Int {
+        if case .multipart(_, let parts) = plan { return parts.filter { done[$0.n] != nil }.reduce(0) { $0 + $1.bytes } }
+        return 0
+    }
+
+    /// A video of a size worth hashing is hashed now (a known duplicate then costs no byte); a bigger one only when a fresh link is asked for again.
+    private func withHash(_ id: String) async -> RawItem? {
+        guard let it = get(id) else { return nil }
+        if it.sha != nil || (it.size > RawVideoRules.hashLimitBytes && it.reslots == 0) { return it }
+        let url = directory.appendingPathComponent(it.file)
+        guard FileManager.default.fileExists(atPath: url.path) else { fail(id, RawFailure(.fileGone)); return nil }
+        if let h = try? await hasher(url) { set(id) { $0.sha = h } }
+        return get(id)
+    }
+
+    private func withNet<T>(_ block: () async throws -> T) async throws -> T {
+        var attempt = 0
+        while true {
+            do { return try await block() }
+            catch LibraryAPIError.network { attempt += 1; if attempt >= tries { throw LibraryAPIError.network }; await wait(backoff(attempt)) }
+        }
+    }
+
+    private func uploadOne(_ id: String) async {
+        guard let start = get(id), start.phase == .waiting else { return }
+        if !start.uploaded {
+            guard let plan = start.plan else { return }
+            let file = directory.appendingPathComponent(start.file)
+            guard FileManager.default.fileExists(atPath: file.path) else { fail(id, RawFailure(.fileGone)); return }
+            set(id) { $0.phase = .uploading; $0.failure = nil }
+            do {
+                switch plan {
+                case .post(let url, let fields):
+                    guard let u = URL(string: url) else { throw RawUploadRefused() }
+                    try await withNet { try await self.uploader.post(item: start, file: file, url: u, fields: fields) { sent in Task { await self.progress(id, sent) } } }
+                case .multipart(let partSize, let parts):
+                    for p in parts {
+                        if get(id)?.etags[p.n] != nil { continue }
+                        guard let u = URL(string: p.url) else { throw RawUploadRefused() }
+                        let offset = (p.n - 1) * partSize
+                        let etag = try await withNet { try await self.uploader.putPart(item: start, n: p.n, file: file, offset: offset, length: p.bytes, url: u) { sent in Task { await self.progress(id, offset + sent) } } }
+                        set(id) { $0.etags[p.n] = etag; $0.sent = max($0.sent, offset + p.bytes) }
+                    }
+                }
+            } catch is CancellationError { set(id) { $0.phase = .waiting }; return }
+            catch is RawUploadRefused { reslot(id); return }
+            catch is RawSourceGone { fail(id, RawFailure(.fileGone)); return }
+            catch LibraryAPIError.network { fail(id, RawFailure(.offline)); return }
+            catch { fail(id, RawFailure(.upload)); return }
+            set(id) { $0.uploaded = true; $0.sent = $0.size }
+        }
+        await finish(id)
+    }
+
+    /// The links are not good any more: a fresh slot is asked for (the same hash gives the same id and what already arrived). Not forever.
+    private func reslot(_ id: String) {
+        guard let x = get(id) else { return }
+        if x.reslots >= 2 { fail(id, RawFailure(.upload)); return }
+        set(id) { $0.phase = .waiting; $0.plan = nil; $0.uploaded = false; $0.etags = [:]; $0.sent = 0; $0.reslots += 1 }
+    }
+
+    private func progress(_ id: String, _ sent: Int) {
+        guard let cur = get(id), cur.phase == .uploading else { return }
+        let p = cur.size <= 0 ? 0 : Int(Double(sent) * 100 / Double(cur.size))
+        if p != cur.percent { set(id, persist: false) { $0.sent = sent } }
+    }
+
+    /// Every byte arrived: tell the server (idempotent), then it works and the poll follows.
+    private func finish(_ id: String) async {
+        guard let cur = get(id) else { return }
+        guard let sid = cur.serverID else { fail(id, RawFailure(.other)); return }
+        let parts = cur.etags.sorted { $0.key < $1.key }.map { RawPart(n: $0.key, etag: $0.value) }
+        let poll: RawPoll
+        do { poll = try await withNet { try await self.api.rawComplete(id: sid, parts: parts) } }
+        catch is CancellationError { set(id) { $0.phase = .waiting }; return }
+        catch LibraryAPIError.rawRefused(let code, let message) {
+            if code == "unfinished" { reslot(id); return }                      // the file did not fully arrive: send it again from a fresh link
+            fail(id, code == "unsupported" ? RawFailure(.rejected) : RawFailure(.of(code: code), serverText: message)); return
+        }
+        catch LibraryAPIError.notFound { set(id) { $0.phase = .failed; $0.serverID = nil; $0.plan = nil; $0.uploaded = false; $0.etags = [:]; $0.sent = 0; $0.failure = RawFailure(.other) }; return }
+        catch LibraryAPIError.network { fail(id, RawFailure(.offline)); return }
+        catch LibraryAPIError.unauthorized { fail(id, RawFailure(.other)); return }
+        catch { let f = RawFailure.of(error: error); fail(id, f.problem == .other ? RawFailure(.server) : f); return }
+        apply(id, RawPoll(id: poll.id.isEmpty ? sid : poll.id, status: poll.status, item: poll.item, code: poll.code, message: poll.message))
+    }
+
+    private func pollLoop() async {
+        while true {
+            let proc = items.filter { $0.phase == .processing && $0.serverID != nil }
+            if proc.isEmpty {
+                if uploadsDone { return }
+                await wait(0.3); await Task.yield(); continue
+            }
+            var start = 0
+            while start < proc.count { await pollOnce(Array(proc[start..<min(start + batchSize, proc.count)])); start += batchSize }
+            await wait(RawVideoRules.pollSeconds); await Task.yield()
+        }
+    }
+
+    private func pollOnce(_ chunk: [RawItem]) async {
+        let answers: [RawPoll]
+        do { answers = try await api.rawPoll(ids: chunk.compactMap(\.serverID)) }
+        catch {
+            // a missed poll is just asked again; only one that has waited far too long is offered again
+            let t = now()
+            for x in chunk where t - x.processingSince > RawVideoRules.processingGiveUp { fail(x.id, RawFailure(.server)) }
+            return
+        }
+        let byID = Dictionary(answers.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let t = now()
+        for x in chunk {
+            guard let a = x.serverID.flatMap({ byID[$0] }) else { if t - x.processingSince > RawVideoRules.processingGiveUp { fail(x.id, RawFailure(.server)) }; continue }
+            if a.status == .processing, t - x.processingSince > RawVideoRules.processingGiveUp { fail(x.id, RawFailure(.server)) } else { apply(x.id, a) }
+        }
+    }
+
+    private func apply(_ id: String, _ p: RawPoll) {
+        let t = now()
+        switch p.status {
+        case .ready: finishItem(id, .ready, p.item)
+        case .duplicate: finishItem(id, .duplicate, p.item)
+        case .processing: set(id) { $0.processingSince = ($0.phase == .processing && $0.processingSince > 0) ? $0.processingSince : t; $0.phase = .processing; $0.uploaded = true; $0.sent = $0.size }
+        case .uploading: set(id) { $0.phase = .waiting; $0.uploaded = false }                  // the server has not seen the end: ask it to finish again
+        case .failed: set(id) { $0.phase = .failed; $0.uploaded = true; $0.failure = RawFailure(.server) }
+        case .rejected: fail(id, RawFailure(.rejected, serverText: p.message))
+        case .notFound, .error: set(id) { $0.phase = .failed; $0.serverID = nil; $0.plan = nil; $0.uploaded = false; $0.etags = [:]; $0.sent = 0; $0.failure = RawFailure(.other) }
+        }
+    }
+
+    private func finishItem(_ id: String, _ phase: RawPhase, _ item: LibraryPhoto?) {
+        guard let before = get(id) else { return }
+        if before.phase != phase { if phase == .duplicate { batchDuplicates += 1 } else { batchDone += 1 } }
+        set(id) { $0.phase = phase; $0.item = item; $0.failure = nil; $0.sent = $0.size }
+        // the original is on the server (or was there already): the private copy is not needed any more (the poster stays until the grid has taken over the tile)
+        try? FileManager.default.removeItem(at: directory.appendingPathComponent(before.file))
+    }
+
+    private func fail(_ id: String, _ f: RawFailure) { set(id) { $0.phase = .failed; $0.failure = f } }
+}

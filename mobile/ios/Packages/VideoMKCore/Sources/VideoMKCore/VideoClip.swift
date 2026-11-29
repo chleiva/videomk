@@ -94,6 +94,13 @@ public protocol ClipServing: Sendable {
     func analyse(id: String) async throws -> ClipInfo
     func status(id: String) async throws -> ClipInfo
     func delete(id: String) async throws
+    /// A video of My media, prepared for a video: `POST video-uploads/from-library {library_id, start, sound}`. 200 when it was prepared before (cached by hash + start + sound),
+    /// 202 while it is being prepared (poll `status` with the clip's id). docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6.
+    func fromLibrary(libraryID: String, start: Double, sound: Bool) async throws -> ClipInfo
+}
+
+public extension ClipServing {
+    func fromLibrary(libraryID: String, start: Double, sound: Bool) async throws -> ClipInfo { throw APIError.server }
 }
 
 public protocol ClipUploading: Sendable {
@@ -337,6 +344,9 @@ public struct ClipAPI: ClipServing {
     public func analyse(id: String) async throws -> ClipInfo { try await clip(call("POST", ["video-uploads", id, "analyse"])) }
     public func status(id: String) async throws -> ClipInfo { try await clip(call("GET", ["video-uploads", id])) }
     public func delete(id: String) async throws { _ = try await call("DELETE", ["video-uploads", id]) }
+    public func fromLibrary(libraryID: String, start: Double, sound: Bool) async throws -> ClipInfo {
+        try await clip(call("POST", ["video-uploads", "from-library"], body: LibraryMediaRequests.prepareBody(libraryID: libraryID, start: start, sound: sound)))
+    }
     private func clip(_ r: (Data, HTTPURLResponse)) throws -> ClipInfo {
         guard let c = (try? JSONDecoder().decode(ClipBox.self, from: r.0))?.clip else { throw APIError.server }
         return c

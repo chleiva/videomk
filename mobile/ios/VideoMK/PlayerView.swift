@@ -33,6 +33,14 @@ import VideoMKCore
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask { OrientationLock.mask }
+
+    /// The system finished (or needs the app for) transfers of videos going into My media while the app was not in front: the session is recreated, its finished parts are handed back, and the
+    /// queue carries on with the next ones. The system's handler is called a few seconds later (`BackgroundRawUploader`), so the next parts can be started while there is time.
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
+        guard identifier == BackgroundRawUploader.identifier else { completionHandler(); return }
+        BackgroundRawUploader.shared.attachSystemCompletion(completionHandler)
+        Task { @MainActor in RawUploadWake.fire() }
+    }
 }
 
 /// The system player (scrubbing, captions, AirPlay, Picture in Picture, and the ONE full-screen control: the system's own) wrapped directly.
