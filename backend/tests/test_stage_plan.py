@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from engine import art_direction as ad
 from engine import stage_plan as sp
 from engine import stand_zone as sz
 from engine.frame import Frame
@@ -156,7 +157,7 @@ def test_rule_table_three_or_four_characters_stand_together_on_one_side_and_the_
         assert p["mode"] == "side" and ((b[0] > max(xs)) or (b[2] < min(xs))), (bd, n, xs, b)      # ONE group, the board wholly on the far side of it
         assert b[2] - b[0] >= sp.BOARD_MIN_W - 1e-6
         seen += 1
-    assert seen >= 80
+    assert seen >= 70
 
 
 def test_rule_table_two_characters_board_between_only_when_the_gap_is_wide_else_beside():
@@ -249,3 +250,110 @@ def test_every_character_has_its_feet_on_the_line_not_the_sprite_box_and_fits_th
         assert abs(m["below"]) <= 1.0, (cid, m)                  # the lowest pixel of the sprite is the sole of the foot: no padding under the line
         assert 280 <= m["above"] <= sp.TALLEST, (cid, m)
         assert -m["left"] <= sp.BODY_L and m["right"] <= sp.BODY_R, (cid, m)   # the body box of the plans holds the silhouette at rest
+
+
+# ----------------------------------------------------------------------------- R208: stage quality (a floor for the figure scale, a ranking, the backdrop variety rule)
+def test_no_plan_for_two_or_more_characters_has_figures_below_the_floor_scale():
+    assert sp.MIN_REL == 0.85 and sp.REL_FULL > sp.MIN_REL
+    seen = 0
+    for bd, asp, n in _pairs():
+        q = sp.quality(bd, asp, n)
+        assert q is not None and q["tier"] in (0, 1), (bd, asp, n)
+        if n >= 2:
+            assert q["rel"] >= sp.MIN_REL - 1e-3, (bd, asp, n, q)
+            seen += 1
+        assert q["tier"] == (0 if q["rel"] >= sp.REL_FULL - 1e-3 else 1)
+    assert seen > 300
+
+
+def test_the_owner_coin_hills_case_is_refused_for_three_characters_and_another_backdrop_takes_over():
+    # QA video 3d2fd4e0 (R208): coin_hills_whimsical 16:9, a walkable run of 0.276 of the width: the three were drawn at 0.72 of nominal (0.329 of the height, 0.66 of the nominal 0.50)
+    assert sp.metrics("16:9", 3, 0.6991, 0.72) is None                    # the floor refuses the size the old plan used
+    assert abs(sp.rel_scale("16:9", 3, 0.3289, 0.72) - 0.658) < 0.001
+    assert 3 not in sp.casts("coin_hills_whimsical", "16:9") and not sz.holds("coin_hills_whimsical", "16:9", 3) and sp.plan("coin_hills_whimsical", "16:9", 3) is None
+    assert sz.holds("coin_hills_whimsical", "16:9", 2) and sz.holds("coin_hills_whimsical", "16:9", 1)    # one and two characters keep it: their figures are big enough
+    assert sz.eligible(["coin_hills_whimsical", "spring_orchard"], "16:9", 3) == ["spring_orchard"]
+    q = sp.quality("spring_orchard", "16:9", 3)
+    assert q["tier"] == 0 and q["rel"] > 0.95 and q["fig_h"] > 0.45 and q["board_w"] >= sp.BOARD_MIN_W and q["gap"] >= sp.GAP - 1e-3
+
+
+def test_the_floor_is_exempt_for_one_character_and_one_character_is_never_shrunk():
+    for bd, asp, n in _pairs():
+        if n == 1:
+            for side in ("left", "right"):
+                p = sp.plan(bd, asp, 1, side)
+                if p:
+                    assert p["scale"] >= 0.8 - 1e-9                 # only distance can make a lone figure smaller, never the fit
+
+
+def test_quality_has_the_numbers_of_the_plan_and_none_without_a_plan():
+    q = sp.quality("playground_empty", "16:9", 3)
+    p = sp.plan("playground_empty", "16:9", 3)
+    assert q["fig_h"] == p["fig_h"] and q["mode"] == "side" and abs(q["board_w"] - (p["board"][2] - p["board"][0])) < 1e-3 and 0.0 < q["rel"] <= 1.0
+    assert sp.quality("coin_hills_whimsical", "16:9", 3) is None and sp.quality("no_such_backdrop", "16:9", 1) is None
+    # between (two characters): the gap is the smaller of the two clear spaces
+    b = next(((bd, asp) for bd, asp, n in _pairs() if n == 2 and sp.plan(bd, asp, 2)["mode"] == "between"), None)
+    if b:
+        assert sp.quality(b[0], b[1], 2)["gap"] >= sp.GAP - 1e-3
+
+
+def test_the_ranking_prefers_full_size_figures_then_the_topic_then_the_id_and_never_depends_on_the_order_of_the_search():
+    full, smaller = "spring_orchard", "flower_meadow"      # 16:9, three: rel 0.97 (tier 0) and 0.93 (tier 1)
+    assert sp.quality(full, "16:9", 3)["tier"] == 0 and sp.quality(smaller, "16:9", 3)["tier"] == 1
+    from engine import vector_policy as vp
+
+    def run(scores, order=1):
+        def search(q, asp, k):
+            items = [{"id": i, "score": sc} for i, sc in scores.items()]
+            return items[::order]
+        v = vp.Policy(False, "cartoon", "style_cartoon", candidates=[], aspect="16:9", search=search)
+        return ad.stand_backdrops(v, "a friendly chat in a meadow", "16:9", 3, None)
+
+    ad_ids = {full: 0.40, smaller: 0.55}                   # the topic likes the smaller-figure backdrop more: the full-size one is still first
+    assert run(ad_ids)[:2] == [full, smaller] and run(ad_ids, -1)[:2] == [full, smaller]
+    top = sorted(bd for bd, asp, n in _pairs() if asp == "16:9" and n == 3 and sp.quality(bd, asp, n)["tier"] == 0)[:2]
+    same = {i: 0.5 for i in reversed(top)}
+    assert run(same)[:2] == top and run(same, -1)[:2] == top    # equal tier, equal score: the id decides, whatever the order of the search
+    assert ad._figure_tier("coin_hills_whimsical", "16:9", 3) == 2   # no plan: last
+
+
+def test_the_places_of_a_video_follow_a_fixed_rule():
+    f = ad.stretch_scenes
+    assert f(13, 3, 3) == 13 and f(20, 3, 2) == 20           # a conversation is ONE place for the whole video (the characters do not move)
+    assert f(5, 3, 1) == 5 and f(12, 1, 1) == 12 and f(0, 3, 1) == 1   # a short video, or a single backdrop: one place
+    assert f(6, 2, 1) == 3 and f(7, 2, 1) == 4 and f(12, 2, 1) == 6      # two places: half way, as before R208
+    assert f(12, 3, 1) == 4 and f(6, 3, 1) == 3 and f(9, 3, 1) == 3     # three places: thirds, never fewer than 3 scenes in a place
+    assert f(30, 5, 1) == 10                                              # never more than 3 places
+    for n in range(6, 40):                                                # every place lasts at least 3 scenes, at most 3 places, and the first place is the first scene's
+        st = f(n, 3, 1)
+        places = [k // st for k in range(n)]
+        assert st >= ad.STRETCH_MIN and max(places) <= 2 and places == sorted(places)
+
+
+def test_a_presenter_video_changes_place_at_fixed_scene_counts_a_conversation_never(monkeypatch):
+    monkeypatch.setattr(ad.stand_zone, "eligible", lambda ids, aspect, n: list(ids))
+    monkeypatch.setattr(ad.stand_zone, "strip_violations", lambda plan, aspect: [])
+
+    def plan(n):
+        return {"title": "t", "language": "en", "voices": {"narrator": "Ruth"}, "beats": [
+            {"id": str(i), "narration": " ".join(["word"] * 20), "scene": {"type": "presenter", "props": {"heading": f"H{i}", "points": ["a", "b"]}}} for i in range(n)]}
+
+    def places(cast, n, bds):
+        pl = plan(n)
+        ad.enforce(pl, ad.Direction("presenter" if len(cast) == 1 else "conversation", by="you", chosen="cartoon", cast=cast), backdrops=bds)
+        return [b["scene"]["props"]["backdrop"] for b in pl["beats"]]
+
+    one = places(["owl"], 12, ["a_hills", "b_lake", "c_town"])
+    assert one == ["a_hills"] * 4 + ["b_lake"] * 4 + ["c_town"] * 4 and all(x != y for x, y in zip(sorted(set(one)), sorted(set(one))[1:]))
+    assert places(["owl"], 12, ["a_hills", "b_lake"]) == ["a_hills"] * 6 + ["b_lake"] * 6
+    assert places(["owl"], 5, ["a_hills", "b_lake", "c_town"]) == ["a_hills"] * 5
+    assert len(set(places(["fox", "bear"], 12, ["a_hills", "b_lake", "c_town"]))) == 1
+    assert len(set(places(["parrot", "turtle", "fox"], 13, ["a_hills", "b_lake", "c_town"]))) == 1
+
+
+def test_there_is_no_text_normaliser_for_headings_yet_only_spaces_and_the_length_limit():
+    # R208 finding (the 'hHHallo!' heading is planner content): the sanitiser collapses spaces and cuts at 48 characters, nothing else
+    from engine.scenes import ELEMENTS
+
+    out = ELEMENTS["presenter"].sanitize({"heading": "  hHHallo!   ", "points": ["x"], "character": "fox"})
+    assert out["heading"] == "hHHallo!"
