@@ -426,7 +426,7 @@ def _register_intent(user_id: str, prompt: str, video_id: str, usage_day: str, *
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         **(extra or {}),   # plans: which plan made it and how many of its credits were free ones (the free-usage reports read these)
     }
-    if format_options.credits_multiplier(resolution) != 1:   # a 4K video: the record says why it cost double (other videos are recorded exactly as before)
+    if format_options.credits_multiplier(resolution) != 1:   # a 4K video: the record says why it cost more (the multiplier; other videos are recorded exactly as before)
         item.update({"resolution": resolution, "credits_multiplier": format_options.credits_multiplier(resolution)})
     if request is not None:   # what the workflow is started with, so "Try again" can run THIS video again (docs/CREATE_API.md, lambdas/video_retry.py)
         raw = json.dumps(request, sort_keys=True)
@@ -629,7 +629,7 @@ def handler(event: Dict[str, Any], context: Any):
     minutes = options.get("target_minutes") or float(os.environ.get("DEFAULT_TARGET_MINUTES", "3"))
     options["target_minutes"] = minutes
     resolution = options.get("resolution")
-    credits = wallet.credits_for_minutes(minutes, resolution)   # 4K costs double; the rule lives in the wallet
+    credits = wallet.credits_for_minutes(minutes, resolution)   # 4K costs the options table's multiplier (3); the rule lives in the wallet
     multiplier = format_options.credits_multiplier(resolution)
     try:
         if gate is not None:

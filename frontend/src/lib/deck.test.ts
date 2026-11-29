@@ -125,14 +125,14 @@ describe("polling", () => {
 });
 
 describe("price and options", () => {
-  const c: Capabilities = { ...FALLBACK_CAPS, resolutions: [{ id: "1080p", label: "1080p", credits_multiplier: 1, aspects: ["16:9"] }, { id: "2160p", label: "4K", credits_multiplier: 2, aspects: ["16:9"] }], lengths: { min_minutes: 0.25, max_minutes: 12, presets: [1, 2, 3, 5] } };
+  const c: Capabilities = { ...FALLBACK_CAPS, resolutions: [{ id: "1080p", label: "1080p", credits_multiplier: 1, aspects: ["16:9"] }, { id: "2160p", label: "4K", credits_multiplier: 3, aspects: ["16:9"] }], lengths: { min_minutes: 0.25, max_minutes: 12, presets: [1, 2, 3, 5] } };
   const ready = { slides: 12, suggested_minutes: 4, suggested_credits: 4 };
   it("uses the suggested length and the server's credits until the person picks another", () => {
     expect(deckMinutes(ready, null)).toBe(4);
     expect(deckCredits(ready, null, "1080p", c)).toBe(4);
     expect(deckCredits(ready, 2, "1080p", c)).toBe(2);
-    expect(deckCredits(ready, null, "2160p", c)).toBe(8);          // 4K doubles it (the usual rule)
-    expect(deckCredits({ ...ready, suggested_minutes: 3.5, suggested_credits: 4 }, null, "2160p", c)).toBe(8);   // started minutes
+    expect(deckCredits(ready, null, "2160p", c)).toBe(12);         // 4K triples it (the multiplier the server lists)
+    expect(deckCredits({ ...ready, suggested_minutes: 3.5, suggested_credits: 4 }, null, "2160p", c)).toBe(12);   // started minutes
     expect(deckCredits({ ...ready, suggested_credits: 0 }, null, "1080p", c)).toBe(4);
   });
   it("sends target_minutes only when chosen, and the deck id", () => {

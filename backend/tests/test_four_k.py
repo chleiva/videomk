@@ -408,20 +408,20 @@ def test_ready_resolutions_setting(monkeypatch):
 def test_one_function_owns_the_price():
     assert [wallet.credits_for_minutes(m) for m in (0.2, 1, 1.01, 3, 12, 99)] == [1, 1, 2, 3, 12, 12]                       # unchanged
     assert [wallet.credits_for_minutes(m, "1080p") for m in (0.25, 3, 12)] == [wallet.credits_for_minutes(m, "720p") for m in (0.25, 3, 12)] == [1, 3, 12]
-    assert [wallet.credits_for_minutes(m, "2160p") for m in (0.25, 1, 1.01, 3, 12)] == [2, 2, 4, 6, 24]                      # double, after rounding up to started minutes
+    assert [wallet.credits_for_minutes(m, "2160p") for m in (0.25, 1, 1.01, 3, 12)] == [3, 3, 6, 9, 36]                      # three times (R202: priced by its measured cost), after rounding up to started minutes
     assert wallet.credits_for_minutes(3, "nonsense") == 3 and wallet.credits_for_minutes(3, None) == 3
-    assert [fo.credits_multiplier(r) for r in ("720p", "1080p", "2160p", None, "x")] == [1, 1, 2, 1, 1] and fo.is_4k("2160p") and not fo.is_4k("1080p")
+    assert [fo.credits_multiplier(r) for r in ("720p", "1080p", "2160p", None, "x")] == [1, 1, 3, 1, 1] and fo.MULTIPLIER_4K == 3 and fo.is_4k("2160p") and not fo.is_4k("1080p")
 
 
-def test_a_4k_video_is_charged_double_and_recorded(launcher, aws, four_k):
+def test_a_4k_video_is_charged_triple_and_recorded(launcher, aws, four_k):
     r = post(launcher, resolution="2160p", platform="youtube")
-    assert r["statusCode"] == 202 and wallet.balance("u1")["balance"] == 3          # 1 minute at 4K: 2 of the 5 welcome credits
+    assert r["statusCode"] == 202 and wallet.balance("u1")["balance"] == 2          # 1 minute at 4K: 3 of the 5 welcome credits
     s = sent(launcher)
     assert (s["resolution"], s["target_minutes"]) == ("2160p", 1)
     item = aws.Table("Videos").get_item(Key={"video_id": s["video_id"]})["Item"]
-    assert int(item["credits_charged"]) == 2 and item["resolution"] == "2160p" and int(item["credits_multiplier"]) == 2
-    assert sum(int(x["n"]) for x in json.loads(item["charge"])) == 2
-    assert wallet.refund_video(item) == 2 and wallet.balance("u1")["balance"] == 5   # a failed 4K video gives back all of the doubled amount
+    assert int(item["credits_charged"]) == 3 and item["resolution"] == "2160p" and int(item["credits_multiplier"]) == 3
+    assert sum(int(x["n"]) for x in json.loads(item["charge"])) == 3
+    assert wallet.refund_video(item) == 3 and wallet.balance("u1")["balance"] == 5   # a failed 4K video gives back all of the tripled amount
     assert wallet.refund_video(aws.Table("Videos").get_item(Key={"video_id": s["video_id"]})["Item"]) == 0   # once
 
 
@@ -431,17 +431,17 @@ def test_a_1080p_video_is_recorded_exactly_as_before(launcher, aws, four_k):
     assert int(item["credits_charged"]) == 1 and "credits_multiplier" not in item and "resolution" not in item
 
 
-def test_not_enough_credits_for_4k_says_the_doubled_amount(launcher, four_k):
-    r = launcher.handler(_event(body={"prompt": "A short explainer about how black holes form", "target_minutes": 3, "resolution": "2160p"}), None)
+def test_not_enough_credits_for_4k_says_the_tripled_amount(launcher, four_k):
+    r = launcher.handler(_event(body={"prompt": "A short explainer about how black holes form", "target_minutes": 2, "resolution": "2160p"}), None)
     body = json.loads(r["body"])
     assert r["statusCode"] == 402 and body == {"message": "This video needs 6 credits and you have 5.", "code": "insufficient_credits", "balance": 5, "needed": 6,
-                                               "resolution": "2160p", "credits_multiplier": 2}
+                                               "resolution": "2160p", "credits_multiplier": 3}
     assert launcher.fake.calls == [] and wallet.balance("u1")["balance"] == 5
     r = launcher.handler(_event(body={"prompt": "A short explainer about how black holes form", "target_minutes": 6}), None)   # 1080p: the old body, no new keys
     assert json.loads(r["body"]) == {"message": "This video needs 6 credits and you have 5.", "code": "insufficient_credits", "balance": 5, "needed": 6}
 
 
-def test_a_failed_start_refunds_the_doubled_amount(launcher, four_k, monkeypatch):
+def test_a_failed_start_refunds_the_tripled_amount(launcher, four_k, monkeypatch):
     def boom(**kw):
         raise RuntimeError("no workflow")
 
@@ -472,14 +472,14 @@ def test_capabilities_with_4k(four_k, monkeypatch):
 
     monkeypatch.setenv("READY_ASPECTS", "16:9,9:16")
     body = json.loads(capabilities_api.handler(cap_event(), None)["body"])
-    assert body["resolutions"][2] == {"id": "2160p", "label": "4K", "credits_multiplier": 2, "aspects": ["16:9", "9:16"],
-                                      "note": "4K (2160p) costs twice the credits. Best for YouTube and large screens."}
+    assert body["resolutions"][2] == {"id": "2160p", "label": "4K", "credits_multiplier": 3, "aspects": ["16:9", "9:16"],
+                                      "note": "4K (2160p) costs 3x the credits. Best for YouTube and large screens."}
     assert [r["id"] for r in body["resolutions"]] == ["720p", "1080p", "2160p"] and all(r["credits_multiplier"] == wallet.credits_for_minutes(1, r["id"]) for r in body["resolutions"])
     plat = {p["id"]: p for p in body["platforms"]}
     assert {k for k, p in plat.items() if p["supports_4k"]} == {"youtube", "other"} and plat["youtube"]["note_4k"] is None and plat["other"]["note_4k"] is None
-    assert plat["tiktok"]["note_4k"] == "TikTok publishes at 1080p or lower; 4K would cost twice the credits for no visible gain."
+    assert plat["tiktok"]["note_4k"] == "TikTok publishes at 1080p or lower; 4K would cost 3x the credits for no visible gain."
     for pid in ("shorts", "tiktok", "reels", "instagram_feed", "linkedin", "x"):
-        assert plat[pid]["supports_4k"] is False and plat[pid]["label"] in plat[pid]["note_4k"] and "twice the credits" in plat[pid]["note_4k"]
+        assert plat[pid]["supports_4k"] is False and plat[pid]["label"] in plat[pid]["note_4k"] and "3x the credits" in plat[pid]["note_4k"]
     assert all(p["resolution"] == "1080p" for p in plat.values())   # the recommendation stays 1080p everywhere: 4K is the person's own choice
 
 

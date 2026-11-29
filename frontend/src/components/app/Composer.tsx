@@ -29,7 +29,7 @@ import { newRequestId, startGeneration, getWallet } from "../../lib/api";
 import type { Wallet } from "../../lib/api";
 import {
   FALLBACK_CAPS, LOOKS, MAX_VIDEO_PHOTOS, buildOptions, checkRequest, creditsFor, defaultForm, fourKAdvice, getCapabilities, lengthLabel, lengthMenu, loadSaved, requestKey, mediaExtras, minutesForPhotos,
-  normalize, overPlatformLimit, photoCapacity, pillValues, platformOf, qualityChoices, resolutionsFor, saveChoices, selectPlatform,
+  normalize, overPlatformLimit, photoCapacity, pillValues, platformOf, qualityChoices, resolutionOf, resolutionsFor, saveChoices, selectPlatform,
 } from "../../lib/create";
 import type { Answer, Capabilities, Form, Question } from "../../lib/create";
 import { AUTO, colorsApply, loadLook, lookHints, normalizeChoice, optionOf, presetFor, rememberNote, saveLook } from "../../lib/looks";
@@ -601,7 +601,7 @@ export default function Composer() {
                       <div className="opts">
                         <div className="opts-head"><h2 className="h2">{t("create.options")}</h2><button type="button" className="btn btn-tonal btn-sm" onClick={close}>{t("create.done")}</button></div>
                         {quality.length > 1 && <div className="opt"><p className="label">{t("create.resolution")}</p><Segmented label={t("create.resolution")} value={f.resolution} options={quality.map((r) => ({ id: r.id, label: r.label, disabled: r.available === false, hint: r.available === false ? nameOfPlan(r.requires_plan ?? null) ?? undefined : r.credits_multiplier > 1 ? `${r.credits_multiplier}×` : undefined }))} onChange={(v) => set({ resolution: v })} />
-                          {resolutionsFor(c, f.aspect).find((r) => r.id === f.resolution)?.credits_multiplier! > 1 && <p className="hint">{t("create.cost_4k_double")}</p>}</div>}
+                          {(resolutionOf(c, f.resolution)?.credits_multiplier ?? 1) > 1 && <p className="hint">{t("create.cost_4k", { n: resolutionOf(c, f.resolution)!.credits_multiplier })}</p>}</div>}
                         <label className="opt-row" htmlFor="o-captions"><span>{t("create.subtitles")}</span><input id="o-captions" type="checkbox" role="switch" className="vm-switch" checked={f.captions} onChange={(e) => set({ captions: e.target.checked })} /></label>
                         {c.languages.length > 0 && <label className="opt-row" htmlFor="o-lang"><span>{t("create.narration")}</span><select id="o-lang" className="field field-inline" value={f.language} onChange={(e) => set({ language: e.target.value })}><option value="auto">{t("create.lang_auto")}</option>{c.languages.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select></label>}
                         {looks && !colorsApply(pick, looks) && <p className="hint" data-testid="colors-note">{t("create.note_whiteboard")}</p>}{/* R197: Colors are not on the sheet for a look drawn on paper; one quiet line says why */}

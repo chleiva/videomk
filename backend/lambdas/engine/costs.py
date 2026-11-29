@@ -12,7 +12,7 @@ import boto3
 from botocore.exceptions import ClientError
 
 # Two thresholds per video, both on the video's TOTAL cost = cost_usd + c_render (`total_cost`: the render is NOT inside cost_usd; a 12-minute 4K video of the owner had cost_usd 1.58 and c_render 13.00), both length-aware in
-# CREDIT-minutes (minutes asked x the resolution's credit multiplier, 4K = 2: what the video was sold for) and both checked where money is spent (`add_cost`, the start of each render chunk, `add_render`, finalize). (R199, docs/COST_CAP_AND_FALLBACK_2026-11-29.md "R199"):
+# CREDIT-minutes (minutes asked x the resolution's credit multiplier, 4K = `format_options.MULTIPLIER_4K`, 3: what the video was sold for) and both checked where money is spent (`add_cost`, the start of each render chunk, `add_render`, finalize). (R199, docs/COST_CAP_AND_FALLBACK_2026-11-29.md "R199"):
 #   SOFT (the alert threshold, the R198 formula): min(ceiling, max(floor, allowance x minutes asked)). Crossing it NEVER stops a video: it is recorded once (`cost_alert` on the video row, a log line,
 #   a CloudWatch metric, a row for the owner console) so a video that is becoming unprofitable is seen. MAX_VIDEO_COST_USD is its floor, MAX_VIDEO_COST_PER_MIN_USD its allowance per minute asked,
 #   MAX_VIDEO_COST_CEILING_USD its ceiling; MAX_VIDEO_COST_PER_MIN_USD=0 gives a flat soft threshold. Edits (`cost_r<n>` fields) keep their flat per-revision budget MAX_VIDEO_COST_USD as a hard stop.
@@ -21,7 +21,7 @@ MAX_COST_USD = float(os.environ.get("MAX_VIDEO_COST_USD", "1.50"))   # the SOFT 
 MAX_COST_PER_MIN_USD = float(os.environ.get("MAX_VIDEO_COST_PER_MIN_USD", "0.20"))
 MAX_COST_CEILING_USD = float(os.environ.get("MAX_VIDEO_COST_CEILING_USD", "6.00"))
 HARD_COST_USD = float(os.environ.get("HARD_VIDEO_COST_USD", "3.00"))   # the HARD floor: no video is ever stopped below it, whatever length it asked for or whether the length is known
-HARD_COST_PER_MIN_USD = float(os.environ.get("HARD_VIDEO_COST_PER_MIN_USD", "0.40"))   # per CREDIT-minute (minutes asked x 4K's 2): 12 minutes 1080p 4.80, the owner's "about USD 5"; 12 minutes 4K 9.60
+HARD_COST_PER_MIN_USD = float(os.environ.get("HARD_VIDEO_COST_PER_MIN_USD", "0.40"))   # per CREDIT-minute (minutes asked x 4K's multiplier 3): 12 minutes 1080p 4.80, the owner's "about USD 5"; 12 minutes 4K would be 14.40, so the hard ceiling (10.00) binds
 CREDIT_VALUE_USD = float(os.environ.get("CREDIT_VALUE_USD", "0.278"))   # what a PAID credit earns us at worst (Max yearly, USD 0.278; Max monthly 0.333, packs 0.40 to 0.50): a video whose total cost passes paid credits x this is flagged `unprofitable`
 HARD_COST_CEILING_USD = float(os.environ.get("HARD_VIDEO_COST_CEILING_USD", "10.00"))   # nothing is allowed past this, whatever the settings say (the longest video is 12 minutes)
 
@@ -49,7 +49,7 @@ MAKING = ("STARTED_PROCESSING", "PLOT_CREATION", "ASSETS_CREATION")   # the stat
 
 def _length_cap(minutes: Optional[float], floor: float, per_min: float, ceiling: float, multiplier: float = 1.0) -> float:
     try:
-        m = float(minutes) * float(multiplier) if minutes is not None else 0.0   # credit-minutes: the minutes asked x the resolution's credit multiplier (4K: 2), so a 4K video's allowance grows with what it was sold for
+        m = float(minutes) * float(multiplier) if minutes is not None else 0.0   # credit-minutes: the minutes asked x the resolution's credit multiplier (4K: 3), so a 4K video's allowance grows with what it was sold for
     except (TypeError, ValueError):
         return floor
     if not (m > 0) or m != m or per_min <= 0:

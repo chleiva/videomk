@@ -12,7 +12,7 @@ Switch: plans are on by default in the stack (`backend/plans_feature.py`); `-c p
 | Plan credits | none | 30 at each monthly date, unused ones end | 120 at each monthly date, unused ones carry over one month, plan balance never above 240 |
 | Free credits | see section 3 (default: 2 welcome credits, once, from the mobile app; no daily credit) | | |
 | Longest video | plan ceiling 1 minute; **active cap = the knob `free_max_seconds`, default 30 s** | 5 minutes | 12 minutes |
-| Resolution | 720p, 1080p (knob `free_max_resolution`) | 720p, 1080p | 720p, 1080p, 4K (4K costs double credits, as before) |
+| Resolution | 720p, 1080p (knob `free_max_resolution`) | 720p, 1080p | 720p, 1080p, 4K (4K costs 3x the credits, R202) |
 | Watermark | forced: videomk with the name (`style: lockup`) and the end card | may remove it; "moments" mode | same, plus own logo |
 | My media storage | 2 GB | 100 GB | 300 GB |
 | Photos per video | 10 | 30 | 60 |
@@ -20,7 +20,7 @@ Switch: plans are on by default in the stack (`backend/plans_feature.py`); `-c p
 | Premium looks (3D backgrounds) | no | no | yes (`premium_looks: true` in the workflow input) |
 | Use | personal | commercial | commercial |
 
-Unchanged rule: 1 credit per started minute (15 to 60 s = 1 credit), 4K doubles it. One plan per account, whatever the platform (one record, section 2).
+Unchanged rule: 1 credit per started minute (15 to 60 s = 1 credit), 4K triples it (R202). One plan per account, whatever the platform (one record, section 2).
 
 **Unlimited test accounts** (the admin flag in the flags table, never honoured in production) keep working: they are never charged, bypass every free-plan rule, and have the **rights of Max** (12 minutes, 4K, own logo, 300 GB, 60 photos). Their videos are recorded with `plan: "test"`.
 

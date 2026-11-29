@@ -20,12 +20,15 @@ ASPECTS: List[Dict[str, str]] = [
     {"id": "1:1", "label": "Square"},
     {"id": "4:5", "label": "Portrait"},
 ]
-# credits_multiplier: what a video at this resolution costs relative to the same video at 1080p (owner decision: 4K costs double). The rule itself is
-# `common.wallet.credits_for_minutes(minutes, resolution)`; this table is its only input and what capabilities shows.
+# credits_multiplier: what a video at this resolution costs relative to the same video at 1080p. R202 (owner, 29 Nov 2026): 4K is priced by its measured cost, not limited:
+# it costs 4.6x to 8.3x more to render than 1080p (docs/COST_CAP_AND_FALLBACK_2026-11-29.md section 7, "R202"), so its multiplier is 3 (it was 2). THIS NUMBER IS THE ONLY PLACE the 4K price is
+# written: `common.wallet.credits_for_minutes(minutes, resolution)`, the cost thresholds (`engine.costs`), the revenue maths of the owner console, the notes below and what
+# capabilities shows to the apps all derive from it. The apps read it from capabilities (`resolutions[].credits_multiplier`); none may hard-code it.
+MULTIPLIER_4K = 3
 RESOLUTIONS: List[Dict[str, Any]] = [
     {"id": "720p", "label": "720p", "credits_multiplier": 1},
     {"id": "1080p", "label": "1080p", "credits_multiplier": 1},
-    {"id": "2160p", "label": "4K", "credits_multiplier": 2, "note": "4K (2160p) costs twice the credits. Best for YouTube and large screens."},
+    {"id": "2160p", "label": "4K", "credits_multiplier": MULTIPLIER_4K, "note": f"4K (2160p) costs {MULTIPLIER_4K}x the credits. Best for YouTube and large screens."},
 ]
 RESOLUTION_4K = "2160p"
 PLATFORMS_4K = ("youtube", "other")   # where a 4K file is worth making (owner decision); every other platform publishes at 1080p or lower
@@ -54,7 +57,7 @@ def note_4k(platform: Dict[str, Any]) -> Optional[str]:
     """What the app shows when the person picks 4K for a platform that does not deliver it (None where 4K makes sense)."""
     if platform["id"] in PLATFORMS_4K:
         return None
-    return f"{platform['label']} publishes at 1080p or lower; 4K would cost twice the credits for no visible gain."
+    return f"{platform['label']} publishes at 1080p or lower; 4K would cost {credits_multiplier(RESOLUTION_4K)}x the credits for no visible gain."
 
 
 # What each platform is for. The note is shown under the chips; aspect/resolution/recommended_minutes are the RECOMMENDATION (a default in the app), never a restriction.
@@ -110,7 +113,7 @@ def is_4k(resolution: Optional[str]) -> bool:
 
 
 def credits_multiplier(resolution: Optional[str]) -> int:
-    """How many times the credits of a 1080p video a video at this resolution costs (1; 4K: 2). Unknown or absent means 1."""
+    """How many times the credits of a 1080p video a video at this resolution costs (1; 4K: `MULTIPLIER_4K`). Unknown or absent means 1."""
     return next((int(r["credits_multiplier"]) for r in RESOLUTIONS if r["id"] == resolution), 1)
 
 
@@ -174,11 +177,11 @@ def _localized(body: Dict[str, Any], locale: Optional[str]) -> Dict[str, Any]:
         a["label"] = i18n.t(f"cap.aspect.{a['id']}", loc)
     for r in body["resolutions"]:
         if r.get("note"):
-            r["note"] = i18n.t(f"cap.resolution.{r['id']}.note", loc)
+            r["note"] = i18n.t(f"cap.resolution.{r['id']}.note", loc, n=r["credits_multiplier"])
     for p in body["platforms"]:
         if p["id"] == "other":
             p["label"] = i18n.t("cap.platform.other", loc)
         p["note"] = i18n.t("cap.platform_note", loc, shape=i18n.t(f"cap.aspect.{p['aspect']}", loc), aspect=p["aspect"], dur=_PLATFORM_DUR[p["id"]])
         if p.get("note_4k"):
-            p["note_4k"] = i18n.t("cap.note_4k", loc, platform=p["label"])
+            p["note_4k"] = i18n.t("cap.note_4k", loc, platform=p["label"], n=credits_multiplier(RESOLUTION_4K))
     return body
