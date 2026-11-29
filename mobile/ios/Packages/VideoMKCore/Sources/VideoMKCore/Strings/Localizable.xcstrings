@@ -9691,13 +9691,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uploading %1$lld of %2$lld photos."
+            "value" : "Sending your files, %1$lld of %2$lld"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Subiendo %1$lld de %2$lld fotos."
+            "value" : "Enviando tus archivos, %1$lld de %2$lld"
           }
         }
       }
@@ -17663,6 +17663,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abre Crear con tus palabras"
+          }
+        }
+      }
+    },
+    "making.line.preparing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Getting your videos ready"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando tus videos"
+          }
+        }
+      }
+    },
+    "videos.made_without" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Made without %lld clip that could not be used"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Made without %lld clips that could not be used"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Hecho sin %lld clip que no se pudo usar"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Hecho sin %lld clips que no se pudieron usar"
+                }
+              }
+            }
           }
         }
       }

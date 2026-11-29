@@ -393,8 +393,8 @@ class ClipController(
      * is still on the draft: the person removes it or tries it again first. Nothing is lost either way.
      */
     val createGate: ClipCreate get() = when {
-        busy || entries.any { (it.phase as? ClipPhase.Failed)?.failure?.problem == VideoProblem.Stalled } -> ClipCreate.Wait
-        entries.any { it.phase is ClipPhase.Failed } -> ClipCreate.Remove
+        busy -> ClipCreate.Wait
+        entries.any { val f = (it.phase as? ClipPhase.Failed)?.failure; f != null && f.problem != VideoProblem.Stalled } -> ClipCreate.Remove   // R192: a stalled clip (the server did not answer) never holds Create: it is simply not part of this video, and its own note says so
         else -> ClipCreate.Go
     }
     val vacancies: Int get() = (caps?.clipsPerVideo ?: 0) - entries.count { it.phase !is ClipPhase.Failed }
@@ -560,13 +560,14 @@ class ClipController(
         val started = nowMillis(); var errors = 0
         while (true) {
             val elapsed = nowMillis() - started
-            if (elapsed > VideoRules.GIVE_UP_MILLIS) { fail(id, ClipFailure(VideoProblem.Stalled)); return }
             if (elapsed > VideoRules.SLOW_AFTER_MILLIS) update(id) { e -> if ((e.phase as? ClipPhase.Analysing)?.slow == false) e.copy(phase = ClipPhase.Analysing(slow = true)) else e }
             wait(VideoRules.pollIntervalMillis(elapsed))
+            // R192: the give-up is judged AFTER a status call, never before it: a phone that slept through the wait (or the whole app in the background) comes back, asks once more, and finds the clip ready
             val s = try { a.status(serverId).also { errors = 0 } } catch (e: CancellationException) { throw e
             } catch (e: ClipRefusal) { fail(id, VideoRules.failureOf(e)); return
-            } catch (e: Exception) { if (++errors >= VideoRules.MAX_STATUS_ERRORS) { fail(id, ClipFailure(VideoProblem.Stalled)); return }; continue }
+            } catch (e: Exception) { if (++errors >= VideoRules.MAX_STATUS_ERRORS) { fail(id, ClipFailure(VideoProblem.Stalled)); return }; continue }   // consecutive failures only: any answer resets the count
             if (s.status != "analysing" && s.status != "pending") { finish(id, s); return }
+            if (nowMillis() - started > VideoRules.GIVE_UP_MILLIS) { fail(id, ClipFailure(VideoProblem.Stalled)); return }   // asked just now and still not decided: only then
         }
     }
 

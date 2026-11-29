@@ -175,7 +175,7 @@ struct LibraryView: View {
     @ViewBuilder private func card(_ entry: LibraryEntry) -> some View {
         switch entry {
         case .pending(let p):
-            PendingCard(pending: p, onRetry: { model.retry(p.id) }, onDismiss: { model.dismissPending(p.id) })
+            PendingCard(pending: p, onRetry: { model.retry(p.id) }, onDismiss: { model.dismissPending(p.id) }, onEdit: { Haptics.play(.selection); model.createPrefill = AppModel.CreatePrefill(text: p.brief, platformChip: nil, minutes: nil, language: nil); model.dismissPending(p.id) })
         case .video(let v):
             switch v.status {
             // the card is one button (it opens the Making screen, whose More menu holds Cancel video); a long press and VoiceOver's actions offer Cancel here too

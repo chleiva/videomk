@@ -85,6 +85,10 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
     public let resumable: Bool?
     public let failedStage: FailedStage?
     public let resumesLeft: Int?
+    /// R192: the server is still making the request's My media videos ready (before any plan exists): the card says "Getting your videos ready". false from a server that does not say.
+    public let preparing: Bool
+    /// R192: how many of the request's My media videos the video was made without (one that could not be prepared is left out, the rest is made). 0 when none or unknown.
+    public let skippedMedia: Int
 
     public enum DeckStage: String, Sendable, Equatable { case reading = "deck_reading", writing = "deck_writing" }
 
@@ -92,11 +96,14 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
         case videoID = "video_id", status, title, durationS = "duration_s", createdAt = "created_at"
         case videoURL = "video_url", previewGifURL = "preview_gif_url", rejectReason = "reject_reason", editable, aspect, resolution, stage, canRetry = "can_retry", making, look
         case titleOrPreview = "title_or_preview", charged, requestedMinutes = "requested_minutes", requestedAspect = "requested_aspect", resumable, failedStage = "failed_stage", resumesLeft = "resumes_left"
+        case phase, skippedMedia = "skipped_media"
     }
 
     public init(id: String, status: VideoStatus, title: String? = nil, durationSeconds: Double? = nil, createdAt: Date? = nil,
                 videoURL: URL? = nil, previewGifURL: URL? = nil, rejectReason: String? = nil, editable: Bool = false, aspect: String? = nil, resolution: String? = nil, deckStage: DeckStage? = nil, canRetry: Bool? = nil, making: MakingInfo? = nil, look: AppliedLook? = nil,
-                titleOrPreview: String? = nil, charged: Bool? = nil, requestedMinutes: Double? = nil, requestedAspect: String? = nil, resumable: Bool? = nil, failedStage: FailedStage? = nil, resumesLeft: Int? = nil) {
+                titleOrPreview: String? = nil, charged: Bool? = nil, requestedMinutes: Double? = nil, requestedAspect: String? = nil, resumable: Bool? = nil, failedStage: FailedStage? = nil, resumesLeft: Int? = nil,
+                preparing: Bool = false, skippedMedia: Int = 0) {
+        self.preparing = preparing; self.skippedMedia = skippedMedia
         self.titleOrPreview = titleOrPreview; self.charged = charged; self.requestedMinutes = requestedMinutes; self.requestedAspect = requestedAspect
         self.resumable = resumable; self.failedStage = failedStage; self.resumesLeft = resumesLeft
         self.look = look; self.deckStage = deckStage; self.canRetry = canRetry; self.making = making
@@ -129,7 +136,11 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
         resumable = try? c.decode(Bool.self, forKey: .resumable)
         failedStage = (try? c.decode(String.self, forKey: .failedStage)).flatMap(FailedStage.init(rawValue:))
         resumesLeft = try? c.decode(Int.self, forKey: .resumesLeft)
+        preparing = (try? c.decode(String.self, forKey: .phase)) == "preparing"
+        skippedMedia = (try? c.decode([SkippedMedia].self, forKey: .skippedMedia))?.count ?? 0
     }
+
+    private struct SkippedMedia: Decodable { let id: String? }
 
     static func parseDate(_ s: String) -> Date? {
         let f = ISO8601DateFormatter()

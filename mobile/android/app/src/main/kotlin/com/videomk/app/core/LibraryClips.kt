@@ -1,10 +1,5 @@
 package com.videomk.app.core
 
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -14,8 +9,8 @@ import kotlinx.serialization.json.put
 
 /**
  * A video of My media used in a new video (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6). The library keeps the whole video; here, once per video, the person says which 5 seconds
- * ([start], default 0) and whether to use its sound ([sound], default no). The app then asks the server to prepare that cut (`from-library`), follows the clip until it is ready, and
- * sends `library_media` entries as `{id, start, sound}`. A video with the same choices is prepared once (the server caches it), so a repeat costs nothing.
+ * ([start], default 0) and whether to use its sound ([sound], default no). The app sends `library_media` entries as `{id, start, sound}` and the SERVER prepares that cut after Create
+ * accepts the request (R192); a video with the same choices is prepared once (the server caches it), so a repeat costs nothing.
  */
 data class LibraryChoice(val start: Double = 0.0, val sound: Boolean = false) {
     /** One decimal, never negative: what the server keeps. */
@@ -52,44 +47,34 @@ object LibraryCut {
 }
 
 sealed interface LibraryPhase {
-    /** Waiting for the one question. */
+    /** Waiting for the one question (optional: closing the sheet uses the first 5 seconds, no sound). */
     data object NeedsChoice : LibraryPhase
-    /** The server is preparing the cut; [slow] after 45 seconds. */
-    data class Preparing(val slow: Boolean = false) : LibraryPhase
+    /** The choice is made (or defaulted). Nothing is prepared by the app: the server prepares the cut AFTER Create (R192, docs/CREATE_FIRE_AND_FORGET_DESIGN.md). */
     data object Ready : LibraryPhase
-    data class Failed(val failure: ClipFailure) : LibraryPhase
 }
 
-data class LibraryClip(val video: MediaPhoto, val choice: LibraryChoice? = null, val phase: LibraryPhase = LibraryPhase.NeedsChoice, val clipId: String? = null) {
+data class LibraryClip(val video: MediaPhoto, val choice: LibraryChoice? = null, val phase: LibraryPhase = LibraryPhase.NeedsChoice) {
     val id: String get() = video.id
     val ready: Boolean get() = phase is LibraryPhase.Ready
 }
 
 /**
  * All the My media videos of the draft. Lives in the composer's ViewModel. [sync] follows the draft's library list; a new video asks its one question ([asking]); an answer
- * ([choose]) starts the preparation and the poll. [gate] is what Create may do (same words as for clips taken in Create).
+ * ([choose]) records the cut. Nothing here calls the server and nothing here ever holds Create back: the app used to prepare the cut when the video was attached and wait for it
+ * (a gate, with "still preparing" and "stalled" states); now Create sends `{id, start, sound}` with `prepare_after_create` and the server prepares the cut after accepting the request.
  */
-class LibraryClipController(
-    private val scope: CoroutineScope,
-    private val onState: (List<LibraryClip>) -> Unit = {},
-    private val wait: suspend (Long) -> Unit = { delay(it) },
-    private val nowMillis: () -> Long = System::currentTimeMillis,
-) {
+class LibraryClipController(private val onState: (List<LibraryClip>) -> Unit = {}) {
     var entries: List<LibraryClip> = emptyList(); private set
-    private var api: ClipApi? = null
-    private val jobs = HashMap<String, Job>()
     private val reopened = LinkedHashSet<String>()
-
-    fun attach(api: ClipApi?) { this.api = api }
 
     private fun publish(list: List<LibraryClip>) { entries = list; onState(list) }
     private fun update(id: String, f: (LibraryClip) -> LibraryClip) = publish(entries.map { if (it.id == id) f(it) else it })
 
-    /** The draft's My media items changed: new videos come in (asking), videos that left go (their preparation stops). Photos are ignored. */
+    /** The draft's My media items changed: new videos come in (asking), videos that left go. Photos are ignored. */
     fun sync(items: List<MediaPhoto>) {
         val videos = items.filter { it.isVideo }.distinctBy { it.id }
         val keep = videos.map { it.id }.toSet()
-        entries.filter { it.id !in keep }.forEach { jobs.remove(it.id)?.cancel(); reopened.remove(it.id) }
+        entries.filter { it.id !in keep }.forEach { reopened.remove(it.id) }
         val byId = entries.associateBy { it.id }
         val next = videos.map { v -> byId[v.id]?.copy(video = v) ?: LibraryClip(v) }
         if (next != entries) publish(next)
@@ -107,14 +92,11 @@ class LibraryClipController(
         publish(entries)
     }
 
-    /** The answer for one video. The same answer as before changes nothing. */
+    /** The answer for one video. */
     fun choose(id: String, choice: LibraryChoice) {
-        val e = entries.firstOrNull { it.id == id } ?: return
+        if (entries.none { it.id == id }) return
         reopened.remove(id)
-        if (e.choice == choice && (e.phase is LibraryPhase.Ready || e.phase is LibraryPhase.Preparing)) { publish(entries); return }
-        jobs.remove(id)?.cancel()
-        update(id) { it.copy(choice = choice, phase = LibraryPhase.Preparing(), clipId = null) }
-        jobs[id] = scope.launch { prepare(id) }
+        update(id) { it.copy(choice = choice, phase = LibraryPhase.Ready) }
     }
 
     /** "Use for all": the same sound answer and start (kept inside each video's own length) for every video that is asking. */
@@ -122,66 +104,9 @@ class LibraryClipController(
         for (e in asking) choose(e.id, choice.copy(start = minOf(choice.start, LibraryCut.maxStart(e.video.duration))))
     }
 
-    /** The preparation again with the same answer (after a failure, or when Create says the cut was not ready). A cut prepared before is cached by the server: it answers at once. */
-    fun retry(id: String) {
-        val e = entries.firstOrNull { it.id == id } ?: return
-        val c = e.choice ?: return
-        jobs.remove(id)?.cancel()
-        update(id) { it.copy(phase = LibraryPhase.Preparing(), clipId = null) }
-        jobs[id] = scope.launch { prepare(id, c) }
-    }
+    fun remove(id: String) { reopened.remove(id); publish(entries.filterNot { it.id == id }) }
+    fun clear() { reopened.clear(); publish(emptyList()) }
 
-    fun reprepareAll() { entries.filter { it.choice != null }.forEach { retry(it.id) } }
-
-    fun remove(id: String) { jobs.remove(id)?.cancel(); reopened.remove(id); publish(entries.filterNot { it.id == id }) }
-    fun clear() { jobs.values.forEach { it.cancel() }; jobs.clear(); reopened.clear(); publish(emptyList()) }
-
-    /** What Create may do: wait while a cut is being prepared or still asked about; ask the person to remove one that could not be prepared. */
-    val gate: ClipCreate get() = when {
-        entries.any { it.phase is LibraryPhase.NeedsChoice || it.phase is LibraryPhase.Preparing } || entries.any { (it.phase as? LibraryPhase.Failed)?.failure?.problem == VideoProblem.Stalled } -> ClipCreate.Wait
-        entries.any { it.phase is LibraryPhase.Failed } -> ClipCreate.Remove
-        else -> ClipCreate.Go
-    }
-
-    /** The choices of the videos that are ready, for `library_media`. */
-    fun choices(): Map<String, LibraryChoice> = entries.filter { it.ready }.mapNotNull { e -> e.choice?.let { e.id to it } }.toMap()
-
-    private suspend fun prepare(id: String, choice: LibraryChoice? = null) {
-        val c = choice ?: entries.firstOrNull { it.id == id }?.choice ?: return
-        val a = api
-        if (a == null) { fail(id, ClipFailure(VideoProblem.Other)); return }
-        try {
-            val clip = a.fromLibrary(id, c.start, c.sound)
-            if (clip.ready) { ready(id, clip); return }
-            if (clip.status == "rejected" || clip.status == "failed") { finish(id, clip); return }
-            poll(id, clip.id)
-        } catch (e: CancellationException) { throw e
-        } catch (e: Exception) { fail(id, VideoRules.failureOf(e)) }
-    }
-
-    private suspend fun poll(id: String, clipId: String) {
-        val a = api ?: return
-        val started = nowMillis(); var errors = 0
-        while (true) {
-            val elapsed = nowMillis() - started
-            if (elapsed > VideoRules.GIVE_UP_MILLIS) { fail(id, ClipFailure(VideoProblem.Stalled)); return }
-            if (elapsed > VideoRules.SLOW_AFTER_MILLIS) update(id) { e -> if ((e.phase as? LibraryPhase.Preparing)?.slow == false) e.copy(phase = LibraryPhase.Preparing(slow = true)) else e }
-            wait(VideoRules.pollIntervalMillis(elapsed))
-            val s = try { a.status(clipId).also { errors = 0 } } catch (e: CancellationException) { throw e
-            } catch (e: ClipRefusal) { fail(id, VideoRules.failureOf(e)); return
-            } catch (e: Exception) { if (++errors >= VideoRules.MAX_STATUS_ERRORS) { fail(id, ClipFailure(VideoProblem.Stalled)); return }; continue }
-            if (s.status != "analysing" && s.status != "pending") { finish(id, s); return }
-        }
-    }
-
-    private fun finish(id: String, clip: ClipInfo) {
-        when {
-            clip.ready -> ready(id, clip)
-            clip.status == "rejected" || clip.code == "rejected" -> fail(id, ClipFailure(VideoProblem.Rejected))
-            else -> fail(id, ClipFailure(VideoProblem.PrepFailed, clip.message))
-        }
-    }
-
-    private fun ready(id: String, clip: ClipInfo) = update(id) { it.copy(phase = LibraryPhase.Ready, clipId = clip.id.ifEmpty { it.clipId }) }
-    private fun fail(id: String, f: ClipFailure) = update(id) { it.copy(phase = LibraryPhase.Failed(f)) }
+    /** The choices of the videos the person answered, for `library_media` (an unanswered video is sent as its id: from the start, no sound). */
+    fun choices(): Map<String, LibraryChoice> = entries.mapNotNull { e -> e.choice?.let { e.id to it } }.toMap()
 }

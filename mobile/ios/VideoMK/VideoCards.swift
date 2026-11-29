@@ -65,11 +65,12 @@ struct VideoRow: View {
             Text(video.displayTitle).font(.role(.headline)).foregroundStyle(Theme.text).lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).padding(.top, posterHeight == nil ? 12 : 10)
             if let note { Text(note).font(.role(.footnote, weight: .semibold)).foregroundStyle(Theme.primary).padding(.top, 2).accessibilityIdentifier("firstVideoNote") }
             else if let meta { Text(meta).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).padding(.top, 1) }
+            if video.skippedMedia > 0 { Text(tr("videos.made_without", video.skippedMedia)).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).padding(.top, 1).accessibilityIdentifier("madeWithout") }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([tr("videos.ready_a11y", video.displayTitle), video.isPortrait ? tr("videos.vertical_a11y") : nil, video.durationSeconds.map { tr("videos.duration_a11y", Self.duration($0)) }, meta].compactMap { $0 }.joined(separator: " "))
+        .accessibilityLabel([tr("videos.ready_a11y", video.displayTitle), video.isPortrait ? tr("videos.vertical_a11y") : nil, video.durationSeconds.map { tr("videos.duration_a11y", Self.duration($0)) }, meta, video.skippedMedia > 0 ? tr("videos.made_without", video.skippedMedia) : nil].compactMap { $0 }.joined(separator: " "))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("videoRow")
     }
@@ -243,12 +244,20 @@ struct PendingCard: View {
     let pending: PendingVideo
     let onRetry: () -> Void
     let onDismiss: () -> Void
+    /// "Edit and send again" (R192): the server refused the request itself; Create opens with the person's words.
+    var onEdit: (() -> Void)?
 
     var body: some View {
         Group {
             if case .failed(let message) = pending.state {
-                FailedRow(title: pending.brief, message: message.isEmpty ? tr("videos.no_credits_were_used") : tr("videos.message_no_credits", message), retry: onRetry, onRemove: onDismiss)
-                    .accessibilityIdentifier("failedRow")
+                if pending.editable, let onEdit {
+                    FailedRow(title: pending.brief, message: message.isEmpty ? tr("videos.no_credits_were_used") : tr("videos.message_no_credits", message), retry: onEdit, onRemove: onDismiss,
+                              retryLabel: tr("reject.edit_send"), retrySub: tr("reject.edit_send_sub"), retrySymbol: "square.and.pencil", retryID: "editAndSend")
+                        .accessibilityIdentifier("failedRow")
+                } else {
+                    FailedRow(title: pending.brief, message: message.isEmpty ? tr("videos.no_credits_were_used") : tr("videos.message_no_credits", message), retry: onRetry, onRemove: onDismiss)
+                        .accessibilityIdentifier("failedRow")
+                }
             } else {
                 MakingCard(snapshot: MakingSnapshot(title: pending.brief, line: line, timed: false))
                     .accessibilityIdentifier("pendingRow")

@@ -236,9 +236,10 @@ class VideoClipTest {
         // a ready clip is no obstacle, a failed one next to it is
         val c2 = ctl(this, ScriptedClipApi(listOf(ready()))); addAndAnswer(c2, keep = false)
         assertEquals(ClipCreate.Go, c2.createGate); assertEquals(listOf("c1"), c2.readyIds)
-        // a clip that stopped waiting is not a failure to remove: Create waits, as for a clip still being prepared
+        // a clip that stopped waiting (the server did not answer) is not a gate any more (R192): Create goes on, and the clip is not part of the video because it never was ready
         val c3 = ctl(this, ScriptedClipApi().apply { statusError = ApiError.Network }); addAndAnswer(c3, keep = false)
-        assertEquals(ClipCreate.Wait, c3.createGate)
+        assertEquals(VideoProblem.Stalled, (c3.entries.single().phase as ClipPhase.Failed).failure.problem)
+        assertEquals(ClipCreate.Go, c3.createGate); assertTrue(c3.readyIds.isEmpty())
     }
 
     @Test fun `a check that could not run can be tried again with a fresh upload`() = runTest {
@@ -282,6 +283,25 @@ class VideoClipTest {
         api.statuses = listOf(ready("c1")); api.looks = 0
         c.keepWaiting(id); advanceUntilIdle()
         assertEquals(ClipPhase.Ready, c.entries.single().phase)
+    }
+
+    @Test fun `a phone that slept past the five minutes asks once more before it gives up, and finds the clip ready (R192)`() = runTest {
+        val inner = ScriptedClipApi()
+        val sleeper = object : ClipApi by inner {
+            override suspend fun status(id: String): ClipInfo { clock += 10 * 60_000L; return ready("c1") }   // the wait was a nap: ten minutes passed before the call
+        }
+        val c = ctl(this, sleeper); addAndAnswer(c, keep = false)
+        assertEquals(ClipPhase.Ready, c.entries.single().phase)
+    }
+
+    @Test fun `a stalled clip never holds Create back, a refused one still asks to be removed (R192)`() = runTest {
+        val still = ClipInfo("c1", "analysing", false, null, null, false, false, false, null, null, null, null, null)
+        val c = ctl(this, ScriptedClipApi(listOf(still))); addAndAnswer(c, keep = false)
+        assertEquals(VideoProblem.Stalled, (c.entries.single().phase as ClipPhase.Failed).failure.problem)
+        assertEquals(ClipCreate.Go, c.createGate)
+        assertTrue(c.readyIds.isEmpty())   // the video is made without it: it was never ready
+        val bad = ctl(this, ScriptedClipApi(listOf(ClipInfo("c1", "rejected", false, null, null, false, false, false, null, null, null, "rejected", null)))); addAndAnswer(bad, keep = false)
+        assertEquals(ClipCreate.Remove, bad.createGate)
     }
 
     @Test fun `five failed looks in a row stop the wait`() = runTest {

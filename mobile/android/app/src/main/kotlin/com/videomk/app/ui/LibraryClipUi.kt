@@ -39,12 +39,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -58,7 +56,6 @@ import com.videomk.app.core.LibraryClip
 import com.videomk.app.core.LibraryCut
 import com.videomk.app.core.LibraryPhase
 import com.videomk.app.core.VideoLabels
-import com.videomk.app.core.VideoUploadCaps
 
 /**
  * A video of My media used in a new video: ONE question, once per video. Which 5 seconds (it starts at 0 and slides over the video; the picture under the slider is the frame at
@@ -154,68 +151,23 @@ fun LibraryChoiceSheet(composer: ComposerViewModel) {
     }
 }
 
-/** What an attached My media video shows on its tile: a ring while the cut is prepared, a retry mark if it could not be, the sound mark once it is ready. Tapping it changes the 5 seconds. */
+/** What an attached My media video shows on its tile: only the sound mark once the person said to use the sound. Tapping it changes the 5 seconds. Nothing is prepared on the phone (R192): no ring, no warning. */
 @Composable
 fun LibraryClipOverlay(entry: LibraryClip?, modifier: Modifier = Modifier) {
     entry ?: return
     Box(modifier.fillMaxSize().clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
-        when (val p = entry.phase) {
-            is LibraryPhase.Preparing, LibraryPhase.NeedsChoice -> {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
-                LiveRing(size = 24.dp, stroke = 2.5.dp, track = Color.White.copy(alpha = 0.3f), color = Color.White)
-            }
-            is LibraryPhase.Failed -> {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
-                Icon(if (p.failure.problem.retry) Sym.Refresh else Sym.Close, null, tint = Color.White, modifier = Modifier.size(24.dp))
-            }
-            LibraryPhase.Ready -> if (entry.choice?.sound == true) Box(Modifier.align(Alignment.BottomEnd).padding(4.dp).size(20.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
-                Icon(Sym.VolumeUp, null, tint = Color.White, modifier = Modifier.size(13.dp))
-            }
+        if (entry.phase == LibraryPhase.Ready && entry.choice?.sound == true) Box(Modifier.align(Alignment.BottomEnd).padding(4.dp).size(20.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
+            Icon(Sym.VolumeUp, null, tint = Color.White, modifier = Modifier.size(13.dp))
         }
     }
 }
 
-/** The spoken label of an attached My media video: "From My media, video. Video, 40 seconds. Ready. 0:12 to 0:17. Sound off. Double tap to change." */
+/** The spoken label of an attached My media video: "From My media, video. Video, 40 seconds. 0:12 to 0:17. Sound off. Double tap to change." */
 @Composable
 fun libraryClipLabel(photo: com.videomk.app.core.MediaPhoto, entry: LibraryClip?): String {
     val base = stringResource(R.string.mvid_attached_video) + ". " + VideoLabels.tile(photo)
-    return when (val p = entry?.phase) {
-        null -> base
-        is LibraryPhase.Preparing, LibraryPhase.NeedsChoice -> stringResource(R.string.mvid_prep_a11y_preparing, base)
-        is LibraryPhase.Failed -> stringResource(R.string.mvid_prep_a11y_failed, base)
-        LibraryPhase.Ready -> {
-            val c = entry?.choice ?: LibraryChoice()
-            val what = stringResource(R.string.mvid_pick_range, VideoLabels.duration(c.start), VideoLabels.duration(c.start + 5.0)) + ". " + stringResource(if (c.sound) R.string.mvid_prep_sound_on else R.string.mvid_prep_sound_off)
-            stringResource(R.string.mvid_prep_a11y_ready, base, what)
-        }
-    }
-}
-
-/** Under the strip: how many videos are being prepared, and one card for any that could not be (Try again, Remove). */
-@Composable
-fun LibraryClipNotes(composer: ComposerViewModel, caps: VideoUploadCaps?, modifier: Modifier = Modifier) {
-    val clips = composer.libraryClips
-    val preparing = clips.count { it.phase is LibraryPhase.Preparing || it.phase is LibraryPhase.NeedsChoice }
-    val failed = clips.filter { it.phase is LibraryPhase.Failed }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (preparing > 0) {
-            val text = pluralStringResource(R.plurals.mvid_prep_n, preparing, preparing)
-            Row(Modifier.semantics { contentDescription = text; liveRegion = LiveRegionMode.Polite }.testTag("libraryPreparing"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LiveRing(size = 16.dp, stroke = 2.dp)
-                Text(text, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.clearAndSetSemantics { })
-            }
-        }
-        for (e in failed) {
-            val f = (e.phase as LibraryPhase.Failed).failure
-            val spoken = f.title() + ". " + f.body(caps)
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Vmk.radii.field)).background(Vmk.colors.warningContainer).padding(horizontal = 12.dp, vertical = 8.dp).semantics(mergeDescendants = true) { contentDescription = spoken; liveRegion = LiveRegionMode.Polite }.testTag("libraryFailure")) {
-                Text(f.title(), style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text)
-                Text(f.body(caps), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(start = 0.dp)) {
-                    if (f.problem.retry) TextAction(stringResource(R.string.vclip_try_again), { composer.libraryClipper.retry(e.id) }, Modifier.testTag("libraryRetry"))
-                    TextAction(stringResource(R.string.vclip_remove), { composer.removeLibrary(e.id) }, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("libraryRemove"))
-                }
-            }
-        }
-    }
+    if (entry?.phase != LibraryPhase.Ready) return base
+    val c = entry.choice ?: LibraryChoice()
+    val what = stringResource(R.string.mvid_pick_range, VideoLabels.duration(c.start), VideoLabels.duration(c.start + 5.0)) + ". " + stringResource(if (c.sound) R.string.mvid_prep_sound_on else R.string.mvid_prep_sound_off)
+    return stringResource(R.string.mvid_prep_a11y_ready, base, what)
 }

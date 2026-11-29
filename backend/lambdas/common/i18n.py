@@ -158,6 +158,7 @@ EN: Dict[str, str] = {
     "library.video.adds": "You have added many videos today. Please try again tomorrow.",
     "library.video.preparing": "That video is still being prepared. Try again in a moment.",
     "library.video.not_prepared": "That video has not been prepared yet.",
+    "vidup.too_many_clips": "One video can use up to {max} videos. Remove some and send it again.",
     # ---- videos and the editor
     "video.not_found": "Video not found",
     "video.not_ready": "Video not ready",
@@ -407,6 +408,7 @@ ES: Dict[str, str] = {
     "library.video.adds": "Hoy agregaste muchos videos. Inténtalo de nuevo mañana.",
     "library.video.preparing": "Ese video todavía se está preparando. Inténtalo de nuevo en un momento.",
     "library.video.not_prepared": "Ese video todavía no está preparado.",
+    "vidup.too_many_clips": "Un video puede usar hasta {max} videos. Quita algunos y envíalo de nuevo.",
     "video.not_found": "No encontramos este video.",
     "video.not_ready": "El video aún no está listo.",
     "video.get_failed": "No pudimos cargar el video. Inténtalo de nuevo.",

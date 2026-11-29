@@ -1,6 +1,6 @@
 # Create: fire and forget (R192, design, 29 Nov 2026)
 
-**Status: DESIGN ONLY (branch `fire-forget-design`).** No code, no build, no deploy, no paid call (spend USD 0.00). Build starts after R191 (attach menu, branch `attach-menu-two`) is merged, because the same Create files change there.
+**Status: design approved; FIRST SLICE (WP0 + WP1 + WP2, library videos only) BUILT, see section 10 (branch `fire-forget-build`).** WP3 to WP6 are not built.
 Evidence labels: **C** read in code (file:line), **L** read from QA logs/metrics today (read-only, counts and codes only, no user data), **E** estimate or hypothesis.
 Owner request: "I send the videos, I send the prompt, done, the app works in the background. It doesn't even let me go. Problems come as a push notification. No warnings on Create."
 
@@ -147,3 +147,34 @@ A small **pre-flight state machine** owns RECEIVING..NEEDS_ANSWER and then start
 
 Events (counts only, no content): `create_accepted{files,library_videos,offline}`, `job_phase{phase,ms}`, `upload_progress/resumed/failed{kind,tries}`, `prepare_skipped{reason}`, `question_asked/answered/defaulted`, `push_sent/opened{kind}`, `permission{asked,granted}`, `edit_and_send_again`.
 Deterministic QA (no model): fake-clock tests for the poll rule and the 24 h default; launcher tests with unprepared library entries and the cap code; `PrepareMedia` with recorded `from_library` fixtures; state-machine tests for phases and refunds once; client tests for kill/resume with a stub uploader. One real run after WP1: one video with 2 library videos (expected cost about USD 0.10 to 0.20 on QA, within the USD 1.00 cap, written in the brief before running).
+
+## 10. First slice built (WP0 + WP1 + WP2, 29 Nov 2026, branch `fire-forget-build`)
+
+Spend USD 0.00 (no live model, speech or render call; local tests with stand-ins only).
+
+**Server (WP1, no new resource).** A request that says `prepare_after_create: true` (body field; the new apps send it whenever they send a My media video) is ACCEPTED with a library video that is not prepared yet: the launcher stores
+`prepare_media: [{id, start, sound}]` in the workflow input and the video record (so "Try again" prepares again, for free: the cut is cached), counts those videos as clips for the plan's limit and the 6-clip backstop, takes the credits as always and
+sets `prepare_phase: "preparing"` on the record. The generate workflow (`engine_v2.py`) gains states only: `V2NeedsPrepare?` -> `V2PrepareStart` -> `V2PrepareCheck` -> `V2PrepareDone?` -> (`V2PrepareWait` 10 s -> `V2PrepareCheck`)* -> `V2Plan`.
+The steps are served by the launcher function itself (`lambdas/prepare_media.py`, dispatched on `prepare_media_step`; the state machine imports the function BY NAME, so there is no circular reference and no new function, role or log group; the main stack
+gains one environment variable pair and one `lambda:InvokeFunction` statement for the analysis function, the media library's precedent). `PrepareStart` runs the SAME function the video-upload API ran at attach time (`common/vidup_prepare.py`,
+shared with `vidup_api.from_library`), `PrepareCheck` polls the clip records, waits at most `WAIT_SECONDS` (300; QA prepares in 14-31 s), then brings the clips into the video's own assets with the launcher's own `bring_video_clips` and returns the whole
+state with `video_assets` as the plan step always read it. A resumed execution (`resume: true`) starts after the plan and never prepares again.
+*Old apps*: no field, no change: a library video not prepared is still `409 video_preparing / video_not_prepared`. *A server without the steps* (`PREPARE_MEDIA_STEP` unset, v1 engine, video upload off) ignores the field and answers 409 as before; capabilities say
+`video_upload.prepare_after_create: true|false`. A request whose library videos are all ready at accept is brought at accept exactly as before.
+*Decision D1 (not yet answered by the owner): built as the default behind ONE constant, `prepare_media.SKIP_UNPREPARED_CLIPS = True`.* A clip that cannot be prepared (library video deleted `gone`, refused or unreadable `unusable`, daily clips or the day's budget or the plan `limit`,
+no answer in time `slow`, switch off `unavailable`; a safety verdict is never named) is left out; the video is made with the rest and the record carries `skipped_media: [{id, reason}]`. `GET /videos` and `GET /videos/{id}` return `phase: "preparing"` while
+the library videos are being made ready (before any plan exists) and `skipped_media` on the finished item. Only when nothing at all is left to make a video from does the step fail (`NothingUsable`), MarkFailed refunds exactly as for any failure. Setting the
+constant to `False` makes any skipped clip fail the video and refund it.
+**WP0.** `too_many_video_clips`: the 6-clip backstop answers 400 `{code: "too_many_video_clips", message: <the old text, so released apps still match it>, user_message: <plain sentence in the person's language>, max: 6}` from both places (a `video_assets` list over the cap,
+and library + Create clips merged, now also counting videos still to prepare). The phone-clip poll (`ClipController`, `ClipController` on iOS) judges its give-up AFTER a status call and never produces `Stalled` from the clock alone; `Stalled` (five
+consecutive failed status calls, or still undecided after a call past 5 minutes) is informational and never gates Create. The My media videos have no poll at all.
+**Clients (WP2, Android and iOS).** No gate, no "Preparing" ring, no amber card, no "Your videos are being prepared" line. Create is enabled as soon as there is a prompt. Tapping Create sends `{id, start, sound}` plus `prepare_after_create`; the app (`AppViewModel.submitStart`,
+Android; `AppModel.submit` already) sends from its own scope, so leaving the Create screen or the app does not cancel the send. Create stays on "Starting your video" only while the answer is quick (8 s with no photos, 0.9 s while photos still go up) so a refusal of the
+check or the plan is still read there with the draft intact; otherwise it closes onto the Videos card: "Sending your files, n of m" (the phone's photos), then the server's own card "Getting your videos ready", then "Working on it". A refusal that comes after Create let go ends on the card in
+plain words, with "Edit and send again" when the same request would fail the same way (`too_many_video_clips`, a validation text) and "Try again" for a lost connection. A finished video made without a clip says one line: "Made without 1 clip that could not be used" (card and detail; English and Spanish).
+**What still happens if the OS kills the app (WP3, not built).** The phone's photos and clips taken in Create are in memory or in the app's cache: if the process is killed before they are up, the card stays as "Sending your files" until the app is opened again and the request is lost (as today). Clips taken in
+Create (not library videos) are uploaded while the draft is open and still hold Create until they are ready (WP3 makes them durable). Library videos never wait on the phone.
+**Web.** Not changed (a web draft with library videos still prepares at attach time and sends ready cuts; the server accepts that too).
+**Tests.** `backend/tests/test_prepare_after_create.py` (16: accept without 409 for the new field and with it for old apps, the steps with the real clip preparation code and ffmpeg on tiny files, skip reasons, nothing usable, D1 constant, cost counted once on a retried step, plan/cap counting, capabilities, card fields),
+`backend/tests/test_prepare_media_cdk.py` (5: the EngineV2 construct synthesized alone: same resource count and types with and without the steps, the state machine's states, the invoke right by name; the whole main stack cannot be synthesized on a Mac without `aws_s3vectors`, so its wiring is checked in source),
+Android `LibraryClipsTest`, `AppViewModelTest` (background send survives the screen, plain refusals, replay), `VideoClipTest` (sleeping phone, Stalled never gates), iOS `LibraryClipsTests`.

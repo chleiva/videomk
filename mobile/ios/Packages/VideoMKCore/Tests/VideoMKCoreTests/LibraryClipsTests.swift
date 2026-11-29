@@ -7,33 +7,9 @@ import Testing
 
 private func spanish<T>(_ body: () throws -> T) rethrows -> T { try Localization.$override.withValue(.es, operation: body) }
 
-private final class ScriptedPrepare: ClipServing, @unchecked Sendable {
-    private let lock = NSLock()
-    private(set) var prepared: [(id: String, start: Double, sound: Bool)] = []
-    private(set) var looks: [String] = []
-    var first: ClipInfo = ClipInfo(id: "clip-1", status: "analysing")
-    var statuses: [ClipInfo] = [ClipInfo(id: "clip-1", status: "analysing"), ClipInfo(id: "clip-1", status: "ready", duration: 5, hasAudio: true, audioUsed: false)]
-    var refusal: Error?
-    func createSlot(size: Int, contentType: String, useAudio: Bool, sha256: String?) async throws -> ClipSlotAnswer { throw APIError.server }
-    func analyse(id: String) async throws -> ClipInfo { throw APIError.server }
-    func status(id: String) async throws -> ClipInfo { lock.withLock { looks.append(id); return statuses[min(looks.count - 1, statuses.count - 1)] } }
-    func delete(id: String) async throws {}
-    func fromLibrary(libraryID: String, start: Double, sound: Bool) async throws -> ClipInfo {
-        lock.withLock { prepared.append((libraryID, start, sound)) }
-        if let refusal { throw refusal }
-        return first
-    }
-}
-
 private func video(_ id: String, duration: Double = 42, audio: Bool = true) -> LibraryPhoto {
     LibraryPhoto(id: id, w: 1920, h: 1080, bytes: 100, kind: "video", duration: duration, hasAudio: audio, original: true, usedSeconds: 5)
 }
-
-@MainActor private func model(_ api: ScriptedPrepare) -> LibraryClipsModel {
-    var timing = ClipTiming(); timing.sleep = { _ in await Task.yield() }
-    let m = LibraryClipsModel(timing: timing); m.attach(api: api); return m
-}
-@MainActor private func settle(_ m: LibraryClipsModel) async { for _ in 0..<400 where m.gate == .wait { try? await Task.sleep(for: .milliseconds(3)) } }
 
 @Suite struct LibraryChoiceTests {
     @Test func theEntriesAreAnIdForAPhotoAndIdStartSoundForAChosenVideo() throws {
@@ -83,6 +59,26 @@ extension CoreTests {
         await #expect(throws: APIError.notReady(VideoStatus(serverStatus: "processing"))) { _ = try await api.startVideo(prompt: "A day out with the family", clientRequestID: "r4") }
     }
 
+    @Test func aRequestWithLibraryMediaSaysPrepareAfterCreateAndOneWithoutSaysNothingNew() async throws {
+        nonisolated(unsafe) var body: [String: Any] = [:]
+        StubProtocol.handler = { req in body = (try? JSONSerialization.jsonObject(with: req.bodyData ?? Data()) as? [String: Any]) ?? [:]; return (202, Data(#"{"video_id":"abc"}"#.utf8)) }
+        let api = APIClient(config: config, auth: FixedAuth(), session: stubSession())
+        _ = try await api.startVideo(prompt: "A day out with the family", clientRequestID: "r", libraryMedia: ["v1"])
+        #expect(body["prepare_after_create"] as? Bool == true, "the server prepares the video AFTER it accepted the request")
+        _ = try await api.startVideo(prompt: "A day out with the family", clientRequestID: "r2")
+        #expect(body["prepare_after_create"] == nil)
+    }
+
+    @Test func theTooManyVideosCodeIsItsOwnErrorWithOurPlainSentenceAndTheOldTextStillReadsAsAnEdit() async throws {
+        let api = APIClient(config: config, auth: FixedAuth(), session: stubSession())
+        StubProtocol.handler = { _ in (400, Data(#"{"code":"too_many_video_clips","message":"'video_assets' must be a list of at most 6 different clip ids","user_message":"x","max":6}"#.utf8)) }
+        await #expect(throws: APIError.tooManyVideos(max: 6)) { _ = try await api.startVideo(prompt: "A day out with the family", clientRequestID: "r") }
+        #expect(APIError.tooManyVideos(max: 6).message == "One video can use up to 6 videos. Remove some and send it again.")
+        StubProtocol.handler = { _ in (400, Data(#"{"message":"'video_assets' must be a list of at most 6 different clip ids"}"#.utf8)) }
+        do { _ = try await api.startVideo(prompt: "A day out with the family", clientRequestID: "r2"); Issue.record("expected a throw") }
+        catch let e as APIError { #expect(RejectText.plain(e.message).editable) }
+    }
+
     @Test func thePrepareCallIsPostedToFromLibrary() async throws {
         nonisolated(unsafe) var path = "", body: [String: Any] = [:]
         StubProtocol.handler = { req in path = req.url?.path ?? ""; body = (try? JSONSerialization.jsonObject(with: req.bodyData ?? Data()) as? [String: Any]) ?? [:]; return (202, Data(#"{"clip":{"id":"c9","status":"analysing"}}"#.utf8)) }
@@ -95,112 +91,90 @@ extension CoreTests {
 
 @Suite struct LibraryClipsModelTests {
     @Test @MainActor func aNewVideoAsksOnceAndPhotosNeverDo() {
-        let m = model(ScriptedPrepare())
+        let m = LibraryClipsModel()
         m.sync([LibraryPhoto(id: "p1"), video("v1"), video("v2"), video("v1")])
-        #expect(m.entries.map(\.id) == ["v1", "v2"] && m.asking.map(\.id) == ["v1", "v2"] && m.gate == .wait)
+        #expect(m.entries.map(\.id) == ["v1", "v2"] && m.asking.map(\.id) == ["v1", "v2"])
         m.sync([video("v1"), video("v3")])
         #expect(m.entries.map(\.id) == ["v1", "v3"] && m.asking.map(\.id) == ["v1", "v3"], "v2 left the draft")
     }
 
-    @Test @MainActor func theAnswerPreparesThatCutAndTheClipIsPolledUntilReady() async {
-        let api = ScriptedPrepare(), m = model(api)
+    @Test @MainActor func theAnswerIsOnlyRecordedWithItsStartAndSoundAndNothingIsPreparedOnThePhone() {
+        let m = LibraryClipsModel()
         m.sync([video("v1")])
         m.choose("v1", LibraryChoice(start: 12, sound: true))
-        #expect(m.asking.isEmpty, "answered once")
-        await settle(m)
-        #expect(m.gate == .go && m.entries[0].isReady && m.entries[0].clipID == "clip-1")
-        #expect(api.prepared.count == 1 && api.prepared[0].id == "v1" && api.prepared[0].start == 12 && api.prepared[0].sound)
-        #expect(api.looks == ["clip-1", "clip-1"], "the existing clip status, polled like a phone-picked clip")
+        #expect(m.asking.isEmpty && m.entries[0].isReady && m.entries[0].choice == LibraryChoice(start: 12, sound: true))
         #expect(m.choices() == ["v1": LibraryChoice(start: 12, sound: true)])
-    }
-
-    @Test @MainActor func aCutPreparedBeforeAnswersAtOnceAndNothingIsPolled() async {
-        let api = ScriptedPrepare(); api.first = ClipInfo(id: "clip-9", status: "ready", duration: 5)
-        let m = model(api)
-        m.sync([video("v1")]); m.choose("v1", LibraryChoice())
-        await settle(m)
-        #expect(m.entries[0].isReady && m.entries[0].clipID == "clip-9" && api.looks.isEmpty)
-    }
-
-    @Test @MainActor func theDefaultsAreTheFirstFiveSecondsWithNoSound() async {
-        let api = ScriptedPrepare(), m = model(api)
-        m.sync([video("v1"), video("v2")])
-        m.dismiss()                                    // the sheet was closed without an answer
-        await settle(m)
-        #expect(api.prepared.map(\.start) == [0, 0] && api.prepared.map(\.sound) == [false, false])
-        #expect(m.choices().values.allSatisfy { $0 == LibraryChoice() })
-    }
-
-    @Test @MainActor func aVideoWithNoSoundNeverAsksForIt() async {
-        let api = ScriptedPrepare(), m = model(api)
-        m.sync([video("v1", audio: false)])
-        m.choose("v1", LibraryChoice(start: 0, sound: true))
-        await settle(m)
-        #expect(api.prepared[0].sound == false)
-    }
-
-    @Test @MainActor func useForAllKeepsEachStartInsideItsOwnLength() async {
-        let api = ScriptedPrepare(), m = model(api)
-        m.sync([video("v1", duration: 40), video("v2", duration: 8), video("v3", duration: 3)])
-        m.chooseAll(LibraryChoice(start: 20, sound: true))
-        await settle(m)
-        let byID = Dictionary(uniqueKeysWithValues: api.prepared.map { ($0.id, $0) })
-        #expect(byID["v1"]?.start == 20 && byID["v2"]?.start == 3 && byID["v3"]?.start == 0)
-        #expect(api.prepared.allSatisfy { $0.sound }, "one sound answer for the whole batch")
-    }
-
-    @Test @MainActor func changingTheCutPreparesTheNewOneAndTheSameAnswerChangesNothing() async {
-        let api = ScriptedPrepare(), m = model(api)
-        m.sync([video("v1")]); m.choose("v1", LibraryChoice(start: 4, sound: false)); await settle(m)
         m.reopen("v1")
         #expect(m.asking.map(\.id) == ["v1"], "tapping the video reopens the question")
-        m.choose("v1", LibraryChoice(start: 4, sound: false))
-        #expect(m.asking.isEmpty && api.prepared.count == 1, "the same answer: nothing is prepared again")
-        m.reopen("v1"); m.choose("v1", LibraryChoice(start: 10, sound: false)); await settle(m)
-        #expect(api.prepared.map(\.start) == [4, 10] && m.entries[0].isReady)
+        m.choose("v1", LibraryChoice(start: 10, sound: false))
+        #expect(m.asking.isEmpty && m.choices()["v1"]?.start == 10)
     }
 
-    @Test @MainActor func closingTheSheetOnAReopenedVideoLeavesItAsItWas() async {
-        let api = ScriptedPrepare(), m = model(api)
-        m.sync([video("v1")]); m.choose("v1", LibraryChoice(start: 4)); await settle(m)
+    @Test @MainActor func theDefaultsAreTheFirstFiveSecondsWithNoSound() {
+        let m = LibraryClipsModel()
+        m.sync([video("v1"), video("v2")])
+        m.dismiss()                                    // the sheet was closed without an answer
+        #expect(m.choices() == ["v1": LibraryChoice(), "v2": LibraryChoice()] && m.entries.allSatisfy(\.isReady))
+    }
+
+    @Test @MainActor func aVideoWithNoSoundNeverAsksForIt() {
+        let m = LibraryClipsModel()
+        m.sync([video("v1", audio: false)])
+        m.choose("v1", LibraryChoice(start: 0, sound: true))
+        #expect(m.choices()["v1"]?.sound == false)
+    }
+
+    @Test @MainActor func useForAllKeepsEachStartInsideItsOwnLength() {
+        let m = LibraryClipsModel()
+        m.sync([video("v1", duration: 40), video("v2", duration: 8), video("v3", duration: 3)])
+        m.chooseAll(LibraryChoice(start: 20, sound: true))
+        let c = m.choices()
+        #expect(c["v1"]?.start == 20 && c["v2"]?.start == 3 && c["v3"]?.start == 0)
+        #expect(c["v1"]?.sound == true && c["v2"]?.sound == true, "one sound answer for the whole batch (a video without sound keeps none)")
+    }
+
+    @Test @MainActor func closingTheSheetOnAReopenedVideoLeavesItAsItWas() {
+        let m = LibraryClipsModel()
+        m.sync([video("v1")]); m.choose("v1", LibraryChoice(start: 4))
         m.reopen("v1"); m.dismiss()
-        #expect(m.asking.isEmpty && m.entries[0].choice?.start == 4 && api.prepared.count == 1)
+        #expect(m.asking.isEmpty && m.entries[0].choice?.start == 4)
     }
 
-    @Test @MainActor func aRefusalOrARejectionIsAFailureCreateAsksToRemoveAndNeverAQuietDrop() async {
-        let api = ScriptedPrepare(); api.refusal = ClipRefusal(http: 429, code: "video_upload_quota", text: "You have used today's clips.")
-        let m = model(api)
-        m.sync([video("v1")]); m.choose("v1", LibraryChoice()); await settle(m)
-        guard case .failed(let f) = m.entries[0].phase else { Issue.record("expected a failure"); return }
-        #expect(f.problem == .dailyLimit && LibraryClipWords.failure(f) == "You have used today's clips.", "a limit is the server's words, never ours")
-        #expect(m.gate == .remove && m.choices().isEmpty)
-        let api2 = ScriptedPrepare(); api2.first = ClipInfo(id: "c", status: "rejected", code: "rejected")
-        let m2 = model(api2)
-        m2.sync([video("v1")]); m2.choose("v1", LibraryChoice()); await settle(m2)
-        guard case .failed(let f2) = m2.entries[0].phase else { Issue.record("expected a failure"); return }
-        #expect(f2.problem == .rejected && m2.gate == .remove)
-        api2.first = ClipInfo(id: "clip-1", status: "ready", duration: 5)
-        m2.retry("v1"); await settle(m2)
-        #expect(m2.gate == .go)
-        m2.remove("v1")
-        #expect(m2.isEmpty && m2.gate == .go)
+    @Test @MainActor func aVideoNobodyAnsweredIsStillPartOfTheRequestAsItsPlainIdAndRemovingOrClearingLeavesNothing() {
+        let m = LibraryClipsModel()
+        m.sync([video("v1"), video("v2")]); m.choose("v2", LibraryChoice(start: 1))
+        #expect(m.choices() == ["v2": LibraryChoice(start: 1)])
+        #expect(LibraryMediaRequests.entries(["v1", "v2"], choices: m.choices())[0] as? String == "v1")
+        m.remove("v2"); #expect(m.entries.map(\.id) == ["v1"])
+        m.clear(); #expect(m.isEmpty && m.choices().isEmpty)
     }
 
-    @Test @MainActor func create409PreparesAgainAndWaitsForTheCut() async {
-        let api = ScriptedPrepare(), m = model(api)
-        m.sync([video("v1"), video("v2")]); m.chooseAll(LibraryChoice()); await settle(m)
-        #expect(m.gate == .go && api.prepared.count == 2)
-        m.reprepareAll()
-        #expect(m.gate == .wait)
-        let ok = await m.settled(timeout: 5)
-        #expect(ok && api.prepared.count == 4, "each video is prepared again with the same choices (the server answers a cached cut at once)")
+    @Test func theServerListSaysWhatItIsDoingAndWhatItLeftOut() throws {
+        func item(_ json: String) throws -> VideoItem { try JSONDecoder().decode(VideoItem.self, from: Data(json.utf8)) }
+        let making = try item(#"{"video_id":"a","status":"STARTED_PROCESSING","phase":"preparing"}"#)
+        #expect(making.preparing && making.skippedMedia == 0)
+        let done = try item(#"{"video_id":"b","status":"COMPLETE","skipped_media":[{"id":"L1","reason":"unusable"},{"id":"L2","reason":"gone"}]}"#)
+        #expect(!done.preparing && done.skippedMedia == 2)
+        let old = try item(#"{"video_id":"c","status":"COMPLETE"}"#)
+        #expect(!old.preparing && old.skippedMedia == 0, "an older server says nothing of this")
     }
 
-    @Test @MainActor func clearGoesWithTheVideoThatWasSent() {
-        let m = model(ScriptedPrepare())
-        m.sync([video("v1")]); m.choose("v1", LibraryChoice())
-        m.clear()
-        #expect(m.isEmpty && m.gate == .go)
+    @Test func theWordsOfThePhasesAndOfTheNoteAreInBothLanguages() {
+        #expect(tr("making.line.preparing") == "Getting your videos ready" && tr("videos.made_without", 1) == "Made without 1 clip that could not be used" && tr("videos.made_without", 2) == "Made without 2 clips that could not be used")
+        spanish {
+            #expect(tr("making.line.preparing") == "Preparando tus videos" && tr("videos.made_without", 1) == "Hecho sin 1 clip que no se pudo usar" && tr("videos.made_without", 3) == "Hecho sin 3 clips que no se pudieron usar")
+            #expect(tr("videos.uploading_photos", 2, 5) == "Enviando tus archivos, 2 de 5" && LibraryClipWords.sound(LibraryChoice(sound: true)) == "Con sonido")
+        }
+        #expect(tr("videos.uploading_photos", 2, 5) == "Sending your files, 2 of 5")
+    }
+
+    @Test func aStalledClipOfThePhoneNeverHoldsCreateAndAFailedOneStillAsksToBeRemoved() {
+        let ready = ClipEntry(id: "a", phase: .ready)
+        let stalled = ClipEntry(id: "b", phase: .failed(ClipFailure(.stalled)))
+        let rejected = ClipEntry(id: "c", phase: .failed(ClipFailure(.rejected)))
+        #expect(VideoClipRules.createGate([ready, stalled]) == .go)
+        #expect(VideoClipRules.createGate([ready, stalled, rejected]) == .remove)
+        #expect(VideoClipRules.createGate([ClipEntry(id: "d", phase: .analysing(slow: true))]) == .wait)
     }
 
     @Test func theWordsAreTheOnesAndroidUsesInBothLanguages() {
@@ -209,8 +183,7 @@ extension CoreTests {
         #expect(LibraryClipWords.sound(LibraryChoice(sound: true)) == "Sound on" && LibraryClipWords.sound(LibraryChoice()) == "Sound off" || Localization.shared.language == .es)
         spanish {
             #expect(tr("mvid.pick.use_all", 4) == "Usar el mismo sonido en los 4 videos" && tr("mvid.pick.use_all", 1) == "Usar para este video")
-            #expect(LibraryClipWords.sound(LibraryChoice(sound: true)) == "Con sonido" && tr("mvid.prep.n", 3) == "Preparando 3 videos")
-            #expect(tr("mvid.pick.sound") == "Usar el sonido de este video" && tr("mvid.create.preparing_wait").hasPrefix("Tus videos se están preparando"))
+            #expect(tr("mvid.pick.sound") == "Usar el sonido de este video")
         }
     }
 }

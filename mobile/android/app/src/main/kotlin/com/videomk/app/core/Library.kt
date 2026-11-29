@@ -25,7 +25,8 @@ data class PendingVideo(
         /** Photos going up before the video is requested. */
         data class Uploading(val done: Int, val total: Int) : State
         data class Accepted(val videoId: String) : State
-        data class Failed(val message: String) : State
+        /** [editable]: the server refused the request itself (a check, the plan, a clip count): sending the same thing again would fail the same way, so the card offers "Edit and send again". */
+        data class Failed(val message: String, val editable: Boolean = false) : State
     }
 
     val acceptedVideoId: String? get() = (state as? State.Accepted)?.videoId

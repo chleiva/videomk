@@ -96,7 +96,7 @@ class AttachMenuTest {
         val chosen = vm.selectedPhotos()
         assertEquals(listOf("p1", "v2"), chosen.map { it.id }); assertTrue(chosen.last().isVideo)
         assertEquals(listOf("v2"), MediaVideoRequests.briefVideoIds(chosen))                    // the brief names the video by its library id
-        val clips = LibraryClipController(this, wait = { }); clips.sync(chosen)
+        val clips = LibraryClipController(); clips.sync(chosen)
         assertEquals(listOf("v2"), clips.asking.map { it.id })                                   // the same cut-and-sound question as the old "Media" path
     }
 

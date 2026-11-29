@@ -21,6 +21,8 @@ sealed class ApiError : Exception() {
     data class LibraryVideo(val code: String, val text: String, val limitItems: Int? = null, val usedItems: Int? = null, val requiresPlan: String? = null) : ApiError() { override val message: String get() = text }
     /** Create said a library video is not ready as a clip: `video_preparing` (it is being prepared) or `video_not_prepared` (nobody asked). The app prepares it again and sends again. */
     data class LibraryClip(val code: String, val text: String) : ApiError() { override val message: String get() = text }
+    /** Create said `too_many_video_clips` (HTTP 400): the hard backstop of [VideoCap.MAX] videos in one video. Edited, never sent again as it was; the sentence is the app's own, in the app's language. */
+    data class TooManyVideos(val max: Int) : ApiError() { override val message: String get() = Txt.s(R.string.reject_too_many_videos, max) }
     data object NotFound : ApiError() { override val message: String get() = Txt.s(R.string.err_not_found) }
     /** The safety check stopped the request (HTTP 400 `{status: "blocked"}` or a blocked brief). Nothing was charged. */
     data class Blocked(val text: String) : ApiError() { override val message: String get() = text }

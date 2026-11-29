@@ -3,11 +3,12 @@ import SwiftUI
 import VideoMKCore
 
 // A video of My media used in a new video (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6): once per video, "Which 5 seconds?" (default from the start) and the sound (off by default), with
-// "use for all" for a batch. The tile in the strip says what the server is doing (preparing the cut) and a tap changes the choice. Wording: never check, scan, verify, safe or review.
+// "use for all" for a batch. The tile in the strip shows the video and its choice and a tap changes it; nothing is prepared on the phone and nothing here warns or waits (R192: the server
+// prepares the cut after Create). Wording: never check, scan, verify, safe or review.
 
 // MARK: the strip
 
-/// A My media video in the Create strip: 62 pt tall at its own shape, the play badge, the length of the cut ("5 s") and the sound mark once prepared, a quiet shimmer while the server cuts it.
+/// A My media video in the Create strip: 62 pt tall at its own shape, the play badge, the length of the cut ("5 s") and the sound mark once the person answered.
 struct LibraryClipTile: View {
     let photo: LibraryPhoto
     let entry: LibraryClip?
@@ -19,23 +20,17 @@ struct LibraryClipTile: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var width: CGFloat { min(max(62 * videoAspect(photo, fallback: 1), 70), 104) }
-    private var failed: Bool { if case .failed? = entry?.phase { true } else { false } }
-    private var stalled: Bool { if case .failed(let f)? = entry?.phase { f.problem == .stalled } else { false } }
-    private var preparing: Bool { switch entry?.phase { case .preparing?, .needsChoice?: true; default: stalled } }
-
     var body: some View {
         Button(action: onTap) {
             ZStack {
                 Group { if let image { Image(uiImage: image).resizable().scaledToFill() } else { Theme.surfaceRaised } }
                     .frame(width: width, height: 62).clipped()
-                if preparing { Color.black.opacity(0.32); LibraryPrepShimmer() }
                 overlay
             }
             .frame(width: width, height: 62)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.thumb, style: .continuous))
         }
         .buttonStyle(.plain)
-        .disabled(!(entry?.isReady == true || failed))
         .overlay(alignment: .topTrailing) { if showRemove { RemoveX(label: tr("attach.remove_label", tr("mvid.attached.video")), action: onRemove) } }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(entry.map(LibraryClipWords.tile) ?? MediaGrouping.accessibilityLabel(photo))
@@ -45,10 +40,7 @@ struct LibraryClipTile: View {
     }
 
     @ViewBuilder private var overlay: some View {
-        if failed && !stalled {
-            Theme.mediaInk.opacity(0.5)
-            Image(systemName: "arrow.clockwise").font(.role(.headline, weight: .semibold)).foregroundStyle(Theme.onMedia).accessibilityHidden(true)
-        } else if entry?.isReady == true {
+        if entry?.isReady == true {
             Image(systemName: "play.fill").font(.vmk(11, weight: .bold)).foregroundStyle(Theme.onMedia).frame(width: 24, height: 24).background(Theme.mediaInk.opacity(0.5), in: Circle()).accessibilityHidden(true)
             VStack { HStack {
                 Image(systemName: entry?.choice?.sound == true ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.onMedia)
@@ -60,59 +52,8 @@ struct LibraryClipTile: View {
                         .background(Theme.mediaInk.opacity(0.6), in: Capsule()).accessibilityIdentifier("clipChip")
                     Spacer() }
             }.padding(4).accessibilityHidden(true)
-        } else if !preparing {
+        } else {
             Image(systemName: "play.fill").font(.vmk(11, weight: .bold)).foregroundStyle(Theme.onMedia).frame(width: 24, height: 24).background(Theme.mediaInk.opacity(0.5), in: Circle()).accessibilityHidden(true)
-        }
-    }
-}
-
-/// A soft light that sweeps across a tile while its cut is being prepared. Reduce Motion: a faint still wash.
-private struct LibraryPrepShimmer: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    var body: some View {
-        if reduceMotion { Color.white.opacity(0.10).accessibilityHidden(true) } else {
-            TimelineView(.animation(minimumInterval: 1 / 30)) { ctx in
-                GeometryReader { g in
-                    let t = ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.5) / 1.5
-                    let w = g.size.width
-                    LinearGradient(colors: [.clear, Color.white.opacity(0.30), .clear], startPoint: .leading, endPoint: .trailing).frame(width: w * 0.7).offset(x: -w * 0.7 + (w * 1.7) * t)
-                }
-            }.clipped().accessibilityHidden(true)
-        }
-    }
-}
-
-/// Under the strip, only where something needs saying: ONE line while videos are being prepared, and a row for each video that could not be prepared (Try again, Remove).
-struct LibraryClipStatus: View {
-    let clips: LibraryClipsModel
-    let onRemove: (String) -> Void
-
-    var body: some View {
-        let preparing = clips.entries.filter { if case .preparing = $0.phase { true } else { false } }
-        let failed = clips.entries.filter { if case .failed(let f) = $0.phase { f.problem != .stalled } else { false } }
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            if !preparing.isEmpty {
-                HStack(spacing: Theme.Space.s) {
-                    LiveSpinner(size: 16)
-                    Text(LibraryClipWords.preparingLine(preparing.count)).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine).accessibilityIdentifier("libraryPrepLine")
-            }
-            ForEach(failed) { e in
-                if case .failed(let f) = e.phase {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(LibraryClipWords.failure(f)).font(.role(.footnote)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
-                        HStack(spacing: Theme.Space.s) {
-                            if f.problem.canRetry { Button(tr("mvid.tile.retry")) { clips.retry(e.id) }.buttonStyle(TextButtonStyle()).accessibilityIdentifier("libraryClipRetry") }
-                            Button(tr("mvid.adding.remove")) { onRemove(e.id) }.buttonStyle(TextButtonStyle(tint: Theme.textSecondary)).accessibilityIdentifier("libraryClipRemove")
-                        }
-                    }
-                    .padding(.horizontal, Theme.Space.m).padding(.vertical, Theme.Space.s).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.warningContainer, in: RoundedRectangle(cornerRadius: Theme.Radii.field, style: .continuous))
-                    .accessibilityElement(children: .contain).accessibilityIdentifier("libraryClipFailure")
-                    .onAppear { UIAccessibility.post(notification: .announcement, argument: LibraryClipWords.failure(f)) }
-                }
-            }
         }
     }
 }

@@ -37,8 +37,13 @@
     <string name="lib_making_desc">%1$s. Making. %2$s</string>
     <string name="lib_failed_desc">%1$s. %2$s.</string>
     <string name="lib_no_credits_used">No credits were used.</string>
-    <string name="lib_pending_uploading">Uploading photos %1$d of %2$d</string>
+    <string name="lib_pending_uploading">Sending your files, %1$d of %2$d</string>
     <string name="lib_pending_sending">Sending your request…</string>
+    <string name="lib_making_preparing">Getting your videos ready</string>
+    <plurals name="lib_made_without">
+        <item quantity="one">Made without %1$d clip that could not be used</item>
+        <item quantity="other">Made without %1$d clips that could not be used</item>
+    </plurals>
     <string name="lib_upload_pill">Uploading %1$d of %2$d</string>
     <string name="lib_open_media">Open Media</string>
 

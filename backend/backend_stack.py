@@ -492,6 +492,7 @@ class BackendStack(Stack):
                 account=self.account, region=self.region,
                 hd_render_memory=int(self.node.try_get_context("hdRenderMemoryMb") if self.node.try_get_context("hdRenderMemoryMb") is not None else 4096),   # HD renders on a smaller function (docs/COST_LEVERS_2026-11-28.md); 0 = off
                 recovery=video_recovery,
+                prepare_media_fn_name="VideoGenerationSFLauncher" if str(self.node.try_get_context("videoUpload") or "").lower() in ("1", "true") else "",   # R192: library videos are prepared after Create, by the launcher function's steps (lambdas/prepare_media.py)
                 render_concurrency=int(self.node.try_get_context("renderConcurrency") or 32),   # Step Functions inline Map allows at most 40; the account needs the Lambda concurrency
             )
             active_machine = v2.state_machine
@@ -708,9 +709,18 @@ class BackendStack(Stack):
             launcher_fn.add_environment("VIDUP_BUCKET", vidup_bucket)
             launcher_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[f"arn:aws:s3:::{vidup_bucket}/clips/*"]))
             launcher_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject"], resources=[f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/assets/uclip_*"]))   # the copy of each clip (and its sound) into the video's own assets
+            # R192 (docs/CREATE_FIRE_AND_FORGET_DESIGN.md): the launcher also runs the generate workflow's PrepareMedia steps (lambdas/prepare_media.py): it starts the analysis of a library video by the analysis
+            # function's fixed NAME (the precedent of the media library) and the workflow calls the launcher by name. One variable per function and one statement, no resource. Only where the v2 workflow has the steps.
+            if v2 is not None:
+                analyse_name = f"videomk-{stage}-vidup-analyse"
+                launcher_fn.add_environment("ANALYSE_FUNCTION", analyse_name)
+                launcher_fn.add_environment("PREPARE_MEDIA_STEP", "1")
+                launcher_fn.add_to_role_policy(iam.PolicyStatement(actions=["lambda:InvokeFunction"], resources=[f"arn:aws:lambda:{self.region}:{self.account}:function:{analyse_name}"]))
             if self.node.try_get_context("vidupApiUrl"):   # the apps learn where to send clips from GET .../capabilities (`video_upload.api_url`)
                 req_options.fn.add_environment("VIDUP_API_URL", str(self.node.try_get_context("vidupApiUrl")))
                 req_options.fn.add_environment("VIDUP_BUCKET", vidup_bucket)   # capabilities reports `enabled` from this variable (common/vidup.capabilities)
+                if v2 is not None:
+                    req_options.fn.add_environment("PREPARE_MEDIA_STEP", "1")   # capabilities tells the apps this server prepares library videos after Create (`video_upload.prepare_after_create`)
 
         # Share links (docs/SHARE_PREVIEWS_2026-11-28.md): only with `-c shareBucket=<ShareBucketName output> -c shareDistributionId=<ShareDistributionId output>` of the share stack (deploy that first).
         # A deleted video must take its public link with it: the launcher (DELETE .../videos/{id}) learns the two names and may delete objects in that bucket and invalidate that one distribution,

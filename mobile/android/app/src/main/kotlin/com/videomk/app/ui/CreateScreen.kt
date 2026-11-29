@@ -1,7 +1,6 @@
 package com.videomk.app.ui
 
 import com.videomk.app.core.AttachMenu
-import com.videomk.app.core.LibraryPhase
 import com.videomk.app.core.AddPhotosLogic
 import android.Manifest
 import android.content.pm.PackageManager
@@ -260,11 +259,11 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         } catch (e: Exception) { composer.dictation.start(composer.text, DictationPlan.Permission.Denied) }
     }
 
-    /** Sends and waits for generate's answer (the screen stays open and the button busy for that short call). */
+    /** Hands the request to the app (R192, fire and forget): the card is on Videos at once and the send goes on there, whatever happens to this screen. */
     suspend fun send(brief: kotlinx.serialization.json.JsonObject?): com.videomk.app.core.SubmitOutcome {
         val o = composer.options
         val out = composer.peekForSend()
-        return app.submitAwait(out.brief, o, out.photos, out.meta, out.libraryIds, brief, out.deckId, out.deckTitle, out.dictationIds, out.clipIds, out.libraryChoices)
+        return app.submitStart(out.brief, o, out.photos, out.meta, out.libraryIds, brief, out.deckId, out.deckTitle, out.dictationIds, out.clipIds, out.libraryChoices)   // R192: the app sends it from here on; Create closes on accept (or when the photos are still going up)
     }
     /** Accepted: the library shows the Making card, Create closes. */
     fun accepted() {
@@ -649,7 +648,7 @@ private fun PhotoStrip(composer: ComposerViewModel, locked: Boolean, onAdd: () -
                 val change = stringResource(R.string.mvid_prep_change)
                 RemovableThumb({ composer.removeLibrary(photo.id) }) {
                     Box(
-                        Modifier.fillMaxSize().then(if (photo.isVideo) Modifier.clickable(role = Role.Button, onClickLabel = change) { if (entry?.phase is LibraryPhase.Failed) composer.libraryClipper.retry(photo.id) else composer.libraryClipper.reopen(photo.id) }.semantics { contentDescription = label ?: "" } else Modifier),
+                        Modifier.fillMaxSize().then(if (photo.isVideo) Modifier.clickable(role = Role.Button, onClickLabel = change) { composer.libraryClipper.reopen(photo.id) }.semantics { contentDescription = label ?: "" } else Modifier),
                     ) {
                         PhotoThumb(photo, Modifier.fillMaxSize().testTag("attachedLibraryPhoto")); if (photo.isVideo) { VideoTileBadges(photo); LibraryClipOverlay(entry) }
                     }
@@ -671,7 +670,6 @@ private fun PhotoStrip(composer: ComposerViewModel, locked: Boolean, onAdd: () -
         if (composer.loading > 0) Text(composer.preparingText, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("photosPreparing"))
         composer.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.warning, modifier = Modifier.testTag("photosNotice")) }
         if (total > 0) Text(pluralStringResource(R.plurals.create_photos_count, total, total), style = MaterialTheme.typography.labelMedium, color = Vmk.colors.textTertiary, modifier = Modifier.testTag("photosNote"))
-        if (composer.libraryClips.isNotEmpty()) LibraryClipNotes(composer, composer.caps.videoUpload)
         if (composer.clips.isNotEmpty()) {
             KeepInMediaRow(composer, LocalContainerOrNull.current?.mediaApi)
             ClipStatus(composer.clips, composer.caps.videoUpload, onRetry = { composer.clipper.retry(it) }, onKeepWaiting = { composer.clipper.keepWaiting(it) }, onUploadAnyway = { composer.clipper.uploadAnyway(it) }, onRemove = { composer.clipper.remove(it) })

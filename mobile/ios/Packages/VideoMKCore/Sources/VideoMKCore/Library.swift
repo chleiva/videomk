@@ -17,6 +17,8 @@ public struct PendingVideo: Sendable, Equatable, Identifiable {
     public let photoCount: Int
     public var state: State
     public let createdAt: Date
+    /// R192: the server refused the request itself (the safety check, the plan, a clip count): sending the same thing again would fail the same way, so a failed card offers "Edit and send again".
+    public var editable = false
 
     public init(id: String = UUID().uuidString, brief: String, options: CreateOptions, photoCount: Int = 0, state: State = .sending, createdAt: Date = .now) {
         self.id = id; self.brief = brief; self.options = options; self.photoCount = photoCount; self.state = state; self.createdAt = createdAt
