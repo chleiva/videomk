@@ -1,8 +1,10 @@
-# Long-video summaries: build plan for the three clients (R223, 29 Nov 2026)
+# Long-video summaries: build plan for the three clients (R223, rework 2, 29 Nov 2026)
 
-For the lead to hand to three client agents (Android, iOS, web). Design and exact copy: `docs/LONG_VIDEO_APP_SCREENS_2026-11-29.md` (call it **the design**). Mockups: `docs/media/r223/`. Contract: `LONG_VIDEO_CLIENT_CONTRACT_2026-11-29.md`. Design only: nothing here was built, no deploy, spend USD 0.
+For the lead to hand to three client agents (Android, iOS, web). Design and exact copy: `docs/LONG_VIDEO_APP_SCREENS_2026-11-29.md` (**the design**). Mockups: `docs/media/r223/`. Contract: `LONG_VIDEO_CLIENT_CONTRACT_2026-11-29.md` (with the R222 additions). Backend side of the Create-led flow and the removal of the 5-second clip path: `LONG_VIDEO_CREATE_FLOW_BACKEND_2026-11-29.md` (branch `lv-list-knobs`). Design only: nothing here was built, no deploy, spend USD 0.
 
-Every agent reads first: the contract, the design (sections 2, 3, 5), `MEDIA_LARGE_VIDEO_UPLOAD_2026-11-29.md` (R216), `CREATE_FIRE_AND_FORGET_DESIGN.md` (R205), and its own platform's tokens. Each agent works on its own branch, runs tests through `scripts/record_test_run.py --by <label>`, never builds the other platforms, spends nothing (no live call: everything below is testable with recorded answers), and does not run the full backend suite.
+**What changed since the first plan (owner feedback 29 Nov):** the entry is Create's own attach button, not a card; an attached video is the whole footage of a summary; no 5-second limit or picker anywhere; the Create text is the brief; optional Trim of any length; up to 4 videos; video wins over photos; the old clip path (R203) is retired. The separate-card and separate-quote-screen assumptions are dropped.
+
+Every agent reads first: the contract, the design (sections 1 to 3 and 5), `MEDIA_LARGE_VIDEO_UPLOAD_2026-11-29.md` (R216), `CREATE_FIRE_AND_FORGET_DESIGN.md` (R205), and its platform's tokens. Each agent works on its own branch, runs tests through `scripts/record_test_run.py --by <label>`, builds nothing on the other platforms, spends nothing (every test uses recorded answers) and does not run the full backend suite.
 
 ## 1. Order and size
 
@@ -10,167 +12,174 @@ Recommended order: **Android, then iOS, then web.**
 
 | Order | Client | Why here | Size (new files / touched files / hours of agent work) |
 |---|---|---|---|
-| 1 | **Android** | The owner tests on his Samsung (Play internal track works without Chrome); the R216 queue, foreground-service upload and WorkManager notifier already exist there; JVM tests run without a device on the 16 GB Mac, so logic and fixtures can be finished and trusted; its pure logic becomes the golden fixtures the other two copy. | 20 / 6 / 28 to 34 h |
-| 2 | **iOS** | Same logic, ported against the Android fixtures (so no re-design); Swift package tests need no simulator; the app target cannot be built on this setup (R216 said so), so SwiftUI is written to the existing components and checked by the owner's Beta archive. Riskiest to verify, hence second not third: bugs found on Android reach it before it ships. | 17 / 6 / 24 to 30 h |
-| 3 | **Web** | A browser cannot wait in the background and a 12 GB upload through a tab is unrealistic, so web is the lowest-value first release and the easiest to deploy last (the prod web deploy is the lead's switch). Vitest is fast. | 13 / 5 / 16 to 22 h |
+| 1 | **Android** | The owner tests on his Samsung (Play internal track works without Chrome) and his failing attach happened there; the R216 queue, the foreground-service upload, the WorkManager notifier and the Create composer (attach menu, chips, length chip) already exist; JVM tests run without a device on the 16 GB Mac, so logic and fixtures can be finished and trusted and become the golden fixtures of the other two. | 22 / 14 / 38 to 46 h (slice D, the clip retirement, is about 6 of them) |
+| 2 | **iOS** | Same logic ported against the Android fixtures; Swift package tests need no simulator; the app target cannot be built on this setup (R216), so SwiftUI is written to existing components and checked by the owner's Beta archive. Second so that bugs found on Android reach it before it ships. | 18 / 13 / 32 to 38 h |
+| 3 | **Web** | A browser cannot wait in the background and a 12 GB upload through a tab is unrealistic, so web is the lowest-value first release and the last deploy (the prod web deploy is the lead's switch). Vitest is fast. | 14 / 11 / 22 to 28 h |
 
-Total about 70 to 85 hours across three agents; Android first in full (logic, UI, tests), then iOS and web can run in parallel if the Mac allows one heavy process at a time (one mobile build at a time, about three heavy agents max: never two builds together). Justification for not starting with web: nothing it would learn is cheaper than what Android's tests teach, and its upload path is the weakest.
+Total about 90 to 110 hours across three agents. One mobile build at a time, about three heavy agents at most on the Mac: Android in full first; iOS and web can then run in parallel.
 
-Each client lands in **three slices** the lead can merge separately: (A) logic, models, API client, queue and tests, no UI (safe to merge, nothing visible); (B) quote, progress, result, failure and list screens behind `capabilities.long_video.enabled`; (C) entry card, Videos banner and row, notifications, polish. With the flag off nothing is visible, so a slice can ship to QA early.
+Each client lands in **four slices** the lead can merge separately: **(A) logic**: models, API client (all routes), queue, poller, rules, error classes, fixtures, strings; no UI, flag off. **(B) Create with a video**: footage chip, brief, counter, examples, live line from the free quote, length chip, photos rule, limits, Trim (behind the G1 flag), Options "Video" section, one-time hint. **(C) After the tap**: Videos banner and row, progress, cancel, result, failures, list, notifications, share and save. **(D) Retire the 5-second clip path on the client** (section 6), shipped in the same release as B and C, or earlier behind the server step 1.
 
 ## 2. Shared contract points (identical on all three)
 
 | Point | Rule |
 |---|---|
-| Auth and base URL | Customer-pool access token as `Authorization: Bearer`; base URL = the `LvApiUrl` stack output, delivered to the app the way the main API URL is (config / capabilities; **ask the lead where**). `X-Locale: en|es` on every call. |
-| Capabilities | `capabilities.long_video` **(R222, confirm shape)**: `enabled`, `max_minutes` (per plan), `daily_jobs`, `credits_per_5min`, resolution multipliers. The entry is hidden unless `enabled`. Read through the existing `CapsLoader` / `CapsLoading` / `capsLoad.ts` (R217 classes, retries, last good answer kept). |
-| Idempotency | One `client_request_id` per Summarize tap (8 to 120 chars of `A-Za-z0-9._:-`; use `lv-` + UUID), saved in the durable queue before anything is sent, reused for every retry of Start; a NEW id only for the "try again" kind. |
-| Upload | `POST /long-videos/upload-slot {size_bytes, content_type, multipart: true}`; parts of `part_size_bytes` (64 MiB) with `PUT`; at most 50 part links per call; renew links older than 100 minutes (a link lives one hour: ask for the batch again as R216 does); keep every ETag; `POST .../complete`; a 400 `bad_request` on complete means start the upload again. The original is kept 7 days. Content types `video/mp4`, `quicktime`, `x-matroska`, `webm`, `x-m4v`. |
-| Quote | before the upload: `{minutes, width, height, codec, bit_depth, has_audio, size_bytes}` read on the phone; after: `{upload_id}`. Free, repeatable. Show `credits`, never compute them. Show `max_video_minutes_allowed` rounded down. |
-| Start | `POST /long-videos` with `videos:[{upload_id}]`, `prompt?`, `target_seconds?`, `language?`, `mixed_languages?`, `client_request_id`, `ctx` (device context; free credits need it). `duplicate: true` is a success. |
-| Poll, cancel, resume | `GET /long-videos/{id}`; `POST .../cancel {delete_originals?}` while `can_cancel`; `POST .../resume` only for `retry_kind: continue`, price shown before the tap. |
+| Auth and base URL | Customer-pool access token as `Authorization: Bearer`; base URL = the `LvApiUrl` stack output (delivered the way the main API URL is: **ask the lead where**); `X-Locale: en|es` on every call. |
+| Capabilities | `capabilities.long_video` (R222): `enabled`, `available`, `paused`, `requires_plan`, `max_minutes`, `max_minutes_allowed`, `daily_jobs`, `credits_per_5min`, `credit_minutes`, `max_videos` (4), `max_file_gb` (20), `plans{free,pro,max:{enabled,max_minutes,daily_jobs}}`. Show video-as-footage when `available`; `enabled: false` with `requires_plan` = the "part of {plan}" state; `requires_plan: null` = not available. Absent block (plans off) = show as before. Read through `CapsLoader` / `CapsLoading` / `capsLoad.ts` (R217 classes, retries, last good answer). |
+| One request | `POST /long-videos/upload-slot {size_bytes, content_type, multipart: true}` per video; parts of `part_size_bytes` (64 MiB) by `PUT`; at most 50 part links per call, renew links older than 100 minutes (R216); keep every ETag; `.../complete`. Quote: `{videos:[{minutes, width, height, codec, bit_depth, has_audio, size_bytes, trim?}]}` before the upload, `{upload_id, trim?}` after; free; at most 4 videos; show `credits`, never compute them. Start: `POST /long-videos` with `videos:[{upload_id, name, trim?}]`, `prompt` (the brief), `target_seconds?` (only when the length chip is not Auto), `language?`, `mixed_languages?`, `client_request_id`, `ctx`. |
+| Brief | `prompt` up to 600 characters: the field stops at 600 and shows `{n} / 600`; the server cuts silently beyond; the timeline pass reads only the first 300 (the quiet line from 300). Safety-checked once per job before any paid step. |
+| Idempotency | one `client_request_id` per Create tap (`lv-` + UUID, 8 to 120 chars of `A-Za-z0-9._:-`), saved in the durable queue before anything is sent, reused for every retry of Start; a NEW id only for the "try again" kind. `duplicate: true` is a success. |
+| Trim | `videos[i].trim = {start_s, end_s}` (**G1**): `0 <= start < end <= duration`, at least 5 s; price and plan limit follow the trimmed length; the result stays in source time. Hidden until the server says it can. |
+| Photos | when a video is attached the request is a summary job and **photos are not sent**; they stay in the composer, dimmed, with `lv_photos_aside`; removing the video restores them. Only photos: the existing Create, unchanged. |
+| Poll, cancel, resume | `GET /long-videos/{id}`; `POST .../cancel {delete_originals?}` while `can_cancel`; `POST .../resume` only for `retry_kind: continue`, price shown first. |
+| List | `GET /long-videos?limit=&cursor=` (default 20, max 50, 90 days): items = job answer + `source{videos,minutes,name?}` + `prompt` (140) + `result` (signed links or `{expired:true}`); `next_cursor`; 400 `bad_cursor` = reload from the top. |
+| Refusals | 403 `plan_no_long_video` (`requires_plan`), 429 `daily_limit` (`limit`, `plan`, `resets_at`, `resets_in_seconds`), 402 `insufficient_credits` / `free_not_available`, 403 `plan_limit`, 403 `account_paused`, 503 `paused`, 413 `too_big`, 409 `source_missing` / `still_settling` / `not_retryable`. |
 | Terminal rule | never a retry button on `can_retry: false`; `continue` -> resume; `try_again` -> new Start with a new id. |
-| Time | `eta_seconds_p50/p90` for the range; `eta_seconds` for what is left; `null` + `eta_overrun` = "taking longer than usual", never a made-up number; `eta_long` -> show `eta_note`. |
+| Time | `eta_seconds_p50/p90` for the range; `eta_seconds` for what is left; `null` + `eta_overrun` = "taking longer than usual", never a made-up number; `eta_long` -> `eta_note`. |
 | Server texts | `user_message`, `message`, `eta_note`, `lv.cancelled*`, `lv.degraded` come translated: show as they come, never edit, never append a sentence that could contradict them. |
 | Credits wording | "not charged" only when `credits.charged == 0`; "returned" only from `credits.refunded`. |
-| Result links | signed, `expires_in` 3600: ask again, never store them; results 30 days, originals 7. |
-| Cost | never USD, never margin, never a model name (the API sends none). |
+| Result links | signed, `expires_in` 3600: ask again, never store; results 30 days, originals 7. |
+| Cost | never USD, never margin, never a model name. |
 
-### 2.1 Backend asks (for the lead, to R222 or a small follow-up; none blocks slice A)
+## 3. Backend gaps and asks (for the lead)
 
-| # | Ask | Why |
-|---|---|---|
-| B1 | `GET /long-videos` list: `items[]` with `id, status, stage, pct, created_at, credits{reserved,refunded,charged}, minutes (source), summary_seconds, title? (the prompt or ""), can_cancel, error_code?, retry_kind?, user_message?, degraded?`, newest first, `limit` + `cursor` | the list screen; without `minutes` it cannot say "from 2 h" |
-| B2 | `poster_url` (signed JPEG, one frame of the first selected segment) per ready item, and `poster` in the job answer | same poster on every device; today the phone must make it |
-| B3 | `eta_minutes: [a, b]` in quote and job answers (the server's own rounding) | no client rounding to disagree with `eta_note` |
-| B4 | `capabilities.long_video.daily_jobs_used` and `resets_at` | warn before the tap instead of after |
-| B5 | Confirm `enabled` versus `plan_no_long_video` (403): is a plan without the feature `enabled: false` (card hidden) or `enabled: true` with `daily_jobs: 0` (locked card)? The design shows the locked card only for the second | upsell versus clean hide |
-| B6 | Resolution multipliers: the contract says 4K has none. If `credits_per_5min` is no longer 1, the quote already carries it; confirm the screens may say "1 credit for every 5 minutes" only when the multiplier is 1, else the rule line is hidden | copy truth |
-| B7 | **My media as a source** (`videos:[{library_item_id}]`, server-side copy from the library object to the lv bucket, multipart copy above 5 GB) | the biggest UX gain after v1: a video already in My media is never uploaded twice (owner question 3) |
-| B8 | A signed GET of the original for the "open in original on any device" button | not recommended: transfer out costs about USD 0.09 per GB (R216 section 4); v1 opens only a copy that is still on the phone |
+| # | Gap | State | What the clients do meanwhile |
+|---|---|---|---|
+| G1 | **Trim** `videos[i].trim` in quote and start (about one day) | being built | Trim not drawn until the flag/answer says it works; the over-limit note then offers only See plans and Choose another |
+| G2 | Video plus photos in one Create | **decided**: video wins, app-side rule | implemented as above, no backend work |
+| G3 | **My media (library) video as footage**: `videos:[{library_item_id}]`, a server-side copy of the library object into the long-video bucket (multipart copy above 5 GB) | not built; **needed for the attach menu to be coherent** (owner question 2) | library videos dimmed in the picker with `lv_library_hint` |
+| G4 | **Optional music** over the summary (render mix) | not built; lead default = original sound only | no music control |
+| G5 | **Short videos below 30 s**: one live smoke (about USD 0.02) before the apps allow them | not run | client constant `MIN_SOURCE_SECONDS` = 5, or 30 with "Videos under 30 s cannot be summarized yet" |
+| G6 | `poster_url` per ready item and in the job answer (R222 has none) | not built | poster taken on the phone from `summary_video_url` |
+| G7 | `eta_minutes: [a, b]` in quote and job answers (the server's rounding) | not built | client rounding rule of the design (half up) |
+| G8 | `daily_jobs_used` and `resets_at` in `capabilities.long_video` | not built (R222 exposes only `daily_jobs`) | the daily note appears at the 429 |
+| G9 | The app must send `name` (file name) at start so the list can title the job (R222 accepts it) | client task | send the cleaned file name |
+| G10 | Confirm: the summary length chip is not capped by the plan's normal-video length (the API takes 1 s to 1 h); confirm chip choices | to confirm | chip choices as today plus Auto, uncapped |
+| G11 | A flag or answer that tells the app the server accepts `trim` (G1) | to define with G1 | hide Trim |
+| G12 | The two-video ETA and the price for several videos come from the quote as they are; confirm `eta_*` for multi-video quotes is for the whole job | to confirm | show the quote's numbers |
 
-## 3. Pure logic every client implements once, with the same golden tests
+## 4. Pure logic every client implements once, with the same golden tests
 
-One shared fixture folder, created by the Android agent at `docs/fixtures/lv_client/` (the one place all three can read; each client's test copies or reads it, never re-writes it) with `quote_*.json`, `job_*.json`, `list_*.json`, `cases.json` (input, expected). Every client's test loads the same files; a change to a rule changes one fixture and three tests fail together. Fixtures come from the recorded real answers in the contract and `docs/lv_2h_run_2026-11-29/` (`run.json`, `result_v1.json`), plus hand-made error bodies.
+One shared fixture folder, created by the Android agent at `docs/fixtures/lv_client/` (each client's test reads it, never re-writes it): `quote_*.json`, `job_*.json`, `list_*.json`, `caps_*.json`, `cases.json` (input, expected). Fixtures come from recorded real answers (the contract, `docs/lv_2h_run_2026-11-29/run.json` and `result_v1.json`, the R222 examples in contract sections 5 to 7) plus hand-made error bodies.
 
 | Module (Android / iOS / web) | What | Cases to pin |
 |---|---|---|
-| `LongVideoRules` / `LongVideoRules.swift` / `lib/longVideo.ts` | duration and ETA formatting, plan-limit display (floor to minute), stage-to-step mapping, percent rule, chip choice, credits plural, `resets_at` to local time | 5 / 12 / 30:16 / 60 / 120 / 123.6 min to credits shown 1 / 3 / 7 / 12 / 24 / 25 (as the quote says); 260 s / 390 s to "4 to 7"; 148 / 221 to "2 to 4"; p50 = p90 to one number; `eta_seconds` null + overrun; stage `probe` to Checking, `chunks`/`merge` to Listening, `timeline`/`reduce`/`select` to Finding, `render` to Cutting, `result`/`done` to Finishing; Pro 31.5 min to "31 min", Max 123.6 to "2 h 3 min", Free 6.5 to "6 min"; every status to its chip |
-| `LongVideoError` | class of a failure (connection / server / sign-in / plan / daily / credits / paused / blocked / continue / try-again / terminal), exactly the R217 classes plus the contract's codes | each code of contract section 5 and 77 (`daily_limit` 429 with `resets_at`, `account_paused` 403, `plan_no_long_video` 403, `insufficient_credits` 402, `free_not_available` 402, `paused` 503, `not_ready` 503, `source_missing` 409, `still_settling` 409, 5xx, timeout, 401 after one refresh) |
-| `LongVideoQueue` | the durable request (R205 style): states `waiting_wifi, uploading, quoting, price_changed, starting, started, failed`; saved to disk at every step; the id, options, shown credits, local file reference, upload parts and ETags | kill and restart at each state; duplicate Start answer; price changed; balance short after upload (402) keeps the upload; app restart after Start never starts twice |
-| `LongVideoPoller` | the polling plan below | simulated clock |
-| `LongVideoMoments` | `selection.segments` + `cut_list` to rows (src time, duration, reason, `out_start`) | the 14 real moments of `result_v1.json` |
+| `LongVideoRules` / `.swift` / `lib/longVideo.ts` | duration and ETA formatting, plan-limit display (floor to minute), stage-to-step mapping, percent rule, chip choice, credits plural, `resets_in_seconds` to local time, brief counter and the 300-character line, trimmed time labels | 5 / 12 / 30:16 / 60 / 120 / 123.6 min to the credits the quote says (1 / 3 / 7 / 12 / 24 / 25); trim 20:00 to 1:20:00 = 60 min = 12 credits; 260 / 390 s to "4 to 7"; p50 = p90 to one number; `eta_seconds` null + overrun; `probe` to Checking, `chunks`/`merge` to Listening, `timeline`/`reduce`/`select` to Finding, `render` to Cutting, `result`/`done` to Finishing; Pro 31.5 to "31 min", Max 123.6 to "2 h 3 min", Free 6.5 to "6 min"; 599 / 600 / 601 characters; every status to its chip |
+| `LongVideoComposerRules` | what a Create with video(s) means: video wins, photos dimmed and not sent, max 4 videos, the 5th refused with `lv_max_videos`, length chip Auto vs explicit `target_seconds`, hidden pills, Options section, the button label and its price (sum of the quote), what removing the video restores | video only; video + photos; photos only; 4 and 5 videos; trimmed and untrimmed totals |
+| `LongVideoError` | class of a failure (connection / server / sign-in / plan limit / plan off / daily / credits / paused / blocked / continue / try-again / terminal): the R217 classes plus the contract codes | every code of section 2, 5xx, timeout, 401 after one refresh |
+| `LongVideoQueue` | the durable request (R205 style): states `waiting_wifi, uploading, quoting, price_changed, waiting_credits, starting, started, failed`, saved at every step: files, trim, brief, `target_seconds`, language, the id, shown credits | kill and restart at each state; duplicate Start; price changed; balance short after the upload keeps it (402); restart after Start never starts twice; several videos upload one after another |
+| `LongVideoPoller` | the plan of section 5 | simulated clock |
+| `LongVideoMoments` | `selection.segments` + `cut_list` to rows (source time, duration, reason, `out_start`), one list per video | the 14 real moments of `result_v1.json` |
 
-## 4. Polling strategy
+## 5. Polling strategy
 
 | Situation | Interval | Notes |
 |---|---|---|
 | First 30 s after Start | 5 s | the first stages are quick (probe 6 s on the real run) |
 | 30 s to 5 min | 10 s | |
 | after 5 min | 15 s | contract band is 5 to 15 s |
-| Screen is the list | 15 s while any item is `queued` or `running`, one fetch on open and on pull | one list call, not one per item |
-| Failure of a poll (network, 5xx, 429) | 15, 30, 60 s then 60 s; 429 honours `Retry-After` | "Reconnecting…" after two in a row; never turns the job red; stops after 15 minutes of failures and shows the connection line with Try again (the job continues on the server) |
+| The list screen | 15 s while any item is `queued` or `running`, one fetch on open and on pull | one list call, never one per item |
+| A poll fails (network, 5xx, 429) | 15, 30, 60 s then 60 s; 429 honours `Retry-After` | "Reconnecting…" after two in a row; never turns the job red; after 15 minutes of failures the connection line with Try again (the job continues on the server) |
 | 401 | refresh the token once, retry; then the sign-in line | |
-| 404 on a job | stop; "We could not find this summary." (server text) | |
+| 404 on a job | stop; the server sentence | |
 | Terminal (`done`, `degraded`, `failed`, `cancelled`) | stop and never poll again | one last read gives the result links |
-| App goes to background (Android `ON_STOP`, iOS `scenePhase != .active`, web `visibilitychange` hidden) | **stop the timer**; no polling in the background | on return: one immediate poll, then the schedule from the top (not from where it was) |
-| Added jitter | plus or minus 10 % | so many phones do not align |
+| App in the background (Android `ON_STOP`, iOS `scenePhase != .active`, web `visibilitychange` hidden) | **stop the timer**; no polling | on return: one immediate poll, then the schedule from the top |
+| Jitter | plus or minus 10 % | phones do not align |
 
 Completion while the app is not on screen (Firebase is not set up):
+* **Android**: on Start, a one-time WorkManager request (`LongVideoNotifyWork`, initial delay = `eta_seconds_p90`, network required, backoff 5 min, up to 12 tries) polls once per run and, on a terminal status, posts the exact local notification through the `ReadyNotifier` channel pattern; cancelled when the app sees the terminal status first. Respects `making_notify` and the system permission (asked at the first Create with a video, with the reason in the sheet text, as the Making switch does).
+* **iOS**: a `UNTimeIntervalNotificationRequest` at Start + p90 with the neutral "should be ready" text, cancelled when the app sees the terminal status, replaced by the exact one if the app is awake. `BGAppRefreshTask` only as a bonus.
+* **Web**: the poller runs while the tab is open (browsers throttle a hidden tab to about once a minute, fine); Notification API only with permission; tab title dot.
+* When push arrives, the server sends it and these become the fallback; no screen changes.
 
-* **Android**: on Start, enqueue a one-time WorkManager request (`LongVideoNotifyWork`, initial delay = `eta_seconds_p90`, network required, backoff 5 min, up to 12 tries). It polls once per run and, on a terminal status, posts the exact local notification through the existing `ReadyNotifier` channel pattern and finishes; if still running it asks WorkManager to retry. Cancelled when the app sees the terminal status first. Respects the `making_notify` preference and the system notification permission (request it at the first Summarize tap, with the reason in the sheet text, as the Making switch does).
-* **iOS**: schedule a `UNTimeIntervalNotificationRequest` at Start + p90 with the neutral "should be ready" text (an app that is not running cannot ask the server), cancel it when the app sees the terminal status, and post the exact local notification if it does see it while backgrounded. A `BGAppRefreshTask` may be registered as a bonus but is never relied on.
-* **Web**: the poller runs while the tab is open (browser throttles to about once a minute in a hidden tab, which is fine); Notification API only with permission; the tab title gets a leading dot when ready.
-* When Firebase push arrives, the server sends it and these local jobs become the fallback; no screen changes.
+## 6. Retiring the old 5-second clip path (R203)
 
-## 5. Where to reuse existing code
+Backend order (from the backend note, section 3; each step deployable alone, QA first). The client work is **step 2**; steps 3 to 5 follow the store version table.
+
+| Step | Who | What | The clients' part |
+|---|---|---|---|
+| 0 | backend | extract the ffmpeg locator and parser from `vidup_media.py` into `common/ffmpeg_tools.py`; point `lv/media.py` and `lv/cutlist.py` at it (deleting vidup first would break long videos) | none |
+| 1 | backend | stop offering clips server-side: capabilities `video_upload.available: false`, `vidup_enabled` false / `stop_video_upload`; nothing deleted | old apps hide "Add a video" clips by their own rule; **new apps already ignore `video_upload`** |
+| 2 | **clients** | the attach button for a video leads to the summary flow; remove the 5-second picker and the clip code | below |
+| 3 | backend | keep answering old routes with a clear refusal, not 404: `POST .../video-uploads` and `video_assets` answer 503 `video_upload_paused` (the sentence released apps already show: "Adding video clips is paused for a while. Photos still work."); keep `vidup.paused`, `vidup.too_many_clips` and the `'video_assets' must be a list of at most N ...` text released apps match; keep `capabilities.video_upload` always `available: false`, `requires_plan: null` | do not touch those strings or the capabilities reading until the floor version no longer sends clips |
+| 4 | backend | once old versions are below the floor: remove `video_assets` / clip `library_media` handling in `sf_launcher` / `intake`, the engine's `own_media` clip scenes and `user_clip` prompt snippets, `first_video` clip hooks, the capabilities block, plan keys `video_upload`, `video_clips_per_*`, knobs and the ops switch (and the admin toggle) | none |
+| 5 | backend | delete the stack `videomk-<stage>-vidup` (check `clips/` is empty), the context flags, Lambdas and `common/vidup*.py`, `library_video*.py`, `clip_config.py`, i18n `plan.video_*` and `vidup.*`, tests | none |
+
+Client step 2, per platform (what to delete or change; **keep the R216 My media raw-video code: it is a separate feature of the library and shares helpers with the clip path, so move shared code, never delete it blindly**):
+
+| | Remove | Change |
+|---|---|---|
+| Android | `core/VideoClip.kt` and its UI (`ui/VideoClipUi.kt`, `ui/LibraryClipUi.kt`), the `vclip_*` strings (en, es), `VideoCap` and `vcap_*` (the 6-clip counter), `RejectText` clip cases, the sound-question sheet and the "first 5 s" notices and chips, `capabilities.video_upload` reading, `core/LibraryClips.kt` clip cases, the clip UI test | `core/AttachMenu.kt` (`split` sends videos to the summary flow, not the clip path; `phoneKinds` no longer depends on clip room), `ui/CreateScreen.kt` and `ComposerViewModel` (footage chips, brief counter, hidden pills, Options "Video" section), `core/CreateModels.kt` (a request has videos or photos, not clips), `core/CreateQueue.kt` (the summary request type) |
+| iOS | `VideoMKCore/VideoClip.swift`, `VideoPick.swift`, `LibraryClips.swift` (clip parts), `VideoMK/ClipViews.swift`, `LibraryClipViews.swift`, the clip strings in `Localizable.xcstrings`, `video_upload` reading in `CreateModels.swift` and `APIClient.swift` | `CreateView.swift`, `CreateModel.swift` (footage chips, brief, hidden pills), `AttachMenu.swift`, `CreateQueue.swift` |
+| Web | `lib/videoClips.ts`, `videoClipDeps.ts`, `components/app/ClipSheet.tsx`, `ClipTile.tsx`, `LibraryClips.tsx`, `useClipUploads.ts`, `useLibraryClips.ts` (and their tests), clip strings in `i18n/app-create.*.json`, `capabilities.video_upload` reading | `Composer.tsx` (footage chips, brief, hidden pills), `lib/create.ts`, `useUploadQueue.ts`, `MediaPage.tsx` (the library tab's video rule, G3) |
+
+Acceptance of step 2 on each client: no code path calls `video-uploads`; no string mentions "5 seconds" or "clip"; the clip tests are gone and the rest of the suite is green; attaching a video from the phone or (when G3 exists) the library produces a footage chip; photos-only Create is byte-for-byte unchanged in the request it sends (a test records the request body before and after).
+
+## 7. Where to reuse existing code
 
 | Need | Android | iOS | Web |
 |---|---|---|---|
-| Large upload, parts, ETags, link renewal, Wi-Fi hold, speed average, size and time advice | `core/RawVideoQueue.kt`, `core/RawAdvice.kt`, `core/RawVideos.kt`, `data/RawVideoController.kt`, `core/MediaApi.kt` (`rawLinks`): **generalize the queue's part loop behind an interface** (`PartUploader` with media-library and long-video implementations); do not copy it | `VideoMKCore/RawVideoQueue.swift`, `RawUploadAdvice.swift`, `RawVideos.swift`, `VideoMK/RawUploads.swift` (`PathMeter`, no cellular for Wi-Fi-only requests) | `lib/rawVideos.ts`, `lib/uploadAdvice.ts`, `components/app/BigAddDialog.tsx`, `useRawAdder.ts` |
+| Large upload, parts, ETags, link renewal, Wi-Fi hold, speed average, size and time advice | `core/RawVideoQueue.kt`, `RawAdvice.kt`, `RawVideos.kt`, `data/RawVideoController.kt`, `core/MediaApi.kt` (`rawLinks`): **put the part loop behind an interface** (`PartUploader`: library and long-video implementations); do not copy it | `VideoMKCore/RawVideoQueue.swift`, `RawUploadAdvice.swift`, `RawVideos.swift`, `VideoMK/RawUploads.swift` (`PathMeter`, no cellular for Wi-Fi-only requests) | `lib/rawVideos.ts`, `lib/uploadAdvice.ts`, `components/app/BigAddDialog.tsx`, `useRawAdder.ts` |
 | Size and time sheet | `ui/MediaVideosUi.kt` `RawOfferSheet` | `RawUploads.swift` confirmation dialog | `BigAddDialog.tsx` |
-| Durable request, fire and forget, resume after a kill | `core/CreateQueue.kt`, `data/CreateQueueWork.kt` (R205): same shape for `LongVideoQueue` | `VideoMKCore/CreateQueue.swift`, `VideoMK/CreateQueueApp.swift` | `useUploadQueue.ts`, `PendingVideos.tsx` (a tab can only resume while open) |
-| Capabilities, retries, last good answer, the three failure classes and their wording | `core/CapsLoader.kt` (R217, branch `caps-load-failure`) | `VideoMKCore/CapsLoading.swift`, `CapsCache.swift` (R218, branch `caps-ios-web`) | `lib/capsLoad.ts`, `components/app/CapsLine.tsx` |
-| "Tell me when it's ready" switch and local notification | `data/ReadyNotifier.kt`, `ui/MakingUi.kt` | `MakingScreen.swift` (notification code) | none (Notification API, new) |
-| Making card look (brand gradient, banner on Videos) | `ui/MakingUi.kt`, `ui/LibraryScreen.kt` | `MakingCard.swift`, `LibraryView.swift` | `PendingVideos.tsx`, `VideosPage.tsx` |
+| Durable request, fire and forget, resume after a kill | `core/CreateQueue.kt`, `data/CreateQueueWork.kt` (R205): same shape for `LongVideoQueue` | `VideoMKCore/CreateQueue.swift`, `VideoMK/CreateQueueApp.swift` | `useUploadQueue.ts`, `PendingVideos.tsx` (a tab resumes only while open) |
+| Capabilities, retries, last good answer, failure classes and wording | `core/CapsLoader.kt` (R217, branch `caps-load-failure`) | `CapsLoading.swift`, `CapsCache.swift` (R218, branch `caps-ios-web`) | `lib/capsLoad.ts`, `components/app/CapsLine.tsx` |
+| Create composer: brief text, chips, length chip, dock, locked states | `ui/CreateScreen.kt`, `ui/CreateDockUi.kt`, `core/CreateDock.kt`, `core/ComposerLogic.kt`, `core/Lengths.kt` | `CreateView.swift`, `CreateCapsule.swift`, `ComposerPlan.swift` | `Composer.tsx`, `lib/create.ts` |
+| "Tell me when it's ready" and the local notification | `data/ReadyNotifier.kt`, `ui/MakingUi.kt` | `MakingScreen.swift` | none (Notification API, new) |
+| Making card look (banner on Videos) | `ui/MakingUi.kt`, `ui/LibraryScreen.kt` | `MakingCard.swift`, `LibraryView.swift` | `PendingVideos.tsx`, `VideosPage.tsx` |
 | Tokens, shadows, haptics | `core/DesignTokens.kt`, `ui/Theme.kt`, `ui/Haptics.kt` | `DesignTokens.swift`, `Theme.swift`, `DesignKit.swift` | `styles/tokens.css`, `ui.css` |
-| Floating bar, entry on Create | `ui/Root.kt` (`FloatingBar`), `ui/CreateScreen.kt` | `CreateView.swift` | `Composer.tsx`, `appNav.ts` |
 | Plans and wallet (See plans, Get credits) | `ui/WalletScreen.kt`, `core/Plans.kt` | `WalletView.swift` | `lib/plan.ts`, `lib/account.ts` |
 | Share and save a file | system share sheet and MediaStore (new, small) | `ShareLink` / `UIActivityViewController`, `PHPhotoLibrary` add-only (new, small; add `NSPhotoLibraryAddUsageDescription` to `InfoPlist.xcstrings`) | `navigator.share` with a file, else download |
 | Player | `ui/PlayerComponents.kt` | `PlayerView.swift` | `lib/player.ts` |
+| Trim preview frames | `MediaMetadataRetriever` (new, small) | `AVAssetImageGenerator` (new, small) | `<video>` plus canvas (new, small) |
 
-## 6. String keys (en and es), the complete list
+## 8. String keys (en and es), the complete list
 
-Naming: Android `lv_<group>_<name>` in a new `strings_longvideo.xml` (values and values-es); iOS the same words with dots in `Localizable.xcstrings` (`lv.card.title`); web `frontend/src/i18n/app-longvideo.en.json` / `.es.json` with the same dotted keys, registered in `i18n/catalog.ts`. The English and Spanish text of every key is in design section 3 (the single source: do not retype text in this plan). **Reused as they are**: `common_try_again`, `common_cancel`, `making_notify`, `making_notify_off`, `mvid_estimate_*`, `mvid_offer_mobile`, `mvid_status_wifi`.
+Naming: Android `lv_<group>_<name>` in a new `strings_longvideo.xml` (values and values-es); iOS the same words with dots in `Localizable.xcstrings`; web `frontend/src/i18n/app-longvideo.en.json` / `.es.json` registered in `i18n/catalog.ts`. The English and Spanish text of every key is in the design section 3 (the single source: do not retype text here). **Reused as they are** (already in the apps): `common_try_again`, `common_cancel`, `making_notify`, `making_notify_off`, `mvid_estimate_*`, `mvid_offer_mobile`, `mvid_status_wifi`, the Create button and `credits left` caption.
 
-**New keys defined in the design section 3 tables:** `lv_card_title lv_card_sub lv_card_a11y lv_card_locked_sub lv_row_title lv_banner_title lv_checking_title lv_checking_sub lv_err_unreadable lv_err_too_big lv_no_sound lv_pick_another lv_quote_credits lv_quote_length lv_quote_rule lv_row_summary lv_row_time lv_row_upload lv_row_balance lv_options_title lv_cta_summarize lv_quote_foot lv_price_changed lv_price_changed_cta lv_opt_focus lv_opt_focus_hint lv_opt_length lv_opt_len_short lv_opt_len_std lv_opt_len_long lv_opt_lang lv_opt_lang_auto lv_opt_mixed lv_opt_mixed_help lv_over_body lv_cut_note lv_get_credits lv_daily_when lv_daily_cta lv_daily_foot lv_offline_quote lv_err_server lv_err_conn lv_err_signin lv_offer_title lv_offer_wifi lv_offer_now lv_waiting_start lv_progress_title lv_progress_line lv_eta_left lv_eta_upload lv_eta_overrun lv_leave_note lv_reconnecting lv_stop_upload lv_stop lv_notify_*` (7) and the result, failure and list keys `lv_default_title lv_result_title lv_result_meta lv_share lv_save lv_saved lv_save_failed lv_moments lv_moment_row lv_show_all lv_open_original_a11y lv_credits_used lv_credits_used_returned lv_keep_note lv_delete_original lv_delete_original_body lv_expired lv_chip_returned lv_chip_none lv_continue_price lv_empty_title lv_empty_body lv_empty_cta lv_list_title`.
+**New keys (about 120), as the design names them:**
 
-**Keys the design shows as plain words in tables and that need a name (added here, same text as the design):**
+`lv_hint_title lv_hint_body lv_hint_ok lv_row_title lv_banner_title lv_library_hint lv_brief_placeholder lv_brief_help lv_brief_counter lv_brief_first300 lv_brief_ex1 lv_brief_ex2 lv_brief_ex3 lv_footage_checking lv_footage_meta lv_trim lv_trimmed lv_trim_meta lv_footage_remove_a11y lv_length_auto lv_live_main lv_live_sub lv_live_multi_main lv_live_multi_sub lv_photos_aside lv_photos_remove lv_photos_count lv_max_videos lv_short_video lv_no_sound lv_err_unreadable lv_err_too_big lv_offline_price lv_opt_lang lv_opt_lang_auto lv_opt_mixed lv_opt_mixed_help lv_trim_title lv_trim_reset lv_trim_start lv_trim_end lv_trim_frame lv_trim_len lv_trim_price lv_trim_help lv_trim_min lv_trim_done lv_trim_start_a11y lv_trim_end_a11y lv_over_body lv_cta_trim lv_get_credits lv_locked lv_daily_when lv_daily_cta lv_daily_foot lv_err_server lv_err_conn lv_err_signin lv_offer_title lv_offer_wifi lv_offer_now lv_progress_title lv_progress_multi_title lv_progress_multi_sub lv_progress_line lv_waiting_start lv_eta_left lv_eta_upload lv_eta_overrun lv_leave_note lv_reconnecting lv_price_changed lv_price_changed_cta lv_wait_credits lv_notify_ready_title lv_notify_ready_text lv_notify_failed_title lv_notify_failed_text lv_notify_maybe_title lv_notify_maybe_text lv_notify_channel lv_stop_up_title lv_stop_up_body lv_stop_title lv_stop_body lv_stop_delete lv_default_title lv_result_title lv_result_meta lv_share lv_save lv_saved lv_save_failed lv_moments lv_moment_row lv_show_all lv_open_original_a11y lv_credits_used lv_credits_used_returned lv_keep_note lv_delete_original lv_delete_original_body lv_degraded_note lv_expired lv_chip_returned lv_chip_none lv_continue_price lv_fail_not_made lv_fail_paused lv_fail_unfinished lv_cancelled_title lv_continue lv_not_now lv_ok lv_see_plans lv_back_to_list lv_pick_another lv_empty_title lv_empty_body lv_empty_cta lv_list_title`
 
-| Key | English | Español |
-|---|---|---|
-| `lv_step_upload` / `lv_step_upload_sub` | Uploading / Sending it. You can leave the app. | Subiendo / Enviándolo. Puedes salir de la app. |
-| `lv_step_check` / `_sub` | Checking / Making sure we can read it. | Revisando / Comprobando que podemos leerlo. |
-| `lv_step_listen` / `_sub` | Listening / Reading what is said, part by part. | Escuchando / Leyendo lo que se dice, parte por parte. |
-| `lv_step_find` / `_sub` | Finding the best moments / Choosing what matters most. | Buscando los mejores momentos / Eligiendo lo más importante. |
-| `lv_step_cut` / `_sub` | Cutting / Putting the moments together. | Cortando / Uniendo los momentos. |
-| `lv_step_finish` / `_sub` | Finishing / Getting your summary ready. | Terminando / Preparando tu resumen. |
-| `lv_chip_wifi` | Waiting for Wi-Fi | Esperando Wi-Fi |
-| `lv_chip_uploading` | Uploading · {pct}% | Subiendo · {pct}% |
-| `lv_chip_ready` / `lv_chip_ready_partly` | Ready / Ready · partly from pictures | Listo / Listo · en parte con imágenes |
-| `lv_chip_failed` / `lv_chip_cancelled` / `lv_chip_expired` | Didn't finish / Cancelled / Expired | No se terminó / Cancelado / Caducado |
-| `lv_fail_not_made` | Summary not made | Resumen no hecho |
-| `lv_fail_paused` | Paused for now | En pausa por ahora |
-| `lv_fail_unfinished` | It didn't finish | No se terminó |
-| `lv_cancelled_title` | Summary stopped | Resumen detenido |
-| `lv_continue` / `lv_not_now` | Continue / Not now | Continuar / Ahora no |
-| `lv_try_again_price` | Try again | Reintentar (same as `common_try_again`; the price is on the button) |
-| `lv_see_plans` | See plans | Ver planes |
-| `lv_back_to_list` | Back to long videos | Volver a videos largos |
-| `lv_ok` | OK | Aceptar |
-| `lv_stop_up_title` / `lv_stop_up_body` | Stop the upload? / Nothing was charged. | ¿Detener la subida? / No se cobró nada. |
-| `lv_stop_title` / `lv_stop_body` | Stop this summary? / You get all {n} credits back. The summary is not made. | ¿Detener este resumen? / Recuperas los {n} créditos. El resumen no se hace. |
-| `lv_keep_uploading` / `lv_keep_going` | Keep uploading / Keep going | Seguir subiendo / Seguir |
-| `lv_stop_upload_confirm` / `lv_stop_confirm` | Stop upload / Stop summary | Detener subida / Detener resumen |
-| `lv_stop_delete` / `lv_stop_delete_ios` | Also delete the uploaded video / Stop and delete the uploaded video | Borrar también el video subido / Detener y borrar el video subido |
-| `lv_card_see_list` | See your long videos | Ver tus videos largos |
-| `lv_lang_*` | the language names already in the apps' language list | |
+Names the design shows as plain words in tables and that need a key (same text as the design): the six steps and their explanations `lv_step_upload lv_step_upload_sub lv_step_check lv_step_check_sub lv_step_listen lv_step_listen_sub lv_step_find lv_step_find_sub lv_step_cut lv_step_cut_sub lv_step_finish lv_step_finish_sub`; the list chips `lv_chip_wifi lv_chip_uploading lv_chip_ready lv_chip_ready_partly lv_chip_failed lv_chip_cancelled lv_chip_expired`; dialog buttons `lv_keep_uploading lv_keep_going lv_stop_upload_confirm lv_stop_confirm lv_stop_delete_ios`; the Trim stepper words `lv_trim_minus_a11y lv_trim_plus_a11y` ("Back 10 seconds" / "Forward 10 seconds"; "10 segundos antes" / "10 segundos después"). About 135 strings per language in total, Spanish reviewed at +30 % width. A unit test per client checks that every key exists in both languages and is used. **Removed with the clip path:** every `vclip_*`, `vcap_*` and clip notice key (client step 2).
 
-Together that is about 130 strings per language (the design's tables plus the added ones), reviewed in Spanish at +30 % width. A unit test per client checks that every key exists in both languages and that no key is used in code without a definition (the apps already have such a test for existing strings; extend it).
-
-## 7. Test plan (no device, no network, no spend)
+## 9. Test plan (no device, no network, no spend)
 
 | Client | Command | What it proves |
 |---|---|---|
-| Android | `./gradlew :app:testDebugUnitTest --tests 'com.videomk.app.*LongVideo*'` through `scripts/record_test_run.py --by <label> --label android-lv-jvm -- ...` (one Gradle process at a time on the 16 GB Mac) | rules, error classes, queue state machine with a fake store and a fake API (MockWebServer as in `ApiClientTest`), poller with a virtual clock, moments from the real `result_v1.json`, string parity en/es, and `DesignTokensTest` extended with the new pairs |
-| iOS | `swift test` in `mobile/ios/Packages/VideoMKCore` (`LongVideo*Tests`) | the same fixtures, same expected values; the app target is not built here (as R216 said): a compile check by `xcodebuild` belongs to the lead's Beta archive |
-| Web | `npm test` (vitest) in `frontend`, then `npm run astro -- check` if it exists | rules, error classes, queue (fake IndexedDB as `useUploadQueue` tests do), string parity, `tokens.test.ts` |
+| Android | `./gradlew :app:testDebugUnitTest --tests 'com.videomk.app.*LongVideo*'` through `scripts/record_test_run.py --by <label> --label android-lv-jvm -- ...` (one Gradle process at a time) | rules, composer rules, error classes, queue state machine with a fake store and fake API (MockWebServer as in `ApiClientTest`), poller with a virtual clock, moments from the real `result_v1.json`, trim math and price labels, brief counter, string parity en/es, `DesignTokensTest` extended with the new pairs, and a **request-body test** that photos-only Create is unchanged |
+| iOS | `swift test` in `mobile/ios/Packages/VideoMKCore` (`LongVideo*Tests`) | the same fixtures and expected values; the app target is not built here: the compile check is the lead's Beta archive |
+| Web | `npm test` (vitest) in `frontend`, then `npm run astro -- check` if present | rules, composer rules, error classes, queue (fake IndexedDB as `useUploadQueue` tests do), string parity, `tokens.test.ts`, the same request-body test |
 | All | the shared fixtures folder | one change, three failures |
-| Visual | render each screen once at the mockup size with the platform's preview tool (Compose preview screenshot test if the repo has one, SwiftUI preview by the owner, a vitest-rendered snapshot for web) and attach to the evidence note | layout against `docs/media/r223/` |
-| Accessibility | unit tests assert the label strings and the announce-only-on-step-change rule (the poller emits an event only when the step changes); manual TalkBack and VoiceOver passes are listed as not done until the owner or a device run does them | |
+| Visual | render each screen once at the mockup size with the platform's preview tool and attach to the evidence note | layout against `docs/media/r223/` |
+| Accessibility | unit tests assert the label strings, the announce-only-on-step-change rule, the Trim stepper steps, and the reading order lists; TalkBack and VoiceOver passes are listed as **not done** until a device run | |
+| Clip retirement | a test that no code path calls the clip routes; the clip test files are deleted; the rest of the suite is green | step 2 acceptance |
 
-Record each run with `scripts/record_test_run.py --by <agent> --label <suite>` and commit `test-evidence/` with the work. A live run against QA is **not** part of the build: one real QA check (a short video, a few cents) is the lead's decision after a QA build, under the spend rules, using the existing `scripts/lv_live_http.py` pattern, not the app.
+Each run is recorded with `scripts/record_test_run.py --by <agent> --label <suite>` and `test-evidence/` is committed with the work. A live check against QA is **not** part of the build: after a QA build, one real check (a short video, a few cents) is the lead's decision under the spend rules, using the `scripts/lv_live_http.py` pattern. G5 (a 15-second clip, about USD 0.02) is that kind of check.
 
-## 8. Slices and acceptance per client
+## 10. Slices and acceptance per client
 
-| Slice | Android / iOS / web content | Done when |
+| Slice | Content | Done when |
 |---|---|---|
-| A: logic | models for quote, job, list, capabilities block; API client (all routes of contract section 1); `LongVideoRules`, `Error`, `Queue`, `Poller`, `Moments`; fixtures; strings en/es | all tests green; nothing visible; flag off |
-| B: screens | Quote (with Options and sheets), Progress, Result, Failure, List, Cancel dialogs; deep link from a notification to Result or List | each state of design section 3 reachable from a fake API in a preview; accessibility labels in place |
-| C: entry | Create card, Videos banner and Long videos row, notifications (WorkManager / local), share and save | the full flow runs end to end against a fake API; QA build is the lead's step |
+| A: logic | models for quote, job, list, capabilities block; API client for every route of the contract; `LongVideoRules`, `ComposerRules`, `Error`, `Queue`, `Poller`, `Moments`; fixtures; strings en/es | all tests green; nothing visible; flag off |
+| B: Create with a video | one-time hint, footage chips (checking, ready, trimmed, several), brief with counter and examples, live line and Create price from the free quote, length chip Auto, photos rule, hidden pills, Options "Video" section, limit notes and the Trim-the-video button, Trim screen behind G1, upload size sheet after the tap | a fake API drives every state of design sections 2 and 3.1 to 3.5 in previews; labels in place |
+| C: after the tap | Videos banner and row, Progress (one and several videos), cancel dialogs, Result (segments per video), failures, list and empty, notifications, share and save | the full flow runs end to end against a fake API; the QA build is the lead's step |
+| D: retire the clip path | section 6, client step 2 | acceptance of step 2 |
 
-Acceptance checklist (design bar section 8, per screen): one gradient primary, word budget stated, locked honest waits, failure keeps the input, light and dark and Spanish and largest text and reduced motion shots, screen reader pass written down, 20 pt gutter, tokens only.
+Acceptance per screen (design bar section 8): one gradient primary, word budget stated, locked honest waits, failure keeps the input, light, dark, Spanish, largest text and reduced-motion shots, a written screen reader pass, 20 pt gutter, tokens only.
 
-## 9. Open product questions for the owner (3, each with a recommendation)
+## 11. Open product questions for the owner (3, each with a recommendation)
 
-1. **Does the Free plan see the card?** Free allows only 5 minutes (6:30 with tolerance) and cannot spend free credits on this, so for most Free people the feature is a locked door. *Recommendation:* show a **locked card** ("Included in Pro and Max", opens See plans) to Free accounts, but only after their first finished video, so it never competes with the first-video journey; hide it entirely when the service is switched off. It is the clearest reason to upgrade (a 2-hour summary costs 24 credits, a fifth of the 120 credits of a Max month; a Pro month of 30 credits holds about five 30-minute videos at 6 to 7 credits each, and Pro cannot summarize a 2-hour video at all).
-2. **Charge when the upload ends (one tap), or ask again after the upload?** *Recommendation:* **one tap, charge at the end of the upload**, with the plain line "Nothing is charged until the upload finishes" and a confirmation only if the exact price changed. A 12 GB upload can take an hour; asking the person to come back and tap again breaks fire and forget, and nothing is lost if they stop (nothing was charged; the upload is kept 7 days for a top-up).
-3. **How soon should "from My media" come?** Today a video already in My media (up to 20 GB, R216) would have to be uploaded a second time; the backend only starts from its own upload. *Recommendation:* ship v1 phone-only, and build **B7 (start from a My media video, a server-side copy)** straight after: one S3 copy per summary (cents), the biggest saving of time for the person, no phone upload at all. Playing the original from any device (B8) stays out: it costs transfer out; v1 opens the original only when it is still on the phone.
+Lead's defaults already assumed (not asked again): the video's original sound is kept, the summary length is Create's length chip (director within about 15 %), photos are set aside when a video is attached.
 
-## 10. Risks the agents should know
+1. **Charge when the upload ends (one tap), or ask again after the upload?** *Recommendation:* **one tap, charge at the end of the upload**, with the plain line "Nothing is charged until the upload finishes" (shown in Progress and in the Stop dialog) and a confirmation only when the exact price changed. A 12 GB upload can take an hour; coming back to tap again breaks fire and forget, and nothing is lost if the person stops: nothing was charged and the upload is kept 7 days for a top-up.
+2. **Videos already in My media: how soon can they be footage?** The attach menu has "From VideoMK"; the backend starts only from its own upload, so a video already in My media (up to 20 GB, R216) would be uploaded a second time or refused. *Recommendation:* build **G3 (a server-side copy from the library)** together with G1 before the client release, so the attach menu works the same for both sources: one S3 copy per summary (cents), no second upload. If the release cannot wait, ship with library videos dimmed and an honest line, and do not offer playback of the original from any device (transfer out costs about USD 0.09 per GB).
+3. **Music over the summary?** Today the summary keeps the video's own sound and nothing else. *Recommendation:* ship v1 with original sound only; add "Add music" later as an option in the Options "Video" section (G4 needs a render mix and the music rules of `docs/MUSIC.md`), because a lecture or a launch broadcast is usually better without it and a wrong bed would hide speech.
 
-* R222 shapes are assumed (section 2.1): build slice A against the assumed JSON in fixtures and change the fixtures, not the code structure, when R222 lands.
-* iOS cannot be compiled or run here: keep SwiftUI to existing components; the owner's Beta archive is the first real build.
-* Android 15 limits the foreground-service upload (R216): a very large upload may pause until the app opens; the "Waiting" and "Uploading" lines must say so honestly (the existing R216 copy does).
+## 12. Risks the agents should know
+
+* **G1 (trim) and G3 (library as footage) change the screens' completeness**, not their structure; slice B ships without them (Trim hidden, library dimmed) and turns them on by capability.
+* iOS cannot be compiled or run here: SwiftUI stays on existing components; the owner's Beta archive is the first real build.
+* Android 15 limits the foreground-service upload (R216): a very large upload may pause until the app opens; the Waiting and Uploading lines must say so honestly (the R216 copy does).
 * The ETA is a model; the screens say "about" everywhere and handle `eta_overrun`.
-* Moment titles are the model's English or app-language `reason`; they are shown as they come (one language per video). If a video is mixed-language, a title can be in the other language: acceptable, note it in QA.
+* Moment titles are the model's `reason`, in one language per video; a mixed-language video can show a title in the other language: acceptable, note it in QA.
+* The old clip path must stay answerable for old app versions (step 3): never remove its strings or capabilities reading from a released app before the floor version moves.

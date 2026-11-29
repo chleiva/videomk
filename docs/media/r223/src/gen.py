@@ -30,6 +30,9 @@ IC = {
     "sliders": '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>',
     "globe": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
     "trash": '<path d="M5 7h14M9.5 7V4.5h5V7M7 7l.8 12.5h8.4L17 7"/>',
+    "scissors": '<circle cx="6" cy="6.5" r="2.6"/><circle cx="6" cy="17.5" r="2.6"/><path d="M8.2 8 20 18M8.2 16 20 6"/>',
+    "minus": '<path d="M5 12h14"/>',
+    "plus": '<path d="M12 5v14M5 12h14"/>',
     "list": '<path d="M8 6.5h12M8 12h12M8 17.5h12"/><path d="M4 6.5v.1M4 12v.1M4 17.5v.1"/>',
 }
 
@@ -79,24 +82,152 @@ def poster(imgn, dur, radius=20):
 
 
 # ------------------------------------------------------------------ screens
-def s_create_card(theme="dark"):
-    chips = "".join(f'<div class="chip">{ic("spark")}{t}</div>' for t in ("How bees make honey", "3 focus tips"))
-    body = f'''
-<div class="pad" style="margin-top:8px"><div class="ib s">{ic("x")}</div></div>
-<div class="pad" style="margin-top:30px"><div class="lt" style="color:var(--text2);border-left:3px solid var(--primary);padding-left:4px">A video about…</div></div>
-<div class="pad row g8" style="margin-top:26px;flex-wrap:wrap">{chips}<div class="chip">{ic("spark")}Why forests matter</div></div>
-<div class="pad abs" style="top:430px;left:0;right:0">
- <div class="surf row g16" style="padding:16px;min-height:88px;border-radius:22px" role="button" aria-label="Summarize a long video. Up to 2 hours in, 5 minutes out.">
-  <div class="filmtile" style="width:52px;height:52px;border-radius:15px;flex:none;position:relative">{ic("film", style="width:26px;height:26px")}
-   <svg class="i f" viewBox="0 0 24 24" style="position:absolute;right:3px;top:3px;width:15px;height:15px;color:#fff"><path d="M12 2.5c.7 5.2 3 7.6 8.5 8.5-5.5.9-7.8 3.3-8.5 8.5-.7-5.2-3-7.6-8.5-8.5 5.5-.9 7.8-3.3 8.5-8.5z"/></svg></div>
-  <div style="flex:1"><div class="hl">Summarize a long video</div><div class="sh" style="margin-top:2px">Up to 2 h in. 5 min out.</div></div>
-  <div style="color:var(--text2)">{ic("chev")}</div>
- </div>
-</div>
-<div class="pad row abs" style="top:600px;left:0;right:0;justify-content:space-between"><div class="row g8"><div class="ib s">{ic("photo")}</div><div class="ib s">{ic("mic")}</div></div><div class="ib s">{ic("sliders")}</div></div>
-<div class="pad row g8 abs" style="top:664px;left:0"><div class="pill">YouTube</div><div class="pill">1 min</div><div class="pill">Auto look</div></div>
-<div class="cta"><div class="btn p split"><span>Create</span><span class="bolt">{ic("bolt", fill=True)}1</span></div><div class="sub">36 credits left</div></div>'''
+
+# ------------------------------------------------------------------ Create with a video attached (the entry point: the attach button)
+def footage_chip(name, meta, imgn, dur, trimmed=None, checking=False, bad=False):
+    if checking:
+        return f"""<div class="surf footage" role="group" aria-label="{name}, checking your video"><div class="fp shim"></div><div class="ft"><div class="fname">{name}</div>
+ <div class="row g8 fmeta" style="margin-top:6px"><div class="spin" style="width:16px;height:16px;border-width:2px;border-color:var(--surface3);border-top-color:var(--primary)"></div>Checking your video…</div></div></div>"""
+    tr = f'<div class="status st-work" style="margin-top:6px">{ic("scissors")}Trimmed</div>' if trimmed else ""
+    metal = trimmed or meta
+    return f"""<div class="surf footage" role="group" aria-label="{name}, {metal}"><div class="fp"><img src="{img(imgn)}" alt=""><div class="dur" style="font-size:11px;height:20px;line-height:20px;padding:0 6px;right:6px;bottom:6px">{dur}</div></div>
+ <div class="ft"><div class="fname">{name}</div><div class="fmeta">{metal}</div>{tr}
+  <div class="row g8" style="margin-top:8px"><div class="pill" style="height:44px;padding:0 16px;background:var(--primaryC);color:var(--primary)">{ic("scissors", style="width:18px;height:18px;color:var(--primary)")}Trim</div></div></div>
+ <div class="ib s" style="align-self:flex-start;flex:none" aria-label="Remove video">{ic("x")}</div></div>"""
+
+
+def create_body(brief=None, count=None, examples=False, chips="", photos=False, live=None, note=None, cta=None, caption="", length="Auto · 5 min", android=False, attach_badge="1", hint=False, hint_over=False):
+    ph = '<div class="lt" style="color:var(--text2);border-left:3px solid var(--primary);padding-left:4px">What should we look for?</div>'
+    txt = ph if brief is None else f'<div class="lt" style="border-left:3px solid var(--primary);padding-left:4px">{brief}</div>'
+    cnt = ""
+    if count is not None:
+        cnt = f'<div class="fn row" style="justify-content:space-between;margin-top:8px"><span>{"Anything to focus on? Optional." if brief is None else ("The first 300 characters matter most." if hint_over else "")}</span><span>{count} / 600</span></div>'
+    ex = ""
+    if examples:
+        ex = '<div class="row g8" style="margin-top:18px;flex-wrap:wrap">' + "".join(f'<div class="chip">{ic("spark")}{t}</div>' for t in ("The key decisions", "Only the goals", "The funniest moments")) + '</div>'
+    ph_html = ""
+    if photos:
+        ph_html = (f'<div style="margin-top:12px;opacity:.45;filter:saturate(.7)" class="row g8"><div style="width:52px;height:52px;border-radius:12px;overflow:hidden"><img class="cover" src="{img("forest")}" alt=""></div>'
+                   f'<div style="width:52px;height:52px;border-radius:12px;overflow:hidden"><img class="cover" src="{img("honey")}" alt=""></div><div class="fn" style="margin-left:4px">2 photos</div></div>'
+                   f'<div class="note wn" style="margin-top:10px;padding:12px 14px">{ic("info")}<div style="flex:1">Photos are not used when you summarize a video.<div style="color:var(--primary);font-weight:600;margin-top:4px">Remove photos</div></div></div>')
+    liveh = f'<div style="margin-top:14px">{live}</div>' if live else ""
+    noteh = f'<div style="margin-top:14px">{note}</div>' if note else ""
+    hintb = ""
+    if hint:
+        hintb = f'<div class="abs" style="left:20px;right:96px;bottom:238px;z-index:7"><div class="surf" style="padding:14px 16px;border-radius:18px;box-shadow:var(--shadow2),inset 0 0 0 1px var(--primary)"><div class="hl" style="font-size:15px">Attach a long video</div><div class="sh" style="margin-top:2px">We will summarize it: you choose what to look for.</div><div style="color:var(--primary);font:600 15px/44px var(--font)">Got it</div></div></div>'
+    clabel, ccred, cstyle = cta or ("Create", None, "p")
+    btn = (f'<div class="btn p split"><span>{clabel}</span><span class="bolt">{ic("bolt", fill=True)}{ccred}</span></div>' if cstyle == "p" and ccred is not None
+           else (f'<div class="btn p">{clabel}</div>' if cstyle == "p" else f'<div class="btn dis" aria-disabled="true">{clabel}</div>'))
+    badge = f'<span class="abs" style="right:-2px;top:-2px;min-width:20px;height:20px;border-radius:10px;background:var(--primary);color:var(--bg);font:700 12px/20px var(--font);text-align:center">{attach_badge}</span>' if attach_badge else ""
+    top = f'<div class="pad" style="margin-top:8px"><div class="ib s">{ic("x")}</div></div>'
+    return f"""{top}
+<div class="pad" style="margin-top:22px">{txt}{cnt}{ex}<div style="margin-top:16px">{chips}</div>{ph_html}{liveh}{noteh}</div>
+{hintb}
+<div class="dock"><div class="row" style="justify-content:space-between"><div class="row g8"><div class="ib s" style="position:relative">{ic("photo")}{badge}</div><div class="ib s">{ic("mic")}</div></div><div class="ib s">{ic("sliders")}</div></div>
+ <div class="row g8"><div class="pill">{length}{ic("chev", style="transform:rotate(90deg)")}</div></div>
+ {btn}<div class="fn" style="text-align:center">{caption}</div></div>"""
+
+
+def live_line(cr, summary="about 5 min", eta="4 to 7 min", extra=""):
+    return (f'<div class="row g12" style="font:500 15px/21px var(--font)"><div style="color:var(--primary);flex:none">{ic("bolt", fill=True, style="width:18px;height:18px")}</div>'
+            f'<div><span style="font-weight:700">{cr}</span> · {summary} summary<div class="fn" style="margin-top:1px">Takes about {eta}. {extra}You can leave the app.</div></div></div>')
+
+
+VID = dict(name="NASA_Crew2_Launch_Part2.mp4", meta="2 h 0 min · 695 MB", imgn="hosts", dur="2:00:00")
+
+
+def s_create_hint():
+    return phone(create_body(brief=None, hint=True, examples=False, chips="", length="1 min", attach_badge=None, cta=("Create", 1, "p"), caption="36 credits left").replace("What should we look for?", "A video about…"))
+
+
+def s_create_checking():
+    return phone(create_body(brief=None, count=0, examples=False, chips=footage_chip(VID["name"], "", "hosts", "", checking=True), cta=("Create", None, "d"), caption="36 credits left", length="Auto"))
+
+
+def s_create_ready(theme="dark", android=False):
+    body = create_body(brief="The key decisions", count=17, chips=footage_chip(**VID), live=live_line("24 credits"), cta=("Create", 24, "p"), caption="60 credits left", android=android)
+    return phone(body, theme, android)
+
+
+def s_create_photos():
+    body = create_body(brief="The key decisions", count=17, chips=footage_chip(**VID), photos=True, live=live_line("24 credits"), cta=("Create", 24, "p"), caption="60 credits left", attach_badge="3")
+    return phone(body)
+
+
+def s_create_empty_brief():
+    body = create_body(brief=None, count=0, examples=True, chips=footage_chip(**VID), live=live_line("24 credits"), cta=("Create", 24, "p"), caption="60 credits left")
+    return phone(body)
+
+
+def s_create_over():
+    note = (f'<div class="note wn">{ic("warn")}<div><b>This video is 2 h 0 min.</b> Pro allows up to 31 min. Trim it to 31 min or less, or see Max (up to 2 h 3 min).'
+            f'<div style="color:var(--primary);font-weight:600;margin-top:4px;line-height:44px">See plans</div></div></div>')
+    body = create_body(brief="The key decisions", count=17, chips=footage_chip(**VID), note=note, cta=("Trim the video", None, "p"), caption="60 credits left")
+    return phone(body)
+
+
+def s_create_daily():
+    note = f'<div class="note info">{ic("clock")}<div><b>That is today\'s limit.</b> You have started 30 long summaries today. You can start another after 01:00.</div></div>'
+    body = create_body(brief="The key decisions", count=17, chips=footage_chip(**VID), live=live_line("24 credits"), note=note, cta=("Available after 01:00", None, "d"), caption="The limit resets every day at 01:00 your time.")
+    return phone(body)
+
+
+def s_create_multi(theme="dark"):
+    c2 = footage_chip("Interview, Marta.mov", "46 min · 3.1 GB", "admin", "46:12")
+    chips = footage_chip(**VID) + '<div style="height:10px"></div>' + c2
+    live = live_line("34 credits", summary="about 5 min each", eta="5 to 8 min", extra="2 videos, one summary each. ")
+    body = create_body(brief="The key decisions", count=17, chips=chips, live=live, cta=("Create", 34, "p"), caption="60 credits left", attach_badge="2")
     return phone(body, theme)
+
+
+def s_trim():
+    thumbs = ["seats", "hosts", "dragon", "host", "rocket", "desk", "admin", "iss", "closeout", "seats"]
+    strip = "".join(f'<div style="flex:1;height:64px;overflow:hidden"><img class="cover" src="{img(t)}" alt=""></div>' for t in thumbs)
+    body = f"""
+{nbar("Trim", "x", '<div class="hl" style="color:var(--primary);min-width:48px;text-align:right;line-height:44px">Reset</div>')}
+<div class="pad" style="margin-top:6px"><div class="poster16" style="border-radius:22px"><img src="{img("hosts")}" alt=""><div class="dur" style="left:12px;right:auto;bottom:12px">Start frame · 20:00</div></div>
+ <div style="position:relative;margin-top:26px;height:64px;border-radius:14px;overflow:hidden"><div class="row" style="height:64px;gap:0">{strip}</div>
+  <div class="abs" style="left:0;top:0;width:17%;height:64px;background:rgba(6,7,13,.72)"></div><div class="abs" style="right:0;top:0;width:33%;height:64px;background:rgba(6,7,13,.72)"></div></div>
+ <div class="abs" style="left:69px;top:327px;width:22px;height:76px;border-radius:8px;background:var(--primary);box-shadow:0 0 0 2px var(--bg)" role="slider" aria-label="Start"></div>
+ <div class="abs" style="left:245px;top:327px;width:22px;height:76px;border-radius:8px;background:var(--primary);box-shadow:0 0 0 2px var(--bg)" role="slider" aria-label="End"></div>
+ <div class="row" style="justify-content:space-between;margin-top:20px">
+  <div class="surf col" style="padding:12px 16px;flex:1;margin-right:10px"><div class="fn">Start</div><div class="hl">20:00</div><div class="row g8" style="margin-top:6px"><div class="ib s" style="width:44px;height:44px">{ic("minus")}</div><div class="ib s" style="width:44px;height:44px">{ic("plus")}</div></div></div>
+  <div class="surf col" style="padding:12px 16px;flex:1"><div class="fn">End</div><div class="hl">1:20:00</div><div class="row g8" style="margin-top:6px"><div class="ib s" style="width:44px;height:44px">{ic("minus")}</div><div class="ib s" style="width:44px;height:44px">{ic("plus")}</div></div></div></div>
+ <div class="fn" style="margin-top:8px">The buttons move by 10 s; hold for 1 min. You can also drag the handles.</div>
+ <div class="surf" style="margin-top:14px"><div class="listrow"><div class="lr-k">Length</div><div class="lr-v">1 h 0 min of 2 h 0 min</div></div><div class="listrow"><div class="lr-k">Price</div><div class="lr-v">12 credits <span class="t2c" style="font-weight:400">(24 for the whole video)</span></div></div></div>
+</div>
+<div class="cta"><div class="btn p">Done</div></div>"""
+    return phone(body)
+
+
+def s_upload_sheet_android():
+    body = create_body(brief="The key decisions", count=17, chips=footage_chip("Team offsite.mp4", "1 h 12 min · 6.4 GB", "rocket", "1:12:30"), live=live_line("15 credits", eta="4 to 7 min"), cta=("Create", 15, "p"), caption="60 credits left") + '<div class="scrim"></div>' + f"""
+<div class="sheet" role="dialog" aria-label="Upload this video?"><div class="grab"></div>
+ <div class="t2">Upload this video?</div>
+ <div class="bd" style="margin-top:6px;color:var(--text2)">6.4 GB · About 27 min on this connection</div>
+ <div class="note info" style="margin-top:14px">{ic("wifi")}<div>You are on mobile data. This will use 6.4 GB.</div></div>
+ <div class="btn p" style="margin-top:18px">Upload when on Wi-Fi</div><div class="btn tonal" style="margin-top:10px">Upload now</div><div class="btn txt" style="margin-top:4px">Cancel</div></div>"""
+    return phone(body, android=True)
+
+
+def s_upload_sheet_ios():
+    body = create_body(brief="The key decisions", count=17, chips=footage_chip("Team offsite.mp4", "1 h 12 min · 6.4 GB", "rocket", "1:12:30"), live=live_line("15 credits", eta="4 to 7 min"), cta=("Create", 15, "p"), caption="60 credits left") + f"""<div class="scrim"></div>
+<div class="ios-sheet" role="dialog" aria-label="Upload this video?"><div class="grp"><div class="msg"><b style="color:var(--text);font-size:15px">Upload this video?</b><br>6.4 GB · About 27 min on this connection.<br>You are on mobile data. This will use 6.4 GB.</div>
+ <div class="act b">Upload when on Wi-Fi</div><div class="act">Upload now</div></div><div class="grp"><div class="act b" style="box-shadow:none">Cancel</div></div></div>"""
+    return phone(body)
+
+
+def s_progress_multi():
+    def vrow(imgn, name, step, pct, eta):
+        return (f'<div class="surf" style="padding:12px;display:flex;gap:12px;align-items:center;margin-top:10px"><div style="width:96px;height:54px;border-radius:12px;overflow:hidden;flex:none"><img class="cover" src="{img(imgn)}" alt=""></div>'
+                f'<div style="flex:1;min-width:0"><div class="hl" style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{name}</div><div class="fn" style="margin:2px 0 8px">{step} · {pct}% · {eta}</div><div class="bar"><i style="width:{pct}%"></i></div></div></div>')
+    body = f"""
+{nbar("Long video summary", "x")}
+<div class="pad" style="margin-top:8px"><div class="t2">2 summaries</div><div class="sh" style="margin-top:2px">34 credits · one summary for each video</div>
+ {vrow("hosts", "NASA_Crew2_Launch_Part2.mp4", "Cutting", 88, "about 1 min left")}{vrow("admin", "Interview, Marta.mov", "Listening", 34, "about 3 min left")}</div>
+<div class="pad abs" style="left:0;right:0;bottom:104px"><div class="surf row g12" style="min-height:64px;padding:0 16px"><div style="color:var(--primary)">{ic("bell")}</div><div class="lr-v" style="font-weight:500">Tell me when it's ready</div><div class="sw" role="switch" aria-checked="true"></div></div></div>
+<div class="cta"><div class="btn txt" style="color:var(--text)">Stop all</div></div>"""
+    return phone(body)
 
 
 def s_videos_banner(theme="dark"):
@@ -114,71 +245,6 @@ def s_videos_banner(theme="dark"):
 <div class="tabbar"><div class="tab on">{ic("play", style="width:22px;height:22px")}Videos</div><div class="tab">{ic("photo", style="width:22px;height:22px")}Media</div></div>
 <div class="fab grad" aria-label="New video">{ic("play", fill=True)}</div>'''
     return phone(body, theme)
-
-
-def s_picker():
-    names = [("seats", "0:42"), ("hosts", "2:00:00"), ("dragon", "12:08"), ("host", "0:19"), ("rocket", "1:12:30"), ("desk", "46:12"),
-             ("admin", "3:05"), ("iss", "0:58"), ("closeout", "24:40"), ("seats", "8:10"), ("host", "1:03"), ("dragon", "0:27")]
-    cells = "".join(f'<div><img src="{img(n)}" alt=""><span>{d}</span></div>' for n, d in names)
-    body = f'''
-<div class="sysnote">System video picker: Android Photo Picker / iOS Photos.<br>Owned by the phone, not by our app. One video, videos only.</div>
-<div class="abs" style="left:0;right:0;top:140px;bottom:0;background:var(--surface);border-radius:30px 30px 0 0;overflow:hidden;outline:2px dashed var(--text2);outline-offset:-10px">
- <div style="padding:18px 22px 10px;display:flex;justify-content:space-between;align-items:center"><div class="hl">Videos</div><div class="sh" style="color:var(--primary);font-weight:600">Cancel</div></div>
- <div class="pickgrid" style="margin-top:6px">{cells}</div></div>'''
-    return phone(body)
-
-
-def s_checking():
-    body = f'''
-{nbar("Summarize a long video", "x")}
-<div class="pad" style="margin-top:14px"><div class="poster16" style="border-radius:22px"><img src="{img("hosts")}" alt=""><div class="dur">2:00:00</div></div>
- <div class="row g8" style="margin-top:14px;font:500 15px/20px var(--font);color:var(--text2)">2 h 0 min · 695 MB</div></div>
-<div class="abs" style="left:20px;right:20px;bottom:96px"><div class="row g16" style="border-radius:32px;padding:14px 20px;background:var(--surface);box-shadow:inset 0 0 0 2px var(--primary)" role="status" aria-label="Checking your video. A few seconds.">
- <div style="color:var(--primary)">{ic("spark", fill=True)}</div><div style="flex:1"><div class="hl">Checking your video</div><div class="fn">A few seconds</div></div><div class="spin" style="border-color:var(--surface3);border-top-color:var(--primary)"></div></div>
- <div class="btn txt" style="margin-top:8px">Cancel</div></div>'''
-    return phone(body)
-
-
-def quote_rows(rows):
-    return '<div class="surf" style="margin-top:14px">' + "".join(f'<div class="listrow"><div class="lr-k">{k}</div><div class="lr-v">{v}</div></div>' for k, v in rows) + '</div>'
-
-
-def s_quote(theme="dark", android=False):
-    top = (f'<div class="and-top"><div class="ib s" style="background:transparent">{ic("back")}</div><div class="tt">Summarize a long video</div></div>' if android else nbar("Summarize a long video"))
-    body = f'''
-{top}
-<div class="pad" style="margin-top:6px">{poster("hosts", "2:00:00", 22)}
- <div class="row" style="justify-content:space-between;margin-top:18px;align-items:flex-end"><div><div class="big">24 credits</div><div class="sh" style="margin-top:2px">About 2 hours of video</div></div>
-  <div class="fn" style="text-align:right">1 credit for every<br>5 minutes of video</div></div>
- {quote_rows([("Summary", "About 5 minutes"), ("Time", "About 4 to 7 minutes"), ("Upload", "695 MB · about 2 min"), ("Balance", "60 credits · 36 left after")])}
- <div class="surf row g12" style="margin-top:12px;min-height:56px;padding:0 16px" role="button" aria-label="Options: language and focus"><div style="color:var(--text2)">{ic("sliders")}</div><div class="lr-v">Options</div><div class="sh">Language, focus</div><div style="color:var(--text2)">{ic("chev")}</div></div>
-</div>
-<div class="cta">{credits_btn("Summarize", 24)}<div class="sub">Nothing is charged until the upload finishes.<br>You can leave the app: we tell you when it is ready.</div></div>'''
-    return phone(body, theme, android)
-
-
-def s_quote_over():
-    body = f'''
-{nbar("Summarize a long video")}
-<div class="pad" style="margin-top:6px">{poster("hosts", "2:00:00", 22)}
- <div class="note wn" style="margin-top:18px">{ic("warn")}<div><b>This video is 2 h 0 min.</b> Pro allows up to 31 min. Max allows up to 2 h 3 min.</div></div>
- {quote_rows([("Your plan", "Pro · up to 31 min"), ("Max plan", "Up to 2 h 3 min"), ("Price", "24 credits on every plan")])}
- <div class="fn" style="margin-top:12px;padding:0 4px">You can also choose a shorter video. Cutting a part out of a long one is not in this version.</div>
-</div>
-<div class="cta"><div class="btn p">See plans</div><div class="btn txt" style="margin-top:4px">Choose another video</div></div>'''
-    return phone(body)
-
-
-def s_quote_daily():
-    body = f'''
-{nbar("Summarize a long video")}
-<div class="pad" style="margin-top:6px">{poster("hosts", "2:00:00", 22)}
- <div class="note info" style="margin-top:18px">{ic("clock")}<div><b>That is today's limit.</b> You have started 10 long summaries today. You can start another after 01:00.</div></div>
- <div class="row" style="justify-content:space-between;margin-top:18px;align-items:flex-end"><div><div class="big">24 credits</div><div class="sh" style="margin-top:2px">About 2 hours of video</div></div></div>
- {quote_rows([("Summary", "About 5 minutes"), ("Time", "About 4 to 7 minutes"), ("Balance", "60 credits")])}
-</div>
-<div class="cta"><div class="btn dis" aria-disabled="true">Available after 01:00</div><div class="sub">The limit resets every day at 01:00 your time.</div></div>'''
-    return phone(body)
 
 
 STAGES = [
@@ -306,33 +372,6 @@ def s_empty():
     return phone(body)
 
 
-def s_upload_sheet_android():
-    body = f'''
-{s_quote_bg()}
-<div class="scrim"></div>
-<div class="sheet" role="dialog" aria-label="Upload this video?"><div class="grab"></div>
- <div class="t2">Upload this video?</div>
- <div class="bd" style="margin-top:6px;color:var(--text2)">6.4 GB · About 27 min on this connection</div>
- <div class="note info" style="margin-top:14px">{ic("wifi")}<div>You are on mobile data. This will use 6.4 GB.</div></div>
- <div class="btn p" style="margin-top:18px">Upload when on Wi-Fi</div><div class="btn tonal" style="margin-top:10px">Upload now</div><div class="btn txt" style="margin-top:4px">Cancel</div></div>'''
-    return phone(body, android=True)
-
-
-def s_quote_bg():
-    return f'''<div class="and-top"><div class="ib s" style="background:transparent">{ic("back")}</div><div class="tt">Summarize a long video</div></div>
-<div class="pad" style="margin-top:6px">{poster("rocket", "1:12:30", 22)}<div class="big" style="margin-top:18px">15 credits</div></div>'''
-
-
-def s_upload_sheet_ios():
-    body = f'''
-{nbar("Summarize a long video")}
-<div class="pad" style="margin-top:6px">{poster("rocket", "1:12:30", 22)}<div class="big" style="margin-top:18px">15 credits</div></div>
-<div class="scrim"></div>
-<div class="ios-sheet" role="dialog" aria-label="Upload this video?"><div class="grp"><div class="msg"><b style="color:var(--text);font-size:15px">Upload this video?</b><br>6.4 GB · About 27 min on this connection.<br>You are on mobile data. This will use 6.4 GB.</div>
- <div class="act b">Upload when on Wi-Fi</div><div class="act">Upload now</div></div><div class="grp"><div class="act b" style="box-shadow:none">Cancel</div></div></div>'''
-    return phone(body)
-
-
 def progress_bg(android=False):
     top = (f'<div class="and-top"><div class="ib s" style="background:transparent">{ic("x")}</div><div class="tt">Long video summary</div></div>' if android else nbar("Long video summary", "x"))
     return f'''{top}
@@ -356,21 +395,24 @@ def s_cancel_ios():
     return phone(body)
 
 
+
 if __name__ == "__main__":
     boards = [
-        board([("1 · Create, with the card", s_create_card()), ("2 · Videos: running summary", s_videos_banner()),
-               ("3 · Handoff: the phone's own picker", s_picker()), ("4 · Checking your video", s_checking())], name="r223_1_entry"),
-        board([("5a · Quote (Max, 2 h video)", s_quote()), ("5b · Quote: over plan limit", s_quote_over()),
-               ("5c · Quote: daily limit", s_quote_daily())], name="r223_2_quote"),
-        board([("5d · Quote, light theme", s_quote(theme="light")), ("5e · Quote on Android (Material 3)", s_quote(android=True))], name="r223_7_light_android"),
-        board([("6a · Progress: Uploading", s_progress(0, 42, "Stop upload", "695 MB · about 1 min left", "hosts")),
-               ("6b · Progress: Listening", s_progress(2, 34, "Stop this summary", "About 3 min left")),
-               ("6c · Progress: Cutting", s_progress(4, 88, "Stop this summary", "About 1 min left"))], name="r223_3_progress"),
-        board([("7 · Result", s_result()), ("8a · Long videos: 3 items", s_list()), ("8b · Long videos: empty", s_empty())], name="r223_4_result_list"),
-        board([("9a · Safety stop", s_fail_safety()), ("9b · Account paused", s_fail_paused()),
-               ("9c · Failed: Continue", s_fail_continue())], name="r223_5_failures"),
-        board([("10a · Android: upload size sheet", s_upload_sheet_android()), ("10b · iOS: upload size dialog", s_upload_sheet_ios()),
-               ("10c · Android: stop dialog", s_cancel_android()), ("10d · iOS: stop action sheet", s_cancel_ios())], name="r223_6_platform"),
+        board([("1a · Create: one-time hint", s_create_hint()), ("1b · Video attached: checking", s_create_checking()),
+               ("1c · Video ready: brief + price", s_create_ready()), ("1d · Video and photos", s_create_photos())], name="r223_1_create_attach"),
+        board([("2a · Trim, any length", s_trim()), ("2b · Over the plan limit (Pro)", s_create_over()),
+               ("2c · Daily limit reached", s_create_daily())], name="r223_2_trim_limits"),
+        board([("3a · Progress: Uploading", s_progress(0, 42, "Stop upload", "695 MB · about 1 min left", "hosts")),
+               ("3b · Progress: Listening", s_progress(2, 34, "Stop this summary", "About 3 min left")),
+               ("3c · Progress: Cutting", s_progress(4, 88, "Stop this summary", "About 1 min left")),
+               ("3d · Two videos", s_progress_multi())], name="r223_3_progress"),
+        board([("4a · Videos: running summary", s_videos_banner()), ("4b · Long videos: 3 items", s_list()), ("4c · Long videos: empty", s_empty())], name="r223_4_videos_list"),
+        board([("5a · Result", s_result()), ("5b · Safety stop", s_fail_safety()), ("5c · Account paused", s_fail_paused()),
+               ("5d · Failed: Continue", s_fail_continue())], name="r223_5_result_failures"),
+        board([("6a · Android: upload size sheet", s_upload_sheet_android()), ("6b · iOS: upload size dialog", s_upload_sheet_ios()),
+               ("6c · Android: stop dialog", s_cancel_android()), ("6d · iOS: stop action sheet", s_cancel_ios())], name="r223_6_platform"),
+        board([("7a · Create, light theme", s_create_ready(theme="light")), ("7b · Create on Android (Material 3)", s_create_ready(android=True))], name="r223_7_light_android"),
+        board([("8 · Brief examples (empty text)", s_create_empty_brief()), ("9 · Several videos (max 4)", s_create_multi())], name="r223_8_brief_multi"),
     ]
     with open(os.path.join(OUT, "phone.txt"), "w") as f:
         for n, w in boards:
