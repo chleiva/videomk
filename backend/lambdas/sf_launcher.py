@@ -57,6 +57,12 @@ def _body_code(resp: Dict[str, Any]) -> str:
         return ""
 
 
+def clips_retired_response(user_id: str, loc: str, where: str) -> Dict[str, Any]:
+    """R227: the 5-second clip path is retired (knob `vidup_retired`, OFF by default): a Create request that carries clips answers the code and sentence released apps already show for a paused clip upload. Nothing is charged or copied."""
+    e = vidup.retired_refusal(user=user_id, where=where)
+    return json_response(e.status, {"code": e.code, "message": i18n.t(e.key, loc)})
+
+
 def too_many_clips_response(loc: str) -> Dict[str, Any]:
     return json_response(400, {"code": TOO_MANY_CLIPS["code"], "message": too_many_clips_text(), "user_message": i18n.t(TOO_MANY_CLIPS["key"], loc, max=vidup.MAX_IDS_PER_VIDEO), "max": vidup.MAX_IDS_PER_VIDEO})
 
@@ -287,6 +293,8 @@ def split_library_videos(user_id: str, options: Dict[str, Any], loc: str, defer:
     vids = [m for m in ids if m in found and library.is_video(found[m])]
     if not vids:
         return None
+    if vidup.retired():   # R227: a library video in Create IS the clip path
+        return clips_retired_response(user_id, loc, "sf_launcher.split_library_videos")
     if os.environ.get("VIDUP_BUCKET", "") == "":
         return json_response(400, {"message": "video clips are not available yet"})
     clips, pending = [], []
@@ -554,6 +562,8 @@ def handler(event: Dict[str, Any], context: Any):
             # R205: a phone that lost the first answer (or was killed before it read it) asks again with the same id: it must learn the same thing the first answer said
             return json_response(202, {"message": "workflow already started", "video_id": video_id, **({"first_video": True} if existing.get("first_video") is True else {})})
 
+    if options.get("video_assets") and vidup.retired():   # R227: clip ids in the request (the checks of validate_options above keep their texts)
+        return clips_retired_response(user_id, loc, "sf_launcher.video_assets")
     bad_lib = split_library_videos(user_id, options, loc, defer=prepare_media.wants(body))   # library videos become clips (before the gate: the check sees what they show, the plan counts them as clips)
     if bad_lib:
         plans.log_clip_refusal("sf_launcher.split_library_videos", _body_code(bad_lib), user=user_id, status=bad_lib.get("statusCode"))

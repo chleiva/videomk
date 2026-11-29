@@ -2,15 +2,15 @@
 no user id in the path.
 
   POST /long-videos/upload-slot  {size_bytes, content_type}                          -> 201 {upload_id, upload: {url, fields}, max_bytes}
-  POST /long-videos/quote        {videos: [{upload_id} | {minutes, width?, height?, codec?, bit_depth?, has_audio?, size_bytes?}], render?}   -> {credits, videos, ok, issues, plan, max_video_minutes, max_video_minutes_allowed, balance, enough_credits, eta_*}
-  POST /long-videos              {videos: [{upload_id}], prompt?, target_seconds?, language?, mixed_languages?, render?, client_request_id}  (or header Idempotency-Key)  -> 202 {id, status, credits, eta_*}
+  POST /long-videos/quote        {videos: [{upload_id, trim?} | {minutes, width?, height?, codec?, bit_depth?, has_audio?, size_bytes?, trim?}], render?}   -> {credits, videos, ok, issues, plan, max_video_minutes, max_video_minutes_allowed, balance, enough_credits, eta_*}
+  POST /long-videos              {videos: [{upload_id, name?, trim?: {start_s, end_s}}], prompt?, target_seconds?, language?, mixed_languages?, render?, client_request_id}  (or header Idempotency-Key)  -> 202 {id, status, credits, eta_*}
   GET  /long-videos/{id}         -> {id, status, stage, progress, credits, eta_*, can_retry/retry_kind/user_message when failed, result when done}
   GET  /long-videos?limit=&cursor=  (R222)  the caller's own jobs, newest first (default 20, max 50), each in the compact shape of GET /long-videos/{id} + `source`; user index of the jobs table, partition = the token's sub  -> {items, next_cursor, limit}
   POST /long-videos/{id}/cancel  {delete_originals?}  (slice 4)  stops the execution, returns the credits of everything not finished (once), deletes the originals when asked        -> the job
   POST /long-videos/{id}/resume  (slice 4)  continues the failed videos of a job whose failure is temporary (failure_kinds "continue"); their credits are charged again; chunk results are reused  -> 202 the job
   POST /long-videos/upload-slot/parts     {upload_id, part_numbers}   (slice 4)  signed URLs for parts of a multipart upload (files over 5 GB, or `multipart: true` on the slot)
   POST /long-videos/upload-slot/complete  {upload_id, parts: [{part_number, etag}]}   closes the multipart upload
-Refusals carry `code`: plan_no_long_video 403 (R222: the plan has long videos switched off; quote, start and resume), bad_request 400, unreadable 400, too_big 413, plan_limit 403, insufficient_credits 402, free_not_available 402, daily_limit 429, paused 503, account_paused 403 (slice 4b: terminal, can_retry false, retry_kind none), not_ready 503, not_found 404, not_running 409, not_resumable 409, not_retryable 409.
+Refusals carry `code`: bad_trim 400 (R227: the trim of a video is empty, inverted, outside the video or under 5 seconds), plan_no_long_video 403 (R222: the plan has long videos switched off; quote, start and resume), bad_request 400, unreadable 400, too_big 413, plan_limit 403, insufficient_credits 402, free_not_available 402, daily_limit 429, paused 503, account_paused 403 (slice 4b: terminal, can_retry false, retry_kind none), not_ready 503, not_found 404, not_running 409, not_resumable 409, not_retryable 409.
 
 What the answers never contain: any cost figure, margin, charge breakdown, bucket key or model name. The quote shows credits (an exact function of the lengths: 1 per started 5 minutes per video), the plan's limit, the balance and
 how long it will take (never a made-up number: eta.py).
@@ -31,7 +31,7 @@ from botocore.client import Config
 from common import i18n, intake, lv_plan, ops_switches
 from common.identity import extract_cognito_sub
 from common import failure_kinds
-from lv import credits as lvcredits, eta as lveta, jobs, media, pricing, s3store, settle as lvsettle
+from lv import credits as lvcredits, eta as lveta, jobs, media, pricing, s3store, settle as lvsettle, trim as lvtrim
 
 logger = logging.getLogger()
 HEADERS = {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Locale,Idempotency-Key", "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
@@ -146,14 +146,15 @@ def probe_upload(user: str, upload_id: str) -> Dict[str, Any]:
         raise
     size = int(head["ContentLength"])
     f = media.probe(source_url(key), size_bytes=size)
-    if not f.get("has_video") or float(f.get("duration_s") or 0) <= 0:
-        raise ValueError("no picture")
+    if not f.get("has_video") or float(f.get("duration_s") or 0) < lv_plan.MIN_SOURCE_SECONDS:   # R227: under one second there is nothing to summarise
+        raise ValueError("no picture or shorter than one second")
     return {"key": key, "size_bytes": size, "minutes": float(f["duration_s"]) / 60.0, "has_audio": bool(f["has_audio"]), "width": f.get("width"), "height": f.get("height"),
             "codec": f.get("codec"), "bit_depth": f.get("bit_depth"), "cls": pricing.video_class(f.get("width") or 0, f.get("height") or 0, f.get("codec") or "h264", f.get("bit_depth") or 8)}
 
 
 def _facts_from_request(user: str, raw: Any, loc: str) -> Any:
-    """[{facts}] for the videos of a quote or a start, or an error response."""
+    """[{facts}] for the videos of a quote or a start, or an error response. R227: `videos[i].trim = {start_s, end_s}` (any length) makes `minutes` the TRIMMED length (that is what is priced, limited and processed); `source_minutes` is
+    the whole file and `trim` the validated range (400 `bad_trim` when it is empty, inverted, outside the video or under 5 seconds)."""
     if not isinstance(raw, list) or not raw or len(raw) > MAX_VIDEOS:
         return _err(400, "bad_request", "lv.err.bad_request", loc)
     out: List[Dict[str, Any]] = []
@@ -170,14 +171,21 @@ def _facts_from_request(user: str, raw: Any, loc: str) -> Any:
                 return _err(404, "not_found", "lv.err.unreadable", loc)
             except ValueError:
                 return _err(400, "unreadable", "lv.err.unreadable", loc)
-            out.append({**f, "upload_id": uid})
-            continue
-        m = _num(v.get("minutes"), 0.01, 24 * 60)   # a quote before the upload: the person says how long it is
-        if m is None:
-            return _err(400, "bad_request", "lv.err.bad_request", loc)
-        out.append({"minutes": m, "has_audio": v.get("has_audio") is not False, "size_bytes": int(_num(v.get("size_bytes"), 0, 1 << 50) or 0), "width": int(_num(v.get("width"), 0, 20000) or 0),
+            item = {**f, "upload_id": uid}
+        else:
+            m = _num(v.get("minutes"), lv_plan.MIN_SOURCE_SECONDS / 60.0, 24 * 60)   # a quote before the upload: the person says how long it is
+            if m is None:
+                return _err(400, "bad_request", "lv.err.bad_request", loc)
+            item = {"minutes": m, "has_audio": v.get("has_audio") is not False, "size_bytes": int(_num(v.get("size_bytes"), 0, 1 << 50) or 0), "width": int(_num(v.get("width"), 0, 20000) or 0),
                     "height": int(_num(v.get("height"), 0, 20000) or 0), "codec": str(v.get("codec") or "h264")[:16], "bit_depth": int(_num(v.get("bit_depth"), 8, 16) or 8),
-                    "cls": pricing.video_class(int(_num(v.get("width"), 0, 20000) or 0), int(_num(v.get("height"), 0, 20000) or 0), str(v.get("codec") or "h264"), int(_num(v.get("bit_depth"), 8, 16) or 8))})
+                    "cls": pricing.video_class(int(_num(v.get("width"), 0, 20000) or 0), int(_num(v.get("height"), 0, 20000) or 0), str(v.get("codec") or "h264"), int(_num(v.get("bit_depth"), 8, 16) or 8))}
+        try:
+            trim = lvtrim.parse(v.get("trim"), item["minutes"] * 60.0)
+        except lvtrim.BadTrim:
+            return _err(400, "bad_trim", "lv.err.bad_trim", loc)
+        if trim:
+            item = {**item, "source_minutes": item["minutes"], "minutes": (trim["end_s"] - trim["start_s"]) / 60.0, "trim": trim}
+        out.append(item)
     return out
 
 
@@ -188,7 +196,7 @@ def _eta(videos: List[Dict[str, Any]], render_out_min: float, loc: str) -> Dict[
         best = e if best is None or e[0] > best[0] else best
     if not best:
         return {}
-    out: Dict[str, Any] = {"eta_seconds_p50": best[0], "eta_seconds_p90": best[1], "eta_note": lveta.note(best[0], best[1], loc)}
+    out: Dict[str, Any] = {"eta_seconds_p50": best[0], "eta_seconds_p90": best[1], "eta_minutes": lveta.minutes_pair(best[0], best[1]), "eta_note": lveta.note(best[0], best[1], loc)}
     if best[0] >= lveta.LONG_FROM_S:
         out["eta_long"] = True
     return out
@@ -198,7 +206,7 @@ def _render_minutes(videos: List[Dict[str, Any]], target_s: Optional[float], ren
     if not render:
         return 0.0
     from lv import passes
-    return max((((target_s or passes.default_target(v["minutes"] * 60.0)) / 60.0) for v in videos), default=0.0)
+    return max(((min(target_s or passes.default_target(v["minutes"] * 60.0), v["minutes"] * 60.0) / 60.0) for v in videos), default=0.0)   # a summary is never longer than the (trimmed) video
 
 
 # ------------------------------------------------------------------------------------------------ routes
@@ -286,7 +294,8 @@ def quote(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
         return _plan_refusal(chk, loc)
     q = chk["quote"]
     plan = chk.get("plan") or "free"
-    rows = [{"minutes": round(r["minutes"], 2), "credits": r["credits"], **({"issues": r["issues"]} if r["issues"] else {}), **({"upload_id": f["upload_id"]} if f.get("upload_id") else {})} for f, r in zip(facts, q["videos"])]
+    rows = [{"minutes": round(r["minutes"], 2), "credits": r["credits"], **({"issues": r["issues"]} if r["issues"] else {}), **({"upload_id": f["upload_id"]} if f.get("upload_id") else {}),
+             **({"trim": lvtrim.public(f["trim"]), "source_minutes": round(f["source_minutes"], 2)} if f.get("trim") else {})} for f, r in zip(facts, q["videos"])]
     limit_issues = [i for r in q["videos"] for i in r["issues"]]
     out = {"credits": q["credits"], "videos": rows, "ok": not limit_issues, "issues": limit_issues, "plan": plan, "max_video_minutes": pricing.PLAN_MAX_VIDEO_MIN.get(plan, pricing.PLAN_MAX_VIDEO_MIN["free"]),
            "max_video_minutes_allowed": pricing.limit_allowed_minutes(pricing.PLAN_MAX_VIDEO_MIN.get(plan, pricing.PLAN_MAX_VIDEO_MIN["free"])), "balance": chk.get("balance"), "unlimited": bool(chk.get("unlimited")), "enough_credits": chk.get("enough_credits"), "credit_rule": "1 credit per started 5 minutes of each video",
@@ -331,7 +340,7 @@ def start(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
     render = b.get("render") is not False
     names = [_clean_name(v.get("name")) if isinstance(v, dict) else "" for v in b.get("videos") or []]
     videos = [{"video_id": f"v{i + 1}", "key": f["key"], "minutes": f["minutes"], "cls": f["cls"], "has_audio": f["has_audio"], "size_bytes": f["size_bytes"], "credits": pricing.credits_for(f["minutes"]),
-               **({"name": names[i]} if i < len(names) and names[i] else {})} for i, f in enumerate(facts)]
+               **({"name": names[i]} if i < len(names) and names[i] else {}), **({"trim": f["trim"], "source_minutes": f["source_minutes"]} if f.get("trim") else {})} for i, f in enumerate(facts)]
     row = jobs.new_row(job_id, user, videos, prompt=prompt, target_s=target_s, language=language, app_language=app_language, mixed_languages=bool(b.get("mixed_languages")), render=render, locale=loc,
                        credits=sum(v["credits"] for v in videos), credit_mode=lvcredits.mode(), cap_usd=jobs.cap_for_videos(videos),
                        render_output_min=_render_minutes(facts, target_s, render))
@@ -413,7 +422,8 @@ def _list_item(row: Dict[str, Any], loc: str, now: float) -> Dict[str, Any]:
     `{expired: true}` once the results are gone (kept 30 days). Nothing large: no progress detail beyond the view, no transcript, no cut list."""
     out = jobs.view(row, loc)
     vids = row.get("videos") or []
-    out["source"] = {"videos": len(vids), "minutes": round(sum(float(v.get("minutes") or 0) for v in vids), 2), **({"name": vids[0]["name"]} if vids and vids[0].get("name") else {})}
+    out["source"] = {"videos": len(vids), "minutes": round(sum(float(v.get("minutes") or 0) for v in vids), 2), **({"name": vids[0]["name"]} if vids and vids[0].get("name") else {}),
+                     **({"trimmed": True} if any(v.get("trim") for v in vids) else {})}   # R227: `minutes` is the length that was priced (the trimmed length when a video was trimmed)
     if row.get("prompt"):
         out["prompt"] = str(row["prompt"])[:140]
     if row.get("state") in ("done", "degraded"):

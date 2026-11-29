@@ -16,6 +16,7 @@ import subprocess
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from common import vidup as V
+from common.ffmpeg_tools import _DUR, _FPS, _INPUT, _ROT, _VID, ffmpeg_bin, ffprobe_bin, parse_ffmpeg_text   # noqa: F401 - R227: moved to common/ffmpeg_tools.py (no clip-path import), re-exported here unchanged
 
 RUN_TIMEOUT_S = 90
 THREADS = 4   # the analysis function has about 3.5 vCPU (6 GB; 8 GB with 6 threads measured only 1.2 s faster); 4K HEVC decoding is the longest step and is the one that scales with them
@@ -73,28 +74,6 @@ class Rejected(Exception):
         self.code, self.detail = code, detail
 
 
-def ffmpeg_bin() -> str:
-    env = os.environ.get("FFMPEG_BIN")
-    if env and os.path.exists(env):
-        return env
-    try:   # the static binary of the layer (imageio-ffmpeg wheel)
-        import imageio_ffmpeg
-        return imageio_ffmpeg.get_ffmpeg_exe()
-    except Exception:   # noqa: BLE001
-        pass
-    found = shutil.which("ffmpeg")
-    if not found:
-        raise RuntimeError("ffmpeg not found (set FFMPEG_BIN or add imageio-ffmpeg to the layer)")
-    return found
-
-
-def ffprobe_bin() -> Optional[str]:
-    env = os.environ.get("FFPROBE_BIN")
-    if env and os.path.exists(env):
-        return env
-    return shutil.which("ffprobe")
-
-
 def _run(cmd: List[str], timeout: int = RUN_TIMEOUT_S) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL)
 
@@ -143,37 +122,6 @@ def parse_ffprobe(doc: Dict[str, Any]) -> Dict[str, Any]:
         out["video"] = {"codec": str(video.get("codec_name") or ""), "w": w, "h": h, "fps": _fraction(video.get("avg_frame_rate") or video.get("r_frame_rate")), "rotation": rot}
     if audio:
         out["audio"] = {"codec": str(audio.get("codec_name") or "")}
-    return out
-
-
-_DUR = re.compile(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)")
-_VID = re.compile(r"Stream #\S+.*?Video:\s*([A-Za-z0-9_]+).*?,\s*(\d{2,5})x(\d{2,5})")
-_FPS = re.compile(r"([\d.]+)\s*fps")
-_ROT = re.compile(r"rotation of (-?[\d.]+) degrees|rotate\s*:\s*(-?\d+)")
-_INPUT = re.compile(r"Input #0,\s*([^,]+(?:,[a-z0-9_]+)*?),\s*from")
-
-
-def parse_ffmpeg_text(stderr: str) -> Dict[str, Any]:
-    """The same facts from `ffmpeg -i` text (the layer has no ffprobe)."""
-    inp = _INPUT.search(stderr)
-    d = _DUR.search(stderr)
-    dur = int(d.group(1)) * 3600 + int(d.group(2)) * 60 + float(d.group(3)) if d else 0.0
-    vm = _VID.search(stderr)
-    streams = len(re.findall(r"^\s*Stream #", stderr, flags=re.M))
-    ct = re.search(r"^\s*creation_time\s*:\s*(\S+)", stderr, flags=re.M)
-    out: Dict[str, Any] = {"format": inp.group(1).strip() if inp else "", "duration": dur, "streams": streams, "video": None, "audio": None, "created": ct.group(1) if ct else None}
-    if vm and not re.search(r"attached pic", stderr):
-        line = next((ln for ln in stderr.splitlines() if "Video:" in ln and "Stream #" in ln), "")
-        fps = _FPS.search(line)
-        rm = _ROT.search(stderr)
-        rot = int(round(float(rm.group(1) or rm.group(2)))) % 360 if rm else 0
-        w, h = int(vm.group(2)), int(vm.group(3))
-        if rot in (90, 270):
-            w, h = h, w
-        out["video"] = {"codec": vm.group(1).lower(), "w": w, "h": h, "fps": float(fps.group(1)) if fps else 0.0, "rotation": rot}
-    am = re.search(r"Stream #\S+.*?Audio:\s*([A-Za-z0-9_]+)", stderr)
-    if am:
-        out["audio"] = {"codec": am.group(1).lower()}
     return out
 
 

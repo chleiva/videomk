@@ -118,7 +118,7 @@ def test_coarse_windows_pure():
 
 def test_probe_without_ffprobe_gives_the_same_facts(vids, monkeypatch):
     """The Lambda layer has only the static ffmpeg: the facts come from the text of `ffmpeg -i`."""
-    from common import vidup_media as VM
+    from common import ffmpeg_tools as VM
     names = ["h264", "h264_10bit", "rot90", "vfr"] + [n for n in ("hevc_10bit",) if n in vids]
     with_probe = {n: media.probe(vids[n]) for n in names}
     monkeypatch.setattr(VM, "ffprobe_bin", lambda: None)

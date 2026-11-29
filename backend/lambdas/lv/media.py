@@ -1,4 +1,4 @@
-"""ffprobe facts, audio extraction, chunk and window plans. ffmpeg/ffprobe are found the way the rest of the backend finds them (common.vidup_media: FFMPEG_BIN, the layer, PATH)."""
+"""ffprobe facts, audio extraction, chunk and window plans. ffmpeg/ffprobe are found the way the rest of the backend finds them (common.ffmpeg_tools: FFMPEG_BIN, the layer, PATH)."""
 import json
 import math
 import os
@@ -6,7 +6,7 @@ import re
 import subprocess
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from common import vidup_media as VM
+from common import ffmpeg_tools as VM
 
 CHUNK_S = 600.0        # analysis chunk: 10 source minutes (design section 4)
 CHUNK_OVERLAP_S = 2.0  # scene cuts and silences are merged at the joins
@@ -15,7 +15,7 @@ WINDOW_OVERLAP_S = 60.0
 
 
 def _ca_file() -> Optional[str]:
-    """The static ffmpeg's TLS library does not know where the system keeps its root certificates: the bundle that ships with botocore (S3's chain is in it) is handed to it (the same fix as common/vidup_media.py)."""
+    """The static ffmpeg's TLS library does not know where the system keeps its root certificates: the bundle that ships with botocore (S3's chain is in it) is handed to it (the same fix as in the old clip code; this package imports no clip module)."""
     env = os.environ.get("LV_CA_FILE")
     if env and os.path.exists(env):
         return env
@@ -75,7 +75,7 @@ _FPS_TBR = re.compile(r"([\d.]+)\s*fps,\s*([\d.]+)\s*tbr")
 
 
 def probe_text(path: str, size_bytes: Optional[int] = None) -> Dict[str, Any]:
-    """The same facts when there is NO ffprobe (the Lambda layer carries only the static ffmpeg): parsed from the text of `ffmpeg -i` (common.vidup_media.parse_ffmpeg_text plus pixel format, bit depth and VFR from the stream line)."""
+    """The same facts when there is NO ffprobe (the Lambda layer carries only the static ffmpeg): parsed from the text of `ffmpeg -i` (common.ffmpeg_tools.parse_ffmpeg_text plus pixel format, bit depth and VFR from the stream line)."""
     proc = run([ffmpeg(), "-hide_banner", "-nostdin", "-i", path], timeout=60)
     text = proc.stderr.decode("utf-8", "replace")
     if "Stream #" not in text or "Invalid data found" in text:
@@ -151,12 +151,24 @@ def plan_spans(duration: float, size: float, overlap: float) -> List[Tuple[float
     return spans
 
 
-def chunk_plan(duration: float) -> List[Tuple[float, float]]:
-    return plan_spans(duration, CHUNK_S, CHUNK_OVERLAP_S)
+def shifted_spans(duration: float, size: float, overlap: float, start: float = 0.0) -> List[Tuple[float, float]]:
+    """`plan_spans` over the range [start, start + duration] (R227, a trim): the first span begins AT `start` (no overlap before the range), later ones `overlap` early, the last ends exactly at start + duration. Times are source
+    seconds. With start 0 this is plan_spans."""
+    spans = plan_spans(duration, size, overlap)
+    if not start:
+        return spans
+    out = [(start + a, start + b) for a, b in spans]
+    if out:
+        out[-1] = (out[-1][0], start + duration)
+    return out
 
 
-def window_plan(duration: float) -> List[Tuple[float, float]]:
-    return plan_spans(duration, WINDOW_S, WINDOW_OVERLAP_S)
+def chunk_plan(duration: float, start: float = 0.0) -> List[Tuple[float, float]]:
+    return shifted_spans(duration, CHUNK_S, CHUNK_OVERLAP_S, start)
+
+
+def window_plan(duration: float, start: float = 0.0) -> List[Tuple[float, float]]:
+    return shifted_spans(duration, WINDOW_S, WINDOW_OVERLAP_S, start)
 
 
 def mmss(t: float) -> str:
