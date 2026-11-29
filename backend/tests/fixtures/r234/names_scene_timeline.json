@@ -1,0 +1,267 @@
+{
+ "version": 2,
+ "fps": 30,
+ "width": 1080,
+ "height": 1920,
+ "theme": "sunrise",
+ "mood": "bright",
+ "captions": false,
+ "language": "en",
+ "intro_s": 0.0,
+ "title": "Hola, Hallo, Bonjour! Three Friends, Three Languages",
+ "watermark": {
+  "mode": "videomk",
+  "position": "auto",
+  "opacity": 0.9,
+  "size": "small",
+  "style": "lockup",
+  "end_card": true,
+  "presence": "always"
+ },
+ "background": {
+  "style": "bokeh",
+  "palette": "sunrise",
+  "mode": "dark",
+  "speed": 1.0,
+  "intensity": 0.8,
+  "seed": 471,
+  "loop_seconds": 12.0,
+  "by": "director"
+ },
+ "frame": {
+  "aspect": "9:16",
+  "resolution": "1080p",
+  "width": 1080,
+  "height": 1920,
+  "orientation": "portrait",
+  "platform": "youtube"
+ },
+ "video_id": "qa-956ac3c3",
+ "scenes": [
+  {
+   "id": "ec0b5dd5",
+   "type": "presenter",
+   "start": 110.0116,
+   "duration": 8.6972,
+   "props": {
+    "character": "priya",
+    "side": "left",
+    "framing": "auto",
+    "backdrop": "tall_rainbow_vertical",
+    "cast": [
+     "david",
+     "priya",
+     "mateo"
+    ],
+    "board": {
+     "items": [
+      {
+       "id": "title",
+       "write": "Names",
+       "zone": "top",
+       "size": "l",
+       "say": "heie"
+      },
+      {
+       "id": "priya",
+       "write": "Priya",
+       "zone": "bottom",
+       "size": "m",
+       "say": "priya"
+      },
+      {
+       "id": "david",
+       "write": "David",
+       "zone": "bottom-left",
+       "size": "m",
+       "say": "zusammen"
+      },
+      {
+       "id": "hands",
+       "draw": "handshake",
+       "zone": "centre",
+       "size": "l",
+       "say": "klatsch"
+      },
+      {
+       "id": "mateo",
+       "write": "Mateo",
+       "zone": "bottom-right",
+       "size": "m",
+       "say": "mateo"
+      },
+      {
+       "id": "c",
+       "mark": "circle",
+       "on": "priya",
+       "say": "heit"
+      }
+     ]
+    },
+    "cues": [
+     0.57,
+     0.87,
+     2.77,
+     3.39,
+     4.64,
+     5.28
+    ],
+    "speech": [
+     [
+      "Ich",
+      0.44,
+      0.72
+     ],
+     [
+      "heiße",
+      0.72,
+      0.96
+     ],
+     [
+      "Priya!",
+      0.96,
+      1.32
+     ],
+     [
+      "Pri-ya.",
+      1.5,
+      2.01
+     ],
+     [
+      "Wir",
+      2.37,
+      2.51
+     ],
+     [
+      "klatschen",
+      2.51,
+      2.92
+     ],
+     [
+      "zusammen:",
+      2.92,
+      3.39
+     ],
+     [
+      "klatsch,",
+      3.54,
+      3.96
+     ],
+     [
+      "klatsch!",
+      3.96,
+      4.42
+     ],
+     [
+      "Mateo,",
+      4.79,
+      5.3
+     ],
+     [
+      "wie",
+      5.3,
+      5.43
+     ],
+     [
+      "heißt",
+      5.43,
+      5.68
+     ],
+     [
+      "du?",
+      5.68,
+      5.88
+     ]
+    ],
+    "enter": false,
+    "seed": 0.5977933801404213,
+    "at": 110.0116,
+    "prev_speaker": "david",
+    "next_speaker": "mateo"
+   },
+   "words": [
+    [
+     "Ich",
+     0.44,
+     0.72
+    ],
+    [
+     "heiße",
+     0.72,
+     0.96
+    ],
+    [
+     "Priya!",
+     0.96,
+     1.32
+    ],
+    [
+     "Pri-ya.",
+     1.5,
+     2.01
+    ],
+    [
+     "Wir",
+     2.37,
+     2.51
+    ],
+    [
+     "klatschen",
+     2.51,
+     2.92
+    ],
+    [
+     "zusammen:",
+     2.92,
+     3.39
+    ],
+    [
+     "klatsch,",
+     3.54,
+     3.96
+    ],
+    [
+     "klatsch!",
+     3.96,
+     4.42
+    ],
+    [
+     "Mateo,",
+     4.79,
+     5.3
+    ],
+    [
+     "wie",
+     5.3,
+     5.43
+    ],
+    [
+     "heißt",
+     5.43,
+     5.68
+    ],
+    [
+     "du?",
+     5.68,
+     5.88
+    ]
+   ],
+   "audio_key": "generation/v2/956ac3c3-447f-5a4d-a2ab-e93fe248c84d/audio/b102cf6a3cddf0cf.wav",
+   "narration_offset": 0.4,
+   "cues": [
+    0.57,
+    0.87,
+    2.77,
+    3.39,
+    4.64,
+    5.28
+   ],
+   "transition": "fade",
+   "translation": "My name is Priya! Pri-ya. We clap together: clap, clap! Mateo, what is your name?",
+   "lang": "de",
+   "bg_t0": 2.012
+  }
+ ],
+ "outro_s": 0,
+ "duration": 118.7088
+}
