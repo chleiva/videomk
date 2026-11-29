@@ -80,25 +80,59 @@ class AndroidClipMedia(private val context: Context) : ClipMedia {
      * the rotation is kept as the orientation hint); (2) when that fails (a codec the MP4 muxer refuses, a broken index) a Media3 Transformer re-encode of the first seconds.
      * Without [keepAudio] the sound tracks are left out in both.
      */
-    override fun trim(src: File, dst: File, seconds: Double, keepAudio: Boolean): Boolean {
+    override fun trim(src: File, dst: File, seconds: Double, keepAudio: Boolean): Boolean = cut(Source.OfFile(src), dst, seconds, keepAudio)
+
+    /** R209: the same cut read straight from the picker's Uri (the system keeps the grant for the session): the original is never copied. */
+    override fun trimFrom(pick: VideoPick, dst: File, seconds: Double, keepAudio: Boolean): Boolean {
+        val uri = pick.handle as? Uri ?: return false
+        return cut(Source.OfUri(context, uri), dst, seconds, keepAudio)
+    }
+
+    private fun cut(src: Source, dst: File, seconds: Double, keepAudio: Boolean): Boolean {
         if (remux(src, dst, seconds, keepAudio) && ClipCut.plausible(dst, seconds)) return true
         runCatching { dst.delete() }
-        if (TransformerCut(context).cut(src, dst, seconds, keepAudio) && ClipCut.plausible(dst, seconds)) return true
+        if (TransformerCut(context).cut(src.uri(), dst, seconds, keepAudio) && ClipCut.plausible(dst, seconds)) return true
         runCatching { dst.delete() }
         return false
     }
 
-    internal fun remux(src: File, dst: File, seconds: Double, keepAudio: Boolean): Boolean {
-        val extractor = MediaExtractor()
+    /** Where the original is read from: a file of ours, or the picker's Uri. Nothing is copied either way. */
+    internal sealed interface Source {
+        fun extractor(): MediaExtractor
+        fun rotation(): Int
+        fun uri(): Uri
+
+        class OfFile(private val f: File) : Source {
+            override fun extractor() = MediaExtractor().also { it.setDataSource(f.absolutePath) }
+            override fun rotation(): Int = rotationOf { it.setDataSource(f.absolutePath) }
+            override fun uri(): Uri = Uri.fromFile(f)
+        }
+
+        class OfUri(private val context: Context, private val u: Uri) : Source {
+            override fun extractor() = MediaExtractor().also { it.setDataSource(context, u, null) }
+            override fun rotation(): Int = rotationOf { it.setDataSource(context, u) }
+            override fun uri(): Uri = u
+        }
+
+        companion object {
+            fun rotationOf(set: (MediaMetadataRetriever) -> Unit): Int {
+                val r = MediaMetadataRetriever()
+                return try { set(r); r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0 } catch (e: Exception) { 0 } finally { runCatching { r.release() } }
+            }
+        }
+    }
+
+    internal fun remux(src: File, dst: File, seconds: Double, keepAudio: Boolean): Boolean = remux(Source.OfFile(src), dst, seconds, keepAudio)
+
+    internal fun remux(source: Source, dst: File, seconds: Double, keepAudio: Boolean): Boolean {
+        var opened: MediaExtractor? = null
         var muxer: MediaMuxer? = null
         var started = false
         var stopFailed = false
         try {
-            extractor.setDataSource(src.absolutePath)
+            val extractor = source.extractor().also { opened = it }
             val map = HashMap<Int, Int>()
-            var rotation = 0
-            val r = MediaMetadataRetriever()
-            try { r.setDataSource(src.absolutePath); rotation = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0 } catch (e: Exception) { } finally { runCatching { r.release() } }
+            val rotation = source.rotation()
             muxer = MediaMuxer(dst.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             if (rotation != 0) muxer.setOrientationHint(rotation)
             var haveVideo = false; var haveAudio = false
@@ -141,7 +175,7 @@ class AndroidClipMedia(private val context: Context) : ClipMedia {
             android.util.Log.w("ClipMedia", "remux failed: ${e.javaClass.simpleName}: ${e.message?.take(120)}")   // no file name, no path
             return false
         } finally {
-            runCatching { extractor.release() }
+            runCatching { opened?.release() }
             try { if (started) muxer?.stop() } catch (e: Exception) { stopFailed = true; android.util.Log.w("ClipMedia", "muxer stop failed: ${e.message?.take(120)}") }
             runCatching { muxer?.release() }
         }

@@ -223,6 +223,25 @@ def usd(credits: float, cfg: Optional[Dict[str, Any]] = None) -> float:
     return round(float(credits) * float(cfg["cost_per_credit_usd"]), 2)
 
 
+def user_tag(user: Any) -> str:
+    """The first 6 hex characters of the SHA-256 of an account id: enough to follow one account through the logs, never the id itself."""
+    import hashlib
+    return hashlib.sha256(str(user).encode("utf-8")).hexdigest()[:6] if user else ""
+
+
+def log_clip_refusal(path: str, code: str, *, user: Any = "", plan: str = "", unlimited: Optional[bool] = None, status: Optional[int] = None) -> None:
+    """ONE structured log line for every refusal of a video-clip request (R209): which code, the plan, whether the account is unlimited, WHO (6 hex characters of a hash, never the id,
+    never a token) and which code path said no. `unlimited` None: read the flag (a refusal is rare, so the extra read is fine; an unreadable flag is logged as false)."""
+    import json
+    if unlimited is None:
+        try:
+            from common import wallet
+            unlimited = bool(user) and wallet.is_unlimited(str(user))
+        except Exception:   # noqa: BLE001 - tracing never stops an answer
+            unlimited = False
+    logger.warning("VIDEO_CLIP_REFUSED %s", json.dumps({"code": code, "plan": plan, "unlimited": bool(unlimited), "user": user_tag(user), "path": path, **({"status": status} if status else {})}, sort_keys=True))
+
+
 class PlanError(Exception):
     """A refusal by plan: HTTP status, stable `code`, the message key (common/i18n) and what the apps need for the upgrade prompt."""
 
@@ -242,11 +261,12 @@ def _minutes_text(seconds: int) -> str:
     return f"{seconds // 60}:{seconds % 60:02d}"
 
 
-def check_create(options: Dict[str, Any], plan: str, cfg: Optional[Dict[str, Any]] = None, *, default_minutes: float = 3.0) -> None:
+def check_create(options: Dict[str, Any], plan: str, cfg: Optional[Dict[str, Any]] = None, *, default_minutes: float = 3.0, unlimited: bool = False, user: str = "") -> None:
     """The launcher's plan gate for one create request (raises PlanError; changes `options` only to pick a default the plan allows).
     Length: an explicit length over the plan's longest video is refused; no length given = the server default, shortened to the plan's longest.
     Resolution: an explicit one the plan lacks is refused; none given = the default, or the plan's best when the default is above it.
-    Photos: more than the plan's photos per video is refused. Premium looks: `premium_looks: true` is added for plans that have them (the engine reads it)."""
+    Photos: more than the plan's photos per video is refused. Premium looks: `premium_looks: true` is added for plans that have them (the engine reads it).
+    `unlimited` (staff and test accounts): Max's rights, and video clips are never held by the plan table (the same rule as vidup.check and the capabilities answer, R209). `user` is only for the log line."""
     cfg = config() if cfg is None else cfg
     r = rights(plan, cfg)
     if not cfg["enforce"]:
@@ -270,10 +290,12 @@ def check_create(options: Dict[str, Any], plan: str, cfg: Optional[Dict[str, Any
         need = lowest_plan(lambda x: photos <= x["photos_per_video"], cfg)
         raise PlanError("plan_photos", "plan.photos", plan=plan, requires_plan=need, feature="photos", limit={"photos_per_video": r["photos_per_video"]}, max=r["photos_per_video"])
     clips = len(options.get("video_assets") or [])
-    if clips and not r.get("video_upload", True):
+    if clips and not unlimited and not r.get("video_upload", True):
+        log_clip_refusal("plans.check_create", "plan_video_upload", user=user, plan=plan, unlimited=unlimited, status=403)
         raise PlanError("plan_video_upload", "plan.video_upload", plan=plan, requires_plan=lowest_plan(lambda x: x["video_upload"], cfg), feature="video_upload")
     if clips > int(r["video_clips_per_video"]):
         need = lowest_plan(lambda x: clips <= x["video_clips_per_video"], cfg)
+        log_clip_refusal("plans.check_create", "plan_video_clips", user=user, plan=plan, unlimited=unlimited, status=403)
         raise PlanError("plan_video_clips", "plan.video_clips", plan=plan, requires_plan=need, feature="video_clips", limit={"video_clips_per_video": r["video_clips_per_video"]}, max=r["video_clips_per_video"])
     if r["premium_looks"]:
         options["premium_looks"] = True

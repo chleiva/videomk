@@ -67,7 +67,9 @@ class AttachMenuTest {
     @Test fun `a video the plan cannot take is answered in one plain sentence, in English and Spanish`() {
         val caps = VideoUploadCaps(true, false, false, 0, 0, 2, 150L * 1024 * 1024, 5, listOf("video/mp4"), null, "pro")
         assertEquals("Available on the Pro plan", VideoRules.refusal(VideoRules.entry(caps, null, 0), caps))
-        assertEquals("Adding videos is not available right now. Photos still work.", VideoRules.refusal(VideoRules.entry(null, null, 0), null))     // caps unknown: still a sentence, never silence
+        assertEquals("Adding videos is not available right now. Photos still work.", VideoRules.refusal(VideoRules.entry(null, null, 0), null))     // a server answer without clips: still a sentence, never silence
+        assertEquals(VideoEntry.Unknown, VideoRules.entry(null, null, 0, known = false))                                                             // R209: options not loaded: not "off"
+        assertEquals("The options are still loading. Pick the video again in a moment.", VideoRules.refusal(VideoEntry.Unknown, null))
         assertEquals("Adding videos is not available right now. Photos still work.", VideoRules.refusal(VideoRules.entry(caps.copy(enabled = false), null, 0), caps))
         assertEquals("Adding videos is paused for a while. Photos still work.", VideoRules.refusal(VideoRules.entry(caps.copy(available = true, paused = true), null, 0), caps))
         Txt.provider = JvmStringProvider("es")

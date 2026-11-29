@@ -65,7 +65,7 @@
     <string name="vclip_err_large_title">Ese clip sigue siendo demasiado grande</string>
     <string name="vclip_err_large_body">Este clip sigue siendo demasiado grande después de recortarlo (límite %1$d MB). Prueba con uno más corto o de menor resolución.</string>
     <string name="vclip_err_cut_title">No pudimos preparar este clip</string>
-    <string name="vclip_err_cut_body">No se pudieron cortar los primeros 5 segundos en tu teléfono. Reintenta, o elige otro clip.</string>
+    <string name="vclip_err_cut_body">No se pudieron cortar los primeros 5 segundos de este video en tu teléfono. Libera espacio si está casi lleno y reintenta, o elige otro video.</string>
     <string name="vclip_upload_anyway">Subir de todos modos</string>
     <string name="vclip_err_long_title">Ese clip es demasiado largo</string>
     <string name="vclip_err_long_body">Elige un clip de menos de 10 minutos, o acórtalo antes en tu galería.</string>
@@ -88,4 +88,5 @@
     <string name="vclip_err_other_title">Algo salió mal</string>
     <string name="vclip_err_other_body">Inténtalo de nuevo.</string>
     <string name="vclip_picked_some">Se agregaron los primeros %1$d. Es todo lo que cabe por ahora.</string>
+    <string name="vclip_loading_options">Las opciones todavía se están cargando. Vuelve a elegir el video en un momento.</string>
 </resources>

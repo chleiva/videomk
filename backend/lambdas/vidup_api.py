@@ -97,8 +97,10 @@ def create(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
     size, ctype, use_audio = body.get("size_bytes"), str(body.get("content_type") or "").split(";")[0].strip().lower(), body.get("use_audio")
     digest = str(body.get("sha256") or "").lower()
     if isinstance(size, bool) or not isinstance(size, int) or size < 1000 or ctype not in V.MIME_OK or not isinstance(use_audio, bool) or (digest and not V.HASH_RE.match(digest)):
+        plans.log_clip_refusal("vidup_api.create", "bad_request", user=user, status=400)
         return _err(400, "bad_request", "vidup.bad_file", loc)
     if size > V.MAX_BYTES:
+        plans.log_clip_refusal("vidup_api.create", "too_big", user=user, status=413)
         return _err(413, "too_big", "vidup.too_big", loc, max=V.MAX_BYTES // (1024 * 1024))
     try:   # switches and the plan's right: before any cost
         plan, rights = V.check(user, cfg)

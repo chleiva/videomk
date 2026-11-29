@@ -42,7 +42,8 @@ class CreateTest {
             "resolutions":[{"id":"720p","label":"720p"},{"id":"1080p","label":"1080p"}],"platforms":[{"id":"youtube","label":"YouTube","aspect":"16:9","resolution":"1080p"}],
             "languages":[{"id":"en","label":"English"},{"id":"es","label":"Español"}],"lengths":{"min_minutes":1,"max_minutes":12},"max_photos":100,"intake":true}""").jsonObject)
         assertEquals(listOf("16:9", "9:16"), c.readyAspects.map { it.id }); assertTrue(c.aspect("9:16")!!.beta); assertEquals(2, c.languages.size); assertTrue(c.intake); assertFalse(c.isReady("1:1"))
-        assertEquals(Capabilities.FALLBACK, Capabilities.fromJson(buildJsonObject { }))
+        assertEquals(Capabilities.NO_ENDPOINT, Capabilities.fromJson(buildJsonObject { })); assertEquals(Capabilities.FALLBACK.copy(fromServer = true), Capabilities.NO_ENDPOINT)
+        assertFalse(Capabilities.FALLBACK.fromServer); assertTrue(Capabilities.NO_ENDPOINT.fromServer)   // R209: only a server answer may say anything is not offered
         assertEquals(listOf("16:9"), Capabilities.FALLBACK.readyAspects.map { it.id }); assertEquals(listOf("1080p"), Capabilities.FALLBACK.resolutions.map { it.id }); assertFalse(Capabilities.FALLBACK.intake)
     }
 
@@ -251,12 +252,28 @@ class CreateTest {
 
     @Test fun `a missing capabilities or check endpoint degrades, it never errors`() = runBlocking {
         val intake = ApiIntake(api())
-        server.enqueue(json(404, "{}")); assertEquals(Capabilities.FALLBACK, intake.capabilities())
-        server.enqueue(json(403, """{"message":"Missing Authentication Token"}""")); assertEquals(Capabilities.FALLBACK, intake.capabilities())
+        // R209: a failed capabilities request is NEVER turned into the plain fallback here (the caller keeps what it had, retries and says so: CapsLoader); the check still degrades
+        server.enqueue(json(404, "{}")); try { intake.capabilities(); fail() } catch (e: ApiError.NotFound) { }
+        server.enqueue(json(403, """{"message":"Missing Authentication Token"}""")); try { intake.capabilities(); fail() } catch (e: ApiError.NotFound) { }
         server.enqueue(json(403, "{}"))
         assertEquals(IntakeResult.Ok(null), IntakeCheck(intake).run(IntakeRequest("A fine request about bees", CreateOptions(), 0)))
         server.enqueue(json(404, "{}"))
         assertEquals(IntakeResult.Ok(null), IntakeCheck(intake).run(IntakeRequest("A fine request about bees", CreateOptions(), 0)))
+    }
+
+    @Test fun `the intake keeps the last good capabilities for this account and language and a failed request writes nothing`() = runBlocking {
+        val store = object : CapsStore { val m = HashMap<String, String>(); override fun read(key: String) = m[key]; override fun write(key: String, json: String) { m[key] = json } }
+        val intake = ApiIntake(api(), store) { "Me@X.org" }
+        assertNull(intake.cachedCapabilities())
+        server.enqueue(json(body = """{"aspects":[{"id":"16:9","label":"Landscape","ready":true},{"id":"9:16","label":"Vertical","ready":true,"beta":true}],"resolutions":[{"id":"1080p","label":"1080p"}],"intake":true}"""))
+        val live = intake.capabilities()
+        assertEquals(live, intake.cachedCapabilities()); assertTrue(live.fromServer)
+        assertEquals(listOf(CapsCache.key("me@x.org", Txt.localeTag)), store.m.keys.toList())
+        server.enqueue(json(500, "{}")); try { intake.capabilities(); fail() } catch (e: ApiError) { }
+        server.enqueue(json(404, "{}")); try { intake.capabilities(); fail() } catch (e: ApiError.NotFound) { }
+        assertEquals(live, intake.cachedCapabilities())                                   // neither failure touched the copy
+        assertNull(ApiIntake(api(), store) { "someone@else.org" }.cachedCapabilities())   // another account never sees it
+        store.m.keys.forEach { store.m[it] = "not json" }; assertNull(intake.cachedCapabilities())
     }
 
     @Test fun `capabilities and the check use the contract paths, and a paused account is reported`() = runBlocking {

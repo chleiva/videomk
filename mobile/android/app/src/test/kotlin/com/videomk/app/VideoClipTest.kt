@@ -33,9 +33,10 @@ private fun pick(size: Long? = BYTES.size.toLong(), mime: String? = "video/mp4",
 private fun ready(id: String = "c1", useAudio: Boolean = false, audioState: String? = "off") = ClipInfo(id, "ready", useAudio, 5.0, 18.0, true, true, useAudio && audioState == "speech", audioState, 1080, 1920, null, null)
 
 private class FakeClipMedia(var probe: ClipProbe? = ClipProbe(18_000, true, 1080, 1920, byteArrayOf(1)), var trimResult: Boolean = true, var trimmedBytes: Int = 1000) : ClipMedia {
-    var trims = 0; var keptAudio: Boolean? = null
+    var trims = 0; var trimsFrom = 0; var keptAudio: Boolean? = null
     override fun probe(pick: VideoPick) = probe
     override fun trim(src: File, dst: File, seconds: Double, keepAudio: Boolean): Boolean { trims++; keptAudio = keepAudio; if (trimResult) dst.writeBytes(ByteArray(trimmedBytes)); return trimResult }
+    override fun trimFrom(pick: VideoPick, dst: File, seconds: Double, keepAudio: Boolean): Boolean { trimsFrom++; keptAudio = keepAudio; if (trimResult) dst.writeBytes(ByteArray(trimmedBytes)); return trimResult }
     override fun thumbnail(file: File): ByteArray? = byteArrayOf(9)
 }
 
@@ -108,8 +109,8 @@ class VideoClipTest {
         assertEquals(ClipDecision.TrimFirst, VideoRules.decide(5_000_000, "video/mp4", 5_501, CAPS))   // small and long: still cut (saves data and cost)
         assertEquals(ClipDecision.TrimFirst, VideoRules.decide(900L * 1024 * 1024, "video/mp4", 90_000, CAPS))   // a 900 MB original is fine: the size check is on the cut
         assertEquals(ClipDecision.TrimFirst, VideoRules.decide(null, "VIDEO/MP4; codecs=avc1", null, CAPS))   // unknown length: try the cut
-        assertEquals(ClipDecision.Reject(VideoProblem.TooLarge), VideoRules.decide(VideoRules.ABSURD_BYTES + 1, "video/mp4", 30_000, CAPS))
-        assertEquals(ClipDecision.Reject(VideoProblem.TooLong), VideoRules.decide(5_000_000, "video/mp4", VideoRules.ABSURD_MILLIS + 1, CAPS))
+        assertEquals(ClipDecision.TrimFirst, VideoRules.decide(12L * 1024 * 1024 * 1024, "video/mp4", 30_000, CAPS))   // R209: a 12 GB original is never refused for its size ...
+        assertEquals(ClipDecision.TrimFirst, VideoRules.decide(5_000_000, "video/mp4", 30L * 60 * 1000, CAPS))   // ... and a 30-minute video is never refused for its length: its first 5 s are the clip
         assertEquals(ClipDecision.Reject(VideoProblem.BadFile), VideoRules.decide(5_000_000, "image/jpeg", 1000, CAPS))
         assertEquals(ClipDecision.Reject(VideoProblem.BadFile), VideoRules.decide(5_000_000, null, 1000, CAPS))
         assertEquals(ClipDecision.Reject(VideoProblem.BadFile), VideoRules.decide(0, "video/mp4", 1000, CAPS))
@@ -204,13 +205,41 @@ class VideoClipTest {
         assertEquals("This clip is still too large after trimming (limit 150 MB). Try a shorter or lower-resolution clip.", f.body(CAPS))
     }
 
-    @Test fun `an absurd original or length is refused before anything is copied`() = runTest {
-        val c = ctl(this, media = FakeClipMedia(ClipProbe(700_000, true, 1920, 1080, null)))
-        assertTrue(c.add(pick())); advanceUntilIdle()
-        assertEquals(VideoProblem.TooLong, (c.entries.single().phase as ClipPhase.Failed).failure.problem); assertEquals(0, c.filesOnDisk())
-        val c2 = ctl(this)
-        assertTrue(c2.add(pick(size = VideoRules.ABSURD_BYTES + 1))); advanceUntilIdle()
-        assertEquals(VideoProblem.TooLarge, (c2.entries.single().phase as ClipPhase.Failed).failure.problem)
+    @Test fun `a huge original is cut straight from the picker's file and never copied into the cache folder`() = runTest {
+        val media = FakeClipMedia(ClipProbe(30L * 60 * 1000, true, 3840, 2160, byteArrayOf(1)), trimmedBytes = 700); val api = ScriptedClipApi(); val up = RecordingClipUploader()
+        var opened = 0
+        val huge = VideoPick("long.mp4", "video/mp4", 6L * 1024 * 1024 * 1024, null) { opened++; ByteArrayInputStream(BYTES) }   // 30 minutes of 4K: gigabytes
+        val c = ctl(this, api, up, media); addAndAnswer(c, keep = true, p = huge)
+        assertEquals(0, opened); assertEquals(0, media.trims); assertEquals(1, media.trimsFrom)   // the original was never even opened by us
+        assertEquals(listOf(Triple(true, 700L, "video/mp4")), up.seen)
+        assertEquals(ClipPhase.Ready, c.entries.single().phase); assertTrue(c.entries.single().trimmedOnPhone); assertEquals(true, media.keptAudio)
+        assertEquals(1, c.filesOnDisk()); assertTrue(root.listFiles().orEmpty().none { it.name.endsWith(".src") })   // only the small cut is on disk
+    }
+
+    @Test fun `an original whose size nobody says is cut from the file too, and a small one is still copied first`() = runTest {
+        var opened = 0
+        val media = FakeClipMedia(ClipProbe(600_000, false, 1920, 1080, null), trimmedBytes = 500)
+        val unknown = VideoPick("x.mp4", "video/mp4", null, null) { opened++; ByteArrayInputStream(BYTES) }
+        val c = ctl(this, media = media); assertTrue(c.add(unknown)); advanceUntilIdle()
+        assertEquals(0, opened); assertEquals(1, media.trimsFrom); assertEquals(ClipPhase.Ready, c.entries.single().phase)
+        val small = FakeClipMedia(ClipProbe(60_000, false, 1920, 1080, null), trimmedBytes = 500)
+        val c2 = ctl(this, media = small); assertTrue(c2.add(pick())); advanceUntilIdle()
+        assertEquals(0, small.trimsFrom); assertEquals(1, small.trims)   // 2 KB: copied, then cut (cheap)
+    }
+
+    @Test fun `when the first seconds cannot be cut from a huge original the tile fails with one plain sentence and nothing is left on disk`() = runTest {
+        val media = FakeClipMedia(ClipProbe(30L * 60 * 1000, true, 3840, 2160, null), trimResult = false)
+        val huge = VideoPick("long.mp4", "video/mp4", 6L * 1024 * 1024 * 1024, null) { error("must not be opened") }
+        val c = ctl(this, media = media); assertTrue(c.add(huge)); advanceUntilIdle(); c.answer(c.entries.single().id, false); advanceUntilIdle()
+        val f = (c.entries.single().phase as ClipPhase.Failed).failure
+        assertEquals(VideoProblem.CutFailed, f.problem); assertFalse(f.uploadAnyway); assertEquals(0, c.filesOnDisk())
+        assertEquals("We couldn't prepare this clip", f.title()); assertTrue(f.body(CAPS).contains("Free up some space")); assertTrue(f.body(CAPS).contains("pick another video"))
+        Txt.provider = JvmStringProvider("es")
+        assertEquals("No pudimos preparar este clip", f.title()); assertTrue(f.body(CAPS).contains("Libera espacio"))
+        Txt.provider = JvmStringProvider("en")
+    }
+
+    @Test fun `an unknown type is still refused and the cap of the cut still applies`() = runTest {
         val c3 = ctl(this); assertTrue(c3.add(pick(mime = "image/png"))); advanceUntilIdle()
         assertEquals(VideoProblem.BadFile, (c3.entries.single().phase as ClipPhase.Failed).failure.problem)
     }

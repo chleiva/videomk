@@ -281,4 +281,8 @@
     <string name="voice_failed_a11y">No se pudo transcribir. Reintenta o usa el dictado del teléfono.</string>
     <string name="voice_inserted_a11y">Texto agregado</string>
     <string name="voice_cancelled_a11y">Grabación descartada</string>
+    <string name="caps_loading">Cargando opciones…</string>
+    <string name="caps_failed">No pudimos cargar las opciones. Revisa tu conexión y toca Reintentar.</string>
+    <string name="caps_failed_kept">No pudimos actualizar las opciones, así que estas son las últimas que tenemos. Revisa tu conexión y toca Reintentar.</string>
+    <string name="caps_try_again">Reintentar</string>
 </resources>

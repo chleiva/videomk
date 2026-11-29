@@ -22,7 +22,10 @@ import java.util.concurrent.TimeUnit
  * under the server's cap), keeping the rotation and, with `keepAudio`, the sound. HDR is tone-mapped to SDR where the phone can (the server's copy is SDR anyway).
  */
 class TransformerCut(private val context: Context) {
-    fun cut(src: File, dst: File, seconds: Double, keepAudio: Boolean, timeoutSeconds: Long = 240): Boolean {
+    fun cut(src: File, dst: File, seconds: Double, keepAudio: Boolean, timeoutSeconds: Long = 240): Boolean = cut(Uri.fromFile(src), dst, seconds, keepAudio, timeoutSeconds)
+
+    /** R209: straight from the picker's Uri too (a content:// Uri opens through the resolver; the original is never copied). */
+    fun cut(src: Uri, dst: File, seconds: Double, keepAudio: Boolean, timeoutSeconds: Long = 240): Boolean {
         val done = CountDownLatch(1)
         var ok = false
         val thread = HandlerThread("clipcut").also { it.start() }
@@ -31,7 +34,7 @@ class TransformerCut(private val context: Context) {
         handler.post {
             try {
                 val clip = MediaItem.ClippingConfiguration.Builder().setStartPositionMs(0).setEndPositionMs((seconds * 1000).toLong()).build()
-                val item = MediaItem.Builder().setUri(Uri.fromFile(src)).setClippingConfiguration(clip).build()
+                val item = MediaItem.Builder().setUri(src).setClippingConfiguration(clip).build()
                 val edited = EditedMediaItem.Builder(item).setRemoveAudio(!keepAudio).build()
                 val encoder = DefaultEncoderFactory.Builder(context).setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(BITRATE).build()).build()
                 transformer = Transformer.Builder(context)

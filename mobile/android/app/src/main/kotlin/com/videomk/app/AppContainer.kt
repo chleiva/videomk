@@ -69,7 +69,7 @@ class AppContainer(
     /** The capabilities and the request check. The debug build can swap in fake ones (see DebugHooks). */
     val intake: com.videomk.app.core.IntakeApi? by lazy {
         val a = auth
-        if (config != null && a != null) DebugHooks.fakeIntake(appContext) ?: com.videomk.app.core.ApiIntake(ApiClient(config, a, http, appVersion = BuildConfig.VERSION_NAME)) else null
+        if (config != null && a != null) DebugHooks.fakeIntake(appContext) ?: com.videomk.app.core.ApiIntake(ApiClient(config, a, http, appVersion = BuildConfig.VERSION_NAME), com.videomk.app.data.CapsPrefsStore(appContext)) { a.email } else null
     }
     /** Presentations (PowerPoint and PDF): the three calls and the streaming upload. The debug build can swap in fakes (see DebugHooks). */
     val deckApi: com.videomk.app.core.DeckApi? by lazy {

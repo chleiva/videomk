@@ -80,6 +80,11 @@ data class Capabilities(
     val videoRecovery: VideoRecoveryCaps? = null,
     /** R196: the first-video policy and its starter ideas; absent where the server has it off. */
     val firstVideo: FirstVideoCaps? = null,
+    /**
+     * R209: true only for an answer the SERVER gave (or the copy of one kept on the phone). [FALLBACK] is "nothing known yet": it is never allowed to say "coming soon", to say
+     * that clips are off, or to say that plans are not for sale. A server that truly has no capabilities endpoint is [NO_ENDPOINT] (also from the server's side of the story).
+     */
+    val fromServer: Boolean = true,
 ) {
     /** Is "Continue from where it stopped" offered at all. */
     val recoveryAvailable: Boolean get() = videoRecovery?.available == true
@@ -101,8 +106,11 @@ data class Capabilities(
         /** The server has no capabilities endpoint yet: only landscape 16:9 at 1080p, the built-in platform table, no extra languages, no request check. */
         val FALLBACK = Capabilities(
             aspects = listOf(AspectInfo("16:9", "", true, false)), resolutions = listOf(ResolutionInfo("1080p", "1080p")),
-            platforms = emptyList(), languages = emptyList(),
+            platforms = emptyList(), languages = emptyList(), fromServer = false,
         )
+
+        /** The server answered that it has no capabilities (every try, no copy on the phone): the plain table above IS the truth then. */
+        val NO_ENDPOINT = FALLBACK.copy(fromServer = true)
 
         fun fromJson(o: JsonObject): Capabilities = Capabilities(
             aspects = o.arr("aspects")?.mapNotNull { e -> e.asObject()?.let { a -> a.str("id")?.let { AspectInfo(it, a.str("label") ?: it, a.bool("ready") ?: false, a.bool("beta") ?: false) } } } ?: emptyList(),
@@ -120,7 +128,7 @@ data class Capabilities(
             videoUpload = VideoUploadCaps.fromJson(o.obj("video_upload")),
             videoRecovery = VideoRecoveryCaps.fromJson(o.obj("video_recovery")),
             firstVideo = FirstVideoCaps.fromJson(o.obj("first_video")),
-        ).let { c -> if (c.readyAspects.isEmpty() || c.resolutions.isEmpty()) FALLBACK else c }
+        ).let { c -> if (c.readyAspects.isEmpty() || c.resolutions.isEmpty()) NO_ENDPOINT else c }
     }
 }
 
@@ -186,12 +194,23 @@ sealed interface IntakeResult {
 
 /** The two new endpoints, behind an interface so tests and the debug build can fake them. */
 interface IntakeApi {
+    /** The server's answer. Throws when it cannot be had (a failed request is NEVER turned into [Capabilities.FALLBACK]: the caller keeps what it had and says so, see [CapsLoader]). */
     suspend fun capabilities(): Capabilities
+    /** The last good answer kept on the phone for this account and language (R209), or null. */
+    fun cachedCapabilities(): Capabilities? = null
     suspend fun brief(request: IntakeRequest): IntakeResult
 }
 
-class ApiIntake(private val api: ApiClient) : IntakeApi {
-    override suspend fun capabilities(): Capabilities = try { Capabilities.fromJson(api.capabilities()) } catch (e: ApiError.NotFound) { Capabilities.FALLBACK }
+class ApiIntake(private val api: ApiClient, private val store: CapsStore? = null, private val account: () -> String? = { null }) : IntakeApi {
+    override suspend fun capabilities(): Capabilities {
+        val raw = api.capabilities()
+        val c = Capabilities.fromJson(raw)
+        if (c.fromServer && c !== Capabilities.NO_ENDPOINT) runCatching { store?.write(CapsCache.key(account(), Txt.localeTag), raw.toString()) }   // the last GOOD answer only
+        return c
+    }
+    override fun cachedCapabilities(): Capabilities? = runCatching {
+        store?.read(CapsCache.key(account(), Txt.localeTag))?.let { Capabilities.fromJson(parseObject(it)) }?.takeIf { it !== Capabilities.NO_ENDPOINT }
+    }.getOrNull()
     override suspend fun brief(request: IntakeRequest): IntakeResult = try {
         IntakeResult.fromJson(api.brief(request.toJson()))
     } catch (e: ApiError.Paused) { IntakeResult.Paused(e.text, e.retryAfterSeconds) }

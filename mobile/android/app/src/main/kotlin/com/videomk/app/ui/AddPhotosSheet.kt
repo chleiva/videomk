@@ -86,7 +86,7 @@ import com.videomk.app.core.PromptSearch
  * Where videos cannot be added (off, paused, full for today) the picker offers photos only and the menu row says why ([VideoMenuRow]).
  */
 @Composable
-fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.core.VideoUploadCaps?, say: (String) -> Unit): () -> Unit {
+fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.core.VideoUploadCaps?, capsKnown: Boolean = true, say: (String) -> Unit): () -> Unit {
     val context = LocalContext.current
     val platformMax = remember {
         if (ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(context)) runCatching { pickImagesMaxLimit() }.getOrDefault(PhotoLimits.MAX_PHOTOS) else PhotoLimits.MAX_PHOTOS
@@ -96,7 +96,7 @@ fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.
     // the picker is sized by what a video can still hold, not by the plan: it always shows photos AND videos (R203); the plan only decides what is done with a video after the pick
     val videoRoom = com.videomk.app.core.VideoCap.room(composer.videoCount)
     val kinds = AttachMenu.phoneKinds(photoRoom, videoRoom)
-    val entry = com.videomk.app.core.VideoRules.entry(caps, composer.clipper.leftToday, composer.clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed })
+    val entry = com.videomk.app.core.VideoRules.entry(caps, composer.clipper.leftToday, composer.clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed }, known = capsKnown)
     val videoRefused = if (composer.clipper.allowance <= 0 && entry !is com.videomk.app.core.VideoEntry.Enabled) com.videomk.app.core.VideoRules.refusal(entry, caps) else null
     val videoFull = pluralStringResource(R.plurals.vclip_reason_full, caps?.clipsPerVideo ?: 2, caps?.clipsPerVideo ?: 2)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(PhotoIntake.pickerMax(platformMax, photoRoom + videoRoom))) { uris ->

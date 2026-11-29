@@ -159,9 +159,10 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
 
     // capabilities: the real ones when the server has the endpoint, else landscape 16:9 at 1080p only
     val localeTag = com.videomk.app.core.Txt.localeTag   // a language change refetches: the server's labels and notes come back in the new language
-    LaunchedEffect(container, localeTag) {
+    // R209: the copy of the last good answer shows at once; a failure is tried again after 2, 5 and 12 s, said in one line with Try again, and NEVER replaces a good answer with the plain fallback
+    LaunchedEffect(container, localeTag, composer.capsRetry) {
         val api = container?.intake ?: return@LaunchedEffect
-        composer.applyCapabilities(runCatching { api.capabilities() }.getOrDefault(com.videomk.app.core.Capabilities.FALLBACK))
+        composer.loadCapabilities(api)
     }
     composer.attachDeckApi(container?.deckApi, container?.deckUploader)
     val clipUrl = caps.videoUpload?.apiUrl
@@ -209,7 +210,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     val replacedText = stringResource(R.string.deck_replaced_photos)
     fun addDeck() { if (composer.totalPhotos > 0) container?.undo?.say(replacedText); launchDeckPicker() }
     // "From your phone": ONE system picker for photos and videos (videos go the clip way: sound question, first seconds, resumable upload)
-    val pickFromPhone = rememberPhoneMediaPicker(composer, caps.videoUpload) { container?.undo?.say(it) }
+    val pickFromPhone = rememberPhoneMediaPicker(composer, caps.videoUpload, capsKnown = caps.fromServer) { container?.undo?.say(it) }
     LaunchedEffect(composer.focusRequests) { if (composer.focusRequests > 0) { runCatching { focus.requestFocus() }; keyboard?.show() } }
     LaunchedEffect(tip) { if (tip != null) { delay(2500); tip = null } }
     LaunchedEffect(pulse) {
@@ -341,10 +342,12 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                 val forDesc = stringResource(R.string.create_what_for)
                 val lengthDesc = stringResource(R.string.create_length)
                 val lookDesc = stringResource(R.string.create_look)
+                // R209: options not loaded (yet) or not refreshed: one plain line, "Loading options…" or what went wrong with Try again; while nothing is known no pill is drawn (an unknown is never "coming soon")
+                composer.capsNotice?.let { n -> CapsLine(n, onTryAgain = composer::retryCapabilities) }
                 // the look was changed for the person (photos sent it back to Auto, a look moved the length): said right above the pill it is about
                 composer.lookNotice?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth().padding(bottom = Vmk.space.xs).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }.testTag("lookNotice")) }
                 val picker = caps.lookPicker
-                PillRows(Modifier.fillMaxWidth().testTag("pills"), gap = 6.dp) {
+                if (caps.fromServer) PillRows(Modifier.fillMaxWidth().testTag("pills"), gap = 6.dp) {
                     Pill(platformPillValue(options, caps), forDesc, Modifier.testTag("pillFor"), leading = { FormatGlyph(options.aspect) }, expanded = forOpen, onExpandedChange = { haptics.play(DesignTokens.Haptic.Selection); forOpen = it }, locked = locked) {
                         for (c in chips) androidx.compose.material3.DropdownMenuItem(
                             text = { Text(c.label, fontWeight = if (c.id == options.platform && !CreatePlatforms.isCustom(options, caps)) FontWeight.Bold else FontWeight.Normal) },
@@ -410,7 +413,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                             VmkMenu(photoMenu, { photoMenu = false }) {
                                 for (item in AttachMenu.items) when (item) {
                                     AttachMenu.Item.FromVideoMK -> VmkMenuItem(stringResource(R.string.photo_menu_videomk), Sym.PhotoLibrary, Modifier.testTag(item.tag)) { photoMenu = false; composer.openAddPhotos(1) }
-                                    AttachMenu.Item.FromPhone -> PhoneMenuRow(com.videomk.app.core.VideoRules.entry(caps.videoUpload, composer.clipper.leftToday, composer.clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed }), caps.videoUpload, capReached = composer.videoCount >= com.videomk.app.core.VideoCap.MAX) { photoMenu = false; pickFromPhone() }
+                                    AttachMenu.Item.FromPhone -> PhoneMenuRow(com.videomk.app.core.VideoRules.entry(caps.videoUpload, composer.clipper.leftToday, composer.clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed }, known = caps.fromServer), caps.videoUpload, capReached = composer.videoCount >= com.videomk.app.core.VideoCap.MAX) { photoMenu = false; pickFromPhone() }
                                 }
                             }
                         }
@@ -543,7 +546,7 @@ private fun LockedCreate(gate: com.videomk.app.core.CreateGate.Locked, caps: com
         Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
             Text(gate.message ?: stringResource(R.string.create_locked_default), style = VmkType.prompt, color = Vmk.colors.text, modifier = Modifier.semantics { heading() }.testTag("lockedMessage"))
             gate.resumesAt?.let { Text(stringResource(R.string.stop_resumes, com.videomk.app.core.PlanText.moment(it)), style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.textSecondary) }
-            if (!caps.plans.canUpgrade) Text(stringResource(R.string.plans_coming_soon), style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("plansSoon"))
+            if (caps.fromServer && !caps.plans.canUpgrade) Text(stringResource(R.string.plans_coming_soon), style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("plansSoon"))
         }
         val list = videos
         if (list == null) Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(Vmk.radii.videoCard)).background(Vmk.colors.surfaceRaised))
@@ -562,6 +565,16 @@ private fun LockedCreate(gate: com.videomk.app.core.CreateGate.Locked, caps: com
                 if (v.title.isNotBlank()) Text(v.title, style = VmkType.makingTitle, color = Vmk.colors.text, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = Vmk.space.xs).padding(bottom = Vmk.space.xs))
             }
         }
+    }
+}
+
+/** R209: the one line about Create's options when they are loading or could not be loaded (plain words, en + es), with Try again when something failed. */
+@Composable
+internal fun CapsLine(n: com.videomk.app.core.CapsNotice, onTryAgain: () -> Unit) {
+    val text = stringResource(when { n.phase == com.videomk.app.core.CapsPhase.Loading -> R.string.caps_loading; n.kept -> R.string.caps_failed_kept; else -> R.string.caps_failed })
+    Row(Modifier.fillMaxWidth().padding(bottom = Vmk.space.xs).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }.testTag("capsNotice"), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.weight(1f, fill = false))
+        if (n.phase == com.videomk.app.core.CapsPhase.Failed) androidx.compose.material3.TextButton(onClick = onTryAgain, modifier = Modifier.testTag("capsTryAgain")) { Text(stringResource(R.string.caps_try_again)) }
     }
 }
 
