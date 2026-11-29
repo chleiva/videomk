@@ -146,7 +146,7 @@ def grab(path: str, times: Sequence[float], cw: int, ch: int, chunk_s: float = m
         cmd = [media.ffmpeg(), "-hide_banner", "-loglevel", "error", "-nostdin", "-ss", f"{start:.3f}", "-i", path, "-an",
                "-vf", f"fps={GRID_FPS}," + _vf(cw, ch),
                "-frames:v", str(last + 1), "-f", "rawvideo", "-"]
-        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+        p = subprocess.Popen(media.adapt_cmd(cmd), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
         try:
             i = 0
             while i <= last:

@@ -14,8 +14,38 @@ WINDOW_S = 1800.0      # one visual model call covers up to 30 minutes
 WINDOW_OVERLAP_S = 60.0
 
 
+def _ca_file() -> Optional[str]:
+    """The static ffmpeg's TLS library does not know where the system keeps its root certificates: the bundle that ships with botocore (S3's chain is in it) is handed to it (the same fix as common/vidup_media.py)."""
+    env = os.environ.get("LV_CA_FILE")
+    if env and os.path.exists(env):
+        return env
+    try:
+        import botocore
+        p = os.path.join(os.path.dirname(botocore.__file__), "cacert.pem")
+        return p if os.path.exists(p) else None
+    except Exception:   # noqa: BLE001
+        return None
+
+
+def is_url(src: Any) -> bool:
+    return str(src).startswith("https://") or (str(src).startswith("http://") and os.environ.get("LV_ALLOW_HTTP") == "1")
+
+
+def adapt_cmd(cmd: Sequence[str]) -> List[str]:
+    """An ffmpeg command whose input is a signed https URL (an original that lies in S3, read with ranged requests, nothing downloaded) gets, in front of that `-i`, the whitelist of protocols (https only; http only
+    when LV_ALLOW_HTTP=1, tests), a network timeout and the certificate bundle. A command with local inputs is returned unchanged. Every ffmpeg run of the package goes through this (`run`, and the streamed grab)."""
+    out: List[str] = []
+    cmd = list(cmd)
+    for i, a in enumerate(cmd):
+        if a == "-i" and i + 1 < len(cmd) and is_url(cmd[i + 1]):
+            ca = _ca_file()
+            out += ["-protocol_whitelist", "https,tcp,tls,crypto" + (",http" if os.environ.get("LV_ALLOW_HTTP") == "1" else ""), "-rw_timeout", "30000000"] + (["-ca_file", ca] if ca and cmd[i + 1].startswith("https:") else [])
+        out.append(a)
+    return out
+
+
 def run(cmd: Sequence[str], timeout: int = 600, binary: bool = True) -> subprocess.CompletedProcess:
-    return subprocess.run(list(cmd), capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL)
+    return subprocess.run(adapt_cmd(cmd), capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL)
 
 
 def ffmpeg() -> str:
@@ -44,14 +74,14 @@ _PIX = re.compile(r"Video:\s*[A-Za-z0-9_]+[^,]*,\s*([a-z0-9]+)[(,]")
 _FPS_TBR = re.compile(r"([\d.]+)\s*fps,\s*([\d.]+)\s*tbr")
 
 
-def probe_text(path: str) -> Dict[str, Any]:
+def probe_text(path: str, size_bytes: Optional[int] = None) -> Dict[str, Any]:
     """The same facts when there is NO ffprobe (the Lambda layer carries only the static ffmpeg): parsed from the text of `ffmpeg -i` (common.vidup_media.parse_ffmpeg_text plus pixel format, bit depth and VFR from the stream line)."""
     proc = run([ffmpeg(), "-hide_banner", "-nostdin", "-i", path], timeout=60)
     text = proc.stderr.decode("utf-8", "replace")
     if "Stream #" not in text or "Invalid data found" in text:
         raise ValueError("unreadable: " + text[-200:])
     f = VM.parse_ffmpeg_text(text)
-    out: Dict[str, Any] = {"duration_s": float(f["duration"]), "has_audio": f["audio"] is not None, "has_video": f["video"] is not None, "size_bytes": os.path.getsize(path)}
+    out: Dict[str, Any] = {"duration_s": float(f["duration"]), "has_audio": f["audio"] is not None, "has_video": f["video"] is not None, "size_bytes": int(size_bytes) if size_bytes is not None else (0 if is_url(path) else os.path.getsize(path))}
     if f["video"]:
         v = f["video"]
         line = next((ln for ln in text.splitlines() if "Video:" in ln and "Stream #" in ln), "")
@@ -64,10 +94,10 @@ def probe_text(path: str) -> Dict[str, Any]:
     return out
 
 
-def probe(path: str) -> Dict[str, Any]:
+def probe(path: str, size_bytes: Optional[int] = None) -> Dict[str, Any]:
     """Facts of a local file: duration_s, width, height (after rotation is NOT applied: ffmpeg autorotates on decode, so these are the display size), fps (average), has_audio, vfr (average and nominal rates differ), size_bytes."""
-    if not VM.ffprobe_bin():
-        return probe_text(path)
+    if not VM.ffprobe_bin() or is_url(path):
+        return probe_text(path, size_bytes)
     proc = run([ffprobe(), "-v", "error", "-print_format", "json", "-show_format", "-show_streams", path], timeout=60)
     if proc.returncode != 0:
         raise ValueError("unreadable: " + proc.stderr.decode("utf-8", "replace")[-200:])

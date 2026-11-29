@@ -1,0 +1,174 @@
+{
+ "stage": "qa",
+ "video": "long12.mp4",
+ "events": [
+  {
+   "t": 15,
+   "status": "running",
+   "stage": "chunks",
+   "eta_seconds": 358
+  },
+  {
+   "t": 30,
+   "status": "running",
+   "stage": "chunks",
+   "eta_seconds": 342
+  },
+  {
+   "t": 45,
+   "status": "running",
+   "stage": "chunks",
+   "eta_seconds": 327
+  },
+  {
+   "t": 61,
+   "status": "running",
+   "stage": "chunks",
+   "eta_seconds": 312
+  },
+  {
+   "t": 76,
+   "status": "running",
+   "stage": "chunks",
+   "eta_seconds": 297
+  },
+  {
+   "t": 91,
+   "status": "running",
+   "stage": "timeline",
+   "eta_seconds": 282
+  },
+  {
+   "t": 106,
+   "status": "running",
+   "stage": "timeline",
+   "eta_seconds": 267
+  },
+  {
+   "t": 121,
+   "status": "running",
+   "stage": "select",
+   "eta_seconds": 252
+  },
+  {
+   "t": 136,
+   "status": "running",
+   "stage": "render",
+   "eta_seconds": 237
+  },
+  {
+   "t": 151,
+   "status": "done",
+   "stage": "done",
+   "eta_seconds": null
+  }
+ ],
+ "job_id": "e59b14d9-efcb-5db2-8675-f35f11a1c9b1",
+ "quote_before": {
+  "credits": 3,
+  "videos": [
+   {
+    "minutes": 12.15,
+    "credits": 3
+   }
+  ],
+  "ok": true,
+  "issues": [],
+  "plan": "pro",
+  "max_video_minutes": 30.0,
+  "balance": null,
+  "unlimited": true,
+  "enough_credits": true,
+  "credit_rule": "1 credit per started 5 minutes of each video",
+  "eta_seconds_p50": 374,
+  "eta_seconds_p90": 561,
+  "eta_note": "This takes about 6 to 10 minutes."
+ },
+ "quote_upload": {
+  "credits": 3,
+  "videos": [
+   {
+    "minutes": 12.15,
+    "credits": 3,
+    "upload_id": "e275307ac3ef41a8bc86787285a176e7.mp4"
+   }
+  ],
+  "ok": true,
+  "issues": [],
+  "plan": "pro",
+  "max_video_minutes": 30.0,
+  "balance": null,
+  "unlimited": true,
+  "enough_credits": true,
+  "credit_rule": "1 credit per started 5 minutes of each video",
+  "eta_seconds_p50": 374,
+  "eta_seconds_p90": 561,
+  "eta_note": "This takes about 6 to 10 minutes."
+ },
+ "start": {
+  "id": "e59b14d9-efcb-5db2-8675-f35f11a1c9b1",
+  "status": "queued",
+  "stage": "queued",
+  "progress": [
+   {
+    "video_id": "v1",
+    "stage": "queued",
+    "pct": 0,
+    "status": "queued"
+   }
+  ],
+  "credits": {
+   "reserved": 3,
+   "refunded": 0,
+   "charged": 3
+  },
+  "created_at": "2026-11-29T15:34:04Z",
+  "videos": 1,
+  "eta_seconds_p50": 374,
+  "eta_seconds_p90": 561,
+  "eta_note": "This takes about 6 to 10 minutes.",
+  "eta_seconds": 373
+ },
+ "wall_s": 151,
+ "final": {
+  "id": "e59b14d9-efcb-5db2-8675-f35f11a1c9b1",
+  "status": "done",
+  "stage": "done",
+  "progress": [
+   {
+    "video_id": "v1",
+    "stage": "done",
+    "pct": 100,
+    "status": "done"
+   }
+  ],
+  "credits": {
+   "reserved": 3,
+   "refunded": 0,
+   "charged": 3
+  },
+  "created_at": "2026-11-29T15:34:04Z",
+  "videos": 1,
+  "result": {
+   "videos": [
+    {
+     "video_id": "v1",
+     "status": "done",
+     "result_url": "https://videomk-qa-lv-552357225438.s3.eu-west-1.amazonaws.com/res/e59b14d9-efcb-5db2-8675-f35f11a1c9b1/v1/result.json?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPCBOUF5EO%2F20261129%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261129T153635Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEEAaCWV1LXdlc3QtMSJHMEUCIA0SdTu%2B%2Bgwk8lRRsNRfoms3N9TCatDuOXNe3o5dnRQDAiEAh8yDHJVteR6eUu3TcHPYm3BA6S25r8JYPu%2FdzgCgMWoq7AMICRAAGgw1NTIzNTcyMjU0MzgiDNCZCDthTjfYBuIelSrJA9A9xqiU8IOkpU81xe0IEBFM3HJxwu3%2FQG1ZknHx6fZn2tup679L9rLu818XO7LbjKBJ00wG3Q%2BEVfOJtOh3tB9RYsjtgZGq2NLLkdaAfmuNI5xhV%2BunEMw9Q3Ns0brAie0GBFajFjOHRxrYBNum%2F6JNj%2FNyjHsluMl9jasscon1XygIhEkwHXSR1XjlMKaIFEP1KHPeZioUZuvPphI7P5Eqd1LrdLAhR%2BuWWNOBtjz9dVHr8Dn%2Fv0%2B2XfiuxsVtaS0%2FHxaY%2BPpubHJ35V0%2BOcVItgmw%2Blts1DE4P31Oe4ASTc60ly%2FBf0TNJpFWfr4%2BUbiAT4UqmyCG1PNy8XRos0vte21QARg%2Fb3g49zuWGjNNDntgUahENXbo8vhVlQf3%2Fyr62hPkwX6fxIKXdlNdCBtq4vnjXsz4FuR19YIRhV8yYV33ex9LxwtlgccMGCWMV5LsmfX3w8%2F0%2BD5ZmWQ5T81uxXsUR4B6hOSnk0RQWrnJWDrT3E9fxlzkQMoUTT8JgYLYUnwEYaxOb9xZQrKMceiBNcQchXRius9wBw%2BIM2z0UH3N47rpZfTfK0ABZ%2FlozLXJJ5JqE8QX6OJGexhnpcLIwZGx1O%2F70Gswjoux2AY6oQEdn%2BrJl5%2BbsSmT8X2gEKKlW6DOdaznfoaVCiaC4PItDKXpxlT9odWsa3MupWY5n4yPzIOTbRCtOwHYImTZWFmvC5ztYzVBNtu8aJbkszBYgjxtMD3XT54JrugM0Tt3SgbdO0m93IIL8Q%2B8qEKx0rTXXNYrSxOzXxO9nSgRK9eQabr0kcAzmx65u%2BCAtzcpcYihw10O2NtnT5SRckE0qFYoAg%3D%3D&X-Amz-Signature=95083226a872e2314e566593efdcff87c31b28b8f66f08299c74df849374fdb9",
+     "summary_video_url": "https://videomk-qa-lv-552357225438.s3.eu-west-1.amazonaws.com/res/e59b14d9-efcb-5db2-8675-f35f11a1c9b1/v1/summary.mp4?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPCBOUF5EO%2F20261129%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261129T153635Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEEAaCWV1LXdlc3QtMSJHMEUCIA0SdTu%2B%2Bgwk8lRRsNRfoms3N9TCatDuOXNe3o5dnRQDAiEAh8yDHJVteR6eUu3TcHPYm3BA6S25r8JYPu%2FdzgCgMWoq7AMICRAAGgw1NTIzNTcyMjU0MzgiDNCZCDthTjfYBuIelSrJA9A9xqiU8IOkpU81xe0IEBFM3HJxwu3%2FQG1ZknHx6fZn2tup679L9rLu818XO7LbjKBJ00wG3Q%2BEVfOJtOh3tB9RYsjtgZGq2NLLkdaAfmuNI5xhV%2BunEMw9Q3Ns0brAie0GBFajFjOHRxrYBNum%2F6JNj%2FNyjHsluMl9jasscon1XygIhEkwHXSR1XjlMKaIFEP1KHPeZioUZuvPphI7P5Eqd1LrdLAhR%2BuWWNOBtjz9dVHr8Dn%2Fv0%2B2XfiuxsVtaS0%2FHxaY%2BPpubHJ35V0%2BOcVItgmw%2Blts1DE4P31Oe4ASTc60ly%2FBf0TNJpFWfr4%2BUbiAT4UqmyCG1PNy8XRos0vte21QARg%2Fb3g49zuWGjNNDntgUahENXbo8vhVlQf3%2Fyr62hPkwX6fxIKXdlNdCBtq4vnjXsz4FuR19YIRhV8yYV33ex9LxwtlgccMGCWMV5LsmfX3w8%2F0%2BD5ZmWQ5T81uxXsUR4B6hOSnk0RQWrnJWDrT3E9fxlzkQMoUTT8JgYLYUnwEYaxOb9xZQrKMceiBNcQchXRius9wBw%2BIM2z0UH3N47rpZfTfK0ABZ%2FlozLXJJ5JqE8QX6OJGexhnpcLIwZGx1O%2F70Gswjoux2AY6oQEdn%2BrJl5%2BbsSmT8X2gEKKlW6DOdaznfoaVCiaC4PItDKXpxlT9odWsa3MupWY5n4yPzIOTbRCtOwHYImTZWFmvC5ztYzVBNtu8aJbkszBYgjxtMD3XT54JrugM0Tt3SgbdO0m93IIL8Q%2B8qEKx0rTXXNYrSxOzXxO9nSgRK9eQabr0kcAzmx65u%2BCAtzcpcYihw10O2NtnT5SRckE0qFYoAg%3D%3D&X-Amz-Signature=d39a47eceee155235bd307bd14838337e08512d88359d868d82bdcd087eba2d8"
+    }
+   ],
+   "kept_days": 30,
+   "expires_in": 3600
+  }
+ },
+ "cost": {
+  "committed_usd": 0.351883,
+  "transcribe_usd": 0.2924,
+  "bedrock_usd": 0.051986,
+  "compute_usd": 0.007497,
+  "cap_usd": 0.536,
+  "credits": 3,
+  "credits_refunded": 0
+ }
+}

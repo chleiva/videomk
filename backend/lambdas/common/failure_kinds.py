@@ -38,12 +38,16 @@ class Entry(NamedTuple):
 _INTERNAL = "fail.internal"
 CODES: Dict[str, Entry] = {
     # terminal: nothing a retry can change
-    "CostHardCapExceeded": Entry(TERMINAL, "fail.cost_hard", NONE),
+    "CostHardCapExceeded": Entry(TERMINAL, "fail.cost_hard", NONE),   # (a long-video job over its own cap says `fail.lv_cost` instead: lv/jobs.py)
     "FirstVideoGateFailed": Entry(TERMINAL, "plan.fv.gate_failed", EDIT),
     "GateFailed": Entry(TERMINAL, "plan.fv.gate_failed", EDIT),
     "NothingUsable": Entry(TERMINAL, "fail.media", EDIT),          # every clip was left out and the request had nothing else to be made from (prepare_media)
     "ClipNotPrepared": Entry(TERMINAL, "fail.media", EDIT),
     "ClipDropped": Entry(TERMINAL, "fail.media", EDIT),            # an attached clip is not in the plan that was about to be rendered
+    # long-video summarization (lv stack, R189): none of these helps by trying again as it is
+    "LvPlanLimit": Entry(TERMINAL, "fail.lv_limit", EDIT),         # longer than the plan allows (re-checked by the probe step against what was charged)
+    "LvUnreadable": Entry(TERMINAL, "fail.lv_unreadable", EDIT),   # not a video, no video track, or unreadable
+    "LvSourceMissing": Entry(TERMINAL, "fail.lv_expired", EDIT),   # the original is gone (7 days) or was never uploaded
     # resume_ok: stopped part of the way, probably temporary
     "States.Timeout": Entry(RESUME_OK, "fail.continue"),
     "States.TaskFailed": Entry(RESUME_OK, "fail.continue"),
