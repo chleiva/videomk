@@ -175,6 +175,7 @@ private fun PlayerSection(
             Text(video.displayTitle, style = MaterialTheme.typography.titleLarge, color = Vmk.colors.text, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }.testTag("videoTitle"))
             // the caption also carries the "ready" announcement for screen readers
             captionOf(video)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.semantics { contentDescription = "$liveAnnounce $it"; liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }.testTag("videoCaption")) }
+            if (video.skippedMedia > 0) Text(androidx.compose.ui.res.pluralStringResource(R.plurals.lib_made_without, video.skippedMedia, video.skippedMedia), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("madeWithoutDetail"))
         }
 
         val description = (playback as? PlaybackState.Ready)?.description

@@ -275,12 +275,9 @@ public enum VideoClipRules {
     /// removes it or tries it again first. Nothing is lost either way.
     public enum CreateGate: Sendable, Equatable { case go, wait, remove }
     public static func createGate(_ entries: [ClipEntry]) -> CreateGate {
-        if entries.contains(where: { e in
-            if e.phase.isBusy { return true }
-            if case .failed(let f) = e.phase, f.problem == .stalled { return true }
-            return false
-        }) { return .wait }
-        return entries.contains(where: { if case .failed = $0.phase { true } else { false } }) ? .remove : .go
+        if entries.contains(where: { $0.phase.isBusy }) { return .wait }
+        // R192: a stalled clip (the server did not answer) never holds Create: it is simply not part of this video (it never was ready), and its own note says so
+        return entries.contains(where: { if case .failed(let f) = $0.phase { f.problem != .stalled } else { false } }) ? .remove : .go
     }
     /// `video_assets` of `POST /videos`: ready clips only, in the order shown, never more than the plan's clips per video.
     public static func videoAssets(_ entries: [ClipEntry], perVideo: Int) -> [String] {
@@ -616,12 +613,13 @@ public final class ClipsModel {
         let started = timing.now(); var errors = 0
         while !Task.isCancelled {
             let elapsed = timing.now() - started
-            if elapsed > VideoClipRules.giveUp { fail(id, ClipFailure(.stalled)); return }
             if elapsed > VideoClipRules.slowAfter { update(id) { if case .analysing(false) = $0.phase { $0.phase = .analysing(slow: true) } } }
             do { try await timing.sleep(VideoClipRules.pollInterval(elapsed: elapsed)) } catch { return }
             do {
+                // R192: the give-up is judged AFTER a status call, never before it: a phone that slept through the wait (or the app in the background) comes back, asks once more, and finds the clip ready
                 let s = try await api.status(id: serverID); errors = 0
                 if s.status != "analysing" && s.status != "pending" { finish(id, s); return }
+                if timing.now() - started > VideoClipRules.giveUp { fail(id, ClipFailure(.stalled)); return }   // asked just now and still not decided: only then
             } catch is CancellationError { return }
             catch let r as ClipRefusal { fail(id, VideoClipRules.failure(for: r)); return }
             catch { errors += 1; if errors >= VideoClipRules.maxStatusErrors { fail(id, ClipFailure(.stalled)); return } }

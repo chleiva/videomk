@@ -20,6 +20,7 @@ from botocore.exceptions import ClientError
 from common.http import json_response
 from common.identity import extract_cognito_sub
 import plan_gate
+import prepare_media
 import video_retry
 from common import deck_limits, dictation, i18n, own_media_only, planner_version, treatment_switch, recovery, vidup, intake, library, look_choice, looks, ops_switches, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
@@ -39,11 +40,23 @@ _s3 = boto3.client("s3")
 _dynamodb = boto3.resource("dynamodb")
 
 
+TOO_MANY_CLIPS = {"code": "too_many_video_clips", "key": "vidup.too_many_clips"}   # R192 WP0: the hard backstop of 6 clips (vidup.MAX_IDS_PER_VIDEO) gets a machine code and a plain sentence
+
+
+def too_many_clips_text() -> str:
+    return f"'video_assets' must be a list of at most {vidup.MAX_IDS_PER_VIDEO} different clip ids"   # the text released apps match: unchanged
+
+
+def too_many_clips_response(loc: str) -> Dict[str, Any]:
+    return json_response(400, {"code": TOO_MANY_CLIPS["code"], "message": too_many_clips_text(), "user_message": i18n.t(TOO_MANY_CLIPS["key"], loc, max=vidup.MAX_IDS_PER_VIDEO), "max": vidup.MAX_IDS_PER_VIDEO})
+
+
 class BadRequest(Exception):
     """A 400. A protocol problem keeps its English text; a `Localized` message (something a person can cause) is shown in their language."""
 
-    def __init__(self, message: Any = ""):
+    def __init__(self, message: Any = "", code: str = "", key: str = ""):
         self.localized = message if isinstance(message, i18n.Localized) else None
+        self.code, self.key = code, key   # a machine code (and the catalog key of its plain sentence) for the apps; the message text stays as it always was (released apps match it)
         super().__init__(str(message))
 
 
@@ -130,7 +143,8 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
     if body.get("video_assets") is not None:   # the person's own video clips (POST .../video-uploads, ready): ids only; resolved, copied and charged in the handler (docs/VIDEO_UPLOAD_2026-11-28.md)
         ids = body["video_assets"]
         if not isinstance(ids, list) or len(ids) > vidup.MAX_IDS_PER_VIDEO or not all(isinstance(i, str) and vidup.ID_RE.match(i) for i in ids) or len(set(ids)) != len(ids):
-            raise BadRequest(f"'video_assets' must be a list of at most {vidup.MAX_IDS_PER_VIDEO} different clip ids")
+            over = isinstance(ids, list) and len(ids) > vidup.MAX_IDS_PER_VIDEO and all(isinstance(i, str) and vidup.ID_RE.match(i) for i in ids) and len(set(ids)) == len(ids)
+            raise BadRequest(too_many_clips_text(), **(TOO_MANY_CLIPS if over else {}))
         if ids and os.environ.get("VIDUP_BUCKET", "") == "":
             raise BadRequest("video clips are not available yet")
         if ids and body.get("deck") is not None:
@@ -253,10 +267,12 @@ def split_library_media(raw: Any) -> Tuple[Any, Dict[str, Dict[str, Any]]]:
     return ids, picks
 
 
-def split_library_videos(user_id: str, options: Dict[str, Any], loc: str) -> Optional[Dict[str, Any]]:
+def split_library_videos(user_id: str, options: Dict[str, Any], loc: str, defer: bool = False) -> Optional[Dict[str, Any]]:
     """`library_media` may name videos of the person's own library as well as photos (docs/MEDIA_VIDEOS_2026-11-28.md). The videos leave `library_media` and join `video_assets` as the clip
     ids that carry them (the clip record is kept while the library holds the video), so everything after this (plan caps, copy, planner, cost carrier) is the clip path: nothing is
-    uploaded or analysed again. An id that is not a library item of this person stays where it is (the photo step answers 'no longer in your library'). None, or the 400 response."""
+    uploaded or analysed again. An id that is not a library item of this person stays where it is (the photo step answers 'no longer in your library'). None, or the 400 response.
+    `defer` (R192: the request said `prepare_after_create`): a library video that is not prepared yet is NOT refused with 409; it goes to `options['prepare_media']` ({id, start, sound}) and
+    the workflow prepares it after Create (prepare_media.py); the ready ones and the clips taken in Create stay in `video_assets` as ids and are brought by that step too."""
     picks = options.pop("library_media_opts", None) or {}   # (always removed: the engine's input never carries it)
     ids = options.get("library_media") or []
     if not ids:
@@ -267,13 +283,16 @@ def split_library_videos(user_id: str, options: Dict[str, Any], loc: str) -> Opt
         return None
     if os.environ.get("VIDUP_BUCKET", "") == "":
         return json_response(400, {"message": "video clips are not available yet"})
-    clips = []
+    clips, pending = [], []
     for m in vids:
         if library_video_raw.is_raw(found[m]):   # a video stored as it is: the clip made from it (prepared in Create, cached by hash + start + sound) is found, never made here
             pick = picks.get(m) or {}
             tag = vidup.lib_tag(str(found[m].get("hash") or ""), pick.get("start", 0.0), bool(pick.get("sound")) and bool(found[m].get("aud")))
             cid = vidup.find_by_hash(user_id, tag) if found[m].get("hash") else None
             rec = vidup.get_record(user_id, cid) if cid else None
+            if not vidup.usable(rec) and defer and found[m].get("hash"):
+                pending.append({"id": m, "start": pick.get("start", 0.0), "sound": bool(pick.get("sound"))})
+                continue
             if not vidup.usable(rec):
                 busy = bool(rec and rec.get("status") in (vidup.PENDING, vidup.ANALYSING))
                 return json_response(409, {"code": "video_preparing" if busy else "video_not_prepared", "library_id": m, "message": i18n.t("library.video.preparing" if busy else "library.video.not_prepared", loc)})
@@ -284,9 +303,14 @@ def split_library_videos(user_id: str, options: Dict[str, Any], loc: str) -> Opt
             return json_response(400, {"code": "clip_not_ready", "message": i18n.t("vidup.not_ready", loc)})
         clips.append(clip)
     merged = list(dict.fromkeys(list(options.get("video_assets") or []) + clips))
-    if len(merged) > vidup.MAX_IDS_PER_VIDEO:
-        return json_response(400, {"message": f"'video_assets' must be a list of at most {vidup.MAX_IDS_PER_VIDEO} different clip ids"})
-    options["video_assets"] = merged
+    if len(merged) + len(pending) > vidup.MAX_IDS_PER_VIDEO:
+        return too_many_clips_response(loc)
+    if pending:   # the workflow prepares these after Create; a clip taken in Create must still be ready now, as it always had to be
+        if any(not vidup.usable(vidup.get_record(user_id, c)) for c in merged):
+            return json_response(400, {"code": "clip_not_ready", "message": i18n.t("vidup.not_ready", loc)})
+        options["prepare_media"] = pending
+    if merged:
+        options["video_assets"] = merged
     rest = [m for m in ids if m not in vids]
     if rest:
         options["library_media"] = rest
@@ -322,6 +346,8 @@ def bring_video_clips(user_id: str, video_id: str, options: Dict[str, Any], loc:
     """(an error response or None, the cost fields for the video record). Every id must be a READY clip of THIS account; its normalised copy (and sound, when it is used) is copied
     into the video's own assets, so the engine reads only its own bucket. `options['video_assets']` becomes what the planner is given (ids V1.., size, length, description). The
     clips' analysis cost (c_vidup) is charged to the first video that uses each clip."""
+    if options.get("prepare_media"):   # R192: the clips are brought by the workflow's PrepareMedia step, after the library videos are prepared (prepare_media.py)
+        return None, {}
     ids = options.pop("video_assets", None) or []
     if not ids:
         return None, {}
@@ -449,6 +475,8 @@ def look_note(prompt: str, options: Dict[str, Any], loc: str, read: Optional[Dic
 
 
 def handler(event: Dict[str, Any], context: Any):
+    if isinstance(event, dict) and event.get("prepare_media_step"):   # R192: the generate workflow's own steps (only Step Functions can invoke this function this way): prepare the library videos AFTER Create
+        return prepare_media.handle(event, context)
     resource, method = str((event or {}).get("resource") or ""), str((event or {}).get("httpMethod") or "").upper()
     if not resource.endswith("/{video_id}/cancel") and method != "DELETE":   # the owner's emergency switch "stop all new videos" (common/ops_switches.py): generate and retry answer 503 `maintenance`; cancel and delete keep working; fails open
         stopped = ops_switches.maintenance(event)
@@ -480,6 +508,8 @@ def handler(event: Dict[str, Any], context: Any):
         options = validate_options(body)
         brief = intake.clean_brief(body.get("brief"))   # the answers to the clarifying questions: known keys, short strings, at most 2 KB
     except (BadRequest, intake.Invalid) as e:
+        if getattr(e, "code", "") == TOO_MANY_CLIPS["code"]:
+            return too_many_clips_response(loc)
         return json_response(400, {"message": i18n.error_text(e, loc)})
 
     sm_arn = os.environ.get("STATE_MACHINE_ARN")
@@ -507,7 +537,7 @@ def handler(event: Dict[str, Any], context: Any):
         if existing:
             return json_response(202, {"message": "workflow already started", "video_id": video_id})
 
-    bad_lib = split_library_videos(user_id, options, loc)   # library videos become clips (before the gate: the check sees what they show, the plan counts them as clips)
+    bad_lib = split_library_videos(user_id, options, loc, defer=prepare_media.wants(body))   # library videos become clips (before the gate: the check sees what they show, the plan counts them as clips)
     if bad_lib:
         return bad_lib
 
@@ -526,7 +556,9 @@ def handler(event: Dict[str, Any], context: Any):
             return bad
     # The plan's limits (docs/PLANS.md): length, resolution, photos per video. Before any charge, copy or duplicate claim; nothing happens where plans are off.
     gate = plan_gate.begin(user_id, event)
+    prepare_media.count_pending(options)   # the library videos still to prepare count as clips of the video for the plan's limit
     refused = plan_gate.check(gate, options, loc, explicit_length=explicit_length, default_minutes=float(os.environ.get("DEFAULT_TARGET_MINUTES", "3")))
+    prepare_media.uncount_pending(options)
     if refused:
         return refused
     for mid in options.get("media", []):  # every photo must really be uploaded, into this user's own folder
@@ -610,7 +642,7 @@ def handler(event: Dict[str, Any], context: Any):
 
     try:
         _register_intent(user_id, prompt, video_id, usage_day, idempotent=idempotent, credits=credits, charge=charged, resolution=resolution,
-                         request={"options": options, "library_media": library_ids}, extra={**plan_gate.record(gate, credits), **stt_extra})
+                         request={"options": options, "library_media": library_ids}, extra={**plan_gate.record(gate, credits), **stt_extra, **prepare_media.row_fields(options)})
         resp = _sfn.start_execution(
             stateMachineArn=sm_arn,
             name=video_id,  # one execution per video; duplicate starts fail fast

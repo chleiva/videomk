@@ -36,6 +36,7 @@ class EngineV2(Construct):
         beat_concurrency: int = 12,
         hd_render_memory: int = 4096,
         recovery: bool = False,
+        prepare_media_fn_name: str = "",
     ) -> None:
         super().__init__(scope, construct_id)
         layers = [engine_layer]
@@ -180,13 +181,33 @@ class EngineV2(Construct):
         legit = sfn.Choice(self, "V2PromptLegit?")
         legit.when(sfn.Condition.boolean_equals("$.plot.legit", True), first).otherwise(rejected)
         entry: sfn.IChainable = sfn.Chain.start(plan_t).next(legit)
+        if prepare_media_fn_name:   # R192: library videos are prepared AFTER Create (lambdas/prepare_media.py): Start -> Check -> (Wait -> Check)* -> Plan. The launcher function serves the steps; it is imported by NAME, so the
+            # workflow depends on no resource of the function (which itself holds this machine's ARN) and nothing is added to the stack but states.
+            prep_fn = _lambda.Function.from_function_name(self, "PrepareMediaFn", prepare_media_fn_name)
+
+            def prep_step(cid: str, step: str) -> tasks.LambdaInvoke:
+                t = tasks.LambdaInvoke(self, cid, lambda_function=prep_fn, payload_response_only=True, result_path="$",
+                                       payload=sfn.TaskInput.from_object({"prepare_media_step": step, "state.$": "$"}))
+                t.add_retry(errors=TRANSIENT + ["Lambda.Unknown", "Sandbox.Timedout"], interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)   # both steps can run again without harm (a step that says "nothing usable" is not retried)
+                t.add_catch(failure, errors=["States.ALL"], result_path="$.error")   # nothing usable left, or a broken step: MarkFailed refunds
+                return t
+            prep_start, prep_check = prep_step("V2PrepareStart", "start"), prep_step("V2PrepareCheck", "check")
+            prep_wait = sfn.Wait(self, "V2PrepareWait", time=sfn.WaitTime.duration(Duration.seconds(10)))
+            prep_done = sfn.Choice(self, "V2PrepareDone?")
+            prep_done.when(sfn.Condition.boolean_equals("$.prepare_done", True), plan_t).otherwise(prep_wait)
+            prep_start.next(prep_check)
+            prep_wait.next(prep_check)
+            prep_check.next(prep_done)
+            needs_prep = sfn.Choice(self, "V2NeedsPrepare?")
+            needs_prep.when(sfn.Condition.is_present("$.prepare_media[0]"), prep_start).otherwise(plan_t)
+            entry = needs_prep
         if recovery:   # {resume: true} (POST .../resume): the plan is stored, so start at the tail with the input the plan step would have given (no model, nothing made twice)
             resume_t = tasks.LambdaInvoke(self, "V2ResumeStart", lambda_function=reenter_fn, payload_response_only=True, result_path="$", payload=sfn.TaskInput.from_object({"video_id.$": "$.video_id"}))
             resume_t.add_retry(errors=TRANSIENT, interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)
             resume_t.add_catch(failure, errors=["States.ALL"], result_path="$.error")
             resume_t.next(first)
             pick_entry = sfn.Choice(self, "V2Resume?")
-            pick_entry.when(sfn.Condition.and_(sfn.Condition.is_present("$.resume"), sfn.Condition.boolean_equals("$.resume", True)), resume_t).otherwise(plan_t)
+            pick_entry.when(sfn.Condition.and_(sfn.Condition.is_present("$.resume"), sfn.Condition.boolean_equals("$.resume", True)), resume_t).otherwise(entry if prepare_media_fn_name else plan_t)
             entry = pick_entry
         self.state_machine = sfn.StateMachine(
             self, "GenerateVideoWorkflowV2", state_machine_name="generate_video_workflow_v2",

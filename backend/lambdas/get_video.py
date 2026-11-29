@@ -136,6 +136,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         mk = making.for_owner(item, user_id, loc)   # the same Making status the list carries, for a screen that follows one video (the owner only: checked above)
         if mk:
             body["making"] = mk
+        body.update(making.prepare_view(item))   # R192: phase "preparing", skipped_media
         body.update(recovery.card_fields(item))   # FAILED: resumable, failed_stage, resumes_left (docs/VIDEO_RECOVERY_2026-11-29.md)
         return _json_response(409, body)
 
@@ -200,6 +201,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             **({"planner": item["planner"]} if item.get("planner") in ("v2", "v3", "v2-fallback") else {}),   # which planner made the video (docs/ENGINE_V3_SWITCH.md): v2, v3 or v2-fallback; absent on videos made before the stamp. The v3 stage ledger and the fallback reason stay on the item (v3_stages, v3_fallback_reason): never in this answer
             **({"own_media_only": True} if item.get("own_media_only") is True else {}),   # the video was made from the person's own photos and clips only, no stock pictures (docs/OWN_MEDIA_ONLY.md); absent = off
             **({"treatment": "on"} if item.get("treatment") == "on" else {}),   # planner v3 wrote a treatment before the beat sheet (docs/ENGINE_V3_TREATMENT.md); absent = off
+            **making.prepare_view(item),   # R192: skipped_media (library videos left out of this video: the app says "Made without 1 clip")
         },
     )
 

@@ -73,6 +73,10 @@ data class VideoItem(
     val resumable: Boolean? = null,
     val failedStage: FailedStage? = null,
     val resumesLeft: Int? = null,
+    /** R192: the server is still making the request's My media videos ready (before any plan exists): the card says "Getting your videos ready". False from a server that does not say. */
+    val preparing: Boolean = false,
+    /** R192: how many of the request's My media videos the video was made without (one that could not be prepared is left out, the rest of the video is made). 0 when none or unknown. */
+    val skippedMedia: Int = 0,
 ) {
     /** Width over height of the frame, from the server's `aspect` ("16:9", "9:16", "1:1", "4:5"); landscape 16:9 when it is absent (older videos). */
     val frameRatio: Float get() = VideoItem.ratioOf(aspect)
@@ -101,6 +105,8 @@ data class VideoItem(
             resumable = o.bool("resumable"),
             failedStage = FailedStage.fromServer(o.str("failed_stage")),
             resumesLeft = o.int("resumes_left"),
+            preparing = o.str("phase") == "preparing",
+            skippedMedia = (o["skipped_media"] as? kotlinx.serialization.json.JsonArray)?.size ?: 0,
         )
 
         fun ratioOf(aspect: String?): Float {

@@ -147,6 +147,8 @@ extension AppModel {
         let title = card.title == tr("videos.card_fallback_title") ? tr("detail.making") : card.title
         let info = making(for: video)
         var line = info?.liveLine ?? MakingProgress.info(stage: stage, secondsInStage: inStage, minutes: minutes).what
+        // R192: the server is making the request's My media videos ready (no plan exists yet): the only thing to say, the person does nothing and may leave
+        if info?.liveLine == nil, video.preparing { line = tr("making.line.preparing") }
         // a video made from a presentation: the deck's own two stages come first, in the same line
         if info?.liveLine == nil, case .running(.writing) = video.status, let deck = video.deckStage { line = tr(deck == .reading ? "making.line.deck_reading" : "making.line.deck_writing") }
         return MakingSnapshot(title: title, line: line, minutesLeft: MakingProgress.minutesLeft(stage: stage, secondsInStage: inStage, minutes: minutes), info: info, note: lookNote(for: video.id), chips: card.chips)

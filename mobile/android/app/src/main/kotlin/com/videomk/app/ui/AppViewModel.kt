@@ -363,6 +363,36 @@ class AppViewModel(
     }
 
     /**
+     * R192, fire and forget: Create hands the request over; the card is on Videos at once ("Sending your files" while the phone's photos go up, then the server's own row: "Getting your
+     * videos ready", "Working on it") and the send runs in THIS ViewModel's scope, so leaving the Create screen, or the app going to the background, does not stop it.
+     * The Create screen stays on "Starting your video" only while the answer is quick (a request with no photos: up to [HOLD_MILLIS], with photos: up to [UPLOAD_HOLD_MILLIS]): a refusal
+     * that arrives meanwhile (the safety check, the plan) is read on Create with the draft intact, exactly as before. After that the answer ends on the card in plain words (and
+     * "Edit and send again" where sending the same thing again would fail the same way). Accepted means: Create may close now.
+     * What still ends it: the OS killing the process before the photos are up (they are in memory only until the durable upload of design WP3).
+     */
+    suspend fun submitStart(brief: String, options: CreateOptions, photos: List<ByteArray> = emptyList(), meta: List<PhotoMeta?> = emptyList(), libraryMedia: List<String> = emptyList(), intake: kotlinx.serialization.json.JsonObject? = null, deck: String? = null, deckTitle: String? = null, dictationIds: List<String> = emptyList(), clipIds: List<String> = emptyList(), libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap(), holdMillis: Long = if (photos.isEmpty()) HOLD_MILLIS else UPLOAD_HOLD_MILLIS): SubmitOutcome {
+        val fingerprint = attemptFingerprint(brief, options, photos, libraryMedia, deck, dictationIds, clipIds, libraryChoices)
+        val reuse = lostAnswer?.takeIf { it.first == fingerprint }?.second   // the same Create tapped again after a lost answer keeps its request id (no second video, no second charge)
+        val p = register(brief, options, photos, meta, libraryMedia, intake, deck, deckTitle, dictationIds, requestId = reuse, clipIds = clipIds, libraryChoices = libraryChoices)
+        held += p.id
+        val answer = kotlinx.coroutines.CompletableDeferred<SubmitOutcome>()
+        viewModelScope.launch { answer.complete(send(p.id)) }   // this scope, not the caller's: the send does not depend on any screen
+        val outcome = try { kotlinx.coroutines.withTimeoutOrNull(holdMillis) { answer.await() } } finally { held -= p.id }   // from here on a failure ends on the card, not on Create
+        lostAnswer = if (outcome is SubmitOutcome.Offline) fingerprint to p.id else null
+        return outcome ?: SubmitOutcome.Accepted
+    }
+
+    /** Requests the Create screen is still waiting on: a refusal of these goes back to it (and the card goes away); once Create has let go, a failure ends on the card. */
+    private val held = HashSet<String>()
+
+    /** "Edit and send again" on a card that failed before the server took the request: the words go back to Create and the card goes away. */
+    fun editPending(id: String): String? {
+        val p = _state.value.pending.firstOrNull { it.id == id } ?: return null
+        dismissPending(id)
+        return p.brief
+    }
+
+    /**
      * The Create screen's send: waits for generate's answer. Blocked, paused and network errors leave no card behind
      * (the caller keeps the draft and shows the sheet or a message); anything else ends on the Making card as before.
      */
@@ -372,7 +402,8 @@ class AppViewModel(
         val fingerprint = attemptFingerprint(brief, options, photos, libraryMedia, deck, dictationIds, clipIds, libraryChoices)
         val reuse = lostAnswer?.takeIf { it.first == fingerprint }?.second
         val p = register(brief, options, photos, meta, libraryMedia, intake, deck, deckTitle, dictationIds, requestId = reuse, clipIds = clipIds, libraryChoices = libraryChoices)
-        val outcome = send(p.id, interactive = true)
+        held += p.id
+        val outcome = try { send(p.id) } finally { held -= p.id }
         lostAnswer = if (outcome is SubmitOutcome.Offline) fingerprint to p.id else null
         return outcome
     }
@@ -569,7 +600,7 @@ class AppViewModel(
     private fun setProgress(id: String, done: Int, total: Int) =
         update { s -> s.copy(pending = s.pending.map { if (it.id == id && it.state is PendingVideo.State.Uploading) it.copy(state = PendingVideo.State.Uploading(done, total)) else it }) }
 
-    private suspend fun send(id: String, interactive: Boolean = false): SubmitOutcome {
+    private suspend fun send(id: String): SubmitOutcome {
         val p = _state.value.pending.firstOrNull { it.id == id } ?: return SubmitOutcome.Accepted
         val b = backend ?: run { setPendingState(id, PendingVideo.State.Failed(ApiError.Server.message)); return SubmitOutcome.Accepted }
         try {
@@ -580,7 +611,7 @@ class AppViewModel(
             }
             val start = suspend { b.startVideo(p.brief, p.id, p.options, media, PhotoMeta.requestJson(media, photoMeta[id].orEmpty()), libraryData[id].orEmpty(), briefData[id], deckData[id], dictationData[id].orEmpty(), clipData[id].orEmpty(), libraryChoiceData[id].orEmpty()) }
             // A dropped answer does not mean a dropped request: ask once more with the SAME request id (safe: the server returns the video it already started).
-            val started = try { start() } catch (e: ApiError.Network) { if (!interactive) throw e; kotlinx.coroutines.delay(REPLAY_DELAY_MILLIS); start() }
+            val started = try { start() } catch (e: ApiError.Network) { kotlinx.coroutines.delay(REPLAY_DELAY_MILLIS); start() }
             val videoId = started.videoId
             val wasDeck = deckData[id] != null
             attachments[videoId] = media.size + libraryData[id].orEmpty().size + (if (wasDeck) 1 else 0)
@@ -598,10 +629,16 @@ class AppViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: ApiError) {
+            val interactive = id in held   // Create is still waiting for this answer
             if (interactive && (e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.LibraryClip)) { dismissPending(id); return SubmitOutcome.Stopped(e) }   // a plan refusal is read on Create, with the draft intact
             if (interactive && e is ApiError.Network) { dismissPending(id); return SubmitOutcome.Offline(Txt.s(R.string.err_network_create)) }
             if (e is ApiError.InsufficientCredits) refreshWallet()
-            if (e !is ApiError.Unauthorized) setPendingState(id, PendingVideo.State.Failed(e.message))
+            if (e !is ApiError.Unauthorized) {
+                // a refusal of the request itself (not a lost connection or a server hiccup) is read in plain words and edited, never sent again as it was
+                val plain = com.videomk.app.core.RejectText.plain(e.message)
+                val deterministic = e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.TooManyVideos || plain.editable   // (an older server's "still being prepared" is a Try again, not an edit)
+                setPendingState(id, PendingVideo.State.Failed(if (plain.editable) plain.text ?: e.message else e.message, editable = deterministic))
+            }
         } catch (e: Exception) {
             setPendingState(id, PendingVideo.State.Failed(ApiError.Server.message))
         }
@@ -618,6 +655,10 @@ class AppViewModel(
         const val POLL_MILLIS = 4000L
         /** Wait before the one same-key replay of a create whose answer was lost. */
         const val REPLAY_DELAY_MILLIS = 1500L
+        /** How long Create stays on "Starting your video" for a request with no photos to send: a quick answer closes it, a refusal is read there. */
+        const val HOLD_MILLIS = 8000L
+        /** ... and for one with photos still to go up: the card on Videos shows the upload, so Create lets go sooner. */
+        const val UPLOAD_HOLD_MILLIS = 900L
         /** A read this recent answers a screen that has just become visible. */
         const val FRESH_MILLIS = 1500L
         const val BACKGROUND_POLL_MILLIS = 15_000L
