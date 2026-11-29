@@ -18,6 +18,8 @@ LIMIT_TOLERANCE_FRAC = 0.03
 CREDIT_MINUTES = 5.0         # 1 credit per started 5 minutes of each video (lv.pricing.credits_for)
 MAX_VIDEOS = 4               # videos in one job
 MAX_FILE_GB = 20
+MIN_SOURCE_SECONDS = 1.0     # R227: the shortest source accepted (a video under one second is refused as unreadable); anything from 1 s up is summarised, 1 credit minimum, a short one is used whole when nothing else can be chosen
+MIN_TRIM_SECONDS = 5.0       # R227: the shortest trimmed range (a source shorter than that may be taken whole); lv.trim.MIN_TRIM_S
 PAUSE_SWITCH = "stop_long_video"   # the owner's pause (ops-switches item): read by the `lv` stack (lv_api.SWITCH) and shown in capabilities as `paused`
 
 
@@ -75,4 +77,5 @@ def capabilities(plan: str, unlimited: bool, paused: bool = False, cfg: Optional
     top = max_minutes(plan if not unlimited else "max")
     return {"enabled": i["enabled"], "available": bool(i["enabled"] and not paused), "paused": bool(paused), "requires_plan": i["requires_plan"], "max_minutes": top, "max_minutes_allowed": limit_allowed_minutes(top),
             "daily_jobs": i["daily_jobs"], "credits_per_5min": 1, "credit_minutes": CREDIT_MINUTES, "max_videos": MAX_VIDEOS, "max_file_gb": MAX_FILE_GB,
+            "trim": True, "min_trim_seconds": MIN_TRIM_SECONDS, "min_source_seconds": MIN_SOURCE_SECONDS,   # R227: this server accepts `videos[i].trim {start_s, end_s}`; the clients draw the Trim control only when `trim` is true
             "plans": {p: {"enabled": enabled(p, cfg), "max_minutes": max_minutes(p), "daily_jobs": daily_jobs(p, cfg)} for p in plans.ORDER}}

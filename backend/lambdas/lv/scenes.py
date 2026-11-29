@@ -182,8 +182,9 @@ def merge_cuts(cuts: Sequence[Tuple[float, float, str]], min_scene: float = MIN_
     return out
 
 
-def scenes_from_cuts(cuts: Sequence[Tuple[float, float, str]], duration: float) -> List[Dict[str, Any]]:
-    bounds = [0.0] + [c[0] for c in cuts] + [duration]
+def scenes_from_cuts(cuts: Sequence[Tuple[float, float, str]], duration: float, start: float = 0.0) -> List[Dict[str, Any]]:
+    """Scenes between the cuts; `duration` is the END of the range (the file's length, or the end of a trim) and `start` its beginning (R227), source seconds."""
+    bounds = [start] + [c[0] for c in cuts] + [duration]
     scores = [None] + [c[1] for c in cuts]
     return [{"id": i, "t0": round(bounds[i], 3), "t1": round(bounds[i + 1], 3), "cut_score": None if scores[i] is None else round(scores[i], 4)} for i in range(len(bounds) - 1) if bounds[i + 1] - bounds[i] > 1e-3]
 
@@ -287,7 +288,7 @@ def _jsonable(r: Dict[str, Any]) -> Dict[str, Any]:
     return {**r, "cuts": [[round(float(t), 3), round(float(s), 4), k] for (t, s, k) in r["cuts"]]}
 
 
-def merge_chunk_cuts(chunk_list: Sequence[Dict[str, Any]], results: Sequence[Dict[str, Any]], duration: float) -> List[Tuple[float, float, str]]:
+def merge_chunk_cuts(chunk_list: Sequence[Dict[str, Any]], results: Sequence[Dict[str, Any]], duration: float, start: float = 0.0) -> List[Tuple[float, float, str]]:
     """The cuts of all chunks as one list: a cut counts only from the chunk that OWNS its time (the middle of each overlap is the border), then cuts closer than JOIN_MERGE_S are one (a cut on the border seen by both
     neighbours one frame apart) and scenes shorter than MIN_SCENE_S are merged. Pure and deterministic (the same inputs always give the same list, whatever order the chunks were computed in)."""
     owned: List[Tuple[float, float, str]] = []
@@ -295,7 +296,7 @@ def merge_chunk_cuts(chunk_list: Sequence[Dict[str, Any]], results: Sequence[Dic
         for (t, s, k) in r["cuts"]:
             if c["own_start"] - 1e-9 <= t < c["own_end"] - 1e-9 or (c["index"] == chunk_list[-1]["index"] and t >= c["own_start"] - 1e-9):
                 owned.append((float(t), float(s), str(k)))
-    return merge_cuts([x for x in owned if 0.0 < x[0] < duration], start=0.0, end=duration)
+    return merge_cuts([x for x in owned if start < x[0] < duration], start=start, end=duration)   # `duration` = end of the range, `start` its beginning (R227: a trim; 0 = the whole file)
 
 
 def detect(path: str, duration: float, fps: int = ANALYSIS_FPS, chunks: Optional[Sequence[Tuple[float, float]]] = None, method: str = "auto", info: Optional[Dict[str, Any]] = None,

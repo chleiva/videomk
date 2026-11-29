@@ -176,9 +176,12 @@ def default_target(duration_s: float) -> float:
 
 
 def selection_user(entries: Sequence[Dict[str, Any]], duration_s: float, wish: str, target: Optional[float], segments: Sequence[Dict[str, Any]] = (), scenes: Sequence[Dict[str, Any]] = (),
-                   transcript_chars: int = lventries.TRANSCRIPT_CHARS) -> str:
+                   transcript_chars: int = lventries.TRANSCRIPT_CHARS, span: Optional[Tuple[float, float]] = None) -> str:
+    """`span` (R227, a trim): (start, end) in source seconds when only a part of the file is used; the line about the length then says so and every time in the prompt is a second of the whole file. None (the default, and
+    always for an untrimmed video) keeps the text exactly as it was."""
     length = f"about {target:g} seconds" if target else "as long as the request needs"
-    user = f"Wanted: {wish[:600]}\nTarget length: {length}. The video is {duration_s:g} seconds long.\n\nTimeline:\n{timeline_text(lventries.merge_identical(entries))}"   # slice 5a: identical consecutive entries are one line
+    size = f"The video is {duration_s:g} seconds long." if span is None else f"The video part to use runs from second {span[0]:g} to second {span[1]:g} ({duration_s:g} seconds); every time below is a second of the whole file."
+    user = f"Wanted: {wish[:600]}\nTarget length: {length}. {size}\n\nTimeline:\n{timeline_text(lventries.merge_identical(entries))}"   # slice 5a: identical consecutive entries are one line
     tr = lventries.transcript_by_scene(segments, scenes, transcript_chars) if segments else ""
     if tr:
         user += "\n\nTranscript by scene (seconds):\n" + tr
@@ -186,12 +189,16 @@ def selection_user(entries: Sequence[Dict[str, Any]], duration_s: float, wish: s
 
 
 def selection_pass(entries: Sequence[Dict[str, Any]], duration_s: float, ledger: Ledger, prompt: str = "", target_s: Optional[float] = None,
-                   llm_call: Optional[Callable[..., Tuple[str, Dict[str, Any]]]] = None, segments: Sequence[Dict[str, Any]] = (), scenes: Sequence[Dict[str, Any]] = ()) -> Dict[str, Any]:
-    """`segments` (the transcript) and `scenes` (the scene list) are optional: with them the model also reads what is said, scene by scene (entries.transcript_by_scene)."""
+                   llm_call: Optional[Callable[..., Tuple[str, Dict[str, Any]]]] = None, segments: Sequence[Dict[str, Any]] = (), scenes: Sequence[Dict[str, Any]] = (),
+                   span: Optional[Tuple[float, float]] = None) -> Dict[str, Any]:
+    """`segments` (the transcript) and `scenes` (the scene list) are optional: with them the model also reads what is said, scene by scene (entries.transcript_by_scene).
+    `duration_s` is the LENGTH of what is used (the whole video, or the trimmed part when `span` = (start, end) in source seconds is given). R227: a target longer than that length is the length (a summary is never longer than its source)."""
     model, effort = model_roles.lv_model_and_effort("lv_select")
     wish = (prompt or "").strip() or DEFAULT_PROMPT
     target: Optional[float] = default_target(duration_s) if target_s is None else (float(target_s) if target_s > 0 else None)   # 0 = no target length: as long as the request needs
-    user = selection_user(entries, duration_s, wish, target, segments, scenes)
+    if target is not None:
+        target = min(target, float(duration_s))
+    user = selection_user(entries, duration_s, wish, target, segments, scenes, span=span)
     ledger.guard("selection", estimate_call_usd(model, user, SELECT_SYSTEM, 0, SELECT_MAX_TOKENS, out_tokens=expected_out_tokens("selection", duration_s / 60.0, SELECT_MAX_TOKENS)))
     with ledger.timed("selection_call", compute=False):
         text, meta = (llm_call or default_llm)(SELECT_SYSTEM, user, images=[], model=model, effort=effort, thinking=_thinking(), output_format=SELECTION_SCHEMA, max_tokens=SELECT_MAX_TOKENS)

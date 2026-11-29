@@ -109,6 +109,19 @@ def paused(cfg: Dict[str, Any]) -> bool:
     return (not cfg["vidup_enabled"]) or ops_switches.stopped(STOP_SWITCH)
 
 
+def retired(cfg: Optional[Dict[str, Any]] = None) -> bool:
+    """R227: the 5-second clip path is retired (knob `vidup_retired`, plans config, runtime, OFF by default). New clips, and Create requests that carry clips, answer 503 `video_upload_paused`; the capabilities block says unavailable.
+    It is NOT part of `paused()` / `check()`: My media videos (R216) share `check` and keep working. Existing clips can still be read and deleted."""
+    cfg = plans.config() if cfg is None else cfg
+    return bool(cfg.get("vidup_retired"))
+
+
+def retired_refusal(plan: str = "free", user: str = "", where: str = "") -> "plans.PlanError":
+    """The refusal of a retired clip path: the code and sentence released apps already show for a paused clip upload (`video_upload_paused`, `vidup.paused`)."""
+    plans.log_clip_refusal(where or "vidup.retired", "video_upload_paused", user=user, plan=plan, status=503)
+    return plans.PlanError("video_upload_paused", "vidup.paused", status=503, plan=plan, requires_plan=None, feature="video_upload")
+
+
 def unlimited_clips_per_day() -> int:
     """Staff, test and owner accounts: no plan cap, only a hidden abuse ceiling of clip analyses a day (R186 follow-up, 29 Nov). The day's money ceiling (`vidup_global_daily_usd`) still applies to everybody."""
     return int(os.environ.get("UNLIMITED_DAILY_VIDEO_CLIPS", "500"))
@@ -526,6 +539,8 @@ def capabilities(user: str, limits: Dict[str, Any], cfg: Optional[Dict[str, Any]
         except Exception:   # noqa: BLE001
             logger.exception("VIDUP_USAGE_READ_FAILED")
     available = bool(on and has and cap and not is_paused and (left is None or left > 0))
+    if retired(cfg):   # R227: the same block, switched off (released apps hide "Add a video" by `available`); the other fields keep their meaning and shape
+        on, available, is_paused, has = False, False, False, True   # has=True: `requires_plan` is null, there is no plan to upgrade to
     if not available and on:   # the apps will say "not available": leave the reason in the log (no tokens, only 6 hex characters of the account)
         plans.log_clip_refusal("vidup.capabilities", "paused" if is_paused else "no_clips_left" if has and cap else "video_upload_plan", user=user, unlimited=unlimited)
     return {"enabled": on, "available": available, "paused": bool(is_paused), "clips_per_day": cap, "clips_left_today": left,

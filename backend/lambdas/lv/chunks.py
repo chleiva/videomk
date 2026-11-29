@@ -16,12 +16,14 @@ from lv import media
 PIPELINE_VERSION = "lv2"
 
 
-def plan_chunks(duration: float, size: float = media.CHUNK_S, overlap: float = media.CHUNK_OVERLAP_S) -> List[Dict[str, Any]]:
-    """[{index, start, end, own_start, own_end}] covering 0..duration. own_end of a chunk == own_start of the next (the middle of their overlap); first own_start 0, last own_end = duration."""
-    spans = media.plan_spans(duration, size, overlap)
+def plan_chunks(duration: float, size: float = media.CHUNK_S, overlap: float = media.CHUNK_OVERLAP_S, start: float = 0.0) -> List[Dict[str, Any]]:
+    """[{index, start, end, own_start, own_end}] covering start..start+duration (R227: `start` is the beginning of a trim, source seconds; 0 = the whole file). own_end of a chunk == own_start of the next (the middle of
+    their overlap); first own_start = start, last own_end = start + duration. Nothing lies outside that range."""
+    spans = media.shifted_spans(duration, size, overlap, start)
+    end = float(start) + float(duration)
     out: List[Dict[str, Any]] = []
     for i, (a, b) in enumerate(spans):
-        out.append({"index": i, "start": round(a, 3), "end": round(b, 3), "own_start": 0.0 if i == 0 else None, "own_end": round(float(duration), 3) if i == len(spans) - 1 else None})
+        out.append({"index": i, "start": round(a, 3), "end": round(b, 3), "own_start": round(float(start), 3) if i == 0 else None, "own_end": round(end, 3) if i == len(spans) - 1 else None})
     for i in range(len(out) - 1):
         # the next span starts at out[i+1].start, the previous ends at out[i].end: the overlap is between them
         mid = round((out[i + 1]["start"] + out[i]["end"]) / 2.0, 3)

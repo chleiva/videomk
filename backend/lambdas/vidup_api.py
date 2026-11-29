@@ -91,7 +91,18 @@ def _body(event: Dict[str, Any]) -> Dict[str, Any]:
         return {}
 
 
+def _retired(user: str, loc: str, where: str) -> Optional[Dict[str, Any]]:
+    """R227: the clip path is retired (knob `vidup_retired`): the code and sentence released apps show for a paused upload. Nothing is created, counted or charged."""
+    if V.retired():
+        e = V.retired_refusal(user=user, where=where)
+        return _err(e.status, e.code, e.key, loc)
+    return None
+
+
 def create(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
+    gone = _retired(user, loc, "vidup_api.create")
+    if gone:
+        return gone
     body = _body(event)
     cfg = plans.config()
     size, ctype, use_audio = body.get("size_bytes"), str(body.get("content_type") or "").split(";")[0].strip().lower(), body.get("use_audio")
@@ -139,6 +150,9 @@ def from_library(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
     """PREPARE: make a clip of the first 5 s (from `start`) of a RAW library video, once per `hash + start + sound` (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6). The result is an ordinary clip
     record that Create resolves by the same key; reuse is free; a new one counts as a clip of the day and is guarded by the global budget like any clip. The work is common/vidup_prepare.py
     (shared with the Create workflow's PrepareMedia step, which prepares a library video AFTER Create for the apps that no longer wait for it)."""
+    gone = _retired(user, loc, "vidup_api.from_library")
+    if gone:
+        return gone
     body = _body(event)
     try:
         status, cid, rec = prepare.start(user, body.get("library_id"), body.get("start", 0), body.get("sound", False), loc=loc,
@@ -164,6 +178,9 @@ def _files_there(rec: Dict[str, Any]) -> bool:
 
 
 def analyse(user: str, cid: str, loc: str) -> Dict[str, Any]:
+    gone = _retired(user, loc, "vidup_api.analyse")
+    if gone:
+        return gone
     rec = V.get_record(user, cid)
     if not rec:
         return _err(404, "not_found", "vidup.not_found", loc)

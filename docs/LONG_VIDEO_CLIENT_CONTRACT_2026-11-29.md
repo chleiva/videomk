@@ -1,6 +1,6 @@
 # Long-video summaries: the contract the apps will use (R189, slices 3 and 4, R222, 29 Nov 2026)
 
-Status: **built and deployed on QA only** (stack `videomk-qa-lv`, credits live since slice 4); no app uses it yet (clients are out of scope). Slice 4 added: cancel, resume, the multipart upload for files over 5 GB, the daily limit per person and the safety stage (marked *slice 4* below). **R222 added (code on branch `lv-list-knobs`, deploy pending): the list route `GET /long-videos` (section 6), the per-plan switch `plan_no_long_video` and the per-plan daily limit (section 5 and `docs/LONG_VIDEO_PLAN_LIMITS_2026-11-29.md`), and the `long_video` block of the capabilities answer (section 7).** Prod has nothing. Base URL = the `LvApiUrl` output of the stack. Every route needs the customer pool's access token (`Authorization: Bearer <token>`), the same pool as the main API; the person is the token's `sub`, there is NO user id in the path. Send `X-Locale: en|es` (or Accept-Language) and the texts below come back in that language. All times are seconds, all lengths are minutes unless the name says otherwise.
+Status: **built and deployed on QA only** (stack `videomk-qa-lv`, credits live since slice 4); no app uses it yet (clients are out of scope). Slice 4 added: cancel, resume, the multipart upload for files over 5 GB, the daily limit per person and the safety stage (marked *slice 4* below). **R227 added (branch `lv-trim-decouple`, deploy pending): the optional TRIM of a video (`videos[i].trim`, section 9), `bad_trim`, `capabilities.long_video.trim / min_trim_seconds / min_source_seconds`, `eta_minutes`, short sources, and the retirement switch of the 5-second clip path (section 10). R222 added (code on branch `lv-list-knobs`, deploy pending): the list route `GET /long-videos` (section 6), the per-plan switch `plan_no_long_video` and the per-plan daily limit (section 5 and `docs/LONG_VIDEO_PLAN_LIMITS_2026-11-29.md`), and the `long_video` block of the capabilities answer (section 7).** Prod has nothing. Base URL = the `LvApiUrl` output of the stack. Every route needs the customer pool's access token (`Authorization: Bearer <token>`), the same pool as the main API; the person is the token's `sub`, there is NO user id in the path. Send `X-Locale: en|es` (or Accept-Language) and the texts below come back in that language. All times are seconds, all lengths are minutes unless the name says otherwise.
 
 What the apps must remember: **nothing here is charged before Start**, a quote is free, the price is exact (credits), the time is an estimate, a failed video gives its credits back by itself, a terminal failure is never offered a retry, and *(slice 4)* a cancelled job gives back the credits of everything that did not finish.
 
@@ -24,6 +24,7 @@ What the apps must remember: **nothing here is charged before Start**, a quote i
 | `language` | The language spoken in the video (`en`, `es`, `es-ES`, ...). Absent = the app language (`X-Locale`). It is used per 10-minute chunk, so a mixed video can be set right: |
 | `mixed_languages` | `true` when the video mixes languages (the speech is read in several languages at once; costs nothing extra). |
 | `render` | `true` (default) also renders the summary as a video; `false` returns only the timeline and the selection (cut list). |
+| `videos[i].trim` | *(R227)* optional `{start_s, end_s}`, seconds of the SOURCE file, any length (section 9). Absent = the whole video. |
 
 ## 3. The quote answer
 
@@ -31,7 +32,7 @@ What the apps must remember: **nothing here is charged before Start**, a quote i
 { "credits": 4, "videos": [{"minutes": 12.15, "credits": 3, "upload_id": "..."}, {"minutes": 4.9, "credits": 1}],
   "ok": true, "issues": [], "plan": "pro", "max_video_minutes": 30, "max_video_minutes_allowed": 31.5, "balance": 12, "unlimited": false, "enough_credits": true,
   "credit_rule": "1 credit per started 5 minutes of each video",
-  "eta_seconds_p50": 374, "eta_seconds_p90": 561, "eta_note": "This takes about 6 to 10 minutes.", "eta_long": true }
+  "eta_seconds_p50": 374, "eta_seconds_p90": 561, "eta_minutes": {"p50": 6.2, "p90": 9.4}, "eta_note": "This takes about 6 to 10 minutes.", "eta_long": true }
 ```
 * **Price rule** (owner, 29 Nov): 1 credit per started 5 minutes of each video, at least 1 per video (4:59 -> 1, 5:00 -> 1, 5:01 -> 2, 12 min -> 3, 2 h -> 24). Exact: the Start charges exactly this. 4K and long videos are **never blocked and have no multiplier**.
 * **Limits** by plan, per video: Free 5 / Pro 30 / Max 120 minutes, 20 GB per file, **with a tolerance** *(slice 5a)*: a video is within the limit up to the limit + max(90 seconds, 3 %), i.e. Free 6:30, Pro 31:30, Max 123:36 (a "30-minute" phone video is often 30:16; features are priced, not blocked). The quote returns `max_video_minutes` (the plan's 30) and `max_video_minutes_allowed` (31.5, with the tolerance); show the second as the limit. **Credits still follow the real length** in started 5-minute blocks (30:16 = 7 credits, exactly what the quote says). A video over the limit with the tolerance makes `ok` false and `issues` says which; the app offers the plan change. Start refuses it with 403 `plan_limit` (carries both numbers).
@@ -44,12 +45,13 @@ What the apps must remember: **nothing here is charged before Start**, a quote i
 { "id": "<job id>", "status": "queued|running|done|degraded|failed|cancelled", "stage": "probe|chunks|merge|timeline|reduce|select|render|result|done|failed",
   "progress": [{"video_id": "v1", "stage": "chunks", "pct": 15, "status": "running|done|degraded|failed", "failure_code"?: "..."}],
   "credits": {"reserved": 3, "refunded": 0, "charged": 3}, "created_at": "...Z", "videos": 1,
-  "eta_seconds_p50": 374, "eta_seconds_p90": 561, "eta_seconds": 311, "eta_overrun"?: true, "eta_long"?: true, "eta_note": "...",
+  "eta_seconds_p50": 374, "eta_seconds_p90": 561, "eta_minutes": {"p50": 6.2, "p90": 9.4}, "eta_seconds": 311, "eta_overrun"?: true, "eta_long"?: true, "eta_note": "...",
   "can_retry"?, "retry_kind"?, "user_message"?, "error_code"?, "degraded"?: true, "can_cancel"?: true, "result"?: {...}, "duplicate"?: true, "resumed"?: true }
 ```
 A video's `status` can also be `cancelled`. `pct` per stage: probe 5, chunks 15, merge 55, timeline 62, reduce 72, select 78, render 88 (93 while joining), result 97, done 100. A stage name is progress, not a promise of time.
 
 ### How long it takes (the rule of `common/eta.py`, from `lv/eta.py`)
+* *(R227, G7)* `eta_minutes: {p50, p90}`: the same two numbers in minutes with one decimal (quote, start answer, job views while running), for a client that draws its own bar or sentence; `eta_note` stays the ready-made sentence.
 * `eta_seconds_p50` / `eta_seconds_p90`: the whole run from its start: half of such jobs are ready by the first, nine in ten by the second. `eta_seconds`: what is left at the median (never under 60 s while it runs); **`null` once the job is past its p90, and then `eta_overrun` is true: say "taking longer than usual", never a made-up number.**
 * `eta_long: true` when the median is 10 minutes or more: show `eta_note` at creation ("This is a long video: about 11 to 16 minutes. You can leave: we will tell you when it is ready.") and let the person leave. The note is in the app's language (en, es).
 * Time is **waves, not length**: the 10-minute chunks of a video are processed side by side (up to 10 at a time), so a 2-hour video takes a few times longer than a 12-minute one, not ten times.
@@ -75,7 +77,7 @@ A video's `status` can also be `cancelled`. `pct` per stage: probe 5, chunks 15,
 **A terminal failure is never retryable (`can_retry: false`): the app must not show a retry button.** `retry_kind: continue` -> the resume route; `try_again` -> a new Start.
 
 **Jobs nobody finishes** *(slice 4)*: if the service itself dies between taking the credits and starting the work, an hourly sweeper settles a job still queued or running 4 hours after its start with no running work: it ends `failed` (resumable code) with all credits back. The app only sees a `failed` job with `retry_kind: continue`.
-Start refusals (nothing charged, no job): **403 `plan_no_long_video` *(R222: the person's plan has long videos switched off; the same 403 comes from quote and resume, so a person without the feature never sees a price; body below)***, 400 `bad_request` / `unreadable`, 402 `insufficient_credits` (`balance`, `needed`, message "This needs 3 credits and you have 1.") / `free_not_available` *(the account has free credits it may not spend here: a plain sentence about free credits and plans, never arithmetic; `balance`, `needed`)*, 403 `plan_limit` (`max_video_minutes`), 404 `not_found` (upload), 413 `too_big` (over 20 GB), 429 `daily_limit` *(slice 4: `limit`, `resets_at`; R222: also `plan`, `resets_in_seconds`)*, 503 `paused` (the owner's switch `stop_long_video` in the ops-switches item), 403 `account_paused` *(slice 4b: the person's account is paused after 3 safety stops in 24 hours, the same rule as creating a normal video; terminal: `can_retry: false`, `retry_kind: none`, no retry button and no wait-and-poll; show `message` as is ("Video creation is paused on your account for now. Please try again later."); nothing was charged; the SAME refusal comes from resume; quote, status and cancel still work)*, 503 `not_ready` (the credits service is not available yet). A 500 `start_failed` means the execution could not start and the credits were returned at once.
+Start refusals (nothing charged, no job): **400 `bad_trim` *(R227, section 9)***, **403 `plan_no_long_video` *(R222: the person's plan has long videos switched off; the same 403 comes from quote and resume, so a person without the feature never sees a price; body below)***, 400 `bad_request` / `unreadable`, 402 `insufficient_credits` (`balance`, `needed`, message "This needs 3 credits and you have 1.") / `free_not_available` *(the account has free credits it may not spend here: a plain sentence about free credits and plans, never arithmetic; `balance`, `needed`)*, 403 `plan_limit` (`max_video_minutes`), 404 `not_found` (upload), 413 `too_big` (over 20 GB), 429 `daily_limit` *(slice 4: `limit`, `resets_at`; R222: also `plan`, `resets_in_seconds`)*, 503 `paused` (the owner's switch `stop_long_video` in the ops-switches item), 403 `account_paused` *(slice 4b: the person's account is paused after 3 safety stops in 24 hours, the same rule as creating a normal video; terminal: `can_retry: false`, `retry_kind: none`, no retry button and no wait-and-poll; show `message` as is ("Video creation is paused on your account for now. Please try again later."); nothing was charged; the SAME refusal comes from resume; quote, status and cancel still work)*, 503 `not_ready` (the credits service is not available yet). A 500 `start_failed` means the execution could not start and the credits were returned at once.
 
 ### The plan switch, `403 plan_no_long_video` *(R222)*
 Quote, start and resume answer this when the plan's knob `lv_enabled_<plan>` is false (the owner switches it off per plan without a deploy). Same shape as every plan refusal; nothing is charged, no job is created:
@@ -128,12 +130,14 @@ Each item is exactly the answer of `GET /long-videos/{id}` (section 4: `status`,
 "long_video": { "enabled": true, "available": true, "paused": false, "requires_plan": null,
                 "max_minutes": 30.0, "max_minutes_allowed": 31.5, "daily_jobs": 10,
                 "credits_per_5min": 1, "credit_minutes": 5.0, "max_videos": 4, "max_file_gb": 20,
+                "trim": true, "min_trim_seconds": 5.0, "min_source_seconds": 1.0,
                 "plans": {"free": {"enabled": true, "max_minutes": 5.0, "daily_jobs": 2},
                           "pro":  {"enabled": true, "max_minutes": 30.0, "daily_jobs": 10},
                           "max":  {"enabled": true, "max_minutes": 120.0, "daily_jobs": 30}} }
 ```
 * `enabled`: this account's plan has long videos (knob `lv_enabled_<plan>`; staff/test accounts are always enabled). `available`: enabled and not paused; **show the entry point when `available` is true.** `paused`: the owner's `stop_long_video` switch (the start then answers 503 `paused`); the entry point may stay visible with a "briefly paused" note. `enabled: false` with `requires_plan` set (`"pro"`): show a locked entry that opens the paywall naming that plan; with `requires_plan: null` hide it.
 * `max_minutes` / `max_minutes_allowed`: the plan's longest video and the limit with the tolerance (section 3); `credits_per_5min` / `credit_minutes`: the price rule (1 credit per started 5 minutes of each video, no multiplier for 4K or length, so there are no resolution multipliers to show); `max_videos`, `max_file_gb`: per job and per file. `daily_jobs`: started jobs per day for this plan (section 5). `plans`: the table of all three, for a comparison screen.
+* *(R227)* `trim: true`: this server accepts `videos[i].trim` (section 9): draw the Trim control only when it is true (an older server has no such field: absent = no trim). `min_trim_seconds`: the shortest trimmed range (5). `min_source_seconds`: the shortest source accepted (1 second; a file under that is `unreadable`); sources under 30 s work like any other (1 credit, the summary is at most the video itself). `max_videos` (4) is per job; there is one summary per video.
 * Not here: the base URL of the `lv` API (it is the `LvApiUrl` output of the stack, configured per stage in each app, as today), and how many jobs were started today.
 * No cost, margin or model name is ever returned.
 
@@ -144,3 +148,43 @@ Each item is exactly the answer of `GET /long-videos/{id}` (section 4: `status`,
 * *(Slice 4)* Show a Cancel button while `can_cancel` is true and a Continue button on `retry_kind: continue` (with the price); never a retry button on a terminal failure; for a file over 5 GB use the multipart flow and keep going part by part (a failed part is retried alone).
 * *(R222)* Read `capabilities.long_video` once per session and show the entry point only when `available`; "My long videos" is `GET /long-videos` (section 6); show `resets_at` on a `daily_limit`, and the plan name from `requires_plan` on a `plan_no_long_video`.
 * The customer (B2B) API of the design is a **skeleton behind `-c lvCustomerApi=1`, off, creating nothing yet** (slice 5): it will reuse this job shape unchanged under `/v1/summaries`.
+
+## 9. The optional trim *(R227, owner requirement R226, G1)*
+
+Any length, replacing the old 5-second picker. Where a Trim control is drawn: only when `capabilities.long_video.trim` is true. Quote and start take it per video, next to `upload_id` (or `minutes`, before the upload):
+
+```
+POST /long-videos/quote   {"videos": [{"upload_id": "...mp4", "trim": {"start_s": 3600, "end_s": 5100}}]}
+POST /long-videos         {"videos": [{"upload_id": "...mp4", "name": "offsite.mp4", "trim": {"start_s": 3600.0, "end_s": 5100.0}}], "prompt": "the decisions", "client_request_id": "..."}
+```
+Quote answer (2-hour file, trimmed to 25 minutes, Pro plan, which is 30 minutes per video):
+```
+{ "credits": 5, "videos": [{"minutes": 25.0, "credits": 5, "upload_id": "...mp4", "trim": {"start_s": 3600.0, "end_s": 5100.0, "duration_s": 1500.0}, "source_minutes": 120.0}],
+  "ok": true, "issues": [], "plan": "pro", "max_video_minutes": 30, "max_video_minutes_allowed": 31.5, ...,
+  "eta_seconds_p50": 210, "eta_seconds_p90": 315, "eta_minutes": {"p50": 3.5, "p90": 5.2}, "eta_note": "This takes about 4 to 6 minutes." }
+```
+`videos[].minutes` of the quote is the TRIMMED length (what is priced and limited); `source_minutes` the whole file; `trim` is shown only when the video is trimmed. Without a trim nothing changes.
+
+**Rules (one function, `lambdas/lv/trim.py`).** Times are seconds of the source file, numbers (not strings).
+* `0 <= start_s < end_s <= duration`. An `end_s` past the real duration by at most 2 seconds is clamped to it (the app's idea of the length differs a little from the server's); more than that is refused. A range that covers the whole file (start within 0.05 s of 0 and end within 0.05 s of the duration) is the same as no trim and is not stored.
+* The trimmed length is at least 5 seconds (a source shorter than 5 s may be taken whole, never part of it).
+* **Price and plan limit follow the trimmed length**: 1 credit per started 5 minutes of the TRIMMED part, the plan limit (with the usual tolerance, section 3) is checked on it, so a 2-hour file is usable on Pro when trimmed to 30 minutes (31:30 with the tolerance) and on Max up to 123:36; the quote's `ok` / `issues`, the start's 403 `plan_limit`, the job cap and the time estimate all use the trimmed minutes.
+* **Only the chosen range is processed.** The 10-minute chunks and 30-minute windows start at `start_s` and end at `end_s`; speech is transcribed and scenes and keyframes are read only inside it; the director is told which part to use. **Every time stays in SOURCE seconds**: `result.timeline.entries`, `selection.segments` and `cut_list[].src_start/src_end` are source times and never lie outside `[start_s, end_s]`; the render reads the source at those times. The result's `source` gains `trim: {start_s, end_s, duration_s}` (`source.duration_s` stays the whole file); `timeline.range` repeats the range.
+* The job row stores the trim (list items show `source.trimmed: true`, and `source.minutes` is the trimmed length); a repeated start with the same `client_request_id` returns the first job whatever range the second request says (unchanged idempotency); **resume uses the stored trim** and charges the trimmed credits again.
+
+**Refusal: 400 `bad_trim`** (quote and start; nothing is charged, no job). Empty, inverted or negative range, a start at or after the end of the video, an end more than 2 s past it, a range under 5 s, a non-number, a trim that is not an object with `start_s` and `end_s`:
+```
+HTTP 400  { "code": "bad_trim", "message": "The part of the video you chose is not valid. Choose a start and an end inside the video, at least 5 seconds apart." }
+```
+i18n key `lv.err.bad_trim` (en, es: "La parte del video que elegiste no es válida. Elige un inicio y un final dentro del video, con al menos 5 segundos entre los dos.").
+
+**Short sources.** The shortest source is 1 second (`min_source_seconds`); under it the upload is `unreadable` (400). From 1 second up any source works: 1 credit, the default summary length is `min(source, max(30 s, 10 %))` (a 15-second video yields at most itself), an explicit `target_seconds` longer than the video is the video's length, and a short video (30 s or less) for which nothing usable is chosen is summarised as itself instead of failing.
+
+**Several videos and photos (G2, confirmed, no change needed).** Up to 4 videos per job, one summary each (`result.videos[]`), priced per video (trim per video as well); a fifth is 400 `bad_request`. Photos are not accepted here: an image `upload_id` or content type is 400 and a request without a video is 400; the client shows one line in Create ("Photos are not used when you summarise a video") and sends only the videos.
+
+## 10. Retiring the 5-second clip path: the switch *(R227)*
+
+Plans knob **`vidup_retired`** (plans config, runtime, no deploy; `PLANS_ENABLED` stages), **OFF by default**: today nothing changes. The lead flips it when the new Create flow ships. When true:
+* `capabilities.video_upload`: same keys, `enabled: false`, `available: false`, `paused: false`, `requires_plan: null` (released apps hide "Add a video" by `available`).
+* The clip API (`POST /users/{id}/video-uploads`, `.../from-library`, `.../{clip}/analyse`) and a Create request that carries `video_assets` or a library video answer **503 `video_upload_paused`** with the sentence released apps show: "Adding video clips is paused for a while. Photos still work." Nothing is counted or charged; photos, My media (R216 raw videos), reading/listing/deleting existing clips and every string released apps match (`vidup.paused`, `vidup.too_many_clips`, the `'video_assets' must be a list of at most N ...` text) are untouched.
+Full list of steps and what each changes: `docs/LONG_VIDEO_CREATE_FLOW_BACKEND_2026-11-29.md` section 4.

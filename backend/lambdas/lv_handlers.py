@@ -6,7 +6,9 @@ Lambda/SDK errors.
 
 Event (every stage gets the video's context, plus its own item):
   job_id, user_id, video_id, key (the original, in the work bucket), credits (of this video), cap_usd, prompt, target_s, language, app_language, mixed_languages, render, locale
-  probe -> {duration_s, has_audio, fingerprint, method, chunks, windows, width, height, ...}; chunk stages add `chunk`, `fingerprint`, `method`; timeline adds `window`; render_segment adds `item`, `fps`.
+  probe -> {duration_s, has_audio, fingerprint, method, chunks, windows, width, height, range_start_s, range_end_s, trim, ...}; chunk stages add `chunk`, `fingerprint`, `method`; timeline adds `window`; render_segment adds `item`, `fps`.
+R227, TRIM: a video may carry `trim {start_s, end_s}` (any length, source seconds). It lives on the job row (videos[i].trim, written by the API at start and kept by a resume); `probe` reads it from there and stores it in facts.json, and every
+later stage reads the range from the facts (`lv.trim.span_of_facts`). All times stay in source seconds: chunk and window plans start at start_s and end at end_s, only that range is transcribed and scanned, the cut list lies inside it.
 S3 layout: lv/s3store.py. Environment: LV_BUCKET, LV_JOBS_TABLE, LV_STAGE, LAUNCHER_FUNCTION, LV_CREDITS, LV_THREADS, PLAN_MODEL_ID.
 """
 import json
@@ -17,8 +19,8 @@ import tempfile
 import time
 from typing import Any, Dict, List, Optional
 
-from common import failure_kinds
-from lv import chunks as lvchunks, cutlist, entries as lventries, frames, jobs, media, passes, pricing, s3store, scenes as lvscenes, settle as lvsettle, stt as lvstt, stt_chunks
+from common import failure_kinds, lv_plan
+from lv import chunks as lvchunks, cutlist, entries as lventries, frames, jobs, media, passes, pricing, s3store, scenes as lvscenes, settle as lvsettle, stt as lvstt, stt_chunks, trim as lvtrim
 from lv.jobs import CostHardCapExceeded, RowLedger
 
 logger = logging.getLogger()
@@ -136,6 +138,19 @@ def _scene_params(method: str) -> Dict[str, Any]:
     return {"method": method, "fps": lvscenes.ANALYSIS_FPS, "min_scene": lvscenes.MIN_SCENE_S}
 
 
+def _row_trim(ctx: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The video's trim: the event's own (tests, a direct run), else the one the API stored on the job row (the state machine does not carry it). None = the whole video."""
+    t = ctx.get("trim")
+    if not (isinstance(t, dict) and t):
+        t = None
+        for v in (jobs.get(table(), ctx["job_id"]) or {}).get("videos") or []:
+            if v.get("video_id") == ctx["video_id"]:
+                t = v.get("trim")
+    if not isinstance(t, dict) or not t:
+        return None
+    return {"start_s": float(t["start_s"]), "end_s": float(t["end_s"])}
+
+
 def _plan(ctx: Dict[str, Any]) -> Dict[str, Any]:
     return lvstt.language_plan(ctx.get("language") or None, ctx.get("app_language") or None, None, bool(ctx.get("mixed_languages")))
 
@@ -157,19 +172,25 @@ def probe(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         facts = media.probe(source(ctx), size_bytes=size)
     except ValueError as e:
         raise LvUnreadable(str(e)[:200]) from e
-    if not facts.get("has_video") or float(facts.get("duration_s") or 0) <= 0:
-        raise LvUnreadable("no picture or no length")
-    minutes = float(facts["duration_s"]) / 60.0
+    if not facts.get("has_video") or float(facts.get("duration_s") or 0) < lv_plan.MIN_SOURCE_SECONDS:
+        raise LvUnreadable("no picture or shorter than one second")
+    src_dur = float(facts["duration_s"])
+    try:   # R227: the trim, checked again against the real length of the file (the API checked it at start)
+        trim = lvtrim.parse(_row_trim(ctx), src_dur)
+    except lvtrim.BadTrim as e:
+        raise LvUnreadable(f"bad trim: {e}") from e
+    t0, t1 = lvtrim.span(src_dur, trim)
+    dur = t1 - t0   # what is processed and paid for: the trimmed length (the whole file without a trim)
+    minutes = dur / 60.0
     if pricing.credits_for(minutes) > int(ctx.get("credits") or 0) and ctx.get("credit_mode") != "off":
         raise LvPlanLimit(f"{minutes:.1f} minutes is more than was charged")
-    dur = float(facts["duration_s"])
     method = lvscenes.choose_method(facts, dur)
-    facts = {**facts, "fingerprint": fp, "method": method}
+    facts = {**facts, "fingerprint": fp, "method": method, **({"trim": trim} if trim else {}), "range_start_s": round(t0, 3), "range_end_s": round(t1, 3)}
     _jobstore(ctx).put("facts", facts)
-    plan = lvchunks.plan_chunks(dur)
-    wins = media.window_plan(dur)
-    return {"duration_s": dur, "has_audio": bool(facts["has_audio"]), "fingerprint": fp, "method": method, "chunks": plan, "windows": [{"index": i, "t0": a, "t1": b} for i, (a, b) in enumerate(wins)],
-            "width": facts.get("width"), "height": facts.get("height"), "codec": facts.get("codec")}
+    plan = lvchunks.plan_chunks(dur, start=t0)
+    wins = media.window_plan(dur, start=t0)
+    return {"duration_s": src_dur, "range_start_s": round(t0, 3), "range_end_s": round(t1, 3), "trim": trim, "has_audio": bool(facts["has_audio"]), "fingerprint": fp, "method": method, "chunks": plan,
+            "windows": [{"index": i, "t0": a, "t1": b} for i, (a, b) in enumerate(wins)], "width": facts.get("width"), "height": facts.get("height"), "codec": facts.get("codec")}
 
 
 # ------------------------------------------------------------------------------------------------ one chunk: scene pass
@@ -284,8 +305,9 @@ def merge(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     chunks = pr["chunks"]
     store, js = _store(ctx, pr["fingerprint"]), _jobstore(ctx)
     sres = [_must(store, lvchunks.chunk_key(pr["fingerprint"], "scenes", c, _scene_params(pr["method"]))) for c in chunks]
-    cuts = lvscenes.merge_chunk_cuts(chunks, sres, pr["duration_s"])
-    sc = {"scenes": lvscenes.scenes_from_cuts(cuts, pr["duration_s"]), "cuts": [{"t": round(x[0], 3), "score": round(x[1], 4), "kind": x[2]} for x in cuts],
+    r0, r1 = float(pr.get("range_start_s") or 0.0), float(pr.get("range_end_s") or pr["duration_s"])   # R227: the range that is processed (an execution that began before trims existed has no range fields: the whole file)
+    cuts = lvscenes.merge_chunk_cuts(chunks, sres, r1, r0)
+    sc = {"scenes": lvscenes.scenes_from_cuts(cuts, r1, r0), "cuts": [{"t": round(x[0], 3), "score": round(x[1], 4), "kind": x[2]} for x in cuts],
           "fallback_chunks": [[c["start"], c["end"]] for c, r in zip(chunks, sres) if r.get("fallback")], "method": pr["method"]}
     js.put("scenes", sc)
     tr: Dict[str, Any] = {"segments": [], "language": None, "degraded": False}
@@ -312,8 +334,9 @@ def timeline(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         return {"window": w["index"], "skipped": True}
     facts, sc, tr = _facts(ctx), _must(js, "scenes"), _must(js, "transcript")
     led = _ledger(ctx)
+    r0, r1 = lvtrim.span_of_facts(facts)
     with led.timed("mosaics"):
-        pk = frames.sample_and_pack(source(ctx), sc["scenes"], float(facts["duration_s"]), span=(float(w["t0"]), float(w["t1"])), info=facts, threads=threads())
+        pk = frames.sample_and_pack(source(ctx), sc["scenes"], r1 - r0, span=(float(w["t0"]), float(w["t1"])), info=facts, threads=threads())   # the budget follows the range's length; scenes and times are source time
     moz = pk["mosaics"]
     for m in moz:   # kept 7 days next to the other work files: the evidence of what the model was shown
         s3c().put_object(Bucket=bucket(), Key=f"work/{ctx['job_id']}/{ctx['video_id']}/mosaics/w{w['index']}_m{m['index']}.jpg", Body=m["jpeg"], ContentType="image/jpeg")
@@ -333,7 +356,7 @@ def reduce_timeline(event: Dict[str, Any], context: Any = None) -> Dict[str, Any
     model_entries = passes.merge_windows(parts)
     ents = lventries.split_long_entries(model_entries, tr["segments"], [c["t"] for c in sc["cuts"]], max_s=lventries.MAX_ENTRY_S)
     tl = {"schema": "vmk.timeline.slice2", "model_entries": len(model_entries), "max_entry_s": lventries.MAX_ENTRY_S, "duration_s": pr["duration_s"], "language": (parts[0]["language"] if parts else ""),
-          "degraded": bool(tr.get("degraded")), "entries": ents}
+          "degraded": bool(tr.get("degraded")), "entries": ents, **({"range": {"start_s": pr["range_start_s"], "end_s": pr["range_end_s"]}} if pr.get("trim") else {})}
     js.put("timeline", tl)
     return {"entries": len(ents), "model_entries": len(model_entries), "language": tl["language"]}
 
@@ -344,16 +367,18 @@ def select(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     jobs.progress(table(), ctx["job_id"], ctx["video_id"], "select")
     js = _jobstore(ctx)
     facts, tl, sc, tr = _facts(ctx), _must(js, "timeline"), _must(js, "scenes"), _must(js, "transcript")
-    dur = float(facts["duration_s"])
+    r0, r1 = lvtrim.span_of_facts(facts)   # R227: the range that may be used (the whole file without a trim); all times are source seconds
     led = _ledger(ctx)
     raw = js.get("selection_raw")
     if raw is None:
         target = ctx.get("target_s")
-        raw = passes.selection_pass(tl["entries"], dur, led, prompt=ctx.get("prompt") or "", target_s=float(target) if target else None, llm_call=llm_call(), segments=tr["segments"], scenes=sc["scenes"])
+        raw = passes.selection_pass(tl["entries"], r1 - r0, led, prompt=ctx.get("prompt") or "", target_s=float(target) if target else None, llm_call=llm_call(), segments=tr["segments"], scenes=sc["scenes"],
+                                    span=(r0, r1) if facts.get("trim") else None)
         js.put("selection_raw", raw)
     with led.timed("validate"):
-        val = cutlist.validate_selection(raw["segments"], dur, raw["target_s"], cuts=[c["t"] for c in sc["cuts"]], speech=tr["segments"], mode=raw["mode"], pauses=tr.get("pauses") or [])
-        cl = cutlist.build_cut_list(val["segments"], dur)
+        val = cutlist.validate_selection(raw["segments"], r1, raw["target_s"], cuts=[c["t"] for c in sc["cuts"]], speech=tr["segments"], mode=raw["mode"], pauses=tr.get("pauses") or [], start_s=r0)
+        val["segments"] = lvtrim.clamp_segments(val["segments"], r0, r1)
+        cl = lvtrim.clamp_segments(cutlist.build_cut_list(val["segments"], r1, start_s=r0), r0, r1, keys=("src_start", "src_end"))
     if not cl:
         raise LvEmptySelection("the selection kept no segment")
     fps = cutlist.render_fps(facts)
@@ -432,7 +457,7 @@ def write_result(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     row = jobs.get(table(), ctx["job_id"]) or {}
     degraded = bool(tr.get("degraded")) or bool((row.get("vids") or {}).get(ctx["video_id"], {}).get("degraded"))
     res = {"schema": SCHEMA_RESULT, "job_id": ctx["job_id"], "video_id": ctx["video_id"], "prompt": ctx.get("prompt") or "", "degraded": degraded,
-           "source": {k: facts.get(k) for k in ("duration_s", "width", "height", "fps", "codec", "has_audio")}, "language": tl.get("language") or tr.get("language"),
+           "source": {**{k: facts.get(k) for k in ("duration_s", "width", "height", "fps", "codec", "has_audio")}, **({"trim": lvtrim.public(facts["trim"])} if facts.get("trim") else {})}, "language": tl.get("language") or tr.get("language"),
            "timeline": tl, "selection": sel, "cut_list": cl["segments"], "transcript": {"language": tr.get("language"), "segments": len(tr["segments"]), "speakers": tr.get("speakers"), "speakers_scope": tr.get("speakers_scope"),
                                                                                        "degraded_chunks": tr.get("degraded_chunks") or []},
            "outputs": ({"summary_video": {"key": out["output_key"], "duration_s": out.get("duration_s")}} if out.get("output_key") else {}), "created_at": jobs.now_iso()}

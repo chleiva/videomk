@@ -65,6 +65,11 @@ def minutes_range(p50: int, p90: int) -> Tuple[int, int]:
     return lo, hi
 
 
+def minutes_pair(p50: int, p90: int) -> Dict[str, float]:
+    """R227 (G7): the same two numbers in minutes with one decimal, for a client that draws its own sentence or bar: {"p50": 6.2, "p90": 9.4}."""
+    return {"p50": round(p50 / 60.0, 1), "p90": round(p90 / 60.0, 1)}
+
+
 def note(p50: int, p90: int, locale: Optional[str] = None) -> str:
     lo, hi = minutes_range(p50, p90)
     table = NOTE if p50 >= LONG_FROM_S else SHORT_NOTE
@@ -100,7 +105,7 @@ def fields(item: Dict[str, Any], locale: Optional[str] = None, now: Optional[flo
     if e is None:
         return {}
     p50, p90 = e
-    out: Dict[str, Any] = {"eta_seconds_p50": p50, "eta_seconds_p90": p90, "eta_note": note(p50, p90, locale)}
+    out: Dict[str, Any] = {"eta_seconds_p50": p50, "eta_seconds_p90": p90, "eta_minutes": minutes_pair(p50, p90), "eta_note": note(p50, p90, locale)}
     t0 = _started(item)
     if t0 is not None:
         elapsed = max(0.0, (time.time() if now is None else now) - t0)

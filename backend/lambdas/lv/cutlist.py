@@ -22,6 +22,7 @@ EXTEND_SNAP_S = 3.0       # a short segment is extended to the nearest sentence 
 MERGE_GAP_S = 0.3
 TARGET_TOLERANCE = 0.15
 MAX_SEGMENTS_PER_MIN = 40
+SHORT_SOURCE_S = 30.0   # R227: a source (or trimmed range) this short that keeps no segment after validation is summarised as itself (a video of 1 or 2 seconds cannot hold a 2 s segment and must not fail)
 TRIM_SNAP_S = 5.0   # a trimmed end moves to the nearest speech end within this many seconds (a spoken sentence is 5 to 9 s long)
 PAD_S = 0.15
 # R213 (word-level pause snapping, see snap_to_pauses): the Transcribe words give the PAUSES of the speech (lv.stt.pauses_from_words); a cut that falls inside a spoken word moves to the nearest pause
@@ -42,11 +43,12 @@ def _nearest(t: float, cands: Sequence[float], within: float) -> float:
 
 
 def validate_selection(segments: Sequence[Dict[str, Any]], duration_s: float, target_s: Optional[float] = None, cuts: Sequence[float] = (), speech: Sequence[Dict[str, Any]] = (), mode: Optional[str] = None,
-                       pauses: Sequence[Sequence[Any]] = ()) -> Dict[str, Any]:
-    """Returns {segments: [{start_s, end_s, importance, reason}], total_s, notes: [...]}. Pure function. `mode` summary/highlights: too long a selection is shortened by trimming every segment (the whole video stays
+                       pauses: Sequence[Sequence[Any]] = (), start_s: float = 0.0) -> Dict[str, Any]:
+    """Returns {segments: [{start_s, end_s, importance, reason}], total_s, notes: [...]}. Pure function. `duration_s` is the END of the range that may be used and `start_s` its beginning (R227: a trim; the defaults are the
+    whole file): no segment starts before `start_s` or ends after `duration_s`. `mode` summary/highlights: too long a selection is shortened by trimming every segment (the whole video stays
     covered); other modes drop the least important segments (an extraction keeps the parts that matter whole)."""
     notes: List[str] = []
-    starts = sorted(set([float(c) for c in cuts] + [float(s["start"]) for s in speech] + [0.0]))
+    starts = sorted(set([float(c) for c in cuts] + [float(s["start"]) for s in speech] + [float(start_s)]))
     ends = sorted(set([float(c) for c in cuts] + [float(s["end"]) for s in speech] + [float(duration_s)]))
     segs: List[Dict[str, Any]] = []
     for s in segments:
@@ -55,12 +57,16 @@ def validate_selection(segments: Sequence[Dict[str, Any]], duration_s: float, ta
         except (KeyError, TypeError, ValueError):
             notes.append("dropped a segment without times")
             continue
-        a, b = max(0.0, min(a, duration_s)), max(0.0, min(b, duration_s))
+        a, b = max(start_s, min(a, duration_s)), max(start_s, min(b, duration_s))
         a, b = _nearest(a, starts, SNAP_S), _nearest(b, ends, SNAP_S)
+        a, b = max(start_s, min(a, duration_s)), max(start_s, min(b, duration_s))   # a snap point of the transcript can lie just outside a trim: never leave the range
         if b - a < MIN_SEGMENT_S:
             notes.append(f"dropped {a:g}-{b:g}: shorter than {MIN_SEGMENT_S:g} s")
             continue
         segs.append({"start_s": round(a, 2), "end_s": round(b, 2), "importance": max(1, min(5, int(s.get("importance") or 3))), "reason": str(s.get("reason") or "")[:240]})
+    if not segs and 0.0 < duration_s - start_s <= SHORT_SOURCE_S:
+        segs.append({"start_s": round(float(start_s), 2), "end_s": round(float(duration_s), 2), "importance": 3, "reason": "the whole short video"})
+        notes.append(f"nothing usable was chosen from a {duration_s - start_s:g} s video: it is used whole")
     segs.sort(key=lambda x: (x["start_s"], x["end_s"]))
     merged: List[Dict[str, Any]] = []
     for s in segs:
@@ -71,13 +77,13 @@ def validate_selection(segments: Sequence[Dict[str, Any]], duration_s: float, ta
             m["reason"] = (m["reason"] + "; " + s["reason"]).strip("; ")[:240]
         else:
             merged.append(dict(s))
-    merged = lengthen_short(merged, duration_s, starts, ends, notes)
+    merged = lengthen_short(merged, duration_s, starts, ends, notes, start_s=start_s)
     total = sum(s["end_s"] - s["start_s"] for s in merged)
     if target_s:
         hi = target_s * (1 + TARGET_TOLERANCE)
         if total > hi and mode in ("summary", "highlights") and len(merged) > 1:
             merged, total = _trim_all(merged, total, target_s, speech)
-            merged = lengthen_short(merged, duration_s, starts, ends, notes)
+            merged = lengthen_short(merged, duration_s, starts, ends, notes, start_s=start_s)
             total = sum(s["end_s"] - s["start_s"] for s in merged)
             notes.append(f"trimmed every segment to fit the target ({target_s:g} s)")
         while total > hi and len(merged) > 1:
@@ -92,14 +98,17 @@ def validate_selection(segments: Sequence[Dict[str, Any]], duration_s: float, ta
         if sum(s["end_s"] - s["start_s"] for s in merged) < target_s * (1 - TARGET_TOLERANCE):
             notes.append(f"selection is {sum(s['end_s'] - s['start_s'] for s in merged):g} s, under the target {target_s:g} s")
     if pauses and merged:   # R213: the last word on where a cut goes: out of the middle of a spoken word, into a pause (after the trim and the length rules, which only know segment edges)
-        merged = snap_to_pauses(merged, pauses, duration_s, speech, target_s, notes)
+        merged = snap_to_pauses(merged, pauses, duration_s, speech, target_s, notes, start_s=start_s)
+    if merged:   # rounding to 0.01 s can leave a value a hair outside the range (a trim start of 100.123 -> 100.12): the range is a hard limit
+        merged = [{**s, "start_s": max(float(start_s), s["start_s"]), "end_s": min(float(duration_s), s["end_s"])} for s in merged if min(float(duration_s), s["end_s"]) - max(float(start_s), s["start_s"]) > 1e-6]
     total = sum(s["end_s"] - s["start_s"] for s in merged)
     if merged and len(merged) / max(total / 60.0, 1e-9) > MAX_SEGMENTS_PER_MIN:
         notes.append("more than 40 segments per output minute (a jump-cut machine)")
     return {"segments": merged, "total_s": round(total, 2), "notes": notes}
 
 
-def lengthen_short(segs: Sequence[Dict[str, Any]], duration_s: float, starts: Sequence[float], ends: Sequence[float], notes: Optional[List[str]] = None, min_s: Optional[float] = None) -> List[Dict[str, Any]]:
+def lengthen_short(segs: Sequence[Dict[str, Any]], duration_s: float, starts: Sequence[float], ends: Sequence[float], notes: Optional[List[str]] = None, min_s: Optional[float] = None,
+                   start_s: float = 0.0) -> List[Dict[str, Any]]:
     """Slice 4, deterministic, no model: every segment shorter than `min_s` is made at least that long, never by dropping it (the total never goes down). In this order: (1) its end moves to the nearest sentence or scene end that
     gives the minimum, within EXTEND_SNAP_S of it, when there is room before the next segment; (2) else its end moves to exactly the minimum when there is room; (3) else it is merged with the next segment (the gap is
     too small to keep them apart); (4) else (the last one, no room after it) its start moves back over the room before the previous segment. Pure; segments stay sorted and apart."""
@@ -128,7 +137,7 @@ def lengthen_short(segs: Sequence[Dict[str, Any]], duration_s: float, starts: Se
                 notes.append(f"merged {a:g}-{b:g} with the next segment: too short and no room to extend")
             continue   # the merged segment is checked again
         else:
-            prev_end = out[i - 1]["end_s"] + MERGE_GAP_S if i > 0 else 0.0
+            prev_end = out[i - 1]["end_s"] + MERGE_GAP_S if i > 0 else float(start_s)
             s["start_s"] = round(max(prev_end, b - min_s), 2)
         if notes is not None:
             notes.append(f"lengthened {a:g}-{b:g} to {s['start_s']:g}-{s['end_s']:g} (minimum {min_s:g} s)")
@@ -230,26 +239,26 @@ def _pause_move(t: float, is_start: bool, pm: PauseMap, lo: float, hi: float, wi
     return round(pick[1], 2) if pick else t
 
 
-def _snap_pass(segs: Sequence[Dict[str, Any]], pm: PauseMap, duration_s: float, mode: str) -> Tuple[List[Dict[str, Any]], int]:
+def _snap_pass(segs: Sequence[Dict[str, Any]], pm: PauseMap, duration_s: float, mode: str, start_s: float = 0.0) -> Tuple[List[Dict[str, Any]], int]:
     """One left-to-right pass. `mode`: both | inward (the segment may only get shorter) | outward (only longer)."""
     out = [dict(s) for s in segs]
     moved = 0
     for i, s in enumerate(out):
         a0, b0 = s["start_s"], s["end_s"]
         floor = min(b0 - a0, PAUSE_MIN_SEGMENT_S)
-        prev_end = out[i - 1]["end_s"] + MERGE_GAP_S if i > 0 else 0.0
+        prev_end = out[i - 1]["end_s"] + MERGE_GAP_S if i > 0 else float(start_s)
         next_start = (out[i + 1]["start_s"] - MERGE_GAP_S) if i + 1 < len(out) else float(duration_s)
         d_start = {"both": 0, "inward": 1, "outward": -1}[mode]
-        a1 = _pause_move(a0, True, pm, max(0.0, prev_end), min(b0 - floor, float(duration_s)), PAUSE_START_WINDOW_S, d_start)
+        a1 = _pause_move(a0, True, pm, max(float(start_s), prev_end), min(b0 - floor, float(duration_s)), PAUSE_START_WINDOW_S, d_start)
         d_end = {"both": 0, "inward": -1, "outward": 1}[mode]
-        b1 = _pause_move(b0, False, pm, max(a1 + floor, 0.0), min(next_start, float(duration_s)), PAUSE_END_WINDOW_S, d_end)
+        b1 = _pause_move(b0, False, pm, max(a1 + floor, float(start_s)), min(next_start, float(duration_s)), PAUSE_END_WINDOW_S, d_end)
         moved += int(a1 != a0) + int(b1 != b0)
         s["start_s"], s["end_s"] = a1, b1
     return out, moved
 
 
 def snap_to_pauses(segs: Sequence[Dict[str, Any]], pauses: Sequence[Sequence[Any]], duration_s: float, speech: Sequence[Dict[str, Any]] = (), target_s: Optional[float] = None,
-                   notes: Optional[List[str]] = None) -> List[Dict[str, Any]]:
+                   notes: Optional[List[str]] = None, start_s: float = 0.0) -> List[Dict[str, Any]]:
     """R213, deterministic, no model. Word-level cut points: the Transcribe words give the PAUSES (gaps of 0.25 s or more between two words, `pauses`: [start, end, sentence_end]); the snapping above only knew segment
     edges (5 to 20 s apart), so about a third of the cuts of the 2-hour run fell inside a spoken word. Every start and end whose played moment (start - PAD_S, end + PAD_S, see build_cut_list) is inside a word moves to a pause:
     the nearest within PAUSE_START_WINDOW_S (start) / PAUSE_END_WINDOW_S (end) that ENDS A SENTENCE (the word before it ends with . ? ! or the pause is 1 s or wider), else the nearest plain pause. A cut already in a pause stays; no pause
@@ -269,10 +278,10 @@ def snap_to_pauses(segs: Sequence[Dict[str, Any]], pauses: Sequence[Sequence[Any
     def dev(t: float) -> float:
         return max(0.0, lo - t, t - hi)
 
-    snapped, moved = _snap_pass(base, pm, duration_s, "both")
+    snapped, moved = _snap_pass(base, pm, duration_s, "both", start_s)
     if moved and dev(total(snapped)) > dev(total(base)) + 1e-9:
         mode = "inward" if total(snapped) > hi else "outward"
-        alt, alt_moved = _snap_pass(base, pm, duration_s, mode)
+        alt, alt_moved = _snap_pass(base, pm, duration_s, mode, start_s)
         if dev(total(alt)) <= dev(total(base)) + 1e-9:
             snapped, moved = alt, alt_moved
             if notes is not None:
@@ -286,17 +295,19 @@ def snap_to_pauses(segs: Sequence[Dict[str, Any]], pauses: Sequence[Sequence[Any
     return snapped
 
 
-def build_cut_list(segments: Sequence[Dict[str, Any]], duration_s: float, pad_s: float = PAD_S) -> List[Dict[str, Any]]:
+def build_cut_list(segments: Sequence[Dict[str, Any]], duration_s: float, pad_s: float = PAD_S, start_s: float = 0.0) -> List[Dict[str, Any]]:
+    """The cut list in SOURCE time, every cut inside [start_s, duration_s] (the pad is clipped to the range: R227, a trim)."""
     out: List[Dict[str, Any]] = []
     for s in segments:
-        a = max(0.0, s["start_s"] - pad_s)
+        a = max(float(start_s), s["start_s"] - pad_s)
         b = min(duration_s, s["end_s"] + pad_s)
         if out:
             a = max(a, out[-1]["src_end"])   # a pad never reaches into the previous segment
         if b - a <= 0.1:
             continue
+        a, b = max(float(start_s), round(a, 3)), min(float(duration_s), round(b, 3))   # rounding never takes a cut out of the range
         t = out[-1]["out_end"] if out else 0.0
-        out.append({"src_start": round(a, 3), "src_end": round(b, 3), "out_start": round(t, 3), "out_end": round(t + (b - a), 3), "reason": s.get("reason", "")})
+        out.append({"src_start": a, "src_end": b, "out_start": round(t, 3), "out_end": round(t + (b - a), 3), "reason": s.get("reason", "")})
     return out
 
 
@@ -346,7 +357,7 @@ def render(src: str, cut_list: Sequence[Dict[str, Any]], out: str, info: Optiona
 
 
 def check_output(path: str, expected_s: float) -> Dict[str, Any]:
-    from common import vidup_media as VM
+    from common import ffmpeg_tools as VM
     if not VM.ffprobe_bin():   # the Lambda layer has no ffprobe: the container duration from `ffmpeg -i` (no per-stream lengths, so no A/V delta)
         f = media.probe_text(path)
         d = float(f["duration_s"])

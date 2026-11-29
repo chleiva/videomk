@@ -2,7 +2,7 @@
 
 Row (all written by the API at start or by the stage functions with narrow UpdateItem calls; the clients never see `charge`, the cap or any cost):
   job_id, user_id, created_at (ISO), state (queued|running|done|degraded|failed|cancelled), stage, prompt, target_s, language, app_language, mixed_languages, render (bool), locale,
-  videos [{video_id, key, minutes, cls, has_audio, size_bytes, credits, name?}]   fixed at start (`name`: the file name the app sent, R222, for the list)
+  videos [{video_id, key, minutes, cls, has_audio, size_bytes, credits, name?, trim?, source_minutes?}]   fixed at start (`name`: the file name the app sent, R222, for the list; R227: `minutes` is the TRIMMED length when `trim {start_s, end_s}` is there)
   vids {video_id: {stage, pct, status (queued|running|done|degraded|failed), failure_code, result_key, output_key, refunded}}   progress, written by the stages
   credits (reserved at start), credits_refunded, credit_mode (launcher|off), cap_usd, committed_micros, usd_transcribe_micros, usd_bedrock_micros, usd_compute_micros, execution_arn, error_code, ttl.
 
@@ -52,13 +52,22 @@ def table(name: Optional[str] = None) -> Any:
     return boto3.resource("dynamodb").Table(name or os.environ["LV_JOBS_TABLE"])
 
 
+def _video_item(v: Dict[str, Any]) -> Dict[str, Any]:
+    """A video of the row, numbers as Decimal (DynamoDB takes no floats). R227: `minutes` is the length that is priced and processed (the TRIMMED length when the video has a `trim {start_s, end_s}`), `source_minutes` the whole file."""
+    out = {**v, "minutes": Decimal(str(round(float(v["minutes"]), 6 if v.get("trim") else 3)))}   # a trimmed length keeps microminute precision: a resume prices the same credits as the start did
+    if v.get("trim"):
+        out["trim"] = {"start_s": Decimal(str(round(float(v["trim"]["start_s"]), 3))), "end_s": Decimal(str(round(float(v["trim"]["end_s"]), 3)))}
+        out["source_minutes"] = Decimal(str(round(float(v.get("source_minutes") or v["minutes"]), 3)))
+    return out
+
+
 def new_row(job_id: str, user_id: str, videos: List[Dict[str, Any]], *, prompt: str, target_s: Optional[float], language: str, app_language: str, mixed_languages: bool, render: bool, locale: str,
             credits: int, credit_mode: str, cap_usd: float, render_output_min: float = 0.0, now: Optional[float] = None) -> Dict[str, Any]:
     t = time.time() if now is None else now
     return {"job_id": job_id, "user_id": user_id, "created_at": now_iso(t), "state": "queued", "stage": "queued", "prompt": prompt[:600], "target_s": Decimal(str(target_s)) if target_s else Decimal(0),
             "language": language, "app_language": app_language, "mixed_languages": bool(mixed_languages), "render": bool(render), "locale": locale, "credits": int(credits), "credits_refunded": 0,
             "credit_mode": credit_mode, "render_output_min": Decimal(str(round(float(render_output_min), 3))), "cap_usd": Decimal(str(round(cap_usd, 4))), "committed_micros": 0, "usd_transcribe_micros": 0, "usd_bedrock_micros": 0, "usd_compute_micros": 0,
-            "videos": [{**v, "minutes": Decimal(str(round(float(v["minutes"]), 3)))} for v in videos], "vids": {v["video_id"]: {"stage": "queued", "pct": 0, "status": "queued"} for v in videos},
+            "videos": [_video_item(v) for v in videos], "vids": {v["video_id"]: {"stage": "queued", "pct": 0, "status": "queued"} for v in videos},
             "ttl": int(t) + TTL_DAYS * 86400}
 
 
