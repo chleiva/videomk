@@ -1,0 +1,759 @@
+{
+ "schema": "vmk.longvideo.result.v1",
+ "job_id": "e59b14d9-efcb-5db2-8675-f35f11a1c9b1",
+ "video_id": "v1",
+ "prompt": "A summary of the whole video: the main point of each part.",
+ "degraded": false,
+ "source": {
+  "duration_s": 729.0,
+  "width": 1280,
+  "height": 720,
+  "fps": 30.0,
+  "codec": "h264",
+  "has_audio": true
+ },
+ "language": "en/es",
+ "timeline": {
+  "schema": "vmk.timeline.slice2",
+  "model_entries": 12,
+  "max_entry_s": 45.0,
+  "duration_s": 729.0,
+  "language": "en/es",
+  "degraded": false,
+  "entries": [
+   {
+    "start_s": 0.0,
+    "end_s": 37.27,
+    "title": "Parrot and Tula: Spanish lesson (1/3)",
+    "summary": "A parrot and his turtle friend Tula swap English and Spanish words: hello, dog, cat, bird, times of day and banana. The parrot concludes he is a polyglot parrot.",
+    "speakers": [
+     "S1",
+     "S2"
+    ],
+    "topics": [
+     "Spanish vocabulary",
+     "language learning",
+     "animals"
+    ],
+    "importance": 4,
+    "id": "e1",
+    "split_from": "e1",
+    "part": [
+     1,
+     3
+    ]
+   },
+   {
+    "start_s": 37.27,
+    "end_s": 75.65,
+    "title": "Parrot and Tula: Spanish lesson (2/3)",
+    "summary": "A parrot and his turtle friend Tula swap English and Spanish words: hello, dog, cat, bird, times of day and banana. The parrot concludes he is a polyglot parrot.",
+    "speakers": [
+     "S1",
+     "S2"
+    ],
+    "topics": [
+     "Spanish vocabulary",
+     "language learning",
+     "animals"
+    ],
+    "importance": 4,
+    "id": "e2",
+    "split_from": "e1",
+    "part": [
+     2,
+     3
+    ]
+   },
+   {
+    "start_s": 75.65,
+    "end_s": 110.9,
+    "title": "Parrot and Tula: Spanish lesson (3/3)",
+    "summary": "A parrot and his turtle friend Tula swap English and Spanish words: hello, dog, cat, bird, times of day and banana. The parrot concludes he is a polyglot parrot.",
+    "speakers": [
+     "S1",
+     "S2",
+     "S3"
+    ],
+    "topics": [
+     "Spanish vocabulary",
+     "language learning",
+     "animals"
+    ],
+    "importance": 4,
+    "id": "e3",
+    "split_from": "e1",
+    "part": [
+     3,
+     3
+    ]
+   },
+   {
+    "start_s": 110.9,
+    "end_s": 123.4,
+    "title": "Spanish lesson goodbye",
+    "summary": "Goodbye card recaps the words learned: perro, gato, pájaro, plátano. Then a Made with VideoMK title card.",
+    "speakers": [
+     "S2",
+     "S3"
+    ],
+    "topics": [
+     "recap",
+     "goodbye"
+    ],
+    "importance": 2,
+    "id": "e4"
+   },
+   {
+    "start_s": 123.4,
+    "end_s": 160.26,
+    "title": "Why the sky is blue (1/2)",
+    "summary": "Sunlight is a mix of colors; air molecules scatter short blue wavelengths far more than red (Rayleigh scattering), so blue reaches our eyes from every direction. Violet is scattered more but is absorbed or weaker, so the sky looks blue.",
+    "speakers": [
+     "S3"
+    ],
+    "topics": [
+     "Rayleigh scattering",
+     "light",
+     "sky color"
+    ],
+    "importance": 5,
+    "id": "e5",
+    "split_from": "e3",
+    "part": [
+     1,
+     2
+    ]
+   },
+   {
+    "start_s": 160.26,
+    "end_s": 199.6,
+    "title": "Why the sky is blue (2/2)",
+    "summary": "Sunlight is a mix of colors; air molecules scatter short blue wavelengths far more than red (Rayleigh scattering), so blue reaches our eyes from every direction. Violet is scattered more but is absorbed or weaker, so the sky looks blue.",
+    "speakers": [
+     "S3"
+    ],
+    "topics": [
+     "Rayleigh scattering",
+     "light",
+     "sky color"
+    ],
+    "importance": 5,
+    "id": "e6",
+    "split_from": "e3",
+    "part": [
+     2,
+     2
+    ]
+   },
+   {
+    "start_s": 199.6,
+    "end_s": 230.17,
+    "title": "Cómo funcionan las vacunas (1/2)",
+    "summary": "A vaccine presents a weakened, dead or partial microbe so the immune system makes antibodies and T cells and stores immune memory. This makes vaccination the most effective way against infectious diseases, such as smallpox eradication.",
+    "speakers": [
+     "S4"
+    ],
+    "topics": [
+     "vaccines",
+     "immune memory",
+     "infectious disease"
+    ],
+    "importance": 5,
+    "id": "e7",
+    "split_from": "e4",
+    "part": [
+     1,
+     2
+    ]
+   },
+   {
+    "start_s": 230.17,
+    "end_s": 262.9,
+    "title": "Cómo funcionan las vacunas (2/2)",
+    "summary": "A vaccine presents a weakened, dead or partial microbe so the immune system makes antibodies and T cells and stores immune memory. This makes vaccination the most effective way against infectious diseases, such as smallpox eradication.",
+    "speakers": [
+     "S4"
+    ],
+    "topics": [
+     "vaccines",
+     "immune memory",
+     "infectious disease"
+    ],
+    "importance": 5,
+    "id": "e8",
+    "split_from": "e4",
+    "part": [
+     2,
+     2
+    ]
+   },
+   {
+    "start_s": 262.9,
+    "end_s": 297.9,
+    "title": "Staging a bathroom to sell",
+    "summary": "Small things sell a bathroom: crisp, straight-hung towels and a tidy counter with toothbrushes, toothpaste and a candle. The result is clean, calm and welcoming.",
+    "speakers": [
+     "S5"
+    ],
+    "topics": [
+     "home staging",
+     "bathroom",
+     "tidiness"
+    ],
+    "importance": 3,
+    "id": "e9"
+   },
+   {
+    "start_s": 297.9,
+    "end_s": 328.5,
+    "title": "How a vaccine trains the body",
+    "summary": "English short: a vaccine carries a harmless germ preview, the immune system makes antibodies and memory cells, so the real germ meets a fast response.",
+    "speakers": [
+     "S5"
+    ],
+    "topics": [
+     "vaccines",
+     "immune system"
+    ],
+    "importance": 4,
+    "id": "e10"
+   },
+   {
+    "start_s": 328.5,
+    "end_s": 357.38,
+    "title": "¿Qué es la vida? (1/2)",
+    "summary": "Chemists and biologists define life differently, and neither explains its origin. The abiogenesis hypothesis suggests life emerged gradually from non-living matter, so life may be a process and we are matter asking about itself.",
+    "speakers": [
+     "S4"
+    ],
+    "topics": [
+     "definition of life",
+     "abiogenesis",
+     "philosophy"
+    ],
+    "importance": 5,
+    "id": "e11",
+    "split_from": "e7",
+    "part": [
+     1,
+     2
+    ]
+   },
+   {
+    "start_s": 357.38,
+    "end_s": 391.9,
+    "title": "¿Qué es la vida? (2/2)",
+    "summary": "Chemists and biologists define life differently, and neither explains its origin. The abiogenesis hypothesis suggests life emerged gradually from non-living matter, so life may be a process and we are matter asking about itself.",
+    "speakers": [
+     "S4"
+    ],
+    "topics": [
+     "definition of life",
+     "abiogenesis",
+     "philosophy"
+    ],
+    "importance": 5,
+    "id": "e12",
+    "split_from": "e7",
+    "part": [
+     2,
+     2
+    ]
+   },
+   {
+    "start_s": 391.9,
+    "end_s": 419.24,
+    "title": "The last time (1/2)",
+    "summary": "Last times, like carrying a child, go unnoticed while first times are celebrated. We can't know which is last, so we should notice ordinary moments and cherish them.",
+    "speakers": [
+     "S5"
+    ],
+    "topics": [
+     "parenthood",
+     "mindfulness",
+     "nostalgia"
+    ],
+    "importance": 4,
+    "id": "e13",
+    "split_from": "e8",
+    "part": [
+     1,
+     2
+    ]
+   },
+   {
+    "start_s": 419.24,
+    "end_s": 456.4,
+    "title": "The last time (2/2)",
+    "summary": "Last times, like carrying a child, go unnoticed while first times are celebrated. We can't know which is last, so we should notice ordinary moments and cherish them.",
+    "speakers": [
+     "S5"
+    ],
+    "topics": [
+     "parenthood",
+     "mindfulness",
+     "nostalgia"
+    ],
+    "importance": 4,
+    "id": "e14",
+    "split_from": "e8",
+    "part": [
+     2,
+     2
+    ]
+   },
+   {
+    "start_s": 456.4,
+    "end_s": 484.48,
+    "title": "Córdoba, ciudad de luz e historia (1/2)",
+    "summary": "Córdoba in Andalusia, founded by the Romans, became capital of the Caliphate and a center of science and arts. Its striped arches mosque, bridge and tower, plus flamenco and patios, remain.",
+    "speakers": [
+     "S2"
+    ],
+    "topics": [
+     "Córdoba",
+     "history",
+     "travel",
+     "flamenco"
+    ],
+    "importance": 4,
+    "id": "e15",
+    "split_from": "e9",
+    "part": [
+     1,
+     2
+    ]
+   },
+   {
+    "start_s": 484.48,
+    "end_s": 520.6,
+    "title": "Córdoba, ciudad de luz e historia (2/2)",
+    "summary": "Córdoba in Andalusia, founded by the Romans, became capital of the Caliphate and a center of science and arts. Its striped arches mosque, bridge and tower, plus flamenco and patios, remain.",
+    "speakers": [
+     "S2"
+    ],
+    "topics": [
+     "Córdoba",
+     "history",
+     "travel",
+     "flamenco"
+    ],
+    "importance": 4,
+    "id": "e16",
+    "split_from": "e9",
+    "part": [
+     2,
+     2
+    ]
+   },
+   {
+    "start_s": 520.6,
+    "end_s": 555.18,
+    "title": "What Jesus talked about most (1/2)",
+    "summary": "Jesus spoke mostly of the kingdom of God, the good news, in a time when people hoped God would retake history from empires. It was about a new way of living under a good king, with love as how people live together.",
+    "speakers": [
+     "S5"
+    ],
+    "topics": [
+     "kingdom of God",
+     "gospel",
+     "Jesus"
+    ],
+    "importance": 5,
+    "id": "e17",
+    "split_from": "e10",
+    "part": [
+     1,
+     2
+    ]
+   },
+   {
+    "start_s": 555.18,
+    "end_s": 584.0,
+    "title": "What Jesus talked about most (2/2)",
+    "summary": "Jesus spoke mostly of the kingdom of God, the good news, in a time when people hoped God would retake history from empires. It was about a new way of living under a good king, with love as how people live together.",
+    "speakers": [
+     "S5"
+    ],
+    "topics": [
+     "kingdom of God",
+     "gospel",
+     "Jesus"
+    ],
+    "importance": 5,
+    "id": "e18",
+    "split_from": "e10",
+    "part": [
+     2,
+     2
+    ]
+   },
+   {
+    "start_s": 584.0,
+    "end_s": 616.8,
+    "title": "Mattia's winter wonderland day",
+    "summary": "A child enjoys a winter fair: first bite, big wheel, carousel, sweets and a toy train, ending in a happy day.",
+    "speakers": [
+     "S5",
+     "S1"
+    ],
+    "topics": [
+     "fair",
+     "child",
+     "winter"
+    ],
+    "importance": 2,
+    "id": "e19"
+   },
+   {
+    "start_s": 616.8,
+    "end_s": 656.26,
+    "title": "Parrot and Tula lesson repeated (1/3)",
+    "summary": "The parrot-and-turtle Spanish lesson plays again with the same vocabulary, ending with the polyglot parrot line.",
+    "speakers": [
+     "S2",
+     "S3"
+    ],
+    "topics": [
+     "Spanish vocabulary",
+     "repeat"
+    ],
+    "importance": 2,
+    "id": "e20",
+    "split_from": "e12",
+    "part": [
+     1,
+     3
+    ]
+   },
+   {
+    "start_s": 656.26,
+    "end_s": 694.65,
+    "title": "Parrot and Tula lesson repeated (2/3)",
+    "summary": "The parrot-and-turtle Spanish lesson plays again with the same vocabulary, ending with the polyglot parrot line.",
+    "speakers": [
+     "S2",
+     "S3"
+    ],
+    "topics": [
+     "Spanish vocabulary",
+     "repeat"
+    ],
+    "importance": 2,
+    "id": "e21",
+    "split_from": "e12",
+    "part": [
+     2,
+     3
+    ]
+   },
+   {
+    "start_s": 694.65,
+    "end_s": 729.0,
+    "title": "Parrot and Tula lesson repeated (3/3)",
+    "summary": "The parrot-and-turtle Spanish lesson plays again with the same vocabulary, ending with the polyglot parrot line.",
+    "speakers": [
+     "S2",
+     "S3"
+    ],
+    "topics": [
+     "Spanish vocabulary",
+     "repeat"
+    ],
+    "importance": 2,
+    "id": "e22",
+    "split_from": "e12",
+    "part": [
+     3,
+     3
+    ]
+   }
+  ]
+ },
+ "selection": {
+  "schema": "vmk.selection.slice1",
+  "mode": "summary",
+  "prompt": "A summary of the whole video: the main point of each part.",
+  "target_s": 72.9,
+  "segments": [
+   {
+    "start_s": 0.39,
+    "end_s": 5.73,
+    "importance": 3,
+    "reason": "Parrot and Tula: Spanish lesson opening, can we understand each other"
+   },
+   {
+    "start_s": 123.85,
+    "end_s": 130.56,
+    "importance": 4,
+    "reason": "Sky is blue: why, starting from sunlight and air"
+   },
+   {
+    "start_s": 189.59,
+    "end_s": 191.59,
+    "importance": 5,
+    "reason": "Sky is blue: air scatters short blue light most"
+   },
+   {
+    "start_s": 202.23,
+    "end_s": 207.79,
+    "importance": 3,
+    "reason": "Vaccines: how an injection trains the body"
+   },
+   {
+    "start_s": 255.13,
+    "end_s": 260.65,
+    "importance": 4,
+    "reason": "Vaccines: risk-free rehearsal prepares the body"
+   },
+   {
+    "start_s": 265.61,
+    "end_s": 270.94,
+    "importance": 3,
+    "reason": "Bathroom staging: small things sell, start with towels"
+   },
+   {
+    "start_s": 298.45,
+    "end_s": 303.13,
+    "importance": 3,
+    "reason": "Vaccine short: harmless preview of a germ"
+   },
+   {
+    "start_s": 316.48,
+    "end_s": 318.48,
+    "importance": 3,
+    "reason": "Vaccine short: antibodies and memory give fast response"
+   },
+   {
+    "start_s": 331.12,
+    "end_s": 336.84,
+    "importance": 3,
+    "reason": "What is life: nobody agrees on a definition"
+   },
+   {
+    "start_s": 383.5,
+    "end_s": 389.58,
+    "importance": 5,
+    "reason": "What is life: a process, matter asking about itself"
+   },
+   {
+    "start_s": 394.55,
+    "end_s": 401.43,
+    "importance": 3,
+    "reason": "Last time: parent carries child for the last time unnoticed"
+   },
+   {
+    "start_s": 446.15,
+    "end_s": 448.15,
+    "importance": 4,
+    "reason": "Last time: cherish ordinary moments"
+   },
+   {
+    "start_s": 458.83,
+    "end_s": 460.83,
+    "importance": 2,
+    "reason": "Cordoba: city of light and history intro"
+   },
+   {
+    "start_s": 513.14,
+    "end_s": 518.69,
+    "importance": 2,
+    "reason": "Cordoba: bridge and tower by the river"
+   },
+   {
+    "start_s": 523.24,
+    "end_s": 529.7,
+    "importance": 3,
+    "reason": "Jesus: what he talked about most"
+   },
+   {
+    "start_s": 566.07,
+    "end_s": 568.07,
+    "importance": 5,
+    "reason": "Jesus: kingdom of God as a new way of living, love"
+   },
+   {
+    "start_s": 722.32,
+    "end_s": 728.84,
+    "importance": 2,
+    "reason": "Repeat lesson: polyglot parrot conclusion"
+   }
+  ],
+  "total_s": 80.35,
+  "notes": [
+   "trimmed every segment to fit the target (72.9 s)",
+   "dropped 587.69-592.25 (importance 1) to fit the target",
+   "Compilation of unrelated short videos; one brief key moment from each part to summarize the main point, with the repeated parrot lesson and filler given least weight."
+  ]
+ },
+ "cut_list": [
+  {
+   "src_start": 0.24,
+   "src_end": 5.88,
+   "out_start": 0.0,
+   "out_end": 5.633333,
+   "reason": "Parrot and Tula: Spanish lesson opening, can we understand each other",
+   "frames": 169,
+   "dur": 5.633333333333334
+  },
+  {
+   "src_start": 123.7,
+   "src_end": 130.71,
+   "out_start": 5.633333,
+   "out_end": 12.633333,
+   "reason": "Sky is blue: why, starting from sunlight and air",
+   "frames": 210,
+   "dur": 7.0
+  },
+  {
+   "src_start": 189.44,
+   "src_end": 191.74,
+   "out_start": 12.633333,
+   "out_end": 14.933333,
+   "reason": "Sky is blue: air scatters short blue light most",
+   "frames": 69,
+   "dur": 2.3
+  },
+  {
+   "src_start": 202.08,
+   "src_end": 207.94,
+   "out_start": 14.933333,
+   "out_end": 20.8,
+   "reason": "Vaccines: how an injection trains the body",
+   "frames": 176,
+   "dur": 5.866666666666666
+  },
+  {
+   "src_start": 254.98,
+   "src_end": 260.8,
+   "out_start": 20.8,
+   "out_end": 26.633333,
+   "reason": "Vaccines: risk-free rehearsal prepares the body",
+   "frames": 175,
+   "dur": 5.833333333333333
+  },
+  {
+   "src_start": 265.46,
+   "src_end": 271.09,
+   "out_start": 26.633333,
+   "out_end": 32.266667,
+   "reason": "Bathroom staging: small things sell, start with towels",
+   "frames": 169,
+   "dur": 5.633333333333334
+  },
+  {
+   "src_start": 298.3,
+   "src_end": 303.28,
+   "out_start": 32.266667,
+   "out_end": 37.233333,
+   "reason": "Vaccine short: harmless preview of a germ",
+   "frames": 149,
+   "dur": 4.966666666666667
+  },
+  {
+   "src_start": 316.33,
+   "src_end": 318.63,
+   "out_start": 37.233333,
+   "out_end": 39.533333,
+   "reason": "Vaccine short: antibodies and memory give fast response",
+   "frames": 69,
+   "dur": 2.3
+  },
+  {
+   "src_start": 330.97,
+   "src_end": 336.99,
+   "out_start": 39.533333,
+   "out_end": 45.566667,
+   "reason": "What is life: nobody agrees on a definition",
+   "frames": 181,
+   "dur": 6.033333333333333
+  },
+  {
+   "src_start": 383.35,
+   "src_end": 389.73,
+   "out_start": 45.566667,
+   "out_end": 51.933333,
+   "reason": "What is life: a process, matter asking about itself",
+   "frames": 191,
+   "dur": 6.366666666666666
+  },
+  {
+   "src_start": 394.4,
+   "src_end": 401.58,
+   "out_start": 51.933333,
+   "out_end": 59.1,
+   "reason": "Last time: parent carries child for the last time unnoticed",
+   "frames": 215,
+   "dur": 7.166666666666667
+  },
+  {
+   "src_start": 446.0,
+   "src_end": 448.3,
+   "out_start": 59.1,
+   "out_end": 61.4,
+   "reason": "Last time: cherish ordinary moments",
+   "frames": 69,
+   "dur": 2.3
+  },
+  {
+   "src_start": 458.68,
+   "src_end": 460.98,
+   "out_start": 61.4,
+   "out_end": 63.7,
+   "reason": "Cordoba: city of light and history intro",
+   "frames": 69,
+   "dur": 2.3
+  },
+  {
+   "src_start": 512.99,
+   "src_end": 518.84,
+   "out_start": 63.7,
+   "out_end": 69.566667,
+   "reason": "Cordoba: bridge and tower by the river",
+   "frames": 176,
+   "dur": 5.866666666666666
+  },
+  {
+   "src_start": 523.09,
+   "src_end": 529.85,
+   "out_start": 69.566667,
+   "out_end": 76.333333,
+   "reason": "Jesus: what he talked about most",
+   "frames": 203,
+   "dur": 6.766666666666667
+  },
+  {
+   "src_start": 565.92,
+   "src_end": 568.22,
+   "out_start": 76.333333,
+   "out_end": 78.633333,
+   "reason": "Jesus: kingdom of God as a new way of living, love",
+   "frames": 69,
+   "dur": 2.3
+  },
+  {
+   "src_start": 722.17,
+   "src_end": 728.99,
+   "out_start": 78.633333,
+   "out_end": 85.466667,
+   "reason": "Repeat lesson: polyglot parrot conclusion",
+   "frames": 205,
+   "dur": 6.833333333333333
+  }
+ ],
+ "transcript": {
+  "language": "en-US",
+  "segments": 90,
+  "speakers": 8,
+  "speakers_scope": "chunk",
+  "degraded_chunks": []
+ },
+ "outputs": {
+  "summary_video": {
+   "key": "res/e59b14d9-efcb-5db2-8675-f35f11a1c9b1/v1/summary.mp4",
+   "duration_s": 85.47
+  }
+ },
+ "created_at": "2026-11-29T15:36:24Z"
+}

@@ -87,6 +87,26 @@ if app.node.try_get_context("vidupStack"):   # video upload (docs/VIDEO_UPLOAD_2
                      analyse_concurrency=int(app.node.try_get_context("vidupConcurrency") or 5), env=cdk.Environment(account=_cfg["account"], region=_cfg["region"]))
     app.synth()
     raise SystemExit(0)
+if app.node.try_get_context("longVideo"):   # long-video summarization (docs/LONG_VIDEO_SUMMARIZATION_SLICE3_2026-11-29.md): a stack of its own, the main one is at 491 of 500 resources. The main stack is not built, so this flag cannot change it.
+    from backend_stack import _web_origins
+    from lv_stack import LongVideoStack, main_stack_values as _lv_main
+    _stage = str(app.node.try_get_context("stage") or "")
+    with open(os.path.join(os.path.dirname(__file__), "stages.json")) as f:
+        _cfg = json.load(f)[_stage]
+    _cli = os.getenv("CDK_DEFAULT_ACCOUNT")
+    if _cli and _cli != _cfg["account"]:
+        raise SystemExit(f"Refusing: stage '{_stage}' belongs to account {_cfg['account']} but credentials are for {_cli}.")
+    _given = app.node.try_get_context("lvMainValues")
+    if _given:
+        _main = json.loads(_given) if isinstance(_given, str) else _given
+    else:
+        import boto3
+        _main = _lv_main(boto3.Session(profile_name=_cfg["profile"], region_name=_cfg["region"]))
+    LongVideoStack(app, f"videomk-{_stage}-lv", stage=_stage, main=_main, web_origins=_web_origins(_cfg), is_prod=_stage == "prod", credits_off=str(app.node.try_get_context("lvCreditsOff") or "") in ("1", "true"),
+                   daily_usd_ceiling=float(app.node.try_get_context("lvDailyUsdCeiling") or 25), plan_model_id=str(app.node.try_get_context("planModelId") or ""),
+                   customer_api=str(app.node.try_get_context("lvCustomerApi") or "") in ("1", "true"), env=cdk.Environment(account=_cfg["account"], region=_cfg["region"]))
+    app.synth()
+    raise SystemExit(0)
 stage = app.node.try_get_context("stage")
 with open(os.path.join(os.path.dirname(__file__), "stages.json")) as f:
     stages = json.load(f)

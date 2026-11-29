@@ -25,6 +25,7 @@ import video_retry
 from common import deck_limits, dictation, i18n, own_media_only, planner_version, treatment_switch, recovery, vidup, intake, library, look_choice, looks, ops_switches, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
+from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
 from common import first_video   # R196: the first-video experience (common/first_video.py); every hook below does nothing unless FIRST_VIDEO_POLICY=1
 from common.photo_ids import MAX_PHOTOS, PhotoError, upload_key, valid_media_ids, valid_media_meta
 
@@ -476,6 +477,8 @@ def look_note(prompt: str, options: Dict[str, Any], loc: str, read: Optional[Dic
 
 
 def handler(event: Dict[str, Any], context: Any):
+    if lv_credits.internal(event):   # R189: lv_quote_check / lv_reserve / lv_settle, invoked by the `lv` stack's API function (identity policy there); never from API Gateway
+        return lv_credits.handle(event)
     if isinstance(event, dict) and event.get("prepare_media_step"):   # R192: the generate workflow's own steps (only Step Functions can invoke this function this way): prepare the library videos AFTER Create
         return prepare_media.handle(event, context)
     resource, method = str((event or {}).get("resource") or ""), str((event or {}).get("httpMethod") or "").upper()

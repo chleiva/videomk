@@ -167,6 +167,12 @@ def render(src: str, cut_list: Sequence[Dict[str, Any]], out: str, info: Optiona
 
 
 def check_output(path: str, expected_s: float) -> Dict[str, Any]:
+    from common import vidup_media as VM
+    if not VM.ffprobe_bin():   # the Lambda layer has no ffprobe: the container duration from `ffmpeg -i` (no per-stream lengths, so no A/V delta)
+        f = media.probe_text(path)
+        d = float(f["duration_s"])
+        return {"duration_s": round(d, 3), "expected_s": round(expected_s, 3), "duration_error_s": round(abs(d - expected_s), 3), "video_s": None, "audio_s": None, "av_sync_delta_s": None,
+                "has_audio": bool(f.get("has_audio")), "ok": abs(d - expected_s) < 0.25}
     proc = media.run([media.ffprobe(), "-v", "error", "-print_format", "json", "-show_format", "-show_streams", path], timeout=60)
     doc = json.loads(proc.stdout.decode("utf-8") or "{}")
     dur = {s["codec_type"]: float(s.get("duration") or 0) for s in doc.get("streams", []) if s.get("codec_type") in ("video", "audio")}
@@ -182,6 +188,12 @@ def check_output(path: str, expected_s: float) -> Dict[str, Any]:
 # ffmpeg run with an input seek (cost = the segment), video only, all with the same encode settings; the audio of the whole cut is ONE cheap audio-only graph (audio decodes at hundreds of times real time); the video segments are joined with
 # the concat demuxer (stream copy) and muxed with the audio. Every segment is rounded to a whole number of frames at the output frame rate, and the audio uses the same lengths, so the sum of the parts is exact and picture
 # and sound cannot drift apart however many cuts there are.
+
+def render_fps(info: Dict[str, Any]) -> float:
+    """The constant frame rate of the cut: the source rate, rounded to a whole number for a variable-rate or near-integer source."""
+    fps = float(info.get("fps") or 30.0)
+    return float(round(fps)) if (info.get("vfr") or abs(fps - round(fps)) < 0.01) else fps
+
 
 def quantize_cut_list(cut_list: Sequence[Dict[str, Any]], fps: float) -> List[Dict[str, Any]]:
     """Segment lengths rounded to whole frames (at least 1 frame); out_start/out_end recomputed from them."""
@@ -216,6 +228,29 @@ def audio_graph(cut_list: Sequence[Dict[str, Any]], input_index: int = 1) -> str
     return ";".join(parts)
 
 
+def join_segments(files: Sequence[str], q: Sequence[Dict[str, Any]], src: str, out: str, workdir: str, info: Dict[str, Any], run: Any = None) -> None:
+    """The second half of the segmented render, also the `render_join` step of the Step Functions Map: the video segments (already encoded, in order) are joined by stream copy, and the audio of the whole cut is ONE audio-only
+    graph over the source (`q`: the quantized cut list, each with src_start and dur); the two are muxed into `out`. Needs no decoding of the picture."""
+    run = run or (lambda cmd: media.run(cmd, timeout=3600))
+    has_audio = bool(info.get("has_audio"))
+    lst = os.path.join(workdir, "list.txt")
+    with open(lst, "w") as f:
+        f.write("".join(f"file '{p}'\n" for p in files))
+    joined = os.path.join(workdir, "video.mp4")
+    r = run([media.ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", joined])
+    if r.returncode != 0:
+        raise RuntimeError("join failed: " + r.stderr.decode("utf-8", "replace")[-300:])
+    cmd = [media.ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", joined]
+    if has_audio:
+        cmd += ["-i", src, "-filter_complex", audio_graph(q), "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
+    else:
+        cmd += ["-c", "copy"]
+    cmd += ["-movflags", "+faststart", out]
+    r = run(cmd)
+    if r.returncode != 0 or not os.path.exists(out):
+        raise RuntimeError("mux failed: " + r.stderr.decode("utf-8", "replace")[-300:])
+
+
 def render_segmented(src: str, cut_list: Sequence[Dict[str, Any]], out: str, workdir: str, info: Optional[Dict[str, Any]] = None, threads: Optional[int] = None,
                      run: Any = None) -> Dict[str, Any]:
     """Same result as `render` (same encode settings, 0.1 s audio fades, constant frame rate, long edge capped), built from independent per-segment runs. `run(cmd)` executes one command (default: media.run, one after the other;
@@ -225,8 +260,7 @@ def render_segmented(src: str, cut_list: Sequence[Dict[str, Any]], out: str, wor
     info = info or media.probe(src)
     run = run or (lambda cmd: media.run(cmd, timeout=3600))
     has_audio = bool(info.get("has_audio"))
-    fps = float(info.get("fps") or 30.0)
-    fps = float(round(fps)) if (info.get("vfr") or abs(fps - round(fps)) < 0.01) else fps
+    fps = render_fps(info)
     q = quantize_cut_list(cut_list, fps)
     os.makedirs(workdir, exist_ok=True)
     files: List[str] = []
@@ -237,22 +271,7 @@ def render_segmented(src: str, cut_list: Sequence[Dict[str, Any]], out: str, wor
             if r.returncode != 0 or not os.path.exists(p):
                 raise RuntimeError(f"segment {i} failed: " + r.stderr.decode("utf-8", "replace")[-300:])
             files.append(p)
-        lst = os.path.join(workdir, "list.txt")
-        with open(lst, "w") as f:
-            f.write("".join(f"file '{p}'\n" for p in files))
-        joined = os.path.join(workdir, "video.mp4")
-        r = run([media.ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", joined])
-        if r.returncode != 0:
-            raise RuntimeError("join failed: " + r.stderr.decode("utf-8", "replace")[-300:])
-        cmd = [media.ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", "-i", joined]
-        if has_audio:
-            cmd += ["-i", src, "-filter_complex", audio_graph(q), "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
-        else:
-            cmd += ["-c", "copy"]
-        cmd += ["-movflags", "+faststart", out]
-        r = run(cmd)
-        if r.returncode != 0 or not os.path.exists(out):
-            raise RuntimeError("mux failed: " + r.stderr.decode("utf-8", "replace")[-300:])
+        join_segments(files, q, src, out, workdir, info, run)
     finally:
         for p in files + [os.path.join(workdir, "list.txt"), os.path.join(workdir, "video.mp4")]:
             if os.path.exists(p):

@@ -21,6 +21,18 @@ def chunk_plans(chunks: Sequence[Dict[str, Any]], request_language: Optional[str
     return {int(c["index"]): lvstt.language_plan(request_language, app_language, detected.get(int(c["index"])), mixed, extra_options) for c in chunks}
 
 
+def stt_params(plan: Dict[str, Any], speakers: bool = True) -> Dict[str, Any]:
+    """The cache-key parameters of one chunk's speech to text (the same in the library run and in the Step Functions stages, so both find each other's results)."""
+    return {"plan": plan, "speakers": speakers}
+
+
+def chunk_result(c: Dict[str, Any], r: Dict[str, Any]) -> Dict[str, Any]:
+    """One chunk's stored result from a transcription `r` of its audio (times local to the chunk) : segments at global times, tagged with the chunk."""
+    off = float(c["start"])
+    segs = [{**s, "start": round(s["start"] + off, 2), "end": round(s["end"] + off, 2), "chunk": int(c["index"])} for s in r["segments"]]
+    return {"segments": segs, "language": r.get("language"), "languages": r.get("languages"), "billed_seconds": r.get("billed_seconds", 0.0), "cost_usd": r.get("cost_usd", 0.0), "words": r.get("words", 0)}
+
+
 def probe_language(src: str, at: float, stt: Any, options: Sequence[str] = (), workdir: str = ".", seconds: float = PROBE_S, extract: Callable[..., bool] = media.extract_audio) -> Dict[str, Any]:
     """Language of the speech around `at`: a short job with IdentifyLanguage, no speaker labels. Returns {language, cost_usd, billed_seconds} (language None when there is no audio or no speech)."""
     path = os.path.join(workdir, f"probe_{int(at)}.flac")
@@ -54,25 +66,31 @@ def transcribe_chunks(src: str, chunks: Sequence[Dict[str, Any]], stt: Any, plan
         finally:
             if os.path.exists(path):
                 os.remove(path)
-        segs = [{**s, "start": round(s["start"] + float(c["start"]), 2), "end": round(s["end"] + float(c["start"]), 2), "chunk": int(c["index"])} for s in r["segments"]]
-        return {"segments": segs, "language": r.get("language"), "languages": r.get("languages"), "billed_seconds": r.get("billed_seconds", 0.0), "cost_usd": r.get("cost_usd", 0.0), "words": r.get("words", 0)}
+        return chunk_result(c, r)
 
-    ran = lvchunks.run_chunks(chunks, work, store, fingerprint, "stt", lambda c: {"plan": plans[int(c["index"])], "speakers": speakers})
+    ran = lvchunks.run_chunks(chunks, work, store, fingerprint, "stt", lambda c: stt_params(plans[int(c["index"])], speakers))
+    out = assemble(chunks, ran["results"], computed=ran["computed"], skipped=ran["skipped"])
+    out["provider"] = getattr(stt, "name", "stt")
+    return out
+
+
+def assemble(chunks: Sequence[Dict[str, Any]], results: Sequence[Dict[str, Any]], computed: Sequence[int] = (), skipped: Sequence[int] = ()) -> Dict[str, Any]:
+    """The transcript of the whole video from the per-chunk results (pure; the Step Functions stage `light.assemble` and `transcribe_chunks` both use it). A segment is kept by the chunk that owns its middle."""
     segments: List[Dict[str, Any]] = []
-    for c, r in zip(chunks, ran["results"]):
+    for c, r in zip(chunks, results):
         for s in r["segments"]:
             mid = (s["start"] + s["end"]) / 2.0
             if c["own_start"] - 1e-9 <= mid < c["own_end"] - 1e-9 or (c is chunks[-1] and mid >= c["own_start"] - 1e-9):
                 segments.append(s)
     segments.sort(key=lambda s: (s["start"], s["end"]))
     seconds: Dict[str, float] = {}
-    for c, r in zip(chunks, ran["results"]):
+    for c, r in zip(chunks, results):
         if r.get("language"):
             seconds[r["language"]] = seconds.get(r["language"], 0.0) + (c["own_end"] - c["own_start"])
     # the cost of the chunks computed now AND the ones kept from an earlier run are both part of the job; the ledger takes only what was computed now
-    fresh = [r for c, r in zip(chunks, ran["results"]) if c["index"] in ran["computed"]]
+    fresh = [r for c, r in zip(chunks, results) if c["index"] in computed]
     spent_now, billed_now = sum(r.get("cost_usd", 0.0) for r in fresh), sum(r.get("billed_seconds", 0.0) for r in fresh)
-    return {"segments": segments, "language": max(seconds, key=seconds.get) if seconds else None, "languages": [{"chunk": int(c["index"]), "language": r.get("language")} for c, r in zip(chunks, ran["results"])],
-            "words": sum(r.get("words", 0) for r in ran["results"]), "speakers": len({(s.get("chunk"), s.get("speaker")) for s in segments if s.get("speaker")}),
-            "billed_seconds": sum(r.get("billed_seconds", 0.0) for r in ran["results"]), "cost_usd": round(sum(r.get("cost_usd", 0.0) for r in ran["results"]), 6),
-            "cost_usd_this_run": round(spent_now, 6), "billed_seconds_this_run": billed_now, "computed": ran["computed"], "skipped": ran["skipped"], "speakers_scope": "chunk", "provider": getattr(stt, "name", "stt")}
+    return {"segments": segments, "language": max(seconds, key=seconds.get) if seconds else None, "languages": [{"chunk": int(c["index"]), "language": r.get("language")} for c, r in zip(chunks, results)],
+            "words": sum(r.get("words", 0) for r in results), "speakers": len({(s.get("chunk"), s.get("speaker")) for s in segments if s.get("speaker")}),
+            "billed_seconds": sum(r.get("billed_seconds", 0.0) for r in results), "cost_usd": round(sum(r.get("cost_usd", 0.0) for r in results), 6),
+            "cost_usd_this_run": round(spent_now, 6), "billed_seconds_this_run": billed_now, "computed": list(computed), "skipped": list(skipped), "speakers_scope": "chunk"}

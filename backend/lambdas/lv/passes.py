@@ -16,7 +16,7 @@ from lv.ledger import Ledger
 DEFAULT_PROMPT = "A summary of the whole video."
 IMG_TOKENS_EST = 1900            # a 1568 x 890 mosaic, w*h/750 (design E); replaced by the measured value once a call has run (ledger entry `tokens_in`)
 MAX_IMAGES_PER_CALL = int(os.environ.get("LV_MAX_IMAGES", "8"))   # design: at most 8 per call; slice 1 measures the real limit
-TIMELINE_MAX_TOKENS = 6000
+TIMELINE_MAX_TOKENS = 8000   # raised from 6000 (slice 3): a full 30-minute window writes about 5.3k tokens, 6000 was too close to the limit
 SELECT_MAX_TOKENS = 3000
 
 TIMELINE_SYSTEM = (
@@ -86,11 +86,20 @@ def timeline_user(window: Tuple[float, float], segments: Sequence[Dict[str, Any]
     return "\n\n".join(parts)
 
 
-def estimate_call_usd(model: str, user: str, system: str, n_images: int, max_tokens: int, image_tokens: int = IMG_TOKENS_EST) -> float:
-    """Worst case of one call: the input as counted (3.5 characters a token) plus the images, the output up to max_tokens. What the guard compares to the cap."""
+def expected_out_tokens(kind: str, minutes: float, max_tokens: int) -> int:
+    """What the model is expected to write, with headroom, for the guard (measured: timeline 177 tokens per source minute, selection 341 tokens for 5 minutes): never more than max_tokens. The guard used the worst case
+    (max_tokens) before the first live run, which reserved USD 0.13 for a call that costs 0.02 and stopped every short video on its own cost cap; the ACTUAL cost is what the ledger books, and the cap is checked against the
+    actual spend plus this estimate before each next paid step."""
+    m = max(0.0, float(minutes))
+    est = (400 + 1.3 * 177 * m) if kind == "timeline" else (600 + 10 * m)
+    return int(min(max_tokens, est))
+
+
+def estimate_call_usd(model: str, user: str, system: str, n_images: int, max_tokens: int, image_tokens: int = IMG_TOKENS_EST, out_tokens: Optional[int] = None) -> float:
+    """What the guard compares to the cap: the input as counted (3.5 characters a token) plus the images, the output at `out_tokens` (default: the worst case, max_tokens)."""
     from engine import llm
     tin = int((len(user) + len(system)) / 3.5) + n_images * image_tokens
-    return llm.estimate_cost(model, tin, max_tokens)
+    return llm.estimate_cost(model, tin, max_tokens if out_tokens is None else out_tokens)
 
 
 def _parse(text: str) -> Dict[str, Any]:
@@ -128,7 +137,7 @@ def timeline_pass(window: Tuple[float, float], segments: Sequence[Dict[str, Any]
         raise ValueError(f"{len(mosaics)} mosaics for one call (limit {MAX_IMAGES_PER_CALL})")
     model, effort = model_roles.lv_model_and_effort("lv_timeline")
     user = timeline_user(window, segments, scenes, mosaics, wish)
-    ledger.guard("timeline", estimate_call_usd(model, user, TIMELINE_SYSTEM, len(mosaics), TIMELINE_MAX_TOKENS, image_tokens))
+    ledger.guard("timeline", estimate_call_usd(model, user, TIMELINE_SYSTEM, len(mosaics), TIMELINE_MAX_TOKENS, image_tokens, expected_out_tokens("timeline", (window[1] - window[0]) / 60.0, TIMELINE_MAX_TOKENS)))
     with ledger.timed("timeline_call", compute=False):
         text, meta = (llm_call or default_llm)(TIMELINE_SYSTEM, user, images=[m["jpeg"] for m in mosaics], model=model, effort=effort, thinking=_thinking(), output_format=TIMELINE_SCHEMA, max_tokens=TIMELINE_MAX_TOKENS)
     ledger.add_bedrock("timeline", meta, images=len(mosaics), window=list(window), stop_reason=meta.get("stop_reason"), user_chars=len(user))
@@ -178,7 +187,7 @@ def selection_pass(entries: Sequence[Dict[str, Any]], duration_s: float, ledger:
     wish = (prompt or "").strip() or DEFAULT_PROMPT
     target: Optional[float] = default_target(duration_s) if target_s is None else (float(target_s) if target_s > 0 else None)   # 0 = no target length: as long as the request needs
     user = selection_user(entries, duration_s, wish, target, segments, scenes)
-    ledger.guard("selection", estimate_call_usd(model, user, SELECT_SYSTEM, 0, SELECT_MAX_TOKENS))
+    ledger.guard("selection", estimate_call_usd(model, user, SELECT_SYSTEM, 0, SELECT_MAX_TOKENS, out_tokens=expected_out_tokens("selection", duration_s / 60.0, SELECT_MAX_TOKENS)))
     with ledger.timed("selection_call", compute=False):
         text, meta = (llm_call or default_llm)(SELECT_SYSTEM, user, images=[], model=model, effort=effort, thinking=_thinking(), output_format=SELECTION_SCHEMA, max_tokens=SELECT_MAX_TOKENS)
     ledger.add_bedrock("selection", meta, images=0, stop_reason=meta.get("stop_reason"), user_chars=len(user))
