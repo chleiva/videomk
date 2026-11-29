@@ -5,8 +5,8 @@ import { getAuthorizationHeader } from "../../lib/auth";
 import { apiGateway } from "../../lib/config";
 import { currentLocaleHeaders } from "../../lib/i18n";
 import { cancelVideo } from "../../lib/api";
-import { deleteOutcome, isMaking, markCancelled, markRetrying, nextPollMs, normalizeItem, retryOutcome, reuseUnchanged, stableSceneThumbs, stableThumbs, withoutSceneLinks } from "../../lib/videos";
-import type { CancelOutcome, DeleteOutcome, RetryOutcome, TaskItem } from "../../lib/videos";
+import { deleteOutcome, isMaking, markCancelled, markNotResumable, markResuming, markRetrying, nextPollMs, normalizeItem, resumeOutcome, retryOutcome, reuseUnchanged, stableSceneThumbs, stableThumbs, withoutSceneLinks } from "../../lib/videos";
+import type { CancelOutcome, DeleteOutcome, ResumeOutcome, RetryOutcome, TaskItem } from "../../lib/videos";
 
 const CACHE = "vmk_tasks";
 const newestFirst = (a: TaskItem, b: TaskItem) => (b.created_at ? Date.parse(b.created_at) : 0) - (a.created_at ? Date.parse(a.created_at) : 0);
@@ -74,6 +74,23 @@ export function useVideos() {
     } catch { return { ok: false, kind: "error" }; }
   }, [load]);
 
+  /** "Continue from where it stopped": the SAME video goes on with what is already made, at no charge (POST .../resume). The card turns into the making banner; a server that
+   *  says it cannot continue (or the continues are used up) leaves the card with "Start again", and the list is read again for the server's view. */
+  const resume = useCallback(async (id: string): Promise<ResumeOutcome> => {
+    try {
+      const { Authorization, userId } = await getAuthorizationHeader();
+      if (!userId) return { ok: false, kind: "error" };
+      const res = await fetch(apiGateway.resumeVideo(userId, id), { method: "POST", headers: { Authorization, ...currentLocaleHeaders() } });
+      const out = resumeOutcome(res.status, await res.json().catch(() => null));
+      if (alive.current) {
+        if (out.ok) setItems((prev) => { const next = markResuming(prev, id, out.resumes_left); try { sessionStorage.setItem(CACHE, JSON.stringify(withoutSceneLinks(next))); } catch { /* full */ } return next; });
+        else if (out.kind === "not_resumable" || out.kind === "resume_limit") setItems((prev) => markNotResumable(prev, id));
+        if (out.ok || out.kind === "not_resumable" || out.kind === "resume_limit" || out.kind === "not_failed" || out.kind === "gone") { attempt.current = 0; void load(); }
+      }
+      return out;
+    } catch { return { ok: false, kind: "error" }; }
+  }, [load]);
+
   /** Remove a video that did not finish (DELETE .../videos/{id}); a made video is never deleted here. */
   const remove = useCallback(async (id: string): Promise<boolean> => {
     try {
@@ -114,5 +131,5 @@ export function useVideos() {
     } catch { if (alive.current) unhide(id); return { ok: false, kind: "error" }; }
   }, [unhide]);
 
-  return { items, thumbs, sceneThumbs, state, reload, retry, remove, cancel, hide, unhide, destroy };
+  return { items, thumbs, sceneThumbs, state, reload, retry, resume, remove, cancel, hide, unhide, destroy };
 }

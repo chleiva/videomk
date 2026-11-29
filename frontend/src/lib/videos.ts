@@ -24,12 +24,22 @@ export interface TaskItem {
   look?: VideoLook | null;   // the look the video got (docs/CREATE_API.md "The video record"); absent on older servers and before the plan exists
   cancelled?: boolean;   // stopped by the person (CANCELLED): credits came back, it can be tried again or removed
   making?: Making | null;   // what is known about the video being made (scenes done, one live line); absent on older servers and before the plan exists
+  // docs/VIDEO_RECOVERY_2026-11-29.md: every field below is optional; an older server sends none of them and the card is the old one.
+  title_or_preview?: string | null;   // the title, else the first words of the person's own request
+  charged?: boolean;                  // false once a failed or cancelled video was refunded
+  requested_minutes?: number | null;  // the length asked for (a video not finished yet has no duration_s)
+  requested_aspect?: string | null;
+  resumable?: boolean;                // FAILED: it can continue from where it stopped (POST .../resume), at no charge
+  failed_stage?: FailedStage | null;
+  resumes_left?: number | null;
 }
+export type FailedStage = "planning" | "producing" | "finishing";
 
 // ---------------------------------------------------------------- the optional `making` object (docs/CREATE_API.md "Making status")
 export interface MakingScene { index: number; done: boolean; thumb_url?: string }
 export interface Making { scene_total?: number; scene_done?: number; live_line?: string; narration_line?: string; scenes?: MakingScene[] }
 
+const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const count = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined);
 const line = (v: unknown, max: number): string | undefined => { const s = typeof v === "string" ? v.trim() : ""; return s ? s.slice(0, max) : undefined; };
 
@@ -127,6 +137,26 @@ export function s3ToHttps(uri: string | null | undefined): string | null {
   return bucket === "videomk.com" ? `https://videomk.com/${key}` : `https://${bucket}.s3.amazonaws.com/${key}`;
 }
 
+const PLACEHOLDER_TITLES = new Set(["untitled", "untitled video", "sin titulo", "video sin titulo"]);
+const isPlaceholderTitle = (t: unknown): boolean => typeof t !== "string" || !t.trim() || PLACEHOLDER_TITLES.has(fold(t.trim()));
+const minutesAsked = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v > 0 && v <= 240 ? v : undefined);
+
+/** The optional recovery fields of one item; anything missing or malformed is left out, never thrown. */
+function recoveryFields(it: any): Partial<TaskItem> {
+  const st = it?.failed_stage;
+  const left = count(it?.resumes_left);
+  const asked = minutesAsked(it?.requested_minutes);
+  return {
+    ...(line(it?.title_or_preview, 200) ? { title_or_preview: line(it.title_or_preview, 200) } : {}),
+    ...(typeof it?.charged === "boolean" ? { charged: it.charged } : {}),
+    ...(asked ? { requested_minutes: asked } : {}),
+    ...(typeof it?.requested_aspect === "string" && /^\d+:\d+$/.test(it.requested_aspect) ? { requested_aspect: it.requested_aspect } : {}),
+    ...(typeof it?.resumable === "boolean" ? { resumable: it.resumable } : {}),
+    ...(st === "planning" || st === "producing" || st === "finishing" ? { failed_stage: st as FailedStage } : {}),
+    ...(left !== undefined ? { resumes_left: left } : {}),
+  };
+}
+
 /** One list item from the API (null when it has no id). Unknown statuses count as queued. */
 export function normalizeItem(it: any): TaskItem | null {
   const id: string | undefined = it?.video_id || it?.id;
@@ -147,6 +177,7 @@ export function normalizeItem(it: any): TaskItem | null {
     duration_s: typeof it?.duration_s === "number" ? it.duration_s : null,
     video_url: typeof it?.video_url === "string" ? it.video_url : null,
     can_retry: it?.can_retry === true,
+    ...recoveryFields(it),
     aspect: typeof it?.aspect === "string" && /^\d+:\d+$/.test(it.aspect) ? it.aspect : null,
     making: status === "queued" || status === "running" ? parseMaking(it?.making) : null,
     ...(parseVideoLook(it?.look) ? { look: parseVideoLook(it.look) } : {}),
@@ -211,12 +242,11 @@ export function minutesLeft(etaSeconds: number | null | undefined): number | nul
 }
 
 // ---------------------------------------------------------------- the redesigned list: search and a flicker-free thumbnail
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-/** Videos whose title contains every word of the query (case and accents ignored). An empty query keeps all. */
-export function filterVideos<T extends { title?: string }>(items: T[], q: string): T[] {
+/** Videos whose title (or, before there is one, the words of the request) contains every word of the query (case and accents ignored). An empty query keeps all. */
+export function filterVideos<T extends { title?: string; title_or_preview?: string | null }>(items: T[], q: string): T[] {
   const words = fold(q).split(/\s+/).filter(Boolean);
   if (!words.length) return items;
-  return items.filter((i) => { const t = fold(i.title ?? ""); return words.every((w) => t.includes(w)); });
+  return items.filter((i) => { const t = fold(`${i.title ?? ""} ${i.title_or_preview ?? ""}`); return words.every((w) => t.includes(w)); });
 }
 
 /** Presigned thumbnail links change on every poll (new signature); the picture behind an id does not. Keeping the first link per id stops the list from re-requesting and flashing. */
@@ -234,7 +264,8 @@ export function reuseUnchanged(prev: TaskItem[], next: TaskItem[]): TaskItem[] {
     if (!p) return n;
     const same = p.status === n.status && p.stage === n.stage && p.title === n.title && p.eta_seconds === n.eta_seconds && p.duration_s === n.duration_s && p.editable === n.editable
       && p.reject_reason === n.reject_reason && (p.preview_gif_url ? true : !n.preview_gif_url) && p.created_at === n.created_at && p.can_retry === n.can_retry && sameMaking(p.making, n.making)
-      && !!p.cancelled === !!n.cancelled && JSON.stringify(p.look ?? null) === JSON.stringify(n.look ?? null);
+      && !!p.cancelled === !!n.cancelled && p.title_or_preview === n.title_or_preview && p.charged === n.charged && p.requested_minutes === n.requested_minutes && p.requested_aspect === n.requested_aspect
+      && p.resumable === n.resumable && p.failed_stage === n.failed_stage && p.resumes_left === n.resumes_left && JSON.stringify(p.look ?? null) === JSON.stringify(n.look ?? null);
     return same ? p : n;
   });
 }
@@ -300,4 +331,99 @@ export function deleteOutcome(status: number, body: any): DeleteOutcome {
   if ((status >= 200 && status < 300) || status === 404) return { ok: true };
   if (status === 409) return { ok: false, kind: body?.code === "not_deletable" ? "making" : body?.code === "busy" ? "busy" : "error", message };
   return { ok: false, kind: "error", message };
+}
+
+// ---------------------------------------------------------------- continue from where it stopped (docs/VIDEO_RECOVERY_2026-11-29.md section 3.2)
+/** What the resume route answered. 202 and 200 "already running" are both success: the same card is being made again, at no charge (so there is no 402).
+ *  "not_resumable" and "resume_limit": the card falls back to "Start again". "not_failed": it is not stopped any more, so the list is refreshed. */
+export type ResumeOutcome =
+  | { ok: true; resumes_left?: number }
+  | { ok: false; kind: "not_failed" | "not_resumable" | "resume_limit" | "gone" | "unsupported" | "maintenance" | "error"; message?: string };
+
+export function resumeOutcome(status: number, body: any): ResumeOutcome {
+  const message = typeof body?.message === "string" ? body.message : undefined;
+  if (status === 202 || status === 200) { const left = count(body?.resumes_left); return { ok: true, ...(left !== undefined ? { resumes_left: left } : {}) }; }
+  if (status === 409) {
+    const code = String(body?.code ?? "");
+    if (code === "not_failed" || code === "not_resumable" || code === "resume_limit") return { ok: false, kind: code, message };
+    return { ok: false, kind: "error", message };
+  }
+  if (status === 404) return body?.code === "not_found" ? { ok: false, kind: "gone", message } : { ok: false, kind: "unsupported" };   // an older server has no such route
+  if (status === 403 || status === 405) return { ok: false, kind: "unsupported" };
+  if (status === 503) return { ok: false, kind: "maintenance", message };
+  return { ok: false, kind: "error", message };
+}
+
+/** The list right after a resume was accepted: the same item, being made again (the next poll brings the server's view). */
+export function markResuming(items: TaskItem[], id: string, resumesLeft?: number): TaskItem[] {
+  return items.map((i) => (i.id === id ? { ...i, status: "running" as Status, stage: "assets" as Stage, can_retry: false, resumable: false, failed_stage: null, reject_reason: null, ...(resumesLeft !== undefined ? { resumes_left: resumesLeft } : {}) } : i));
+}
+/** The server said it cannot continue (or the continues are used up): the card offers "Start again" instead, whatever the list said before. */
+export function markNotResumable(items: TaskItem[], id: string): TaskItem[] {
+  return items.map((i) => (i.id === id ? { ...i, resumable: false, can_retry: true } : i));
+}
+
+// ---------------------------------------------------------------- the failed / in-progress card: what the video is, what stopped, what the button does
+export interface CardChip { kind: "length" | "shape" | "when"; key: string; params?: Record<string, number | string> }
+export type PrimaryKind = "resume" | "start_again" | "none";
+export interface FailedCardModel {
+  title: string | null;                 // null: nothing is known about the video; the card shows its own "Untitled" line
+  chips: CardChip[];
+  whatStopped: string | null;           // i18n key; null for a rejected video (its own reason is shown)
+  chargedLine: string | null;           // i18n key: "You weren't charged."
+  primary: { kind: PrimaryKind; labelKey: string | null; hintKey: string | null };
+}
+
+/** The best name for a card: the server's title_or_preview, else a real title (never the placeholder "Untitled video"), else null. */
+export function cardTitle(v: Pick<TaskItem, "title" | "title_or_preview">): string | null {
+  if (!isPlaceholderTitle(v.title_or_preview)) return v.title_or_preview!.trim();
+  if (!isPlaceholderTitle(v.title)) return v.title!.trim();
+  return null;
+}
+
+/** "Hours ago" as an i18n key and count, from the same units the list uses (common area: time.*). */
+export function agoParts(iso: string | null | undefined, now: Date = new Date()): { key: string; params?: { n: number } } | null {
+  if (!iso) return null;
+  const then = Date.parse(iso);
+  if (Number.isNaN(then)) return null;
+  const min = Math.floor(Math.max(0, now.getTime() - then) / 60000);
+  if (min < 1) return { key: "time.just_now" };
+  if (min < 60) return { key: "time.minutes", params: { n: min } };
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return { key: "time.hours", params: { n: hr } };
+  const day = Math.floor(hr / 24);
+  if (day < 30) return { key: "time.days", params: { n: day } };
+  const mon = Math.floor(day / 30);
+  return mon < 12 ? { key: "time.months", params: { n: mon } } : { key: "time.years", params: { n: Math.floor(mon / 12) } };
+}
+
+const SHAPE_KEY: Record<string, string> = { "16:9": "gen.shape_wide", "9:16": "gen.shape_tall", "1:1": "gen.shape_square", "4:5": "gen.shape_portrait" };
+
+/** The chips of a failed or in-progress card: length (what it made, else what was asked), shape, and when it was asked for. Whatever is not known is left out. */
+export function cardChips(v: TaskItem, now: Date = new Date()): CardChip[] {
+  const chips: CardChip[] = [];
+  const secs = v.duration_s && v.duration_s > 0 ? v.duration_s : v.requested_minutes ? v.requested_minutes * 60 : 0;
+  if (secs > 0) chips.push(secs < 60 ? { kind: "length", key: "gen.chip_sec", params: { n: Math.max(1, Math.round(secs)) } } : { kind: "length", key: "gen.chip_min", params: { n: Math.round(secs / 60) } });
+  const aspect = v.requested_aspect || v.aspect;
+  if (aspect) chips.push({ kind: "shape", key: SHAPE_KEY[aspect] ?? "gen.shape_other", params: { ratio: aspect } });
+  const ago = agoParts(v.created_at, now);
+  if (ago) chips.push({ kind: "when", key: ago.key, ...(ago.params ? { params: ago.params } : {}) });
+  return chips;
+}
+
+/** Everything a failed card says, from the item alone. A server without the recovery fields gets the old wording ("We couldn't finish this video") and the old button. */
+export function failedCardModel(v: TaskItem, now: Date = new Date()): FailedCardModel {
+  const rejected = v.status === "rejected";
+  const legacy = v.failed_stage == null && v.resumable === undefined && v.charged === undefined && !v.title_or_preview;
+  const whatStopped = rejected ? null
+    : v.cancelled ? "gen.cancelled_detail"
+    : v.failed_stage ? `gen.failed_${v.failed_stage}`
+    : legacy ? "gen.error_detail"
+    : "gen.failed_unknown";
+  const chargedLine = !rejected && !v.cancelled && v.charged === false ? "gen.not_charged" : null;
+  const failed = v.status === "error" && !v.cancelled;
+  const primary = failed && v.resumable === true ? { kind: "resume" as const, labelKey: "gen.resume", hintKey: "gen.resume_hint" }
+    : v.status === "error" && v.can_retry ? (legacy ? { kind: "start_again" as const, labelKey: "gen.retry", hintKey: null } : { kind: "start_again" as const, labelKey: "gen.start_again", hintKey: "gen.start_again_hint" })
+    : { kind: "none" as const, labelKey: null, hintKey: null };
+  return { title: cardTitle(v), chips: cardChips(v, now), whatStopped, chargedLine, primary };
 }

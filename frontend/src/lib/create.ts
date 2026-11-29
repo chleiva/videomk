@@ -22,6 +22,7 @@ export interface Capabilities {
   limits?: LengthLimits;    // the plan's longest video and the lengths over it (docs/PLANS.md); absent: no plan limit
   plans?: PlanState;        // plan, free, can_upgrade
   dictation?: DictationCaps;   // Better dictation (Pro, Max): docs/BETTER_DICTATION_CLIENTS_2026-11-28.md
+  video_recovery?: VideoRecoveryCaps;   // continue a failed video from where it stopped (docs/VIDEO_RECOVERY_2026-11-29.md); absent or not available: the old "Try again" only
   video_upload?: VideoUploadCaps;   // the person's own clips (docs/VIDEO_UPLOAD_CLIENTS_2026-11-28.md); absent: no "Add a video"
 }
 
@@ -223,6 +224,12 @@ export function parseBrief(httpStatus: number, body: any): BriefOutcome {
 }
 
 /** The capabilities body as the form uses it. The newer parts (looks, plan limits) are read leniently: missing or malformed means "not offered", never an error. */
+export interface VideoRecoveryCaps { available: boolean; max_resumes: number }
+export function parseVideoRecoveryCaps(raw: any): VideoRecoveryCaps | undefined {
+  if (!raw || typeof raw !== "object" || raw.available !== true) return undefined;
+  const n = Number(raw.max_resumes);
+  return { available: true, max_resumes: Number.isFinite(n) && n > 0 ? Math.floor(n) : 3 };
+}
 export function parseCapabilities(b: any): Capabilities | null {
   if (!Array.isArray(b?.aspects) || !Array.isArray(b?.resolutions) || !b?.lengths?.presets?.length) return null;
   const limits = parseLengthLimits(b.lengths), plans = parsePlanState(b);
@@ -230,7 +237,7 @@ export function parseCapabilities(b: any): Capabilities | null {
     aspects: b.aspects, resolutions: b.resolutions, platforms: Array.isArray(b.platforms) ? b.platforms : [], languages: Array.isArray(b.languages) ? b.languages : [], lengths: b.lengths,
     max_photos: b.max_photos, intake: b.intake !== false, deck: parseDeckCaps(b.deck), watermark: parseWatermarkCaps(b.watermark),
     looks: parseLooks(b.looks), ...(limits.planMaxSeconds != null || limits.locked.length ? { limits } : {}), ...(plans.plan || plans.free ? { plans } : {}), dictation: parseDictationCaps(b.dictation),
-    video_upload: parseVideoUploadCaps(b.video_upload),
+    video_upload: parseVideoUploadCaps(b.video_upload), video_recovery: parseVideoRecoveryCaps(b.video_recovery),
   };
 }
 

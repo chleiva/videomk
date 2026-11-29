@@ -347,3 +347,12 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .mpage .page-tools .vm-menu { flex: 1 1 auto; }
 .mpage .page-tools .vm-menu > .btn { width: 100%; white-space: nowrap; }
 .mpending { margin-top: var(--space-3); }
+
+/* failed card (docs/VIDEO_RECOVERY_2026-11-29.md section 4): what the video is, what stopped, what the main button does */
+.vtile-chips, .mkb-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: var(--space-2) 0 0; padding: 0; }
+.vtile-chips li { padding: 0.125rem var(--space-3); border-radius: 999px; background: var(--surface-2); color: var(--text-secondary); font-size: var(--fs-footnote); }
+.vtile-stopped { margin-top: var(--space-3); font-size: var(--fs-subhead); font-weight: 600; color: var(--text); }
+.vtile-charged { margin-top: var(--space-1); }
+.vtile-primary { flex: 1 1 100%; }
+.vtile-primary .btn { max-width: 100%; height: auto; padding-top: var(--space-2); padding-bottom: var(--space-2); text-align: left; }
+.vtile-hint { margin-top: var(--space-1); font-size: var(--fs-footnote); color: var(--text-secondary); }

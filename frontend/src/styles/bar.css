@@ -267,3 +267,5 @@
   .voice-busy > i { animation-duration: 3s; }
   .composer-card textarea.is-inserted { animation-duration: var(--dur-reduced); }
 }
+
+.mkb-chips li { padding: 0.125rem var(--space-3); border-radius: 999px; background: rgba(255, 255, 255, 0.16); font-size: var(--fs-footnote); }

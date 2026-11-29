@@ -9,25 +9,22 @@ import Shortcuts from "./Shortcuts";
 import { useVideos } from "./useVideos";
 import { APP_PATHS, appUrl } from "../../lib/links";
 import FilmStrip from "./FilmStrip";
-import { filterVideos, formatDuration, isMaking, makingInfo, minutesLeft, sceneCounter, stripTiles } from "../../lib/videos";
-import type { RetryOutcome, TaskItem } from "../../lib/videos";
+import { agoParts, cardChips, cardTitle, failedCardModel, filterVideos, formatDuration, isMaking, makingInfo, minutesLeft, sceneCounter, stripTiles } from "../../lib/videos";
+import type { CardChip, ResumeOutcome, RetryOutcome, TaskItem } from "../../lib/videos";
 import { promptFor } from "../../lib/prompts";
 import { noteFor } from "../../lib/looks";
 import { useLocale } from "../../lib/useLocale";
 
 function ago(iso: string | null | undefined, tr: (k: string, p?: Record<string, number>) => string): string | null {
-  if (!iso) return null;
-  const then = Date.parse(iso);
-  if (Number.isNaN(then)) return null;
-  const min = Math.floor(Math.max(0, Date.now() - then) / 60000);
-  if (min < 1) return tr("time.just_now");
-  if (min < 60) return tr("time.minutes", { n: min });
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return tr("time.hours", { n: hr });
-  const day = Math.floor(hr / 24);
-  if (day < 30) return tr("time.days", { n: day });
-  const mon = Math.floor(day / 30);
-  return mon < 12 ? tr("time.months", { n: mon }) : tr("time.years", { n: Math.floor(mon / 12) });
+  const a = agoParts(iso);
+  return a ? tr(a.key, a.params) : null;
+}
+
+/** length, shape and when: what the video is, in a few small words (failed and in-progress cards). */
+function Chips({ chips, className }: { chips: CardChip[]; className: string }) {
+  const { t } = useLocale();
+  if (!chips.length) return null;
+  return <ul className={className}>{chips.map((c) => <li key={c.kind}>{t(c.key, c.params as Record<string, number>)}</li>)}</ul>;
 }
 
 const UNDO_MS = 6000;
@@ -44,12 +41,14 @@ function MakingBanner({ v, sceneThumbs, onCancel }: { v: TaskItem; sceneThumbs: 
   const tiles = stripTiles(v.making, sceneThumbs, v.id);
   const live = v.making?.live_line || t(`making.line.${info.line}`);
   const line = scene && v.making?.live_line ? `${t("making.scene_counter", scene)} · ${live}` : scene ? `${t("making.scene_counter", scene)} · ${t(`making.line.${info.line}`)}` : live;
-  const title = v.title || promptFor(v.id) || t("gen.untitled");   // before the script names it, the sentence the person typed (when this browser made it)
+  const title = cardTitle(v) || promptFor(v.id) || t("gen.untitled");   // the server's title or first words of the request; else the sentence typed in this browser; never a bare "Untitled video" when something is known
+  const chips = useMemo(() => cardChips(v), [v]);
   const note = useMemo(() => noteFor(v.id), [v.id]);   // the server adapted the chosen look ("Made from your photos: the Cartoon look is not used..."): its sentence, as received
   return (
     <div className="mkb" role="group" aria-label={t("making.a11y", { title, stage: line })}>
       <div className="mkb-text">
         <p className="mkb-title">{title}</p>
+        <Chips chips={chips} className="mkb-chips" />
         <p className="mkb-line" role="status"><Icon name="sparkle" size={18} /><span>{line}</span></p>
         {note && <p className="mkb-note"><Icon name="info" size={16} /><span>{note}</span></p>}
       </div>
@@ -66,13 +65,14 @@ function MakingBanner({ v, sceneThumbs, onCancel }: { v: TaskItem; sceneThumbs: 
   );
 }
 
-function Card({ v, thumb, onCopied, onRetry, onRemove, onDelete }: { v: TaskItem; thumb?: string; onCopied: () => void; onRetry: (id: string) => Promise<void>; onRemove: (id: string) => Promise<void>; onDelete: (id: string) => void }) {
+function Card({ v, thumb, onCopied, onRetry, onResume, onRemove, onDelete }: { v: TaskItem; thumb?: string; onCopied: () => void; onRetry: (id: string) => Promise<void>; onResume: (id: string) => Promise<void>; onRemove: (id: string) => Promise<void>; onDelete: (id: string) => void }) {
   const { t } = useLocale();
-  const [busy, setBusy] = useState<"retry" | "remove" | null>(null);
-  const act = async (what: "retry" | "remove") => { if (busy) return; setBusy(what); try { await (what === "retry" ? onRetry(v.id) : onRemove(v.id)); } finally { setBusy(null); } };
-  const title = v.title || t("gen.untitled");
-  const dur = formatDuration(v.duration_s);
+  const [busy, setBusy] = useState<"retry" | "resume" | "remove" | null>(null);
+  const act = async (what: "retry" | "resume" | "remove") => { if (busy) return; setBusy(what); try { await (what === "retry" ? onRetry(v.id) : what === "resume" ? onResume(v.id) : onRemove(v.id)); } finally { setBusy(null); } };
   const failed = v.status === "error" || v.status === "rejected";
+  const model = useMemo(() => (failed ? failedCardModel(v) : null), [v, failed]);
+  const title = (model ? model.title : cardTitle(v)) || t("gen.untitled");
+  const dur = formatDuration(v.duration_s);
   const remember = () => { const u = v.video_url || v.download_url; if (u?.startsWith("http")) { try { sessionStorage.setItem(`vmk_play_url_${v.id}`, u); } catch { /* full */ } } };
   const watch = `${APP_PATHS.watch}?id=${encodeURIComponent(v.id)}`;
   const items = [
@@ -87,9 +87,16 @@ function Card({ v, thumb, onCopied, onRetry, onRemove, onDelete }: { v: TaskItem
       {failed ? (
         <div className="vtile-fail">
           <p className="vtile-title">{title}</p>
-          <p className="muted">{v.status === "rejected" ? (v.reject_reason || t("gen.rejected_default")) : v.cancelled ? t("gen.cancelled_detail") : t("gen.error_detail")}</p>
+          <Chips chips={model!.chips} className="vtile-chips" />
+          <p className="vtile-stopped">{v.status === "rejected" ? (v.reject_reason || t("gen.rejected_default")) : t(model!.whatStopped!)}</p>
+          {model!.chargedLine && <p className="muted vtile-charged">{t(model!.chargedLine)}</p>}
           <div className="vtile-actions">
-            {v.status === "error" && v.can_retry && <button type="button" className="btn btn-tonal btn-sm" disabled={busy !== null} aria-busy={busy === "retry"} onClick={() => void act("retry")}>{busy === "retry" ? <Spinner /> : <Icon name="retry" size={16} />}{t("gen.retry")}</button>}
+            {model!.primary.kind !== "none" && (
+              <div className="vtile-primary">
+                <button type="button" className="btn btn-tonal btn-sm" disabled={busy !== null} aria-busy={busy === "retry" || busy === "resume"} onClick={() => void act(model!.primary.kind === "resume" ? "resume" : "retry")}>{busy === "retry" || busy === "resume" ? <Spinner /> : <Icon name="retry" size={16} />}{t(model!.primary.labelKey!)}</button>
+                {model!.primary.hintKey && <p className="vtile-hint">{t(model!.primary.hintKey)}</p>}
+              </div>
+            )}
             <button type="button" className="btn btn-line btn-sm" disabled={busy !== null} aria-busy={busy === "remove"} onClick={() => void act("remove")}>{busy === "remove" && <Spinner />}{t("gen.remove")}</button>
           </div>
         </div>
@@ -107,7 +114,7 @@ function Card({ v, thumb, onCopied, onRetry, onRemove, onDelete }: { v: TaskItem
 
 export default function VideosPage() {
   const { t } = useLocale();
-  const { items, thumbs, sceneThumbs, state, reload, retry, remove, cancel, hide, unhide, destroy } = useVideos();
+  const { items, thumbs, sceneThumbs, state, reload, retry, resume, remove, cancel, hide, unhide, destroy } = useVideos();
   const [stopping, setStopping] = useState<{ v: TaskItem; busy: boolean } | null>(null);   // "Stop making this video?"
   const pending = useRef<{ id: string; timer: number } | null>(null);                      // the video waiting out its Undo time
   const [q, setQ] = useState("");
@@ -128,6 +135,8 @@ export default function VideosPage() {
 
   const RETRY_KEY: Record<Exclude<RetryOutcome, { ok: true }>["kind"], string> = { attachments: "gen.retry_attachments", limit: "gen.retry_limit", rejected: "gen.retry_rejected", credits: "gen.retry_credits", gone: "gen.retry_gone", unsupported: "gen.retry_unsupported", paused: "gen.retry_error", error: "gen.retry_error" };
   const onRetry = async (id: string) => { const out = await retry(id); if (out.ok) { toast.show(t("gen.retry_started")); window.scrollTo({ top: 0, behavior: "smooth" }); } else toast.show(out.message || t(RETRY_KEY[out.kind])); };
+  const RESUME_KEY: Record<Exclude<ResumeOutcome, { ok: true }>["kind"], string> = { not_failed: "gen.resume_not_failed", not_resumable: "gen.resume_not_resumable", resume_limit: "gen.resume_limit", gone: "gen.retry_gone", unsupported: "gen.resume_unsupported", maintenance: "gen.resume_error", error: "gen.resume_error" };
+  const onResume = async (id: string) => { const out = await resume(id); if (out.ok) { toast.show(t("gen.resume_started")); window.scrollTo({ top: 0, behavior: "smooth" }); } else toast.show(out.message || t(RESUME_KEY[out.kind])); };
   const onRemove = async (id: string) => { toast.show(t((await remove(id)) ? "gen.removed" : "gen.remove_error")); };
 
   // ---- cancel a video that is being made: one question, then the credits are back
@@ -179,7 +188,7 @@ export default function VideosPage() {
       <>
         {showMaking && making.map((m) => <MakingBanner key={m.id} v={m} sceneThumbs={sceneThumbs} onCancel={(v) => setStopping({ v, busy: false })} />)}
         <div className="vgrid">
-          {rest.map((v) => <Card key={v.id} v={v} thumb={thumbs[v.id]} onCopied={() => toast.show(t("gen.link_copied"))} onRetry={onRetry} onRemove={onRemove} onDelete={onDelete} />)}
+          {rest.map((v) => <Card key={v.id} v={v} thumb={thumbs[v.id]} onCopied={() => toast.show(t("gen.link_copied"))} onRetry={onRetry} onResume={onResume} onRemove={onRemove} onDelete={onDelete} />)}
         </div>
         {q.trim() && rest.length === 0 && <p className="muted vempty" role="status">{t("gen.search_none", { q: q.trim() })}</p>}
       </>

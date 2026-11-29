@@ -232,3 +232,143 @@ describe("the look a video got (optional on the record)", () => {
     expect(reuse([a], [b])[0]).toBe(b);
   });
 });
+
+// ---------------------------------------------------------------- continue from where it stopped (docs/VIDEO_RECOVERY_2026-11-29.md)
+import { agoParts, cardChips, cardTitle, failedCardModel, markNotResumable, markResuming, resumeOutcome } from "./videos";
+import type { FailedStage } from "./videos";
+import { parseCapabilities } from "./create";
+
+const NOW = new Date("2026-11-29T12:00:00Z");
+const minAgo = (m: number) => new Date(NOW.getTime() - m * 60000).toISOString();
+const failedWire = (extra: Record<string, unknown> = {}) => ({ video_id: "f1", status: "FAILED", title: "Untitled video", created_at: minAgo(90), can_retry: true,
+  title_or_preview: "A calm morning in a fishing village", charged: false, requested_minutes: 3, requested_aspect: "9:16", resumable: true, failed_stage: "finishing", resumes_left: 3, ...extra });
+
+describe("decoding the recovery fields", () => {
+  it("reads the new fields of a failed item", () => {
+    expect(normalizeItem(failedWire())).toMatchObject({ id: "f1", status: "error", can_retry: true, title_or_preview: "A calm morning in a fishing village", charged: false,
+      requested_minutes: 3, requested_aspect: "9:16", resumable: true, failed_stage: "finishing", resumes_left: 3 });
+  });
+  it("an older server sends none of them and nothing breaks", () => {
+    const it = normalizeItem({ video_id: "o1", status: "FAILED", can_retry: true })!;
+    for (const k of ["title_or_preview", "charged", "requested_minutes", "requested_aspect", "resumable", "failed_stage", "resumes_left"]) expect(it).not.toHaveProperty(k);
+    expect(it).toMatchObject({ status: "error", can_retry: true });
+  });
+  it("drops malformed values instead of throwing", () => {
+    const it = normalizeItem(failedWire({ title_or_preview: "   ", charged: "no", requested_minutes: -2, requested_aspect: "wide", resumable: "yes", failed_stage: "baking", resumes_left: -1 }))!;
+    for (const k of ["title_or_preview", "charged", "requested_minutes", "requested_aspect", "resumable", "failed_stage", "resumes_left"]) expect(it).not.toHaveProperty(k);
+  });
+  it("an in-progress item carries what was asked for", () => {
+    expect(normalizeItem({ video_id: "m1", status: "RENDERING", title_or_preview: "Trip to Lisbon", requested_minutes: 2, requested_aspect: "1:1" })).toMatchObject({ status: "running", title_or_preview: "Trip to Lisbon", requested_minutes: 2, requested_aspect: "1:1" });
+  });
+  it("a change in a recovery field is a visible change (the card is redrawn)", () => {
+    const a = [normalizeItem(failedWire())!], b = [normalizeItem(failedWire({ resumes_left: 2, resumable: false }))!];
+    expect(reuseUnchanged(a, [normalizeItem(failedWire())!])[0]).toBe(a[0]);
+    expect(reuseUnchanged(a, b)[0]).toBe(b[0]);
+  });
+  it("capabilities.video_recovery: only an explicit available:true counts", () => {
+    const base = { aspects: [], resolutions: [], lengths: { presets: [1], min_minutes: 1, max_minutes: 5 } };
+    expect(parseCapabilities({ ...base, video_recovery: { available: true, max_resumes: 3 } })?.video_recovery).toEqual({ available: true, max_resumes: 3 });
+    expect(parseCapabilities({ ...base, video_recovery: { available: true } })?.video_recovery).toEqual({ available: true, max_resumes: 3 });
+    for (const v of [undefined, null, {}, { available: false, max_resumes: 3 }, "yes"]) expect(parseCapabilities({ ...base, video_recovery: v })?.video_recovery).toBeUndefined();
+  });
+});
+
+describe("the title and chips of a card", () => {
+  it("prefers title_or_preview and never shows the placeholder title", () => {
+    expect(cardTitle({ title: "Untitled video", title_or_preview: "A calm morning" })).toBe("A calm morning");
+    expect(cardTitle({ title: "Untitled video" })).toBeNull();
+    expect(cardTitle({ title: "Sin título" })).toBeNull();
+    expect(cardTitle({ title: "Fishing village" })).toBe("Fishing village");
+    expect(cardTitle({ title: "Old title", title_or_preview: "Server title" })).toBe("Server title");
+    expect(cardTitle({})).toBeNull();
+  });
+  it("length (made, else asked), shape and when", () => {
+    const base = { id: "x", status: "error" as const, created_at: minAgo(90) };
+    expect(cardChips({ ...base, duration_s: 185, requested_minutes: 5, requested_aspect: "9:16" }, NOW)).toEqual([
+      { kind: "length", key: "gen.chip_min", params: { n: 3 } }, { kind: "shape", key: "gen.shape_tall", params: { ratio: "9:16" } }, { kind: "when", key: "time.hours", params: { n: 1 } }]);
+    expect(cardChips({ ...base, requested_minutes: 3 }, NOW)[0]).toEqual({ kind: "length", key: "gen.chip_min", params: { n: 3 } });
+    expect(cardChips({ ...base, requested_minutes: 0.5 }, NOW)[0]).toEqual({ kind: "length", key: "gen.chip_sec", params: { n: 30 } });
+    expect(cardChips({ ...base, aspect: "1:1" }, NOW).map((c) => c.key)).toEqual(["gen.shape_square", "time.hours"]);
+    expect(cardChips({ id: "x", status: "error" }, NOW)).toEqual([]);
+  });
+  it("relative time in the units of the list", () => {
+    expect(agoParts(minAgo(0), NOW)).toEqual({ key: "time.just_now" });
+    expect(agoParts(minAgo(5), NOW)).toEqual({ key: "time.minutes", params: { n: 5 } });
+    expect(agoParts(minAgo(60 * 30), NOW)).toEqual({ key: "time.days", params: { n: 1 } });
+    expect(agoParts("nope", NOW)).toBeNull();
+    expect(agoParts(null, NOW)).toBeNull();
+  });
+});
+
+describe("failedCardModel: every stage x resumable x charged", () => {
+  const stages: [FailedStage, string][] = [["planning", "gen.failed_planning"], ["producing", "gen.failed_producing"], ["finishing", "gen.failed_finishing"]];
+  for (const [stage, key] of stages) for (const resumable of [true, false]) for (const charged of [true, false]) {
+    it(`${stage}, resumable ${resumable}, charged ${charged}`, () => {
+      const m = failedCardModel(normalizeItem(failedWire({ failed_stage: stage, resumable, charged }))!, NOW);
+      expect(m.title).toBe("A calm morning in a fishing village");
+      expect(m.whatStopped).toBe(key);
+      expect(m.chargedLine).toBe(charged ? null : "gen.not_charged");
+      expect(m.primary).toEqual(resumable ? { kind: "resume", labelKey: "gen.resume", hintKey: "gen.resume_hint" } : { kind: "start_again", labelKey: "gen.start_again", hintKey: "gen.start_again_hint" });
+      expect(m.chips.map((c) => c.kind)).toEqual(["length", "shape", "when"]);
+    });
+  }
+  it("no failed_stage: the plain line; charged unknown says nothing about money", () => {
+    const m = failedCardModel(normalizeItem(failedWire({ failed_stage: undefined, charged: undefined }))!, NOW);
+    expect(m.whatStopped).toBe("gen.failed_unknown");
+    expect(m.chargedLine).toBeNull();
+  });
+  it("can_retry false and not resumable: only Remove is left", () => {
+    expect(failedCardModel(normalizeItem(failedWire({ resumable: false, can_retry: false }))!, NOW).primary).toEqual({ kind: "none", labelKey: null, hintKey: null });
+  });
+  it("an older server's card keeps the old words and the old button", () => {
+    const m = failedCardModel(normalizeItem({ video_id: "o1", status: "FAILED", can_retry: true, title: "Fish" })!, NOW);
+    expect(m).toMatchObject({ title: "Fish", whatStopped: "gen.error_detail", chargedLine: null, primary: { kind: "start_again", labelKey: "gen.retry", hintKey: null } });
+  });
+  it("a cancelled video keeps its own line and can start again", () => {
+    const m = failedCardModel(normalizeItem(failedWire({ status: "CANCELLED", resumable: undefined, failed_stage: undefined, charged: false }))!, NOW);
+    expect(m.whatStopped).toBe("gen.cancelled_detail");
+    expect(m.chargedLine).toBeNull();
+    expect(m.primary.kind).toBe("start_again");
+  });
+  it("a rejected video shows its own reason and no button", () => {
+    const m = failedCardModel(normalizeItem({ video_id: "r1", status: "REJECTED", reject_reason: "no" })!, NOW);
+    expect(m.whatStopped).toBeNull();
+    expect(m.primary.kind).toBe("none");
+  });
+});
+
+describe("resumeOutcome", () => {
+  it("202 resumed and 200 already running are both success", () => {
+    expect(resumeOutcome(202, { message: "resumed", video_id: "f1", status: "ASSETS_CREATION", resumes: 1, resumes_left: 2, failed_stage: "finishing" })).toEqual({ ok: true, resumes_left: 2 });
+    expect(resumeOutcome(200, { message: "already running" })).toEqual({ ok: true });
+  });
+  it("409 codes keep the server's message", () => {
+    expect(resumeOutcome(409, { code: "not_failed", message: "m" })).toEqual({ ok: false, kind: "not_failed", message: "m" });
+    expect(resumeOutcome(409, { code: "not_resumable", message: "m" })).toEqual({ ok: false, kind: "not_resumable", message: "m" });
+    expect(resumeOutcome(409, { code: "resume_limit", message: "m" })).toEqual({ ok: false, kind: "resume_limit", message: "m" });
+    expect(resumeOutcome(409, { code: "other" })).toMatchObject({ ok: false, kind: "error" });
+  });
+  it("404 not_found is gone; a route that does not exist is unsupported; 503 is maintenance", () => {
+    expect(resumeOutcome(404, { code: "not_found" })).toMatchObject({ ok: false, kind: "gone" });
+    expect(resumeOutcome(404, { message: "Missing Authentication Token" })).toEqual({ ok: false, kind: "unsupported" });
+    expect(resumeOutcome(403, null)).toEqual({ ok: false, kind: "unsupported" });
+    expect(resumeOutcome(503, { message: "back soon" })).toEqual({ ok: false, kind: "maintenance", message: "back soon" });
+    expect(resumeOutcome(500, null)).toMatchObject({ ok: false, kind: "error" });
+    expect(resumeOutcome(402, null)).toMatchObject({ ok: false, kind: "error" });   // never charged, so never expected
+  });
+});
+
+describe("the list around a resume", () => {
+  const list = (): TaskItem[] => [{ id: "x", status: "complete" }, normalizeItem(failedWire())!];
+  it("the same item is being made again, in place", () => {
+    const l = list(), n = markResuming(l, "f1", 2);
+    expect(n).toHaveLength(2);
+    expect(n[1]).toMatchObject({ id: "f1", status: "running", stage: "assets", resumable: false, can_retry: false, resumes_left: 2, title_or_preview: "A calm morning in a fishing village" });
+    expect(n[0]).toBe(l[0]);
+  });
+  it("when it cannot continue the card falls back to Start again", () => {
+    const n = markNotResumable(list(), "f1");
+    expect(failedCardModel(n[1], NOW).primary).toMatchObject({ kind: "start_again", labelKey: "gen.start_again" });
+    expect(markNotResumable([normalizeItem(failedWire({ can_retry: false }))!], "f1")[0].can_retry).toBe(true);
+  });
+});
