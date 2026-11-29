@@ -1,0 +1,49 @@
+{
+ "prompt": "a summary of about 90 seconds made of parts of about 30 seconds each",
+ "target_s": 90.0,
+ "mode": "parts",
+ "meta": {
+  "model": "global.anthropic.claude-sonnet-5-5",
+  "tokens_in": 2777,
+  "tokens_out": 297,
+  "cost_usd": 0.008524,
+  "stop_reason": "end_turn"
+ },
+ "raw_segments": [
+  [
+   123.4,
+   153.4,
+   30.0
+  ],
+  [
+   169.6,
+   199.6,
+   30.0
+  ],
+  [
+   208.9,
+   238.9,
+   30.0
+  ]
+ ],
+ "raw_total_s": 90.0,
+ "validated_total_s": 88.55,
+ "validated": [
+  [
+   123.4,
+   153.4
+  ],
+  [
+   170.32,
+   199.6
+  ],
+  [
+   208.94,
+   238.21
+  ]
+ ],
+ "notes": [],
+ "model_notes": "Three parts of about 30 seconds each (90 s total) from the only substantive explainer content. Two parts cover the sky-blue video, one covers the vaccine video. The parrot/turtle language chat, branding cards, transitions and bathroom tips were left out as lower importance.",
+ "raw_ends_on_speech_end": 0,
+ "cost_usd": 0.008524
+}

@@ -10,14 +10,18 @@ A frame i is a CUT when
 A DISSOLVE is accepted where frame i differs from frame i-0.8 s by DISSOLVE_MIN although no single step passes the bar (cumulative difference).
 Cuts closer than MIN_SCENE_S are merged (the stronger one stays). If a chunk cannot be decoded: fixed scenes of FALLBACK_SCENE_S for that chunk. The cut time is the time of the FIRST frame of the new scene
 (resolution 1 / ANALYSIS_FPS). Output: [{id, t0, t1, cut_score}].
+SLICE 2: a keyframe-first pass for 4K and long inputs (`detect_chunk_fast`): decode ONLY the keyframes (-skip_frame nokey) at 48x27, score consecutive keyframes, and run the detector above at full 10 fps only around the pairs that look like
+a change (and around every stretch without keyframes longer than MAX_KF_GAP_S, and the first/last stretch of a chunk). Every cut is still confirmed by the detector above, so precision is the same; recall is lost only for a cut that leaves
+two keyframes looking alike (a flash or an A-B-A within one keyframe interval). `detect` picks the pass by the facts of the file (`choose_method`); a chunk's result is cached by key (chunks.py) so a retry resumes.
 The alternative with zero new code, ffmpeg `select='gt(scene,0.3)'`, is the same family of metric but needs one process per threshold, cannot adapt the threshold, and has no flash rejection; kept as a cross-check in the tests.
 """
 import math
+import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from lv import media
+from lv import chunks as lvchunks, media
 
 ANALYSIS_FPS = 10
 W, H = 48, 27
@@ -30,14 +34,28 @@ DISSOLVE_MIN = 0.22
 MIN_SCENE_S = 1.5
 FALLBACK_SCENE_S = 20.0
 JOIN_MERGE_S = 0.5      # the same cut seen by two chunks (they overlap by 2 s)
+# keyframe-first pass
+COARSE_MIN = 0.07       # keyframe pairs below this never become candidates (lower than ABS_MIN: two keyframes are 1 s or more apart, a hard cut keeps almost all of its score across them)
+COARSE_K_MAD = 5.0
+COARSE_CAP = 0.20       # whatever the surroundings, two keyframes this different are always examined (in a file full of cuts the median itself is high)
+MAX_KF_GAP_S = 6.0      # a stretch without keyframes longer than this is always examined at full rate
+EDGE_GAP_S = 0.3        # the first/last stretch of a chunk (before the first keyframe, after the last) is examined when longer than this
+REFINE_PAD_S = 0.3
+GIVE_UP_FRACTION = 0.6  # when the windows to refine cover more than this share of the chunk, the plain pass is cheaper: do that
+FAST_MIN_EDGE = 1920    # `auto` uses the keyframe pass when the long edge is above this ...
+FAST_MIN_DURATION_S = 1800.0   # ... or the file is longer than this
 
 
-def decode_small(path: str, start: float, length: float, fps: int = ANALYSIS_FPS) -> np.ndarray:
+def _thread_args(threads: Optional[int]) -> List[str]:
+    return ["-threads", str(int(threads))] if threads else []
+
+
+def decode_small(path: str, start: float, length: float, fps: int = ANALYSIS_FPS, threads: Optional[int] = None) -> np.ndarray:
     """Frames of [start, start+length) as an array (n, H, W, 3) uint8. Empty array when ffmpeg fails or the file has no video."""
     cmd = [media.ffmpeg(), "-hide_banner", "-loglevel", "error", "-nostdin"]
     if start:
         cmd += ["-ss", f"{start:.3f}"]
-    cmd += ["-t", f"{length:.3f}", "-i", path, "-an", "-vf", f"fps={fps},scale={W}:{H}:flags=area,format=rgb24", "-f", "rawvideo", "-"]
+    cmd += _thread_args(threads) + ["-t", f"{length:.3f}", "-i", path, "-an", "-vf", f"fps={fps},scale={W}:{H}:flags=area,format=rgb24", "-f", "rawvideo", "-"]
     proc = media.run(cmd, timeout=1800)
     size = W * H * 3
     n = len(proc.stdout) // size if proc.returncode == 0 else 0
@@ -179,19 +197,129 @@ def fixed_scenes(t0: float, t1: float, size: float = FALLBACK_SCENE_S) -> List[T
     return out
 
 
-def detect(path: str, duration: float, fps: int = ANALYSIS_FPS, chunks: Optional[Sequence[Tuple[float, float]]] = None) -> Dict[str, Any]:
-    """Scenes of a whole file, chunk by chunk (memory is bounded by the chunk). Returns {scenes, cuts, fallback_chunks, frames_analysed}."""
-    plan = list(chunks) if chunks is not None else media.chunk_plan(duration)
+_PTS = re.compile(rb"pts_time:\s*(-?[0-9.]+)")
+
+
+def decode_keyframes(path: str, start: float, length: float, threads: Optional[int] = None) -> Tuple[np.ndarray, np.ndarray]:
+    """The keyframes of [start, start+length) only (the decoder skips every other frame: -skip_frame nokey) as (times in the file, frames (n, H, W, 3) uint8). Empty when ffmpeg fails or the counts do not agree."""
+    cmd = [media.ffmpeg(), "-hide_banner", "-loglevel", "info", "-nostdin", "-skip_frame", "nokey"]
+    if start:
+        cmd += ["-ss", f"{start:.3f}"]
+    cmd += _thread_args(threads) + ["-t", f"{length:.3f}", "-i", path, "-an", "-fps_mode", "passthrough", "-vf", f"scale={W}:{H}:flags=area,format=rgb24,showinfo", "-f", "rawvideo", "-"]
+    proc = media.run(cmd, timeout=1800)
+    size = W * H * 3
+    n = len(proc.stdout) // size if proc.returncode == 0 else 0
+    times = [float(m.group(1)) for m in _PTS.finditer(proc.stderr)]
+    if n == 0 or len(times) != n:
+        return np.zeros(0), np.zeros((0, H, W, 3), dtype=np.uint8)
+    return start + np.array(times, dtype=np.float64), np.frombuffer(proc.stdout[:n * size], dtype=np.uint8).reshape(n, H, W, 3)
+
+
+def coarse_windows(kt: Sequence[float], kscores: Sequence[float], a: float, b: float) -> List[Tuple[float, float]]:
+    """The stretches of [a, b] to examine at full rate, from the keyframe times `kt` and kscores[i] = difference between keyframe i and i-1. Pure function.
+    A stretch is (previous keyframe or `a`, this keyframe or `b`) when its score passes min(COARSE_CAP, max(COARSE_MIN, median + COARSE_K_MAD x MAD of the scores within 30 s on each side)), when it is longer than MAX_KF_GAP_S,
+    or when it is the head (a .. first keyframe) or the tail (last keyframe .. b) longer than EDGE_GAP_S. Windows are padded by REFINE_PAD_S, clipped to [a, b] and merged where they touch."""
+    wins: List[Tuple[float, float]] = []
+    n = len(kt)
+    if n == 0:
+        return [(a, b)]
+    if kt[0] - a > EDGE_GAP_S:
+        wins.append((a, kt[0]))
+    sc = np.asarray(kscores, dtype=np.float64)
+    for i in range(1, n):
+        gap = kt[i] - kt[i - 1]
+        lo, hi = np.searchsorted(kt, kt[i] - 30.0), np.searchsorted(kt, kt[i] + 30.0)
+        seg = sc[max(1, lo):max(2, hi)]
+        bar = COARSE_MIN
+        if len(seg) >= 5:
+            med = float(np.median(seg))
+            bar = min(COARSE_CAP, max(COARSE_MIN, med + COARSE_K_MAD * float(np.median(np.abs(seg - med)))))
+        if sc[i] > bar + 1e-9 or gap > MAX_KF_GAP_S:
+            wins.append((kt[i - 1], kt[i]))
+    if b - kt[-1] > EDGE_GAP_S:
+        wins.append((kt[-1], b))
+    padded = sorted((max(a, w0 - REFINE_PAD_S), min(b, w1 + REFINE_PAD_S)) for (w0, w1) in wins)
+    merged: List[Tuple[float, float]] = []
+    for w in padded:
+        if merged and w[0] <= merged[-1][1] + 1e-6:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], w[1]))
+        else:
+            merged.append(w)
+    return merged
+
+
+def detect_chunk_fast(path: str, a: float, b: float, fps: int = ANALYSIS_FPS, threads: Optional[int] = None) -> Dict[str, Any]:
+    """Cuts of the chunk [a, b] by the keyframe-first pass. Returns {cuts: [(t, score, kind)] at global times, method, keyframes, refined_s, frames, fallback}. When no keyframe can be read, or the windows to examine cover more than
+    GIVE_UP_FRACTION of the chunk, the plain pass is used for the chunk (method says which)."""
+    kt, kf = decode_keyframes(path, a, b - a, threads)
+    if len(kf) >= 2:
+        ks = scores_of(kf)
+        wins = coarse_windows(kt.tolist(), ks.tolist(), a, b)
+    else:
+        wins = [(a, b)]
+    refined = sum(w1 - w0 for (w0, w1) in wins)
+    if len(kf) < 2 or refined > GIVE_UP_FRACTION * (b - a):
+        full = detect_chunk_full(path, a, b, fps, threads)
+        return {**full, "method": "full" if len(kf) < 2 else "fast->full", "keyframes": int(len(kf))}
     cuts: List[Tuple[float, float, str]] = []
-    fallback = []
-    total = 0
-    for (a, b) in plan:
-        frames = decode_small(path, a, b - a, fps)
-        total += len(frames)
-        if len(frames) < 3:
-            fallback.append([a, b])
-            cuts += [c for c in fixed_scenes(a, b)]
-            continue
-        cuts += [(a + t, s, kind) for (t, s, kind) in detect_in_frames(frames, fps)]
-    merged = merge_cuts([c for c in cuts if 0.0 < c[0] < duration], start=0.0, end=duration)
-    return {"scenes": scenes_from_cuts(merged, duration), "cuts": [{"t": round(c[0], 3), "score": round(c[1], 4), "kind": c[2]} for c in merged], "fallback_chunks": fallback, "frames_analysed": total}
+    frames_n = 0
+    for (w0, w1) in wins:
+        fr = decode_small(path, w0, w1 - w0, fps, threads)
+        frames_n += len(fr)
+        cuts += [(w0 + t, sc_, kind) for (t, sc_, kind) in detect_in_frames(fr, fps)]
+    return {"cuts": cuts, "fallback": False, "frames": frames_n, "method": "fast", "keyframes": int(len(kf)), "refined_s": round(refined, 2), "windows": len(wins)}
+
+
+def detect_chunk_full(path: str, a: float, b: float, fps: int = ANALYSIS_FPS, threads: Optional[int] = None) -> Dict[str, Any]:
+    frames = decode_small(path, a, b - a, fps, threads)
+    if len(frames) < 3:
+        return {"cuts": fixed_scenes(a, b), "fallback": True, "frames": len(frames), "method": "fixed"}
+    return {"cuts": [(a + t, s, kind) for (t, s, kind) in detect_in_frames(frames, fps)], "fallback": False, "frames": len(frames), "method": "full"}
+
+
+def choose_method(info: Optional[Dict[str, Any]], duration: float) -> str:
+    """`fast` (keyframe-first) for a file with a long edge above FAST_MIN_EDGE px or longer than FAST_MIN_DURATION_S, else `full` (slice 1: one decode pass at 10 fps, 85x real time at 720p)."""
+    edge = max((info or {}).get("width") or 0, (info or {}).get("height") or 0)
+    return "fast" if edge > FAST_MIN_EDGE or duration > FAST_MIN_DURATION_S else "full"
+
+
+def _jsonable(r: Dict[str, Any]) -> Dict[str, Any]:
+    return {**r, "cuts": [[round(float(t), 3), round(float(s), 4), k] for (t, s, k) in r["cuts"]]}
+
+
+def merge_chunk_cuts(chunk_list: Sequence[Dict[str, Any]], results: Sequence[Dict[str, Any]], duration: float) -> List[Tuple[float, float, str]]:
+    """The cuts of all chunks as one list: a cut counts only from the chunk that OWNS its time (the middle of each overlap is the border), then cuts closer than JOIN_MERGE_S are one (a cut on the border seen by both
+    neighbours one frame apart) and scenes shorter than MIN_SCENE_S are merged. Pure and deterministic (the same inputs always give the same list, whatever order the chunks were computed in)."""
+    owned: List[Tuple[float, float, str]] = []
+    for c, r in zip(chunk_list, results):
+        for (t, s, k) in r["cuts"]:
+            if c["own_start"] - 1e-9 <= t < c["own_end"] - 1e-9 or (c["index"] == chunk_list[-1]["index"] and t >= c["own_start"] - 1e-9):
+                owned.append((float(t), float(s), str(k)))
+    return merge_cuts([x for x in owned if 0.0 < x[0] < duration], start=0.0, end=duration)
+
+
+def detect(path: str, duration: float, fps: int = ANALYSIS_FPS, chunks: Optional[Sequence[Tuple[float, float]]] = None, method: str = "auto", info: Optional[Dict[str, Any]] = None,
+           store: Any = None, fingerprint: Optional[str] = None, threads: Optional[int] = None) -> Dict[str, Any]:
+    """Scenes of a whole file, chunk by chunk (memory is bounded by the chunk). `method`: auto | full | fast. With a `store` (chunks.LocalStore, ...) every chunk result is kept under its key and a re-run skips
+    finished chunks. Returns {scenes, cuts, fallback_chunks, frames_analysed, method, chunks: {n, computed, skipped}, refined_s}."""
+    if chunks is not None:   # explicit spans (tests): own stretches by the same rule as plan_chunks
+        plan = [{"index": i, "start": a, "end": b, "own_start": 0.0, "own_end": duration} for i, (a, b) in enumerate(chunks)]
+        for i in range(len(plan) - 1):
+            mid = (plan[i + 1]["start"] + plan[i]["end"]) / 2.0
+            plan[i]["own_end"], plan[i + 1]["own_start"] = mid, mid
+    else:
+        plan = lvchunks.plan_chunks(duration)
+    m = choose_method(info, duration) if method == "auto" else method
+    fp = fingerprint or (lvchunks.fingerprint_file(path) if store is not None else "")
+
+    def work(c: Dict[str, Any]) -> Dict[str, Any]:
+        r = detect_chunk_fast(path, c["start"], c["end"], fps, threads) if m == "fast" else detect_chunk_full(path, c["start"], c["end"], fps, threads)
+        return _jsonable(r)
+
+    ran = lvchunks.run_chunks(plan, work, store, fp, "scenes", {"method": m, "fps": fps, "min_scene": MIN_SCENE_S})
+    res = ran["results"]
+    merged = merge_chunk_cuts(plan, res, duration)
+    fallback = [[c["start"], c["end"]] for c, r in zip(plan, res) if r.get("fallback")]
+    return {"scenes": scenes_from_cuts(merged, duration), "cuts": [{"t": round(c[0], 3), "score": round(c[1], 4), "kind": c[2]} for c in merged], "fallback_chunks": fallback,
+            "frames_analysed": sum(int(r.get("frames", 0)) for r in res), "method": m, "refined_s": round(sum(float(r.get("refined_s", 0.0)) for r in res), 2),
+            "chunks": {"n": len(plan), "computed": ran["computed"], "skipped": ran["skipped"]}}

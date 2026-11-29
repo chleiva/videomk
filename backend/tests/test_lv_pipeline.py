@@ -60,7 +60,7 @@ def test_the_cap_stops_the_run_before_the_next_paid_step(video, tmp_path):
     assert os.path.exists(tmp_path / "scenes.json") and os.path.exists(tmp_path / "ledger.json")   # the free work is kept
     # a cap that allows speech to text but not the first model call stops there; the transcript is kept
     fake2, llm2 = stt.FakeStt(segments=SEGMENTS), Seq()
-    res2 = pipeline.run(video["audio"], str(tmp_path / "b"), "", None, stt=fake2, llm_call=llm2, ledger=Ledger(cap_usd=0.01), do_render=False, log=lambda m: None)
+    res2 = pipeline.run(video["audio"], str(tmp_path / "b"), "", None, stt=fake2, llm_call=llm2, ledger=Ledger(cap_usd=0.012), do_render=False, log=lambda m: None)
     assert res2["aborted"] == "cost_cap" and len(fake2.calls) == 1 and llm2.calls == [] and os.path.exists(tmp_path / "b" / "transcript.json")
 
 
@@ -103,7 +103,7 @@ def test_a_failed_speech_to_text_degrades_to_pictures_only(video, tmp_path):
 
 def test_estimate_is_in_line_with_the_design_numbers():
     e = pipeline.estimate({"duration_s": 300.0, "has_audio": True})
-    assert e["transcribe_usd"] == pytest.approx(0.03) and 0.03 < e["total_usd"] < 0.40 and e["windows"] == 1 and e["mosaics_max"] == 2
+    assert e["transcribe_usd"] == pytest.approx(5 * stt.LV_TRANSCRIBE_USD_PER_MIN) and e["transcribe_usd"] < e["total_usd"] < 0.40 and e["windows"] == 1 and e["mosaics_max"] == 2
 
 
 def test_cli_estimate_and_offline(video, tmp_path):

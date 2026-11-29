@@ -10,7 +10,7 @@ import os
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from lv import cutlist, frames, media, passes, scenes as lvscenes, stt as lvstt
+from lv import chunks as lvchunks, cutlist, entries as lventries, frames, media, passes, scenes as lvscenes, stt as lvstt, stt_chunks
 from lv.ledger import CapExceeded, Ledger
 
 
@@ -62,7 +62,8 @@ def estimate(info: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def run(src: str, out_dir: str, prompt: str = "", target_s: Optional[float] = None, *, stt: Any = None, llm_call: Optional[Callable[..., Tuple[str, Dict[str, Any]]]] = None,
-        ledger: Optional[Ledger] = None, language: Optional[str] = None, do_render: bool = True, log: Callable[[str], None] = print) -> Dict[str, Any]:
+        ledger: Optional[Ledger] = None, language: Optional[str] = None, do_render: bool = True, max_entry_s: float = lventries.MAX_ENTRY_S, app_language: Optional[str] = None, mixed_languages: bool = False,
+        stt_chunked: Optional[bool] = None, chunk_languages: Optional[Dict[int, str]] = None, log: Callable[[str], None] = print) -> Dict[str, Any]:
     os.makedirs(out_dir, exist_ok=True)
     ledger = ledger or Ledger()
     result: Dict[str, Any] = {"source": os.path.basename(src), "prompt": prompt, "stages": {}}
@@ -84,7 +85,7 @@ def run(src: str, out_dir: str, prompt: str = "", target_s: Optional[float] = No
         # --- deterministic, free: scenes
         p = os.path.join(out_dir, "scenes.json")
         with ledger.timed("scenes"):
-            sc = _j(p) if os.path.exists(p) else lvscenes.detect(src, dur)
+            sc = _j(p) if os.path.exists(p) else lvscenes.detect(src, dur, info=info, store=lvchunks.LocalStore(os.path.join(out_dir, "chunks")))
         _w(p, sc)
         scenes_list = sc["scenes"]
         log(f"scenes: {len(scenes_list)} scenes, {len(sc['cuts'])} cuts, fallback chunks {sc['fallback_chunks']}")
@@ -97,14 +98,23 @@ def run(src: str, out_dir: str, prompt: str = "", target_s: Optional[float] = No
                 tr = _j(tpath)
             else:
                 audio = os.path.join(out_dir, "audio.flac")
+                chunked = (dur > lvscenes.FAST_MIN_DURATION_S) if stt_chunked is None else bool(stt_chunked)
                 with ledger.timed("audio"):
-                    ok = media.extract_audio(src, audio)
+                    ok = True if (chunked and stt is not None) else media.extract_audio(src, audio)    # chunked: the audio of each chunk is extracted by its own job
                 if ok and stt is not None:
-                    ledger.guard("transcribe", lvstt.estimate_cost(dur))
                     try:
-                        tr = stt.transcribe(audio, language=language, speakers=True, duration_s=dur)
-                        ledger.add_transcribe("transcribe", tr["billed_seconds"], tr["cost_usd"], provider=tr.get("provider"), words=tr.get("words"), speakers=tr.get("speakers"), language=tr.get("language"), provider_wall_s=tr.get("wall_s"))
-                        ledger.stages["transcribe"] = tr.get("wall_s", 0.0)
+                        if chunked:   # one job per 10-minute chunk, each with its own language plan, results cached by chunk key
+                            ch = lvchunks.plan_chunks(dur)
+                            plans = stt_chunks.chunk_plans(ch, language, app_language, chunk_languages, mixed_languages)
+                            tr = stt_chunks.transcribe_chunks(src, ch, stt, plans, os.path.join(out_dir, "stt_work"), lvchunks.LocalStore(os.path.join(out_dir, "chunks")), lvchunks.fingerprint_file(src),
+                                                              guard=lambda est: ledger.guard("transcribe", est))
+                            ledger.add_transcribe("transcribe", tr["billed_seconds_this_run"], tr["cost_usd_this_run"], provider=tr.get("provider"), words=tr.get("words"), chunks=len(ch), language=tr.get("language"))
+                        else:
+                            ledger.guard("transcribe", lvstt.estimate_cost(dur))
+                            plan = lvstt.language_plan(language, app_language, None, mixed_languages)
+                            tr = stt.transcribe(audio, language=language, speakers=True, duration_s=dur, plan=plan)
+                            ledger.add_transcribe("transcribe", tr["billed_seconds"], tr["cost_usd"], provider=tr.get("provider"), words=tr.get("words"), speakers=tr.get("speakers"), language=tr.get("language"), provider_wall_s=tr.get("wall_s"))
+                            ledger.stages["transcribe"] = tr.get("wall_s", 0.0)
                     except lvstt.SttError as e:
                         tr = {"segments": [], "language": None, "degraded": True, "error": str(e)[:200]}
                         log(f"speech to text failed ({e}); continuing from pictures only")
@@ -125,7 +135,7 @@ def run(src: str, out_dir: str, prompt: str = "", target_s: Optional[float] = No
                 parts.append(_j(wp))
                 continue
             with ledger.timed("mosaics"):
-                pk = frames.sample_and_pack(src, scenes_list, dur, span=(t0, t1))
+                pk = frames.sample_and_pack(src, scenes_list, dur, span=(t0, t1), info=info)
             moz = pk["mosaics"]
             for m in moz:
                 with open(os.path.join(mdir, f"w{wi}_m{m['index']}.jpg"), "wb") as f:
@@ -135,18 +145,19 @@ def run(src: str, out_dir: str, prompt: str = "", target_s: Optional[float] = No
             tl = passes.timeline_pass((t0, t1), segments, scenes_list, moz, ledger, wish=prompt, llm_call=llm_call)
             _w(wp, tl)
             parts.append(tl)
-        entries = passes.merge_windows(parts)
-        timeline = {"schema": "vmk.timeline.slice1", "duration_s": dur, "language": (parts[0]["language"] if parts else ""), "degraded": bool(tr.get("degraded")), "entries": entries}
+        model_entries = passes.merge_windows(parts)
+        entries = lventries.split_long_entries(model_entries, segments, [c["t"] for c in sc["cuts"]], max_s=max_entry_s)
+        timeline = {"schema": "vmk.timeline.slice2", "model_entries": len(model_entries), "max_entry_s": max_entry_s, "duration_s": dur, "language": (parts[0]["language"] if parts else ""), "degraded": bool(tr.get("degraded")), "entries": entries}
         _w(os.path.join(out_dir, "timeline.json"), timeline)
         result["timeline_entries"] = len(entries)
-        log(f"timeline: {len(entries)} entries")
+        log(f"timeline: {len(model_entries)} entries from the model, {len(entries)} after splitting at {max_entry_s:g} s")
 
         # --- selection
         sp = os.path.join(out_dir, "selection_raw.json")
         if os.path.exists(sp):
             sel = _j(sp)
         else:
-            sel = passes.selection_pass(entries, dur, ledger, prompt=prompt, target_s=target_s, llm_call=llm_call)
+            sel = passes.selection_pass(entries, dur, ledger, prompt=prompt, target_s=target_s, llm_call=llm_call, segments=segments, scenes=scenes_list)
             _w(sp, sel)
         with ledger.timed("validate"):
             val = cutlist.validate_selection(sel["segments"], dur, sel["target_s"], cuts=[c["t"] for c in sc["cuts"]], speech=segments, mode=sel["mode"])

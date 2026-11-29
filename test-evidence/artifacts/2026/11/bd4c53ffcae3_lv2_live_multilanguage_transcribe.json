@@ -1,0 +1,87 @@
+{
+ "language": "es-US",
+ "languages": [
+  {
+   "code": "en-US",
+   "seconds": 29.77
+  },
+  {
+   "code": "es-US",
+   "seconds": 37.71
+  }
+ ],
+ "words": 203,
+ "speakers": 2,
+ "billed_seconds": 68.27,
+ "cost_usd": 0.027308,
+ "wall_s": 153.35,
+ "provider": "amazon-transcribe",
+ "plan": {
+  "mode": "multi",
+  "language_code": null,
+  "options": [
+   "es-US",
+   "en-US"
+  ],
+  "source": "app",
+  "notes": []
+ },
+ "segments": [
+  {
+   "start": 0.04,
+   "end": 11.0,
+   "speaker": "S1",
+   "text": "Hola a todos y bienvenidos. Hoy vamos a hablar de cómo funcionan las vacunas. Una vacuna contiene una versión débil o una pequeña parte de un microbio que no puede causar la enfermedad.",
+   "language": "es-US"
+  },
+  {
+   "start": 11.38,
+   "end": 17.4,
+   "speaker": "S1",
+   "text": "Cuando recibimos la vacuna, nuestro cuerpo reconoce ese microbio y fabrica anticuerpos para combatirlo.",
+   "language": "es-US"
+  },
+  {
+   "start": 17.84,
+   "end": 24.1,
+   "speaker": "S1",
+   "text": "Más tarde, sí. Nos encontramos con el microbio verdadero, el sistema inmunitario ya sabe cómo defenderse.",
+   "language": "es-US"
+  },
+  {
+   "start": 24.5,
+   "end": 34.93,
+   "speaker": "S1",
+   "text": "Por eso las vacunas nos protegen sin que tengamos que pasar por la enfermedad. Además, cuando muchas personas están vacunadas, también protegemos a quienes no pueden vacunarse.",
+   "language": "es-US"
+  },
+  {
+   "start": 35.26,
+   "end": 37.56,
+   "speaker": "S1",
+   "text": "Esa es la idea de la inmunidad de grupo.",
+   "language": "es-US"
+  },
+  {
+   "start": 38.65,
+   "end": 49.08,
+   "speaker": "S2",
+   "text": "Now let us switch to English for the second part of this recording. Bees are remarkable insects. A single hive can hold tens of thousands of workers, and each of them has a job to do.",
+   "language": "en-US"
+  },
+  {
+   "start": 49.45,
+   "end": 58.16,
+   "speaker": "S2",
+   "text": "Some bees collect nectar from flowers and carry it back to the hive. Others turn the nectar into honey by fanning it with their wings until most of the water has evaporated.",
+   "language": "en-US"
+  },
+  {
+   "start": 58.45,
+   "end": 68.13,
+   "speaker": "S2",
+   "text": "Young bees clean the cells and feed the larvae, and the oldest bees guard the entrance. When a worker finds a good patch of flowers, she returns and dances to show the others where to fly.",
+   "language": "en-US"
+  }
+ ]
+}

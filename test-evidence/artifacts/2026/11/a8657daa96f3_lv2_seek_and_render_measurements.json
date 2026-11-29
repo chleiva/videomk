@@ -1,0 +1,3 @@
+{"machine": "16 GB Mac, 3 threads, load average 4 to 8", "frame_grabbing_24_frames_per_180s": {"1080p_h264": {"stream_s": 5.6, "seek_s": 1.2}, "4k_h264": {"stream_s": 16.5, "seek_s": 3.5}, "4k_hevc": {"stream_s": 23.5, "seek_s": 4.3}, "mean_abs_diff_of_255_median": 2.1},
+ "cut_render_4k_hevc10_30s_output_last_segment_at_168s": {"single_graph_wall_s": 83.8, "single_graph_max_rss_mb": 917, "per_segment_seek_total_wall_s": 23.2},
+ "keyframe_pass_alone": {"1080p_h264_x_real": 103, "4k_h264_x_real": 39.5, "4k_hevc_x_real": 29.1}, "live_spend_usd": {"polly_standard_1158_chars": 0.0046, "transcribe_68_27_s_at_0_024": 0.0273, "bedrock_selection_v1": 0.0106, "bedrock_selection_summary": 0.01046, "bedrock_selection_parts": 0.008524, "total": 0.0615}}

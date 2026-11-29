@@ -1,0 +1,143 @@
+{
+ "prompt": "a 60 second summary",
+ "target_s": 60.0,
+ "before": {
+  "timeline": {
+   "entries": 8,
+   "min_s": 2.1,
+   "median_s": 48.0,
+   "max_s": 76.2,
+   "over_45_s": 4
+  },
+  "selection_prompt_chars": 1696,
+  "selection_prompt_tokens_est": 484,
+  "selection_input_cost_est_usd": 0.00097
+ },
+ "after": {
+  "timeline": {
+   "entries": 12,
+   "min_s": 2.1,
+   "median_s": 32.6,
+   "max_s": 39.3,
+   "over_45_s": 0
+  },
+  "selection_prompt_chars": 5143,
+  "selection_prompt_tokens_est": 1469,
+  "selection_input_cost_est_usd": 0.00294,
+  "transcript_lines": 7,
+  "inner_borders_on_speech_end_or_cut": 4,
+  "inner_borders": 4
+ },
+ "recorded_reply_through_validators": {
+  "raw_total_s": 113.7,
+  "validated_total_s": 58.45,
+  "segments": 5,
+  "within_15_percent": true,
+  "each_cut_ends_on_a_spoken_sentence_end": true,
+  "notes": [
+   "trimmed every segment to fit the target (60 s)"
+  ]
+ },
+ "split_entries": [
+  {
+   "id": "e1",
+   "start_s": 0.0,
+   "end_s": 28.18,
+   "title": "Parrot and turtle swap words (1/2)"
+  },
+  {
+   "id": "e2",
+   "start_s": 28.18,
+   "end_s": 48.0,
+   "title": "Parrot and turtle swap words (2/2)"
+  },
+  {
+   "id": "e3",
+   "start_s": 48.0,
+   "end_s": 86.72,
+   "title": "Bird, good morning, banana (1/2)"
+  },
+  {
+   "id": "e4",
+   "start_s": 86.72,
+   "end_s": 121.2,
+   "title": "Bird, good morning, banana (2/2)"
+  },
+  {
+   "id": "e5",
+   "start_s": 121.2,
+   "end_s": 123.4,
+   "title": "Branding card"
+  },
+  {
+   "id": "e6",
+   "start_s": 123.4,
+   "end_s": 160.26,
+   "title": "Why the sky is blue (1/2)"
+  },
+  {
+   "id": "e7",
+   "start_s": 160.26,
+   "end_s": 199.6,
+   "title": "Why the sky is blue (2/2)"
+  },
+  {
+   "id": "e8",
+   "start_s": 199.6,
+   "end_s": 201.7,
+   "title": "Transition"
+  },
+  {
+   "id": "e9",
+   "start_s": 201.7,
+   "end_s": 230.32,
+   "title": "How vaccines work (Spanish) (1/2)"
+  },
+  {
+   "id": "e10",
+   "start_s": 230.32,
+   "end_s": 262.9,
+   "title": "How vaccines work (Spanish) (2/2)"
+  },
+  {
+   "id": "e11",
+   "start_s": 262.9,
+   "end_s": 265.2,
+   "title": "Spanish branding card"
+  },
+  {
+   "id": "e12",
+   "start_s": 265.2,
+   "end_s": 298.0,
+   "title": "Bathroom welcome tips"
+  }
+ ],
+ "live_after_slice2_prompt": {
+  "a 60 second summary": {
+   "model_segments": 8,
+   "model_total_s": 81.4,
+   "target_s": 60.0,
+   "model_ends_on_speech_end": 8,
+   "validated_total_s": 60.13,
+   "validated_segments": 8,
+   "dropped": [],
+   "tokens_in": 2760,
+   "tokens_out": 494,
+   "cost_usd": 0.01046,
+   "videos_present": 4
+  },
+  "a summary of about 90 seconds made of parts of about 30 seconds each": {
+   "model_segments": 3,
+   "model_total_s": 90.0,
+   "target_s": 90.0,
+   "model_ends_on_speech_end": 0,
+   "validated_total_s": 88.55,
+   "validated_segments": 3,
+   "dropped": [],
+   "tokens_in": 2777,
+   "tokens_out": 297,
+   "cost_usd": 0.008524,
+   "videos_present": 2
+  }
+ }
+}

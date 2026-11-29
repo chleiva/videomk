@@ -1,0 +1,10 @@
+{"file": "v720_h264.mp4", "method": "fast", "wall_s": 1.23, "x_real": 146.0, "recall": "11/11", "extra": [], "frames": 391, "refined_s": 38.93, "children_maxrss_MB": 48.0, "self_maxrss_MB": 66.0}
+{"file": "v720_h264.mp4", "method": "full", "wall_s": 1.6, "x_real": 112.2, "recall": "11/11", "extra": [], "frames": 1800, "refined_s": 0.0, "children_maxrss_MB": 48.0, "self_maxrss_MB": 164.0}
+{"file": "v1080_h264.mp4", "method": "fast", "wall_s": 4.65, "x_real": 38.7, "recall": "11/11", "extra": [], "frames": 395, "refined_s": 39.5, "children_maxrss_MB": 60.0, "self_maxrss_MB": 67.0}
+{"file": "v1080_h264.mp4", "method": "full", "wall_s": 9.45, "x_real": 19.1, "recall": "11/11", "extra": [], "frames": 1800, "refined_s": 0.0, "children_maxrss_MB": 63.0, "self_maxrss_MB": 164.0}
+{"file": "v4k_h264.mp4", "method": "fast", "wall_s": 13.7, "x_real": 13.1, "recall": "11/11", "extra": [], "frames": 395, "refined_s": 39.5, "children_maxrss_MB": 153.0, "self_maxrss_MB": 63.0}
+{"file": "v4k_h264.mp4", "method": "full", "wall_s": 32.58, "x_real": 5.5, "recall": "11/11", "extra": [], "frames": 1800, "refined_s": 0.0, "children_maxrss_MB": 159.0, "self_maxrss_MB": 165.0}
+{"file": "v4k_hevc.mp4", "method": "fast", "wall_s": 16.56, "x_real": 10.9, "recall": "11/11", "extra": [], "frames": 395, "refined_s": 39.5, "children_maxrss_MB": 232.0, "self_maxrss_MB": 61.0}
+{"file": "v4k_hevc.mp4", "method": "full", "wall_s": 40.44, "x_real": 4.5, "recall": "11/11", "extra": [], "frames": 1800, "refined_s": 0.0, "children_maxrss_MB": 236.0, "self_maxrss_MB": 164.0}
+{"file": "v4k_hevc10.mp4", "method": "fast", "wall_s": 24.2, "x_real": 7.4, "recall": "11/11", "extra": [], "frames": 395, "refined_s": 39.5, "children_maxrss_MB": 328.0, "self_maxrss_MB": 67.0}
+{"file": "v4k_hevc10.mp4", "method": "full", "wall_s": 68.03, "x_real": 2.6, "recall": "11/11", "extra": [], "frames": 1800, "refined_s": 0.0, "children_maxrss_MB": 330.0, "self_maxrss_MB": 165.0}

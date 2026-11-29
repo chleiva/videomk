@@ -1,0 +1,90 @@
+{
+ "prompt": "a 60 second summary",
+ "target_s": 60.0,
+ "mode": "summary",
+ "meta": {
+  "model": "global.anthropic.claude-sonnet-5-5",
+  "tokens_in": 2760,
+  "tokens_out": 494,
+  "cost_usd": 0.01046,
+  "stop_reason": "end_turn"
+ },
+ "raw_segments": [
+  [
+   0.4,
+   12.8,
+   12.4
+  ],
+  [
+   103.3,
+   118.7,
+   15.4
+  ],
+  [
+   123.8,
+   141.0,
+   17.2
+  ],
+  [
+   189.6,
+   197.2,
+   7.6
+  ],
+  [
+   208.9,
+   216.1,
+   7.2
+  ],
+  [
+   225.1,
+   230.3,
+   5.2
+  ],
+  [
+   265.6,
+   279.0,
+   13.4
+  ],
+  [
+   290.1,
+   293.1,
+   3.0
+  ]
+ ],
+ "raw_total_s": 81.4,
+ "validated_total_s": 65.95,
+ "validated": [
+  [
+   103.31,
+   118.72
+  ],
+  [
+   123.85,
+   140.99
+  ],
+  [
+   189.59,
+   197.25
+  ],
+  [
+   208.94,
+   216.09
+  ],
+  [
+   225.14,
+   230.32
+  ],
+  [
+   265.61,
+   279.02
+  ]
+ ],
+ "notes": [
+  "trimmed every segment to fit the target (60 s)",
+  "dropped 290.12-293.11 (importance 3) to fit the target",
+  "dropped 0.39-12.81 (importance 3) to fit the target"
+ ],
+ "model_notes": "The video is four unrelated clips, so the summary samples the key point of each, skipping branding cards and transitions. Segments total about 62 seconds. The vaccine clip has choppy transcript, so the clearest lines were chosen.",
+ "raw_ends_on_speech_end": 8,
+ "cost_usd": 0.01046
+}

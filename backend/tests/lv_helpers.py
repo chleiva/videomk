@@ -20,7 +20,7 @@ def src(name, d, size="320x180", r=25):
     return ["-f", "lavfi", "-i", f"{name}=d={d}:s={size}:r={r}"]
 
 
-def concat_video(path, scenes=SCENES, size="320x180", r=25, audio=False, extra_vf=None):
+def concat_video(path, scenes=SCENES, size="320x180", r=25, audio=False, extra_vf=None, enc=None, pix_fmt="yuv420p"):
     args = []
     for name, d in scenes:
         args += src(name, d, size, r)
@@ -32,6 +32,16 @@ def concat_video(path, scenes=SCENES, size="320x180", r=25, audio=False, extra_v
     args += ["-filter_complex", fg, "-map", "[v]"]
     if audio:
         args += ["-map", f"{n}:a", "-c:a", "aac", "-b:a", "96k"]
-    args += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "25", path]
+    args += (enc or ["-c:v", "libx264", "-g", "25"]) + ["-pix_fmt", pix_fmt, path]
     ff(*args)
     return path
+
+
+def has_encoder(name):
+    p = subprocess.run([media.ffmpeg(), "-hide_banner", "-encoders"], capture_output=True, text=True, timeout=30)
+    return name in p.stdout
+
+
+X264_LONG_GOP = ["-c:v", "libx264", "-g", "100", "-keyint_min", "100", "-sc_threshold", "0"]      # a keyframe every 4 s and none at the cuts
+X264_ONE_KEYFRAME = ["-c:v", "libx264", "-g", "9999", "-keyint_min", "9999", "-sc_threshold", "0"]  # only the first frame is a keyframe
+X265 = ["-c:v", "libx265", "-g", "25", "-x265-params", "log-level=none:keyint=25:min-keyint=25:scenecut=0"]

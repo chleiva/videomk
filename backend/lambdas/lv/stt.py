@@ -11,8 +11,11 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional, Sequence
 
-RATE_PER_MINUTE_USD = float(os.environ.get("LV_TRANSCRIBE_USD_PER_MIN", "0.0060"))   # list price used by the design (section 1, D2), AWS Price List API, read 29 Nov 2026
-MIN_BILLED_S = 15                                                                    # Transcribe bills each job at least 15 s
+# THE Transcribe batch price, one constant for the whole `lv` package (pricing.py, the ledger and the estimates all read it). 0.024 USD per minute is the lead's conservative value PENDING CONFIRMATION in Cost Explorer
+# (usage of 29 Nov: 4.97 batch minutes); the design used 0.0060 (Price List API read 29 Nov) and the public pricing page text fetched 29 Nov also shows 0.006 for its batch example, tier table not readable. Override with the env var.
+LV_TRANSCRIBE_USD_PER_MIN = float(os.environ.get("LV_TRANSCRIBE_USD_PER_MIN", "0.024"))
+RATE_PER_MINUTE_USD = LV_TRANSCRIBE_USD_PER_MIN                                       # old name, same value
+MIN_BILLED_S = 15                                                                    # kept as a conservative floor per job (the pricing page says batch has no minimum: billed per second); matters for per-chunk jobs
 GAP_SPLIT_S = 1.0          # a pause this long starts a new segment
 MAX_SEGMENT_S = 20.0
 SENTENCE_SPLIT_S = 6.0     # after this length, a sentence end starts a new segment
@@ -21,6 +24,77 @@ MAX_SPEAKERS = 10
 
 class SttError(Exception):
     pass
+
+
+# ---- language (docs/LONG_VIDEO_SUMMARIZATION_SLICE2_2026-11-29.md section 4)
+# Transcribe batch codes for the app's languages (engine/voices.py LANGUAGES). A regional code the caller passes (en-GB, es-ES, pt-PT, fr-CA ...) is used as it is.
+APP_TO_TRANSCRIBE = {"en": "en-US", "es": "es-US", "fr": "fr-FR", "de": "de-DE", "it": "it-IT", "pt": "pt-BR", "nl": "nl-NL", "pl": "pl-PL", "fi": "fi-FI", "ko": "ko-KR"}
+# languages Transcribe supports in MULTI-language identification (AWS docs, batch, read 29 Nov 2026); pl-PL and fi-FI are not in that list
+MULTI_LANGUAGES = ("en-AB", "en-AU", "en-GB", "en-IE", "en-IN", "en-NZ", "en-US", "en-WL", "en-ZA", "es-ES", "es-US", "fr-CA", "fr-FR", "zh-CN", "zh-TW", "pt-BR", "pt-PT", "de-CH", "de-DE", "af-ZA", "ar-AE",
+                   "da-DK", "he-IL", "hi-IN", "id-ID", "fa-IR", "it-IT", "ja-JP", "ko-KR", "ms-MY", "nl-NL", "ru-RU", "ta-IN", "te-IN", "th-TH", "tr-TR")
+DEFAULT_SECOND_LANGUAGE = "en-US"
+
+
+def normalize_language(code: Optional[str]) -> Optional[str]:
+    """`es`, `es_MX`, `ES-es`, `pt-br` -> a Transcribe code (`es-US`, `es-MX` is not a Transcribe code so it maps by its language part, `es-ES`, `pt-BR`); None for empty or unknown."""
+    if not code:
+        return None
+    raw = str(code).strip().replace("_", "-")
+    if not raw:
+        return None
+    lang, _, region = raw.partition("-")
+    lang = lang.lower()
+    if region and len(region) == 2:
+        full = f"{lang}-{region.upper()}"
+        known = set(APP_TO_TRANSCRIBE.values()) | set(MULTI_LANGUAGES) | {"en-AU", "en-GB", "es-ES", "pt-PT", "fr-CA"}
+        if full in known:
+            return full
+    return APP_TO_TRANSCRIBE.get(lang)
+
+
+def language_plan(request_language: Optional[str] = None, app_language: Optional[str] = None, detected: Optional[str] = None, mixed: bool = False, extra_options: Sequence[str] = ()) -> Dict[str, Any]:
+    """The language setting of one transcription job, decided by plain rules (no model, no extra charge for any of the three modes):
+      precedence of the language: the language the person gave for THIS video (`request_language`) > a language detected beforehand (`detected`, e.g. from a short probe or an earlier chunk) > the app/UI language > unknown.
+      known and not mixed  -> mode `fixed`    LanguageCode = that language (best accuracy, no identification step)
+      mixed (the person says the video mixes languages, or detection found more than one) -> mode `multi`  IdentifyMultipleLanguages with options = that language + extra_options (at least two; padded with en-US)
+      unknown              -> mode `identify` IdentifyLanguage (restricted to `extra_options` when there are at least two, else any language); ONE language for the whole file (what slice 1 did)
+    Returns {mode, language_code, options, source, notes}."""
+    notes: List[str] = []
+    chosen, source = None, "none"
+    for src_name, v in (("request", request_language), ("detected", detected), ("app", app_language)):
+        c = normalize_language(v)
+        if c:
+            chosen, source = c, src_name
+            break
+        if v:
+            notes.append(f"unknown {src_name} language {v!r}")
+    extra = [c for c in (normalize_language(x) for x in extra_options) if c]
+    if mixed:
+        opts = list(dict.fromkeys(([chosen] if chosen else []) + extra))
+        if len(opts) < 2:
+            opts.append(DEFAULT_SECOND_LANGUAGE if DEFAULT_SECOND_LANGUAGE not in opts else "es-US")
+        bad = [o for o in opts if o not in MULTI_LANGUAGES]
+        if bad:
+            notes.append("not supported by multi-language identification, dropped: " + ", ".join(bad))
+            opts = [o for o in opts if o in MULTI_LANGUAGES]
+        if len(opts) >= 2:
+            return {"mode": "multi", "language_code": None, "options": opts, "source": source, "notes": notes}
+        notes.append("multi-language identification needs two supported languages; using a fixed language")
+    if chosen:
+        return {"mode": "fixed", "language_code": chosen, "options": [], "source": source, "notes": notes}
+    opts = list(dict.fromkeys(extra))
+    return {"mode": "identify", "language_code": None, "options": opts if len(opts) >= 2 else [], "source": source, "notes": notes}
+
+
+def language_args(plan: Dict[str, Any]) -> Dict[str, Any]:
+    """The language part of StartTranscriptionJob for a plan."""
+    if plan["mode"] == "fixed":
+        return {"LanguageCode": plan["language_code"]}
+    key = "IdentifyMultipleLanguages" if plan["mode"] == "multi" else "IdentifyLanguage"
+    out: Dict[str, Any] = {key: True}
+    if plan.get("options"):
+        out["LanguageOptions"] = list(plan["options"])
+    return out
 
 
 def billed_seconds(duration_s: float) -> float:
@@ -63,7 +137,7 @@ def parse_transcribe(doc: Dict[str, Any]) -> Dict[str, Any]:
         if it.get("start_time") is None:
             continue
         words.append({"start": float(it["start_time"]), "end": float(it.get("end_time") or it["start_time"]), "text": text,
-                      "spk": it.get("speaker_label") or by_start.get(str(it["start_time"])), "end_punct": False})
+                      "spk": it.get("speaker_label") or by_start.get(str(it["start_time"])), "lang": it.get("language_code"), "end_punct": False})
     segments: List[Dict[str, Any]] = []
     cur: Optional[Dict[str, Any]] = None
     for w in words:
@@ -71,11 +145,13 @@ def parse_transcribe(doc: Dict[str, Any]) -> Dict[str, Any]:
         if cur is not None:
             gap = w["start"] - cur["end"]
             long = cur["end"] - cur["start"]
-            if spk != cur["speaker"] or gap >= GAP_SPLIT_S or long >= MAX_SEGMENT_S or (long >= SENTENCE_SPLIT_S and cur["_sent_end"]):
+            if spk != cur["speaker"] or gap >= GAP_SPLIT_S or long >= MAX_SEGMENT_S or (long >= SENTENCE_SPLIT_S and cur["_sent_end"]) or (w.get("lang") and cur.get("language") and w["lang"] != cur["language"]):
                 segments.append(cur)
                 cur = None
         if cur is None:
             cur = {"start": w["start"], "end": w["end"], "speaker": spk, "text": w["text"], "_sent_end": w["end_punct"]}
+            if w.get("lang"):
+                cur["language"] = w["lang"]       # only multi-language output labels each word
         else:
             cur["end"] = max(cur["end"], w["end"])
             cur["text"] += " " + w["text"]
@@ -86,7 +162,12 @@ def parse_transcribe(doc: Dict[str, Any]) -> Dict[str, Any]:
         s.pop("_sent_end", None)
         s["start"], s["end"] = round(s["start"], 2), round(s["end"], 2)
     spk_count = len({s["speaker"] for s in segments if s["speaker"]})
-    return {"segments": segments, "language": res.get("language_code"), "words": len(words), "speakers": spk_count}
+    out = {"segments": segments, "language": res.get("language_code"), "words": len(words), "speakers": spk_count}
+    codes = res.get("language_codes")        # multi-language identification: [{language_code, duration_in_seconds}]
+    if codes:
+        out["languages"] = [{"code": c.get("language_code"), "seconds": round(float(c.get("duration_in_seconds") or 0.0), 2)} for c in codes]
+        out["language"] = out["language"] or max(out["languages"], key=lambda c: c["seconds"])["code"]
+    return out
 
 
 class TranscribeBatch:
@@ -109,7 +190,8 @@ class TranscribeBatch:
             self._s3 = boto3.client("s3", region_name=self.region)
         return self._tc, self._s3
 
-    def transcribe(self, audio_path: str, language: Optional[str] = None, speakers: bool = True, duration_s: Optional[float] = None) -> Dict[str, Any]:
+    def transcribe(self, audio_path: str, language: Optional[str] = None, speakers: bool = True, duration_s: Optional[float] = None, plan: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """`language`: a Transcribe code (fixed language) or None; `plan`: a language_plan() result, which wins over `language` and over the adapter's `language_options` (mixed languages: mode multi)."""
         if not self.bucket:
             raise SttError("LV_BUCKET is not set")
         tc, s3 = self.clients()
@@ -120,11 +202,15 @@ class TranscribeBatch:
         s3.upload_file(audio_path, self.bucket, in_key)
         args: Dict[str, Any] = {"TranscriptionJobName": job, "Media": {"MediaFileUri": f"s3://{self.bucket}/{in_key}"}, "MediaFormat": ext,
                                 "OutputBucketName": self.bucket, "OutputKey": out_key}
-        if language:
+        if plan is not None:
+            args.update(language_args(plan))
+            if plan["mode"] == "identify" and "LanguageOptions" not in args and len(self.language_options) >= 2:
+                args["LanguageOptions"] = self.language_options
+        elif language:
             args["LanguageCode"] = language
         else:
             args["IdentifyLanguage"] = True
-            if self.language_options:
+            if len(self.language_options) >= 2:
                 args["LanguageOptions"] = self.language_options
         if speakers:
             args["Settings"] = {"ShowSpeakerLabels": True, "MaxSpeakerLabels": MAX_SPEAKERS}
@@ -165,8 +251,8 @@ class FakeStt:
         self._doc, self._segments, self.language = transcribe_doc, [dict(s) for s in (segments or [])], language
         self.calls: List[Dict[str, Any]] = []
 
-    def transcribe(self, audio_path: str, language: Optional[str] = None, speakers: bool = True, duration_s: Optional[float] = None) -> Dict[str, Any]:
-        self.calls.append({"audio": audio_path, "language": language, "speakers": speakers})
+    def transcribe(self, audio_path: str, language: Optional[str] = None, speakers: bool = True, duration_s: Optional[float] = None, plan: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        self.calls.append({"audio": audio_path, "language": language, "speakers": speakers, "plan": plan})
         parsed = parse_transcribe(self._doc) if self._doc else {"segments": self._segments, "language": self.language, "words": sum(len(s["text"].split()) for s in self._segments), "speakers": len({s.get("speaker") for s in self._segments if s.get("speaker")})}
         segs = parsed["segments"]
         dur = duration_s if duration_s else (segs[-1]["end"] if segs else 0.0)
