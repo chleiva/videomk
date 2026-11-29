@@ -1,0 +1,170 @@
+{
+ "r229_range_transcript_block": {
+  "before": {
+   "lines": 1,
+   "chars": 605,
+   "share_of_speech_text_pct": 4.9,
+   "est_tokens_3_5_chars": 173
+  },
+  "after": {
+   "lines": 10,
+   "chars": 11655,
+   "share_of_speech_text_pct": 100.0,
+   "est_tokens_3_5_chars": 3330
+  },
+  "speech_chars": 10344,
+  "words": 1887,
+  "words_per_min": 188.7
+ },
+ "r229_before_text": "600-1200 S1 [600.4-615.1]: Nano PO, you know, I'm not sure they actually calculated that, but um, it's definitely true that we are all in freefall around the planet, and, um, you know, we are, we are experiencing the gravitational pull of Earth, which is actually what keeps us in orbit around Earth. | S1 [615.2-622.9]: So you could also look at it that way, that … redirect as necessary. | S3 [1190.8-1197.4]: So I would see the future as involving both. I, I would love to go on a mission with robots as well, I mean we could bring humans and robots together. | S2 [1198.9-1199.8]: So just to be clear,",
+ "r229_after_first_two_lines": [
+  "600-659.91 S1 [600.4-615.1]: Nano PO, you know, I'm not sure they actually calculated that, but um, it's definitely true that we are all in freefall around the planet, and, um, you know, we are, we are experiencing the gravitational pull of Earth, which is actually what keeps us in orbit around Earth. | S1 [615.2-622.9]: So you could also look at it that way, that we're not zero G in that sense, but the freefall aspect of zero gravity, I'd say we're in it. | S1 [623.4-626.1]: Do we land ourselves on the right side of your argument? | S2 [628.5-636.9]: I'm gonna look up all my metric prefixes and see which one actually applies to how much gravity each one of you have on each other, and I'll get back to you on that. | S3 [640.0-658.0]: Yeah, and I think the other difference is that we are constantly disturbing this microgravity environment. So anytime we input a motion, if we're exercising on, on the treadmill or the cycloergometer on a red, you know, we're disturbing that pure, that pure zero gravity force that maybe an experiment desires just by our human presence. | S3 [658.1-659.9]: So we're still disturbing that all the time.",
+  "659.91-720.14 S2 [661.8-668.6]: So let's talk about food. The different segments of the International Space Station representing different countries who participate. | S2 [669.0-676.6]: And so do each of you like trade food with each other when you get bored with your meatloaf or something? | S2 [676.8-680.6]: I'm just curious how much food exchange goes on on the International Space Station. | S3 [686.1-706.4]: Well, we do, so NASA has a food lab, which you may know, and they develop most of a majority of the food that we as American astronauts eat, but the Russians also have a food lab, and we are actually allowed to choose a certain number of our food allocation from the Russian food system, so both Christina and I like exotic and different foods, and so we went with a maximum | S3 [706.4-713.4]: majority of Russian food that We could add. We also have some foods developed by the European Space Agency that we can add to that mix. | S3 [713.7-720.1]: We have a European Space Agency astronaut up here, so we get to sample a little bit more of that because he has a little bit more of that than other people."
+ ],
+ "r229_after_line_spans": [
+  "600-659.91",
+  "659.91-720.14",
+  "720.14-776.82",
+  "776.82-843.68",
+  "843.68-896.14",
+  "896.14-958.49",
+  "958.49-1023.98",
+  "1023.98-1075.01",
+  "1075.01-1143.53",
+  "1143.53-1200"
+ ],
+ "single_scene_budget": [
+  {
+   "minutes": 10,
+   "speech_chars": 10344,
+   "before": {
+    "lines": 1,
+    "chars": 604,
+    "share_of_speech_text_pct": 5.0,
+    "est_tokens_3_5_chars": 173
+   },
+   "after": {
+    "lines": 10,
+    "chars": 11588,
+    "share_of_speech_text_pct": 100.0,
+    "est_tokens_3_5_chars": 3311
+   },
+   "selection_input_tokens_before": 2573,
+   "selection_input_tokens_after": 5711,
+   "input_usd_before": 0.0051,
+   "input_usd_after": 0.0114
+  },
+  {
+   "minutes": 30,
+   "speech_chars": 31032,
+   "before": {
+    "lines": 1,
+    "chars": 604,
+    "share_of_speech_text_pct": 1.7,
+    "est_tokens_3_5_chars": 173
+   },
+   "after": {
+    "lines": 30,
+    "chars": 24179,
+    "share_of_speech_text_pct": 68.0,
+    "est_tokens_3_5_chars": 6908
+   },
+   "selection_input_tokens_before": 6573,
+   "selection_input_tokens_after": 13308,
+   "input_usd_before": 0.0131,
+   "input_usd_after": 0.0266
+  },
+  {
+   "minutes": 120,
+   "speech_chars": 124128,
+   "before": {
+    "lines": 1,
+    "chars": 604,
+    "share_of_speech_text_pct": 0.4,
+    "est_tokens_3_5_chars": 173
+   },
+   "after": {
+    "lines": 120,
+    "chars": 24900,
+    "share_of_speech_text_pct": 15.7,
+    "est_tokens_3_5_chars": 7114
+   },
+   "selection_input_tokens_before": 24573,
+   "selection_input_tokens_after": 31514,
+   "input_usd_before": 0.0491,
+   "input_usd_after": 0.063
+  }
+ ],
+ "recorded_2h_cuts": {
+  "before_r213": {
+   "cuts": 28,
+   "inside_a_word": 10,
+   "inside_speech_segment_test": 9,
+   "at_sentence_end": 17,
+   "total_s": 295.23
+  },
+  "r213": {
+   "cuts": 28,
+   "inside_a_word": 2,
+   "inside_speech_segment_test": 7,
+   "at_sentence_end": 23,
+   "total_s": 308.03
+  },
+  "r231": {
+   "cuts": 28,
+   "inside_a_word": 0,
+   "inside_speech_segment_test": 7,
+   "at_sentence_end": 23,
+   "total_s": 307.54
+  }
+ },
+ "stored_list_size_2h_fixture": {
+  "words": 1705,
+  "strong_only": {
+   "entries": 115,
+   "bytes": 2603
+  },
+  "with_gaps": {
+   "entries": 203,
+   "bytes": 4595
+  }
+ },
+ "stored_list_size_startalk_10min": {
+  "words": 1887,
+  "strong_only": {
+   "entries": 100,
+   "bytes": 2150
+  },
+  "with_gaps": {
+   "entries": 199,
+   "bytes": 4284
+  }
+ },
+ "startalk_random_selections_120": {
+  "none": {
+   "cuts": 1308,
+   "inside_a_word": 625,
+   "inside_speech_segment_test": 914,
+   "at_sentence_end": 304
+  },
+  "r213": {
+   "cuts": 1308,
+   "inside_a_word": 173,
+   "inside_speech_segment_test": 771,
+   "at_sentence_end": 636
+  },
+  "r231": {
+   "cuts": 1308,
+   "inside_a_word": 12,
+   "inside_speech_segment_test": 756,
+   "at_sentence_end": 738
+  }
+ },
+ "pricing": {
+  "TRANSCRIPT_TOKENS_MAX": 7063,
+  "TRANSCRIPT_TOKENS_PER_MIN": 330,
+  "TRANSCRIPT_CHARS": 24000,
+  "MAX_LINE_CHARS": 1800,
+  "SLICE_S": 60.0
+ }
+}
