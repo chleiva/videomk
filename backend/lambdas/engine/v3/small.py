@@ -71,11 +71,14 @@ class Decisions:
     skills: List[str] = field(default_factory=list)
     visual: bool = False
     ok: bool = True   # False: the call failed or came back unusable, and the fail-open defaults of v2 were used
+    settled_from: Optional[str] = None   # the model's language answer when it was not trusted (R225): a refusal needs evidence the code can check (language.settle)
 
 
-def small_decisions(prompt: str, region: Optional[str], minutes: float, ask: AskStructured) -> Decisions:
+def small_decisions(prompt: str, region: Optional[str], minutes: float, ask: AskStructured, fallback: Optional[str] = None) -> Decisions:
     """Language, variant, craft guides and the visual-topic flag from ONE structured small call. The same rules as v2's three calls: a sure word-count heuristic keeps its language, a variant of
-    another language is dropped, at most two valid guides (the default guide when none is valid), and a failed call is never a failed video (heuristic language or English, the default guide)."""
+    another language is dropped, at most two valid guides (the default guide when none is valid), and a failed call is never a failed video (heuristic language or English, the default guide).
+    R225: the model's "other" (or a language this stage has not enabled) refuses the request only when `language.confidently_unsupported` agrees (a clear foreign script, or a long Latin-script text
+    with no sign of an enabled language); a short, name-heavy or loanword-heavy request goes on in the best enabled language (`fallback`: the app's interface language when enabled, else English)."""
     text = str(prompt or "")
     heuristic = _lang.heuristic(text)
     choices = skill_choices()
@@ -91,6 +94,12 @@ def small_decisions(prompt: str, region: Optional[str], minutes: float, ask: Ask
     said = str(data.get("language") or "").strip().lower()
     code = said if said in voices.LANGUAGES else ("other" if said == "other" else "")
     code = heuristic or code or "en"
+    settled_from = None
+    if code not in voices.enabled():
+        settled = _lang.settle(text, code, fallback)
+        if settled != code:
+            logging.warning("V3_S0_LANGUAGE_NOT_TRUSTED said=%s used=%s words=%d", code, settled, len(text.split()))
+            settled_from, code = code, settled
     variant = None
     m = re.fullmatch(r"([A-Za-z]{2})[-_]([A-Za-z]{2})", str(data.get("variant") or "").strip())
     if m and m.group(1).lower() == code:
@@ -102,7 +111,7 @@ def small_decisions(prompt: str, region: Optional[str], minutes: float, ask: Ask
             picked.append(sid)
     if not picked and _skills.DEFAULT_SKILL in choices:
         picked = [_skills.DEFAULT_SKILL]
-    return Decisions(code, variant, picked[:_skills.MAX_PICKED], data.get("visual") is True, ok)
+    return Decisions(code, variant, picked[:_skills.MAX_PICKED], data.get("visual") is True, ok, settled_from)
 
 
 def visual_topic(skill_ids: Sequence[str], said: bool) -> Optional[bool]:

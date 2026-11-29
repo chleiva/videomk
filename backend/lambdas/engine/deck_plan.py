@@ -296,7 +296,7 @@ def direct_deck(deck: Dict[str, Any], images: Sequence[bytes], *, prompt: str, m
     minutes = float(minutes) if minutes else auto_minutes(len(slides), [s.get("role") for s in slides])
     sample = " ".join(fence_clean(s.get("title"), 80) + " " + " ".join(b["t"] for b in s.get("blocks", [])[:3]) for s in slides[:6])
     if language not in voices.enabled():   # the deck's own language wins over the request's, unless the person chose one
-        language = lang_mod.detect(sample or prompt, lambda s, u: ask_small(s, u, 20))
+        language = lang_mod.settle(sample or prompt, lang_mod.detect(sample or prompt, lambda s, u: ask_small(s, u, 20)), (options or {}).get("locale"))
         if language not in voices.enabled():
             return {"legit": False, "reason": lang_mod.unsupported_message(language)}
     info, flagged = understand(deck, images, ask_vision)

@@ -564,6 +564,8 @@ def handler(event: Dict[str, Any], context: Any):
     gated, look_read, intake_usd = gate_and_look(user_id, prompt, brief, options, i18n.explicit_locale(event))
     if gated:
         return gated
+    if i18n.explicit_locale(event) and not options.get("locale"):   # R225: the app's language reaches the plan step: the video's language when the text alone cannot tell (engine/language.settle)
+        options["locale"] = i18n.explicit_locale(event)
     noted = look_note(prompt, options, i18n.explicit_locale(event) or looks.guess_lang(prompt, options.get("language")), look_read)   # a look wish that was adapted is said, never refused (docs/CREATE_API.md "Looks")
     if brief:
         options["brief"] = brief
@@ -599,7 +601,7 @@ def handler(event: Dict[str, Any], context: Any):
         return json_response(500, {"message": i18n.t("create.photo_prepare", loc)})
 
     # The same request twice within two minutes (a double tap, text that reappeared after sending) is one video: the second returns the first, charges nothing.
-    fingerprint = hashlib.sha1(json.dumps([prompt.lower(), {k: options[k] for k in sorted(options) if k not in ("region",)}], sort_keys=True).encode("utf-8")).hexdigest()
+    fingerprint = hashlib.sha1(json.dumps([prompt.lower(), {k: options[k] for k in sorted(options) if k not in ("region", "locale")}], sort_keys=True).encode("utf-8")).hexdigest()
     first = usage.claim_recent(user_id, fingerprint, video_id, window_s=int(os.environ.get("DUPLICATE_WINDOW_S", "120")))
     if first and first != video_id:
         logger.warning("duplicate request from %s returned the video already started (%s)", user_id, first)
