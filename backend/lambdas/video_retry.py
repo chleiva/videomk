@@ -44,7 +44,8 @@ CLEAR_MAX_KEYS = 2000
 # what the failed attempt left on the item (the retry builds all of it again); `title` stays so the row does not change its name
 STALE_ATTRS = ("failure_code", "plan_key", "rev", "n_beats", "photos_skipped", "assets", "plot", "stage", "reject_reason", "video_uri", "preview_gif_uri", "cover_uri", "cover_og_uri", "duration_s",
                "edit_state", "edit_error", "preview_uri", "preview_rev", "cancel_reason", "cancelled_at",
-               "failed_stage", "failed_state", "resumes", "resumed_at", "auto_recoveries", "last_error_sig", "last_error_state", "recovery_base_usd", "recovery_base_render")   # recovery (docs/VIDEO_RECOVERY_2026-11-29.md): a new attempt starts them again
+               "failed_stage", "failed_state", "resumes", "resumed_at", "auto_recoveries", "last_error_sig", "last_error_state", "recovery_base_usd", "recovery_base_render",
+               "first_video_gate", "fv_attempts")   # recovery (docs/VIDEO_RECOVERY_2026-11-29.md): a new attempt starts them again
 COST_ATTRS = ("cost_usd", "c_speech", "c_script", "c_research", "c_photos", "c_stock", "c_deck", "c_stt", "c_intake", "c_render", "render_gbs", "cache_read_tokens", "cache_write_tokens")
 
 _s3 = boto3.client("s3")

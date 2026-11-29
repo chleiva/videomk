@@ -218,7 +218,7 @@ def decide(user: str, video_id: str, prompt: str, options: Dict[str, Any], *, fo
         options["fv_followup"] = followup["source"]
         kind = "second"
     else:
-        if options.get("deck") or options.get("media") or options.get("library_media") or options.get("video_assets"):
+        if options.get("deck") or options.get("media") or options.get("library_media") or options.get("video_assets") or options.get("prepare_media"):
             return None
         if not is_first(user, exclude=video_id, query=query):
             return None

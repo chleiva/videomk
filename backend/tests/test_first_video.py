@@ -137,9 +137,8 @@ def test_a_look_named_in_the_words_is_not_overridden(policy, launcher):
     assert "style" not in started(launcher)
 
 
-@pytest.mark.parametrize("extra", [{"media": ["a" * 16]}, {"video_assets": ["b" * 32]}, {"deck": "c" * 16}])
+@pytest.mark.parametrize("extra", [{"media": ["a" * 16]}, {"video_assets": ["b" * 32]}, {"deck": "c" * 16}, {"prepare_media": [{"id": "d" * 16}]}])
 def test_a_request_with_photos_clips_or_a_deck_is_not_a_first_video_case(policy, launcher, extra):
-    opts = {"prompt": IDEA}
     d = {}
     assert fv.decide(USER, "v1", IDEA, {**extra}, query=lambda u: []) is None and fv.decide(USER, "v1", IDEA, d, query=lambda u: [])["kind"] == "first" and d["first_video"] is True
 
@@ -606,11 +605,9 @@ def test_the_gate_lives_in_existing_steps_and_the_workflow_loops_through_the_rec
     src = open(os.path.join(BACKEND, "engine_v2.py"), encoding="utf-8").read()
     for needle in ("replan=plan_t if recovery else None", 'f"{p}Gate?"', 'f"{p}Replan"', "lambda_function=reenter_fn", "finalize_t.next(gate)", '"replan": True'):
         assert needle in src, needle
-    # no `make_fn(` was added: the Plan step and the Finalize step carry the gate, the ReEnter function (already there with recovery) rebuilds the Plan input
-    old = subprocess.run(["git", "show", "origin/ccr-3c41ecff-680028:backend/engine_v2.py"], capture_output=True, text=True, cwd=BACKEND)
-    if old.returncode == 0:
-        assert src.count("make_fn(") == old.stdout.count("make_fn(")
-        assert src.count("tasks.LambdaInvoke(") - old.stdout.count("tasks.LambdaInvoke(") == 1   # one more task STATE (it invokes the existing ReEnter function), not a resource
+    block = src.split("if replan is not None and reenter_fn is not None:", 1)[1].split("return beats_map, finalize_t", 1)[0]   # everything the gate adds to the workflow
+    assert "make_fn(" not in block and "StateMachine(" not in block and "_lambda.Function" not in block   # no function, no machine: Task, Choice and Succeed STATES only
+    assert block.count("tasks.LambdaInvoke(") == 1 and block.count("sfn.Choice(") == 1 and block.count("sfn.Succeed(") == 1
     stack = open(os.path.join(BACKEND, "backend_stack.py"), encoding="utf-8").read()
     assert "firstVideoPolicy" in stack and "needs videoRecovery" in stack and '"FIRST_VIDEO_POLICY"' in stack
 
@@ -641,3 +638,30 @@ def test_a_video_the_gate_refused_says_so_and_is_not_resumed(monkeypatch):
     item = {"status": "FAILED", "plan_key": "k", "failure_code": "FirstVideoGateFailed"}
     assert recovery.status_fields(item)["gate_failed"] is True and not recovery.resumable(item) and recovery.resumable({**item, "failure_code": "X"})
     assert i18n.t("plan.fv.gate_failed", "en").startswith("We could not make this one good enough") and "volvió" in i18n.t("plan.fv.gate_failed", "es")
+
+
+# ======================================================================== the reading tool for the vetting run (offline, USD 0)
+def _vet():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("first_video_vet", os.path.join(BACKEND, "..", "scripts", "first_video_vet.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_the_vetting_tool_checks_a_saved_plan_and_summarises_gate_records(tmp_path, capsys, monkeypatch):
+    vet = _vet()
+    plan = os.path.join(HERE, "fixtures", "plans", "pl_rainbow_wb_plan.json")
+    monkeypatch.setattr("sys.argv", ["first_video_vet.py", "plan", "--plan", plan, "--seconds", "45", "--aspect", "9:16"])
+    assert vet.main() == 1   # the saved plan has failing boards and a long opening sentence
+    out = capsys.readouterr().out
+    assert "FAIL  whiteboard_score" in out and "HARD FAIL:" in out and "note  planner_v3" in out
+    rec = lambda stage, action, fail, **k: g.dumps(g.record(stage=stage, attempt=k.get("attempt", 1), checks=[{"name": n, "ok": False, "hard": True, "detail": "x"} for n in fail], cost=0.1, action=action))
+    items = [{"created_at": "2026-11-29T10:00:00Z", "first_video_gate": rec("video", "pass", []), "fv_starter": "rainbow", "c_script": 0.05, "c_speech": 0.02, "c_render": 0.04, "duration_s": 34},
+             {"created_at": "2026-11-29T11:00:00Z", "first_video_gate": rec("video", "refund", ["duration"], attempt=2), "fv_attempts": 2, "fv_starter": "sky", "c_script": 0.1, "c_speech": 0.04, "c_render": 0.08},
+             {"created_at": "2026-11-29T12:00:00Z"}, {"created_at": "2026-11-01T12:00:00Z", "first_video_gate": rec("video", "pass", [])}]
+    s = vet.summarise(items, "2026-11-29T00:00:00Z")
+    assert s["videos"] == 3 and s["ungated"] == 1 and s["by_action"] == {"video:pass": 1, "video:refund": 1} and s["failed_checks"] == {"duration": 1} and s["attempts"] == {1: 1, 2: 1}
+    vet.print_summary(s)
+    printed = capsys.readouterr().out
+    assert "first videos: 3" in printed and "duration=1" in printed and "median" in printed
