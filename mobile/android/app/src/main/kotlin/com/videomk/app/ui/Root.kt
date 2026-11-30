@@ -100,6 +100,16 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
     // one success haptic when a video that was being made becomes ready while the app is open
     val completions = app.state.collectAsState().value.completions
     val haptics = rememberHaptics()
+    // R228 slice C: the long-video queue and its screens. The hub reads what is saved, carries every request on, and polls only while the app is on screen.
+    val lvHub = container.lvHub
+    if (lvHub != null) {
+        androidx.compose.runtime.LaunchedEffect(lvHub) { lvHub.canTrim = { composer.lvTrimOn }; lvHub.start(); container.lvPosters.prune(lvHub.runner.requests.value.flatMap { r -> r.videos.mapNotNull { v -> v.poster } }.toSet()); lvHub.refreshList() }
+        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) { lvHub.onForeground() }
+        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { lvHub.onBackground() }
+        androidx.compose.runtime.LaunchedEffect(lvHub) { container.networkBack.collect { lvHub.networkBack() } }
+        val lvOpen by container.lvOpenRequest.collectAsState()
+        androidx.compose.runtime.LaunchedEffect(lvOpen) { lvOpen?.let { id -> nav.navigate("lv/$id") { launchSingleTop = true }; container.lvOpenRequest.value = null } }   // a tap on "Your summary is ready"
+    }
     var seenCompletions by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(completions) }
     androidx.compose.runtime.LaunchedEffect(completions) { if (completions > seenCompletions) haptics.play(com.videomk.app.core.DesignTokens.Haptic.VideoReady); seenCompletions = completions }
     var feedbackFrom by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<FeedbackContext?>(null) }
@@ -126,6 +136,24 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
                 onOpenSettings = { nav.navigate("settings") },
                 onOpenMedia = { navigateTab(nav, "media") },
                 onNewVideo = { nav.navigate("create") },
+                onOpenLv = { nav.navigate("lv/${it.key}") },
+                onOpenLvList = { nav.navigate("longvideos") },
+            )
+        }
+        composable("longvideos") {
+            val hub = lvHub
+            if (hub != null) LvListScreen(
+                hub, maxLabel = composer.caps.longVideo?.maxMinutes?.takeIf { it > 0 }?.let { com.videomk.app.core.LvText.plainLength(it) }, onBack = { nav.popBackStack() },
+                onOpen = { nav.navigate("lv/${it.key}") }, onChoose = { composer.openCreate(container.createPrefs?.load(email)); composer.requestAttachMenu(); nav.navigate("create") },
+            )
+        }
+        composable("lv/{key}", arguments = listOf(navArgument("key") { type = NavType.StringType })) { entry ->
+            val hub = lvHub
+            val key = entry.arguments?.getString("key").orEmpty()
+            if (hub != null) LvDetailScreen(
+                hub, key, container.http, trimOn = composer.lvTrimOn, onBack = { nav.popBackStack() },
+                onChoose = { nav.popBackStack("library", inclusive = false); composer.openCreate(container.createPrefs?.load(email)); composer.requestAttachMenu(); nav.navigate("create") },
+                onWallet = { creditsOpen = true }, onSeePlans = { creditsOpen = true }, onList = { nav.navigate("longvideos") { popUpTo("library") } },
             )
         }
         composable("create") {

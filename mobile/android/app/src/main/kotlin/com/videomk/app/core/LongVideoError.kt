@@ -99,7 +99,7 @@ sealed interface LvError {
 class LvException(val error: LvError) : Exception(error.message ?: error.javaClass.simpleName)
 
 /** What a job that FAILED (or was stopped) asks the person to do. One primary action each (design section 3.8). */
-enum class LvAction { None, Ok, ChooseAnother, BackToList, Continue, TryAgain, TrimVideo, UploadAgain }
+enum class LvAction { None, Ok, ChooseAnother, BackToList, Continue, TryAgain, TrimVideo, UploadAgain, SeePlans, NotNow, DailyWait }
 
 enum class LvFailureKind { Blocked, AccountPaused, Continue, TryAgain, PlanLimit, Unreadable, SourceMissing, CostCap, Terminal, Cancelled }
 

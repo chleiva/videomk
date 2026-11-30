@@ -687,5 +687,306 @@
  },
  "queue_machine": {
   "note": "states: WaitingWifi, Uploading, Quoting, PriceChanged, WaitingCredits, Starting, Started, Failed. Credits are reserved at Start, not at the tap; a 402 after the upload keeps the upload."
- }
+ },
+ "flow_about": "Slice C cases (R228, after the Create tap): moments of a result, the position clock, the time left counted down locally, the failure screens, the notification decision, what a request that stopped before a job offers. Android reads them in LongVideoFlowTest; iOS and web read the same file.",
+ "flow_moments_2h": {
+  "file": "result_doc_2h.json",
+  "count": 14,
+  "total": "4:55",
+  "rows": [
+   "2:32 in your video · 0:11",
+   "20:50 in your video · 0:20"
+  ],
+  "first": {
+   "n": 1,
+   "reason": "Emotional final phone call and start of crew ingress",
+   "src_start_s": 152.75,
+   "out_start_s": 0.0
+  }
+ },
+ "flow_clock_at": [
+  [
+   1452.9,
+   "24:12"
+  ],
+  [
+   152.75,
+   "2:32"
+  ],
+  [
+   59.99,
+   "0:59"
+  ],
+  [
+   3600,
+   "1:00:00"
+  ],
+  [
+   0,
+   "0:00"
+  ]
+ ],
+ "flow_eta_left_now": [
+  [
+   311,
+   0,
+   5
+  ],
+  [
+   311,
+   120,
+   3
+  ],
+  [
+   311,
+   250,
+   1
+  ],
+  [
+   311,
+   5000,
+   1
+  ],
+  [
+   90,
+   0,
+   2
+  ]
+ ],
+ "flow_failure_views": [
+  {
+   "job": "job_failed_blocked.json",
+   "primary": "ChooseAnother",
+   "secondary": "BackToList",
+   "chip": "Returned",
+   "chip_n": 24,
+   "price": null
+  },
+  {
+   "job": "job_failed_continue.json",
+   "primary": "Continue",
+   "secondary": "NotNow",
+   "chip": "Returned",
+   "chip_n": 24,
+   "price": 24
+  },
+  {
+   "job": "job_failed_try_again.json",
+   "primary": "TryAgain",
+   "secondary": "NotNow",
+   "chip": "Returned",
+   "chip_n": 24,
+   "price": 24
+  },
+  {
+   "job": "job_failed_plan_limit.json",
+   "primary": "ChooseAnother",
+   "secondary": "BackToList",
+   "chip": "Returned",
+   "chip_n": 24,
+   "price": null
+  },
+  {
+   "job": "job_failed_unreadable.json",
+   "primary": "ChooseAnother",
+   "secondary": "BackToList",
+   "chip": "Returned",
+   "chip_n": 24,
+   "price": null
+  },
+  {
+   "job": "job_failed_cost_cap.json",
+   "primary": "Ok",
+   "secondary": null,
+   "chip": "Returned",
+   "chip_n": 24,
+   "price": null
+  },
+  {
+   "job": "job_failed_terminal_none.json",
+   "primary": "Ok",
+   "secondary": null,
+   "chip": "Returned",
+   "chip_n": 24,
+   "price": null
+  },
+  {
+   "job": "job_cancelled.json",
+   "primary": "ChooseAnother",
+   "secondary": "BackToList",
+   "chip": "Returned",
+   "chip_n": 24,
+   "price": null
+  }
+ ],
+ "flow_request_failures": [
+  {
+   "code": "plan_limit",
+   "can_trim": true,
+   "primary": "TrimVideo",
+   "secondary": "SeePlans"
+  },
+  {
+   "code": "plan_limit",
+   "can_trim": false,
+   "primary": "ChooseAnother",
+   "secondary": "SeePlans"
+  },
+  {
+   "code": "bad_trim",
+   "can_trim": true,
+   "primary": "TrimVideo",
+   "secondary": "BackToList"
+  },
+  {
+   "code": "plan_no_long_video",
+   "can_trim": false,
+   "primary": "SeePlans",
+   "secondary": "BackToList"
+  },
+  {
+   "code": "account_paused",
+   "can_trim": false,
+   "primary": "Ok",
+   "secondary": null
+  },
+  {
+   "code": "source_missing",
+   "can_trim": false,
+   "primary": "UploadAgain",
+   "secondary": "BackToList"
+  },
+  {
+   "code": "too_big",
+   "can_trim": false,
+   "primary": "ChooseAnother",
+   "secondary": "BackToList"
+  },
+  {
+   "code": "file_gone",
+   "can_trim": false,
+   "primary": "ChooseAnother",
+   "secondary": "BackToList"
+  },
+  {
+   "code": "server",
+   "can_trim": false,
+   "primary": "TryAgain",
+   "secondary": "BackToList"
+  }
+ ],
+ "flow_notify_decisions": [
+  {
+   "job": "job_done.json",
+   "wanted": true,
+   "permitted": true,
+   "visible": false,
+   "attempt": 1,
+   "expect": "Post:Ready"
+  },
+  {
+   "job": "job_degraded.json",
+   "wanted": true,
+   "permitted": true,
+   "visible": false,
+   "attempt": 1,
+   "expect": "Post:Ready"
+  },
+  {
+   "job": "job_failed_blocked.json",
+   "wanted": true,
+   "permitted": true,
+   "visible": false,
+   "attempt": 1,
+   "expect": "Post:Failed"
+  },
+  {
+   "job": "job_cancelled.json",
+   "wanted": true,
+   "permitted": true,
+   "visible": false,
+   "attempt": 1,
+   "expect": "Nothing"
+  },
+  {
+   "job": "job_done.json",
+   "wanted": false,
+   "permitted": true,
+   "visible": false,
+   "attempt": 1,
+   "expect": "Silent"
+  },
+  {
+   "job": "job_done.json",
+   "wanted": true,
+   "permitted": false,
+   "visible": false,
+   "attempt": 1,
+   "expect": "Silent"
+  },
+  {
+   "job": "job_done.json",
+   "wanted": true,
+   "permitted": true,
+   "visible": true,
+   "attempt": 1,
+   "expect": "Silent"
+  },
+  {
+   "job": "job_running_chunks.json",
+   "wanted": true,
+   "permitted": true,
+   "visible": false,
+   "attempt": 1,
+   "expect": "Retry:300000"
+  },
+  {
+   "job": "job_running_chunks.json",
+   "wanted": true,
+   "permitted": true,
+   "visible": false,
+   "attempt": 12,
+   "expect": "Nothing"
+  },
+  {
+   "job": null,
+   "error": "Network",
+   "wanted": true,
+   "permitted": true,
+   "visible": false,
+   "attempt": 1,
+   "expect": "Retry:300000"
+  },
+  {
+   "job": null,
+   "error": "SignIn",
+   "wanted": true,
+   "permitted": true,
+   "visible": false,
+   "attempt": 1,
+   "expect": "Nothing"
+  }
+ ],
+ "flow_chip_text": [
+  [
+   "job_done.json",
+   "Ready"
+  ],
+  [
+   "job_degraded.json",
+   "Ready · partly from pictures"
+  ],
+  [
+   "job_failed_continue.json",
+   "Didn't finish"
+  ],
+  [
+   "job_cancelled.json",
+   "Cancelled"
+  ],
+  [
+   "job_queued.json",
+   "Waiting to start"
+  ]
+ ]
 }

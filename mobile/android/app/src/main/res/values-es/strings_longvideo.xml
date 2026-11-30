@@ -93,8 +93,6 @@
     <string name="lv_err_server">VideoMK tuvo un problema, no tu conexión. Seguimos intentando, o toca Reintentar.</string>
     <string name="lv_err_conn">No pudimos conectar con VideoMK. Revisa tu conexión y toca Reintentar.</string>
     <string name="lv_err_signin">Vuelve a iniciar sesión para continuar.</string>
-    <string name="lv_coming_soon">Llega en la próxima versión</string>
-    <string name="lv_saved_soon">Tu video está guardado en este teléfono. El envío empieza en la próxima versión.</string>
 
     <plurals name="lv_credits">
         <item quantity="one">%1$d crédito</item>
@@ -110,4 +108,129 @@
         <item quantity="one">%1$d hora</item>
         <item quantity="other">%1$d horas</item>
     </plurals>
+
+    <!-- Slice C (R228): después de tocar Crear. -->
+    <string name="lv_row_title">Videos largos</string>
+    <string name="lv_banner_title">Resumen de video largo</string>
+    <string name="lv_list_title">Videos largos</string>
+    <string name="lv_offer_title">¿Subir este video?</string>
+    <string name="lv_offer_wifi">Subir con Wi-Fi</string>
+    <string name="lv_offer_now">Subir ahora</string>
+    <string name="lv_offer_go">Subir</string>
+
+    <string name="lv_progress_title">Resumen de video largo</string>
+    <string name="lv_progress_multi_title">%1$d resúmenes</string>
+    <string name="lv_progress_multi_sub">%1$s · un resumen de cada video</string>
+    <string name="lv_progress_line">%1$s · %2$d%%</string>
+    <string name="lv_progress_a11y">%1$s, %2$d por ciento</string>
+    <string name="lv_waiting_start">Esperando para empezar</string>
+    <string name="lv_eta_left">Faltan unos %1$d min</string>
+    <string name="lv_eta_upload">%1$s · faltan unos %2$s</string>
+    <string name="lv_eta_overrun">Está tardando más de lo normal. Seguimos trabajando.</string>
+    <string name="lv_leave_note">Si cierras la app, seguimos trabajando. Abre VideoMK más tarde: tu resumen estará en Videos largos.</string>
+    <string name="lv_reconnecting">Reconectando…</string>
+    <string name="lv_price_changed">El video dura un poco más de lo que indicó tu teléfono, así que el precio ahora es de %1$s. ¿Continuar?</string>
+    <string name="lv_wait_credits">Tu video está subido. Agrega créditos para empezar el resumen.</string>
+    <string name="lv_nothing_charged_yet">No se cobra nada hasta que termine la subida.</string>
+    <string name="lv_video_n">Video %1$d</string>
+    <string name="lv_steps_a11y">Pasos del resumen, lista de 6</string>
+    <string name="lv_step_state_a11y">%1$s, %2$s</string>
+    <string name="lv_step_done_a11y">hecho</string>
+    <string name="lv_step_now_a11y">en curso</string>
+    <string name="lv_step_later_a11y">sin empezar</string>
+    <string name="lv_step_upload">Subiendo</string>
+    <string name="lv_step_upload_sub">Enviándolo. Puedes salir de la app.</string>
+    <string name="lv_step_check">Revisando</string>
+    <string name="lv_step_check_sub">Comprobando que podemos leerlo.</string>
+    <string name="lv_step_listen">Escuchando</string>
+    <string name="lv_step_listen_sub">Leyendo lo que se dice, parte por parte.</string>
+    <string name="lv_step_find">Buscando los mejores momentos</string>
+    <string name="lv_step_find_sub">Eligiendo lo más importante.</string>
+    <string name="lv_step_cut">Cortando</string>
+    <string name="lv_step_cut_sub">Uniendo los momentos.</string>
+    <string name="lv_step_finish">Terminando</string>
+    <string name="lv_step_finish_sub">Preparando tu resumen.</string>
+
+    <string name="lv_notify_ready_title">Tu resumen está listo</string>
+    <string name="lv_notify_ready_text">%1$s · %2$s · %3$d momentos</string>
+    <string name="lv_notify_failed_title">Tu resumen no se terminó</string>
+    <string name="lv_notify_failed_text">Abre VideoMK para ver qué pasó.</string>
+    <string name="lv_notify_channel">Resúmenes de video largo</string>
+    <string name="lv_notify_progress">Enviando tu video</string>
+
+    <string name="lv_stop_up_title">¿Detener la subida?</string>
+    <string name="lv_stop_up_body">No se cobró nada.</string>
+    <string name="lv_keep_uploading">Seguir subiendo</string>
+    <string name="lv_stop_upload_confirm">Detener subida</string>
+    <string name="lv_stop_title">¿Detener este resumen?</string>
+    <plurals name="lv_stop_body">
+        <item quantity="one">Recuperas tu crédito. El resumen no se hace.</item>
+        <item quantity="other">Recuperas los %1$d créditos. El resumen no se hace.</item>
+    </plurals>
+    <string name="lv_stop_delete">Borrar también el video subido</string>
+    <string name="lv_keep_going">Seguir</string>
+    <string name="lv_stop_confirm">Detener resumen</string>
+    <string name="lv_stop_this">Detener este resumen</string>
+    <string name="lv_stop_all">Detener todo</string>
+    <string name="lv_price_continue">Continuar</string>
+    <string name="lv_stop">Detener</string>
+
+    <string name="lv_result_title">Tu resumen</string>
+    <string name="lv_result_meta">%1$s · de un video de %2$s · %3$d momentos</string>
+    <string name="lv_share">Compartir</string>
+    <string name="lv_save">Guardar</string>
+    <string name="lv_saved">Guardado en tu teléfono</string>
+    <string name="lv_save_failed">No se pudo guardar. Revisa tu espacio e inténtalo de nuevo.</string>
+    <string name="lv_share_failed">No se pudo obtener el video. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="lv_moments">Momentos</string>
+    <string name="lv_moment_row">%1$s en tu video · %2$s</string>
+    <string name="lv_moment_a11y">Momento %1$d de %2$d. %3$s. En %4$s de tu video. %5$s. Toca dos veces para verlo en el resumen.</string>
+    <string name="lv_show_all">Ver los %1$d</string>
+    <string name="lv_credits_used">%1$s usados</string>
+    <string name="lv_credits_used_returned">%1$s usados, %2$d devueltos</string>
+    <string name="lv_keep_note">Guardamos este resumen 30 días. Guárdalo en tu teléfono para conservarlo.</string>
+    <string name="lv_delete_original">Borrar el video subido</string>
+    <string name="lv_delete_original_body">Borramos la copia que tenemos de tu video. El resumen se queda.</string>
+    <string name="lv_expired">Este resumen ya no se guarda. Se borró pasados 30 días.</string>
+    <string name="lv_default_title">Resumen de un video de %1$s</string>
+    <string name="lv_more_a11y">Más</string>
+
+    <string name="lv_fail_not_made">Resumen no hecho</string>
+    <string name="lv_fail_paused">En pausa por ahora</string>
+    <string name="lv_fail_unfinished">No se terminó</string>
+    <string name="lv_cancelled_title">Resumen detenido</string>
+    <string name="lv_fail_file_gone">Este video ya no está en tu teléfono. Elígelo de nuevo para resumirlo.</string>
+    <plurals name="lv_chip_returned">
+        <item quantity="one">%1$d crédito devuelto</item>
+        <item quantity="other">%1$d créditos devueltos</item>
+    </plurals>
+    <string name="lv_chip_none">No se cobró nada</string>
+    <string name="lv_continue">Continuar</string>
+    <string name="lv_try_again">Reintentar</string>
+    <string name="lv_not_now">Ahora no</string>
+    <string name="lv_ok">Aceptar</string>
+    <plurals name="lv_continue_price">
+        <item quantity="one">Te devolvimos tu crédito. Al continuar se cobra otra vez y se conserva el trabajo ya hecho.</item>
+        <item quantity="other">Te devolvimos los %1$d créditos. Al continuar se cobran otra vez y se conserva el trabajo ya hecho.</item>
+    </plurals>
+    <string name="lv_back_to_list">Volver a videos largos</string>
+    <string name="lv_pick_another">Elegir otro video</string>
+    <string name="lv_upload_again">Subir de nuevo</string>
+
+    <string name="lv_empty_title">Aún no hay videos largos</string>
+    <string name="lv_empty_body">Resume un video de hasta %1$s en un video destacado de 5 minutos.</string>
+    <string name="lv_empty_cta">Elegir un video</string>
+    <string name="lv_list_stale">Esta es la última lista que pudimos cargar.</string>
+    <string name="lv_row_count_a11y">Videos largos, %1$d</string>
+    <string name="lv_chip_uploading">Subiendo · %1$d%%</string>
+    <string name="lv_chip_ready">Listo</string>
+    <string name="lv_chip_ready_partly">Listo · en parte con imágenes</string>
+    <string name="lv_chip_failed">No se terminó</string>
+    <string name="lv_chip_cancelled">Cancelado</string>
+    <string name="lv_chip_expired">Caducado</string>
+    <string name="lv_chip_needs">Necesita tu OK</string>
+    <string name="lv_meta_working">%1$s · %2$s</string>
+    <string name="lv_meta_ready">%1$s de %2$s · %3$s</string>
+    <string name="lv_meta_multi">%1$d videos · %2$s en total</string>
+    <string name="lv_banner_multi">%1$d resúmenes en curso</string>
 </resources>

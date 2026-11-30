@@ -338,7 +338,7 @@ class LongVideoDraft(
         val shown = (state.live as? LvLive.Priced)?.quote?.credits
         return LvRequest(
             id = LvStartRequest.newClientRequestId(), createdAt = now(), owner = owner,
-            videos = ready.map { LvQueuedVideo(it.id, it.handle.toString(), it.name, it.sizeBytes, it.facts, it.trim) },
+            videos = ready.map { LvQueuedVideo(it.id, it.handle.toString(), it.name, it.sizeBytes, it.facts, it.trim, mime = it.mime) },
             prompt = LvRules.clampBrief(brief).text.trim(), targetSeconds = state.targetSeconds, language = state.language,
             mixedLanguages = state.mixedLanguages, shownCredits = shown,
         )

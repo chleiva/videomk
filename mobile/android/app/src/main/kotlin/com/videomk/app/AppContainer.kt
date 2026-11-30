@@ -94,6 +94,37 @@ class AppContainer(
     /** R228: the long-video requests saved on the phone (the durable queue entry type `LongVideoRequest`; slice C adds the runner). */
     val longVideoStore: com.videomk.app.core.LvRequestStore by lazy { com.videomk.app.core.FileLvRequestStore(java.io.File(appContext.filesDir, "lv_queue")) }
     val longVideoPrefs: com.videomk.app.data.LongVideoPrefs by lazy { com.videomk.app.data.LongVideoPrefs(appContext) }
+    /** R228 slice C: the posters taken on the phone, the system's work for the long-video queue, and the measured upload speed (the same average the library keeps). */
+    val lvPosters: com.videomk.app.data.LvPosterStore by lazy { com.videomk.app.data.LvPosterStore(appContext) }
+    val lvScheduler: com.videomk.app.data.WorkLvScheduler by lazy { com.videomk.app.data.WorkLvScheduler(appContext) }
+    private val lvSpeed: com.videomk.app.core.SpeedStore by lazy { com.videomk.app.data.PrefsSpeedStore(appContext) }
+    /** The measured upload speed in bytes per second, when this phone has one (the size sheet and the Uploading line say a time only then). */
+    fun uploadSpeed(): Double? = lvSpeed.load()
+    /** Mobile data (or a metered hotspot) right now; unknown counts as not metered. */
+    fun isMetered(): Boolean = runCatching { (appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager)?.isActiveNetworkMetered == true }.getOrDefault(false)
+    /**
+     * R228 slice C: the runner of the durable long-video requests (upload -> exact price -> Start), the same one the system's work runs. Null where the long-video API is not configured: the whole flow
+     * stays behind `capabilities.long_video.available` AND this address, and the old clip path stays the fallback.
+     */
+    val lvRunner: com.videomk.app.core.LvQueueRunner? by lazy {
+        if (longVideoApi == null) null else com.videomk.app.core.LvQueueRunner(
+            store = longVideoStore, api = { longVideoApi },
+            uploader = com.videomk.app.core.LvUploader({ longVideoApi }, com.videomk.app.data.OkRawUploader(http), com.videomk.app.data.AndroidLvSources(appContext.contentResolver), lvSpeed, metered = { isMetered() }),
+            scheduler = lvScheduler, metered = { isMetered() }, owner = { auth?.email },
+            onStarted = { r, job -> lvPosters.adopt(r.videos.firstOrNull()?.poster, job.id); lvScheduler.scheduleNotify(job.id, com.videomk.app.core.LvNotifyPlan.firstDelayMs(job)) },
+        ).also { it.load() }
+    }
+    /** The one object behind the long-video screens: banner, progress, result, list, failures. */
+    val lvHub: com.videomk.app.core.LvHub? by lazy {
+        lvRunner?.let { r ->
+            com.videomk.app.core.LvHub(
+                appScope, { longVideoApi }, r, docs = com.videomk.app.data.LvDocHttp(http), posters = lvPosters, scheduler = lvScheduler, speed = { lvSpeed.load() },
+                kick = { id -> lvScheduler.schedule(id, 0, expedited = true, fromWorker = true, unmetered = r.get(id)?.wifiOnly == true) },
+            )
+        }
+    }
+    /** A tap on the "Your summary is ready" notification: the job id the app should open (cleared once it navigated). */
+    val lvOpenRequest = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     val clipUploader: com.videomk.app.core.ClipUploader by lazy { com.videomk.app.core.HttpClipUploader(http) }
     val deckUploader: com.videomk.app.core.DeckUploader? by lazy { DebugHooks.fakeDeckUploader(appContext) ?: com.videomk.app.core.HttpDeckUploader(http) }
     /** The paid "Better dictation" call (the API client itself). Null when the app has no server address or runs on fake data: the mic is then the phone's own. */
@@ -116,7 +147,7 @@ class AppContainer(
     /** Everything this device keeps for the person: used once the server accepted an account deletion. Never throws; a failing step does not stop the others. */
     suspend fun wipeLocalData() = com.videomk.app.data.LocalDataWiper.wipe(
         appContext,
-        stopWork = { mediaUploads?.cancel(); rawVideos?.clearAll(); organize?.cancelJob(); createQueue.cancelAll() },
+        stopWork = { mediaUploads?.cancel(); rawVideos?.clearAll(); organize?.cancelJob(); createQueue.cancelAll(); lvRunner?.clearAll(); lvPosters.clearAll() },
         deckCache = java.io.File(appContext.cacheDir, "deck"),
         clearTokens = { auth?.signOut() },
     )

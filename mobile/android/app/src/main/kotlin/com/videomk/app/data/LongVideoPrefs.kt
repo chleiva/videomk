@@ -9,5 +9,10 @@ class LongVideoPrefs(context: Context) {
         get() = runCatching { prefs.getBoolean(HINT_SEEN, false) }.getOrDefault(false)
         set(v) { runCatching { prefs.edit().putBoolean(HINT_SEEN, v).apply() } }
 
-    private companion object { const val HINT_SEEN = "hint_seen" }
+    /** The notification permission is asked once, at the first Create with a video (with the reason in the Making switch's own words). */
+    var notifyAsked: Boolean
+        get() = runCatching { prefs.getBoolean(NOTIFY_ASKED, false) }.getOrDefault(false)
+        set(v) { runCatching { prefs.edit().putBoolean(NOTIFY_ASKED, v).apply() } }
+
+    private companion object { const val HINT_SEEN = "hint_seen"; const val NOTIFY_ASKED = "notify_asked" }
 }

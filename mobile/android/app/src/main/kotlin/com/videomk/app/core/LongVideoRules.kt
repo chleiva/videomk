@@ -113,7 +113,7 @@ object LvRules {
 
     // ---- statuses
 
-    enum class Chip { WaitingWifi, Queued, Uploading, Running, Ready, ReadyPartly, Failed, Cancelled, Expired }
+    enum class Chip { WaitingWifi, Queued, Uploading, Running, Ready, ReadyPartly, Failed, Cancelled, Expired, NeedsYou }
 
     fun chipOf(job: LvJob): Chip = when {
         job.status == "done" -> if (job.result?.expired == true) Chip.Expired else if (job.degraded) Chip.ReadyPartly else Chip.Ready
@@ -137,6 +137,9 @@ object LvRules {
         val h = s / 3600; val m = (s % 3600) / 60; val sec = s % 60
         return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
     }
+
+    /** A position in the video as a player shows it: the whole seconds already passed ("24:12" at 1452.9 s), never rounded up to a moment that has not come. */
+    fun clockAt(seconds: Double): String = clock(Math.floor(maxOf(0.0, seconds)))
 
     /** What a person types in a time field: "90" (seconds), "1:30", "1:20:00". Null when it is not a time. */
     fun parseClock(text: String): Double? {
