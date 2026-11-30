@@ -36,10 +36,12 @@ private final class ScriptedAPI: ClipServing, @unchecked Sendable {
 
 /// R296: remembers the time of the ORIGINAL the model handed to the slot call.
 private final class FilmedAPI: ClipServing, @unchecked Sendable {
-    var filmed: [VideoWhen?] = []
+    private let lock = NSLock(); private var seen: [VideoWhen?] = []      // two clips go up at the same time: the list is guarded
+    var filmed: [VideoWhen?] { lock.withLock { seen } }
+    private func record(_ w: VideoWhen?) { lock.withLock { seen.append(w) } }
     func createSlot(size: Int, contentType: String, useAudio: Bool, sha256: String?) async throws -> ClipSlotAnswer { throw APIError.server }      // the new call is used
     func createSlot(size: Int, contentType: String, useAudio: Bool, sha256: String?, filmed: VideoWhen?) async throws -> ClipSlotAnswer {
-        self.filmed.append(filmed)
+        record(filmed)
         return .slot(id: "c1", url: URL(string: "https://s3.test/in")!, fields: ["key": "in/u/c1"], clipsLeftToday: 2)
     }
     func analyse(id: String) async throws -> ClipInfo { ClipInfo(id: id, status: "analysing") }
