@@ -1,0 +1,60 @@
+{
+ "schema": "vmk.digest.v1",
+ "version": "dg1",
+ "digest_id": "dg04ecd9d14d82e30d8ca8bcbf98ecc6",
+ "source": {
+  "kind": "upload",
+  "ref": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd.mp4"
+ },
+ "header": {
+  "duration_s": 12.4,
+  "has_audio": true,
+  "has_speech": true,
+  "language": "en",
+  "gist": "A child blows out the candle on a birthday cake at a family table.",
+  "kind": "light",
+  "width": 1080,
+  "height": 1920,
+  "degraded": false,
+  "speech_s": 1.8,
+  "moments": 1,
+  "moments_stored": 1,
+  "tokens": 68
+ },
+ "moments": [
+  {
+   "id": "m1",
+   "start_s": 0.0,
+   "end_s": 12.4,
+   "what_is_seen": "a child blows out one candle on a birthday cake while family…",
+   "what_is_said": "Make a wish!",
+   "has_speech": true,
+   "score": 0.8,
+   "why": "the family moment",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg04ecd9d14d82e30d8ca8bcbf98ecc6/poster/m1.jpg"
+  }
+ ],
+ "created_at": "2026-11-18T11:06:40Z",
+ "expires_at": "2026-12-18T11:06:40Z",
+ "params": {
+  "light_max_s": 20.0,
+  "moments_cap": 1,
+  "target_moment_s": 10.0
+ },
+ "speech": {
+  "chunks": 1,
+  "chunks_without_speech": 0,
+  "gate": []
+ },
+ "cost": {
+  "c_digest_usd": 0.0041,
+  "transcribe_usd": 0.0015,
+  "bedrock_usd": 0.0019,
+  "compute_usd": 0.0007,
+  "transcribe_seconds": 15.0,
+  "model_calls": 2,
+  "images": 2,
+  "tokens_in": 2100,
+  "tokens_out": 260
+ }
+}

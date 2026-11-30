@@ -1,0 +1,363 @@
+{
+ "schema": "vmk.digest.v1",
+ "version": "dg1",
+ "digest_id": "dg2be897d7254c0c4ec671859eae9f18",
+ "source": {
+  "kind": "upload",
+  "ref": "abababababababababababababababab.mp4"
+ },
+ "header": {
+  "duration_s": 7199.98,
+  "has_audio": true,
+  "has_speech": true,
+  "language": "en",
+  "gist": "A two-hour talk and panel on how fast emissions can fall: the speaker presents regional data and a chart of storage costs, then four panellists answer questions from the audience.",
+  "kind": "full",
+  "width": 1920,
+  "height": 1080,
+  "degraded": false,
+  "speech_s": 6292.7,
+  "moments": 29,
+  "moments_stored": 29,
+  "tokens": 1672
+ },
+ "moments": [
+  {
+   "id": "m1",
+   "start_s": 252.04,
+   "end_s": 261.47,
+   "what_is_seen": "a slide with three bullet points about energy storage",
+   "what_is_said": "the questions I get most often are about timing. thank you all, that is…",
+   "has_speech": true,
+   "score": 0.992,
+   "why": "the speaker's main claim",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m1.jpg"
+  },
+  {
+   "id": "m2",
+   "start_s": 510.0,
+   "end_s": 522.08,
+   "what_is_seen": "a panel of four people seated on a stage",
+   "what_is_said": "I want to be careful here because the data is still coming in. if…",
+   "has_speech": true,
+   "score": 0.809,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m2.jpg"
+  },
+  {
+   "id": "m3",
+   "start_s": 745.62,
+   "end_s": 755.86,
+   "what_is_seen": "the speaker shows a map with coloured regions",
+   "what_is_said": "we measured the same thing in three different regions and the result was consistent.",
+   "has_speech": true,
+   "score": 0.822,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m3.jpg"
+  },
+  {
+   "id": "m4",
+   "start_s": 950.0,
+   "end_s": 960.43,
+   "what_is_seen": "a slide with three bullet points about energy storage",
+   "what_is_said": "so the second point is that the curve flattens only after the policy changes.",
+   "has_speech": true,
+   "score": 0.82,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m4.jpg"
+  },
+  {
+   "id": "m5",
+   "start_s": 1270.51,
+   "end_s": 1281.61,
+   "what_is_seen": "a speaker at a podium points at a chart of rising temperatures",
+   "what_is_said": "the questions I get most often are about timing. thank you all, that is…",
+   "has_speech": true,
+   "score": 0.815,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m5.jpg"
+  },
+  {
+   "id": "m6",
+   "start_s": 1688.47,
+   "end_s": 1699.18,
+   "what_is_seen": "a close-up of a hand-drawn graph on a screen",
+   "what_is_said": "so the second point is that the curve flattens only after the policy changes.",
+   "has_speech": true,
+   "score": 0.816,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m6.jpg"
+  },
+  {
+   "id": "m7",
+   "start_s": 1955.77,
+   "end_s": 1965.59,
+   "what_is_seen": "a speaker at a podium points at a chart of rising temperatures",
+   "what_is_said": "thank you all, that is where I will stop.",
+   "has_speech": true,
+   "score": 0.822,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m7.jpg"
+  },
+  {
+   "id": "m8",
+   "start_s": 2159.98,
+   "end_s": 2169.98,
+   "what_is_seen": "a close-up of the speaker with a slide behind about sea level",
+   "what_is_said": "thank you all, that is where I will stop.",
+   "has_speech": true,
+   "score": 0.993,
+   "why": "the speaker's main claim",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m8.jpg"
+  },
+  {
+   "id": "m9",
+   "start_s": 2293.16,
+   "end_s": 2302.91,
+   "what_is_seen": "a slide with three bullet points about energy storage",
+   "what_is_said": "the questions I get most often are about timing.",
+   "has_speech": true,
+   "score": 0.987,
+   "why": "the speaker's main claim",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m9.jpg"
+  },
+  {
+   "id": "m10",
+   "start_s": 2632.33,
+   "end_s": 2642.13,
+   "what_is_seen": "a speaker at a podium points at a chart of rising temperatures",
+   "what_is_said": "so the second point is that the curve flattens only after the policy changes.",
+   "has_speech": true,
+   "score": 0.822,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m10.jpg"
+  },
+  {
+   "id": "m11",
+   "start_s": 2979.98,
+   "end_s": 2989.98,
+   "what_is_seen": "a close-up of a hand-drawn graph on a screen",
+   "what_is_said": "so the second point is that the curve flattens only after the policy changes.",
+   "has_speech": true,
+   "score": 0.816,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m11.jpg"
+  },
+  {
+   "id": "m12",
+   "start_s": 3262.3,
+   "end_s": 3270.91,
+   "what_is_seen": "a speaker at a podium points at a chart of rising temperatures",
+   "what_is_said": "thank you all, that is where I will stop.",
+   "has_speech": true,
+   "score": 0.811,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m12.jpg"
+  },
+  {
+   "id": "m13",
+   "start_s": 3399.98,
+   "end_s": 3410.58,
+   "what_is_seen": "the speaker shows a map with coloured regions",
+   "what_is_said": "if you take one thing from this talk let it be the difference between…",
+   "has_speech": true,
+   "score": 0.818,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m13.jpg"
+  },
+  {
+   "id": "m14",
+   "start_s": 3630.8,
+   "end_s": 3641.05,
+   "what_is_seen": "a slide with three bullet points about energy storage",
+   "what_is_said": "so the second point is that the curve flattens only after the policy changes.",
+   "has_speech": true,
+   "score": 0.821,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m14.jpg"
+  },
+  {
+   "id": "m15",
+   "start_s": 3849.98,
+   "end_s": 3860.29,
+   "what_is_seen": "a panel of four people seated on a stage",
+   "what_is_said": "the cost of storage has fallen by ninety percent in ten years.",
+   "has_speech": true,
+   "score": 0.993,
+   "why": "the speaker's main claim",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m15.jpg"
+  },
+  {
+   "id": "m16",
+   "start_s": 4098.6,
+   "end_s": 4109.33,
+   "what_is_seen": "the speaker shows a map with coloured regions",
+   "what_is_said": "thank you all, that is where I will stop.",
+   "has_speech": true,
+   "score": 0.819,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m16.jpg"
+  },
+  {
+   "id": "m17",
+   "start_s": 4233.62,
+   "end_s": 4240.95,
+   "what_is_seen": "a slide with three bullet points about energy storage",
+   "what_is_said": "so the second point is that the curve flattens only after the policy changes.",
+   "has_speech": true,
+   "score": 0.977,
+   "why": "the speaker's main claim",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m17.jpg"
+  },
+  {
+   "id": "m18",
+   "start_s": 4632.1,
+   "end_s": 4640.85,
+   "what_is_seen": "the speaker walks across the stage with a clicker",
+   "what_is_said": "if you take one thing from this talk let it be the difference between…",
+   "has_speech": true,
+   "score": 0.99,
+   "why": "the speaker's main claim",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m18.jpg"
+  },
+  {
+   "id": "m19",
+   "start_s": 4832.17,
+   "end_s": 4842.41,
+   "what_is_seen": "a close-up of the speaker with a slide behind about sea level",
+   "what_is_said": "if you take one thing from this talk let it be the difference between…",
+   "has_speech": true,
+   "score": 0.812,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m19.jpg"
+  },
+  {
+   "id": "m20",
+   "start_s": 4966.23,
+   "end_s": 4976.7,
+   "what_is_seen": "a close-up of a hand-drawn graph on a screen",
+   "what_is_said": "if you take one thing from this talk let it be the difference between…",
+   "has_speech": true,
+   "score": 0.817,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m20.jpg"
+  },
+  {
+   "id": "m21",
+   "start_s": 5249.11,
+   "end_s": 5258.49,
+   "what_is_seen": "a speaker at a podium points at a chart of rising temperatures",
+   "what_is_said": "so the second point is that the curve flattens only after the policy changes.",
+   "has_speech": true,
+   "score": 0.994,
+   "why": "the speaker's main claim",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m21.jpg"
+  },
+  {
+   "id": "m22",
+   "start_s": 5430.61,
+   "end_s": 5441.58,
+   "what_is_seen": "the speaker shows a map with coloured regions",
+   "what_is_said": "the questions I get most often are about timing.",
+   "has_speech": true,
+   "score": 0.809,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m22.jpg"
+  },
+  {
+   "id": "m23",
+   "start_s": 5614.55,
+   "end_s": 5625.18,
+   "what_is_seen": "a slide with three bullet points about energy storage",
+   "what_is_said": "I want to be careful here because the data is still coming in.",
+   "has_speech": true,
+   "score": 0.819,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m23.jpg"
+  },
+  {
+   "id": "m24",
+   "start_s": 5760.25,
+   "end_s": 5770.77,
+   "what_is_seen": "the audience listening, a few taking notes",
+   "what_is_said": "if you take one thing from this talk let it be the difference between…",
+   "has_speech": true,
+   "score": 0.82,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m24.jpg"
+  },
+  {
+   "id": "m25",
+   "start_s": 6149.98,
+   "end_s": 6159.98,
+   "what_is_seen": "a close-up of the speaker with a slide behind about sea level",
+   "what_is_said": "we measured the same thing in three different regions and the result was consistent.",
+   "has_speech": true,
+   "score": 0.998,
+   "why": "the speaker's main claim",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m25.jpg"
+  },
+  {
+   "id": "m26",
+   "start_s": 6369.98,
+   "end_s": 6379.98,
+   "what_is_seen": "the audience listening, a few taking notes",
+   "what_is_said": "and that is why the next decade matters more than the last five.",
+   "has_speech": true,
+   "score": 0.823,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m26.jpg"
+  },
+  {
+   "id": "m27",
+   "start_s": 6632.56,
+   "end_s": 6643.36,
+   "what_is_seen": "the speaker walks across the stage with a clicker",
+   "what_is_said": "the cost of storage has fallen by ninety percent in ten years.",
+   "has_speech": true,
+   "score": 0.818,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m27.jpg"
+  },
+  {
+   "id": "m28",
+   "start_s": 6817.68,
+   "end_s": 6828.7,
+   "what_is_seen": "a close-up of the speaker with a slide behind about sea level",
+   "what_is_said": "we measured the same thing in three different regions and the result was consistent.…",
+   "has_speech": true,
+   "score": 0.987,
+   "why": "the speaker's main claim",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m28.jpg"
+  },
+  {
+   "id": "m29",
+   "start_s": 7049.25,
+   "end_s": 7057.61,
+   "what_is_seen": "the audience listening, a few taking notes",
+   "what_is_said": "if you take one thing from this talk let it be the difference between…",
+   "has_speech": true,
+   "score": 0.813,
+   "why": "a supporting example",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dg2be897d7254c0c4ec671859eae9f18/poster/m29.jpg"
+  }
+ ],
+ "created_at": "2026-11-18T11:06:40Z",
+ "expires_at": "2026-12-18T11:06:40Z",
+ "params": {
+  "light_max_s": 20.0,
+  "moments_cap": 29,
+  "target_moment_s": 10.0
+ },
+ "cost": {
+  "c_digest_usd": 0.79,
+  "transcribe_usd": 0.7222,
+  "bedrock_usd": 0.0242,
+  "compute_usd": 0.0436,
+  "transcribe_seconds": 7222.0,
+  "model_calls": 12,
+  "images": 9,
+  "tokens_in": 52000,
+  "tokens_out": 9800
+ }
+}

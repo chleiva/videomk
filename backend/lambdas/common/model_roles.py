@@ -47,6 +47,8 @@ def model_and_effort(role: str) -> Tuple[str, str]:
 LV_ROLES = {
     "lv_timeline": ("LV_TIMELINE_MODEL_ID", "sonnet", "low"),
     "lv_select": ("LV_SELECT_MODEL_ID", "sonnet", "low"),
+    "digest_describe": ("DIGEST_DESCRIBE_MODEL_ID", "haiku", "low"),   # R247, the video digest: what each candidate moment shows (contact sheets of 10, like the photo catalogue)
+    "digest_gist": ("DIGEST_GIST_MODEL_ID", "sonnet", "low"),          # R247: the one-paragraph gist of a source and the reason of each kept moment (ONE call per source)
 }
 
 

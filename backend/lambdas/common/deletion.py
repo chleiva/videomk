@@ -52,6 +52,7 @@ ASSET_USER_PREFIXES = ("videos/{u}/", "uploads/{u}/", "watermark/{u}/")   # wate
 ASSET_VIDEO_PREFIXES = ("generation/v2/{v}/", "generation/assets/{v}/")
 MEDIA_PREFIXES = ("o/{u}/", "t/{u}/", "v/{u}/")   # photos, thumbnails, and the videos kept in My media (docs/MEDIA_VIDEOS_2026-11-28.md)
 VIDUP_PREFIXES = ("in/{u}/", "clips/{u}/")   # the video-upload bucket (vidup_stack.py): an original not yet read, and the kept normalised clips
+DIGEST_PREFIXES = ("dg/{u}/",)   # the video-digest bucket (lv_digest_stack.py, R247): every file of a person's digests (digest.json, posters, the run's work files) is under this ONE prefix; the digest rows hold ids and numbers only and expire by TTL
 SHARED_PREFIXES = ("music/",)   # the shared music catalogue: belongs to nobody
 
 SAFETY_KEEP_DAYS = 90      # privacy policy: stops are kept 90 days
@@ -452,11 +453,17 @@ def step_videos(user: str, budget: Budget) -> Dict[str, int]:
 
 
 def step_vidup(user: str, budget: Budget) -> Dict[str, int]:
-    """The account's video-upload files (the vidup stack's private bucket, only its own prefixes). The `vidrec:`/`vidhash:`/`vidup:` rows go with the usage step."""
-    bucket = os.environ.get("VIDUP_BUCKET")
-    if not bucket:
-        return {"skipped": 1}   # this stage has no video upload
-    return {"files": sum(_s3_delete_prefix(bucket, p.format(u=user), budget) for p in VIDUP_PREFIXES)}
+    """The account's video-upload files (the vidup stack's private bucket, only its own prefixes) and, R247, the account's video digests (the digest stack's private bucket, `dg/<user>/`). The `vidrec:`/`vidhash:`/`vidup:` rows go
+    with the usage step; the digest rows carry no text and expire by TTL."""
+    bucket, dbucket = os.environ.get("VIDUP_BUCKET"), os.environ.get("LVD_BUCKET")
+    if not bucket and not dbucket:
+        return {"skipped": 1}   # this stage has no video upload and no video digest
+    out: Dict[str, int] = {}
+    if bucket:
+        out["files"] = sum(_s3_delete_prefix(bucket, p.format(u=user), budget) for p in VIDUP_PREFIXES)
+    if dbucket:
+        out["digest_files"] = sum(_s3_delete_prefix(dbucket, p.format(u=user), budget) for p in DIGEST_PREFIXES)
+    return out
 
 
 def step_wallet(user: str, budget: Budget) -> Dict[str, int]:
@@ -655,6 +662,8 @@ def inventory(user: str, budget: Optional[Budget] = None) -> Dict[str, int]:
         out["safety_rows"] = sum(1 for _ in _query_all(ddb().Table(_env("SAFETY_TABLE")), budget, KeyConditionExpression=Key("user_id").eq(user)))
     if os.environ.get("VIDUP_BUCKET"):
         out["vidup_files"] = sum(1 for p in VIDUP_PREFIXES for _ in _s3_keys(os.environ["VIDUP_BUCKET"], p.format(u=user), budget))
+    if os.environ.get("LVD_BUCKET"):
+        out["digest_files"] = sum(1 for p in DIGEST_PREFIXES for _ in _s3_keys(os.environ["LVD_BUCKET"], p.format(u=user), budget))
     if os.environ.get("MEDIA_TABLE"):
         out["media_rows"] = sum(1 for _ in _query_all(ddb().Table(_env("MEDIA_TABLE")), budget, KeyConditionExpression=Key("user_id").eq(user)))
         out["media_files"] = sum(1 for p in MEDIA_PREFIXES for _ in _s3_keys(_env("MEDIA_BUCKET"), p.format(u=user), budget))

@@ -1,0 +1,176 @@
+{
+ "schema": "vmk.digest.v1",
+ "version": "dg1",
+ "digest_id": "dga4617267dd2a70085cf13de790461e",
+ "source": {
+  "kind": "library",
+  "ref": "a1b2c3d4e5f60718"
+ },
+ "header": {
+  "duration_s": 960.4,
+  "has_audio": true,
+  "has_speech": true,
+  "language": "en",
+  "gist": "A day trip along a Mediterranean coast: a coastal drive, a hillside village, a market, a ferry crossing and an evening by the water. Almost no one speaks.",
+  "kind": "full",
+  "width": 1920,
+  "height": 1080,
+  "degraded": false,
+  "speech_s": 9.2,
+  "moments": 12,
+  "moments_stored": 12,
+  "tokens": 378
+ },
+ "moments": [
+  {
+   "id": "m1",
+   "start_s": 82.0,
+   "end_s": 91.43,
+   "what_is_seen": "a narrow cobbled street with laundry hanging overhead",
+   "what_is_said": "",
+   "has_speech": false,
+   "score": 0.824,
+   "why": "a view worth showing",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dga4617267dd2a70085cf13de790461e/poster/m1.jpg"
+  },
+  {
+   "id": "m2",
+   "start_s": 169.0,
+   "end_s": 178.2,
+   "what_is_seen": "a market stall piled with oranges and lemons",
+   "what_is_said": "",
+   "has_speech": false,
+   "score": 0.58,
+   "why": "a view worth showing",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dga4617267dd2a70085cf13de790461e/poster/m2.jpg"
+  },
+  {
+   "id": "m3",
+   "start_s": 252.0,
+   "end_s": 258.0,
+   "what_is_seen": "a ferry leaving a harbour with gulls behind it",
+   "what_is_said": "",
+   "has_speech": false,
+   "score": 0.696,
+   "why": "a view worth showing",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dga4617267dd2a70085cf13de790461e/poster/m3.jpg"
+  },
+  {
+   "id": "m4",
+   "start_s": 298.83,
+   "end_s": 308.25,
+   "what_is_seen": "a campfire with two people and a guitar",
+   "what_is_said": "",
+   "has_speech": false,
+   "score": 0.582,
+   "why": "a view worth showing",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dga4617267dd2a70085cf13de790461e/poster/m4.jpg"
+  },
+  {
+   "id": "m5",
+   "start_s": 414.0,
+   "end_s": 421.0,
+   "what_is_seen": "a winding coastal road with the sea far below",
+   "what_is_said": "",
+   "has_speech": false,
+   "score": 0.702,
+   "why": "a view worth showing",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dga4617267dd2a70085cf13de790461e/poster/m5.jpg"
+  },
+  {
+   "id": "m6",
+   "start_s": 540.4,
+   "end_s": 550.0,
+   "what_is_seen": "a beach with turquoise water and a few swimmers",
+   "what_is_said": "",
+   "has_speech": false,
+   "score": 0.65,
+   "why": "a view worth showing",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dga4617267dd2a70085cf13de790461e/poster/m6.jpg"
+  },
+  {
+   "id": "m7",
+   "start_s": 572.0,
+   "end_s": 579.0,
+   "what_is_seen": "a field of sunflowers from a moving car",
+   "what_is_said": "",
+   "has_speech": false,
+   "score": 0.702,
+   "why": "a view worth showing",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dga4617267dd2a70085cf13de790461e/poster/m7.jpg"
+  },
+  {
+   "id": "m8",
+   "start_s": 627.0,
+   "end_s": 635.0,
+   "what_is_seen": "a train crossing a stone viaduct",
+   "what_is_said": "",
+   "has_speech": false,
+   "score": 0.64,
+   "why": "a view worth showing",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dga4617267dd2a70085cf13de790461e/poster/m8.jpg"
+  },
+  {
+   "id": "m9",
+   "start_s": 702.0,
+   "end_s": 711.4,
+   "what_is_seen": "a cathedral square with pigeons and café tables",
+   "what_is_said": "",
+   "has_speech": false,
+   "score": 0.824,
+   "why": "a view worth showing",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dga4617267dd2a70085cf13de790461e/poster/m9.jpg"
+  },
+  {
+   "id": "m10",
+   "start_s": 739.6,
+   "end_s": 749.0,
+   "what_is_seen": "a campfire with two people and a guitar",
+   "what_is_said": "",
+   "has_speech": false,
+   "score": 0.824,
+   "why": "a view worth showing",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dga4617267dd2a70085cf13de790461e/poster/m10.jpg"
+  },
+  {
+   "id": "m11",
+   "start_s": 803.1,
+   "end_s": 812.8,
+   "what_is_seen": "a mountain lake with a wooden jetty at dawn",
+   "what_is_said": "",
+   "has_speech": false,
+   "score": 0.583,
+   "why": "a view worth showing",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dga4617267dd2a70085cf13de790461e/poster/m11.jpg"
+  },
+  {
+   "id": "m12",
+   "start_s": 851.6,
+   "end_s": 861.3,
+   "what_is_seen": "a hiker on a ridge looking over a green valley",
+   "what_is_said": "",
+   "has_speech": false,
+   "score": 0.583,
+   "why": "a view worth showing",
+   "poster_key": "dg/11111111-aaaa-4bbb-8ccc-222222222222/dga4617267dd2a70085cf13de790461e/poster/m12.jpg"
+  }
+ ],
+ "created_at": "2026-11-18T11:06:40Z",
+ "expires_at": "2026-12-18T11:06:40Z",
+ "params": {
+  "light_max_s": 20.0,
+  "moments_cap": 12,
+  "target_moment_s": 10.0
+ },
+ "cost": {
+  "c_digest_usd": 0.043,
+  "transcribe_usd": 0.0,
+  "bedrock_usd": 0.0344,
+  "compute_usd": 0.0086,
+  "transcribe_seconds": 0.0,
+  "model_calls": 6,
+  "images": 4,
+  "tokens_in": 21000,
+  "tokens_out": 5200
+ }
+}
