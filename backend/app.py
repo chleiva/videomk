@@ -100,6 +100,29 @@ if app.node.try_get_context("share"):  # share links for videos (docs/SHARE_PREV
                env=cdk.Environment(account=_cfg["account"], region=_cfg["region"]))
     app.synth()
     raise SystemExit(0)
+if app.node.try_get_context("pay"):   # payments slice 1 (R279, docs/PAYMENTS_SLICE1_2026-11-30.md): Stripe on the web, a stack of its own; the main stack is at 483 of 500 resources and is not built here, so this flag cannot change it
+    from backend_stack import _web_origins
+    from pay_stack import PayStack, main_stack_values as _pay_main
+    _stage = str(app.node.try_get_context("stage") or "")
+    with open(os.path.join(os.path.dirname(__file__), "stages.json")) as f:
+        _cfg = json.load(f)[_stage]
+    _cli = os.getenv("CDK_DEFAULT_ACCOUNT")
+    if _cli and _cli != _cfg["account"]:
+        raise SystemExit(f"Refusing: stage '{_stage}' belongs to account {_cfg['account']} but credentials are for {_cli}.")
+    _given = app.node.try_get_context("payMainValues")
+    if _given:
+        _main = json.loads(_given) if isinstance(_given, str) else _given
+    else:
+        import boto3
+        _main = _pay_main(boto3.Session(profile_name=_cfg["profile"], region_name=_cfg["region"]), _stage)
+    _live = app.node.try_get_context("payLivemode")
+    PayStack(app, f"videomk-{_stage}-pay", stage=_stage, main=_main, web_origins=_web_origins(_cfg), is_prod=_stage == "prod",
+             return_origin=str(app.node.try_get_context("payReturnOrigin") or ("https://app.videomk.com" if _stage == "prod" else "https://app.videomk.com")),
+             stripe_secret_name=str(app.node.try_get_context("payStripeSecret") or "") or None, alert_email=str(app.node.try_get_context("payAlertEmail") or "") or None,
+             livemode=None if _live is None else str(_live).lower() in ("1", "true"), duplicate_action=str(app.node.try_get_context("payDuplicateAction") or "alert"),
+             silent_alarm=str(app.node.try_get_context("paySilentAlarm") or "") in ("1", "true"), env=cdk.Environment(account=_cfg["account"], region=_cfg["region"]))
+    app.synth()
+    raise SystemExit(0)
 if app.node.try_get_context("vidupStack"):   # video upload (docs/VIDEO_UPLOAD_2026-11-28.md): a stack of its own, near-500-resource main stack
     from backend_stack import _web_origins
     from vidup_stack import VideoUploadStack, main_stack_values as _vidup_main

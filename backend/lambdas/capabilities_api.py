@@ -24,6 +24,7 @@ def add_plan(body: Dict[str, Any], user: str, event: Dict[str, Any], loc: str) -
     limits = w["plan"]["limits"]
     body["plan"] = {**w["plan"], "plans": plans.catalog()}
     body["free_creation"], body["free"], body["can_upgrade"] = w["free_creation"], w["free"], w["can_upgrade"]
+    body["purchases"] = plans.purchases_view()   # R279: {apple, google, web[, api_base]}: all false until a channel is switched on (knobs purchases_*_on); the web shows its buy buttons only when web is true
     body["free"]["message"] = i18n.t(f"plan.free.{w['free']['reason']}", loc) if w["free"]["reason"] else None
     for r in body.get("resolutions", []):
         r["available"] = r["id"] in limits["resolutions"]

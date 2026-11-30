@@ -1,0 +1,7 @@
+---
+import AppLayout from "../../layouts/AppLayout.astro";
+import PayReturn from "../../components/PayReturn";
+---
+<AppLayout title="Plans | VideoMK" titleKey="wallet.pay_title" active="credits">
+	<PayReturn client:only="react" />
+</AppLayout>

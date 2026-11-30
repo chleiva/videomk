@@ -153,6 +153,15 @@ KNOBS: Dict[str, tuple] = {
     # ---- R269 (docs/AI_CONSENT_AND_REPORT_2026-11-30.md): permission to send a person's content to AI providers. DARK: nothing is refused until `ai_consent_required` is true
     "ai_consent_version": (1, "int", 1, 1000),                   # R269: the version of the consent text and provider list a person must have agreed to. Raise it to ask everybody again at their next action. No deploy
     "ai_consent_required": (False, "bool", None, None),          # R269: True: generate, retry, resume, Better dictation and the video-upload analysis answer 403 `ai_consent_required` until the account agreed to the current version. False: never refused (released builds keep working); the apps ask anyway
+    # ---- R279 (docs/PAYMENTS_SLICE1_2026-11-30.md): payments. DARK: every purchase switch is OFF, so production deploys with purchases off and each channel is switched on alone (`plans_admin.py config set purchases_web_on true`). No deploy
+    "purchases_web_on": (False, "bool", None, None),             # R279: True: the web may buy (Stripe Checkout and Customer Portal on the pay stack). GET .../plan says purchases.web true and the plans page shows its buttons. False: nothing changes, the purchase routes answer as before
+    "purchases_google_on": (False, "bool", None, None),          # R279: the same switch for Google Play (slice 2; nothing reads it yet)
+    "purchases_apple_on": (False, "bool", None, None),           # R279: the same switch for Apple (slice 3; nothing reads it yet)
+    "pay_api_base": ("", "url", None, None),                     # R279: the pay stack's API address (its ApiUrl output), returned as purchases.api_base so the web knows where to call. Empty = no pay stack
+    "pay_tax_mode": ("stripe_tax", "tax_mode", None, None),      # R279: 'stripe_tax' (automatic tax in Checkout, we are the seller) or 'managed' (Stripe Managed Payments, Stripe is the merchant of record: needs Stripe's approval)
+    "past_due_grace_days": (7, "int", 0, 60),                    # R279: a card payment that fails keeps the plan this many days (state grace), then the plan is on hold
+    "refund_strikes_review": (2, "int", 1, 100),                 # R279: refunds that found credits already spent: at this many the account is flagged for a person to look at
+    "refund_strikes_pause": (3, "int", 1, 100),                  # R279: at this many the account is flagged for a pause (a person applies it: no function may write the flags table)
     # ---- R275 (docs/EXPERIMENTAL_FEATURES_2026-11-30.md): the looks that carry the "Experimental" label in the apps. Label only: nothing else changes (price, planner, flow)
     "experimental_looks": (["cartoon"], "looks", None, None),    # R275: comma list of look ids (auto, real, whiteboard, cartoon). Default cartoon. Empty ("") removes every label with no app release
 }
@@ -226,6 +235,15 @@ def _coerce(name: str, value: Any) -> Any:
         if not isinstance(value, dict):
             raise ValueError(f"{name} must be an object")
         return stage_cancel.clean_shares(value)
+    if kind == "url":
+        v = str(value or "").strip().rstrip("/")
+        if v and not (v.startswith("https://") and " " not in v and len(v) <= 300):
+            raise ValueError(f"{name} must be an https address or empty")
+        return v
+    if kind == "tax_mode":
+        if value not in ("stripe_tax", "managed"):
+            raise ValueError(f"{name} must be stripe_tax or managed")
+        return value
     if kind == "cadence":
         if value not in CADENCES:
             raise ValueError(f"{name} must be one of {', '.join(CADENCES)}")
@@ -327,6 +345,15 @@ def lowest_plan(test, cfg: Optional[Dict[str, Any]] = None) -> Optional[str]:
         if test(rights(p, cfg)):
             return p
     return None
+
+
+def purchases_view(cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """R279: what the apps and the web are told about buying, per channel. Default: nothing can be bought anywhere. `web` is true only when the switch `purchases_web_on` is on AND the pay stack's address
+    (`pay_api_base`) is known, and then `api_base` says where to call. Apple and Google stay on the constant until their slices exist, so flipping their knobs early shows nothing. `can_upgrade` (the
+    mobile apps' flag) is NOT touched: the apps never learn of the web."""
+    cfg = config() if cfg is None else cfg
+    web = bool(cfg.get("purchases_web_on")) and bool(cfg.get("pay_api_base"))
+    return {"apple": PURCHASES_LIVE, "google": PURCHASES_LIVE, "web": web, **({"api_base": str(cfg["pay_api_base"])} if web else {})}
 
 
 def credit_scale(cfg: Optional[Dict[str, Any]] = None) -> int:

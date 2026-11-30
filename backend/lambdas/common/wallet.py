@@ -242,6 +242,24 @@ def revoke_plan_credits(user_id: str, *, now: Optional[float] = None) -> int:
     return removed
 
 
+def restore_plan_credits(user_id: str, *, now: Optional[float] = None) -> int:
+    """R279: undo revoke_plan_credits for the buckets that have not ended yet (a refund was reversed, or a dispute was won). Only a bucket that was revoked and is still empty is touched, so it is
+    idempotent. Returns how many credits came back."""
+    now = time.time() if now is None else now
+    back = 0
+    for b in _table().query(KeyConditionExpression=Key("user_id").eq(user_id) & Key("sk").begins_with("B#"), ConsistentRead=True)["Items"]:
+        if b.get("kind") != "plan" or int(b.get("revoked") or 0) <= 0 or int(b.get("remaining") or 0) != 0 or int(b.get("expires_at") or 0) <= now:
+            continue
+        try:
+            _table().update_item(Key={"user_id": user_id, "sk": b["sk"]}, UpdateExpression="SET remaining = :r REMOVE revoked", ConditionExpression="remaining = :z AND revoked = :r",
+                                 ExpressionAttributeValues={":z": 0, ":r": int(b["revoked"])})
+            back += int(b["revoked"])
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
+                raise
+    return back
+
+
 def ensure_grants(user_id: str, *, now: Optional[float] = None, tz: Optional[str] = None, ctx: Optional[Dict[str, Any]] = None) -> None:
     """Welcome credits the first time we see a user; then the day's free credits once per local day. Race-safe (conditional writes).
     Where plans are on, see _ensure_grants_plans (`ctx` = free_grants.context(event): without it no free credit is granted)."""
@@ -607,3 +625,30 @@ def grant_paid(user_id: str, credits: int, ref: str, *, now: Optional[float] = N
         if _cancelled(e):
             return False
         raise
+
+
+def claw_back_paid(user_id: str, credits: int, ref: str, *, now: Optional[float] = None, tz: Optional[str] = None, subject: str = "refund_adjustment") -> Tuple[int, int, bool]:
+    """R279: the inverse of grant_paid. Remove up to `credits` from the never-expiring `paid` bucket after a refund or a dispute, once per `ref`. A balance never goes below zero: what is
+    already spent is the SHORTFALL. Returns (removed, shortfall, applied); `applied` False when this ref was done before (nothing changes, so a replayed event cannot take twice).
+    One transaction writes the marker (REF#clawback#<ref>), the bucket change and, when the ledger is on, one row `type: grant, credits: -n, subject: refund_adjustment`."""
+    now = time.time() if now is None else now
+    credits = max(0, int(credits))
+    tn, paid_sk = _table().name, f"B#{NEVER:010d}#paid#main"
+    marker = {"Put": {"TableName": tn, "Item": {"user_id": user_id, "sk": f"REF#clawback#{ref}", "credits": credits, "at": int(now)}, "ConditionExpression": "attribute_not_exists(user_id)"}}
+    row = _table().get_item(Key={"user_id": user_id, "sk": paid_sk}, ConsistentRead=True).get("Item")
+    have = int((row or {}).get("remaining") or 0)
+    take = min(credits, have)
+    items: List[Dict[str, Any]] = [marker]
+    if take > 0:
+        items.append({"Update": {"TableName": tn, "Key": {"user_id": user_id, "sk": paid_sk}, "UpdateExpression": "ADD remaining :n", "ConditionExpression": "remaining >= :t",
+                                 "ExpressionAttributeValues": {":n": -take, ":t": take}}})
+        items += ledger.clawback_items(user_id, credits=take, sk=paid_sk, now=now, tz=tz, subject=subject, mid=f"c-ref-{ref}")
+    try:
+        _tx(items)
+        return take, credits - take, True
+    except ClientError as e:
+        if not _cancelled(e):
+            raise
+    if _table().get_item(Key={"user_id": user_id, "sk": f"REF#clawback#{ref}"}, ConsistentRead=True).get("Item"):
+        return 0, 0, False
+    return claw_back_paid(user_id, credits, ref, now=now, tz=tz, subject=subject)   # the balance changed under us (a video was charged between the read and the write): read again, once more

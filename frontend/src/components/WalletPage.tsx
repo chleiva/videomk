@@ -1,8 +1,9 @@
 // Credits (docs/UX_2026_REDESIGN.md 4.4): the balance, one line about the next free credit, a small "how credits work" table, what you have (history by bucket).
-// No paragraphs. Buying is not open yet: "Get more" is shown, disabled, with "Coming soon".
+// No paragraphs. Buying is not open yet: "Get more" is shown, disabled, with "Coming soon" (R279: it becomes a link to Plans only when the server says the web may buy).
 import { useEffect, useRef, useState } from "react";
 import { getWallet } from "../lib/api";
 import type { Wallet } from "../lib/api";
+import { getPlanView } from "../lib/pay";
 import { PIcon } from "./PlayerIcons";
 import { Skeleton } from "./ui/Skeleton";
 import { useLocale } from "../lib/useLocale";
@@ -14,9 +15,11 @@ export default function WalletPage() {
   const { t, locale } = useLocale();
   const [wallet, setWallet] = useState<Wallet | null | undefined>(undefined);
   const [how, setHow] = useState(false);
+  const [webBuy, setWebBuy] = useState(false);   // R279: the server says the web may buy (GET .../plan purchases.web); false = the page is exactly what it was
+
   const pop = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  useEffect(() => { getWallet().then(setWallet); }, []);
+  useEffect(() => { getWallet().then(setWallet); getPlanView().then((v) => setWebBuy(v.webOn)); }, []);
   useEffect(() => {
     if (!how) return;
     const away = (e: MouseEvent) => { if (!pop.current?.contains(e.target as Node) && !trigger.current?.contains(e.target as Node)) setHow(false); };
@@ -55,7 +58,9 @@ export default function WalletPage() {
 
           <div className="credits-actions">
             <a className="btn btn-primary" href="/new"><PIcon name="plus" size={18} />{t("credits.new_video")}</a>
-            <button type="button" className="btn btn-tonal" disabled aria-disabled="true" title={t("credits.soon")}>{t("credits.get_more")}<span className="soon">{t("credits.soon")}</span></button>
+            {webBuy
+              ? <a className="btn btn-tonal" href="/wallet/plans">{t("credits.get_more")}</a>
+              : <button type="button" className="btn btn-tonal" disabled aria-disabled="true" title={t("credits.soon")}>{t("credits.get_more")}<span className="soon">{t("credits.soon")}</span></button>}
           </div>
 
           <div className="credits-how">

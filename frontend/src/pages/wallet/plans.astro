@@ -1,0 +1,7 @@
+---
+import AppLayout from "../../layouts/AppLayout.astro";
+import PlansPage from "../../components/PlansPage";
+---
+<AppLayout title="Plans | VideoMK" titleKey="wallet.pay_title" active="credits">
+	<PlansPage client:only="react" />
+</AppLayout>

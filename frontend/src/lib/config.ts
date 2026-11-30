@@ -27,6 +27,7 @@ export const apiGateway = {
   deckProcess: (userId: string, deckId: string) => `${API_BASE}/users/${u(userId)}/decks/${u(deckId)}/process`,
   feedback: (userId: string) => `${API_BASE}/users/${u(userId)}/feedback`,
   wallet: (userId: string) => `${API_BASE}/users/${u(userId)}/wallet`,
+  accountPlan: (userId: string) => `${API_BASE}/users/${u(userId)}/plan`,   // the account's plan and what can be bought (R279); `plan` above is a video's plan
   retryVideo: (userId: string, videoId: string) => `${API_BASE}/users/${u(userId)}/videos/${u(videoId)}/retry`,
   resumeVideo: (userId: string, videoId: string) => `${API_BASE}/users/${u(userId)}/videos/${u(videoId)}/resume`,
   cancelVideo: (userId: string, videoId: string) => `${API_BASE}/users/${u(userId)}/videos/${u(videoId)}/cancel`,
