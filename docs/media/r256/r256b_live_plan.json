@@ -1,0 +1,1237 @@
+{
+ "video_id": "f6e629d4-c727-576d-a166-ea836c1b75d7",
+ "rev": 1,
+ "status": "COMPLETE",
+ "edit_state": "READY",
+ "edit_mode": null,
+ "edit_error": null,
+ "frame": {
+  "aspect": "9:16",
+  "resolution": "1080p",
+  "width": 1080,
+  "height": 1920,
+  "orientation": "portrait",
+  "platform": "other"
+ },
+ "title": "Six Days Through America's National Parks",
+ "description": "A first-person road and hiking trip through American national parks, from misty forests to Zion, Bryce and the Grand Canyon. It follows six days from April 11 to 16, 2026.",
+ "theme": "sunrise",
+ "mood": "calm",
+ "captions": true,
+ "voice": "",
+ "voices": {
+  "narrator": "Amy"
+ },
+ "beats": [
+  {
+   "id": "e1a67f03",
+   "speaker": null,
+   "narration": "Six days, a plane window, and a whole country of parks waiting for us.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V1",
+     "fit": "fit",
+     "alt": "view from plane window on runway"
+    }
+   },
+   "chapter": "Take-off and Forest Mornings",
+   "pick": null,
+   "duration": 4.781,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   },
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/e1a67f03_c05c808679cb_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=40e546a63c25d7c0f581baf677fb3b65fa0817d0026ef2d01274a318f7f77ac8",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/e1a67f03_c05c808679cb_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=678298b770360d85dc399de89893053c73ff4675a6e10df1abe17479c754ffe7",
+    "t0": 0.0,
+    "t1": 8.508,
+    "w": 608,
+    "h": 1080
+   }
+  },
+  {
+   "id": "74e74263",
+   "speaker": null,
+   "narration": "Day one: misty forests, then mountain sunsets above the clouds.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_collage",
+    "props": {
+     "photos": [
+      "P3",
+      "P1",
+      "P2",
+      "P5",
+      "P6",
+      "P4"
+     ],
+     "alt": "Forest mist and mountain sunset photos",
+     "style": "polaroids",
+     "title": "Day One",
+     "subtitle": "Misty forests and mountain sunsets",
+     "captions": [
+      "Sunset glow over mountain silhouettes and a sea of clouds",
+      "Mossy rainforest trail lined with ferns and draped trees",
+      "Sunlit forest with tall trunks and drifting morning mist",
+      "Sunlight streaming through tall trees over mossy fallen logs",
+      "Moss-covered tree trunk surrounded by ferns in forest",
+      "Snow-capped mountain range rising above a blanket of clouds"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 4.72,
+   "stale": false,
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/74e74263_c42bcc0d9339_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=f5b26476d84869b8fb4aeb98ca2af44f85a4af1a0ca4dd85bfd5ce8063a3cd6f",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/74e74263_c42bcc0d9339_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=153a1b6e9791763b66283c38d4ee9be5aea9dbc40fb32a0b84b096288e9c465e",
+    "t0": 8.508,
+    "t1": 14.454,
+    "w": 608,
+    "h": 1080
+   }
+  },
+  {
+   "id": "20dd96fa",
+   "speaker": null,
+   "narration": "By the water, we found our first shared adventures, rapids and wild roses.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "gallery",
+    "props": {
+     "photos": [
+      "P7",
+      "P8",
+      "P9",
+      "P10"
+     ],
+     "alt": "Waterfall, rapids, rock spire and wild roses",
+     "image_queries": [
+      "Person photographing a rushing waterfall as a salmon leaps",
+      "Person in red cap sitting by churning river rapids",
+      "Jagged rock spire against a clear blue sky",
+      "Pink wild roses framing a blue lake and forested mountains"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 5.155,
+   "stale": false,
+   "gallery": {
+    "photos": [
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/f6e629d4-c727-576d-a166-ea836c1b75d7/assets/user_P7.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=84e325f1ba2164dc0c18aa207e3050c61aa4cd2ba2ee90ec22cc86b3f1c46d37"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/f6e629d4-c727-576d-a166-ea836c1b75d7/assets/user_P8.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=c9baea504458cb67edb8dbf9de179903dc5038bfdc36dc1ad1744dc93c4fa0b4"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/f6e629d4-c727-576d-a166-ea836c1b75d7/assets/user_P9.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=bd6244cc3abb747371681da6b9591b328ec7563aab9901392679aeeeea435f1c"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/f6e629d4-c727-576d-a166-ea836c1b75d7/assets/user_P10.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=ce0fa3947024a2308e3cad59e65e213ddd53dabd17dfb31bccd8c2f4d646ecbe"
+     }
+    ],
+    "no_photo": false
+   },
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/20dd96fa_fccb80a5d85f_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=bb6a6e8e25a016b2501b8b573fc433f69bd71f3eba2e1b944b6aa952235592f2",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/20dd96fa_fccb80a5d85f_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=006f6b2ed021d5508724b10e434075b7493430b6c60b1888370d0a2fd2bf0f8d",
+    "t0": 14.454,
+    "t1": 20.836,
+    "w": 608,
+    "h": 1080
+   }
+  },
+  {
+   "id": "8e75524f",
+   "speaker": null,
+   "narration": "Day two set our rhythm: trails, overlooks, and long walks through forest.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_collage",
+    "props": {
+     "photos": [
+      "P11",
+      "P12",
+      "P13",
+      "P14",
+      "P15",
+      "P19",
+      "P17"
+     ],
+     "alt": "Mountain trails and overlooks",
+     "style": "mosaic",
+     "title": "Day Two",
+     "subtitle": "Trails, overlooks and forest walks",
+     "captions": [
+      "Hikers on a flowering mountain trail with snowy peaks",
+      "Turquoise river winding past forested mountain slopes",
+      "Misty forest valley with a white waterfall cascade",
+      "Historic printed map of a national park trail network",
+      "Rustic log cabin beside a forest road",
+      "People walking along a wet road through tall forest",
+      "Overlook view of rolling forested mountain ridges under clouds"
+     ]
+    }
+   },
+   "chapter": "Trails and Overlooks",
+   "pick": null,
+   "duration": 5.322,
+   "stale": false,
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/8e75524f_c81893522285_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=0bc484c361091f585d4cb9fcde61944ee2f797ef680fe3251a3c75e2846532b6",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/8e75524f_c81893522285_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=0d24c4ac992527c8624c1888f4cec81c4e7c7d671af71fdbe5956fad83a86ca2",
+    "t0": 20.836,
+    "t1": 27.385,
+    "w": 608,
+    "h": 1080
+   }
+  },
+  {
+   "id": "86790e66",
+   "speaker": null,
+   "narration": "We tried to hike the right way, too.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V4",
+     "fit": "fit",
+     "alt": "group hiking red rock canyon path",
+     "freeze": 0.0
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 1.984,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   },
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/86790e66_2f94d5bd958a_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=45ce192bfbc933a2856dcf5c25a04d89975fb1d98dc1c6c9e3609bf5ba0f9dd1",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/86790e66_2f94d5bd958a_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=889fa079524452b373f1fdc857b384c0534da91f201336a89618e18f7cd9b962",
+    "t0": 27.385,
+    "t1": 30.595,
+    "w": 608,
+    "h": 1080
+   }
+  },
+  {
+   "id": "9e002f9f",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 12.03,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V4",
+     "fit": "fit",
+     "alt": "group hiking red rock canyon path"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 12.03,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   },
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/9e002f9f_8bf804d7ebec_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=79cb4ab53ae8b50dc862efa24e32bacd6c79135a24377493fbc57513e0ee191c",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/9e002f9f_8bf804d7ebec_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=94cc383921e0837b2bab361aa42bda7df04cbcce2c01f89bfe1ed5a15ebaaa25",
+    "t0": 30.595,
+    "t1": 42.625,
+    "w": 608,
+    "h": 1080
+   }
+  },
+  {
+   "id": "1b8e14ee",
+   "speaker": null,
+   "narration": "The day closed quietly, with an orange sky.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "bird silhouette orange sunset",
+     "alt": "Bird on branch against orange sky",
+     "ken_burns": "in",
+     "photo": "P20"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 2.988,
+   "stale": false,
+   "photo": {
+    "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/f6e629d4-c727-576d-a166-ea836c1b75d7/assets/user_P20.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=f1ed775755cecee3bf6a4562c53c8f2814ff5a703556fd42fc91c3815f8f57a9",
+    "credit": null,
+    "chosen": null,
+    "no_photo": false
+   },
+   "candidates": [],
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/1b8e14ee_61fccda6c4d6_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=2cb66ab4a548a2afa6e720fa412a550967d10c91b2ed645deff77a849ebb5b8a",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/1b8e14ee_61fccda6c4d6_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=e5954c115e388a802039c691533fa9367bc7a660f14490fdeec2650e5ccbf347",
+    "t0": 42.625,
+    "t1": 46.84,
+    "w": 608,
+    "h": 1080
+   }
+  },
+  {
+   "id": "1d571f15",
+   "speaker": null,
+   "narration": "Then the land turned gentler: green marsh, palms and pines.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_collage",
+    "props": {
+     "photos": [
+      "P21",
+      "P23",
+      "P26",
+      "P22",
+      "P24",
+      "P25"
+     ],
+     "alt": "Wetlands, palms and pine forest",
+     "style": "grid",
+     "title": "Marsh, palms and pines",
+     "subtitle": "A gentler landscape",
+     "captions": [
+      "Wide view of marsh with bare trees under blue sky",
+      "Calm lake edged with reeds and palm trees",
+      "Shallow wetland pond surrounded by tall grasses",
+      "Palm tree silhouetted against orange sunset",
+      "Walking path through lush forest with tall trees",
+      "Tall pine trees rising toward a sunny sky"
+     ]
+    }
+   },
+   "chapter": "Wetlands and Red Cliffs",
+   "pick": null,
+   "duration": 4.348,
+   "stale": false,
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/1d571f15_139ce0561a28_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=5e39cf8becd53b3bf55c05491fcb2a166d830ff5dc5f3cf4b524878649e6d037",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/1d571f15_139ce0561a28_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=b04e758228eb7c591c6995e6dd7a7feb7242f6800071d3ab840e3c0d1ff2bbcf",
+    "t0": 46.84,
+    "t1": 52.415,
+    "w": 608,
+    "h": 1080
+   }
+  },
+  {
+   "id": "4d5b3457",
+   "speaker": null,
+   "narration": "Soon red rock appeared, pulling us toward Zion.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "gallery",
+    "props": {
+     "photos": [
+      "P29",
+      "P30",
+      "P27"
+     ],
+     "alt": "Red cliffs and winding road toward Zion",
+     "word": "Zion",
+     "image_queries": [
+      "Red rock cliffs above a dry hillside trail",
+      "Road winding past towering red cliffs under blue sky",
+      "Close view of dry grass covering the ground"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 3.297,
+   "stale": false,
+   "gallery": {
+    "photos": [
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/f6e629d4-c727-576d-a166-ea836c1b75d7/assets/user_P29.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=8a817424f8bfb2a7d8229765393245df3063f371ceffe37677fc0316c8f6b022"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/f6e629d4-c727-576d-a166-ea836c1b75d7/assets/user_P30.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=604b1b6b0a5e7c3b469c873bfba6a3a741372467fdacac48b8870424ab9072a5"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/f6e629d4-c727-576d-a166-ea836c1b75d7/assets/user_P27.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=ae5452c44101ccffac38fcda6b908a633acdf26c14c8310763fc8cf45384e530"
+     }
+    ],
+    "no_photo": false
+   },
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/4d5b3457_834096fe0c97_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=d3ca3aa7a2428c3a524ab54448010a2b6c7dd07f0a30257538eae326c6e6a5e0",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/4d5b3457_834096fe0c97_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=e3a75be44999638b6c8bc025053aaf95a71c770b4c2a1b61e6d523f79765dda9",
+    "t0": 52.415,
+    "t1": 56.938,
+    "w": 608,
+    "h": 1080
+   }
+  },
+  {
+   "id": "aeec8a48",
+   "speaker": null,
+   "narration": "Out on the trail, manners mattered.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V6",
+     "fit": "fit",
+     "alt": "people hiking and pausing on trail",
+     "freeze": 0.0
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 2.243,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   },
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/aeec8a48_86ee11d01381_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=34c43870ae5c1f349014ac092b3ff104e7c7364e02335fb97977957a67ae6dd9",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/aeec8a48_86ee11d01381_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=7bcccc7e0fb0e98f3d9eb0c802d7093fed12fac933e576a0cdc1f4b744187202",
+    "t0": 56.938,
+    "t1": 60.408,
+    "w": 608,
+    "h": 1080
+   }
+  },
+  {
+   "id": "2df5660a",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 12.03,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V6",
+     "fit": "fit",
+     "alt": "people hiking and pausing on trail"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 12.03,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   },
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/2df5660a_01b7d0a3b65f_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=ad4d92bd1e3be705c460a927b5d144c732eee99d5bcf6ab72b5917f719a79a17",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/2df5660a_01b7d0a3b65f_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=5627e65b9d2d9172b99836e6b4b0e5cbe5857ad3f06638093fade6e7a49450bb",
+    "t0": 60.408,
+    "t1": 72.438,
+    "w": 608,
+    "h": 1080
+   }
+  },
+  {
+   "id": "8b39e9c2",
+   "speaker": null,
+   "narration": "Then we moved on, watching the land from above.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V7",
+     "fit": "fit",
+     "alt": "drone flight over road and neighborhood"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 2.685,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   },
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/8b39e9c2_24ac13cf2892_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=3bbfbb39da38758154cc7955becdb86c708e951e9a7ada92e6902fb4af3b50ca",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/8b39e9c2_24ac13cf2892_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=ec90bc98dc2f97d5f0ab98231fabd65f5d4cc8933062360d26a692ab4bff6d82",
+    "t0": 72.438,
+    "t1": 76.35,
+    "w": 608,
+    "h": 1080
+   }
+  },
+  {
+   "id": "6188f073",
+   "speaker": null,
+   "narration": "On the fourteenth, Zion's sandstone towers made everything else feel small.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_collage",
+    "props": {
+     "photos": [
+      "P32",
+      "P31",
+      "P33",
+      "P34",
+      "P36",
+      "P37"
+     ],
+     "alt": "Zion cliffs, stream and canyon roads",
+     "style": "mosaic",
+     "title": "Zion",
+     "subtitle": "Sandstone towers on the fourteenth",
+     "captions": [
+      "Towering red sandstone peaks above green trees",
+      "Rocky stream beside red cliffs on a sunny hike",
+      "Sunlit cliff face above a winding mountain road",
+      "Shaded road past trees with cliffs beyond",
+      "Roadside slope with golden-lit peak in the distance",
+      "Empty canyon road heading toward distant cliffs"
+     ]
+    }
+   },
+   "chapter": "Zion",
+   "pick": null,
+   "duration": 4.631,
+   "stale": false,
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/6188f073_baff4c0646d8_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=8b28c96bd6124c6798788a8818669ccd49434c229e488c3d843109845ab01ac4",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/6188f073_baff4c0646d8_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=ef8c6adf686f2764dc57ba5ef5199783c68b95195b130b93fee8b775c805db4a",
+    "t0": 76.35,
+    "t1": 82.208,
+    "w": 608,
+    "h": 1080
+   }
+  },
+  {
+   "id": "1828e8b2",
+   "speaker": null,
+   "narration": "Then sunset lit The Watchman, and we simply stood there.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "gallery",
+    "props": {
+     "photos": [
+      "P38",
+      "P39",
+      "P40"
+     ],
+     "alt": "Sunset over The Watchman and canyons",
+     "word": "The Watchman",
+     "image_queries": [
+      "Canyon road under pink and orange sunset clouds",
+      "The Watchman peak glowing at sunset with wildflowers",
+      "Aerial view over desert canyons and mountain ranges"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 3.959,
+   "stale": false,
+   "gallery": {
+    "photos": [
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/f6e629d4-c727-576d-a166-ea836c1b75d7/assets/user_P38.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=53fd2a6e8b3b3f7ecff3e87d2d6eb06c920c5a8c2e6858a321f522a3f73ccbff"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/f6e629d4-c727-576d-a166-ea836c1b75d7/assets/user_P39.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=5c65ddc16c07bf61f98a00229a594bd6eeafa3e8f2b525570d13710d235cf8dc"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/f6e629d4-c727-576d-a166-ea836c1b75d7/assets/user_P40.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=075fa98b97f7fdd03c5d4507d74f16969e1250ca856d1c86bdd3c6abeaeb8086"
+     }
+    ],
+    "no_photo": false
+   },
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/1828e8b2_688c1cdb992a_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=a53288bae1c7fc65659833a64e5121fbde7d2e5d023f2161c5ceb46dfca7766f",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/1828e8b2_688c1cdb992a_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=9f4ae1492f62eaae049c6e45d959669fc91ea6b899c90a27a9a91b2e471606ab",
+    "t0": 82.208,
+    "t1": 87.393,
+    "w": 608,
+    "h": 1080
+   }
+  },
+  {
+   "id": "f685059b",
+   "speaker": null,
+   "narration": "On the fifteenth, snow at Bryce met wildflowers in the meadows.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_collage",
+    "props": {
+     "photos": [
+      "P41",
+      "P42",
+      "P43",
+      "P44",
+      "P45",
+      "P46",
+      "P47"
+     ],
+     "alt": "Snowy canyon and wildflower meadows",
+     "style": "polaroids",
+     "title": "Bryce and Meadows",
+     "subtitle": "Snow and wildflowers on the fifteenth",
+     "captions": [
+      "Snowy pines overlooking a winter canyon of red rock",
+      "Purple lupines blooming among rocks on a mountain trail",
+      "Wildflowers beside a creek with a snowy peak above",
+      "Alpine meadow sloping toward a snow-capped mountain and evergreens",
+      "Daisies and lupines in a meadow below a glaciered peak",
+      "Clustered Indian paintbrush wildflowers on a hillside",
+      "Small yellow wildflower among leafy green plants"
+     ]
+    }
+   },
+   "chapter": "Bryce, Meadows and the Grand Canyon",
+   "pick": null,
+   "duration": 3.993,
+   "stale": false,
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/f685059b_be34af59a4b7_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=e37773472421b2ec4c9f5370e2470b038fe3ff94193ee123e135cb4322218556",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/f685059b_be34af59a4b7_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=e879aa6b8fae1688fa60964ecfd198dce1c3a1916b16297afd9a8d2fde8ba22a",
+    "t0": 87.393,
+    "t1": 92.613,
+    "w": 608,
+    "h": 1080
+   }
+  },
+  {
+   "id": "bd73a71f",
+   "speaker": null,
+   "narration": "Then we walked the canyon trail, hikers all around us.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V12",
+     "fit": "fit",
+     "alt": "people hiking red rock canyon",
+     "freeze": 0.0
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 3.439,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   },
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/bd73a71f_3fa15689b597_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=d242b8c50e2eb52218c9cc4532218e6f9ad72214a8ed372e4e0263e3b7c77681",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/bd73a71f_3fa15689b597_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=87963ba477c4ba7dfca4121bd47374520b205cf34e795c9c9599a6ff81d7dc91",
+    "t0": 92.613,
+    "t1": 97.279,
+    "w": 608,
+    "h": 1080
+   }
+  },
+  {
+   "id": "027a10d0",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 10.0,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V12",
+     "fit": "fit",
+     "alt": "people hiking red rock canyon"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 10.0,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   },
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/027a10d0_4d8cb77b37e9_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=dfa34dbce165dd2dbdea8b66b2d4f0f067e8e9047da8c57f26b00c37b75a8358",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/027a10d0_4d8cb77b37e9_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=e48f4b07d32a9275dde0fca0bc8b48f4acbf4595757f7cc21300618698d3abce",
+    "t0": 97.279,
+    "t1": 107.279,
+    "w": 608,
+    "h": 1080
+   }
+  },
+  {
+   "id": "6bec47f1",
+   "speaker": null,
+   "narration": "And then, our first look into the Grand Canyon.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "gallery",
+    "props": {
+     "photos": [
+      "P48",
+      "P50"
+     ],
+     "alt": "First views of the Grand Canyon",
+     "word": "Grand Canyon",
+     "image_queries": [
+      "Viewpoint over a deep canyon, our shadow on the rocks",
+      "Wide panoramic view of the canyon's striped layers"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 3.193,
+   "stale": false,
+   "gallery": {
+    "photos": [
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/f6e629d4-c727-576d-a166-ea836c1b75d7/assets/user_P48.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=98efc6d5803cc14798ddd49bf32501660093fb3877836256ea323848ffef2576"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/f6e629d4-c727-576d-a166-ea836c1b75d7/assets/user_P50.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=2b42bd243d95be8ae1a6938c4a93f00dd49ea98b0575502ec20b8bdd38f1ce9a"
+     }
+    ],
+    "no_photo": false
+   },
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/6bec47f1_f141b7b2a30a_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=c2b78f63466609d65bf98f5e06ab4bace288ff166de3b204ddc3ce30a66da379",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/6bec47f1_f141b7b2a30a_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=de10db5008ba8ca82f09d3c997d5831915aa9da404457d2adc936b5c277bb542",
+    "t0": 107.279,
+    "t1": 111.698,
+    "w": 608,
+    "h": 1080
+   }
+  },
+  {
+   "id": "2265e4f8",
+   "speaker": null,
+   "narration": "Our last day on the rim ended in storm clouds and colour. That was our trip.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_collage",
+    "props": {
+     "photos": [
+      "P51",
+      "P52",
+      "P53",
+      "P55",
+      "P59",
+      "P60",
+      "P56",
+      "P57"
+     ],
+     "alt": "Canyon rim, arch, raven, storm, sunset",
+     "style": "filmstrip",
+     "title": "Last Day on the Rim",
+     "subtitle": "Storm clouds and colour",
+     "captions": [
+      "Wide view over layered canyon walls at midday",
+      "Canyon overlook framed by juniper trees and rocks",
+      "Cloudy sky over canyon rim and rock spires",
+      "Black raven perched on rock beside paved road",
+      "Red sandstone arch over sandy wash with shrubs",
+      "Snow dusting beneath a red rock natural arch",
+      "Storm clouds with rain over canyon at golden hour",
+      "Canyon walls glowing at colourful sunset"
+     ]
+    }
+   },
+   "chapter": "Last Day at the Canyon",
+   "pick": null,
+   "duration": 4.575,
+   "stale": false,
+   "poster": {
+    "small": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/2265e4f8_4eb5aebf3205_s.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=5122028c91d2d9007dd362875263db3c3ed60b90ba335d05ae8823b703b40fc1",
+    "large": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/scenes/2265e4f8_4eb5aebf3205_l.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=ea00e426c836983e61f237c0fa77c52a2beb09f6decd941d0c95569a8056cc00",
+    "t0": 111.698,
+    "t1": 121.0,
+    "w": 608,
+    "h": 1080
+   }
+  }
+ ],
+ "chapters": [
+  "Take-off and Forest Mornings",
+  "Trails and Overlooks",
+  "Wetlands and Red Cliffs",
+  "Zion",
+  "Bryce, Meadows and the Grand Canyon",
+  "Last Day at the Canyon"
+ ],
+ "final": {
+  "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/32f5d4c4-40c1-70fb-9357-bde8c157c151/f6e629d4-c727-576d-a166-ea836c1b75d7/r1.mp4?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPE4RI2FSR%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T102901Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFMaCWV1LXdlc3QtMSJIMEYCIQCVZxhA2gywUyNGmFaQn2G5QSYwTbEYS4MjUllIr%2B14twIhALO3dPzsDWkb0Rstp8VAFGDGf0v%2Bf01tqSVwnD9lUbL9KuADCBwQABoMNTUyMzU3MjI1NDM4Igz1yu6UcMb7ry04MLwqvQNq9QBHl9bBOhaGJ8lymqsRdG9hHDQJpNCbGS55hAIWL5MplslTqcyrFRmLtsJYdQpd%2BwMdCwNeJNX85yxSzVZP0BLfsIZ5hP3qaqpLDuxCgaOQHejNyO4oHfJP7XNW3%2BY2hdNfuKYvQ%2BTRjBv7qCL4Xwb8E1IQj%2F8HRRlTqprv75P6nsVz%2Bb60dvvZHXmuiBjHMzv7Y2FePsCrsOzbfBFejwv%2FwixdnwxVQ0%2Bh8bHfyTa4KZStOoSK2ESD%2BI%2Bu3%2FPWUkiAAGnMyUwjBISSFpV%2FQed8p%2FBpSRAxVp07oumpedUwMsUc1vplVsVFLw1KT%2FGWjgs2ROYBhfHNP9uA039%2BcWt9t9o5QJyq%2F5phl3UXqZ0PrU1eLuVEfRh%2FjO8zv7b0xjtWOcmlDY4FfH%2FTtBbjq0TM15gTxd6jOF8ZSe3pRWw4CB%2BjE6cFrbdxAvG6c36YBbfPASrtGnIpBbgiM8iIchYDvNkmLOsUEOGSi%2B9HtT9J3iVtEHIiTuq0e3HQQmW6BZivi8MaDz0%2FDUuwL9oKYkPruLUCCdCjL5LaLmVSF4J56H1GyPVAqA1wugeFNxDAYwrCztVj1RywcaHpMOqftdgGOqABhxHqz9do0pQbT9jUAxWNjZOorgyHg0xVIgra%2F52%2FvFKrxjK%2BGwEdnz7peL0nXdHfqvP%2BMs%2B5NGgzRmDfwDio0uTUjkne31w%2BhZX%2FJibxkR0hDo60l0XvxctNxT8xqOgVBPnXdT2oGVacilqew6TQXyDRt6bk%2FsHNOucfSk3QZec%2Fo8zS7lf7fT31A45ys6qSZP%2B8UCxTrUAqTbCXUMsU6g%3D%3D&X-Amz-Signature=2d73a3f1611ccbd1065d9784870452eb33ce6521ef0cadd188a1941f9994b73f",
+  "rev": 1
+ },
+ "posters": {
+  "rev": 1,
+  "pending": 0
+ },
+ "preview": {
+  "url": null,
+  "rev": null
+ },
+ "limits": {
+  "max_beats": 90,
+  "min_words": 6,
+  "max_words": 70
+ },
+ "scene_types": [
+  "title",
+  "bullets",
+  "diagram",
+  "chart",
+  "timeline",
+  "stat",
+  "quote",
+  "image",
+  "clip",
+  "gallery",
+  "code",
+  "equation",
+  "versus",
+  "table",
+  "ranking",
+  "matrix",
+  "flowchart",
+  "sequence",
+  "scale_compare",
+  "pictogram",
+  "bar_race",
+  "pie",
+  "area",
+  "stacked",
+  "scatter",
+  "map",
+  "headline",
+  "dialogue",
+  "icons",
+  "annotated_image",
+  "photo_collage",
+  "photo_frame",
+  "chapter_card",
+  "presenter",
+  "slide",
+  "kinetic_text",
+  "definition",
+  "counter",
+  "checklist",
+  "steps",
+  "funnel",
+  "vector_scene",
+  "whiteboard"
+ ],
+ "music": {
+  "track": "acoustic-warm",
+  "changes": [
+   {
+    "beat": 6,
+    "track": "nature-strings"
+   },
+   {
+    "beat": 11,
+    "track": "cinematic-rise"
+   }
+  ]
+ },
+ "music_tracks": [
+  {
+   "id": "calm-pad-dawn",
+   "title": "Calm pad, dawn",
+   "description": "Slow, weightless ambient pads with a few soft bell notes, no drums. Very quiet and spacious: science, nature, meditation, long explanations.",
+   "energy": 1,
+   "seconds": 120.0
+  },
+  {
+   "id": "soft-piano-memory",
+   "title": "Soft piano, memory",
+   "description": "Gentle felt-piano arpeggios over warm strings, tender and a little nostalgic. History, people, personal stories, reflection.",
+   "energy": 2,
+   "seconds": 118.4
+  },
+  {
+   "id": "lofi-evening",
+   "title": "Lo-fi evening",
+   "description": "Mellow lo-fi: dusty drums, warm electric piano, soft bass, relaxed swing. Everyday topics, culture, modern life, study and how-to.",
+   "energy": 2,
+   "seconds": 126.2
+  },
+  {
+   "id": "bright-pluck-morning",
+   "title": "Bright plucks, morning",
+   "description": "Upbeat, bright plucked strings and light claps, optimistic and clean. Tips, learning, kids, positive news, everyday science.",
+   "energy": 3,
+   "seconds": 119.0
+  },
+  {
+   "id": "cinematic-rise",
+   "title": "Cinematic rise",
+   "description": "Deep drones and slowly building strings, sparse low hits, never loud. Documentary, space, mystery, big ideas, stakes.",
+   "energy": 3,
+   "seconds": 118.5
+  },
+  {
+   "id": "tense-pulse",
+   "title": "Tense pulse",
+   "description": "Dark pulsing bass with ticking hats and low strings, suspenseful but restrained. News, risk, finance, problems, thrillers.",
+   "energy": 3,
+   "seconds": 118.0
+  },
+  {
+   "id": "acoustic-warm",
+   "title": "Acoustic warm",
+   "description": "Warm strummed and fingerpicked acoustic guitar, light shaker, soft bass. Travel, food, family, nature, human stories.",
+   "energy": 3,
+   "seconds": 114.9
+  },
+  {
+   "id": "minimal-tech",
+   "title": "Minimal tech",
+   "description": "Clean, minimal electronic: sparse bell-like arpeggios, soft steady kick. Technology, software, data, engineering.",
+   "energy": 3,
+   "seconds": 113.8
+  },
+  {
+   "id": "uplifting-business",
+   "title": "Uplifting business",
+   "description": "Uplifting and steady: bright piano, plucks, handclaps, gentle build. Business, progress, achievements, product stories.",
+   "energy": 3,
+   "seconds": 118.5
+  },
+  {
+   "id": "dreamy-bells",
+   "title": "Dreamy bells",
+   "description": "Music-box bells and celesta over airy pads, magical and gentle, no drums. Wonder, space, childhood, fairy-tale stories.",
+   "energy": 1,
+   "seconds": 113.6
+  },
+  {
+   "id": "nature-strings",
+   "title": "Nature strings",
+   "description": "Calm chamber strings with flute and harp, open like a landscape. Nature, wildlife, geography, travel scenery.",
+   "energy": 2,
+   "seconds": 112.2
+  },
+  {
+   "id": "travel-folk",
+   "title": "Travel folk",
+   "description": "Sunny upbeat folk: acoustic guitar, mandolin, soft stomp and clap. Travel, adventure, cultures, road trips.",
+   "energy": 4,
+   "seconds": 116.8
+  },
+  {
+   "id": "mediterranean-sun",
+   "title": "Mediterranean sun",
+   "description": "Sunlit nylon-string guitar with soft hand percussion and a touch of accordion. Southern Europe, food, cities, holidays.",
+   "energy": 3,
+   "seconds": 120.6
+  },
+  {
+   "id": "jazz-cafe",
+   "title": "Jazz cafe",
+   "description": "Late-night jazz trio: brushed drums, upright bass, gentle piano, unhurried. Culture, design, food, city life, interviews.",
+   "energy": 2,
+   "seconds": 119.5
+  },
+  {
+   "id": "documentary-wonder",
+   "title": "Documentary wonder",
+   "description": "Gentle documentary underscore: warm strings, soft piano, light percussion, curious and wide-eyed. Science and discovery explainers.",
+   "energy": 2,
+   "seconds": 109.3
+  },
+  {
+   "id": "history-solemn",
+   "title": "History, solemn",
+   "description": "Solemn and dignified: low cello, soft piano, distant pads, no drums. History, war and memory, serious subjects.",
+   "energy": 2,
+   "seconds": 117.2
+  },
+  {
+   "id": "inspire-build",
+   "title": "Inspire, building",
+   "description": "Hopeful, slowly building from piano to strings and soft drums, never bombastic. Success stories, motivation, the takeaway of a talk.",
+   "energy": 4,
+   "seconds": 121.7
+  },
+  {
+   "id": "playful-kids",
+   "title": "Playful",
+   "description": "Cheerful and whimsical: pizzicato strings, xylophone, bouncy bass. Kids, fun facts, light-hearted explainers.",
+   "energy": 4,
+   "seconds": 122.4
+  },
+  {
+   "id": "mystery-night",
+   "title": "Mystery, night",
+   "description": "Quiet, creeping mystery: muted piano, low drone, subtle textures. Unsolved questions, the unknown, true-crime-style explainers.",
+   "energy": 2,
+   "seconds": 117.6
+  },
+  {
+   "id": "electro-chill",
+   "title": "Electro chill",
+   "description": "Smooth chilled electronic: warm synth chords, soft pads, light beat. Technology, startups, modern culture.",
+   "energy": 3,
+   "seconds": 113.7
+  },
+  {
+   "id": "hopeful-ambient-piano",
+   "title": "Hopeful ambient piano",
+   "description": "Hopeful ambient piano over a slow string pad. Health, wellbeing, the future, positive closing moments.",
+   "energy": 2,
+   "seconds": 146.6
+  },
+  {
+   "id": "meditative-drone",
+   "title": "Meditative drone",
+   "description": "Almost still: evolving drone, singing bowls, very soft pads, no rhythm. Silent beats, breathing and mindfulness, minimal narration.",
+   "energy": 1,
+   "seconds": 117.7
+  },
+  {
+   "id": "driving-electro-pop",
+   "title": "Driving electro pop",
+   "description": "Driving four-on-the-floor electro pop with bright synth plucks and rolling bass: propulsive and modern, steady energy. Product launches, innovation, fast-moving tech, countdowns and top-10 lists.",
+   "energy": 5,
+   "seconds": 126.8
+  },
+  {
+   "id": "indie-pop-sunshine",
+   "title": "Indie pop sunshine",
+   "description": "Bright indie pop: jangly guitar, handclaps, bouncy bass, glockenspiel. Lifestyle, tips and hacks, creators, youth culture, feel-good explainers.",
+   "energy": 4,
+   "seconds": 120.5
+  },
+  {
+   "id": "funk-groove",
+   "title": "Funk groove",
+   "description": "Groovy funk: slap bass, wah guitar, tight drums, light horn stabs. Fun facts, music and culture, design, quirky history, lighter business topics.",
+   "energy": 4,
+   "seconds": 121.9
+  },
+  {
+   "id": "boom-bap-beat",
+   "title": "Boom-bap beat",
+   "description": "Confident head-nod hip-hop beat: punchy dusty drums, Rhodes, deep bass. Urban culture, money and markets, street history, sneaker and fashion stories.",
+   "energy": 4,
+   "seconds": 117.3
+  },
+  {
+   "id": "synthwave-drive",
+   "title": "Synthwave drive",
+   "description": "Retro 80s synthwave: pulsing bass, shimmering arpeggios, gated drums. Tech and gaming history, cars, the 80s and 90s, sci-fi, the future.",
+   "energy": 4,
+   "seconds": 116.0
+  },
+  {
+   "id": "cinematic-percussive-drive",
+   "title": "Cinematic percussive drive",
+   "description": "Driving percussion and a relentless string ostinato: intense, high stakes, steady level. Sports, space race, wars and rivalries, disasters, big battles of ideas.",
+   "energy": 5,
+   "seconds": 143.6
+  },
+  {
+   "id": "rock-guitar-light",
+   "title": "Rock guitar, light",
+   "description": "Light, energetic rock: a clean riff, steady backbeat, driving bass. Sports, startups and challengers, cars, courage and competition.",
+   "energy": 4,
+   "seconds": 114.9
+  },
+  {
+   "id": "bossa-nova-sunny",
+   "title": "Bossa nova, sunny",
+   "description": "Sunny bossa nova: syncopated nylon guitar, brushes, upright bass. Food and drink, Brazil and Latin culture, beaches, easy lifestyle topics.",
+   "energy": 3,
+   "seconds": 120.0
+  },
+  {
+   "id": "afrobeat-sunny",
+   "title": "Afrobeat, sunny",
+   "description": "Joyful interlocking guitars and layered percussion with a rolling bass. World cultures, music and dance, markets and cities, celebration, growth.",
+   "energy": 4,
+   "seconds": 116.8
+  },
+  {
+   "id": "swing-jazz-upbeat",
+   "title": "Swing jazz, upbeat",
+   "description": "Jaunty swing with walking bass, clarinet and bright piano. The 1920s to 40s, history with a smile, trivia, cities like New York and Paris, quirky stories.",
+   "energy": 4,
+   "seconds": 122.7
+  },
+  {
+   "id": "baroque-strings-light",
+   "title": "Baroque strings, light",
+   "description": "Elegant harpsichord and strings in a baroque style: orderly and clever. European history, science and mathematics, art, architecture, royalty.",
+   "energy": 3,
+   "seconds": 121.5
+  },
+  {
+   "id": "newsroom-pulse",
+   "title": "Newsroom pulse",
+   "description": "A steady ticking pulse, staccato strings and crisp percussion: urgent but not alarming. News roundups, current affairs, politics and economy, explainers about what just happened.",
+   "energy": 4,
+   "seconds": 120.5
+  },
+  {
+   "id": "space-synth-wonder",
+   "title": "Space synth wonder",
+   "description": "Evolving synth pads, soft pulsing arpeggios, deep bass: vast and futuristic. Space, physics, artificial intelligence, the far future, science fiction.",
+   "energy": 3,
+   "seconds": 116.8
+  },
+  {
+   "id": "east-asian-serene",
+   "title": "East Asian, serene",
+   "description": "Plucked zither strings, bamboo flute and warm pads, calm and refined. East Asia, tea, gardens and philosophy, travel in Japan and China, mindful topics.",
+   "energy": 2,
+   "seconds": 117.2
+  },
+  {
+   "id": "deep-focus-electronic",
+   "title": "Deep focus electronic",
+   "description": "Steady minimal electronic with almost no melody: it stays out of the way. Coding and programming, software and data tutorials, study, long technical explanations.",
+   "energy": 2,
+   "seconds": 118.9
+  },
+  {
+   "id": "sitcom-quirky",
+   "title": "Sitcom quirky",
+   "description": "Cheeky and light: pizzicato, clarinet, bouncy bass, finger snaps. Funny explainers, myths and mistakes, awkward situations, parodies, everyday absurdities.",
+   "energy": 4,
+   "seconds": 120.9
+  },
+  {
+   "id": "noir-slow-jazz",
+   "title": "Noir slow jazz",
+   "description": "Smoky noir: muted trumpet, brushes, lonely piano. True crime and unsolved cases, detective stories, scandals, dark history of cities.",
+   "energy": 2,
+   "seconds": 120.1
+  },
+  {
+   "id": "chiptune-adventure",
+   "title": "Chiptune adventure",
+   "description": "8-bit game music: bouncy, nostalgic and adventurous. Video games and their history, retro tech, programming for fun, quests and challenges, playful tech topics.",
+   "energy": 4,
+   "seconds": 117.0
+  }
+ ],
+ "sfx": [
+  "click",
+  "impact",
+  "shutter",
+  "swipe",
+  "typing",
+  "whoosh"
+ ]
+}

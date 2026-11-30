@@ -1,0 +1,1493 @@
+{
+ "started": "2026-11-30T10:22:48Z",
+ "steps": {
+  "capabilities": {
+   "status": 200,
+   "video_upload": {
+    "enabled": true,
+    "available": true,
+    "paused": false,
+    "clips_per_day": 500,
+    "clips_left_today": 500,
+    "clips_per_video": 500,
+    "max_bytes": 235929600,
+    "used_seconds": 15.0,
+    "formats": [
+     "video/mp4",
+     "video/quicktime",
+     "video/webm"
+    ],
+    "api_url": "https://nct71w0g7b.execute-api.eu-west-1.amazonaws.com",
+    "requires_plan": null,
+    "prepare_after_create": true,
+    "understands_long_videos": true,
+    "whole_file": true,
+    "whole_file_limits": {
+     "max_bytes": 20000000000,
+     "max_seconds": 14400,
+     "light_seconds": 20,
+     "transient_days": 7,
+     "transient_bytes": 20000000000,
+     "upload": "library_raw_multipart",
+     "flag": "transient"
+    }
+   },
+   "looks_with_media": true,
+   "pricing": {
+    "model": "v1",
+    "credit_scale": 1,
+    "quote_required": false,
+    "quote_path": "videos/quote",
+    "token_ttl_s": 600,
+    "show": "credits"
+   }
+  },
+  "photos_upload": {
+   "count": 60,
+   "path": "uploads",
+   "bytes": 65725283,
+   "s": 9.1
+  },
+  "clips": {
+   "files": 16,
+   "ready": 15,
+   "statuses": {
+    "c03.mp4": {
+     "status": "rejected",
+     "code": "rejected",
+     "reason": ""
+    },
+    "c01.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c02.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c04.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c05.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c06.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c08.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c09.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c10.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c11.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c12.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c14.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c15.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c07.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c13.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c16.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    }
+   },
+   "s": 24.1
+  },
+  "clip_records": {
+   "c04.mp4": {
+    "status": "ready",
+    "duration": 9.03,
+    "source_duration": 9.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "no_speech",
+    "audio_used": true,
+    "c_vidup": 0.002436,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c03.mp4": {
+    "status": "rejected",
+    "c_vidup": 1e-05,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c02.mp4": {
+    "status": "ready",
+    "duration": 6.03,
+    "source_duration": 6.03,
+    "w": 720.0,
+    "h": 1280.0,
+    "audio_state": "no_speech",
+    "audio_used": true,
+    "c_vidup": 0.001937,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c05.mp4": {
+    "status": "ready",
+    "duration": 12.03,
+    "source_duration": 12.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "speech",
+    "audio_used": true,
+    "c_vidup": 0.002707,
+    "described": true,
+    "transcript_words": 31,
+    "transcript_head": "Dispose of waste properly. Pack it in, pack it out. What's this principle all about? Wheth"
+   },
+   "c06.mp4": {
+    "status": "ready",
+    "duration": 8.03,
+    "source_duration": 8.03,
+    "w": 720.0,
+    "h": 1280.0,
+    "audio_state": "no_speech",
+    "audio_used": true,
+    "c_vidup": 0.002189,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c10.mp4": {
+    "status": "ready",
+    "duration": 9.03,
+    "source_duration": 9.03,
+    "w": 720.0,
+    "h": 1280.0,
+    "audio_state": "no_speech",
+    "audio_used": true,
+    "c_vidup": 0.002374,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c01.mp4": {
+    "status": "ready",
+    "duration": 8.03,
+    "source_duration": 8.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "no_speech",
+    "audio_used": true,
+    "c_vidup": 0.002303,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c14.mp4": {
+    "status": "ready",
+    "duration": 7.0,
+    "source_duration": 7.0,
+    "w": 720.0,
+    "h": 1280.0,
+    "audio_state": "none",
+    "audio_used": false,
+    "c_vidup": 0.001379,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c12.mp4": {
+    "status": "ready",
+    "duration": 6.0,
+    "source_duration": 6.0,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "none",
+    "audio_used": false,
+    "c_vidup": 0.001294,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c13.mp4": {
+    "status": "ready",
+    "duration": 10.0,
+    "source_duration": 10.0,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "speech",
+    "audio_used": true,
+    "c_vidup": 0.002912,
+    "described": true,
+    "transcript_words": 25,
+    "transcript_head": "From sensitive places. Those are streams and water sources. Walk at least 80 paces. The ex"
+   },
+   "c08.mp4": {
+    "status": "ready",
+    "duration": 8.03,
+    "source_duration": 8.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "no_speech",
+    "audio_used": true,
+    "c_vidup": 0.002267,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c09.mp4": {
+    "status": "ready",
+    "duration": 8.03,
+    "source_duration": 8.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "speech",
+    "audio_used": true,
+    "c_vidup": 0.002482,
+    "described": true,
+    "transcript_words": 15,
+    "transcript_head": "Next claim is 27. If you're going to Dallas-Fort Worth, it is D15. Key West."
+   },
+   "c15.mp4": {
+    "status": "ready",
+    "duration": 9.0,
+    "source_duration": 9.0,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "none",
+    "audio_used": false,
+    "c_vidup": 0.00151,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c11.mp4": {
+    "status": "ready",
+    "duration": 10.03,
+    "source_duration": 10.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "speech",
+    "audio_used": true,
+    "c_vidup": 0.002564,
+    "described": true,
+    "transcript_words": 26,
+    "transcript_head": "Park that includes artifacts, flowers, or any landmark. Pick up the rocks, but do not take"
+   },
+   "c16.mp4": {
+    "status": "ready",
+    "duration": 12.03,
+    "source_duration": 12.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "speech",
+    "audio_used": true,
+    "c_vidup": 0.002835,
+    "described": true,
+    "transcript_words": 32,
+    "transcript_head": "But do not create distractions. Remember that headlamps can be bright in the dark. Hold th"
+   },
+   "c07.mp4": {
+    "status": "ready",
+    "duration": 12.03,
+    "source_duration": 12.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "speech",
+    "audio_used": true,
+    "c_vidup": 0.003087,
+    "described": true,
+    "transcript_words": 36,
+    "transcript_head": "And always remember that mules have the right of way too. Listen to the skinners, do as th"
+   }
+  },
+  "videos_upload": {},
+  "quote": {
+   "status": 200,
+   "credits": 2,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 2.0
+    }
+   ],
+   "eta_seconds": {
+    "low": 216,
+    "expected": 278,
+    "high": 494
+   },
+   "capacity": {
+    "fits_all": false,
+    "photos_fit": 51,
+    "clips_fit": 6,
+    "would_leave_out": 18,
+    "suggested_minutes": 5.0,
+    "plan_cap": 500,
+    "limited_by": "length"
+   },
+   "attachments": {
+    "photos": 60,
+    "videos": 15,
+    "sources": 0
+   },
+   "allowed": true,
+   "issues": [],
+   "model": "v1"
+  },
+  "generate": {
+   "status": 202,
+   "answer": "{'message': 'workflow started', 'video_id': 'f6e629d4-c727-576d-a166-ea836c1b75d7', 'startDate': '2026-11-30T10:23:28.968000+00:00', 'look': {'style': 'real', 'asked': ['real'], 'adapted': [], 'presenter': False, 'chosen': 'real', 'applied': 'real', 'enforced': True, 'recipe': 'footage', 'extras': [], 'reason': None}}",
+   "attachments": 75
+  }
+ },
+ "case": 1,
+ "prompt": "Tell the story of our trip",
+ "caps_usd": {
+  "task_hard": 1.5,
+  "script": 0.85
+ },
+ "throwaway_user": "32f5d4c4...",
+ "eta_polls": [
+  {
+   "t": 2.8,
+   "status": "STARTED_PROCESSING",
+   "line": "About 5 min left",
+   "left_s": {
+    "low": 215,
+    "expected": 277,
+    "high": 431
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 277,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 9.0,
+   "status": "PLOT_CREATION",
+   "line": "About 4 min left",
+   "left_s": {
+    "low": 183,
+    "expected": 229,
+    "high": 345
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 229,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 15.2,
+   "status": "PLOT_CREATION",
+   "line": "About 4 min left",
+   "left_s": {
+    "low": 178,
+    "expected": 223,
+    "high": 335
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 223,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 21.5,
+   "status": "PLOT_CREATION",
+   "line": "About 4 min left",
+   "left_s": {
+    "low": 175,
+    "expected": 219,
+    "high": 328
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 219,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 27.7,
+   "status": "PLOT_CREATION",
+   "line": "About 4 min left",
+   "left_s": {
+    "low": 175,
+    "expected": 219,
+    "high": 328
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 219,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 33.9,
+   "status": "PLOT_CREATION",
+   "line": "About 4 min left",
+   "left_s": {
+    "low": 175,
+    "expected": 219,
+    "high": 328
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 219,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 40.1,
+   "status": "PLOT_CREATION",
+   "line": "About 4 min left",
+   "left_s": {
+    "low": 176,
+    "expected": 220,
+    "high": 328
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 220,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 46.3,
+   "status": "PLOT_CREATION",
+   "line": "About 4 min left",
+   "left_s": {
+    "low": 177,
+    "expected": 222,
+    "high": 332
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 222,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 52.6,
+   "status": "PLOT_CREATION",
+   "line": "About 4 min left",
+   "left_s": {
+    "low": 179,
+    "expected": 224,
+    "high": 336
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 224,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 58.8,
+   "status": "PLOT_CREATION",
+   "line": "About 4 min left",
+   "left_s": {
+    "low": 180,
+    "expected": 226,
+    "high": 340
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 226,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 65.0,
+   "status": "PLOT_CREATION",
+   "line": "About 4 min left",
+   "left_s": {
+    "low": 182,
+    "expected": 228,
+    "high": 344
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 228,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 71.2,
+   "status": "PLOT_CREATION",
+   "line": "About 4 min left",
+   "left_s": {
+    "low": 183,
+    "expected": 230,
+    "high": 347
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 230,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 77.4,
+   "status": "PLOT_CREATION",
+   "line": "About 4 min left",
+   "left_s": {
+    "low": 185,
+    "expected": 233,
+    "high": 351
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 233,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 83.7,
+   "status": "ASSETS_CREATION",
+   "line": "About 4 min left",
+   "left_s": {
+    "low": 165,
+    "expected": 204,
+    "high": 301
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 204,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 89.9,
+   "status": "ASSETS_CREATION",
+   "line": "About 4 min left",
+   "left_s": {
+    "low": 152,
+    "expected": 185,
+    "high": 269
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 185,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 96.1,
+   "status": "ASSETS_CREATION",
+   "line": "About 3 min left",
+   "left_s": {
+    "low": 147,
+    "expected": 179,
+    "high": 258
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 179,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 102.4,
+   "status": "ASSETS_CREATION",
+   "line": "About 3 min left",
+   "left_s": {
+    "low": 143,
+    "expected": 173,
+    "high": 248
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 173,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 108.6,
+   "status": "ASSETS_CREATION",
+   "line": "About 3 min left",
+   "left_s": {
+    "low": 138,
+    "expected": 167,
+    "high": 238
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 167,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 114.9,
+   "status": "ASSETS_CREATION",
+   "line": "About 3 min left",
+   "left_s": {
+    "low": 133,
+    "expected": 160,
+    "high": 228
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 160,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 121.1,
+   "status": "ASSETS_CREATION",
+   "line": "About 3 min left",
+   "left_s": {
+    "low": 129,
+    "expected": 154,
+    "high": 217
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 154,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 127.3,
+   "status": "ASSETS_CREATION",
+   "line": "About 3 min left",
+   "left_s": {
+    "low": 124,
+    "expected": 148,
+    "high": 207
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 148,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 133.6,
+   "status": "ASSETS_CREATION",
+   "line": "About 3 min left",
+   "left_s": {
+    "low": 119,
+    "expected": 142,
+    "high": 197
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 142,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 139.8,
+   "status": "ASSETS_CREATION",
+   "line": "About 3 min left",
+   "left_s": {
+    "low": 114,
+    "expected": 135,
+    "high": 188
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 135,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 146.1,
+   "status": "ASSETS_CREATION",
+   "line": "About 3 min left",
+   "left_s": {
+    "low": 110,
+    "expected": 129,
+    "high": 178
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 129,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 152.3,
+   "status": "ASSETS_CREATION",
+   "line": "About 3 min left",
+   "left_s": {
+    "low": 105,
+    "expected": 123,
+    "high": 168
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 123,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 158.5,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 100,
+    "expected": 117,
+    "high": 158
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 117,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 164.8,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 95,
+    "expected": 110,
+    "high": 149
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 110,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 171.0,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 90,
+    "expected": 104,
+    "high": 139
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 104,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 177.3,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 85,
+    "expected": 98,
+    "high": 130
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 98,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 183.5,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 80,
+    "expected": 92,
+    "high": 121
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 92,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 190.8,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 74,
+    "expected": 84,
+    "high": 110
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 84,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 197.1,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 69,
+    "expected": 78,
+    "high": 101
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 78,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 203.3,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 64,
+    "expected": 72,
+    "high": 92
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 72,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 209.5,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 59,
+    "expected": 66,
+    "high": 83
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 66,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 216.4,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 53,
+    "expected": 59,
+    "high": 74
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 60,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 222.7,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 47,
+    "expected": 53,
+    "high": 65
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 60,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 228.9,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 42,
+    "expected": 46,
+    "high": 57
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 60,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 235.2,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 36,
+    "expected": 40,
+    "high": 49
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 60,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 241.4,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 31,
+    "expected": 34,
+    "high": 41
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 60,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 247.6,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 27,
+    "expected": 30,
+    "high": 37
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 60,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 253.9,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 27,
+    "expected": 30,
+    "high": 37
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 60,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 260.1,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 27,
+    "expected": 30,
+    "high": 37
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 60,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 266.3,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 27,
+    "expected": 30,
+    "high": 37
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 60,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 272.6,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 27,
+    "expected": 30,
+    "high": 37
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 60,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 278.8,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 27,
+    "expected": 30,
+    "high": 37
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 60,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 285.1,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 28,
+    "expected": 31,
+    "high": 38
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 60,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 291.3,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 30,
+    "expected": 33,
+    "high": 41
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 60,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 297.5,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 32,
+    "expected": 36,
+    "high": 43
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 60,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 303.7,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 34,
+    "expected": 38,
+    "high": 46
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 60,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 310.9,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 37,
+    "expected": 40,
+    "high": 49
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 60,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 317.1,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 27,
+    "expected": 30,
+    "high": 37
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 60,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 323.3,
+   "status": "ASSETS_CREATION",
+   "line": "Almost done",
+   "left_s": {
+    "low": 27,
+    "expected": 30,
+    "high": 37
+   },
+   "stalled": false,
+   "late": false,
+   "eta_seconds": 60,
+   "p50": 278,
+   "p90": 433
+  },
+  {
+   "t": 329.8,
+   "status": "COMPLETE",
+   "line": null,
+   "left_s": null,
+   "stalled": null,
+   "late": null,
+   "eta_seconds": null,
+   "p50": null,
+   "p90": null
+  }
+ ],
+ "polling_timeline": [
+  {
+   "t": 2.8,
+   "status": "STARTED_PROCESSING",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 409,
+   "cost_so_far": 0.0344
+  },
+  {
+   "t": 9.0,
+   "status": "PLOT_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 409,
+   "cost_so_far": 0.0344
+  },
+  {
+   "t": 83.7,
+   "status": "ASSETS_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": 11,
+   "scene_total": 19,
+   "live_line": "Adding footage to this scene",
+   "http": 409,
+   "cost_so_far": 0.2186
+  },
+  {
+   "t": 89.9,
+   "status": "ASSETS_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": 19,
+   "scene_total": 19,
+   "live_line": "Putting the scenes together",
+   "http": 409,
+   "cost_so_far": 0.2202
+  },
+  {
+   "t": 317.1,
+   "status": "ASSETS_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": 19,
+   "scene_total": 19,
+   "live_line": "Adding the finishing touches",
+   "http": 409,
+   "cost_so_far": 0.3005
+  },
+  {
+   "t": 329.8,
+   "status": "COMPLETE",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 200,
+   "cost_so_far": 0.3022
+  }
+ ],
+ "video_id": "f6e629d4-c727-576d-a166-ea836c1b75d7",
+ "wall_s": 330,
+ "final_http": 200,
+ "row": {
+  "c_intake": 0.000139,
+  "c_photos": 0.033476,
+  "c_render": 0.081953,
+  "c_script": 0.121084,
+  "c_speech": 0.03126,
+  "c_vidup": 0.034276,
+  "cost_usd": 0.220235,
+  "credits_charged": 2.0,
+  "est_extra_usd": 0.0855,
+  "media_used": {
+   "clips_used": 5.0,
+   "photos_used": 53.0,
+   "total": 75.0
+  },
+  "n_attach": 75.0,
+  "n_beats": 19.0,
+  "planner": "v3",
+  "status": "COMPLETE",
+  "title": "Six Days Through America's National Parks",
+  "vidup_ids": [
+   "656f827fa8c94d70832a30f47ff0382e",
+   "2396421a9ae3459c99fda4f5739b0797",
+   "171a585b65ac409f9f6a1446df2928bd",
+   "26fbbd2cae434e96a0c58ae141ba5064",
+   "3a3ced450fd34738baec7b1a98482240",
+   "ecf1b66d4b3a4cd1a1f8167d294dcaf5",
+   "a9bd1104f432457e9580bb0f6311a53e",
+   "a9ee057a980740d080b5a009a1be1ea5",
+   "3e52f957edb345f2a0c3d96d7263cbe9",
+   "d22dfadf29e748dc982667781a07c53b",
+   "8399d01dc23a4b4e93b482c0e2f31f5d",
+   "8802ca5b4bf943de974d8ec09227113a",
+   "79ed71006b034a4d89dc2851be2da200",
+   "c2b567335f0c4203b74a2095c6b20dce",
+   "e29d22c6348e4eeb96f0e5b6e2525607"
+  ]
+ },
+ "total_cost_usd": 0.3022,
+ "response_fields": {
+  "used": {
+   "photos": 53,
+   "clips": 5,
+   "total": 75
+  },
+  "left_out": {
+   "count": 17
+  },
+  "left_out_line": "Your video uses 58 of your 75 photos and videos, the ones that fit its length best.",
+  "title": "Six Days Through America's National Parks",
+  "duration_s": null,
+  "look": {
+   "applied": "real",
+   "by": "auto",
+   "cast": [],
+   "chosen": "real",
+   "extras": [],
+   "recipe": "footage",
+   "repaired": 0,
+   "share": 1,
+   "why": "Made from your own photos."
+  },
+  "planner": "v3",
+  "skipped_media": null
+ },
+ "ffprobe": {
+  "programs": [],
+  "stream_groups": [],
+  "streams": [
+   {
+    "codec_type": "video",
+    "width": 1080,
+    "height": 1920
+   },
+   {
+    "codec_type": "audio"
+   }
+  ],
+  "format": {
+   "duration": "121.000000",
+   "size": "56758801"
+  }
+ },
+ "generation_keys": [
+  "audio/1c531546af6097b5.f0.json",
+  "audio/1c531546af6097b5.words.json",
+  "audio/24fef786e4b07a09.f0.json",
+  "audio/24fef786e4b07a09.words.json",
+  "audio/33aaa58ce38c8c7e.f0.json",
+  "audio/33aaa58ce38c8c7e.words.json",
+  "audio/5a3eaf0abacc889b.f0.json",
+  "audio/5a3eaf0abacc889b.words.json",
+  "audio/701ea0935bc3f46c.f0.json",
+  "audio/701ea0935bc3f46c.words.json",
+  "audio/7773291cf4800e69.f0.json",
+  "audio/7773291cf4800e69.words.json",
+  "audio/7cd9531b88c3975e.f0.json",
+  "audio/7cd9531b88c3975e.words.json",
+  "audio/844fe0667eb663b8.f0.json",
+  "audio/844fe0667eb663b8.words.json",
+  "audio/8ae64da28043163c.f0.json",
+  "audio/8ae64da28043163c.words.json",
+  "audio/98dddee59320d3cc.f0.json",
+  "audio/98dddee59320d3cc.words.json",
+  "audio/a79ec2df1fe67da4.f0.json",
+  "audio/a79ec2df1fe67da4.words.json",
+  "audio/ae5d74cb72c811d5.f0.json",
+  "audio/ae5d74cb72c811d5.words.json",
+  "audio/b1a395e46b95b470.f0.json",
+  "audio/b1a395e46b95b470.words.json",
+  "audio/b1bf80e053b2feaa.f0.json",
+  "audio/b1bf80e053b2feaa.words.json",
+  "audio/b8d04aee059b7702.f0.json",
+  "audio/b8d04aee059b7702.words.json",
+  "audio/fd039165b1176902.f0.json",
+  "audio/fd039165b1176902.words.json",
+  "plan_r1.json",
+  "segments/f_2331d542c8efce1a19a40bf4.ts",
+  "segments/f_34ec6579f370547abb591b1e.ts",
+  "segments/f_441ab67cb1b6f7b44f4c46b9.ts",
+  "segments/f_53108f7a801a071d11a65c77.ts",
+  "segments/f_7c418d7f8cc29634d884050b.ts",
+  "segments/f_c62d603f91eefcad9f245466.ts",
+  "segments/f_debf593363a7adf9720cb33a.ts"
+ ],
+ "artefact_fetch_error": "RuntimeError('no library video: no digests')",
+ "state_machine": {
+  "first_entered_s": {
+   "V2Resume?": 0.0,
+   "V2NeedsUnderstand?": 0.0,
+   "V2NeedsPrepare?": 0.0,
+   "V2Plan": 0.0,
+   "V2PromptLegit?": 78.3,
+   "V2NeedsCut?": 78.3,
+   "V2Beats": 78.3,
+   "V2Beat": 78.3,
+   "V2Timeline": 82.9,
+   "V2Render": 83.7,
+   "V2Chunks": 83.7,
+   "V2Audio": 83.7,
+   "V2ChunkSize?": 83.7,
+   "V2RenderChunkHd": 83.8,
+   "V2MarkFanOut?": 309.1,
+   "V2Finalize": 309.1,
+   "V2Gate?": 321.5,
+   "V2Done": 321.5
+  },
+  "polls": {
+   "V2UnderstandCheck": 0,
+   "V2UnderstandWait": 0,
+   "V2PrepareCheck": 0,
+   "V2CutCheck": 0
+  },
+  "total_s": 321.5
+ },
+ "cloudwatch": {
+  "v2_plan:CLIP_CAPACITY": [],
+  "v2_plan:STORY_POOL": [
+   "[WARNING]\t2026-11-30T10:23:31.831Z\t381dadc4-ec5f-4878-bf72-077f800faac7\tSTORY_POOL items=15 clips_shown=15 of 15 photos=60 photo_pool=None pool_s=132.6 total_s=102.0 clip_need_s=118.15 photo_need_s=60.0 left_out=0 clip_tokens=1053 own_sound_cap_s=48.0"
+  ],
+  "v2_plan:STORY_CLIPS": [
+   "[WARNING]\t2026-11-30T10:23:59.178Z\t381dadc4-ec5f-4878-bf72-077f800faac7\tSTORY_CLIPS seen=15 chosen=5 unused=10 sources_chosen=0"
+  ],
+  "v2_plan:STORY_JSON": [
+   "[WARNING]\t2026-11-30T10:23:59.174Z\t381dadc4-ec5f-4878-bf72-077f800faac7\tSTORY_JSON {\"chapters\":[{\"title\":\"Take-off and Forest Mornings\",\"moments\":[{\"c\":[\"V1\"],\"l\":\"clip\",\"r\":\"opening\"},{\"p\":[\"P3\",\"P1\",\"P2\",\"P5\",\"P6\",\"P4\"],\"l\":\"collage\",\"r\":\"establishing\"},{\"p\":[\"P7\",\"P8\",\"P9\",\"P10\"],\"l\":\"collage\",\"r\":\"people\"}]},{\"title\":\"Trails and Overlooks\",\"moments\":[{\"p\":[\"P11\",\"P12\",\"P13\",\"P14\",\"P15\",\"P19\",\"P17\"],\"l\":\"collage\",\"r\":\"establishing\"},{\"c\":[\"V4\"],\"l\":\"clip\",\"r\":\"transition\"},{\"p\":[\"P20\"],\"l\":\"single\",\"r\":\"closing\"}]},{\"title\":\"Wetlands and Red Cliffs\",\"moments\":[{\"p\":[\"P21\",\"P23\",\"P26\",\"P22\","
+  ],
+  "v2_plan:STORY_MOMENTS_BOUND": [
+   "[WARNING]\t2026-11-30T10:23:59.173Z\t381dadc4-ec5f-4878-bf72-077f800faac7\tSTORY_MOMENTS_BOUND {\"merged\":7,\"dropped\":0,\"before\":20,\"after\":13,\"limit\":13}"
+  ],
+  "v2_plan:RESEARCH_SKIPPED": [
+   "[WARNING]\t2026-11-30T10:23:22.439Z\t5468a70a-08b6-48d5-b15c-e0d9f95d5b3a\tRESEARCH_SKIPPED reason=own_media_only",
+   "[WARNING]\t2026-11-30T10:24:00.319Z\t381dadc4-ec5f-4878-bf72-077f800faac7\tRESEARCH_SKIPPED reason=personal_story"
+  ],
+  "v2_plan:V3_DURATION_FIXED": [],
+  "v2_plan:V3_AUTO_RETRY": [],
+  "v2_plan:V3_LENGTH_SHED": [],
+  "v2_plan:plan warnings": [
+   "[WARNING]\t2026-11-30T10:23:56.649Z\t5468a70a-08b6-48d5-b15c-e0d9f95d5b3a\tplan warnings: ['look conversation_board: 8 scene(s) converted to keep the look (100% -> 100% of the time)', 'beat b1d3cd69: 3 photo(s) do not fit its length at 1.2 s each, left out: P26, P30, P19', 'beat 72b56928: 5 photo(s) do not fit its length at 1.2 s each, left out: P38, P31, P39, P42, P40']",
+   "[WARNING]\t2026-11-30T10:24:47.144Z\t381dadc4-ec5f-4878-bf72-077f800faac7\tplan warnings: ['beat 9e002f9f: video V4 has speech: the narration moved to the beat before it', 'beat 2df5660a: video V6 has speech: the narration moved to the beat before it', 'beat 027a10d0: video V12 has speech: the narration moved to the beat before it']"
+  ],
+  "v2_plan:ART_DIRECTION": [
+   "[WARNING]\t2026-11-30T10:23:55.586Z\t5468a70a-08b6-48d5-b15c-e0d9f95d5b3a\tART_DIRECTION recipe=conversation_board by=you chosen=cartoon share=1.0 written=1.0 repaired=8 systems=1",
+   "[WARNING]\t2026-11-30T10:23:55.616Z\t5468a70a-08b6-48d5-b15c-e0d9f95d5b3a\tART_DIRECTION recipe=conversation_board by=you chosen=cartoon share=1.0 written=1.0 repaired=16 systems=1",
+   "[WARNING]\t2026-11-30T10:24:45.912Z\t381dadc4-ec5f-4878-bf72-077f800faac7\tART_DIRECTION recipe=footage by=auto chosen=real share=1.0 written=1.0 repaired=0 systems=2"
+  ],
+  "v2_plan:research:": [],
+  "VideoGenerationSFLauncher:UNDERSTAND_": [],
+  "VideoGenerationSFLauncher:CUT_": [],
+  "VideoGenerationSFLauncher:PREPARE_MEDIA": [],
+  "videomk-qa-vidup-analyse:MOMENT_": [],
+  "videomk-qa-vidup-analyse:CLIP_MODERATION_SCORE": [],
+  "videomk-qa-vidup-analyse:CLIP_UNSURE_ALLOWED": [],
+  "videomk-qa-vidup-analyse:CLIP_REFUSED": [],
+  "videomk-qa-vidup-analyse:SAFETY_STRIKE": [],
+  "videomk-qa-vidup-analyse:SAFETY_STATE_UNAVAILABLE": [],
+  "videomk-qa-vidup-analyse:VIDUP_DONE": [
+   "[INFO]\t2026-11-30T10:23:21.591Z\t19327647-fccb-4059-8223-a6c1e89c19bb\tVIDUP_DONE user=32f5d4c4-40c1-70fb-9357-bde8c157c151 clip=8802ca5b4bf943de974d8ec09227113a status=ready code=None reason= stage= cost_usd=0.002912 parts={\"vision\": 0.000322, \"stt\": 0.000825, \"text\": 0.000218, \"describe\": 0.000443, \"compute\": 0.001105} total_ms=11228 timing_ms={\"download\": 10, \"probe\": 730, \"transcode\": 2024, \"audio_extract\": 228, \"frames\": 1072, \"moderation\": 648, \"verdict\": 1206, \"sound\": 2164, \"describe\": 2599, \"store\": 156}"
+  ]
+ },
+ "safety_rows": {
+  "count": 0,
+  "categories": []
+ },
+ "cache_proof": {
+  "ok": false,
+  "summary": null,
+  "results": []
+ },
+ "cleanup": {
+  "delete_video": 200,
+  "assets_objects_removed_by_sweep": 0,
+  "media_objects_removed_by_sweep": 0,
+  "vidup_objects_removed_by_sweep": 0,
+  "lvd_objects_removed_by_sweep": 0,
+  "usage_rows_deleted": 3,
+  "MediaLibraryMediaTable": 0,
+  "Wallet": 3,
+  "Entitlements": 1,
+  "AccountFlags": 0,
+  "SafetyTable": 0,
+  "lvd_job_rows_left": 0,
+  "cognito_user": "deleted"
+ },
+ "total_wall_s": 395
+}

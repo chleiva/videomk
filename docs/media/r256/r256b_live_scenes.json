@@ -1,0 +1,401 @@
+{
+ "duration": 121.0,
+ "scenes": [
+  {
+   "i": 0,
+   "type": "clip",
+   "t0": 0.0,
+   "t1": 8.51,
+   "clip": "uclip_V1.mp4",
+   "clip_audio": true,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 14,
+    "from": 2.93,
+    "to": 7.64,
+    "text": "Six days, a plane window, and a whole country of parks waiting for us."
+   },
+   "has_narration_audio": true,
+   "rms_db": -15.4
+  },
+  {
+   "i": 1,
+   "type": "photo_collage",
+   "t0": 8.51,
+   "t1": 14.45,
+   "clip": null,
+   "clip_audio": false,
+   "photo": [
+    "P3",
+    "P1",
+    "P2",
+    "P5",
+    "P6",
+    "P4"
+   ],
+   "silent": false,
+   "narration": {
+    "words": 10,
+    "from": 8.95,
+    "to": 13.58,
+    "text": "Day one: misty forests, then mountain sunsets above the clouds."
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.4
+  },
+  {
+   "i": 2,
+   "type": "gallery",
+   "t0": 14.45,
+   "t1": 20.84,
+   "clip": null,
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 13,
+    "from": 14.88,
+    "to": 19.95,
+    "text": "By the water, we found our first shared adventures, rapids and wild roses."
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.0
+  },
+  {
+   "i": 3,
+   "type": "photo_collage",
+   "t0": 20.84,
+   "t1": 27.38,
+   "clip": null,
+   "clip_audio": false,
+   "photo": [
+    "P11",
+    "P12",
+    "P13",
+    "P14",
+    "P15",
+    "P19",
+    "P17"
+   ],
+   "silent": false,
+   "narration": {
+    "words": 12,
+    "from": 21.28,
+    "to": 26.51,
+    "text": "Day two set our rhythm: trails, overlooks, and long walks through forest."
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.3
+  },
+  {
+   "i": 4,
+   "type": "clip",
+   "t0": 27.38,
+   "t1": 30.6,
+   "clip": "uclip_V4.mp4",
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 8,
+    "from": 27.82,
+    "to": 29.72,
+    "text": "We tried to hike the right way, too."
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.7
+  },
+  {
+   "i": 5,
+   "type": "clip",
+   "t0": 30.6,
+   "t1": 42.63,
+   "clip": "uclip_V4.mp4",
+   "clip_audio": true,
+   "photo": null,
+   "silent": true,
+   "narration": null,
+   "has_narration_audio": false,
+   "rms_db": -14.3
+  },
+  {
+   "i": 6,
+   "type": "image",
+   "t0": 42.63,
+   "t1": 46.84,
+   "clip": null,
+   "clip_audio": false,
+   "photo": "P20",
+   "silent": false,
+   "narration": {
+    "words": 8,
+    "from": 43.06,
+    "to": 45.97,
+    "text": "The day closed quietly, with an orange sky."
+   },
+   "has_narration_audio": true,
+   "rms_db": -20.5
+  },
+  {
+   "i": 7,
+   "type": "photo_collage",
+   "t0": 46.84,
+   "t1": 52.41,
+   "clip": null,
+   "clip_audio": false,
+   "photo": [
+    "P21",
+    "P23",
+    "P26",
+    "P22",
+    "P24",
+    "P25"
+   ],
+   "silent": false,
+   "narration": {
+    "words": 10,
+    "from": 47.27,
+    "to": 51.54,
+    "text": "Then the land turned gentler: green marsh, palms and pines."
+   },
+   "has_narration_audio": true,
+   "rms_db": -19.7
+  },
+  {
+   "i": 8,
+   "type": "gallery",
+   "t0": 52.41,
+   "t1": 56.94,
+   "clip": null,
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 8,
+    "from": 52.84,
+    "to": 56.07,
+    "text": "Soon red rock appeared, pulling us toward Zion."
+   },
+   "has_narration_audio": true,
+   "rms_db": -19.7
+  },
+  {
+   "i": 9,
+   "type": "clip",
+   "t0": 56.94,
+   "t1": 60.41,
+   "clip": "uclip_V6.mp4",
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 6,
+    "from": 57.38,
+    "to": 59.54,
+    "text": "Out on the trail, manners mattered."
+   },
+   "has_narration_audio": true,
+   "rms_db": -19.8
+  },
+  {
+   "i": 10,
+   "type": "clip",
+   "t0": 60.41,
+   "t1": 72.44,
+   "clip": "uclip_V6.mp4",
+   "clip_audio": true,
+   "photo": null,
+   "silent": true,
+   "narration": null,
+   "has_narration_audio": false,
+   "rms_db": -14.2
+  },
+  {
+   "i": 11,
+   "type": "clip",
+   "t0": 72.44,
+   "t1": 76.35,
+   "clip": "uclip_V7.mp4",
+   "clip_audio": true,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 9,
+    "from": 72.87,
+    "to": 75.5,
+    "text": "Then we moved on, watching the land from above."
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.6
+  },
+  {
+   "i": 12,
+   "type": "photo_collage",
+   "t0": 76.35,
+   "t1": 82.21,
+   "clip": null,
+   "clip_audio": false,
+   "photo": [
+    "P32",
+    "P31",
+    "P33",
+    "P34",
+    "P36",
+    "P37"
+   ],
+   "silent": false,
+   "narration": {
+    "words": 11,
+    "from": 76.78,
+    "to": 81.34,
+    "text": "On the fourteenth, Zion's sandstone towers made everything else feel small."
+   },
+   "has_narration_audio": true,
+   "rms_db": -20.1
+  },
+  {
+   "i": 13,
+   "type": "gallery",
+   "t0": 82.21,
+   "t1": 87.39,
+   "clip": null,
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 10,
+    "from": 82.64,
+    "to": 86.52,
+    "text": "Then sunset lit The Watchman, and we simply stood there."
+   },
+   "has_narration_audio": true,
+   "rms_db": -20.5
+  },
+  {
+   "i": 14,
+   "type": "photo_collage",
+   "t0": 87.39,
+   "t1": 92.61,
+   "clip": null,
+   "clip_audio": false,
+   "photo": [
+    "P41",
+    "P42",
+    "P43",
+    "P44",
+    "P45",
+    "P46",
+    "P47"
+   ],
+   "silent": false,
+   "narration": {
+    "words": 11,
+    "from": 87.83,
+    "to": 91.74,
+    "text": "On the fifteenth, snow at Bryce met wildflowers in the meadows."
+   },
+   "has_narration_audio": true,
+   "rms_db": -20.2
+  },
+  {
+   "i": 15,
+   "type": "clip",
+   "t0": 92.61,
+   "t1": 97.28,
+   "clip": "uclip_V12.mp4",
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 10,
+    "from": 93.05,
+    "to": 96.4,
+    "text": "Then we walked the canyon trail, hikers all around us."
+   },
+   "has_narration_audio": true,
+   "rms_db": -20.1
+  },
+  {
+   "i": 16,
+   "type": "clip",
+   "t0": 97.28,
+   "t1": 107.28,
+   "clip": "uclip_V12.mp4",
+   "clip_audio": true,
+   "photo": null,
+   "silent": true,
+   "narration": null,
+   "has_narration_audio": false,
+   "rms_db": -14.8
+  },
+  {
+   "i": 17,
+   "type": "gallery",
+   "t0": 107.28,
+   "t1": 111.7,
+   "clip": null,
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 9,
+    "from": 107.72,
+    "to": 110.82,
+    "text": "And then, our first look into the Grand Canyon."
+   },
+   "has_narration_audio": true,
+   "rms_db": -20.8
+  },
+  {
+   "i": 18,
+   "type": "photo_collage",
+   "t0": 111.7,
+   "t1": 121.0,
+   "clip": null,
+   "clip_audio": false,
+   "photo": [
+    "P51",
+    "P52",
+    "P53",
+    "P55",
+    "P59",
+    "P60",
+    "P56",
+    "P57"
+   ],
+   "silent": false,
+   "narration": {
+    "words": 16,
+    "from": 112.13,
+    "to": 116.63,
+    "text": "Our last day on the rim ended in storm clouds and colour. That was our trip."
+   },
+   "has_narration_audio": true,
+   "rms_db": -20.9
+  }
+ ],
+ "top_keys": [
+  "music",
+  "version",
+  "video_id",
+  "fps",
+  "width",
+  "height",
+  "theme",
+  "mood",
+  "captions",
+  "language",
+  "sync",
+  "duration",
+  "intro_s",
+  "outro_s",
+  "scenes",
+  "chapters",
+  "title",
+  "frame",
+  "ledger",
+  "sources",
+  "description"
+ ]
+}

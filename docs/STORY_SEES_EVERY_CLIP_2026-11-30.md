@@ -203,3 +203,39 @@ Root cause (read in the CloudWatch trace of the live check): `safety.record_bloc
 New: `test_clips_get_their_share_r256.py` (10), `test_own_clip_moderation_r256.py` (16), one added to `test_video_upload_cdk.py`. Updated on purpose: `test_video_upload.py` (the unsure / provider-score rows, the fake models answer for `moderate_image_moment`), `test_media_videos_raw.py` (the fixture and the unsure row), `test_moment_refusals_r251.py` (three "ordinary clip" rows), `test_story_sees_moments_r251.py` (the capacity line), `test_pricing_r248.py` (an assertion that had not followed R254's two keys: it failed on base too).
 Deploy: (1) **main stack** (engine Plan step, quote); (2) **video-upload stack `videomk-qa-vidup`** (analysis function code for the moderation rules, and the IAM change of 13.3). No knob, no app change.
 Not changed: a clip the story simply did not mention is not brought back; the quote's clip count can differ from the plan step by a clip or two because the story chooses which (the numbers are an estimate, as before).
+
+## 14. Second live check on QA (30 Nov 2026, 10:23 to 10:29 UTC, after the deploy of 2835fe82: main 10:16Z, vidup, lvd 10:18Z)
+
+ONE video (f6e629d4), no retry, throwaway Max user (deleted), `scripts/r256_live_check.py` (+ the live ETA read at every poll), the same CC0 material as section 12 (16 clips sent, 15 ready: 5 of them with speech; 60 dated photos; real look, 9:16, 1080p, 2 minutes, "Tell the story of our trip"). Files: `docs/media/r256/r256b_live_{contact_sheet.jpg,phone.mp4,plan.json,plan_r1.json,timeline.json,scenes.json,run.json}`. I looked at 18 frames and the plan beat by beat. Plus ONE extra clip analysis (no video) described under item 3.
+
+| # | Bar item | Verdict | Evidence |
+|---|---|---|---|
+| 1 | A sensible MIX of photos and clips, speech ones within the own-sound cap | **PASS** | `STORY_POOL clips_shown=15 of 15 ... clip_tokens=1053 own_sound_cap_s=48.0`, `STORY_CLIPS seen=15 chosen=5` (the first check: 2): V1 (opening, plane window), V4, V6, V12 (NPS narrator, each plays alone with its own sound: 12.0, 12.0, 10.0 s = 34 s of the 48 s cap) and V7 (ambient, narrated); 53 photos; the clips are spread through the days (3 s, 30 s, 60 s, 72 s, 92 s). Not separable: how many of the 5 the story chose and how many `top_up_clips` added (the count is on the story but not in `STORY_CLIPS` or `story_ids`: see the small fix below). `STORY_MOMENTS_BOUND {"merged":7,"before":20,"after":13,"limit":13}`: the story proposed 20 moments, 13 can be narrated |
+| 2 | Length within +10 % | **PASS** | 121.0 s for 120 asked (+0.8 %); 165 words |
+| 3a | Zero strikes, no `SAFETY_STATE_UNAVAILABLE` | **PASS (but the new branches were not exercised)** | safety rows 0; none of the lines `CLIP_REFUSED`, `CLIP_MODERATION_SCORE`, `CLIP_UNSURE_ALLOWED`, `SAFETY_STRIKE`, `SAFETY_STATE_UNAVAILABLE` appeared: no clip triggered a score of 0.2 or an unsure reading this time, and with no strike the fixed IAM read (`account_state` after a strike) did not run either. Those paths are proved by unit tests and the template only |
+| 3b | No benign clip refused | **FAIL (a stale mark, deterministic)** | the same c03 (NPS ranger narration, 12 s) was refused again: `VIDUP_DONE status=rejected reason=known_bad_hash stage=hash`, no model called. The file's hash was marked bad by the FIRST live check (the retired 0.2 score rule); the bad-hash table is global and permanent, so the deployed fix does not reach it. The same footage cut 0.3 s later (another hash), analysed alone on a throwaway user (one clip analysis, USD 0.003, no video): **ready**, `audio_state speech`, zero strikes, no refusal line |
+| 4 | Quote capacity close to what the plan used | **PASS** | quote `photos_fit 51, clips_fit 6, would_leave_out 18` (before the fix: 47 / 6 / 22); the plan used 53 photos and 5 clips ("58 of your 75") |
+| 5 | No research | **PASS** | `RESEARCH_SKIPPED reason=personal_story`; no `c_research` |
+| 6 | No invented duration | **PASS** | title "Six Days Through America's National Parks", narration "Six days", "Day one", "On the fourteenth", "On the fifteenth" (true dates of the photos); no `V3_DURATION_FIXED` |
+| 7 | No failure, no auto retry | **PASS** | COMPLETE; no `V3_AUTO_RETRY`, no `V3_LENGTH_SHED` |
+| 8 | Cost and time | **PASS** | USD **0.3022** (`cost_usd` 0.2202: c_script 0.1211, c_photos 0.0335, c_speech 0.0313, c_vidup 0.0343, c_intake 0.0001; `c_render` 0.0820) + 0.0029 for the extra clip analysis = about USD 0.305 of the cap 1.00; 2 credits; COMPLETE 330 s after Create (state machine 321.5 s: plan 78 s, render about 240 s); clips ready in 24 s |
+
+**The live `eta` (R259), read at every poll** (the quote said low 216 / expected 278 / high 494 s; the run took 326 s from Create):
+
+| t (s) | status | `eta.line` | left, expected (low-high) s | really left |
+|---|---|---|---|---|
+| 3 | STARTED_PROCESSING | About 5 min left | 277 (215-431) | 324 |
+| 34 | PLOT_CREATION | About 4 min left | 219 (175-328) | 293 |
+| 96 | ASSETS_CREATION | About 3 min left | 179 (147-258) | 231 |
+| 127 | ASSETS_CREATION | About 3 min left | 148 (124-207) | 200 |
+| 159 | ASSETS_CREATION | Almost done | 117 (100-158) | 168 |
+| 191 | ASSETS_CREATION | Almost done | 84 (74-110) | 136 |
+| 223 | ASSETS_CREATION | Almost done | 53 (47-65) | 104 |
+| 254 | ASSETS_CREATION | Almost done | 30 (27-37), `eta_seconds` 60 | 73 |
+| 285 | ASSETS_CREATION | Almost done | 31 (28-38), `eta_seconds` 60 | 42 |
+| 317 | ASSETS_CREATION | Almost done | 30 (27-37), `eta_seconds` 60 | 10 |
+The estimate runs short throughout and says "Almost done" for the last 170 s (never `late` or `stalled`; the left estimate sticks at about 30 s once the render has begun). The plan took 78 s and the render and finish about 240 s here (state machine total 321.5 s), longer than the live estimate allowed for. A tuning item for R259 (the render time of a 2-minute 9:16 1080p video with many clips), not a defect of this change.
+
+**Deterministic fixes described, not built:**
+1. **Stale bad-hash marks.** Files refused under the retired score rule are still refused for every account. Purge the `vidbad` rows whose stored reason is `moderation:*` with no provider flag (written before 2835fe82), or only re-judge a known-bad hash when its stored reason is not a confirmed verdict: a one-off admin script over the `vidbad` rows (their `reason`/`stage` are stored: `stage=moderation`).
+2. **Say who put the clips in.** Add `clips_topped_up` to the `STORY_CLIPS` log line and to `story_ids` (it is only on the story object), so a check can tell the story's own choice from the share's.
