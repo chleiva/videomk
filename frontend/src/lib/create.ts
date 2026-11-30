@@ -28,7 +28,7 @@ export interface Resolution { id: string; label: string; credits_multiplier: num
 export interface Platform { id: string; label: string; aspect: string; resolution: string; recommended_minutes: number; max_minutes: number | null; other_aspects?: string[]; note?: string; supports_4k?: boolean; note_4k?: string | null }
 export interface Capabilities {
   aspects: Aspect[]; resolutions: Resolution[]; platforms: Platform[]; languages: { id: string; label: string }[];
-  lengths: { min_minutes: number; max_minutes: number; presets: number[] }; max_photos?: number; plan_max_photos?: number; intake?: boolean; deck?: DeckCaps; watermark?: WatermarkCaps;
+  lengths: { min_minutes: number; max_minutes: number; presets: number[]; auto?: boolean }; max_photos?: number; plan_max_photos?: number; intake?: boolean; deck?: DeckCaps; watermark?: WatermarkCaps;
   looks?: LooksCaps;        // the chosen, enforced look (docs/CREATE_API.md "Video look"); absent on a server without it: the Look pill is then the colour theme, as before
   experimental?: ExperimentalCaps;   // R275: the looks that carry the small "Experimental" tag; absent: the bundled list (cartoon). Label only
   limits?: LengthLimits;    // the plan's longest video and the lengths over it (docs/PLANS.md); absent: no plan limit

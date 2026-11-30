@@ -223,4 +223,14 @@
     <string name="editor_conflict_kept">%1$s Tus cambios en esta pantalla se conservan hasta que recargues.</string>
     <string name="editor_render_failed">El video no se terminó de procesar. Tus cambios están guardados; inténtalo de nuevo.</string>
     <string name="editor_render_slow">Está tardando más de lo habitual. Cierra el editor y vuelve a mirar en unos minutos.</string>
+
+    <!-- R283: Auto length (docs/AUTO_LENGTH_2026-11-30.md) -->
+    <string name="len_auto">Auto</string>
+    <string name="len_auto_about">Auto · unos %1$s</string>
+    <string name="len_auto_menu">unos %1$s</string>
+    <string name="len_auto_note">VideoMK elige la duración que se ajusta a tus fotos y videos.</string>
+    <string name="len_auto_asked">Tu petición dice %1$s, así que esa es la duración.</string>
+    <string name="len_auto_plan">El video más largo de tu plan es de %1$s.</string>
+    <string name="len_auto_balance">Acortado a lo que cubren tus créditos.</string>
+    <string name="len_auto_desc">Duración, %1$s</string>
 </resources>

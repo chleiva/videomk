@@ -223,4 +223,14 @@
     <string name="editor_conflict_kept">%1$s Your edits on this screen are kept until you reload.</string>
     <string name="editor_render_failed">The render didn\'t finish. Your changes are saved; try again.</string>
     <string name="editor_render_slow">This is taking longer than usual. Close the editor and check back in a few minutes.</string>
+
+    <!-- R283: Auto length (docs/AUTO_LENGTH_2026-11-30.md) -->
+    <string name="len_auto">Auto</string>
+    <string name="len_auto_about">Auto · about %1$s</string>
+    <string name="len_auto_menu">about %1$s</string>
+    <string name="len_auto_note">VideoMK picks the length that fits your photos and videos.</string>
+    <string name="len_auto_asked">Your request says %1$s, so that is the length.</string>
+    <string name="len_auto_plan">Your plan\'s longest video is %1$s.</string>
+    <string name="len_auto_balance">Shortened to what your credits cover.</string>
+    <string name="len_auto_desc">Length, %1$s</string>
 </resources>

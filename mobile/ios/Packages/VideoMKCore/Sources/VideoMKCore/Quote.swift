@@ -63,11 +63,13 @@ public struct QuoteResult: Sendable, Equatable {
     public let creditScale: Int
     public let model: String?
     public let minutes: Double?
+    /// R283: the length the server picked for `target_minutes: "auto"` (and why); nil for a quote of a number of minutes.
+    public let auto: AutoQuote?
 
     public init(credits: Int, balance: Int? = nil, enough: Bool? = nil, unlimited: Bool = false, etaLowSeconds: Double? = nil, etaHighSeconds: Double? = nil, capacity: QuoteCapacity? = nil, limits: QuoteLimits? = nil,
-                allowed: Bool = true, issues: [QuoteIssue] = [], notReady: Int = 0, priceToken: String? = nil, creditScale: Int = 1, model: String? = nil, minutes: Double? = nil) {
+                allowed: Bool = true, issues: [QuoteIssue] = [], notReady: Int = 0, priceToken: String? = nil, creditScale: Int = 1, model: String? = nil, minutes: Double? = nil, auto: AutoQuote? = nil) {
         self.credits = credits; self.balance = balance; self.enough = enough; self.unlimited = unlimited; self.etaLowSeconds = etaLowSeconds; self.etaHighSeconds = etaHighSeconds; self.capacity = capacity; self.limits = limits
-        self.allowed = allowed; self.issues = issues; self.notReady = notReady; self.priceToken = priceToken; self.creditScale = creditScale; self.model = model; self.minutes = minutes
+        self.allowed = allowed; self.issues = issues; self.notReady = notReady; self.priceToken = priceToken; self.creditScale = creditScale; self.model = model; self.minutes = minutes; self.auto = auto
     }
 
     /// Nil when the answer has no usable `credits` (the caller then falls back to the phone's own price). Lenient everywhere else: a missing block is absent, never an error.
@@ -88,18 +90,23 @@ public struct QuoteResult: Sendable, Equatable {
         let token = (o["price_token"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         self.init(credits: credits, balance: Quote.int(o["balance"]), enough: o["enough"] as? Bool, unlimited: (o["unlimited"] as? Bool) ?? false, etaLowSeconds: Quote.num(eta?["low"]), etaHighSeconds: Quote.num(eta?["high"]),
                   capacity: cap, limits: lim, allowed: (o["allowed"] as? Bool) ?? issues.isEmpty, issues: issues, notReady: (((o["attachments"] as? [String: Any])?["not_ready"]) as? [Any])?.count ?? 0,
-                  priceToken: token, creditScale: max(1, Quote.int(o["credit_scale"]) ?? 1), model: o["model"] as? String, minutes: Quote.num(o["minutes"]))
+                  priceToken: token, creditScale: max(1, Quote.int(o["credit_scale"]) ?? 1), model: o["model"] as? String, minutes: Quote.num(o["minutes"]), auto: AutoQuote(json: o["auto"] as? [String: Any]))
     }
 }
 
 enum Quote {
+    /// A real JSON boolean (true or false), not the number 0 or 1: on Apple platforms `NSNumber(1) is Bool` is true, so a plain `is Bool` check would drop credits 1, balance 0 or a length of 1.0 (R283).
+    private static func isBoolean(_ v: Any?) -> Bool {
+        if let n = v as? NSNumber { return CFGetTypeID(n) == CFBooleanGetTypeID() }
+        return v is Bool
+    }
     static func int(_ v: Any?) -> Int? {
-        if let n = v as? NSNumber, !(v is Bool) { return n.doubleValue.isFinite ? Int(n.doubleValue.rounded(.down)) : nil }
+        if let n = v as? NSNumber, !isBoolean(v) { return n.doubleValue.isFinite ? Int(n.doubleValue.rounded(.down)) : nil }
         if let s = v as? String, let d = Double(s) { return Int(d.rounded(.down)) }
         return nil
     }
     static func num(_ v: Any?) -> Double? {
-        if let n = v as? NSNumber, !(v is Bool) { return n.doubleValue.isFinite ? n.doubleValue : nil }
+        if let n = v as? NSNumber, !isBoolean(v) { return n.doubleValue.isFinite ? n.doubleValue : nil }
         if let s = v as? String, let d = Double(s), d.isFinite { return d }
         return nil
     }
@@ -116,12 +123,17 @@ public struct QuoteInputs: Sendable, Equatable {
     public var clipIDs: [String] = []
     public var declaredPhotos = 0
     public var declaredVideos: [Double] = []
-    public init(minutes: Double, resolution: String, style: String? = nil, libraryIDs: [String] = [], libraryChoices: [String: LibraryChoice] = [:], clipIDs: [String] = [], declaredPhotos: Int = 0, declaredVideos: [Double] = []) {
+    /// R283: ask for the Auto length (`target_minutes: "auto"`); `prompt` is the request text, which can name a length ("a 2 minute video"). `minutes` is then only the fallback shown until the answer is in.
+    public var auto = false
+    public var prompt: String?
+    public init(minutes: Double, resolution: String, style: String? = nil, libraryIDs: [String] = [], libraryChoices: [String: LibraryChoice] = [:], clipIDs: [String] = [], declaredPhotos: Int = 0, declaredVideos: [Double] = [], auto: Bool = false, prompt: String? = nil) {
+        self.auto = auto; self.prompt = prompt
         self.minutes = minutes; self.resolution = resolution; self.style = style; self.libraryIDs = libraryIDs; self.libraryChoices = libraryChoices; self.clipIDs = clipIDs; self.declaredPhotos = declaredPhotos; self.declaredVideos = declaredVideos
     }
 
     public var json: [String: Any] {
-        var o: [String: Any] = ["target_minutes": minutes, "resolution": resolution]
+        var o: [String: Any] = ["target_minutes": auto ? "auto" : minutes, "resolution": resolution]
+        if auto, let p = prompt?.trimmingCharacters(in: .whitespacesAndNewlines), !p.isEmpty { o["prompt"] = String(p.prefix(1500)) }
         if let style { o["style"] = style }
         if !libraryIDs.isEmpty { o["library_media"] = LibraryMediaRequests.entries(libraryIDs, choices: libraryChoices) }
         if !clipIDs.isEmpty { o["video_assets"] = clipIDs }

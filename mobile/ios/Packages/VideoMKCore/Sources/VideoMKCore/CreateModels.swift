@@ -48,14 +48,17 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
     public struct Lengths: Codable, Sendable, Equatable {
         public let minMinutes: Double, maxMinutes: Double
         public let presets: [Double]
-        enum CodingKeys: String, CodingKey { case minMinutes = "min_minutes", maxMinutes = "max_minutes", presets }
-        public init(minMinutes: Double = 1, maxMinutes: Double = 12, presets: [Double] = CreateOptions.lengths) { self.minMinutes = minMinutes; self.maxMinutes = maxMinutes; self.presets = presets }
+        /// R283: `lengths.auto` true is the server offering the length choice "Auto" (the quote answers it). Absent or false (an older server, or the knob off): Auto is hidden.
+        public let auto: Bool
+        enum CodingKeys: String, CodingKey { case minMinutes = "min_minutes", maxMinutes = "max_minutes", presets, auto }
+        public init(minMinutes: Double = 1, maxMinutes: Double = 12, presets: [Double] = CreateOptions.lengths, auto: Bool = false) { self.minMinutes = minMinutes; self.maxMinutes = maxMinutes; self.presets = presets; self.auto = auto }
         public init(from d: Decoder) throws {
             let c = try d.container(keyedBy: CodingKeys.self)
             minMinutes = (try? c.decode(Double.self, forKey: .minMinutes)) ?? 1; maxMinutes = (try? c.decode(Double.self, forKey: .maxMinutes)) ?? 12
             let top = (try? c.decode(Double.self, forKey: .maxMinutes)) ?? 12
             let p = ((try? c.decode([Double].self, forKey: .presets)) ?? []).filter { $0 > 0 && $0 <= top }.sorted()
             presets = p.isEmpty ? CreateOptions.lengths : p
+            auto = (try? c.decode(Bool.self, forKey: .auto)) ?? false
         }
     }
     public struct Language: Codable, Sendable, Equatable { public let id: String, label: String
@@ -219,6 +222,8 @@ public struct CreateForm: Equatable, Sendable {
     public private(set) var lengthTouched = false
     /// Any explicit pick (platform or length): remembered defaults arriving late never override it.
     public private(set) var userTouched = false
+    /// R283: the length choice made by hand: true Auto, false a preset, nil untouched (Auto once something is attached, where the server offers it).
+    public private(set) var autoPick: Bool?
 
     public init() {}
 
@@ -232,7 +237,9 @@ public struct CreateForm: Equatable, Sendable {
     /// The server's price once the deck is read; the length is then the deck's own unless the person picks another.
     public private(set) var deckPrice: DeckPrice?
 
-    public mutating func setMinutes(_ m: Double) { minutes = m; lengthTouched = true; userTouched = true }
+    public mutating func setMinutes(_ m: Double) { minutes = m; lengthTouched = true; userTouched = true; autoPick = false }
+    /// R283: the person picked "Auto" in the Length menu.
+    public mutating func setAuto() { autoPick = true; userTouched = true }
 
     /// A deck was chosen: default to 16:9 (the slide is small in 9:16). The person can still pick any shape afterwards.
     public mutating func startDeck(_ caps: CreateCapabilities) {
@@ -256,7 +263,7 @@ public struct CreateForm: Equatable, Sendable {
     /// Sent as `target_minutes` only when the person chose a length; absent means the deck's suggestion, charged exactly that.
     public var sendsDeckMinutes: Bool { deckPrice == nil || lengthTouched || abs(minutes - (deckPrice?.suggestedMinutes ?? minutes)) > 1e-6 }
     public mutating func setResolution(_ id: String) { resolution = id; resolutionTouched = true; userTouched = true }
-    public mutating func resetTouches() { lengthTouched = false; userTouched = false; resolutionTouched = false }
+    public mutating func resetTouches() { lengthTouched = false; userTouched = false; resolutionTouched = false; autoPick = nil }
 
     public var creditsMultiplier: Int { multipliers[resolution] ?? 1 }
     public var options: CreateOptions { CreateOptions(minutes: minutes, look: look, captions: captions, platform: platform, aspect: aspect, resolution: resolution, language: language, creditsMultiplier: creditsMultiplier, deck: deckPrice, lookChoice: lookChoice, backgroundWish: backgroundWish) }

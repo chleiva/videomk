@@ -128,7 +128,9 @@ MAX_IMAGES_PER_MINUTE = 10.0   # the ceiling a request can ask for; the planner 
 def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
     """Optional create options. Absent means the server default; present but invalid is a 400, never silently ignored."""
     out: Dict[str, Any] = {}
-    if "target_minutes" in body and body["target_minutes"] is not None:
+    if body.get("target_minutes") == "auto":   # R283: Auto length. The quote and Create turn it into a number of minutes with common/auto_length (`auto_length` is read by them and never stored); a client that never sends it is untouched
+        out["auto_length"] = True
+    elif "target_minutes" in body and body["target_minutes"] is not None:
         m = body["target_minutes"]
         if isinstance(m, bool) or not isinstance(m, (int, float)) or not (MIN_MINUTES <= m <= MAX_MINUTES):
             raise BadRequest(f"'target_minutes' must be a number from {MIN_MINUTES:g} to {MAX_MINUTES:g}")
@@ -483,6 +485,17 @@ def bring_video_clips(user_id: str, video_id: str, options: Dict[str, Any], loc:
     return None, {"c_vidup": Decimal(str(round(usd, 6))), "vidup_ids": ids, "cost_usd": Decimal(str(round(usd, 6)))}
 
 
+def deck_suggested_minutes(user_id: str, deck_id: str) -> Optional[float]:
+    """R283: the length the deck's own rule suggests (`deck_limits.auto_minutes`), for a READY deck of this person; None when decks are off, the deck is not theirs, not ready or unreadable. Never raises."""
+    if os.environ.get("DECKS_ENABLED") != "1":
+        return None
+    try:
+        st = json.loads(_s3.get_object(Bucket=os.environ["ASSETS_BUCKET"], Key=deck_limits.status_key(user_id, deck_id))["Body"].read())
+        return deck_limits.auto_minutes(int(st.get("slides") or 1), st.get("roles")) if st.get("status") == "ready" else None
+    except Exception:   # noqa: BLE001 - a quote never fails for a deck
+        return None
+
+
 def check_deck(user_id: str, options: Dict[str, Any], loc: str) -> Optional[Dict[str, Any]]:
     """None when the deck is ready and the length is set (the deck's suggested length unless the person chose one); else the 400 response. Only a deck under the
     caller's own prefix can be found, so another user's id is simply 'missing'."""
@@ -728,6 +741,15 @@ def handler(event: Dict[str, Any], context: Any):
     price_token = body.get("price_token")
     n_attach = len(options.get("media") or []) + len(options.get("library_media") or []) + len(options.get("video_assets") or [])
     price_facts = quote_api.collect_facts(user_id, options, None, pcfg) if quote_api.wants_facts(pcfg) else None
+    gate = plan_gate.begin(user_id, event)   # (read once, here: R283 Auto needs the plan's longest video before the length is settled; the checks and the charge below use the same gate)
+    auto = None
+    if options.pop("auto_length", False):   # R283 Auto length: resolved ONCE, here, with the quote's own function and facts (the attachments as the person's records say, before library videos become clips); from here on `target_minutes` is a plain number
+        auto_facts = price_facts or quote_api.collect_facts(user_id, options, None, pcfg)
+        bal, unl = quote_api._balance(user_id, event, gate)
+        auto = quote_api.resolve_auto(auto_facts, prompt, pcfg, options.get("resolution"), plan_max_minutes=quote_api.plan_max_minutes(gate), balance=bal, unlimited=unl,
+                                      deck_minutes=deck_suggested_minutes(user_id, options["deck"]) if options.get("deck") else None)   # a presentation: Auto is the deck's own length rule (deck_limits.auto_minutes), shortened to the plan and the balance; an explicit length in the request still wins
+        if auto["reason"] in ("asked", "media", "deck"):   # nothing attached and nothing asked (or the knob is off): the length stays unset, so the server default (and the first-video rules) apply exactly as for a request without a length
+            options["target_minutes"] = auto["minutes"]
 
     if options.get("video_assets") and vidup.retired():   # R227: clip ids in the request (the checks of validate_options above keep their texts)
         return clips_retired_response(user_id, loc, "sf_launcher.video_assets")
@@ -752,13 +774,12 @@ def handler(event: Dict[str, Any], context: Any):
     if hold:
         options["auto_hold"] = hold
 
-    explicit_length = options.get("target_minutes") is not None
+    explicit_length = options.get("target_minutes") is not None and auto is None   # an Auto length is the server's choice: shortened to the plan, never refused
     if options.get("deck"):
         bad = check_deck(user_id, options, loc)
         if bad:
             return bad
     # The plan's limits (docs/PLANS.md): length, resolution, photos per video. Before any charge, copy or duplicate claim; nothing happens where plans are off.
-    gate = plan_gate.begin(user_id, event)
     prepare_media.count_pending(options)   # the library videos still to prepare count as clips of the video for the plan's limit
     refused = plan_gate.check(gate, options, loc, explicit_length=explicit_length, default_minutes=float(os.environ.get("DEFAULT_TARGET_MINUTES", "3")))
     prepare_media.uncount_pending(options)
@@ -818,6 +839,10 @@ def handler(event: Dict[str, Any], context: Any):
     # Quote, then charge exactly the quote: the length that is billed is the length that is made.
     minutes = options.get("target_minutes") or float(os.environ.get("DEFAULT_TARGET_MINUTES", "3"))
     options["target_minutes"] = minutes
+    auto_row: Dict[str, Any] = {}
+    if auto is not None:   # R283: both numbers stay on the video: what Auto recommended and what was made (a plan, the first-video rule or the balance can make them differ); never changed after the charge
+        auto_row = {"auto_length": True, "auto_minutes_recommended": Decimal(str(auto["recommended_minutes"])), "auto_minutes_resolved": Decimal(str(minutes)), "auto_reason": auto["reason"],
+                    **({"auto_capped_by": auto["capped_by"]} if auto["capped_by"] else {})}
     resolution = options.get("resolution")
     try:   # R248: the price comes from common/pricing.py (v1: the wallet's rule x the ledger scale; v2: + sources and attachments); with the quote's `price_token` it is never higher than the quote
         credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg)
@@ -855,7 +880,7 @@ def handler(event: Dict[str, Any], context: Any):
     try:
         _register_intent(user_id, prompt, video_id, usage_day, idempotent=idempotent, credits=credits, charge=charged, resolution=resolution,
                          request={"options": options, "library_media": library_ids, **({"library_videos": lib_videos} if lib_videos else {})},
-                         extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **v3_row, **prepare_media.row_fields(options), **client_fields(event)})
+                         extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **v3_row, **auto_row, **prepare_media.row_fields(options), **client_fields(event)})
         resp = _sfn.start_execution(
             stateMachineArn=sm_arn,
             name=video_id,  # one execution per video; duplicate starts fail fast
@@ -889,6 +914,7 @@ def handler(event: Dict[str, Any], context: Any):
             "startDate": start_date.isoformat() if hasattr(start_date, "isoformat") else "",
             **({"first_video": True} if fv and fv["kind"] == "first" else {}),
             **grace_mod.card_fields({"credits_charged": credits, "charge": json.dumps(charged or []), "pay_rules": v3_row.get("pay_rules"), **({"grace": window} if window else {})}),   # R264: pay_rules, and the window with `server_now` so every device draws the same countdown
+            **({"auto": {"minutes": minutes, "recommended_minutes": auto["recommended_minutes"], "reason": auto["reason"], "capped_by": auto["capped_by"]}} if auto is not None else {}),   # R283: the length Auto made this video
             **noted,   # optional `note` + `look`: a look the person asked for that was adapted (a line on the Making screen or a toast)
         },
     )

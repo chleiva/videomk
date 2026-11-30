@@ -42,6 +42,8 @@ data class QuoteResult(
     val allowed: Boolean, val issues: List<QuoteIssue>, val notReady: Int, val priceToken: String?, val creditScale: Int, val model: String?, val minutes: Double?,
     /** R263: `eta_seconds.expected` (the server's p50 of the run after the upload); null from an older server. */
     val etaExpectedSeconds: Double? = null,
+    /** R283: the length the server picked for `target_minutes: "auto"` (and why); null for a quote of a number of minutes. */
+    val auto: AutoQuote? = null,
 ) {
     companion object {
         /** Null when the answer has no usable `credits` (the caller then falls back to the phone's own price). */
@@ -59,7 +61,7 @@ data class QuoteResult(
                 credits = credits, balance = o.int("balance"), enough = o.bool("enough"), unlimited = o.bool("unlimited") ?: false,
                 etaLowSeconds = eta?.num("low"), etaHighSeconds = eta?.num("high"), etaExpectedSeconds = eta?.num("expected")?.takeIf { it > 0 }, capacity = cap, limits = lim,
                 allowed = o.bool("allowed") ?: issues.isEmpty(), issues = issues, notReady = o.obj("attachments")?.arr("not_ready")?.size ?: 0,
-                priceToken = o.str("price_token")?.takeIf { it.isNotBlank() }, creditScale = (o.int("credit_scale") ?: 1).coerceAtLeast(1), model = o.str("model"), minutes = o.num("minutes"),
+                priceToken = o.str("price_token")?.takeIf { it.isNotBlank() }, creditScale = (o.int("credit_scale") ?: 1).coerceAtLeast(1), model = o.str("model"), minutes = o.num("minutes"), auto = AutoQuote.fromJson(o.obj("auto")),
             )
         }
     }
@@ -73,10 +75,13 @@ data class QuoteInputs(
     val minutes: Double, val resolution: String, val style: String? = null,
     val libraryIds: List<String> = emptyList(), val libraryChoices: Map<String, LibraryChoice> = emptyMap(), val clipIds: List<String> = emptyList(),
     val declaredPhotos: Int = 0, val declaredVideos: List<Double> = emptyList(),
+    /** R283: ask for the Auto length (`target_minutes: "auto"`); [prompt] is the request text, which can name a length ("a 2 minute video"). [minutes] is then only the fallback shown until the answer is in. */
+    val auto: Boolean = false, val prompt: String? = null,
 ) {
     fun toJson(): JsonObject = buildJsonObject {
-        put("target_minutes", minutes)
+        if (auto) put("target_minutes", "auto") else put("target_minutes", minutes)
         put("resolution", resolution)
+        if (auto) prompt?.trim()?.takeIf { it.isNotEmpty() }?.let { put("prompt", it.take(1500)) }
         style?.let { put("style", it) }
         if (libraryIds.isNotEmpty()) put("library_media", LibraryMediaRequests.json(libraryIds, libraryChoices))
         if (clipIds.isNotEmpty()) put("video_assets", ClipRequests.assetsJson(clipIds))

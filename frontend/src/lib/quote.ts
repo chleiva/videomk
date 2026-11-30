@@ -14,13 +14,20 @@ export function parsePricing(raw: any): PricingCaps | undefined {
   return { model: typeof raw.model === "string" ? raw.model : "v1", creditScale: Number.isFinite(scale) && scale > 0 ? scale : 1, quoteRequired: raw.quote_required === true };
 }
 
-export interface QuoteIssue { code: string; message: string; requiresPlan: string | null; canUpgrade: boolean }
-export interface Quote {
-  credits: number; etaHigh: number | null; capacity: Capacity | null; maxTotal: number | null; maxMinutes: number | null; plan: string | null;
-  issues: QuoteIssue[]; allowed: boolean; enough: boolean | null; balance: number | null; token: string | null; unlimited: boolean;
-}
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
+export interface QuoteIssue { code: string; message: string; requiresPlan: string | null; canUpgrade: boolean }
+/** R283 `auto` of a quote that asked for `target_minutes: "auto"`: the length the server picked and why (docs/AUTO_LENGTH_2026-11-30.md). Absent on a quote for a number of minutes. */
+export interface AutoQuote { minutes: number; seconds: number; reason: string; cappedBy: string | null; askedSeconds: number | null }
+export function parseAuto(raw: any): AutoQuote | null {
+  const m = num(raw?.minutes);
+  if (m == null || m <= 0) return null;
+  return { minutes: m, seconds: num(raw?.seconds) ?? Math.round(m * 60), reason: typeof raw?.reason === "string" ? raw.reason : "media", cappedBy: typeof raw?.capped_by === "string" && raw.capped_by ? raw.capped_by : null, askedSeconds: num(raw?.asked_seconds) };
+}
+export interface Quote {
+  credits: number; auto: AutoQuote | null; etaHigh: number | null; capacity: Capacity | null; maxTotal: number | null; maxMinutes: number | null; plan: string | null;
+  issues: QuoteIssue[]; allowed: boolean; enough: boolean | null; balance: number | null; token: string | null; unlimited: boolean;
+}
 /** The quote answer, read leniently: anything without a usable `credits` is not a quote (the page then keeps the last good one or the local price). */
 export function parseQuote(b: any): Quote | null {
   const credits = num(b?.credits);
@@ -28,7 +35,7 @@ export function parseQuote(b: any): Quote | null {
   const cap = b?.capacity && typeof b.capacity === "object" ? b.capacity : null;
   const issues: QuoteIssue[] = (Array.isArray(b?.issues) ? b.issues : []).flatMap((i: any): QuoteIssue[] => (i && typeof i.message === "string" && i.message ? [{ code: typeof i.code === "string" ? i.code : "", message: i.message, requiresPlan: typeof i.requires_plan === "string" && i.requires_plan ? i.requires_plan : null, canUpgrade: i.can_upgrade === true }] : []));
   return {
-    credits: Math.ceil(credits), etaHigh: num(b?.eta_seconds?.high),
+    credits: Math.ceil(credits), auto: parseAuto(b?.auto), etaHigh: num(b?.eta_seconds?.high),
     capacity: cap ? { fits_all: cap.fits_all === false ? false : cap.fits_all === true ? true : undefined, suggested_minutes: num(cap.suggested_minutes), would_leave_out: num(cap.would_leave_out) ?? undefined } : null,
     maxTotal: num(b?.limits?.max_total), maxMinutes: num(b?.limits?.max_minutes), plan: typeof b?.limits?.plan === "string" ? b.limits.plan : null,
     issues, allowed: b?.allowed !== false && issues.length === 0, enough: typeof b?.enough === "boolean" ? b.enough : null, balance: num(b?.balance),
@@ -39,6 +46,8 @@ export function parseQuote(b: any): Quote | null {
 // ---------------------------------------------------------------- the request
 export interface QuoteInput {
   minutes: number; resolution: string;
+  /** R283: ask for the Auto length (`target_minutes: "auto"`); `prompt` is the request text, which can name a length ("a 2 minute video"). `minutes` is then only the fallback shown while the answer is on its way. */
+  auto?: boolean; prompt?: string;
   /** Ready photo ids (direct uploads), the My media entries, the ready clip ids. */
   media: string[]; library: unknown[]; clips: string[];
   /** Attachments the server cannot read yet (still uploading): their count and the seconds of each video. */
@@ -47,7 +56,7 @@ export interface QuoteInput {
 /** The body of POST .../videos/quote. Same fields Create takes; `declared` only when something is still on its way. */
 export function quoteBody(i: QuoteInput): Record<string, unknown> {
   return {
-    target_minutes: i.minutes, resolution: i.resolution,
+    target_minutes: i.auto ? "auto" : i.minutes, resolution: i.resolution, ...(i.auto && i.prompt?.trim() ? { prompt: i.prompt.trim().slice(0, 1500) } : {}),
     ...(i.media.length ? { media: i.media } : {}), ...(i.library.length ? { library_media: i.library } : {}), ...(i.clips.length ? { video_assets: i.clips } : {}),
     ...(i.declaredPhotos > 0 || i.declaredVideos.length ? { declared: { photos: i.declaredPhotos, videos: i.declaredVideos.map((s) => Math.max(0, Math.round(s))) } } : {}),
   };

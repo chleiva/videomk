@@ -300,5 +300,12 @@
  "cx.item.cut_failed": "No pudimos preparar este video.",
  "cx.item.not_allowed": "Ahora no se pueden agregar videos.",
  "cx.item.gone": "Este video ya no está en tu biblioteca.",
- "create.xref_used_line": "Ya usaste tu devolución única de Animado. Desde ahora, los videos Animado usan créditos como cualquier otro video. Seguimos mejorándolo."
+ "create.xref_used_line": "Ya usaste tu devolución única de Animado. Desde ahora, los videos Animado usan créditos como cualquier otro video. Seguimos mejorándolo.",
+ "create.length_auto": "Auto",
+ "create.length_auto_menu": "unos {length}",
+ "create.length_auto_about": "Auto · unos {length}",
+ "create.length_auto_note": "VideoMK elige la duración que se ajusta a tus fotos y videos.",
+ "create.length_auto_asked": "Tu petición dice {length}, así que esa es la duración.",
+ "create.length_auto_plan": "El video más largo de tu plan es de {length}.",
+ "create.length_auto_balance": "Acortado a lo que cubren tus créditos."
 }

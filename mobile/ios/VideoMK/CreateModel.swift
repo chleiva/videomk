@@ -304,13 +304,24 @@ final class CreateModel {
         else if !attached.any { lookNotice = nil }
     }
 
+    // MARK: Auto length (R283, docs/AUTO_LENGTH_2026-11-30.md)
+
+    /// How many photos and videos are attached (the screen tells us: the library items live in the app model). Auto is the default once this is above zero.
+    var attachedCount = 0
+    /// Auto is the length choice now: offered by the server (and its quote), not a presentation (it has its own suggested length), and either picked or the default for a draft with media.
+    var autoOn: Bool { !form.hasDeck && !deck.isActive && AutoLength.selected(offered: AutoLength.offered(caps), pick: form.autoPick, attached: attachedCount) }
+    /// The length the screen works with: Auto's number from the quote (the last good one stays while a new one is on its way), else the chosen length.
+    var effectiveMinutes: Double { AutoLength.minutes(on: autoOn, result: quoteView.result, fallback: form.minutes) }
+    /// The options with Auto's number in `minutes` (the price, the status and the request check read these); `autoLength` is set only when Auto is chosen.
+    var effectiveOptions: CreateOptions { AutoLength.forRequest(form.options, on: autoOn, minutes: effectiveMinutes) }
+
     // MARK: status
 
     func totalPhotos(library: Int) -> Int { ComposerPlan.photosTotal(phone: photos.items.count + photos.loading, library: library) }
 
     /// The bottom status line: price, reason and fix (the photo hint has its own place under the lengths).
     func status(balance: Int?, dictating: Bool, hasMedia: Bool = false, price: Int? = nil) -> ComposerStatus {
-        ComposerPlan.status(text: form.text, balance: balance, options: form.options, photos: 0, dictating: dictating, sending: capsule.isLocked, lengths: caps.lengthPresets, deck: deckComposer, hasMedia: hasMedia, price: price)
+        ComposerPlan.status(text: form.text, balance: balance, options: effectiveOptions, photos: 0, dictating: dictating, sending: capsule.isLocked, lengths: caps.lengthPresets, deck: deckComposer, hasMedia: hasMedia, price: price)
     }
 
     // MARK: the server quote (R252)
@@ -331,7 +342,9 @@ final class CreateModel {
     func quoteInputs(libraryIDs: [String]) -> QuoteInputs? {
         guard QuoteRules.on(caps) else { return nil }
         let pending: [Double?] = clips.entries.filter { e in switch e.phase { case .ready, .failed: false; default: true } }.map { $0.duration }
-        return QuoteRules.inputs(options: form.options, libraryIDs: libraryIDs, libraryChoices: libraryClips.choices(), readyClipIDs: clips.readyIDs, phonePhotos: photos.items.count, pendingVideoSeconds: pending, usedSeconds: VideoClipRules.usedSeconds)
+        var inputs = QuoteRules.inputs(options: form.options, libraryIDs: libraryIDs, libraryChoices: libraryClips.choices(), readyClipIDs: clips.readyIDs, phonePhotos: photos.items.count, pendingVideoSeconds: pending, usedSeconds: VideoClipRules.usedSeconds)
+        if autoOn { inputs.auto = true; inputs.prompt = Brief.normalized(form.text) }   // R283: the quote answers the length Auto picks (the request text can name one)
+        return inputs
     }
 
     /// What is attached or chosen changed: ask the quote (400 ms after the last change). Off when the server has no quote.
@@ -349,7 +362,7 @@ final class CreateModel {
 
     var checker: CreateChecker? { api.map { CreateChecker(api: $0) } }
 
-    private func request(answers: [IntakeAnswer], mediaCount: Int, libraryMedia: [String]) -> BriefRequest { BriefRequest(prompt: form.text, options: form.options, mediaCount: mediaCount, answers: answers, videoAssets: deck.ready == nil ? clips.readyIDs : [], libraryMedia: libraryMedia, libraryChoices: libraryClips.choices()) }
+    private func request(answers: [IntakeAnswer], mediaCount: Int, libraryMedia: [String]) -> BriefRequest { BriefRequest(prompt: form.text, options: effectiveOptions, mediaCount: mediaCount, answers: answers, videoAssets: deck.ready == nil ? clips.readyIDs : [], libraryMedia: libraryMedia, libraryChoices: libraryClips.choices()) }
 
     /// Taps Create: the form locks at once and the button becomes the capsule. The request check runs (skipped when the server has none), then it ends in
     /// exactly one of: questions, a kind refusal, the start of the video (`submit`), or, on Cancel, the form as it was.
