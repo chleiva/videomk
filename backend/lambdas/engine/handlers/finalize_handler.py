@@ -9,7 +9,7 @@ from generate_video.db import get_video_item, set_attributes, update_status
 
 from common import making
 
-from .. import assets, awsio, costs, final_stage, first_gate, making_progress, media, pipeline, scene_posters, segment_mark
+from .. import assets, awsio, costs, edit_progress, final_stage, first_gate, making_progress, media, pipeline, scene_posters, segment_mark
 
 OUTPUT_BUCKET = os.environ.get("ASSETS_BUCKET", "videomk.com")
 
@@ -88,6 +88,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     tl = awsio.get_json(event["timeline_key"])
     if rev == 1 and mode != "preview":
         making_progress.finishing(video_id)   # the Making screen: "Adding the finishing touches" (only while the video is being made; never raises)
+    if rev > 1 and (not event.get("mark_fanout") or mode == "preview" or event.get("mark_failed")):   # R276: an edit with no per-segment watermark pass goes from the render straight to this step: "finishing" starts here (with the pass, the plan step said so)
+        edit_progress.set_phase(video_id, "finishing")
     segs = sorted(event["render"]["segments"], key=lambda s: int(s["k"]))
     if rev == 1 and mode != "preview":   # R199: the render chunks add their own compute to c_render as they finish (engine/costs, see render_chunk_handler); here the TOTAL cost is checked once more before the file is stitched and the console rows are refreshed
         costs.check_total(video_id, final=True)
@@ -137,7 +139,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         if mode == "preview":
             vkey = f"{base}preview_r{rev}.mp4"
             awsio.upload(mp4, vkey, "video/mp4", bkt=OUTPUT_BUCKET)
-            set_attributes(video_id, {"preview_uri": f"s3://{OUTPUT_BUCKET}/{vkey}", "preview_rev": rev, "edit_state": "READY"}, remove=["edit_error"])
+            set_attributes(video_id, {"preview_uri": f"s3://{OUTPUT_BUCKET}/{vkey}", "preview_rev": rev, "edit_state": "READY"}, remove=["edit_error", *edit_progress.ATTRS])
             return {"video_id": video_id, "status": "PREVIEW_READY", "rev": rev, "duration_s": got}
 
         if rev == 1:   # a person's first video is checked before anyone can see it (R196); edits (rev > 1) never are
@@ -176,5 +178,5 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         except Exception:   # noqa: BLE001
             pass
     update_status(video_id, "COMPLETE", extra_attributes=attrs)  # first render: flips status (no-op once COMPLETE)
-    set_attributes(video_id, attrs, remove=["edit_error", *making.ATTRS])   # edits: refresh the playable video on an already-COMPLETE item; the Making status is over
+    set_attributes(video_id, attrs, remove=["edit_error", *edit_progress.ATTRS, *making.ATTRS])   # edits: refresh the playable video on an already-COMPLETE item; the Making status is over
     return {"video_id": video_id, "status": "COMPLETE", "rev": rev, "duration_s": got}

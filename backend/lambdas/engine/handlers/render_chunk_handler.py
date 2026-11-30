@@ -10,7 +10,7 @@ from PIL import Image
 
 import logging
 
-from .. import awsio, costs, cover, format_options, pipeline, renderer
+from .. import awsio, costs, cover, edit_progress, format_options, pipeline, renderer
 from ..timeline import chunk_timeline
 
 _HASH = re.compile(r"^[0-9a-f]{24}$")
@@ -128,4 +128,6 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         if ck:
             res["cover"] = ck
     _chunk_done(video_id, k, draft)
+    if event.get("edit"):   # R276: this chunk of an edit was really rendered (a stored one returned above and is not counted): one write, a set that only grows
+        edit_progress.chunk_done(video_id, k)
     return res

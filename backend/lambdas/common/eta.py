@@ -252,6 +252,30 @@ def explain(f: Dict[str, Any], k: Optional[Dict[str, Any]] = None) -> List[Tuple
             ("finish", f"{k['f0']:g} + {k['f1']:g} x {f['minutes']:g} min x {px_of(f['resolution'])} = {ph['finish']:.0f} s")]
 
 
+# ------------------------------------------------------------------------------------------------ an edit (R276)
+EDIT_KNOBS: Dict[str, Any] = {
+    # M: the wall time of the render step of an edit is that of its SLOWEST chunk (a few chunks run side by side, one wave up to `par`): QA Step Functions history of edit_video_workflow_v2, 17 runs
+    # (10 previews: 38 to 49 s in the current build; finals 1080p: 127 and 136 s; the one 4K final: 317 s). Hand-fitted medians, NOT a regression: 1 run of 4K.
+    "chunk_wall_s": {"draft": 45.0, "1": 130.0, "4": 315.0},
+    "cached_render_s": 5.0,          # M: every chunk was stored already: the render step is the timeline and the cache lookups
+    "finish_s": {"draft": 13.0, "1": 25.0, "4": 68.0},   # M: the finalize step of an edit (it also cuts the scene pictures and the preview gif): previews 7 to 15 s (median 13), finals 21 and 37 s (1080p), 68 s (4K)
+    "wide": 1.25,                    # E: the shown figure is the median widened a quarter (people forgive "done early")
+}
+
+
+def edit_estimate(mode: Any, resolution: Any, minutes: Any, chunks_new: int, *, watermark: bool = True, k: Optional[Dict[str, Any]] = None) -> Dict[str, float]:
+    """R276 (docs/EDIT_PUBLISH_PROGRESS_2026-11-30.md): the seconds an edit still needs once its timeline is known: {"render": the picture chunks, "finish": the watermark pass and the finalize step}, each
+    widened by EDIT_KNOBS["wide"]. `chunks_new` = the render chunks NOT already stored (an edit renders only those; a stored one is a cache hit worth a fraction of a second). The watermark pass is the Create fit (`mark_s`:
+    a final render only). A run that outlasts the figure says so (`late`, engine/edit_progress.py): nothing is shown past it."""
+    k = {**(k or knobs())}
+    e = EDIT_KNOBS
+    draft = str(mode or "final") == "preview"
+    px = "draft" if draft else str(px_of(resolution))
+    f = facts(minutes, resolution, None, watermark=watermark and not draft)
+    render = e["chunk_wall_s"][px] * math.ceil(max(1, int(chunks_new)) / k["par"]) if chunks_new else e["cached_render_s"]
+    return {"render": round(render * e["wide"], 1), "finish": round((e["finish_s"][px] + mark_s(f, k)) * e["wide"], 1)}
+
+
 # ------------------------------------------------------------------------------------------------ legacy API (R201): the whole run of a plain video
 def estimate(minutes: Any, resolution: Any = "1080p", look: Any = None, watermark: bool = True) -> Tuple[int, int]:
     """(p50, p90) seconds of the whole run, from the moment it started, for a video without attachments. Same meaning as before R259; now the sum of the phases above."""

@@ -214,12 +214,58 @@ def mark_segment(seg_in: str, seg_out: str, tl: Dict[str, Any], plan: Dict[str, 
         raise RuntimeError(f"ffmpeg segment watermark failed: {err[:300] + ' [...] ' + err[-300:] if len(err) > 700 else err}")
 
 
+_EPS = 1e-3   # seconds of margin on every "does this part of the expression reach the segment" test: a doubt always means "it does" (a more specific key, never a stale file)
+
+
+def segment_signature(plan: Dict[str, Any], k: int) -> str:
+    """R276: what the mark drawn on segment `k` really depends on, as a short hash. The whole-plan hash changed with ANY change of the video's length or of one ink flip, so after an edit every
+    marked segment missed its cache and all of them were re-encoded (QA 30 Nov: 68 of 68, USD 0.11 and 68 s for an edit that changed 8 scenes). The expressions the mark is drawn with are pure functions of T:
+      envelope   `always`: ss(T/FADE_IN) x (1 - outro fade at the end of the video): equal to 1 over a segment that is past the fade-in and before the outro, whatever the length;
+                 `moments`: the windows that overlap the segment (a window elsewhere is 0 here);
+      ink        start + one smooth step per flip: a flip that is over before the segment adds a constant, one that starts after it adds nothing; only the flips that reach the segment matter.
+    Where the expressions are constant over the segment the key carries the constant only, so the segment keeps its marked file when scenes before it change length (it moves in time, its pixels do not).
+    Where they are not, it carries the segment's own start and the parameters in play (exactly the numbers the ffmpeg expressions are built from)."""
+    span = next((s for s in plan.get("spans") or [] if int(s["k"]) == int(k)), None)
+    if span is None:   # not a segment of this plan: the whole-plan hash, as before
+        return plan_hash(plan)
+    fps = float(plan.get("fps") or 30)
+    t0, t1 = span["s"] / fps, (span["s"] + span["n"]) / fps
+    spec = plan.get("spec") or {}
+    if spec.get("mode") == "videomk" and spec.get("presence") == "moments":
+        env: Any = ["m", [[round(float(a), 3), round(float(b), 3)] for a, b in ws.clean_windows(spec.get("windows")) if a < t1 + _EPS and b > t0 - _EPS]]
+        moving = bool(env[1])
+    else:
+        duration = float(plan.get("duration") or 0.0)
+        fade_in = t0 < ws.FADE_IN_S + _EPS
+        outro = t1 > duration - fs.OUTRO_FADE_S - _EPS
+        env = ["a", fade_in, round(duration, 3) if outro else None]
+        moving = fade_in or outro
+    ink = plan.get("ink")
+    ink_part: Any = None
+    if ink:
+        level = prev = int(ink["start"])
+        active: List[Any] = []
+        half = fs.INK_FLIP_S / 2.0
+        for t, v in ink.get("flips") or []:
+            t, v = float(t), int(v)
+            if t + half <= t0 + _EPS:
+                level += v - prev   # over before the segment starts: a constant
+            elif t - half < t1 + _EPS:
+                active.append([round(t, 3), v - prev])
+            prev = v
+        ink_part = [level, active]
+        moving = moving or bool(active)
+    key = {"v": 2, "spec": spec, "fps": fps, "n": int(span["n"]), "env": env, "ink": ink_part, **({"t0": int(span["s"])} if moving else {})}
+    return hashlib.sha256(json.dumps(key, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:12]
+
+
 def marked_key(video_id: str, plan: Dict[str, Any], k: int, src_key: str = "") -> str:
-    """Where a marked segment is kept: named by the plan (spec, ink, spans) AND by the cached segment it was made from (its key carries the content hash), so an edit that changes a scene's
-    picture without changing the plan never finds a stale marked segment."""
+    """Where a marked segment is kept: named by what the mark on THIS segment depends on (`segment_signature`) AND by the cached segment it was made from (its key carries the content hash), so an edit that
+    changes a scene's picture never finds a stale marked segment, and an edit that only moves or lengthens other scenes does not re-draw this one. The position `k` is not in the name: an inserted scene
+    shifts the numbers of every later segment, not their pixels."""
     from . import awsio
     src = hashlib.sha1(str(src_key).encode("utf-8")).hexdigest()[:12]
-    return f"{awsio.prefix(video_id)}marked/{plan_hash(plan)}_{int(k):03d}_{src}.ts"
+    return f"{awsio.prefix(video_id)}marked/{segment_signature(plan, k)}_{src}.ts"
 
 
 # ----------------------------------------------------------------------------- 4. the end card and the concatenation (finalize)

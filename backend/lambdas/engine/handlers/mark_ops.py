@@ -12,7 +12,7 @@ import tempfile
 import time
 from typing import Any, Dict
 
-from .. import awsio, segment_mark as sm
+from .. import awsio, edit_progress, segment_mark as sm
 from ..renderer import output_size
 
 
@@ -70,6 +70,8 @@ def probe(event: Dict[str, Any], video_id: str, k: int, key: str, tl: Dict[str, 
 
 def plan(event: Dict[str, Any], video_id: str, t0: float, context: Any) -> Dict[str, Any]:
     from .render_chunk_handler import make_image_loader
+    if int(event.get("rev", 1)) > 1:   # R276: the picture chunks of an edit are done and the watermark pass is the start of "finishing"
+        edit_progress.set_phase(video_id, "finishing")
     tl = awsio.get_json(event["timeline_key"])
     p = sm.make_plan(tl, event.get("probe") or [], make_image_loader(video_id), event.get("mode", "final"))
     key = f"{awsio.prefix(video_id)}mark_plan_r{int(event.get('rev', 1))}_{sm.plan_hash(p)}.json"

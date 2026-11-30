@@ -103,7 +103,7 @@ class EngineV2(Construct):
 
         # HeadObject (the content-addressed cache lookups) answers 403 instead of 404 for a missing key unless the role may
         # list the prefix: grant exactly that, no more.
-        for fn in (beat_fn, *self.chunk_fns):
+        for fn in (beat_fn, timeline_fn, *self.chunk_fns):   # R276: the timeline step of an edit counts which chunks are stored already (HeadObject), to tell the editor how many will really be rendered
             fn.add_to_role_policy(iam.PolicyStatement(
                 actions=["s3:ListBucket"], resources=[f"arn:aws:s3:::{assets_bucket}"],
                 conditions={"StringLike": {"s3:prefix": ["generation/v2/*"]}},
@@ -126,6 +126,8 @@ class EngineV2(Construct):
         # R259b: the timeline step stamps how many render chunks there will be on the video's row (`making_rn`, engine/making_progress.render_started: one conditional update; it was swallowed as AccessDenied
         # on the first deploy, so the live time left never knew the total): update only, no read
         timeline_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:UpdateItem"], resources=[videos_table.table_arn]))
+        # R276: the edit's progress note (engine/edit_progress.py: `edit_prog`, one conditional update per phase, no read) is written by the edit prep step too
+        edit_prep_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:UpdateItem"], resources=[videos_table.table_arn]))
         self.editor_get_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject", "s3:GetBucketLocation"], resources=[v2_objects, videos_objects, f"arn:aws:s3:::{assets_bucket}"]))
         self.editor_apply_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject", "s3:PutObject"], resources=[v2_objects]))
         # R260: the scene posters (engine/scene_posters.py) live in the video's own folder, videos/<user>/<video>/scenes/: the editor makes the missing ones of an older video (a few per request) from its final file,

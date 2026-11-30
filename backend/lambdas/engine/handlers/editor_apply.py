@@ -22,7 +22,7 @@ from botocore.exceptions import ClientError
 from common import i18n, usage
 from common.http import json_response
 
-from .. import awsio, edit_gate, edits
+from .. import awsio, edit_gate, edit_progress, edits
 from .editor_common import load_owned_video
 
 STALE_EDIT_S = 45 * 60
@@ -152,10 +152,10 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     try:  # optimistic lock: same rev, and no live render in progress
         boto3.resource("dynamodb").Table(os.environ.get("VIDEOS_TABLE", "Videos")).update_item(
             Key={"video_id": video_id},
-            UpdateExpression="SET #rev = :new, plan_key = :pk, edit_state = :rendering, edit_mode = :mode, edit_started_at = :now" + (", edit_paid_rev = :nrev, edit_charge = :chg, edit_seq = :seq" if paid else "") + " REMOVE edit_error",
+            UpdateExpression="SET #rev = :new, plan_key = :pk, edit_state = :rendering, edit_mode = :mode, edit_started_at = :now, edit_prog = :prog" + (", edit_paid_rev = :nrev, edit_charge = :chg, edit_seq = :seq" if paid else "") + " REMOVE edit_error, edit_rd",
             ConditionExpression="#rev = :base AND (attribute_not_exists(edit_state) OR edit_state <> :rendering OR edit_started_at < :stale)",
             ExpressionAttributeNames={"#rev": "rev"},
-            ExpressionAttributeValues={":new": new_rev, ":pk": plan_key, ":rendering": "RENDERING", ":mode": mode, ":now": now, ":base": cur_rev, ":stale": now - STALE_EDIT_S,
+            ExpressionAttributeValues={":new": new_rev, ":pk": plan_key, ":rendering": "RENDERING", ":mode": mode, ":now": now, ":base": cur_rev, ":stale": now - STALE_EDIT_S, ":prog": edit_progress.initial(now),
                                        **({":nrev": new_rev, ":chg": json.dumps(paid, separators=(",", ":")), ":seq": seq} if paid else {})},
         )
     except ClientError as e:

@@ -8,14 +8,14 @@ import boto3
 
 from generate_video.db import set_attributes
 
-from .. import edit_gate
+from .. import edit_gate, edit_progress
 
 
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     video_id = str(event.get("video_id", ""))
     err = event.get("error") if isinstance(event.get("error"), dict) else {}
     if video_id:
-        set_attributes(video_id, {"edit_state": "FAILED", "edit_error": str(err.get("Error") or "UNKNOWN")[:120]})
+        set_attributes(video_id, {"edit_state": "FAILED", "edit_error": str(err.get("Error") or "UNKNOWN")[:120]}, remove=list(edit_progress.ATTRS))
         _give_back(video_id, event.get("rev"))
     return {"status": "EDIT_FAILED", "video_id": video_id}
 
