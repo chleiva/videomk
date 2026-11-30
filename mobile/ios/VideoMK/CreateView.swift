@@ -21,6 +21,12 @@ struct CreateView: View {
     @State private var showingGrid = false
     @State private var gridAnchor: String?
     @State private var proxyTap: (() -> Void)?
+    // R290: the description follows live dictation (rules in VideoMKCore `DictationFollow`)
+    @State private var follow = DictationFollow()
+    @State private var endY = 0.0                 // where the end of the text sits on screen (global y)
+    @State private var barTopY = Double.infinity  // the top of the bottom dock (keyboard and dictation panel are under it)
+    @State private var fingerOnPage = false       // the person is (or a moment ago was) moving the page by hand
+    @State private var fingerTask: Task<Void, Never>?
     @State private var waitingForClips = false         // Create was tapped while videos were still being prepared: it goes by itself when they are ready
     @State private var phoneItems: [PhotosPickerItem] = []
     @State private var pendingPresentation = false      // "Presentation to video" in Options: the file picker opens when the sheet has closed
@@ -96,6 +102,19 @@ struct CreateView: View {
                     .animation(reduceMotion ? nil : Theme.Motion.select, value: showsExamples || showsStarters)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { _ in fingerTask?.cancel(); fingerOnPage = true }.onEnded { _ in
+                    fingerTask = Task { try? await Task.sleep(for: .milliseconds(900)); if !Task.isCancelled { fingerOnPage = false } }      // the page may still be gliding
+                })
+                .onChange(of: create.form.text) { old, new in
+                    guard follow.shouldScroll(textChanged: old != new, active: followActive) else { return }
+                    Task { try? await Task.sleep(for: .milliseconds(30)); proxy.scrollTo("promptEnd", anchor: .bottom) }      // after the field has grown
+                }
+                .onChange(of: dictation.isListening) { _, on in
+                    guard on else { return }
+                    follow.dictationStarted()
+                    Task { try? await Task.sleep(for: .milliseconds(60)); proxy.scrollTo("promptEnd", anchor: .bottom) }
+                }
+                .onChange(of: barTopY) { _, y in follow.endMoved(distance: endY - y, byUser: fingerOnPage) }
                 .onChange(of: create.deck.state) { _, state in
                     // a result (ready or a problem) is brought fully into view: on a small phone its buttons start under the bottom bar
                     switch state { case .ready, .failed: withAnimation(reduceMotion ? nil : Theme.Motion.spring) { proxy.scrollTo("deck", anchor: .bottom) }; default: break }
@@ -111,7 +130,7 @@ struct CreateView: View {
                             .opacity(locked ? 0 : 1).allowsHitTesting(false)
                         }
                 }
-                .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar(proxy) }
+                .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar(proxy).onGeometryChange(for: Double.self) { Double($0.frame(in: .global).minY) } action: { barTopY = $0 } }
                 .background { ZStack(alignment: .bottom) { Theme.background; if locked { Aura().transition(.opacity) } }.ignoresSafeArea().animation(Theme.Motion.reveal, value: locked) }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -126,6 +145,7 @@ struct CreateView: View {
         }
         .onAppear { dictation.onText = { create.form.text = $0 }; dictation.textProvider = { create.form.text }; dictation.onKeyboardFallback = { focused = true }; dictation.announce = { UIAccessibility.post(notification: .announcement, argument: $0) }; dictation.configure(service: model.dictationService, caps: create.caps.dictation); dictation.consent = { await model.requestAIConsent() } }
         .task { debugDictation() }
+        .task { await debugDictateLong() }
         .onChange(of: create.caps.dictation) { _, d in dictation.configure(service: model.dictationService, caps: d) }
         .onDisappear { dictation.stop(); typing?.cancel() }
         .onChange(of: focused) { _, f in if f { finishTyping() } }
@@ -209,6 +229,37 @@ struct CreateView: View {
     }
 
     private func debugDictation() {
+    #if DEBUG
+    /// R289 (fake backend only): `VMK_DEBUG_TAP_CREATE=1` taps Create by itself once the videos picked from `VMK_DEBUG_PICK_DIR` are all settled (a real finger does the same through `tapCreate`).
+    private func debugTapper(_ proxy: ScrollViewProxy) -> some View {
+        Color.clear.frame(width: 0, height: 0).task {
+            guard ProcessInfo.processInfo.environment["VMK_DEBUG_TAP_CREATE"] != nil, ProcessInfo.processInfo.environment["VMK_DEBUG_PICK_DIR"] != nil else { return }
+            for _ in 0..<1200 {
+                try? await Task.sleep(for: .milliseconds(500))
+                if !create.clips.isEmpty, !create.clips.isBusy, create.quoteView.result != nil { break }
+            }
+            let line = "R289 tap: clips=\(create.clips.entries.count) ready=\(create.clips.readyCount) failed=\(create.clips.entries.count - create.clips.counted) quote=\(create.quoteView.result.map { "\($0.credits)cr auto=\($0.auto?.minutes ?? -1)" } ?? "none") auto=\(create.autoOn)\n"
+            try? line.write(toFile: "/tmp/vmk_r289_tap.txt", atomically: true, encoding: .utf8)
+            tapCreate(status, proxy)
+        }
+    }
+    #endif
+
+    /// R290 (debug): `VMK_DEBUG_DICTATE_LONG=<words per second>` feeds a long invented text into the field one word at a time through `dictation.onText` (what the recognizer does), then the "better" text
+    /// replaces it at Stop. `VMK_DEBUG_DICTATE_FOLLOW=off` turns the following off, for the "before" picture.
+    private func debugDictateLong() async {
+        #if DEBUG
+        guard let rate = ProcessInfo.processInfo.environment["VMK_DEBUG_DICTATE_LONG"].flatMap(Double.init), rate > 0 else { return }
+        try? await Task.sleep(for: .seconds(2))
+        let words = "the lighthouse keeper walked along the quiet harbour wall while small boats rocked beside the old stone steps and gulls circled over baskets of silver fish near the market clock".split(separator: " ").map(String.init)
+        dictation.debugShow("recording"); dictation.setDebugLive(true)
+        var text = ""
+        for i in 0..<260 { text += (text.isEmpty ? "" : " ") + words[i % words.count] + (i % 23 == 22 ? "." : ""); dictation.onText?(text); try? await Task.sleep(for: .milliseconds(Int(1000 / rate))) }
+        dictation.setDebugLive(false); dictation.debugInserted()
+        dictation.onText?(text + " and then the evening bell rang across the water, one slow note after another, until the last boat was home.")
+        #endif
+    }
+
         #if DEBUG
         if let name = ProcessInfo.processInfo.environment["VMK_DEBUG_DICTATION"] { dictation.debugShow(name) }
         #endif
@@ -219,7 +270,7 @@ struct CreateView: View {
     /// The prompt: a caret and "A video about…", large and borderless. Nothing else competes with it.
     private var promptField: some View {
         TextField("", text: $create.form.text, prompt: Text(form.hasDeck ? tr("deck.placeholder") : tr("create.describe_your_video_for_example")).foregroundStyle(Theme.textTertiary), axis: .vertical)
-            .focused($focused).lineLimit(1...12).textRole(.prompt).tint(Theme.primary)
+            .focused($focused).lineLimit(1...DictationFollow.lineLimit(active: followActive)).textRole(.prompt).tint(Theme.primary)
             .textInputAutocapitalization(.sentences)
             .foregroundStyle(dictation.isListening ? Theme.textSecondary : Theme.text)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
@@ -228,6 +279,18 @@ struct CreateView: View {
             .accessibilityIdentifier("composerField")
             .overlay(alignment: .top) { dictationHint }
     }
+            .overlay(alignment: .bottom) {      // R290: the end of the text, a place the page can scroll to and measure
+                Color.clear.frame(height: 1).id("promptEnd").allowsHitTesting(false).accessibilityHidden(true)
+                    .onGeometryChange(for: Double.self) { Double($0.frame(in: .global).maxY) } action: { endY = $0; follow.endMoved(distance: $0 - barTopY, byUser: fingerOnPage) }
+            }
+    }
+
+    /// Dictation is running, or has just handed over its text: the page follows the end of the description (R290).
+    private var followActive: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["VMK_DEBUG_DICTATE_FOLLOW"] == "off" { return false }      // the "before" picture
+        #endif
+        return dictation.isListening || dictation.isWorking || dictation.inserted
 
     /// Three examples. A tap types the sentence into the prompt (Reduce Motion and VoiceOver: it is simply there).
     private var examples: some View {

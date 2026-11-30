@@ -66,7 +66,12 @@ final class BetterDictation: DictationEngine {
     // The surface `CreateView` already uses.
     var state: Dictation.State { isRecording ? .listening : native.state }
     var notice: String? { native.notice }
-    var isListening: Bool { isRecording || native.isListening }
+    var isListening: Bool {
+        #if DEBUG
+        if debugLive { return true }
+        #endif
+        return isRecording || native.isListening
+    }
     func clearHint() { native.clearHint() }
     func clearNote() { note = nil }
 
@@ -205,6 +210,11 @@ final class BetterDictation: DictationEngine {
     /// The inserted text is highlighted for a moment (the screen reads this).
     private(set) var inserted = false
     #if DEBUG
+    /// R290: the screen believes dictation is running (no microphone): the text then arrives through `onText`, the road the recognizer's words take.
+    private(set) var debugLive = false
+    func setDebugLive(_ on: Bool) { debugLive = on }
+    /// R290: the moment the better text has replaced the preview (the highlight, `inserted`).
+    func debugInserted() { inserted = true; Task { [weak self] in try? await Task.sleep(for: .seconds(1.3)); self?.inserted = false } }
     func debugSet(feedback f: VoiceFeedback, meter m: LevelMeter, better: Bool) { feedback = f; meter = m; debugBetter = better }
     #endif
 
