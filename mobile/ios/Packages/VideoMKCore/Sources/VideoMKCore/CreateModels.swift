@@ -98,7 +98,10 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
     /// The experimental looks to draw a tag for: the server's list, or the bundled one while the server says nothing.
     public var experimentalLooks: ExperimentalCaps { experimental ?? .bundled }
 
-    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video", quote, pricing, looksWithMedia = "looks_with_media", aiConsent = "ai_consent", experimental }
+    /// R281: what can be bought here (`purchases`): Apple in-app purchase is on only when the server says so AND gives the pay address. OFF in the bundled fallback and in any answer without it: the app then draws no plans entry and asks StoreKit for nothing.
+    public var purchases = PurchasesInfo.off
+
+    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video", quote, pricing, looksWithMedia = "looks_with_media", aiConsent = "ai_consent", experimental, purchases }
 
     enum CodingKeys: String, CodingKey { case aspects, resolutions, platforms, languages, lengths, maxPhotos = "max_photos", planMaxPhotos = "plan_max_photos", intake, deck, videoUpload = "video_upload", videoRecovery = "video_recovery" }
 
@@ -124,6 +127,7 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
         let flagInside = (try? lenient?.decode(AnyJSON.self, forKey: .looks)).flatMap { j -> Bool? in if case .object(let o) = j { return o["looks_with_media"]?.flag } else { return nil } } ?? false
         aiConsent = AIConsentStatus(json: try? lenient?.decode(AnyJSON.self, forKey: .aiConsent))      // lenient: a malformed block never fails the capabilities
         experimental = ExperimentalCaps(json: try? lenient?.decode(AnyJSON.self, forKey: .experimental))      // lenient: a malformed block is the same as none (the bundled list applies)
+        purchases = PurchasesInfo(json: try? lenient?.decode(AnyJSON.self, forKey: .purchases))      // lenient: a malformed block is the same as none (off)
         looksWithMedia = flagTop || flagInside
         looks?.withMedia = looksWithMedia
     }

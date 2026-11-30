@@ -1,0 +1,115 @@
+{
+  "identifier": "6A3E0B9C",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_askToBuyEnabled": false,
+    "_billingGracePeriodEnabled": true,
+    "_billingIssuesEnabled": false,
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21540001",
+      "localizations": [],
+      "name": "videomk plans",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "399.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6700000100",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Max plan with a monthly allowance of credits, billed every year.",
+              "displayName": "Max Yearly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.videomk.app.max.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Max Yearly",
+          "subscriptionGroupID": "21540001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "39.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "6700000101",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Max plan with a monthly allowance of credits, billed every month.",
+              "displayName": "Max Monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.videomk.app.max.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Max Monthly",
+          "subscriptionGroupID": "21540001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "149.99",
+          "familyShareable": false,
+          "groupNumber": 3,
+          "internalID": "6700000102",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Pro plan with a monthly allowance of credits, billed every year.",
+              "displayName": "Pro Yearly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.videomk.app.pro.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Pro Yearly",
+          "subscriptionGroupID": "21540001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "14.99",
+          "familyShareable": false,
+          "groupNumber": 4,
+          "internalID": "6700000103",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Pro plan with a monthly allowance of credits, billed every month.",
+              "displayName": "Pro Monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.videomk.app.pro.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Pro Monthly",
+          "subscriptionGroupID": "21540001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

@@ -6,6 +6,7 @@ import VideoMKCore
 struct WalletView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var showPlans = false
 
     var body: some View {
         FittedSheet {
@@ -26,12 +27,27 @@ struct WalletView: View {
                         }
                     }
                     Text(Self.rules(fourKMultiplier: model.createModel.caps.fourKMultiplier, pricing: model.createModel.caps.pricing)).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("walletInfo")
+                    if PlansEntry.visible(model.createModel.caps.purchases), model.plans != nil, !w.unlimited {      // R281: only when the server says Apple purchases are on
+                        Button { showPlans = true } label: {
+                            HStack(spacing: Theme.Space.m) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(tr("pay.entry_title")).font(.role(.headline)).foregroundStyle(Theme.text)
+                                    Text(tr("pay.entry_sub")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer(minLength: Theme.Space.s)
+                                Image(systemName: "chevron.right").font(.role(.footnote, weight: .semibold)).foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
+                            }
+                            .padding(.vertical, Theme.Space.m).frame(minHeight: Theme.minTouch).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityIdentifier("walletPlans")
+                    }
                 } else {
                     LiveSpinner().frame(maxWidth: .infinity).padding(.vertical, Theme.Space.xxxl)
                 }
             }
         }
         .task { await model.refreshWallet() }
+        .sheet(isPresented: $showPlans) { PlansSheet() }
     }
 
     /// "1 minute costs 1 credit." and, only when the server offers 4K, "4K costs 3x." (the server's multiplier, never a number kept here).

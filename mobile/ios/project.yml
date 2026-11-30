@@ -99,6 +99,8 @@ schemes:
         VideoMK: all
     run:
       config: Debug
+      storeKitConfiguration: StoreKitTesting/VideoMK.storekit    # R281: local purchases in Xcode, the four subscriptions. Debug runs and tests only: never in the archive scheme below, and the file is outside the app's sources, so it is never in the app bundle
     test:
       config: Debug
       targets: [VideoMKUITests]
+      storeKitConfiguration: StoreKitTesting/VideoMK.storekit
