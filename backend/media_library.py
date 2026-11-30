@@ -92,6 +92,12 @@ class MediaLibrary(Construct):
         if launcher_policy is not None:   # v/ = a library video used in a new video, copied into the video's own assets like a clip. In the launcher's separate policy: a statement more on its default policy made CDK drop the tombstone's rights (see backend_stack)
             launcher_policy.add_statements(iam.PolicyStatement(actions=["s3:GetObject"], resources=[videos]))
         allow(launcher_fn, ["s3:PutObject"], [f"arn:aws:s3:::{assets_bucket_name}/uploads/*"])
+        # R292: two small notes on an item the launcher is the one to write: the clock of a phone video used again (library_video_raw.touch_use) and, under lazy analysis (R285),
+        # the verdict the digest gave a long video (understand_media._stamp_items). UpdateItem only: no put, no delete. Both were refused until 30 Nov (the first stopped Creates).
+        if launcher_policy is not None:
+            launcher_policy.add_statements(iam.PolicyStatement(actions=["dynamodb:UpdateItem"], resources=[table.table_arn]))
+        else:
+            allow(launcher_fn, ["dynamodb:UpdateItem"], [table.table_arn])
         launcher_fn.add_environment("MEDIA_TABLE", table.table_name)
         launcher_fn.add_environment("MEDIA_BUCKET", media_bucket_name)
 

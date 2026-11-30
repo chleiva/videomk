@@ -175,3 +175,15 @@ def test_the_create_request_model_takes_a_number_of_minutes_or_the_word_auto_and
         assert {"type": "number", "minimum": 0.25, "maximum": 12} in shapes
         assert {"type": "string", "enum": ["auto"]} in shapes
         assert len(shapes) == 2
+
+
+def test_the_launcher_may_update_an_item_of_the_media_table_and_nothing_more_than_that(tpl):
+    """R292: the launcher restarts the clock of a phone video it uses again and, under lazy analysis, notes a long video's verdict on its item. Both are UpdateItem on the media table,
+    which it could only read: the first stopped every Create with a phone video (500), the second was skipped in silence. It gets UpdateItem and no put, delete or batch write."""
+    t = tpl["on"]
+    st = statements(t, fn_by_name(t, "VideoGenerationSFLauncher"))
+    table = [k for k, v in res(t, "AWS::DynamoDB::Table").items() if "MediaTable" in k or "Media" in k and "Table" in k]
+    assert table
+    on_media = [s for s in st if any(k in flat(s.get("Resource")) for k in table) and any(a.startswith("dynamodb:") for a in acts(s))]
+    writes = {a for s in on_media for a in acts(s) if a in ("dynamodb:UpdateItem", "dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:BatchWriteItem")}
+    assert writes == {"dynamodb:UpdateItem"}
