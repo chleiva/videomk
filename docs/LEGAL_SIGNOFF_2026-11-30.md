@@ -83,6 +83,8 @@ What changed: `frontend/src/data/legal/` (`privacy`, `terms`, `delete`, `support
 10. DMCA agent registration if US users (Terms section 18); copyright notice procedure.
 11. Is it acceptable that a terms page read from the iPhone app mentions that the website sells subscriptions?
 
+**Added 30 Nov (R275, experimental features).** The terms gained a section "Experimental features" (after "AI-generated videos"): the Cartoon style is labelled Experimental where it is chosen, results can vary, normal credits apply, a failed video is not charged, statutory rights are untouched. Question for the lawyer: for a paid feature whose quality we say can vary, is the label at the point of choice plus this section enough in the UK (Consumer Rights Act 2015, digital content of satisfactory quality) and in the EU (Directive 2019/770, article 8(5): the consumer must be specifically informed and accept the deviation expressly and separately), or do we need a one-time explicit acceptance the first time someone picks an experimental style? Owner choice pending: a credits-back option for experimental videos the customer is unhappy with (lead recommends yes, about 3 a month).
+
 ## 4. Claims I could not verify (all are flagged where they sit)
 
 1. Library videos are uploaded untouched, so hidden data (place, time) stays in the file: the doc says so, I did not test on a device.
