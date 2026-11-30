@@ -383,6 +383,12 @@ def _dispute(client: Any, dispute: Dict[str, Any], *, now: float, closed: bool) 
     return {"applied": True, **eng.dispute_plan("web", sub_id, order_id, dispute["id"], now=now)}
 
 
+# The events the webhook endpoint must be subscribed to (the setup script uses this list; a test proves handle_event knows each one).
+HANDLED_EVENTS = ("checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed", "invoice.paid", "invoice.payment_failed",
+                  "invoice.payment_action_required", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted", "customer.subscription.paused",
+                  "customer.subscription.resumed", "charge.refunded", "charge.dispute.created", "charge.dispute.closed", "radar.early_fraud_warning.created")
+
+
 def handle_event(event: Dict[str, Any], client: Any, *, now: Optional[float] = None) -> Dict[str, Any]:
     """One verified Stripe event -> the engine. Safe to run twice (the worker also dedupes by event id). Unknown types are ignored and counted."""
     now = time.time() if now is None else now
