@@ -258,7 +258,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun applyDebugDefaults(minutes: Double?) { if (minutes != null) options = options.copy(minutes = minutes) }
 
     fun addPhotos(resolver: ContentResolver, uris: List<Uri>, order: List<Long>? = null) =
-        enqueue(uris, PickedSource { uri -> resolver.openInputStream(uri) }, order)
+        enqueue(uris, PickedSource { uri -> resolver.openInputStream(uri) }, order) { uri -> com.videomk.app.data.MediaFacts.query(resolver, uri) }   // R296: the gallery's date and the file name, asked while the pick's grant is valid
 
     fun addPhotoFiles(paths: List<String>) =
         enqueue(paths, PickedSource { path -> java.io.FileInputStream(path) }, null)
@@ -268,7 +268,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
      * valid for a while), each original is streamed into a private cache file a couple at a time; after that the files are prepared a couple at a
      * time off the main thread, each source file deleted as soon as its photo is prepared. Only the prepared JPEG and a small preview are kept.
      */
-    private fun <T> enqueue(items: List<T>, source: PickedSource<T>, order: List<Long>?) {
+    private fun <T> enqueue(items: List<T>, source: PickedSource<T>, order: List<Long>?, factsOf: ((T) -> com.videomk.app.data.PickedFacts)? = null) {
         if (items.isNotEmpty()) attachment.photosChosen()   // photos and a presentation are different stories: the last choice wins
         val plan = PhotoIntake.plan(items.size, remaining)
         if (items.isEmpty()) return
@@ -280,18 +280,20 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         preparing += batch.size
         reportPreparing()
         viewModelScope.launch {
-            val files = ArrayList<java.io.File?>(batch.size)
+            val files = ArrayList<Pair<java.io.File?, com.videomk.app.data.PickedFacts?>>(batch.size)
             copyLock.withLock {
-                prepareInOrder(batch, PhotoLimits.PREP_PARALLELISM, prepare = { item -> withContext(Dispatchers.IO) { cache.copy(item, source) } }) { _, f ->
+                prepareInOrder(batch, PhotoLimits.PREP_PARALLELISM, prepare = { item -> withContext(Dispatchers.IO) { cache.copy(item, source) to factsOf?.let { q -> runCatching { q(item) }.getOrNull() } } }) { _, f ->
                     files += f; copied += 1
                 }
             }
             prepLock.withLock { prepareInOrder(
                 files, PhotoLimits.PREP_PARALLELISM,
-                prepare = { f ->
+                prepare = { (f, facts) ->
                     withContext(Dispatchers.Default) {
                         if (f == null) null else try {
-                            val meta = PhotoExif.read(f, settings.policy)   // from the original, before the pixels are re-encoded without any metadata
+                            val policy = settings.policy
+                            // R296: EXIF first (date and its zone), then the gallery's date taken, then the date in the file name: what the server's one rule trusts, in its order
+                            val meta = (PhotoExif.read(f, policy) ?: PhotoMeta()).withFallbacks(facts?.dateTakenMs, facts?.name, policy).takeIf { !it.isEmpty }.also { m -> com.videomk.app.DebugHooks.note("photo", "answer=${when { m == null -> "none"; m.taken != null -> "exif tz=${m.tz != null}"; m.gallery != null -> "gallery"; m.name != null -> "name"; else -> "place only" }}") }   // from the original, before the pixels are re-encoded without any metadata
                             // R249: the prepared JPEG goes to a FILE of the draft at once (never kept as a byte array: 500 photos used to hold 100 to 500 MB), then it is on the upload queue
                             PhotoPrep.jpeg(f.readBytes())?.let { jpeg ->
                                 val id = UUID.randomUUID().toString()
@@ -991,7 +993,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         val shortIdx = take.indices.filter { it !in wholeIdx }
         if (shortIdx.isNotEmpty()) clipper.addAll(shortIdx.map { take[it] }, shortIdx.map { places[it] })
         if (wholeIdx.isEmpty()) return
-        val known = wholeIdx.map { i -> com.videomk.app.data.RawVideoController.Known((take[i].handle as? Uri) ?: return@map null, probes[i]?.durationMs, probes[i]?.hasAudio != false, probes[i]?.thumb) }
+        val known = wholeIdx.map { i -> com.videomk.app.data.RawVideoController.Known((take[i].handle as? Uri) ?: return@map null, probes[i]?.durationMs, probes[i]?.hasAudio != false, probes[i]?.thumb, probes[i]?.createdUtc) }
         val made = wholeController?.addKnown(known.filterNotNull()) ?: return
         var k = 0
         for ((n, i) in wholeIdx.withIndex()) {
@@ -1020,7 +1022,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private fun keepOne(a: com.videomk.app.core.MediaApi, e: ClipEntry) {
         keeps = keeps + (e.id to KeepUi.Keeping)
         viewModelScope.launch {
-            try { a.keep(e.serverId!!); keeps = keeps + (e.id to KeepUi.Kept) }
+            try { a.keep(e.serverId!!, e.captured?.taken); keeps = keeps + (e.id to KeepUi.Kept) }   // R296: the clip kept in My media carries the time its ORIGINAL was filmed
             catch (x: kotlinx.coroutines.CancellationException) { throw x }
             catch (x: Exception) { keeps = keeps + (e.id to KeepUi.Failed); notice = com.videomk.app.core.MediaVideoErrors.of(x).text() }
         }

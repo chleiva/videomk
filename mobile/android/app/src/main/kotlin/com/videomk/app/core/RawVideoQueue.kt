@@ -70,15 +70,18 @@ data class RawItem(
     val owned: Boolean = false,
     /** R294: failures in a row that the app tries again by itself, when the streak began, and when the next automatic try is due (0: none planned). Kept on the phone: a restart in the middle of a wait carries on. */
     val tries: Int = 0, val failSince: Long = 0L, val retryAt: Long = 0L,
+    /** R296: where [taken] came from (`gallery` or `name`; none for the container's time) and its zone; and whether the capture time was looked for already (it is looked for once, right before the slot is asked for). */
+    val src: String? = null, val tz: String? = null, val whenChecked: Boolean = false,
 ) {
     /** Waiting for its next automatic try (or for it to start): not failed, not for the person to act on. */
     val backingOff: Boolean get() = phase == RawPhase.Waiting && retryAt > 0
     val percent: Int get() = if (size <= 0) 0 else (sent * 100 / size).toInt().coerceIn(0, 100)
-    fun toInit() = RawInit(size, mime, sha, taken, transient)
+    fun toInit() = RawInit(size, mime, sha, taken, transient, src, tz)
 
     fun toJson(): JsonObject = buildJsonObject {
         put("id", id); put("uri", uri); put("size", size); put("mime", mime)
         taken?.let { put("taken", it) }; sha?.let { put("sha", it) }; durationMs?.let { put("dur", it) }; poster?.let { put("poster", it) }
+        src?.let { put("tsrc", it) }; tz?.let { put("tz", it) }; if (whenChecked) put("tw", true)   // R296: new optional keys; an older build ignores them
         if (hasAudio) put("aud", true)
         if (wifiOnly) put("wifi", true)
         if (transient) put("tr", true); libId?.let { put("lib", it) }; if (owned) put("own", true)
@@ -113,6 +116,7 @@ data class RawItem(
                 uploaded = o.bool("uploaded") ?: false, sent = o.num("sent")?.toLong() ?: 0L, reslots = o.int("reslots") ?: 0, processingSince = o.num("proc_since")?.toLong() ?: 0L,
                 failure = o.str("fail")?.let { n -> runCatching { RawProblem.valueOf(n) }.getOrNull()?.let { RawFailure(it, o.str("fail_text")) } },
                 tries = o.int("tries") ?: 0, failSince = o.num("fail_since")?.toLong() ?: 0L, retryAt = o.num("retry_at")?.toLong() ?: 0L,
+                src = o.str("tsrc"), tz = o.str("tz"), whenChecked = o.bool("tw") ?: false,
             )
         }
     }
@@ -163,6 +167,8 @@ class RawVideoQueue(
     private val hasher: suspend (RawItem) -> String? = { null },
     /** R271: the sampled fingerprint of a video too big to hash in full (reads 12 MiB): sent as its same-file key, so a known big video is never uploaded. */
     private val fingerprinter: suspend (RawItem) -> String? = { null },
+    /** R296: when the video was filmed ([VideoWhen]): asked ONCE per video, one at a time, right before its slot is asked for (never at the pick, never for the whole list at once). Null: no time; any failure is "no time", never a failed upload. */
+    private val filmed: suspend (RawItem) -> VideoWhen? = { null },
     private val wait: suspend (Long) -> Unit = { delay(it) }, private val now: () -> Long = System::currentTimeMillis,
     private val parallel: Int = RawVideoRules.PARALLEL, private val tries: Int = 3, private val backoffMillis: (Int) -> Long = { jitteredBackoff(it) },
     private val batchSize: Int = RawVideoRules.BATCH,
@@ -558,7 +564,7 @@ class RawVideoQueue(
         var planFull: RawFailure? = null
         for (chunk in need.chunked(batchSize)) {
             val hashed = ArrayList<RawItem>(chunk.size)   // one file is read at a time (R284: three at once kept three big reads and three uploads fighting for the same flash)
-            for (c in chunk) { if (paused) return true; withHash(c)?.let { hashed += it } }
+            for (c in chunk) { if (paused) return true; withHash(c)?.let { x -> hashed += withFilmed(x) } }
             if (hashed.isEmpty()) continue
             val live = hashed.distinctBy { it.sha ?: it.id }   // R271: the same file picked twice in one add is asked for once; the second one is "already there" as soon as the first has an id
             val answers = try { api.rawInit(live.map { it.toInit() }) }
@@ -622,6 +628,14 @@ class RawVideoQueue(
         val h = try { if (big) fingerprinter(it) else hasher(it) } catch (e: CancellationException) { throw e } catch (e: RawSourceGone) { fail(it.id, RawFailure(RawProblem.FileGone)); return null } catch (e: Exception) { null }
         if (h != null) set(it.id) { x -> x.copy(sha = h) }
         return get(it.id)
+    }
+
+    /** R296: the capture time is looked for once per video, right before its slot is asked for: a failure or a video with no time just goes without one. */
+    private suspend fun withFilmed(it: RawItem): RawItem {
+        if (it.whenChecked || it.taken != null) return it
+        val w = try { filmed(it) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+        set(it.id) { x -> x.copy(taken = w?.taken ?: x.taken, src = w?.src ?: x.src, tz = w?.tz ?: x.tz, whenChecked = true) }
+        return get(it.id) ?: it
     }
 
     private suspend fun <T> withNet(block: suspend () -> T): T {

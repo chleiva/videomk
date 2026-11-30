@@ -64,7 +64,7 @@ class FilePhotoJournal(private val dir: File, private val owner: () -> String? =
             val p = e.asObject() ?: return@mapNotNull null
             val name = p.str("file")?.takeIf { !it.contains('/') && !it.contains("..") } ?: return@mapNotNull null
             val f = File(dir, name)
-            val meta = PhotoMeta(p.str("taken"), p.num("lat"), p.num("lon")).takeIf { !it.isEmpty }
+            val meta = PhotoMeta(p.str("taken"), p.num("lat"), p.num("lon"), p.str("src"), p.str("tz"), p.str("gallery"), p.str("name")).takeIf { !it.isEmpty }
             DraftPhoto(p.str("id") ?: return@mapNotNull null, f, p.num("bytes")?.toLong() ?: f.length(), meta, p.str("server"), p.num("at")?.toLong())
         } ?: emptyList()
     }.getOrDefault(emptyList())
@@ -77,6 +77,7 @@ class FilePhotoJournal(private val dir: File, private val owner: () -> String? =
             put("photos", JsonArray(entries.map { d -> buildJsonObject {
                 put("id", d.id); put("file", d.file.name); put("bytes", d.bytes)
                 d.meta?.taken?.let { put("taken", it) }; d.meta?.lat?.let { put("lat", it) }; d.meta?.lon?.let { put("lon", it) }
+                d.meta?.src?.let { put("src", it) }; d.meta?.tz?.let { put("tz", it) }; d.meta?.gallery?.let { put("gallery", it) }; d.meta?.name?.let { put("name", it) }   // R296: new optional keys; an older build ignores them
                 d.serverId?.let { put("server", it) }; d.uploadedAt?.let { put("at", it) }
             } }))
         }.toString()

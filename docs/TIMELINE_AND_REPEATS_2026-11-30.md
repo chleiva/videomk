@@ -194,3 +194,55 @@ Six tests fail on origin/main before this work and still do (`test_plans.py` 2, 
 ## 11. Files
 
 New: `backend/lambdas/common/timeline.py`, `backend/lambdas/engine/timeline_plan.py`, `backend/tests/test_timeline_r296.py`. Changed: `engine/usermedia.py` (one order, EXIF time and zone, difference hash), `engine/curate.py` (the catalogue by moment, alternates), `engine/v3/prompts/snippets.py` and `assemble.py` (the director's catalogue), `engine/v3/stages.py` (`enforce_timeline`), `engine/handlers/plan_handler.py`, `engine/awsio.py`, `common/photo_ids.py`, `common/library.py`, `common/library_video_raw.py`, `common/vidup.py`, `common/understand.py`, `understand_media.py`, `sf_launcher.py`, `video_retry.py`, `common/plans.py`, and two existing tests whose numbering expectation changed (`test_photos.py`, `test_photo_meta.py`).
+
+## 12. The apps now send the time (R296 follow-up, 30 Nov 2026, branch `r296-apps-capture-time`)
+
+Labels as above: **T** a unit test, **E** measured on the Android emulator against QA (generated media with known times, a throwaway user, deleted afterwards), **R** read in code, **U** not verified.
+
+### 12.1 What the server contract really is (found while reading `common/timeline.py`; two things in section 8 are not as written)
+
+- **`src: container` means "`taken` is the container's UTC time"** (`stamp()` moves a stored `src: container` by `tz`; test line 517 of `test_timeline_r296.py`: `taken 07:00, tsrc container, tz +02:00` gives 09:00). Section 8 says `taken` is always the local wall clock; an app that converts to local time AND says `src: container` is shifted twice. So the apps send a time read from a container as the **local wall clock, the `tz` that was used, and no `src`** (the server reads it as the phone's own local time, medium trust, same as a container time with a known zone). `src` is only ever `exif`, `gallery` or `name`.
+- **The clip slot (`POST video-uploads`, `vidup_api.py:140`) keeps `taken` only**: it ignores `src` and `tz` (E: the clip record holds `taken`, no `tsrc`, no `tz`). The apps send all three anyway; the clip's time is right (local wall clock), only its zone and source are not kept. Fix on the server when wanted: store `src` and `tz` in `put_record` next to `taken` (two lines, the planner already reads `tsrc` and `tz` of the record).
+- `name` is read for photos (`valid_media_meta`) but **not for raw videos** (`library_video_raw` reads `taken`, `src`, `tz` only) and a date-only `taken` is refused (400) for a video. A video whose name has only the day (WhatsApp `VID-20261130-WA0001`) is therefore sent as noon of that day with `src: name`: the server cannot know it is a placeholder.
+
+### 12.2 What Android sends now, per road
+
+| Road | Before | Now | Proof |
+|---|---|---|---|
+| My media whole videos (`POST /library/items`, `RawInit`) | `taken` field existed in the code and was never filled: no time at all, the server used the container's UTC | `taken`, `tz`, `src`: gallery date taken (a MediaStore uri that says its modified time too), else the container's creation time moved to the local clock of the phone's zone AT THAT DATE, else a date in the file name, else nothing. Asked once per video, one at a time, right before its slot is asked for | **T** `CaptureTimeTest`, `RawVideosTest` (once, one at a time, failure is no time); **E** rows below |
+| Create whole videos (over 20 s, transient) | same | same, and the container date the composer's probe already read is reused (no second read of the file) | **E** transient row: `taken 2026-07-16T08:15:00`, `tz +02:00` for a container time `06:15Z` |
+| Clips cut in Create (first seconds, `POST video-uploads`) | no time sent: the server fell back to the cut's own creation time (the moment of the cut) | the ORIGINAL's `taken`, `src`, `tz`, read at the pick (the cut always starts at the original's first second, so no offset inside the video is needed). The kept copy ("Keep in my media") now carries it too (`POST /library/items {clip_id, taken}`) | **T** `VideoClipTest` (never the cut); **E** clip records |
+| Create phone photos (`media_meta`) | `taken` (EXIF, no zone), `lat`, `lon` | plus `src: exif` and `tz` (EXIF `OffsetTimeOriginal`, else `OffsetTime`); with no EXIF date the gallery date as `gallery` (+`tz`) when the provider can be trusted, else the date in the file name as `name` (only the date part, e.g. `20261130_143000`, never the name) | **T**; **E** `media_meta {taken, src exif, tz +02:00}` logged from the real Create queue |
+| My media photos (`POST /library/uploads`) | `taken`, `lat`, `lon` | the same facts | **T**; **E** rows below |
+| "Choose many at once" (document picker), photos and videos | same as above | same facts; this is the one road where the real file name is available, so a date in the name is used | **E** rows below |
+
+Only ONE of `taken` (EXIF) / `gallery` / `name` is sent for a photo (the server trusts them in the order EXIF, gallery, taken, container, name: a second one would only get in the way; with both `taken` and `gallery` the server would take the gallery date over the EXIF one). The Settings switch for photo dates switches all of them off together. The saved journal and queue files only gain optional keys (`src`, `tz`, `gallery`, `name`; `tsrc`, `tz`, `tw` for a video): an older build reads them as before, and a file saved by an older build reads in the new one (**T**). Metadata is read off the main thread, one item at a time, no full-file read: the container date is the retriever's header read, the gallery date one cheap query.
+
+### 12.3 What each Android road can read (E: emulator API 35, phone zone Europe/Madrid, files pushed with known times)
+
+| Source | System photo picker (Create "From your phone", My media "Photos and videos") | "Choose many at once" (document picker) |
+|---|---|---|
+| uri | `content://media/picker/...` (authority `media`) | `content://com.android.providers.media.documents/...` |
+| Photo EXIF date + offset (from the private copy) | yes | yes |
+| Real file name | **no**: a number (`##########.jpg`) | yes |
+| MediaStore `date_taken` | answered for EVERY item, but for a file with no real date it is the file's **modified time** (3 of 3 generated undated files came back as their push time). `date_modified` is not answered and the open file's own modified time reads "now", so a real date cannot be told from the fallback: **not used** | no column |
+| Video container date (retriever) | yes (2 of 3; the third had none) | yes |
+
+What MediaStore itself holds for the same files (`content query`, not reachable from the app through a picker): `date_taken` is the EXIF time with its offset (`09:30 +02:00` stored as `07:30Z`), the container's UTC instant for a video, and **NULL** when the file has no date (no fallback to the modified time). A direct MediaStore uri (`content://media/external/...`) says `date_taken` AND `date_modified`: there the date is used when the two differ. No system picker on this emulator gives such a uri, so **the `gallery` source is built and unit-tested but was not seen on a real road (U)**; the picker's own grid shows the file's modified time as "taken" for undated files, which is why it is never trusted.
+
+The first build of this work trusted the picker's `date_taken`: three undated generated files were stored with their modified time as the capture time (`gallery`, 23:52:21 the evening they were pushed). That is the failure the brief warned about; the rule above came from that measurement and the read-back below is from the final build.
+
+### 12.4 The read-back on QA (E, throwaway user, plan max, stored rows read from the tables; pick order scrambled on purpose in every run)
+
+| File (generated, invented name) | What it holds | My media, system picker | My media, Choose many at once | Create |
+|---|---|---|---|---|
+| `harbor_walk.jpg` | EXIF 2026:07:15 09:30:00, OffsetTimeOriginal +02:00 | `taken 2026-07-15T09:30:00`, `tsrc exif`, `tz +02:00` | the same | `media_meta {taken 2026-07-15T09:30:00, src exif, tz +02:00}` |
+| `IMG_20260320_184500.jpg` | no EXIF, a date in the name | none (the picker hides the name) | `taken 2026-03-20T18:45:00`, `tsrc name` | none |
+| `market_stall.jpg` | nothing | none | none | none |
+| `lake_walk.mp4` (3 s) | container 2026-07-15T07:30:00Z (summer) | `taken 2026-07-15T09:30:00`, `tz +02:00`, no `tsrc` | the same | clip: `taken 2026-07-15T09:30:00` (+ `tz`, `src` sent, not kept) |
+| `quiet_street.mp4` (3 s) | container 2026-01-15T07:30:00Z (winter) | `taken 2026-01-15T08:30:00`, `tz +01:00` | the same | clip: `taken 2026-01-15T08:30:00` |
+| `PXL_20260102_030405123.mp4` (3 s) | no container date, a date in the name | none | `taken 2026-01-02T03:04:05`, `tsrc name` | clip: none |
+| `long_pier_walk.mp4` (22 s, goes up whole) | container 2026-07-16T06:15:00Z | | | transient row `taken 2026-07-16T08:15:00`, `tz +02:00` |
+
+The summer file gets `+02:00` and the winter one `+01:00` on a phone whose clock was on winter time the day it was run: the zone is the one in force at the filming date. Nothing was generated (0 video rows for the user; Create was tapped with the network off, the saved request was removed and the app data cleared before the network came back). Spend: the library's own upload cost read from the rows, `c_up` 0.0006 a video, `c_vidup` 0.0013 a clip, photos 0: about **USD 0.02** in all (cap 0.20).
+

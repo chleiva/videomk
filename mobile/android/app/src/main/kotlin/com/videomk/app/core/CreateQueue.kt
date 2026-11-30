@@ -33,8 +33,12 @@ import java.util.concurrent.CopyOnWriteArrayList
 enum class QueueStatus { Waiting, Sending, Paused, Accepted, Failed }
 
 /** One photo of the request: where it is saved on the phone, what was read from it, and its id on the server once it is up. */
-data class QueuedFile(val ref: String, val taken: String? = null, val lat: Double? = null, val lon: Double? = null, val serverId: String? = null) {
-    val meta: PhotoMeta? get() = PhotoMeta(taken, lat, lon).takeIf { !it.isEmpty }
+data class QueuedFile(
+    val ref: String, val taken: String? = null, val lat: Double? = null, val lon: Double? = null, val serverId: String? = null,
+    /** R296: where `taken` came from, its zone, the gallery's date and the date part of the file name (all optional; an older saved request has none). */
+    val src: String? = null, val tz: String? = null, val gallery: String? = null, val name: String? = null,
+) {
+    val meta: PhotoMeta? get() = PhotoMeta(taken, lat, lon, src, tz, gallery, name).takeIf { !it.isEmpty }
 }
 
 data class QueuedCreate(
@@ -227,7 +231,8 @@ object QueueCodec {
         put("id", j.id); j.owner?.let { put("owner", it) }
         put("brief", j.brief); j.title?.let { put("title", it) }
         put("options", options(j.options))
-        put("files", JsonArray(j.files.map { f -> buildJsonObject { put("ref", f.ref); f.taken?.let { put("taken", it) }; f.lat?.let { put("lat", it) }; f.lon?.let { put("lon", it) }; f.serverId?.let { put("server", it) } } }))
+        put("files", JsonArray(j.files.map { f -> buildJsonObject { put("ref", f.ref); f.taken?.let { put("taken", it) }; f.lat?.let { put("lat", it) }; f.lon?.let { put("lon", it) }; f.serverId?.let { put("server", it) }
+            f.src?.let { put("src", it) }; f.tz?.let { put("tz", it) }; f.gallery?.let { put("gallery", it) }; f.name?.let { put("name", it) } } }))
         put("library", JsonArray(j.library.map { JsonPrimitive(it) }))
         put("choices", buildJsonObject { for ((k, c) in j.choices) put(k, buildJsonObject { put("start", c.start); put("sound", c.sound) }) })
         j.intake?.let { put("intake", it) }; j.deck?.let { put("deck", it) }
@@ -247,7 +252,7 @@ object QueueCodec {
         val id = o.str("id") ?: return null
         QueuedCreate(
             id = id, owner = o.str("owner"), brief = o.str("brief").orEmpty(), title = o.str("title"), options = o.obj("options")?.let { options(it) } ?: CreateOptions(),
-            files = o.arr("files")?.mapNotNull { e -> e.asObject()?.let { f -> f.str("ref")?.let { QueuedFile(it, f.str("taken"), f.num("lat"), f.num("lon"), f.str("server")) } } } ?: emptyList(),
+            files = o.arr("files")?.mapNotNull { e -> e.asObject()?.let { f -> f.str("ref")?.let { QueuedFile(it, f.str("taken"), f.num("lat"), f.num("lon"), f.str("server"), f.str("src"), f.str("tz"), f.str("gallery"), f.str("name")) } } } ?: emptyList(),
             library = o.arr("library")?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList(),
             choices = o.obj("choices")?.entries?.mapNotNull { (k, v) -> v.asObject()?.let { c -> k to LibraryChoice(c.num("start") ?: 0.0, c.bool("sound") ?: false) } }?.toMap() ?: emptyMap(),
             intake = o.obj("intake"), deck = o.str("deck"),
@@ -380,7 +385,7 @@ class CreateQueueRunner(
         val saved = withContext(io) {
             val files = photos.mapIndexed { i, p ->
                 val ref = when { p.file != null -> store.putFileFrom(job.id, i, p.file); p.bytes != null -> store.putFile(job.id, i, p.bytes); else -> return@mapIndexed null }
-                QueuedFile(ref, p.meta?.taken, p.meta?.lat, p.meta?.lon, p.serverId)
+                QueuedFile(ref, p.meta?.taken, p.meta?.lat, p.meta?.lon, p.serverId, p.meta?.src, p.meta?.tz, p.meta?.gallery, p.meta?.name)
             }.filterNotNull()
             job.copy(files = files, owner = job.owner ?: owner()).also { store.save(it) }
         }
@@ -392,7 +397,7 @@ class CreateQueueRunner(
     /** Saves a new request (its photos as files) and plans its first try at once. The card is already on screen: this only makes it durable. */
     suspend fun enqueue(job: QueuedCreate, photos: List<ByteArray>, metas: List<PhotoMeta?>): QueuedCreate {
         val saved = withContext(io) {
-            val files = photos.mapIndexed { i, bytes -> store.putFile(job.id, i, bytes).let { ref -> val m = metas.getOrNull(i); QueuedFile(ref, m?.taken, m?.lat, m?.lon) } }
+            val files = photos.mapIndexed { i, bytes -> store.putFile(job.id, i, bytes).let { ref -> val m = metas.getOrNull(i); QueuedFile(ref, m?.taken, m?.lat, m?.lon, null, m?.src, m?.tz, m?.gallery, m?.name) } }
             job.copy(files = files, owner = job.owner ?: owner()).also { store.save(it) }
         }
         emit(QueueEvent.Changed(saved))
@@ -517,6 +522,7 @@ class CreateQueueRunner(
             }
             val ids = job.files.map { it.serverId.orEmpty() }
             val meta = PhotoMeta.requestJson(ids, job.files.map { it.meta })
+            com.videomk.app.DebugHooks.note("media_meta", meta?.values?.joinToString(" ") { v -> ((v as? JsonObject)?.filterKeys { it != "lat" && it != "lon" } ?: v).toString() } ?: "none")   // debug builds only: the time facts Create sends, never the place
             val start = suspend { b.startVideo(job.brief, job.id, job.options, ids, meta, job.library, job.intake, job.deck, job.dictation, job.clips, job.choices, job.priceToken) }
             // A dropped answer does not mean a dropped request: ask once more with the SAME request id (safe: the server returns the video it already started).
             val started = try { start() } catch (e: ApiError.Network) { delay(replayDelayMillis); start() }

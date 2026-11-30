@@ -1,0 +1,25 @@
+R296 Android emulator read-back (QA, throwaway user deleted). Rows as stored: id, kind, taken, tsrc, tz.
+
+== My media, system photo picker (final build)
+photo None None None
+video None None None
+photo None None None
+video 2026-01-15T08:30:00 None +01:00
+video 2026-07-15T09:30:00 None +02:00
+photo 2026-07-15T09:30:00 exif +02:00
+
+== My media, Choose many at once
+photo None None None
+video 2026-01-02T03:04:05 name None
+video 2026-01-15T08:30:00 None +01:00
+photo 2026-03-20T18:45:00 name None
+video 2026-07-15T09:30:00 None +02:00
+photo 2026-07-15T09:30:00 exif +02:00
+
+== Create (clip records + transient whole video)
+clip-record None None None
+clip-record 2026-01-15T08:30:00 None None
+clip-record 2026-07-15T09:30:00 None None
+video 2026-07-16T08:15:00 None +02:00
+
+== Create media_meta logged by the real queue: media_meta {taken=2026-07-15T09:30:00, src=exif, tz=+02:00}

@@ -8,6 +8,7 @@ import com.videomk.app.core.MediaApi
 import com.videomk.app.core.MediaUploadQueue
 import com.videomk.app.core.HttpSlotPoster
 import com.videomk.app.core.PhotoLimits
+import com.videomk.app.core.PhotoMeta
 import com.videomk.app.core.PickedCache
 import com.videomk.app.core.PickedSource
 import com.videomk.app.core.QueueItem
@@ -117,12 +118,12 @@ class MediaUploadController(context: Context, api: MediaApi, http: OkHttpClient,
                     val uris = window.map { Uri.parse(it) }
                     val cache = PickedCache(File(app.cacheDir, "media-pick"))
                     val source = PickedSource<Uri> { resolver.openInputStream(it) }
-                    val files = ArrayList<File?>()
-                    // copy first (grants are temporary), a few at a time, in order
-                    com.videomk.app.core.prepareInOrder(uris, PhotoLimits.PREP_PARALLELISM, prepare = { withContext(Dispatchers.IO) { cache.copy(it, source) } }) { _, f -> files += f }
+                    val files = ArrayList<Pair<File?, PickedFacts?>>()
+                    // copy first (grants are temporary), a few at a time, in order; R296: the gallery's date and the file name are asked in the same breath (one cheap query, while the grant is valid)
+                    com.videomk.app.core.prepareInOrder(uris, PhotoLimits.PREP_PARALLELISM, prepare = { withContext(Dispatchers.IO) { cache.copy(it, source) to runCatching { MediaFacts.query(resolver, it) }.getOrNull() } }) { _, f -> files += f }
                     uris.forEach { runCatching { resolver.releasePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }   // copied: the grant is not needed any more
-                    val items = boundedMap(files, PhotoLimits.PREP_PARALLELISM) { _, f ->
-                        val item = withContext(Dispatchers.Default) { f?.let { prepareOne(it) } }
+                    val items = boundedMap(files, PhotoLimits.PREP_PARALLELISM) { _, (f, facts) ->
+                        val item = withContext(Dispatchers.Default) { f?.let { prepareOne(it, facts) } }
                         f?.delete()
                         synchronized(intake) { intakeDone += 1; _preparing.value = intakeDone to intakeTotal }
                         item
@@ -151,14 +152,15 @@ class MediaUploadController(context: Context, api: MediaApi, http: OkHttpClient,
         pump(app.contentResolver)
     }
 
-    private fun prepareOne(f: File): QueueItem? = try {
+    private fun prepareOne(f: File, facts: PickedFacts? = null): QueueItem? = try {
         val policy = settings.policy
-        val meta = PhotoExif.read(f, policy)   // from the original, before it is re-encoded without any metadata
+        // R296: EXIF (date + zone), else the gallery's date taken, else the date in the file name; from the original, before it is re-encoded without any metadata
+        val meta = (PhotoExif.read(f, policy) ?: PhotoMeta()).withFallbacks(facts?.dateTakenMs, facts?.name, policy).takeIf { !it.isEmpty }.also { m -> com.videomk.app.DebugHooks.note("photo", "answer=${when { m == null -> "none"; m.taken != null -> "exif tz=${m.tz != null}"; m.gallery != null -> "gallery"; m.name != null -> "name"; else -> "place only" }}") }
         val jpeg = PhotoPrep.jpeg(f.readBytes()) ?: return null
         val id = UUID.randomUUID().toString()
         val out = File(dir, "$id.jpg"); out.writeBytes(jpeg)
         val m = meta?.limitedTo(policy)
-        QueueItem(id = id, path = out.absolutePath, size = jpeg.size.toLong(), sha256 = sha256Hex(jpeg), taken = m?.taken, lat = m?.lat.takeIf { m?.lon != null }, lon = m?.lon.takeIf { m?.lat != null })
+        QueueItem(id = id, path = out.absolutePath, size = jpeg.size.toLong(), sha256 = sha256Hex(jpeg), taken = m?.taken, lat = m?.lat.takeIf { m?.lon != null }, lon = m?.lon.takeIf { m?.lat != null }, src = m?.src, tz = m?.tz, gallery = m?.gallery, name = m?.name)
     } catch (e: Exception) { null }
 
     fun clearSkipped() { _skipped.value = 0 }

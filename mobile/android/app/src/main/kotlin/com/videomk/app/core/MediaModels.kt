@@ -113,10 +113,17 @@ data class MediaSummary(
 }
 
 /** One photo to put in the library: [size] and [sha256] are of the exact bytes that will be uploaded. [lat]/[lon] are already rounded to 2 decimals. */
-data class UploadRequestItem(val size: Long, val sha256: String, val taken: String? = null, val lat: Double? = null, val lon: Double? = null) {
+data class UploadRequestItem(
+    val size: Long, val sha256: String, val taken: String? = null, val lat: Double? = null, val lon: Double? = null,
+    /** R296: the facts that say where [taken] came from (see [CaptureTime]); all optional. */
+    val src: String? = null, val tz: String? = null, val gallery: String? = null, val name: String? = null,
+) {
     fun toJson(): JsonObject = buildJsonObject {
         put("size", size); put("sha256", sha256)
-        taken?.let { put("taken", it) }
+        taken?.let { put("taken", it); src?.let { s -> put("src", s) } }
+        gallery?.let { put("gallery", it) }
+        if (taken != null || gallery != null) tz?.let { put("tz", it) }
+        name?.let { put("name", it) }
         if (lat != null && lon != null) { put("lat", lat); put("lon", lon) }
     }
 }

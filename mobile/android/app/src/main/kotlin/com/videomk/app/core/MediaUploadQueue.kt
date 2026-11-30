@@ -24,16 +24,19 @@ enum class UploadState { Queued, Uploading, Done, Duplicate, NoSpace, Failed;
 data class QueueItem(
     val id: String, val path: String, val size: Long, val sha256: String,
     val taken: String? = null, val lat: Double? = null, val lon: Double? = null,
+    /** R296: where `taken` came from (`exif`), its zone, the gallery's date and the date part of the file name; all optional, an older saved queue has none. */
+    val src: String? = null, val tz: String? = null, val gallery: String? = null, val name: String? = null,
     val state: UploadState = UploadState.Queued, val mediaId: String? = null, val error: String? = null,
     val slotUrl: String? = null, val slotFields: Map<String, String>? = null,
     /** R294: failures in a row the app tries again by itself, when the streak began, and when the next automatic try is due (0: none planned). Kept on the phone. */
     val tries: Int = 0, val failSince: Long = 0L, val retryAt: Long = 0L,
 ) {
-    fun request() = UploadRequestItem(size, sha256, taken, lat, lon)
+    fun request() = UploadRequestItem(size, sha256, taken, lat, lon, src, tz, gallery, name)
 
     fun toJson(): JsonObject = buildJsonObject {
         put("id", id); put("path", path); put("size", size); put("sha256", sha256)
         taken?.let { put("taken", it) }; if (lat != null && lon != null) { put("lat", lat); put("lon", lon) }
+        src?.let { put("src", it) }; tz?.let { put("tz", it) }; gallery?.let { put("gallery", it) }; name?.let { put("name", it) }
         put("state", state.name); mediaId?.let { put("media_id", it) }; error?.let { put("error", it) }
         // the slot is kept so a pause or a restart does not waste the reservation; it is dropped when the post is refused
         slotUrl?.let { put("slot_url", it) }
@@ -44,7 +47,7 @@ data class QueueItem(
     companion object {
         fun fromJson(o: JsonObject) = QueueItem(
             id = o.requireString("id"), path = o.requireString("path"), size = o.num("size")?.toLong() ?: 0L, sha256 = o.requireString("sha256"),
-            taken = o.str("taken"), lat = o.num("lat"), lon = o.num("lon"),
+            taken = o.str("taken"), lat = o.num("lat"), lon = o.num("lon"), src = o.str("src"), tz = o.str("tz"), gallery = o.str("gallery"), name = o.str("name"),
             state = runCatching { UploadState.valueOf(o.str("state") ?: "Queued") }.getOrDefault(UploadState.Queued),
             mediaId = o.str("media_id"), error = o.str("error"), slotUrl = o.str("slot_url"),
             slotFields = o.obj("slot_fields")?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.takeIf { it.isString }?.let { k to it.content } }?.toMap(),
