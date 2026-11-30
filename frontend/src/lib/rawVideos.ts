@@ -194,6 +194,8 @@ export interface Probed { duration?: number | null; poster?: string | null; aspe
 export interface RawDeps {
   /** sha256 of the exact bytes, or null when the file is too big to read into memory (then the server fingerprints it). */
   sha256(file: Blob): Promise<string | null>;
+  /** R271: the sampled fingerprint (12 MiB read) of a file too big for [sha256]: sent as its same-file key so a known big video is never uploaded. Optional: without it the server fingerprints after the upload. */
+  fingerprint?(file: Blob): Promise<string | null>;
   slots(items: SlotRequest[]): Promise<SlotsResult>;
   post(plan: { url: string; fields: Record<string, string> }, file: Blob, onProgress: (pct: number) => void, signal: AbortSignal): Promise<PostResult>;
   putPart(url: string, part: Blob, onProgress: (loaded: number) => void, signal: AbortSignal): Promise<PartResult>;
@@ -330,7 +332,7 @@ export class RawAdder {
     const run = e.run;
     const p = this.hashChain.then(async () => {
       if (!this.live(e, run)) return;
-      try { e.sha = e.file.size <= HASH_MAX_BYTES ? await this.deps.sha256(e.file) : null; } catch { e.sha = null; }
+      try { e.sha = e.file.size <= HASH_MAX_BYTES ? await this.deps.sha256(e.file) : this.deps.fingerprint ? await this.deps.fingerprint(e.file) : null; } catch { e.sha = null; }
       e.hashed = true;
     });
     this.hashChain = p.catch(() => undefined);

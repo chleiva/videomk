@@ -8,6 +8,7 @@ import { parsePhoto } from "./library";
 import type { Photo } from "./library";
 import { probeVideo } from "./localVideo";
 import { sha256Hex } from "./videoClipDeps";
+import { fingerprintBlob } from "./fingerprint";
 import { browserSpeedStore, recordSpeed } from "./uploadAdvice";
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -37,6 +38,7 @@ export function rawVideoDeps(onReady: (items: Photo[]) => Promise<void> | void):
     sleep, now: () => Date.now(), onReady,
     onSpeed: (bytes, ms) => { recordSpeed(browserSpeedStore, bytes, ms); },   // the moving average behind "about 25 min on this connection"
     async sha256(file) { return sha256Hex(file); },
+    async fingerprint(file) { return fingerprintBlob(file); },
     async slots(items): Promise<SlotsResult> {
       const r = await libraryCall("/items", { body: { items } });
       if (r.status === 0) return { ok: false, failure: rawFail("upload") };
