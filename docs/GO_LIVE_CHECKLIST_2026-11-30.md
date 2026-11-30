@@ -30,8 +30,10 @@ Status marks: `[x]` done, `[~]` in progress, `[ ]` not started. Who: **O** = own
 - [x] No dead-end cards; "Edit and send again" restores the draft; duplicate send fixed (Android).
 - [x] Scene previews in Edit video (Android).
 - [x] Time estimate honest (server live line, tuning live on QA). **L**
-- [ ] Library search works (owner report 30 Nov: place, month and meaning queries return nothing useful on Android; R273 in progress). **L**
-- [~] More than 100 files per add on Android (the phone's picker stops at 100; a second "choose many" path, R272). **L**
+- [~] Library search works (R273). Cause: photos arrive without place data, so place words matched nothing and the whole timeline came back. Fixed on the server and checked live on QA; Android search states fixed in build 480265. Left: owner re-tests on his own library; decide how to get place data on Android (test the media-location permission on picked photos). **L/O**
+- [~] More than 100 files per add on Android (R272): "Choose many at once" with no limit, bounded batches, restart-safe queue; in build 480265, tested with 2,000 fake files, not yet on a phone. Daily caps stay (2,000 photos, 1,000 videos per account) and the shared video-analysis budget is USD 5 a day. iPhone and web not yet hardened for very large adds. **L/O**
+- [~] Cartoon labelled Experimental on every client, removable from the server (R275); terms section drafted on `legal-drafts`. Left: screen check; owner decides on credits back for unhappy results and whether Auto may pick cartoon. **L/O**
+- [~] Cartoon scenes with the person's media: flags fixed (R274); four layouts on the review board for the owner's choice (lead recommends A, hero stage; about 2.5 days to build). **O** chooses
 - [ ] GATE: one full pass by the owner on a real phone of each platform with his own media: Create, long phone video, cartoon, edit, cancel, delete account. **O**
 - [ ] iPhone and web: "Edit and send again" restore, duplicate guard, server time line, corrected Credits sheet (Android has them). **L**
 - [ ] Whole phone videos on iPhone and web (Android has it). **L**
