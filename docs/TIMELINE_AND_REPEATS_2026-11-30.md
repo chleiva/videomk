@@ -194,3 +194,23 @@ Six tests fail on origin/main before this work and still do (`test_plans.py` 2, 
 ## 11. Files
 
 New: `backend/lambdas/common/timeline.py`, `backend/lambdas/engine/timeline_plan.py`, `backend/tests/test_timeline_r296.py`. Changed: `engine/usermedia.py` (one order, EXIF time and zone, difference hash), `engine/curate.py` (the catalogue by moment, alternates), `engine/v3/prompts/snippets.py` and `assemble.py` (the director's catalogue), `engine/v3/stages.py` (`enforce_timeline`), `engine/handlers/plan_handler.py`, `engine/awsio.py`, `common/photo_ids.py`, `common/library.py`, `common/library_video_raw.py`, `common/vidup.py`, `common/understand.py`, `understand_media.py`, `sf_launcher.py`, `video_retry.py`, `common/plans.py`, and two existing tests whose numbering expectation changed (`test_photos.py`, `test_photo_meta.py`).
+
+## 12. The live check on QA after the merge and deploy (R296 and R297 together, 30 Nov 2026, 22:41Z)
+
+One real Create on QA (video `eb26177e`, main stack at the merge, knob `timeline_order_on` unset = on, no `timeline_off` in the request), throw-away user and generated media: the 40 pictures and 6 clips of section 9 in scrambled attach order. Photos uploaded as the app does (fresh JPEG with no metadata, `media_meta` with `taken`, `src`, `tz`; five with only a file name); clips added to My media as transient raw videos with no `taken` (as Android does) and used with `prepare_after_create`. Spanish, 1 minute, `look: real`, a request for a conversation between two friends about the three days, naming Notting Hill and Hyde Park.
+
+| Check | Result |
+|---|---|
+| The knob | on (not in the SSM config, so the default; `timeline_off` absent from the workflow input) |
+| Catalogue by moment | 6 moments, one dated header each (Sat 12 Sep morning / afternoon / evening, Sun 13 Sep morning / afternoon, Mon 14 Sep morning), no `taken` per photo (rebuilt from the stored plan with the deployed code: the story prompt itself is not logged); `STORY_JSON`: one shot per burst, `story_ids.alternates = {P2: [P3, P4], P31: [P30, P32]}` |
+| Numbering = true time order | yes, 40 of 40 (from EXIF, gallery date and file name) |
+| No picture twice | 33 pictures in 11 scenes, 33 distinct (28 photos, 5 clips), one per moment |
+| Scenes in moment order | yes: moments 0,1,1,1,2,-,3,3,4,4,5 (the one scene shown as "-" is the undated clip V6, left where the writer put it) |
+| `plan.timeline_report` | groups 6, clusters 2, every repair count 0 (the plan arrived in order), chronological true |
+| Voices | 2 speakers, every one of 11 lines has a Spanish voice (marta Lucia 6, luis Sergio 5) |
+| `plan.say` | `{"Hyde Park": "Jáid Park", "Notting Hill": "Nóting Jil"}` |
+| Language identification of the 4 lines with an English name (Transcribe, es-ES, es-US, en-US, en-GB, 4 jobs, deleted) | Spanish on all 4: es-US 0.997, es-US 0.512, es-ES 0.718, es-US 0.554 (the two short lines of about 3 s score low, none is English) |
+| Spend | cost_usd 0.1162 (it already contains c_vidup 0.0080) + c_render 0.0293 = **USD 0.1455**; asked formula cost_usd + c_render + c_vidup = 0.1535; identification: 4 clips of 2.6 to 4.4 s, under USD 0.01 (not in the row); cap 1.00 |
+| Cleanup | video, library, uploads, account data deleted through the account deletion API and checked (no S3 object, no DynamoDB row left); the disabled Cognito user was then deleted by hand; the two Transcribe-job checks show none left |
+
+**What failed.** One thing, and it is a deployment gap, not the code: the clips' times arrived as UTC read as local. The library rows of the 6 clips have `taken` (container, UTC) and **no `tsrc`**: the Lambda that writes it (`videomk-qa-vidup-analyse`, stack `videomk-qa-vidup`) was last updated at 20:24Z, before the merge; only the main stack (22:41Z) carries R296. So V1 to V5 are two hours early (V1 12:50 for a true 14:50), nothing converts them, and **V2 sits in the afternoon moment instead of the evening one** (true 19:50 local). The dates are right; 4 of 5 dated clips are in the right moment and the photos are 40 of 40. Deploying the `videomk-qa-vidup` stack closes it (rows made after that carry `tsrc: container` and are moved by the photos' zone). Nothing was patched live.
