@@ -118,7 +118,7 @@ if app.node.try_get_context("pay"):   # payments slice 1 (R279, docs/PAYMENTS_SL
     _live = app.node.try_get_context("payLivemode")
     PayStack(app, f"videomk-{_stage}-pay", stage=_stage, main=_main, web_origins=_web_origins(_cfg), is_prod=_stage == "prod",
              return_origin=str(app.node.try_get_context("payReturnOrigin") or ("https://app.videomk.com" if _stage == "prod" else "https://app.videomk.com")),
-             stripe_secret_name=str(app.node.try_get_context("payStripeSecret") or "") or None, alert_email=str(app.node.try_get_context("payAlertEmail") or "") or None,
+             stripe_secret_name=str(app.node.try_get_context("payStripeSecret") or "") or None, google_secret_name=str(app.node.try_get_context("payGoogleSecret") or "") or None, alert_email=str(app.node.try_get_context("payAlertEmail") or "") or None,
              livemode=None if _live is None else str(_live).lower() in ("1", "true"), duplicate_action=str(app.node.try_get_context("payDuplicateAction") or "alert"),
              silent_alarm=str(app.node.try_get_context("paySilentAlarm") or "") in ("1", "true"), env=cdk.Environment(account=_cfg["account"], region=_cfg["region"]))
     app.synth()
