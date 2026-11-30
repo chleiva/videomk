@@ -10,6 +10,9 @@ Pure functions, no I/O, no model call, nothing imported that is heavy (the capab
                          started block of attachments_per_credit). The three are added in REFERENCE units (the x10 ledger: 10 credits a minute) and rounded UP once to the live ledger:
                          credits = ceil(units x credit_scale / 10). With credit_scale 10 the knobs are literally what is charged; with credit_scale 1 (the ledger not migrated yet) a v2
                          price of a plain video is the same number as v1 (10 units = 1 credit a minute), and only the extras round up to whole credits.
+                      R262 (price list v3, docs/CREDIT_CALCULATOR_DESIGN_2026-11-30.md section 1): minutes 4 and up have their own rate (knobs credits_per_output_minute_long, credits_4k_per_minute_long; 0 = the rate of
+                      minutes 1 to 3, today's), and the result carries `lines`: the line items of the "Why N credits?" sheet, the receipt and the ledger, from the SAME arithmetic.
+  price_list(...)   the public price list (rates, free allowances, minimums, worked examples) from the same knobs and the same `price()`: what the apps' sheet and the website calculator show.
   capacity(...)     what fits the chosen length (`engine.clip_capacity.decide` for clips and photos together), the smallest standard length where everything fits.
   eta(...)          seconds after the upload from MEASURED timings (labels M measured, E estimate in the returned `model`).
   token / verify    the signed, short-lived price token: the price shown is the price charged.
@@ -24,6 +27,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 REFERENCE_SCALE = 10      # the knobs `credits_per_output_minute`, `source_*`, `attachments_*` are written in the x10 ledger; credit_scale 1 divides them by this
+LONG_FROM_MINUTE = 4      # R258: minutes 1 to 3 at the first rate, minutes 4 to 12 at the "long" rate
 MAX_MINUTES = 12          # = common.wallet.MAX_MINUTES (a test keeps the two equal): the longest video that is priced
 EPS = 1e-9
 
@@ -80,7 +84,7 @@ def knobs(cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The live pricing knobs, cleaned (the plans config)."""
     from common import plans
     cfg = plans.config() if cfg is None else cfg
-    names = ("pricing_model", "credit_scale", "credits_per_output_minute", "credits_4k_multiplier", "source_free_seconds", "source_minute_credits", "source_min_credits", "source_max_minutes",
+    names = ("pricing_model", "credit_scale", "credits_per_output_minute", "credits_per_output_minute_long", "credits_4k_per_minute_long", "credits_4k_multiplier", "source_free_seconds", "source_minute_credits", "source_min_credits", "source_max_minutes",
              "attachments_free", "attachments_per_credit", "quote_max_credits", "quote_token_ttl_s", "quote_analysis_concurrency", "net_credit_value_usd")
     return {n: cfg.get(n, plans.KNOBS[n][0]) for n in names}
 
@@ -105,9 +109,17 @@ def price(minutes: Any, *, multiplier: float = 1.0, n_photos: int = 0, source_se
     if model == "v1":
         v1m = float(multiplier if v1_multiplier is None else v1_multiplier)
         credits = int(mins * v1m * scale)   # the wallet's rule, times the ledger scale
-        return {"model": "v1", "scale": scale, "credits": credits, "too_big": False, "parts": [{"kind": "video", "credits": float(credits)}],
+        line = _line("video_4k" if v1m != 1 else "video", mins, "minute", 1, v1m * scale, credits)
+        return {"model": "v1", "scale": scale, "credits": credits, "too_big": False, "parts": [{"kind": "video", "credits": float(credits)}], "lines": [line], "rounding": 0.0, "total": credits,
+                "rates_version": rates_version(k),
                 "breakdown": {"minutes": mins, "multiplier": v1m, "scale": scale}, "inputs": {"minutes": mins, "multiplier": v1m}}
-    out_units = mins * float(multiplier) * _f(k, "credits_per_output_minute")
+    four_k = float(multiplier) != 1.0
+    base = _f(k, "credits_per_output_minute")
+    r1 = base * float(multiplier)                                           # reference credits per started minute, minutes 1 to LONG_FROM_MINUTE - 1
+    r_long_knob = _f(k, "credits_4k_per_minute_long" if four_k else "credits_per_output_minute_long")
+    r2 = r_long_knob if r_long_knob > 0 else r1                             # minutes LONG_FROM_MINUTE and up (0 = same as the first rate)
+    n1, n2 = min(mins, LONG_FROM_MINUTE - 1), max(0, mins - (LONG_FROM_MINUTE - 1))
+    out_units = n1 * r1 + n2 * r2 if r2 != r1 else mins * r1
     free_s, per_min, floor, cap_min = _f(k, "source_free_seconds"), _f(k, "source_minute_credits"), _f(k, "source_min_credits"), int(_f(k, "source_max_minutes"))
     sources: List[Dict[str, Any]] = []
     for s in videos:
@@ -128,11 +140,102 @@ def price(minutes: Any, *, multiplier: float = 1.0, n_photos: int = 0, source_se
         parts.append({"kind": "attachments", "credits": round(att_units * factor, 2)})
     ceiling = _f(k, "quote_max_credits") * factor
     inputs.update({"sources": sorted(x["minutes"] for x in sources)})
-    return {"model": "v2", "scale": scale, "credits": credits, "too_big": credits > ceiling + EPS, "parts": parts,
+    # R262 the line items (the "Why N credits?" sheet, the receipt, the ledger): rates and credits in LIVE ledger credits, `quantity` in `unit`, `per` = how many units one `rate` covers
+    kind = "video_4k" if four_k else "video"
+    lines: List[Dict[str, Any]] = [_line(kind, n1, "minute", 1, r1 * factor, n1 * r1 * factor, detail={"from_minute": 1, "to_minute": min(mins, LONG_FROM_MINUTE - 1)})]
+    if n2:
+        lines.append(_line(kind + "_long", n2, "minute", 1, r2 * factor, n2 * r2 * factor, detail={"from_minute": LONG_FROM_MINUTE, "to_minute": mins}))
+    if sources:
+        src_minutes = sum(x["minutes"] for x in sources)
+        floored = sum(1 for x in sources if x["units"] > x["minutes"] * per_min + EPS)
+        lines.append(_line("sources", src_minutes, "minute", 1, per_min * factor, src_units * factor,
+                           detail={"videos": len(sources), "minimum_each": round(floor * factor, 4), "minimum_applied": floored, "free_seconds": int(free_s)}))
+    if att_units:
+        lines.append(_line("items", billed, "attachment", per_credit, 1.0 * factor, att_units * factor, detail={"attachments": n_att, "free": free_n}))
+    rounding = round(credits - sum(x["credits"] for x in lines), 4)
+    return {"model": "v2", "scale": scale, "credits": credits, "too_big": credits > ceiling + EPS, "parts": parts, "lines": lines, "rounding": rounding, "total": credits, "rates_version": rates_version(k),
             "breakdown": {"minutes": mins, "multiplier": float(multiplier), "output_units": round(out_units, 4), "sources": sources, "source_units": round(src_units, 4), "attachments": n_att,
                           "attachments_billed": billed, "attachment_units": att_units, "raw_units": round(raw, 4), "scale": scale, "rounded_up_by": round(credits - raw * factor, 4),
                           "max_credits": round(ceiling, 2)},
             "inputs": inputs}
+
+
+def _line(key: str, quantity: Any, unit: str, per: Any, rate: float, credits: float, detail: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """One line item. `label_key` names the words in `common/pricing_labels.py` (English and Spanish); numbers are never in the label. `credits` = quantity x rate / per, before the single rounding."""
+    return {"key": key, "label_key": f"credits.line.{key}", "quantity": quantity, "unit": unit, "per": int(per) if per == int(per) else round(float(per), 4), "rate": round(rate, 4), "credits": round(credits, 4),
+            **({"detail": detail} if detail else {})}
+
+
+def rates_version(k: Dict[str, Any]) -> str:
+    """A short fingerprint of every number the v2 price depends on: a receipt that stores it can say which price list it was made under."""
+    names = ("credit_scale", "credits_per_output_minute", "credits_per_output_minute_long", "credits_4k_per_minute_long", "credits_4k_multiplier", "source_free_seconds", "source_minute_credits",
+             "source_min_credits", "source_max_minutes", "attachments_free", "attachments_per_credit")
+    raw = json.dumps([float(k.get(n) or 0) for n in names], separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:8]
+
+
+# ------------------------------------------------------------------------------------------------ the public price list (R262)
+def _ex(key: str, minutes: float, *, four_k: bool = False, photos: int = 0, videos: Sequence[float] = ()) -> Dict[str, Any]:
+    return {"id": key, "minutes": minutes, "four_k": four_k, "photos": photos, "source_seconds": list(videos)}
+
+
+# The worked cases of docs/CREDIT_CALCULATOR_DESIGN_2026-11-30.md section 1.2 (ex1 to ex8 are the public ones, ex9 and ex10 the two long-video flags). Inputs only: the numbers come from `price()`.
+EXAMPLES: List[Dict[str, Any]] = [
+    _ex("ex1", 1, four_k=True, photos=84),                                                    # 84 photos, 1 min, 4K
+    _ex("ex2", 5, four_k=True, photos=84, videos=[15] * 13 + [600] * 3),                       # 84 photos + 13 clips of 15 s + 3 long videos of 10 min, a 5 min 4K video
+    _ex("ex3", 0.5, photos=75, videos=[15] * 22),                                              # 22 short videos + 75 photos, 30 s
+    _ex("ex4", 2, photos=40, videos=[960]),                                                    # one 16 min video + 40 photos, 2 min
+    _ex("ex5", 5, videos=[2400] * 3),                                                          # three 40 min videos, 5 min
+    _ex("ex6", 1),                                                                             # a plain 1 min video, text only
+    _ex("ex7", 5, videos=[7200]),                                                              # a 2 hour talk, 5 min summary
+    _ex("ex8", 10, photos=400, videos=[15] * 100),                                             # 500 attachments (400 photos and 100 clips of 15 s), 10 min
+    _ex("ex9", 12, four_k=True, photos=20),                                                    # 12 min 4K
+    _ex("ex10", 12, photos=20),                                                                # 12 min 1080p
+]
+
+
+def reference_multiplier(four_k: bool, cfg: Optional[Dict[str, Any]] = None) -> float:
+    """The v2 multiplier of a resolution the way the price list names it: 1 or the knob credits_4k_multiplier."""
+    return float(knobs(cfg)["credits_4k_multiplier"]) if four_k else 1.0
+
+
+def example_price(ex: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None, *, model: str = "v2") -> Dict[str, Any]:
+    return price(ex["minutes"], multiplier=reference_multiplier(bool(ex.get("four_k")), cfg), n_photos=int(ex.get("photos") or 0), source_seconds=ex.get("source_seconds") or (), cfg=cfg, model=model)
+
+
+def price_list(cfg: Optional[Dict[str, Any]] = None, *, examples: int = 8) -> Dict[str, Any]:
+    """The PUBLIC price list: every rate, allowance and minimum of the formula and the worked examples, from the same knobs and the same `price()` that charge. No account data: safe to publish (a website
+    calculator, the apps' "How credits are priced" sheet). Rates are in LIVE ledger credits (credit_scale applied); `credit_scale` and `rates_version` say which ledger and which list.
+    `active` is true only when the live model is v2: while it is false (the default) the list describes a price that is not charged yet and an app must not show it.
+    The formula in ten lines (also in docs/CREDITS_LEDGER_AND_USAGE_API_2026-11-30.md):
+        minutes   = clamp(ceil(asked minutes), 1, 12)
+        video     = min(minutes, 3) x rate1 + max(0, minutes - 3) x rate2          (rate1/rate2 of 1080p, or of 4K)
+        sources   = sum over attached videos longer than 20 s of max(3, ceil(seconds / 60) x 1)      (at most 240 minutes each)
+        items     = ceil(max(0, photos + all attached videos - 20) / 7)
+        credits   = max(1, ceil((video + sources + items) x credit_scale / 10))       (rounded up ONCE, never per line)"""
+    k = knobs(cfg)
+    scale = max(1, int(k["credit_scale"]))
+    factor = scale / float(REFERENCE_SCALE)
+    base = _f(k, "credits_per_output_minute")
+    r4 = base * _f(k, "credits_4k_multiplier")
+    long_hd = _f(k, "credits_per_output_minute_long") or base
+    long_4k = _f(k, "credits_4k_per_minute_long") or r4
+    free_n, per_credit = int(_f(k, "attachments_free")), _f(k, "attachments_per_credit")
+    live = price(1, cfg=cfg, model="v2")["credits"]
+    ex_out = []
+    for ex in EXAMPLES[:max(0, int(examples))]:
+        r = example_price(ex, cfg)
+        ex_out.append({**ex, "credits": r["credits"], "lines": r["lines"], "rounding": r["rounding"], "total": r["total"]})
+    from common import pricing_labels
+    return {"version": 1, "active": bool(price(1, cfg=cfg)["model"] == "v2"), "model": "v2", "credit_scale": scale, "rates_version": rates_version(k), "unit": "credits",
+            "rates": {"video": {"first": round(base * factor, 4), "long": round(long_hd * factor, 4), "first_minutes": LONG_FROM_MINUTE - 1, "long_from_minute": LONG_FROM_MINUTE, "per": "started minute"},
+                      "video_4k": {"first": round(r4 * factor, 4), "long": round(long_4k * factor, 4), "first_minutes": LONG_FROM_MINUTE - 1, "long_from_minute": LONG_FROM_MINUTE, "per": "started minute"},
+                      "sources": {"per_minute": round(_f(k, "source_minute_credits") * factor, 4), "minimum_each": round(_f(k, "source_min_credits") * factor, 4), "free_seconds": int(_f(k, "source_free_seconds")),
+                                  "max_minutes": int(_f(k, "source_max_minutes")), "per": "started minute of each attached video longer than free_seconds"},
+                      "items": {"free": free_n, "credits": round(1.0 * factor, 4), "per": per_credit if per_credit != int(per_credit) else int(per_credit), "per_unit": "photos and short videos together"}},
+            "rules": {"rounding": "up_once", "minimum_credits": live, "max_minutes": MAX_MINUTES, "max_credits": round(_f(k, "quote_max_credits") * factor, 2), "committed": True, "line_order": ["video", "video_long", "video_4k", "video_4k_long", "sources", "items"]},
+            "free": ["first_attachments", "browsing_and_searching_my_media", "price_check", "sharing", "try_again_after_our_failure"],
+            "examples": ex_out, "labels": pricing_labels.labels()}
 
 
 def fingerprint(result: Dict[str, Any]) -> str:

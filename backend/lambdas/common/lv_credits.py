@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional
 
 from botocore.exceptions import ClientError
 
-from common import entitlements, lv_plan, plans, wallet
+from common import entitlements, ledger, lv_plan, plans, wallet
 
 logger = logging.getLogger()
 RECORD_TTL_S = 120 * 86400
@@ -97,7 +97,8 @@ def reserve(event: Dict[str, Any]) -> Dict[str, Any]:
     try:
         for v, row in zip(videos, q["videos"]):
             credits = int(row["credits"])
-            takes = wallet.charge(user_id, credits, tz=event.get("tz"), ctx=event.get("ctx"))   # [] for an unlimited account: nothing taken
+            movement = ledger.Movement("summary", video_id=str(v["video_id"]), job_id=job_id, quoted=credits, minutes=int(row.get("minutes") or 0) or None, scale=plans.credit_scale()) if ledger.enabled() else None   # R262: the ledger row of this charge
+            takes = wallet.charge(user_id, credits, tz=event.get("tz"), ctx=event.get("ctx"), **({"movement": movement} if movement is not None else {}))   # [] for an unlimited account: nothing taken
             done.append({"video_id": v["video_id"], "takes": takes, "credits": credits})
             per_video[str(v["video_id"])] = credits
             if takes:
@@ -152,7 +153,7 @@ def settle(event: Dict[str, Any]) -> Dict[str, Any]:
             left -= k
         if left == 0:
             break
-    return {"ok": True, "refunded": wallet.refund(user_id, back)}
+    return {"ok": True, "refunded": wallet.refund(user_id, back, ret=ledger.Return(str(event.get("reason") or "failed"), charge_id=f"c-lv-{job_id}-{video_id}"))}   # R262: closes the charge row of this (job, video) in the ledger when there is one
 
 
 def library_item(event: Dict[str, Any]) -> Dict[str, Any]:

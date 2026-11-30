@@ -14,7 +14,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     update_status(video_id, "REJECTED", extra_attributes={"reject_reason": reason})
     try:
         item = get_video_item(video_id)
-        wallet.refund_video(item)
+        wallet.refund_video(item, reason="refused")
     except Exception:
         logging.exception("credit refund failed")
     return {"status": "REJECTED", "video_id": video_id, "reason": reason}

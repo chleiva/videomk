@@ -113,13 +113,15 @@ KNOBS: Dict[str, tuple] = {
     "credit_scale": (1, "int", 1, 1000),                         # the LEDGER unit: 1 = today's credits, 10 = every balance, grant and price x10 (scripts: backend/scripts/credits_scale_migration.py moves the wallet rows and this knob together). Plan grants (code table) follow it at read time
     "credits_per_output_minute": (10.0, "float", 0.0, 10000.0),  # v2: credits per started minute of video at 1080p, in REFERENCE units (scale 10): the live price is value x credit_scale / 10, rounded up once
     "credits_4k_multiplier": (3.0, "float", 1.0, 100.0),         # v2: the multiplier of 4K on the output part only (v1 uses engine.format_options.MULTIPLIER_4K, the same 3)
+    "credits_per_output_minute_long": (0.0, "float", 0.0, 10000.0),   # R262 (price list v3, R258): reference credits per started minute from minute 4 (minutes 4 to 12) at 1080p. 0 = the same rate as minutes 1 to 3 (today's), so nothing changes until it is set (launch value 12)
+    "credits_4k_per_minute_long": (0.0, "float", 0.0, 10000.0),   # R262: reference credits per started minute from minute 4 at 4K, absolute (not x the multiplier). 0 = the 4K rate of minutes 1 to 3 (base rate x credits_4k_multiplier: today's); launch value 50
     "source_free_seconds": (20, "int", 0, 3600),                 # v2: a video of at most this long is an attachment only; longer is a SOURCE (priced by its minutes)
     "source_minute_credits": (1.0, "float", 0.0, 10000.0),       # v2: reference credits per started minute of a source (0.75 = 60 % margin, 1.0 = 70 %, 1.5 = 80 %: docs/CREDITS_VS_COST_AUDIT_2026-11-30.md section 3)
     "source_min_credits": (3.0, "float", 0.0, 10000.0),          # v2: the least a source over source_free_seconds pays (its fixed part)
     "source_max_minutes": (240, "int", 1, 100000),               # v2: minutes of one source that are priced (4 hours)
     "attachments_free": (20, "int", 0, 500),                     # v2: photos and videos together that cost nothing
     "attachments_per_credit": (7.0, "float", 0.1, 100000.0),     # v2: above attachments_free, one reference credit per started block of this many
-    "quote_max_credits": (600.0, "float", 1.0, 1000000.0),       # v2: a price above this (reference units) is refused with a plain message
+    "quote_max_credits": (800.0, "float", 1.0, 1000000.0),       # v2: a price above this (reference units) is refused with a plain message. R262: 600 -> 800 so a 12 minute 4K video (540 with the minute-4+ tier) plus extras can be quoted
     "quote_token_ttl_s": (600, "int", 30, 86400),                # how long a price token is valid
     "quote_analysis_concurrency": (5, "int", 1, 500),            # the ETA model: analysis workers that run at once (QA 20, prod 5: keep in step with vidupConcurrency)
     "net_credit_value_usd": (0.236, "float", 0.0, 100.0),        # what a PAID credit of scale 1 nets after the store fee (Max yearly 0.236, monthly 0.283, Pro 0.425): the R199 'unprofitable' check. Was the gross 0.278
@@ -127,6 +129,10 @@ KNOBS: Dict[str, tuple] = {
     "late_cancel_policy": (False, "bool", None, None),           # OFF by default: a cancel after the render started refunds in full. True: only `late_cancel_free_per_day` such cancels a day refund in full, the next ones keep back `late_cancel_keep_share` of the credits
     "late_cancel_free_per_day": (3, "int", 0, 1000),
     "late_cancel_keep_share": (0.5, "float", 0.0, 1.0),          # the sunk part: render, speech and script are about 90 % of a video's cost, the render alone about half (audit section 1)
+    # ---- R262 (docs/CREDITS_LEDGER_AND_USAGE_API_2026-11-30.md): the credits ledger and the usage API. DARK: both off, a released app sees nothing different
+    "ledger_on": (False, "bool", None, None),                    # True: every credit movement also writes ONE ledger row in the same DynamoDB transaction as the wallet change (common/ledger.py). Off: the wallet code is byte-for-byte what it was
+    "usage_api_on": (False, "bool", None, None),                 # True: GET /users/{id}/usage/{activity,receipt/{id},summary} answer (404 otherwise); `capabilities.usage` follows it
+    "ledger_retention_months": (25, "int", 1, 120),              # ledger rows and day counters are removed by the table's TTL this many months after they were written
 }
 CADENCES = ("daily", "weekly")
 PRICING_MODELS = ("v1", "v2")

@@ -353,14 +353,15 @@ def _refused(user: str, meta: Dict[str, Any], reason: str, now: float, table: An
 def ensure(user: str, meta: Dict[str, Any], *, ctx: Optional[Dict[str, Any]], plan: str, unlimited: bool, now: float, tz: Optional[str], cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The free grants of one account, where plans are on: the one-time welcome allowance (after the eligibility step) and, if the knob is on, the recurring free credit.
     `meta` is the wallet's META row; the (possibly updated) row is returned. A row without `welcome_state` is an account from before plans: its welcome credits were granted then."""
-    from common import wallet
+    from common import ledger, wallet
     cfg = plans.config() if cfg is None else cfg
     t, tn = wallet._table(), wallet._table().name
     if meta.get("welcome_state") == "pending" and int(cfg["welcome_credits"]) > 0 and (unlimited or ctx is not None):   # no request (an admin read, a refund): nothing is tried, nothing is recorded
         expires = int(now + int(cfg["welcome_valid_days"]) * 86400)
+        welcome = wallet._bucket(user, "signup", int(cfg["welcome_credits"]), expires, now)
         grant = [{"Update": {"TableName": tn, "Key": {"user_id": user, "sk": "META"}, "UpdateExpression": "SET welcome_state = :g, welcome_at = :now REMOVE free_refusal",
                              "ConditionExpression": "welcome_state = :p", "ExpressionAttributeValues": {":g": "granted", ":p": "pending", ":now": int(now)}}},
-                 {"Put": {"TableName": tn, "Item": wallet._bucket(user, "signup", int(cfg["welcome_credits"]), expires, now)}}]
+                 {"Put": {"TableName": tn, "Item": welcome}}]
         if unlimited:   # staff and test accounts: no eligibility step, no claim
             reason, keys = None, []
         else:
@@ -374,7 +375,7 @@ def ensure(user: str, meta: Dict[str, Any], *, ctx: Optional[Dict[str, Any]], pl
             puts = [{"Put": {"TableName": os.environ["FREE_CLAIMS_TABLE"], "Item": {"pk": k, "kind": k[0], "day": _day(now), "n": 1, "ttl": ttl},
                              "ConditionExpression": "attribute_not_exists(pk) OR #t < :now", "ExpressionAttributeNames": {"#t": "ttl"}, "ExpressionAttributeValues": {":now": int(now)}}} for k, _ in keys]
             try:
-                wallet._tx(grant + puts)
+                wallet._tx(grant + puts + ledger.grant_items(user, kind="signup", subject="welcome", credits=int(cfg["welcome_credits"]), sk=welcome["sk"], now=now, tz=tz, all_buckets=[]))   # R262: its ledger row, in the same transaction
                 meta = {**meta, "welcome_state": "granted", "welcome_at": int(now)}
                 meta.pop("free_refusal", None)
                 if not unlimited:
@@ -407,16 +408,17 @@ def week_window(meta: Dict[str, Any], now: float) -> Tuple[int, int, int]:
 def _weekly(user: str, meta: Dict[str, Any], cfg: Dict[str, Any], now: float, t: Any, tn: str) -> Dict[str, Any]:
     """Grant this window's allowance once: META `weekly_k` moves forward in the same transaction as the bucket, conditional on it being behind, so concurrent reads
     and retries grant it exactly once. The bucket ends with the window (nothing is carried); a window that was missed is simply gone (no back-fill)."""
-    from common import wallet
+    from common import ledger, wallet
     k, _, end = week_window(meta, now)
     if k < 1 or int(meta.get("weekly_k") or 0) >= k:
         return meta
     try:
+        bucket = wallet._bucket(user, "weekly", int(cfg["free_weekly_credits"]), end, now, name=f"W{k:04d}")
         wallet._tx([
             {"Update": {"TableName": tn, "Key": {"user_id": user, "sk": "META"}, "UpdateExpression": "SET weekly_k = :k",
                         "ConditionExpression": "attribute_not_exists(weekly_k) OR weekly_k < :k", "ExpressionAttributeValues": {":k": k}}},
-            {"Put": {"TableName": tn, "Item": wallet._bucket(user, "weekly", int(cfg["free_weekly_credits"]), end, now, name=f"W{k:04d}"), "ConditionExpression": "attribute_not_exists(user_id)"}},
-        ])
+            {"Put": {"TableName": tn, "Item": bucket, "ConditionExpression": "attribute_not_exists(user_id)"}},
+        ] + ledger.grant_items(user, kind="weekly", credits=int(cfg["free_weekly_credits"]), sk=bucket["sk"], now=now, tz=None))
         return {**meta, "weekly_k": k}
     except ClientError as e:
         if not wallet._cancelled(e):
@@ -430,7 +432,7 @@ def _week(day: str) -> str:
 
 
 def _daily(user: str, meta: Dict[str, Any], cfg: Dict[str, Any], now: float, tz: Optional[str], t: Any, tn: str) -> Dict[str, Any]:
-    from common import wallet
+    from common import ledger, wallet
     day, midnight = wallet.local_day(now, tz)
     utc_day = int(now // 86400)
     if meta.get("last_daily_key") == day or utc_day <= int(meta.get("last_daily_utc_day", -1)):
@@ -440,12 +442,13 @@ def _daily(user: str, meta: Dict[str, Any], cfg: Dict[str, Any], now: float, tz:
     if cfg["free_credit_cadence"] == "weekly" and claimed >= int(cfg["free_credits_per_week"]):
         return meta
     try:
+        daily = wallet._bucket(user, "daily", int(cfg["free_daily_credits"]), int(midnight), now, name=day)
         wallet._tx([
             {"Update": {"TableName": tn, "Key": {"user_id": user, "sk": "META"}, "UpdateExpression": "SET last_daily_key = :d, last_daily_utc_day = :u, week_key = :w, week_claims = :c",
                         "ConditionExpression": "attribute_not_exists(last_daily_key) OR (last_daily_key <> :d AND last_daily_utc_day < :u)",
                         "ExpressionAttributeValues": {":d": day, ":u": utc_day, ":w": week, ":c": claimed + 1}}},
-            {"Put": {"TableName": tn, "Item": wallet._bucket(user, "daily", int(cfg["free_daily_credits"]), int(midnight), now, name=day)}},
-        ])
+            {"Put": {"TableName": tn, "Item": daily}},
+        ] + ledger.grant_items(user, kind="daily", credits=int(cfg["free_daily_credits"]), sk=daily["sk"], now=now, tz=tz))
         return {**meta, "last_daily_key": day, "last_daily_utc_day": utc_day, "week_key": week, "week_claims": claimed + 1}
     except ClientError as e:
         if not wallet._cancelled(e):

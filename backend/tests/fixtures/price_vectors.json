@@ -1,0 +1,1799 @@
+{
+ "version": 1,
+ "about": "Golden price vectors of the R262 price list. `scale10` = the x10 ledger (the knobs are literally the credits), `scale1` = today's ledger (rounded up once), `v1` = the dark model (started minutes x 3 for 4K x scale; no attachments or sources). `lines[].credits` are before the single rounding; `rounding` is the difference to the total.",
+ "knobs": {
+  "credits_per_output_minute": 10.0,
+  "credits_per_output_minute_long": 12.0,
+  "credits_4k_per_minute_long": 50.0,
+  "credits_4k_multiplier": 3.0,
+  "source_free_seconds": 20,
+  "source_minute_credits": 1.0,
+  "source_min_credits": 3.0,
+  "source_max_minutes": 240,
+  "attachments_free": 20,
+  "attachments_per_credit": 7.0,
+  "quote_max_credits": 800.0
+ },
+ "formula": [
+  "minutes = clamp(ceil(asked minutes), 1, 12)",
+  "video = min(minutes, 3) x rate1 + max(0, minutes - 3) x rate2   (1080p: 10 and 12, 4K: 30 and 50)",
+  "sources = sum over attached videos longer than 20 s of max(3, ceil(seconds / 60))   (at most 240 minutes each)",
+  "items = ceil(max(0, photos + all attached videos - 20) / 7)",
+  "credits = max(1, ceil((video + sources + items) x credit_scale / 10))   (rounded up ONCE)"
+ ],
+ "cases": [
+  {
+   "id": "ex1",
+   "input": {
+    "minutes": 1,
+    "four_k": true,
+    "photos": 84,
+    "source_seconds": []
+   },
+   "scale10": {
+    "credits": 40,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video_4k",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 30.0,
+      "credits": 30.0
+     },
+     {
+      "key": "items",
+      "quantity": 64,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 1.0,
+      "credits": 10.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 4,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video_4k",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 3.0,
+      "credits": 3.0
+     },
+     {
+      "key": "items",
+      "quantity": 64,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 0.1,
+      "credits": 1.0
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 30,
+    "scale1": 3
+   }
+  },
+  {
+   "id": "ex2",
+   "input": {
+    "minutes": 5,
+    "four_k": true,
+    "photos": 84,
+    "source_seconds": [
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     600,
+     600,
+     600
+    ]
+   },
+   "scale10": {
+    "credits": 232,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video_4k",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 30.0,
+      "credits": 90.0
+     },
+     {
+      "key": "video_4k_long",
+      "quantity": 2,
+      "unit": "minute",
+      "per": 1,
+      "rate": 50.0,
+      "credits": 100.0
+     },
+     {
+      "key": "sources",
+      "quantity": 30,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 30.0
+     },
+     {
+      "key": "items",
+      "quantity": 80,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 1.0,
+      "credits": 12.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 24,
+    "rounding": 0.8,
+    "lines": [
+     {
+      "key": "video_4k",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 3.0,
+      "credits": 9.0
+     },
+     {
+      "key": "video_4k_long",
+      "quantity": 2,
+      "unit": "minute",
+      "per": 1,
+      "rate": 5.0,
+      "credits": 10.0
+     },
+     {
+      "key": "sources",
+      "quantity": 30,
+      "unit": "minute",
+      "per": 1,
+      "rate": 0.1,
+      "credits": 3.0
+     },
+     {
+      "key": "items",
+      "quantity": 80,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 0.1,
+      "credits": 1.2
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 150,
+    "scale1": 15
+   }
+  },
+  {
+   "id": "ex3",
+   "input": {
+    "minutes": 0.5,
+    "four_k": false,
+    "photos": 75,
+    "source_seconds": [
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15
+    ]
+   },
+   "scale10": {
+    "credits": 21,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 10.0
+     },
+     {
+      "key": "items",
+      "quantity": 77,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 1.0,
+      "credits": 11.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 3,
+    "rounding": 0.9,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 1.0
+     },
+     {
+      "key": "items",
+      "quantity": 77,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 0.1,
+      "credits": 1.1
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 10,
+    "scale1": 1
+   }
+  },
+  {
+   "id": "ex4",
+   "input": {
+    "minutes": 2,
+    "four_k": false,
+    "photos": 40,
+    "source_seconds": [
+     960
+    ]
+   },
+   "scale10": {
+    "credits": 39,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 2,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 20.0
+     },
+     {
+      "key": "sources",
+      "quantity": 16,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 16.0
+     },
+     {
+      "key": "items",
+      "quantity": 21,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 1.0,
+      "credits": 3.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 4,
+    "rounding": 0.1,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 2,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 2.0
+     },
+     {
+      "key": "sources",
+      "quantity": 16,
+      "unit": "minute",
+      "per": 1,
+      "rate": 0.1,
+      "credits": 1.6
+     },
+     {
+      "key": "items",
+      "quantity": 21,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 0.1,
+      "credits": 0.3
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 20,
+    "scale1": 2
+   }
+  },
+  {
+   "id": "ex5",
+   "input": {
+    "minutes": 5,
+    "four_k": false,
+    "photos": 0,
+    "source_seconds": [
+     2400,
+     2400,
+     2400
+    ]
+   },
+   "scale10": {
+    "credits": 174,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 30.0
+     },
+     {
+      "key": "video_long",
+      "quantity": 2,
+      "unit": "minute",
+      "per": 1,
+      "rate": 12.0,
+      "credits": 24.0
+     },
+     {
+      "key": "sources",
+      "quantity": 120,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 120.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 18,
+    "rounding": 0.6,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 3.0
+     },
+     {
+      "key": "video_long",
+      "quantity": 2,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.2,
+      "credits": 2.4
+     },
+     {
+      "key": "sources",
+      "quantity": 120,
+      "unit": "minute",
+      "per": 1,
+      "rate": 0.1,
+      "credits": 12.0
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 50,
+    "scale1": 5
+   }
+  },
+  {
+   "id": "ex6",
+   "input": {
+    "minutes": 1,
+    "four_k": false,
+    "photos": 0,
+    "source_seconds": []
+   },
+   "scale10": {
+    "credits": 10,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 10.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 1,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 1.0
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 10,
+    "scale1": 1
+   }
+  },
+  {
+   "id": "ex7",
+   "input": {
+    "minutes": 5,
+    "four_k": false,
+    "photos": 0,
+    "source_seconds": [
+     7200
+    ]
+   },
+   "scale10": {
+    "credits": 174,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 30.0
+     },
+     {
+      "key": "video_long",
+      "quantity": 2,
+      "unit": "minute",
+      "per": 1,
+      "rate": 12.0,
+      "credits": 24.0
+     },
+     {
+      "key": "sources",
+      "quantity": 120,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 120.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 18,
+    "rounding": 0.6,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 3.0
+     },
+     {
+      "key": "video_long",
+      "quantity": 2,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.2,
+      "credits": 2.4
+     },
+     {
+      "key": "sources",
+      "quantity": 120,
+      "unit": "minute",
+      "per": 1,
+      "rate": 0.1,
+      "credits": 12.0
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 50,
+    "scale1": 5
+   }
+  },
+  {
+   "id": "ex8",
+   "input": {
+    "minutes": 10,
+    "four_k": false,
+    "photos": 400,
+    "source_seconds": [
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15,
+     15
+    ]
+   },
+   "scale10": {
+    "credits": 183,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 30.0
+     },
+     {
+      "key": "video_long",
+      "quantity": 7,
+      "unit": "minute",
+      "per": 1,
+      "rate": 12.0,
+      "credits": 84.0
+     },
+     {
+      "key": "items",
+      "quantity": 480,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 1.0,
+      "credits": 69.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 19,
+    "rounding": 0.7,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 3.0
+     },
+     {
+      "key": "video_long",
+      "quantity": 7,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.2,
+      "credits": 8.4
+     },
+     {
+      "key": "items",
+      "quantity": 480,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 0.1,
+      "credits": 6.9
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 100,
+    "scale1": 10
+   }
+  },
+  {
+   "id": "ex9",
+   "input": {
+    "minutes": 12,
+    "four_k": true,
+    "photos": 20,
+    "source_seconds": []
+   },
+   "scale10": {
+    "credits": 540,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video_4k",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 30.0,
+      "credits": 90.0
+     },
+     {
+      "key": "video_4k_long",
+      "quantity": 9,
+      "unit": "minute",
+      "per": 1,
+      "rate": 50.0,
+      "credits": 450.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 54,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video_4k",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 3.0,
+      "credits": 9.0
+     },
+     {
+      "key": "video_4k_long",
+      "quantity": 9,
+      "unit": "minute",
+      "per": 1,
+      "rate": 5.0,
+      "credits": 45.0
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 360,
+    "scale1": 36
+   }
+  },
+  {
+   "id": "ex10",
+   "input": {
+    "minutes": 12,
+    "four_k": false,
+    "photos": 20,
+    "source_seconds": []
+   },
+   "scale10": {
+    "credits": 138,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 30.0
+     },
+     {
+      "key": "video_long",
+      "quantity": 9,
+      "unit": "minute",
+      "per": 1,
+      "rate": 12.0,
+      "credits": 108.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 14,
+    "rounding": 0.2,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 3.0
+     },
+     {
+      "key": "video_long",
+      "quantity": 9,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.2,
+      "credits": 10.8
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 120,
+    "scale1": 12
+   }
+  },
+  {
+   "id": "e01_one_minute_exact",
+   "input": {
+    "minutes": 1,
+    "four_k": false,
+    "photos": 0,
+    "source_seconds": []
+   },
+   "scale10": {
+    "credits": 10,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 10.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 1,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 1.0
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 10,
+    "scale1": 1
+   }
+  },
+  {
+   "id": "e02_one_second_over",
+   "input": {
+    "minutes": 1.0167,
+    "four_k": false,
+    "photos": 0,
+    "source_seconds": []
+   },
+   "scale10": {
+    "credits": 20,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 2,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 20.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 2,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 2,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 2.0
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 20,
+    "scale1": 2
+   }
+  },
+  {
+   "id": "e03_three_minutes",
+   "input": {
+    "minutes": 3,
+    "four_k": false,
+    "photos": 0,
+    "source_seconds": []
+   },
+   "scale10": {
+    "credits": 30,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 30.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 3,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 3.0
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 30,
+    "scale1": 3
+   }
+  },
+  {
+   "id": "e04_four_minutes_first_long_minute",
+   "input": {
+    "minutes": 4,
+    "four_k": false,
+    "photos": 0,
+    "source_seconds": []
+   },
+   "scale10": {
+    "credits": 42,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 30.0
+     },
+     {
+      "key": "video_long",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 12.0,
+      "credits": 12.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 5,
+    "rounding": 0.8,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 3.0
+     },
+     {
+      "key": "video_long",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.2,
+      "credits": 1.2
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 40,
+    "scale1": 4
+   }
+  },
+  {
+   "id": "e05_asked_more_than_twelve",
+   "input": {
+    "minutes": 30,
+    "four_k": false,
+    "photos": 0,
+    "source_seconds": []
+   },
+   "scale10": {
+    "credits": 138,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 30.0
+     },
+     {
+      "key": "video_long",
+      "quantity": 9,
+      "unit": "minute",
+      "per": 1,
+      "rate": 12.0,
+      "credits": 108.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 14,
+    "rounding": 0.2,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 3.0
+     },
+     {
+      "key": "video_long",
+      "quantity": 9,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.2,
+      "credits": 10.8
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 120,
+    "scale1": 12
+   }
+  },
+  {
+   "id": "e06_4k_three",
+   "input": {
+    "minutes": 3,
+    "four_k": true,
+    "photos": 0,
+    "source_seconds": []
+   },
+   "scale10": {
+    "credits": 90,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video_4k",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 30.0,
+      "credits": 90.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 9,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video_4k",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 3.0,
+      "credits": 9.0
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 90,
+    "scale1": 9
+   }
+  },
+  {
+   "id": "e07_4k_four",
+   "input": {
+    "minutes": 4,
+    "four_k": true,
+    "photos": 0,
+    "source_seconds": []
+   },
+   "scale10": {
+    "credits": 140,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video_4k",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 30.0,
+      "credits": 90.0
+     },
+     {
+      "key": "video_4k_long",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 50.0,
+      "credits": 50.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 14,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video_4k",
+      "quantity": 3,
+      "unit": "minute",
+      "per": 1,
+      "rate": 3.0,
+      "credits": 9.0
+     },
+     {
+      "key": "video_4k_long",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 5.0,
+      "credits": 5.0
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 120,
+    "scale1": 12
+   }
+  },
+  {
+   "id": "e08_source_exactly_free",
+   "input": {
+    "minutes": 1,
+    "four_k": false,
+    "photos": 0,
+    "source_seconds": [
+     20
+    ]
+   },
+   "scale10": {
+    "credits": 10,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 10.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 1,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 1.0
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 10,
+    "scale1": 1
+   }
+  },
+  {
+   "id": "e09_source_just_over_free_pays_the_minimum",
+   "input": {
+    "minutes": 1,
+    "four_k": false,
+    "photos": 0,
+    "source_seconds": [
+     20.5
+    ]
+   },
+   "scale10": {
+    "credits": 13,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 10.0
+     },
+     {
+      "key": "sources",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 3.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 2,
+    "rounding": 0.7,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 1.0
+     },
+     {
+      "key": "sources",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 0.1,
+      "credits": 0.3
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 10,
+    "scale1": 1
+   }
+  },
+  {
+   "id": "e10_source_2_min_pays_the_minimum",
+   "input": {
+    "minutes": 1,
+    "four_k": false,
+    "photos": 0,
+    "source_seconds": [
+     120
+    ]
+   },
+   "scale10": {
+    "credits": 13,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 10.0
+     },
+     {
+      "key": "sources",
+      "quantity": 2,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 3.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 2,
+    "rounding": 0.7,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 1.0
+     },
+     {
+      "key": "sources",
+      "quantity": 2,
+      "unit": "minute",
+      "per": 1,
+      "rate": 0.1,
+      "credits": 0.3
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 10,
+    "scale1": 1
+   }
+  },
+  {
+   "id": "e11_source_4_min",
+   "input": {
+    "minutes": 1,
+    "four_k": false,
+    "photos": 0,
+    "source_seconds": [
+     240
+    ]
+   },
+   "scale10": {
+    "credits": 14,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 10.0
+     },
+     {
+      "key": "sources",
+      "quantity": 4,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 4.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 2,
+    "rounding": 0.6,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 1.0
+     },
+     {
+      "key": "sources",
+      "quantity": 4,
+      "unit": "minute",
+      "per": 1,
+      "rate": 0.1,
+      "credits": 0.4
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 10,
+    "scale1": 1
+   }
+  },
+  {
+   "id": "e12_source_over_the_cap",
+   "input": {
+    "minutes": 1,
+    "four_k": false,
+    "photos": 0,
+    "source_seconds": [
+     21600
+    ]
+   },
+   "scale10": {
+    "credits": 250,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 10.0
+     },
+     {
+      "key": "sources",
+      "quantity": 240,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 240.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 25,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 1.0
+     },
+     {
+      "key": "sources",
+      "quantity": 240,
+      "unit": "minute",
+      "per": 1,
+      "rate": 0.1,
+      "credits": 24.0
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 10,
+    "scale1": 1
+   }
+  },
+  {
+   "id": "e13_20_attachments_free",
+   "input": {
+    "minutes": 1,
+    "four_k": false,
+    "photos": 20,
+    "source_seconds": []
+   },
+   "scale10": {
+    "credits": 10,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 10.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 1,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 1.0
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 10,
+    "scale1": 1
+   }
+  },
+  {
+   "id": "e14_21_attachments_one_block",
+   "input": {
+    "minutes": 1,
+    "four_k": false,
+    "photos": 21,
+    "source_seconds": []
+   },
+   "scale10": {
+    "credits": 11,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 10.0
+     },
+     {
+      "key": "items",
+      "quantity": 1,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 1.0,
+      "credits": 1.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 2,
+    "rounding": 0.9,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 1.0
+     },
+     {
+      "key": "items",
+      "quantity": 1,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 0.1,
+      "credits": 0.1
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 10,
+    "scale1": 1
+   }
+  },
+  {
+   "id": "e15_27_attachments_one_block",
+   "input": {
+    "minutes": 1,
+    "four_k": false,
+    "photos": 27,
+    "source_seconds": []
+   },
+   "scale10": {
+    "credits": 11,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 10.0
+     },
+     {
+      "key": "items",
+      "quantity": 7,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 1.0,
+      "credits": 1.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 2,
+    "rounding": 0.9,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 1.0
+     },
+     {
+      "key": "items",
+      "quantity": 7,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 0.1,
+      "credits": 0.1
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 10,
+    "scale1": 1
+   }
+  },
+  {
+   "id": "e16_28_attachments_two_blocks",
+   "input": {
+    "minutes": 1,
+    "four_k": false,
+    "photos": 28,
+    "source_seconds": []
+   },
+   "scale10": {
+    "credits": 12,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 10.0
+     },
+     {
+      "key": "items",
+      "quantity": 8,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 1.0,
+      "credits": 2.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 2,
+    "rounding": 0.8,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 1.0
+     },
+     {
+      "key": "items",
+      "quantity": 8,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 0.1,
+      "credits": 0.2
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 10,
+    "scale1": 1
+   }
+  },
+  {
+   "id": "e17_short_videos_count_as_attachments",
+   "input": {
+    "minutes": 1,
+    "four_k": false,
+    "photos": 10,
+    "source_seconds": [
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10,
+     10
+    ]
+   },
+   "scale10": {
+    "credits": 11,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 10.0
+     },
+     {
+      "key": "items",
+      "quantity": 5,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 1.0,
+      "credits": 1.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 2,
+    "rounding": 0.9,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 1.0
+     },
+     {
+      "key": "items",
+      "quantity": 5,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 0.1,
+      "credits": 0.1
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 10,
+    "scale1": 1
+   }
+  },
+  {
+   "id": "e18_long_video_counts_as_attachment_too",
+   "input": {
+    "minutes": 1,
+    "four_k": false,
+    "photos": 20,
+    "source_seconds": [
+     600
+    ]
+   },
+   "scale10": {
+    "credits": 21,
+    "rounding": 0.0,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 10.0,
+      "credits": 10.0
+     },
+     {
+      "key": "sources",
+      "quantity": 10,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 10.0
+     },
+     {
+      "key": "items",
+      "quantity": 1,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 1.0,
+      "credits": 1.0
+     }
+    ]
+   },
+   "scale1": {
+    "credits": 3,
+    "rounding": 0.9,
+    "lines": [
+     {
+      "key": "video",
+      "quantity": 1,
+      "unit": "minute",
+      "per": 1,
+      "rate": 1.0,
+      "credits": 1.0
+     },
+     {
+      "key": "sources",
+      "quantity": 10,
+      "unit": "minute",
+      "per": 1,
+      "rate": 0.1,
+      "credits": 1.0
+     },
+     {
+      "key": "items",
+      "quantity": 1,
+      "unit": "attachment",
+      "per": 7,
+      "rate": 0.1,
+      "credits": 0.1
+     }
+    ]
+   },
+   "v1": {
+    "scale10": 10,
+    "scale1": 1
+   }
+  }
+ ]
+}

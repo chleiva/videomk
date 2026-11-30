@@ -8,7 +8,7 @@ from typing import Any, Dict
 import logging
 import time
 
-from common import first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, lv_plan, ops_switches, plans, wallet, watermark_store
+from common import first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, lv_plan, ops_switches, plans, pricing, wallet, watermark_store
 from common.http import json_response
 from common.identity import extract_cognito_sub
 from engine import background_wish, format_options   # NOT engine.background: it imports numpy, which this Lambda does not have (R217)
@@ -42,7 +42,8 @@ def pricing_info() -> Dict[str, Any]:
     phone's own 'one credit per started minute' would be wrong (v2, or a scaled ledger): the app must show the quote's `credits` and never work the price out itself. `token_ttl_s`: how long a `price_token` is good for."""
     cfg = plans.config()
     model, scale = plans.pricing_model(cfg), plans.credit_scale(cfg)
-    return {"model": model, "credit_scale": scale, "quote_required": bool(model == "v2" or scale != 1), "quote_path": "videos/quote", "token_ttl_s": int(cfg.get("quote_token_ttl_s", 600)), "show": "credits"}
+    return {"model": model, "credit_scale": scale, "quote_required": bool(model == "v2" or scale != 1), "quote_path": "videos/quote", "token_ttl_s": int(cfg.get("quote_token_ttl_s", 600)), "show": "credits",
+            "list": pricing.price_list(cfg)}   # R262: the public price list (rates, free allowances, minimums, worked examples) from the same knobs and the same function that charges; `list.active` is false until the v2 model is on (an app shows it only when true)
 
 
 def long_video(plan: str, unlimited: bool) -> Dict[str, Any]:
@@ -142,6 +143,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     body["quote"] = True   # R248: POST .../videos/quote exists. A build that reads it shows ONE number (`credits` of the quote) before Create; a released build ignores this field and keeps computing the price on the phone
     try:
         body["pricing"] = pricing_info()
+        body["usage"] = bool(plans.config().get("usage_api_on"))   # R262: GET .../usage/{activity,receipt/{id},summary} answer (false until the knob is on: an app shows Usage only when true)
     except Exception:   # noqa: BLE001
         logger.exception("CAPABILITIES_PRICING_FAILED")
     creation = ops_switches.creation_state(loc)   # the owner's switch "stop all new videos" (the launcher then answers 503 `maintenance`); fails open

@@ -237,7 +237,7 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     est = pricing.eta(minutes, resolution=resolution or "1080p", look=options.get("style"), n_photos=facts.photos, n_short_videos=len([s for s in facts.source_seconds if s <= free_s]),
                       source_minutes=long_minutes, concurrency=int(cfg.get("quote_analysis_concurrency", 5)), digest=understand_media.enabled(cfg), cached_flags=cached_flags)   # R251: with the digest the long sources take the digest's time (cached ones, when known, about 0) and the cut
     token, expires = sign(user, result, cfg)
-    out = {"credits": result["credits"], "credits_parts": result["parts"], "breakdown": result["breakdown"], "minutes": minutes, "resolution": resolution or format_options.DEFAULT_RESOLUTION, "model": result["model"],
+    out = {"credits": result["credits"], "credits_parts": result["parts"], "credits_lines": result.get("lines"), "credits_rounding": result.get("rounding"), "rates_version": result.get("rates_version"), "breakdown": result["breakdown"], "minutes": minutes, "resolution": resolution or format_options.DEFAULT_RESOLUTION, "model": result["model"],
            "credit_scale": result["scale"], "balance": balance, "enough": enough, "unlimited": unlimited, "eta_seconds": {"low": est["low"], "high": est["high"]}, "eta_model": est["model"], "capacity": cap,
            "limits": {"max_total": room, "plan": plan_id, "max_seconds": int(r["max_seconds"]) if r is not None else None, "max_minutes": round(int(r["max_seconds"]) / 60.0, 4) if r is not None else None,
                       "photos_per_video": room, "resolutions": list(r["resolutions"]) if r is not None else None},
@@ -287,6 +287,26 @@ def price_for_create(user: str, minutes: float, resolution: Optional[str], facts
         if result["model"] == "v2":
             row["price_parts"] = ",".join(f"{p['kind']}={p['credits']}" for p in result["parts"])
     return credits, row
+
+
+def ledger_movement(user: str, minutes: float, resolution: Optional[str], facts: Optional[Facts], cfg: Dict[str, Any], *, video_id: str, credits: int, client_request_id: Optional[str] = None) -> Any:
+    """R262: the ledger movement of a Create charge: the price lines of the SAME `price_of` the charge came from (so the receipt can say how the number was made), the video, the request id, `quoted` = the credits that
+    were charged (a quoted price that fell is charged lower: the lines then add up to the price now, `committed` is what was taken). None while the ledger is off: Create is then exactly what it was."""
+    from common import ledger
+    if not ledger.enabled(cfg):
+        return None
+    result = price_of(minutes, resolution, facts, cfg)
+    mv = ledger.Movement.from_price(result, "video", video_id=video_id, client_request_id=client_request_id)
+    mv.resolution = str(resolution or format_options.DEFAULT_RESOLUTION)
+    return mv
+
+
+def ledger_movement_retry(video_id: str, attempt: int, minutes: float, credits: int) -> Any:
+    """R262: the ledger movement of a "Try again" charge (a new attempt of the same video: `c-<video>-r<n>`). No price lines (what it paid before is charged again); None while the ledger is off."""
+    from common import ledger
+    if not ledger.enabled():
+        return None
+    return ledger.Movement("video", video_id=video_id, attempt=attempt, quoted=int(credits), minutes=int(pricing.started_minutes(minutes)), scale=plans.credit_scale())
 
 
 def retry_credits(item: Dict[str, Any], minutes: float, resolution: Optional[str], cfg: Optional[Dict[str, Any]] = None) -> int:
