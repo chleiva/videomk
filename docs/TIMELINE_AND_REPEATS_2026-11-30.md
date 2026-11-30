@@ -1,0 +1,196 @@
+# One timeline for the person's photos and videos, and no picture twice (R296, 30 Nov 2026)
+
+**Status: BUILT, NOT DEPLOYED** (branch `r296-timeline`, from `a8aa5492`). Backend only, no app code, no new AWS resource (the main stack stays at 484 of 500). The lead merges and deploys.
+Switch: plans knob `timeline_order_on` (default **on**, set it to false to go back to the old order and no repairs; no deploy). Spend: **USD 0.0824** in all (one planner run on QA's models, see section 9).
+Labels: **T** proved by a test here, **R** read in code, **M** measured on the owner's real videos (ids and counts only), **U** not verified.
+
+The owner (30 Nov): "When you upload 100 photos it's very important to be very precise about the chronology... This has to be deterministic. It doesn't need the agent to think about it... If there are 20 photos that happened on a particular date, you have the date for the group of photos, not per photo... We have to make the life of the agent easy."
+
+Standing rules kept: no new rule or instruction in any prompt (the planner gets different DATA in the layout it already had; the rules are code); sorting, grouping and repeats are code and tested without a model; one Create flow, no question or warning to the person; no private content in this repo (ids, counts and times only, invented fixtures).
+
+## 1. What was wrong on the real video, in numbers (M)
+
+Two videos of the owner's account between 20:50Z and 21:45Z on QA, both Spanish, both 303 s. The one the owner called "about 5 minutes" is **A** (310 items).
+
+| | A (`253d7587`, 21:06Z) | B (`1180ae74`, 21:16Z) |
+|---|---|---|
+| Items attached | 269 photos (131 from the phone, 138 from My media) and 41 video sources (33 clips, 8 long videos with 19 moments) = 52 video items | 48 phone photos and 22 phone clips |
+| Used in the plan | 108 photos, 18 video items, 57 scenes | 38 photos, 22 clips, 43 scenes |
+| Photos with a capture time | 269 of 269 (naive local clock, no zone, no source kept) | 48 of 48 |
+| Photos with a place | 0 | 0 |
+| Video items with a time | 33 of 52: **12 are the day and minute the phone cut or sent the clip (30 Nov 20:20 to 20:24), not the filming**; 19 are the moments of the long videos (from the library) and 2 are right | **0 of 22** |
+| Video items with no time | 19 (the short videos of My media: the library knew their time, the clip carried none) | 22 |
+| Order the items were given | photos P1..P269 in capture-time order (the one place that was right); videos V1..V52 in the order the ids were attached (phone clips, then My media clips, then the moments of the long videos): decided by attach order, not by time | photos in time order, clips in attach order |
+| Scenes that show a picture an earlier scene showed | 7 of 57: all 7 the same clip in the NEXT scene (a still of its first frame while the narrator speaks, then the clip with its own sound: by design); **0 photos shown twice** | 0 |
+| Near-identical photo pairs (64-bit difference hash, same picture or a burst) | 13 pairs = 8 clusters (19 photos, 11 extra copies); 0 pairs of the same picture across the two roads (phone vs My media); 0 clusters shown in two scenes | 1 cluster (2 photos) |
+| Scenes that told an event twice (narration word overlap) | 0 of 57 | 0 |
+| Pairs of used photos taken within 60 s of each other but shown in DIFFERENT scenes | **22** (6 within 10 s), 1 to 54 scenes apart | 0 |
+| Scenes whose pictures come from more than one day | **6** (one opening scene shows photos of four different days) | 0 |
+| Scenes earlier than the scene before them (by photo time) | **6** of 47 scenes with a known time; longest run in order 37 of 47; by moment 10; the video ends with four scenes of 4 May after 16 May | 0 of 15 |
+
+What happened, in plain words (the owner's "something happened again the next after"): the planner was free to put any photo in any scene. It mixed days inside a scene, it shows the shots of one minute in scenes far apart, and the clips whose time was missing or false were placed wherever the writer liked. Nothing in code kept the order.
+
+### The road each time takes, and where it is lost (R)
+
+| Road | What is sent | Where it is lost or wrong |
+|---|---|---|
+| Android photo from the phone (Create) | EXIF DateTimeOriginal else DateTime, local clock, in `media_meta`, for every uploaded photo (131 of 131 in A) | no zone (OffsetTimeOriginal is not read); no gallery date and no file-name date for photos without EXIF (messaging apps strip it); the system photo picker (`PickMultipleVisualMedia`) keeps the date but removes the place unless the app asks for the original (it does not: 0 of 269 photos had a place) |
+| Android My media photo | the same read, in the upload slot, kept on the library row (138 of 138 in A) | same as above |
+| Android video added to My media ("whole video") | **nothing**: `RawItem` has no `taken` | the server falls back to the container's creation time, which is UTC, and kept it as if it were the local clock a photo has |
+| Android clip cut in Create | nothing; the app cuts with MediaMuxer, which writes the moment of the cut as the creation time | 12 of 14 phone clips in A got a time of 30 Nov 20:2x |
+| A short video of My media used as a clip | (library row has the time) | the clip record made for it has no time: **19 of 27 library videos reached the planner with none** |
+| A long video of My media | library time, plus where the moment starts | kept, 19 of 19 moments; but a container time is UTC |
+| iPhone | photo EXIF, video `creationDate` (wall clock as written) | the offset in the string is cut off; no gallery or file-name fallback |
+| Web | photo EXIF | videos send nothing: container UTC |
+| Server (`usermedia.normalize`) | EXIF date | kept the DATE only (the time of day was dropped) and the order ignored what the files held |
+
+## 2. The capture-time rule (T) — `common/timeline.py`, one pure function for every item
+
+`stamp(facts)` takes what an item has and returns `{at, src, conf, prec, tz, utc}`. Local wall clock `YYYY-MM-DDTHH:MM:SS`, the form the apps and the library always used.
+
+| Order of trust | Source | conf | Notes |
+|---|---|---|---|
+| 1 | EXIF DateTimeOriginal (else DateTime), with OffsetTimeOriginal when present | high | read on the phone, or on the server from the first 256 KB of an upload that came with no time |
+| 2 | the phone gallery's date taken | medium | local |
+| 3 | a time already settled upstream (`taken`, with `src` when the app says which) | medium | |
+| 4 | the video container's creation time | medium (zone known) / low | **UTC**: moved to local time with the item's zone; with none, with the one zone every item that knows its zone shares (`common_tz`, never guessed when two zones are in play); else kept as UTC and flagged `utc` |
+| 5 | a date in the file name (IMG_20261130_143000, PXL_...123, 2026-11-30 14.30.00, Screenshot_..., IMG-20261130-WA0004) | low | only the date is read (a name with no clock gives the DAY, `prec: day`, placed at noon); the name is never stored |
+| 6 | nothing | none | the item keeps its attach order |
+
+Never used: the file's modified time and the upload time. Skipped: a time before 2000 (an unset clock, 1904, 1970) or more than two days ahead; a container time within an hour of the moment the clip was sent (that is the cut or the send, not the filming: **12 of 14 phone clips in A**).
+
+## 3. The order (T)
+
+`order(items)` is total and stable: dated items by time (ties: attach order, then id); an item with no time sits right after the dated item of ITS OWN KIND attached before it (photos are attached in one list, videos in another: a video has no neighbour among the photos); before the first dated one of its kind when it was attached before all of them. An item of a kind that has no dated item at all is an orphan: last, in attach order, in a moment of its own with "no capture time". Same input, same output on every run (a shuffled copy of the list gives the same order, tested on 120 items); 500 items take well under a second (tested: 450 photos and 50 videos).
+The attach order the server knows is: phone photos first, then My media photos, videos in the order of their ids (the apps do not send the order the person picked them in: **U**).
+
+Two cameras with different clocks: we do **not** guess a correction. Each camera keeps its own order exactly, the merge is by the clocks as written, and the interleaving between the two is as wrong as the clocks are (test: two cameras an hour apart, each device's order intact, no stamp shifted).
+
+## 4. The moments (T)
+
+`groups()` cuts the ordered items into moments: a new one starts at another day or part of day (morning 05-12, afternoon 12-18, evening 18-22, night 22-05, the item's local clock; the small hours belong to the evening before, so a party past midnight is ONE moment on ONE date), after a gap of 3 hours or more, and where the place changes (both known, at least 15 minutes apart: walking past two towns is one moment). Items with no time stay in the moment of the item before them. Each moment has ONE header: date, part of day, place, counts.
+
+The catalogue the story writer gets keeps the layout it had (a header, then lines); the data changes. Invented example, 6 photos and 1 clip, P2 is a second shot of P1's moment:
+
+```
+BEFORE (the story call)                                                      AFTER
+Groups by day and session (from the photos' own dates):                       Photos and videos by moment, in time order (dates from their own data):
+G1: Fri 05 Jun, morning, Lakeside - P1-P2 (2 photos)                          G1: Fri 05 Jun 2026, morning, Lakeside (1 photo)
+G2: Fri 05 Jun, afternoon, Old Harbour - P3 (1 photos)                          P1: a boat on the water | landscape | GPS place: Lakeside | the same moment as 1 more shot not listed
+G3: Fri 05 Jun, night, Old Harbour - P4 (1 photos)                            G2: Fri 05 Jun 2026, afternoon, Old Harbour (1 photo, 1 video)
+G4: Sat 06 Jun, night, Old Harbour - P5 (1 photos)                              P3: a market stall | city | GPS place: Old Harbour
+G5: Sat 06 Jun, morning - P6 (1 photos)                                         V1: waves at the pier; 8 s clip
+Photos:                                                                       G3: Fri 05 Jun 2026, night, Old Harbour (2 photos)
+P1: a boat on the water | landscape | taken Fri 05 Jun 09:10 | GPS place: ...    P4: fireworks over the pier | event | GPS place: Old Harbour
+P2: a boat on the water, closer | landscape | taken Fri 05 Jun 09:10 | ...       P5: the last fireworks | event | GPS place: Old Harbour
+P3: a market stall | city | taken Fri 05 Jun 15:20 | ...                     G4: Sat 06 Jun 2026, morning (1 photo)
+P4: fireworks over the pier | event | taken Fri 05 Jun 23:50 | ...              P6: a quiet breakfast | food
+P5: the last fireworks | event | taken Sat 06 Jun 00:20 | ...
+P6: a quiet breakfast | food | taken Sat 06 Jun 08:05
+Videos:
+Short clips:
+  V1: waves at the pier; 8 s clip, taken Fri 05 Jun 15:40
+```
+Before: the date on every line, the fireworks cut in two moments on two dates, the video in a section of its own. After: photos and videos in one time order, one dated header per moment, the fireworks one moment, no date per item, the second shot of P1 not listed. The director's catalogue (the moments of the story) gets the same header once per moment and no `taken` per photo; when one scene crosses midnight both headers are written. The rules text of both prompts is **unchanged** (T: the director's rules block is byte-equal with and without moments). The story prompt's own "grouped by day and session" sentence is the one it already carried when most photos are dated.
+Used only when most photos have a time (`DATED_SHARE`, 0.7: the rule that always decided whether the clock orders the story); the share counts the photos, and the videos when there are no photos, so undated videos never turn a dated trip into an undated one. Below it the catalogue is the old one.
+
+## 5. Repeats (T)
+
+| Kind | Rule | Why |
+|---|---|---|
+| exact | the same file hash; or two photos whose 64-bit difference hash differs in at most 2 bits, whenever they were taken | the same picture from two roads (phone copy and My media copy are different bytes after the clean-up, so the file hash cannot see it) |
+| burst | at most 6 bits and at most 120 s apart | burst shots, the same pose twice |
+| video | the same file hash; or the same capture time and the same length within 0.3 s | a video attached twice. The moments of ONE long video are never repeats of each other |
+
+The hash is made from the 768 px thumbnail the prepare step already has: no extra read, no paid call. Library items already cannot hold the same file twice; this closes the same hole inside ONE request across the roads. The representative of a moment is the best quality the picture reading gave (good, ok, poor), then the earliest. The story writer sees ONE photo per moment, marked "the same moment as N more shots not listed"; the others are listed as unused with the reason `same moment` and kept in the plan's `story_ids.alternates` (ids only), so nothing reads as "it happened again". They stay in the director's photo list: the repair below may use them.
+**U**: a photo and a video of the same moment are not matched (no picture hash of a video without reading it; the embedding lives behind a paid or remote read the plan step does not make).
+
+## 6. The repairs in code (T) — `engine/timeline_plan.py`, after the writer, before the plan is checked
+
+| Rule | Repair when broken | When no repair is safe |
+|---|---|---|
+| A picture once (a moment counts once: the shots of one cluster are one) | swap in the unused photo of the same moment closest in time (its representative, an alternate only when the representative cannot be shown); never another shot of a moment already shown | taken out of a gallery that has others; kept in a scene that has no other picture (`repeat_kept`), and a clip is never swapped for a photo (`repeat_kept`) |
+| A scene from one moment or neighbouring moments | swap in an unused photo of the scene's own moment, else take the stranger out | kept (`span_kept`) when it is the scene's only picture |
+| Scenes follow the moments in time order (when most photos are dated) | the scenes outside the longest run already in order move to their place; the narration travels with its scene; chapter titles stay at their places in the video | a scene whose narration leans on its place (`then`, `later`, `the next day`, `luego`, `al día siguiente`, `puis`, `dann`, `poi`, `depois`...) stays and the others are put in order around it (`reorder_kept_narration`) |
+
+Not touched, ever: the opening and the closing scene, a scene the plan marks `callback` (a deliberate return: neither swapped nor moved), the same clip in two scenes in a row (the lead-in and the clip itself), the scenes without pictures, and a scene whose pictures have no time (it stays where the writer put it; a picture with no time counts only when the dated ones on both sides of it, of its own kind, are in the same moment). Order is by MOMENT: scenes of one moment keep the writer's order.
+Why a repair and not a new model call: every one is a choice among data we already hold, costs nothing, and cannot make the narration say something new. Where a repair would break the narration (an empty scene, a "then" that points at what came before) we leave the scene as written and COUNT it: `plan["timeline_report"]` (counts only), the log line `TIMELINE_ENFORCE`, and one warning line.
+
+| Case on saved plans (test) | swapped | dropped | kept | moved | kept for narration |
+|---|---|---|---|---|---|
+| true to time already | 0 | 0 | 0 | 0 | 0 |
+| a second shot of a shown moment | 1 | 0 | 0 | 0 | 0 |
+| the same photo twice, a burst mate exists | 1 | 0 | 0 | 0 | 0 |
+| the same photo twice, nothing to swap in (gallery / single scene) | 0 | 1 | 1 | 0 | 0 |
+| a scene two moments away (swap / drop) | 1 / 0 | 0 / 1 | 0 | 0 | 0 |
+| one scene out of order | 0 | 0 | 0 | 1 | 0 |
+| the same, with "The next day" in its narration | 0 | 0 | 0 | 0 | 1 |
+| one saved plan with all three | 1 | 0 (span 1) | 0 | 1 | 0 |
+
+**Replay without a model on the owner's saved plan A (numbers only):** the new timeline makes **23 moments** over 14 days (sizes 1 to 104, median 7), 310 items, **0 photos and 18 video items without a time** (after the cut-time guard and the library time: 13 of the 19 library videos matched by length in this replay), **6 clusters of repeats** (13 photos, 7 extra copies). The repair on the old plan would flag **18 of 57 scenes**: 5 scenes with pictures two or more moments away, 12 scenes moved, 1 left for its narration; 0 repeats (the clip pairs are exempt); scenes earlier than the one before them by moment: **10 before, 4 after** (the four are the opening and closing scenes, one narration-pinned scene and scenes of undated clips). Plan B: 2 moments (48 photos of one day, and the 22 undated clips as a last moment with no date), 1 cluster, **0 scenes flagged**.
+
+## 7. The knob and the plumbing (R/T)
+
+`plans.py` `timeline_order_on` (bool, default true). The launcher reads it and writes `options.timeline_off: true` only when it is off (never from the request body); the plan step passes it to the photo numbering, the story catalogue, the director's catalogue and the repairs. Off = exactly the old order and old catalogues, no alternates, no repairs.
+The roads now keep where a time came from: photo and clip metadata accept `src`, `tz`, `gallery`, `name` (see section 8); library rows keep `tsrc` and `tz`; a raw video whose time came from the container is stamped `tsrc: container`; a clip cut from a My media video gets the library's time; the long videos' moments carry it; the capture time is kept with its second now; `video_retry` numbers restored photos by the same rule.
+
+## 8. What the apps must send (the server is ready; no app was changed)
+
+All optional, all checked, a wrong one is dropped (never a refusal). Same four fields on every road that carries a time:
+
+| Field | Value | Where |
+|---|---|---|
+| `taken` | `YYYY-MM-DDTHH:MM:SS`, local wall clock of the best source the phone has (exists today) | `media_meta[id]` of Create, the My media photo slot, `POST /library/videos` body, the video clip slot |
+| `src` | `exif`, `gallery`, `container` or `name`: where `taken` came from | same |
+| `tz` | the UTC offset of `taken`, `+02:00` (EXIF OffsetTimeOriginal; else the phone's zone at that instant) | same |
+| `gallery` | the gallery's date taken, local wall clock (a second source for a photo with no EXIF) | photos |
+| `name` | the file name: only its date is read, the name is never stored | photos and videos |
+
+| App | Change | Size |
+|---|---|---|
+| Android photos | read `TAG_OFFSET_TIME_ORIGINAL`, fall back to MediaStore `DATE_TAKEN` and the file name when EXIF is empty; send `src`, `tz` | small (`PhotoExif.kt`, `PhotoMeta.kt`) |
+| Android whole videos (**the biggest gap**) | send `taken` (from `MediaMetadataRetriever.METADATA_KEY_DATE` or `DATE_TAKEN`, converted to the local clock), `src`, `tz` in the init body: today `RawItem` carries none, so every Android video time is UTC | small (`RawVideoController.kt:409`, `RawVideoQueue.kt`) |
+| Android clips cut in Create | send the ORIGINAL's `taken` with the slot, before the cut rewrites it | small |
+| iPhone | keep the offset in `creationDate` (`RawUploads.swift:436` cuts it off): send `tz`; `src` | small |
+| Web | videos send nothing (container UTC): send `tz` from the browser only if a zone is wanted for them | optional |
+
+Not done here because there is no compile check and other agents use the toolchains: the lead lists these for the app owners. Until Android sends `taken` and `tz` for videos, a container time stays UTC with no zone and (when the photos agree on one zone) is moved by that zone.
+
+## 9. Tests and the real check
+
+| Suite | Result |
+|---|---|
+| `tests/test_timeline_r296.py` (new) | 60 passed |
+| planner, curate, catalogue, photos, story, clips, v3 prompts and director, treatment, one-flow, dup beats, cartoon media (`r296-planner-curate-catalogue`) | 916 passed, 2 failed (both in `test_v3_treatment.py`, both fail on origin/main too) |
+| library, raw videos, launcher, prepare-after-create, plans, hardening (`r296-library-launcher`) | 280 passed, 4 failed (the four below, all on origin/main too) |
+| the plan-only check on QA's models (`r296-plan-check-qa-models`, manual) | pass |
+
+Six tests fail on origin/main before this work and still do (`test_plans.py` 2, `test_media_videos.py` 2, `test_v3_treatment.py` 2); none is touched by R296.
+
+**The real check (plan only, see why).** The new code is not deployed, so a Create on QA would run the old code. The new planning code was run locally with QA's real models on invented media: 40 generated pictures over 3 days (30 with EXIF and its offset, 5 with a gallery date only, 5 with a date in the file name only), two burst series of 3, 6 generated clips (container time in UTC, one with none), scrambled attach order, 1 minute, look `real`. No speech, no render, no clip analysis, no AWS write, nothing to delete.
+
+| Check | Result |
+|---|---|
+| numbering = true time order of the 40 photos, from three sources of time | yes (40 of 40) |
+| clip times as the planner got them | 5 of 6 moved from UTC to local by the photos' zone; the sixth has none |
+| moments | 6 (3 days: morning, afternoon, evening / morning, afternoon / morning); **0 of 45 items sit in a moment whose date or part of day differs from their true local time** |
+| clusters | both bursts found; the writer saw one shot each, the other four are `same moment` alternates |
+| no picture twice | 33 pictures shown in 11 scenes, 33 distinct, one per moment |
+| scenes in moment order | yes for the 10 scenes whose pictures have a time; the 11th shows the clip with no time and stays where the writer put it |
+| repairs | 0 needed: the plan arrived in order (the catalogue alone did it) |
+| spend | story 0.0143, photos 0.0030, planner 0.0651 = **USD 0.0824** (c_render 0, c_stt 0, c_vidup 0); cap was 1.00; one generation, no retries |
+
+## 10. Not verified
+
+- Not deployed; the QA behaviour of the new code in the full pipeline (render, speech, edits) is **U**. A second look on QA after the lead deploys is the next step.
+- The size of the clock skew in the owner's long videos: their times are container UTC (Android sent none) and the photos' are local; the zone was never sent. In Central Europe in May that is 2 hours. Rows in My media made before this change have no `tsrc`, so their stored time is read as local.
+- A photo and a video of the same moment are not matched; only photos (hash) and videos (same file or same time and length).
+- Inside one moment the scenes keep the writer's order; only the order of moments is enforced.
+- The narration test is a short word list in seven languages: a scene that leans on its place without one of those words can still be moved.
+- The attach order is a proxy (phone photos, then My media photos, videos by id).
+- The replay's library-time restoration is an estimate by clip length.
+- The plan now stores a 16-digit picture hash per photo (`ph`) and the counts `timeline_report`: no text, no content.
+
+## 11. Files
+
+New: `backend/lambdas/common/timeline.py`, `backend/lambdas/engine/timeline_plan.py`, `backend/tests/test_timeline_r296.py`. Changed: `engine/usermedia.py` (one order, EXIF time and zone, difference hash), `engine/curate.py` (the catalogue by moment, alternates), `engine/v3/prompts/snippets.py` and `assemble.py` (the director's catalogue), `engine/v3/stages.py` (`enforce_timeline`), `engine/handlers/plan_handler.py`, `engine/awsio.py`, `common/photo_ids.py`, `common/library.py`, `common/library_video_raw.py`, `common/vidup.py`, `common/understand.py`, `understand_media.py`, `sf_launcher.py`, `video_retry.py`, `common/plans.py`, and two existing tests whose numbering expectation changed (`test_photos.py`, `test_photo_meta.py`).
