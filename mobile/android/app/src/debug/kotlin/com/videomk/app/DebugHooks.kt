@@ -111,6 +111,13 @@ object DebugHooks {
             com.videomk.app.core.SocialSwitches(google = it == "both" || it == "google", apple = it == "both" || it == "apple")
         }
 
+    /** `files/fake_consent` ("ask", "granted", "fail") and `files/fake_report` ("ok", "fail"): the AI consent and report calls without a server (screenshots). */
+    private var consentApi: FakeConsentApi? = null
+    fun fakeConsent(context: android.content.Context): com.videomk.app.core.AiConsentApi? =
+        java.io.File(context.filesDir, "fake_consent").takeIf { it.exists() }?.let { f -> consentApi ?: FakeConsentApi { runCatching { f.readText().trim() }.getOrDefault("ask") }.also { consentApi = it } }
+    fun fakeReport(context: android.content.Context): com.videomk.app.core.ReportApi? =
+        java.io.File(context.filesDir, "fake_report").takeIf { it.exists() }?.let { f -> FakeReportApi { runCatching { f.readText().trim() }.getOrDefault("ok") } }
+
     /** `vmk_debug_fixture=<name>`: draw a screen with fake data instead of the app (see DeletionFixture). */
     fun fixture(intent: Intent?): (@androidx.compose.runtime.Composable () -> Unit)? = DeletionFixture.content(intent?.getStringExtra("vmk_debug_fixture"))
 }

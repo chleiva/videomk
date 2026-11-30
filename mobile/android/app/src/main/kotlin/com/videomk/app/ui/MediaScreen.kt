@@ -163,7 +163,7 @@ fun rememberAddChooser(onVideos: ((List<Uri>) -> Unit)? = null, onPicked: (List<
     return AddChooser(open = { shown = true }) {
         if (shown) ModalBottomSheet(onDismissRequest = { shown = false }, containerColor = Vmk.colors.surface) {
             Column(Modifier.padding(horizontal = Vmk.space.sheet).padding(bottom = Vmk.space.xxl).testTag("addChoiceSheet")) {
-                Text(stringResource(R.string.mvid_add_menu_title), style = MaterialTheme.typography.titleMedium, color = Vmk.colors.text, modifier = Modifier.padding(vertical = Vmk.space.s).semantics { heading() })
+                Text(stringResource(R.string.mvid_add_menu_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Vmk.colors.text, modifier = Modifier.padding(vertical = Vmk.space.s).semantics { heading() })   // the sheet title outranks its rows
                 AddChoiceRow(stringResource(R.string.add_choice_phone), stringResource(R.string.add_choice_phone_hint), "addChoicePhone") { shown = false; phone() }
                 AddChoiceRow(stringResource(R.string.add_choice_many), stringResource(R.string.add_choice_many_hint), "addChoiceMany") { shown = false; many() }
             }
@@ -174,8 +174,8 @@ fun rememberAddChooser(onVideos: ((List<Uri>) -> Unit)? = null, onPicked: (List<
 @Composable
 private fun AddChoiceRow(title: String, hint: String, tag: String, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = Vmk.space.m).testTag(tag)) {   // one tap target; a screen reader reads the title and the hint together
-        Text(title, style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.text)
-        Text(hint, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Vmk.colors.text)
+        Text(hint, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
     }
 }
 
@@ -511,7 +511,7 @@ fun MediaBody(
 
 @Composable
 private fun StateMessage(title: String, text: String, button: String?, onClick: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(32.dp).testTag("mediaState"), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().imePadding().padding(32.dp).testTag("mediaState"), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(Sym.PhotoLibrary, null, tint = Vmk.colors.textSecondary, modifier = Modifier.size(48.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, color = Vmk.colors.text, modifier = Modifier.padding(top = 12.dp))
         if (text.isNotBlank()) Text(text, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 4.dp))

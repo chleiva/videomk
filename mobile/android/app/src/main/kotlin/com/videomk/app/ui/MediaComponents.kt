@@ -265,7 +265,7 @@ fun MediaSearchBar(vm: MediaViewModel, modifier: Modifier = Modifier, label: Str
                         if (vm.search.query.isEmpty()) Text(stringResource(R.string.media_search_hint), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         inner()
                     }
-                    if (vm.searching) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    if (vm.searching) Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }   // same footprint as the clear button, so it never touches the field edge
                     else if (vm.search.active) GlassIconButton(Sym.Close, stringResource(R.string.media_clear_search), { vm.clearSearch() })
                     else Box(Modifier.size(12.dp))
                 }
