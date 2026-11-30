@@ -416,7 +416,7 @@ RATIO_MIN, RATIO_MAX = 0.5, 2.0          # the shapes a screen may take (a panor
 REGION_FRAC = {"9:16": 0.52, "4:5": 0.55, "1:1": 0.55}   # how far down the frame the media region may reach in a tall, 4:5 or square frame (the characters stand lower and smaller for it)
 REGION_W = 0.88          # and how much of the width
 HEAD_GAP = 0.018         # clear space between the screen and the heads, a share of the frame height
-K_MIN = {"9:16": 0.62, "4:5": 0.68, "1:1": 0.72}   # the characters may be drawn down to this share of the stage plan's size (and never under MIN_FIG of the frame height)
+K_MIN = {"9:16": 0.72, "4:5": 0.72, "1:1": 0.76}   # the characters may be drawn down to this share of the stage plan's size (and never under MIN_FIG of the frame height)
 MIN_FIG = 0.18
 
 
@@ -429,6 +429,28 @@ def media_ratio(props: Dict[str, Any]) -> Optional[float]:
     return rs[len(rs) // 2]
 
 
+def _orientation(r: float) -> str:
+    return "portrait" if r < 0.89 else "square" if r < 1.12 else "landscape"
+
+
+def media_ratios(props: Dict[str, Any]) -> List[float]:
+    """The shape of every picture of the scene, in order (clamped to the shapes a screen may take): one for a photo or a moment, one per photo for a sequence; [] when not known."""
+    rs = [float(r) for r in ([props["ratio"]] if props.get("user_clip") and props.get("ratio") else props.get("ratios") or ([props["ratio"]] if props.get("ratio") else []))]
+    return [min(RATIO_MAX, max(RATIO_MIN, r)) for r in rs]
+
+
+def screen_shapes(props: Dict[str, Any]) -> List[float]:
+    """The shape of the screen at each photo of the scene. When every photo of a moment has the same orientation the screen hugs EACH picture (it moves calmly from one shape to the next during
+    the cross-fade, no fill at all); when portrait and landscape photos are mixed it keeps ONE screen of the middle shape and the pictures that differ sit whole over a soft copy of themselves."""
+    rs = media_ratios(props)
+    if not rs:
+        return []
+    if len({_orientation(r) for r in rs}) == 1:
+        return rs
+    mid = sorted(rs)[len(rs) // 2]
+    return [mid] * len(rs)
+
+
 def _media_layout(lay: Dict[str, Any], props: Dict[str, Any], ctx: SceneCtx) -> Dict[str, Any]:
     """The layout of a scene that shows the person's media: `screen` is the rectangle of the screen, `content` the region it lives in (hands keep out of it).
     * The screen hugs the picture: its shape is the media's (the middle shape for the photos of one moment: one stable screen, the photos that differ sit WHOLE over a blurred copy of themselves,
@@ -439,12 +461,14 @@ def _media_layout(lay: Dict[str, Any], props: Dict[str, Any], ctx: SceneCtx) -> 
     from ... import stage_plan as sp
 
     fr = ctx.frame
-    r = media_ratio(props)
+    shapes = screen_shapes(props)
     c = media_rect(tuple(lay["content"]), fr, ctx.captions)   # (never lower than the caption band: a few plain layouts reach into it)
-    if r is None:
-        return {**lay, "screen": c}
+    if not shapes:
+        return {**lay, "screen": c, "screens": [c]}
+    r = sorted(shapes)[len(shapes) // 2]
     if fr.landscape or fr.W / fr.H >= 0.7 and not (lay.get("figures") or lay.get("stage_mode") == "above"):   # a side-by-side layout: the screen hugs the picture inside the board's rectangle
-        return {**lay, "screen": MS.hug(c, r)}
+        scr = [MS.hug(c, x) for x in shapes]
+        return {**lay, "screen": scr[0], "screens": scr}
     W, H = float(fr.W), float(fr.H)
     cast = [x for x in (props.get("cast") or []) if x in CAST] if len(props.get("cast") or []) >= 2 else [props.get("character") if props.get("character") in CAST else DEFAULT_CHARACTER]
     ppu0, ground = float(lay["ppu"]), float(lay["ground"])
@@ -457,12 +481,13 @@ def _media_layout(lay: Dict[str, Any], props: Dict[str, Any], ctx: SceneCtx) -> 
     bottom = min(REGION_FRAC.get(fr.aspect, 0.55) * H, head(kmin) - gap)
     rh = bottom - y0
     if rh < 0.15 * H:   # no room to make it larger: the board's own rectangle
-        return {**lay, "screen": MS.hug(c, r)}
-    sw = min(rw, rh * r)
-    sh = sw / r
+        scr = [MS.hug(c, x) for x in shapes]
+        return {**lay, "screen": scr[0], "screens": scr}
+    sh = max(min(rw, rh * x) / x for x in shapes)          # the tallest screen of the scene decides how far the characters step down
     k = max(kmin, min(1.0, (ground - gap - (y0 + sh)) / (tall * ppu0)))
     region = (W / 2.0 - rw / 2.0, y0, W / 2.0 + rw / 2.0, head(k) - gap)
-    out = {**lay, "ppu": ppu0 * k, "content": region, "screen": MS.hug(region, r), "media_scale": round(k, 4)}
+    scr = [MS.hug(region, x) for x in shapes]
+    out = {**lay, "ppu": ppu0 * k, "content": region, "screen": scr[0], "screens": scr, "media_scale": round(k, 4)}
     if lay.get("figures"):
         out["figures"] = [{**f, "ppu": f["ppu"] * k} for f in lay["figures"]]
     return out
@@ -840,7 +865,12 @@ def _draw_board(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, flo
     return True
 
 
-def _draw_media(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, float, float], lt: float, dur: float, th: Theme, ctx: SceneCtx) -> bool:
+def _lerp_rect(a: Tuple[float, float, float, float], b: Tuple[float, float, float, float], t: float) -> Tuple[float, float, float, float]:
+    t = smoothstep(max(0.0, min(1.0, t)))
+    return tuple(x + (y - x) * t for x, y in zip(a, b))   # type: ignore[return-value]
+
+
+def _draw_media(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, float, float], lt: float, dur: float, th: Theme, ctx: SceneCtx, screens: Optional[List[Tuple[float, float, float, float]]] = None) -> bool:
     """The person's photo, or the frame of their video moment that is playing now, WHOLE inside a screen at the board's rectangle (scenes/media_slot.py); False when the picture is not there
     (the caller then draws a card). A moment plays once from the scene's start and holds its last frame; a held scene shows it finished."""
     n_shown = 1
@@ -871,6 +901,10 @@ def _draw_media(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, flo
         if i < n_shown - 1 and into > seg - MS.FADE_S:
             src2 = ctx.resolve_image(str(keys[i + 1]))
             mix = (into - (seg - MS.FADE_S)) / MS.FADE_S
+            if screens and len(screens) > i + 1:   # the screen moves calmly to the next photo's shape while it fades in
+                rect = _lerp_rect(screens[i], screens[i + 1], mix)
+    if screens and not (src2 is not None and mix > 0.0):
+        rect = screens[min(i, len(screens) - 1)] if props.get("user_clip") is None and len(screens) > 1 else rect
     MS.draw_screen(cv, media_rect(rect, ctx.frame, ctx.captions), src, a, th.accent, src2=src2, mix=mix)
     return True
 
@@ -903,7 +937,7 @@ def _draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, c
     lc = 1e3 if props.get("held") else lt                  # what the scene before already showed is there, finished, from the first frame
     drawn = False
     if _media_on_board(props):
-        drawn = _draw_media(cv, props, lay.get("screen") or rect, lt, dur, th, ctx)
+        drawn = _draw_media(cv, props, lay.get("screen") or rect, lt, dur, th, ctx, lay.get("screens"))
     elif props.get("board"):
         drawn = _draw_board(cv, props, rect, lt, dur, th)
     elif props.get("asset"):

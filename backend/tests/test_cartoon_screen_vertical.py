@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from engine import media_plan, stage_plan as sp, stand_zone as sz
+from engine import art_direction, media_plan, stage_plan as sp, stand_zone as sz
 from engine.frame import Frame
 from engine.scenes import media_slot as MS
 from engine.scenes.elements import presenter as pe
@@ -57,8 +57,8 @@ def test_the_screen_hugs_the_picture_is_inside_the_frame_above_the_captions_and_
             if aspect != "16:9" and "media_scale" in lay:
                 assert lay["media_scale"] <= 1.0 and 290.0 * lay["ppu"] / fr.H >= sp.MIN_FIG - 0.01 or lay["media_scale"] == 1.0   # drawn smaller, never tiny
             short = min(x1 - x0, y1 - y0) / fr.W
-            floor = {"9:16": 0.35 if r >= 0.75 else 0.31, "4:5": 0.25, "1:1": 0.13, "16:9": 0.15}[aspect]
-            assert short >= floor, (bd, aspect, n, r, round(short, 3))                                       # big enough to see (9:16: the media's shorter side is at least 35 % of the width, 31 % for a portrait video)
+            floor = {"9:16": 0.35 if r >= 0.75 else 0.30, "4:5": 0.25, "1:1": 0.13, "16:9": 0.15}[aspect]
+            assert short >= floor, (bd, aspect, n, r, round(short, 3))                                       # big enough to see (9:16: the media's shorter side is at least 35 % of the width, 30 % for a portrait video)
             seen += 1
     assert seen >= 15
 
@@ -111,16 +111,40 @@ def test_a_photo_fades_into_the_next_one_and_each_is_on_screen_at_least_1_2_seco
     assert px(1.9, 2.0, short)[1] < 120                                                                            # 2 s holds one photo (1.2 s each): the first only, never flashed through all three
 
 
-def test_a_scene_too_short_for_its_photos_keeps_the_first_ones_and_reports_the_rest():
-    beat = {"id": "00000001", "narration": " ".join(["w"] * 5), "scene": {"type": "presenter", "props": {"character": "fox", "photos": [f"P{i}" for i in range(1, 8)], "assets": [f"k{i}" for i in range(1, 8)], "ratios": [1.0] * 7}}}
-    plan = {"beats": [beat]}
+def test_a_scene_too_short_for_its_photos_keeps_the_first_ones_and_the_overflow_goes_to_the_next_scenes_with_room():
+    def scene(i, words, ids=None):
+        pr = {"character": "fox", "heading": "h"} if ids is None else {"character": "fox", "photos": ids}
+        return {"id": f"{i:08x}", "narration": " ".join(["w"] * words), "scene": {"type": "presenter", "props": pr}}
+    # one scene alone: the first photos stay, the rest has no room anywhere and is reported (and so counted as left out)
+    plan = {"beats": [scene(1, 5, [f"P{i}" for i in range(1, 8)])]}
     warns = media_plan.fit_photo_sequences(plan)
     kept = plan["beats"][0]["scene"]["props"]
     n = len(kept.get("photos") or [kept.get("photo")])
-    assert 1 <= n < 7 and warns and f"P{n + 1}" in warns[0] and len(kept.get("assets") or [1]) == n
+    assert 1 <= n < 7 and warns and f"P{n + 1}" in warns[-1] and "left out" in warns[-1]
+    # with scenes that have room: nothing is lost, the overflow follows its moment into the next scenes, in order
+    plan = {"beats": [scene(1, 5, [f"P{i}" for i in range(1, 9)]), scene(2, 30), scene(3, 30), scene(4, 12, ["P20"])]}
+    warns = media_plan.fit_photo_sequences(plan)
+    shown = [media_plan._photo_list(b["scene"]["props"]) for b in plan["beats"]]
+    flat = [x for g in shown for x in g]
+    assert sorted(flat, key=lambda x: int(x[1:])) == sorted([f"P{i}" for i in range(1, 9)] + ["P20"], key=lambda x: int(x[1:])) and not any("left out" in w for w in warns)
+    assert shown[0] == [f"P{i}" for i in range(1, len(shown[0]) + 1)] and shown[1][:1] == [f"P{len(shown[0]) + 1}"]   # the first photos stay; the next scene continues the moment
+    assert all(len(g) * 1.2 <= art_direction.beat_seconds(b) + 1e-6 or len(g) == 1 for g, b in zip(shown, plan["beats"]))
     one = {"beats": [{"id": "00000002", "narration": "", "silent": True, "hold": 2.5, "scene": {"type": "presenter", "props": {"character": "fox", "photos": ["P1", "P2", "P3"]}}}]}
     media_plan.fit_photo_sequences(one)
-    assert one["beats"][0]["scene"]["props"]["photos"] == ["P1", "P2"]                                      # a 2.5 s hold fits two photos at 1.2 s
+    assert media_plan._photo_list(one["beats"][0]["scene"]["props"]) == ["P1", "P2"]                       # a 2.5 s hold fits two photos at 1.2 s
+
+
+def test_the_live_shape_two_moments_of_8_photos_in_short_scenes_show_all_37_story_photos():
+    """The live check (30 Nov): two moments with 8 photos in 12 to 15 word scenes lost 8 of the story's 37 photos to the 1.2 s rule. Now they go on to the scenes that have room."""
+    def scene(i, words, ids):
+        return {"id": f"{i:08x}", "narration": " ".join(["w"] * words), "scene": {"type": "presenter", "props": {"character": "david", "photos": ids} if ids else {"character": "david", "heading": "h"}}}
+    story = [f"P{i}" for i in range(1, 38)]
+    plan = {"beats": [scene(1, 17, story[0:5]), scene(2, 15, story[5:10]), scene(3, 16, story[10:13]), scene(4, 12, story[13:21]), scene(5, 14, story[21:24]), scene(6, 12, story[24:32]), scene(7, 12, story[32:37]), scene(8, 13, None)]}
+    warns = media_plan.fit_photo_sequences(plan)
+    shown = [x for b in plan["beats"] for x in media_plan._photo_list(b["scene"]["props"])]
+    assert sorted(shown, key=lambda x: int(x[1:])) == story and not any("left out" in w for w in warns)   # all 37 are shown; the count is true
+    assert [len(media_plan._photo_list(b["scene"]["props"])) for b in plan["beats"]] == [5, 5, 5, 4, 5, 4, 4, 5]
+    assert all(len(media_plan._photo_list(b["scene"]["props"])) * 1.2 <= art_direction.beat_seconds(b) + 1e-6 for b in plan["beats"])   # and none of them flashes (1.2 s each)
 
 
 def test_placing_photos_gives_each_at_least_1_2_seconds():
@@ -128,3 +152,37 @@ def test_placing_photos_gives_each_at_least_1_2_seconds():
     got = media_plan.place_photos_on_screens(plan, [[f"P{i}" for i in range(1, 40)]])
     per = [len(b["scene"]["props"].get("photos") or [b["scene"]["props"].get("photo")]) for b in plan["beats"]]
     assert all(p * 1.2 <= 18 / 2.4 + 0.95 + 1e-6 for p in per) and got["left"] and len(got["placed"]) == sum(per)
+
+
+# ----------------------------------------------------------------------------- polish (R246): the screen hugs each photo of a same-orientation moment, a softer fill, bigger characters
+def test_a_moment_of_one_orientation_gets_a_screen_for_each_photo_and_a_mixed_one_a_single_screen():
+    assert pe.screen_shapes({"photos": ["P1", "P2", "P3"], "ratios": [1.5, 1.333, 1.778]}) == [1.5, 1.333, 1.778]           # all landscape: each picture its own screen, no fill at all
+    assert pe.screen_shapes({"photos": ["P1", "P2", "P3"], "ratios": [0.75, 1.5, 1.333]}) == [1.333] * 3                    # mixed: one stable screen of the middle shape
+    assert pe.screen_shapes({"photo": "P1", "ratio": 0.75}) == [0.75] and pe.screen_shapes({"user_clip": "V1", "ratio": 0.5625}) == [0.5625] and pe.screen_shapes({"photo": "P1"}) == []
+    for aspect in ("9:16", "1:1", "16:9"):
+        props = {"character": "fox", "side": "left", "backdrop": sz.PROC_ID, "cast": CAST4[:2], "photos": ["P1", "P2", "P3"], "ratios": [1.5, 1.333, 1.778]}
+        lay, fr = _lay(props, aspect)
+        assert len(lay["screens"]) == 3
+        cx0, cy0, cx1, cy1 = lay["content"]
+        for sc, r in zip(lay["screens"], (1.5, 1.333, 1.778)):
+            assert abs((sc[2] - sc[0]) / (sc[3] - sc[1]) - r) / r < 0.01 and cx0 - 1e-6 <= sc[0] and sc[2] <= cx1 + 1e-6 and cy0 - 1e-6 <= sc[1] and sc[3] <= cy1 + 1e-6
+            assert sc[3] <= sz.caption_top(fr) * fr.H + 1e-6
+
+
+def test_the_screen_moves_calmly_to_the_next_photos_shape_while_it_fades():
+    a, b = (100.0, 100.0, 500.0, 400.0), (150.0, 100.0, 450.0, 400.0)
+    mid = pe._lerp_rect(a, b, 0.5)
+    assert mid[0] == pytest.approx(125.0) and mid[2] == pytest.approx(475.0) and pe._lerp_rect(a, b, 0.0) == a and pe._lerp_rect(a, b, 1.0) == b
+
+
+def test_the_soft_fill_is_nearly_as_bright_as_the_picture_so_it_reads_as_part_of_it():
+    port = Image.new("RGB", (300, 400), (40, 200, 40))
+    out = np.asarray(MS.fitted(port, 400, 300)).astype(int)
+    assert out[150, 200, 1] > 190 and out[150, 8, 1] >= 0.8 * 200 and out[5, 5, 1] >= 0.8 * 200                         # the sides are the same green, softened (0.85), not a dark band
+
+
+def test_the_characters_step_down_no_further_than_72_percent_in_9_16_and_the_media_screen_stays_clear_of_them():
+    assert pe.K_MIN["9:16"] == 0.72 and pe.K_MIN["4:5"] == 0.72 and pe.K_MIN["1:1"] == 0.76
+    for bd, n in _pairs("9:16"):
+        lay, fr = _lay(_props(bd, n, 0.75), "9:16")
+        assert lay["media_scale"] >= 0.72 - 1e-9
