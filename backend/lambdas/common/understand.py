@@ -26,6 +26,19 @@ MIN_DIM, DEFAULT_W, DEFAULT_H = 64, 1920, 1080
 MEZZ_LONG_SIDE = vidup.MEZZ_LONG_SIDE
 
 # ----------------------------------------------------------------------------------------------- which videos
+def server_enabled(cfg: Optional[Dict[str, Any]] = None) -> bool:
+    """This server understands long videos: the workflow has the steps (`UNDERSTAND_STEP=1`), the digest function is named (`DIGEST_FUNCTION`) AND the runtime knob `video_understanding` is on.
+    What `capabilities.video_upload.understands_long_videos` / `whole_file` say, and what Create and the quote ask."""
+    import os
+    if os.environ.get("UNDERSTAND_STEP") != "1" or not os.environ.get("DIGEST_FUNCTION"):
+        return False
+    try:
+        from common import plans
+        return bool((plans.config() if cfg is None else cfg).get("video_understanding", True))
+    except Exception:   # noqa: BLE001 - reading the knob never stops a request: unreadable = the default (on)
+        return True
+
+
 def wants(item: Optional[Dict[str, Any]], enabled: bool = True) -> bool:
     """True for a library item that is a video stored as it is, with its hash, longer than LIGHT_S: the videos the digest understands. A short video, a photo, a legacy kept clip: False (today's path)."""
     if not enabled or not isinstance(item, dict):
@@ -65,9 +78,10 @@ def _dims(header: Dict[str, Any]) -> Tuple[int, int]:
 
 
 def source_header(n: int, of: int, doc: Dict[str, Any]) -> Dict[str, Any]:
+    """What the producer reads about the whole video. `language` only when people speak: `header.language` alone is not trusted (older digests said "en" for a video with no speech: R247 contract section 12)."""
     h = doc.get("header") or {}
     return {"n": int(n), "of": int(of), "duration_s": round(float(h.get("duration_s") or 0.0), 1), "has_audio": bool(h.get("has_audio")), "has_speech": bool(h.get("has_speech")),
-            "speech_s": round(float(h.get("speech_s") or 0.0), 1), "language": vidup.clean_line(h.get("language"), 12), "gist": vidup.clean_line(h.get("gist"), 320),
+            "speech_s": round(float(h.get("speech_s") or 0.0), 1), "language": vidup.clean_line(h.get("language"), 12) if h.get("has_speech") else "", "gist": vidup.clean_line(h.get("gist"), 320),
             "moments": len(doc.get("moments") or []), "moments_stored": int(h.get("moments_stored") or len(doc.get("moments") or []))}
 
 

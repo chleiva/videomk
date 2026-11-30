@@ -26,6 +26,16 @@ def golden(name):
 
 
 TRIP, TALK, PHONE = golden("trip_16min_silent.json"), golden("talk_2h.json"), golden("phone_clip_12s.json")
+LIVE = os.path.join(os.path.dirname(__file__), "..", "..", "docs", "fixtures", "digest_live")
+
+
+def live(name):
+    """A REAL digest measured on QA (R247's live check): {status, seconds_to_ready_10s_resolution, digest}."""
+    with open(os.path.join(LIVE, f"{name}.json")) as f:
+        return json.load(f)["digest"]
+
+
+LIVE_TRIP, LIVE_TALK = live("trip"), live("talk")
 
 
 def synth_doc(duration=30.0, moments=((2, 8), (10, 16.5), (20, 27)), w=160, h=120, speech=(), gist="A short walk to a lighthouse.", language="en", has_audio=True, score=None):
@@ -1135,3 +1145,194 @@ def test_the_steps_add_states_only_no_resource_and_the_launcher_stays_imported_b
     on, tpl_on = machines["on"]
     assert sorted(v["Type"] for v in tpl_on["Resources"].values()) == sorted(v["Type"] for v in tpl_off["Resources"].values())
     assert "function:VideoGenerationSFLauncher" in json.dumps(tpl_on["Resources"])
+
+
+# ======================================================================================== real digests measured on QA (R247's live check)
+def test_a_real_digest_with_no_speech_says_no_language_whatever_its_header_says():
+    assert LIVE_TRIP["header"]["has_speech"] is False and LIVE_TRIP["header"]["language"] == "en"            # the older gate: "en" for a film nobody speaks in
+    a = moment_assets_of(LIVE_TRIP, n=1, of=2)
+    assert a[0]["source_header"]["language"] == "" and a[0]["source_header"]["has_speech"] is False
+    t = snippets.clips_snippet(all_assets(docs=[LIVE_TRIP, LIVE_TALK]), {"aspect": "16:9"})
+    first = [ln for ln in t.splitlines() if ln.startswith("<<<VIDEO 1 of 2")][0]
+    assert "language" not in first and "sound without speech" in first or "silent" in first
+    second = [ln for ln in t.splitlines() if ln.startswith("<<<VIDEO 2 of 2")][0]
+    assert "language en" in second and "people speak" in second
+
+
+def test_the_real_trip_and_talk_fit_the_planners_budget_with_room_to_spare_and_offer_moments_of_both():
+    docs = [D.view(LIVE_TRIP, None, U.token_budgets([947, 600])[0]), D.view(LIVE_TALK, None, U.token_budgets([947, 600])[1])]
+    a = all_assets(docs=docs)
+    assert sum(d["header"]["tokens"] for d in docs) < 1500 and len(a) == len(docs[0]["moments"]) + len(docs[1]["moments"]) and all(V.is_clip_id(x["id"]) for x in a)
+    assert all(2.5 <= x["duration"] <= 20.0 and x["w"] > 0 for x in a) and (a[0]["w"], a[0]["h"]) == (960, 540)
+    out = CC.decide(2.0, 90, a)                                                                              # "Tell the story of this trip": 2 minutes, 90 photos, the trip and a talk
+    srcs = {x["moment"]["src"] for x in a if x["id"] in out["clip_ids"]}
+    assert srcs == {1, 2} and out["photo_cap"] is not None and out["photo_cap"] >= 3 and out["fits_all"] is False
+
+
+def test_the_light_real_digests_are_one_moment_each_and_work_as_assets_too():
+    for name, w, h in (("c_speech", 854, 480), ("c_silent", 640, 480), ("c_portrait", 640, 1138)):
+        d = live(name)
+        a = moment_assets_of(d)
+        assert len(a) == 1 and 2.5 <= a[0]["duration"] <= 20.0 and (a[0]["w"], a[0]["h"]) == (w, h) and a[0]["summary"]
+    assert moment_assets_of(live("c_speech"))[0]["speech"] != "" and moment_assets_of(live("c_silent"))[0]["speech"] == ""
+
+
+# ======================================================================================== 11. a phone video of ANY length, attached to ONE Create, not kept in My media (the server contract)
+from common import library as lib, library_video_raw as RAW, pricing  # noqa: E402
+import library_sweeper  # noqa: E402
+import quote_api  # noqa: E402
+from tests.test_media_videos_raw import lcall, vstatus  # noqa: E402,F401
+
+
+def stats_row(user=A):
+    return lib.table().get_item(Key={"user_id": user, "sk": "stats"}).get("Item") or {}
+
+
+def add_transient(wf, user, data, **body):
+    b = {"size_bytes": len(data), "content_type": "video/mp4", "sha256": __import__("hashlib").sha256(data).hexdigest(), "transient": True, **body}
+    code, r = lcall(user, "POST", "/items", b)
+    assert code == 201, r
+    wf.s3.put_object(Bucket="media-bucket", Key=r["upload"]["fields"]["key"], Body=data, ContentType="video/mp4")
+    code, c = lcall(user, "POST", "/items/{item_id}", body={}, item_id=r["id"])
+    assert code == 202, c
+    W.handler(wf.lam.calls[-1])
+    return r["id"]
+
+
+@needs_ffmpeg
+def test_a_transient_upload_is_a_raw_video_that_is_hidden_unsearchable_and_counted_on_its_own_counter(wf, longs):
+    before = dict(stats_row())
+    mid = add_transient(wf, A, longs["walk"])
+    row = lib.get_item(A, mid)
+    assert row["transient"] is True and row["st"] == "ready" and row["pend"] == "t" and "srt" not in row and float(row["dur"]) == pytest.approx(30.0, abs=0.5)
+    st = stats_row()
+    assert int(st["tb"]) == len(longs["walk"]) and int(st.get("used", 0)) == int(before.get("used", 0)) and int(st.get("nv", 0)) == int(before.get("nv", 0)) and int(st.get("vb", 0)) == int(before.get("vb", 0))   # not the library's bytes, not the plan's video caps
+    code, listing = lcall(A, "GET", "/items", query={"kind": "video"})
+    assert code == 200 and listing["items"] == []                                                     # not in My media
+    code, allk = lcall(A, "GET", "/items", query={"kind": "all"})
+    assert all(i["id"] != mid for i in allk["items"])
+    assert vstatus(A, mid)["id"] == mid
+    code, one = lcall(A, "GET", "/items/{item_id}", item_id=mid)
+    assert code == 200 and one["transient"] is True and one["duration"] > 20                           # the poll the app makes shows it
+
+
+@needs_ffmpeg
+def test_a_transient_video_has_no_embedding_and_the_facets_and_the_summary_do_not_count_it(wf, longs):
+    add_transient(wf, A, longs["walk"])
+    assert wf.m.embed == 0                                                                            # no embedding call: not searchable, nothing to pay
+    code, summ = lcall(A, "GET", "/summary")
+    assert code == 200 and summ["counts"]["video"] == 0 and summ["counts"]["all"] == 0 and summ["years"] == [] and summ["used_bytes"] == 0   # My media does not know it exists
+    assert not lib.table().query(KeyConditionExpression=__import__("boto3").dynamodb.conditions.Key("user_id").eq(A) & __import__("boto3").dynamodb.conditions.Key("sk").begins_with("kv#"))["Items"]
+
+
+@needs_ffmpeg
+def test_a_transient_video_is_referenced_in_create_like_any_library_video_and_starts_its_clock_again(wf, longs, on):
+    mid = add_transient(wf, A, longs["walk"])
+    lib.table().update_item(Key={"user_id": A, "sk": f"m#{mid}"}, UpdateExpression="SET created = :c", ExpressionAttributeValues={":c": "2026-11-01T00:00:00"})
+    r = generate(wf, [mid], "tr-client-0001", prepare_after_create=True)
+    assert r["statusCode"] == 202, r["body"]
+    assert [e["id"] for e in sent(wf)["understand_media"]] == [mid] and sent(wf)["understand_media"][0]["dur"] == pytest.approx(30.0, abs=0.5)
+    assert lib.get_item(A, mid)["created"] > "2026-11-29"                                             # used: the N days start again
+
+
+@needs_ffmpeg
+def test_the_sweeper_removes_a_transient_video_n_days_after_its_last_use_and_gives_its_bytes_back(wf, longs, monkeypatch):
+    mid = add_transient(wf, A, longs["walk"])
+    key = RAW.original_key(A, mid, "mp4")
+    assert key in keys(wf)
+    assert "transient_removed" not in library_sweeper.handler({}, None)                              # fresh: stays
+    old = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - (RAW.TRANSIENT_DAYS + 1) * 86400))
+    lib.table().update_item(Key={"user_id": A, "sk": f"m#{mid}"}, UpdateExpression="SET created = :c", ExpressionAttributeValues={":c": old})
+    assert library_sweeper.handler({}, None)["transient_removed"] == 1
+    assert lib.get_item(A, mid, ready_only=False) is None and key not in keys(wf) and int(stats_row()["tb"]) == 0
+
+
+@needs_ffmpeg
+def test_the_days_and_the_bytes_are_runtime_knobs(wf, longs):
+    plans.set_config({**plans.config(), "transient_video_days": 3, "transient_video_gb": 1})
+    assert RAW.transient_days() == 3 and RAW.transient_cap_bytes() == lib.GB
+    add_transient(wf, A, longs["walk"])
+    plans.set_config({**plans.config(), "transient_video_gb": 1})
+    big = len(longs["walk"])
+    assert RAW.reserve_transient(A, big, 2 * big) is True and RAW.reserve_transient(A, big, 2 * big) is False   # the cap holds atomically
+    RAW.release_video(A, big, transient=True)
+
+
+@needs_ffmpeg
+def test_a_full_transient_counter_refuses_the_slot_with_its_own_code_and_reserves_nothing(wf, longs, monkeypatch):
+    monkeypatch.setattr(RAW, "transient_cap_bytes", lambda cfg=None: 1000)
+    code, r = lcall(A, "POST", "/items", {"size_bytes": 5000, "content_type": "video/mp4", "transient": True})
+    assert code == 402 and r["code"] == "transient_full" and int(stats_row().get("tb", 0)) == 0
+
+
+@needs_ffmpeg
+def test_the_same_file_twice_and_the_library_copy_rules(wf, longs):
+    kept, _ = add_raw(wf, A, longs["talk"])                                                           # already in My media
+    code, r = lcall(A, "POST", "/items", {"size_bytes": len(longs["talk"]), "content_type": "video/mp4", "sha256": __import__("hashlib").sha256(longs["talk"]).hexdigest(), "transient": True})
+    assert code == 200 and r["status"] == "duplicate" and r["item"]["id"] == kept and int(stats_row().get("tb", 0)) == 0   # the library copy is used: nothing new, nothing hidden
+    mid = add_transient(wf, A, longs["walk"])
+    code, r2 = lcall(A, "POST", "/items", {"size_bytes": len(longs["walk"]), "content_type": "video/mp4", "sha256": __import__("hashlib").sha256(longs["walk"]).hexdigest()})
+    assert code == 201 and r2["id"] != mid                                                            # the person now wants it KEPT: an ordinary upload, not the hidden copy
+
+
+@needs_ffmpeg
+def test_deleting_a_transient_video_gives_its_counter_back_and_a_bad_flag_is_refused(wf, longs):
+    mid = add_transient(wf, A, longs["walk"])
+    assert int(stats_row()["tb"]) > 0
+    code, r = lcall(A, "POST", "/items/delete", {"ids": [mid]})
+    assert code == 200 and int(stats_row()["tb"]) == 0 and int(stats_row().get("nv", 0)) == 0
+    code, r = lcall(A, "POST", "/items", {"size_bytes": 5000, "content_type": "video/mp4", "transient": "yes"})
+    assert code == 400
+
+
+def test_capabilities_tell_a_new_app_that_a_whole_phone_video_is_accepted_and_the_limits(monkeypatch):
+    monkeypatch.setenv("VIDUP_BUCKET", "b")
+    lim = {"video_upload": True, "video_clips_per_day": 3, "video_clips_per_video": 2}
+    for k in ("UNDERSTAND_STEP", "DIGEST_FUNCTION", "PREPARE_MEDIA_STEP"):
+        monkeypatch.delenv(k, raising=False)
+    plans.set_config(None)
+    off = V.capabilities(A, lim)
+    assert off["whole_file"] is False and off["understands_long_videos"] is False and off["prepare_after_create"] is False
+    monkeypatch.setenv("UNDERSTAND_STEP", "1")
+    monkeypatch.setenv("DIGEST_FUNCTION", "videomk-qa-lvd-api")
+    monkeypatch.setenv("PREPARE_MEDIA_STEP", "1")
+    on_ = V.capabilities(A, lim)
+    assert on_["whole_file"] is True and on_["understands_long_videos"] is True
+    lm = on_["whole_file_limits"]
+    assert lm["max_bytes"] == 20 * lib.GB == RAW.MAX_FILE_BYTES and lm["max_seconds"] == 14400 and lm["light_seconds"] == 20 and lm["transient_days"] == 7 and lm["transient_bytes"] == 20 * lib.GB and lm["upload"] == "library_raw_multipart" and lm["flag"] == "transient"
+    assert {k: v for k, v in off.items() if k not in ("whole_file", "understands_long_videos", "whole_file_limits", "prepare_after_create")} == {k: v for k, v in on_.items() if k not in ("whole_file", "understands_long_videos", "whole_file_limits", "prepare_after_create")}   # nothing else changed: old apps are unaffected
+    plans.set_config({**plans.config(), "video_understanding": False})
+    assert V.capabilities(A, lim)["whole_file"] is False                                              # the runtime knob turns it off in a minute
+
+
+# ======================================================================================== 6. quote and pricing hooks
+def test_the_quote_reads_the_real_source_duration_of_a_library_video_so_v2_charges_per_source_minute(wf, longs):
+    if not shutil.which("ffmpeg"):
+        pytest.skip("needs ffmpeg")
+    mid = add_transient(wf, A, longs["walk"])
+    facts = quote_api.collect_facts(A, {"library_media": [mid]}, None, plans.config())
+    assert [v["source_s"] for v in facts.videos] == [pytest.approx(30.0, abs=0.5)] and facts.videos[0]["origin"] == "library"
+    assert facts.source_seconds == [pytest.approx(30.0, abs=0.5)]                                     # what v2 prices per started source minute (3 credits at least for a source over 20 s)
+
+
+def test_the_eta_has_a_digest_term_that_is_about_nothing_when_the_digest_is_cached_and_v1_is_unchanged():
+    base = pricing.eta(2.0, source_minutes=[16, 10])
+    assert pricing.eta(2.0, source_minutes=[16, 10], digest=False) == base and "digest" not in base["model"]            # without the digest: exactly the lv-based reading it always had
+    d = pricing.eta(2.0, source_minutes=[16, 10], digest=True)
+    assert "digest" in d["model"] and d["low"] > pricing.eta(2.0)["low"] and d["high"] >= d["low"]
+    cached = pricing.eta(2.0, source_minutes=[16, 10], digest=True, cached_sources=2)
+    assert cached["low"] < d["low"] and cached["high"] < d["high"]                                                       # a cached digest: about 0 for understanding (the cut remains)
+    two_h = pricing.eta(2.0, source_minutes=[120], digest=True)
+    assert two_h["low"] - pricing.eta(2.0)["low"] <= pricing.ETA_DIGEST_MAX_S + pricing.ETA_CUT_S[0] + 1                 # a 2-hour source: the digest's 8 minutes at most, then the cut
+    assert pricing.eta(2.0, source_minutes=[], digest=True) == pricing.eta(2.0)
+
+
+def test_the_launcher_asks_the_quote_with_the_digest_term_only_where_the_server_understands(monkeypatch):
+    for k in ("UNDERSTAND_STEP", "DIGEST_FUNCTION"):
+        monkeypatch.delenv(k, raising=False)
+    plans.set_config(None)
+    assert U.server_enabled() is False and UM.enabled() is False
+    monkeypatch.setenv("UNDERSTAND_STEP", "1")
+    assert U.server_enabled() is False                                                                # a flag without the function name is not enough
+    monkeypatch.setenv("DIGEST_FUNCTION", "x")
+    assert U.server_enabled() is True and UM.enabled() is True

@@ -36,6 +36,9 @@ USD_PER_SOURCE_FIXED = 0.03         # M: the fixed part of one source (a 33 s so
 ETA_CLIP_S = (15.0, 38.0)           # M: analysis of one phone clip, median 15.0 s, a 20 s 4K60 HEVC clip 38.3 s (R243 live run, docs/ONE_FLOW_S0_2026-11-30.md section 12)
 ETA_PHOTO_FIXED_S, ETA_PHOTO_PER_S = 15.0, 0.14   # E: prepare 15 s + contact sheets about 70 s per 500 photos (docs/MANY_PHOTOS_2026-11-29.md section 12)
 ETA_SOURCE_FIXED_S, ETA_SOURCE_PER_MIN_S = 60.0, 2.5   # M for one 120 minute source: 296 s start to done (docs/LONG_VIDEO_2H_RUN_2026-11-29.md); sources of one job run side by side (E)
+ETA_DIGEST_FIXED_S, ETA_DIGEST_PER_MIN_S, ETA_DIGEST_MAX_S = 60.0, 10.0, 480.0   # R251: UNDERSTAND a long source through the digest service: M on QA (R247 live check: a 10 min talk 164 s, a 16 min film 144 s), E for 2 hours (6 to 8 minutes); a source whose digest is cached costs about 0
+ETA_DIGEST_CACHED_S = 5.0           # a cached digest: a table read and one `get`
+ETA_CUT_S = (20.0, 60.0)            # E: the cut of the moments the plan shows (up to 20 at a time, each about 15 s: ETA_CLIP_S) after the plan
 ETA_SOURCE_P90 = 1.7                # M: the same run's quoted p90 over its p50 (503 / 296)
 
 
@@ -233,7 +236,7 @@ def capacity(minutes: float, n_photos: int, assets: Sequence[Dict[str, Any]], *,
 
 # ------------------------------------------------------------------------------------------------ how long
 def eta(minutes: Any, *, resolution: Any = "1080p", look: Any = None, n_photos: int = 0, n_short_videos: int = 0, source_minutes: Sequence[int] = (), concurrency: int = 5,
-        watermark: bool = True) -> Dict[str, Any]:
+        watermark: bool = True, digest: bool = False, cached_sources: int = 0) -> Dict[str, Any]:
     """Seconds AFTER the upload: {"low", "high", "model"}. low = the median of the length-based run (planning, voices, pictures, render: common.eta, M on 315 QA videos) plus the longest of the
     understanding parts that run side by side; high = its p90 plus ALL understanding parts one after the other, sources at their p90. Upload time is NOT included (the app measures it).
     Understanding: short videos by count at the live analysis concurrency (waves of ETA_CLIP_S), photos by count, long sources by minutes (the longest, they run side by side)."""
@@ -243,13 +246,21 @@ def eta(minutes: Any, *, resolution: Any = "1080p", look: Any = None, n_photos: 
     waves = math.ceil(max(0, int(n_short_videos)) / conc)
     clips_lo, clips_hi = waves * ETA_CLIP_S[0], waves * ETA_CLIP_S[1]
     photos = (ETA_PHOTO_FIXED_S + ETA_PHOTO_PER_S * int(n_photos)) if n_photos > 0 else 0.0
-    src_lo = max([ETA_SOURCE_FIXED_S + ETA_SOURCE_PER_MIN_S * int(m) for m in source_minutes], default=0.0)
-    low = p50 + max(clips_lo, photos, src_lo)
-    high = p90 + clips_hi + photos + src_lo * ETA_SOURCE_P90
+    cut_lo = cut_hi = 0.0
+    if digest and source_minutes:   # R251: long sources are understood by the digest service (side by side, 8 at a time: the longest decides) and only the moments the plan shows are cut after the plan
+        mins = sorted((int(m) for m in source_minutes), reverse=True)
+        cached = min(max(0, int(cached_sources)), len(mins))
+        per = [ETA_DIGEST_CACHED_S] * cached + [min(ETA_DIGEST_MAX_S, ETA_DIGEST_FIXED_S + ETA_DIGEST_PER_MIN_S * m) for m in mins[cached:]]   # the shortest ones are the cached ones (the optimistic reading)
+        src_lo, cut_lo, cut_hi = max(per), ETA_CUT_S[0], ETA_CUT_S[1]
+    else:
+        src_lo = max([ETA_SOURCE_FIXED_S + ETA_SOURCE_PER_MIN_S * int(m) for m in source_minutes], default=0.0)
+    low = p50 + max(clips_lo, photos, src_lo) + cut_lo
+    high = p90 + clips_hi + photos + src_lo * ETA_SOURCE_P90 + cut_hi
     return {"low": int(round(low)), "high": int(round(max(high, low))),
             "model": {"upload": "excluded", "plan_and_render": "M: common/eta.py, Step Functions wall time of 315 completed QA videos (29 Nov 2026), by length and resolution",
                       "clip_analysis": f"M: {ETA_CLIP_S[0]:g} s median, {ETA_CLIP_S[1]:g} s worst measured per clip, in waves of {conc} (concurrency knob quote_analysis_concurrency)",
                       "photo_analysis": f"E: {ETA_PHOTO_FIXED_S:g} s + {ETA_PHOTO_PER_S:g} s per photo",
+                      **({"digest": f"M/E: {ETA_DIGEST_FIXED_S:g} s + {ETA_DIGEST_PER_MIN_S:g} s per source minute (at most {ETA_DIGEST_MAX_S:g} s), {ETA_DIGEST_CACHED_S:g} s when cached, then the cut {ETA_CUT_S[0]:g} to {ETA_CUT_S[1]:g} s"} if digest and source_minutes else {}),
                       "long_sources": f"M for one 120 min source (296 s): {ETA_SOURCE_FIXED_S:g} s + {ETA_SOURCE_PER_MIN_S:g} s per source minute, sources side by side (E), p90 x{ETA_SOURCE_P90}"}}
 
 

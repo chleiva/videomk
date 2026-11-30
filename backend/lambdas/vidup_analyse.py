@@ -438,6 +438,8 @@ def _ingest(user: str, mid: str, row: Dict[str, Any], parts: Dict[str, float]) -
         raise Technical("could not store the poster") from e
     nov = False
     try:
+        if row.get("transient"):   # R251: a transient video is not in My media: no embedding (it is not searchable, and it costs nothing)
+            return facts, nov
         vec = search.embed_image(M.poster(big, search.EMBED_IMAGE_PX))
         lib.vectors().put_vectors(**lib.vector_target(), vectors=[{"key": lib.vec_key(user, mid), "data": {"float32": vec}, "metadata": search.vector_metadata(user, {**row, "taken": raw.capture_time(row, facts)})}])   # (the date filter of a search reads the capture time)
         parts["embed"] = EMBED_USD

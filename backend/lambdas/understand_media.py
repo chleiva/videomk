@@ -76,13 +76,7 @@ def understood_key(video_id: str) -> str:
 
 def enabled(cfg: Optional[Dict[str, Any]] = None) -> bool:
     """The launcher can call the digest service (`DIGEST_FUNCTION`), the workflow here has the steps (`UNDERSTAND_STEP=1`, set by the stack with the digest flag) AND the runtime knob `video_understanding` is on."""
-    if os.environ.get("UNDERSTAND_STEP") != "1" or not DC.enabled():
-        return False
-    try:
-        from common import plans
-        return bool((plans.config() if cfg is None else cfg).get("video_understanding", True))
-    except Exception:   # noqa: BLE001 - reading the knob never stops a request: unreadable = the default (on)
-        return True
+    return U.server_enabled(cfg)
 
 
 def max_wait_s() -> int:

@@ -1,0 +1,136 @@
+# The producer understands and cherry-picks long videos: digest, moments, cut (R251, 30 Nov 2026)
+
+**Status: BUILT, NOT DEPLOYED** (branch `engine-digest-moments`, from the merged tip `eba0ba76`, merged again with the tip after R247's live check). Backend only, no app code, no paid call, no AWS write: **spend USD 0.00**. Labels: **T** proved by a test here, **R** read in code, **E** estimate, **M** measured elsewhere (cited), **U** unverified until a live run.
+
+Owner (30 Nov 2026, the standard): "The whole point of the summary of the videos, in text format, is for the LLM to understand what the video is about, what each scene is about, and then to pick and choose, cherry-pick what it wants, and then merge it with the other videos, or compose it, or scale it down. That's all the composition the director will do. ... I was super happy with the results with the photos." And: "the producer can produce ANY video ... the prompt of the user directs what to do with the videos or the images." No 5-second limit, no forced picker.
+
+Design: `docs/ONE_FLOW_PHOTOS_VIDEOS_DESIGN_2026-11-30.md`; digest service: `docs/VIDEO_DIGEST_CONTRACT_2026-11-30.md`; S0: `docs/ONE_FLOW_S0_2026-11-30.md`; slots and sound: `docs/MEDIA_ANY_LOOK_M0_2026-11-30.md`; pricing: `docs/CREATE_QUOTE_AND_CREDITS_V2_2026-11-30.md`.
+
+## 1. What changed in one picture
+
+```
+Create (new apps, prepare_after_create: true)           library video  > 20 s, stored as it is  ->  understand_media   (a digest, minutes)
+                                                        library video <= 20 s, phone clips, photos ->  exactly as before (the first used_seconds)
+Workflow:
+  [UNDERSTAND]  start -> check <-> wait (5 s growing to 30 s, at most 20 min) -> read each digest to its token share, keep it in S3
+                a source that is slow / failed / unavailable  -> falls back to today's clip (first seconds from `start`)      (warning on the video row)
+                a source that is refused / gone               -> left out, listed in skipped_media (unusable / gone)         (never a safety word)
+  [PREPARE]     today's steps, for the short clips and for the fallbacks
+  [MERGE]       the digests become planner assets numbered after the short clips; c_digest is stamped on the video
+  PLAN          the producer reads the photo catalogue AND, for each long video, its gist and candidate MOMENTS as text; chooses; the engine adds at most one moment per long video that it did not use
+  [CUT]         ONLY the moments the plan shows are cut from the originals (ranged reads, the clip pipeline's verdict on every cut, cached per source+start+length); a cut that fails drops that moment
+  BEATS / RENDER / FINALIZE   unchanged: a moment plays exactly like a clip (sound rule of R246, board slots of R246)
+```
+
+Everything is behind `-c videoDigest=1` (with `-c videoUpload=1`) and the runtime knob `video_understanding` (default true). Without the flag every code path is byte-for-byte the old one (T: the workflow definition without it is identical, 19 CDK tests, 617 neighbour tests).
+
+## 2. The id scheme (the decision that keeps every R243 / R246 rule working)
+
+**A moment is a clip id.** Own pictures are `V1 ... V999` (`vidup.CLIP_ID_RE`, R243). Short clips come first (as always), then the moments of each understood video **in the order the videos were attached, and inside a video in time order**: one flat, gapless numbering. What makes `V12` a moment is the field `moment` of its asset (`{src, m, source_id, start, end, score, speech, why, sound}`); the first moment of each video carries `source_header` (what the whole video is about). Consequences, all tested:
+
+* `is_clip_id`, `settle_fit`, `placement_rule`, the media slots (cartoon board), `media_plan.settle` (sound rule), `scrub_narration`, the beat stage (`make_clip` reads `plan.video_assets[id].key`) take a moment without knowing it is one.
+* The planner references a moment exactly as it references a clip today: a `clip` beat whose `media` names `V12` (or a slot scene's `media`/`user_clip`).
+* A flat scheme caps at 999 candidates; the token budget (20,000) holds about 400, so the cap is never the binding limit.
+* The catalogue text (`clips_snippet`): one line per long video (`<<<VIDEO 2 of 3: 16 min 00 s; sound without speech; what it is about: ...; 12 candidate moments follow (12 were found)>>>`) and, per moment, the usual clip block with `(video 2, from second 82 to 91)`, the one-line seen, the said snippet when people speak and the sound is kept. All model and transcript text is made one safe line (no brackets/braces/backticks, bounded) and sits between the same data markers as a clip's description.
+* **Prompt change, the only one**: the existing rule "Use EVERY clip once ..." cannot coexist with candidates, so, **only when moments are present**, that one clause becomes "A clip listed on its own is used once; a long video offers candidate moments: choose the moments the story needs, as many of one video as it needs (in time order within a video unless the story needs another order), and leave the rest out." With no moment in the list the text is exactly what it always was (T, golden string). No other prompt rule was added; the story and director prompts are untouched.
+* `language` in a video's header is shown only when `has_speech` (R247 note: older digests said "en" for a film nobody speaks in; T on the real QA trip digest).
+
+## 3. Budgets and capacity (`engine/clip_capacity.decide`, now on moments)
+
+* **Planner's token budget**: 20,000 tokens for all digests (`common/understand.TOTAL_TOKENS`), shared by `sqrt(min(duration, 1 h))`, at least 60 per source, applied at READ time (`digest_client.get(inline, max_tokens=...)`, one call per budget, 100 digests a call). The real trip (947 s) and talk (600 s) digests together are under 1,500 tokens (T).
+* **Capacity**: the same arithmetic as R243, on seconds, per source. A moment counts at `clip_screen_seconds` (its length up to 6 s, the whole moment when people speak and the sound is kept). The own-footage budget is the same one as for clips (`0.85 x seconds`; with photos, at least half of the video unless photos need less). It is shared by source by `sqrt(length)` (a short clip is a source too): **a 2-hour video cannot starve forty clips** (T). A video is OFFERED up to 2.5 x its share as its best-scored moments, in time order (so the producer has room to choose); several moments of one source are normal. When even one moment per video does not fit, whole videos are left out by the clips' rule (near-duplicate gists, then evenly in attach order; first and last stay). The photos keep what the footage leaves (`photo_cap`). Everything fits (rare: videos barely over 20 s) -> everything is offered. 500 moments decide in well under a second and identically (T).
+* **No forced candidates** (`media_plan.required_ids`, `plan.ensure_video_clips(required=)`, `clips_missing(required=)`): every short clip is required as before; of a long video's moments only ONE is required, and only when the producer used none of them (the best scored, the earliest on a tie). **A source counts as represented when at least one of its moments is used.** The director passes `required`; `ClipDropped` applies to the required set only. `settle_clip_order` never moves a moment forward (a talk summed up in time order ends with its last moment).
+* **Order**: attach order of the videos (short clips first, then each long video in the order attached), then time order of the moments, unless the director's plan says otherwise (T). Known simplification: a long library video's position among short library clips follows "short clips first" (the workflow brings short clips before merging the digests); the director's own order is unaffected.
+
+## 4. State machine diff (`engine_v2.py`, `understand=True`)
+
+Added states only (no resource, no function: the launcher function serves them by name, like `prepare_media`):
+
+| State | Does | Next / failure |
+|---|---|---|
+| `V2NeedsUnderstand?` (new entry; `V2Resume?` default now leads here) | `$.understand_media[0]` present? | `V2UnderstandStart`, else `V2NeedsPrepare?` |
+| `V2UnderstandStart` | one `digest_client.start` for ALL sources | -> `V2UnderstandCheck`; failure -> `V2UnderstandFallback` |
+| `V2UnderstandCheck` / `V2UnderstandReady?` / `V2UnderstandWait` | one poll; `$.understand_done`; wait `SecondsPath $.understand.wait_s` (5 s growing to 30 s); bounded by `understand_max_wait_s` (1200 s) and 6 failed polls in a row | failure -> `V2UnderstandFallback` |
+| `V2UnderstandFallback` | every source takes the clip path (joins `prepare_media`) | -> `V2NeedsPrepare?`; its own failure -> MarkFailed |
+| `V2UnderstandDone?` | prepare entries or ready plain clips present? | `V2PrepareStart` (the prepare step brings the clips; an empty list is fine) else `V2UnderstandMerge` |
+| `V2PrepareDone?` -> `V2Understood?` | after the prepare steps: understood sources to merge? | `V2UnderstandMerge` else `V2Plan` |
+| `V2UnderstandMerge` | moments become assets after the short clips; `c_digest`; phase removed | `V2Plan`; **failure -> `V2Plan` anyway** (the plan goes on without the digest) |
+| `V2PromptLegit?` yes -> `V2NeedsCut?` | `$.cut_moments[0]` present (the plan shows moments not cut yet) | `V2CutStart`, else `V2Beats` |
+| `V2CutStart` / `V2CutCheck` / `V2CutDone?` / `V2CutWait` (10 s) | start the cuts (20 in flight), poll, finish | **any failure -> `V2Beats` with the plan as it is** (a moment not cut plays as stock footage of what its scene says) |
+
+A resumed video and a replan never understand or cut again (the plan is stored; the replan reads `video_assets_key`, T). The launcher function's timeout is 60 s with the flag (500 library lookups, 100 cuts started in parallel); API Gateway still cuts a request at 29 s. Workflow timeouts (45 / 60 min) are unchanged: the understand wait is bounded at 20 min by default.
+
+## 5. Fallbacks (nothing here ever fails the video, except "nothing at all is left", which refunds)
+
+| Situation | What happens | Recorded as |
+|---|---|---|
+| digest function unreachable / not named / stopped | all sources take the clip path | `understand_fallback: [{id, reason}]` on the row |
+| source failed, slow (after 20 min), paused (daily ceiling), too long/big, not ready, unreadable | that source takes the clip path (first `used_seconds` from the `start` the person chose, with the sound choice) | same |
+| polls cannot reach the service 6 times in a row | the waiting sources fall back | `reason: unavailable` |
+| digest cannot be read back (`get`) | fallback for that source | same |
+| source **refused** by the safety reading | left out; **not** prepared the old way (same stance as a rejected clip) | `skipped_media` reason `unusable` (neutral, no safety word, no category) |
+| source gone | left out | `skipped_media` reason `gone` |
+| a step breaks | workflow Catch: fallback for all (understand), plan without digest (merge), beats with the plan as it is (cut) | log |
+| a moment's cut fails (refused verdict, source gone, too slow, copy failed) | the moment leaves the plan: a silent beat is removed; a narrated clip beat keeps its words over stock footage of what it says; a slot loses the picture; the plan goes on shorter by that beat | `moments_dropped`; `media_used` restated |
+| one refused cut | does NOT mark the whole video's hash bad (the other moments are judged on their own) | |
+| nothing usable at all (no photo, no clip, no moment) | `NothingUsable` -> MarkFailed -> refund (as today) | |
+
+Re-fit note: dropping a beat shortens the video by that beat; the plan is not re-sent to the model (no paid retry). The timeline fit that always runs after the plan is unchanged.
+
+## 6. Costs and accounting
+
+* **c_digest**: stamped on the video row by the merge step (`ADD c_digest, cost_usd`, idempotent with a condition): THIS video pays only the digests it started (`action started/restarted`); a cached or joined digest costs it 0. Cost of digests (M, R247 live): 947 s film USD 0.108 old gate / about 0.013 new gate, 600 s talk 0.074, 10 s clips 0.0006 to 0.0022.
+* **c_vidup** for the cuts: each cut is a clip analysis (about 0.003 to 0.005, M), charged once to the first video that uses it (`claim_cost`); `cut_costed` makes a retried step add nothing twice. A 20-moment video: about 0.06 to 0.10 (E).
+* **Daily clip quota**: a long video counts ONCE however many of its moments are cut (the first moment of each source carries the count). The daily global money ceiling still reserves the worst case per cut (0.03).
+* `video_retry` clears `cut_costed`, `c_digest`, `understand_phase`, `cut_phase`, `media_used` etc. so "Try again" understands and cuts again (both cached: no second charge by the services).
+* **Quote** (`quote_api` / `pricing.eta`): Create and the quote already read the real source seconds of a library or transient video (`collect_facts`: `source_s`, T); v2 charges per started source minute (R248, unchanged; v1 unchanged). The ETA gets a digest term (only where the server understands): `60 s + 10 s per source minute, at most 480 s` (M on the 10 and 16 minute runs, E for 2 h), 5 s when the digest is cached, plus the cut `20 to 60 s`; without the flag the old lv-based term is used exactly as before (T). **The quote assumes uncached digests** (conservative): the digest service's `estimate` does not say what is cached; ask R247 to add it if a cached ETA matters.
+
+## 7. Phone videos of ANY length, without a library copy being kept (server contract; no app code)
+
+**Recommended and implemented: reuse the My media raw-video multipart upload (R216) with `transient: true`.** Why not the lv upload slots (`orig/<user>/<id>`): they are a separate bucket with a 7-day lifetime, no library row (so no ownership by `library_media` id in Create, no `prepare` of the fallback cut: the clip path reads library objects only), and an extra upload code path in three apps; the library path already has resumable 64 MiB multipart parts, hash de-duplication, ownership, the poll and the cut code.
+
+* **Capabilities** (`GET .../capabilities`, `video_upload`): `whole_file: true`, `understands_long_videos: true`, and `whole_file_limits: {max_bytes: 20 GB, max_seconds: 14400, light_seconds: 20, transient_days: 7, transient_bytes: 20 GB, upload: "library_raw_multipart", flag: "transient"}`. All false/absent on a server without the digest, with the knob off, or for old apps (they never read them; nothing else in the block changes, T).
+* **Server behaviour**: `POST /users/{u}/library/items` with `{size_bytes, content_type, sha256?, taken?, transient: true}` is the same slot/multipart answer as a library video (`upload.fields` or part links, `POST .../items/{id}` to complete, `GET .../items?ids=` to poll; the item JSON says `transient: true`). Differences: it is **not shown** anywhere in My media (no index row, no timeline entry, not in `counts`, `years`, search: no embedding is made, so it costs nothing); it is counted against **its own counter** (`transient_video_gb`, default 20 GB: 402 `transient_full`), **not** the library's storage and **not** the plan's video number/bytes; the same file already in My media answers `duplicate` with the library item (nothing hidden, nothing new); a library upload of a file that exists only as a transient copy is an ordinary new upload (the person now wants it kept). `transient` must be a boolean (400 otherwise).
+* **Lifetime**: removed `transient_video_days` (default 7) after its **last use** by a Create (`created` is rewritten at each use), by the hourly library sweeper (files, counters and the clips made from it; no new resource, it reads the existing `Pending` index with `pend = "t"`). Deleting it with `POST .../items/delete` or deleting the account removes it like any item.
+* **In Create**: exactly like a library video: `library_media: [{id, start?, sound?}]` (the apps may send a bare id; `start` is used only if the digest falls back). Its real duration comes from the item (`dur`), so the quote and the price are by the real source minutes.
+* **When uploads may start**: as soon as the person picks the video (the same background upload as a library video, resumable; the Wi-Fi guard / size sheet rules of R216 apply); Create may be tapped while it uploads only if the app waits for `status: ready` of the item (the server does not accept a `library_media` id that is not ready: 409/400 as for any library video). Photos and short videos are unaffected.
+* **What the apps send in Create** (client contract for Android / iOS / web): `prepare_after_create: true`, `library_media` entries for long videos (and for short ones: unchanged), `price_token` from the quote (R248), `sound: true|false` per video (bare id = keep the sound). They then show `phase: "understanding"` with `phase_done` / `phase_total` and `phase_line` ("Watching your videos (1 of 3)", en and es) while the long videos are understood, `phase: "cutting"` (same fields, "Cutting the best moments") after the plan, and after the video `used {photos, clips, total, sources, moments}` + `left_out_line` (`clips` = `sources` = videos used, a long video counts once when at least one moment is shown; `moments` = segments shown). `skipped_media` reasons `unusable` / `gone` / `slow` / `limit` / `unavailable` are plain codes (say "made without N videos").
+* **Old apps** keep working: no `prepare_after_create` means the 409 and the 5/15-second clip path; no field they read changed.
+* **Not built**: the phone-side "keep it in My media" action on a transient tile (a later action: copy the row to non-transient needs the index row and the plan's caps; deliberately not made here).
+
+## 8. Privacy and deletion
+
+* The privacy gap R247 found is closed: account deletion now also removes the customer long-video stack's data (`orig/<user>/`, `work/<user>/`, and per job `work/<job>/`, `res/<job>/`, `render/<job>/`, and the job rows with their prompts, found through the jobs table's `by_user` index): `LV_PREFIXES` in `common/deletion.py`, `step_vidup` + `inventory` (the recheck), CDK wiring behind `-c lvDeletion=1` (names only; list/delete only under those four prefixes, `Query` on that one index, `DeleteItem`/`BatchWriteItem` on the jobs table). `tests/test_account_deletion_cdk.py::test_the_prefixes_the_code_writes_are_all_covered` is green; it also named `latecancel:` (R248's per-account counter, now deleted) and `costalert:` (owner console rows: partition = day, key = video id, no account id, 100-day TTL: documented exemption in the test). The daily counters `DAY#<user>#<date>` of the lv jobs table have no `user_id` attribute and expire by TTL (not deleted explicitly).
+* The digest bucket (`dg/<user>/`) deletion is R247's and unchanged. The digest's own safety screen reads 9 frames; **the cut step still gives every shown cut the clip pipeline's verdict** (design 3.1).
+
+## 9. Main stack wiring (`-c videoDigest=1 -c videoUpload=1`)
+
+`DIGEST_FUNCTION=videomk-<stage>-lvd-api`, `UNDERSTAND_STEP=1` on the launcher and (names only, no invoke right) on the capabilities function; `lambda:InvokeFunction` on exactly that function in the launcher's separate retry policy (the lvd stack's default `lvdCallers` is already the launcher: no change there); `s3:PutObject` on three exact keys per video (`assets/video_assets.json`, `assets/understood.json`, `plan_r1.json`) in the same separate policy (also fixes R243's missing right for the 100+ clip spill, which would have been AccessDenied); launcher timeout 10 -> 60 s with the flag; the workflow states above. **No new resource** (T: identical resource lists with and without the flag). `LVD_BUCKET` for deletion was R247's. `-c lvDeletion=1` for the lv data.
+
+## 10. Tests (recorded in `test-evidence/`)
+
+New: `test_digest_moments_r251.py` (82: ids, planner data and budget, capacity on moments, no forced candidates, order, sound, accounting, the launcher routing, every understand outcome (ready, cached, slow, failed, refused, gone, unavailable, mixed, 120 sources), the cut with REAL ffmpeg (counts once, cached, refused cut, in-flight limit, slow, sound, 2.5 s moment), the Plan step end to end on a recorded planner answer, the workflow definition, the transient upload, capabilities, the quote hooks, the real QA digests), `test_digest_moments_cdk_r251.py` (7, a real synthesis of the main stack), `test_lv_deletion_r251.py` (5). Fixtures: the golden digests of R247 and the real digests of its live check (`docs/fixtures/digest_live`). Neighbour suites: see the hand-back. Known on the base and ignored: `test_create_options::test_capabilities_shape_and_defaults` (R246's `looks_with_media`), plus the list in the brief.
+
+## 11. Unverified without a live run (U)
+
+* The real producer's choices: whether the model, given a gist and 12 to 30 candidate moments, uses several moments in time order for "summarize this talk", mixes them with photos for "tell the story of our trip", and writes narration that does not copy the digest (the text is fenced data and `scrub_narration` applies, but no model has read it yet).
+* Whether the digest's `what_is_seen` lines and timestamps are accurate enough on real footage; the cut of a moment from a 10-GB original (proven for the library on QA by R186/R243; here the cut uses the same worker with a start deep in the file: the `moov at the end` ranged-read test exists, a 16-minute file is not measured).
+* End-to-end timing: digest minutes (R247: 144 s for 16 min, 164 s for a 10 min talk) + cuts (20 in flight, about 15 s each) + the usual render: expected 6 to 10 minutes for the live check below.
+* Concurrency: 8 digests at once (global), analysis worker 20 (QA); a Create of many long videos waits its turn. Bedrock throttling at scale (R247 risk).
+* The apps: nothing reads the new fields yet.
+* The first-video gate replan with moments reads `video_assets_key` (tested at the unit level, not through Step Functions).
+
+## 12. What to deploy, in order
+
+1. The lvd stack is already deployed (R247); redeploy it only if the new speech gate is not live (the lead is doing this).
+2. Main backend stack with `-c videoUpload=1 -c videoDigest=1` (and `-c lvDeletion=1` if the lv stack is deployed): the launcher (steps, split, quote), the engine functions (plan step, capacity, snippets), the library and sweeper functions, `get_video` / `list_videos`, the account deleter, the workflow (states). Then the vidup stack (the worker reads `rec.moment`: `-c vidupStack=1`, same code as before otherwise).
+3. Runtime knobs (SSM, no deploy): `video_understanding` (default on), `understand_max_wait_s` (1200), `transient_video_days` (7), `transient_video_gb` (20). Unlike R248 nothing is charged for understanding until `pricing_model` is v2.
+4. Order: the server first; the new fields are additive, released apps ignore them.
+
+## 13. Live check proposed (after the lead's deploy; NOT run; cap USD 1.50)
+
+One throwaway QA user (never the owner's), look `real`, 16:9, 1080p, 2 minutes, prompt "Tell the story of this trip", **one video, no retry**:
+* My media through the normal library upload: a CC0 16-minute trip/nature film with little speech and a CC0 10-minute talk (the NASA Crew-2 coverage R211/R247 used), plus about 10 public-domain photos.
+* Expected cost: digests 0.013 (new gate) to 0.11 + 0.074 (talk, speech all the way) = **0.09 to 0.19**; ~10 photos 0.01; story + director 0.15 to 0.25 (E); 12 to 16 cuts at 0.004 = 0.05 to 0.07; speech 0.2; render 0.18 at 1080p: **about USD 0.7 to 0.95**; **cap USD 1.50**, stop at the cap, no retry loop.
+* Check: `phase: understanding` with counts; digest seconds; the catalogue the planner got (`CLIP_CAPACITY` log: sources and offered moments); how many moments of each source were used; that the trip's moments are in time order and the talk contributes a few; no candidate was forced in (`added scenes for unused video clips` lists at most one moment per source); `used {sources, moments}` and the left-out line; `c_digest`, `c_vidup`, `cost_usd`; every cut passed the verdict; the sound of a speech moment plays whole; wall time; and a second run of only the changed case reuses the digests (cost 0 for them).
+* Record with `record_test_run.py --manual` and the real spend (`cost_usd + c_render + c_stt + c_vidup`).

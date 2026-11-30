@@ -619,6 +619,17 @@ SCENE_DOC = ('- clip with the PERSON\'S OWN video: {user_clip ("V1"... one of th
              'No clip_query. The clip is theirs: place it, never invent what it shows.')
 
 
+def _whole_file_block(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """R251 (docs/ENGINE_DIGEST_MOMENTS_2026-11-30.md section 7): what a NEW app reads to attach a phone video of ANY length to a Create: `whole_file` (this server understands long videos and takes a phone video as it is, through the
+    My media raw-video upload with `transient: true`) and its limits. Old apps never read it; where the server does not understand long videos nothing here is true."""
+    from common import library_video_raw as raw
+    from common import understand
+    on = bool(understand.server_enabled(cfg) and os.environ.get("PREPARE_MEDIA_STEP") == "1")
+    return {"understands_long_videos": on, "whole_file": on,
+            "whole_file_limits": {"max_bytes": raw.MAX_FILE_BYTES, "max_seconds": int(LIBRARY_MAX_SOURCE_SECONDS), "light_seconds": int(understand.LIGHT_S), "transient_days": raw.transient_days(cfg),
+                                  "transient_bytes": raw.transient_cap_bytes(cfg), "upload": "library_raw_multipart", "flag": "transient"}}
+
+
 def capabilities(user: str, limits: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """What the apps need to show or hide "Add a video" (GET .../capabilities, field `video_upload`). Needs the feature deployed (VIDUP_BUCKET). Reading usage never stops the answer."""
     cfg = plans.config() if cfg is None else cfg
@@ -643,4 +654,5 @@ def capabilities(user: str, limits: Dict[str, Any], cfg: Optional[Dict[str, Any]
     return {"enabled": on, "available": available, "paused": bool(is_paused), "clips_per_day": cap, "clips_left_today": left,
             "clips_per_video": per_video, "max_bytes": max_bytes_for(used_seconds(cfg)), "used_seconds": used_seconds(cfg), "formats": list(MIME_OK), "api_url": os.environ.get("VIDUP_API_URL") or None,
             "requires_plan": None if has else plans.lowest_plan(lambda x: x.get("video_upload"), cfg),
-            "prepare_after_create": os.environ.get("PREPARE_MEDIA_STEP") == "1"}   # R192: this server prepares library videos AFTER Create (send `prepare_after_create: true`); otherwise Create still answers 409 for a video not prepared
+            "prepare_after_create": os.environ.get("PREPARE_MEDIA_STEP") == "1",
+            **_whole_file_block(cfg)}   # R192: this server prepares library videos AFTER Create (send `prepare_after_create: true`); otherwise Create still answers 409 for a video not prepared

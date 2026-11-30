@@ -305,6 +305,9 @@ def split_library_videos(user_id: str, options: Dict[str, Any], loc: str, defer:
     vids = [m for m in ids if m in found and library.is_video(found[m])]
     if not vids:
         return None
+    for m in vids:   # R251: a transient video (a phone video of any length attached to this Create) starts its N days again
+        if found[m].get("transient"):
+            library_video_raw.touch_use(user_id, m, found[m])
     if vidup.retired():   # R227: a library video in Create IS the clip path
         return clips_retired_response(user_id, loc, "sf_launcher.split_library_videos")
     if os.environ.get("VIDUP_BUCKET", "") == "":

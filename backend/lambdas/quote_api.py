@@ -17,6 +17,7 @@ import os
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
+import understand_media   # R251: whether long sources are understood (the ETA then has a digest term)
 from common import deletion, entitlements, fanout, free_grants, i18n, library, plans, pricing, vidup, wallet
 from common.http import json_response
 from common.identity import extract_cognito_sub
@@ -197,7 +198,7 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     free_s = float(cfg.get("source_free_seconds", 20))
     long_minutes = [pricing.started_source_minutes(s, int(cfg.get("source_max_minutes", 240))) for s in facts.source_seconds if s > free_s]
     est = pricing.eta(minutes, resolution=resolution or "1080p", look=options.get("style"), n_photos=facts.photos, n_short_videos=len([s for s in facts.source_seconds if s <= free_s]),
-                      source_minutes=long_minutes, concurrency=int(cfg.get("quote_analysis_concurrency", 5)))
+                      source_minutes=long_minutes, concurrency=int(cfg.get("quote_analysis_concurrency", 5)), digest=understand_media.enabled(cfg))   # R251: with the digest the long sources take the digest's time (cached ones, when known, about 0) and the cut
     token, expires = sign(user, result, cfg)
     out = {"credits": result["credits"], "credits_parts": result["parts"], "breakdown": result["breakdown"], "minutes": minutes, "resolution": resolution or format_options.DEFAULT_RESOLUTION, "model": result["model"],
            "credit_scale": result["scale"], "balance": balance, "enough": enough, "unlimited": unlimited, "eta_seconds": {"low": est["low"], "high": est["high"]}, "eta_model": est["model"], "capacity": cap,

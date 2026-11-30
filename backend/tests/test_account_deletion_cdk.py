@@ -128,7 +128,7 @@ def test_the_prefixes_the_code_writes_are_all_covered(synth):
     for _, text in src:
         for m in re.finditer(r'f["\']((?:[a-z0-9_]+/)+)\{', text):
             found.add(m.group(1))
-    covered = {p.split("{")[0] for p in deletion.ASSET_USER_PREFIXES + deletion.ASSET_VIDEO_PREFIXES + deletion.MEDIA_PREFIXES + deletion.VIDUP_PREFIXES + deletion.DIGEST_PREFIXES} | set(deletion.SHARED_PREFIXES)
+    covered = {p.split("{")[0] for p in deletion.ASSET_USER_PREFIXES + deletion.ASSET_VIDEO_PREFIXES + deletion.MEDIA_PREFIXES + deletion.VIDUP_PREFIXES + deletion.DIGEST_PREFIXES + deletion.LV_USER_PREFIXES + deletion.LV_JOB_PREFIXES} | set(deletion.SHARED_PREFIXES)
     covered |= {"m/", "p/", "v/", "w/", "speech/"}   # the image/clip catalogue (common/takedown.py, engine/clip_library.py, object_ondemand.py) and the speech arm check tool: videomk's own generated material, no user or video id (docs/IMAGE_CATALOG.md)
     assert found, "the scan found nothing: the pattern is stale"
     assert found <= covered, f"S3 prefixes written by the code but not removed by the account deletion: {sorted(found - covered)}"
@@ -138,6 +138,7 @@ def test_the_prefixes_the_code_writes_are_all_covered(synth):
         usage |= set(re.findall(r'"user_id": f"([a-z]+:)\{', text))
     flags = {p for p in usage if p == "safety:"}
     usage -= flags
+    usage -= {"costalert:"}   # R199: the owner console's cost-alert rows: partition = the UTC day, sort key = the video id, counts only, no account id and no text, removed by their 100-day TTL (engine/costs._console_row)
     assert usage, "the scan found nothing: the pattern is stale"
     assert usage <= set(deletion.USAGE_PREFIXES), f"usage-table partitions written by the code but not removed: {sorted(usage - set(deletion.USAGE_PREFIXES))}"
     assert "safety:{u}" in deletion.FLAG_KEYS

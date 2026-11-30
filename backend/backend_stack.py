@@ -567,10 +567,11 @@ class BackendStack(Stack):
             vidup_bucket = vidup_bucket_name(stage, self.account)
             launcher_fn.add_environment("VIDUP_BUCKET", vidup_bucket)
             launcher_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[f"arn:aws:s3:::{vidup_bucket}/clips/*"]))
-            launcher_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject"], resources=[f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/assets/uclip_*",   # the copy of each clip (and its sound) into the video's own assets
-                                                                                                      f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/assets/video_assets.json",   # R243: the planner's data about many clips (vidup.spill_assets); R251: also the merged moments
-                                                                                                      f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/assets/understood.json",   # R251: what the digests said, kept until the workflow merges it
-                                                                                                      f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/plan_r1.json"]))   # R251: the cut step writes the cut moments' keys into the stored plan
+            launcher_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject"], resources=[f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/assets/uclip_*"]))   # the copy of each clip (and its sound) into the video's own assets
+            # R243 spilled the planner's data about many clips to `assets/video_assets.json` (vidup.spill_assets) and R251's steps also write `assets/understood.json` and the cut moments' keys into the stored plan:
+            # three exact objects, in the separate policy (a longer default policy overflows into a new resource)
+            launcher_retry_policy.add_statements(iam.PolicyStatement(actions=["s3:PutObject"], resources=[f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/assets/video_assets.json", f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/assets/understood.json",
+                                                                                                          f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/plan_r1.json"]))
             # R192 (docs/CREATE_FIRE_AND_FORGET_DESIGN.md): the launcher also runs the generate workflow's PrepareMedia steps (lambdas/prepare_media.py): it starts the analysis of a library video by the analysis
             # function's fixed NAME (the precedent of the media library) and the workflow calls the launcher by name. One variable per function and one statement, no resource. 
             analyse_name = f"videomk-{stage}-vidup-analyse"
