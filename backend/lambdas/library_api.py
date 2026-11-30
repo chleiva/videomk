@@ -54,8 +54,12 @@ def route(event: Dict[str, Any], user: str) -> Any:   # a dict (200), or (status
     if res == f"{base}/uploads" and method == "POST":
         items = _body(event).get("items")
 
+        cap: dict = {}
+
         def consume(u: str) -> None:
-            usage.consume(f"libup:{u}", limit=lib.DAILY_SLOTS)
+            if "n" not in cap:   # read once per call, only when a photo really takes a slot
+                cap["n"] = lib.daily_slots(lib.limits(u)["plan"])
+            usage.consume(f"libup:{u}", limit=cap["n"])
 
         out = lib.create_slots(user, items, consume=consume)
         if out["uploads"] and all(u["status"] == "no_space" for u in out["uploads"]):

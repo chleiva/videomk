@@ -34,6 +34,12 @@ MAX_PHOTO_BYTES = 12_000_000          # the apps send at most ~2 MB (2048 px); t
 MAX_SLOTS_PER_CALL = 100
 MAX_IDS = 100
 DAILY_SLOTS = int(os.environ.get("LIBRARY_UPLOADS_PER_DAY", "2000"))
+PAID_DAILY_SLOTS = int(os.environ.get("LIBRARY_UPLOADS_PER_DAY_PAID", "5000"))   # owner, 30 Nov 2026: a paid plan adds a big gallery faster (the cost per photo is the same at any batch size; the cap only bounds a bug or abuse)
+
+
+def daily_slots(plan: Any) -> int:
+    """How many photos this plan may add in one day: the free cap, or the larger paid one."""
+    return max(DAILY_SLOTS, PAID_DAILY_SLOTS) if plan in ("pro", "max") else DAILY_SLOTS
 DAILY_SEARCHES = int(os.environ.get("LIBRARY_SEARCHES_PER_DAY", "400"))
 SLOT_SECONDS = 900
 THUMB_LINK_SECONDS = 3600
