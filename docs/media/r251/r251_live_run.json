@@ -1,0 +1,535 @@
+{
+ "started": "2026-11-30T05:22:43Z",
+ "steps": {
+  "capabilities": {
+   "status": 200,
+   "video_upload": {
+    "enabled": true,
+    "available": true,
+    "paused": false,
+    "clips_per_day": 500,
+    "clips_left_today": 500,
+    "clips_per_video": 500,
+    "max_bytes": 235929600,
+    "used_seconds": 15.0,
+    "formats": [
+     "video/mp4",
+     "video/quicktime",
+     "video/webm"
+    ],
+    "api_url": "https://nct71w0g7b.execute-api.eu-west-1.amazonaws.com",
+    "requires_plan": null,
+    "prepare_after_create": true,
+    "understands_long_videos": true,
+    "whole_file": true,
+    "whole_file_limits": {
+     "max_bytes": 20000000000,
+     "max_seconds": 14400,
+     "light_seconds": 20,
+     "transient_days": 7,
+     "transient_bytes": 20000000000,
+     "upload": "library_raw_multipart",
+     "flag": "transient"
+    }
+   },
+   "looks_with_media": true,
+   "pricing": {
+    "model": "v1",
+    "credit_scale": 1,
+    "quote_required": false,
+    "quote_path": "videos/quote",
+    "token_ttl_s": 600,
+    "show": "credits"
+   }
+  },
+  "photos_upload": {
+   "count": 10,
+   "bytes": 11428567,
+   "s": 5.0
+  },
+  "videos_upload": {
+   "trip": {
+    "id": "f54d84de405e4daf",
+    "bytes": 117039801,
+    "upload_s": 11.3,
+    "type": "multipart"
+   },
+   "talk": {
+    "id": "6f68886730074a8d",
+    "bytes": 60898048,
+    "upload_s": 5.6,
+    "type": "post"
+   }
+  },
+  "library_ready": {
+   "ready": 12,
+   "of": 12,
+   "s_after_upload": 37.7,
+   "videos": {
+    "trip": {
+     "status": "ready",
+     "duration": null,
+     "has_audio": null
+    },
+    "talk": {
+     "status": "ready",
+     "duration": null,
+     "has_audio": null
+    }
+   }
+  },
+  "quote": {
+   "status": 200,
+   "credits": 2,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 2.0
+    }
+   ],
+   "eta_seconds": {
+    "low": 503,
+    "high": 821
+   },
+   "capacity": {
+    "fits_all": true,
+    "photos_fit": 10,
+    "clips_fit": 2,
+    "would_leave_out": 0,
+    "suggested_minutes": null
+   },
+   "attachments": {
+    "photos": 10,
+    "videos": 2,
+    "sources": 2
+   },
+   "allowed": true,
+   "issues": [],
+   "model": "v1"
+  },
+  "generate": {
+   "status": 202,
+   "answer": "{'message': 'workflow started', 'video_id': '6db7333c-5d6a-54c3-900f-43e20f03acc8', 'startDate': '2026-11-30T05:23:23.414000+00:00', 'look': {'style': 'real', 'asked': ['real'], 'adapted': [], 'presenter': False, 'chosen': 'real', 'applied': 'real', 'enforced': True, 'recipe': 'footage', 'extras': [], 'reason': None}}",
+   "attachments": 12
+  }
+ },
+ "caps_usd": {
+  "hard": 1.5,
+  "script": 1.3
+ },
+ "throwaway_user": "a2f514d4...",
+ "polling_timeline": [
+  {
+   "t": 2.5,
+   "status": "STARTED_PROCESSING",
+   "phase": "understanding",
+   "phase_done": 0,
+   "phase_total": 2,
+   "phase_line": "Watching your videos (0 of 2)",
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 409,
+   "cost_so_far": 0.0001
+  },
+  {
+   "t": 109.0,
+   "status": "STARTED_PROCESSING",
+   "phase": "understanding",
+   "phase_done": 1,
+   "phase_total": 2,
+   "phase_line": "Watching your videos (1 of 2)",
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 409,
+   "cost_so_far": 0.0001
+  },
+  {
+   "t": 141.8,
+   "status": "PLOT_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 409,
+   "cost_so_far": 0.1246
+  },
+  {
+   "t": 174.6,
+   "status": "ASSETS_CREATION",
+   "phase": "cutting",
+   "phase_done": 0,
+   "phase_total": 2,
+   "phase_line": "Cutting the best moments (0 of 2)",
+   "stage": null,
+   "scene_done": 0,
+   "scene_total": 11,
+   "live_line": "Placing your photos",
+   "http": 409,
+   "cost_so_far": 0.1841
+  },
+  {
+   "t": 191.0,
+   "status": "ASSETS_CREATION",
+   "phase": "cutting",
+   "phase_done": 0,
+   "phase_total": 2,
+   "phase_line": "Cutting the best moments (0 of 2)",
+   "stage": null,
+   "scene_done": 9,
+   "scene_total": 11,
+   "live_line": "Adding footage to this scene",
+   "http": 409,
+   "cost_so_far": 0.2103
+  },
+  {
+   "t": 207.4,
+   "status": "ASSETS_CREATION",
+   "phase": "cutting",
+   "phase_done": 0,
+   "phase_total": 2,
+   "phase_line": "Cutting the best moments (0 of 2)",
+   "stage": null,
+   "scene_done": 10,
+   "scene_total": 11,
+   "live_line": "Adding footage to this scene",
+   "http": 409,
+   "cost_so_far": 0.211
+  },
+  {
+   "t": 232.1,
+   "status": "ASSETS_CREATION",
+   "phase": "cutting",
+   "phase_done": 0,
+   "phase_total": 2,
+   "phase_line": "Cutting the best moments (0 of 2)",
+   "stage": null,
+   "scene_done": 11,
+   "scene_total": 11,
+   "live_line": "Putting the scenes together",
+   "http": 409,
+   "cost_so_far": 0.212
+  },
+  {
+   "t": 338.8,
+   "status": "ASSETS_CREATION",
+   "phase": "cutting",
+   "phase_done": 0,
+   "phase_total": 2,
+   "phase_line": "Cutting the best moments (0 of 2)",
+   "stage": null,
+   "scene_done": 11,
+   "scene_total": 11,
+   "live_line": "Adding the finishing touches",
+   "http": 409,
+   "cost_so_far": 0.2537
+  },
+  {
+   "t": 347.0,
+   "status": "COMPLETE",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 200,
+   "cost_so_far": 0.2546
+  }
+ ],
+ "video_id": "6db7333c-5d6a-54c3-900f-43e20f03acc8",
+ "wall_s": 347,
+ "final_http": 200,
+ "row": {
+  "c_digest": 0.124442,
+  "c_intake": 0.000139,
+  "c_photos": 0.010459,
+  "c_render": 0.042542,
+  "c_script": 0.049018,
+  "c_speech": 0.02622,
+  "cost_usd": 0.212026,
+  "credits_charged": 2.0,
+  "est_extra_usd": 0.01368,
+  "media_used": {
+   "clips_used": 2.0,
+   "moments_used": 2.0,
+   "photos_used": 9.0,
+   "sources_total": 2.0,
+   "total": 12.0
+  },
+  "n_attach": 12.0,
+  "n_beats": 11.0,
+  "planner": "v3",
+  "status": "COMPLETE",
+  "title": "Our Trip: From the Smokies to a Sunset Flight",
+  "video_assets_key": "generation/v2/6db7333c-5d6a-54c3-900f-43e20f03acc8/assets/video_assets.json"
+ },
+ "total_cost_usd": 0.2546,
+ "response_fields": {
+  "used": {
+   "photos": 9,
+   "clips": 2,
+   "total": 12,
+   "sources": 2,
+   "moments": 2
+  },
+  "left_out": {
+   "count": 1
+  },
+  "left_out_line": "Your video uses 11 of your 12 photos and videos, the ones that fit its length best.",
+  "title": "Our Trip: From the Smokies to a Sunset Flight",
+  "duration_s": null,
+  "look": {
+   "applied": "real",
+   "by": "auto",
+   "cast": [],
+   "chosen": "real",
+   "extras": [],
+   "recipe": "footage",
+   "repaired": 0,
+   "share": 1,
+   "why": "Made from your own photos."
+  },
+  "planner": "v3",
+  "skipped_media": null
+ },
+ "ffprobe": {
+  "programs": [],
+  "stream_groups": [],
+  "streams": [
+   {
+    "codec_type": "video",
+    "width": 1920,
+    "height": 1080
+   },
+   {
+    "codec_type": "audio"
+   }
+  ],
+  "format": {
+   "duration": "121.000000",
+   "size": "91325130"
+  }
+ },
+ "state_machine": {
+  "first_entered_s": {
+   "V2Resume?": 0.0,
+   "V2NeedsUnderstand?": 0.0,
+   "V2UnderstandStart": 0.0,
+   "V2UnderstandCheck": 3.2,
+   "V2UnderstandReady?": 3.4,
+   "V2UnderstandWait": 3.4,
+   "V2UnderstandDone?": 135.5,
+   "V2UnderstandMerge": 135.5,
+   "V2Plan": 135.8,
+   "V2PromptLegit?": 168.8,
+   "V2NeedsCut?": 168.8,
+   "V2CutStart": 168.8,
+   "V2CutCheck": 170.0,
+   "V2CutDone?": 170.2,
+   "V2CutWait": 170.2,
+   "V2Beats": 180.5,
+   "V2Beat": 180.5,
+   "V2Timeline": 226.5,
+   "V2Render": 227.0,
+   "V2Chunks": 227.0,
+   "V2Audio": 227.0,
+   "V2ChunkSize?": 227.0,
+   "V2RenderChunkHd": 227.1,
+   "V2MarkFanOut?": 335.3,
+   "V2Finalize": 335.3,
+   "V2Gate?": 340.4,
+   "V2Done": 340.4
+  },
+  "polls": {
+   "V2UnderstandCheck": 7,
+   "V2UnderstandWait": 6,
+   "V2PrepareCheck": 0,
+   "V2CutCheck": 2
+  },
+  "total_s": 340.4
+ },
+ "cloudwatch": {
+  "v2_plan:CLIP_CAPACITY": [
+   "[WARNING]\t2026-11-30T05:25:39.377Z\t422b41f5-347e-43de-92e5-211990b8ed91\tCLIP_CAPACITY clips=22 used=22 left_out=0 photos=10 photo_cap=None total_s=102.0 clip_budget_s=92.0"
+  ],
+  "v2_plan:plan warnings": [
+   "[WARNING]\t2026-11-30T05:26:12.137Z\t422b41f5-347e-43de-92e5-211990b8ed91\tplan warnings: ['length: the narration totals 171 words but a 2-minute video needs about 253 words in at least 9 beats. Lengthen the beats (about 28 words each) and add beats with new, concrete material until the total is about 253 words; keep what already works', 'added scenes for unused video clips: V10, V19']"
+  ],
+  "v2_plan:ART_DIRECTION": [
+   "[WARNING]\t2026-11-30T05:26:11.189Z\t422b41f5-347e-43de-92e5-211990b8ed91\tART_DIRECTION recipe=footage by=auto chosen=real share=1.0 written=1.0 repaired=0 systems=2"
+  ],
+  "VideoGenerationSFLauncher:UNDERSTAND_": [
+   "[INFO]\t2026-11-30T05:23:26.562Z\t15157ef4-f889-466c-ae8f-771832e7e66b\tUNDERSTAND_START video=6db7333c-5d6a-54c3-900f-43e20f03acc8 sources=2 waiting=2",
+   "[INFO]\t2026-11-30T05:25:39.158Z\t473a1d7e-e5a4-4987-b6d8-0610b3591d12\tUNDERSTAND_DONE video=6db7333c-5d6a-54c3-900f-43e20f03acc8 sources=2 moments=22 fallback=0 dropped=0 c_digest=0.124442"
+  ],
+  "VideoGenerationSFLauncher:CUT_": [],
+  "VideoGenerationSFLauncher:PREPARE_MEDIA": []
+ },
+ "cache_proof": {
+  "ok": true,
+  "summary": {
+   "sources": 2,
+   "new": 0,
+   "cached": 2,
+   "joined": 0,
+   "errors": 0,
+   "paused": 0,
+   "est_usd": 0.0
+  },
+  "results": [
+   {
+    "status": "ready",
+    "action": "cached",
+    "cached": true,
+    "charge_usd": 0.0,
+    "moments": 12,
+    "tokens": 667,
+    "cost": {
+     "bedrock_usd": 0.010713,
+     "c_digest_usd": 0.050071,
+     "compute_usd": 0.002976,
+     "images": 5,
+     "model_calls": 6,
+     "tokens_in": 9851,
+     "tokens_out": 2631,
+     "transcribe_seconds": 363.8,
+     "transcribe_usd": 0.036382
+    }
+   },
+   {
+    "status": "ready",
+    "action": "cached",
+    "cached": true,
+    "charge_usd": 0.0,
+    "moments": 10,
+    "tokens": 803,
+    "cost": {
+     "bedrock_usd": 0.011834,
+     "c_digest_usd": 0.074371,
+     "compute_usd": 0.002534,
+     "images": 6,
+     "model_calls": 7,
+     "tokens_in": 12037,
+     "tokens_out": 2513,
+     "transcribe_seconds": 600,
+     "transcribe_usd": 0.060003
+    }
+   }
+  ]
+ },
+ "cleanup": {
+  "delete_video": 200,
+  "purge_trip": {
+   "ok": true,
+   "digests": 1,
+   "files": 13,
+   "skipped_running": 0
+  },
+  "purge_talk": {
+   "ok": true,
+   "digests": 1,
+   "files": 11,
+   "skipped_running": 0
+  },
+  "delete_library_items": 200,
+  "assets_objects_removed_by_sweep": 0,
+  "media_objects_removed_by_sweep": 0,
+  "vidup_objects_removed_by_sweep": 0,
+  "lvd_objects_removed_by_sweep": 0,
+  "usage_rows_deleted": 4,
+  "MediaLibraryMediaTable": 2,
+  "Wallet": 3,
+  "Entitlements": 1,
+  "AccountFlags": 0,
+  "SafetyTable": 0,
+  "lvd_job_rows_left": 0,
+  "cognito_user": "deleted"
+ },
+ "total_wall_s": 396,
+ "source_material": {
+  "trip": "961.8 s, 854x480, assembled by this check from Internet Archive item PublicDomainCc0AirTravelStockVideoFootage (CC0: 4:00 of 'Liftoff at Charleston airport', 0:40 flight Charleston-Miami, 4:30 of 'Landing at Miami') and CadesCove-SmokieMountainMotorTours (CC0: 7:00 from minute 15, a walk through a historic valley, 4:3 pillarboxed): real amateur travel footage with its own ambient sound and a child's and adults' voices",
+  "talk": "600 s, 854x480, the first 10 minutes of NASA TV's SpaceX Crew-2 launch coverage (Internet Archive Crew-2_NASA_SpaceX_Launch, file NASA_SpaceX_Crew2_Launch_Part2, CC0)",
+  "photos": [
+   {
+    "file": "photos/p01.jpg",
+    "title": "Cabin at Tipton Place at Great Smoky Mountains National Park.jpg",
+    "license": "CC0",
+    "bytes": 925659,
+    "page": "https://commons.wikimedia.org/wiki/File:Cabin_at_Tipton_Place_at_Great_Smoky_Mountains_National_Park.jpg"
+   },
+   {
+    "file": "photos/p02.jpg",
+    "title": "Great Smoky Mountains National Park - October 2023 - Sarah Stierch.jpg",
+    "license": "CC0",
+    "bytes": 1209420,
+    "page": "https://commons.wikimedia.org/wiki/File:Great_Smoky_Mountains_National_Park_-_October_2023_-_Sarah_Stierch.jpg"
+   },
+   {
+    "file": "photos/p03.jpg",
+    "title": "Great Smoky Mountains National Park vertical camera view.jpg",
+    "license": "CC0",
+    "bytes": 2535026,
+    "page": "https://commons.wikimedia.org/wiki/File:Great_Smoky_Mountains_National_Park_vertical_camera_view.jpg"
+   },
+   {
+    "file": "photos/p04.jpg",
+    "title": "Mountain Stream, Great Smoky Mountains National Park.jpg",
+    "license": "CC0",
+    "bytes": 2555038,
+    "page": "https://commons.wikimedia.org/wiki/File:Mountain_Stream,_Great_Smoky_Mountains_National_Park.jpg"
+   },
+   {
+    "file": "photos/p05.jpg",
+    "title": "Road in Great Smoky Mountains National Park.jpg",
+    "license": "CC0",
+    "bytes": 1579090,
+    "page": "https://commons.wikimedia.org/wiki/File:Road_in_Great_Smoky_Mountains_National_Park.jpg"
+   },
+   {
+    "file": "photos/p06.jpg",
+    "title": "Great Smoky Mountains National Park (5723903f-dd9c-4a28-b652-5b77bd7f4841).jpg",
+    "license": "Public domain",
+    "bytes": 747737,
+    "page": "https://commons.wikimedia.org/wiki/File:Great_Smoky_Mountains_National_Park_%285723903f-dd9c-4a28-b652-5b77bd7f4841%29.jpg"
+   },
+   {
+    "file": "photos/p07.jpg",
+    "title": "Great Smoky Mountains National Park (6f10cd42-afba-4d0a-a68b-8f6fb0aeea30).jpg",
+    "license": "Public domain",
+    "bytes": 646718,
+    "page": "https://commons.wikimedia.org/wiki/File:Great_Smoky_Mountains_National_Park_%286f10cd42-afba-4d0a-a68b-8f6fb0aeea30%29.jpg"
+   },
+   {
+    "file": "photos/p08.jpg",
+    "title": "Marina and city skyline at night, Miami Beach, Florida.jpg",
+    "license": "CC0",
+    "bytes": 436908,
+    "page": "https://commons.wikimedia.org/wiki/File:Marina_and_city_skyline_at_night%2C_Miami_Beach%2C_Florida.jpg"
+   },
+   {
+    "file": "photos/p09.jpg",
+    "title": "Miami Skyline obscured by rain shafts from Miami Beach 2026-04-07 1532.jpg",
+    "license": "CC0",
+    "bytes": 590625,
+    "page": "https://commons.wikimedia.org/wiki/File:Miami_Skyline_obscured_by_rain_shafts_from_Miami_Beach_2026-04-07_1532.jpg"
+   },
+   {
+    "file": "photos/p10.jpg",
+    "title": "Sunset view from an airplane window above the clouds.jpg",
+    "license": "CC0",
+    "bytes": 202346,
+    "page": "https://commons.wikimedia.org/wiki/File:Sunset_view_from_an_airplane_window_above_the_clouds.jpg"
+   }
+  ]
+ }
+}

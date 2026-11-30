@@ -11,8 +11,8 @@
 import copy
 from typing import Any, Dict, List, Sequence, Set
 
-from . import own_media
-from .scenes import media_slot as MS
+# R251 live check: this module is imported by the LAUNCHER's cut step (shown_ids, drop_moment, moments_to_cut), which runs on a function WITHOUT the engine layer (no numpy). The scene package pulls numpy in, so
+# the two imports below are made where they are needed (`settle`), never at import time.
 
 
 ASSET_KEYS = ("id", "key", "audio_key", "w", "h", "duration", "audio")   # what the plan keeps of each attached clip (`plan.ensure_video_clips` writes the same record for the clips it handles)
@@ -122,7 +122,8 @@ def not_on_slots(plan: Dict[str, Any], assets: Sequence[Dict[str, Any]]) -> List
 
 def settle(plan: Dict[str, Any], assets: Sequence[Dict[str, Any]]) -> List[str]:
     """Apply the slot rules to the final plan (in place). Returns warnings."""
-    from . import plan as plan_mod
+    from . import own_media, plan as plan_mod
+    from .scenes import media_slot as MS
 
     by_id = {a["id"]: a for a in assets if a.get("id")}
     warns: List[str] = []

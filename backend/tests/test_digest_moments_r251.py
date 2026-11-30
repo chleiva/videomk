@@ -1336,3 +1336,25 @@ def test_the_launcher_asks_the_quote_with_the_digest_term_only_where_the_server_
     assert U.server_enabled() is False                                                                # a flag without the function name is not enough
     monkeypatch.setenv("DIGEST_FUNCTION", "x")
     assert U.server_enabled() is True and UM.enabled() is True
+
+
+# ======================================================================================== the launcher has no engine layer (found by the live check)
+def test_the_cut_step_imports_nothing_that_needs_numpy_because_the_launcher_function_has_no_engine_layer():
+    """The live check on QA: `cut_finish` imported `engine.media_plan`, whose scene imports pull numpy in; the launcher function has no engine layer, the step died with ModuleNotFoundError, the workflow's Catch went on to the
+    beats with the plan as it was and the cut moments never reached the video. The pure plan helpers must import and run with numpy and PIL absent."""
+    import subprocess
+    import sys
+    import textwrap
+    code = textwrap.dedent("""
+        import sys
+        sys.modules["numpy"] = None
+        sys.modules["PIL"] = None
+        sys.path[:0] = [%r, %r]
+        import understand_media, sf_launcher
+        from engine import media_plan as MP
+        plan = {"beats": [{"id": "b0", "narration": "", "silent": True, "scene": {"type": "clip", "props": {"user_clip": "V1"}}}], "video_assets": [{"id": "V1", "moment": {"src": 1}}]}
+        assert MP.shown_ids(plan) == {"V1"} and MP.moments_to_cut(plan) == ["V1"] and MP.drop_moment(plan, "V1") == 1
+        print("ok")
+    """ % (os.path.join(os.path.dirname(__file__), "..", "lambdas"), os.path.join(os.path.dirname(__file__), "..")))
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.strip() == "ok", r.stderr[-600:]

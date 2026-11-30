@@ -1,0 +1,720 @@
+{
+ "video_id": "6db7333c-5d6a-54c3-900f-43e20f03acc8",
+ "rev": 1,
+ "status": "COMPLETE",
+ "edit_state": "READY",
+ "edit_mode": null,
+ "edit_error": null,
+ "frame": {
+  "aspect": "16:9",
+  "resolution": "1080p",
+  "width": 1920,
+  "height": 1080,
+  "orientation": "landscape",
+  "platform": "other"
+ },
+ "title": "Our Trip: From the Smokies to a Sunset Flight",
+ "description": "A first-person story of a trip through Great Smoky Mountains National Park, its forest roads, a historic cabin and mountain overlooks. It ends at a waterfront marina and a sunset flight home.",
+ "theme": "sunrise",
+ "mood": "calm",
+ "captions": true,
+ "voice": "",
+ "voices": {
+  "narrator": "Amy"
+ },
+ "beats": [
+  {
+   "id": "42b2fe22",
+   "speaker": null,
+   "narration": "It began at a wooden sign and a road that led into the trees. We had arrived at Great Smoky Mountains National Park.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_frame",
+    "props": {
+     "photo": "P2",
+     "alt": "Entrance sign at the national park",
+     "style": "matte",
+     "title": "Great Smoky Mountains National Park",
+     "subtitle": "A wooden sign at the start of the road",
+     "captions": [
+      "Entrance sign at the national park"
+     ]
+    }
+   },
+   "chapter": "Into the Smokies",
+   "pick": null,
+   "duration": 6.68,
+   "stale": false
+  },
+  {
+   "id": "183b3e6f",
+   "speaker": null,
+   "narration": "The forest road took us past an old log cabin. Then we simply walked, with tall trees on both sides and no hurry at all.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "gallery",
+    "props": {
+     "photos": [
+      "P1",
+      "P3"
+     ],
+     "alt": "Log cabin, then a walk under tall trees",
+     "image_queries": [
+      "Historic log cabin beside a forest road",
+      "Walking along a tree-lined forest road"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 7.727,
+   "stale": false,
+   "gallery": {
+    "photos": [
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/6db7333c-5d6a-54c3-900f-43e20f03acc8/assets/user_P1.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPCWOK5ESW%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T052911Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEE4aCWV1LXdlc3QtMSJGMEQCIAMFa1EK7%2FG4RGh9Hg2oZ6o3AM5uTzkJSRHhFhJInpBAAiBK4Qwvb22cQmFpgD5K4Es8To4PDPmdPRKn3zrOLHosTCrgAwgXEAAaDDU1MjM1NzIyNTQzOCIMu1PRr0EQD0%2BVeyyJKr0D9THGI3FhMoQ4EvbotcxHOUopC3Dl47ypMKjVMq8mx2nMRvfI%2FicF0Xm89w8GFEv0Mg%2BVDCUAX0%2BIOWU%2FgBOiov0cUh4KSc6AQJVnD8IOSiR4hkGkIP3TMFzP17%2FPKRn6DnIPNj9F2LRmHkAmIUoH5YpF9sF1sozm4pAU1RSCcqUBQV8qylos%2FjE7LGOAVSg%2FFO9zit6lEnqNijElVaw6E%2BRAkl2HAe0t1pyjIEHHfhetV6Io38s%2BKwikkyyzZHpza9aDsi60rx4LoTzlBcAea8GX1QZFAEK2O0EHoMEVHN%2B%2Bp35qzzQOHDWLT0LNIW1ABuRpJ3Rq5eMyILHBQjoyQ3Dpewgzixv4ivwdCHQQtG%2BHNvW%2Biel141KbGe3jl4ETGd1VXgj%2Bh1fREDL3I3LrKcl25nyaAXOfiesPm00e2vJtVpjolVzoIFCe7B1woZDwIdk6LE8%2FVQvkpWKzuD97kVKSr1fh9O52gPjo%2BMuUkEeZdbf74BIX4glCJgTxFUZYj6T96Ux1wXislw0X5szM8PZ6vX9HrcR%2B5nBDDaXqcGjI4X0WaTEgrm45Ra2DzJSRibNoxO%2BJwe9a4WePMTCHkbTYBjqiAcZKNXi7xptuKYi8vnfVmnYE%2B%2FURdfsxaTJzr10aYTtD%2FftG3QSOYHVaXft0usxdFNyNmktoxvqayEx4LZF2BrOM9D8cpad3%2BiiW%2FVRcwnqVAdMiWuGVcHS6Mbi5GLgQScQnUGeTVY3igcYPwx2lLXGgJK%2FVAIlxA%2BRp%2FrKtnLi4xxJa7n5rw7NYIKHaGiNwaHnV%2F%2FqSWondR5UBykxjjE9apg%3D%3D&X-Amz-Signature=874d56886dddf5a0a74004512f1ea87776939c4b2c285a0a41db432464617e54"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/6db7333c-5d6a-54c3-900f-43e20f03acc8/assets/user_P3.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPCWOK5ESW%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T052911Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEE4aCWV1LXdlc3QtMSJGMEQCIAMFa1EK7%2FG4RGh9Hg2oZ6o3AM5uTzkJSRHhFhJInpBAAiBK4Qwvb22cQmFpgD5K4Es8To4PDPmdPRKn3zrOLHosTCrgAwgXEAAaDDU1MjM1NzIyNTQzOCIMu1PRr0EQD0%2BVeyyJKr0D9THGI3FhMoQ4EvbotcxHOUopC3Dl47ypMKjVMq8mx2nMRvfI%2FicF0Xm89w8GFEv0Mg%2BVDCUAX0%2BIOWU%2FgBOiov0cUh4KSc6AQJVnD8IOSiR4hkGkIP3TMFzP17%2FPKRn6DnIPNj9F2LRmHkAmIUoH5YpF9sF1sozm4pAU1RSCcqUBQV8qylos%2FjE7LGOAVSg%2FFO9zit6lEnqNijElVaw6E%2BRAkl2HAe0t1pyjIEHHfhetV6Io38s%2BKwikkyyzZHpza9aDsi60rx4LoTzlBcAea8GX1QZFAEK2O0EHoMEVHN%2B%2Bp35qzzQOHDWLT0LNIW1ABuRpJ3Rq5eMyILHBQjoyQ3Dpewgzixv4ivwdCHQQtG%2BHNvW%2Biel141KbGe3jl4ETGd1VXgj%2Bh1fREDL3I3LrKcl25nyaAXOfiesPm00e2vJtVpjolVzoIFCe7B1woZDwIdk6LE8%2FVQvkpWKzuD97kVKSr1fh9O52gPjo%2BMuUkEeZdbf74BIX4glCJgTxFUZYj6T96Ux1wXislw0X5szM8PZ6vX9HrcR%2B5nBDDaXqcGjI4X0WaTEgrm45Ra2DzJSRibNoxO%2BJwe9a4WePMTCHkbTYBjqiAcZKNXi7xptuKYi8vnfVmnYE%2B%2FURdfsxaTJzr10aYTtD%2FftG3QSOYHVaXft0usxdFNyNmktoxvqayEx4LZF2BrOM9D8cpad3%2BiiW%2FVRcwnqVAdMiWuGVcHS6Mbi5GLgQScQnUGeTVY3igcYPwx2lLXGgJK%2FVAIlxA%2BRp%2FrKtnLi4xxJa7n5rw7NYIKHaGiNwaHnV%2F%2FqSWondR5UBykxjjE9apg%3D%3D&X-Amz-Signature=fa08a469d9b1cef5c7caa56b42d85f84c97b462e5d3646aa25b69e2ac864e3a2"
+     }
+    ],
+    "no_photo": false
+   }
+  },
+  {
+   "id": "262d67a5",
+   "speaker": null,
+   "narration": "Other hikers shared the wide track with us. Further on we stopped by a quiet stream, and for a while nobody said much.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "gallery",
+    "props": {
+     "photos": [
+      "P5",
+      "P4"
+     ],
+     "alt": "Hikers on the road, then a quiet stream",
+     "image_queries": [
+      "Hikers on a wide forest road",
+      "Forest stream beside a wooden railing"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 7.268,
+   "stale": false,
+   "gallery": {
+    "photos": [
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/6db7333c-5d6a-54c3-900f-43e20f03acc8/assets/user_P5.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPCWOK5ESW%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T052911Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEE4aCWV1LXdlc3QtMSJGMEQCIAMFa1EK7%2FG4RGh9Hg2oZ6o3AM5uTzkJSRHhFhJInpBAAiBK4Qwvb22cQmFpgD5K4Es8To4PDPmdPRKn3zrOLHosTCrgAwgXEAAaDDU1MjM1NzIyNTQzOCIMu1PRr0EQD0%2BVeyyJKr0D9THGI3FhMoQ4EvbotcxHOUopC3Dl47ypMKjVMq8mx2nMRvfI%2FicF0Xm89w8GFEv0Mg%2BVDCUAX0%2BIOWU%2FgBOiov0cUh4KSc6AQJVnD8IOSiR4hkGkIP3TMFzP17%2FPKRn6DnIPNj9F2LRmHkAmIUoH5YpF9sF1sozm4pAU1RSCcqUBQV8qylos%2FjE7LGOAVSg%2FFO9zit6lEnqNijElVaw6E%2BRAkl2HAe0t1pyjIEHHfhetV6Io38s%2BKwikkyyzZHpza9aDsi60rx4LoTzlBcAea8GX1QZFAEK2O0EHoMEVHN%2B%2Bp35qzzQOHDWLT0LNIW1ABuRpJ3Rq5eMyILHBQjoyQ3Dpewgzixv4ivwdCHQQtG%2BHNvW%2Biel141KbGe3jl4ETGd1VXgj%2Bh1fREDL3I3LrKcl25nyaAXOfiesPm00e2vJtVpjolVzoIFCe7B1woZDwIdk6LE8%2FVQvkpWKzuD97kVKSr1fh9O52gPjo%2BMuUkEeZdbf74BIX4glCJgTxFUZYj6T96Ux1wXislw0X5szM8PZ6vX9HrcR%2B5nBDDaXqcGjI4X0WaTEgrm45Ra2DzJSRibNoxO%2BJwe9a4WePMTCHkbTYBjqiAcZKNXi7xptuKYi8vnfVmnYE%2B%2FURdfsxaTJzr10aYTtD%2FftG3QSOYHVaXft0usxdFNyNmktoxvqayEx4LZF2BrOM9D8cpad3%2BiiW%2FVRcwnqVAdMiWuGVcHS6Mbi5GLgQScQnUGeTVY3igcYPwx2lLXGgJK%2FVAIlxA%2BRp%2FrKtnLi4xxJa7n5rw7NYIKHaGiNwaHnV%2F%2FqSWondR5UBykxjjE9apg%3D%3D&X-Amz-Signature=3d5cb7dc8f5888c5ba18a9ff53815cace8a537a1371cc1e264078963212d0bd8"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/6db7333c-5d6a-54c3-900f-43e20f03acc8/assets/user_P4.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPCWOK5ESW%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T052911Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEE4aCWV1LXdlc3QtMSJGMEQCIAMFa1EK7%2FG4RGh9Hg2oZ6o3AM5uTzkJSRHhFhJInpBAAiBK4Qwvb22cQmFpgD5K4Es8To4PDPmdPRKn3zrOLHosTCrgAwgXEAAaDDU1MjM1NzIyNTQzOCIMu1PRr0EQD0%2BVeyyJKr0D9THGI3FhMoQ4EvbotcxHOUopC3Dl47ypMKjVMq8mx2nMRvfI%2FicF0Xm89w8GFEv0Mg%2BVDCUAX0%2BIOWU%2FgBOiov0cUh4KSc6AQJVnD8IOSiR4hkGkIP3TMFzP17%2FPKRn6DnIPNj9F2LRmHkAmIUoH5YpF9sF1sozm4pAU1RSCcqUBQV8qylos%2FjE7LGOAVSg%2FFO9zit6lEnqNijElVaw6E%2BRAkl2HAe0t1pyjIEHHfhetV6Io38s%2BKwikkyyzZHpza9aDsi60rx4LoTzlBcAea8GX1QZFAEK2O0EHoMEVHN%2B%2Bp35qzzQOHDWLT0LNIW1ABuRpJ3Rq5eMyILHBQjoyQ3Dpewgzixv4ivwdCHQQtG%2BHNvW%2Biel141KbGe3jl4ETGd1VXgj%2Bh1fREDL3I3LrKcl25nyaAXOfiesPm00e2vJtVpjolVzoIFCe7B1woZDwIdk6LE8%2FVQvkpWKzuD97kVKSr1fh9O52gPjo%2BMuUkEeZdbf74BIX4glCJgTxFUZYj6T96Ux1wXislw0X5szM8PZ6vX9HrcR%2B5nBDDaXqcGjI4X0WaTEgrm45Ra2DzJSRibNoxO%2BJwe9a4WePMTCHkbTYBjqiAcZKNXi7xptuKYi8vnfVmnYE%2B%2FURdfsxaTJzr10aYTtD%2FftG3QSOYHVaXft0usxdFNyNmktoxvqayEx4LZF2BrOM9D8cpad3%2BiiW%2FVRcwnqVAdMiWuGVcHS6Mbi5GLgQScQnUGeTVY3igcYPwx2lLXGgJK%2FVAIlxA%2BRp%2FrKtnLi4xxJa7n5rw7NYIKHaGiNwaHnV%2F%2FqSWondR5UBykxjjE9apg%3D%3D&X-Amz-Signature=51f875f3eab14b3323e16e087207588f7aa49c90abc7521c55236efdc2e845ba"
+     }
+    ],
+    "no_photo": false
+   }
+  },
+  {
+   "id": "406096a6",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 3.0,
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "forest stream wooden railing",
+     "alt": "Quiet forest stream beside a wooden railing",
+     "ken_burns": "in",
+     "photo": "P4"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 3.0,
+   "stale": false,
+   "photo": {
+    "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/6db7333c-5d6a-54c3-900f-43e20f03acc8/assets/user_P4.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPCWOK5ESW%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T052911Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEE4aCWV1LXdlc3QtMSJGMEQCIAMFa1EK7%2FG4RGh9Hg2oZ6o3AM5uTzkJSRHhFhJInpBAAiBK4Qwvb22cQmFpgD5K4Es8To4PDPmdPRKn3zrOLHosTCrgAwgXEAAaDDU1MjM1NzIyNTQzOCIMu1PRr0EQD0%2BVeyyJKr0D9THGI3FhMoQ4EvbotcxHOUopC3Dl47ypMKjVMq8mx2nMRvfI%2FicF0Xm89w8GFEv0Mg%2BVDCUAX0%2BIOWU%2FgBOiov0cUh4KSc6AQJVnD8IOSiR4hkGkIP3TMFzP17%2FPKRn6DnIPNj9F2LRmHkAmIUoH5YpF9sF1sozm4pAU1RSCcqUBQV8qylos%2FjE7LGOAVSg%2FFO9zit6lEnqNijElVaw6E%2BRAkl2HAe0t1pyjIEHHfhetV6Io38s%2BKwikkyyzZHpza9aDsi60rx4LoTzlBcAea8GX1QZFAEK2O0EHoMEVHN%2B%2Bp35qzzQOHDWLT0LNIW1ABuRpJ3Rq5eMyILHBQjoyQ3Dpewgzixv4ivwdCHQQtG%2BHNvW%2Biel141KbGe3jl4ETGd1VXgj%2Bh1fREDL3I3LrKcl25nyaAXOfiesPm00e2vJtVpjolVzoIFCe7B1woZDwIdk6LE8%2FVQvkpWKzuD97kVKSr1fh9O52gPjo%2BMuUkEeZdbf74BIX4glCJgTxFUZYj6T96Ux1wXislw0X5szM8PZ6vX9HrcR%2B5nBDDaXqcGjI4X0WaTEgrm45Ra2DzJSRibNoxO%2BJwe9a4WePMTCHkbTYBjqiAcZKNXi7xptuKYi8vnfVmnYE%2B%2FURdfsxaTJzr10aYTtD%2FftG3QSOYHVaXft0usxdFNyNmktoxvqayEx4LZF2BrOM9D8cpad3%2BiiW%2FVRcwnqVAdMiWuGVcHS6Mbi5GLgQScQnUGeTVY3igcYPwx2lLXGgJK%2FVAIlxA%2BRp%2FrKtnLi4xxJa7n5rw7NYIKHaGiNwaHnV%2F%2FqSWondR5UBykxjjE9apg%3D%3D&X-Amz-Signature=51f875f3eab14b3323e16e087207588f7aa49c90abc7521c55236efdc2e845ba",
+    "credit": null,
+    "chosen": null,
+    "no_photo": false
+   },
+   "candidates": []
+  },
+  {
+   "id": "d4e72c26",
+   "speaker": null,
+   "narration": "But the walking had a purpose. All of it was leading up to one place, and the trail finally opened out.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "title",
+    "props": {
+     "title": "Mountain Views",
+     "subtitle": "Where the trail finally opened out"
+    }
+   },
+   "chapter": "Mountain Views",
+   "pick": null,
+   "duration": 6.65,
+   "stale": false
+  },
+  {
+   "id": "1249d621",
+   "speaker": null,
+   "narration": "From a wooden overlook, the whole valley lay open in front of us. Ridge after ridge faded into the mist. That was the high point of the trip.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "mountain valley overlook mist ridges",
+     "alt": "Mountain valley seen from a wooden overlook",
+     "ken_burns": "in",
+     "photo": "P7"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 8.567,
+   "stale": false,
+   "photo": {
+    "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/6db7333c-5d6a-54c3-900f-43e20f03acc8/assets/user_P7.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPCWOK5ESW%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T052911Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEE4aCWV1LXdlc3QtMSJGMEQCIAMFa1EK7%2FG4RGh9Hg2oZ6o3AM5uTzkJSRHhFhJInpBAAiBK4Qwvb22cQmFpgD5K4Es8To4PDPmdPRKn3zrOLHosTCrgAwgXEAAaDDU1MjM1NzIyNTQzOCIMu1PRr0EQD0%2BVeyyJKr0D9THGI3FhMoQ4EvbotcxHOUopC3Dl47ypMKjVMq8mx2nMRvfI%2FicF0Xm89w8GFEv0Mg%2BVDCUAX0%2BIOWU%2FgBOiov0cUh4KSc6AQJVnD8IOSiR4hkGkIP3TMFzP17%2FPKRn6DnIPNj9F2LRmHkAmIUoH5YpF9sF1sozm4pAU1RSCcqUBQV8qylos%2FjE7LGOAVSg%2FFO9zit6lEnqNijElVaw6E%2BRAkl2HAe0t1pyjIEHHfhetV6Io38s%2BKwikkyyzZHpza9aDsi60rx4LoTzlBcAea8GX1QZFAEK2O0EHoMEVHN%2B%2Bp35qzzQOHDWLT0LNIW1ABuRpJ3Rq5eMyILHBQjoyQ3Dpewgzixv4ivwdCHQQtG%2BHNvW%2Biel141KbGe3jl4ETGd1VXgj%2Bh1fREDL3I3LrKcl25nyaAXOfiesPm00e2vJtVpjolVzoIFCe7B1woZDwIdk6LE8%2FVQvkpWKzuD97kVKSr1fh9O52gPjo%2BMuUkEeZdbf74BIX4glCJgTxFUZYj6T96Ux1wXislw0X5szM8PZ6vX9HrcR%2B5nBDDaXqcGjI4X0WaTEgrm45Ra2DzJSRibNoxO%2BJwe9a4WePMTCHkbTYBjqiAcZKNXi7xptuKYi8vnfVmnYE%2B%2FURdfsxaTJzr10aYTtD%2FftG3QSOYHVaXft0usxdFNyNmktoxvqayEx4LZF2BrOM9D8cpad3%2BiiW%2FVRcwnqVAdMiWuGVcHS6Mbi5GLgQScQnUGeTVY3igcYPwx2lLXGgJK%2FVAIlxA%2BRp%2FrKtnLi4xxJa7n5rw7NYIKHaGiNwaHnV%2F%2FqSWondR5UBykxjjE9apg%3D%3D&X-Amz-Signature=faf9eb59beec0e34279623abaae728e59ad2f2822f70e98d30bc83c03cfda738",
+    "credit": null,
+    "chosen": null,
+    "no_photo": false
+   },
+   "candidates": []
+  },
+  {
+   "id": "296f7dff",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 4.0,
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "mountain valley overlook mist ridges",
+     "alt": "Ridges fading into the mist",
+     "ken_burns": "in",
+     "photo": "P7"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 4.0,
+   "stale": false,
+   "photo": {
+    "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/6db7333c-5d6a-54c3-900f-43e20f03acc8/assets/user_P7.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPCWOK5ESW%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T052911Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEE4aCWV1LXdlc3QtMSJGMEQCIAMFa1EK7%2FG4RGh9Hg2oZ6o3AM5uTzkJSRHhFhJInpBAAiBK4Qwvb22cQmFpgD5K4Es8To4PDPmdPRKn3zrOLHosTCrgAwgXEAAaDDU1MjM1NzIyNTQzOCIMu1PRr0EQD0%2BVeyyJKr0D9THGI3FhMoQ4EvbotcxHOUopC3Dl47ypMKjVMq8mx2nMRvfI%2FicF0Xm89w8GFEv0Mg%2BVDCUAX0%2BIOWU%2FgBOiov0cUh4KSc6AQJVnD8IOSiR4hkGkIP3TMFzP17%2FPKRn6DnIPNj9F2LRmHkAmIUoH5YpF9sF1sozm4pAU1RSCcqUBQV8qylos%2FjE7LGOAVSg%2FFO9zit6lEnqNijElVaw6E%2BRAkl2HAe0t1pyjIEHHfhetV6Io38s%2BKwikkyyzZHpza9aDsi60rx4LoTzlBcAea8GX1QZFAEK2O0EHoMEVHN%2B%2Bp35qzzQOHDWLT0LNIW1ABuRpJ3Rq5eMyILHBQjoyQ3Dpewgzixv4ivwdCHQQtG%2BHNvW%2Biel141KbGe3jl4ETGd1VXgj%2Bh1fREDL3I3LrKcl25nyaAXOfiesPm00e2vJtVpjolVzoIFCe7B1woZDwIdk6LE8%2FVQvkpWKzuD97kVKSr1fh9O52gPjo%2BMuUkEeZdbf74BIX4glCJgTxFUZYj6T96Ux1wXislw0X5szM8PZ6vX9HrcR%2B5nBDDaXqcGjI4X0WaTEgrm45Ra2DzJSRibNoxO%2BJwe9a4WePMTCHkbTYBjqiAcZKNXi7xptuKYi8vnfVmnYE%2B%2FURdfsxaTJzr10aYTtD%2FftG3QSOYHVaXft0usxdFNyNmktoxvqayEx4LZF2BrOM9D8cpad3%2BiiW%2FVRcwnqVAdMiWuGVcHS6Mbi5GLgQScQnUGeTVY3igcYPwx2lLXGgJK%2FVAIlxA%2BRp%2FrKtnLi4xxJa7n5rw7NYIKHaGiNwaHnV%2F%2FqSWondR5UBykxjjE9apg%3D%3D&X-Amz-Signature=faf9eb59beec0e34279623abaae728e59ad2f2822f70e98d30bc83c03cfda738",
+    "credit": null,
+    "chosen": null,
+    "no_photo": false
+   },
+   "candidates": []
+  },
+  {
+   "id": "0969543c",
+   "speaker": null,
+   "narration": "Then the scene changed completely, from mountains to water. We traded forest trails for a marina, with boats waiting under heavy clouds.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "gallery",
+    "props": {
+     "photos": [
+      "P8",
+      "P9"
+     ],
+     "alt": "Marina boats, then a skyline across the bay",
+     "image_queries": [
+      "Moored boats at a marina under dramatic clouds",
+      "Waterfront skyline viewed across a bay"
+     ]
+    }
+   },
+   "chapter": "By the Water and Home",
+   "pick": null,
+   "duration": 8.919,
+   "stale": false,
+   "gallery": {
+    "photos": [
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/6db7333c-5d6a-54c3-900f-43e20f03acc8/assets/user_P8.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPCWOK5ESW%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T052911Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEE4aCWV1LXdlc3QtMSJGMEQCIAMFa1EK7%2FG4RGh9Hg2oZ6o3AM5uTzkJSRHhFhJInpBAAiBK4Qwvb22cQmFpgD5K4Es8To4PDPmdPRKn3zrOLHosTCrgAwgXEAAaDDU1MjM1NzIyNTQzOCIMu1PRr0EQD0%2BVeyyJKr0D9THGI3FhMoQ4EvbotcxHOUopC3Dl47ypMKjVMq8mx2nMRvfI%2FicF0Xm89w8GFEv0Mg%2BVDCUAX0%2BIOWU%2FgBOiov0cUh4KSc6AQJVnD8IOSiR4hkGkIP3TMFzP17%2FPKRn6DnIPNj9F2LRmHkAmIUoH5YpF9sF1sozm4pAU1RSCcqUBQV8qylos%2FjE7LGOAVSg%2FFO9zit6lEnqNijElVaw6E%2BRAkl2HAe0t1pyjIEHHfhetV6Io38s%2BKwikkyyzZHpza9aDsi60rx4LoTzlBcAea8GX1QZFAEK2O0EHoMEVHN%2B%2Bp35qzzQOHDWLT0LNIW1ABuRpJ3Rq5eMyILHBQjoyQ3Dpewgzixv4ivwdCHQQtG%2BHNvW%2Biel141KbGe3jl4ETGd1VXgj%2Bh1fREDL3I3LrKcl25nyaAXOfiesPm00e2vJtVpjolVzoIFCe7B1woZDwIdk6LE8%2FVQvkpWKzuD97kVKSr1fh9O52gPjo%2BMuUkEeZdbf74BIX4glCJgTxFUZYj6T96Ux1wXislw0X5szM8PZ6vX9HrcR%2B5nBDDaXqcGjI4X0WaTEgrm45Ra2DzJSRibNoxO%2BJwe9a4WePMTCHkbTYBjqiAcZKNXi7xptuKYi8vnfVmnYE%2B%2FURdfsxaTJzr10aYTtD%2FftG3QSOYHVaXft0usxdFNyNmktoxvqayEx4LZF2BrOM9D8cpad3%2BiiW%2FVRcwnqVAdMiWuGVcHS6Mbi5GLgQScQnUGeTVY3igcYPwx2lLXGgJK%2FVAIlxA%2BRp%2FrKtnLi4xxJa7n5rw7NYIKHaGiNwaHnV%2F%2FqSWondR5UBykxjjE9apg%3D%3D&X-Amz-Signature=466459bf3b854fcf1ead557cbcb4ec9f950d46aac601e253d41523f72e336f87"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/6db7333c-5d6a-54c3-900f-43e20f03acc8/assets/user_P9.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPCWOK5ESW%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T052911Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEE4aCWV1LXdlc3QtMSJGMEQCIAMFa1EK7%2FG4RGh9Hg2oZ6o3AM5uTzkJSRHhFhJInpBAAiBK4Qwvb22cQmFpgD5K4Es8To4PDPmdPRKn3zrOLHosTCrgAwgXEAAaDDU1MjM1NzIyNTQzOCIMu1PRr0EQD0%2BVeyyJKr0D9THGI3FhMoQ4EvbotcxHOUopC3Dl47ypMKjVMq8mx2nMRvfI%2FicF0Xm89w8GFEv0Mg%2BVDCUAX0%2BIOWU%2FgBOiov0cUh4KSc6AQJVnD8IOSiR4hkGkIP3TMFzP17%2FPKRn6DnIPNj9F2LRmHkAmIUoH5YpF9sF1sozm4pAU1RSCcqUBQV8qylos%2FjE7LGOAVSg%2FFO9zit6lEnqNijElVaw6E%2BRAkl2HAe0t1pyjIEHHfhetV6Io38s%2BKwikkyyzZHpza9aDsi60rx4LoTzlBcAea8GX1QZFAEK2O0EHoMEVHN%2B%2Bp35qzzQOHDWLT0LNIW1ABuRpJ3Rq5eMyILHBQjoyQ3Dpewgzixv4ivwdCHQQtG%2BHNvW%2Biel141KbGe3jl4ETGd1VXgj%2Bh1fREDL3I3LrKcl25nyaAXOfiesPm00e2vJtVpjolVzoIFCe7B1woZDwIdk6LE8%2FVQvkpWKzuD97kVKSr1fh9O52gPjo%2BMuUkEeZdbf74BIX4glCJgTxFUZYj6T96Ux1wXislw0X5szM8PZ6vX9HrcR%2B5nBDDaXqcGjI4X0WaTEgrm45Ra2DzJSRibNoxO%2BJwe9a4WePMTCHkbTYBjqiAcZKNXi7xptuKYi8vnfVmnYE%2B%2FURdfsxaTJzr10aYTtD%2FftG3QSOYHVaXft0usxdFNyNmktoxvqayEx4LZF2BrOM9D8cpad3%2BiiW%2FVRcwnqVAdMiWuGVcHS6Mbi5GLgQScQnUGeTVY3igcYPwx2lLXGgJK%2FVAIlxA%2BRp%2FrKtnLi4xxJa7n5rw7NYIKHaGiNwaHnV%2F%2FqSWondR5UBykxjjE9apg%3D%3D&X-Amz-Signature=72d1bf7c53d97a138bc22e1cd4cf93d5f36a8d218a734c22b25ca5f10e3eead9"
+     }
+    ],
+    "no_photo": false
+   }
+  },
+  {
+   "id": "f1787dd1",
+   "speaker": null,
+   "narration": "The trip ended in the air. Above the clouds the sun went down, a quiet way to close it. We had walked, looked, and now we were heading home.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_frame",
+    "props": {
+     "photo": "P10",
+     "alt": "Sunset over clouds from an airplane window",
+     "style": "polaroid",
+     "title": "Heading home",
+     "subtitle": "Sunset above the clouds",
+     "captions": [
+      "Sunset over clouds seen from an airplane window"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 9.933,
+   "stale": false
+  },
+  {
+   "id": "121df869",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 8.9,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V10",
+     "fit": "card",
+     "alt": "Old wooden horse-drawn carriage with a large wheel inside a shelter"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 8.9,
+   "stale": true,
+   "clip": {
+    "credit": "Photo: Kri\u0161j\u0101nis Kazaks / Unsplash",
+    "chosen": "unsplash:JBeErHNMGjw",
+    "has_clip": false,
+    "segments": 0,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": true,
+    "no_media": false
+   }
+  },
+  {
+   "id": "2e58d721",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 9.77,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V19",
+     "fit": "card",
+     "alt": "Crew climbing into capsule through hatch while news split-screen graph"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 9.77,
+   "stale": true,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": false,
+    "segments": 0,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": true
+   }
+  }
+ ],
+ "chapters": [
+  "Into the Smokies",
+  "Mountain Views",
+  "By the Water and Home"
+ ],
+ "final": {
+  "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/a2f514d4-d091-70d2-c7ad-41605c220b27/6db7333c-5d6a-54c3-900f-43e20f03acc8/r1.mp4?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPCWOK5ESW%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T052911Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEE4aCWV1LXdlc3QtMSJGMEQCIAMFa1EK7%2FG4RGh9Hg2oZ6o3AM5uTzkJSRHhFhJInpBAAiBK4Qwvb22cQmFpgD5K4Es8To4PDPmdPRKn3zrOLHosTCrgAwgXEAAaDDU1MjM1NzIyNTQzOCIMu1PRr0EQD0%2BVeyyJKr0D9THGI3FhMoQ4EvbotcxHOUopC3Dl47ypMKjVMq8mx2nMRvfI%2FicF0Xm89w8GFEv0Mg%2BVDCUAX0%2BIOWU%2FgBOiov0cUh4KSc6AQJVnD8IOSiR4hkGkIP3TMFzP17%2FPKRn6DnIPNj9F2LRmHkAmIUoH5YpF9sF1sozm4pAU1RSCcqUBQV8qylos%2FjE7LGOAVSg%2FFO9zit6lEnqNijElVaw6E%2BRAkl2HAe0t1pyjIEHHfhetV6Io38s%2BKwikkyyzZHpza9aDsi60rx4LoTzlBcAea8GX1QZFAEK2O0EHoMEVHN%2B%2Bp35qzzQOHDWLT0LNIW1ABuRpJ3Rq5eMyILHBQjoyQ3Dpewgzixv4ivwdCHQQtG%2BHNvW%2Biel141KbGe3jl4ETGd1VXgj%2Bh1fREDL3I3LrKcl25nyaAXOfiesPm00e2vJtVpjolVzoIFCe7B1woZDwIdk6LE8%2FVQvkpWKzuD97kVKSr1fh9O52gPjo%2BMuUkEeZdbf74BIX4glCJgTxFUZYj6T96Ux1wXislw0X5szM8PZ6vX9HrcR%2B5nBDDaXqcGjI4X0WaTEgrm45Ra2DzJSRibNoxO%2BJwe9a4WePMTCHkbTYBjqiAcZKNXi7xptuKYi8vnfVmnYE%2B%2FURdfsxaTJzr10aYTtD%2FftG3QSOYHVaXft0usxdFNyNmktoxvqayEx4LZF2BrOM9D8cpad3%2BiiW%2FVRcwnqVAdMiWuGVcHS6Mbi5GLgQScQnUGeTVY3igcYPwx2lLXGgJK%2FVAIlxA%2BRp%2FrKtnLi4xxJa7n5rw7NYIKHaGiNwaHnV%2F%2FqSWondR5UBykxjjE9apg%3D%3D&X-Amz-Signature=4bbfb82a1e67609dbcbb7f476e6481d61b1741a6105d61c4e13f9d4c9268aa5d",
+  "rev": 1
+ },
+ "preview": {
+  "url": null,
+  "rev": null
+ },
+ "limits": {
+  "max_beats": 90,
+  "min_words": 6,
+  "max_words": 70
+ },
+ "scene_types": [
+  "title",
+  "bullets",
+  "diagram",
+  "chart",
+  "timeline",
+  "stat",
+  "quote",
+  "image",
+  "clip",
+  "gallery",
+  "code",
+  "equation",
+  "versus",
+  "table",
+  "ranking",
+  "matrix",
+  "flowchart",
+  "sequence",
+  "scale_compare",
+  "pictogram",
+  "bar_race",
+  "pie",
+  "area",
+  "stacked",
+  "scatter",
+  "map",
+  "headline",
+  "dialogue",
+  "icons",
+  "annotated_image",
+  "photo_collage",
+  "photo_frame",
+  "chapter_card",
+  "presenter",
+  "slide",
+  "kinetic_text",
+  "definition",
+  "counter",
+  "checklist",
+  "steps",
+  "funnel",
+  "vector_scene",
+  "whiteboard"
+ ],
+ "music": {
+  "track": "acoustic-warm",
+  "changes": [
+   {
+    "beat": 4,
+    "track": "nature-strings"
+   },
+   {
+    "beat": 8,
+    "track": "hopeful-ambient-piano"
+   }
+  ]
+ },
+ "music_tracks": [
+  {
+   "id": "calm-pad-dawn",
+   "title": "Calm pad, dawn",
+   "description": "Slow, weightless ambient pads with a few soft bell notes, no drums. Very quiet and spacious: science, nature, meditation, long explanations.",
+   "energy": 1,
+   "seconds": 120.0
+  },
+  {
+   "id": "soft-piano-memory",
+   "title": "Soft piano, memory",
+   "description": "Gentle felt-piano arpeggios over warm strings, tender and a little nostalgic. History, people, personal stories, reflection.",
+   "energy": 2,
+   "seconds": 118.4
+  },
+  {
+   "id": "lofi-evening",
+   "title": "Lo-fi evening",
+   "description": "Mellow lo-fi: dusty drums, warm electric piano, soft bass, relaxed swing. Everyday topics, culture, modern life, study and how-to.",
+   "energy": 2,
+   "seconds": 126.2
+  },
+  {
+   "id": "bright-pluck-morning",
+   "title": "Bright plucks, morning",
+   "description": "Upbeat, bright plucked strings and light claps, optimistic and clean. Tips, learning, kids, positive news, everyday science.",
+   "energy": 3,
+   "seconds": 119.0
+  },
+  {
+   "id": "cinematic-rise",
+   "title": "Cinematic rise",
+   "description": "Deep drones and slowly building strings, sparse low hits, never loud. Documentary, space, mystery, big ideas, stakes.",
+   "energy": 3,
+   "seconds": 118.5
+  },
+  {
+   "id": "tense-pulse",
+   "title": "Tense pulse",
+   "description": "Dark pulsing bass with ticking hats and low strings, suspenseful but restrained. News, risk, finance, problems, thrillers.",
+   "energy": 3,
+   "seconds": 118.0
+  },
+  {
+   "id": "acoustic-warm",
+   "title": "Acoustic warm",
+   "description": "Warm strummed and fingerpicked acoustic guitar, light shaker, soft bass. Travel, food, family, nature, human stories.",
+   "energy": 3,
+   "seconds": 114.9
+  },
+  {
+   "id": "minimal-tech",
+   "title": "Minimal tech",
+   "description": "Clean, minimal electronic: sparse bell-like arpeggios, soft steady kick. Technology, software, data, engineering.",
+   "energy": 3,
+   "seconds": 113.8
+  },
+  {
+   "id": "uplifting-business",
+   "title": "Uplifting business",
+   "description": "Uplifting and steady: bright piano, plucks, handclaps, gentle build. Business, progress, achievements, product stories.",
+   "energy": 3,
+   "seconds": 118.5
+  },
+  {
+   "id": "dreamy-bells",
+   "title": "Dreamy bells",
+   "description": "Music-box bells and celesta over airy pads, magical and gentle, no drums. Wonder, space, childhood, fairy-tale stories.",
+   "energy": 1,
+   "seconds": 113.6
+  },
+  {
+   "id": "nature-strings",
+   "title": "Nature strings",
+   "description": "Calm chamber strings with flute and harp, open like a landscape. Nature, wildlife, geography, travel scenery.",
+   "energy": 2,
+   "seconds": 112.2
+  },
+  {
+   "id": "travel-folk",
+   "title": "Travel folk",
+   "description": "Sunny upbeat folk: acoustic guitar, mandolin, soft stomp and clap. Travel, adventure, cultures, road trips.",
+   "energy": 4,
+   "seconds": 116.8
+  },
+  {
+   "id": "mediterranean-sun",
+   "title": "Mediterranean sun",
+   "description": "Sunlit nylon-string guitar with soft hand percussion and a touch of accordion. Southern Europe, food, cities, holidays.",
+   "energy": 3,
+   "seconds": 120.6
+  },
+  {
+   "id": "jazz-cafe",
+   "title": "Jazz cafe",
+   "description": "Late-night jazz trio: brushed drums, upright bass, gentle piano, unhurried. Culture, design, food, city life, interviews.",
+   "energy": 2,
+   "seconds": 119.5
+  },
+  {
+   "id": "documentary-wonder",
+   "title": "Documentary wonder",
+   "description": "Gentle documentary underscore: warm strings, soft piano, light percussion, curious and wide-eyed. Science and discovery explainers.",
+   "energy": 2,
+   "seconds": 109.3
+  },
+  {
+   "id": "history-solemn",
+   "title": "History, solemn",
+   "description": "Solemn and dignified: low cello, soft piano, distant pads, no drums. History, war and memory, serious subjects.",
+   "energy": 2,
+   "seconds": 117.2
+  },
+  {
+   "id": "inspire-build",
+   "title": "Inspire, building",
+   "description": "Hopeful, slowly building from piano to strings and soft drums, never bombastic. Success stories, motivation, the takeaway of a talk.",
+   "energy": 4,
+   "seconds": 121.7
+  },
+  {
+   "id": "playful-kids",
+   "title": "Playful",
+   "description": "Cheerful and whimsical: pizzicato strings, xylophone, bouncy bass. Kids, fun facts, light-hearted explainers.",
+   "energy": 4,
+   "seconds": 122.4
+  },
+  {
+   "id": "mystery-night",
+   "title": "Mystery, night",
+   "description": "Quiet, creeping mystery: muted piano, low drone, subtle textures. Unsolved questions, the unknown, true-crime-style explainers.",
+   "energy": 2,
+   "seconds": 117.6
+  },
+  {
+   "id": "electro-chill",
+   "title": "Electro chill",
+   "description": "Smooth chilled electronic: warm synth chords, soft pads, light beat. Technology, startups, modern culture.",
+   "energy": 3,
+   "seconds": 113.7
+  },
+  {
+   "id": "hopeful-ambient-piano",
+   "title": "Hopeful ambient piano",
+   "description": "Hopeful ambient piano over a slow string pad. Health, wellbeing, the future, positive closing moments.",
+   "energy": 2,
+   "seconds": 146.6
+  },
+  {
+   "id": "meditative-drone",
+   "title": "Meditative drone",
+   "description": "Almost still: evolving drone, singing bowls, very soft pads, no rhythm. Silent beats, breathing and mindfulness, minimal narration.",
+   "energy": 1,
+   "seconds": 117.7
+  },
+  {
+   "id": "driving-electro-pop",
+   "title": "Driving electro pop",
+   "description": "Driving four-on-the-floor electro pop with bright synth plucks and rolling bass: propulsive and modern, steady energy. Product launches, innovation, fast-moving tech, countdowns and top-10 lists.",
+   "energy": 5,
+   "seconds": 126.8
+  },
+  {
+   "id": "indie-pop-sunshine",
+   "title": "Indie pop sunshine",
+   "description": "Bright indie pop: jangly guitar, handclaps, bouncy bass, glockenspiel. Lifestyle, tips and hacks, creators, youth culture, feel-good explainers.",
+   "energy": 4,
+   "seconds": 120.5
+  },
+  {
+   "id": "funk-groove",
+   "title": "Funk groove",
+   "description": "Groovy funk: slap bass, wah guitar, tight drums, light horn stabs. Fun facts, music and culture, design, quirky history, lighter business topics.",
+   "energy": 4,
+   "seconds": 121.9
+  },
+  {
+   "id": "boom-bap-beat",
+   "title": "Boom-bap beat",
+   "description": "Confident head-nod hip-hop beat: punchy dusty drums, Rhodes, deep bass. Urban culture, money and markets, street history, sneaker and fashion stories.",
+   "energy": 4,
+   "seconds": 117.3
+  },
+  {
+   "id": "synthwave-drive",
+   "title": "Synthwave drive",
+   "description": "Retro 80s synthwave: pulsing bass, shimmering arpeggios, gated drums. Tech and gaming history, cars, the 80s and 90s, sci-fi, the future.",
+   "energy": 4,
+   "seconds": 116.0
+  },
+  {
+   "id": "cinematic-percussive-drive",
+   "title": "Cinematic percussive drive",
+   "description": "Driving percussion and a relentless string ostinato: intense, high stakes, steady level. Sports, space race, wars and rivalries, disasters, big battles of ideas.",
+   "energy": 5,
+   "seconds": 143.6
+  },
+  {
+   "id": "rock-guitar-light",
+   "title": "Rock guitar, light",
+   "description": "Light, energetic rock: a clean riff, steady backbeat, driving bass. Sports, startups and challengers, cars, courage and competition.",
+   "energy": 4,
+   "seconds": 114.9
+  },
+  {
+   "id": "bossa-nova-sunny",
+   "title": "Bossa nova, sunny",
+   "description": "Sunny bossa nova: syncopated nylon guitar, brushes, upright bass. Food and drink, Brazil and Latin culture, beaches, easy lifestyle topics.",
+   "energy": 3,
+   "seconds": 120.0
+  },
+  {
+   "id": "afrobeat-sunny",
+   "title": "Afrobeat, sunny",
+   "description": "Joyful interlocking guitars and layered percussion with a rolling bass. World cultures, music and dance, markets and cities, celebration, growth.",
+   "energy": 4,
+   "seconds": 116.8
+  },
+  {
+   "id": "swing-jazz-upbeat",
+   "title": "Swing jazz, upbeat",
+   "description": "Jaunty swing with walking bass, clarinet and bright piano. The 1920s to 40s, history with a smile, trivia, cities like New York and Paris, quirky stories.",
+   "energy": 4,
+   "seconds": 122.7
+  },
+  {
+   "id": "baroque-strings-light",
+   "title": "Baroque strings, light",
+   "description": "Elegant harpsichord and strings in a baroque style: orderly and clever. European history, science and mathematics, art, architecture, royalty.",
+   "energy": 3,
+   "seconds": 121.5
+  },
+  {
+   "id": "newsroom-pulse",
+   "title": "Newsroom pulse",
+   "description": "A steady ticking pulse, staccato strings and crisp percussion: urgent but not alarming. News roundups, current affairs, politics and economy, explainers about what just happened.",
+   "energy": 4,
+   "seconds": 120.5
+  },
+  {
+   "id": "space-synth-wonder",
+   "title": "Space synth wonder",
+   "description": "Evolving synth pads, soft pulsing arpeggios, deep bass: vast and futuristic. Space, physics, artificial intelligence, the far future, science fiction.",
+   "energy": 3,
+   "seconds": 116.8
+  },
+  {
+   "id": "east-asian-serene",
+   "title": "East Asian, serene",
+   "description": "Plucked zither strings, bamboo flute and warm pads, calm and refined. East Asia, tea, gardens and philosophy, travel in Japan and China, mindful topics.",
+   "energy": 2,
+   "seconds": 117.2
+  },
+  {
+   "id": "deep-focus-electronic",
+   "title": "Deep focus electronic",
+   "description": "Steady minimal electronic with almost no melody: it stays out of the way. Coding and programming, software and data tutorials, study, long technical explanations.",
+   "energy": 2,
+   "seconds": 118.9
+  },
+  {
+   "id": "sitcom-quirky",
+   "title": "Sitcom quirky",
+   "description": "Cheeky and light: pizzicato, clarinet, bouncy bass, finger snaps. Funny explainers, myths and mistakes, awkward situations, parodies, everyday absurdities.",
+   "energy": 4,
+   "seconds": 120.9
+  },
+  {
+   "id": "noir-slow-jazz",
+   "title": "Noir slow jazz",
+   "description": "Smoky noir: muted trumpet, brushes, lonely piano. True crime and unsolved cases, detective stories, scandals, dark history of cities.",
+   "energy": 2,
+   "seconds": 120.1
+  },
+  {
+   "id": "chiptune-adventure",
+   "title": "Chiptune adventure",
+   "description": "8-bit game music: bouncy, nostalgic and adventurous. Video games and their history, retro tech, programming for fun, quests and challenges, playful tech topics.",
+   "energy": 4,
+   "seconds": 117.0
+  }
+ ],
+ "sfx": [
+  "click",
+  "impact",
+  "shutter",
+  "swipe",
+  "typing",
+  "whoosh"
+ ]
+}
