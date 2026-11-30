@@ -25,6 +25,7 @@ from ... import headline_motion as hm
 from ... import text_clean
 from ... import vector_presenter as vp
 from ... import own_media
+from ... import cartoon_hero as CH
 from ...canvas import Canvas, with_alpha
 from ...easing import ease_out_cubic, progress, reveal_times, smoothstep
 from ...theme import Theme
@@ -462,6 +463,10 @@ def _media_layout(lay: Dict[str, Any], props: Dict[str, Any], ctx: SceneCtx) -> 
 
     fr = ctx.frame
     shapes = screen_shapes(props)
+    if CH.mode(ctx) == "hero":   # R274 Option A: the layout TABLE of engine/cartoon_hero.py (the knob `cartoon_media_layout`: "classic" keeps what follows)
+        hero = _hero_layout(lay, props, ctx, shapes)
+        if hero is not None:
+            return hero
     c = media_rect(tuple(lay["content"]), fr, ctx.captions)   # (never lower than the caption band: a few plain layouts reach into it)
     if not shapes:
         return {**lay, "screen": c, "screens": [c]}
@@ -490,6 +495,24 @@ def _media_layout(lay: Dict[str, Any], props: Dict[str, Any], ctx: SceneCtx) -> 
     out = {**lay, "ppu": ppu0 * k, "content": region, "screen": scr[0], "screens": scr, "media_scale": round(k, 4)}
     if lay.get("figures"):
         out["figures"] = [{**f, "ppu": f["ppu"] * k} for f in lay["figures"]]
+    return out
+
+
+def _hero_layout(lay: Dict[str, Any], props: Dict[str, Any], ctx: SceneCtx, shapes: List[float]) -> Optional[Dict[str, Any]]:
+    """The hero stage (engine/cartoon_hero.py): the screen of the person's media is the biggest thing in the frame, the narrator a guide beside it (under it for a wide picture), the world behind
+    receded (`_draw`). Everything comes from the layout table, never from the stage plan's ground line or K_MIN (those stay for scenes without media). None: no row for this shape or no room ->
+    the classic layout."""
+    cast = [x for x in (props.get("cast") or []) if x in CAST] if len(props.get("cast") or []) >= 2 else [props.get("character") if props.get("character") in CAST else DEFAULT_CHARACTER]
+    speaker = props.get("character") if props.get("character") in cast else cast[0]
+    h = CH.place(ctx.frame, shapes, cast, speaker, ctx.captions, ground_hint=lay["ground"] if lay.get("stage_mode") else None)   # a backdrop's stage plan: its ground line is the hint
+    if h is None:
+        return None
+    out: Dict[str, Any] = {"ppu": h["ppu"], "x": h["x"], "ground": h["ground"], "content": h["region"], "preset": "group" if h["figures"] else "full", "side": h["side"], "lift": 0.0,
+                           "floor": h["ground"], "screen": h["screen"], "screens": h["screens"], "media_layout": "hero", "media_mode": h["mode"], "fig_h": h["fig_h"]}
+    if h["figures"]:
+        out["figures"] = h["figures"]
+    if lay.get("unplaced"):   # no stage plan for this backdrop and cast: the backdrop stays undrawn, as before
+        out["unplaced"] = True
     return out
 
 
@@ -870,7 +893,8 @@ def _lerp_rect(a: Tuple[float, float, float, float], b: Tuple[float, float, floa
     return tuple(x + (y - x) * t for x, y in zip(a, b))   # type: ignore[return-value]
 
 
-def _draw_media(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, float, float], lt: float, dur: float, th: Theme, ctx: SceneCtx, screens: Optional[List[Tuple[float, float, float, float]]] = None) -> bool:
+def _draw_media(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, float, float], lt: float, dur: float, th: Theme, ctx: SceneCtx, screens: Optional[List[Tuple[float, float, float, float]]] = None,
+                grow: bool = False) -> bool:
     """The person's photo, or the frame of their video moment that is playing now, WHOLE inside a screen at the board's rectangle (scenes/media_slot.py); False when the picture is not there
     (the caller then draws a card). A moment plays once from the scene's start and holds its last frame; a held scene shows it finished."""
     n_shown = 1
@@ -905,7 +929,12 @@ def _draw_media(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, flo
                 rect = _lerp_rect(screens[i], screens[i + 1], mix)
     if screens and not (src2 is not None and mix > 0.0):
         rect = screens[min(i, len(screens) - 1)] if props.get("user_clip") is None and len(screens) > 1 else rect
-    MS.draw_screen(cv, media_rect(rect, ctx.frame, ctx.captions), src, a, th.accent, src2=src2, mix=mix)
+    rect = media_rect(rect, ctx.frame, ctx.captions)
+    if grow and not props.get("held"):   # R274 Option A: the screen grows from 92 % of its size as it fades in (the same 0.05 to 0.4 s), about its centre
+        g = CH.GROW_FROM + (1.0 - CH.GROW_FROM) * a
+        cx, cy = (rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0
+        rect = (cx + (rect[0] - cx) * g, cy + (rect[1] - cy) * g, cx + (rect[2] - cx) * g, cy + (rect[3] - cy) * g)
+    MS.draw_screen(cv, rect, src, a, th.accent, src2=src2, mix=mix)
     return True
 
 
@@ -917,14 +946,19 @@ def _draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, c
     figures = lay.get("figures") or [None]
     ts = 1.0 if fr.landscape else min(1.12, fr.type_scale)
     backdrop = False
+    # R274 Option A: in a scene that shows the person's media the cartoon world RECEDES (colour x 0.45, soft focus, a haze of its own sky tint; engine/cartoon_hero.calm), eased in over the first 0.45 s
+    # unless the scene before was already a media scene (`calm_hold`: no flicker between them). Scenes without media: the world as it was.
+    k_calm = CH.ease(lt, bool(props.get("calm_hold") or props.get("held"))) if (_media_on_board(props) and lay.get("media_layout") == "hero") else 0.0
     if props.get("backdrop") and not lay.get("unplaced"):   # a cartoon scene of the catalog behind the presenter (its own element draws it; no package, or no ground for the cast -> the plain background stays)
         from . import vector_scene as vse
         if props["backdrop"] in sz_mod.DRAWN:   # a drawn ground: no package, nothing to fetch
             from ... import procedural_ground
             procedural_ground.draw(cv, th, ctx, lt, props["backdrop"])
+            if k_calm > 0.0:
+                cv.im.paste(CH.calm(cv.im, k_calm, cv.im.width / float(cv.W)).convert(cv.im.mode))
             backdrop = True
         elif vse.package_folder(props["backdrop"]) is not None:
-            vse._draw(cv, {"catalog_id": props["backdrop"]}, lt, dur, th, ctx)
+            vse._draw(cv, {"catalog_id": props["backdrop"]}, lt, dur, th, ctx, treat=(lambda im: CH.calm(im, k_calm, im.width / float(cv.W))) if k_calm > 0.0 else None)
             backdrop = True
     for fig in figures:
         x, ppu = (fig["x"], fig["ppu"]) if fig else (lay["x"], lay["ppu"])
@@ -937,7 +971,7 @@ def _draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, c
     lc = 1e3 if props.get("held") else lt                  # what the scene before already showed is there, finished, from the first frame
     drawn = False
     if _media_on_board(props):
-        drawn = _draw_media(cv, props, lay.get("screen") or rect, lt, dur, th, ctx, lay.get("screens"))
+        drawn = _draw_media(cv, props, lay.get("screen") or rect, lt, dur, th, ctx, lay.get("screens"), grow=lay.get("media_layout") == "hero")
     elif props.get("board"):
         drawn = _draw_board(cv, props, rect, lt, dur, th)
     elif props.get("asset"):

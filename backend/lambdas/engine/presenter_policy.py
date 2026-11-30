@@ -411,6 +411,11 @@ def link(scenes: List[Dict[str, Any]]) -> int:
             pp = (prev or {}).get("props") or {}
             same_group = bool(p.get("cast")) and pp.get("cast") == p.get("cast")     # a conversation: everyone is already standing there
             p["enter"] = not (prev is not None and prev.get("type") == "presenter" and (same_group or (not p.get("cast") and pp.get("character") == p.get("character") and pp.get("side") == p.get("side"))))
+            p.pop("calm_hold", None)   # R274: the world stays receded across media scenes: the scene before (or none: the first scene) already showed the person's media on a receded world
+            if p.get("photo") or p.get("photos") or p.get("user_clip"):
+                pm = (prev or {}).get("props") or {}
+                if prev is None or (prev.get("type") == "presenter" and (pm.get("photo") or pm.get("photos") or pm.get("user_clip"))):
+                    p["calm_hold"] = True
             p["seed"] = (zlib.crc32(str(sc.get("id", n)).encode("utf-8")) % 997) / 997.0
             p["at"] = round(float(sc.get("start") or 0.0), 4)
             p.pop("prev_speaker", None)
