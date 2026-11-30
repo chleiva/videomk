@@ -40,3 +40,11 @@ button, which fits the caption better than the first-run sheet). Screen 1 uses t
 - The upload demo is a draft: on the emulator nine large photos upload in about 4 seconds, so Android never shows the foreground-service notification
   (it holds such notifications back for the first 10 seconds). Google wants to see the notification. Record it again on a phone with one long video.
 - Per the store package (B5), check that Whiteboard and Cartoon are on in production before publishing screenshot 3.
+
+## Sending the listing through the Play API
+
+`./publish_listing.sh <service-account-key.json> check` validates with Google and saves nothing; without `check` it saves the texts in `listing/`
+(English, es-ES, es-419), the icon, the feature graphics and the sixteen screenshots. It never touches a build or a track. The service account needs
+"Manage store presence" on the app (on 30 Nov 2026 it had only "Release apps to testing tracks"). Not possible through the API, so done by hand in Play
+Console: content rating, target audience, app access, ads, AI and foreground-service declarations, category and contact details, countries, the payments
+profile, and the first production release (the 12-tester closed test if the account is personal).
