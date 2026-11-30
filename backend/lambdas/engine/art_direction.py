@@ -778,8 +778,9 @@ def _enforce_cartoon(plan: Dict[str, Any], d: Direction, repairs: List[Dict[str,
             last = c
         taken: List[str] = []
         plan["voices"] = {}
+        locale = presenter_policy.cast_locale(list(cast), language, plan.get("region"))   # R297: ONE variant for the whole cast, decided from the whole cast
         for c in cast:
-            plan["voices"][c] = presenter_policy.voice_for(c, language, taken, plan.get("region"))   # one accent for the whole cast: the viewer's
+            plan["voices"][c] = presenter_policy.voice_for(c, language, taken, plan.get("region"), locale)   # one accent for the whole cast: the viewer's
             taken.append(plan["voices"][c])
     else:
         for b in beats:

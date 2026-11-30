@@ -1,0 +1,9 @@
+R297 second round: Transcribe language identification (options es-ES, es-US, en-US, en-GB), scores. No text of the owner's lines.
+Stored audio 1180ae74: line 0 Lucia es-US 0.9942 | line 21 Sergio es-US 0.9927 | line 33 Sergio en-US 0.9647 | controls l4 Lucia 0.7807, l11 Sergio 0.9856, l19 Sergio 0.9868 (all es-US)
+Stored audio 253d7587 (Sergio pitch outliers): line 23 es-US 0.9901 | line 45 es-US 0.9554
+Line 33 made again today with the product's call: en-US 0.9732 (lines 0, 21: es-US 0.9922, 0.992). Same text twice = identical bytes (Sergio, Lucia).
+Invented lines, plain text as the product sends it: 112 clips (Lucia 36, Sergio 76): 1 read in English (famous London place name, Sergio, en-US 0.9795), 111 Spanish.
+Fixes on the 2 drifting lines (stored line 33, invented line): <speak> only: 2/2 still English (same score); <lang es-ES> whole line: 2/2 still English (same score); LanguageCode es-ES: 2/2 still English (same score);
+<sub alias>: 1/1 Spanish 0.9508; respelled name as plain text: 2/2 Spanish (0.8754 stored line, 0.925 invented). Lucia respelled: Spanish 0.9176 (today 0.9792).
+A/B invented lines 2 and 3 (Sergio): today es-US 0.6581 / 0.6473, fixed es-US 0.6764 / 0.9832.
+Jobs: 142 Transcribe jobs, all deleted; S3 copies deleted. Spend: Transcribe ~USD 0.85 + Polly ~USD 0.33 (second round) + one model call USD 0.0007.

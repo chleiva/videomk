@@ -6,8 +6,11 @@ The catalogue is EVERY generative voice Polly offers (engine/voice_data.py, rebu
 closest voice there is, says what it substituted when the wish cannot be met exactly, and falls back to the default of the viewer's region. So the catalogue can
 grow without the prompt growing (docs/SELECTION_ARCHITECTURE.md). They are the voices of the `polly` TTS provider; other providers ignore the cast.
 """
+import json
+import logging
 import os
 import re
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import voice_data
@@ -221,15 +224,24 @@ def intent(raw: object, language: str = "en") -> Dict[str, Any]:
     return out
 
 
-def resolve(raw: object, language: str = "en", region: Optional[str] = None, taken: Optional[List[str]] = None, avoid_gender: Optional[str] = None) -> Tuple[str, str]:
+def resolve(raw: object, language: str = "en", region: Optional[str] = None, taken: Optional[List[str]] = None, avoid_gender: Optional[str] = None,
+            locale: Optional[str] = None, keep_gender: bool = False) -> Tuple[str, str]:
     """(voice, note). The closest free voice of `language` to what was asked; `note` is "" when the wish was met (or nothing was asked) and one plain
-    sentence when something had to be substituted. `avoid_gender`: in a dialogue, the gender of the speaker before, used only when no gender was asked."""
+    sentence when something had to be substituted. `avoid_gender`: in a dialogue, the gender of the speaker before, used only when no gender was asked.
+    `locale`: the one variant of the video (see `video_locale`): every voice comes from it, and when it has no free voice left a voice is REUSED, never taken from
+    another variant (and never from another language). `keep_gender` (a character, not the narrator): when the variant has no FREE voice of the gender asked, a voice of that
+    gender is REUSED (told apart by its rate) rather than giving the character a voice of the other gender."""
     taken = list(taken or [])
     default = default_voice(language, region)
     want = intent(raw, language)
-    pool = [n for n in names(language) if n not in taken] or names(language) or [default]
+    base = [n for n in names(language) if locale is None or INFO[n]["locale"] == locale] or names(language) or [default]
+    pool = [n for n in base if n not in taken] or base
     named = want["name"]
-    if named and CATALOG[named][0] == language and named not in taken:
+    if named and not want["gender"] and (CATALOG[named][0] != language or (locale is not None and INFO[named]["locale"] != locale)):
+        want["gender"] = CATALOG[named][2]   # a voice asked for by name that this video cannot use (another language, another variant): its replacement is a voice of the same gender
+    if keep_gender and locale is not None and want["gender"] and not any(INFO[n]["gender"] == want["gender"] for n in pool):
+        pool = [n for n in base if INFO[n]["gender"] == want["gender"]] or pool
+    if named and CATALOG[named][0] == language and named not in taken and (locale is None or INFO[named]["locale"] == locale):
         return named, ""
     home = INFO[default]["locale"] if default in INFO else ""
     rates = sorted(INFO[n].get("wpm") or 0 for n in pool)
@@ -262,7 +274,8 @@ def resolve(raw: object, language: str = "en", region: Optional[str] = None, tak
     v = INFO[best]
     missed: List[str] = []
     if named and best != named:
-        missed.append(f"{named} is " + ("already speaking" if named in taken else f"not a voice for {LANGUAGES.get(language, language)}"))
+        missed.append(f"{named} is " + ("already speaking" if named in taken else f"not a voice for {LANGUAGES.get(language, language)}" if CATALOG[named][0] != language
+                                         else f"not of this video's {locale} accent"))
     if want["gender"] and v["gender"] != want["gender"]:
         missed.append(f"no free {want['gender']} voice in {LANGUAGES.get(language, language)}")
     if want["accent"] and (want["near"] or not want["locales"] or v["locale"] not in want["locales"]):
@@ -271,10 +284,92 @@ def resolve(raw: object, language: str = "en", region: Optional[str] = None, tak
     return best, note
 
 
+# ----------------------------------------------------------------------------- ONE spoken language and ONE variant per video (R297)
+# Spanish has three variants in Polly (es-ES, es-MX, es-US) with 2, 2 and 3 generative voices (docs/VOICE_LANGUAGE_2026-11-30.md): a cast of three in Spain
+# used to take Lucia and Sergio (es-ES) and, for the third speaker, Carlos (es-US) from another variant. So the variant is decided ONCE for the video, from the
+# whole cast, and every speaker's voice comes from it. The other languages keep their accent rules (docs/LANGUAGES.md).
+VARIANT_LOCKED = frozenset({"es"})
+# OFF by default (owner decision of 30 Nov 2026: who gets which voice does not change): the stack's knob `speech_variant_lock` (common/plans.py, no new resource) reaches the plan step as
+# `variant_lock: true` in the event and `set_variant_lock` is called with it at the start of each plan step; the environment variable VOICE_VARIANT_LOCK=1 is the same switch for scripts.
+_lock: Optional[bool] = None
+
+
+def set_variant_lock(on: Optional[bool]) -> None:
+    global _lock
+    _lock = on
+
+
+def variant_lock() -> bool:
+    return _lock if _lock is not None else os.environ.get("VOICE_VARIANT_LOCK", "0") == "1"
+# a voice that has to be REUSED (a cast larger than the variant's voices) is told apart by its speaking rate, the one prosody attribute the generative engine
+# takes besides volume (`<prosody pitch>` is not available to it: Polly documentation, 2026-11-30); the first speaker of a voice keeps its own rate. MEASURED on QA
+# 2026-11-30 (Sergio, generative, one sentence): the generative engine takes `rate` in steps, not continuously: 70% and 85% gave the same slow speech (+29% longer), 90%
+# gave exactly the plain speech (no effect), 115% gave 21% shorter, 150% 29% shorter. So the two rates that do something are 85% and 115%.
+REUSE_RATES = ("85%", "115%")
+
+
+def locale_of(voice: str) -> Optional[str]:
+    return INFO[voice]["locale"] if voice in INFO else None
+
+
+def locales(language: str) -> List[str]:
+    out: List[str] = []
+    for n in names(language):
+        if INFO[n]["locale"] not in out:
+            out.append(INFO[n]["locale"])
+    return out
+
+
+def video_locale(language: str, region: Optional[str] = None, genders: Optional[List[Optional[str]]] = None, prefer: Optional[str] = None) -> Optional[str]:
+    """The variant (Polly locale) a video of `language` speaks in; None for a language whose variants are not locked (`VARIANT_LOCKED`). `genders`: the gender of every
+    speaker of the video, in order (None = not known). The variant is: `prefer` (what the brief asked for, when it is a variant of this language); else the one whose
+    voices can give every speaker a voice of their own (counting women and men separately), the viewer's own variant first, then its nearest, among equals."""
+    if language not in VARIANT_LOCKED or not variant_lock():
+        return None
+    locs = locales(language)
+    if not locs:
+        return None
+    if prefer in locs:
+        return prefer
+    gs = [g for g in (genders or [])]
+    home = locale_of(default_voice(language, region)) or locs[0]
+    near = _NEAR.get(home, []) + _HOME_NEAR.get(home, [])
+
+    def covered(loc: str) -> int:
+        have = {"female": sum(CATALOG[n][2] == "female" for n in names(language) if INFO[n]["locale"] == loc),
+                "male": sum(CATALOG[n][2] == "male" for n in names(language) if INFO[n]["locale"] == loc)}
+        got = 0
+        for g in ("female", "male"):
+            k = min(sum(1 for x in gs if x == g), have[g])
+            got += k
+            have[g] -= k
+        return got + min(sum(1 for x in gs if x not in ("female", "male")), have["female"] + have["male"])
+
+    return min(locs, key=lambda loc: (-covered(loc), 0 if loc == home else 1 if loc in near else 2, locs.index(loc)))
+
+
+def _wished_gender(w: Any, language: str) -> Optional[str]:
+    """The gender a speaker's wish implies: the one asked for, else the gender of the voice named (of any language), else None."""
+    want = intent(w, language)
+    return want["gender"] or (CATALOG[want["name"]][2] if want["name"] else None)
+
+
+def _wished_locale(wanted: Dict[str, Any], language: str) -> Optional[str]:
+    """The variant the brief itself asked for: the variant of the voices it names and the accents it asks for in this language, when they all agree on ONE; wishes that
+    name voices of several variants decide nothing (the cast's voices then decide: `video_locale`)."""
+    found: List[str] = []
+    for w in wanted.values():
+        named = canonical(w.get("name") or w.get("voice") if isinstance(w, dict) else w, language)
+        loc = [INFO[named]["locale"]] if named else intent(w, language)["locales"][:1]
+        if loc and loc[0] not in found:
+            found.append(loc[0])
+    return found[0] if len(found) == 1 else None
+
+
 def cast_voices(raw: object, language: str = "en", region: Optional[str] = None) -> Tuple[Dict[str, str], List[str]]:
     """({speaker id: voice}, notes), at most MAX_SPEAKERS. Each value of `raw` says what is wanted for that speaker (see `intent`). Every voice is real, in the
-    video's language, and no two speakers share one; a speaker whose wish cannot be met keeps their id and gets the closest free voice (a note says what changed),
-    so a dialogue never loses a character."""
+    video's language, of ONE variant for the whole video (`video_locale`), and no two speakers share one while the variant has a free voice; a speaker whose wish
+    cannot be met keeps their id and gets the closest free voice (a note says what changed), so a dialogue never loses a character."""
     wanted: Dict[str, Any] = {}
     if isinstance(raw, dict):
         for k, v in raw.items():
@@ -286,6 +381,7 @@ def cast_voices(raw: object, language: str = "en", region: Optional[str] = None)
     out: Dict[str, str] = {}
     taken: List[str] = []
     notes: List[str] = []
+    locale = video_locale(language, region, [_wished_gender(w, language) for w in wanted.values()], _wished_locale(wanted, language))
     # voices asked for by name are kept out of everyone else's reach; then characters choose, the narrator last: if voices of one gender run out, it is the
     # narrator who changes, not a character.
     reserved = [canonical(v.get("name") or v.get("voice") if isinstance(v, dict) else v, language) for v in wanted.values()]
@@ -299,9 +395,10 @@ def cast_voices(raw: object, language: str = "en", region: Optional[str] = None)
             voice, note = default_voice(language, region), ""
         else:
             last_gender = CATALOG[taken[-1]][2] if taken else None
-            voice, note = resolve(w, language, region, blocked if len(blocked) < len(names(language)) else taken, avoid_gender=last_gender)
-            if voice in taken:   # the language has fewer voices than the cast: two speakers must share one
-                note = f"{LANGUAGES.get(language, language)} has {len(names(language))} voice{'s' if len(names(language)) != 1 else ''} in all: {voice} speaks for more than one character"
+            pool_n = len([n for n in names(language) if locale is None or INFO[n]["locale"] == locale])
+            voice, note = resolve(w, language, region, blocked if len(blocked) < pool_n else taken, avoid_gender=last_gender, locale=locale, keep_gender=sid != "narrator")
+            if voice in taken:   # the variant has fewer voices than the cast: two speakers must share one (told apart by their speaking rate: `reuse_rates`)
+                note = f"{LANGUAGES.get(language, language)}{f' ({locale})' if locale else ''} has {pool_n} voice{'s' if pool_n != 1 else ''} in all: {voice} speaks for more than one character"
         if note:
             notes.append(f"{sid}: {note}")
         out[sid] = voice
@@ -313,14 +410,166 @@ def clean_cast(raw: object, language: str = "en", region: Optional[str] = None) 
     return cast_voices(raw, language, region)[0]
 
 
-def beat_voice(plan: Dict, beat: Dict) -> str:
-    """The voice that speaks this beat: its speaker's voice, else the narrator (or first speaker), else the plan-wide voice."""
+def plan_language(plan: Dict) -> str:
+    return str(plan.get("language") or "en").lower()[:2]
+
+
+def beat_language(plan: Dict, beat: Dict) -> str:
+    """The language a beat is spoken in: its own `lang`, else its speaker's (`polyglot.speakers`), else the video's ONE language (engine/plan_langs.beat_lang, kept
+    here so that this module has no import of it)."""
+    own = beat.get("lang")
+    if isinstance(own, str) and own:
+        return own.lower()[:2]
+    poly = plan.get("polyglot")
+    sp = (poly.get("speakers") if isinstance(poly, dict) and isinstance(poly.get("speakers"), dict) else {}).get(beat.get("speaker") or "")
+    return str(sp).lower()[:2] if sp else plan_language(plan)
+
+
+def stored_voice(plan: Dict, beat: Dict) -> str:
     cast = plan.get("voices") or {}
-    if (plan.get("tts") or {}).get("provider", "polly") != "polly":  # the cast is Polly voices; other providers use the plan-wide voice
-        return (plan.get("tts") or {}).get("voice", "")
     sp = beat.get("speaker")
     if sp and sp in cast:
         return cast[sp]
     if cast:
         return cast.get("narrator") or next(iter(cast.values()))
     return (plan.get("tts") or {}).get("voice", "")
+
+
+def safe_voice(voice: str, language: str, region: Optional[str] = None, taken: Optional[List[str]] = None, locale: Optional[str] = None) -> str:
+    """`voice` when it is a voice of `language`; else the voice of `language` nearest to it (same gender), free of `taken` where the language has one. Pure."""
+    if language not in LANGUAGES:
+        return voice
+    if voice in CATALOG and CATALOG[voice][0] == language and (locale is None or INFO[voice]["locale"] == locale):
+        return voice
+    gender = CATALOG[voice][2] if voice in CATALOG else None
+    return resolve({"gender": gender} if gender else {}, language, region, taken, locale=locale)[0]
+
+
+def beat_voice(plan: Dict, beat: Dict) -> str:
+    """The voice that speaks this beat: its speaker's voice, else the narrator (or first speaker), else the plan-wide voice. It is ALWAYS a voice of the language the
+    beat is spoken in (R297): a voice of another language in the cast is replaced, here, by the voice `repair_cast` would give that speaker, and a plan with no voice at all
+    speaks with its language's default (never Polly's own fallback, an English voice)."""
+    if (plan.get("tts") or {}).get("provider", "polly") != "polly":  # the cast is Polly voices; other providers use the plan-wide voice
+        return (plan.get("tts") or {}).get("voice", "")
+    v = stored_voice(plan, beat)
+    lang = beat_language(plan, beat)
+    if lang not in LANGUAGES:
+        return v
+    if v in CATALOG and CATALOG[v][0] == lang:
+        return v
+    if not v and lang == "en":   # Polly's own fallback for an empty voice is the English default: what every plan made before the cast existed has always had
+        return v
+    cast = repair_cast(plan.get("voices") or {}, lambda sp: beat_language(plan, {"speaker": sp}) if plan.get("polyglot") else lang, plan.get("region"), variants=False)[0]
+    sp = beat.get("speaker")
+    if sp and sp in cast:
+        return cast[sp]
+    if cast:
+        return cast.get("narrator") or next(iter(cast.values()))
+    return default_voice(lang, plan.get("region"))
+
+
+# ----------------------------------------------------------------------------- the guard before synthesis (R297)
+def repair_cast(cast: Dict[str, str], language_of_speaker: Any, region: Optional[str] = None, variants: bool = True) -> Tuple[Dict[str, str], List[Dict[str, Any]]]:
+    """(the cast with every speaker's voice a voice of THAT speaker's language, the repairs). `language_of_speaker(speaker) -> code`. A speaker whose voice is of another
+    language (or, with `variants`, of another variant than the rest of the video's speakers of that language) gets the closest free voice of the right language and
+    variant, of the same gender: decided here, once, from the cast alone, so every line of a speaker has the same voice, and the same cast always gives the same answer.
+    With `variants` False only the language is enforced (an edit of a finished video keeps every voice that is already of the right language). Pure."""
+    cast = dict(cast or {})
+    repairs: List[Dict[str, Any]] = []
+    by_lang: Dict[str, List[str]] = {}
+    for sp in cast:
+        by_lang.setdefault(str(language_of_speaker(sp) or "en").lower()[:2], []).append(sp)
+    for lang, sps in by_lang.items():
+        if lang not in LANGUAGES:
+            continue
+        ok = [sp for sp in sps if cast[sp] in CATALOG and CATALOG[cast[sp]][0] == lang]
+        locale: Optional[str] = None
+        if variants and lang in VARIANT_LOCKED and variant_lock():
+            have = []
+            for sp in ok:
+                if INFO[cast[sp]]["locale"] not in have:
+                    have.append(INFO[cast[sp]]["locale"])
+            locale = have[0] if len(have) == 1 else video_locale(lang, region, [CATALOG[cast[sp]][2] if cast[sp] in CATALOG else None for sp in sps])
+        for sp in sps:
+            v = cast[sp]
+            good = v in CATALOG and CATALOG[v][0] == lang and (locale is None or INFO[v]["locale"] == locale)
+            if good:
+                continue
+            others = [cast[x] for x in cast if x != sp and cast[x] in CATALOG and CATALOG[cast[x]][0] == lang and (locale is None or INFO[cast[x]]["locale"] == locale)]
+            new = safe_voice(v, lang, region, others, locale)
+            repairs.append({"speaker": sp, "from": v, "from_language": language_of(v), "to": new, "language": lang})
+            cast[sp] = new
+    return cast, repairs
+
+
+def reuse_rates(cast: Dict[str, str]) -> Dict[str, str]:
+    """{speaker: speaking rate} for the speakers that share a voice with an earlier speaker (a cast larger than the variant's voices): the second one slower, the third faster
+    (`REUSE_RATES`), so two characters on one voice are still two characters. {} when every speaker has a voice of their own."""
+    seen: Dict[str, int] = {}
+    out: Dict[str, str] = {}
+    if not variant_lock():   # (knob off: a shared voice is said at its own rate, as it always was)
+        return out
+    for sp, v in (cast or {}).items():
+        k = seen.get(v, 0)
+        seen[v] = k + 1
+        if k:
+            out[sp] = REUSE_RATES[(k - 1) % len(REUSE_RATES)]
+    return out
+
+
+def beat_rate(plan: Dict, beat: Dict) -> str:
+    """The speaking rate of this beat's speaker when their voice is shared (`reuse_rates`, recorded in the plan as `voice_rate`), else ''."""
+    r = plan.get("voice_rate")
+    return str(r.get(beat.get("speaker") or "narrator") or "") if isinstance(r, dict) else ""
+
+
+def line_problems(plan: Dict) -> List[str]:
+    """Every spoken line whose voice is not a voice of the line's language, in words: [] when the plan is clean. For tests and audits (the plan as it is stored, not as
+    `beat_voice` would repair it)."""
+    out: List[str] = []
+    if (plan.get("tts") or {}).get("provider", "polly") != "polly":
+        return out
+    for i, b in enumerate(plan.get("beats") or []):
+        if b.get("silent") or not str(b.get("narration") or "").strip():
+            continue
+        v, lang = stored_voice(plan, b), beat_language(plan, b)
+        if lang in LANGUAGES and (language_of(v) != lang):
+            out.append(f"beat {i}: spoken by {v or 'no voice'} ({language_of(v)}) but in {lang}")
+    return out
+
+
+def settle(plan: Dict, *, variants: bool = True, emit: Any = None) -> Dict[str, Any]:
+    """The guard of the speech request, run on a finished plan before any speech is made and again after every edit: repairs `plan.voices` in place so that every spoken
+    line of every speaker has a voice of its language (and, for a new video, of one variant), writes `plan.voice_rate` for voices that had to be shared, and counts what it
+    repaired (log line and one metric, `emit(name, **facts)`; a test passes its own). -> {"repaired": n speakers, "lines": n lines affected, "details": [...]}; a plan with
+    nothing to repair is left byte for byte as it was."""
+    res: Dict[str, Any] = {"repaired": 0, "lines": 0, "details": []}
+    if (plan.get("tts") or {}).get("provider", "polly") != "polly" or not isinstance(plan.get("voices"), dict) or not plan["voices"]:
+        return res
+    poly = bool(plan.get("polyglot"))
+    cast, repairs = repair_cast(plan["voices"], lambda sp: beat_language(plan, {"speaker": sp}) if poly else plan_language(plan), plan.get("region"), variants)
+    if repairs:
+        plan["voices"] = cast
+        if isinstance(plan.get("presenter"), dict) and isinstance(plan["presenter"].get("voices"), dict):
+            plan["presenter"]["voices"] = {k: cast.get(k, v) for k, v in plan["presenter"]["voices"].items()}
+        fixed = {r["speaker"] for r in repairs}
+        lines = sum(1 for b in plan.get("beats") or [] if not b.get("silent") and str(b.get("narration") or "").strip() and (b.get("speaker") or "narrator") in fixed)
+        res = {"repaired": len(repairs), "lines": lines, "details": [{k: r[k] for k in ("speaker", "from", "from_language", "to", "language")} for r in repairs]}
+        plan["voice_guard"] = {"repaired": res["repaired"], "lines": lines}
+        logging.warning("VOICE_LANGUAGE_REPAIRED speakers=%s lines=%s details=%s", res["repaired"], lines, json.dumps(res["details"]))
+        (emit or _emit)("VoiceLanguageRepaired", speakers=res["repaired"], lines=lines)
+    rates = reuse_rates(plan["voices"])
+    if rates:
+        plan["voice_rate"] = rates
+    else:
+        plan.pop("voice_rate", None)
+    return res
+
+
+def _emit(name: str, **facts: Any) -> None:
+    """One CloudWatch metric through the function's log (embedded metric format: no API call, no permission), the facts ride along in the same line."""
+    try:
+        print(json.dumps({"_aws": {"Timestamp": int(time.time() * 1000), "CloudWatchMetrics": [{"Namespace": "videomk/Voice", "Dimensions": [[]], "Metrics": [{"Name": name, "Unit": "Count"}]}]},
+                          name: 1, **facts}))
+    except Exception:   # noqa: BLE001 - a metric never fails a video
+        pass

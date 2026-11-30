@@ -12,6 +12,7 @@ from .scenes.style_kit import clean_icon, sanitize_style_props
 from .scenes.diagram_fit import EDGE_LABEL_MAX, NODE_LABEL_MAX, clamp_words
 from .theme import THEMES
 from . import library as library_mod
+from . import pronounce
 from . import numfmt
 from . import vector_policy
 from . import whiteboard_policy
@@ -294,11 +295,13 @@ def tts_hash(plan: Dict[str, Any], beat: Dict[str, Any]) -> str:
     if beat.get("silent"):  # nothing is synthesised: the "audio" is just how long the picture is held
         return hashlib.sha1(json.dumps(["silent", beat.get("hold", DEFAULT_HOLD_S)]).encode("utf-8")).hexdigest()[:16]
     cfg = plan.get("tts", {})
-    parts = [cfg.get("provider", ""), voice_mod.beat_voice(plan, beat), cfg.get("style", ""), beat["narration"]]
+    parts = [cfg.get("provider", ""), voice_mod.beat_voice(plan, beat), cfg.get("style", ""), pronounce.spoken(plan, beat) if plan.get("say") else beat["narration"]]   # R297: the text the voice is GIVEN (a foreign name written as the video's language says it); a plan without `say` hashes exactly as before
     if cfg.get("engine"):  # a different engine sounds different; plans made before engines were recorded keep their old hashes
         parts += [cfg["engine"], cfg.get("region", "")]
     if cfg.get("rate"):    # full-band audio is another sound: plans made before the sample rate was recorded keep their hashes (and their 16 kHz audio)
         parts.append(int(cfg["rate"]))
+    if voice_mod.beat_rate(plan, beat):   # a voice two characters share is said at its own speaking rate (R297): another sound; every other plan keeps its hash
+        parts.append(voice_mod.beat_rate(plan, beat))
     raw = json.dumps(parts, ensure_ascii=False)
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 

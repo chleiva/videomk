@@ -136,13 +136,22 @@ def cast(prompt: str, skill_ids: Optional[List[str]] = None, asked: Optional[str
     return DEFAULT
 
 
-def voice_for(cid: str, language: str, taken: Optional[List[str]] = None, region: Optional[str] = None) -> str:
+def cast_locale(cids: List[str], language: str, region: Optional[str] = None) -> Optional[str]:
+    """The ONE variant a cast of characters speaks in (engine/voices.video_locale: the variant whose voices can give each character a voice of their own); None for a
+    language whose variants are not locked. Decided once per video, from the whole cast, then passed to every `voice_for`."""
+    from . import voices
+
+    return voices.video_locale(language, region, [voices.CATALOG[CAST[c]["voices"]["en"][0]][2] if c in CAST else None for c in cids])
+
+
+def voice_for(cid: str, language: str, taken: Optional[List[str]] = None, region: Optional[str] = None, locale: Optional[str] = None) -> str:
     """The voice of a character in a video of `language` for a viewer in `region`. English: the character's hand-picked voice, the same everywhere. Every other
     language: a voice of the character's gender that is, in this order, free (not `taken` by another character of the video), of the VIEWER'S accent (the accent
     of `voices.default_voice`; then the accent nearest to it), lively rather than steady, and first in the character's own order. So the characters of one video
     share the viewer's accent as far as Polly has voices for it: a conversation for a Latin American viewer is Lupe and Carlos, in Spain Lucia and Sergio; a
     second woman is Mia in Latin America (Mexican: Polly has one lively Latin American woman) and Lupe in Spain (it has one Castilian woman). A language with
-    no voice of the character's gender (Dutch, Polish and Finnish have no man) gives one of the other gender, as before."""
+    no voice of the character's gender (Dutch, Polish and Finnish have no man) gives one of the other gender, as before. `locale` (R297, `cast_locale`): the video's one
+    variant: every voice comes from it, and when it has no free voice of the gender one is REUSED, never taken from another variant."""
     from . import voices
 
     taken = list(taken or [])
@@ -150,7 +159,8 @@ def voice_for(cid: str, language: str, taken: Optional[List[str]] = None, region
     if language == "en" and names:
         return next((n for n in names if n not in taken), names[0])
     gender = voices.CATALOG[CAST[cid]["voices"]["en"][0]][2]
-    pool = [n for n in voices.names(language) if voices.CATALOG[n][2] == gender] or voices.names(language)
+    base = [n for n in voices.names(language) if locale is None or voices.INFO[n]["locale"] == locale] or voices.names(language)
+    pool = [n for n in base if voices.CATALOG[n][2] == gender] or base
     if not pool:
         return voices.default_voice(language, region)
     home = voices.INFO[voices.default_voice(language, region)]["locale"]
@@ -339,8 +349,9 @@ def enforce(plan: Dict[str, Any], policy: Optional[Policy], sanitize: Optional[A
         who["narrator"] = {"character": policy.character, "side": "left"}
     taken: List[str] = []
     new_voices = dict(voices)
+    locale = cast_locale([w["character"] for w in who.values()], language, plan.get("region"))
     for sp, w in who.items():
-        v = voice_for(w["character"], language, taken, plan.get("region"))   # the viewer's accent for every character of the video
+        v = voice_for(w["character"], language, taken, plan.get("region"), locale)   # the viewer's accent for every character of the video, of ONE variant
         taken.append(v)
         new_voices[sp] = v
     if not speakers:

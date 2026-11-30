@@ -1,0 +1,23 @@
+== 253d7587 language es region GB spoken lines 50 speakers {'ines': 17, 'david': 17, 'owl': 16}
+  stored voices {'ines': 'Lucia', 'david': 'Sergio', 'owl': 'Carlos'} {'ines': 'es-ES', 'david': 'es-ES', 'owl': 'es-US'} line_problems 0
+  language guard (edits path): repaired speakers 0 lines 0
+  full guard (new-video path): repaired speakers 2 lines 34 -> {'ines': 'Lupe', 'david': 'Pedro', 'owl': 'Carlos'} {'ines': 'es-US', 'david': 'es-US', 'owl': 'es-US'} rates None
+  new casting from scratch: {'ines': 'Lupe', 'david': 'Carlos', 'owl': 'Pedro'} locale es-US distinct 3 of 3
+== b4d1bda6 language es region GB spoken lines 10 speakers {'ines': 4, 'david': 3, 'owl': 3}
+  stored voices {'ines': 'Lucia', 'david': 'Sergio', 'owl': 'Carlos'} {'ines': 'es-ES', 'david': 'es-ES', 'owl': 'es-US'} line_problems 0
+  language guard (edits path): repaired speakers 0 lines 0
+  full guard (new-video path): repaired speakers 2 lines 7 -> {'ines': 'Lupe', 'david': 'Pedro', 'owl': 'Carlos'} {'ines': 'es-US', 'david': 'es-US', 'owl': 'es-US'} rates None
+  new casting from scratch: {'ines': 'Lupe', 'david': 'Carlos', 'owl': 'Pedro'} locale es-US distinct 3 of 3
+== 1180ae74 language es region GB spoken lines 43 speakers {'lucia': 22, 'pablo': 21}
+  stored voices {'lucia': 'Lucia', 'pablo': 'Sergio'} {'lucia': 'es-ES', 'pablo': 'es-ES'} line_problems 0
+  language guard (edits path): repaired speakers 0 lines 0
+  full guard (new-video path): repaired speakers 0 lines 0 -> {'lucia': 'Lucia', 'pablo': 'Sergio'} {'lucia': 'es-ES', 'pablo': 'es-ES'} rates None
+== 0819fe76 language es region GB spoken lines 19 speakers {'narrator': 19}
+  stored voices {'narrator': 'Sergio'} {'narrator': 'es-ES'} line_problems 0
+  language guard (edits path): repaired speakers 0 lines 0
+  full guard (new-video path): repaired speakers 0 lines 0 -> {'narrator': 'Sergio'} {'narrator': 'es-ES'} rates None
+
+Live Polly check (invented lines, generative, us-east-1, QA account): new cast for a woman and two men, viewer in Spain:
+ ines Lupe es-US 3.96 s 216 Hz ; david Carlos es-US 3.50 s 118 Hz ; owl Pedro es-US 3.50 s 111 Hz
+Sergio generative rate steps: plain 3.86 s ; 70% 4.97 ; 85% 4.97 ; 90% 3.86 ; 115% 3.05 ; 150% 2.74 ; volume -6 dB level x0.5
+Spend: Polly direct about 2100 characters in 4 calls groups, about USD 0.054 (no render, no STT, no video upload, no model call).
