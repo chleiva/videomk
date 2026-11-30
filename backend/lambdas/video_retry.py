@@ -128,12 +128,9 @@ def _copy_up(src_key: str, user: str, mid: str) -> None:
 
 
 def _order_like_prepare(media: List[str], meta: Dict[str, Any]) -> List[str]:
-    """The order engine/usermedia.prepare numbers the photos in (P1, P2, ...): by capture time when most photos have one, else as given."""
-    stamped = [m for m in media if (meta.get(m) or {}).get("taken")]
-    if media and len(stamped) * 2 >= len(media):
-        order = {m: i for i, m in enumerate(media)}
-        return sorted(media, key=lambda m: ((meta.get(m) or {}).get("taken") is None, (meta.get(m) or {}).get("taken") or "", order[m]))
-    return list(media)
+    """The order engine/usermedia.prepare numbers the photos in (P1, P2, ...) since R296: by the best capture time each has (common/timeline), a photo with no time beside its neighbours in the order given."""
+    from common import timeline as T
+    return T.order([{"id": m, "at": T.stamp({k: (meta.get(m) or {}).get(k) for k in ("taken", "src", "tz", "gallery", "name_taken", "name_prec") if (meta.get(m) or {}).get(k) is not None})["at"], "idx": i} for i, m in enumerate(media)])
 
 
 def _clean_copies(video_id: str) -> List[str]:

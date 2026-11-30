@@ -95,7 +95,7 @@ def _set_phase(video_id: str, attr: str, n: int, of: int) -> None:
 
 
 def _entry(e: Dict[str, Any], **kw: Any) -> Dict[str, Any]:
-    return {"id": e["id"], "start": e.get("start", 0.0), "sound": bool(e.get("sound")), "dur": e.get("dur"), "hear": e.get("hear", True), **({"taken": e["taken"]} if e.get("taken") else {}), **kw}
+    return {"id": e["id"], "start": e.get("start", 0.0), "sound": bool(e.get("sound")), "dur": e.get("dur"), "hear": e.get("hear", True), **({"taken": e["taken"]} if e.get("taken") else {}), **({"tsrc": e["tsrc"]} if e.get("tsrc") else {}), **({"tz": e["tz"]} if e.get("tz") else {}), **kw}
 
 
 def classify(e: Dict[str, Any], r: Optional[Dict[str, Any]]) -> Dict[str, Any]:
@@ -237,7 +237,7 @@ def _finish_check(state: Dict[str, Any], u: Dict[str, Any], user: str, video_id:
         out["prepare_media"] = pend
     cost = round(sum(float(e.get("cost") or 0.0) for e in ready if e.get("fresh")), 6)   # THIS video pays the digests it started; a cached or joined one cost it nothing
     return {**out, "understand": {"done": True, "ready": len(ready), "fallback": len(fallback), "drops": drops, "cost": cost, "key": understood_key(video_id) if ready else "", "entries": [
-        {"id": e["id"], "s": e["s"], "keep_sound": bool(e.get("hear", True)), **({"taken": e["taken"]} if e.get("taken") else {})} for e in entries]}, "understand_done": True}
+        {"id": e["id"], "s": e["s"], "keep_sound": bool(e.get("hear", True)), **({"taken": e["taken"]} if e.get("taken") else {}), **({"tsrc": e["tsrc"]} if e.get("tsrc") else {}), **({"tz": e["tz"]} if e.get("tz") else {})} for e in entries]}, "understand_done": True}
 
 
 def _stamp_items(user: str, entries: List[Dict[str, Any]]) -> None:
@@ -286,8 +286,9 @@ def merge_step(state: Dict[str, Any], loc: str = "en") -> Dict[str, Any]:
         doc = _get_json(str(u["key"]))
         keep = {e["id"]: bool(e.get("keep_sound", True)) for e in u.get("entries") or []}
         taken = {e["id"]: e.get("taken") for e in u.get("entries") or []}
+        tmeta = {e["id"]: {"src": e.get("tsrc"), "tz": e.get("tz")} for e in u.get("entries") or []}   # R296: where each video's time came from (a container's is UTC)
         for n, sid in enumerate(doc["order"], start=1):
-            moments += U.moment_assets(n, n_src, sid, doc["views"][sid], len(plain) + len(moments) + 1, sound=keep.get(sid, True), taken=taken.get(sid))
+            moments += U.moment_assets(n, n_src, sid, doc["views"][sid], len(plain) + len(moments) + 1, sound=keep.get(sid, True), taken=taken.get(sid), taken_meta=tmeta.get(sid))
     drops = list(u.get("drops") or [])
     out = {k: v for k, v in state.items() if k not in ("understand", "understand_done", "video_assets", "video_assets_key")}
     assets = plain + moments

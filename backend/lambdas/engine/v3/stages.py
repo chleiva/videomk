@@ -1390,6 +1390,21 @@ def add_unused_photos(plan: Dict[str, Any], run: Run, force: bool = False) -> Li
     return out
 
 
+def enforce_timeline(plan: Dict[str, Any], run: Run) -> List[str]:
+    """R296 (engine/timeline_plan.py): the plan repaired in code. The counts (never the content) go to the log, to the plan as `timeline_report` and, when something was changed, to the warnings."""
+    from .. import timeline_plan
+    try:
+        rep = timeline_plan.apply(plan, run.photos or [], run.video_assets or [], run.story)
+    except Exception:   # noqa: BLE001 - a repair that fails leaves the plan as the writer made it: never a failed video
+        logging.exception("TIMELINE_ENFORCE_FAILED")
+        return []
+    plan["timeline_report"] = rep
+    changed = sum(rep[k] for k in ("repeat_swapped", "repeat_dropped", "span_swapped", "span_dropped", "reordered"))
+    kept = sum(rep[k] for k in ("repeat_kept", "span_kept", "reorder_kept_narration"))
+    logging.warning("TIMELINE_ENFORCE %s", json.dumps(rep, separators=(",", ":")))
+    return [f"timeline: {changed} repairs, {kept} left as written (TIMELINE_ENFORCE)"] if changed or kept else []
+
+
 def assemble(run: Run, head: Dict[str, Any], beats_raw: List[Dict[str, Any]], minutes: float) -> Tuple[Dict[str, Any], List[str], List[Dict[str, Any]]]:
     """The raw plan -> v2's `validate_plan` (the same function, so the same plan comes out: ids, clean props, voices cast, silence, element and image budgets, photos and clips checked) ->
     (plan, warnings, rejected scenes). Raises V3Failure when most scenes were refused."""
@@ -1408,6 +1423,8 @@ def assemble(run: Run, head: Dict[str, Any], beats_raw: List[Dict[str, Any]], mi
     replaced = [w for w in warns if "scene replaced" in w]
     if plan.get("legit") and plan.get("beats") and len(replaced) * 2 > len(plan["beats"]):
         raise V3Failure("most scenes were refused by the sanitizer: " + "; ".join(replaced[:3]))
+    if plan.get("legit") and (run.photos or run.video_assets) and not (run.options or {}).get("timeline_off"):
+        warns += enforce_timeline(plan, run)   # R296: a picture once, a scene from one moment, the scenes in time order: in code, after the writer (no prompt rule)
     warns += add_unused_photos(plan, run)
     if plan.get("legit"):
         slots = run.slots

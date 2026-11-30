@@ -29,14 +29,31 @@ class PhotosLost(Exception):
     FAILS (resumable, refunded, "Try again" gives the photos back) instead of rejecting the request as if their photos were not allowed."""
 
 
-def _taken(im: Image.Image) -> Optional[str]:
+def _exif_time(im: Image.Image) -> Tuple[Optional[str], Optional[str]]:
+    """(EXIF capture time, its UTC offset) of an opened image: DateTimeOriginal else DateTime as 'YYYY-MM-DDTHH:MM:SS' local wall clock (the date alone, 'YYYY-MM-DD', when the EXIF has no clock part),
+    and OffsetTimeOriginal / OffsetTime ('+02:00') when the camera wrote one. (None, None) when there is none or it is not a date. R296: the time of day is kept (it was the date only before)."""
     try:
         ex = im.getexif()
-        raw = ex.get_ifd(0x8769).get(36867) or ex.get(306)
-        m = re.match(r"(\d{4}):(\d{2}):(\d{2})", str(raw or ""))
-        return f"{m.group(1)}-{m.group(2)}-{m.group(3)}" if m else None
+        ifd = ex.get_ifd(0x8769)
+        raw = ifd.get(36867) or ex.get(306)
+        m = re.match(r"(\d{4}):(\d{2}):(\d{2})(?:[ T](\d{2}):(\d{2}):(\d{2}))?", str(raw or ""))
+        if not m:
+            return None, None
+        off = str(ifd.get(36881) or ifd.get(36880) or "").strip() or None
+        day = f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+        return (f"{day}T{m.group(4)}:{m.group(5)}:{m.group(6)}" if m.group(4) else day), off
     except Exception:
-        return None
+        return None, None
+
+
+def _taken(im: Image.Image) -> Optional[str]:
+    return _exif_time(im)[0]
+
+
+def dhash_hex(im: Image.Image) -> str:
+    """R296: the 64-bit difference hash of a picture as 16 hex digits (common/timeline.dhash of its 9 x 8 grey reduction): the same picture from two roads, or a burst shot, differs in a few bits only."""
+    from common import timeline
+    return "%016x" % timeline.dhash(list(im.convert("L").resize((9, 8), Image.LANCZOS).tobytes()))
 
 
 def normalize(raw: bytes, max_side: int = MAX_SIDE) -> Tuple[bytes, bytes, Dict[str, Any]]:
@@ -49,7 +66,7 @@ def normalize(raw: bytes, max_side: int = MAX_SIDE) -> Tuple[bytes, bytes, Dict[
             raise PhotoError("unsupported photo format")
         if im.size[0] * im.size[1] > MAX_PIXELS or min(im.size) < 64:
             raise PhotoError("photo is too large or too small")
-        taken = _taken(im)
+        taken, exif_offset = _exif_time(im)
         im = ImageOps.exif_transpose(im)
         im.load()
     except PhotoError:
@@ -67,20 +84,63 @@ def normalize(raw: bytes, max_side: int = MAX_SIDE) -> Tuple[bytes, bytes, Dict[
     thumb = io.BytesIO()
     t.save(thumb, "JPEG", quality=80)
     shape = "portrait" if im.height > im.width * 1.1 else "landscape" if im.width > im.height * 1.1 else "square"
-    return full.getvalue(), thumb.getvalue(), {"w": im.width, "h": im.height, "orientation": shape, "taken": taken}
+    facts = {"w": im.width, "h": im.height, "orientation": shape, "taken": taken, "ph": dhash_hex(t)}   # `ph`: the 64-bit difference hash of the picture (R296: near-repeats), from the thumbnail already made
+    if exif_offset:
+        facts["exif_offset"] = exif_offset
+    return full.getvalue(), thumb.getvalue(), facts
+
+
+def _stamp_facts(row: Dict[str, Any]) -> Dict[str, Any]:
+    return {k: row.get(k) for k in ("taken", "src", "tz", "gallery", "name_taken", "name_prec") if row.get(k) is not None}
+
+
+def order_media(media_ids: List[str], meta: Dict[str, Dict[str, Any]], *, head: Optional[Callable[[str], bytes]] = None, workers: int = 8, user_id: str = "") -> Tuple[List[str], Dict[str, Dict[str, Any]]]:
+    """R296: the ONE order of the person's photos (common/timeline): by the best capture time each has (what the phone read, else the file's own EXIF time read here, else a date in the file name), the
+    photos with no time at the place where their neighbours in the order attached sit. `head(id)` -> the first bytes of an upload (for the EXIF of a photo no time was sent for); without it only what the phone sent
+    counts. -> (ids in order, {id: stamp}) where a stamp is {"at", "src", "conf", "tz", "prec", "utc"}."""
+    from common import timeline
+    facts = {m: _stamp_facts(meta.get(m) or {}) for m in media_ids}
+    stamps = {m: timeline.stamp(facts[m]) for m in media_ids}
+    blank = [m for m in media_ids if not stamps[m]["at"]]
+    if blank and head is not None:
+        def read(mid: str) -> Optional[Tuple[str, Optional[str]]]:
+            try:
+                im = Image.open(io.BytesIO(head(mid)))
+                t, off = _exif_time(im)
+                return (t, off) if t else None
+            except Exception:
+                return None
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=max(1, min(workers, len(blank)))) as ex:
+            for mid, got in zip(blank, ex.map(read, blank)):
+                if got:
+                    facts[mid] = {**facts[mid], "exif": got[0], **({"exif_offset": got[1]} if got[1] else {})}
+                    stamps[mid] = timeline.stamp(facts[mid])
+    fb = timeline.common_tz(stamps.values())
+    if fb is not None:   # a time that came without a zone of its own (a container's UTC one) is moved with the one zone every item that knows its zone shares
+        stamps = {m: (timeline.stamp(facts[m], fallback_tz=fb) if stamps[m]["utc"] else stamps[m]) for m in media_ids}
+    ids = timeline.order([{"id": m, "at": stamps[m]["at"], "idx": i} for i, m in enumerate(media_ids)])
+    return ids, stamps
 
 
 def prepare(video_id: str, user_id: str, media_ids: List[str], *, get: Callable[[str], bytes], put: Callable[[str, bytes], None],
-            delete: Callable[[str], None], asset_prefix: str, workers: int = 8, meta: Optional[Dict[str, Dict[str, Any]]] = None, max_side: int = MAX_SIDE) -> Tuple[List[Dict[str, Any]], List[bytes], List[Dict[str, str]]]:
-    """Returns (photos P1..Pn in upload order, their thumbnails, skipped [{id, reason}]). Originals are deleted whether or not they were usable.
-    The photos are read, cleaned and stored in parallel (PREPARE_CHUNK at a time, any number up to MAX_PHOTOS), but numbered in the order the person gave them."""
+            delete: Callable[[str], None], asset_prefix: str, workers: int = 8, meta: Optional[Dict[str, Dict[str, Any]]] = None, max_side: int = MAX_SIDE,
+            head: Optional[Callable[[str], bytes]] = None, timeline_on: bool = True) -> Tuple[List[Dict[str, Any]], List[bytes], List[Dict[str, str]]]:
+    """Returns (photos P1..Pn in capture-time order, their thumbnails, skipped [{id, reason}]). Originals are deleted whether or not they were usable.
+    The photos are read, cleaned and stored in parallel (PREPARE_CHUNK at a time, any number up to MAX_PHOTOS). R296: they are numbered in time order by `order_media` (one rule for every source of a
+    time; a photo with no time sits where its neighbours in the order attached sit) and each keeps `taken_src` (where its time came from). `timeline_on` False: the order the old rule gave (by the phone's
+    time when at least half have one, the rest last)."""
     from concurrent.futures import ThreadPoolExecutor
 
     meta = meta or {}
-    stamped = [m for m in media_ids if (meta.get(m) or {}).get("taken")]
-    if media_ids and len(stamped) * 2 >= len(media_ids):   # most photos carry a capture time: number them in the order they were taken (the rest keep their relative place, last)
-        order = {m: i for i, m in enumerate(media_ids)}
-        media_ids = sorted(media_ids, key=lambda m: ((meta.get(m) or {}).get("taken") is None, (meta.get(m) or {}).get("taken") or "", order[m]))
+    stamps: Dict[str, Dict[str, Any]] = {}
+    if timeline_on and media_ids:
+        media_ids, stamps = order_media(list(media_ids), meta, head=(lambda m: head(upload_key(user_id, m))) if head else None, workers=workers, user_id=user_id)
+    else:
+        stamped = [m for m in media_ids if (meta.get(m) or {}).get("taken")]
+        if media_ids and len(stamped) * 2 >= len(media_ids):   # most photos carry a capture time: number them in the order they were taken (the rest keep their relative place, last)
+            order = {m: i for i, m in enumerate(media_ids)}
+            media_ids = sorted(media_ids, key=lambda m: ((meta.get(m) or {}).get("taken") is None, (meta.get(m) or {}).get("taken") or "", order[m]))
 
     def one(mid: str):
         key = upload_key(user_id, mid)
@@ -112,7 +172,15 @@ def prepare(video_id: str, user_id: str, media_ids: List[str], *, get: Callable[
                 pid = f"P{len(photos) + 1}"
                 akey = f"{asset_prefix}user_{pid}.jpg"
                 extra = {k: v for k, v in (meta.get(mid) or {}).items() if k in ("taken", "lat", "lon", "where")}
-                photos.append({"id": pid, "key": akey, "src": mid, **facts, **({"taken": extra["taken"]} if extra.get("taken") else {}), **({k: extra[k] for k in ("lat", "lon") if k in extra}), **({"where": str(extra["where"])[:80]} if extra.get("where") else {})})
+                st = stamps.get(mid)
+                if st is not None:   # R296: the settled time and where it came from (a time the file's own EXIF gave later than the order was made still counts: it is in `facts`)
+                    if st["at"] is None and facts.get("taken"):
+                        from common import timeline
+                        st = timeline.stamp({"exif": facts["taken"], "exif_offset": facts.get("exif_offset")})
+                    when = {"taken": st["at"], "taken_src": st["src"], **({"taken_tz": st["tz"]} if st["tz"] else {}), **({"taken_prec": st["prec"]} if st["prec"] != "second" else {}), **({"taken_utc": True} if st["utc"] else {})} if st["at"] else {}
+                    photos.append({"id": pid, "key": akey, "src": mid, **{k: v for k, v in facts.items() if k not in ("taken", "exif_offset")}, **when, **({k: extra[k] for k in ("lat", "lon") if k in extra}), **({"where": str(extra["where"])[:80]} if extra.get("where") else {})})
+                else:
+                    photos.append({"id": pid, "key": akey, "src": mid, **facts, **({"taken": extra["taken"]} if extra.get("taken") else {}), **({k: extra[k] for k in ("lat", "lon") if k in extra}), **({"where": str(extra["where"])[:80]} if extra.get("where") else {})})
                 thumbs.append(thumb)
                 pending.append((key, akey, full))
             list(ex.map(store, pending))

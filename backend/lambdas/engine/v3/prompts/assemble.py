@@ -42,6 +42,15 @@ def _span(photos: Optional[List[Dict[str, Any]]], video_assets: Optional[List[Di
     return curate.capture_span(photos or [], video_assets)
 
 
+def _timeline(photos: Optional[List[Dict[str, Any]]], video_assets: Optional[List[Dict[str, Any]]], options: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """R296: the moments of the person's photos and videos (common/timeline.build), when the knob is on and most items have a capture time (curate.DATED_SHARE); None otherwise (the catalogue is as it was)."""
+    if not photos or (options or {}).get("timeline_off"):
+        return None
+    from ... import curate
+    tl = curate.timeline_of(photos, video_assets)
+    return tl if tl["dated_share"] >= curate.DATED_SHARE else None
+
+
 def beat_sheet_prompt(topic: str, notes: str, minutes: float, case: Case, *, language: str = "en", region: Optional[str] = None, today: Optional[str] = None,
                       photos: Optional[List[Dict[str, Any]]] = None, story: Optional[Dict[str, Any]] = None, video_assets: Optional[List[Dict[str, Any]]] = None,
                       options: Optional[Dict[str, Any]] = None, skill_ids: Sequence[str] = (), max_images_per_minute: Optional[float] = None,
@@ -74,7 +83,7 @@ def beat_sheet_prompt(topic: str, notes: str, minutes: float, case: Case, *, lan
         ("genre", genres.genre_guide(skill_ids, case, visual_topic=visual_topic)),
         ("vague", "" if treatment else snippets.vague_snippet(topic)),
         ("brief", snippets.brief_snippet(options)),
-        ("photos", snippets.photos_snippet(photos, story, minutes, _span(photos, video_assets)) if photos else ""),
+        ("photos", snippets.photos_snippet(photos, story, minutes, _span(photos, video_assets), _timeline(photos, video_assets, options)) if photos else ""),
         ("clips", snippets.clips_snippet(video_assets or [], frame or {"aspect": case.aspect}) if video_assets else ""),
         ("media_look", media_slot.look_note(menu_mod.allowed_scene_types(case), bool(photos), bool(video_assets)) if case.look == "cartoon" else ""),   # R246: where the person's media goes in a look without image/clip
         ("treatment", treatment),

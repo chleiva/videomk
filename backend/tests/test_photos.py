@@ -36,7 +36,7 @@ def test_normalizing_applies_rotation_bounds_size_and_keeps_only_pixels():
     im = Image.open(io.BytesIO(full))
     assert im.size == (1536, 2048) and facts["orientation"] == "portrait" and (facts["w"], facts["h"]) == (1536, 2048)  # rotated upright, longest side 2048
     assert not im.getexif() and "exif" not in im.info and "icc_profile" not in im.info       # no camera, no GPS, no date left in the stored copy
-    assert facts["taken"] == "2026-07-12"                                                      # the date was read before it was stripped
+    assert facts["taken"] == "2026-07-12T18:30:00" and len(facts["ph"]) == 16                  # the capture time (R296: with the time of day) was read before it was stripped, and the picture's difference hash made
     assert max(Image.open(io.BytesIO(thumb)).size) == 768
     assert usermedia.normalize(jpeg(300, 300))[2]["orientation"] == "square"
     assert usermedia.normalize(jpeg(300, 200))[2]["taken"] is None

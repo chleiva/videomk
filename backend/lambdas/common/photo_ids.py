@@ -37,8 +37,28 @@ def valid_media_ids(ids: Any) -> List[str]:
     return list(ids)
 
 
+def _time_facts(m: Dict[str, Any]) -> Dict[str, Any]:
+    """R296: the optional facts that tell WHERE a capture time came from (docs/TIMELINE_AND_REPEATS_2026-11-30.md), all checked and none required: `src` (exif | gallery | container | name: which source
+    `taken` came from), `tz` (the UTC offset of `taken`, '+02:00'), `gallery` (the phone gallery's date taken, local wall clock) and `name` (a file name: only the DATE in it is kept, as `name_taken`; the name
+    itself is never stored). A malformed one is dropped, never an error: an older app sends none of them."""
+    from common import timeline as T
+    out: Dict[str, Any] = {}
+    if m.get("src") in T.SOURCES:
+        out["src"] = m["src"]
+    tz = T.offset_minutes(m.get("tz")) if m.get("tz") is not None else None
+    if tz is not None:
+        out["tz"] = T.tz_text(tz)
+    g = T.parse(m.get("gallery"))
+    if g:
+        out["gallery"] = g[0].strftime("%Y-%m-%dT%H:%M:%S")
+    n = T.name_time(m.get("name")) if isinstance(m.get("name"), str) else None
+    if n:
+        out["name_taken"], out["name_prec"] = n
+    return out
+
+
 def valid_media_meta(meta: Any, ids: List[str]) -> Dict[str, Dict[str, Any]]:
-    """Optional per-photo facts read on the phone before the metadata was stripped: {media id: {"taken": "YYYY-MM-DDTHH:MM:SS", "lat": n, "lon": n}}.
+    """Optional per-photo facts read on the phone before the metadata was stripped: {media id: {"taken": "YYYY-MM-DDTHH:MM:SS", "lat": n, "lon": n}} and, since R296, `src`, `tz`, `gallery`, `name_taken` (see `_time_facts`).
     Only known ids, only these three fields, only well-formed values; coordinates are rounded to 2 decimals (about 1 km) here whatever the phone sent. Raises PhotoError for a wrong shape."""
     if meta is None:
         return {}
@@ -57,6 +77,7 @@ def valid_media_meta(meta: Any, ids: List[str]) -> Dict[str, Dict[str, Any]]:
                 row["taken"] = datetime.datetime.strptime(t[:19], "%Y-%m-%dT%H:%M:%S").strftime("%Y-%m-%dT%H:%M:%S")
             except ValueError:
                 raise PhotoError("'taken' must look like 2026-04-12T14:32:00") from None
+        row.update(_time_facts(m))
         lat, lon = m.get("lat"), m.get("lon")
         if lat is not None or lon is not None:
             ok = all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (lat, lon))

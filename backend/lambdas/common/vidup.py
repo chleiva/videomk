@@ -528,6 +528,17 @@ def norm_taken(value: Any, now: Optional[float] = None) -> str:
     return t.strftime("%Y-%m-%dT%H:%M:%S")
 
 
+def _taken_fields(rec: Dict[str, Any]) -> Dict[str, Any]:
+    """R296: the planner asset's capture time by the ONE rule (common/timeline.stamp): the time the phone sent with the slot, else the one the library knows for the video this clip was cut from (`taken`,
+    `tsrc`, `tz` set by the launcher), else the container's creation time (UTC; dropped when it is only the moment the phone cut or sent the clip: an hour of the record's own creation). Nothing when no
+    source has a believable time: the clip then keeps its attach order. -> {taken, taken_src, taken_tz?, taken_prec?} or {}."""
+    from common import timeline
+    st = timeline.stamp({"taken": norm_taken(rec.get("taken")) or None, "src": rec.get("tsrc"), "tz": rec.get("tz"), "container": norm_taken(rec.get("created_tag")) or None, "added": rec.get("created")})
+    if not st["at"]:
+        return {}
+    return {"taken": st["at"], "taken_src": st["src"], **({"taken_tz": st["tz"]} if st["tz"] else {}), **({"taken_prec": st["prec"]} if st["prec"] != "second" else {}), **({"taken_utc": True} if st["utc"] else {})}
+
+
 def assets_for_plan(recs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """What the launcher passes the planning step for each clip (small: ids, the key in the video's own folder, metadata, the description). `V1`, `V2`, ... in order."""
     out = []
@@ -536,7 +547,7 @@ def assets_for_plan(recs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         out.append({"id": f"V{n}", "clip": rec.get("clip_id") or rec.get("id"), "w": int(rec["w"]), "h": int(rec["h"]), "duration": float(rec["duration"]), "audio": bool(rec.get("audio_used")),
                     "key": rec.get("asset_key"), "audio_key": rec.get("asset_audio_key"), "lines": lines, **({"line_at": at} if at != list(range(1, len(lines) + 1)) else {}),
                     "summary": clean_line(rec.get("summary"), 160), "speech": clean_line(rec.get("transcript"), 400) if rec.get("audio_used") else "",
-                    **({"taken": taken} if (taken := norm_taken(rec.get("taken")) or norm_taken(rec.get("created_tag"))) else {})})   # R254: when the clip was filmed, so the story can place it among dated photos
+                    **_taken_fields(rec)})   # R254 / R296: when the clip was filmed (and from which source), so the story can place it among dated photos
     return out
 
 

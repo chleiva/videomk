@@ -95,7 +95,7 @@ def _stamp(taken: Optional[str], offset_s: float) -> str:
     return (t + datetime.timedelta(seconds=float(offset_s))).strftime("%Y-%m-%dT%H:%M:%S")
 
 
-def moment_assets(n: int, of: int, source_id: str, doc: Dict[str, Any], first_id: int, *, sound: bool, taken: Optional[str] = None) -> List[Dict[str, Any]]:
+def moment_assets(n: int, of: int, source_id: str, doc: Dict[str, Any], first_id: int, *, sound: bool, taken: Optional[str] = None, taken_meta: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     """The planner assets of ONE source's digest (a `get` view cut to its budget): one per candidate moment, in time order, numbered `V<first_id>`, `V<first_id+1>`, ...
     `sound`: the person's sound choice for this video (default on for a bare id): a moment then carries what is said (the producer must not talk over it) and is cut with its sound.
     Every text that came from a model or a transcript is made safe for the prompt (one line, no brackets, bounded); nothing here is an instruction."""
@@ -115,7 +115,9 @@ def moment_assets(n: int, of: int, source_id: str, doc: Dict[str, Any], first_id
                              "summary": seen or vidup.NO_DESCRIPTION, "speech": said,
                              "moment": {"src": int(n), "m": vidup.clean_line(m.get("id"), 12), "source_id": str(source_id), "start": round(start, 2), "end": round(start + length, 2),
                                         "score": round(float(m.get("score") or 0.0), 3), "speech": bool(m.get("has_speech")), "why": vidup.clean_line(m.get("why"), 60), "sound": bool(sound and has_audio),
-                                        **({"taken": _stamp(taken, start)} if _stamp(taken, start) else {})}}
+                                        **({"taken": _stamp(taken, start)} if _stamp(taken, start) else {}),
+                                        **({"taken_src": (taken_meta or {}).get("src")} if _stamp(taken, start) and (taken_meta or {}).get("src") else {}),   # R296: the source of the video's time (container = UTC)
+                                        **({"taken_tz": (taken_meta or {}).get("tz")} if _stamp(taken, start) and (taken_meta or {}).get("tz") else {})}}
         if not out:
             a["source_header"] = source_header(n, of, doc, taken)
         out.append(a)

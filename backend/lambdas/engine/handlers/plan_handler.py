@@ -57,13 +57,13 @@ def _remember_photos(video_id: str, photos: Any) -> None:
 
 
 def _user_photos(video_id: str, user_id: str, media_ids: Any, spent: Dict[str, float], prompt: str, minutes: float, media_meta: Any = None, big: bool = False, photo_cap: Optional[int] = None,
-                 clips: Optional[Any] = None, pool_photos: Optional[int] = None):
+                 clips: Optional[Any] = None, pool_photos: Optional[int] = None, timeline_on: bool = True):
     """The user's uploads made safe and understood. Returns (usable photos, skipped [{id, reason}], story).
     Cheap by design (engine/curate.py): the photos are shown to a small model on contact sheets of 10, then one text-only call works out the story."""
     ids = usermedia.valid_media_ids(media_ids)
     photos, thumbs, skipped = usermedia.prepare(video_id, user_id, ids, get=lambda k: awsio.get_bytes(k), put=lambda k, b: awsio.put_bytes(k, b, "image/jpeg"),
                                                 delete=awsio.delete, asset_prefix=awsio.prefix(video_id) + "assets/", meta=media_meta if isinstance(media_meta, dict) else None,
-                                                **({"max_side": usermedia.MAX_SIDE_4K} if big else {}))   # a 4K video keeps the photos larger; everything else exactly as before
+                                                head=awsio.get_head, timeline_on=timeline_on, **({"max_side": usermedia.MAX_SIDE_4K} if big else {}))   # a 4K video keeps the photos larger; everything else exactly as before
     named = usermedia.attach_places(photos)   # place names from the rounded coordinates; the coordinates are forgotten right here
     _remember_photos(video_id, photos)        # what "Try again" needs to give this video its photos back (the originals are gone from here on)
 
@@ -83,7 +83,7 @@ def _user_photos(video_id: str, user_id: str, media_ids: Any, spent: Dict[str, f
             logging.warning("PHOTO_STORY_CUT photos=%s max_tokens=%s (the story is replaced by the mechanical grouping)", len(photos), story_tokens)
         return text
 
-    flagged, story = curate.curate(photos, thumbs, prompt, minutes, ask_vision=ask_vision, ask_text=ask_text, **({"cap": photo_cap} if photo_cap else {}), **({"clips": clips, "pool_photos": pool_photos} if clips else {}))   # photo_cap: the person's clips take part of the video (clip_capacity); R251: with `clips` the story chooses among photos and video moments in ONE budget
+    flagged, story = curate.curate(photos, thumbs, prompt, minutes, ask_vision=ask_vision, ask_text=ask_text, **({"cap": photo_cap} if photo_cap else {}), **({"clips": clips, "pool_photos": pool_photos} if clips else {}), **({} if timeline_on else {"timeline_on": False}))   # photo_cap: the person's clips take part of the video (clip_capacity); R251: with `clips` the story chooses among photos and video moments in ONE budget
     if flagged:
         logging.warning("photo review flagged %s of %s photos: %s", len(flagged), len(ids), [f["reason"] for f in flagged])
     if story.get("moments_bound"):
@@ -246,7 +246,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         video_assets = understand.chosen_view(clip_assets, shown, flag=False)   # the pool, each long video's header (length, sound, what it is about) on its first SHOWN moment
     if event.get("media"):
         photos, skipped, story = _user_photos(video_id, user_id, event["media"], spent, prompt, minutes, event.get("media_meta"), big=format_options.is_4k(event.get("resolution")),
-                                              photo_cap=capacity["photo_cap"] if capacity else None, **({"clips": video_assets, "pool_photos": pool["photo_pool"]} if sees else {}))
+                                              photo_cap=capacity["photo_cap"] if capacity else None, **({"timeline_on": False} if event.get("timeline_off") else {}), **({"clips": video_assets, "pool_photos": pool["photo_pool"]} if sees else {}))
         if sees and story and story.get("clips_seen"):   # the story SAW the videos: the director is given exactly the video items it chose (each used once, the clips' own rule); what it left out is left out
             chosen = set(curate.used_clip_ids(story))
             tu = story.get("clips_topped_up") or {}

@@ -60,16 +60,21 @@ def test_attach_places_names_the_place_then_forgets_the_coordinates():
 
 
 # ----------------------------------------------------------------------------- order by capture time
-def test_photos_are_numbered_in_the_order_they_were_taken_when_most_have_a_time():
+def test_photos_are_numbered_in_the_order_they_were_taken_and_an_untimed_one_sits_by_its_neighbours():
     ids = IDS[:5]
     meta = {ids[0]: {"taken": "2026-04-12T18:00:00"}, ids[1]: {"taken": "2026-04-11T09:00:00"}, ids[2]: {"taken": "2026-04-12T08:30:00"}, ids[3]: {"lat": 48.86, "lon": 2.29}}
     colors = {ids[i]: (i * 40, 90, 90) for i in range(5)}
     photos, thumbs, skipped = usermedia.prepare("v", "u", ids, get=lambda k: jpeg(colors[k.split("/")[-1][:-4]], (900, 700)), put=lambda k, b: None, delete=lambda k: None, asset_prefix="a/", meta=meta)
-    assert [p.get("taken") for p in photos][:3] == ["2026-04-11T09:00:00", "2026-04-12T08:30:00", "2026-04-12T18:00:00"]      # earliest first
-    assert photos[3].get("lat") == 48.86 and photos[3].get("taken") is None and len(photos) == 5                              # untimed photos follow, coordinates carried until attach_places
-    # fewer than half have a time: the given order stands
+    got = [p["src"] for p in photos]
+    assert got == [ids[1], ids[2], ids[3], ids[4], ids[0]]                                      # by time; the two untimed ones (attached after ids[2]) sit right after it, in their own order (R296)
+    assert photos[got.index(ids[3])].get("lat") == 48.86 and photos[got.index(ids[3])].get("taken") is None and len(photos) == 5   # coordinates carried until attach_places
+    assert all(p["taken_src"] in ("stored", "exif") for p in photos if p.get("taken"))
+    # one dated photo among four undated: the given order stands (nothing to sort by)
     p2, _, _ = usermedia.prepare("v", "u", ids, get=lambda k: jpeg((1, 2, 3), (900, 700)), put=lambda k, b: None, delete=lambda k: None, asset_prefix="a/", meta={ids[4]: {"taken": "2020-01-01T00:00:00"}})
-    assert [p.get("taken") for p in p2] == [None, None, None, None, "2020-01-01T00:00:00"]
+    assert [p["src"] for p in p2] == ids and [p.get("taken") for p in p2] == [None, None, None, None, "2020-01-01T00:00:00"]
+    # the knob off: the order the old rule gave (a time on at least half, the rest last)
+    p3, _, _ = usermedia.prepare("v", "u", ids, get=lambda k: jpeg(colors[k.split("/")[-1][:-4]], (900, 700)), put=lambda k, b: None, delete=lambda k: None, asset_prefix="a/", meta=meta, timeline_on=False)
+    assert [p.get("taken") for p in p3][:3] == ["2026-04-11T09:00:00", "2026-04-12T08:30:00", "2026-04-12T18:00:00"] and p3[3].get("taken") is None
 
 
 # ----------------------------------------------------------------------------- what the story model is told
