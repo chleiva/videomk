@@ -430,8 +430,6 @@ struct PrivacyNote: View {
 }
 
 enum MediaCopy {
-    /// Where "Get more storage" goes. None is configured yet, so the button stays hidden even when the server says `can_upgrade`.
-    static let upgradeURL: URL? = nil
     static var privacy: String { tr("media.privacy_note") }
 }
 
@@ -550,7 +548,6 @@ struct NextStepBar: View {
 struct StorageSheet: View {
     let media: MediaModel
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
     var body: some View {
         FittedSheet {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
@@ -577,7 +574,6 @@ struct StorageSheet: View {
                         row(tr("media.left"), StorageMeter.format(meter.remaining))
                     }
                     if meter.state != .ok { Text(tr("media.photos_that_fit_are_still")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true) }      // only when it matters
-                    if s.canUpgrade, let url = MediaCopy.upgradeURL { Button(tr("media.get_more_storage")) { openURL(url) }.buttonStyle(TonalButtonStyle()).accessibilityIdentifier("upgradeStorage") }
                 } else { LiveSpinner().frame(maxWidth: .infinity).padding(.vertical, Theme.Space.xxl) }
                 Label(MediaCopy.privacy, systemImage: "lock.shield").font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
             }

@@ -72,7 +72,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -598,7 +597,6 @@ fun CollectionPickerDialog(vm: MediaViewModel, onDismiss: () -> Unit, onPick: (M
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StorageSheet(summary: MediaSummary, live: Pair<Long, Long>?, onDismiss: () -> Unit) {
-    val uri = LocalUriHandler.current
     val used = live?.first ?: summary.usedBytes
     val limit = live?.second ?: summary.limitBytes
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Vmk.colors.surface, shape = RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet)) {
@@ -612,7 +610,6 @@ fun StorageSheet(summary: MediaSummary, live: Pair<Long, Long>?, onDismiss: () -
                 VmkRow(stringResource(R.string.media_used), value = StorageMeter.label(used, limit))
             }
             Text(stringResource(R.string.media_storage_short), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
-            if (summary.canUpgrade) TonalButton(stringResource(R.string.media_get_more_storage), { runCatching { uri.openUri("https://videomk.com/storage") } }, Modifier.testTag("upgradeButton"), fill = true)
         }
     }
 }

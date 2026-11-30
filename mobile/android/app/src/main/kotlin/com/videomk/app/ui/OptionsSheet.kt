@@ -171,11 +171,11 @@ fun CreateOptionsSheet(composer: ComposerViewModel, caps: com.videomk.app.core.C
                     VmkRow(stringResource(R.string.better_title), Modifier.testTag("betterDictationRow"), icon = Sym.GraphicEq, subtitle = stringResource(R.string.better_hint), checked = composer.betterDictationOn, onCheckedChange = { composer.setBetterDictation(it) })
                 } else if (d.showsUpgradeHint) Text(stringResource(R.string.better_pro), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("betterDictationPro"))
             }
-            // FORMAT: every tile says its ratio; a beta format says "Beta" in words; formats that are not ready for this account are not shown
+            // FORMAT: every tile says its ratio; formats that are not ready for this account are not shown
             val formats = listOf("16:9", "9:16", "1:1", "4:5").filter { caps.aspect(it)?.ready == true }
             if (formats.size > 1) Section(stringResource(R.string.create_format)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
-                    for (id in formats) FormatTile(id, CreatePlatforms.aspectName(id, caps), beta = caps.aspect(id)?.beta == true, selected = o.aspect == id, Modifier.weight(1f)) { composer.updateOptions(o.copy(aspect = id)) }
+                    for (id in formats) FormatTile(id, CreatePlatforms.aspectName(id, caps), selected = o.aspect == id, Modifier.weight(1f)) { composer.updateOptions(o.copy(aspect = id)) }
                 }
             }
             // one quiet line where a person might look for a control that is not there (plain text, read in order after Format)
@@ -207,11 +207,11 @@ fun ChoiceChip(label: String, selected: Boolean, modifier: Modifier = Modifier, 
     }
 }
 
-/** A format tile: its shape, its ratio (always), and "Beta" in words where the server says so. Chosen = tonal fill and the primary colour. */
+/** A format tile: its shape and its ratio (always). Chosen = tonal fill and the primary colour. */
 @Composable
-private fun FormatTile(id: String, label: String, beta: Boolean, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun FormatTile(id: String, label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Vmk.radii.thumb)
-    val desc = stringResource(if (beta) R.string.create_format_desc_beta else R.string.create_format_desc, label, id)
+    val desc = stringResource(R.string.create_format_desc, label, id)
     val c = if (selected) Vmk.colors.primary else Vmk.colors.textSecondary
     Column(
         modifier.heightIn(min = 84.dp).clip(shape).background(if (selected) Vmk.colors.primaryContainer else Vmk.colors.surfaceRaised)
@@ -220,7 +220,6 @@ private fun FormatTile(id: String, label: String, beta: Boolean, selected: Boole
     ) {
         Icon(when (id) { "16:9" -> Sym.CropLandscape; "1:1" -> Sym.CropSquare; else -> Sym.CropPortrait }, null, tint = c, modifier = Modifier.size(26.dp))
         Text(id, style = MaterialTheme.typography.labelLarge, color = if (selected) Vmk.colors.primary else Vmk.colors.text)
-        if (beta) Text(stringResource(R.string.opt_beta), style = MaterialTheme.typography.labelSmall, color = Vmk.colors.textSecondary)
     }
 }
 

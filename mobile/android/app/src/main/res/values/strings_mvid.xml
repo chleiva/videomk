@@ -23,7 +23,7 @@
     </plurals>
     <string name="mvid_reason_storage">Your storage is full. Delete something to add more.</string>
     <string name="mvid_reason_other">Videos cannot be added right now.</string>
-    <string name="mvid_err_full_default">Your videos are full. Pro holds more. You can also delete some.</string>
+    <string name="mvid_err_full_default">Your videos are full. Delete some to add more.</string>
     <string name="mvid_err_daily">You have added today\'s clips. They come back tomorrow.</string>
     <string name="mvid_err_paused">Adding videos is paused for a while. Your videos are still here.</string>
     <string name="mvid_err_gone">This clip is not available any more. Choose it again.</string>

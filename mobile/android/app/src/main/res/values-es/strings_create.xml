@@ -2,7 +2,6 @@
 <resources>
     <string name="create_title">Nuevo video</string>
     <string name="create_what_for">Para</string>
-    <string name="create_coming_soon">Próximamente</string>
     <string name="create_change">Cambiar</string>
     <string name="create_also_works">También funciona:</string>
     <string name="create_use_format">Usar formato %1$s</string>
@@ -22,9 +21,6 @@
     <string name="create_dictate_desc">Dictar. Di qué video quieres en lugar de escribir</string>
     <string name="create_add_photos">Agregar fotos o videos</string>
     <string name="create_edit">Editar</string>
-    <string name="create_chip_soon_desc">%1$s, próximamente, atenuado</string>
-    <string name="create_soon">Pronto</string>
-    <string name="create_beta">Beta</string>
     <string name="create_more_options">Más opciones</string>
     <string name="create_expand_more">Mostrar más opciones</string>
     <string name="create_collapse_more">Ocultar más opciones</string>
@@ -51,8 +47,6 @@
     <string name="create_aspect_portrait">Retrato</string>
     <string name="create_aspect_other">Formato</string>
     <string name="create_format_desc">%1$s %2$s</string>
-    <string name="create_format_desc_soon">%1$s %2$s, próximamente</string>
-    <string name="create_format_desc_beta">%1$s %2$s, beta</string>
     <string name="create_create_video">Crear</string>
     <string name="create_explain_not_ready">Explicar por qué aún no se puede crear</string>
     <string name="create_state_checking">Revisando tu idea</string>

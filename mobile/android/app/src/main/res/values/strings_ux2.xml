@@ -16,10 +16,8 @@
     </plurals>
     <string name="settings_photos_info">About photo settings</string>
     <string name="wallet_how_short">You see the price before you start. Free credits end on the date shown; bought credits never end.</string>
-    <string name="wallet_account">Account</string>
-    <string name="wallet_account_test">Test</string>
     <string name="wallet_unlimited_word">Unlimited</string>
-    <string name="wallet_unlimited_line">Test account. Your videos don\'t use credits.</string>
+    <string name="wallet_unlimited_line">Your videos don\'t use credits.</string>
     <string name="lib_example_chip_lighthouse">Lighthouse</string>
     <string name="lib_example_chip_bees">Honey bees</string>
     <string name="lib_example_chip_holiday">Holiday photos</string>

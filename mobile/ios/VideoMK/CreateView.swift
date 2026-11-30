@@ -456,7 +456,8 @@ struct CreateView: View {
     private var forPill: some View {
         let current = form.chip(create.caps)
         return Pill(value: forValue, spoken: tr("create.what_is_it_for"), identifier: "forPill", glyph: PillGlyph(symbol: form.isCustom(create.caps) ? "rectangle" : nil, aspect: form.isCustom(create.caps) ? nil : form.aspect)) {
-            ForEach(PlatformChips.make(create.caps)) { chip in
+            // a format the server does not offer is left out (never a dimmed "coming soon" row); while the options are still unknown every chip shows its loading state
+            ForEach(PlatformChips.make(create.caps).filter { $0.supported || !create.caps.fromServer }) { chip in
                 let selected = current?.id == chip.id && !form.isCustom(create.caps)
                 // the same word as on the pill ("Video"), so the menu and the pill never name one thing twice
                 let name = chip.id == "other" ? shortName(chip) : chip.label
@@ -465,17 +466,13 @@ struct CreateView: View {
                 } label: {
                     if selected { Label(name, systemImage: "checkmark") }
                     else if chip.supported {
-                        // R207: a format the server calls beta is selectable, with the one word "Beta" under it
                         Text(name)
-                        if chip.beta { Text(tr("create.beta")) }
-                    } else if create.caps.fromServer {
-                        Text(tr("create.chip_soon_a11y", name, create.caps.aspectName(chip.aspect)))      // only when the server says it is not offered
                     } else {
-                        Text(name); Text(tr(create.capsState == .failed ? "create.caps_unavailable" : "create.caps_loading"))      // not known: never "coming soon" on a guess
+                        Text(name); Text(tr(create.capsState == .failed ? "create.caps_unavailable" : "create.caps_loading"))      // not known yet
                     }
                 }
                 .disabled(!chip.supported)
-                .accessibilityLabel(chip.supported ? (chip.beta ? tr("create.platform_beta_a11y", name) : name) : (create.caps.fromServer ? tr("create.chip_soon_a11y", name, create.caps.aspectName(chip.aspect)) : tr(create.capsState == .failed ? "create.caps_unavailable_a11y" : "create.caps_loading_a11y", name)))
+                .accessibilityLabel(chip.supported ? name : tr(create.capsState == .failed ? "create.caps_unavailable_a11y" : "create.caps_loading_a11y", name))
                 .accessibilityIdentifier("platform-\(chip.id)")
             }
         }

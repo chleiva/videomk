@@ -1,4 +1,5 @@
 import PhotosUI
+import StoreKit
 import SwiftUI
 import VideoMKCore
 
@@ -6,13 +7,13 @@ import VideoMKCore
 /// something is being made, then the posters (the newest one large). One way to make a video: the round New video button of the tab bar.
 struct LibraryView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.requestReview) private var requestReview
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var path: [String] = []
     @State private var showingSettings = false
     @State private var showingWallet = false
     @State private var showingCreate = false
-    @State private var showingRating = false
     @Environment(\.scenePhase) private var scenePhase
     @Namespace private var reveal
 
@@ -46,7 +47,6 @@ struct LibraryView: View {
         .task(id: "\(model.hasRunningVideos)-\(model.foregroundEpoch)") { await model.pollWhileRunning() }
         .sheet(isPresented: $showingSettings) { SettingsView() }
         .sheet(isPresented: $showingWallet) { WalletView() }
-        .sheet(isPresented: $showingRating) { RatingPromptView() }
         .task(id: "\(path.isEmpty)-\(scenePhase == .active)") { await considerRatingPrompt() }
         .fullScreenCover(isPresented: $showingCreate) { CreateView(create: model.createModel) }
         .alert(item: $model.retryNotice) { Alert(title: Text($0.title), message: Text($0.message), dismissButton: .default(Text(tr("common.ok")))) }
@@ -72,9 +72,9 @@ struct LibraryView: View {
         guard !Task.isCancelled, path.isEmpty else { return }
         let env = ProcessInfo.processInfo.environment
         let context = RatingContext(isPlaying: model.isPlayingVideo, isCreating: showingCreate || model.pending.contains { if case .sending = $0.state { true } else if case .uploading = $0.state { true } else { false } },
-                                    sheetOpen: showingSettings || showingWallet || showingRating || model.createProblem != nil,
+                                    sheetOpen: showingSettings || showingWallet || model.createProblem != nil,
                                     suppressed: RatingPrompt.isSuppressed(environment: env))
-        if model.rating.shouldPrompt(context) { model.rating.didShow(); showingRating = true }
+        if model.rating.shouldPrompt(context) { model.rating.didRequest(); requestReview() }      // the system's own review request: no question first, the system decides whether to show it
     }
 
     private func openCreate(prefill: String? = nil, minutes: Double? = nil) {
@@ -361,7 +361,7 @@ extension LibraryView {
     @MainActor func debugSetup() async {
         let env = ProcessInfo.processInfo.environment
         await model.createModel.photos.loadDebugFiles()      // VMK_DEBUG_PHOTO_FILES / VMK_DEBUG_FAKE_PHOTOS attach to the Create screen
-        switch env["VMK_DEBUG_SHEET"] { case "settings", "delete", "feedback": showingSettings = true; case "wallet": showingWallet = true; case "rating": showingRating = true; default: break }
+        switch env["VMK_DEBUG_SHEET"] { case "settings", "delete", "feedback": showingSettings = true; case "wallet": showingWallet = true; default: break }
         if let id = env["VMK_DEBUG_OPEN"] { try? await Task.sleep(for: .milliseconds(400)); path = [id] }       // v1 making, v2 failed, v3 ready (VMK_DEBUG_FAKE_VIDEOS=1)
         guard let state = env["VMK_DEBUG_CREATE"] else { return }
         let c = model.createModel

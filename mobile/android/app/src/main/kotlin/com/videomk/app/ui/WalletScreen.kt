@@ -88,7 +88,6 @@ fun CreditsSheet(app: AppViewModel, onDismiss: () -> Unit) {
                 if (m.showBuckets) for (b in w.buckets.filter { it.remaining > 0 }) VmkRow(bucketTitle(b.kind), Modifier.testTag("bucketRow"), subtitle = expiry(b), value = "${b.remaining}")
             }
             Text(m.explainer, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("creditsExplainer"))
-            if (m.showComingSoon) Text(stringResource(R.string.plans_coming_soon), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("plansSoon"))
         }
     }
 }

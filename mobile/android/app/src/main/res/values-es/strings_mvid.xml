@@ -22,7 +22,7 @@
     </plurals>
     <string name="mvid_reason_storage">Tu almacenamiento está lleno. Elimina algo para agregar más.</string>
     <string name="mvid_reason_other">Ahora mismo no se pueden agregar videos.</string>
-    <string name="mvid_err_full_default">Tus videos están llenos. Pro guarda más. También puedes eliminar algunos.</string>
+    <string name="mvid_err_full_default">Tus videos están llenos. Elimina algunos para agregar más.</string>
     <string name="mvid_err_daily">Ya agregaste los clips de hoy. Vuelven mañana.</string>
     <string name="mvid_err_paused">Agregar videos está en pausa por un rato. Tus videos siguen aquí.</string>
     <string name="mvid_err_gone">Este clip ya no está disponible. Vuelve a elegirlo.</string>

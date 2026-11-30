@@ -170,9 +170,9 @@ class AppContainer(
     val ratingSuppressed: Boolean by lazy { isInstrumented() || DebugHooks.fakeBackend(appContext) != null }
     private fun isInstrumented(): Boolean = runCatching { Class.forName("androidx.test.platform.app.InstrumentationRegistry"); true }.getOrDefault(false)
 
-    /** Opens the Play review flow (or the store listing); runs in the app scope because the sheet that asked closes at once. */
+    /** Requests the Play in-app review flow; runs in the app scope so it outlives the screen that asked. */
     fun launchReview(activity: android.app.Activity) {
-        appScope.launch(kotlinx.coroutines.Dispatchers.Main) { com.videomk.app.data.StoreReview.rate(activity, BuildConfig.APPLICATION_ID) }
+        appScope.launch(kotlinx.coroutines.Dispatchers.Main) { com.videomk.app.data.StoreReview.rate(activity) }
     }
 
     fun warmUp() { Thread { runCatching { auth }; removeLegacyLongVideoData() }.start() }

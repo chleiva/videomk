@@ -20,7 +20,6 @@
     <string name="stop_free_paused_title">Free videos are done for today</string>
     <string name="stop_free_unavailable_title">Free videos aren\'t available</string>
     <string name="stop_resumes">Back %1$s.</string>
-    <string name="plan_coming_soon">%1$s is coming soon.</string>
     <string name="plan_today_at">today, %1$s</string>
     <string name="plan_tomorrow_at">tomorrow, %1$s</string>
     <string name="plan_tomorrow">tomorrow</string>
@@ -48,13 +47,11 @@
     <string name="deck_replaced_photos">A presentation replaces the photos.</string>
     <string name="create_with_length">Create · %1$s</string>
     <string name="create_locked_default">Free videos aren\'t available right now.</string>
-    <string name="plans_coming_soon">Pro and Max plans are coming soon.</string>
     <string name="opt_scenes">Scenes</string>
     <string name="opt_background">Background</string>
     <string name="opt_watermark">Watermark</string>
     <string name="opt_watermark_default">Default</string>
     <string name="opt_presence">Shows</string>
-    <string name="opt_beta">Beta</string>
     <string name="brand_name" translatable="false">VideoMK</string>
     <plurals name="wallet_next_free_credit">
         <item quantity="one">Next free credit: %1$s</item>

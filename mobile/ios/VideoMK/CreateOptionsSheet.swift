@@ -175,24 +175,22 @@ struct CreateOptionsSheet: View {
             .filter { f in create.caps.readyAspects.contains { $0.id == f.0 } }.map { (id: $0.0, name: $0.1, symbol: $0.2) }
     }
 
-    /// Every tile always says its ratio (two upright rectangles look alike without it); a format that is still in beta says "Beta" in words.
+    /// Every tile always says its ratio (two upright rectangles look alike without it).
     private var formatTiles: some View {
         HStack(alignment: .top, spacing: Theme.Space.s) {
             ForEach(readyFormats, id: \.id) { f in
                 let selected = form.aspect == f.id
-                let beta = create.caps.aspect(f.id)?.beta == true
                 Button { create.form.aspect = f.id; create.form.normalize(create.caps); Haptics.play(.selection) } label: {
                     VStack(spacing: Theme.Space.xs) {
                         AspectGlyph(ratio: f.id).foregroundStyle(selected ? Theme.primary : Theme.textSecondary).frame(width: 30, height: 30)
                         Text(f.id).font(.role(.footnote, weight: .semibold).monospacedDigit()).foregroundStyle(selected ? Theme.primary : Theme.text).lineLimit(1)
-                        Text(beta ? tr("create.beta") : " ").font(.role(.caption)).foregroundStyle(Theme.textSecondary).lineLimit(1)
                     }
                     .padding(.vertical, Theme.Space.m).frame(maxWidth: .infinity, minHeight: 88)
                     .background(selected ? Theme.primaryContainer : Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: Theme.Radii.thumb, style: .continuous))
                     .overlay(alignment: .topTrailing) { if selected { Image(systemName: "checkmark.circle.fill").font(.role(.footnote)).foregroundStyle(Theme.primary).padding(6).accessibilityHidden(true) } }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(beta ? tr("create.aspect_a11y_beta", f.name, f.id) : "\(f.name) \(f.id)").accessibilityAddTraits(selected ? .isSelected : []).accessibilityIdentifier("aspect-\(f.id)")
+                .accessibilityLabel("\(f.name) \(f.id)").accessibilityAddTraits(selected ? .isSelected : []).accessibilityIdentifier("aspect-\(f.id)")
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)

@@ -2,12 +2,12 @@ import Foundation
 import Observation
 
 // "Send feedback" (docs/FEEDBACK.md). Contract: POST /users/{userId}/feedback with
-// {"text","kind":"idea|problem|other" (optional),"app":"ios","version","locale":"en|es","context":"settings|after_video|rating_prompt"}
+// {"text","kind":"idea|problem|other" (optional),"app":"ios","version","locale":"en|es","context":"settings|after_video"}
 // -> 202 {"ok":true}, 400 invalid, 429 rate limited.
 
 public enum FeedbackKind: String, CaseIterable, Sendable { case idea, problem, other }
 
-public enum FeedbackContext: String, Sendable { case settings, afterVideo = "after_video", ratingPrompt = "rating_prompt" }
+public enum FeedbackContext: String, Sendable { case settings, afterVideo = "after_video" }
 
 public enum FeedbackRules {
     public static let minLength = 3

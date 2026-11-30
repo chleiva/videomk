@@ -6,8 +6,8 @@ private func suite() -> UserDefaults { UserDefaults(suiteName: "fb-\(UUID().uuid
 
 private final class Clock: @unchecked Sendable { var t = Date(timeIntervalSince1970: 1_800_000_000); func advance(_ s: TimeInterval) { t += s } }
 
-private func prompt(_ d: UserDefaults, _ clock: Clock, version: String = "1.0", configured: Bool = true) -> RatingPrompt {
-    RatingPrompt(defaults: d, now: { clock.t }, version: version, configured: configured)
+private func prompt(_ d: UserDefaults, _ clock: Clock, version: String = "1.0") -> RatingPrompt {
+    RatingPrompt(defaults: d, now: { clock.t }, version: version)
 }
 private func watch(_ p: RatingPrompt, _ n: Int, from: Int = 1) { for i in 0..<n { p.recordCompleted("v\(from + i)") } }
 
@@ -27,29 +27,20 @@ private func watch(_ p: RatingPrompt, _ n: Int, from: Int = 1) { for i in 0..<n 
         #expect(!p.recordCompleted("same") && !p.recordCompleted(""))
     }
 
-    @Test func closedThenAskedAgainAtTwentyOneThenThirtyOneThenNever() {
+    @Test func askedAgainAtTwentyOneThenThirtyOneThenNever() {
         let c = Clock(), d = suite(); let p = prompt(d, c); c.advance(300)
-        watch(p, 11); #expect(p.shouldPrompt()); p.didShow(); p.resolve(.maybeLater)
+        watch(p, 11); #expect(p.shouldPrompt()); p.didRequest()
         #expect(!p.shouldPrompt(), "not again at once")
         watch(p, 9, from: 12); #expect(!p.shouldPrompt(), "20 is not enough")
         // a new app version cycle between asks
         let p2 = prompt(d, c, version: "1.1"); c.advance(300)
-        p2.recordCompleted("v21"); #expect(p2.shouldPrompt()); p2.didShow(); p2.resolve(.notReally)
+        p2.recordCompleted("v21"); #expect(p2.shouldPrompt()); p2.didRequest()
         watch(p2, 10, from: 22); #expect(!p2.shouldPrompt(), "the same version is asked once")
         let p3 = prompt(d, c, version: "1.2"); c.advance(300)
-        #expect(p3.shouldPrompt() && p3.threshold == 31); p3.didShow(); p3.resolve(.maybeLater)
+        #expect(p3.shouldPrompt() && p3.threshold == 31); p3.didRequest()
         let p4 = prompt(d, c, version: "1.3"); c.advance(300)
         watch(p4, 50, from: 100)
         #expect(!p4.shouldPrompt() && p4.state.asked == 3, "at most three asks")
-    }
-
-    @Test func alreadyRatedAndRateEndItForever() {
-        for outcome in [RatingOutcome.alreadyRated, .rate] {
-            let c = Clock(), d = suite(), p = prompt(d, c); c.advance(300)
-            watch(p, 11); p.didShow(); p.resolve(outcome)
-            watch(p, 100, from: 12)
-            #expect(!prompt(d, c, version: "9.9").shouldPrompt())
-        }
     }
 
     @Test func neverEarlyOrWhileBusy() {
@@ -64,16 +55,9 @@ private func watch(_ p: RatingPrompt, _ n: Int, from: Int = 1) { for i in 0..<n 
         #expect(!p.shouldPrompt(RatingContext(suppressed: true)))
     }
 
-    @Test func notWithoutARealAppStoreId() {
-        let c = Clock(), p = prompt(suite(), c, configured: false); c.advance(300); watch(p, 11)
-        #expect(!p.shouldPrompt())
-        #expect(!AppStoreInfo.isConfigured, "placeholder id until the owner fills it in")
-        #expect(AppStoreInfo.writeReviewURL(appID: "123").absoluteString == "https://apps.apple.com/app/id123?action=write-review")
-    }
-
     @Test func stateSurvivesARestartAndTheIdSetIsBounded() {
         let c = Clock(), d = suite(); let p = prompt(d, c); c.advance(300)
-        watch(p, 11); p.didShow(); p.resolve(.maybeLater)
+        watch(p, 11); p.didRequest()
         let q = prompt(d, c)
         #expect(q.state.completedCount == 11 && q.state.asked == 1 && q.state.askedAtCount == 11 && q.state.lastAskedAt != nil)
         watch(q, RatingPrompt.idCap + 50, from: 1000)
@@ -147,14 +131,14 @@ private func watch(_ p: RatingPrompt, _ n: Int, from: Int = 1) { for i in 0..<n 
     }
 
     @Test func sendsTheContractBody() async throws {
-        let api = Fake(), c = make(api, context: .ratingPrompt)
+        let api = Fake(), c = make(api, context: .afterVideo)
         c.text = "  I would love dark mode  "; c.choose(.idea)
         await c.send()
         #expect(c.phase == .sent)
         let r = try #require(api.sent.first)
         let j = r.json
         #expect(j["text"] as? String == "I would love dark mode" && j["kind"] as? String == "idea" && j["app"] as? String == "ios")
-        #expect(j["version"] as? String == "1.2" && j["locale"] as? String == "es" && j["context"] as? String == "rating_prompt")
+        #expect(j["version"] as? String == "1.2" && j["locale"] as? String == "es" && j["context"] as? String == "after_video")
         #expect(FeedbackRequest(text: "abc", kind: nil, version: "1", locale: "en", context: .afterVideo).json["kind"] == nil)
     }
 
@@ -181,7 +165,7 @@ private func watch(_ p: RatingPrompt, _ n: Int, from: Int = 1) { for i in 0..<n 
             let en = Localization.$override.withValue(.en) { e.message }, es = Localization.$override.withValue(.es) { e.message }
             #expect(!en.hasPrefix("feedback.") && !es.hasPrefix("feedback.") && en != es)
         }
-        for k in ["feedback.title", "feedback.intro", "feedback.thanks_title", "rating.question", "rating.ask_title", "rating.rate", "rating.later", "rating.already", "rating.not_really", "rating.sorry"] {
+        for k in ["feedback.title", "feedback.intro", "feedback.thanks_title"] {
             let en = Localization.$override.withValue(.en) { tr(k) }, es = Localization.$override.withValue(.es) { tr(k) }
             #expect(en != k && es != k && en != es, "\(k)")
         }

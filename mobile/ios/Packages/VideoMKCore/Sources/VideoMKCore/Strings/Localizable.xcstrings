@@ -1253,23 +1253,6 @@
         }
       }
     },
-    "create.aspect_a11y_beta" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$@, beta"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$@, beta"
-          }
-        }
-      }
-    },
     "create.back" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1316,23 +1299,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Revisando tu solicitud"
-          }
-        }
-      }
-    },
-    "create.chip_soon_a11y" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@, %2$@, coming soon, dimmed"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@, %2$@, próximamente, atenuado"
           }
         }
       }
@@ -4564,13 +4530,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your storage is full. Free some space or choose a larger plan."
+            "value" : "Your storage is full. Free some space to add more."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu almacenamiento está lleno. Libera espacio o elige un plan más grande."
+            "value" : "Tu almacenamiento está lleno. Libera espacio para agregar más."
           }
         }
       }
@@ -5257,23 +5223,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lleno"
-          }
-        }
-      }
-    },
-    "media.get_more_storage" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Get more storage"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obtener más almacenamiento"
           }
         }
       }
@@ -11202,23 +11151,6 @@
         }
       }
     },
-    "rating.sorry" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sorry about that. What would make it better?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lamentamos oírlo. ¿Qué haría que mejorara?"
-          }
-        }
-      }
-    },
     "feedback.field_label" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11521,142 +11453,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Algo falló de nuestra parte. Inténtalo de nuevo en un momento. Tu mensaje está guardado en este teléfono."
-          }
-        }
-      }
-    },
-    "rating.question" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enjoying VideoMK?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Te está gustando VideoMK?"
-          }
-        }
-      }
-    },
-    "rating.yes" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yes"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sí"
-          }
-        }
-      }
-    },
-    "rating.not_really" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not really"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No mucho"
-          }
-        }
-      }
-    },
-    "rating.ask_title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Glad to hear it!"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¡Qué bueno!"
-          }
-        }
-      }
-    },
-    "rating.ask_body" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A rating on the App Store helps other people find VideoMK, and it means a lot to a small team."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una valoración en la App Store ayuda a que otras personas encuentren VideoMK, y significa mucho para un equipo pequeño."
-          }
-        }
-      }
-    },
-    "rating.rate" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rate VideoMK"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Valorar VideoMK"
-          }
-        }
-      }
-    },
-    "rating.later" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Maybe later"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quizá más tarde"
-          }
-        }
-      }
-    },
-    "rating.already" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I already rated it"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ya lo valoré"
           }
         }
       }
@@ -12868,23 +12664,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "create.beta" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beta"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beta"
           }
         }
       }
@@ -15538,13 +15317,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your videos are full. Pro holds more. You can also delete some."
+            "value" : "Your videos are full. Delete some to add more."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tus videos están llenos. Pro guarda más. También puedes eliminar algunos."
+            "value" : "Tus videos están llenos. Elimina algunos para agregar más."
           }
         }
       }
@@ -16886,23 +16665,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Las escenas animadas traen sus propios fondos, así que no hay fondo que elegir."
-          }
-        }
-      }
-    },
-    "create.platform_beta_a11y" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, beta"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, beta"
           }
         }
       }

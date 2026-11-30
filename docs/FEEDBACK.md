@@ -83,42 +83,39 @@ Code: `core/RatingPrompt.kt` (pure: `WatchTracker`, `RatingState`, `RatingPrompt
 A video counts when one player session (inline or full screen) both (1) played forward, continuously, the distinct seconds covering at least 90% of the duration, and (2) reached within 1 s of the end (or the player reported the end). A seek breaks continuity: the jumped-over time is not credited, so dragging the scrubber to the end never counts; neither does skipping a large middle part. A forward step of more than 2 s between two 500 ms samples is treated as a jump. Coverage is a set of distinct seconds, so replaying the first half does not replace the second. Each distinct video id counts once, ever (the last 200 ids are remembered; the counter itself is unbounded). Coverage is per session: half inline plus half in full screen does not count.
 
 ### State machine
-State: `completedCount`, `completedIds` (bounded), `askedCount` (0..3), `askedAtCount`, `lastAskedAt`, `done`.
+State: `completedCount`, `completedIds` (bounded), `askedCount` (0..3), `askedAtCount`, `lastAskedAt`.
 
-* `recordCompletion(id)`: new id and not done: `completedCount + 1`.
-* Eligible: not done, `askedCount < 3`, and `completedCount >= 11` for the first ask (ten earlier complete views plus this one), otherwise `completedCount >= askedAtCount + 10` (normally the 21st, then the 31st).
-* `shouldShow`: eligible, no video playing, not creating (Create open or a video being sent), at least 2 minutes since launch, not an instrumented or fake-data (screenshot) run. The host (`RatingHost`) only evaluates it while the library is on screen, 1.5 s after arriving, and looks again every 15 s inside the first two minutes. Debug builds only: an empty file `rating_force` in the app's files folder forces it (still never during playback).
-* `onShown`: the pre-prompt appeared; it uses one ask at once (`askedCount + 1`, `askedAtCount = completedCount`, `lastAskedAt = now`). So swipe, back, tap outside, "Maybe later", "Not really" and a tap on "Rate videomk" all mean "ask again after 10 more completed videos", until 3 asks were used. No penalty text.
-* `onAlreadyRated` ("I already rated it"): `done = true`; never again, nothing is counted any more. The only way to end it early.
+* `recordCompletion(id)`: new id: `completedCount + 1`.
+* Eligible: `askedCount < 3`, and `completedCount >= 11` for the first ask (ten earlier complete views plus this one), otherwise `completedCount >= askedAtCount + 10` (normally the 21st, then the 31st).
+* `shouldShow`: eligible, no video playing, not creating (Create open or a video being sent), at least 2 minutes since launch, not an instrumented or fake-data (screenshot) run. The host (`RatingHost`) only evaluates it while the library is on screen, 1.5 s after arriving, and looks again every 15 s inside the first two minutes. Debug builds only: an empty file `rating_force` in the app's files folder skips every condition except a playing video.
+* `onRequested`: the Google Play in-app review flow was requested; it uses one ask at once (`askedCount + 1`, `askedAtCount = completedCount`, `lastAskedAt = now`).
 
 ### Screens
-"Enjoying videomk?" (soft bottom sheet) -> Yes: "Rate videomk" / "Maybe later" / "I already rated it"; Not really: the feedback sheet with context `rating_prompt` and the line "Sorry about that. What would make it better?" (no store review for unhappy people).
+None of our own. Store compliance (R268, audit 2026-11-30): there is no "Enjoying VideoMK?" question and no gate on how the person feels; the app only calls Google's flow after a finished video and Google decides whether to show its own sheet. The feedback sheet is reachable from Settings and from the link under a finished video.
 
 ### Why the in-app review and no result handling
-"Rate videomk" uses the Google Play In-App Review API (`com.google.android.play:review-ktx`). Google limits how often the sheet can appear and, by design, never says whether it appeared or whether the person rated, so the app cannot (and must not) react to the outcome; that is why the prompt is capped at 3 asks and never promises anything. If the flow is unavailable (no Play Store, an error) the Play Store listing opens instead: `market://details?id=<applicationId>`, then `https://play.google.com/store/apps/details?id=<applicationId>`.
+The request uses the Google Play In-App Review API (`com.google.android.play:review-ktx`). Google limits how often the sheet can appear and, by design, never says whether it appeared or whether the person rated, so the app cannot (and must not) react to the outcome; that is why the prompt is capped at 3 asks and never promises anything. If the flow is unavailable (no Play Store, an error, the quota) nothing happens; the app never opens the store listing by itself.
 
 ### Feedback entry points (Android)
-Settings row "Send feedback / We read every message" (context `settings`), a quiet link under a finished video (`after_video`), and the "Not really" path (`rating_prompt`). One sheet (`ui/FeedbackUi.kt`): 3 to 2000 characters with counter, optional Idea / Problem / Other chips, a light haptic on Send, a thank-you with a check and "Done". A failed send (offline, 429, 5xx) keeps the text, in memory for the app's lifetime, says it is saved and offers Try again. Request: `POST /users/{userId}/feedback` `{"text","kind"?,"app":"android","version","locale","context"}`.
+Settings row "Send feedback / We read every message" (context `settings`) and a quiet link under a finished video (`after_video`). One sheet (`ui/FeedbackUi.kt`): 3 to 2000 characters with counter, optional Idea / Problem / Other chips, a light haptic on Send, a thank-you with a check and "Done". A failed send (offline, 429, 5xx) keeps the text, in memory for the app's lifetime, says it is saved and offers Try again. Request: `POST /users/{userId}/feedback` `{"text","kind"?,"app":"android","version","locale","context"}`.
 
 ## Rating prompt (iOS)
-Code: `mobile/ios/Packages/VideoMKCore/Sources/VideoMKCore/RatingPrompt.swift` (pure, clock and `UserDefaults` injected, tests in `FeedbackTests.swift`), UI in `VideoMK/RatingPromptView.swift`, hook in `LibraryView.considerRatingPrompt`, playback in `PlaybackWatcher`.
+Code: `mobile/ios/Packages/VideoMKCore/Sources/VideoMKCore/RatingPrompt.swift` (pure, clock and `UserDefaults` injected, tests in `FeedbackTests.swift`), hook in `LibraryView.considerRatingPrompt` (calls the SwiftUI `requestReview` action, StoreKit), playback in `VideoMK/PlaybackWatcher.swift`.
 
 ### What counts as a watched video
 `PlaybackCompletion` gets the player position about every 0.5 s. A step counts as watched time only when the position moved forward by at most 3 s (normal play, also at 2x); seeks (bigger jumps, or backwards) add nothing. A video is complete when watched time is at least 90% of the duration and the position is within 1 s of the end (the end-of-playback notification also feeds the check). Scrubbing to the end, or skipping around, never counts. Each distinct video id counts once (`completedCount`; the id set is capped at 500, the count is never lowered).
 
 ### State machine
-* Threshold for the first ask: 11 completed distinct videos (10 earlier plus this one). Next threshold is `askedAtCount + 10` (21, then 31 when asked on time). At most 3 asks.
-* Showing the sheet is an ask (`didShow`). Swipe down, tap outside, "Maybe later" and "Not really" all just wait for the next threshold, with no penalty text.
-* "Rate videomk" and "I already rated it" set `done`: never again. (Owner rule was ambiguous about tapping through; we cannot know whether a review was written, and asking again after the person went to the store would feel like nagging, so Rate ends it.)
-* "Not really" opens the feedback sheet (context `rating_prompt`, line "Sorry about that. What would make it better?"), never the store.
-* Never when: `done`, 3 asks reached, same app version as the last ask (once per version), less than 2 minutes since launch, a video is playing, Create (or an upload) is in progress, another sheet is open, the person is on a video screen (it waits for the home screen, 1.5 s after arriving), UI tests, screenshot mode (`VMK_SHOTS_DIR`), fake-library runs, or the App Store id is still the placeholder.
-* State is one JSON blob in `UserDefaults` key `vmk.rating.state` (counts, asked, askedAtCount, lastAskedAt, lastAskedVersion, completed ids, done). Account deletion wipes it with the rest of the defaults.
+* Threshold for the first ask: 11 completed distinct videos (10 earlier plus this one). Next threshold is `askedAtCount + 10` (21, then 31). At most 3 asks.
+* Asking the system for a review is an ask (`didRequest`). We cannot know whether the system showed anything or whether a review was written, so every ask just waits for the next threshold.
+* Never when: 3 asks reached, same app version as the last ask (once per version), less than 2 minutes since launch, a video is playing, Create (or an upload) is in progress, another sheet is open, the person is on a video screen (it waits for the home screen, 1.5 s after arriving), UI tests, screenshot mode (`VMK_SHOTS_DIR`), or fake-library runs.
+* State is one JSON blob in `UserDefaults` key `vmk.rating.state` (counts, asked, askedAtCount, lastAskedAt, lastAskedVersion, completed ids). Account deletion wipes it with the rest of the defaults.
 
-### Store link and the system prompt
-"Rate videomk" opens `https://apps.apple.com/app/id<ID>?action=write-review`. The id comes from the single constant `AppStoreInfo.appID` (TODO: owner replaces `0000000000`; while it is the placeholder the prompt never shows). We deliberately do not call `SKStoreReviewController.requestReview`: Apple forbids tying it to a button, it is limited to three displays a year and shows nothing when throttled, so a "Rate" button would silently do nothing. The write-review page always works. Unhappy users go to feedback, not the store.
+### The system prompt
+Store compliance (R268, audit 2026-11-30, App Review 5.6.1): the app calls Apple's `requestReview` (SwiftUI `@Environment(\.requestReview)`) and nothing else. No custom sheet, no "Enjoying VideoMK?" question, no write-review link, no App Store id constant. Apple limits the system prompt (at most three displays in 365 days) and may show nothing; our own cadence above is stricter.
 
 ### Debug
-Debug builds only: `VMK_DEBUG_SHEET=rating` shows the question at launch, `VMK_DEBUG_SHEET=feedback` opens Settings with the feedback sheet (fake library: sending always succeeds). UI tests: `VideoMKFeedbackUITests`.
+Debug builds only: `VMK_DEBUG_SHEET=feedback` opens Settings with the feedback sheet (fake library: sending always succeeds). UI tests: `VideoMKFeedbackUITests`.
 
 ### Feedback sheet (iOS)
-`FeedbackView.swift` + `Feedback.swift` (`FeedbackComposer`). Entries: Settings row (context `settings`), quiet link under a finished video (`after_video`), "Not really" (`rating_prompt`). Send is pinned above the keyboard. Failures keep the text and also save it in `UserDefaults` (`vmk.feedback.draft`), cleared only on success; 429 says to try later.
+`FeedbackView.swift` + `Feedback.swift` (`FeedbackComposer`). Entries: Settings row (context `settings`), quiet link under a finished video (`after_video`). Send is pinned above the keyboard. Failures keep the text and also save it in `UserDefaults` (`vmk.feedback.draft`), cleared only on success; 429 says to try later.

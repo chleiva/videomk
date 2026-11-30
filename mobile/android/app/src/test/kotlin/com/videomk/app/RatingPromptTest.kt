@@ -32,28 +32,21 @@ class RatingPromptTest {
         assertEquals(1, p.snapshot.completedCount); assertFalse(p.eligible)
     }
 
-    @Test fun `closing the first ask means ask again at the 21st, then the 31st, at most three asks`() {
-        val p = prompt(); p.watch(11); p.onShown()
+    @Test fun `after the first ask, ask again at the 21st, then the 31st, at most three asks`() {
+        val p = prompt(); p.watch(11); p.onRequested()
         assertFalse(p.eligible)
         p.watch(9, 12); assertFalse(p.eligible)          // 20 videos
-        p.recordCompletion("v21"); assertTrue(p.eligible); p.onShown()
+        p.recordCompletion("v21"); assertTrue(p.eligible); p.onRequested()
         p.watch(9, 22); assertFalse(p.eligible)          // 30
-        p.recordCompletion("v31"); assertTrue(p.eligible); p.onShown()
+        p.recordCompletion("v31"); assertTrue(p.eligible); p.onRequested()
         p.watch(50, 32); assertFalse(p.eligible); assertFalse(p.shouldShow(calm))
         assertEquals(3, p.snapshot.askedCount)
     }
 
     @Test fun `a prompt delayed past the 11th still waits ten more videos after it was shown`() {
-        val p = prompt(); p.watch(14); p.onShown()
+        val p = prompt(); p.watch(14); p.onRequested()
         p.watch(9, 15); assertFalse(p.eligible)          // 23
         p.recordCompletion("v24"); assertTrue(p.eligible)
-    }
-
-    @Test fun `already rated ends it forever`() {
-        val p = prompt(); p.watch(11); p.onShown(); p.onAlreadyRated()
-        p.watch(100, 12)
-        assertFalse(p.eligible); assertFalse(p.shouldShow(calm)); assertTrue(p.snapshot.done)
-        assertEquals(11, p.snapshot.completedCount)      // nothing is counted any more
     }
 
     @Test fun `never while playing or creating, never when suppressed, never in the first two minutes`() {
@@ -72,12 +65,11 @@ class RatingPromptTest {
     }
 
     @Test fun `state survives a restart`() {
-        val mem = Mem(); val a = prompt(mem); a.watch(11); a.onShown(); a.watch(3, 12)
+        val mem = Mem(); val a = prompt(mem); a.watch(11); a.onRequested(); a.watch(3, 12)
         val b = RatingPrompt(mem, { now }, 0L)
         assertEquals(a.snapshot, b.snapshot)
         assertEquals(1, b.snapshot.askedCount); assertEquals(14, b.snapshot.completedCount)
         b.recordCompletion("v1"); assertEquals(14, b.snapshot.completedCount)   // ids are remembered too
-        val c = prompt(Mem(RatingState(done = true))); assertFalse(c.eligible)
     }
 
     @Test fun `unreadable stored state starts fresh`() {
