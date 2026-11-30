@@ -113,7 +113,7 @@ Plan and code done (R265, `docs/PRODUCTION_STAGE_PLAN_2026-11-30.md`); nothing d
 **Lead, in this order (the runbook has the exact commands):**
 - [ ] Pre-flight green. Today: 24 pass, 6 warnings, 5 fail (two certificates, the alert address, email production access, the email sender identity).
 - [ ] Certificates for the API, sign-in and share addresses; email sender identity; their DNS records in the existing zone.
-- [ ] Deploy production stacks: main, uploads, share, long video, digest, admin, guard (payments stack comes with the payments work). Main is at 486 of 500 resources, so payments and Apple sign-in revocation go in sibling stacks.
+- [ ] Deploy production stacks: main, uploads, share, long video, digest, admin, guard (payments stack comes with the payments work). Main is at 490 of 500 resources (486 plus 4 for the consent routes), so payments and Apple sign-in revocation go in sibling stacks.
 - [ ] Production settings: credits x10 from the first account (no migration needed), new price model, ledger and usage on, launch allowances.
 - [ ] Device proof for free credits off at launch (no released app sends it yet); the other abuse limits stay on. Lead's decision; on again when the apps send it.
 - [ ] Features only proven on QA (whiteboard, presenters, the 9 extra languages) stay off in production until cleared. **O decides** which to open
@@ -154,8 +154,8 @@ Audit done (R267, `docs/STORE_COMPLIANCE_AUDIT_2026-11-30.md`). **Verdict: the i
 **Must fix before submitting (all GATE):**
 - [ ] E1. Production back end live and the release build pointed at it; an App Store build scheme; a reviewer account with real credits, written into the review notes. (2.1) **L**
 - [ ] E2. Sign in with Apple live on production next to Google, or an email-only sign-in for iPhone. Today's test build is email only because both social switches are off on QA. (4.8) **L**, Apple Services ID and key from **O**
-- [ ] E3. One-time consent screen that says photos, video frames, voice and prompts are sent to named AI providers, with a row in Settings and the consent stored on the server. (5.1.2) **L**
-- [ ] E4. "Report this video" inside the app. (1.2; Google Play asks for the same) **L**
+- [~] E3. One-time consent screen that says photos, video frames, voice and prompts are sent to named AI providers, with a row in Settings and the consent stored on the server. (5.1.2) **L**. Built for server, iPhone and Android (R269, `docs/AI_CONSENT_AND_REPORT_2026-11-30.md`); server live on QA with the switch off. Left: see the sheet on a real screen, web version, switch on only after app builds with the sheet are out, owner reads the sheet text.
+- [~] E4. "Report this video" inside the app. (1.2; Google Play asks for the same) **L**. Built in both apps and on the public share page (R269); reports arrive first in the daily feedback email. Left: screen check, web watch page.
 - [~] E5. Privacy manifest completed (required-reason entries and collected data types). Built and compiled; still to check with Xcode's privacy report on the store archive. **L**
 - [ ] E6. Privacy policy and terms corrected to match real behaviour: all AI providers named, audio is sent for dictation and video sound, how sharing works, what is stored and for how long. (5.1.1) **L drafts, O signs**
 - [x] E7. Custom rating prompt replaced by Apple's standard review request (and Google's on Android). (5.6.1) **L**
@@ -178,7 +178,7 @@ Audit done (R267, `docs/STORE_COMPLIANCE_AUDIT_2026-11-30.md`). **Verdict: the i
 
 Audit done (R267). Passing today: target API level, photo picker without broad media permissions, in-app account deletion.
 
-- [ ] In-app reporting of AI-made content (same work as E4). GATE. **L**
+- [~] In-app reporting of AI-made content (same work as E4). GATE. **L**. Built (R269); screen check left.
 - [ ] Play Billing at library version 8 or later. GATE. **L**
 - [ ] Position on credits bought on one platform and spent on another (Play limits virtual currency to the app it was bought in). **L** proposes in the payments design, **O** decides
 - [ ] E12. Data safety form redone: audio is collected (dictation), two background upload services exist, location counts as precise. The earlier draft is wrong. **L** prepares, **O** confirms
