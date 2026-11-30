@@ -18,8 +18,9 @@ public enum VideoPick {
     /// `sources` in the order picked. Clips and library videos share one cap; the file is handed to `provide` the moment it arrives.
     @MainActor public static func attach(_ sources: [any PickedMovieSource], to clips: ClipsModel, seqs: [Int?] = [], say: @MainActor (String) -> Void) async {
         guard !sources.isEmpty else { return }
+        let byDay = clips.limitedByDay      // read BEFORE the tiles are reserved (they use up the allowance)
         let ids = clips.reserve(sources.count, seqs: seqs)
-        if ids.count < sources.count { say(shortfall(clips)) }      // nothing or not all fits: the reason is said, never a quiet drop
+        if ids.count < sources.count { say(shortfall(clips, byDay: byDay && ids.count < sources.count)) }      // nothing or not all fits: the reason is said, never a quiet drop
         var unreadable = 0
         var said: [String] = []
         for (source, id) in zip(sources, ids) {
@@ -40,9 +41,11 @@ public enum VideoPick {
 
     /// Why not every picked video got a tile, in one plain sentence: the plan says no (off, paused, today's clips used, its plan), the plan's clips per video are full, or the one total is full.
     /// Read right after `reserve`, so a full video reads as full.
-    @MainActor public static func shortfall(_ clips: ClipsModel) -> String {
+    /// R289: `byDay`: the clips left today (the server's own daily number) ran out before the one total did; "Full: 30 of 30" would then be untrue (a real QA account showed exactly that with 2 clips left of 3).
+    @MainActor public static func shortfall(_ clips: ClipsModel, byDay: Bool = false) -> String {
         let entry = VideoClipRules.entry(clips.caps, leftToday: clips.leftToday)      // R230: photos and videos are one total; R252: no separate cap on videos
         if entry != .enabled { return VideoClipRules.refusal(entry) }
+        if byDay { return VideoClipRules.refusal(.disabled(.dailyLimit)) }
         return VideoCap.fullMessage(attached: VideoCap.max)
     }
 }

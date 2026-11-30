@@ -536,7 +536,7 @@ final class AppModel {
 
     /// Adds a placeholder row immediately and sends the request in the background; the user can keep browsing or ask for more.
     /// `held`: the Create screen stays open on "Starting your video" until the outcome is known (`startOutcome`), then calls `releaseStart` or `abandonStart`.
-    @discardableResult func submit(brief: String, options: CreateOptions, photos: [Data] = [], meta: [PhotoMeta?] = [], photoServerIDs: [String?] = [], priceToken: String? = nil, libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], intake: [String: String]? = nil, deckID: String? = nil, deckName: String? = nil, sendsMinutes: Bool = true, held: Bool = false, dictationIDs: [String] = [], clipIDs: [String] = [], restore: RestoreSnapshot? = nil) -> String {
+    @discardableResult func submit(brief: String, options: CreateOptions, photos: [Data] = [], meta: [PhotoMeta?] = [], photoServerIDs: [String?] = [], priceToken: String? = nil, libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], intake: [String: String]? = nil, deckID: String? = nil, deckName: String? = nil, sendsMinutes: Bool = true, held: Bool = false, dictationIDs: [String] = [], clipIDs: [String] = [], restore: RestoreSnapshot? = nil, replacing: String? = nil) -> String {
         let title = Brief.normalized(brief).isEmpty && deckID != nil ? tr("deck.video_title", deckName ?? "") : Brief.normalized(brief)
         let p = PendingVideo(brief: title, options: options, photoCount: photos.count, state: photos.isEmpty ? .sending : .uploading(done: 0, total: photos.count))
         if !photos.isEmpty { photoData[p.id] = photos; photoMeta[p.id] = meta }
@@ -556,7 +556,7 @@ final class AppModel {
             if photos.isEmpty { pending[0].state = .waiting }
             photoData[p.id] = nil; photoMeta[p.id] = nil; libraryIDs[p.id] = nil; self.libraryChoices[p.id] = nil; intakeBriefs[p.id] = nil; dictationIDsByStart[p.id] = nil; clipIDsByStart[p.id] = nil
             deckIDs[p.id] = nil; deckMinutes[p.id] = nil; deckPrompts[p.id] = nil
-            Task { await sendQueued(job, photos: photos, metas: meta, serverIDs: photoServerIDs) }
+            Task { await sendQueued(job, photos: photos, metas: meta, serverIDs: photoServerIDs, replacing: replacing) }
             return p.id
         }
         Task { await send(p.id) }
@@ -873,27 +873,32 @@ final class AppModel {
 
     private func dismissLegacyPending(_ id: String) { restoreData[id] = nil; pending.removeAll { $0.id == id }; deckIDs[id] = nil; deckMinutes[id] = nil; deckPrompts[id] = nil; photoData[id] = nil; photoMeta[id] = nil; uploadedMedia[id] = nil; libraryIDs[id] = nil; libraryChoices[id] = nil }
 
-    /// "Edit and send again" on a card that failed before the server took the request: the words and what the request had (library items, clips, photos still in memory) go back to Create, the card goes.
+    /// "Edit and send again" on a card that failed before the server took the request (R287): the words and the WHOLE request go back to Create, built from the request SAVED on the phone (so also after the app
+    /// was closed or updated): its options (Auto length included), My media items with their choices, clips, dictation and phone photos. Nothing is deleted at the tap: the card and the saved request stay until the
+    /// new request has been saved (`submit(replacing:)`), so closing Create loses nothing.
     func editPending(_ id: String) -> CreatePrefill? {
         guard let p = pending.first(where: { $0.id == id }) else { return nil }
-        var held = restoreData[id] ?? RestoreSnapshot()
+        let memory = restoreData[id]
+        let snapshot: RestoreSnapshot
         if runner != nil, let job = queueStore.load(id) {
-            held.photos = job.files.compactMap { f in queueStore.readFile(f.ref).map { RestoredPhoto(data: $0, meta: f.meta) } }      // saved on the phone: the request never got past the upload
-        } else {
-            held.photos = (photoData[id] ?? []).enumerated().map { RestoredPhoto(data: $0.element, meta: (photoMeta[id] ?? []).indices.contains($0.offset) ? photoMeta[id]?[$0.offset] : nil) }
+            let photos = job.files.compactMap { f in queueStore.readFile(f.ref).map { RestoredPhoto(data: $0, meta: f.meta) } }      // saved on the phone: the request never got past the upload
+            snapshot = SavedRequest.snapshot(job: job, photos: photos, memory: memory)
+            return CreatePrefill(text: job.brief.isEmpty ? p.brief : job.brief, platformChip: nil, minutes: nil, language: nil, restore: snapshot)
         }
-        dismissPending(id)
-        return CreatePrefill(text: p.brief, platformChip: nil, minutes: nil, language: nil, restore: held)
+        let photos = (photoData[id] ?? []).enumerated().map { RestoredPhoto(data: $0.element, meta: (photoMeta[id] ?? []).indices.contains($0.offset) ? photoMeta[id]?[$0.offset] : nil) }
+        snapshot = SavedRequest.fromMemory(id: id, memory: memory, options: p.options, photos: photos)
+        return CreatePrefill(text: p.brief, platformChip: nil, minutes: nil, language: nil, restore: snapshot)
     }
 
     /// "Edit and send again" on a video the server refused or failed: what its request was made with, while this app session remembers it (empty otherwise).
     func restoreFor(_ videoID: String) -> RestoreSnapshot { restoreData[videoID] ?? RestoreSnapshot() }
 
-    /// The person's draft gets the attachments of the request back: each library item and clip is asked about once, one that is gone is left out and one line says so.
+    /// The person's draft gets the whole request back: the options (R287), the dictation clips, the photos, and each library item and clip is asked about (a few at a time, under a limit that grows with the count);
+    /// one that is gone is left out and one line says so, one that could not be checked is kept (Create asks the server again anyway).
     func restoreAttachments(_ snapshot: RestoreSnapshot) {
         guard !snapshot.isEmpty else { return }
         let create = createModel
-        create.restorePhotos(snapshot.photos)
+        create.restoreRequest(snapshot)
         Task {
             var gone = 0
             if !snapshot.library.isEmpty {
@@ -918,13 +923,14 @@ final class AppModel {
     // MARK: R205 the durable queue
 
     /// Saves a new request (photos as files), then sends it through the queue.
-    private func sendQueued(_ job: QueuedCreate, photos: [Data], metas: [PhotoMeta?], serverIDs: [String?] = []) async {
+    private func sendQueued(_ job: QueuedCreate, photos: [Data], metas: [PhotoMeta?], serverIDs: [String?] = [], replacing: String? = nil) async {
         guard let runner else { return }
         do { _ = try await runner.enqueue(job, photos: photos, metas: metas, serverIDs: serverIDs) }
         catch {      // the phone is full: the request could not even be saved
             if let i = pending.firstIndex(where: { $0.id == job.id }) { pending[i].state = .failed(tr("queue.not_saved")); pending[i].editable = false }
             return
         }
+        if let old = replacing, old != job.id { dismissPending(old) }      // R287: "Edit and send again": the old saved request goes only now that the new one is safely saved
         handle(await runner.run(job.id), id: job.id)
     }
 
@@ -1157,9 +1163,12 @@ final class AppModel {
             case "daily": caps = caps.withVideoUpload(VideoUploadCapabilities(clipsLeftToday: 0, apiURL: url))
             case "plan": caps = caps.withVideoUpload(VideoUploadCapabilities(available: false, clipsPerDay: 0, clipsLeftToday: 0, apiURL: url, requiresPlan: "pro"))
             case "off": break
+            case "many": caps = caps.withVideoUpload(VideoUploadCapabilities(clipsPerDay: 0, clipsLeftToday: 1000, maxBytes: 150 * 1024 * 1024, apiURL: url))      // R289: no daily number, 150 MB a clip
             default: caps = caps.withVideoUpload(VideoUploadCapabilities(apiURL: url))
             }
         }
+        // R289: `VMK_DEBUG_AUTO=1` offers the Auto length in the fake capabilities (the fake quote then answers an `auto`)
+        if env["VMK_DEBUG_AUTO"] != nil { caps.lengths = CreateCapabilities.Lengths(minMinutes: caps.lengths.minMinutes, maxMinutes: caps.lengths.maxMinutes, presets: caps.lengths.presets, auto: true) }
         // `VMK_DEBUG_RECOVERY=1`: the fake server offers "Continue from where it stopped" (also on for `VMK_DEBUG_FAKE_VIDEOS=failed`); `off` forces the older server
         if env["VMK_DEBUG_RECOVERY"] == "1" || (env["VMK_DEBUG_FAKE_VIDEOS"] == "failed" && env["VMK_DEBUG_RECOVERY"] != "off") { caps = caps.withVideoRecovery() }
         // `VMK_DEBUG_LOOKS=1|locked|lockedplain|soon|noboard|short` (comma list): the fake server lists the look picker. `VMK_DEBUG_LOOKS_FILE=/path/looks.json` is a saved

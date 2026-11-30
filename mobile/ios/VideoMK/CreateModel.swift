@@ -58,6 +58,17 @@ final class CreateModel {
     /// One line under the attachments when "Edit and send again" could not bring everything back (an item that is gone was left out).
     var restoreNotice: String?
     func restorePhotos(_ list: [RestoredPhoto]) { restoreNotice = nil; if !list.isEmpty { photos.restore(list) } }
+    /// R287: the saved request Create replaces: it is deleted only when the new request is saved (`AppModel.submit(replacing:)`), never at the tap.
+    var replacesPending: String?
+    /// R287: the dictation clips of the restored request; the screen hands them to the dictation (their cost stays recorded on the video).
+    var restoredDictationIDs: [String] = []
+    /// R287: "Edit and send again": the options, the dictation clips and the photos of the saved request come back (the library items and clips are checked by `AppModel.restoreAttachments`).
+    func restoreRequest(_ s: RestoreSnapshot) {
+        replacesPending = s.pendingID
+        if let o = s.options, o.deck == nil { form.restore(options: o, caps: caps) }
+        restoredDictationIDs = s.dictationIDs
+        restorePhotos(s.photos)
+    }
     /// What this request is made with, for "Edit and send again" if it is refused or fails: the library items (and the 5 seconds chosen for each video) and the ready clips.
     func restoreSnapshot(library: [LibraryPhoto]) -> RestoreSnapshot {
         RestoreSnapshot(library: library, libraryChoices: libraryClips.choices(), clips: deck.ready == nil ? clips.entries.filter { $0.isReady && $0.serverID != nil } : [])
@@ -208,7 +219,14 @@ final class CreateModel {
         if quoteController == nil { startQuote() }
         if !QuoteRules.on(caps) { quoteController?.ask(nil) }
         let clipAPI = (api as? APIClient).flatMap { client in caps.videoUpload?.apiURL.map { ClipAPI(client: client, base: $0) } }
+        #if DEBUG
+        if api is FakeCreateAPI, ProcessInfo.processInfo.environment["VMK_DEBUG_PICK_DIR"] != nil { clips.attach(api: DebugClipAPI(), uploader: DebugClipUploader()); return applyLoadedCapsRest() }      // R289 runs: no network for the clips
+        #endif
         clips.attach(api: clipAPI)
+        applyLoadedCapsRest()
+    }
+
+    private func applyLoadedCapsRest() {
         if !defaultsApplied, caps.fromServer, stage == .form, !form.hasContent, !form.userTouched {
             defaultsApplied = true
             form = CreateDefaults.load(userID: userID).form(caps)
@@ -227,6 +245,7 @@ final class CreateModel {
         // A draft (a sentence, photos or a presentation left when Create was closed) is kept: closing never asks and never loses anything.
         // Anything that opens Create with its own content (an example, "Make another", Try again) starts fresh.
         if prefill == nil, minutes == nil, platformChip == nil, language == nil, hasEdits { return }
+        replacesPending = nil; restoredDictationIDs = []      // R287: a fresh start replaces nothing (a restore sets it again right after)
         form = CreateDefaults.load(userID: userID).form(caps); lookNotice = nil
         applyFirstRun()
         if let prefill { form.text = prefill }
@@ -394,7 +413,7 @@ final class CreateModel {
     /// The questions were answered or skipped (or there was nothing to check): the capsule says "Starting your video". False when it is already starting.
     func beginStart() -> Bool { capsule.handle(.confirmed); return capsule.phase == .starting && capsule.ending == nil }
     /// The server took the video (or the list took over while photos upload): the screen closes onto the Making card.
-    func started() { capsule.handle(.started) }
+    func started() { capsule.handle(.started); replacesPending = nil }
     /// The start did not work: everything is given back, with one line saying what happened.
     func startFailed(_ message: String) { capsule.handle(.failed); startError = message }
     /// The start was refused (the safety check, or a pause): the kind sheet explains; the form stays as it was underneath.
@@ -490,6 +509,15 @@ final class CreateModel {
         }
         for i in list.indices { list[i].seq = i * 3 + 2 }      // the videos sit between the photos, as a mixed pick would
         clips.debugSet(list)
+    }
+
+    /// R289: `VMK_DEBUG_PICK_DIR=/folder` feeds every .mp4/.mov of the folder through the real pick road (`PickedMovie.ingest`, `VideoPick.attach`, the real `AVClipMedia`), one after the other as the picker
+    /// does, each from a throw-away copy (the system deletes the picker's file after the callback). With the fake Create backend the clips go to `DebugClipAPI` (nothing leaves the phone).
+    func debugPickFolder(_ dir: String) async {
+        let all = ((try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? []).filter { ["mp4", "mov"].contains(($0 as NSString).pathExtension.lowercased()) }.sorted()
+        let files = all.map { URL(fileURLWithPath: dir).appendingPathComponent($0) }
+        let sources = files.map { DebugFileSource(file: $0) as any PickedMovieSource }
+        await VideoPick.attach(sources, to: clips, seqs: (0..<sources.count).map { $0 }) { [photos] in photos.say($0) }
     }
 
     /// `VMK_DEBUG_DECK_FILE=Quarterly review.pptx[:megabytes]` picks that file the way the Files app would (a sparse file of that size, never any content).

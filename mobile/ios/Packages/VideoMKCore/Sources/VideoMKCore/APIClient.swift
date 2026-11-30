@@ -99,6 +99,8 @@ public struct APIClient: Sendable {
     /// R252: the server quote (`POST videos/quote`, or the path `capabilities.pricing.quote_path` says): ONE price, the time after the upload, whether everything fits, the plan's limits and a price token.
     /// Any failure is an `APIError` the screen falls back from (the phone's own price), never a message.
     public func quote(_ inputs: QuoteInputs, path: String = "videos/quote") async throws -> QuoteResult {
+        // R289: JSONSerialization raises an Objective-C exception (the app ends, nothing can catch it) for a NaN or infinite number: such a question is simply not asked
+        guard JSONSerialization.isValidJSONObject(inputs.json) else { throw APIError.server }
         let body = try JSONSerialization.data(withJSONObject: inputs.json)
         let segments = path.split(separator: "/").map(String.init)
         let (data, http) = try await perform("POST", segments.isEmpty ? ["videos", "quote"] : segments, body: body)
@@ -141,6 +143,7 @@ public struct APIClient: Sendable {
     /// The same request, with what the answer says about the look: `look` (what the video gets) and `note` (one sentence when the chosen look had to be adapted).
     public func startVideo(prompt: String, clientRequestID: String, options: CreateOptions = CreateOptions(), media: [String] = [], mediaMeta: [String: PhotoMeta] = [:], libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], brief: [String: String]? = nil, deck: String? = nil, sendMinutes: Bool = true, dictationIDs: [String] = [], videoAssets: [String] = [], priceToken: String? = nil) async throws -> StartedVideo {
         let fields = GenerateBody.fields(prompt: prompt, clientRequestID: clientRequestID, options: options, media: media, mediaMeta: mediaMeta, libraryMedia: libraryMedia, libraryChoices: libraryChoices, brief: brief, deck: deck, sendMinutes: sendMinutes, dictationIDs: dictationIDs, videoAssets: videoAssets, priceToken: priceToken)
+        guard JSONSerialization.isValidJSONObject(fields) else { throw APIError.invalid(tr("err.brief_invalid")) }      // R289: see `quote`
         let body = try JSONSerialization.data(withJSONObject: fields)
         let (data, _) = try await send("POST", ["videos", "generate"], body: body)
         guard let started = StartedVideo.decode(data) else { throw APIError.server }

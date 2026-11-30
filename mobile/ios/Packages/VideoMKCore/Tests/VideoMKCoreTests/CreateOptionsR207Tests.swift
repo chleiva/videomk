@@ -205,6 +205,21 @@ private func movie(_ ext: String = "mov") throws -> URL {
         #expect(day.entries.isEmpty && said.count == 1 && said == [tr("vclip.reason.daily")])
     }
 
+    /// R289: a real QA account with 2 of its 3 clips left picked 12 videos and was told "Full: 30 of 30"; the day's number is the reason, and the words say so.
+    @Test func whenTodaysClipsRunOutBeforeTheTotalTheWordsAreAboutToday() async throws {
+        var said: [String] = []
+        let m = clips(caps: VideoUploadCapabilities(clipsPerDay: 3, clipsLeftToday: 2))
+        await VideoPick.attach((0..<12).map { _ in FakeMovie(file: nil) }, to: m) { said.append($0) }
+        #expect(m.entries.count == 2)
+        #expect(said.first == tr("vclip.reason.daily"))
+        // no daily number (unlimited): the one total is the reason, as before
+        said = []
+        let free = clips(caps: VideoUploadCapabilities(clipsPerDay: 0, clipsLeftToday: 1000))
+        PhotoLimits.reset()
+        await VideoPick.attach([FakeMovie(file: nil)], to: free) { said.append($0) }
+        #expect(free.entries.count == 1 && !said.contains(tr("vclip.reason.daily")))
+    }
+
     @Test func aLongVideoIsCutNotRefusedAndACutThatFailsSaysSo() async throws {
         // 30 minutes: the phone's probe says so; the clip is not refused for its length, it goes to the cut (the first 5 seconds)
         let media = LongMedia()

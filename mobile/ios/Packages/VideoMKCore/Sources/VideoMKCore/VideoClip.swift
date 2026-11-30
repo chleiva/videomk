@@ -485,6 +485,8 @@ public final class ClipsModel {
     public var counted: Int { entries.filter { if case .failed = $0.phase { false } else { true } }.count }
     /// How many more clips the picker may offer right now: the ONE total of photos and videos, and the server's clips of today.
     public var allowance: Int { min(VideoClipRules.allowance(caps, leftToday: leftToday, entries: entries), VideoCap.room(attached: counted + libraryVideos + photosAttached)) }
+    /// R289: the server's clips of today, not the one total, are what limits the next pick (so the words say "today's clips", never "Full").
+    public var limitedByDay: Bool { VideoClipRules.allowance(caps, leftToday: leftToday, entries: entries) < VideoCap.room(attached: counted + libraryVideos + photosAttached) }
     /// Photos already in this video (phone and library): photos and videos share one total (R230). Set by Create.
     public var photosAttached = 0
     /// Videos from the VideoMK library already in this video: they share one cap with the clips from the phone (`VideoCap`). Set by Create.

@@ -101,9 +101,21 @@ enum Quote {
         return v is Bool
     }
     static func int(_ v: Any?) -> Int? {
-        if let n = v as? NSNumber, !isBoolean(v) { return n.doubleValue.isFinite ? Int(n.doubleValue.rounded(.down)) : nil }
-        if let s = v as? String, let d = Double(s) { return Int(d.rounded(.down)) }
+        if let n = v as? NSNumber, !isBoolean(v) { return floorInt(n.doubleValue) }
+        if let s = v as? String, let d = Double(s) { return floorInt(d) }
         return nil
+    }
+    /// R289: `Int(Double)` traps (ends the app) for NaN, infinity and anything beyond Int's range, and `Double("inf")` / `Double("nan")` parse. A number from the server must never be able to do that: nil instead.
+    static func floorInt(_ d: Double) -> Int? {
+        guard d.isFinite else { return nil }
+        let f = d.rounded(.down)
+        return f >= -9.0e18 && f <= 9.0e18 ? Int(f) : nil
+    }
+    /// The same guard for a number the phone itself rounds (a length in seconds): 0 for anything that is not a usable number.
+    static func roundedInt(_ d: Double) -> Int {
+        guard d.isFinite else { return 0 }
+        let r = d.rounded()
+        return r >= -9.0e18 && r <= 9.0e18 ? Int(r) : 0
     }
     static func num(_ v: Any?) -> Double? {
         if let n = v as? NSNumber, !isBoolean(v) { return n.doubleValue.isFinite ? n.doubleValue : nil }
@@ -132,12 +144,12 @@ public struct QuoteInputs: Sendable, Equatable {
     }
 
     public var json: [String: Any] {
-        var o: [String: Any] = ["target_minutes": auto ? "auto" : minutes, "resolution": resolution]
+        var o: [String: Any] = ["target_minutes": auto ? "auto" : (minutes.isFinite ? minutes : CreateOptions.defaultMinutes), "resolution": resolution]
         if auto, let p = prompt?.trimmingCharacters(in: .whitespacesAndNewlines), !p.isEmpty { o["prompt"] = String(p.prefix(1500)) }
         if let style { o["style"] = style }
         if !libraryIDs.isEmpty { o["library_media"] = LibraryMediaRequests.entries(libraryIDs, choices: libraryChoices) }
         if !clipIDs.isEmpty { o["video_assets"] = clipIDs }
-        if declaredPhotos > 0 || !declaredVideos.isEmpty { o["declared"] = ["photos": declaredPhotos, "videos": declaredVideos.map { ($0 * 10).rounded() / 10 }] as [String: Any] }
+        if declaredPhotos > 0 || !declaredVideos.isEmpty { o["declared"] = ["photos": declaredPhotos, "videos": declaredVideos.map { $0.isFinite ? ($0 * 10).rounded() / 10 : 0 }] as [String: Any] }
         return o
     }
 }

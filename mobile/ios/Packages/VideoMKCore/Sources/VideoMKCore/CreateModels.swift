@@ -262,6 +262,13 @@ public struct CreateForm: Equatable, Sendable {
     public var deckVerticalWarning: Bool { hasDeck && VideoItem.ratio(aspect) < 1 }
     /// Sent as `target_minutes` only when the person chose a length; absent means the deck's suggestion, charged exactly that.
     public var sendsDeckMinutes: Bool { deckPrice == nil || lengthTouched || abs(minutes - (deckPrice?.suggestedMinutes ?? minutes)) > 1e-6 }
+    /// R287: "Edit and send again" puts the options of the saved request back: the format, the length (Auto stays Auto), the look, the language, the captions. What this server no longer lists is put right by `normalize`.
+    public mutating func restore(options o: CreateOptions, caps: CreateCapabilities) {
+        platform = o.platform; aspect = o.aspect; language = o.language; captions = o.captions; look = o.look; lookChoice = o.lookChoice; backgroundWish = o.backgroundWish
+        setResolution(o.resolution)
+        if o.autoLength == true { minutes = o.minutes; setAuto() } else { setMinutes(o.minutes) }
+        normalize(caps)
+    }
     public mutating func setResolution(_ id: String) { resolution = id; resolutionTouched = true; userTouched = true }
     public mutating func resetTouches() { lengthTouched = false; userTouched = false; resolutionTouched = false; autoPick = nil }
 
@@ -670,11 +677,11 @@ public enum KindCopy {
 /// How lengths are written on chips and in hints.
 public enum LengthLabel {
     /// "15 s", "30 s", "45 s", "1 min", "2 min".
-    public static func chip(_ minutes: Double) -> String { minutes < 1 ? "\(Int((minutes * 60).rounded())) s" : "\(Int(minutes.rounded())) min" }
+    public static func chip(_ minutes: Double) -> String { minutes < 1 ? "\(Quote.roundedInt(minutes * 60)) s" : "\(Quote.roundedInt(minutes)) min" }
     /// "2:20" for 2 minutes 20 seconds.
-    public static func clock(_ minutes: Double) -> String { let s = Int((minutes * 60).rounded()); return String(format: "%d:%02d", s / 60, s % 60) }
+    public static func clock(_ minutes: Double) -> String { let s = Quote.roundedInt(minutes * 60); return String(format: "%d:%02d", s / 60, s % 60) }
     /// "15 seconds", "2 minutes" for screen readers.
-    public static func spoken(_ minutes: Double) -> String { minutes < 1 ? tr("duration.seconds", Int((minutes * 60).rounded())) : tr("duration.minutes", Int(minutes.rounded())) }
+    public static func spoken(_ minutes: Double) -> String { minutes < 1 ? tr("duration.seconds", Quote.roundedInt(minutes * 60)) : tr("duration.minutes", Quote.roundedInt(minutes)) }
 }
 
 /// How a chip with a label of unknown length is laid out so its text is never cut: on one line when it fits the row, otherwise at the full
