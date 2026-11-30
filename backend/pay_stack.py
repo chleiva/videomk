@@ -122,8 +122,10 @@ class PayStack(Stack):
         api = apigw2.HttpApi(self, "PayApi", api_name=f"videomk-{stage}-pay", cors_preflight=apigw2.CorsPreflightOptions(
             allow_origins=list(web_origins), allow_headers=["Content-Type", "Authorization", "X-Locale", "Accept-Language"], allow_methods=[apigw2.CorsHttpMethod.GET, apigw2.CorsHttpMethod.POST]))
         api.add_routes(path="/users/{user_id}/purchases/web/{action}", methods=[apigw2.HttpMethod.GET, apigw2.HttpMethod.POST], integration=integrations.HttpLambdaIntegration("PayApiInt", api_fn), authorizer=auth)
-        api.add_routes(path="/purchases/webhooks/stripe", methods=[apigw2.HttpMethod.POST], integration=integrations.HttpLambdaIntegration("PayHookInt", hook))
+        hook_routes = api.add_routes(path="/purchases/webhooks/stripe", methods=[apigw2.HttpMethod.POST], integration=integrations.HttpLambdaIntegration("PayHookInt", hook))
         cfn_stage = api.default_stage.node.default_child
+        for r in hook_routes:   # the stage names this route in its settings: it must be created after it (the first QA deploy failed with "Unable to find Route by key")
+            cfn_stage.add_dependency(r.node.default_child)
         cfn_stage.default_route_settings = apigw2.CfnStage.RouteSettingsProperty(throttling_rate_limit=10, throttling_burst_limit=20)       # the platform's own ceiling for everything
         cfn_stage.route_settings = {"POST /purchases/webhooks/stripe": {"ThrottlingRateLimit": 25, "ThrottlingBurstLimit": 50}}   # Stripe may burst; the function's own 5 concurrent slots are the second wall
 

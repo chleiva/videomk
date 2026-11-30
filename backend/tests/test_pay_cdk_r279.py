@@ -189,3 +189,11 @@ def test_the_bundle_imports_with_only_its_own_files_and_a_real_config_cannot_bre
     r = subprocess.run([sys.executable, "-I", "-c", code, out], capture_output=True, text=True, cwd=str(tmp_path))
     assert r.returncode == 0 and r.stdout.strip() == "True", r.stderr[-800:]
     assert sorted(f for f in os.listdir(out) if f.endswith(".py")) == sorted(["pay_api.py", "pay_webhook.py", "pay_worker.py", "pay_reconcile.py"])
+
+
+def test_the_stage_is_created_after_the_route_its_settings_name(synth):
+    """The first QA deploy failed: "Unable to find Route by key POST /purchases/webhooks/stripe within the provided RouteSettings". The stage must depend on that route."""
+    t = synth()
+    stage = next(iter(of(t, "AWS::ApiGatewayV2::Stage").values()))
+    hook_routes = [k for k, r in of(t, "AWS::ApiGatewayV2::Route").items() if r["Properties"]["RouteKey"] == "POST /purchases/webhooks/stripe"]
+    assert hook_routes and set(hook_routes) <= set(stage.get("DependsOn") or [])
