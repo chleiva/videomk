@@ -89,12 +89,17 @@ data class Capabilities(
     val quote: Boolean = false, val pricing: PricingCaps? = null,
     /** R269: the AI data consent (`ai_consent`): the version to agree to, whether this account did, the providers and the privacy page. Null from a server without it. */
     val aiConsent: AiConsentStatus? = null,
+    /** R275: the looks that carry the small "Experimental" tag (`experimental`). Null from a server that does not send it: [experimentalLooks] is then the bundled list (cartoon). */
+    val experimental: ExperimentalCaps? = null,
     /**
      * R209: true only for an answer the SERVER gave (or the copy of one kept on the phone). [FALLBACK] is "nothing known yet": it is never allowed to say "coming soon", to say
      * that clips are off, or to say that plans are not for sale. A server that truly has no capabilities endpoint is [NO_ENDPOINT] (also from the server's side of the story).
      */
     val fromServer: Boolean = true,
 ) {
+    /** The experimental looks to draw a tag for: the server's list, or the bundled one while the server says nothing. */
+    val experimentalLooks: ExperimentalCaps get() = experimental ?: ExperimentalCaps.BUNDLED
+
     /** Is "Continue from where it stopped" offered at all. */
     val recoveryAvailable: Boolean get() = videoRecovery?.available == true
 
@@ -140,6 +145,7 @@ data class Capabilities(
             looksWithMedia = o.bool("looks_with_media") ?: o.obj("looks")?.bool("looks_with_media") ?: false,   // top level, or inside `looks` where the server first put it (R246)
             quote = o.bool("quote") ?: false, pricing = PricingCaps.fromJson(o.obj("pricing")),
             aiConsent = AiConsentStatus.fromJson(o.obj("ai_consent")),
+            experimental = ExperimentalCaps.fromJson(o.obj("experimental")),
         ).let { c -> if (c.readyAspects.isEmpty() || c.resolutions.isEmpty()) NO_ENDPOINT else c }
     }
 }

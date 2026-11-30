@@ -62,6 +62,8 @@ data class VideoItem(
     val making: MakingInfo? = null,
     /** The look the video was made in and why (docs/CREATE_API.md "Video look", the video record). Null from an older server or before the plan exists. */
     val look: AppliedLook? = null,
+    /** R275: the server says the look this video got is experimental (`experimental: true`). Null/false: no tag. */
+    val experimental: Boolean = false,
     /** What the card says this video is: its title, else the first words of the person's own request. Null from an older server (docs/VIDEO_RECOVERY_2026-11-29.md). */
     val titleOrPreview: String? = null,
     /** False once a failed or cancelled video was refunded; null from a server that does not say. */
@@ -114,6 +116,7 @@ data class VideoItem(
             aspect = o.str("aspect"), resolution = o.str("resolution"), canRetry = o.bool("can_retry"),
             making = MakingInfo.fromJson(o.obj("making")),
             look = AppliedLook.fromJson(o.obj("look")),
+            experimental = o.bool("experimental") == true,
             // video recovery: each one read on its own, a wrong type in one never fails the video
             titleOrPreview = o.str("title_or_preview")?.takeIf { it.isNotBlank() },
             charged = o.bool("charged"),

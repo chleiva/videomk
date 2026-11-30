@@ -599,6 +599,7 @@ struct CreateView: View {
                                 Text(line).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("lookNotice").transition(.opacity)
                             }
                             pills
+                            ExperimentalLine(look: form.lookChoice.look, looks: create.caps.looks, experimental: create.caps.experimentalLooks)      // R275: one calm line while an experimental look is chosen
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }

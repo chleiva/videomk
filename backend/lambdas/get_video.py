@@ -8,7 +8,7 @@ import boto3
 from botocore.exceptions import ClientError
 from botocore.config import Config
 
-from common import eta, grace, i18n, making, recovery
+from common import eta, experimental, grace, i18n, making, recovery
 
 try:
     # Reuse validation semantics from generation flow
@@ -202,6 +202,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             "url": url,
             "download": download_flag,
             **({"look": _plain(item["look"])} if isinstance(item.get("look"), dict) else {}),   # which look the video got, who chose it and why (docs/CREATE_API.md "Video look")
+            **experimental.of_item(item),   # R275: `experimental: true` when the look this video got is marked experimental (absent otherwise); the app shows a small "Experimental" tag in the video's details
             **({"planner": item["planner"]} if item.get("planner") in ("v2", "v3", "v2-fallback", "deck") else {}),   # which planner made the video (docs/ENGINE_V3_SWITCH.md): v2, v3 or v2-fallback; absent on videos made before the stamp. The v3 stage ledger and the fallback reason stay on the item (v3_stages, v3_fallback_reason): never in this answer
             **({"own_media_only": True} if item.get("own_media_only") is True else {}),   # the video was made from the person's own photos and clips only, no stock pictures (docs/OWN_MEDIA_ONLY.md); absent = off
             **({"treatment": "on"} if item.get("treatment") == "on" else {}),   # planner v3 wrote a treatment before the beat sheet (docs/ENGINE_V3_TREATMENT.md); absent = off

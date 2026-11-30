@@ -176,6 +176,8 @@
  "create.pick_cast_talk": "{names} lo conversan.",
  "create.pick_not_photos": "No con fotos",
  "create.pick_not_deck": "No con presentación",
+ "create.experimental": "Experimental",
+ "create.experimental_note": "{look} es experimental. Los resultados pueden variar.",
  "create.pick_plan": "Plan {plan}",
  "create.pick_use_shape": "Usar {shape}",
  "create.pill_cast": "Personajes",

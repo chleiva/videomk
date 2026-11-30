@@ -262,12 +262,15 @@ def capabilities(loc: str, cast: List[Dict[str, Any]], *, f: Optional[Dict[str, 
     except Exception:   # noqa: BLE001 - a missing picture never stops the creation options
         previews = {}
     shapes = aspects or ["16:9", "9:16", "1:1", "4:5"]
+    from common import experimental   # R275: the looks that carry the "Experimental" tag (a runtime knob; empty = none)
+    labelled = experimental.looks()
     options = []
     for lid in LOOKS:
         on = available(lid, f)
         allowed = plan_max_seconds is None or plan_max_seconds >= MIN_SECONDS[lid]
         options.append({
             "id": lid, "label": i18n.t(f"cap.pick.{lid}", loc), "note": i18n.t(f"cap.pick.{lid}_note", loc), "preview": previews.get(lid),
+            **({"experimental": True} if lid in labelled else {}),   # R275: show the small "Experimental" tag on this tile (absent = no tag)
             "available": on,                                   # this stage has the look (a server switch); false: show "coming soon" or hide the tile
             "allowed": allowed, "requires_plan": None,         # this account's plan may use it (no look is behind a plan today; the plan's longest video must reach `min_seconds`)
             "with_photos": True, "with_deck": lid in ("auto", "real"),   # R246: every look takes the person's photos and videos (always true now); false: do not offer the tile when the request has a deck

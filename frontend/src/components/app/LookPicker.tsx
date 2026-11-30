@@ -4,12 +4,12 @@
 // Keyboard: arrow keys move between tiles (and between faces), Space or Enter chooses, Escape closes and gives the focus back to the pill.
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AIcon as Icon } from "./icons";
-import { castFull, castGroups, chooseLook, isConversation, optionOf, pillOf, tiles, toggleCast, toggleExtra } from "../../lib/looks";
-import type { CastMember, LookChoice, LookContext, LooksCaps } from "../../lib/looks";
+import { castFull, castGroups, chooseLook, experimentalLabel, experimentalLine, isConversation, isExperimental, optionOf, pillOf, tiles, toggleCast, toggleExtra } from "../../lib/looks";
+import type { CastMember, ExperimentalCaps, LookChoice, LookContext, LooksCaps } from "../../lib/looks";
 import { useLocale } from "../../lib/useLocale";
 
 type T = (key: string, params?: Record<string, string | number>) => string;
-export interface LookPickerProps { caps: LooksCaps; choice: LookChoice; ctx: LookContext; planName: (id: string | null) => string | null; onChange: (c: LookChoice) => void }
+export interface LookPickerProps { caps: LooksCaps; choice: LookChoice; ctx: LookContext; planName: (id: string | null) => string | null; onChange: (c: LookChoice) => void; experimental?: ExperimentalCaps }
 
 /** Arrow keys walk the `[data-rove]` items of the group; Home and End jump. Choosing stays with Space / Enter (the items are buttons). */
 function rove(e: React.KeyboardEvent<HTMLElement>) {
@@ -37,7 +37,7 @@ function listOf(names: string[], locale: string): string {
 const oneLine = (note: string) => note.replace(/\.\s*$/, "");
 
 /** The surface itself (no trigger): used by the pill below and drawn on its own in the tests. Selection is shown ONE way: the ring. */
-export function LookPanel({ caps, choice, ctx, planName, onChange, onDone, t, locale = "en" }: LookPickerProps & { onDone: () => void; t: T; locale?: string }) {
+export function LookPanel({ caps, choice, ctx, planName, onChange, onDone, t, locale = "en", experimental }: LookPickerProps & { onDone: () => void; t: T; locale?: string }) {
   const list = tiles(caps, ctx);
   const chosen = optionOf(caps, choice.look) ?? list[0].option;
   const picked = Array.isArray(choice.cast) ? choice.cast : [];
@@ -51,6 +51,8 @@ export function LookPanel({ caps, choice, ctx, planName, onChange, onDone, t, lo
   // one text slot under the faces: none chosen means we cast it
   const castLine = !cast ? null : names.length === 0 ? t("create.pick_cast_none", { max: cast.max }) : names.length === 1 || !isConversation(choice, caps) ? t("create.pick_cast_one", { name: listOf(names, locale) }) : t("create.pick_cast_talk", { names: listOf(names, locale) });
   const extras = chosen.extras.filter((x) => x.available);
+  const expLabel = experimentalLabel(experimental, t("create.experimental"));
+  const expLine = chosen.id === "auto" ? null : experimentalLine(chosen.id, chosen.label, experimental, (name) => t("create.experimental_note", { look: name }));   // R275: one calm line while an experimental look is chosen
   const pick = (id: string) => {
     const next = chooseLook(choice, id, caps, ctx);
     if (next !== choice) onChange(next);
@@ -73,12 +75,14 @@ export function LookPanel({ caps, choice, ctx, planName, onChange, onDone, t, lo
               <span className="look-pic">
                 {o.id === "auto" || !o.preview ? <span className="look-ph" aria-hidden="true">{o.id === "auto" && <Icon name="sparkle" size={28} />}</span> : <img src={o.preview} alt="" decoding="async" />}
               </span>
-              <span className="look-name">{o.id === "auto" ? t("create.look_auto") : o.label}</span>
+              <span className="look-name">{o.id === "auto" ? t("create.look_auto") : o.label}{o.id !== "auto" && isExperimental(o.id, experimental) && <span className="plan-tag look-exp" data-testid={`exp-tag-${o.id}`}>{expLabel}</span>}</span>
               {note && <span className="look-note" id={`look-note-${o.id}`}>{state === "locked" && <Icon name="lock" size={12} />}{note}</span>}
             </button>
           );
         })}
       </div>
+
+      {expLine && <p className="look-exp-line" data-testid="exp-line" role="status">{expLine}</p>}
 
       {cast && (
         <div className="look-cast" role="group" aria-label={t("create.pick_cast")} onKeyDown={rove}>

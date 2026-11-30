@@ -19,8 +19,10 @@ struct LookSheet: View {
             SheetHeader(title: tr("create.look"), closeLabel: tr("common.done"), closeID: "lookDone") { dismiss() }.padding(.bottom, Theme.Space.m)
         } content: {
             if let looks = create.caps.looks {
-                LookTiles(tiles: LookRules.tiles(looks, attached: attached), selected: create.form.lookChoice.look, pick: pick)
+                LookTiles(tiles: LookRules.tiles(looks, attached: attached), selected: create.form.lookChoice.look, experimental: create.caps.experimentalLooks, pick: pick)
                     .padding(.top, Theme.Space.xs)          // room for the ring of a chosen tile in the first row
+                // R275: one calm line while an experimental look is chosen (the same line sits under the pills on Create)
+                ExperimentalLine(look: create.form.lookChoice.look, looks: looks, experimental: create.caps.experimentalLooks).padding(.top, Theme.Space.l)
             }
         }
         .onDisappear { closing?.cancel() }
@@ -61,6 +63,7 @@ struct CharactersSheet: View {
 struct LookTiles: View {
     let tiles: [LookRules.Tile]
     let selected: String
+    var experimental: ExperimentalCaps = .bundled
     let pick: (LookRules.Tile) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -93,9 +96,13 @@ struct LookTiles: View {
 
     @ViewBuilder private func tile(_ t: LookRules.Tile, row: Bool) -> some View {
         let o = t.option, chosen = selected == o.id, why = reason(t)
+        let tagged = !o.isAuto && experimental.isExperimental(o.id)
         let words = VStack(alignment: .leading, spacing: 2) {
-            Text(o.label).font(.role(.headline)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
-                .lineLimit(row ? 1 : nil).minimumScaleFactor(row ? 0.7 : 1).fixedSize(horizontal: false, vertical: true)      // a row: the name whole on one line, never "White-board"
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                Text(o.label).font(.role(.headline)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
+                    .lineLimit(row ? 1 : nil).minimumScaleFactor(row ? 0.7 : 1).fixedSize(horizontal: false, vertical: true)      // a row: the name whole on one line, never "White-board"
+                if tagged { ExperimentalTag(experimental: experimental).accessibilityIdentifier("experimentalTag-\(o.id)") }
+            }
             if let why {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     if t.blocked == .plan { Image(systemName: "lock.fill").font(.vmk(11)).accessibilityHidden(true) }
@@ -114,16 +121,38 @@ struct LookTiles: View {
         if t.locked {
             // "You cannot have this" has one look: in place, dimmed, with the reason where the note was. A tap answers softly and changes nothing.
             face.opacity(0.4)
-                .accessibilityElement(children: .ignore).accessibilityLabel(o.label).accessibilityValue(why ?? "").accessibilityAddTraits(.isButton)
+                .accessibilityElement(children: .ignore).accessibilityLabel(ExperimentalRules.spoken(o.label, experimental: tagged, caps: experimental)).accessibilityValue(why ?? "").accessibilityAddTraits(.isButton)
                 .accessibilityIdentifier("lookTile-\(o.id)")
                 .disabled(true)          // after the spoken element is made, so VoiceOver says "dimmed"
                 .onTapGesture { Haptics.play(.selection) }
         } else {
             Button { pick(t) } label: { face }
                 .buttonStyle(TilePress())
-                .accessibilityElement(children: .ignore).accessibilityLabel(o.label).accessibilityValue(note(o) ?? "")
+                .accessibilityElement(children: .ignore).accessibilityLabel(ExperimentalRules.spoken(o.label, experimental: tagged, caps: experimental)).accessibilityValue(note(o) ?? "")
                 .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
                 .accessibilityIdentifier("lookTile-\(o.id)")
+        }
+    }
+}
+
+/// R275: the small "Experimental" tag (tonal, the app's one small tag: primary words on the primary container, like the other chips). Words come from the server, else ours.
+struct ExperimentalTag: View {
+    var experimental: ExperimentalCaps = .bundled
+    var body: some View {
+        Text(ExperimentalRules.label(experimental)).font(.role(.caption, weight: .semibold)).foregroundStyle(Theme.primary).lineLimit(1).fixedSize()
+            .padding(.horizontal, Theme.Space.s).padding(.vertical, 2).background(Theme.primaryContainer, in: Capsule()).accessibilityHidden(true)      // spoken with the tile's name, not on its own
+    }
+}
+
+/// R275: "Cartoon is experimental. Results can vary." Nothing for a look that is not experimental. No dialog, no question.
+struct ExperimentalLine: View {
+    let look: String
+    let looks: LookCapabilities?
+    let experimental: ExperimentalCaps
+    var body: some View {
+        if look != LookChoice.auto, let line = ExperimentalRules.line(experimental, look: look, lookLabel: looks?.option(look)?.label) {
+            Text(line).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("experimentalLine")
         }
     }
 }

@@ -86,6 +86,29 @@ export function castGroups(cast: CastCaps | null): CastMember[][] {
   return [people, animals].filter((g) => g.length);
 }
 
+// ---------------------------------------------------------------- R275: the looks that carry the small "Experimental" tag (docs/EXPERIMENTAL_FEATURES_2026-11-30.md)
+/** `capabilities.experimental`: the looks the owner has not signed off yet, the server's word for the tag and one calm line per look. Label only: it never changes what is sent or what it costs. */
+export interface ExperimentalCaps { looks: string[]; label?: string; notes: Record<string, string> }
+/** What this page uses while the server says nothing (an older server, or capabilities not loaded): cartoon. A server that sends an empty list means no tag at all. */
+export const BUNDLED_EXPERIMENTAL: ExperimentalCaps = { looks: ["cartoon"], notes: {} };
+/** Undefined when the field is missing or not readable (the caller then uses the bundled list); an empty `looks` list is a real answer: nothing is experimental. */
+export function parseExperimental(raw: unknown): ExperimentalCaps | undefined {
+  const r = raw as any;
+  if (!r || typeof r !== "object" || !Array.isArray(r.looks)) return undefined;
+  const looks = [...new Set((r.looks as unknown[]).flatMap((x) => { const v = str(x, 40); return v && !/\s/.test(v) ? [v] : []; }))];
+  const notes: Record<string, string> = {};
+  if (r.notes && typeof r.notes === "object") for (const [k, v] of Object.entries(r.notes)) { const n = str(v, 120); if (n && looks.includes(k)) notes[k] = n; }
+  return { looks, ...(str(r.label, 32) ? { label: str(r.label, 32) } : {}), notes };
+}
+export const isExperimental = (look: string | null | undefined, x: ExperimentalCaps | undefined = BUNDLED_EXPERIMENTAL): boolean => !!look && x.looks.includes(look);
+/** The tag's word: the server's, else ours (`own`, from the page's catalog). */
+export const experimentalLabel = (x: ExperimentalCaps | undefined, own: string): string => x?.label ?? own;
+/** The one calm line while an experimental look is chosen: the server's, else ours with the look's name. Null for any other look. */
+export function experimentalLine(look: string, lookName: string, x: ExperimentalCaps | undefined, own: (name: string) => string): string | null {
+  const e = x ?? BUNDLED_EXPERIMENTAL;
+  return isExperimental(look, e) ? e.notes[look] ?? own(lookName) : null;
+}
+
 // ---------------------------------------------------------------- what the picker offers
 export interface LookContext { photos: boolean; deck: boolean }
 /** The look gate of the old server (media attached restricts the looks): off as soon as the server says `looks_with_media`; then attaching or removing media never touches the look (spec 3 and 7: items 36 to 38). */

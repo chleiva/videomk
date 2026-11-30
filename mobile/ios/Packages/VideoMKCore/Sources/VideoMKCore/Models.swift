@@ -74,6 +74,8 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
     public let making: MakingInfo?
     /// The look the video was made in (the video record's `look`, once the plan exists): shown in Info. nil from a server that does not say.
     public let look: AppliedLook?
+    /// R275: the server says the look this video got is experimental (`experimental: true`): a small tag in its Info. false from a server that does not say.
+    public let experimental: Bool
     /// What the card says this video is: its title, else the first words of the person's own request (the server never sends it empty for new videos). nil from an older server.
     public let titleOrPreview: String?
     /// false once a failed or cancelled video was refunded; nil from a server that does not say.
@@ -106,7 +108,7 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
 
     enum CodingKeys: String, CodingKey {
         case videoID = "video_id", status, title, durationS = "duration_s", createdAt = "created_at"
-        case videoURL = "video_url", previewGifURL = "preview_gif_url", rejectReason = "reject_reason", editable, aspect, resolution, stage, canRetry = "can_retry", making, look
+        case videoURL = "video_url", previewGifURL = "preview_gif_url", rejectReason = "reject_reason", editable, aspect, resolution, stage, canRetry = "can_retry", making, look, experimental
         case titleOrPreview = "title_or_preview", charged, requestedMinutes = "requested_minutes", requestedAspect = "requested_aspect", resumable, failedStage = "failed_stage", resumesLeft = "resumes_left"
         case phase, skippedMedia = "skipped_media"
         case firstVideo = "first_video", retryKind = "retry_kind", userMessage = "user_message", gateFailed = "gate_failed"
@@ -114,7 +116,7 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
     }
 
     public init(id: String, status: VideoStatus, title: String? = nil, durationSeconds: Double? = nil, createdAt: Date? = nil,
-                videoURL: URL? = nil, previewGifURL: URL? = nil, rejectReason: String? = nil, editable: Bool = false, aspect: String? = nil, resolution: String? = nil, deckStage: DeckStage? = nil, canRetry: Bool? = nil, making: MakingInfo? = nil, look: AppliedLook? = nil,
+                videoURL: URL? = nil, previewGifURL: URL? = nil, rejectReason: String? = nil, editable: Bool = false, aspect: String? = nil, resolution: String? = nil, deckStage: DeckStage? = nil, canRetry: Bool? = nil, making: MakingInfo? = nil, look: AppliedLook? = nil, experimental: Bool = false,
                 titleOrPreview: String? = nil, charged: Bool? = nil, requestedMinutes: Double? = nil, requestedAspect: String? = nil, resumable: Bool? = nil, failedStage: FailedStage? = nil, resumesLeft: Int? = nil,
                 preparing: Bool = false, skippedMedia: Int = 0, firstVideo: Bool? = nil, retryKind: RetryKind? = nil, userMessage: String? = nil, gateFailed: Bool = false, leftOutCount: Int = 0, leftOutLine: String? = nil, partialLine: String? = nil) {
         self.leftOutCount = leftOutCount; self.leftOutLine = leftOutLine; self.partialLine = partialLine
@@ -122,7 +124,7 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
         self.preparing = preparing; self.skippedMedia = skippedMedia
         self.titleOrPreview = titleOrPreview; self.charged = charged; self.requestedMinutes = requestedMinutes; self.requestedAspect = requestedAspect
         self.resumable = resumable; self.failedStage = failedStage; self.resumesLeft = resumesLeft
-        self.look = look; self.deckStage = deckStage; self.canRetry = canRetry; self.making = making
+        self.look = look; self.experimental = experimental; self.deckStage = deckStage; self.canRetry = canRetry; self.making = making
         self.id = id; self.status = status; self.title = title; self.durationSeconds = durationSeconds; self.createdAt = createdAt
         self.videoURL = videoURL; self.previewGifURL = previewGifURL; self.rejectReason = rejectReason; self.editable = editable; self.aspect = aspect; self.resolution = resolution
     }
@@ -144,6 +146,7 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
         canRetry = try? c.decode(Bool.self, forKey: .canRetry)
         making = MakingInfo(json: try? c.decode(AnyJSON.self, forKey: .making))       // lenient: a malformed "making" never fails the video
         look = AppliedLook(json: try? c.decode(AnyJSON.self, forKey: .look))
+        experimental = (try? c.decode(Bool.self, forKey: .experimental)) == true
         // video recovery (all optional, each one read on its own: a wrong type in one never fails the video)
         titleOrPreview = (try? c.decode(String.self, forKey: .titleOrPreview)).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         charged = try? c.decode(Bool.self, forKey: .charged)

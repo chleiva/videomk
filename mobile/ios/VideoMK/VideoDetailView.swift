@@ -90,7 +90,7 @@ struct VideoDetailView: View {
         .onDisappear { player?.pause(); watcher?.stop(); watcher = nil; model.tabBarHidden = false }
         .onAppear { model.tabBarHidden = true }
         .onChange(of: model.isPlayingVideo) { _, playing in if playing { ended = false } }
-        .sheet(isPresented: $showInfo) { VideoInfoSheet(description: videoDescription ?? "", look: model.appliedLook(for: videoID), looks: model.createModel.caps.looks) }
+        .sheet(isPresented: $showInfo) { VideoInfoSheet(description: videoDescription ?? "", look: model.appliedLook(for: videoID), looks: model.createModel.caps.looks, experimental: model.video(videoID)?.experimental == true ? model.createModel.caps.experimentalLooks : nil) }
         .sheet(isPresented: $showFeedback) { FeedbackSheet(composer: model.makeFeedback(.afterVideo)) }
         .sheet(isPresented: $showReport) { ReportSheet(composer: model.makeReport(videoID: videoID)) }
         .fullScreenCover(isPresented: $revealCover, onDismiss: { player?.pause() }) {
@@ -364,6 +364,8 @@ struct VideoInfoSheet: View {
     let description: String
     var look: AppliedLook?
     var looks: LookCapabilities?
+    /// R275: set when the video record says its look is experimental (the server's words for the tag, or the bundled ones): a small tag beside the look.
+    var experimental: ExperimentalCaps?
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
     var body: some View {
@@ -377,10 +379,14 @@ struct VideoInfoSheet: View {
                 .accessibilityIdentifier("infoAbout")
                 if let look, let title = look.title(caps: looks) {       // the look the video was made in, and why when the director chose it
                     group(tr("create.look")) {
-                        Label(look.byAuto ? tr("looks.chosen_for_you", title) : title, systemImage: "paintbrush").font(.role(.subhead)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                            Label(look.byAuto ? tr("looks.chosen_for_you", title) : title, systemImage: "paintbrush").font(.role(.subhead)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                            if let experimental { ExperimentalTag(experimental: experimental).accessibilityIdentifier("infoExperimental") }
+                        }
                         if let why = look.why { Text(why).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true) }
                     }
-                    .accessibilityElement(children: .combine).accessibilityIdentifier("infoLook")
+                    .accessibilityElement(children: .combine).accessibilityIdentifier("infoLook")      // the tag is hidden on its own; its word is added below
+                    .accessibilityLabel([look.byAuto ? tr("looks.chosen_for_you", title) : title, look.why, experimental.map { ExperimentalRules.label($0) }].compactMap { $0 }.joined(separator: ". "))
                 }
                 ForEach(VideoInfoText.groups(description)) { g in
                     group(g.title) {

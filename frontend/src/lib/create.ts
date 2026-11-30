@@ -5,7 +5,8 @@ import { readCapsCache, requestCaps, saveCapsCache } from "./capsLoad";
 import type { KV } from "./capsLoad";
 import { apiGateway } from "./config";
 import { currentLocaleHeaders, getLocale } from "./i18n";
-import { AUTO, colorsApply, lookRequest, normalizeChoice, parseLooks } from "./looks";
+import { AUTO, colorsApply, lookRequest, normalizeChoice, parseExperimental, parseLooks } from "./looks";
+import type { ExperimentalCaps } from "./looks";
 import type { LookChoice, LookContext, LooksCaps } from "./looks";
 import { lengthLock, parseLengthLimits, parsePlanState } from "./plan";
 import type { LengthLimits, PlanState } from "./plan";
@@ -26,6 +27,7 @@ export interface Capabilities {
   aspects: Aspect[]; resolutions: Resolution[]; platforms: Platform[]; languages: { id: string; label: string }[];
   lengths: { min_minutes: number; max_minutes: number; presets: number[] }; max_photos?: number; plan_max_photos?: number; intake?: boolean; deck?: DeckCaps; watermark?: WatermarkCaps;
   looks?: LooksCaps;        // the chosen, enforced look (docs/CREATE_API.md "Video look"); absent on a server without it: the Look pill is then the colour theme, as before
+  experimental?: ExperimentalCaps;   // R275: the looks that carry the small "Experimental" tag; absent: the bundled list (cartoon). Label only
   limits?: LengthLimits;    // the plan's longest video and the lengths over it (docs/PLANS.md); absent: no plan limit
   plans?: PlanState;        // plan, free, can_upgrade
   dictation?: DictationCaps;   // Better dictation (Pro, Max): docs/BETTER_DICTATION_CLIENTS_2026-11-28.md
@@ -264,7 +266,7 @@ export function parseCapabilities(b: any): Capabilities | null {
   return {
     aspects: b.aspects, resolutions: b.resolutions, platforms: Array.isArray(b.platforms) ? b.platforms : [], languages: Array.isArray(b.languages) ? b.languages : [], lengths: b.lengths,
     max_photos: b.max_photos, plan_max_photos: typeof b.plan_max_photos === "number" ? b.plan_max_photos : undefined, intake: b.intake !== false, deck: parseDeckCaps(b.deck), watermark: parseWatermarkCaps(b.watermark),
-    looks: parseLooks(b.looks, b.looks_with_media === true), ...(limits.planMaxSeconds != null || limits.locked.length ? { limits } : {}), ...(plans.plan || plans.free ? { plans } : {}), dictation: parseDictationCaps(b.dictation),
+    looks: parseLooks(b.looks, b.looks_with_media === true), ...(parseExperimental(b.experimental) ? { experimental: parseExperimental(b.experimental) } : {}), ...(limits.planMaxSeconds != null || limits.locked.length ? { limits } : {}), ...(plans.plan || plans.free ? { plans } : {}), dictation: parseDictationCaps(b.dictation),
     video_upload: parseVideoUploadCaps(b.video_upload), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video), ...(b.quote === true ? { quote: true } : {}), pricing: parsePricing(b.pricing),
   };
 }
