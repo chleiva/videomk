@@ -163,3 +163,15 @@ def test_the_create_request_model_of_the_api_accepts_a_library_media_entry_that_
         assert obj["required"] == ["id"] and obj["additionalProperties"] is False and set(obj["properties"]) == {"id", "start", "sound"}
         assert obj["properties"]["start"] == {"type": "number", "minimum": 0, "maximum": 600} and obj["properties"]["sound"] == {"type": "boolean"}
         assert [o for o in items["oneOf"] if o["type"] == "string"][0]["pattern"] == "^[0-9a-f]{16}$"
+
+
+def test_the_create_request_model_takes_a_number_of_minutes_or_the_word_auto_and_nothing_else(tpl):
+    """R287 (owner, 30 Nov): the apps send `target_minutes: "auto"` for the Auto length (R283), and the request model, which API Gateway checks before the launcher runs, knew
+    only a number: every Auto request, and every quote for one, was answered 400 'Invalid request body'. Read from the BUILT template, the model lets exactly two shapes through."""
+    models = [v["Properties"]["Schema"] for v in res(tpl["on"], "AWS::ApiGateway::Model").values() if "target_minutes" in json.dumps(v["Properties"].get("Schema", {}))]
+    assert models
+    for schema in models:
+        shapes = schema["properties"]["target_minutes"]["oneOf"]
+        assert {"type": "number", "minimum": 0.25, "maximum": 12} in shapes
+        assert {"type": "string", "enum": ["auto"]} in shapes
+        assert len(shapes) == 2

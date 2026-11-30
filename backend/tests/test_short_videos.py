@@ -45,7 +45,17 @@ def test_duplicate_short_request_is_one_video(launcher):
 
 def test_api_gateway_schema_allows_short_videos():
     src = open("backend_stack.py").read()
-    assert re.search(r'"target_minutes": apigw\.JsonSchema\(type=apigw\.JsonSchemaType\.NUMBER, minimum=0\.25, maximum=12\)', src)
+    line = re.search(r'"target_minutes": apigw\.JsonSchema\(one_of=\[.*?\]\),', src, re.S).group(0)
+    assert "apigw.JsonSchema(type=apigw.JsonSchemaType.NUMBER, minimum=0.25, maximum=12)" in line
+
+
+def test_api_gateway_schema_lets_the_word_auto_through_as_a_length():
+    """R287: the app sends `target_minutes: "auto"` (R283). The request model is checked by API Gateway BEFORE the launcher, and it knew only a number: every Auto request
+    was answered 400 "Invalid request body" (owner, 30 Nov). The model takes a number or exactly the word auto; the launcher still decides everything else."""
+    src = open("backend_stack.py").read()
+    line = re.search(r'"target_minutes": apigw\.JsonSchema\(one_of=\[.*?\]\),', src, re.S).group(0)
+    assert 'apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, enum=["auto"])' in line
+    assert src.count('"target_minutes": apigw.JsonSchema(') == 1   # one model serves Create and the quote: both take the word
 
 
 # ---------- budgets ----------

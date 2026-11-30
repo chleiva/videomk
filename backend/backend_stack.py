@@ -764,7 +764,9 @@ class BackendStack(Stack):
                     "client_request_id": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, min_length=8, max_length=64),
                     "price_token": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, max_length=600),   # R248: the signed price the quote gave; checked by the launcher (common/pricing.py)
                     "grace": apigw.JsonSchema(type=apigw.JsonSchemaType.BOOLEAN),   # R264: true = the start window and the stop rules shown to the person; false = "Don't wait next time" (common/grace.py)
-                    "target_minutes": apigw.JsonSchema(type=apigw.JsonSchemaType.NUMBER, minimum=0.25, maximum=12),
+                    "target_minutes": apigw.JsonSchema(one_of=[   # a number of minutes, or the word "auto" (R283: the launcher picks the length; R287: this model refused the word, so every Auto request died here as "Invalid request body")
+                        apigw.JsonSchema(type=apigw.JsonSchemaType.NUMBER, minimum=0.25, maximum=12),
+                        apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, enum=["auto"])]),
                     "theme": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, enum=["midnight", "paper", "sunrise"]),
                     "max_images_per_minute": apigw.JsonSchema(type=apigw.JsonSchemaType.NUMBER, minimum=0, maximum=10),
                     "captions": apigw.JsonSchema(type=apigw.JsonSchemaType.BOOLEAN),
