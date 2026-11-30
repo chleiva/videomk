@@ -18,8 +18,10 @@ import os
 from functools import lru_cache
 from typing import Any, Dict, List, Tuple
 
+import numpy as np
 from PIL import Image
 
+from . import vector_flag as vf
 from . import vector_motion as vm
 
 DIR = os.path.join(os.path.dirname(__file__), "assets", "vector_scenes")
@@ -57,6 +59,40 @@ class VectorScene:
                 png = resvg_py.svg_to_bytes(svg_string=f.read(), width=self.cw, height=self.ch)
             im = Image.open(io.BytesIO(bytes(png))).convert("RGBA")
             self.rasters.append(im if im.size == (self.cw, self.ch) else im.resize((self.cw, self.ch), Image.BILINEAR))
+        self._rig_flags()
+
+    def _rig_flags(self) -> None:
+        """Flags (R274, engine/vector_flag.py): the pole and the hoist stay put, the cloth waves, the flag sits at the depth of the layer that holds its pole. A flag that cannot be split
+        with confidence is frozen: its (rotating) wiggle tag is dropped, never a broken flag."""
+        self.rigs: Dict[int, vf.Rig] = {}
+        idx = [i for i, lay in enumerate(self.layers) if lay.get("sprite") and lay.get("kind") == "flag"]
+        if not idx:
+            return
+        under = None
+        for lay, ras in zip(self.layers, self.rasters):
+            if lay.get("sprite") or "drift" in lay or "cloud" in str(lay.get("name", "")):
+                continue
+            under = ras.copy() if under is None else Image.alpha_composite(under, ras)
+        under_a = np.asarray(under.convert("RGB")) if under is not None else None
+        for i in idx:
+            lay = self.layers[i]
+            tags = lay.get("tags") or []
+            lay["tags"] = []           # the whole-sprite wiggle is what broke the flag
+            try:
+                rig = vf.build(np.asarray(self.rasters[i]), under_a)
+            except Exception:  # noqa: BLE001 - a flag that cannot be rigged stays still
+                rig = None
+            if rig is None:           # frozen: still drawn, but at the depth of what it stands on so the pole and the flag cannot drift apart
+                pr = vf.frozen_probe(np.asarray(self.rasters[i]))
+                z = vf.depth_of_pole(self.layers, self.rasters, pr) if pr else None
+                if z is not None:
+                    lay["z"] = z
+                continue
+            self.rigs[i] = rig
+            lay["_phase"] = float(tags[0].get("phase", 0.0)) if tags else 0.1 * i
+            z = vf.depth_of_pole(self.layers, self.rasters, rig.probe)
+            if z is not None:
+                lay["z"] = z
 
     def frame(self, t: float, dur: float) -> Image.Image:
         W, H = self.W, self.H
@@ -65,7 +101,9 @@ class VectorScene:
         push, pan = float(mo.get("push", 0.07)), float(mo.get("pan", 0.025))
         out = Image.new("RGB", (W, H), (0, 0, 0))
         cx, cy = self.cw / 2, self.ch / 2
-        for lay, ras in zip(self.layers, self.rasters):
+        for li, (lay, ras) in enumerate(zip(self.layers, self.rasters)):
+            if li in self.rigs:
+                ras = self.rigs[li].frame(t, dur, lay.get("_phase", 0.0))
             z = float(lay.get("z", 0.5))
             s = 1.0 + push * (0.25 + 0.75 * z) * p                       # near layers grow faster than far ones
             tx = -(p - 0.5) * 2 * pan * W * (0.2 + 0.8 * z)
