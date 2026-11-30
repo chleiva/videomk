@@ -273,6 +273,36 @@ def decide(minutes: float, n_photos: int, assets: Sequence[Dict[str, Any]]) -> D
     return _decide_plain(minutes, n_photos, assets)
 
 
+def clip_share_s(total_s: float, photo_need_s: float, clip_need_s: float) -> float:
+    """R256 (clips get their share): of the `total_s` seconds of pictures (a video's 85 %), how many the person's video clips can take when photos are shown too: at most half (MIXED_CLIP_SHARE), more when the
+    photos need less (`total - photo_need`), never more than the clips need. The story is told it ("of which up to about N seconds can be video clips") and `curate.reconcile` keeps at least that much of the
+    clips the story left out as surplus. 2 minutes (102 s), 60 photos, 15 clips needing 118 s: 51 s. 0 with no clips."""
+    if clip_need_s <= 0:
+        return 0.0
+    return round(min(clip_need_s, max(MIXED_CLIP_SHARE * total_s, total_s - photo_need_s)), 2)
+
+
+def story_capacity(minutes: float, n_photos: int, assets: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """R256 (the quote tells the truth): what the Plan step will use of `n_photos` photos and the short clips `assets` when the story is shown everything (`decide_pool`): everything when it fits the picture seconds
+    (and the own sound is within its cap); else the clips take their share (`clip_share_s`: the most valuable that fit it, `choose`, speech inside the own-sound cap) and the photos what is left (at least 3). Photos
+    only or clips only: the old rules (`decide`). -> {"fits_all", "photos", "clips", "clip_share_s", "total_s"}."""
+    target = max(1.0, float(minutes) * 60.0)
+    total = SHARE * target
+    cost = clip_seconds(assets)
+    clip_need, photo_need = sum(cost), max(0, int(n_photos)) * SECONDS_PER_PHOTO
+    cap = own_sound_cap_s(minutes, n_photos > 0)
+    if not assets or n_photos <= 0:
+        d = decide(minutes, n_photos, assets)
+        return {"fits_all": bool(d["fits_all"]), "photos": int(n_photos) if d["photo_cap"] is None else min(int(n_photos), d["photo_cap"]), "clips": len(d["clip_ids"]), "clip_share_s": round(clip_need, 2), "total_s": round(total, 2)}
+    if clip_need + photo_need <= total + 1e-9 and sum(speech_seconds(a) for a in assets) <= cap + 1e-9:
+        return {"fits_all": True, "photos": int(n_photos), "clips": len(assets), "clip_share_s": round(clip_need, 2), "total_s": round(total, 2)}
+    share = clip_share_s(total, photo_need, clip_need)
+    picked = choose(assets, share, cap)
+    used = sum(cost[i] for i in picked["keep"])
+    photos = min(int(n_photos), max(MIN_PHOTOS, int((total - used) / SECONDS_PER_PHOTO)))
+    return {"fits_all": False, "photos": photos, "clips": len(picked["keep"]), "clip_share_s": share, "total_s": round(total, 2)}
+
+
 def _decide_plain(minutes: float, n_photos: int, assets: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     target = max(1.0, float(minutes) * 60.0)
     total = SHARE * target
@@ -407,7 +437,7 @@ def quote_capacity(minutes: float, n_photos: int, assets: Sequence[Dict[str, Any
     total_sources = len(plain) + len(grp)
     if need_min + photo_need <= total + 1e-9:
         return {"fits_all": True, "photos": int(n_photos), "clips": total_sources, "sources_total": total_sources}
-    budget = total if n_photos <= 0 else min(need_min, max(MIXED_CLIP_SHARE * target, total - photo_need))
+    budget = total if n_photos <= 0 else clip_share_s(total, photo_need, need_min)   # R256: the same share the story is told
     sel = _select_clips(assets, budget, 1.0)
     kept = len([i for i in sel["clip_ids"] if i in {a["id"] for a in plain}]) + len(sel["sources"])
     photos = int(n_photos) if n_photos <= 0 else min(int(n_photos), max(MIN_PHOTOS, int((total - sel["used_s"]) / SECONDS_PER_PHOTO)))

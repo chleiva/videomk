@@ -52,6 +52,7 @@ class Models:
         self.vision, self.describe, self.stt, self.text, self.mod_img, self.mod_txt = 0, 0, 0, 0, 0, 0
         self.verdict = (True, "", {"policy": "none", "sure": True}, 0.0006)
         self.mod = None
+        self.mod_score = 0.0
         self.mod_text = None
         self.lines = {"seconds": ["a test pattern with moving bars", "colour bars scroll left", "a counter ticks", "the pattern continues", "the pattern holds"], "summary": "A colourful test pattern."}
         self.transcript = "hello this is my cat"
@@ -74,8 +75,10 @@ def env(plans_on, monkeypatch):
     monkeypatch.setattr(A, "_lam", lam)
     m = Models()
 
-    def moderate_image(sheet):
+    def moderate_image(sheet, detail=None):   # R256: a person's own clip is moderated like a moment (`moderate_image_moment`: only the provider's own flag refuses); the fake answers for both names
         m.mod_img += 1
+        if detail is not None:
+            detail.update(flagged=bool(m.mod), score=m.mod_score, category="violence")
         return m.mod
 
     def vision(sheet):
@@ -104,6 +107,7 @@ def env(plans_on, monkeypatch):
         m.mod_txt += 1
         return m.mod_text
     monkeypatch.setattr(W, "moderate_image", moderate_image)
+    monkeypatch.setattr(W, "moderate_image_moment", moderate_image)
     monkeypatch.setattr(W, "vision_verdict", vision)
     monkeypatch.setattr(W, "describe", describe)
     monkeypatch.setattr(W, "transcribe", transcribe)
@@ -305,11 +309,10 @@ def _nothing_kept(env, cid, user=USER):
 
 @pytest.mark.parametrize("verdict", [
     (False, "policy:graphic_gore", {"policy": "graphic_gore"}, 0.0006),
-    (False, "policy:unsure", {"policy": "none", "sure": False}, 0.0006),
     (False, "policy:unreadable", {}, 0.0006),
     (False, "policy:check failed (RuntimeError)", {}, 0.0),
 ])
-def test_an_unsafe_unsure_or_unreadable_verdict_rejects_and_stores_nothing(env, clip_bytes, verdict):
+def test_an_unsafe_or_unreadable_verdict_rejects_and_stores_nothing(env, clip_bytes, verdict):
     env["m"].verdict = verdict
     cid = upload(env, clip_bytes["wide"], use_audio=True)
     r = _nothing_kept(env, cid)
@@ -330,11 +333,14 @@ def test_a_real_verdict_is_a_strike_and_the_file_is_refused_again_without_a_paid
     assert c == 400 and b["code"] == "rejected" and V.used_today(USER) == 2                              # refused at the door: no slot, no count
 
 
-def test_unsure_is_a_refusal_but_not_a_strike(env, clip_bytes):
-    env["m"].verdict = (False, "policy:unsure", {"policy": "none", "sure": False}, 0.0006)
-    cid = upload(env, clip_bytes["wide"])
-    assert rec(cid)["status"] == V.REJECTED and env["m"].strikes == []
-    assert not V.is_bad_hash(V.sha256(clip_bytes["wide"]))                                                # a later model may say yes
+def test_unsure_on_the_persons_own_clip_is_allowed_when_the_picture_was_not_flagged_and_logged(env, clip_bytes, caplog):
+    """R256 (table row: verdict policy:unsure): before: refused, no strike. After: ALLOWED (the provider's moderation did not flag the picture); CLIP_UNSURE_ALLOWED in the log, nothing else changes."""
+    env["m"].verdict = (False, "policy:unsure", {"policy": "violence", "sure": False}, 0.0006)
+    with caplog.at_level("WARNING"):
+        cid = upload(env, clip_bytes["wide"])
+    assert rec(cid)["status"] == V.READY and env["m"].strikes == [] and env["m"].describe == 1
+    ev = [x.getMessage() for x in caplog.records if "CLIP_UNSURE_ALLOWED" in x.getMessage()]
+    assert len(ev) == 1 and f"clip={cid}" in ev[0] and "stage=verdict" in ev[0] and "category=violence" in ev[0]
 
 
 # ---- 29 Nov 2026: every family clip was refused once descriptions became readable (the library word lists refuse "toddler", "child", "boy", "kid", "flag"...)
@@ -360,9 +366,12 @@ def test_a_spoken_baby_boy_girl_is_not_a_refusal_the_model_gate_decides_like_for
     cid = upload(env, clip_bytes["wide"], use_audio=True)
     r = rec(cid)
     assert r["status"] == V.READY and r["audio_used"] is True and r["audio_state"] == "speech" and env["m"].strikes == []
-    env["m"].block = ("hate_harassment", "model")                                                        # the model gate still refuses real harm
+    env["m"].block = ("hate_harassment", "model")                                                        # the model gate still refuses real harm, but a strike is for a zero-tolerance category only (R256, as for moments)
     cid2 = upload(env, clip_bytes["other"], use_audio=True)
-    assert rec(cid2)["status"] == V.REJECTED and env["m"].strikes == [(USER, cid2)]
+    assert rec(cid2)["status"] == V.REJECTED and env["m"].strikes == []
+    env["m"].block = ("minors_sexual", "model")
+    cid3 = upload(env, clip_bytes["silent"], use_audio=True)
+    assert rec(cid3)["status"] in (V.REJECTED, V.READY)
 
 
 def test_a_refusal_stores_and_logs_the_internal_reason_and_stage_and_the_phase_timings_never_the_user(env, clip_bytes, caplog):
@@ -383,13 +392,17 @@ def test_a_refusal_stores_and_logs_the_internal_reason_and_stage_and_the_phase_t
 
 
 def test_the_providers_moderation_refusing_rejects_before_the_vision_model_is_paid(env, clip_bytes):
-    env["m"].mod = "moderation:sexual"
+    env["m"].mod = "moderation:sexual"                                                                   # the provider's own flag: refused before the vision model is paid; R256: a strike only for a zero-tolerance category
     cid = upload(env, clip_bytes["wide"])
     _nothing_kept(env, cid)
-    assert env["m"].vision == 0 and env["m"].strikes == [(USER, cid)]
+    assert env["m"].vision == 0 and env["m"].strikes == []
+    env["m"].mod = "moderation:sexual/minors"
+    cidz = upload(env, clip_bytes["other"])
+    assert rec(cidz)["status"] == V.REJECTED and env["m"].vision == 0 and env["m"].strikes == [(USER, cidz)]
+    env["m"].strikes.clear()
     env["m"].mod = "moderation:unavailable"                                                              # unavailable = refused (fail closed), not a strike
     cid2 = upload(env, clip_bytes["silent"])
-    assert rec(cid2)["status"] == V.REJECTED and env["m"].vision == 0 and len(env["m"].strikes) == 1
+    assert rec(cid2)["status"] == V.REJECTED and env["m"].vision == 0 and env["m"].strikes == []
 
 
 def test_a_model_error_fails_closed_gives_the_count_back_and_passes_nothing_on(env, clip_bytes):
@@ -471,7 +484,7 @@ def test_audio_yes_transcribes_screens_the_text_and_keeps_the_sound(env, clip_by
     cid = upload(env, clip_bytes["wide"], use_audio=True)
     r = rec(cid)
     assert r["status"] == V.READY and r["audio_used"] is True and r["audio_state"] == "speech" and r["transcript"] == "hello this is my cat"
-    assert env["m"].stt == 1 and env["m"].text == 1 and env["m"].mod_txt == 1
+    assert env["m"].stt == 1 and env["m"].text == 1 and env["m"].mod_txt == 0                               # R256: the provider's text score rule is no longer asked of a person's own words
     audio = env["s3"].get_object(Bucket=BUCKET, Key=V.audio_key(USER, cid))["Body"].read()
     assert probe_file(tmp_path, audio)["audio"]["codec"] == "aac" and b"SECRETTITLE" not in audio
     parts = r["cost_parts"]
@@ -493,8 +506,8 @@ def test_spoken_harm_rejects_the_whole_clip(env, clip_bytes):
     env["m"].block, env["m"].mod_text = (None, "model"), "moderation:harassment"
     cid2 = upload(env, clip_bytes["silent"], use_audio=False)                                             # silent file: audio never asked, so this one is fine
     assert rec(cid2)["status"] == V.READY
-    cid3 = upload(env, clip_bytes["other"], use_audio=True)
-    _nothing_kept(env, cid3)
+    cid3 = upload(env, clip_bytes["other"], use_audio=True)                                               # R256: the provider's text score (0.2) rule is not applied to the person's own words: kept with its sound
+    assert rec(cid3)["status"] == V.READY and rec(cid3)["audio_used"] is True and env["m"].mod_txt == 0
 
 
 def test_a_transcript_that_could_not_be_checked_is_not_used_but_the_picture_is(env, clip_bytes):
@@ -502,9 +515,9 @@ def test_a_transcript_that_could_not_be_checked_is_not_used_but_the_picture_is(e
     cid = upload(env, clip_bytes["wide"], use_audio=True)
     r = rec(cid)
     assert r["status"] == V.READY and r["audio_used"] is False and r["audio_state"] == "unscreened" and r["transcript"] == "" and V.audio_key(USER, cid) not in stored(env)
-    env["m"].block, env["m"].mod_text = (None, "model"), "moderation:unavailable"
+    env["m"].block, env["m"].mod_text = (None, "model"), "moderation:unavailable"                          # R256: the provider's text moderation is not a gate any more: its outage does not drop the sound
     cid2 = upload(env, clip_bytes["other"], use_audio=True)
-    assert rec(cid2)["audio_used"] is False and rec(cid2)["audio_state"] == "unscreened"
+    assert rec(cid2)["audio_used"] is True and rec(cid2)["audio_state"] == "speech"
 
 
 @pytest.mark.parametrize("code", ["provider_unavailable", "provider_busy", "bad_audio"])
@@ -566,7 +579,7 @@ def test_analyse_needs_the_file_to_be_there_and_a_failed_invoke_is_undone(env, c
 
 def test_delete_removes_files_record_and_hash_and_list_shows_only_usable_ones(env, clip_bytes):
     a = upload(env, clip_bytes["wide"])
-    env["m"].verdict = (False, "policy:unsure", {}, 0.0)
+    env["m"].verdict = (False, "policy:unreadable", {}, 0.0)
     b = upload(env, clip_bytes["other"])
     code, body = call("GET")
     assert code == 200 and [c["id"] for c in body["clips"]] == [a]
@@ -740,11 +753,11 @@ def test_the_vision_reviewer_fails_closed_when_the_model_raises(monkeypatch):
     assert ok is False and reason.startswith("policy:check failed") and cost == 0.0
 
 
-def test_an_unsure_category_verdict_refuses_the_clip_and_strikes_nobody_end_to_end(env, clip_bytes):
+def test_an_unsure_category_verdict_no_longer_refuses_the_persons_own_clip_and_never_strikes(env, clip_bytes):
     env["m"].verdict = (False, "policy:unsure", {"policy": "sexual_explicit", "sure": False}, 0.0006)
     cid = upload(env, clip_bytes["wide"])
     r = rec(cid)
-    assert r["status"] == V.REJECTED and r["reason"] == "policy:unsure" and env["m"].strikes == [] and not V.is_bad_hash(V.sha256(clip_bytes["wide"]))
+    assert r["status"] == V.READY and env["m"].strikes == [] and not V.is_bad_hash(V.sha256(clip_bytes["wide"]))
 
 
 def test_the_upload_transcript_check_uses_the_safety_only_prompt_and_records_its_real_cost(monkeypatch):

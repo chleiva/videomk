@@ -231,8 +231,8 @@ def capacity(minutes: float, n_photos: int, assets: Sequence[Dict[str, Any]], *,
             return {"fits_all": q["fits_all"], "photos": q["photos"], "clips": q["clips"]}
         if not assets:
             return {"fits_all": n_photos <= photo_slots(m), "photos": min(n_photos, photo_slots(m)), "clips": 0}
-        d = cc.decide(m, n_photos, assets)
-        return {"fits_all": bool(d["fits_all"]), "photos": n_photos if d["photo_cap"] is None else min(n_photos, d["photo_cap"]), "clips": len(d["clip_ids"])}
+        d = cc.story_capacity(m, n_photos, assets)   # R256: the Plan step's own arithmetic (the story sees every clip; the clips take their share; the photos what is left), so the fit line on Create tells the truth
+        return {"fits_all": bool(d["fits_all"]), "photos": d["photos"], "clips": d["clips"]}
 
     def fit(m: float) -> Dict[str, Any]:
         f = raw(m)

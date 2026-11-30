@@ -46,14 +46,14 @@ def test_an_unsure_reading_of_a_cut_does_not_refuse_a_moment_of_a_source_that_pa
 
 
 @needs_ffmpeg
-def test_the_same_unsure_reading_still_refuses_an_ordinary_clip(world, clips):
+def test_the_same_unsure_reading_no_longer_refuses_the_persons_own_clip_either_r256(world, clips):
     mid, _ = add_raw(world, A, clips["end"])
     world.m.verdict = UNSURE
     code, b = prepare(A, mid, start=0)
     cid = b["clip"]["id"]
     run_clip(cid)
     rec = V.get_record(A, cid)
-    assert rec["status"] == V.REJECTED and "moment" not in rec and world.m.strikes == []                  # unchanged: refused, no strike (it never was one)
+    assert rec["status"] == V.READY and "moment" not in rec and world.m.strikes == []                      # R256: the person's own clip is judged like a moment: an unsure reading does not refuse it
 
 
 # ======================================================================================== (b) a confirmed visual verdict still drops the moment; (d) no strike unless zero tolerance
@@ -123,17 +123,17 @@ def test_a_flagged_picture_drops_the_moment_with_no_strike_except_sexual_minors(
 
 
 @needs_ffmpeg
-def test_an_ordinary_clip_keeps_the_score_rule_and_the_strike_for_a_flagged_picture(world, clips):
+def test_an_ordinary_clip_with_a_flagged_picture_is_refused_and_only_a_zero_tolerance_category_strikes_r256(world, clips):
     mid, _ = add_raw(world, A, clips["end"])
     world.m.mod = "moderation:violence"
     code, b = prepare(A, mid, start=0)
     run_clip(b["clip"]["id"])
-    assert V.get_record(A, b["clip"]["id"])["status"] == V.REJECTED and len(world.m.strikes) == 1
+    assert V.get_record(A, b["clip"]["id"])["status"] == V.REJECTED and world.m.strikes == []             # R256: refused (the provider's own flag), no strike for a non-zero category
 
 
 # ======================================================================================== (c) the words of a moment are judged like the person's own prompt
 @needs_ffmpeg
-def test_the_provider_score_rule_is_not_applied_to_the_chatter_of_a_moment_but_is_for_an_ordinary_clip(cutw, longs, monkeypatch):
+def test_the_provider_score_rule_is_not_applied_to_the_chatter_of_a_moment_nor_of_an_ordinary_clip(cutw, longs, monkeypatch):
     wf = cutw
     calls = []
     monkeypatch.setattr(W, "moderate_text", lambda text: calls.append(text) or "moderation:violence")   # what refused the live moment
@@ -145,7 +145,7 @@ def test_the_provider_score_rule_is_not_applied_to_the_chatter_of_a_moment_but_i
     mid2, _ = add_raw(wf, A, longs["talk"][:len(longs["talk"])] + b"\0" * 16)                                 # another file (another hash) for the ordinary clip
     code, b = prepare(A, mid2, start=0, sound=True)
     run_clip(b["clip"]["id"])
-    assert calls and V.get_record(A, b["clip"]["id"])["status"] == V.REJECTED and len(wf.m.strikes) == 1  # an ordinary clip: refused with a strike, as before
+    assert calls == [] and V.get_record(A, b["clip"]["id"])["status"] == V.READY and wf.m.strikes == []    # R256: an ordinary clip is judged like a moment: the score rule is not consulted
 
 
 @needs_ffmpeg

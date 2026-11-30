@@ -174,7 +174,7 @@ def test_capacity_says_what_fits_and_the_smallest_standard_length_where_everythi
     presets = format_options.LENGTH_PRESETS
     c = pricing.capacity(0.5, 75, assets(22), presets=presets)
     assert (c["fits_all"], c["clips_fit"], c["photos_fit"], c["would_leave_out"]) == (False, 2, 13, 20 + 62) and c["suggested_minutes"] == 5           # S0's own example: 2 clips and 13 photos
-    assert pricing.capacity(5, 75, assets(22), presets=presets) == {"fits_all": True, "photos_fit": 75, "clips_fit": 22, "would_leave_out": 0, "suggested_minutes": None}
+    assert pricing.capacity(5, 75, assets(22), presets=presets) == {"fits_all": True, "photos_fit": 75, "clips_fit": 22, "would_leave_out": 0, "suggested_minutes": None, "plan_cap": None, "limited_by": None}   # (R254 added the two last keys; this assertion had not followed)
     assert pricing.capacity(0.5, 75, assets(22), presets=presets, plan_max_minutes=3)["suggested_minutes"] is None                              # no standard length within the plan holds it
     p = pricing.capacity(1, 200, [], presets=presets)                                                                                            # photos alone follow the photos' own rule: 51 a minute
     assert (p["fits_all"], p["photos_fit"], p["would_leave_out"], p["suggested_minutes"]) == (False, 51, 149, 5)
