@@ -101,9 +101,11 @@ def world(venv, plans_on, monkeypatch, tmp_path):   # noqa: F811
         return str(p)
     monkeypatch.setattr(W, "library_source", source)
 
-    def moderate_image(sheet):
+    def moderate_image(sheet, detail=None):   # R256: the person's own clip is moderated by `moderate_image_moment` (only the provider's own flag refuses): the fake answers for both names
         m.mod_img += 1
         m.sheets.append(sheet)
+        if detail is not None:
+            detail.update(flagged=bool(m.mod), score=getattr(m, "mod_score", 0.0), category="violence")
         return m.mod
 
     def vision(sheet):
@@ -112,6 +114,7 @@ def world(venv, plans_on, monkeypatch, tmp_path):   # noqa: F811
             raise m.vision_error
         return m.verdict
     monkeypatch.setattr(W, "moderate_image", moderate_image)
+    monkeypatch.setattr(W, "moderate_image_moment", moderate_image)
     monkeypatch.setattr(W, "vision_verdict", vision)
     monkeypatch.setattr(W, "describe", lambda sheet, n, times=(): (m.__dict__.__setitem__("describe", m.describe + 1) or {"seconds": ["a kitten walks across a sofa", "it stretches", "it sits", "it yawns", "it sleeps"], "summary": "A kitten on a sofa."}, 0.0004))
     monkeypatch.setattr(W, "transcribe", lambda audio, seconds: (m.__dict__.__setitem__("stt", m.stt + 1) or {"text": "hello little cat", "seconds": 5.0, "cost_usd": stt.cost_usd(5.0), "language": "en", "model": "x"}))
@@ -805,12 +808,12 @@ def test_a_refused_cut_is_recorded_once_and_not_run_again_and_a_failed_one_is_gi
     code, again = prepare(A, mid, start=1)
     assert code == 400 and again["code"] == "rejected" and world.m.vision == before                                    # a real verdict marks the file: refused at once, nothing runs, nothing is counted
     assert world.m.strikes == [(A, cid)]                                                                              # recorded once
-    world.m.verdict = (False, "policy:unsure", {"policy": "none", "sure": False}, 0.0007)
+    world.m.verdict = (False, "policy:unreadable", {}, 0.0007)   # R256: an UNSURE reading no longer refuses the person's own clip; an unreadable one (fails closed) still does
     unsure = prepare(A, other_file)[1]["clip"]["id"]
     assert run_clip(unsure) == {"status": "rejected"}
     before = world.m.vision
     code, again = prepare(A, other_file)
-    assert code == 200 and again["clip"]["id"] == unsure and again["clip"]["status"] == "rejected" and world.m.vision == before   # an unsure verdict stands for that cut: not run again
+    assert code == 200 and again["clip"]["id"] == unsure and again["clip"]["status"] == "rejected" and world.m.vision == before   # an unreadable verdict stands for that cut: not run again
     world.m.verdict = (True, "", {"policy": "none", "sure": True}, 0.0007)
     mid = other_file
     world.m.vision_error = RuntimeError("down")
@@ -1103,17 +1106,17 @@ def test_a_bulk_of_25_is_queued_and_worked_by_five_at_a_time_with_every_item_rea
     live, peak, lock = [0], [0], threading.Lock()
     real = W.moderate_image
 
-    def watched(sheet):
+    def watched(sheet, detail=None):
         with lock:
             live[0] += 1
             peak[0] = max(peak[0], live[0])
         time.sleep(0.02)
         try:
-            return real(sheet)
+            return real(sheet, detail)
         finally:
             with lock:
                 live[0] -= 1
-    W.moderate_image = watched
+    W.moderate_image = watched                                                                                                              # (the library's own ingest still asks the provider with the 0.2 score rule: `moderate_image`)
     real_ready, db_lock = R.mark_ready, threading.Lock()
     R.mark_ready = lambda *a, **k: (db_lock.acquire(), real_ready(*a, **k), db_lock.release())[1]   # moto's in-process tables are not thread-safe (DynamoDB is): only the writes are serialised, the work in parallel
     try:

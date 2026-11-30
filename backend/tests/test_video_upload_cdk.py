@@ -90,14 +90,27 @@ def test_least_privilege_tables_only_by_key_prefix_no_wallet_no_videos(tpl):
                     assert s["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["vidrec:*", "vidup:*", "vidhash:*", "vidbad"]
                 if ":table/Flags" in text:
                     assert acts == ["dynamodb:GetItem"]
-                    if suffix == "-analyse" or "Condition" in s:
+                    if "ForAllValues:StringLike" in s.get("Condition", {}):   # R256: the analysis function reads the account's own safety row (`safety:<user>`) after it records a stop, and nothing else of the flags table
+                        assert suffix == "-analyse" and s["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["safety:*"]
+                    elif suffix == "-analyse" or "Condition" in s:
                         assert s["Condition"]["ForAllValues:StringEquals"]["dynamodb:LeadingKeys"] == ["ops:switches"]
+
     api_acts = sorted({a for s in statements(t, "-api") for a in (s["Action"] if isinstance(s["Action"], list) else [s["Action"]])})
     assert "bedrock:InvokeModel" not in api_acts and "lambda:InvokeFunction" in api_acts
     an_acts = sorted({a for s in statements(t, "-analyse") for a in (s["Action"] if isinstance(s["Action"], list) else [s["Action"]])})
     assert "bedrock:InvokeModel" in an_acts and "lambda:InvokeFunction" not in an_acts and "dynamodb:GetItem" in an_acts
     s3s = [s for s in statements(t, "-analyse") if "s3:PutObject" in json.dumps(s["Action"])]
     assert all("/in/*" in json.dumps(s["Resource"]) or "/clips/*" in json.dumps(s["Resource"]) for s in s3s)
+
+
+def test_the_analysis_function_may_read_the_safety_row_of_the_flags_table_so_a_strike_does_not_log_access_denied(tpl):
+    """R256, root cause of the SAFETY_STATE_UNAVAILABLE traceback of the live check: `safety.record_block` -> `account_state` -> `_flags` reads flags[`safety:<user>`] and the analysis role only had `ops:switches`."""
+    from common import safety
+    assert safety._flags_key("u1") == {"user_id": "safety:u1"}
+    stmts = [s for s in statements(tpl["vidup"], "-analyse") if ":table/Flags" in json.dumps(s["Resource"])]
+    keys = sorted(json.dumps(s["Condition"]) for s in stmts)
+    assert any('"safety:*"' in k for k in keys) and any('"ops:switches"' in k for k in keys) and len(stmts) == 2
+    assert not [s for s in statements(tpl["vidup"], "-api") if "safety:*" in json.dumps(s.get("Condition", {}))]   # the API function reads the flags row without the condition already
 
 
 def test_the_bundle_holds_the_handlers_common_and_the_model_client_only():

@@ -131,6 +131,7 @@ class VideoUploadStack(Stack):
         self.api_fn.add_to_role_policy(iam.PolicyStatement(actions=["ssm:GetParameter"], resources=[arn("ssm", "parameter" + main["plans_param"])]))
         self.api_fn.add_to_role_policy(iam.PolicyStatement(actions=["lambda:InvokeFunction"], resources=[self.analyse_fn.function_arn]))
         self.analyse_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:PutItem", "dynamodb:Query"], resources=[safety_arn]))   # a real policy verdict is a recorded stop
+        self.analyse_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:GetItem"], resources=[flags_arn], conditions={"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["safety:*"]}}))   # R256: `safety.record_block` reads the account's state right after the stop (the staff hold / cleared-at row `safety:<user>` of the flags table); without this it logged SAFETY_STATE_UNAVAILABLE with an AccessDenied traceback on QA (30 Nov live check)
         self.analyse_fn.add_to_role_policy(iam.PolicyStatement(actions=["bedrock:InvokeModel"], resources=["arn:aws:bedrock:*::foundation-model/*", "arn:aws:bedrock:::foundation-model/*", arn("bedrock", "inference-profile/*")]))
         self.analyse_fn.add_to_role_policy(iam.PolicyStatement(actions=["ssm:GetParameter"], resources=[arn("ssm", "parameter" + OPENAI_SSM_PARAM)]))   # the transcription and moderation provider's key
 

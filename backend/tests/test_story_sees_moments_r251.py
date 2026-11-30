@@ -113,7 +113,7 @@ def test_the_story_call_sees_photos_and_video_moments_in_one_prompt_with_the_one
     a = realistic_assets()
     sent = {}
     story = curate.make_story("Tell the story of this trip", 2.0, photos(10, False), ask_with(story_answer([ch("All", mom(["P1", "P2"], layout="sequence"))]), sent), clips=a, pool_photos=None)
-    assert "Video length: 2 minutes (about 102 seconds of pictures fit, in at most 19 moments; clips with speech play whole with their own sound, at most about 48 seconds of them)." in sent["user"] and "\n\nPhotos:\nP1:" in sent["user"] and "\n\nVideos:\nS1: video 1, 15 min 47 s" in sent["user"]
+    assert "Video length: 2 minutes (about 102 seconds of pictures fit, of which up to about 92 seconds can be video clips, in at most 19 moments; clips with speech play whole with their own sound, at most about 48 seconds of them)." in sent["user"] and "\n\nPhotos:\nP1:" in sent["user"] and "\n\nVideos:\nS1: video 1, 15 min 47 s" in sent["user"]
     assert all(f"  {x['id']}: " in sent["user"] for x in a) and sent["user"].rstrip().endswith("Return the JSON now.")
     assert "OWN photos and videos" in sent["system"] and "about 102 seconds of pictures" in sent["system"]
     assert story["clips_seen"] == [x["id"] for x in a] and story["clips"] == [] and len(story["clips_unused"]) == len(a)   # the story saw 22 moments and used none: it said so

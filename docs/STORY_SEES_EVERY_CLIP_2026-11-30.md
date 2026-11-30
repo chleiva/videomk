@@ -159,3 +159,47 @@ Other findings:
 * The quote said `capacity photos_fit 47, clips_fit 6, would_leave_out 22`; the video used 52 photos and 2 clips (the quote still uses the R251 `quote_capacity`).
 
 **Deterministic fix for 1b, described and not built:** the capacity line tells the story only the total ("about 102 seconds of pictures fit"), so the model fills it with photos first. Tell it the share videos can take, as DATA in the same line, from the arithmetic that already exists (`MIXED_CLIP_SHARE` 0.5 of the video's seconds, more when the photos need less): "...fit, of which up to about 51 seconds can be video clips", and have `reconcile` keep at least that many seconds of the story's chosen clips when the story used fewer than the share and clips were left out as "surplus" (take the highest-value unused ones, by `clip_value`, with speech ones first within the own-sound cap). That keeps the story the chooser and stops photos from crowding out every clip.
+
+## 13. Clips get their share, own-clip moderation, the safety-state traceback, the quote (branch `clips-get-their-share`, built, NOT deployed, USD 0, no live run)
+
+Lead's decisions after the live check (section 12). Everything model-free; recorded story of the live check (`docs/media/r256/r256_live_*.json`) replayed.
+
+### 13.1 Clips get their share (the owner's case: a mix, not a photo slideshow with two clips)
+* **The share** (`clip_capacity.clip_share_s`): of the picture seconds (85 % of the length) the videos may take at most half, more when the photos need less (`total - photo_need`), never more than the clips need. 15 clips + 60 photos at 2 minutes: **51 s** (of 102).
+* **Wording edit (the only one):** the story's capacity line, only when clips are present: `(about 102 seconds of pictures fit` becomes `(about 102 seconds of pictures fit, of which up to about 51 seconds can be video clips, in at most 19 moments; clips with speech play whole with their own sound, at most about 48 seconds of them).` (the moments and own-sound clauses are R256's, unchanged). A photos-only line is exactly what it was.
+* **`curate.top_up_clips`** (called by `reconcile` before the seconds trim): when the story used fewer clip seconds than the share, the clips it left out as **"surplus"** come back, each as a moment of its own, until the clips reach the share: speech ones first (within the own-sound cap, counting what the story already chose), each group by `clip_value`, a clip only when it still fits the share. **Never** a clip the story called off-topic, a duplicate, blurry or anything but "surplus" (and a clip it did not mention at all is left alone: this keeps the older tests and the story the chooser). **Placement:** by capture time when the story's photos and the clip are dated (right after the last moment taken before it; `enforce_days` then keeps the clock order), else spread evenly through the story in the order the clips were attached (never first, never after the closing). **The length holds:** the existing photo ranking then trims the photos to the seconds that are left (lowest value first), and the moment bound and the own-sound cap run after it as before. A count `clips_topped_up` goes on the story (and `story_ids`).
+* **Numbers (T):**
+
+| Shape | Share | The story chose | After the share | Picture seconds |
+|---|---|---|---|---|
+| live: 15 clips (118 s of them), 60 photos, 2 min | 51 s | 2 clips (V1, V12; 52 photos) | **5 clips** (V1, V4, V6, V8, V12: 48.1 s, 42.1 s of voices of the 48 s cap), 52 photos, the 3 added are the most valuable "surplus" ones with speech; V11, V13, V14 (off-topic) stay out; placed on their days (V4 on 12 April, V6 and V8 on 13 April) | 100.1 of 102 |
+| 22 clips (139 s), 75 photos, 1 min | 25.5 s | 2 clips, 22 left as surplus | 4 clips (25.0 s), 26 photos, 9 moments | 51 of 51 |
+| 22 clips, 75 photos, 2 min | 51 s | 2 clips | 7 clips (49.0 s), 53 photos, 19 moments | 102 of 102 |
+| 22 clips, 75 photos, 5 min | 139 s (all) | 2 clips | 22 clips (139 s), 75 photos, 40 moments | 214 of 255 |
+
+### 13.2 The person's OWN clips are moderated like moments (R251's rules, now for every upload)
+The live check refused a ranger's narration over hikers at `stage=moderation` (the provider's category score at 0.2) and wrote a strike. `vidup_analyse._decide_and_keep` now judges every own clip as it judged a moment. The final table (one test per row: `test_own_clip_moderation_r256.py`, plus the updated `test_video_upload.py`, `test_media_videos_raw.py`, `test_moment_refusals_r251.py`):
+
+| Check | Before (own clip) | After |
+|---|---|---|
+| image moderation, provider `flagged` | refused, **strike**, file marked bad | refused, file marked bad; **strike only for a zero-tolerance category** (`minors_sexual`, `violence_instructions`, `private_targeting`, the provider's `sexual/minors`) |
+| image moderation, a score of 0.2 or more but NOT flagged | refused, **strike**, file marked bad | **allowed**; `CLIP_MODERATION_SCORE clip= score= category= allowed=True` in the log |
+| image moderation unavailable | refused (fails closed), no strike | unchanged |
+| vision verdict `policy:<category>` CONFIRMED (sure and confirmed by the second reading) | refused, strike, file marked bad | **unchanged** (kept exactly, `common/vision_policy.py` untouched) |
+| vision verdict `policy:unsure` | refused, no strike | **allowed** (the provider did not flag the picture); `CLIP_UNSURE_ALLOWED clip= stage=verdict category=` |
+| vision verdict unreadable / check failed | refused, no strike | unchanged (fails closed) |
+| transcript, word screen | refused, **strike** | refused; strike only for a zero-tolerance category |
+| transcript, the create flow's model check | refused, **strike** | refused; strike only for a zero-tolerance category |
+| transcript, the provider's text score rule | refused, **strike** | **not asked** (the words are judged as the person's own prompt); its outage no longer drops the sound |
+Every refusal logs `CLIP_REFUSED clip= stage= category= [score=] strike=` (ids, stage, category, score; no frame, no word, no path). The 0.2 score rule stays for everything the company reuses (`media_policy.moderation` default) and for the library's own ingest (`moderate_image`, My media). Moments keep their `MOMENT_*` events and behave exactly as in R251. **Deploy: the video-upload stack** (`videomk-qa-vidup`, the analysis function; `common/` is bundled with it).
+
+### 13.3 `SAFETY_STATE_UNAVAILABLE` with an AccessDenied traceback after a strike
+Root cause (read in the CloudWatch trace of the live check): `safety.record_block` calls `account_state`, which reads the account's row `safety:<user>` of the **flags** table (staff hold, cleared-at). The analysis function's role could read that table only for the key `ops:switches`, so DynamoDB answered AccessDenied; the code is built to treat that as "fine" (never blocks anybody), so the only effect was the traceback and no hold check after a strike. Fix: `vidup_stack.py` gives the analysis role `dynamodb:GetItem` on the flags table for the leading key `safety:*` only (read only; the API function already had the row). Test: the synthesized template (`test_video_upload_cdk.py`). **Deploy: the video-upload stack (CDK, an IAM change).**
+
+### 13.4 The quote's `capacity` is the Plan step's arithmetic
+`clip_capacity.story_capacity` (used by `pricing.capacity` for photos together with short clips): everything when it fits (and the own sound is within its cap), else the clips take their share (`clip_share_s`, the most valuable that fit it, speech inside the cap) and the photos what is left (at least 3). `quote_capacity` (long videos) uses the same share. Photos only and clips only are unchanged. The live shape, before: `photos_fit 47, clips_fit 6, would_leave_out 22` (the video used 52 photos and 2 clips); now `photos_fit 51, clips_fit 6, would_leave_out 18` and the plan step used 52 photos and 5 clips (within one photo and the story's own choice of clips). 22 clips + 75 photos: 1 minute 4 clips and 26 photos, 2 minutes 7 and 52, 5 minutes everything (22 and 75) (T, equal to the replayed plan steps above to within one photo). **Deploy: the main stack** (quote Lambda and the engine's Plan step).
+
+### 13.5 Tests and what to deploy
+New: `test_clips_get_their_share_r256.py` (10), `test_own_clip_moderation_r256.py` (16), one added to `test_video_upload_cdk.py`. Updated on purpose: `test_video_upload.py` (the unsure / provider-score rows, the fake models answer for `moderate_image_moment`), `test_media_videos_raw.py` (the fixture and the unsure row), `test_moment_refusals_r251.py` (three "ordinary clip" rows), `test_story_sees_moments_r251.py` (the capacity line), `test_pricing_r248.py` (an assertion that had not followed R254's two keys: it failed on base too).
+Deploy: (1) **main stack** (engine Plan step, quote); (2) **video-upload stack `videomk-qa-vidup`** (analysis function code for the moderation rules, and the IAM change of 13.3). No knob, no app change.
+Not changed: a clip the story simply did not mention is not brought back; the quote's clip count can differ from the plan step by a clip or two because the story chooses which (the numbers are an estimate, as before).
