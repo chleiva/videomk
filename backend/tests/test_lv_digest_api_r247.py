@@ -69,6 +69,23 @@ def api(monkeypatch):
         H._clients.clear()
 
 
+@pytest.fixture
+def atomic(monkeypatch):
+    """moto does not make a conditional write atomic under threads (DynamoDB does: that is the guarantee this code relies on). These tests are about OUR logic under concurrency, so the two conditional writes the start depends on
+    (the claim of a row, the money counters) are serialised here the way DynamoDB serialises them."""
+    import threading
+    lock = threading.Lock()
+    put, add = jobs.put_new, DS._add
+
+    def locked(f):
+        def w(*a, **k):
+            with lock:
+                return f(*a, **k)
+        return w
+    monkeypatch.setattr(jobs, "put_new", locked(put))
+    monkeypatch.setattr(DS, "_add", locked(add))
+
+
 def call(op, user=USER, **kw):
     return A.handler({"op": op, "user_id": user, **kw})
 
@@ -148,7 +165,7 @@ def test_a_second_video_from_the_same_source_is_a_cache_hit_that_costs_nothing(a
     assert len(api.launcher_calls) == 2                                                               # ownership is looked up on every start, a cache hit included
 
 
-def test_many_identical_requests_at_the_same_moment_make_ONE_run(api):
+def test_many_identical_requests_at_the_same_moment_make_ONE_run(api, atomic):
     def go(i):
         return call("start", sources=[{"ref": f"r{i}", "library_item_id": L3}])["results"][0]
     with ThreadPoolExecutor(max_workers=8) as ex:
@@ -275,7 +292,7 @@ def test_a_ceiling_of_zero_means_none(api, monkeypatch):
     assert call("start", sources=[{"ref": "t", "library_item_id": L3}])["results"][0]["status"] == "queued"
 
 
-def test_parallel_starts_cannot_pass_the_daily_ceiling_together(api, monkeypatch):
+def test_parallel_starts_cannot_pass_the_daily_ceiling_together(api, atomic, monkeypatch):
     monkeypatch.setenv("DIGEST_GLOBAL_DAILY_USD", "0.05")
     one = D.estimate_cost(12)["max_usd"]
     n = int(0.05 / one)
