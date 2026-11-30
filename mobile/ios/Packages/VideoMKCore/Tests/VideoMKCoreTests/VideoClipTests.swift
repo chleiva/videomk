@@ -34,6 +34,19 @@ private final class ScriptedAPI: ClipServing, @unchecked Sendable {
     func delete(id: String) async throws { deleted.append(id) }
 }
 
+/// R296: remembers the time of the ORIGINAL the model handed to the slot call.
+private final class FilmedAPI: ClipServing, @unchecked Sendable {
+    var filmed: [VideoWhen?] = []
+    func createSlot(size: Int, contentType: String, useAudio: Bool, sha256: String?) async throws -> ClipSlotAnswer { throw APIError.server }      // the new call is used
+    func createSlot(size: Int, contentType: String, useAudio: Bool, sha256: String?, filmed: VideoWhen?) async throws -> ClipSlotAnswer {
+        self.filmed.append(filmed)
+        return .slot(id: "c1", url: URL(string: "https://s3.test/in")!, fields: ["key": "in/u/c1"], clipsLeftToday: 2)
+    }
+    func analyse(id: String) async throws -> ClipInfo { ClipInfo(id: id, status: "analysing") }
+    func status(id: String) async throws -> ClipInfo { readyInfo() }
+    func delete(id: String) async throws {}
+}
+
 private final class RecordingUploader: ClipUploading, @unchecked Sendable {
     var error: Error?; var seen: [(Bool, Int, String)] = []
     func upload(file: URL, to url: URL, fields: [String: String], contentType: String, progress: @escaping @Sendable (Double) -> Void) async throws {
@@ -195,6 +208,20 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
         #expect(api.created[0].0 == 2048 && api.created[0].1 == "video/mp4" && api.created[0].2 == true, "the sound follows the one switch, on by default")
         #expect(up.seen.count == 1 && up.seen[0].0 && up.seen[0].1 == 2048 && up.seen[0].2 == "video/mp4")
         #expect(m.leftToday == 2)
+    }
+
+    @Test func aClipIsSentWithTheTimeItsOriginalWasFilmedAndAnOldServiceStillWorks() async throws {
+        let api = FilmedAPI(), m = model(api)
+        #expect(m.add(file: try clipFile("a.mp4"), filmed: VideoWhen(taken: "2026-07-15T09:30:00", tz: "+02:00")))
+        #expect(m.add(file: try clipFile("b.mp4")))      // no time known: none is sent
+        await settle(m) { $0.entries.count == 2 && $0.entries.allSatisfy { $0.phase == .ready } }
+        #expect(Set(api.filmed.map { $0?.taken ?? "none" }) == ["2026-07-15T09:30:00", "none"])
+        #expect(m.entries.first?.captured == VideoWhen(taken: "2026-07-15T09:30:00", tz: "+02:00") && m.entries.last?.captured == nil)
+        // a service that has only the old call (the fakes, an older server client) gets the old call
+        let old = ScriptedAPI(), m2 = model(old)
+        #expect(m2.add(file: try clipFile("c.mp4"), filmed: VideoWhen(taken: "2026-07-15T09:30:00")))
+        await settle(m2) { $0.entries.first?.phase == .ready }
+        #expect(old.created.count == 1)
     }
 
     @Test func aBatchGoesUpWithNoQuestionAndTheSoundFollowsTheSwitchForEveryClip() async throws {

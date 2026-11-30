@@ -243,7 +243,7 @@ class RawVideoController(
         uploader ?: OkRawUploader(http),
         hasher = { item -> hash(item) },
         fingerprinter = { item -> fingerprint(item) },
-        filmed = { item -> withContext(Dispatchers.IO) { VideoFilmed.read(app, resolver, Uri.parse(item.uri)) } },   // R296: when it was filmed, once per video, one at a time, right before its slot is asked for
+        filmed = { item -> if (!PhotoSettings(app).useDates) null else withContext(Dispatchers.IO) { VideoFilmed.read(app, resolver, Uri.parse(item.uri)) } },   // the Settings switch for dates covers videos too   // R296: when it was filmed, once per video, one at a time, right before its slot is asked for
         metered = { isMetered() }, speed = speedStore, keepDone = transient, saveEveryMillis = 1000L,
         pace = { devicePace.pace(RawVideoRules.PARALLEL, isMetered()) },
         journal = com.videomk.app.core.QueueJournal(com.videomk.app.core.FileJournal(File(dir, "queue.journal"))), io = writer,
@@ -318,7 +318,7 @@ class RawVideoController(
     suspend fun addKnown(list: List<Known>): List<RawItem?> = withContext(Dispatchers.IO) {
         val made = list.map { k ->
             // R296: the probe already opened the file's header (its container date is in hand): the capture time is settled here, with no second read of the file
-            val filmed = VideoFilmed.read(app, resolver, k.uri, container = k.createdUtc, askContainer = false)
+            val filmed = if (!PhotoSettings(app).useDates) null else VideoFilmed.read(app, resolver, k.uri, container = k.createdUtc, askContainer = false)
             describe(k.uri)?.copy(durationMs = k.durationMs, hasAudio = k.hasAudio, poster = k.poster?.let { b -> File(dir, "${UUID.randomUUID()}.jpg").also { f -> runCatching { f.writeBytes(b) } }.absolutePath },
                 taken = filmed?.taken, src = filmed?.src, tz = filmed?.tz, whenChecked = true)
         }

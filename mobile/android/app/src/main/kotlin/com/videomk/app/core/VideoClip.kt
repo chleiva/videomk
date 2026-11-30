@@ -433,6 +433,9 @@ class ClipController(
 
     fun attach(api: ClipApi?, uploader: ClipUploader?) { this.api = api; this.uploader = uploader }
 
+    /** R296: the Settings switch for dates (default on): when it is off no time is read from a video and none is sent. */
+    var useDates: () -> Boolean = { true }
+
     /** The one sound choice of the draft ("Use the sound of my videos" in Options, on by default): read when a clip is attached. A clip with no sound never asks and never uses any. */
     var defaultSound: () -> Boolean = { true }
 
@@ -534,7 +537,7 @@ class ClipController(
                 val probe = try { withContext(io) { media.probe(pick) } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
                 if (entry(id) == null) continue
                 // R296: when the ORIGINAL was filmed, read now from the pick (gallery date, the container date the probe just read, the name), before the cut rewrites the creation time
-                val filmed = try { CaptureTime.forVideo(pick.dateTakenMs, probe?.createdUtc, pick.name, java.time.ZoneId.systemDefault(), System.currentTimeMillis()) } catch (e: Exception) { null }
+                val filmed = try { if (!useDates()) null else CaptureTime.forVideo(pick.dateTakenMs, probe?.createdUtc, pick.name, java.time.ZoneId.systemDefault(), System.currentTimeMillis()) } catch (e: Exception) { null }
                 update(id) { it.copy(durationMs = probe?.durationMs, hasAudio = probe?.hasAudio, width = probe?.width, height = probe?.height, thumb = probe?.thumb, captured = filmed) }
                 when (val d = VideoRules.decide(pick.size, pick.mime, probe?.durationMs, c)) {
                     is ClipDecision.Reject -> { fail(id, ClipFailure(d.problem)); continue }

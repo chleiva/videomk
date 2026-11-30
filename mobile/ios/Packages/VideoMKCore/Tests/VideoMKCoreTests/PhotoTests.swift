@@ -319,7 +319,7 @@ private func taggedJPEG(exifDate: String? = nil, tiffDate: String? = nil, gps: (
     @Test func readsTheExifDateAndRoundsTheGpsToTwoDecimals() throws {
         let jpeg = taggedJPEG(exifDate: "2026:07:12 18:30:05", gps: (39.57649, "N", 2.65481, "E"))
         let m = try #require(PhotoMetaReader.read(from: jpeg, dates: true, locations: true))
-        #expect(m == PhotoMeta(taken: "2026-07-12T18:30:05", lat: 39.58, lon: 2.65))
+        #expect(m == PhotoMeta(taken: "2026-07-12T18:30:05", lat: 39.58, lon: 2.65, src: "exif"))      // R296: the source is said (no OffsetTime tag in this file: no zone)
     }
 
     @Test func southAndWestAreNegative() throws {
@@ -342,7 +342,7 @@ private func taggedJPEG(exifDate: String? = nil, tiffDate: String? = nil, gps: (
     @Test func switchesOffReadNothing() throws {
         let jpeg = taggedJPEG(exifDate: "2026:07:12 18:30:05", gps: (39.5, "N", 2.6, "E"))
         #expect(PhotoMetaReader.read(from: jpeg, dates: false, locations: false) == nil)
-        #expect(PhotoMetaReader.read(from: jpeg, dates: true, locations: false) == PhotoMeta(taken: "2026-07-12T18:30:05"))
+        #expect(PhotoMetaReader.read(from: jpeg, dates: true, locations: false) == PhotoMeta(taken: "2026-07-12T18:30:05", src: "exif"))
         #expect(PhotoMetaReader.read(from: jpeg, dates: false, locations: true) == PhotoMeta(lat: 39.5, lon: 2.6))
     }
 

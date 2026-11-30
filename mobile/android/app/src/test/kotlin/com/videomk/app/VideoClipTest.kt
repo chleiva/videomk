@@ -520,6 +520,14 @@ class VideoClipTest {
         assertEquals(api.filmed, c.entries.map { it.captured })
     }
 
+    @Test fun `with the Settings switch for dates off no time is read or sent for a clip`() = runTest {
+        val api = FilmedApi()
+        val media = FakeClipMedia(ClipProbe(18_000, true, 1080, 1920, byteArrayOf(1), createdUtc = "20260115T073000.000Z"))
+        val c = ctl(this, api, media = media, caps = CAPS.copy(clipsPerVideo = 6, clipsLeftToday = 6)); c.useDates = { false }
+        assertEquals(1, c.addAll(listOf(VideoPick("PXL_20260102_030405123.mp4", "video/mp4", 2048, null) { ByteArrayInputStream(BYTES) }.also { it.dateTakenMs = java.time.Instant.parse("2026-07-15T07:30:00Z").toEpochMilli() }))); advanceUntilIdle()
+        assertEquals(listOf<VideoWhen?>(null), api.filmed); assertNull(c.entries.single().captured)
+    }
+
     @Test fun `removing clips hides them at once, Undo brings them back, and only the end of the window really removes them`() = runTest {
         val api = ScriptedClipApi(); val c = ctl(this, api, caps = CAPS.copy(clipsPerVideo = 4, clipsLeftToday = 4), media = FakeClipMedia(ClipProbe(3_000, false, 100, 100, null)))
         val a = addAndAnswer(c, keep = false); val b = addAndAnswer(c, keep = false)

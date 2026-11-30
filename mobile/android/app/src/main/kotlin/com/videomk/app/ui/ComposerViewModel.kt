@@ -950,7 +950,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         private set
     /** R253 (C3b): the clip pipeline lives in the app (it outlives this screen: a Create can be tapped while clips are still going up). Without an app container (previews) it is local. */
     val clipper: ClipController = (runCatching { container?.clipper }.getOrNull() ?: ClipController(viewModelScope, java.io.File(app.cacheDir, "clips").also { ClipController.cleanLeftovers(it) }, AndroidClipMedia(app))).also {
-        it.onState = { list -> clips = list }; it.defaultSound = { soundOfVideos }; it.network = uploadGate
+        it.onState = { list -> clips = list }; it.defaultSound = { soundOfVideos }; it.network = uploadGate; it.useDates = { settings.useDates }   // R296: the Settings switch for dates covers videos too
         clips = it.visible
     }
 

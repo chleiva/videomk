@@ -8,8 +8,11 @@ public struct PreparedUpload: Sendable {
     public var taken: String?
     public var lat: Double?
     public var lon: Double?
-    public init(data: Data, taken: String? = nil, lat: Double? = nil, lon: Double? = nil) { self.data = data; self.taken = taken; self.lat = lat; self.lon = lon }
-    public init(data: Data, meta: PhotoMeta?) { self.init(data: data, taken: meta?.taken, lat: meta?.lat, lon: meta?.lon) }
+    /// R296: where `taken` came from and its zone (see `CaptureTime`).
+    public var src: String?
+    public var tz: String?
+    public init(data: Data, taken: String? = nil, lat: Double? = nil, lon: Double? = nil, src: String? = nil, tz: String? = nil) { self.data = data; self.taken = taken; self.lat = lat; self.lon = lon; self.src = src; self.tz = tz }
+    public init(data: Data, meta: PhotoMeta?) { self.init(data: data, taken: meta?.taken, lat: meta?.lat, lon: meta?.lon, src: meta?.src, tz: meta?.tz) }
 }
 
 public struct QueueItem: Codable, Sendable, Equatable, Identifiable {
@@ -24,9 +27,12 @@ public struct QueueItem: Codable, Sendable, Equatable, Identifiable {
     public var state: State
     public var libraryID: String?
     public var reason: String?
+    /// R296: where `taken` came from and its zone; optional, an older saved queue has neither (the keys are only written when there is a value).
+    public var src: String?
+    public var tz: String?
 
-    public init(id: String, file: String, size: Int, sha256: String, taken: String? = nil, lat: Double? = nil, lon: Double? = nil, state: State, libraryID: String? = nil, reason: String? = nil) {
-        self.id = id; self.file = file; self.size = size; self.sha256 = sha256; self.taken = taken; self.lat = lat; self.lon = lon; self.state = state; self.libraryID = libraryID; self.reason = reason
+    public init(id: String, file: String, size: Int, sha256: String, taken: String? = nil, lat: Double? = nil, lon: Double? = nil, state: State, libraryID: String? = nil, reason: String? = nil, src: String? = nil, tz: String? = nil) {
+        self.id = id; self.file = file; self.size = size; self.sha256 = sha256; self.taken = taken; self.lat = lat; self.lon = lon; self.state = state; self.libraryID = libraryID; self.reason = reason; self.src = src; self.tz = tz
     }
 }
 
@@ -107,7 +113,7 @@ public actor LibraryUploadQueue {
             let id = UUID().uuidString
             let name = id + ".jpg"
             guard (try? photo.data.write(to: directory.appendingPathComponent(name), options: .atomic)) != nil else { continue }
-            items.append(QueueItem(id: id, file: name, size: photo.data.count, sha256: Self.sha256(photo.data), taken: photo.taken, lat: photo.lat, lon: photo.lon, state: .queued))
+            items.append(QueueItem(id: id, file: name, size: photo.data.count, sha256: Self.sha256(photo.data), taken: photo.taken, lat: photo.lat, lon: photo.lon, state: .queued, src: photo.src, tz: photo.tz))
             ids.append(id)
         }
         cancelRequested = false
@@ -176,7 +182,7 @@ public actor LibraryUploadQueue {
             changed()
             let response: UploadsResponse
             do {
-                response = try await api.requestUploads(batch.map { UploadRequestItem(size: $0.size, sha256: $0.sha256, taken: $0.taken, lat: $0.lat, lon: $0.lon) })
+                response = try await api.requestUploads(batch.map { UploadRequestItem(size: $0.size, sha256: $0.sha256, taken: $0.taken, lat: $0.lat, lon: $0.lon, src: $0.src, tz: $0.tz) })
             } catch let e as LibraryAPIError {
                 if cancelRequested { return }
                 switch e {

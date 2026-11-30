@@ -16,8 +16,11 @@ public struct QueuedFile: Codable, Sendable, Equatable {
     public var lat: Double?
     public var lon: Double?
     public var serverID: String?
-    public init(ref: String, taken: String? = nil, lat: Double? = nil, lon: Double? = nil, serverID: String? = nil) { self.ref = ref; self.taken = taken; self.lat = lat; self.lon = lon; self.serverID = serverID }
-    public var meta: PhotoMeta? { let m = PhotoMeta(taken: taken, lat: lat, lon: lon); return m.isEmpty ? nil : m }
+    /// R296: where `taken` came from and its zone; optional, an older saved request has neither.
+    public var src: String?
+    public var tz: String?
+    public init(ref: String, taken: String? = nil, lat: Double? = nil, lon: Double? = nil, serverID: String? = nil, src: String? = nil, tz: String? = nil) { self.ref = ref; self.taken = taken; self.lat = lat; self.lon = lon; self.serverID = serverID; self.src = src; self.tz = tz }
+    public var meta: PhotoMeta? { let m = PhotoMeta(taken: taken, lat: lat, lon: lon, src: src, tz: tz); return m.isEmpty ? nil : m }
 }
 
 public struct QueuedCreate: Codable, Sendable, Equatable {
@@ -269,7 +272,7 @@ public actor CreateQueueRunner {
         saved.files = try photos.enumerated().map { i, data in
             let ref = try store.putFile(id: job.id, index: i, data: data)
             let m = metas.indices.contains(i) ? metas[i] : nil
-            return QueuedFile(ref: ref, taken: m?.taken, lat: m?.lat, lon: m?.lon, serverID: serverIDs.indices.contains(i) ? serverIDs[i] : nil)      // R252: a photo that went up at attach keeps its id
+            return QueuedFile(ref: ref, taken: m?.taken, lat: m?.lat, lon: m?.lon, serverID: serverIDs.indices.contains(i) ? serverIDs[i] : nil, src: m?.src, tz: m?.tz)      // R252: a photo that went up at attach keeps its id
         }
         try store.save(saved)
         emit(.changed(saved))

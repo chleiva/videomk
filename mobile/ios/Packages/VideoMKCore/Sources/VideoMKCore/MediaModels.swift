@@ -126,7 +126,10 @@ public struct UploadRequestItem: Codable, Sendable, Equatable {
     public var taken: String?
     public var lat: Double?
     public var lon: Double?
-    public init(size: Int, sha256: String, taken: String? = nil, lat: Double? = nil, lon: Double? = nil) { self.size = size; self.sha256 = sha256; self.taken = taken; self.lat = lat; self.lon = lon }
+    /// R296: where `taken` came from (`exif`) and its zone; optional, left out of the body when absent.
+    public var src: String?
+    public var tz: String?
+    public init(size: Int, sha256: String, taken: String? = nil, lat: Double? = nil, lon: Double? = nil, src: String? = nil, tz: String? = nil) { self.size = size; self.sha256 = sha256; self.taken = taken; self.lat = lat; self.lon = lon; self.src = src; self.tz = tz }
 }
 
 public struct UploadSlotResult: Codable, Sendable, Equatable {

@@ -59,7 +59,7 @@ public final class FilePhotoJournal: PhotoJournal, @unchecked Sendable {
         return ((o["photos"] as? [Any]) ?? []).compactMap { e -> DraftPhoto? in
             guard let p = e as? [String: Any], let id = p["id"] as? String, let name = p["file"] as? String, !name.contains("/"), !name.contains("..") else { return nil }
             let url = dir.appendingPathComponent(name)
-            let meta = PhotoMeta(taken: p["taken"] as? String, lat: Quote.num(p["lat"]), lon: Quote.num(p["lon"]))
+            let meta = PhotoMeta(taken: p["taken"] as? String, lat: Quote.num(p["lat"]), lon: Quote.num(p["lon"]), src: p["src"] as? String, tz: p["tz"] as? String)
             let bytes = Quote.num(p["bytes"]).map { Int64($0) } ?? Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
             return DraftPhoto(id: id, file: url, bytes: bytes, meta: meta.isEmpty ? nil : meta, serverID: p["server"] as? String, uploadedAt: Quote.num(p["at"]).map { Date(timeIntervalSince1970: $0) }, seq: Quote.int(p["seq"]))
         }
@@ -72,6 +72,7 @@ public final class FilePhotoJournal: PhotoJournal, @unchecked Sendable {
             if let t = d.meta?.taken { p["taken"] = t }
             if let lat = d.meta?.lat { p["lat"] = lat }
             if let lon = d.meta?.lon { p["lon"] = lon }
+            if let src = d.meta?.src { p["src"] = src }; if let tz = d.meta?.tz { p["tz"] = tz }      // R296: new optional keys; an older build ignores them
             if let s = d.serverID { p["server"] = s }
             if let a = d.uploadedAt { p["at"] = a.timeIntervalSince1970 }
             if let q = d.seq { p["seq"] = q }
