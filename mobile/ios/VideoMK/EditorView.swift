@@ -52,7 +52,7 @@ struct EditorView: View {
                 Button(tr("editor.reload")) { Task { await model.load() } }.buttonStyle(TonalButtonStyle(fullWidth: false)).accessibilityIdentifier("editorReload")
             }
             .padding(.horizontal, Theme.gutter).frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .rendering(let mode): RenderingView(mode: mode) { dismiss() }
+        case .rendering(let mode): RenderingView(mode: mode, progress: model.progress) { dismiss() }
         case .done(let mode): DoneView(mode: mode, url: model.resultURL, onKeepEditing: { model.keepEditing() }, onClose: { dismiss() })
         case .editing: editor(model)
         }
@@ -184,17 +184,23 @@ struct BeatRow: View {
     }
 }
 
-/// Publishing or making the preview: what is happening in words, and a way out (it keeps going on the server).
+/// Publishing or making the preview: what is happening in words (phase, parts, time left), a way out (it keeps going on the server), and no promise the server did not make (R276).
 struct RenderingView: View {
     let mode: RenderMode
+    var progress: EditProgress?
     var onClose: () -> Void = {}
     var body: some View {
         VStack(spacing: Theme.Space.l) {
-            LiveSpinner(size: 34)
             Text(mode == .final ? tr("editor.publishing_your_video") : tr("editor.making_your_preview")).textRole(.title).foregroundStyle(Theme.text).multilineTextAlignment(.center)
-            Text(tr("editor.only_the_scenes_you_changed")).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            if let f = progress?.fraction { ProgressView(value: f).tint(Theme.primary).accessibilityIdentifier("renderingBar") } else { ProgressView().tint(Theme.primary).accessibilityIdentifier("renderingBar") }
+            VStack(spacing: Theme.Space.xs) {
+                Text(EditProgressText.phase(progress)).font(.role(.headline)).foregroundStyle(Theme.text).multilineTextAlignment(.center).accessibilityIdentifier("renderingPhase")
+                if let count = EditProgressText.count(progress) { Text(count).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("renderingCount") }
+                if let left = EditProgressText.timeLeft(progress) { Text(left).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("renderingLeft") }
+            }
+            .accessibilityElement(children: .combine)
+            Text(EditProgressText.body(mode: mode, progress: progress)).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("renderingBody")
             Button(tr("common.close"), action: onClose).buttonStyle(TonalButtonStyle(fullWidth: false)).accessibilityIdentifier("renderingClose")
-            Text(tr("making.leave_promise")).font(.role(.caption)).foregroundStyle(Theme.textSecondary)
         }
         .padding(Theme.Space.xxl).frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityIdentifier("renderingView")

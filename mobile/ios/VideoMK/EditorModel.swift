@@ -16,6 +16,7 @@ final class EditorModel {
     private(set) var picks: [String: String] = [:]
     var banner: String?          // conflict / validation / network message the user can act on
     private(set) var resultURL: URL?
+    private(set) var progress: EditProgress?   // R276: where the running edit is, refreshed on every poll while it renders
 
     init(videoID: String, app: AppModel) { self.videoID = videoID; self.app = app }
 
@@ -45,7 +46,7 @@ final class EditorModel {
             let s = try await app.editorSnapshot(videoID)
             adopt(s)
             phase = s.editState == .rendering ? .rendering(RenderMode(rawValue: s.editMode ?? "") ?? .preview) : .editing
-            if case .rendering(let mode) = phase { await waitForRender(mode) }
+            if case .rendering(let mode) = phase { progress = s.progress; await waitForRender(mode) }
         } catch let e as APIError { phase = .failed(e.message) } catch { phase = .failed(APIError.server.message) }
     }
 
@@ -79,6 +80,7 @@ final class EditorModel {
         banner = nil
         do {
             _ = try await app.applyEdits(videoID, baseRev: s.rev, ops: ops, mode: mode)
+            progress = nil
             phase = .rendering(mode)
             await waitForRender(mode)
         } catch let e as APIError {
@@ -90,7 +92,9 @@ final class EditorModel {
         for _ in 0..<150 {  // about 10 minutes
             try? await Task.sleep(for: .seconds(4))
             if Task.isCancelled { return }
-            guard let s = try? await app.editorSnapshot(videoID), s.editState != .rendering else { continue }
+            guard let s = try? await app.editorSnapshot(videoID) else { continue }
+            if s.editState == .rendering { progress = s.progress ?? progress; continue }
+            progress = nil
             adopt(s)
             if s.editState == .failed { phase = .failed(tr("editor.render_failed")); return }
             resultURL = mode == .final ? s.finalURL : s.previewURL
