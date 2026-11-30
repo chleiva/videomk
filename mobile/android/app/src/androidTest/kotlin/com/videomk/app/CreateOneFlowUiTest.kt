@@ -68,8 +68,19 @@ class CreateOneFlowUiTest {
     /** Everything a screen reader would find in a node: its own description and text, and its children's. */
     private fun said(n: androidx.test.uiautomator.UiObject2): String = (listOfNotNull(n.contentDescription, n.text) + n.children.map { said(it) }).joinToString(" | ")
 
-    private fun open() { Ui.launch(signedIn = true, tokens = fakeToken() to ""); Ui.openCreate(); Ui.require("sendButton"); Thread.sleep(800) }
-    private fun hideKeyboard() { if (device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")) { device.pressBack(); Thread.sleep(600) } }
+    private fun open() { Ui.launch(signedIn = true, tokens = fakeToken() to ""); Ui.openCreate(); Ui.require("sendButton"); Thread.sleep(800); settle() }
+
+    /** Waits until the dock stops moving (a fresh app loads its list and its options a moment after Create opens, and the caption under Create comes or goes with them). */
+    private fun settle() {
+        var last = Ui.require("photoButton").visibleBounds; var same = 0
+        for (i in 1..60) { Thread.sleep(400); val now = Ui.require("photoButton").visibleBounds; if (now == last) { if (++same >= 9) return } else { same = 0; last = now } }
+    }
+    private fun hideKeyboard() {
+        if (device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")) device.pressBack()
+        for (i in 1..12) { if (!device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")) break; Thread.sleep(250) }
+        Thread.sleep(600)
+        settle()   // the dock settles after the keyboard goes: a menu opened mid-animation would be placed against the old place of its button
+    }
 
     private fun composer(): ComposerViewModel {
         var vm: ComposerViewModel? = null
@@ -167,7 +178,7 @@ class CreateOneFlowUiTest {
             val lastRow = generateSequence(library) { it.parent }.firstOrNull { it.isClickable }?.visibleBounds ?: library.visibleBounds
             val gap = (button.top - lastRow.bottom) / density
             // the menu's surface adds 8 dp under its last row; the surface's bottom edge is 8 dp above the button, so the row ends about 16 dp above it
-            assertTrue("the menu's bottom edge sits 8 dp above the button (the last row ends $gap dp above it)", gap in 8f..24f)
+            assertTrue("the menu's bottom edge sits 8 dp above the button (the last row ends $gap dp above it; button $button, last row $lastRow)", gap in 8f..24f)
             val row = generateSequence(phone) { it.parent }.firstOrNull { it.isClickable }?.visibleBounds ?: phone.visibleBounds
             assertTrue("rows are 48 dp or more", row.height() / density >= 47.5f)
             assertTrue("min width 272 dp", (generateSequence(phone) { it.parent }.firstOrNull { it.isClickable }?.visibleBounds?.width() ?: 0) / density >= 270f)
@@ -198,7 +209,7 @@ class CreateOneFlowUiTest {
         undo.click(); Thread.sleep(700)
         assertEquals("Undo puts everything back", "97 of 500", Ui.require("photoGridCounter").text)
         Ui.require("grid-videos").click(); Thread.sleep(700); shot("07-grid-videos")
-        assertEquals("the Videos filter shows only videos", 0, device.findObjects(By.descStartsWith("Photo ")).size)
+        assertEquals("the Videos filter shows only videos", 0, Ui.require("photoGrid").findObjects(By.descStartsWith("Photo ")).size)
         device.pressBack(); Thread.sleep(400); Ui.require("photosNote")
     }
 

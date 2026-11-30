@@ -9,6 +9,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -70,7 +71,29 @@ internal fun AttachMenuPopup(
             Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp).semantics { if (com.videomk.app.BuildConfig.DEBUG) testTagsAsResourceId = true }.testTag("attachSheet")) { rows() }
         }
     } else {
-        VmkMenu(true, onDismiss, Modifier.widthIn(min = 272.dp), offset = DpOffset(0.dp, (-8).dp)) { rows() }
+        AnchoredAbove(onDismiss) { Column(Modifier.widthIn(min = 272.dp).padding(vertical = 8.dp)) { rows() } }
     }
 }
 
+
+/**
+ * A menu surface in its own popup layer, placed by our own rule so the geometry never depends on the platform's flip logic: its bottom edge is exactly 8 dp above the top of its anchor (the attach
+ * button), its start edge is the anchor's start edge (the end edge in a right-to-left language), and it never leaves the window. Back and a tap outside dismiss it.
+ */
+@Composable
+private fun AnchoredAbove(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.roundToPx() }
+    val provider = remember(gap) {
+        object : androidx.compose.ui.window.PopupPositionProvider {
+            override fun calculatePosition(anchorBounds: androidx.compose.ui.unit.IntRect, windowSize: androidx.compose.ui.unit.IntSize, layoutDirection: androidx.compose.ui.unit.LayoutDirection, popupContentSize: androidx.compose.ui.unit.IntSize): androidx.compose.ui.unit.IntOffset {
+                val x = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) anchorBounds.left else anchorBounds.right - popupContentSize.width
+                return androidx.compose.ui.unit.IntOffset(x.coerceIn(0, maxOf(0, windowSize.width - popupContentSize.width)), (anchorBounds.top - gap - popupContentSize.height).coerceAtLeast(0))
+            }
+        }
+    }
+    androidx.compose.ui.window.Popup(provider, onDismissRequest = onDismiss, properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
+        androidx.compose.material3.Surface(
+            shape = RoundedCornerShape(Vmk.radii.card), color = VmkMenuStyle.container(), shadowElevation = 8.dp, border = VmkMenuStyle.border(), modifier = Modifier.testTag("attachMenu"),
+        ) { content() }
+    }
+}
