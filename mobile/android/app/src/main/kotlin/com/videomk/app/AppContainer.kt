@@ -164,12 +164,12 @@ class AppContainer(
      */
     val aiConsent: com.videomk.app.core.AiConsentController by lazy {
         com.videomk.app.core.AiConsentController(
-            api = { if (DebugHooks.fakeBackend(appContext) != null) null else accountApi as? com.videomk.app.core.AiConsentApi },
+            api = { DebugHooks.fakeConsent(appContext) ?: if (DebugHooks.fakeBackend(appContext) != null) null else accountApi as? com.videomk.app.core.AiConsentApi },
             appVersion = BuildConfig.VERSION_NAME, user = { auth?.userId }, local = com.videomk.app.data.AiConsentPrefs(appContext),
         )
     }
     /** "Report this video": the feedback route with kind `content_report`. Null when the app has no server address. */
-    val reportApi: com.videomk.app.core.ReportApi? by lazy { accountApi as? com.videomk.app.core.ReportApi }
+    val reportApi: com.videomk.app.core.ReportApi? by lazy { DebugHooks.fakeReport(appContext) ?: accountApi as? com.videomk.app.core.ReportApi }
 
     /** Feedback (docs/FEEDBACK.md). Null when the app has no server address. */
     val feedbackApi: com.videomk.app.core.FeedbackApi? by lazy { accountApi as? com.videomk.app.core.FeedbackApi }

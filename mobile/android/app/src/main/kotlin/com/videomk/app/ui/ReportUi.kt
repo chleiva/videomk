@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -84,7 +87,7 @@ fun ReportSheet(api: ReportApi?, videoId: String, onClose: () -> Unit) {
                     }
                     Text(stringResource(R.string.report_thanks_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Vmk.colors.text, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }.testTag("reportThanks"))
                     Text(stringResource(R.string.report_thanks_body), style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.textSecondary, textAlign = TextAlign.Center)
-                    PrimaryButton(stringResource(R.string.common_done), onClose, Modifier.testTag("reportDone"))
+                    PrimaryButton(stringResource(R.string.common_done), onClose, Modifier.padding(top = 12.dp).testTag("reportDone"))   // room between the words and the button
                 }
                 return@Column
             }
@@ -93,7 +96,7 @@ fun ReportSheet(api: ReportApi?, videoId: String, onClose: () -> Unit) {
             Text(stringResource(R.string.report_why), style = MaterialTheme.typography.titleSmall, color = Vmk.colors.textSecondary, modifier = Modifier.semantics { heading() })
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {   // one under the other: a plain list of four, never a row that wraps unevenly
                 for ((r, res) in listOf(ReportReason.Harmful to R.string.report_reason_harmful, ReportReason.Misleading to R.string.report_reason_misleading, ReportReason.Privacy to R.string.report_reason_privacy, ReportReason.Other to R.string.report_reason_other)) {
-                    ChoiceChip(stringResource(res), reason == r, Modifier.fillMaxWidth().testTag("reportReason-${r.wire}")) { reason = r; flow.pick(r) }
+                    ReasonRow(stringResource(res), reason == r, Modifier.testTag("reportReason-${r.wire}")) { reason = r; flow.pick(r) }
                 }
             }
             val label = stringResource(R.string.report_field_label)
@@ -115,5 +118,19 @@ fun ReportSheet(api: ReportApi?, videoId: String, onClose: () -> Unit) {
             }
             if (reason == null) Text(stringResource(R.string.report_pick_hint), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
+    }
+}
+
+/** One reason of the report: a full-width radio row (the chosen one tints and gets a check at its end, so nothing shifts when it is chosen). At least 52 dp high. */
+@Composable
+private fun ReasonRow(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val haptics = rememberHaptics()
+    androidx.compose.foundation.layout.Row(
+        modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).background(if (selected) Vmk.colors.primaryContainer else Vmk.colors.surfaceRaised)
+            .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { haptics.play(DesignTokens.Haptic.Selection); onClick() }.semantics { this.selected = selected }.padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = if (selected) Vmk.colors.primary else Vmk.colors.text, modifier = Modifier.weight(1f))
+        if (selected) Icon(Sym.Check, null, tint = Vmk.colors.primary, modifier = Modifier.size(20.dp))
     }
 }

@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.videomk.app.R
@@ -54,7 +55,7 @@ import kotlinx.coroutines.launch
  * privacy policy, "Agree and continue" and "Not now". Nothing is ticked beforehand and nothing is hidden: Not now is as easy to reach as Agree, and sends nothing. Swiping the sheet away is Not now.
  * [settings] is the same text with the status and "Withdraw permission"; [onClose] closes it (the first-use sheet answers through [AiConsentController.decide]).
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun AiConsentSheet(consent: AiConsentController, settings: Boolean = false, onClose: () -> Unit = {}) {
     val phase by consent.phase.collectAsState()
@@ -73,7 +74,7 @@ fun AiConsentSheet(consent: AiConsentController, settings: Boolean = false, onCl
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { !working }),
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), containerColor = Vmk.colors.surface,
     ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp).testTag("consentSheet")) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp).semantics { if (com.videomk.app.BuildConfig.DEBUG) testTagsAsResourceId = true }.testTag("consentSheet")) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (settings) SheetHeader(stringResource(R.string.consent_settings_title), { dismiss() }, closeTag = "consentClose", closeLabel = stringResource(R.string.common_done))
                 else Text(stringResource(R.string.consent_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Vmk.colors.text, modifier = Modifier.padding(top = 8.dp).semantics { heading() }.testTag("consentTitle"))
@@ -96,8 +97,11 @@ fun AiConsentSheet(consent: AiConsentController, settings: Boolean = false, onCl
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { details = !details }.semantics { stateDescription = if (details) expanded else collapsed }.testTag("consentDetails"),
                     verticalAlignment = Alignment.CenterVertically,
-                ) { Text(stringResource(R.string.consent_who_details), style = MaterialTheme.typography.titleSmall, color = Vmk.colors.primary) }
-                if (details) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ) {
+                    Text(stringResource(R.string.consent_who_details), style = MaterialTheme.typography.titleSmall, color = Vmk.colors.primary, modifier = Modifier.weight(1f, fill = false))
+                    Icon(if (details) Sym.ExpandLess else Sym.ExpandMore, null, tint = Vmk.colors.primary, modifier = Modifier.padding(start = 4.dp).size(20.dp))   // the row opens and closes: say so with a chevron
+                }
+                if (details) Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {   // the list of three stays apart from the closing lines
                     for (p in consent.providers) Column(Modifier.semantics(mergeDescendants = true) {}) {
                         Text(p.name, style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text)
                         Text(p.what, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
@@ -105,7 +109,7 @@ fun AiConsentSheet(consent: AiConsentController, settings: Boolean = false, onCl
                 }
                 Text(stringResource(R.string.consent_why), style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.text, modifier = Modifier.testTag("consentWhy"))
                 Text(stringResource(R.string.consent_control), style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.text, modifier = Modifier.testTag("consentControl"))
-                TextButton(onClick = { runCatching { uri.openUri(privacy) } }, modifier = Modifier.heightIn(min = 48.dp).testTag("consentPrivacy")) {
+                TextButton(onClick = { runCatching { uri.openUri(privacy) } }, modifier = Modifier.heightIn(min = 48.dp).testTag("consentPrivacy"), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 8.dp)) {   // flush with the text above
                     Text(stringResource(R.string.consent_privacy_link), style = MaterialTheme.typography.titleSmall, color = Vmk.colors.primary)
                 }
                 (phase as? AiConsentController.Phase.Failed)?.let { f ->

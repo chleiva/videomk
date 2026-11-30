@@ -100,6 +100,15 @@ class FakeMediaApi(private val full: Boolean = false, private val dupes: Boolean
     }
     override suspend fun delete(ids: List<String>): DeleteResult { photos.removeAll { it.id in ids }; videos.removeAll { it.id in ids }; return DeleteResult(ids.size, 1_700_000_000) }
     override suspend fun search(query: String, limit: Int, drop: List<String>, cursor: String?, kind: MediaKind): SearchResult {
+        // `files/fake_search` (R273 screenshots): "slow" (the question runs for a minute: the skeleton), "fail" (it fails: "Try again"), "relaxed" (the server let a place go)
+        when (runCatching { java.io.File(context?.filesDir, "fake_search").readText().trim() }.getOrDefault("")) {
+            "slow" -> kotlinx.coroutines.delay(60_000)
+            "fail" -> { kotlinx.coroutines.delay(400); throw ApiError.Server }
+            "relaxed" -> {
+                val some = (photos.take(8) + videos.take(2)).sortedByDescending { it.taken ?: it.added }
+                return SearchResult(Understood("snow peaks", null, null, emptyList(), listOf(SearchChip("text", "snow peaks")), relaxed = listOf("Switzerland")), some.take(limit), "vector", null, MediaCounts(8, 2, 10))
+            }
+        }
         val chips = listOf(SearchChip("place", "Thailand"), SearchChip("date", "2025")).filter { it.label !in drop }
         val ph = photos.filter { it.place?.contains("Thailand") == true }; val vi = videos.take(3)
         val items = when (kind) { MediaKind.Photo -> ph; MediaKind.Video -> vi; MediaKind.All -> (ph.take(6) + vi).sortedByDescending { it.taken ?: it.added } }

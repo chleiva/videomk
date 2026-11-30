@@ -68,6 +68,8 @@ class FakeDebugBackend(private val deckDemo: Boolean = false) : Backend {
     private fun finished(): Boolean = java.io.File("/data/data/com.videomk.app/files/fake_finish").exists()
     /** With the fake look picker on (`files/fake_looks`), the first finished video says which look the director chose and why, as the video record does. */
     private fun withLooks(list: List<VideoItem>): List<VideoItem> {
+        // `files/fake_experimental` (R275 screenshots): the first finished video was made in the cartoon look, which the server calls experimental
+        if (java.io.File("/data/data/com.videomk.app/files/fake_experimental").exists()) return list.map { if (it.id == "v1") it.copy(look = AppliedLook("cartoon", "cartoon", why = null, byAuto = false), experimental = true) else it }
         if (!java.io.File("/data/data/com.videomk.app/files/fake_looks").exists()) return list
         val why = if (Txt.localeTag == "es") "Un proceso paso a paso se entiende mejor dibujado." else "A step-by-step process is clearest drawn."
         return list.map { if (it.id == "v1") it.copy(look = AppliedLook("auto", "whiteboard", why = why, byAuto = true)) else it }
