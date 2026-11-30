@@ -284,7 +284,7 @@ def test_a_planning_resume_that_fails_the_same_way_again_is_terminal_and_a_row_w
     from common import failure_kinds
     vid = _planning_failed(env, resumes=1, resumed_from_sig="abc", failure_sig="abc")
     v = failure_kinds.verdict(_row(env, vid))
-    assert v.terminal and v.reason == "same_error_after_resume" and v.retry_kind == "none"
+    assert v.terminal and v.reason == "same_error_after_resume" and v.retry_kind == "edit"   # R257: edit, not a dead card
     code, body = _call(env, vid)
     assert code == 409 and not env.sfn.calls
     vid2 = _planning_failed(env, put_request=False)
@@ -360,17 +360,17 @@ def _making(env, **kw):
 def test_recovery_goes_once_and_never_twice_on_the_same_error(env):
     vid = _making(env)
     first = _decide(vid)
-    assert first == {"again": True, "n": 1}
+    assert first == {"again": True, "n": 1, "wait_s": 30}
     row = _row(env, vid)
     assert row["auto_recoveries"] == 1 and row["recovery_base_usd"] == Decimal("0.2")
-    assert _decide(vid) == {"again": False, "n": 0}   # the same error again: a deterministic failure does not heal by repeating it
+    assert _decide(vid) == {"again": False, "n": 0, "wait_s": 0}   # the same error again: a deterministic failure does not heal by repeating it
 
 
 def test_recovery_is_capped_per_attempt(env):
     vid = _making(env)
     got = [_decide(vid, err={"Error": "States.TaskFailed", "Cause": "cause-" + "abcd"[i]})["again"] for i in range(4)]
-    assert got == [True, True, False, False]   # MAX_AUTO_RECOVERIES = 2
-    assert _row(env, vid)["auto_recoveries"] == 2
+    assert got == [True, True, True, False]   # R257: MAX_AUTO_RECOVERIES = 3 (temporary errors, each after its backoff)
+    assert _row(env, vid)["auto_recoveries"] == 3
 
 
 @pytest.mark.parametrize("kw", [{"plan": False}, {"status": "CANCELLED"}, {"status": "COMPLETE"}])
@@ -477,9 +477,9 @@ def test_the_workflow_recovers_before_it_fails(stacks):
     for state, stage, nxt in (("V2Beats", "producing", "V2FailedAtBeats"), ("V2Timeline", "producing", "V2FailedAtTimeline"), ("V2Render", "producing", "V2FailedAtRender"), ("V2Finalize", "finishing", "V2FailedAtFinalize")):
         assert [c["Next"] for c in s[state]["Catch"]] == ([nxt] if state != "V2Finalize" else ["V2FinalizeTimedOut", nxt])   # R201: a finalize timeout is deterministic: it does not go to Recover (FinalizeTimeout)
         assert s[nxt]["Parameters"]["failed_stage"] == stage and s[nxt]["Next"] == "V2Recover"
-    assert s["V2Recover"]["Next"] == "V2Again?" and s["V2Again?"]["Choices"][0]["Next"] == "V2ReEnter" and s["V2Again?"]["Default"] == "V2MarkFailed" and s["V2ReEnter"]["Next"] == "V2Beats"
+    assert s["V2Recover"]["Next"] == "V2Again?" and s["V2Again?"]["Choices"][0]["Next"] == "V2Backoff" and s["V2Backoff"]["Next"] == "V2ReEnter" and s["V2Again?"]["Default"] == "V2MarkFailed" and s["V2ReEnter"]["Next"] == "V2Beats"
     assert [c["Next"] for c in s["V2Recover"]["Catch"]] == ["V2MarkFailed"]   # a broken recovery step never hides the failure or skips the refund
-    assert [c["Next"] for c in s["V2Plan"]["Catch"]] == ["V2MarkFailed"]   # a plan failure is not recoverable from storage (nothing is stored)
+    assert [c["Next"] for c in s["V2Plan"]["Catch"]] == ["V2MarkFailed"]   # (this stack has no videoUpload, so no launcher steps: the Plan step's own recovery, R257, is tested in test_r257_no_hard_stops.py)
     assert sm["Properties"].get("DefinitionString") and j["TimeoutSeconds"] == 3600
     assert any(r.get("MaxAttempts") == 1 for r in s["V2Finalize"]["Retry"] if r["ErrorEquals"] == ["States.TaskFailed"])
 

@@ -173,7 +173,9 @@ class EngineV2(Construct):
                 reenter.add_retry(errors=TRANSIENT, interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)
                 reenter.add_catch(failure, errors=["States.ALL"], result_path="$.error")
                 again = sfn.Choice(self, f"{p}Again?")
-                again.when(sfn.Condition.boolean_equals("$.recover.again", True), reenter).otherwise(failure)
+                backoff = sfn.Wait(self, f"{p}Backoff", time=sfn.WaitTime.seconds_path("$.recover.wait_s"))   # R257: incremental backoff (30 s, 2 min, 8 min: recover_handler.BACKOFF_S) before an automatic attempt; the video stays "being made"
+                again.when(sfn.Condition.boolean_equals("$.recover.again", True), backoff).otherwise(failure)
+                backoff.next(reenter)
                 decide.next(again)
                 reenter.next(beats_map)
                 for t, stage, state in ((beats_map, "producing", "Beats"), (timeline_t, "producing", "Timeline"), (render, "producing", "Render"), (finalize_t, "finishing", "Finalize")):
@@ -232,7 +234,20 @@ class EngineV2(Construct):
         mark_failed = tasks.LambdaInvoke(self, "V2MarkFailed", lambda_function=mark_failed_fn, payload_response_only=True, result_path="$.error_result")
         failure = sfn.Chain.start(mark_failed).next(sfn.Fail(self, "V2Failed"))
         plan_t = invoke("V2Plan", plan_fn, result_path="$")
-        plan_t.add_catch(failure, errors=["States.ALL"], result_path="$.error")
+        plan_catch: sfn.IChainable = failure   # R257: with recovery and the launcher's steps, a TEMPORARY failure of the Plan step is retried by itself after a backoff (see below); anything else goes to MarkFailed as before
+        if recovery and prepare_media_fn_name:
+            plan_failed = sfn.Pass(self, "V2FailedAtPlan", parameters={"video_id.$": "$.video_id", "error.$": "$.error", "failed_stage": "planning", "failed_state": "Plan"}, result_path="$")
+            plan_decide = tasks.LambdaInvoke(self, "V2PlanRecover", lambda_function=recover_fn, payload_response_only=True, result_path="$.recover",
+                                             payload=sfn.TaskInput.from_object({"video_id.$": "$.video_id", "error.$": "$.error", "failed_state.$": "$.failed_state"}))
+            plan_decide.add_retry(errors=TRANSIENT, interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)
+            plan_decide.add_catch(failure, errors=["States.ALL"], result_path="$.recover_error")   # a broken recovery step never hides the failure: MarkFailed still runs and refunds
+            plan_wait = sfn.Wait(self, "V2PlanBackoff", time=sfn.WaitTime.seconds_path("$.recover.wait_s"))
+            plan_again = sfn.Choice(self, "V2PlanAgain?")
+            plan_failed.next(plan_decide)
+            plan_decide.next(plan_again)
+            plan_again.when(sfn.Condition.boolean_equals("$.recover.again", True), plan_wait).otherwise(failure)
+            plan_catch = plan_failed
+        plan_t.add_catch(plan_catch, errors=["States.ALL"], result_path="$.error")
         first, _ = tail("V2", failure, recover=recovery, replan=plan_t if recovery else None)
         mark_rejected = tasks.LambdaInvoke(self, "V2MarkRejected", lambda_function=mark_rejected_fn, payload_response_only=True, result_path="$.rejected")
         mark_rejected.add_catch(failure, errors=["States.ALL"], result_path="$.error")
@@ -314,6 +329,12 @@ class EngineV2(Construct):
                 needs_understand = sfn.Choice(self, "V2NeedsUnderstand?")
                 needs_understand.when(sfn.Condition.is_present("$.understand_media[0]"), u_start).otherwise(needs_prep)
                 entry = needs_understand
+        if recovery and prepare_media_fn_name:   # R257: after the backoff the Plan step's own input is rebuilt from the stored request, with the photos given back (video_retry.plan_retry_input, served by the launcher), and the workflow goes round from its entry: nothing made is made twice
+            plan_reprep = tasks.LambdaInvoke(self, "V2PlanRePrep", lambda_function=prep_fn, payload_response_only=True, result_path="$", payload=sfn.TaskInput.from_object({"plan_retry_step": True, "video_id.$": "$.video_id"}))
+            plan_reprep.add_retry(errors=TRANSIENT + ["Lambda.Unknown", "Sandbox.Timedout"], interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)
+            plan_reprep.add_catch(failure, errors=["States.ALL"], result_path="$.reprep_error")   # the original error stays on the state: MarkFailed names it and refunds
+            plan_wait.next(plan_reprep)
+            plan_reprep.next(entry)
         if recovery:   # {resume: true} (POST .../resume): the plan is stored, so start at the tail with the input the plan step would have given (no model, nothing made twice)
             resume_t = tasks.LambdaInvoke(self, "V2ResumeStart", lambda_function=reenter_fn, payload_response_only=True, result_path="$", payload=sfn.TaskInput.from_object({"video_id.$": "$.video_id"}))
             resume_t.add_retry(errors=TRANSIENT, interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)

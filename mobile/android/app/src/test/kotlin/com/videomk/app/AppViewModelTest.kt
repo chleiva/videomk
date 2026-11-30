@@ -620,4 +620,34 @@ class AppViewModelTest {
         assertTrue(a.state.value.pending.isEmpty()); assertTrue(a.state.value.phase is Phase.SignedIn)
         assertEquals("plan_length", (com.videomk.app.core.CreateErrors.fromGenerate(r.error) as com.videomk.app.core.CreateStop.Plan).code)
     }
+
+    // ---- R257: ONE Create per intent (docs/NO_HARD_STOPS_2026-11-30.md): the owner's "it is duplicating stuff"
+    @Test fun `a moved price answered 409 and tapped again is the same request id, so the server can never make two videos from one intent`() = runBlocking {
+        val a = vm(); a.start(); a.await { it.phase is Phase.SignedIn }
+        backend.startError = ApiError.PriceChanged(4, 3, "changed")
+        val first = a.submitStart("Our week in Wengen", CreateOptions(), emptyList(), emptyList(), listOf("L1"), holdMillis = 5000)
+        assertTrue(first is com.videomk.app.core.SubmitOutcome.Stopped && first.error is ApiError.PriceChanged)
+        backend.startError = null
+        a.submitStart("Our week in Wengen", CreateOptions(), emptyList(), emptyList(), listOf("L1"), holdMillis = 5000)   // the person taps Create again at the new price
+        assertEquals(2, backend.startCalls.size); assertEquals("the same intent, the same request id", backend.startCalls[0].second, backend.startCalls[1].second)
+        a.submitStart("Another idea for a video", CreateOptions(), holdMillis = 5000)   // after the first was accepted a different request has its own id
+        assertTrue(backend.startCalls[1].second != backend.startCalls[2].second)
+        a.submitStart("Our week in Wengen", CreateOptions(), emptyList(), emptyList(), listOf("L1"), holdMillis = 5000)   // the same words once the first was accepted are a NEW intent, never swallowed
+        assertTrue(backend.startCalls[1].second != backend.startCalls[3].second)
+    }
+
+    @Test fun `a lost connection and a tap again is the same request id too, and a request that gained its photos is another one`() = runBlocking {
+        val a = vm(); a.start(); a.await { it.phase is Phase.SignedIn }
+        backend.startError = ApiError.Network
+        a.submitAwait("A video of my cat at the beach", CreateOptions(), emptyList(), emptyList(), listOf("L1"))
+        backend.startError = null
+        a.submitAwait("A video of my cat at the beach", CreateOptions(), emptyList(), emptyList(), listOf("L1"))
+        assertEquals(backend.startCalls[0].second, backend.startCalls.last().second)
+        backend.startError = ApiError.Network
+        a.submitAwait("A video of my cat at the beach", CreateOptions(), emptyList(), emptyList(), emptyList())   // words only
+        backend.startError = null
+        val before = backend.startCalls.last().second
+        a.submitAwait("A video of my cat at the beach", CreateOptions(), emptyList(), emptyList(), listOf("L1", "L2"))   // the same words, now with its photos: another request, never the words-only one
+        assertTrue(before != backend.startCalls.last().second)
+    }
 }

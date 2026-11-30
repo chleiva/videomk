@@ -35,4 +35,16 @@
     <string name="opt_note_whiteboard">Whiteboard videos are drawn on paper, so colors and background are set for you.</string>
     <string name="opt_note_cartoon">Cartoon scenes come with their own backdrops, so there is no background to choose.</string>
     <string name="restore_left_out">Some of your files are no longer available and were left out.</string>
+    <!-- R257: "Edit and send again" brings the request back whole, and Create never sends early (docs/NO_HARD_STOPS_2026-11-30.md) -->
+    <string name="composer_restoring">Bringing back your photos and videos…</string>
+    <string name="restore_a11y_done">Your photos and videos are back.</string>
+    <plurals name="restore_gone">
+        <item quantity="one">%1$d of your files is no longer available and was left out.</item>
+        <item quantity="other">%1$d of your files are no longer available and were left out.</item>
+    </plurals>
+    <plurals name="restore_phone_photos">
+        <item quantity="one">%1$d photo from your phone was not kept. Add it again if you want it.</item>
+        <item quantity="other">%1$d photos from your phone were not kept. Add them again if you want them.</item>
+    </plurals>
+    <string name="failed_retrying_line">Taking a little longer. We are trying again.</string>
 </resources>

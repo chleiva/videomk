@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import re
+import time
 from typing import Any, Dict
 
 from common import failure_kinds, recovery, wallet
@@ -21,7 +22,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if not video_id:
         return {"status": "FAILED", "video_id": ""}
 
-    extra: Dict[str, Any] = {"failure_code": _error_summary(event) or "UNKNOWN", "failure_sig": failure_kinds.signature(event.get("error"))}   # the signature lets a resume that fails the same way be told apart (common/failure_kinds.py)
+    extra: Dict[str, Any] = {"failure_code": _error_summary(event) or "UNKNOWN", "failure_sig": failure_kinds.signature(event.get("error")), "failed_at": int(time.time())}   # R257: when it failed (the cool-down of a continue after the same error reads it); the signature lets a resume that fails the same way be told apart (common/failure_kinds.py)
     if event.get("failed_stage") in ("planning", "producing", "finishing"):   # where it stopped, for "Try again from where it stopped" (common/recovery.py)
         extra["failed_stage"] = event["failed_stage"]
     if event.get("failed_state"):

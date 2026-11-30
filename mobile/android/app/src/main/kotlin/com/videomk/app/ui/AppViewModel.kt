@@ -452,7 +452,7 @@ class AppViewModel(
         waits: List<com.videomk.app.core.MediaWait> = emptyList(), phoneVideos: Int = 0, etaSeconds: Double? = null,
         holdMillis: Long = if (photos.isEmpty() && inputs.all { it.serverId != null } && waits.isEmpty()) HOLD_MILLIS else UPLOAD_HOLD_MILLIS): SubmitOutcome {
         val fingerprint = attemptFingerprint(brief, options, photos, libraryMedia, deck, dictationIds, clipIds, libraryChoices, inputs)
-        val reuse = lostAnswer?.takeIf { it.first == fingerprint }?.second   // the same Create tapped again after a lost answer keeps its request id (no second video, no second charge)
+        val reuse = intent.reuse(fingerprint)   // the same Create tapped again after a lost answer, a moved price or a lost connection keeps its request id (no second video, no second charge); R257
         val p = register(brief, options, photos, meta, libraryMedia, intake, deck, deckTitle, dictationIds, requestId = reuse, clipIds = clipIds, libraryChoices = libraryChoices, restore = restore, inputs = inputs, priceToken = priceToken, waits = waits, phoneVideos = phoneVideos, etaSeconds = etaSeconds)
         held += p.id
         val answer = kotlinx.coroutines.CompletableDeferred<SubmitOutcome>()
@@ -461,7 +461,7 @@ class AppViewModel(
         val outcome = try { kotlinx.coroutines.withTimeoutOrNull(holdMillis) { answer.await() } } finally { held -= p.id }   // from here on a failure ends on the card, not on Create
         // R249: Create closes and the draft's files are deleted: never before the request has made its own copies of them (500 photos take a moment to copy)
         if (outcome == null) kotlinx.coroutines.withTimeoutOrNull(120_000) { savedSignal?.await() }
-        lostAnswer = if (outcome is SubmitOutcome.Offline) fingerprint to p.id else null
+        if (outcome is SubmitOutcome.Offline || (outcome is SubmitOutcome.Stopped && outcome.error is ApiError.PriceChanged)) intent.keep(fingerprint, p.id) else intent.clear()   // R257: nothing was created in either case, so the same request keeps its id
         return outcome ?: SubmitOutcome.Accepted
     }
 
@@ -488,7 +488,10 @@ class AppViewModel(
     }
 
     /** "Edit and send again" on a video the server refused or failed: what its request was made with, while this app session remembers it (an empty snapshot otherwise). */
-    fun restoreFor(videoId: String): com.videomk.app.core.RestoreSnapshot = restoreData[videoId] ?: com.videomk.app.core.RestoreSnapshot()
+    fun restoreFor(videoId: String): com.videomk.app.core.RestoreSnapshot = (restoreData[videoId] ?: com.videomk.app.core.RestoreSnapshot()).copy(videoId = videoId)   // R257: with the video's id, so Create asks the server for the whole request first
+
+    /** R257: the server's draft of a video (its whole request); null when the server has none or cannot say just now. */
+    suspend fun draftFor(videoId: String): com.videomk.app.core.VideoDraft? = try { backend?.draftOf(videoId) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
 
     /**
      * The Create screen's send: waits for generate's answer. Blocked, paused and network errors leave no card behind
@@ -498,16 +501,16 @@ class AppViewModel(
         // The same Create (same text, options, photos) tapped again after a network failure keeps its request id: the server then returns the video
         // it already started instead of making and charging a second one (the answer may have been lost on the way back).
         val fingerprint = attemptFingerprint(brief, options, photos, libraryMedia, deck, dictationIds, clipIds, libraryChoices)
-        val reuse = lostAnswer?.takeIf { it.first == fingerprint }?.second
+        val reuse = intent.reuse(fingerprint)
         val p = register(brief, options, photos, meta, libraryMedia, intake, deck, deckTitle, dictationIds, requestId = reuse, clipIds = clipIds, libraryChoices = libraryChoices)
         held += p.id; heldAwait += p.id
         val outcome = try { send(p.id) } finally { held -= p.id; heldAwait -= p.id }
-        lostAnswer = if (outcome is SubmitOutcome.Offline) fingerprint to p.id else null
+        if (outcome is SubmitOutcome.Offline || (outcome is SubmitOutcome.Stopped && outcome.error is ApiError.PriceChanged)) intent.keep(fingerprint, p.id) else intent.clear()   // R257: nothing was created in either case, so the same request keeps its id
         return outcome
     }
 
-    /** (what was asked, its request id) after a create whose answer never arrived; cleared by any other end. */
-    private var lostAnswer: Pair<String, String>? = null
+    /** R257: ONE Create per intent: the request id of a send that ended without the server taking it stays with the SAME request (core/VideoDraft.kt CreateIntent). */
+    private val intent = com.videomk.app.core.CreateIntent()
 
     private fun attemptFingerprint(brief: String, options: CreateOptions, photos: List<ByteArray>, libraryMedia: List<String>, deck: String?, dictationIds: List<String>, clipIds: List<String> = emptyList(), libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap(), inputs: List<com.videomk.app.core.QueueInput> = emptyList()): String {
         val md = java.security.MessageDigest.getInstance("SHA-256")

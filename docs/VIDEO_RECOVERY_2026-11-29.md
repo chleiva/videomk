@@ -84,3 +84,7 @@ See the end of this file (filled in after the QA run).
 1. Resume is free for the customer (default) or re-holds the credits.
 2. Prod: flag off until QA is accepted; prod must not be deployed from a commit without fix A (the watermark final stage is in the current branches).
 3. 4K long videos: apply the mark per segment (parallel) instead of one finalize pass.
+
+## 7. R257 (30 Nov): no hard stops
+The automatic recovery of 3.1 now waits (30 s, 2 min, 8 min) between attempts, tries up to 3 times for a temporary failure, covers the Plan step, and stops at a cost guard; a terminal-by-repetition failure
+offers "Edit and send again" instead of nothing; a continue after the same error is allowed again after a 15 minute cool-down. See `docs/NO_HARD_STOPS_2026-11-30.md`.

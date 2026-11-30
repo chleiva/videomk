@@ -231,7 +231,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     val price = composer.price
     val serverPrice = price.fromServer && price.result != null && !deckState.attached
     val statusBalance = if (serverPrice) (if (price.result!!.unlimited) null else price.result.balance ?: balance) else balance
-    val status = ComposerLogic.status(composer.text, options, statusBalance, 0, listening, sending = false, lengths = lengths.filter { caps.lengthAllowed(it) }, createScreen = true, checking = composer.checking, deck = deckState.takeIf { it.attached }, media = composer.attachedTotal > 0, price = price.credits?.takeIf { !deckState.attached }, serverPrice = serverPrice)
+    val status = ComposerLogic.status(composer.text, options, statusBalance, 0, listening, sending = false, lengths = lengths.filter { caps.lengthAllowed(it) }, createScreen = true, checking = composer.checking, restoring = composer.restoring, deck = deckState.takeIf { it.attached }, media = composer.attachedTotal > 0, price = price.credits?.takeIf { !deckState.attached }, serverPrice = serverPrice)
     // "not enough credits" comes with its fix ON the button: one tap makes the longest video the balance pays for
     val offer = status.fix?.minutes?.takeIf { status.kind == StatusKind.NotAffordable }
     // a Free account with nothing to spend and no free video available: the plans and the showcase instead of a form that cannot work
@@ -256,6 +256,9 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         if (dp >= 0 && dv >= 0 && dp + dv > 0) com.videomk.app.core.CreateAttach.counterText(com.videomk.app.core.CreateAttach.Counts(dp, dv))?.let { view.announceForAccessibility(context.getString(R.string.cx_attached_a11y, it)) }
         announcedCounts = nowCounts
     }
+    // R257: "Edit and send again" is bringing the request back: TalkBack hears the wait (the status line) and, once, that everything is back
+    var wasRestoring by remember { mutableStateOf(false) }
+    LaunchedEffect(composer.restoring) { if (wasRestoring && !composer.restoring) view.announceForAccessibility(context.getString(R.string.restore_a11y_done)); wasRestoring = composer.restoring }
     // the quiet line about the last pick ("Added 120. 500 is the most in one video.") stays six seconds
     LaunchedEffect(composer.notice) { if (composer.notice != null) { delay(6000); composer.clearNotice() } }
     val comingSoonText = stringResource(R.string.create_coming_soon)

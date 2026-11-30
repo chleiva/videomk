@@ -141,14 +141,14 @@ data class VideoItem(
 
 /** `phase`, `phase_done`, `phase_total` and the server's localized `phase_line` of a video being made. A phase this app does not know is [Kind.Other]: tolerated, its line still shown. */
 data class ServerPhase(val kind: Kind, val done: Int?, val total: Int?, val line: String?) {
-    enum class Kind { Preparing, Understanding, Cutting, Other }
+    enum class Kind { Preparing, Understanding, Cutting, Retrying, Other }   // R257: Retrying = the server is trying a temporary failure again by itself (the video is still being made)
 
     companion object {
         fun fromJson(o: JsonObject): ServerPhase? {
             val raw = o.str("phase")?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
             val total = o.int("phase_total")?.takeIf { it > 0 }
             return ServerPhase(
-                when (raw) { "preparing" -> Kind.Preparing; "understanding" -> Kind.Understanding; "cutting" -> Kind.Cutting; else -> Kind.Other },
+                when (raw) { "preparing" -> Kind.Preparing; "understanding" -> Kind.Understanding; "cutting" -> Kind.Cutting; "retrying" -> Kind.Retrying; else -> Kind.Other },
                 o.int("phase_done")?.let { d -> if (total != null) d.coerceIn(0, total) else d.coerceAtLeast(0) }, total, o.str("phase_line")?.trim()?.takeIf { it.isNotEmpty() },
             )
         }

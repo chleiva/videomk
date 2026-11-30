@@ -511,6 +511,22 @@ def video_id_for(user_id: str, body: Dict[str, Any]) -> Tuple[str, bool]:
     return str(uuid.uuid4()), False
 
 
+def client_fields(event: Dict[str, Any]) -> Dict[str, Any]:
+    """R257: which app made the request, from the headers every app sends (`X-Platform`, `X-App-Version`): written on the video row as `client` ("android 479408") and logged, so a report can be matched to a build.
+    Only short plain tokens are kept; nothing else of the headers is read. {} when the app says nothing (a browser)."""
+    headers = {str(k).lower(): v for k, v in ((event or {}).get("headers") or {}).items()}
+
+    def token(name: str, n: int) -> str:
+        v = str(headers.get(name) or "").strip()[:n]
+        return v if v and all(ch.isalnum() or ch in "._-+" for ch in v) else ""
+    platform, version = token("x-platform", 12).lower(), token("x-app-version", 24)
+    if not (platform or version):
+        return {}
+    client = f"{platform or '?'} {version}".strip()
+    logger.info("CREATE_CLIENT client=%s", client)
+    return {"client": client}
+
+
 def request_timezone(event: Dict[str, Any]) -> Optional[str]:
     """The user's IANA timezone (X-Timezone), only to decide where their local day ends for the daily free credits."""
     headers = {str(k).lower(): v for k, v in ((event or {}).get("headers") or {}).items()}
@@ -586,6 +602,8 @@ def handler(event: Dict[str, Any], context: Any):
         return lv_credits.handle(event)
     if isinstance(event, dict) and event.get("prepare_media_step"):   # R192: the generate workflow's own steps (only Step Functions can invoke this function this way): prepare the library videos AFTER Create
         return prepare_media.handle(event, context)
+    if isinstance(event, dict) and event.get("plan_retry_step"):   # R257: the workflow's own step after the backoff of a temporary Plan failure: the Plan step's input again, the photos given back (video_retry.plan_retry_input); only Step Functions invokes this function so
+        return video_retry.plan_retry_input(event, context)
     if isinstance(event, dict) and (event.get("understand_step") or event.get("cut_step")):   # R251: the workflow's UNDERSTAND steps (before the plan) and CUT steps (after it), same rule: only Step Functions invokes this function so
         return understand_media.handle(event, context)
     resource, method = str((event or {}).get("resource") or ""), str((event or {}).get("httpMethod") or "").upper()
@@ -599,6 +617,8 @@ def handler(event: Dict[str, Any], context: Any):
         return video_retry.retry_handler(event, context)
     if resource.endswith("/{video_id}/resume"):   # POST /users/{user_id}/videos/{video_id}/resume: the same video from where it stopped, no charge (docs/VIDEO_RECOVERY_2026-11-29.md)
         return video_retry.resume_handler(event, context)
+    if resource.endswith("/{video_id}/draft") and method == "GET":   # GET /users/{user_id}/videos/{video_id}/draft: what "Edit and send again" opens Create with (R257, docs/NO_HARD_STOPS_2026-11-30.md); read only, so it keeps working while new videos are paused
+        return video_retry.draft_handler(event, context)
     if resource.endswith("/{video_id}/cancel"):   # POST /users/{user_id}/videos/{video_id}/cancel: stop a video that is being made, credits back
         return video_retry.cancel_handler(event, context)
     if resource.endswith("/{video_id}") and method == "DELETE":   # DELETE /users/{user_id}/videos/{video_id}: remove a video (finished, failed, cancelled or rejected) and its files
@@ -670,6 +690,7 @@ def handler(event: Dict[str, Any], context: Any):
 
     if options.get("video_assets") and vidup.retired():   # R227: clip ids in the request (the checks of validate_options above keep their texts)
         return clips_retired_response(user_id, loc, "sf_launcher.video_assets")
+    lib_asked, lib_picks = list(options.get("library_media") or []), dict(options.get("library_media_opts") or {})   # R257: what the person chose from My media, kept for "Edit and send again" (the videos leave `library_media` below)
     bad_lib = split_library_videos(user_id, options, loc, defer=prepare_media.wants(body))   # library videos become clips (before the gate: the check sees what they show, the plan counts them as clips)
     if bad_lib:
         plans.log_clip_refusal("sf_launcher.split_library_videos", _body_code(bad_lib), user=user_id, status=bad_lib.get("statusCode"))
@@ -702,6 +723,7 @@ def handler(event: Dict[str, Any], context: Any):
     if bad_wm:
         return bad_wm
 
+    lib_videos = [{"id": m, **{k: v for k, v in (lib_picks.get(m) or {}).items() if k in ("start", "sound")}} for m in lib_asked if m not in set(options.get("library_media") or [])]   # R257: the library VIDEOS of the request (their picks), for the draft of "Edit and send again"
     library_ids = list(options.get("library_media") or [])   # kept for a retry: the video's own copies can be made again from the library (video_retry.restore_media)
 
     # The same request twice within two minutes (a double tap, text that reappeared after sending) is one video: the second returns the first, charges nothing.
@@ -785,7 +807,8 @@ def handler(event: Dict[str, Any], context: Any):
 
     try:
         _register_intent(user_id, prompt, video_id, usage_day, idempotent=idempotent, credits=credits, charge=charged, resolution=resolution,
-                         request={"options": options, "library_media": library_ids}, extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **prepare_media.row_fields(options)})
+                         request={"options": options, "library_media": library_ids, **({"library_videos": lib_videos} if lib_videos else {})},
+                         extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **prepare_media.row_fields(options), **client_fields(event)})
         resp = _sfn.start_execution(
             stateMachineArn=sm_arn,
             name=video_id,  # one execution per video; duplicate starts fail fast

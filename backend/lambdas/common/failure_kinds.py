@@ -11,12 +11,19 @@ Kinds
 `retry_kind` (what the apps offer): "continue" (resume), "try_again" (a new attempt of the same request), "edit" (change the request or choose other media and send it again), "none".
 `can_retry` is true only for "continue" and "try_again".
 
+R257 ("no hard stops", docs/NO_HARD_STOPS_2026-11-30.md): a FAILED video is never left without a way forward. A failure that is terminal BY REPETITION (the same error again after a resume, repeated failure,
+resumes used up, retries used up) offers "edit" (open Create with the request's own words, options, photos and videos and send it again) whenever the request is stored; "none" stays only where nothing can be re-sent
+(the row has neither a stored request nor a prompt). The same error after a resume does not block "continue" for ever: after a cool-down (RESUME_COOLDOWN_S, 15 minutes) a fix that was deployed meanwhile gets its chance,
+up to max_resumes.
+
 Pure functions of the item and the environment; `recovery.card_fields` puts the answer in the list and in the single-video answer, the retry and resume routes use `verdict` to refuse.
 """
 import hashlib
+import calendar
 import json
 import os
 import re
+import time
 from typing import Any, Dict, NamedTuple, Optional
 
 from . import i18n
@@ -38,7 +45,7 @@ class Entry(NamedTuple):
 _INTERNAL = "fail.internal"
 CODES: Dict[str, Entry] = {
     # terminal: nothing a retry can change
-    "CostHardCapExceeded": Entry(TERMINAL, "fail.cost_hard", NONE),   # (a long-video job over its own cap says `fail.lv_cost` instead: lv/jobs.py)
+    "CostHardCapExceeded": Entry(TERMINAL, "fail.cost_hard", NONE),   # R257: NONE only where the row has no request to re-send; otherwise EDIT (see `verdict`). (a long-video job over its own cap says `fail.lv_cost` instead: lv/jobs.py)
     "FirstVideoGateFailed": Entry(TERMINAL, "plan.fv.gate_failed", EDIT),
     "GateFailed": Entry(TERMINAL, "plan.fv.gate_failed", EDIT),
     "NothingUsable": Entry(TERMINAL, "fail.media", EDIT),          # every clip was left out and the request had nothing else to be made from (prepare_media)
@@ -122,6 +129,13 @@ def is_terminal_code(code: Any) -> bool:
     return classify(code).kind == TERMINAL
 
 
+def is_transient(code: Any) -> bool:
+    """R257: a temporary failure worth trying again by itself after a wait: a known resume_ok code that does not say it repeats (`after` unset: a timeout, a throttled or unavailable provider, a crashed
+    function, a Step Functions or Lambda infrastructure error). Out of memory and the finalize timeout carry `after` (they will happen again); data and permission errors, refusals and the cost caps are not transient."""
+    e = classify(code)
+    return e.kind == RESUME_OK and e.after is None
+
+
 _VOLATILE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|\d+(?:\.\d+)?")
 
 
@@ -157,6 +171,64 @@ def _int(v: Any) -> int:
         return 0
 
 
+def resume_cooldown_s() -> int:
+    """How long after a failure a resume that failed the SAME way may be tried again (a fix may have been deployed meanwhile). 0: no wait."""
+    return _int(os.environ.get("RESUME_COOLDOWN_S", "900"))
+
+
+def _epoch(v: Any) -> Optional[float]:
+    """A time stored on the row: epoch seconds, or an ISO-8601 UTC text (`resumed_at`)."""
+    if v is None or v == "":
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        pass
+    try:
+        return float(calendar.timegm(time.strptime(str(v)[:19], "%Y-%m-%dT%H:%M:%S")))
+    except ValueError:
+        return None
+
+
+def failed_at(item: Dict[str, Any]) -> Optional[float]:
+    """When the last failure happened: `failed_at` (written by MarkFailed since R257), else the resume it followed (`resumed_at`: the failure came after it, so this can only make the wait shorter by the run time)."""
+    return _epoch(item.get("failed_at")) or _epoch(item.get("resumed_at"))
+
+
+def cooled_down(item: Dict[str, Any], now: Optional[float] = None) -> bool:
+    """True when the cool-down since the last failure is over. A row that says nothing about when it failed is NOT cooled down (it behaves as before R257)."""
+    t = failed_at(item)
+    if t is None:
+        return False
+    return (time.time() if now is None else now) - t >= resume_cooldown_s()
+
+
+def cooldown_left_s(item: Dict[str, Any], now: Optional[float] = None) -> int:
+    t = failed_at(item)
+    return 0 if t is None else max(0, int(resume_cooldown_s() - ((time.time() if now is None else now) - t)))
+
+
+def continue_in_s(item: Dict[str, Any], now: Optional[float] = None) -> int:
+    """Seconds until "continue" is offered again for a FAILED video that is held back only by the cool-down (the same error after a resume, or a repeated failure); 0 when nothing is waiting."""
+    if str(item.get("status") or "") != "FAILED" or is_deck(item) or not (recovery_on() and continuable(item) and resumes_left(item) > 0):
+        return 0
+    code = clean_code(item.get("failure_code"))
+    entry = classify(code)
+    if entry.kind == TERMINAL or code == "FirstVideoGateFailed":
+        return 0
+    held = (item.get("failure_sig") and item.get("failure_sig") == item.get("resumed_from_sig")) or (entry.after and 1 + _int(item.get("retries")) + _int(item.get("resumes")) >= entry.after)
+    return cooldown_left_s(item, now) if held and failed_at(item) is not None else 0
+
+
+def resumes_left(item: Dict[str, Any]) -> int:
+    return max(0, max_resumes() - _int(item.get("resumes")))
+
+
+def editable(item: Dict[str, Any]) -> bool:
+    """Something the person can open in Create and send again: the stored request, or at least the words."""
+    return bool(item.get("request_json") or str(item.get("prompt") or "").strip())
+
+
 def max_resumes() -> int:
     return _int(os.environ.get("MAX_VIDEO_RESUMES", "3"))
 
@@ -184,9 +256,12 @@ def verdict(item: Dict[str, Any]) -> Verdict:
     status = str(item.get("status") or "")
     retries, resumes = _int(item.get("retries")), _int(item.get("resumes"))
     deck = is_deck(item)
+    can_edit = editable(item)
     if status == "CANCELLED":
         ok = retries < max_retries() and not deck
-        return Verdict(RETRYABLE, ok, TRY_AGAIN if ok else NONE, "", "cancelled")
+        if ok:
+            return Verdict(RETRYABLE, True, TRY_AGAIN, "", "cancelled")
+        return Verdict(RETRYABLE, False, EDIT if can_edit else NONE, "", "cancelled")   # R257: the person stopped it; it can still be opened in Create and sent again
     if status == "REJECTED":
         return Verdict(TERMINAL, False, NONE, "retry.rejected", "rejected")
     if status != "FAILED":
@@ -194,28 +269,36 @@ def verdict(item: Dict[str, Any]) -> Verdict:
     code = clean_code(item.get("failure_code"))
     entry = classify(code)
     attempts = 1 + retries + resumes
+    can_continue_now = bool(recovery_on() and continuable(item) and resumes < max_resumes() and code != "FirstVideoGateFailed")
     reason = ""
     if entry.kind == TERMINAL:
         reason = code
     elif item.get("failure_sig") and item.get("failure_sig") == item.get("resumed_from_sig"):
-        reason = "same_error_after_resume"   # the resume ran the same step again and it failed the same way: continuing does not help
+        reason = "same_error_after_resume"   # the resume ran the same step again and it failed the same way: continuing does not help (until the cool-down is over: a fix may have been deployed)
     elif entry.after and attempts >= entry.after:
         reason = "repeated_failure"
     elif continuable(item) and resumes >= max_resumes() and recovery_on():
         reason = "resumes_exhausted"
     elif retries >= max_retries() and not (continuable(item) and recovery_on() and resumes < max_resumes()):
         reason = "retry_limit"
+    if reason in ("same_error_after_resume", "repeated_failure") and can_continue_now and not deck and cooled_down(item):
+        reason = ""   # R257: the cool-down is over: one more "continue" (the resume limit still ends it)
     if reason:
         if entry.kind == TERMINAL:
+            if code == "CostHardCapExceeded" and can_edit:   # R257: the owner's sentence stays; the request can be opened in Create (shorter, fewer clips) and sent again
+                return Verdict(TERMINAL, False, EDIT, "fail.cost_hard_edit", reason)
             return Verdict(TERMINAL, False, entry.retry_kind or NONE, entry.message, reason)
+        if can_edit:   # R257: terminal by repetition: the way forward is the request itself, opened in Create
+            return Verdict(TERMINAL, False, EDIT, "fail.repeated_edit" if reason in ("same_error_after_resume", "repeated_failure") else "fail.tried_enough_edit", reason)
         return Verdict(TERMINAL, False, NONE, "fail.repeated" if reason in ("same_error_after_resume", "repeated_failure") else "fail.tried_enough", reason)
-    can_continue = bool(recovery_on() and continuable(item) and resumes < max_resumes() and code != "FirstVideoGateFailed")
-    if can_continue:
+    if can_continue_now:
         return Verdict(entry.kind, True, CONTINUE, entry.message if entry.kind == RESUME_OK else "fail.continue", code)
     if deck:
         return Verdict(TERMINAL, False, EDIT, "retry.deck_used", "deck_used")
     if retries < max_retries():
         return Verdict(entry.kind, True, TRY_AGAIN, entry.message if entry.message == "fail.photos_lost" else "fail.try_again", code)
+    if can_edit:
+        return Verdict(TERMINAL, False, EDIT, "fail.tried_enough_edit", "retry_limit")
     return Verdict(TERMINAL, False, NONE, "fail.tried_enough", "retry_limit")
 
 
@@ -231,7 +314,7 @@ def message(item: Dict[str, Any], v: Verdict, locale: Optional[str] = None) -> s
     if not v.message_key:
         return ""
     text = i18n.t(v.message_key, locale)
-    if v.message_key in ("fail.internal", "fail.cost_hard", "fail.repeated", "fail.tried_enough", "fail.try_again", "fail.continue", "fail.media", "fail.photos_lost") and not charged(item):
+    if v.message_key in ("fail.internal", "fail.cost_hard", "fail.cost_hard_edit", "fail.repeated", "fail.repeated_edit", "fail.tried_enough", "fail.tried_enough_edit", "fail.try_again", "fail.continue", "fail.media", "fail.photos_lost") and not charged(item):
         text += " " + i18n.t("fail.not_charged", locale)
     if v.terminal and v.retry_kind == NONE and v.message_key in ("fail.internal", "fail.cost_hard", "fail.repeated", "fail.tried_enough"):
         text += " " + i18n.t("fail.nothing_to_do", locale)
@@ -246,6 +329,9 @@ def card_fields(item: Dict[str, Any], locale: Optional[str] = None) -> Dict[str,
         return {}
     v = verdict(item)
     out: Dict[str, Any] = {"can_retry": v.can_retry, "retry_kind": v.retry_kind}
+    wait = continue_in_s(item) if status == "FAILED" and v.retry_kind != CONTINUE else 0
+    if wait:
+        out["continue_in_s"] = wait   # R257: held back only by the cool-down: "continue" comes back by itself after this many seconds
     text = message(item, v, locale) if status != "CANCELLED" else ""
     if text:
         out["user_message"] = text
@@ -259,4 +345,5 @@ def refusal(item: Dict[str, Any], locale: Optional[str] = None) -> Optional[Dict
     v = verdict(item)
     if not v.terminal:
         return None
-    return {"code": "not_retryable", "message": message(item, v, locale), "can_retry": False, "retry_kind": v.retry_kind, "reason": v.reason}
+    wait = continue_in_s(item)
+    return {"code": "not_retryable", "message": message(item, v, locale), "can_retry": False, "retry_kind": v.retry_kind, "reason": v.reason, **({"continue_in_s": wait} if wait else {})}
