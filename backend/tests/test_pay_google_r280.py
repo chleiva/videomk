@@ -163,11 +163,15 @@ def test_restore_checks_each_purchase_on_its_own(g):
 
 def test_prepare_gives_a_stable_obfuscated_id_links_it_and_refuses_when_another_channel_runs_the_plan(g):
     status, b = call("prepare")
-    assert status == 200 and b["obfuscated_account_id"] == obf() and len(b["obfuscated_account_id"]) == 32 and b["can_buy"] == {"plan": True} and b["managed_by"] is None
+    assert status == 200 and b["obfuscated_account_id"] == obf() and len(b["obfuscated_account_id"]) == 32 and b["can_buy"] == {"plan": True} and b["managed_by"] is None and b["current"] is None
     assert pay_google.user_of_obfuscated(obf()) == USER and call("prepare")[1]["obfuscated_account_id"] == obf()
     assert obf(USER) != obf(OTHER) and USER not in b["obfuscated_account_id"]
-    eng.apply_update(eng.SubUpdate(channel="web", store_sub="sub_w", user=USER, sku="pro_monthly", state="active", period_start=T0, period_end=T0 + 30 * DAY, snapshot_at=T0 + 1, renews=True), now=NOW)
-    status, b = call("prepare")
+    buy(g)
+    note(g, 4)
+    cur = call("prepare")[1]
+    assert cur["managed_by"] == "google" and cur["current"] == {"plan": "pro", "interval": "month"}   # the app picks upgrade or downgrade from this
+    eng.apply_update(eng.SubUpdate(channel="web", store_sub="sub_w", user=OTHER, sku="pro_monthly", state="active", period_start=T0, period_end=T0 + 30 * DAY, snapshot_at=T0 + 1, renews=True), now=NOW)
+    status, b = call("prepare", user=OTHER, path_user=OTHER)
     assert status == 409 and b["code"] == "plan_managed_elsewhere" and b["managed_by"] == "web"
 
 

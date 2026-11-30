@@ -105,6 +105,22 @@ class AppContainer(
      */
     val wholeVideos: com.videomk.app.data.RawVideoController? by lazy { mediaApi?.let { com.videomk.app.data.RawVideoController(appContext, it, http, appScope, uploader = DebugHooks.fakeRawUploader(appContext), name = "whole-videos", transient = true, gate = uploadGate) } }
 
+    /**
+     * R280: Google Play billing. The Play Billing Library (`billing-ktx:9.1.0`) was not in the offline Gradle cache when this was built, so the gateway is [com.videomk.app.core.UnavailableBillingGateway] until the
+     * real one is added (docs/PAYMENTS_SLICE2_2026-11-30.md section 7): the plans screen then says purchases are not available on this device. The server switch stays off until then.
+     */
+    val billingGateway: com.videomk.app.core.BillingGateway by lazy { com.videomk.app.core.UnavailableBillingGateway }
+    private var plansCtl: Pair<String, com.videomk.app.core.PlansController>? = null
+    /** One controller per pay address (the address comes from the capabilities), living as long as the process so a purchase in flight survives closing the sheet. */
+    fun plansController(apiBase: String, onPlanChanged: suspend () -> Unit): com.videomk.app.core.PlansController? {
+        plansCtl?.takeIf { it.first == apiBase }?.let { return it.second }
+        val a = auth ?: return null; val cfg = config ?: return null
+        val base = apiBase.toHttpUrlOrNull() ?: return null
+        val api = ApiClient(cfg, a, http, appVersion = BuildConfig.VERSION_NAME)
+        return com.videomk.app.core.PlansController(billingGateway, com.videomk.app.core.ApiPayApi(api, base), com.videomk.app.data.PendingTokensPrefs(appContext), onPlanChanged)
+            .also { it.listen(appScope); plansCtl = apiBase to it }
+    }
+
     /** The capabilities and the request check. The debug build can swap in fake ones (see DebugHooks). */
     val intake: com.videomk.app.core.IntakeApi? by lazy {
         val a = auth

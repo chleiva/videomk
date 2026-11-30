@@ -49,10 +49,10 @@ data class FreeInfo(val available: Boolean, val reason: String? = null, val mess
 }
 
 /** The plan fields shared by the wallet and capabilities. */
-data class PlanState(val plan: PlanInfo? = null, val free: FreeInfo? = null, val freeCreation: String? = null, val canUpgrade: Boolean = false) {
+data class PlanState(val plan: PlanInfo? = null, val free: FreeInfo? = null, val freeCreation: String? = null, val canUpgrade: Boolean = false, val purchases: PurchasesInfo = PurchasesInfo.OFF) {
     companion object {
         val NONE = PlanState()
-        fun fromJson(o: JsonObject): PlanState = PlanState(PlanInfo.fromJson(o.obj("plan")), FreeInfo.fromJson(o.obj("free")), o.str("free_creation"), o.bool("can_upgrade") ?: false)
+        fun fromJson(o: JsonObject): PlanState = PlanState(PlanInfo.fromJson(o.obj("plan")), FreeInfo.fromJson(o.obj("free")), o.str("free_creation"), o.bool("can_upgrade") ?: false, PurchasesInfo.fromJson(o.obj("purchases")))
     }
 }
 

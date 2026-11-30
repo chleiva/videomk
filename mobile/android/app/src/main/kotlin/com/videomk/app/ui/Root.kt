@@ -120,7 +120,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
     NavHost(nav, startDestination = "library", modifier = Modifier.fillMaxSize()) {
         composable("library") {
             // "Continue from where it stopped" is offered only where the server says it has it (`capabilities.video_recovery`)
-            androidx.compose.runtime.LaunchedEffect(Unit) { container.intake?.let { api -> runCatching { api.capabilities() }.getOrNull()?.let { app.setRecovery(it.videoRecovery) } } }
+            androidx.compose.runtime.LaunchedEffect(Unit) { container.intake?.let { api -> runCatching { api.capabilities() }.getOrNull()?.let { app.setRecovery(it.videoRecovery); app.setPurchases(it.plans.purchases) } } }
             LibraryScreen(
                 app, composer,
                 onOpenVideo = { nav.navigate("video/$it") },
@@ -158,7 +158,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
             val id = entry.arguments?.getString("id").orEmpty()
             val detail: VideoDetailViewModel = viewModel(entry, key = "video-$id", factory = viewModelFactory { initializer { VideoDetailViewModel(application, container.backend, id) { container.ratingPrompt.recordCompletion(it) } } })
             // "Make another" needs to know what this server can make (a Short, the other language, a 30-second cut): the same capabilities Create uses
-            androidx.compose.runtime.LaunchedEffect(Unit) { container.intake?.let { api -> runCatching { api.capabilities() }.getOrNull()?.let { composer.applyCapabilities(it); app.setRecovery(it.videoRecovery) } } }
+            androidx.compose.runtime.LaunchedEffect(Unit) { container.intake?.let { api -> runCatching { api.capabilities() }.getOrNull()?.let { composer.applyCapabilities(it); app.setRecovery(it.videoRecovery); app.setPurchases(it.plans.purchases) } } }
             VideoDetailScreen(app, detail, container.http, onFeedback = { feedbackFrom = FeedbackContext.AfterVideo }, onReport = { reportVideo = id }, onBack = { nav.popBackStack() }, onEdit = { nav.navigate("editor/$id") }, onMakeAnother = {
                 composer.openCreate(container.createPrefs?.load(email)); nav.navigate("create")
             }, caps = composer.caps, onRemix = { prompt, kind ->
@@ -193,7 +193,10 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
         undoItem?.let { UndoBar(it, onUndo = { container.undo.undo() }) }
     }
     }
-    if (creditsOpen) CreditsSheet(app, onDismiss = { creditsOpen = false })
+    var plansOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (creditsOpen) CreditsSheet(app, onDismiss = { creditsOpen = false }, onOpenPlans = { plansOpen = true })
+    // R280: Google Play plans, only reachable from the Credits row that the server's `purchases.google` switch shows
+    if (plansOpen) app.state.value.purchases.takeIf { it.googleOn }?.let { p -> container.plansController(p.apiBase!!) { app.refreshWallet() } }?.let { PlansSheet(it, app.state.value.wallet?.plans?.plan?.id, onDismiss = { plansOpen = false }) }
     feedbackFrom?.let { FeedbackSheet(container.feedbackApi, container.feedbackDraft, it, onClose = { feedbackFrom = null }) }
     reportVideo?.let { ReportSheet(container.reportApi, it, onClose = { reportVideo = null }) }
     if (consentSettings) AiConsentSheet(container.aiConsent, settings = true, onClose = { consentSettings = false })

@@ -445,7 +445,8 @@ def prepare(user: str, secrets: Dict[str, Any], *, now: float) -> Dict[str, Any]
     managed_by = cur["source"] if live else None
     if live and cur["source"] != CHANNEL:
         raise PayError(409, "plan_managed_elsewhere", "plan.pay.plan_managed_elsewhere", managed_by=managed_by)
-    return {"obfuscated_account_id": obf, "can_buy": {"plan": True}, "managed_by": managed_by, "package_name": package_name(secrets)}
+    current = {"plan": cur["plan"], "interval": cur.get("interval")} if live else None   # the plan Play runs now: the app picks upgrade (at once) or downgrade (at the renewal) from it
+    return {"obfuscated_account_id": obf, "can_buy": {"plan": True}, "managed_by": managed_by, "current": current, "package_name": package_name(secrets)}
 
 
 def verify_purchase(client: Any, user: str, token: str, secrets: Dict[str, Any], *, now: float) -> Dict[str, Any]:

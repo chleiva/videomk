@@ -94,6 +94,8 @@ data class AppState(
     val retrying: Set<String> = emptySet(),
     /** `capabilities.video_recovery.available`: is "Continue from where it stopped" offered at all (false on an older server: the old "Try again" only). */
     val recoveryAvailable: Boolean = false,
+    /** R280: what the server says about buying (`purchases` of the capabilities). Off by default: the plans entry is drawn only when `google` is on and the pay address is known. */
+    val purchases: com.videomk.app.core.PurchasesInfo = com.videomk.app.core.PurchasesInfo.OFF,
     /** Failed videos the server said cannot continue (`not_resumable`, `resume_limit`) in this session: "Start again" is offered instead, whatever the list says. */
     val resumeRefused: Set<String> = emptySet(),
     /** Videos taken off the screen by "Delete" or "Remove" while their undo time runs (the server still has them until it is over). */
@@ -539,6 +541,7 @@ class AppViewModel(
      * watermark): no new row, nothing resent from the phone. An older server without the route: only a video known to have had no attachments is asked for again the old
      * way; any other is never rebuilt without its photos (that is how a 60-photo video once came back with none): the person is told instead.
      */
+    fun setPurchases(p: com.videomk.app.core.PurchasesInfo) { if (_state.value.purchases != p) update { it.copy(purchases = p) } }
     fun setRecovery(caps: com.videomk.app.core.VideoRecoveryCaps?) { val on = caps?.available == true; if (_state.value.recoveryAvailable != on) update { it.copy(recoveryAvailable = on) } }
 
     /** What a failed card says and offers (the pure rules are [FailedCardPresentation]). */
