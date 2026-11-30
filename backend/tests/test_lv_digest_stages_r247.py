@@ -48,6 +48,7 @@ def test_the_digest_of_a_talk_end_to_end(aws, vids, monkeypatch):
     assert any(m["has_speech"] and m["what_is_said"] for m in doc["moments"]) and doc["moments"][0]["what_is_said"].startswith("Welcome to the show")
     # what ran: one Transcribe job, one gate call, one safety reading, ONE sheet call for the pool and ONE gist call
     assert len(w.tc.started) == 1 and len(w.gate_calls) == 1 and len(w.verdicts) == 1
+    assert doc["speech"]["gate"] and doc["speech"]["gate"][0]["speech"] is True and doc["speech"]["gate"][0]["chunk"] == 0      # the numbers behind a YES are kept in the digest too
     kinds = [c["system"] for c in w.model.calls]
     assert kinds.count(DP.DESCRIBE_SYSTEM) == 1 and kinds.count(DP.GIST_SYSTEM) == 1 and len(w.model.calls) == 2 and w.model.calls[0]["images"] == 1
     assert len(w.safety) >= 1                                                                        # the words went through the create flow's text check
@@ -84,7 +85,7 @@ def test_a_video_with_no_speech_never_starts_a_transcribe_job_and_is_still_under
     doc = digest_doc(w, did)
     assert D.validate(doc) == [] and doc["header"]["has_speech"] is False and doc["header"]["has_audio"] is True
     assert all(m["what_is_seen"] and m["what_is_said"] == "" and m["has_speech"] is False for m in doc["moments"])   # a silent trip video must still be understood
-    assert doc["speech"]["chunks_without_speech"] == 1 and doc["cost"]["transcribe_usd"] == 0 and doc["cost"]["transcribe_seconds"] == 0
+    assert doc["speech"]["chunks_without_speech"] == 1 and doc["cost"]["transcribe_usd"] == 0 and doc["header"]["language"] == ""      # nobody speaks: no language (the gist call answers "en" in the fake, as the real model did on the live trip film) and doc["cost"]["transcribe_seconds"] == 0
     assert w.safety == []                                                                             # nothing was said: no text check call
     assert len(w.model.calls) == 2                                                                    # the sheet and the gist: the description does not depend on sound
 
