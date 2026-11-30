@@ -22,6 +22,7 @@ object Sym {
     val Bolt: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_bolt_fill)
     val Movie: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_movie)
     val ArrowBack: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_arrow_back)
+    val ArrowForward: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_arrow_forward)
     val Info: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_info)
     val AddPhotoAlternate: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_add_photo_alternate)
     val PhotoLibrary: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_photo_library)

@@ -495,7 +495,7 @@ def _execution_arn(item: Dict[str, Any]) -> Optional[str]:
 
 
 def clear_published(user: str, video_id: str) -> int:
-    """Best effort: the finished files of one video of one person (videos/<user>/<video>/: the MP4s of every revision, previews, the GIF). Nothing else is under that folder."""
+    """Best effort: the finished files of one video of one person (videos/<user>/<video>/: the MP4s of every revision, previews, the GIF, the cover and scenes/, the scene posters of R260). Nothing else is under that folder."""
     bucket, n = os.environ.get("ASSETS_BUCKET", ""), 0
     if not bucket or not user or any(bad in part for part in (user, video_id) for bad in ("/", "..")) or not video_id:
         return 0

@@ -62,6 +62,8 @@ data class EditorBeat(
     val hold: Double? = null,
     val photo: BeatPhoto? = null,
     val candidates: List<PhotoCandidate> = emptyList(),
+    /** R260: the picture of the scene in the published video; null while there is none (the kind icon is shown). */
+    val poster: ScenePoster? = null,
 ) {
     val label: String get() = kind?.label ?: Txt.s(R.string.editor_scene_generic)
 
@@ -77,6 +79,7 @@ data class EditorBeat(
                 silent = silent, hold = o.num("hold"),
                 photo = o.obj("photo")?.let { BeatPhoto.fromJson(it) },
                 candidates = o.arr("candidates")?.mapNotNull { e -> e.asObject()?.let { runCatching { PhotoCandidate.fromJson(it) }.getOrNull() } } ?: emptyList(),
+                poster = runCatching { ScenePoster.fromJson(o.obj("poster")) }.getOrNull(),
             )
         }
 
@@ -118,16 +121,19 @@ data class EditorSnapshot(
     val limits: EditorLimits,
     val finalUrl: String? = null, val finalRev: Int? = null,
     val previewUrl: String? = null, val previewRev: Int? = null,
+    /** R260: the revision of the published video the scene pictures come from, and how many the server is still making (ask again). */
+    val postersRev: Int? = null, val postersPending: Int = 0,
 ) {
     companion object {
         fun fromJson(o: JsonObject): EditorSnapshot {
-            val l = o.obj("limits"); val f = o.obj("final"); val p = o.obj("preview")
+            val l = o.obj("limits"); val f = o.obj("final"); val p = o.obj("preview"); val ps = o.obj("posters")
             return EditorSnapshot(
                 videoId = o.requireString("video_id"), rev = o.requireInt("rev"), editState = EditState.fromServer(o.str("edit_state")),
                 editMode = o.str("edit_mode"), title = o.str("title") ?: "", captions = o.bool("captions") ?: true,
                 beats = (o.arr("beats") ?: throw ApiError.Server).map { EditorBeat.fromJson(it.asObject() ?: throw ApiError.Server) },
                 limits = EditorLimits(l?.int("min_words") ?: 6, l?.int("max_words") ?: 70, l?.int("max_beats") ?: 90),
                 finalUrl = f?.str("url"), finalRev = f?.int("rev"), previewUrl = p?.str("url"), previewRev = p?.int("rev"),
+                postersRev = ps?.int("rev"), postersPending = (ps?.int("pending") ?: 0).coerceAtLeast(0),
             )
         }
     }
