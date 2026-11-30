@@ -162,21 +162,37 @@ def words_per_s(language: str = "en") -> float:
     return SPOKEN_WORDS_PER_S if lang in ("en", "es") or not real else SPOKEN_WORDS_PER_S * real / length.WORDS_PER_S["en"]
 
 
-def expected_words(target_minutes: float, n_photos: int = 0, language: str = "en") -> int:
+def expected_words(target_minutes: float, n_photos: int = 0, language: str = "en", silent_s: float = 0.0, silent_beats: int = 0) -> int:
     """The narration words that make a video `target_minutes` long: the speaking time left after every beat's lead-in and tail, at the measured speaking rate
-    (of the language: `words_per_s`)."""
+    (of the language: `words_per_s`). R256: `silent_s` is the time the person's own sound plays ALONE (a clip or moment with speech plays whole, nobody talks over it) in `silent_beats` beats: that time is not
+    narration and those beats have no lead-in or tail. With 0 and 0 (a photos-only video, every video before R256) the number is exactly what it was."""
     short = is_short(target_minutes)
-    left = target_minutes * 60 - (photo_frame_s(target_minutes) if n_photos else (SHORT_END_S if short else 0.0)) - expected_beats(target_minutes, n_photos) * BEAT_OVERHEAD_S
+    narrated = max(1, expected_beats(target_minutes, n_photos) - max(0, int(silent_beats)))
+    left = target_minutes * 60 - (photo_frame_s(target_minutes) if n_photos else (SHORT_END_S if short else 0.0)) - max(0.0, float(silent_s)) - narrated * BEAT_OVERHEAD_S
     return max(20 if short else 60, int(left * words_per_s(language) * (SHORT_WORDS_CALIBRATION if short else 1.0)))
+
+
+MOMENT_WORDS = 12              # R256: the fewest words a narrated moment is given when the story is sized (the photo-beat rule asks for 12 to 20 words; the writer's own floor is MIN_BEAT_WORDS)
+
+
+def moment_capacity(target_minutes: float, language: str = "en", silent_s: float = 0.0, has_photos: bool = True) -> int:
+    """R256: how many NARRATED moments a video of this length can hold with at least MOMENT_WORDS words each, from the same arithmetic as `expected_words` (the frame, the lead-in and tail of every spoken
+    beat, the measured speaking rate): n x (MOMENT_WORDS / rate + BEAT_OVERHEAD_S) <= the speaking time. 1 minute: 9, 2 minutes: 19, 3 minutes: 29, 5 minutes: 49 (English, no own sound). At least 3.
+    The 17 moments in a minute that left 3.5 s each and 90 words (R255) were above it by eight."""
+    short = is_short(target_minutes)
+    cal = SHORT_WORDS_CALIBRATION if short else 1.0
+    rate = words_per_s(language) * cal
+    speaking = target_minutes * 60 - (photo_frame_s(target_minutes) if has_photos else (SHORT_END_S if short else 0.0)) - max(0.0, float(silent_s))
+    return max(3, int(speaking * rate / (MOMENT_WORDS + BEAT_OVERHEAD_S * rate)))
 
 
 def spoken_words(beats: List[Dict[str, Any]]) -> int:
     return sum(len(b.get("narration", "").split()) for b in beats if not b.get("silent"))
 
 
-def length_problem(plan: Dict[str, Any], target_minutes: float, n_photos: int = 0, language: str = "en") -> Optional[str]:
+def length_problem(plan: Dict[str, Any], target_minutes: float, n_photos: int = 0, language: str = "en", silent_s: float = 0.0, silent_beats: int = 0) -> Optional[str]:
     """A message when the script is too short for the length that was asked for (and paid for); None when it is fine or the video is short anyway."""
-    target = expected_words(target_minutes, n_photos, language)
+    target = expected_words(target_minutes, n_photos, language, silent_s, silent_beats)
     short = is_short(target_minutes)
     if target < 250 and not short:  # about a minute and a half or less: the plan lands close enough, and short test plans are common
         return None
@@ -212,11 +228,11 @@ def beats_phrase(beats: int, short: bool = False) -> str:
     return f"{beats} to {beats + 2} beats" if quality_fixes() else f"at least {beats} beats"
 
 
-def long_problem(plan: Dict[str, Any], target_minutes: float, n_photos: int = 0, language: str = "en") -> Optional[str]:
+def long_problem(plan: Dict[str, Any], target_minutes: float, n_photos: int = 0, language: str = "en", silent_s: float = 0.0, silent_beats: int = 0) -> Optional[str]:
     """A message when the script would make a longer video than the one asked for (QUALITY_FIXES only); None otherwise. Photo videos are paced by their photos."""
     if not quality_fixes() or (n_photos and not is_short(target_minutes)):
         return None
-    target = expected_words(target_minutes, n_photos, language)
+    target = expected_words(target_minutes, n_photos, language, silent_s, silent_beats)
     have = spoken_words(plan.get("beats") or [])
     if have <= (SHORT_HIGH_SHARE if is_short(target_minutes) else MAX_LENGTH_SHARE) * target:
         return None
@@ -807,7 +823,7 @@ def settle_clip_order(plan: Dict[str, Any], assets: List[Dict[str, Any]], user_t
     n = len(beats)
     warns: List[str] = []
     clip_idx = [i for i, b in enumerate(beats) if _is_clip_beat(b)]
-    own_moment = {a["id"] for a in assets if isinstance(a.get("moment"), dict)}   # R251: a moment of a long video is where the producer put it (a talk summed up in time order ends with its last moment): never moved forward
+    own_moment = {a["id"] for a in assets if isinstance(a.get("moment"), dict) or a.get("chosen")}   # R251: a moment of a long video is where the producer put it (a talk summed up in time order ends with its last moment): never moved forward. R256: so is a clip the STORY chose (it decided where it goes, by the clock when the clip is dated); only clips the rules had to add are placed by them
     late = [i for i in clip_idx if n >= 3 and i >= int(n * CLIP_FRONT_SHARE + 0.999) and i > 0 and (beats[i]["scene"]["props"]["user_clip"] not in own_moment or beats[i].get("auto"))]   # R251: a moment the PRODUCER placed stays; one the rules had to add (`auto`) goes into the body like any added clip, never after the closing
     if late:   # R246: the silent clip beats right before the first late one go with it (the rules add the clips the planner left out in a row at the end: leaving the first of them behind put the others before it)
         run = late[0]

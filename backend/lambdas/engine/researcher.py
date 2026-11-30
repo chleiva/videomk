@@ -32,7 +32,26 @@ _PRACTICAL = re.compile(
     r"|visas?|regulations?|opening hours|timetables?|schedules?|availability|ticket prices?|rail pass|(?:rate|price|cost|fee|budget)s? (?:range|environment)|budget range|how much (?:does|do|is|are|will)\b.{0,70}\bcost"
     r"|best time to (?:visit|go|travel)|blossom|forecast"
     r"|actualmente|hoy en d[ií]a|a d[ií]a de hoy|vigente|normativa|requisitos|visado|horarios?|tarifas?|precios? actual|cu[aá]nto cuesta|c[oó]mo funciona ahora|situaci[oó]n actual|reglas actuales|disponibilidad)\b", re.I)
+# R256: the request ASKS for facts about a topic (so research can help even when the video also shows the person's own pictures): practical and changeable facts (above), or an explanation, a history, a comparison,
+# a guide or tips. "Tell the story of our trip", "summarize this broadcast", "make a video of my daughter's birthday" ask for none: the person's own pictures and words are the source.
+_ASKS_FACTS = re.compile(
+    r"\b(?:explain(?:ing)?|explanation|history of|the history|facts? (?:about|on)|how (?:does|do|did|to|can)\b|how .{0,30}\bworks?|why (?:is|are|do|does)\b|what (?:is|are)\b|compar(?:e|ison)|versus|\bvs\.?\b|guide to|tips?\b|statistics|science of|learn about|"
+    r"explica(?:r|ci[oó]n)?|historia de|datos (?:sobre|de)|c[oó]mo (?:funciona|se|hacer)|por qu[eé] (?:es|son|funciona)|qu[eé] (?:es|son)|compara(?:r|ci[oó]n)?|gu[ií]a de|consejos|estad[ií]sticas|aprende)\b", re.I)
 MAX_NOTES_CHARS = 9000
+
+
+def skip_reason(brief: str, *, own: bool, own_media_only: bool = False) -> str:
+    """R256: why web research cannot help this request ('' = it may run, as today). Deterministic, no model. The rule:
+      * `own_media_only` (the person asked for no stock and no outside material): never;
+      * the person attached their own photos or videos and the request asks for no facts about a topic (`_ASKS_FACTS`, `_PRACTICAL`): never. Their pictures and words are the source: a trip story, a birthday,
+        a summary of their own broadcast (the digest is the source). The research decision call and the web agent are not made (c_research 0.022 on a 84-photo personal video, 0.029 on a summary of the
+        person's own video);
+      * a topic video that shows a few of the person's photos (the request asks to explain, compare, or gives practical facts) keeps research exactly as before; a request with no own media too."""
+    if own_media_only:
+        return "own_media_only"
+    if own and not (_ASKS_FACTS.search(brief or "") or _PRACTICAL.search(brief or "")):
+        return "personal_story"
+    return ""
 
 
 @dataclass

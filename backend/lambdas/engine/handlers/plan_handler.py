@@ -86,6 +86,8 @@ def _user_photos(video_id: str, user_id: str, media_ids: Any, spent: Dict[str, f
     flagged, story = curate.curate(photos, thumbs, prompt, minutes, ask_vision=ask_vision, ask_text=ask_text, **({"cap": photo_cap} if photo_cap else {}), **({"clips": clips, "pool_photos": pool_photos} if clips else {}))   # photo_cap: the person's clips take part of the video (clip_capacity); R251: with `clips` the story chooses among photos and video moments in ONE budget
     if flagged:
         logging.warning("photo review flagged %s of %s photos: %s", len(flagged), len(ids), [f["reason"] for f in flagged])
+    if story.get("moments_bound"):
+        logging.warning("STORY_MOMENTS_BOUND %s", json.dumps(story["moments_bound"], separators=(",", ":")))   # R256: the length can narrate `limit` moments; `merged` neighbours of one day were joined, `dropped` moments left out
     logging.warning("STORY_JSON %s", json.dumps(curate.story_ids(story), separators=(",", ":"), ensure_ascii=False))   # ids, layouts, chapter titles, what was left out and why: no notes, no captions (R251)
     logging.warning("photos: %s uploaded, %s usable (%s with a time, %s with a place), story of %s moments (%s photos used), cost so far $%.4f", len(ids), len(photos), sum(1 for p in photos if p.get("taken")), named, len(curate.moments(story)), len(curate.used_ids(story)), spent.get("photos", 0.0))
     return photos, skipped + flagged, story
@@ -227,8 +229,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     sees = bool(clip_assets and event.get("media") and os.environ.get("STORY_SEES_CLIPS", "1") != "0")   # R251: the story call is shown the person's videos too (short clips and moments of long videos), as items of the same catalogue as the photos
     if sees:
         pool = clip_capacity.decide_pool(minutes, len(event.get("media") or []), clip_assets)   # ONE pool of picture seconds: what the story is SHOWN; the story decides inside the one budget
-        logging.warning("STORY_POOL items=%s clips_shown=%s of %s photos=%s photo_pool=%s pool_s=%s total_s=%s clip_need_s=%s photo_need_s=%s left_out=%s", len(clip_assets), len(pool["clip_ids"]), len(clip_assets), len(event.get("media") or []),
-                        pool["photo_pool"], pool["pool_s"], pool["total_s"], pool["clip_need_s"], pool["photo_need_s"], len(pool["left_out"]))
+        logging.warning("STORY_POOL items=%s clips_shown=%s of %s photos=%s photo_pool=%s pool_s=%s total_s=%s clip_need_s=%s photo_need_s=%s left_out=%s clip_tokens=%s own_sound_cap_s=%s", len(clip_assets), len(pool["clip_ids"]), len(clip_assets), len(event.get("media") or []),
+                        pool["photo_pool"], pool["pool_s"], pool["total_s"], pool["clip_need_s"], pool["photo_need_s"], len(pool["left_out"]), pool["clip_tokens"], pool["own_sound_cap_s"])
         capacity = None
     else:
         pool = None
@@ -253,6 +255,12 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             video_assets = understand.chosen_view(video_assets, chosen)
         elif sees:
             logging.warning("STORY_CLIPS the story did not see the videos (no usable answer): the engine's own rules place them")
+            capacity = clip_capacity.decide(minutes, len(event.get("media") or []), clip_assets)   # R256: the story now SHOWS every clip, so the candidates of the engine's own rules are cut to what fits the length (the old pool was cut before the story; this is the same arithmetic as for a request with no photos)
+            if not capacity["fits_all"]:
+                logging.warning("CLIP_CAPACITY clips=%s used=%s left_out=%s photos=%s photo_cap=%s total_s=%s clip_budget_s=%s (the story did not see the videos)", len(clip_assets), len(capacity["clip_ids"]), len(capacity["left_out"]),
+                                len(event.get("media") or []), capacity["photo_cap"], capacity["total_s"], capacity["clip_budget_s"])
+                from common import understand
+                video_assets = understand.chosen_view(clip_assets, set(capacity["clip_ids"]), flag=False)
         if not photos and skipped and all(x.get("reason") == "photo not found" for x in skipped):
             logging.error("PHOTOS_LOST video=%s photos=%s (every photo was missing when the plan step read it)", video_id, len(skipped))   # R255: our fault, not the person's (docs/LOST_PHOTOS_AND_LENGTH_FAILURE_2026-11-30.md)
             raise usermedia.PhotosLost(f"all {len(skipped)} photos were missing")
@@ -380,6 +388,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     cut_ids = media_plan.moments_to_cut(plan)   # the moments the plan SHOWS: the only ones ever cut from an original
     if story:
         plan["story_ids"] = curate.story_ids(story)   # the story the planner was given, as ids only (a check judges it from here)
+        if story.get("moments_bound"):
+            plan["story_ids"]["moments_bound"] = story["moments_bound"]   # R256: how many moments the story had to lose for the length (counts only)
     key = awsio.prefix(video_id) + "plan_r1.json"
     awsio.put_json(key, plan)
     v3_attrs = _v3_attributes(r)

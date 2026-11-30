@@ -194,16 +194,20 @@ def notes_snippet(notes: str, *, treatment: bool = False) -> str:
 
 
 # ---------------------------------------------------------------------------------------------------- the length and the pictures it may use
-def length_snippet(minutes: float, slots: int = 0, language: str = "en") -> str:
-    """The length target in words and beats. The numbers are v2's, calibrated on real videos (engine/plan.py); the script too long or too short is fitted by engine/length.py."""
+def length_snippet(minutes: float, slots: int = 0, language: str = "en", silent_s: float = 0.0, silent_beats: int = 0) -> str:
+    """The length target in words and beats. The numbers are v2's, calibrated on real videos (engine/plan.py); the script too long or too short is fitted by engine/length.py.
+    R256: `silent_s` / `silent_beats` is the person's own sound that plays alone (clips and moments with speech): the words are what the rest of the video leaves, over the beats that are narrated
+    (0 and 0: exactly the line it always was)."""
     from ... import plan as plan_mod
     short = plan_mod.is_short(minutes)
     beats = plan_mod.expected_beats(minutes, slots)
-    words = plan_mod.expected_words(minutes, slots, language)
+    words = plan_mod.expected_words(minutes, slots, language, silent_s, silent_beats)
     lo = int(words * (plan_mod.SHORT_ASK_LOW if short else plan_mod.TARGET_LOW))
     hi = int(words * (plan_mod.SHORT_ASK_HIGH if short else plan_mod.TARGET_HIGH))
     beats_txt = plan_mod.beats_phrase(beats, short) if not slots else f"at least {beats} beats"
-    return (f"Target length: {plan_mod.length_phrase(minutes)}. The narration totals between {lo} and {hi} words (about {words}) across {beats_txt} of roughly {max(8 if short else 20, words // beats)} words each; "
+    narrated = max(1, beats - max(0, int(silent_beats)))   # the beats nobody narrates (own sound alone) are not shared out words
+    per_beat = max(plan_mod.MIN_BEAT_WORDS, words // narrated) if slots else max(8 if short else 20, words // narrated)   # R256: with a story of moments the number follows the words (the floor of 20 said "roughly 20 words each" to 17 moments sharing 90)
+    return (f"Target length: {plan_mod.length_phrase(minutes)}. The narration totals between {lo} and {hi} words (about {words}) across {beats_txt} of roughly {per_beat} words each; "
             f"a narrated beat has {plan_mod.MIN_BEAT_WORDS} to {plan_mod.MAX_BEAT_WORDS} words. The viewer pays per minute, and a shorter script makes a shorter video.")
 
 
@@ -228,7 +232,7 @@ PHOTOS_COMMON = ("The captions and notes are there to help you understand the ph
                  "and never invent names, places, dates or events they and the request do not state. Each beat that shows photos lists their ids in `media`.")
 
 
-def photos_snippet(photos: List[Dict[str, Any]], story: Optional[Dict[str, Any]] = None, minutes: Optional[float] = None) -> str:
+def photos_snippet(photos: List[Dict[str, Any]], story: Optional[Dict[str, Any]] = None, minutes: Optional[float] = None, span: Optional[Dict[str, Any]] = None) -> str:
     """The person's own photos: what they are and how the video uses them. The request is the brief and decides what the narration does."""
     from ... import plan as plan_mod
     if not story or not story.get("chapters"):
@@ -245,6 +249,7 @@ def photos_snippet(photos: List[Dict[str, Any]], story: Optional[Dict[str, Any]]
     out = [f"The person attached {len(photos)} of their own photos{' and videos' if has_video else ''}. They have been studied and a story worked out (below). The video tells THIS story, and the request is the brief: it decides how the story is told, "
            "how much is said about the photos, and whether anything is explained photo by photo.",
            f"THE STORY: {story.get('story') or '(not stated: follow the request)'}", f"VOICE: {voice}" + (f". TONE: {story['tone']}" if story.get("tone") else ""),
+           *([f"WHEN (from the dates of the person's own photos and videos): {span['first']:%d %b %Y} to {span['last']:%d %b %Y}, {span['span_days']} days in all ({span['days_with']} with something)."] if span and span["span_days"] >= 2 else []),
            "Write ONE continuous story: decide its arc (what it is about, how it builds, where it peaks, how it closes), then cut it into beats at natural breaks. The moments below are the pictures shown while "
            "each part is told: a beat's narration tells that part of the story, it does not describe its photos. " + PHOTOS_COMMON + "\n"
            "MOMENTS, in order. Each is shown during one beat (a moment may be held without narration for a pause, and you may add beats without photos where the story needs context, facts or a link):"]

@@ -139,7 +139,7 @@ def test_a_clip_with_speech_counts_for_its_whole_length_and_a_silent_one_for_at_
     assert V.clip_screen_seconds({"duration": 3.2, "speech": ""}) == 3.2 and V.clip_screen_seconds({"duration": 1.0}) == 2.5 and V.clip_screen_seconds({"duration": 30, "speech": "x"}) == 20.0
     assert CC.decide(0.5, 0, assets(4, seconds=12))["fits_all"] is True                            # 4 x 6 s = 24 s of 25.5
     d = CC.decide(0.5, 0, assets(4, seconds=12, speech_every=1))                                    # 4 x 12 s of speech: 48 s
-    assert d["fits_all"] is False and d["clip_ids"] == ["V1", "V4"]
+    assert d["fits_all"] is False and d["clip_ids"] == ["V1"] and {x["reason"] for x in d["left_out"]} == {"own_sound"}   # R256: 4 x 12 s of the person's own voices is 48 s of 30: the own-sound cap (55 % of a videos-only video = 16.5 s) keeps one (it was V1 and V4, 24 s, with no room left to narrate)
 
 
 def test_at_least_one_clip_is_always_kept_and_500_clips_are_decided_the_same_way_every_time_in_well_under_a_second():

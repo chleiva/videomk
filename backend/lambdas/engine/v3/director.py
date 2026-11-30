@@ -116,6 +116,11 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         skill_ids = ["photo-memories"] + skill_ids
     info["skills"] = skill_ids
     notes, sources = "", []
+    skip_research = researcher.skip_reason(prompt, own=own, own_media_only=(options or {}).get("own_media_only") is True)   # R256: no decision call and no web agent where research cannot help (own media only, a personal story, a summary of the person's own video)
+    if skip_research and web_provider is not None and ask_tools is not None:
+        info["research_skipped"] = skip_research
+        logging.warning("RESEARCH_SKIPPED reason=%s", skip_research)
+        web_provider, ask_tools = None, None
     if web_provider is not None and ask_tools is not None:
         decide_ask = small("research_decide")
         decision = researcher.decide(prompt, language=language, region=device_region, today=today, ask=lambda s, u, n=260: decide_ask(s, u, n))
@@ -315,6 +320,8 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         warnings += hooks.whiteboard_review(plan, wpolicy, ask_review or ask_big, language, calls=calls, sessions=run.board_sessions)
     if video_assets:
         warnings += media_plan.settle(plan, video_assets)   # R246: the rules for a moment inside a slot (speech: nobody narrates over it; a repeat is a still frame)
+        from .. import clip_capacity
+        warnings += media_plan.cap_own_sound(plan, video_assets, clip_capacity.own_sound_cap_s(minutes, bool(photos)))   # R256: the person's own sound takes at most 40 % (with photos) or 55 % (videos only) of the video
         lost = plan_mod.clips_missing(plan, media_plan.not_on_slots(plan, video_assets), required=media_plan.required_ids(plan, video_assets))
         if lost:
             raise plan_mod.ClipDropped("attached video clips are not in the plan: " + ", ".join(lost))

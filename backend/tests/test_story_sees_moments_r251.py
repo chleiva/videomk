@@ -59,7 +59,9 @@ def test_a_photos_only_request_gives_the_story_exactly_what_it_always_got(name, 
         return json.dumps({"story": "s", "voice": "narrator", "tone": "t", "title_idea": "T", "chapters": [{"title": "A", "summary": "x", "moments": [{"photos": [p["id"] for p in ph[:3]], "layout": "sequence", "role": "opening", "note": "n"}]}], "unused": []})
     story = curate.make_story("Tell the story of this trip", minutes, ph, ask, cap)
     g = GOLD[name]
-    assert sent["system"] == g["system"] and sent["user"] == g["user"] and json.loads(json.dumps(story)) == g["story"]
+    clause = {"dated12": ", in at most 9 moments", "undated8": ", in at most 4 moments", "many": ", in at most 19 moments"}[name]   # R256: the one DATA clause the capacity line gained (the length can narrate that many moments; see test_story_sees_every_clip_r256.py)
+    assert sent["user"].replace(clause + ").", ").", 1) == g["user"] and clause in sent["user"]                      # undo the clause and the golden of the base commit is what is left, byte for byte
+    assert sent["system"] == g["system"] and json.loads(json.dumps(story)) == g["story"]
     assert snippets.photos_snippet(ph, story, minutes) == g["snippet"] and curate.pool_size(n, minutes) == g["pool"] and curate.story_max_tokens(g["pool"]) == g["tokens"]
     assert not {"clips", "clips_seen", "clips_unused"} & set(story)                                   # no new key on a photos-only story
 
@@ -111,7 +113,7 @@ def test_the_story_call_sees_photos_and_video_moments_in_one_prompt_with_the_one
     a = realistic_assets()
     sent = {}
     story = curate.make_story("Tell the story of this trip", 2.0, photos(10, False), ask_with(story_answer([ch("All", mom(["P1", "P2"], layout="sequence"))]), sent), clips=a, pool_photos=None)
-    assert "Video length: 2 minutes (about 102 seconds of pictures fit)." in sent["user"] and "\n\nPhotos:\nP1:" in sent["user"] and "\n\nVideos:\nS1: video 1, 15 min 47 s" in sent["user"]
+    assert "Video length: 2 minutes (about 102 seconds of pictures fit, in at most 19 moments; clips with speech play whole with their own sound, at most about 48 seconds of them)." in sent["user"] and "\n\nPhotos:\nP1:" in sent["user"] and "\n\nVideos:\nS1: video 1, 15 min 47 s" in sent["user"]
     assert all(f"  {x['id']}: " in sent["user"] for x in a) and sent["user"].rstrip().endswith("Return the JSON now.")
     assert "OWN photos and videos" in sent["system"] and "about 102 seconds of pictures" in sent["system"]
     assert story["clips_seen"] == [x["id"] for x in a] and story["clips"] == [] and len(story["clips_unused"]) == len(a)   # the story saw 22 moments and used none: it said so
@@ -185,21 +187,19 @@ def test_one_pool_everything_is_shown_when_it_fits_and_the_numbers_when_it_does_
     p = CC.decide_pool(4.0, 10, a)
     assert p["everything"] is True and p["clip_ids"] == [x["id"] for x in a] and p["photo_pool"] is None and p["pool_s"] == 265.2 and p["total_s"] == 204.0      # 4 minutes: 22 moments (166 s of screen time) and 10 photos fit the pool
     two = CC.decide_pool(2.0, 10, a)                                                                         # 2 minutes: the pool is 132.6 s, the 22 moments need 166 s
-    assert two["everything"] is False and len(two["clip_ids"]) == 18 and two["photo_pool"] is None and two["pool_s"] == 132.6 and two["total_s"] == 102.0
-    assert {x["moment"]["src"] for x in a if x["id"] in two["clip_ids"]} == {1, 2} and sum(V.clip_screen_seconds(x) for x in a if x["id"] in two["clip_ids"]) + 10 <= two["pool_s"] + 6.5
+    assert two["everything"] is True and two["clip_ids"] == [x["id"] for x in a] and two["left_out"] == [] and two["photo_pool"] is None and two["pool_s"] == 132.6 and two["total_s"] == 102.0   # R256: ALL 22 are shown (one line each, about 1,000 tokens); the seconds budget is applied after the story chose
     big = CC.decide_pool(2.0, 90, a)
-    assert big["everything"] is False and big["photo_pool"] is not None and big["photo_pool"] >= 3 and len(big["clip_ids"]) >= 2
+    assert big["photo_pool"] is not None and big["photo_pool"] >= 3 and big["clip_ids"] == [x["id"] for x in a]   # with 90 photos the PHOTOS are ranked down to their pool; the story still sees every moment
     assert {x["moment"]["src"] for x in a if x["id"] in big["clip_ids"]} == {1, 2}                           # both videos are shown to the story
-    shown_s = sum(V.clip_screen_seconds(x) for x in a if x["id"] in big["clip_ids"])
-    assert shown_s + big["photo_pool"] <= big["pool_s"] + 12                                                 # photos and moments stay in the pool (the offer may pass its share by one moment per video: 78 + 66 against 132.6 here)
     assert CC.decide_pool(2.0, 90, a) == big                                                                 # deterministic
 
 
-def test_22_short_clips_and_75_photos_in_30_seconds_the_story_is_shown_a_pool_not_a_fixed_split():
+def test_22_short_clips_and_75_photos_in_30_seconds_the_story_is_shown_every_clip_and_a_pool_of_photos():
     a = plain_assets(22, 15.0)
     p = CC.decide_pool(0.5, 75, a)
     assert p["total_s"] == 25.5 and p["pool_s"] == 33.15 and p["everything"] is False
-    assert 2 <= len(p["clip_ids"]) <= 6 and p["photo_pool"] >= 3 and p["photo_pool"] + sum(V.clip_screen_seconds(x) for x in a if x["id"] in p["clip_ids"]) <= p["pool_s"] + 1
+    assert p["clip_ids"] == [x["id"] for x in a] and p["left_out"] == []                                    # R256: all 22 clips (was 2 to 6): the story chooses, `reconcile` trims to the seconds after
+    assert p["photo_pool"] >= 3 and p["photo_pool"] <= 33                                                    # the photos keep their pool logic (the clips' share of the pool is the same as before)
     old = CC.decide(0.5, 75, a)
     assert old["photo_cap"] == 13 and len(old["clip_ids"]) == 2                                              # R243's fixed split (kept for requests the story does not see)
 
@@ -307,7 +307,7 @@ def test_the_plan_step_gives_the_story_the_pool_and_the_director_only_what_the_s
     ans = story_answer([ch("A", mom(["P1"]), mom(clips=[chosen[0]]), mom(["P2", "P3"], layout="sequence"), mom(clips=[chosen[1]]), mom(["P4", "P5"], layout="sequence"))], unused=[{"id": "S2", "reason": "off-topic"}, {"id": "P6", "reason": "dup"}])
     out, item, plan, seen = _run(plan_env, "ss-1", a, 2.0, ans, monkeypatch=monkeypatch)
     shown = CC.decide_pool(2.0, 6, a)["clip_ids"]
-    assert out["plot"]["legit"] is True and [x["id"] for x in seen["story_clips"]] == shown and len(shown) == 18 and seen["pool_photos"] is None      # the pool: 18 of the 22 moments (132.6 s), all 6 photos
+    assert out["plot"]["legit"] is True and [x["id"] for x in seen["story_clips"]] == shown and len(shown) == 22 and seen["pool_photos"] is None      # R256: ALL 22 moments are shown to the story (was 18 of the 22), all 6 photos
     assert [x["id"] for x in seen["assets"]] == chosen and all(x.get("chosen") for x in seen["assets"])
     assert MP.shown_ids(plan) == set(chosen)                                                                 # no moment of the talk, no other candidate
     assert out["cut_moments"] == chosen and item["cut_phase"] == {"n": 0, "of": 2}
@@ -323,8 +323,8 @@ def test_the_plan_step_gives_the_story_the_pool_and_the_director_only_what_the_s
 def test_when_the_story_did_not_see_the_videos_the_engine_adds_one_moment_per_video_inside_the_body(plan_env, monkeypatch):
     a = realistic_assets()
     out, item, plan, seen = _run(plan_env, "ss-2", a, 2.0, "this is not json", monkeypatch=monkeypatch)       # no usable story: the mechanical one of the photos, the videos unseen
-    pool_ids = set(CC.decide_pool(2.0, 6, a)["clip_ids"])
-    assert out["plot"]["legit"] is True and {x["id"] for x in seen["assets"]} == pool_ids and not any(x.get("chosen") for x in seen["assets"])       # the whole pool reaches the director as candidates, as before
+    pool_ids = set(CC.decide(2.0, 6, a)["clip_ids"])   # R256: the story saw everything, so the engine's own rule (the same capacity arithmetic as for a request with no photos) cuts the candidates to what fits the length
+    assert out["plot"]["legit"] is True and {x["id"] for x in seen["assets"]} == pool_ids and not any(x.get("chosen") for x in seen["assets"])
     reps = {U.representative([x for x in a if x["moment"]["src"] == k and x["id"] in pool_ids])["id"] for k in (1, 2)}
     assert MP.shown_ids(plan) == reps
     idx = [i for i, b in enumerate(plan["beats"]) if b["scene"]["props"].get("user_clip")]

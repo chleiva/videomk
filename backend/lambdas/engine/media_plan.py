@@ -134,6 +134,45 @@ def drop_moment(plan: Dict[str, Any], cid: str) -> int:
     return removed
 
 
+def cap_own_sound(plan: Dict[str, Any], assets: Sequence[Dict[str, Any]], cap_s: float) -> List[str]:
+    """R256: the person's own sound takes at most `cap_s` seconds of the video (`clip_capacity.own_sound_cap_s`: 40 % with photos, 55 % with videos only). When the finished plan plays more of it ALONE (silent
+    beats that show a clip or moment with speech, whole), the lowest-value moments go, one beat at a time (a video of 120 s that played 9 moments for 79 s: 142 s in all). Never cut inside a word: a moment
+    is kept whole or its beat is removed. Only a MOMENT of a long video goes (the producer chose among candidates), never a short clip (each is used once), never the last moment of its video that plays with its own sound, never
+    the first or last beat. A moment that was introduced by a narrated still of its first frame keeps that still (the narration stays, the clip no longer plays). In place. Returns warnings."""
+    from . import clip_capacity as CC
+    by_id = {a["id"]: a for a in assets if a.get("id")}
+    val = dict(zip([a["id"] for a in assets if a.get("id")], CC.values([a for a in assets if a.get("id")])))
+    warns: List[str] = []
+    def spoken() -> List[int]:
+        return [i for i, b in enumerate(plan["beats"]) if b.get("silent") and _props(b).get("user_clip") in by_id and CC.has_speech(by_id[_props(b)["user_clip"]]) and (b.get("scene") or {}).get("type") == "clip"]
+    def secs(i: int) -> float:
+        b = plan["beats"][i]
+        return max(float(b.get("hold") or 0.0), CC.speech_seconds(by_id[_props(b)["user_clip"]]))
+    while True:
+        idx = spoken()
+        if sum(secs(i) for i in idx) <= cap_s + 1e-9:
+            break
+        playing = [_props(plan["beats"][i])["user_clip"] for i in idx]   # the silent beats that play a moment with speech (a narrated still of its first frame, if any, stays)
+        cands = []
+        for i in idx:
+            cid = _props(plan["beats"][i])["user_clip"]
+            a = by_id[cid]
+            if not isinstance(a.get("moment"), dict) or i in (0, len(plan["beats"]) - 1):
+                continue
+            src = a["moment"]["src"]
+            if sum(1 for c in playing if isinstance(by_id[c].get("moment"), dict) and by_id[c]["moment"]["src"] == src) <= 1:
+                continue   # the last moment of a video that plays with its own sound stays
+            cands.append((val[cid], -i, i, cid))
+        if not cands:
+            break
+        _, _, i, cid = min(cands)
+        gone = plan["beats"].pop(i)
+        if gone.get("chapter") and i < len(plan["beats"]) and not plan["beats"][i].get("chapter"):
+            plan["beats"][i]["chapter"] = gone["chapter"]
+        warns.append(f"own sound: moment {cid} left out (the person's own sound may take {cap_s:g} s of this video)")
+    return warns
+
+
 def on_slots(plan: Dict[str, Any]) -> Set[str]:
     return {str(_props(b).get("user_clip")) for b in plan.get("beats") or [] if _slot_beat(b)}
 

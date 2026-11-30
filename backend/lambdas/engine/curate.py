@@ -174,23 +174,121 @@ def when(taken: str) -> str:
         return taken
 
 
-def trip_summary(photos: List[Dict[str, Any]]) -> str:
-    """One line about when and where the photos were taken (from the photos' own data), or ''."""
+def capture_span(photos: List[Dict[str, Any]], clips: Optional[List[Dict[str, Any]]] = None) -> Optional[Dict[str, Any]]:
+    """R256: when the person's own media were captured, from their own data: {"first", "last" (dates), "span_days" (calendar days from the first to the last, both counted), "days_with" (distinct days that have
+    something)} over the photos' capture dates and, when given, the videos' (`clip_stamp`). None when fewer than half of the items are dated (the same trust rule `trip_summary` always had)."""
     import datetime
     days: List[datetime.date] = []
+    items = list(photos)
     for p in photos:
         try:
             days.append(datetime.datetime.strptime(p["taken"][:10], "%Y-%m-%d").date())
         except (KeyError, ValueError, TypeError):
             pass
+    for a in clips or []:
+        items.append(a)
+        try:
+            days.append(datetime.datetime.strptime(clip_stamp(a)[:10], "%Y-%m-%d").date())
+        except (ValueError, TypeError):
+            pass
+    if not days or len(days) * 2 < len(items):
+        return None
+    a, b = min(days), max(days)
+    return {"first": a, "last": b, "span_days": (b - a).days + 1, "days_with": len(set(days))}
+
+
+def trip_summary(photos: List[Dict[str, Any]], clips: Optional[List[Dict[str, Any]]] = None) -> str:
+    """One line about when and where the photos were taken (from the photos' own data), or ''. R256: with `clips` the videos' capture dates count in the span and the day numbers (the true duration of the trip:
+    the narration of a 6-day trip said 'eleven days' in the third live check); with none it is exactly what it was."""
+    span = capture_span(photos, clips)
     places = list(dict.fromkeys(p["where"].replace("near ", "") for p in photos if p.get("where")))
     bits = []
-    if days and len(days) * 2 >= len(photos):
-        a, b = min(days), max(days)
-        bits.append(f"taken {a.strftime('%d %b %Y')}" + (f" to {b.strftime('%d %b %Y')} ({(b - a).days + 1} days, {len(set(days))} with photos)" if b != a else ""))
+    if span:
+        a, b = span["first"], span["last"]
+        bits.append(f"taken {a.strftime('%d %b %Y')}" + (f" to {b.strftime('%d %b %Y')} ({span['span_days']} days, {span['days_with']} with {'photos or videos' if clips else 'photos'})" if b != a else ""))
     if places:
         bits.append("places from the photos' GPS: " + ", ".join(places[:8]))
     return "; ".join(bits)
+
+
+_NUM_EN = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())}
+_NUM_EN.update({"twenty-one": 21, "twenty-two": 22, "twenty-three": 23, "twenty-four": 24, "twenty-five": 25, "twenty-six": 26, "twenty-seven": 27, "twenty-eight": 28, "twenty-nine": 29, "thirty": 30, "thirty-one": 31})
+_NUM_ES = {w: i for i, w in enumerate("cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte".split())}
+_NUM_ES.update({"dieciséis": 16, "veintiuno": 21, "veintidós": 22, "veintidos": 22, "veintitrés": 23, "veintitres": 23, "veinticuatro": 24, "veinticinco": 25, "veintiséis": 26, "veintiseis": 26, "veintisiete": 27, "veintiocho": 28,
+                "veintinueve": 29, "treinta": 30})
+_NUM_WORDS = sorted({*_NUM_EN, *_NUM_ES}, key=len, reverse=True)
+_DURATION = re.compile(r"(?<![\w-])(?P<num>\d{1,2}|" + "|".join(re.escape(w) for w in _NUM_WORDS) + r")(?P<sep>[ -])(?P<unit>days?|nights?|weeks?|d[ií]as?|noches?|semanas?)\b", re.I)
+_PART_BEFORE = re.compile(r"(?:after|every|each|within|last|first|next|only|just|another|than|about|nearly|almost|despu[eé]s de|cada|[uú]ltimos?|primeros?|solo|s[oó]lo)\s*$", re.I)
+_TRIP_AFTER = re.compile(r"^\s*(?:[,.;:!]|$|of\b|in\b|on\b|across\b|around\b|through\b|exploring\b|together\b|trip\b|journey\b|adventure\b|road\b|holiday\b|vacation\b|de\b|en\b|por\b|viaje\b|aventura\b|recorriendo\b)", re.I)
+_TRIP_BEFORE = re.compile(r"(?:over|in|across|for|spent|spanning|during|of|en|durante|por|de|a lo largo de|^)\s*$", re.I)
+
+
+def _num_value(tok: str) -> Optional[int]:
+    t = tok.lower()
+    if t.isdigit():
+        return int(t)
+    return _NUM_EN.get(t) if t in _NUM_EN else _NUM_ES.get(t)
+
+
+def duration_claims(text: str, span: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """R256: statements in `text` of how long the whole trip or event lasted ("Eleven days, four landscapes", "over six days", "a 6-day road trip", en and es; days, nights, weeks) that contradict the capture dates
+    (`capture_span`): a claim is consistent with the span's calendar days, one fewer (nights) or one more, or the number of days with something; weeks within a few days of the span. Only claims that read as the
+    duration of the trip are checked (at the start of a sentence, or after over / in / across / for / spent / during, or followed by of / in / a comma / trip / journey): "after three days of rain" is a part, not the trip.
+    -> [{"start", "end", "text", "days", "span_days"}] of the wrong ones."""
+    out: List[Dict[str, Any]] = []
+    sd, dw = int(span["span_days"]), int(span["days_with"])
+    for m in _DURATION.finditer(text or ""):
+        n = _num_value(m.group("num"))
+        if n is None or n < 2:
+            continue
+        before, after = text[:m.start()].rstrip()[-24:], text[m.end():m.end() + 20]
+        if _PART_BEFORE.search(before + " "):
+            continue
+        head = text[:m.start()].rstrip()
+        sentence_start = not head or head.endswith((".", "!", "?", ":", "\u2014")) or head.lower().endswith(("a", "an", "un", "una")) and len(head.split()) <= 1
+        if not (sentence_start or _TRIP_BEFORE.search(before + " ") or _TRIP_AFTER.search(after)):
+            continue
+        unit = m.group("unit").lower()
+        days = n * 7 if unit.startswith(("week", "semana")) else n
+        ok = (days in (sd, sd - 1, sd + 1, dw)) if not unit.startswith(("week", "semana")) else (sd - 2 <= days <= sd + 3)
+        if not ok:
+            out.append({"start": m.start(), "end": m.end(), "text": m.group(0), "days": days, "span_days": sd})
+    return out
+
+
+_EN_WORD_OF = {v: k for k, v in _NUM_EN.items()}
+_ES_WORD_OF = {v: k for k, v in _NUM_ES.items() if k not in ("dieciseis", "veintidos", "veintitres", "veintiseis")}
+
+
+def fix_duration_claims(text: str, span: Dict[str, Any]) -> Tuple[str, int]:
+    """R256: the deterministic last step when a wrong duration is still in a narration after the repair rounds: the wrong claim becomes the true number of days in the same style (digits stay digits, words stay words,
+    Spanish stays Spanish; capitalised when it started a sentence); a claim in weeks or nights becomes days. -> (text, how many claims were corrected)."""
+    claims = duration_claims(text, span)
+    out, fixed = text, 0
+    for c in sorted(claims, key=lambda c: -c["start"]):
+        old = c["text"]
+        num_tok = re.match(r"[\w]+", old).group(0)
+        es = bool(re.search(r"d[ií]as?|noches?|semanas?", old, re.I))
+        n = int(c["span_days"])
+        if num_tok.isdigit():
+            word = str(n)
+        else:
+            word = (_ES_WORD_OF if es else _EN_WORD_OF).get(n, str(n))
+            if num_tok[:1].isupper():
+                word = word[:1].upper() + word[1:]
+        noun = ("días" if es else "days")
+        hyphen = "-" in old.replace(" ", "")[len(num_tok):len(num_tok) + 1]
+        new = f"{word}-{'día' if es else 'day'}" if hyphen else f"{word} {noun}"
+        pre = out[:c["start"]]
+        m_art = None if es else re.search(r"(?<![\w])(a|an)(\s+)$", pre, re.I)
+        if m_art:   # "an 11-day" -> "a 6-day": the article follows the new number's first sound
+            vowel = new.lower().startswith(("eight", "eleven", "eighteen")) or new[:1] == "8" or new[:2] in ("11", "18")
+            art = ("an" if vowel else "a")
+            art = art.capitalize() if m_art.group(1)[:1].isupper() else art
+            pre = pre[:m_art.start()] + art + m_art.group(2)
+        out = pre + new + out[c["end"]:]
+        fixed += 1
+    return out, fixed
 
 
 def photo_day(p: Dict[str, Any]) -> Optional[str]:
@@ -339,12 +437,17 @@ def clip_catalogue_text(clips: List[Dict[str, Any]]) -> str:
     return "\n".join(out)
 
 
-def trim_clips(moments_: List[Dict[str, Any]], by_clip: Dict[str, Dict[str, Any]], room_s: float) -> List[Dict[str, Any]]:
-    """Over the picture time: the video moments with the lowest score go first (ties: later first) until the video moments fit `room_s` seconds. Photo moments are not touched here."""
+def trim_clips(moments_: List[Dict[str, Any]], by_clip: Dict[str, Dict[str, Any]], room_s: float, sound_cap_s: Optional[float] = None) -> List[Dict[str, Any]]:
+    """Over the picture time: the video moments with the lowest VALUE go first (ties: later first) until the video moments fit `room_s` seconds. Photo moments are not touched here.
+    R256: the value is `clip_capacity.clip_value`: a moment of a long video its digest score; a short clip (no score) 0.5, more when people speak in it, when it has a real description and a usable length,
+    less for a flash, a small picture or a near-duplicate of an earlier clip. `sound_cap_s`: the person's own sound (clips with speech play whole) may take at most this many seconds: the lowest-value
+    speech items go first (never cut inside a word: an item is kept whole or left out). With clips that are all worth the same this is what it always was (later first)."""
+    from . import clip_capacity as CC
+    val = dict(zip(list(by_clip), CC.values(list(by_clip.values()))))
     def sec(m: Dict[str, Any]) -> float:
         return sum(clip_seconds(by_clip[c]) for c in m.get("clips") or [])
     def score(m: Dict[str, Any]) -> float:
-        return min(float((by_clip[c].get("moment") or {}).get("score") or 0.5) for c in m["clips"])
+        return min(val[c] for c in m["clips"])
     clip_ms = [(i, m) for i, m in enumerate(moments_) if m.get("clips")]
     total = sum(sec(m) for _, m in clip_ms)
     drop: set = set()
@@ -353,7 +456,89 @@ def trim_clips(moments_: List[Dict[str, Any]], by_clip: Dict[str, Dict[str, Any]
             break
         drop.add(i)
         total -= sec(m)
+    if sound_cap_s is not None:   # the own-sound cap, after the seconds
+        def speech(m: Dict[str, Any]) -> float:
+            return sum(CC.speech_seconds(by_clip[c]) for c in m.get("clips") or [])
+        spoken = lambda: sum(speech(m) for i, m in clip_ms if i not in drop)
+        for i, m in sorted(((i, m) for i, m in clip_ms if i not in drop and speech(m) > 0), key=lambda x: (score(x[1]), -x[0])):
+            if spoken() <= sound_cap_s + 1e-9:
+                break
+            drop.add(i)
     return [m for i, m in enumerate(moments_) if i not in drop]
+
+
+DROP_TOLERANCE = 1.15   # R256: moments are LEFT OUT (not merged) only when the story is over the limit by more than this share (500 photos in 10 minutes: 100 moments for a limit of 99 keeps all 500 photos)
+_IMPORTANT_ROLES = ("opening", "closing", "climax")
+
+
+def bound_moments(chapters: List[Dict[str, Any]], by_id: Dict[str, Dict[str, Any]], by_clip: Dict[str, Dict[str, Any]], limit_for: Callable[[float], int]) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
+    """R256: a story with more NARRATED moments than the length can narrate (each needs about 12 words and a second of lead-in and tail; `plan.moment_capacity`) starts the script stage from a story that cannot be
+    told: 17 moments in a minute left 3.5 s and about 5 words each and the writer wrote 150 words for a budget of 90. Deterministic, no model, nothing added:
+      1. two NEIGHBOURING photo moments of the same chapter and the same day are MERGED into one (their photos together, at most MAX_PER_MOMENT; the smaller pair first, opening, closing and climax moments last,
+         then the later pair): the photos of the trimmed moment join the neighbouring gallery or collage rather than vanish;
+      2. when no pair can merge (a neighbour is full, or they are on different days: a moment never mixes days) AND the story is over the limit by more than DROP_TOLERANCE (15 %), the least valuable moment is
+         left out (the smallest photo moment, or the lowest-value clip moment; the first and the last moment of the video never go): its photos land in `unused`.
+    A moment of a clip WITH speech plays whole and is not narrated: it is not counted, but its seconds shrink what the others have (`limit_for(own sound seconds)`).
+    -> (chapters, {"merged", "dropped", "before", "after", "limit"})."""
+    from . import clip_capacity as CC
+
+    def stats() -> Tuple[int, int, int]:
+        flat = [m for ch in chapters for m in ch["moments"]]
+        spoken = [m for m in flat if m.get("clips") and any(CC.has_speech(by_clip[c]) for c in m["clips"])]
+        silent_s = sum(CC.speech_seconds(by_clip[c]) for m in spoken for c in m["clips"])
+        return len(flat) - len(spoken), len(flat), limit_for(silent_s)
+    narrated, total, limit = stats()
+    rep = {"merged": 0, "dropped": 0, "before": narrated, "after": narrated, "limit": limit}
+    def imp(m: Dict[str, Any]) -> int:
+        return 2 if m.get("role") in _IMPORTANT_ROLES else 0
+    def day(m: Dict[str, Any]) -> Optional[str]:
+        return next((photo_day(by_id[i]) for i in m["photos"] if i in by_id and photo_day(by_id[i])), None)
+    guard = 0
+    while narrated > limit and guard < 1000:
+        guard += 1
+        best = None
+        n_pos = 0
+        for ci, ch in enumerate(chapters):
+            ms = ch["moments"]
+            for k in range(len(ms) - 1):
+                n_pos += 1
+                x, y = ms[k], ms[k + 1]
+                if x.get("clips") or y.get("clips") or not x["photos"] or not y["photos"] or day(x) != day(y):
+                    continue
+                size = len(x["photos"]) + len(y["photos"])
+                if size > MAX_PER_MOMENT:
+                    continue
+                key = (size, imp(x) + imp(y), -n_pos)
+                if best is None or key < best[0]:
+                    best = (key, ci, k)
+        if best is None and narrated <= int(limit * DROP_TOLERANCE) + 1:
+            break   # no neighbours can join and the story is only a little over: nothing is lost for a moment or two (words a moment are still above the writer's floor)
+        if best is not None:
+            _, ci, k = best
+            ms = chapters[ci]["moments"]
+            x, y = ms[k], ms[k + 1]
+            merged = {"photos": x["photos"] + [i for i in y["photos"] if i not in x["photos"]], "layout": x.get("layout") or "sequence", "role": x.get("role") if imp(x) >= imp(y) else y.get("role"),
+                      "note": _clean(x.get("note") or y.get("note"), 160)}
+            ms[k:k + 2] = [fit_layout(merged)]
+            rep["merged"] += 1
+        else:
+            order = [(ci, k) for ci, ch in enumerate(chapters) for k in range(len(ch["moments"]))]
+            cands = []
+            for pos, (ci, k) in enumerate(order):
+                m = chapters[ci]["moments"][k]
+                if pos in (0, len(order) - 1) or (m.get("clips") and any(CC.has_speech(by_clip[c]) for c in m["clips"])):
+                    continue
+                worth = (CC.clip_value(by_clip[m["clips"][0]]) if m.get("clips") else 0.0) + 0.1 * len(m.get("photos") or []) + imp(m)
+                cands.append((worth, -pos, ci, k))
+            if not cands:
+                break
+            _, _, ci, k = min(cands)
+            del chapters[ci]["moments"][k]
+            rep["dropped"] += 1
+        chapters[:] = [ch for ch in chapters if ch["moments"]]
+        narrated, total, limit = stats()
+    rep["after"] = narrated
+    return chapters, rep
 
 
 SPARSE_SPP = 7.0    # seconds of screen time per photo from which photos are shown large, one at a time
@@ -449,12 +634,15 @@ def _moments_of(ids: List[str], per: int = 6) -> List[Dict[str, Any]]:
     return out
 
 
-def _fallback_story(photos: List[Dict[str, Any]], cap: int) -> Dict[str, Any]:
-    """No model answer: the best photos in the order given (by the clock when dated), a chapter per day, collages of up to six."""
+def _fallback_story(photos: List[Dict[str, Any]], cap: int, max_moments: Optional[int] = None) -> Dict[str, Any]:
+    """No model answer: the best photos in the order given (by the clock when dated), a chapter per day, collages of up to six. R256: `max_moments` (the narrated moments the length can hold) makes the
+    collages bigger when six per moment would make more moments than that (up to MAX_PER_MOMENT)."""
     by_id = {p["id"]: p for p in photos}
     chosen = rank_and_trim([p["id"] for p in photos], by_id, cap)
     groups = [g for g in group_photos([by_id[i] for i in chosen]) if g["ids"]]
     per = _per_moment(cap, len(photos))
+    if max_moments:
+        per = min(MAX_PER_MOMENT, max(per, int(math.ceil(len(chosen) / float(max_moments)))))
     if groups:
         chapters = [{"title": g["label"].split(",")[0] if g["day"] else "", "summary": "", "moments": _moments_of(g["ids"], per)} for g in groups]
     else:
@@ -566,9 +754,11 @@ def rank_and_trim(ids: List[str], by_id: Dict[str, Dict[str, Any]], cap: int) ->
     return [pid for i, pid in enumerate(ids) if i in keep]
 
 
-def reconcile(story: Dict[str, Any], photos: List[Dict[str, Any]], cap: int, clips: Optional[List[Dict[str, Any]]] = None, budget_s: Optional[float] = None) -> Dict[str, Any]:
+def reconcile(story: Dict[str, Any], photos: List[Dict[str, Any]], cap: int, clips: Optional[List[Dict[str, Any]]] = None, budget_s: Optional[float] = None,
+              limit_for: Optional[Callable[[float], int]] = None, sound_cap_s: Optional[float] = None) -> Dict[str, Any]:
     """The model's story made safe: only real photo ids, each placed once, 1-5 per moment, no empty chapters, at most `cap` used; photos it forgot go in a last chapter
-    (when there is room) or in unused. Always returns a usable story."""
+    (when there is room) or in unused. Always returns a usable story. R256: `limit_for(own sound seconds)` is how many narrated moments the length can narrate (`plan.moment_capacity`): a story with more is
+    merged and trimmed by `bound_moments`; `sound_cap_s` caps the person's own sound (see `trim_clips`)."""
     by_id = {p["id"]: p for p in photos}
     by_clip = {a["id"]: a for a in clips or []}   # R251: the video items the story was shown
     placed_clips: List[str] = []
@@ -593,7 +783,7 @@ def reconcile(story: Dict[str, Any], photos: List[Dict[str, Any]], cap: int, cli
         if moments:
             chapters.append({"title": _clean(ch.get("title"), 50), "summary": _clean(ch.get("summary"), 200), "moments": moments})
     if not chapters:
-        return _fallback_story(photos, cap)
+        return _fallback_story(photos, cap, limit_for(0.0) if limit_for else None)
     left_out = {str(u.get("id", "")).strip().upper() for u in (story.get("unused") or []) if isinstance(u, dict)}   # the model's own decision to leave a photo out stands
     forgotten = [p["id"] for p in photos if p["id"] not in placed and p["id"] not in left_out]
     if forgotten and len(placed) < cap:
@@ -603,7 +793,7 @@ def reconcile(story: Dict[str, Any], photos: List[Dict[str, Any]], cap: int, cli
     if by_clip:   # ONE budget for the pictures (R251): `budget_s` seconds; the video moments first (the lowest scored go when they alone are over it), then the photos take what is left, at least 3
         total_s = float(budget_s) if budget_s else float(cap)
         flat_ms = [m for ch in chapters for m in ch["moments"]]
-        kept_ms = trim_clips(flat_ms, by_clip, max(0.0, total_s - min(3, len(placed))))
+        kept_ms = trim_clips(flat_ms, by_clip, max(0.0, total_s - min(3, len(placed))), sound_cap_s)
         if len(kept_ms) < len(flat_ms):
             gone = {id(m) for m in flat_ms} - {id(m) for m in kept_ms}
             for ch in chapters:
@@ -622,6 +812,9 @@ def reconcile(story: Dict[str, Any], photos: List[Dict[str, Any]], cap: int, cli
         chapters = [ch for ch in chapters if ch["moments"]]
     if dated_share(photos) >= DATED_SHARE:
         chapters = enforce_days(chapters, by_id, _clip_stamps(photos, clips))
+    bounded: Dict[str, int] = {}
+    if limit_for is not None:   # R256: the story must be one the length can narrate (merge neighbours of the same day, then leave the least valuable moment out)
+        chapters, bounded = bound_moments(chapters, by_id, by_clip, limit_for)
     used = {i for ch in chapters for m in ch["moments"] for i in m["photos"]}
     reasons = {str(u.get("id", "")).upper(): _clean(u.get("reason"), 40) for u in (story.get("unused") or []) if isinstance(u, dict)}
     out = {
@@ -629,6 +822,8 @@ def reconcile(story: Dict[str, Any], photos: List[Dict[str, Any]], cap: int, cli
         "tone": _clean(story.get("tone"), 60), "title_idea": _clean(story.get("title_idea"), 60), "chapters": chapters,
         "unused": [{"id": p["id"], "reason": reasons.get(p["id"]) or "surplus"} for p in photos if p["id"] not in used],
     }
+    if bounded and (bounded["merged"] or bounded["dropped"]):
+        out["moments_bound"] = bounded   # what the bound did (counts only): logged by the plan step
     if by_clip:   # which video items the story saw, which it used (in story order) and which it left out (with its reason when it gave one: a whole video by its S number counts for all its moments)
         from common import understand as U
         chosen = [c for ch in chapters for m in ch["moments"] for c in m.get("clips") or []]
@@ -665,10 +860,23 @@ def make_story(request: str, minutes: float, photos: List[Dict[str, Any]], ask_t
     return out
 
 
+def moment_limit(minutes: float) -> Callable[[float], int]:
+    """R256: the narrated moments a video of this length can hold, as a function of the seconds of the person's own sound (`plan.moment_capacity`: 1 minute 9, 2 minutes 19, 3 minutes 29, 5 minutes 49 with no
+    own sound). Photos tell the story here, so the video has its opening and ending frame."""
+    from . import plan as plan_mod
+    return lambda silent_s=0.0: plan_mod.moment_capacity(minutes, "en", silent_s, True)
+
+
+def _fit_clause(minutes: float, items: int) -> str:
+    """', in at most N moments' when the items the story may use could make more moments than the length can narrate (each moment holds at least one item); '' otherwise (the line is then what it always was)."""
+    n = moment_limit(minutes)(0.0)
+    return f", in at most {n} moments" if items > n else ""
+
+
 def _make_story(request: str, minutes: float, photos: List[Dict[str, Any]], ask_text: Callable[[str, str], str], cap: int) -> Dict[str, Any]:
     summary = trip_summary(photos)
     groups = group_photos(photos)
-    user = (f"The person's request: {request[:500]}\nVideo length: {_len_text(minutes)} (about {cap} photos fit)." + (f"\nAbout the photos: {summary}." if summary else "")
+    user = (f"The person's request: {request[:500]}\nVideo length: {_len_text(minutes)} (about {cap} photos fit{_fit_clause(minutes, min(len(photos), cap))})." + (f"\nAbout the photos: {summary}." if summary else "")
             + (f"\n\nGroups by day and session (from the photos' own dates):\n{groups_text(groups)}" if groups else "")
             + f"\n\nPhotos:\n{_catalogue_text(photos)}\n\nReturn the JSON now.")
     try:
@@ -676,7 +884,7 @@ def _make_story(request: str, minutes: float, photos: List[Dict[str, Any]], ask_
     except Exception:
         logging.exception("the photo story could not be written; grouping the photos mechanically")
         raw = {}
-    return reconcile(raw, photos, cap)
+    return reconcile(raw, photos, cap, limit_for=moment_limit(minutes))
 
 
 def story_budget_s(minutes: float) -> int:
@@ -697,10 +905,15 @@ def _make_story_with_clips(request: str, minutes: float, photos: List[Dict[str, 
         by = {p["id"]: p for p in photos}
         keep = set(rank_and_trim([p["id"] for p in photos], by, pool))
         photos = [p for p in photos if p["id"] in keep]
-    summary = trip_summary(photos)
+    summary = trip_summary(photos, clips)
     groups = group_photos(photos)
     n_clips = len(clips)
-    user = (f"The person's request: {request[:500]}\nVideo length: {_len_text(minutes)} (about {budget} seconds of pictures fit)." + (f"\nAbout the photos: {summary}." if summary else "")
+    from . import clip_capacity as CC
+    sound_cap = CC.own_sound_cap_s(minutes, bool(photos))
+    speech_s = sum(CC.speech_seconds(a) for a in clips)
+    fit = _fit_clause(minutes, min(len(photos), budget) + n_clips)
+    sound = f"; clips with speech play whole with their own sound, at most about {int(sound_cap)} seconds of them" if speech_s else ""
+    user = (f"The person's request: {request[:500]}\nVideo length: {_len_text(minutes)} (about {budget} seconds of pictures fit{fit}{sound})." + (f"\nAbout the photos: {summary}." if summary else "")
             + (f"\n\nGroups by day and session (from the photos' own dates):\n{groups_text(groups)}" if groups else "")
             + (f"\n\nPhotos:\n{_catalogue_text(photos)}" if photos else "") + f"\n\nVideos:\n{clip_catalogue_text(clips)}\n\nReturn the JSON now.")
     try:
@@ -710,10 +923,10 @@ def _make_story_with_clips(request: str, minutes: float, photos: List[Dict[str, 
         logging.exception("the story could not be written; grouping the photos mechanically")
         raw = {}
     if not raw.get("chapters"):   # no usable answer: the mechanical story of the photos, and the videos were NOT seen by it (clips_seen empty: the engine's own rules place them)
-        out = reconcile({}, photos, max(3, min(budget, len(photos))), None) if photos else {"story": "", "voice": "narrator", "tone": "", "title_idea": "", "chapters": [], "unused": []}
+        out = reconcile({}, photos, max(3, min(budget, len(photos))), None, limit_for=moment_limit(minutes)) if photos else {"story": "", "voice": "narrator", "tone": "", "title_idea": "", "chapters": [], "unused": []}
         out.update(clips=[], clips_seen=[], clips_unused=[])
     else:
-        out = reconcile(raw, photos, budget, clips, budget)
+        out = reconcile(raw, photos, budget, clips, budget, limit_for=moment_limit(minutes), sound_cap_s=sound_cap)
         for k in ("clips", "clips_seen", "clips_unused"):   # a story that had no usable chapter fell back to the photos only inside `reconcile`: the videos were not seen
             out.setdefault(k, [])
     if len(photos) < len(everyone):

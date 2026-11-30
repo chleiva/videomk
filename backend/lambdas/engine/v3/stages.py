@@ -393,6 +393,32 @@ class Run:
     def slots(self) -> int:
         return plan_mod.photo_slots(self.photos, self.story)
 
+    @property
+    def own_sound(self) -> Tuple[float, int]:
+        """R256: (seconds, beats) the person's own sound plays alone, counted BEFORE the script is written so the narration words shrink by that time (clips and moments with speech play whole, nobody
+        talks over them; engine/clip_capacity.own_sound). (0.0, 0) for a photos-only video."""
+        from .. import clip_capacity
+        return clip_capacity.own_sound(self.video_assets or [], self.minutes, bool(self.photos)) if self.video_assets else (0.0, 0)
+
+    @property
+    def silent_s(self) -> float:
+        return self.own_sound[0]
+
+    @property
+    def silent_beats(self) -> int:
+        return self.own_sound[1]
+
+    def capture_span(self) -> Optional[Dict[str, Any]]:
+        """R256: when the person's own pictures were captured (`curate.capture_span`: first and last date, calendar days, days with something), None when too few are dated."""
+        from .. import curate
+        return curate.capture_span(self.photos or [], self.video_assets) if (self.photos or self.video_assets) else None
+
+    def own_sound_for(self, minutes: float) -> Tuple[float, int]:
+        """The own sound of the whole video, shared by the part of it this call writes (a section of a long video gets its share of the minutes; the whole video all of it)."""
+        secs, beats = self.own_sound
+        k = min(1.0, float(minutes) / self.minutes) if self.minutes else 1.0
+        return (round(secs * k, 2), int(round(beats * k))) if k < 1.0 else (secs, beats)
+
 
 @dataclass
 class Unit:
@@ -580,19 +606,20 @@ def length_problems(run: Run, unit: Unit, beats: List[Dict[str, Any]]) -> List[D
     again; here only those beats are written again, and `length.fit_script` / `extend_script` do the rest after the assembly."""
     pseudo = {"beats": [{"narration": str(b.get("narration") or ""), "silent": bool(b.get("pause"))} for b in beats]}
     slots = run.slots
-    target = plan_mod.expected_words(unit.minutes, slots, run.language)
+    own_s, own_n = run.own_sound_for(unit.minutes)   # R256: the seconds of the person's own sound that nobody narrates over
+    target = plan_mod.expected_words(unit.minutes, slots, run.language, own_s, own_n)
     have = plan_mod.spoken_words(pseudo["beats"])
-    n_exp = max(1, plan_mod.expected_beats(unit.minutes, slots))
+    n_exp = max(1, plan_mod.expected_beats(unit.minutes, slots) - own_n)
     avg = max(8, target // n_exp)
     narrated = [i for i, b in enumerate(beats) if not b.get("pause")]
     out: List[Dict[str, Any]] = []
     cap = max(1, int(len(beats) * 0.4))
-    if plan_mod.length_problem(pseudo, unit.minutes, slots, run.language):
+    if plan_mod.length_problem(pseudo, unit.minutes, slots, run.language, own_s, own_n):
         short = sorted((i for i in narrated if _words(beats[i]) < 0.75 * avg), key=lambda i: _words(beats[i]))
         for i in _excess_beats(beats, short, (target - have) * 0.8, lambda i: avg - _words(beats[i]), cap):
             out.append(_problem(i + 1, "length", f"narration has {_words(beats[i])} words; this video needs about {avg} words a beat: lengthen it to about {avg} with a new, concrete detail from the notes "
                                                  f"(no filler, no recap, keep its idea)"))
-    elif plan_mod.long_problem(pseudo, unit.minutes, slots, run.language):
+    elif plan_mod.long_problem(pseudo, unit.minutes, slots, run.language, own_s, own_n):
         keep = {0, len(beats) - 1} if unit.first and unit.last else ({0} if unit.first else ({len(beats) - 1} if unit.last else set()))
         long_ = sorted((i for i in narrated if i not in keep and _words(beats[i]) > 1.25 * avg), key=lambda i: -_words(beats[i]))
         for i in _excess_beats(beats, long_, have - target, lambda i: _words(beats[i]) - avg, cap):
@@ -701,6 +728,14 @@ def sheet_problems(run: Run, unit: Unit, sheet: Any) -> List[Dict[str, Any]]:
             out.append(_problem(i + 1, "narration", f"narration has {w} words; a narrated beat has {plan_mod.MIN_BEAT_WORDS} to {plan_mod.MAX_BEAT_WORDS} words"))
         elif w > plan_mod.MAX_BEAT_WORDS:
             out.append(_problem(i + 1, "narration", f"narration has {w} words; a narrated beat has {plan_mod.MIN_BEAT_WORDS} to {plan_mod.MAX_BEAT_WORDS} words: shorten it or split its idea"))
+    # R256: a stated duration of the trip that contradicts the capture dates ("eleven days" for photos of six days): the beat is written again (the existing repair), then corrected by `fix_duration_claims`
+    span = run.capture_span()
+    if span:
+        from .. import curate
+        for i, b in enumerate(beats):
+            for c in curate.duration_claims(str(b.get("narration") or ""), span):
+                out.append(_problem(i + 1, "narration", f"narration says \"{c['text']}\" but the dates of the person's own photos and videos span {span['span_days']} days ({span['first']:%d %b} to {span['last']:%d %b}, "
+                                                         f"{span['days_with']} with something): say {span['span_days']} days, or do not state how long it lasted"))
     # beat 1 is never a card (v2: enforce_opening, real look, no own pictures)
     if unit.first and run.case.look == "real" and not run.own and beats[0]["scene_type"] == "title":
         out.append(_problem(1, "scene_type", "beat 1 is never a title card: choose a picture of the subject (or a number) for it"))
@@ -865,12 +900,25 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
             raise V3Failure(f"{stage}: the patch broke the beat sheet")
     hard = [p for p in problems if p["hard"]]
     if hard and all(p["field"] == "length" and p["beat"] is None for p in hard):   # R255: the only hard problem is the total length
-        target = plan_mod.expected_words(unit.minutes, run.slots, run.language)
+        target = plan_mod.expected_words(unit.minutes, run.slots, run.language, *run.own_sound_for(unit.minutes))
         have = sum(_words(b) for b in sheet["beats"] if not b.get("pause"))
         if LONG_HARD * target < have <= OVER_FATAL * target:   # over (not wildly): the script is not the person's video killed by a long writer: shed what is over, by code, then carry on (an under-length script keeps its rule)
             sheet, rep = shed_narration(unit, sheet, target, share=1 / 3 if run.photos else 0.25)
             run.calls.ledger.note("s1_length_shed")
             logging.warning("V3_LENGTH_SHED stage=%s words=%s target=%s after=%s cut_sentences=%s silenced=%s", stage, rep["before"], target, rep["after"], rep["cut_sentences"], rep["silenced"])
+            problems = sheet_problems(run, unit, sheet)
+            hard = [p for p in problems if p["hard"]]
+    span = run.capture_span()
+    if span:   # R256: a wrong duration the rounds did not remove is corrected by code (the true number of days), never left in the narration
+        from .. import curate
+        fixed = 0
+        for b in sheet["beats"]:
+            if not b.get("pause") and b.get("narration"):
+                b["narration"], n = curate.fix_duration_claims(str(b["narration"]), span)
+                fixed += n
+        if fixed:
+            logging.warning("V3_DURATION_FIXED stage=%s claims=%s span_days=%s", stage, fixed, span["span_days"])
+            run.calls.ledger.note("s1_duration_fixed")
             problems = sheet_problems(run, unit, sheet)
             hard = [p for p in problems if p["hard"]]
     failing_now = {p["beat"] for p in problems if p["beat"] is not None}
@@ -1352,8 +1400,8 @@ def assemble(run: Run, head: Dict[str, Any], beats_raw: List[Dict[str, Any]], mi
     warns += add_unused_photos(plan, run)
     if plan.get("legit"):
         slots = run.slots
-        short = plan_mod.length_problem(plan, minutes, slots, run.language)
-        long_ = plan_mod.long_problem(plan, minutes, slots, run.language)
+        short = plan_mod.length_problem(plan, minutes, slots, run.language, *run.own_sound_for(minutes))
+        long_ = plan_mod.long_problem(plan, minutes, slots, run.language, *run.own_sound_for(minutes))
         if short:
             warns.append("length: " + short)
         if long_:

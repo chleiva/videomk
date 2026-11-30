@@ -1,0 +1,136 @@
+# The story sees every clip, a story the length can narrate, own sound counted, no needless research, the true span (R256, 30 Nov 2026)
+
+**Status: BUILT, NOT DEPLOYED** (branch `story-sees-every-clip`, from the merged tip `65c533ce`). Backend only, deterministic, no model call, no AWS write: **spend USD 0.00**. Labels: **R** read in code, **T** proved by a test here, **E** estimate, **U** unverified until a live run.
+Inputs: `docs/ONE_FLOW_LIVE_VERIFICATION_2026-11-30.md` (R254: finding 3.3 and the length overruns), `docs/ENGINE_DIGEST_MOMENTS_2026-11-30.md` sections 15 to 18, `docs/ONE_FLOW_S0_2026-11-30.md`, `docs/LOST_PHOTOS_AND_LENGTH_FAILURE_2026-11-30.md` (R255).
+Owner (30 Nov 2026): Create is ONE flow, ONE video from any mix of photos and videos, "the producer decides what to combine"; his real case is many short phone videos plus many photos of a family trip.
+
+Rules in this change, in one sentence each (data shown to the model and code; **no new prompt rule**):
+
+1. The story is shown EVERY short clip as a one-line item; the seconds budget is applied after it chose, trimming the lowest-value items first.
+2. The story is told how many moments the length can narrate, and `reconcile` merges or trims the surplus so the script stage starts from a story it can tell.
+3. The seconds a speech clip plays alone are counted before the script is written (the narration words shrink by that time) and capped at a share of the video.
+4. No research decision and no web agent where research cannot help.
+5. The true span of the trip is data for the story and the writer; a wrong stated duration is repaired.
+
+## 1. Item 1: the story sees every clip
+
+### What was wrong (R254 finding 3.3, **R**)
+`clip_capacity.decide_pool` cut the clips by position (first, last, near-duplicates out, the rest thinned evenly, blind to speech): with 30 photos and 12 clips the story saw 3 and used 2 (T: the old rule on the owner's shape gives 5 or fewer, `test_the_story_is_shown_all_12_clips...`).
+
+### What it does now
+* `clip_capacity.story_view(assets, STORY_CLIP_TOKENS=8000)`: **every** short clip and every moment (the moments of a long video already came through the digest's own 20,000-token budget, shared by sqrt of length) are shown, in the order given, while their one-line items fit 8,000 prompt tokens. Item format is the existing one (`curate.clip_catalogue_text`): `V4: <what is seen>; said: "<snippet>"; 7 s clip, taken Sat 11 Apr 11:10`.
+* Over the token budget: the lowest `clip_value` go first; the first and the last item stay; ties: the later one goes. **Never by position alone.**
+* `decide_pool` still returns the photo pool from the same clip-budget arithmetic as before (the clips' share of the pool is only used for the PHOTOS: `photo_pool`), so the photos keep their pool logic; the clips are no longer cut by it.
+* The seconds budget is applied AFTER the story chose: `curate.reconcile` -> `trim_clips` removes the lowest-value video moments until the video items fit the picture seconds (keeping 3 s for photos), then the own-sound cap (item 3), then the photos by the existing ranking.
+
+### Numbers (tokens for the one-line items; **T**, the line text is measured with `clip_catalogue_text`)
+| Clips | Tokens, no speech | Tokens, a third with speech | Shown |
+|---|---|---|---|
+| 12 (the R254 shape, 4 with speech) | 275 | 370 | 12 (was 3) |
+| 22 | 840 | 1,040 | 22 |
+| 100 | 3,840 | 4,770 | 100 |
+| 300 | 8,000 (capped) | 8,000 (capped) | about 195 (no speech) / 126 (speech): the lowest-value clips are left out |
+About 45 tokens a clip; the extra input cost is about USD 0.003 for 22 clips and at most about USD 0.025 at the cap (**E**, Sonnet-class input price; a cap, not an expectation). The story's answer room already counts every item once (`story_items`); it stays within the existing 32,000-token ceiling.
+
+### How value is decided for a short clip (`clip_capacity.clip_value`, deterministic)
+A moment of a long video is worth its digest score (unchanged). A SHORT clip has no score: base 0.5; **+0.25** when people speak in it (four words or more); **+0.10** for a real description; a clip under 3 s **-0.15**; 4 to 15 s **+0.05**; a small picture (short side under 480 px) **-0.10**; the later of two near-identical descriptions (word overlap 0.7 or more with an earlier clip) **-0.30**. Quality signals from the clip analysis that reach the plan step today are exactly these (description, speech, size, length); the analysis keeps no sharpness score.
+
+### Clips only (no photos, no story call)
+`clip_capacity.choose` (used by `decide`, so by the director's candidate list) now picks which clips fit by value, not by even spread: first and last first (when both fit), then the most valuable, ties spread out, each only when it still fits, and the own-sound cap applies. When all the remaining clips are worth the same (the old synthetic tests, identical clips) the old even spread applies unchanged (T: 22 clips of 15 s in 30 s still give V1, V8, V15, V22). On the owner's shape (12 clips, 1 minute, no photos) the candidates are V1, V2, V3, V4, V5, V8, V12: the voices (V4, V5), the first and the last; the 2.2 s flash and the later clip over the cap are out.
+
+### Consistency of the chosen clips with everything after the story (T, `test_the_plan_step_with_the_story_seeing_all_clips...`)
+* The director is given exactly what the story chose (`chosen_view`, each flagged `chosen`): each is **required** (used once), a clip the story left out is not forced back in.
+* **Order rules:** `settle_clip_order` no longer moves a clip the STORY chose (it decided where it goes, by the clock when the clip is dated); only clips the rules had to add are placed by the rules. Before, a chosen short clip in the last third was moved forward in attach order (R243's live check noted it).
+* **Capacity:** when the story gives no usable answer (the videos were not seen), the director's candidates are no longer "the pool" (which is now every clip) but the engine's own rule `clip_capacity.decide(...)` (the same arithmetic as for a request with no photos), so a fallback cannot make every clip required (T).
+* **`left_out_line`:** `accounting` counts every ready clip attached (they are all seen now): 12 clips + 6 photos, 3 clips used: "Your video uses 9 of your 18 photos and videos, the ones that fit its length best." (T).
+
+## 2. Item 2: many moments in a short video
+
+### What the story was told about capacity (R)
+`Video length: 1 minutes (about 51 photos fit).` (photos only) or `(about 102 seconds of pictures fit)` (with videos); the system prompt "can show about N photos" and a PACE line (seconds per photo). **Nothing bounded the number of moments**: the prompt asks for 2 to 8 chapters and "a collage of 3 to 9", and the writer is told "the number of beats follows the number of moments" with `at least N beats of roughly 20 words each` (a floor of 20 that said "20 words each" to 17 moments sharing 90).
+
+### The deterministic bound (`plan.moment_capacity`, same arithmetic as the word budget)
+n x (12 words / rate + 0.95 s lead-in and tail) <= the speaking time (the length minus the 6 s opening and ending frame minus the own sound). 12 words is the photo-beat rule's own floor ("12 to 20 words"); the writer's own floor stays 6.
+
+| Length | Photo capacity | Moments it can narrate | Words at that count | Words each | (for comparison: words if the story makes 17 / 30 / 50 moments) |
+|---|---|---|---|---|---|
+| 1 min | 51 | **9** | 109 | 12.1 | 90 / 60 (floor) / 60 |
+| 2 min | 102 | **19** | 230 | 12.1 | 234 / 205 / 159 |
+| 3 min | 153 | **29** | 351 | 12.1 | 378 / 349 / 303 |
+| 5 min | 255 | **49** | 593 | 12.1 | 657 / 637 / 591 |
+84 photos for each (the owner's morning: 84 photos). At 1 minute the story can use 51 of the 84 (as today) in at most 9 moments of about 5.7 photos.
+
+### What changes
+* **Data in the existing capacity line**, only when the items could make more moments than the length can narrate (otherwise the line is exactly what it was):
+  * photos only, before `Video length: 1 minutes (about 51 photos fit).` after `Video length: 1 minutes (about 51 photos fit, in at most 9 moments).`
+  * with videos, before `(about 102 seconds of pictures fit).` after `(about 102 seconds of pictures fit, in at most 19 moments; clips with speech play whole with their own sound, at most about 48 seconds of them).` (the second clause only when some shown clip has speech).
+  * the three photos-only golden cases of R251: dated12 (1 min, 12 photos) `... (about 12 photos fit, in at most 9 moments).`; undated8 (30 s) `... (about 8 photos fit, in at most 4 moments).`; many (2 min, 40 photos) `... (about 40 photos fit, in at most 19 moments).` Everything else in those prompts is byte-identical (the golden test undoes the clause and compares the old golden exactly).
+* **`curate.bound_moments`** (called by `reconcile` after `enforce_days`, so on the final moments): while the narrated moments exceed the limit, (1) **merge** the neighbouring photo moments of the same chapter and the same day with the smallest total (at most 9 photos; opening, closing and climax last, then the later pair) - the photos of the trimmed moment join the neighbouring gallery or collage rather than vanish; (2) only when no pair can join (a neighbour is full, or they are on different days: a moment never mixes days) **and** the story is more than 15 % over the limit (`DROP_TOLERANCE`), the least valuable moment is left out (the smallest photo moment, or the lowest-value clip moment; the first and the last never go) and its photos land in `unused`. The 15 % tolerance exists because the existing 500-photo test (100 moments of 5 photos for a limit of 99 in 10 minutes) must keep all 500 photos. A speech clip is not a narrated moment: it is not counted, but its seconds shrink the limit (`moment_capacity(silent_s=...)`).
+* The mechanical story (no usable answer) makes bigger collages (up to 9) when 6 per moment would exceed the limit: 84 photos, 1 minute: 9 moments, 51 photos (T).
+* The writer's length line now says `of roughly {words // narrated beats} words each` when there is a story of moments (it said `roughly 20` for 17 moments sharing 90): 9 moments: `about 109 ... of roughly 12 words each`; 17 moments: `about 90 ... of roughly 6 words each`. With no pictures of the person's it is the old number (T).
+* Logs: `STORY_MOMENTS_BOUND {"merged":..,"dropped":..,"before":..,"after":..,"limit":..}` and the same object under `plan["story_ids"]["moments_bound"]` (counts only).
+* The R255 shape (17 moments of a minute, 84 photos): 17 + the forgotten photos' chapter = 18 narrated before; 9 after (T). The script stage starts at 109 words for 9 moments instead of 90 for 17.
+
+## 3. Item 3: whole-clip speech counted before the script is written
+
+### The cause (R)
+A clip or moment with speech plays alone for its whole length (up to 20 s, `clip_screen_seconds`; `ensure_video_clips` lengthens its silent hold). `plan.expected_words` (the narration budget) subtracted the frame and the 0.95 s lead-in and tail of EVERY beat, but not the seconds the voices play: the writer was asked for the whole video in words. `fit_script` then counted the holds (it runs after `ensure_video_clips`) but could only cut narration down to its floors, so it stopped at about 70 s for 60 s asked (R254 case 1), and in case 3 the 9 moments (79.5 s) sat on top of a budget for 120 s.
+
+### What changed
+* `plan.expected_words(minutes, slots, language, silent_s, silent_beats)`: the speaking time is the length minus the frame minus **the own-sound seconds** minus 0.95 s for each NARRATED beat only (a silent speech beat has no lead-in or tail). With 0 and 0 (photos only, every video before R256) the number is exactly what it was. `length_problem`, `long_problem`, `length_problems` (the repair rounds), the R255 `shed_narration` target and the writer's `length_snippet` all take it.
+* `clip_capacity.own_sound(assets, minutes, has_photos)` -> (seconds, beats): the short clips with speech and the moments the story **chose** (flagged) play whole; candidate moments nobody chose yet (a request with no photos) count at what they are expected to use (all their speech seconds, never above the cap). Never above the cap.
+* **The cap on own sound** (`clip_capacity.own_sound_cap_s`, **40 %** of the video's seconds with photos - a trip told over its pictures; **55 %** with videos only - the footage is the content: the summary of a broadcast is mostly its own voices): 1 minute with photos 24 s; 2 minutes of videos only 66 s. Applied (a) by `reconcile` to the story's choice (lowest-value speech item first), (b) by `choose`/`decide` to the SHORT clips offered (they are each used once), (c) by `media_plan.cap_own_sound` to the FINISHED plan (the moments of a long video are offered 2.5 x, so the producer's choice is what is capped: the lowest-value silent speech beats go, never the last speech moment of a video, never the first or last beat, never a short clip; the narrated still of the moment's first frame stays). The sound switch: with "Use the sound of my videos" off the planner assets carry no `speech`, so nothing here applies (T: `own_sound` is 0 for assets without speech). A voice is never cut inside a word.
+* **Trimming a speech moment to its pause-snapped core: not possible at plan time, said honestly.** The digest keeps no word times in its document (only `what_is_said` snippets), the short-clip record keeps only the transcript, and the digest's windows were already put on pauses (`lv.digest.plan_windows`, R213/R231). So a speech item is kept whole or left out; it is never cut mid-word. To trim to a core the digest would have to store the pause offsets of each moment (a digest-stack change, not done).
+
+### The three R254 fixtures (T, `test_the_three_r254_fixtures_finish_within_10_percent...`, arithmetic on the real plan JSONs in `docs/media/r254`)
+Estimated finished length = frame + own sound + 0.95 s per narrated beat + words / 2.4. "x1.05": the writer lands 5 % over the words it is asked.
+| Fixture | Asked | Own sound | Words asked before -> after | Estimated before | Estimated after (x1.05) |
+|---|---|---|---|---|---|
+| case 1: 1 min, 30 photos + 12 clips, V1 announcement 13.03 s (16 beats) | 60 s | 13.03 s, 1 beat | 93 -> 64 | 73 s (+22 %; the live video was 75.9 s) | **59.9 s (61.3 s)** |
+| case 2: cartoon, long library video + photos | 60 s | none | 106 -> 106 | 59.7 s | 59.7 s (61.9 s): unchanged |
+| case 3: 2 min, one 10-minute broadcast, 9 moments of 5.8 to 11.6 s = 79.5 s | 120 s | 79.5 s -> capped 66 s (2 moments left out: 64.2 s, 7 beats) | 260 -> about 120 | about 199 s (the live video was 142 s: the writer wrote 160 words) | **about 120 s (122 s)** |
+
+## 4. Item 4: research on personal videos
+
+### Why it still ran (R)
+`director._direct_v3` called `researcher.decide` (a small model call that returns "web" or "encyclopedia") for **every** request that had a search key, then the web agent for "web". R184 only guarded the *escalation on thin notes* (`and not own`); the *first decision* was never guarded. The decision goes to "web" when the small model says so or when the request holds a recency cue (`_RECENT` includes any year such as 2026) or a practical cue (`_PRACTICAL`: "best time to visit", "visa", "price"...). A personal story about a 2026 trip therefore ran the agent (c_research 0.022 on the 84-photo own-media-only video, 0.029 on the "summarize this broadcast" of the person's own video).
+
+### The rule now (`researcher.skip_reason`, deterministic, before any call)
+* `own_media_only` true: **never** research (no decision call, no agent).
+* The person attached their own photos or videos and the request asks for **no facts about a topic** (`_ASKS_FACTS`: explain, history of, facts about, how does/to, what is, compare, guide to, tips, statistics ... and the Spanish equivalents; or any `_PRACTICAL` cue): **never**. "Tell the story of our trip", "Our trip to Switzerland in 2026", "Summarize this broadcast": the person's pictures and words (the digest) are the source.
+* A topic video that shows a few of the person's photos ("Explain how a Ferris wheel works, with my clip") keeps research exactly as before. A request with no own media is untouched.
+* Skipped: `info["research_skipped"]` = `own_media_only` or `personal_story`, log `RESEARCH_SKIPPED reason=`, and `web_provider`/`ask_tools` are dropped (also for the staged per-section research of a long video). The encyclopedia notes (free; the "add real facts about a named place only from the grounding notes" rule) still run. The rule leans to skipping: "why"/"por qué" and "what was" are not fact cues.
+
+## 5. Item 5: "eleven days" for six days of photos
+
+* **Data:** `curate.capture_span(photos, clips)` = first and last capture date, calendar days, days with something (photos AND videos' dates; trusted only when at least half the items are dated). The story's existing line `About the photos: taken 11 Apr 2026 to 16 Apr 2026 (6 days, 6 with photos)` was already there for photos; with videos it counts their dates and says `(6 days, 6 with photos or videos)`. The script writer did not have it (it had the story text, in which the story model can write "eleven days"): `photos_snippet` now carries one data line `WHEN (from the dates of the person's own photos and videos): 11 Apr 2026 to 16 Apr 2026, 6 days in all (6 with something).` when the span is 2 or more days (the only change to a photos-only story snippet: that line).
+* **Guard:** `curate.duration_claims(text, span)` finds statements of how long the trip lasted that contradict the span (digits and words 2 to 31, days, nights, weeks, English and Spanish; only claims that read as the trip's duration - at the start of a sentence, after over/in/across/for/spent/during, followed by of/in/a comma/trip/journey; "after three days of rain" is a part and is never flagged; consistent = the span, one fewer (nights), one more, or the days with something; weeks within a few days). `stages.sheet_problems` names the beat with a message in the existing repair format (`narration says "Eleven days" but the dates ... span 6 days (11 Apr to 16 Apr, 6 with something): say 6 days, or do not state how long it lasted`), so the existing patch rounds rewrite it; whatever the rounds leave is corrected by `fix_duration_claims` (the true number in the same style: "Eleven days, four landscapes." -> "Six days, four landscapes."; "an 11-day" -> "a 6-day"; "once días" -> "seis días"), logged `V3_DURATION_FIXED`. Nothing changes when there is no contradiction (a photos-only prompt without a mismatch is byte-identical apart from the WHEN line).
+
+## 6. Every edit to an existing generated line or number (nothing else was reworded)
+1. Story user line, capacity: `(about N photos fit)` -> `(about N photos fit, in at most M moments)` only when the items could exceed M; `(about N seconds of pictures fit)` -> `... fit, in at most M moments[; clips with speech play whole with their own sound, at most about X seconds of them])`.
+2. Story user line, summary: `(D days, K with photos)` -> `(D days, K with photos or videos)` and the span includes the videos' dates, only when videos are in the catalogue.
+3. Writer's length line: `of roughly {max(20, words // beats)} words each` -> `of roughly {max(6, words // narrated beats)} words each` when there is a story of moments (it was `roughly 20` for 17 moments sharing 90 words); the words and beats numbers shrink with the own sound (item 3).
+4. Writer's photo block: one added data line `WHEN (...)` (item 5).
+5. Cap messages only appear in plan warnings: `own sound: moment V1 left out (the person's own sound may take 66 s of this video)`.
+No system-prompt rule was added, removed or reworded (the story system prompt is byte-identical to R251's; the golden test proves it).
+
+## 7. Behaviour changes that older tests asserted (updated, listed)
+* R251 pool tests: the 2-minute trip and talk now show all 22 moments to the story (was 18), 90 photos still ranked to their pool; the 22 short clips + 75 photos in 30 s case shows all 22 clips (was 2 to 6); the story-fallback director gets `decide(...)`'s candidates (was "the pool").
+* R251 golden (photos only): the capacity line gained the clause above (undo it and the old golden is identical).
+* R243 `test_a_clip_with_speech...`: 4 clips of 12 s of speech in 30 s: one clip kept (own-sound cap 16.5 s) instead of two (24 s of voices in a 25.5 s video with no room left to narrate).
+
+## 8. Tests (no model call, no network)
+New `backend/tests/test_story_sees_every_clip_r256.py` (47 tests): every item above, with the R254 plan JSONs (`docs/media/r254/case{1,2,3}_plan.json`), the real QA digests (`docs/fixtures/digest_live/talk.json`), the R255 17-moment shape and the owner's 12-clip shape. Run results are recorded in `test-evidence/` (see the hand-back).
+
+## 9. What to deploy
+Main backend stack only (the engine's Plan step Lambda and what it bundles: `engine/` (`curate`, `clip_capacity`, `plan`, `media_plan`, `researcher`, `v3/stages`, `v3/director`, `v3/prompts`, `handlers/plan_handler`)). Nothing in `common/`, the launcher, the quote, the digest, vidup or CDK changed; no knob, no new resource, no app change. Every change is additive or deterministic; set `STORY_SEES_CLIPS=0` (existing switch) to get the R243 capacity rule for requests with photos and clips.
+
+## 10. Live check proposed (after the lead's deploy; NOT run; cap USD 1.00)
+ONE video reproducing the owner's shape with CC0 material (the R254 sources, `scripts/r254_live_cases.py`): 16 short clips of 6 to 20 s (at least 5 with speech: the NASA/NPS speech clips V5/V9 of R254 plus the airport announcement), 60 dated photos (EXIF dates over 6 days, the R254 set), real look, 9:16, 1080p, **2 minutes**, prompt "Tell the story of our trip", throwaway Max user, one `generate`, no retry. Expected cost about USD 0.40 (R254 case 1 was 0.19 for 1 minute and 12 clips + 30 photos; 2 minutes, 16 clips and 60 photos about double), cap 1.00, stop at the cap.
+Bar: (1) `STORY_POOL` says `clips_shown=16 of 16` and `STORY_CLIPS seen=16`; the story uses a sensible number including speech clips, within the own-sound cap (48 s); (2) finished length within +10 % of 120 s (R254: +18 % to +26 %); (3) `c_research` absent and `RESEARCH_SKIPPED reason=personal_story` in the log; (4) no invented duration (the narration says "six days" or nothing; `V3_DURATION_FIXED` visible if it was needed); (5) no failure, no `V3_AUTO_RETRY`, `STORY_MOMENTS_BOUND` visible if the story had to lose moments; (6) cost and time recorded; (7) `used.moments`/`left_out_line` true. Judged from the plan, `story_ids` and the timeline as in R254 (nobody can listen: sound is proved from the scene's audio level and word times).
+
+## 11. Unverified (**U**) and not done
+* Which clips and how many the model picks when it sees all 16 to 22; whether the 40 % own-sound cap and the 9-moments-a-minute bound read well to a viewer (they are constants: `OWN_SOUND_SHARE_*`, `MOMENT_WORDS`, `DROP_TOLERANCE`).
+* The language of the moment bound is English (the story stage does not know the video's language yet); other languages speak more or fewer words a second, so the bound is a little off for them (the script budget itself is language-aware).
+* Speech moments are kept whole or left out: no pause-snapped trim (needs pause offsets in the digest document, see item 3).
+* The quote's `capacity` still uses the R251 `quote_capacity` (it does not know the story sees every clip); it is an estimate and was not changed.

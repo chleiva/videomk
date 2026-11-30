@@ -7,7 +7,7 @@ strings plus the size of each part (for the budget tests and for cost logs).
     user   = the request, the length, the pictures it may use, the format, the language, the voices, the genre guide,
              the brief, the person's photos and clips, the grounding notes."""
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from ...llm import CACHE_BREAK
 from ...scenes import media_slot
@@ -28,6 +28,20 @@ class BeatSheetPrompt:
         return len(self.system) + len(self.user)
 
 
+def _own_sound(video_assets: Optional[List[Dict[str, Any]]], minutes: float, has_photos: bool) -> Tuple[float, int]:
+    """R256: (seconds, beats) of the person's own sound that plays alone (clips and moments with speech): the length line subtracts it from the narration. (0.0, 0) with no video."""
+    if not video_assets:
+        return 0.0, 0
+    from ... import clip_capacity
+    return clip_capacity.own_sound(video_assets, minutes, has_photos)
+
+
+def _span(photos: Optional[List[Dict[str, Any]]], video_assets: Optional[List[Dict[str, Any]]]) -> Optional[Dict[str, Any]]:
+    """R256: when the person's own pictures were captured (first and last date, calendar days): the true duration of the trip as data for the writer. None when fewer than half are dated."""
+    from ... import curate
+    return curate.capture_span(photos or [], video_assets)
+
+
 def beat_sheet_prompt(topic: str, notes: str, minutes: float, case: Case, *, language: str = "en", region: Optional[str] = None, today: Optional[str] = None,
                       photos: Optional[List[Dict[str, Any]]] = None, story: Optional[Dict[str, Any]] = None, video_assets: Optional[List[Dict[str, Any]]] = None,
                       options: Optional[Dict[str, Any]] = None, skill_ids: Sequence[str] = (), max_images_per_minute: Optional[float] = None,
@@ -44,11 +58,12 @@ def beat_sheet_prompt(topic: str, notes: str, minutes: float, case: Case, *, lan
     system = static + CACHE_BREAK + (("\n\n" + details) if details else "")
 
     slots = plan_mod.photo_slots(photos, story)
+    own_s, own_n = _own_sound(video_assets, minutes, bool(photos))
     own_look = case.look in ("whiteboard", "cartoon")
     wants_talk = (snippets.wants_dialogue(topic) if dialogue is None else dialogue) and not own_look and not poly_speakers
     pieces = [
         ("request", f"Topic: {topic}"),
-        ("length", snippets.length_snippet(minutes, slots, language)),
+        ("length", snippets.length_snippet(minutes, slots, language, own_s, own_n)),
         ("budget", snippets.photo_budget_snippet(minutes, max_images_per_minute, case)),
         ("today", snippets.today_snippet(today)),
         ("format", snippets.format_snippet(options, minutes, case)),
@@ -59,7 +74,7 @@ def beat_sheet_prompt(topic: str, notes: str, minutes: float, case: Case, *, lan
         ("genre", genres.genre_guide(skill_ids, case, visual_topic=visual_topic)),
         ("vague", "" if treatment else snippets.vague_snippet(topic)),
         ("brief", snippets.brief_snippet(options)),
-        ("photos", snippets.photos_snippet(photos, story, minutes) if photos else ""),
+        ("photos", snippets.photos_snippet(photos, story, minutes, _span(photos, video_assets)) if photos else ""),
         ("clips", snippets.clips_snippet(video_assets or [], frame or {"aspect": case.aspect}) if video_assets else ""),
         ("media_look", media_slot.look_note(menu_mod.allowed_scene_types(case), bool(photos), bool(video_assets)) if case.look == "cartoon" else ""),   # R246: where the person's media goes in a look without image/clip
         ("treatment", treatment),
