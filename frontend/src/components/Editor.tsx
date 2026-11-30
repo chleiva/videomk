@@ -4,13 +4,31 @@ import Player from "./Player";
 import { PIcon } from "./PlayerIcons";
 import { Spinner } from "./ui";
 import { IconButton } from "./ui/IconButton";
-import { ApiError, SCENE_TYPES, diffOps, emptyScene, getPlan, postEdits, validateBeat, wordCount } from "../lib/editor";
+import { ApiError, SCENE_TYPES, diffOps, emptyScene, getPlan, postEdits, progressView, validateBeat, wordCount } from "../lib/editor";
 import type { Beat, Meta, PlanView, SceneType } from "../lib/editor";
 import { useLocale } from "../lib/useLocale";
 
 const btn = "btn btn-sm";
 const compact = "field editor-select";
 const input = "field";
+
+/** R276: what a running edit is doing (phase, parts, time left) and that the page can be left; over the video while it renders. */
+function RenderingOverlay({ plan }: { plan: PlanView }) {
+  const { t } = useLocale();
+  const v = progressView(plan.progress, plan.edit_mode, t);
+  return (
+    <div className="editor-rendering" role="status" aria-live="polite">
+      <div className="editor-rendering-box">
+        <span className="editor-rendering-title"><Spinner />{plan.edit_mode === "final" ? t("editor.rendering_final") : t("editor.rendering_preview")}</span>
+        {v.fraction != null ? <progress className="editor-rendering-bar" max={100} value={Math.round(v.fraction * 100)} aria-label={v.phase} /> : <progress className="editor-rendering-bar" aria-label={v.phase} />}
+        <span>{v.phase}</span>
+        {v.count && <span className="editor-rendering-note">{v.count}</span>}
+        {v.left && <span className="editor-rendering-note">{v.left}</span>}
+        <span className="editor-rendering-note">{v.body}</span>
+      </div>
+    </div>
+  );
+}
 
 const metaOf = (p: PlanView): Meta => ({ title: p.title || "", theme: p.theme || "midnight", mood: p.mood || "calm", voice: p.voice || "" });
 let refCounter = 0;
@@ -208,7 +226,7 @@ export default function Editor() {
           {tab === "preview" && plan.preview.url && !previewFresh && <p className="caption">{t("editor.older")}</p>}
           <div className="editor-video">
             {showUrl ? <Player key={showUrl} src={showUrl} title={meta.title || t("gen.untitled")} newVideoHref="/new" /> : <div className="watch-state">{t("editor.no_video_yet")}</div>}
-            {rendering && <div className="editor-rendering" role="status"><Spinner />{plan.edit_mode === "final" ? t("editor.rendering_final") : t("editor.rendering_preview")}</div>}
+            {rendering && <RenderingOverlay plan={plan} />}
           </div>
           <div className="editor-actions">
             <button type="button" className={`${btn} btn-tonal`} disabled={!hasChanges || blocked || rendering || submitting} onClick={() => submit("preview", true)} title={t("editor.preview_note")}>

@@ -149,7 +149,11 @@ a.srow:hover, button.srow:hover { background: var(--surface-2); }
 .editor-preview { display: flex; flex-direction: column; gap: var(--space-3); }
 .editor-video { position: relative; display: flex; justify-content: center; }
 .editor-video .player { width: 100%; }
-.editor-rendering { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--space-3); border-radius: var(--radius-video); background: var(--overlay); color: var(--on-making); font-weight: 600; }
+.editor-rendering { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--space-3); border-radius: var(--radius-video); background: var(--overlay); color: var(--on-making); font-weight: 600; padding: var(--space-4); }
+.editor-rendering-box { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center; max-width: 28rem; }
+.editor-rendering-title { display: inline-flex; align-items: center; gap: var(--space-3); font-size: 1.1em; }
+.editor-rendering-bar { width: 100%; height: 6px; }
+.editor-rendering-note { font-weight: 400; opacity: 0.9; }
 .editor-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .editor-inspector { padding: var(--space-4); }
 .editor-fields { display: flex; flex-direction: column; gap: var(--space-4); border: 0; padding: 0; min-width: 0; }

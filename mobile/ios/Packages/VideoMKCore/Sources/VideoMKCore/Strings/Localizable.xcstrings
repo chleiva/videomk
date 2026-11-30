@@ -3636,23 +3636,6 @@
         }
       }
     },
-    "editor.only_the_scenes_you_changed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only the scenes you changed are re-made, so this is usually quick. You can't edit while it renders."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo se vuelven a crear las escenas que cambiaste, así que suele ser rápido. No puedes editar mientras se procesa."
-          }
-        }
-      }
-    },
     "editor.other_photos" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18995,6 +18978,159 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu sesión terminó. Inicia sesión de nuevo y envíala."
+          }
+        }
+      }
+    },
+    "editor.rendering_body_changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only the parts you changed are re-made. You can close this screen: your video keeps going and will be in Videos when it is ready."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se vuelven a crear las partes que cambiaste. Puedes cerrar esta pantalla: tu video sigue en marcha y estará en Videos cuando esté listo."
+          }
+        }
+      }
+    },
+    "editor.rendering_body_whole" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most of the video is re-made at full quality, so this takes a few minutes. You can close this screen: your video keeps going and will be in Videos when it is ready."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Casi todo el video se vuelve a crear en calidad completa, así que tarda unos minutos. Puedes cerrar esta pantalla: tu video sigue en marcha y estará en Videos cuando esté listo."
+          }
+        }
+      }
+    },
+    "editor.rendering_body_unknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your video is being made. You can close this screen: it keeps going and will be in Videos when it is ready."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu video se está creando. Puedes cerrar esta pantalla: sigue en marcha y estará en Videos cuando esté listo."
+          }
+        }
+      }
+    },
+    "editor.rendering_body_preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your preview is a quick, lower-quality draft. You can close this screen: it keeps going."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu vista previa es un borrador rápido de menor calidad. Puedes cerrar esta pantalla: sigue en marcha."
+          }
+        }
+      }
+    },
+    "editor.phase_preparing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Getting ready"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando todo"
+          }
+        }
+      }
+    },
+    "editor.phase_narration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Making the new voice and pictures"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creando la nueva voz y las imágenes"
+          }
+        }
+      }
+    },
+    "editor.phase_rendering" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Making the video"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creando el video"
+          }
+        }
+      }
+    },
+    "editor.phase_finishing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Putting it all together"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniendo todo"
+          }
+        }
+      }
+    },
+    "editor.progress_parts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld parts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld partes"
           }
         }
       }

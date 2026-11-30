@@ -176,3 +176,64 @@ extension CoreTests {
         #expect(EditorDiff.ops(serverTitle: "T", server: [spoken, pause], localTitle: "T", local: [spoken, voiced]) == [.setNarration(id: "p", text: "Now it has a few words to say.")])
     }
 }
+
+// R276: the running edit says where it is (phase, parts, time left), says plainly the screen can be closed, and makes only the promises the server made.
+@Suite struct EditProgressTests {
+    private func snapshot(_ progress: String?) throws -> EditorSnapshot {
+        try JSONDecoder().decode(EditorSnapshot.self, from: Data(#"{"video_id":"v","rev":2,"edit_state":"RENDERING","edit_mode":"final","beats":[]\#(progress.map { #","progress":\#($0)"# } ?? "")}"#.utf8))
+    }
+    private func inSpanish<T>(_ body: () throws -> T) rethrows -> T { try Localization.$override.withValue(.es, operation: body) }
+
+    @Test func theServersProgressDecodesAndAnOlderServerGivesNone() throws {
+        let p = try #require(try snapshot(#"{"phase":"rendering","scope":"changed_only","changed_only":true,"scenes":8,"done":10,"total":25,"eta_s":535,"late":false}"#).progress)
+        #expect(p.phase == .rendering && p.scenes == 8 && p.done == 10 && p.total == 25 && p.changedOnly == true && p.etaSeconds == 535 && !p.late)
+        #expect(abs((p.fraction ?? 0) - 0.4) < 0.001)
+        #expect(try snapshot(nil).progress == nil)
+        let early = try #require(try snapshot(#"{"phase":"preparing","scope":null,"changed_only":null,"scenes":null,"done":null,"total":null,"eta_s":null,"late":false}"#).progress)
+        #expect(early.phase == .preparing && early.changedOnly == nil && early.fraction == nil && early.etaSeconds == nil)
+        #expect(try snapshot(#"{"phase":"finishing","done":25,"total":25}"#).progress?.phase == .finishing)
+        #expect(EditProgress(phase: .rendering, done: 40, total: 25).fraction == 1)   // a stray count never overshoots the bar
+        #expect(try snapshot(#"{"phase":"nonsense"}"#).progress?.phase == .preparing)
+    }
+
+    @Test func theBodyPromisesOnlyThePartsYouChangedWhenTheServerSaysSo() {
+        let r = EditProgress(phase: .rendering)
+        let changed = EditProgressText.body(mode: .final, progress: EditProgress(phase: .rendering, changedOnly: true))
+        let whole = EditProgressText.body(mode: .final, progress: EditProgress(phase: .rendering, changedOnly: false))
+        let unknown = EditProgressText.body(mode: .final, progress: r)
+        #expect(changed.hasPrefix("Only the parts you changed are re-made."))
+        #expect(whole.hasPrefix("Most of the video is re-made at full quality"))
+        #expect(!unknown.contains("changed") && !unknown.contains("quick") && unknown == EditProgressText.body(mode: .final, progress: nil))
+        #expect(EditProgressText.body(mode: .preview, progress: EditProgress(phase: .rendering, changedOnly: true)).contains("quick, lower-quality draft"))
+        for t in [changed, whole, unknown, EditProgressText.body(mode: .preview, progress: nil)] { #expect(t.contains("close this screen"), "\(t)") }
+    }
+
+    @Test func phasesCountAndTimeLeftInWords() {
+        #expect(EditProgressText.phase(nil) == "Getting ready")
+        #expect(EditProgressText.phase(EditProgress(phase: .narration)) == "Making the new voice and pictures")
+        #expect(EditProgressText.phase(EditProgress(phase: .rendering)) == "Making the video")
+        #expect(EditProgressText.phase(EditProgress(phase: .finishing)) == "Putting it all together")
+        let r = EditProgress(phase: .rendering, done: 10, total: 25, etaSeconds: 535)
+        #expect(EditProgressText.count(r) == "10 of 25 parts" && EditProgressText.timeLeft(r) == "9 min left")
+        #expect(EditProgressText.count(EditProgress(phase: .rendering, done: 1, total: nil)) == nil && EditProgressText.count(EditProgress(phase: .rendering, done: 0, total: 0)) == nil)
+        #expect(EditProgressText.count(EditProgress(phase: .finishing, done: 25, total: 25)) == nil)
+        #expect(EditProgressText.timeLeft(EditProgress(phase: .rendering, etaSeconds: 30)) == "Almost ready")
+        #expect(EditProgressText.timeLeft(EditProgress(phase: .rendering, etaSeconds: 60)) == "1 min left")
+        #expect(EditProgressText.timeLeft(EditProgress(phase: .rendering, late: true)) == "Taking longer than usual")
+        #expect(EditProgressText.timeLeft(EditProgress(phase: .rendering)) == nil && EditProgressText.timeLeft(nil) == nil)
+    }
+
+    @Test func spanishSaysTheSameAndNothingHasADashOrAQuestion() {
+        let p = EditProgress(phase: .rendering, done: 3, total: 25, changedOnly: true, etaSeconds: 130)
+        let all: [String] = inSpanish {
+            #expect(EditProgressText.count(p) == "3 de 25 partes")
+            #expect(EditProgressText.body(mode: .final, progress: p).hasPrefix("Solo se vuelven a crear las partes que cambiaste"))
+            return [EditProgressText.body(mode: .final, progress: p), EditProgressText.body(mode: .final, progress: EditProgress(phase: .rendering, changedOnly: false)), EditProgressText.body(mode: .final, progress: nil), EditProgressText.body(mode: .preview, progress: nil),
+                    EditProgressText.phase(nil), EditProgressText.phase(p), EditProgressText.phase(EditProgress(phase: .narration)), EditProgressText.phase(EditProgress(phase: .finishing)), EditProgressText.timeLeft(p) ?? ""]
+        }
+        for t in all { #expect(!t.isEmpty && !t.contains("\u{2014}") && !t.contains("\u{2013}") && !t.contains("?"), "\(t)") }
+        for t in all.prefix(4) { #expect(t.contains("cerrar esta pantalla"), "\(t)") }
+        let en = [EditProgressText.body(mode: .final, progress: p), EditProgressText.phase(p), EditProgressText.count(p) ?? "", EditProgressText.timeLeft(p) ?? ""]
+        for t in en { #expect(!t.contains("\u{2014}") && !t.contains("\u{2013}") && !t.contains("?"), "\(t)") }
+    }
+}

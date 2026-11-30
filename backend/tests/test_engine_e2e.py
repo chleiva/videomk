@@ -235,6 +235,41 @@ def test_editing_one_narration_remakes_only_that_beat_and_reuses_cached_chunks(g
     boto3.client("s3", region_name="us-west-2").head_object(Bucket="videomk.com", Key="videos/u1/vid1/r1.mp4")  # earlier versions are kept
 
 
+def test_an_edit_tells_the_editor_where_it_is_phase_by_phase(generated, monkeypatch):
+    """R276: the editor answer carries `progress` while the edit renders: preparing -> narration -> rendering (done/total of the chunks that really render, scope, a time left) -> finishing; gone when it is ready."""
+    from engine import edit_progress
+    aws, state, tl = generated
+    phases = []
+    real = edit_progress.set_phase
+    monkeypatch.setattr(edit_progress, "set_phase", lambda vid, phase, **kw: phases.append(phase) or real(vid, phase, **kw))
+    ids = [b["id"] for b in json.loads(editor_get.handler(api_event(), None)["body"])["beats"]]
+
+    def progress():
+        return json.loads(editor_get.handler(api_event(), None)["body"])["progress"]
+
+    assert progress() is None   # nothing is being edited
+    inp = _apply_and_get_state(aws, monkeypatch, [{"op": "set_narration", "id": ids[3], "text": "That is why a rainbow appears after a storm when the sun comes back out."}], "preview", 1)
+    p0 = progress()
+    assert p0["phase"] == "preparing" and p0["scope"] is None and p0["changed_only"] is None and p0["done"] is None and p0["total"] is None
+    prep = edit_prep_handler.handler(inp, None)
+    p1 = progress()
+    assert p1["phase"] == "narration" and p1["scenes"] == 1
+    beats = [beat_handler.handler({"video_id": "vid1", "plan_key": prep["plan_key"], "cost_field": prep["cost_field"], "beat_id": bid}, None) for bid in prep["beat_ids"]]
+    tl2 = timeline_handler.handler({**prep, "beats": beats}, None)
+    p2 = progress()
+    new = sum(1 for c in tl2["chunks"] if not boto3.client("s3", region_name="us-west-2").list_objects_v2(Bucket="videomk.com", Prefix=edit_progress.segment_key("vid1", c["hash"], True)).get("KeyCount"))
+    assert p2["phase"] == "rendering" and p2["total"] == new >= 1 and p2["done"] == 0 and p2["scenes"] == 1 and p2["scope"] in ("changed_only", "whole_video") and p2["eta_s"] and not p2["late"]
+    assert all(c.get("edit") is True for c in tl2["chunks"])
+    segs = [render_chunk_handler.handler(c, None) for c in tl2["chunks"]]
+    p3 = progress()
+    assert p3["done"] == sum(1 for sg in segs if not sg["cached"]) == new   # a stored chunk is not counted, a rendered one is
+    aud = audio_handler.handler(tl2, None)
+    fin = finalize_handler.handler({**tl2, "render": {"segments": segs, "audio": aud}}, None)
+    assert fin["status"] == "PREVIEW_READY" and phases == ["narration", "rendering", "finishing"]
+    item = aws.Table("Videos").get_item(Key={"video_id": "vid1"})["Item"]
+    assert "edit_prog" not in item and "edit_rd" not in item and progress() is None and item["edit_state"] == "READY"
+
+
 def test_picking_a_different_photo_fetches_that_candidate_and_updates_credit(generated, monkeypatch):
     aws, state, tl = generated
     body = json.loads(editor_get.handler(api_event(), None)["body"])

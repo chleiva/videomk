@@ -146,6 +146,76 @@ public enum EditState: Sendable, Equatable {
     init(_ raw: String?) { switch raw { case "RENDERING": self = .rendering; case "FAILED": self = .failed; default: self = .ready } }
 }
 
+/// R276: where a running edit is, from the editor answer's `progress` (only while `edit_state` is RENDERING). `done` and `total` count the picture parts that really have to be made (nil until the server
+/// knows); `changedOnly` is true only when the server says most of the video was NOT re-made, false when most of it was, nil while unknown; `etaSeconds` is the time left (nil when unknown or when the run is `late`).
+public struct EditProgress: Sendable, Equatable, Decodable {
+    public enum Phase: String, Sendable { case preparing, narration, rendering, finishing }
+    public let phase: Phase
+    public let scenes: Int?
+    public let done: Int?, total: Int?
+    public let changedOnly: Bool?
+    public let etaSeconds: Int?
+    public let late: Bool
+
+    public init(phase: Phase, scenes: Int? = nil, done: Int? = nil, total: Int? = nil, changedOnly: Bool? = nil, etaSeconds: Int? = nil, late: Bool = false) {
+        self.phase = phase; self.scenes = scenes; self.done = done; self.total = total; self.changedOnly = changedOnly; self.etaSeconds = etaSeconds; self.late = late
+    }
+
+    enum CodingKeys: String, CodingKey { case phase, scenes, done, total, changedOnly = "changed_only", etaSeconds = "eta_s", late }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        phase = (try? c.decode(String.self, forKey: .phase)).flatMap(Phase.init(rawValue:)) ?? .preparing
+        scenes = try? c.decode(Int.self, forKey: .scenes)
+        done = (try? c.decode(Int.self, forKey: .done)).map { max(0, $0) }
+        total = (try? c.decode(Int.self, forKey: .total)).map { max(0, $0) }
+        changedOnly = try? c.decode(Bool.self, forKey: .changedOnly)
+        etaSeconds = (try? c.decode(Int.self, forKey: .etaSeconds)).flatMap { $0 >= 0 ? $0 : nil }
+        late = (try? c.decode(Bool.self, forKey: .late)) ?? false
+    }
+
+    /// 0...1 for a determinate bar, or nil (no counts yet: an indeterminate one).
+    public var fraction: Double? {
+        guard let total, total > 0, let done else { return nil }
+        return Double(min(max(done, 0), total)) / Double(total)
+    }
+}
+
+/// R276: the words of the screen that shows a running edit (pure). One phrase per phase, a count when the server has one, a time left when it has one, and a body that says plainly the screen can be closed.
+/// The body promises "only the parts you changed" ONLY when the server says so; for a preview it talks about the draft; with nothing known it says nothing about scope.
+public enum EditProgressText {
+    public static func phase(_ p: EditProgress?) -> String {
+        switch p?.phase ?? .preparing {
+        case .preparing: tr("editor.phase_preparing")
+        case .narration: tr("editor.phase_narration")
+        case .rendering: tr("editor.phase_rendering")
+        case .finishing: tr("editor.phase_finishing")
+        }
+    }
+
+    /// "12 of 25 parts" while the pictures render and the server knows how many; nil otherwise.
+    public static func count(_ p: EditProgress?) -> String? {
+        guard let p, p.phase == .rendering, let total = p.total, total > 0, let done = p.done else { return nil }
+        return tr("editor.progress_parts", min(done, total), total)
+    }
+
+    /// "9 min left" (rounded up), "Almost ready" under a minute, the calm "Taking longer than usual" when the run is past its own estimate; nil when the server has no estimate.
+    public static func timeLeft(_ p: EditProgress?) -> String? {
+        guard let p else { return nil }
+        if p.late { return tr("upload.taking_longer_than_usual") }
+        guard let s = p.etaSeconds else { return nil }
+        return s < 60 ? tr("making.almost_ready") : tr("making.min_left", Int((Double(s) / 60.0).rounded(.up)))
+    }
+
+    public static func body(mode: RenderMode, progress p: EditProgress?) -> String {
+        if mode == .preview { return tr("editor.rendering_body_preview") }
+        switch p?.changedOnly {
+        case .some(true): return tr("editor.rendering_body_changed")
+        case .some(false): return tr("editor.rendering_body_whole")
+        case .none: return tr("editor.rendering_body_unknown")
+        }
+    }
+}
+
 public struct EditorSnapshot: Sendable, Equatable, Decodable {
     public let videoID: String
     public let rev: Int
@@ -157,9 +227,10 @@ public struct EditorSnapshot: Sendable, Equatable, Decodable {
     public let limits: EditorLimits
     public let finalURL: URL?, finalRev: Int?
     public let previewURL: URL?, previewRev: Int?
+    public let progress: EditProgress?   // R276: where a running edit is (nil when nothing renders, or on an older server)
 
     enum CodingKeys: String, CodingKey {
-        case videoID = "video_id", rev, editState = "edit_state", editMode = "edit_mode", title, captions, beats, limits, final, preview
+        case videoID = "video_id", rev, editState = "edit_state", editMode = "edit_mode", title, captions, beats, limits, final, preview, progress
     }
     private struct Rendered: Decodable { let url: String?; let rev: Int? }
     private struct Limits: Decodable { let max_beats: Int?; let min_words: Int?; let max_words: Int? }
@@ -178,6 +249,7 @@ public struct EditorSnapshot: Sendable, Equatable, Decodable {
         let f = try? c.decode(Rendered.self, forKey: .final), p = try? c.decode(Rendered.self, forKey: .preview)
         finalURL = f?.url.flatMap(URL.init(string:)); finalRev = f?.rev
         previewURL = p?.url.flatMap(URL.init(string:)); previewRev = p?.rev
+        progress = try? c.decode(EditProgress.self, forKey: .progress)
     }
 }
 

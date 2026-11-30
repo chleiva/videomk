@@ -3,7 +3,7 @@ import logging
 import os
 from typing import Any, Dict
 
-from .. import awsio, format_options
+from .. import awsio, edit_progress, format_options
 from .. import sync as sync_mod
 from ..timeline import beat_info_from_plan, build_timeline, chunk_plan, shortest
 
@@ -184,6 +184,11 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             making_progress.render_started(video_id, len(chunks))
         except Exception:   # noqa: BLE001
             pass
+    edit = rev > 1   # R276: an edit (a retry of a first render is rev 1): its chunks are told apart, and the editor is told how many of them must really be rendered
+    if edit:
+        new = edit_progress.count_new(video_id, chunks)
+        edit_progress.set_phase(video_id, "rendering", n=len(event.get("beats") or []), ct=len(chunks), cn=new, scope=edit_progress.scope_of(len(chunks), new),
+                                est=edit_progress.estimate(mode, frame.get("resolution"), tl["duration"], new, bool(tl.get("watermark"))))
     return {
         "video_id": video_id,
         "user_id": event.get("user_id"),
@@ -193,6 +198,6 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         "mode": mode,
         "timeline_key": key,
         "duration": tl["duration"],
-        "chunks": [{**c, "video_id": video_id, "timeline_key": key, "big": big} for c in chunks],
+        "chunks": [{**c, "video_id": video_id, "timeline_key": key, "big": big, **({"edit": True} if edit else {})} for c in chunks],
         "mark_fanout": _fanout(tl, mode),   # a long (or 4K) watermarked video draws the mark per cached segment, in parallel (engine/segment_mark.py): one function cannot do it in 15 minutes
     }

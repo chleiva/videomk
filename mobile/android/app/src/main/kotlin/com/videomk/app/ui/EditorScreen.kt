@@ -23,7 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -53,7 +53,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -71,6 +73,8 @@ import com.videomk.app.R
 import com.videomk.app.core.Txt
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import com.videomk.app.core.EditProgress
+import com.videomk.app.core.EditProgressText
 import com.videomk.app.core.EditorBeat
 import com.videomk.app.core.EditorDiff
 import com.videomk.app.core.PhotoCandidate
@@ -129,7 +133,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
             when (val phase = state.phase) {
                 EditorPhase.Loading -> FullScreenSpinner()
                 is EditorPhase.Failed -> MessageState(stringResource(R.string.editor_failed_title), phase.message, stringResource(R.string.editor_reload), { vm.load() })
-                is EditorPhase.Rendering -> RenderingView(phase.mode)
+                is EditorPhase.Rendering -> RenderingView(phase.mode, state.progress)
                 is EditorPhase.Done -> DoneView(phase.mode, state.resultUrl, onKeepEditing = { vm.keepEditing() }, onClose = onClose)
                 EditorPhase.Editing -> BeatList(vm, state, reorder, onSelect = { selected = it }, onPreview = { previewId = it })
             }
@@ -263,17 +267,23 @@ internal fun BeatRow(
 }
 
 @Composable
-private fun RenderingView(mode: RenderMode) {
+private fun RenderingView(mode: RenderMode, progress: EditProgress?) {
+    val count = EditProgressText.count(progress)
+    val left = EditProgressText.timeLeft(progress)
+    val fraction = progress?.fraction
     Column(
         Modifier.fillMaxSize().padding(32.dp).testTag("renderingView"),
         verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CircularProgressIndicator(Modifier.size(48.dp))
         Text(stringResource(if (mode == RenderMode.Final) R.string.editor_rendering_final else R.string.editor_rendering_preview), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Vmk.colors.text)
-        Text(
-            stringResource(R.string.editor_rendering_body),
-            textAlign = TextAlign.Center, color = Vmk.colors.textSecondary,
-        )
+        if (fraction != null) LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().heightIn(min = 4.dp).testTag("renderingBar"), color = Vmk.colors.primary, trackColor = Vmk.colors.surface3)
+        else LinearProgressIndicator(modifier = Modifier.fillMaxWidth().heightIn(min = 4.dp).testTag("renderingBar"), color = Vmk.colors.primary, trackColor = Vmk.colors.surface3)
+        Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.testTag("renderingStatus"), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(EditProgressText.phase(progress), style = MaterialTheme.typography.titleMedium, color = Vmk.colors.text, textAlign = TextAlign.Center, modifier = Modifier.testTag("renderingPhase"))
+            count?.let { Text(it, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("renderingCount")) }
+            left?.let { Text(it, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("renderingLeft")) }
+        }
+        Text(EditProgressText.body(mode, progress), textAlign = TextAlign.Center, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("renderingBody"))
     }
 }
 

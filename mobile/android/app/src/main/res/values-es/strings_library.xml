@@ -140,7 +140,15 @@
     <string name="editor_delete_scene">Eliminar escena</string>
     <string name="editor_rendering_final">Publicando tu video</string>
     <string name="editor_rendering_preview">Creando tu vista previa</string>
-    <string name="editor_rendering_body">Solo se vuelven a crear las escenas que cambiaste. Puedes cerrar esta pantalla: tu video sigue en marcha y estará en Videos cuando esté listo.</string>
+    <string name="editor_rendering_body_changed">Solo se vuelven a crear las partes que cambiaste. Puedes cerrar esta pantalla: tu video sigue en marcha y estará en Videos cuando esté listo.</string>
+    <string name="editor_rendering_body_whole">Casi todo el video se vuelve a crear en calidad completa, así que tarda unos minutos. Puedes cerrar esta pantalla: tu video sigue en marcha y estará en Videos cuando esté listo.</string>
+    <string name="editor_rendering_body_unknown">Tu video se está creando. Puedes cerrar esta pantalla: sigue en marcha y estará en Videos cuando esté listo.</string>
+    <string name="editor_rendering_body_preview">Tu vista previa es un borrador rápido de menor calidad. Puedes cerrar esta pantalla: sigue en marcha.</string>
+    <string name="editor_phase_preparing">Preparando todo</string>
+    <string name="editor_phase_narration">Creando la nueva voz y las imágenes</string>
+    <string name="editor_phase_rendering">Creando el video</string>
+    <string name="editor_phase_finishing">Uniendo todo</string>
+    <string name="editor_progress_parts">%1$d de %2$d partes</string>
     <string name="editor_done_published">Publicado</string>
     <string name="editor_done_preview">Vista previa lista</string>
     <string name="editor_done_draft_note">Esto es un borrador. Publica desde el editor para crear el video en calidad completa.</string>
