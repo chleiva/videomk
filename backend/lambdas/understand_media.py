@@ -28,7 +28,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import boto3
 
 from common import digest_client as DC
-from common import fanout, understand as U, vidup as V
+from common import fanout, media_state as MS, understand as U, vidup as V
 from common import vidup_prepare as prepare
 
 logger = logging.getLogger()
@@ -224,6 +224,7 @@ def _finish_check(state: Dict[str, Any], u: Dict[str, Any], user: str, video_id:
     ready = [e for e in entries if e["s"] == "ready"]
     fallback = [{"id": e["id"], "start": e.get("start", 0.0), "sound": bool(e.get("sound"))} for e in entries if e["s"] == "fallback"]
     drops = [{"id": e["id"], "reason": e["reason"]} for e in entries if e["s"] == "drop"]
+    _stamp_items(user, entries)
     if ready:
         _put_json(understood_key(video_id), {"order": [e["id"] for e in ready], "views": {k: views[k] for k in (e["id"] for e in ready)}})
     for e in entries:
@@ -237,6 +238,24 @@ def _finish_check(state: Dict[str, Any], u: Dict[str, Any], user: str, video_id:
     cost = round(sum(float(e.get("cost") or 0.0) for e in ready if e.get("fresh")), 6)   # THIS video pays the digests it started; a cached or joined one cost it nothing
     return {**out, "understand": {"done": True, "ready": len(ready), "fallback": len(fallback), "drops": drops, "cost": cost, "key": understood_key(video_id) if ready else "", "entries": [
         {"id": e["id"], "s": e["s"], "keep_sound": bool(e.get("hear", True)), **({"taken": e["taken"]} if e.get("taken") else {})} for e in entries]}, "understand_done": True}
+
+
+def _stamp_items(user: str, entries: List[Dict[str, Any]]) -> None:
+    """R285 (only under media_analysis_mode lazy): the digest service read the whole source, safety first (`lv/digest_passes`), so its answer is the item's verdict: a ready digest = `verified` (and the item
+    has been read for the planner: `analysis.v` 1), a refused one = `refused`. Written on the library item so every later video knows without asking. Never raises; eager leaves the item untouched."""
+    try:
+        from common import plans
+        if not MS.lazy(plans.config()):
+            return
+        v = MS.safety_version()
+        for e in entries:
+            if e["s"] == "ready":
+                MS.record_safety(user, e["id"], MS.VERIFIED, v)
+                MS.record_analysis(user, e["id"], float(e.get("cost") or 0.0))
+            elif e["s"] == "drop" and e.get("reason") == UNUSABLE:
+                MS.record_safety(user, e["id"], MS.REFUSED, v, "digest")
+    except Exception:   # noqa: BLE001 - the item's note is never worth a failed video
+        logger.exception("UNDERSTAND_STAMP_FAILED")
 
 
 def _duration(e: Dict[str, Any]) -> float:

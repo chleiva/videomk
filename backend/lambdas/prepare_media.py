@@ -19,6 +19,7 @@ from typing import Any, Dict, List, Optional
 
 import boto3
 
+from common import media_state as MS
 from common import vidup as V
 from common import vidup_prepare as prepare
 
@@ -65,6 +66,56 @@ def uncount_pending(options: Dict[str, Any]) -> None:
             options["video_assets"] = kept
         else:
             options.pop("video_assets", None)
+
+
+def default_minutes(options: Dict[str, Any]) -> float:
+    try:
+        return float(options.get("target_minutes") or os.environ.get("DEFAULT_TARGET_MINUTES", "3"))
+    except (TypeError, ValueError):
+        return 3.0
+
+
+def select_reads(user_id: str, options: Dict[str, Any], prompt: str, picks: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None, *,
+                 relevance: Optional[Any] = None) -> Optional[Dict[str, int]]:
+    """R285 (lazy only): a request with MANY videos that have never been read reads only a shortlist of them (docs/LAZY_MEDIA_ANALYSIS_2026-11-30.md section 3). Runs AFTER the plan gate, so the plan's
+    item limit still counts everything attached. `options['prepare_media']` and `options['understand_media']` lose the videos that are not shortlisted; the ones already read (or already prepared) are
+    never cut, and known refused ones stay (they are refused at no cost). `picks` = the entries the person made a choice for ({id: {start, sound}}): always read. Returns {n: left unread, read, budget}
+    or None when nothing was cut. Input selection in data: no prompt, no model; the one text embedding behind `relevance` is a Cohere call of about USD 0.00002 (E)."""
+    cfg = cfg if cfg is not None else __import__("common.plans", fromlist=["plans"]).config()
+    if not MS.lazy(cfg):
+        return None
+    prep, und = list(options.get("prepare_media") or []), list(options.get("understand_media") or [])
+    entries = prep + und
+    if not entries:
+        return None
+    from common import library
+    rows = library.batch_get(user_id, [e["id"] for e in entries])
+    want_v = MS.safety_version(cfg)
+    unread = [e for e in entries if MS.needs_read(rows.get(e["id"]), want_v)]
+    budget = MS.read_budget(default_minutes(options), cfg)
+    if len(unread) <= budget:
+        return None
+    cands = [{"id": e["id"], "taken": (rows.get(e["id"]) or {}).get("taken"), "pinned": e["id"] in picks} for e in unread]
+    scores = (relevance or MS.relevance_scores)(user_id, prompt, [c["id"] for c in cands])
+    read, left = MS.shortlist(cands, budget, scores)
+    if not left:
+        return None
+    gone, rank = set(left), {m: i for i, m in enumerate(read)}
+    unread_ids = {e["id"] for e in unread}
+
+    def keep(lst: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        known = [e for e in lst if e["id"] not in unread_ids]   # read already, or known refused: free, always kept
+        fresh = sorted((e for e in lst if e["id"] in unread_ids and e["id"] not in gone), key=lambda e: rank[e["id"]])   # started in priority order: a breaker that trips mid-video has read the best first
+        return known + fresh
+    for key, lst in (("prepare_media", prep), ("understand_media", und)):
+        if lst:
+            new = keep(lst)
+            if new:
+                options[key] = new
+            else:
+                options.pop(key, None)
+    logger.info("LAZY_SELECT user_unread=%s read=%s left=%s budget=%s pinned=%s", len(unread), len(read), len(left), budget, sum(1 for c in cands if c["pinned"]))
+    return {"n": len(left), "read": len(read), "budget": budget}
 
 
 def row_fields(options: Dict[str, Any]) -> Dict[str, Any]:
