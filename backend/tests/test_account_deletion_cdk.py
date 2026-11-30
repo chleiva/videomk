@@ -130,6 +130,8 @@ def test_the_prefixes_the_code_writes_are_all_covered(synth):
             found.add(m.group(1))
     covered = {p.split("{")[0] for p in deletion.ASSET_USER_PREFIXES + deletion.ASSET_VIDEO_PREFIXES + deletion.MEDIA_PREFIXES + deletion.VIDUP_PREFIXES + deletion.DIGEST_PREFIXES + deletion.LV_USER_PREFIXES + deletion.LV_JOB_PREFIXES} | set(deletion.SHARED_PREFIXES)
     covered |= {"m/", "p/", "v/", "w/", "speech/"}   # the image/clip catalogue (common/takedown.py, engine/clip_library.py, object_ondemand.py) and the speech arm check tool: videomk's own generated material, no user or video id (docs/IMAGE_CATALOG.md)
+    # not S3 keys at all (payments, R279 to R282): paths of Google's purchases API and the names of the payment secrets in Secrets Manager; the pattern only sees an f-string with slashes
+    found -= {"purchases/subscriptions/", "purchases/subscriptionsv2/tokens/", "videomk/"}
     assert found, "the scan found nothing: the pattern is stale"
     assert found <= covered, f"S3 prefixes written by the code but not removed by the account deletion: {sorted(found - covered)}"
     usage = set()
