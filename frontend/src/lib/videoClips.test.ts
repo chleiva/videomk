@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ClipUploader, POLL_GIVE_UP_MS, POLL_NOTICE_MS, buildSlotRequest, clipAnnouncementKey, clipUrl, contentTypeOf, failureKey, longerThanUsed, looksLikeVideo, needsTrim,
-  clipAllowance, parseClip, parseRefusal, parseVideoUploadCaps, pollDelay, precheck, videoAssetsExtra, videoGate,
+  clipAllowance, parseClip, parseRefusal, parseVideoUploadCaps, pollDelay, precheck, prepPlan, videoAssetsExtra, videoGate,
 } from "./videoClips";
 import type { AnalyseResult, Clip, ClipDeps, ClipInput, GetResult, SlotRequest, SlotResult } from "./videoClips";
 import { parseCapabilities } from "./create";
@@ -53,9 +53,14 @@ describe("checks before anything is uploaded", () => {
     expect(precheck(f({ size: 90 * MB }), caps, true)).toBeNull();
     expect(needsTrim(25 * MB + 1, caps)).toBe(true); expect(needsTrim(25 * MB, caps)).toBe(false);
   });
-  it("an absurd length (over 10 minutes) and an empty file are refused; an unknown length is not a reason to refuse", () => {
-    expect(precheck(f({ duration: 601 }), caps, true)).toBe("too_long");
-    expect(precheck(f({ duration: 600 }), caps, true)).toBeNull();
+  it("a long video is never refused for its length (R250): the browser cuts the part that is used; an empty file is refused; an unknown length is not a reason to refuse", () => {
+    expect(precheck(f({ duration: 601 }), caps, true)).toBeNull();
+    expect(prepPlan(f({ duration: 601 }), caps, true)).toEqual({ do: "trim" });
+    expect(prepPlan(f({ duration: 20 * 60 }), caps, false)).toEqual({ do: "block", why: "too_big" });
+    expect(prepPlan(f({ duration: 600 }), caps, true)).toEqual({ do: "upload" });
+    expect(prepPlan(f({ size: 90 * MB, duration: 30 }), caps, true)).toEqual({ do: "trim" });
+    expect(prepPlan(f({ type: "image/png", name: "a.png" }), caps, true)).toEqual({ do: "block", why: "type" });
+    expect(prepPlan(f({ size: 0 }), caps, true)).toEqual({ do: "block", why: "empty" });
     expect(precheck(f({ duration: null }), caps, false)).toBeNull();
     expect(precheck(f({ size: 0 }), caps, false)).toBe("empty");
   });
@@ -113,7 +118,6 @@ describe("refusals: the server's sentence is used as it is, never a code", () =>
     expect(en["create.clip_err_prep_failed"]).toBe("Couldn't prepare this clip. Try again.");
     expect(en["create.clip_err_rejected"]).toBe("We couldn't use this clip. Try a different one.");   // never says why
     expect(en["create.clip_err_paused"]).toBe("Adding video clips is paused for a while. Photos still work.");
-    expect(en["create.clip_prepping"]).toBe("Preparing your clip…");
   });
   it("the poll goes every 1 s for 10 s, then 2 s until 30 s, then 4 s", () => {
     expect(pollDelay(0)).toBe(1000); expect(pollDelay(9_999)).toBe(1000); expect(pollDelay(10_000)).toBe(2000); expect(pollDelay(29_999)).toBe(2000); expect(pollDelay(30_000)).toBe(4000); expect(pollDelay(100_000)).toBe(4000);
@@ -266,14 +270,14 @@ describe("ClipUploader", () => {
     u.remove(third); release(); const items = await settle(u);
     expect(items).toHaveLength(2); expect(items.every((x) => x.state === "ready")).toBe(true); expect(f.calls.filter((c) => c === "post")).toHaveLength(2);
   });
-  it("the picker allowance: the room in the video and today's clips left, clips still on their way count, never below zero", () => {
-    const c = { clipsPerVideo: 6, clipsPerDay: 10, clipsLeftToday: 4 };
+  it("the picker allowance (R250): the room in the ONE total of photos and videos and today's clips left; clips still on their way count; never below zero; no cap per video", () => {
+    const c = { clipsPerDay: 10, clipsLeftToday: 4 };
     expect(clipAllowance(c, [])).toBe(4);
-    expect(clipAllowance({ ...c, clipsLeftToday: 10 }, [{ state: "ready", id: "a" }, { state: "ready", id: "b" }, { state: "ready", id: "c" }, { state: "ready", id: "d" }])).toBe(2);
-    expect(clipAllowance({ ...c, clipsLeftToday: 10 }, [{ state: "ready", id: "a" }, { state: "failed", id: undefined }, { state: "queued", id: undefined }])).toBe(4);
+    expect(clipAllowance({ ...c, clipsLeftToday: 10 }, [{ state: "ready", id: "a" }, { state: "ready", id: "b" }, { state: "ready", id: "c" }, { state: "ready", id: "d" }], 2)).toBe(2);
+    expect(clipAllowance({ ...c, clipsLeftToday: 10 }, [{ state: "ready", id: "a" }, { state: "failed", id: undefined }, { state: "queued", id: undefined }], 100)).toBe(10 - 1);
     expect(clipAllowance({ ...c, clipsLeftToday: 1 }, [{ state: "queued", id: undefined }, { state: "queued", id: undefined }])).toBe(0);
-    expect(clipAllowance({ ...c, clipsPerDay: 0, clipsLeftToday: 0 }, [])).toBe(6);   // no daily limit
-    expect(clipAllowance({ ...c, clipsPerVideo: 30, clipsPerDay: 0, clipsLeftToday: 0 }, [{ state: "ready", id: "a" }], 20)).toBe(9);   // R230: 20 photos and My media videos and 1 clip are in a total of 30
+    expect(clipAllowance({ ...c, clipsPerDay: 0, clipsLeftToday: 0 }, [], 500)).toBe(500);   // no daily limit: only the total is left
+    expect(clipAllowance({ clipsPerVideo: 2, clipsPerDay: 0, clipsLeftToday: 0 }, [{ state: "ready", id: "a" }], 29)).toBe(29);   // a server that still says clips_per_video 2 does not cap videos
   });
   it("the screen-reader line changes with the state, not with the progress", () => {
     const base = { name: "", pct: 0, useAudio: false, bytes: 1, slow: false } as const;

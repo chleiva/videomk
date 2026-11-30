@@ -10,12 +10,14 @@ import type { PlanState } from "./plan";
 
 export type StartResult =
   | { ok: true; videoId: string; look?: LookAnswer | null }   // `look.note`: the server adapted the chosen look (shown as one line while the video is made)
-  | { ok: false; kind: "invalid" | "quota" | "auth" | "error" | "credits" | "blocked" | "paused" | "plan"; message: string; balance?: number; needed?: number; code?: string; requiresPlan?: string | null; canUpgrade?: boolean };
+  | { ok: false; kind: "invalid" | "quota" | "auth" | "error" | "credits" | "blocked" | "paused" | "plan" | "price_changed"; message: string; balance?: number; needed?: number; code?: string; requiresPlan?: string | null; canUpgrade?: boolean;
+      /** 409 price_changed (R248): the price now, what the person was shown, and why. Nothing was charged or started. */ credits?: number; quoted?: number | null; reason?: string };
 
 /** What `generate` answered, as the form needs it (pure: tested). A plan refusal (403 plan_*, 429 free_budget_spent) carries the server's own sentence and is never mistaken for an expired session. */
 export function startOutcome(status: number, body: any): StartResult {
   body = body && typeof body === "object" ? body : {};
   if (status >= 200 && status < 300) return { ok: true, videoId: String(body.video_id || ""), look: parseLookAnswer(body) };
+  if (status === 409 && body.code === "price_changed" && typeof body.credits === "number") return { ok: false, kind: "price_changed", message: body.message || t("api.invalid"), code: "price_changed", credits: Math.ceil(body.credits), quoted: typeof body.quoted === "number" ? body.quoted : null, reason: typeof body.reason === "string" ? body.reason : undefined };
   if (status === 402) return { ok: false, kind: "credits", message: body.message || t("api.no_credits"), balance: typeof body.balance === "number" ? body.balance : undefined, needed: typeof body.needed === "number" ? body.needed : undefined };
   const plan = planRefusal(status, body);
   if (plan) return { ok: false, kind: "plan", message: plan.message || t("api.start_failed"), code: plan.code, requiresPlan: plan.requiresPlan, canUpgrade: plan.canUpgrade };

@@ -12,7 +12,8 @@ import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
 import { cancelVideo } from "../lib/api";
 import { getCapabilities } from "../lib/create";
-import { noteFor, parseVideoLook } from "../lib/looks";
+import { parseVideoLook } from "../lib/looks";
+import { leftOutLine } from "../lib/attachItems";
 import type { LooksCaps, VideoLook } from "../lib/looks";
 import { getAuthorizationHeader } from "../lib/auth";
 import { apiGateway } from "../lib/config";
@@ -60,7 +61,7 @@ export default function WatchPage() {
   const [look, setLook] = useState<VideoLook | null>(info.look ?? null);   // the look the video got (the record's `look`; absent on an older server)
   const [looks, setLooks] = useState<LooksCaps | null>(null);              // the names of looks and characters, read when Details opens
   const [stopping, setStopping] = useState<"ask" | "busy" | null>(null);
-  const note = useMemo(() => noteFor(id), [id]);
+  const [leftOut, setLeftOut] = useState<string | null>(null);   // R250: what the server says about what was left out, once the video is done (nothing when everything was used)
   const toast = useToast();
   const menuRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -93,6 +94,7 @@ export default function WatchPage() {
         if (typeof j?.description === "string") setDescription(j.description);
         setPrompt((p) => pickPrompt(j?.prompt, p));
         setLook((l) => parseVideoLook(j?.look) ?? l);
+        setLeftOut(leftOutLine(j));
         if (typeof j?.url === "string") setView({ state: "ready", url: j.url });
         else setView({ state: "error" });
       } catch {
@@ -222,7 +224,6 @@ export default function WatchPage() {
                       <FilmStrip tiles={stripTiles(view.making, sceneThumbs, id)} className="watch-strip" />
                       {scene && <p className="watch-making-count">{t("making.scene_counter", scene)}</p>}
                       {view.making?.narration_line && <p className="watch-making-says">“{view.making.narration_line}”</p>}
-                      {note && <p className="watch-making-note"><PIcon name="info" size={16} /><span>{note}</span></p>}
                       <p className="watch-making-leave">{t("making.leave_promise")}</p>
                       <button type="button" className="mkb-cancel" onClick={() => setStopping("ask")}>{t("making.cancel")}</button>
                     </div>
@@ -237,6 +238,7 @@ export default function WatchPage() {
             <div className="watch-head">
               <h1 className="watch-title" title={shown}>{shown}</h1>
               {caption && <p className="watch-meta">{caption}</p>}
+              {leftOut && view.state === "ready" && <p className="watch-meta watch-leftout" data-testid="left-out-line">{leftOut}</p>}
             </div>
             <div className="watch-actions" role="toolbar" aria-label={shown}>
               <button type="button" className="btn btn-primary watch-share" onClick={share} disabled={!url}><PIcon name="share" size={20} />{t("watch.share")}</button>

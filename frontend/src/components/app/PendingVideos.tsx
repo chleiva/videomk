@@ -2,6 +2,7 @@
 // for the files in the queue, a soft sweep while the server finishes, then the tile settles into the grid with no banner. A file that did not work shows a retry mark on its tile and its OWN
 // line below (its name and what failed, in plain words) with Try again and Remove: one failure never stops the others. One summary line for the whole group ("Adding 25 videos, 7 done").
 // Nothing here says the video is being checked: the wording gate test covers every string used.
+import "../../styles/clips.css";
 import { useEffect, useRef, useState } from "react";
 import { AIcon as Icon } from "./icons";
 import { rawFailureWords } from "../../lib/rawVideos";

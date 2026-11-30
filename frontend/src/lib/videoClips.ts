@@ -9,7 +9,9 @@ export interface VideoUploadCaps {
   maxBytes: number; usedSeconds: number; formats: string[]; apiUrl: string; requiresPlan: string | null;
 }
 export const CLIP_TYPES = ["video/mp4", "video/quicktime", "video/webm"] as const;
-export const MAX_SOURCE_SECONDS = 600;   // the server refuses longer files; a file this long is not a clip
+export const MAX_SOURCE_SECONDS = 600;   // the video-uploads API refuses a longer file: the browser cuts the part that is used before sending, so no video is ever refused for its length
+/** What the server uses of a video until it says otherwise (`capabilities.video_upload.used_seconds`, a runtime knob: 15 now). Only a fallback: the page always follows the server's number. */
+export const DEFAULT_USED_SECONDS = 15;
 
 const int = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : d);
 
@@ -22,7 +24,7 @@ export function parseVideoUploadCaps(raw: any): VideoUploadCaps | undefined {
   const formats = Array.isArray(raw.formats) ? raw.formats.filter((f: unknown): f is string => typeof f === "string" && (CLIP_TYPES as readonly string[]).includes(f)) : [];
   return {
     enabled: true, available: raw.available === true, paused: raw.paused === true, clipsPerDay: int(raw.clips_per_day, 0), clipsLeftToday: int(raw.clips_left_today, 0),
-    clipsPerVideo: int(raw.clips_per_video, 2) || 2, maxBytes: int(raw.max_bytes, 150 * 1024 * 1024) || 150 * 1024 * 1024, usedSeconds: int(raw.used_seconds, 5) || 5,
+    clipsPerVideo: int(raw.clips_per_video, 2) || 2, maxBytes: int(raw.max_bytes, 150 * 1024 * 1024) || 150 * 1024 * 1024, usedSeconds: int(raw.used_seconds, DEFAULT_USED_SECONDS) || DEFAULT_USED_SECONDS,
     formats: formats.length ? formats : [...CLIP_TYPES], apiUrl, requiresPlan: typeof raw.requires_plan === "string" && raw.requires_plan ? raw.requires_plan : null,
   };
 }
@@ -56,12 +58,25 @@ export const looksLikeVideo = (f: { type: string; name?: string }): boolean => (
 export function precheck(f: LocalInfo, caps: Pick<VideoUploadCaps, "maxBytes" | "formats">, canTrim: boolean): PreKind | null {
   if (f.size <= 0) return "empty";
   if (!contentTypeOf(f, caps.formats)) return "type";
-  if (f.duration != null && Number.isFinite(f.duration) && f.duration > MAX_SOURCE_SECONDS) return "too_long";
   if (f.size > caps.maxBytes && !canTrim) return "too_big";
   return null;
 }
 /** A file over the limit that the browser will cut to its first seconds before upload. */
 export const needsTrim = (size: number, caps: Pick<VideoUploadCaps, "maxBytes">): boolean => size > caps.maxBytes;
+
+/**
+ * What to do with a video the person attached, with no question (R250): send it as it is when it is within the upload allowance, cut the part that is used on this device first when it is
+ * bigger or longer than the API takes (any length: the cut is the first `used_seconds`), or leave it out with the reason when nothing can be done (not a video we read, empty, or a browser that
+ * cannot cut a big file). No limit on seconds exists here: a 20 minute video is a normal video.
+ */
+export type PrepPlan = { do: "upload" } | { do: "trim" } | { do: "block"; why: "type" | "empty" | "too_big" };
+export function prepPlan(f: LocalInfo, caps: Pick<VideoUploadCaps, "maxBytes" | "formats">, canTrim: boolean): PrepPlan {
+  if (f.size <= 0) return { do: "block", why: "empty" };
+  if (!contentTypeOf(f, caps.formats)) return { do: "block", why: "type" };
+  const long = f.duration != null && Number.isFinite(f.duration) && f.duration > MAX_SOURCE_SECONDS;
+  if (f.size > caps.maxBytes || long) return canTrim ? { do: "trim" } : { do: "block", why: "too_big" };
+  return { do: "upload" };
+}
 /** "18 seconds" shows only for a clip longer than what is used. */
 export const longerThanUsed = (duration: number | null | undefined, used: number): boolean => duration != null && Number.isFinite(duration) && duration > used + 0.5;
 export function formatMB(bytes: number): string { return `${bytes >= 1e7 ? Math.round(bytes / 1048576) : Math.round(bytes / 104857.6) / 10} MB`; }
@@ -150,10 +165,9 @@ export function pollDelay(elapsedMs: number): number { return elapsedMs < POLL_M
 /** Clips sent at the same time; the rest wait their turn (preparing on the server does not hold a place). */
 export const MAX_PARALLEL_UPLOADS = 2;
 
-/** How many more clips the picker may take: the video's room, and today's clips not yet taken by clips still on their way (never below 0). */
-export function clipAllowance(caps: Pick<VideoUploadCaps, "clipsPerVideo" | "clipsPerDay" | "clipsLeftToday">, items: Pick<ClipItem, "state" | "id">[], others = 0): number {
+/** How many more videos may be added: the room left in the ONE total of photos and videos (the caller's `room`; there is no separate cap on videos), and today's clips not yet taken by clips still on their way (never below 0). */
+export function clipAllowance(caps: Pick<VideoUploadCaps, "clipsPerDay" | "clipsLeftToday"> & { clipsPerVideo?: number }, items: Pick<ClipItem, "state" | "id">[], room = Infinity): number {
   const live = items.filter((i) => i.state !== "failed" && i.state !== "rejected" && i.state !== "cancelled");
-  const room = caps.clipsPerVideo - live.length - others;   // `others`: the photos and My media videos already in the video (R230: one total for all of them); they use none of today's clips
   const day = caps.clipsPerDay > 0 ? caps.clipsLeftToday - live.filter((i) => !i.id).length : Infinity;
   return Math.max(0, Math.min(room, day));
 }
@@ -164,8 +178,9 @@ export interface ClipItem {
   key: string; name: string; state: ClipState; pct: number; id?: string; useAudio: boolean; bytes: number; clip?: Clip; failure?: Failure;
   slow: boolean;            // preparing takes longer than usual: shown as one calm line, we keep waiting
   poster?: string; aspect?: number; trimmed?: boolean;
+  /** Seconds of the whole file the person attached (known from the browser's own probe). */ duration?: number;
 }
-export interface ClipInput { blob: Blob; name: string; contentType: string; useAudio: boolean; poster?: string; aspect?: number; trimmedLocally?: boolean }
+export interface ClipInput { blob: Blob; name: string; contentType: string; useAudio: boolean; poster?: string; aspect?: number; trimmedLocally?: boolean; duration?: number | null; hasAudio?: boolean | null }
 
 export type SlotResult =
   | { kind: "slot"; id: string; url: string; fields: Record<string, string> }
@@ -218,12 +233,32 @@ export class ClipUploader {
 
   add(input: ClipInput): string {
     const key = `c${++this.seq}`;
-    const item: ClipItem = { key, name: input.name, state: "hashing", pct: 0, useAudio: input.useAudio, bytes: input.blob.size, slow: false, poster: input.poster, aspect: input.aspect, trimmed: input.trimmedLocally };
+    const item: ClipItem = { key, name: input.name, state: "hashing", pct: 0, useAudio: input.useAudio, bytes: input.blob.size, slow: false, poster: input.poster, aspect: input.aspect, trimmed: input.trimmedLocally, ...(input.duration != null && input.duration > 0 ? { duration: input.duration } : {}) };
     const e: Entry = { item, input, ctl: new AbortController(), run: 0 };
     this.entries.push(e);
     this.emit();
     void this.start(e);
     return key;
+  }
+
+  /**
+   * The switch "Use the sound of my videos" changed: the clips already added are sent again with the other choice (the server decides the sound per clip when the file arrives, field `use_audio`).
+   * A clip the browser saw has no sound at all is left alone, and so is one taken from Recent clips (nothing to send again). Returns how many were restarted.
+   */
+  setSound(useAudio: boolean): number {
+    let n = 0;
+    for (const e of this.entries) {
+      if (e.item.useAudio === useAudio || e.input.hasAudio === false || e.input.blob.size === 0) continue;
+      const id = e.item.id;
+      e.ctl.abort(); e.run++; e.ctl = new AbortController();
+      e.input = { ...e.input, useAudio };
+      Object.assign(e.item, { state: "queued", pct: 0, failure: undefined, slow: false, id: undefined, clip: undefined, useAudio });
+      if (id) void this.deps.remove(id).catch(() => {});
+      void this.start(e);
+      n++;
+    }
+    if (n) this.emit();
+    return n;
   }
 
   /** A fresh upload of the same file (a new slot; the old pending record expires by itself). Only for failures that can be tried again. */

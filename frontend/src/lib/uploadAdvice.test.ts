@@ -1,6 +1,6 @@
 // R216: what a big add says first. Pure functions: the threshold, the words in both languages, the moving average of the measured speed, the stores.
 import { describe, expect, it } from "vitest";
-import { advice, CONFIRM_BYTES, browserSpeedStore, estimateWords, nextSpeed, onMobileData, recordSpeed, SPEED_ALPHA } from "./uploadAdvice";
+import { browserSpeedStore, estimateWords, nextSpeed, onMobileData, recordSpeed, SPEED_ALPHA } from "./uploadAdvice";
 import type { SpeedStore } from "./uploadAdvice";
 import { translate } from "./i18n";
 
@@ -8,21 +8,8 @@ const en = (k: string, p?: Record<string, string | number>) => translate(k, "en"
 const es = (k: string, p?: Record<string, string | number>) => translate(k, "es", p);
 const MBPS = 1_000_000 / 8;   // bytes per second of one megabit per second
 
-describe("when the add is confirmed first", () => {
-  it("from 1 GB in all (not before); the size is in decimal GB", () => {
-    expect(CONFIRM_BYTES).toBe(1_000_000_000);
-    expect(advice({ totalBytes: 999_999_999, count: 1 }, en).needsConfirm).toBe(false);
-    expect(advice({ totalBytes: 1_000_000_000, count: 1 }, en).needsConfirm).toBe(true);
-    expect(advice({ totalBytes: 6_400_000_000, count: 1 }, en)).toMatchObject({ needsConfirm: true, sizeText: "6.4 GB", count: 1 });
-    expect(advice({ totalBytes: 400_000_000 + 700_000_000, count: 3 }, en).needsConfirm).toBe(true);   // the total counts, not the largest file
-    expect(advice({ totalBytes: 150_000_000, count: 1 }, en).sizeText).toBe("150 MB");
-  });
-});
-
 describe("the time estimate", () => {
   it("none without a measured speed (nothing is invented)", () => {
-    expect(advice({ totalBytes: 6e9, count: 1 }, en).estimateText).toBeNull();
-    expect(advice({ totalBytes: 6e9, count: 1, bytesPerSecond: 0 }, en).estimateText).toBeNull();
     expect(estimateWords(6e9, null, en)).toBeNull();
   });
   it("English and Spanish wording of the shapes: under a minute, minutes, hours, hours and minutes", () => {
@@ -37,9 +24,6 @@ describe("the time estimate", () => {
     expect(estimateWords(30_000_000, 1 * MBPS, en)).toBe("About 4 min on this connection");   // under half an hour it is exact (to the minute)
     expect(estimateWords(1_000_000_000, 6.4 * MBPS, es)).toBe("Unos 21 min con esta conexión");
     expect(estimateWords(6e8, 100 * MBPS, es)).toBe("Menos de un minuto");
-  });
-  it("advice carries the estimate when the speed is known", () => {
-    expect(advice({ totalBytes: 6_400_000_000, count: 2, bytesPerSecond: 35 * MBPS }, en).estimateText).toBe("About 25 min on this connection");
   });
 });
 

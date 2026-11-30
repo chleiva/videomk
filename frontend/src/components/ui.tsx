@@ -30,7 +30,7 @@ export function Icon({ name, size = 20, className }: { name: keyof typeof ICONS 
 export function Spinner() { return <span aria-hidden="true" className="spinner" />; }
 
 // ---------------------------------------------------------------- sheet (dialog): focus moves in, Tab stays inside, Escape and the scrim close it, the page stops scrolling
-export function Sheet({ title, onClose, children, labelledBy = "sheet-title" }: { title: string; onClose: () => void; children: ReactNode; labelledBy?: string }) {
+export function Sheet({ title, onClose, children, labelledBy = "sheet-title", className = "" }: { title: string; onClose: () => void; children: ReactNode; labelledBy?: string; className?: string }) {
   const { t } = useLocale();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -54,7 +54,7 @@ export function Sheet({ title, onClose, children, labelledBy = "sheet-title" }: 
   return (
     <div className="sheet-root">
       <div className="sheet-scrim" onClick={onClose} />
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={labelledBy} className="sheet">
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={labelledBy} className={`sheet ${className}`.trim()}>
         <div className="sheet-head">
           <h2 id={labelledBy} className="h2" style={{ fontSize: "var(--fs-title2)" }}>{title}</h2>
           <button type="button" onClick={onClose} className="icon-btn" aria-label={t("gen.close")} style={{ marginTop: "-0.5rem", marginRight: "-0.5rem" }}><Icon name="close" /></button>

@@ -18,7 +18,8 @@ export interface CastCaps {
   conversation: { from: number; min_seconds: number; note?: string } | null;
   members: CastMember[];
 }
-export interface LooksCaps { default: string; options: LookOption[]; cast: CastCaps | null }
+/** `withMedia` (R246, `capabilities.looks_with_media`): a chosen look is kept with the person's photos and videos attached; the picker then never dims, resets or relabels a look because of them. */
+export interface LooksCaps { default: string; options: LookOption[]; cast: CastCaps | null; withMedia: boolean }
 
 /** What the person chose. `cast` and `extras` only mean something for a look that lists them. */
 export interface LookChoice { look: string; cast: "auto" | string[]; extras: string[] }
@@ -32,7 +33,7 @@ export function safeImage(v: unknown): string | undefined {
 }
 
 /** `capabilities.looks` -> the picker's data, or undefined when the server has no chosen looks yet (then today's behaviour stays). */
-export function parseLooks(raw: unknown): LooksCaps | undefined {
+export function parseLooks(raw: unknown, topLevelFlag = false): LooksCaps | undefined {
   const look = (raw as any)?.look;
   if (!look || typeof look !== "object" || !Array.isArray(look.options)) return undefined;
   const seen = new Set<string>();
@@ -53,7 +54,8 @@ export function parseLooks(raw: unknown): LooksCaps | undefined {
     }];
   }).slice(0, 4);   // at most four tiles
   if (!options.some((o) => o.id === "auto") || options.length < 2) return undefined;   // nothing to choose between
-  return { default: options.some((o) => o.id === look.default) ? look.default : "auto", options, cast: parseCast((raw as any)?.cast) };
+  const withMedia = topLevelFlag || (raw as any)?.looks_with_media === true || look.looks_with_media === true;
+  return { default: options.some((o) => o.id === look.default) ? look.default : "auto", options, cast: parseCast((raw as any)?.cast), withMedia };
 }
 
 function parseCast(raw: any): CastCaps | null {
@@ -86,6 +88,8 @@ export function castGroups(cast: CastCaps | null): CastMember[][] {
 
 // ---------------------------------------------------------------- what the picker offers
 export interface LookContext { photos: boolean; deck: boolean }
+/** The look gate of the old server (media attached restricts the looks): off as soon as the server says `looks_with_media`; then attaching or removing media never touches the look (spec 3 and 7: items 36 to 38). */
+const photosGate = (caps: LooksCaps | undefined, ctx: LookContext): boolean => ctx.photos && !caps?.withMedia;
 export type TileState = "ok" | "locked" | "photos" | "deck";   // locked: the plan; photos / deck: not made from what is attached
 export interface Tile { option: LookOption; state: TileState }
 /** The tiles to draw, in the server's order. Only a look this stage does not have is hidden. One the plan does not allow, or that is not made from the attached
@@ -93,7 +97,7 @@ export interface Tile { option: LookOption; state: TileState }
 export function tiles(caps: LooksCaps, ctx: LookContext): Tile[] {
   return caps.options.filter((o) => o.id === "auto" || o.available).map((o) => ({
     option: o,
-    state: o.id === "auto" ? "ok" : ctx.photos && !o.with_photos ? "photos" : ctx.deck && !o.with_deck ? "deck" : o.allowed ? "ok" : "locked",
+    state: o.id === "auto" ? "ok" : photosGate(caps, ctx) && !o.with_photos ? "photos" : ctx.deck && !o.with_deck ? "deck" : o.allowed ? "ok" : "locked",
   }));
 }
 
@@ -102,7 +106,7 @@ export function normalizeChoice(choice: LookChoice | null | undefined, caps: Loo
   const o = caps && choice ? optionOf(caps, choice.look) : undefined;
   if (!caps || !choice || !o || o.id === "auto") return { choice: AUTO, reset: null };
   if (!o.available || !o.allowed) return { choice: AUTO, reset: null };
-  if (ctx.photos && !o.with_photos) return { choice: AUTO, reset: "photos" };
+  if (photosGate(caps, ctx) && !o.with_photos) return { choice: AUTO, reset: "photos" };
   if (ctx.deck && !o.with_deck) return { choice: AUTO, reset: "deck" };
   let cast: LookChoice["cast"] = "auto";
   if (o.cast && caps.cast && Array.isArray(choice.cast)) {
@@ -196,20 +200,6 @@ export function parseLookAnswer(body: unknown): LookAnswer | null {
   };
   return Object.keys(out).length ? out : null;
 }
-
-// The note of a video that is being made is only in the answer of `generate`, so the browser that started it keeps the sentence until the video is done
-// (this device only, newest 20; the key starts with vmk_ so it is wiped with the rest of the local data).
-const NOTES = "vmk_look_notes";
-type NoteEntry = [id: string, note: string];
-export function withNote(list: NoteEntry[], id: string, note: string): NoteEntry[] {
-  const text = note.trim().slice(0, 300);
-  return id && text ? [[id, text] as NoteEntry, ...list.filter((e) => e[0] !== id)].slice(0, 20) : list;
-}
-function readNotes(): NoteEntry[] {
-  try { const a = JSON.parse(localStorage.getItem(NOTES) || "[]"); return Array.isArray(a) ? a.filter((e): e is NoteEntry => Array.isArray(e) && typeof e[0] === "string" && typeof e[1] === "string") : []; } catch { return []; }
-}
-export function rememberNote(id: string, note: string | undefined): void { if (!note) return; try { localStorage.setItem(NOTES, JSON.stringify(withNote(readNotes(), id, note))); } catch { /* the line is simply not shown */ } }
-export function noteFor(id: string): string | null { return readNotes().find((e) => e[0] === id)?.[1] ?? null; }
 
 // ---------------------------------------------------------------- the video record's `look` (list items and GET video; additive, optional)
 export interface VideoLook { chosen?: string; applied: string; recipe?: string; cast: string[]; extras: string[]; why?: string; by?: "you" | "auto" }

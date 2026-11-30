@@ -12,7 +12,6 @@ import FilmStrip from "./FilmStrip";
 import { agoParts, cardChips, cardTitle, failedCardModel, filterVideos, formatDuration, isMaking, makingInfo, minutesLeft, sceneCounter, stripTiles } from "../../lib/videos";
 import type { CardChip, ResumeOutcome, RetryOutcome, TaskItem } from "../../lib/videos";
 import { promptFor } from "../../lib/prompts";
-import { noteFor } from "../../lib/looks";
 import { useLocale } from "../../lib/useLocale";
 
 function ago(iso: string | null | undefined, tr: (k: string, p?: Record<string, number>) => string): string | null {
@@ -43,14 +42,12 @@ function MakingBanner({ v, sceneThumbs, onCancel }: { v: TaskItem; sceneThumbs: 
   const line = scene && v.making?.live_line ? `${t("making.scene_counter", scene)} · ${live}` : scene ? `${t("making.scene_counter", scene)} · ${t(`making.line.${info.line}`)}` : live;
   const title = cardTitle(v) || promptFor(v.id) || t("gen.untitled");   // the server's title or first words of the request; else the sentence typed in this browser; never a bare "Untitled video" when something is known
   const chips = useMemo(() => cardChips(v), [v]);
-  const note = useMemo(() => noteFor(v.id), [v.id]);   // the server adapted the chosen look ("Made from your photos: the Cartoon look is not used..."): its sentence, as received
   return (
     <div className="mkb" role="group" aria-label={t("making.a11y", { title, stage: line })}>
       <div className="mkb-text">
         <p className="mkb-title">{title}</p>
         <Chips chips={chips} className="mkb-chips" />
         <p className="mkb-line" role="status"><Icon name="sparkle" size={18} /><span>{line}</span></p>
-        {note && <p className="mkb-note"><Icon name="info" size={16} /><span>{note}</span></p>}
       </div>
       {tiles.length > 0 ? <FilmStrip tiles={tiles} className="mkb-strip" /> : (
         <ol className="mkb-steps" aria-hidden="true">

@@ -21,6 +21,7 @@ export const apiGateway = {
   dictation: (userId: string) => `${API_BASE}/users/${u(userId)}/dictation`,
   capabilities: (userId: string) => `${API_BASE}/users/${u(userId)}/capabilities`,
   brief: (userId: string) => `${API_BASE}/users/${u(userId)}/videos/brief`,
+  quote: (userId: string) => `${API_BASE}/users/${u(userId)}/videos/quote`,
   decks: (userId: string) => `${API_BASE}/users/${u(userId)}/decks`,
   deck: (userId: string, deckId: string) => `${API_BASE}/users/${u(userId)}/decks/${u(deckId)}`,
   deckProcess: (userId: string, deckId: string) => `${API_BASE}/users/${u(userId)}/decks/${u(deckId)}/process`,
