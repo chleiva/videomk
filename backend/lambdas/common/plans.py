@@ -164,6 +164,9 @@ KNOBS: Dict[str, tuple] = {
     "refund_strikes_pause": (3, "int", 1, 100),                  # R279: at this many the account is flagged for a pause (a person applies it: no function may write the flags table)
     # ---- R275 (docs/EXPERIMENTAL_FEATURES_2026-11-30.md): the looks that carry the "Experimental" label in the apps. Label only: nothing else changes (price, planner, flow)
     "experimental_looks": (["cartoon"], "looks", None, None),    # R275: comma list of look ids (auto, real, whiteboard, cartoon). Default cartoon. Empty ("") removes every label with no app release
+    # ---- R277/R278 (docs/EXPERIMENTAL_REFUND_ONCE_2026-11-30.md): one goodwill refund per account for an experimental video; and Auto never picks an experimental look unless the request asks for it
+    "experimental_refund_on": (False, "bool", None, None),       # R277: True: a finished experimental video can be refunded ONCE per account (POST .../videos/{id}/cancel with {"action": "experimental_refund"}); the offer rides on capabilities and the video record. False (default): nothing is offered and the route answers politely
+    "experimental_refund_days": (14, "int", 1, 90),              # R277: how many days after a video finished the person can ask for the refund
 }
 CADENCES = ("daily", "weekly")
 PRICING_MODELS = ("v1", "v2")

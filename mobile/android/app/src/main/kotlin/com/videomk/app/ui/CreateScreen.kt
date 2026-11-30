@@ -440,6 +440,12 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                 }
                 // R275: one calm line while an experimental look (cartoon today; the server's list) is chosen. No dialog, no question: it is only said.
                 if (caps.fromServer && picker != null) ExperimentalLine(options.lookChoice.look, picker, caps.experimentalLooks, Modifier.padding(top = Vmk.space.s, bottom = Vmk.space.s).testTag("experimentalLine"))
+                // R277: once the one-time refund is used, the first few times an experimental look is chosen: what happens from here (said, never asked; counted on this phone)
+                if (caps.fromServer) {
+                    val xrefPrefs = remember { context.getSharedPreferences("videomk_create", android.content.Context.MODE_PRIVATE) }
+                    val xrefSeen = remember { xrefPrefs.getInt("xref_line_seen", 0) }
+                    RefundUsedLine(options.lookChoice.look, caps.experimentalLooks, state.refundUsed, xrefSeen, onShown = { xrefPrefs.edit().putInt("xref_line_seen", xrefPrefs.getInt("xref_line_seen", 0) + 1).apply() }, modifier = Modifier.padding(top = Vmk.space.xs).testTag("refundUsedLine"))
+                }
             }
         }
         // The attached area (spec 3.1, 3.5): the strip of every attached item, then ONE counter row (counter, one quiet status, one trailing action), then the estimate line when the server gave one.

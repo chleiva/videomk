@@ -24,7 +24,7 @@ import prepare_media
 import understand_media   # R251: the long library videos are understood (a digest) before the plan and the moments the plan shows are cut after it (lambdas/understand_media.py)
 import quote_api   # R248: POST .../videos/quote and the price rules Create shares with it
 import video_retry
-from common import ai_consent, deck_limits, dictation, fanout, grace as grace_mod, i18n, own_media_only, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
+from common import ai_consent, deck_limits, dictation, experimental, fanout, grace as grace_mod, i18n, own_media_only, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
@@ -747,6 +747,10 @@ def handler(event: Dict[str, Any], context: Any):
     noted = look_note(prompt, options, i18n.explicit_locale(event) or looks.guess_lang(prompt, options.get("language")), look_read)   # a look wish that was adapted is said, never refused (docs/CREATE_API.md "Looks")
     if brief:
         options["brief"] = brief
+    options.pop("auto_hold", None)   # never from the body: R278 decides it here (common/experimental.auto_hold): the experimental looks Auto may not pick unless the request asks for them
+    hold = experimental.auto_hold(prompt, options, pcfg, look_read)
+    if hold:
+        options["auto_hold"] = hold
 
     explicit_length = options.get("target_minutes") is not None
     if options.get("deck"):

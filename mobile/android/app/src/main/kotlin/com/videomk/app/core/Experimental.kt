@@ -11,7 +11,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * gets the bundled list below (cartoon); a server that sends an empty list means no tag at all. The tag is only information: no dialog, no question, no price or flow change.
  * Same rules as the iPhone app (`ExperimentalLooks.swift`); no Android classes beyond R, so it runs in plain JVM tests.
  */
-data class ExperimentalCaps(val looks: Set<String>, /** The server's word for the tag; null: our own. */ val label: String? = null, /** One calm line per look, the server's words. */ val notes: Map<String, String> = emptyMap()) {
+data class ExperimentalCaps(val looks: Set<String>, /** The server's word for the tag; null: our own. */ val label: String? = null, /** One calm line per look, the server's words. */ val notes: Map<String, String> = emptyMap(), /** R277: the one-time refund; null while the server's switch is off. */ val refund: RefundCaps? = null) {
     fun isExperimental(look: String?): Boolean = look != null && look in looks
 
     companion object {
@@ -24,7 +24,7 @@ data class ExperimentalCaps(val looks: Set<String>, /** The server's word for th
             val raw = o["looks"] as? JsonArray ?: return null
             val looks = raw.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content?.trim()?.takeIf { s -> s.isNotEmpty() && s.length <= 64 && !s.contains(' ') } }.toSet()
             val notes = (o["notes"] as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() }?.let { k to it } }?.toMap() ?: emptyMap()
-            return ExperimentalCaps(looks, o.str("label")?.trim()?.takeIf { it.isNotEmpty() && it.length <= 32 }, notes)
+            return ExperimentalCaps(looks, o.str("label")?.trim()?.takeIf { it.isNotEmpty() && it.length <= 32 }, notes, RefundCaps.fromJson(o.obj("refund")))
         }
     }
 }

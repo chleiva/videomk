@@ -56,6 +56,7 @@ NOTES = {
     "pay_api_base": "R279: the pay stack's API address (https, from its ApiUrl output)", "pay_tax_mode": "R279: stripe_tax (we are the seller) or managed (Stripe Managed Payments)",
     "past_due_grace_days": "R279: days a failed card payment keeps the plan before it is on hold", "refund_strikes_review": "R279: refunds of spent credits that flag an account for review",
     "refund_strikes_pause": "R279: refunds of spent credits that flag an account for a pause",
+    "experimental_refund_on": "R277: one goodwill refund per account for an experimental video (default off: nothing offered)", "experimental_refund_days": "R277: days after a video finished that the refund can be asked for (default 14)",
 }
 
 

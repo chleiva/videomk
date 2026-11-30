@@ -76,6 +76,8 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
     public let look: AppliedLook?
     /// R275: the server says the look this video got is experimental (`experimental: true`): a small tag in its Info. false from a server that does not say.
     public let experimental: Bool
+    /// R277: the one-time goodwill refund of this video (an offer, or refunded); nil with the switch off or from an older server. Set after decoding, so every initialiser stays as it was.
+    public var experimentalRefund: VideoRefund? = nil
     /// What the card says this video is: its title, else the first words of the person's own request (the server never sends it empty for new videos). nil from an older server.
     public let titleOrPreview: String?
     /// false once a failed or cancelled video was refunded; nil from a server that does not say.
@@ -108,7 +110,7 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
 
     enum CodingKeys: String, CodingKey {
         case videoID = "video_id", status, title, durationS = "duration_s", createdAt = "created_at"
-        case videoURL = "video_url", previewGifURL = "preview_gif_url", rejectReason = "reject_reason", editable, aspect, resolution, stage, canRetry = "can_retry", making, look, experimental
+        case videoURL = "video_url", previewGifURL = "preview_gif_url", rejectReason = "reject_reason", editable, aspect, resolution, stage, canRetry = "can_retry", making, look, experimental, experimentalRefund = "experimental_refund"
         case titleOrPreview = "title_or_preview", charged, requestedMinutes = "requested_minutes", requestedAspect = "requested_aspect", resumable, failedStage = "failed_stage", resumesLeft = "resumes_left"
         case phase, skippedMedia = "skipped_media"
         case firstVideo = "first_video", retryKind = "retry_kind", userMessage = "user_message", gateFailed = "gate_failed"
@@ -147,6 +149,7 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
         making = MakingInfo(json: try? c.decode(AnyJSON.self, forKey: .making))       // lenient: a malformed "making" never fails the video
         look = AppliedLook(json: try? c.decode(AnyJSON.self, forKey: .look))
         experimental = (try? c.decode(Bool.self, forKey: .experimental)) == true
+        experimentalRefund = VideoRefund(json: try? c.decode(AnyJSON.self, forKey: .experimentalRefund))      // lenient: a malformed block is the same as none
         // video recovery (all optional, each one read on its own: a wrong type in one never fails the video)
         titleOrPreview = (try? c.decode(String.self, forKey: .titleOrPreview)).flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
         charged = try? c.decode(Bool.self, forKey: .charged)

@@ -100,6 +100,9 @@ data class AppState(
     val hidden: Set<String> = emptySet(),
     /** Videos whose "Cancel video" is being sent. */
     val cancelling: Set<String> = emptySet(),
+    /** R277: the one-time experimental refund is being asked for (the row waits), and what this phone just did (the capabilities are cached for a minute, so the row and the Create line follow at once). */
+    val refundBusy: Boolean = false,
+    val refundUsed: com.videomk.app.core.RefundUsed? = null,
     /** R196: the person's first video (the server said so when it took the request), whose reveal and second-video chip are still to come; read from the phone at start. */
     val firstVideoIds: Set<String> = emptySet(),
     /** R196: first videos whose reveal was already shown, and first videos whose one-tap second video was started. */
@@ -687,6 +690,43 @@ class AppViewModel(
                 update { it.copy(retryNotice = ApiError.Server.message) }
             } finally {
                 update { it.copy(cancelling = it.cancelling - video.id) }
+            }
+        }
+    }
+
+    /**
+     * R277: "Get my credits back" for a finished experimental video, once per account (the server decides). One call; the answer is said once ("Done. 3 credits are back..." or the server's own
+     * sentence), the list item turns into the refunded one and the balance is read again. A second tap, a second device or a repeat after a lost answer is harmless: the server answers the same numbers.
+     */
+    fun takeRefund(video: VideoItem) {
+        val b = backend ?: return
+        if (_state.value.refundBusy) return
+        update { it.copy(refundBusy = true) }
+        viewModelScope.launch {
+            try {
+                when (val r = b.experimentalRefund(video.id)) {
+                    is com.videomk.app.core.RefundResult.Done -> {
+                        val at = r.at ?: java.time.Instant.now().toString()
+                        update { s -> s.copy(refundUsed = com.videomk.app.core.RefundUsed(at, r.credits), videos = s.videos.map { if (it.id == video.id) it.copy(experimentalRefund = com.videomk.app.core.VideoRefund.Refunded(r.credits, at)) else it }) }
+                        undo.say(Txt.n(R.plurals.xref_done, r.credits))
+                        refreshWallet(); refresh()
+                    }
+                    is com.videomk.app.core.RefundResult.Refused -> {
+                        update { s -> s.copy(videos = s.videos.map { if (it.id == video.id) it.copy(experimentalRefund = null) else it }) }   // not on offer any more: the row goes
+                        undo.say(r.message)
+                    }
+                    com.videomk.app.core.RefundResult.Unsupported -> undo.say(Txt.s(R.string.xref_error))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiError.Unauthorized) {
+                signOut()
+            } catch (e: ApiError) {
+                undo.say(e.message)
+            } catch (e: Exception) {
+                undo.say(Txt.s(R.string.xref_error))
+            } finally {
+                update { it.copy(refundBusy = false) }
             }
         }
     }

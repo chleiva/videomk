@@ -203,7 +203,14 @@ def candidates(*, skill_ids: List[str], photos: Any, deck: bool, research_mode: 
             out.append("conversation")
         if whiteboard_policy.enabled():
             out.append("presenter_board")
-    return _honouring_choices(out, options, prompt)
+    return _honouring_choices(_without_held(out, options), options, prompt)
+
+
+def _without_held(cands: List[str], options: Dict[str, Any]) -> List[str]:
+    """R278 (docs/EXPERIMENTAL_REFUND_ONCE_2026-11-30.md): the looks the launcher listed in `options["auto_hold"]` (experimental looks the request did not ask for) are not offered to `auto`.
+    A DATA filter, no prompt change; footage always stays. A look the person asked for never gets here (`asked` decides those before `candidates`)."""
+    held = {x for x in (options.get("auto_hold") or []) if isinstance(x, str)} if isinstance(options.get("auto_hold"), (list, tuple)) else set()
+    return [c for c in cands if c == "footage" or LOOK_OF[c] not in held] if held else cands
 
 
 def _honouring_choices(cands: List[str], options: Dict[str, Any], prompt: str) -> List[str]:

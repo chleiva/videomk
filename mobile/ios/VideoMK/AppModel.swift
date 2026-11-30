@@ -776,6 +776,47 @@ final class AppModel {
         }
     }
 
+    // MARK: R277: the one-time goodwill refund of an experimental video (docs/EXPERIMENTAL_REFUND_ONCE_2026-11-30.md)
+    private(set) var refundBusy = false
+    /// What this phone just did (the capabilities are cached for a minute): the Info row and the Create line follow at once.
+    private(set) var refundUsed: RefundUsed?
+
+    /// "Get my credits back" for a finished experimental video, once per account (the server decides). One call; the answer is said once ("Done. 3 credits are back..." or the server's own sentence), the
+    /// video's offer turns into the refunded one and the balance is read again. A second tap, a second device or a repeat after a lost answer is harmless: the server answers the same numbers.
+    func takeRefund(_ video: VideoItem) {
+        guard !refundBusy else { return }
+        let id = video.id
+        #if DEBUG
+        if media?.isFake == true {
+            let at = ISO8601DateFormatter().string(from: Date()); refundUsed = RefundUsed(at: at, credits: 3)
+            if let i = videos.firstIndex(where: { $0.id == id }) { videos[i].experimentalRefund = .refunded(credits: 3, at: at) }
+            say(tr("xref.done", 3)); Haptics.play(.selection); return
+        }
+        #endif
+        guard let api else { return }
+        refundBusy = true
+        Task {
+            defer { refundBusy = false }
+            do {
+                switch try await api.experimentalRefund(videoID: id) {
+                case .done(let credits, let at):
+                    let when = at ?? ISO8601DateFormatter().string(from: Date())
+                    refundUsed = RefundUsed(at: when, credits: credits)
+                    if let i = videos.firstIndex(where: { $0.id == id }) { videos[i].experimentalRefund = .refunded(credits: credits, at: when) }
+                    Haptics.play(.selection); say(tr("xref.done", credits))
+                    await refresh()          // the server's own item and the credits that came back
+                case .refused(let message, _):
+                    if let i = videos.firstIndex(where: { $0.id == id }) { videos[i].experimentalRefund = nil }      // not on offer any more: the row goes
+                    say(message)
+                case .unsupported: say(tr("xref.error"))
+                }
+            } catch let e as AuthError where e == .signedOut { await signOut()
+            } catch let e as APIError where e == .unauthorized { await signOut()
+            } catch let e as APIError { say(e.message)
+            } catch { say(tr("xref.error")) }
+        }
+    }
+
     private func markCancelled(_ id: String) {
         guard let i = videos.firstIndex(where: { $0.id == id }) else { return }
         let v = videos[i]

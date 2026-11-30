@@ -147,6 +147,18 @@ fun ExperimentalLine(look: String, looks: com.videomk.app.core.LookCaps?, experi
     Text(line, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
 }
 
+/**
+ * R277: once the one-time experimental refund is used, the first few times Cartoon (an experimental look) is chosen, one calm line says what happens from here. It is only said: no dialog, no question.
+ * [seen] counts the times it was shown on this phone (kept in the app's preferences by the caller).
+ */
+@Composable
+fun RefundUsedLine(look: String, experimental: com.videomk.app.core.ExperimentalCaps, local: com.videomk.app.core.RefundUsed?, seen: Int, onShown: () -> Unit, modifier: Modifier = Modifier) {
+    val show = com.videomk.app.core.ExperimentalRefundRules.showLine(experimental.isExperimental(look), experimental.refund, local, seen)
+    androidx.compose.runtime.LaunchedEffect(show) { if (show) onShown() }
+    if (!show) return
+    Text(stringResource(R.string.xref_line), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
+}
+
 /** R275: the small "Experimental" tag (the app's one tonal tag: the same look as the plan tag). It adds words for TalkBack where it sits on a tile that speaks for itself. */
 @Composable
 fun ExperimentalTag(label: String, modifier: Modifier = Modifier) = PlanTag(label, modifier)

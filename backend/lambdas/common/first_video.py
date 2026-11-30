@@ -223,6 +223,11 @@ def plain_first_request(options: Dict[str, Any], media_count: int = 0) -> bool:
     return m is None or float(m) <= FIRST_MAX_MINUTES + 1e-9
 
 
+def _experimental_looks() -> List[str]:
+    from common import experimental
+    return experimental.looks()
+
+
 def decide(user: str, video_id: str, prompt: str, options: Dict[str, Any], *, followup: Optional[Dict[str, Any]] = None, query: Any = None) -> Optional[Dict[str, Any]]:
     """The one hook in the launcher. Returns None (nothing changes) or the decision {"kind": "first" | "second", "starter": id | None}, having settled `options` in place:
     the length (30 s unless the person chose one), the sketch look (unless the person or the words ask for another look), no web research, and the stamps `first_video` / `fv_followup`.
@@ -244,7 +249,7 @@ def decide(user: str, video_id: str, prompt: str, options: Dict[str, Any], *, fo
         kind = "first"
         if options.get("target_minutes") is None:
             options["target_minutes"] = FIRST_MINUTES
-        if "style" not in options and "look" not in options and not looks.wishes(prompt) and looks.flags().get("whiteboard"):
+        if "style" not in options and "look" not in options and not looks.wishes(prompt) and looks.flags().get("whiteboard") and FIRST_LOOK not in _experimental_looks():   # R278: the product never picks an experimental look for the person
             options["style"] = FIRST_LOOK
     options["no_web_research"] = True
     return {"kind": kind, "starter": starter_for_prompt(prompt), "first_budget": kind == "first" or options.get("fv_first_budget") is True}

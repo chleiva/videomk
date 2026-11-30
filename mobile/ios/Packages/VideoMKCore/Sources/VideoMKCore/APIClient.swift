@@ -179,6 +179,14 @@ public struct APIClient: Sendable {
         return result
     }
 
+    /// R277: the one-time goodwill refund of an experimental video (docs/EXPERIMENTAL_REFUND_ONCE_2026-11-30.md): `POST videos/{id}/cancel {"action": "experimental_refund"}`. A second tap answers the same numbers.
+    public func experimentalRefund(videoID: String) async throws -> RefundResult {
+        let body = try JSONSerialization.data(withJSONObject: ["action": "experimental_refund"])
+        let (data, http) = try await perform("POST", ["videos", videoID, "cancel"], body: body)
+        if http.statusCode == 401 { throw APIError.unauthorized }
+        return ExperimentalRefundRules.result(status: http.statusCode, body: data)
+    }
+
     /// Deletes a video: a finished one, or one that did not finish (failed, cancelled or refused). One that is being made must be cancelled first
     /// (409 `not_deletable`), and one whose edit is rendering is `busy` (409): both throw with the server's line. False: the server does not have the route.
     public func deleteVideo(videoID: String) async throws -> Bool {

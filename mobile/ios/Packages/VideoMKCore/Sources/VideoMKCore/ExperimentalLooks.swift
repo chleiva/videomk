@@ -11,8 +11,10 @@ public struct ExperimentalCaps: Sendable, Equatable {
     public var label: String?
     /// One calm line per look, the server's words.
     public var notes: [String: String]
+    /// R277: the one-time refund; nil while the server's switch is off.
+    public var refund: RefundCaps?
 
-    public init(looks: Set<String>, label: String? = nil, notes: [String: String] = [:]) { self.looks = looks; self.label = label; self.notes = notes }
+    public init(looks: Set<String>, label: String? = nil, notes: [String: String] = [:], refund: RefundCaps? = nil) { self.looks = looks; self.label = label; self.notes = notes; self.refund = refund }
 
     /// What an app uses until the server says otherwise (an older server, or the answer is not loaded yet).
     public static let bundled = ExperimentalCaps(looks: ["cartoon"])
@@ -24,7 +26,7 @@ public struct ExperimentalCaps: Sendable, Equatable {
         var notes: [String: String] = [:]
         if case .object(let n)? = o["notes"] { for (k, v) in n { if let line = v.line { notes[k] = line } } }
         let label = o["label"]?.line.flatMap { $0.count <= 32 ? $0 : nil }
-        self.init(looks: looks, label: label, notes: notes)
+        self.init(looks: looks, label: label, notes: notes, refund: RefundCaps(json: o["refund"]))
     }
 
     public func isExperimental(_ look: String?) -> Bool { look.map { looks.contains($0) } ?? false }

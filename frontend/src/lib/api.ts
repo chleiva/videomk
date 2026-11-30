@@ -4,6 +4,8 @@ import { currentLocaleHeaders, t } from "./i18n";
 import { parseLookAnswer } from "./looks";
 import type { LookAnswer } from "./looks";
 import { cancelOutcome } from "./videos";
+import { refundOutcome } from "./experimentalRefund";
+import type { RefundOutcome } from "./experimentalRefund";
 import type { CancelOutcome } from "./videos";
 import { parsePlanState, planRefusal } from "./plan";
 import type { PlanState } from "./plan";
@@ -77,6 +79,16 @@ export async function getWallet(): Promise<Wallet | null> {
   } catch {
     return null;
   }
+}
+
+/** R277: the one-time goodwill refund of an experimental video (docs/EXPERIMENTAL_REFUND_ONCE_2026-11-30.md). It rides on the cancel route: no new endpoint. The server says everything; a second tap of the same video answers the same numbers. */
+export async function requestExperimentalRefund(videoId: string): Promise<RefundOutcome> {
+  try {
+    const { Authorization, userId } = await getAuthorizationHeader();
+    if (!userId) return { ok: false, kind: "error" };
+    const res = await fetch(apiGateway.cancelVideo(userId, videoId), { method: "POST", headers: { Authorization, "Content-Type": "application/json", ...currentLocaleHeaders() }, body: JSON.stringify({ action: "experimental_refund" }) });
+    return refundOutcome(res.status, await res.json().catch(() => null));
+  } catch { return { ok: false, kind: "error" }; }
 }
 
 /** Cancel a video that is being made (POST .../cancel, docs/CREATE_API.md): the workflow stops and the credits of this attempt come back; a second call is harmless.
