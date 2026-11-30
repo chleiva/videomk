@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { setPhotoLimit } from "./photoLimit";
+// R241: the limit holds 500 until the server speaks; these tests are about a 100-photo account
+beforeEach(() => { setPhotoLimit(100, 100); });
+afterEach(() => { setPhotoLimit(); });
 import { buildOptions, creditsFor, defaultForm, fourKAdvice, lengthLabel, normalize, overPlatformLimit, parseBrief, parseFirstVideoCaps, selectPlatform, FALLBACK_CAPS } from "./create";
 import type { Capabilities } from "./create";
 

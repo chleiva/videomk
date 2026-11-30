@@ -120,7 +120,7 @@ In every state the apps read **`free`**: `{mode, available, reason, message, cre
 | Watermark `none` | no (forced lockup + end card; corner and size are the person's, opacity at least 0.65) | yes | yes | 403 `plan_watermark` (create), 403 `watermark_required` (saved setting) |
 | Watermark `moments` | no | yes | yes | 403 `plan_watermark` (the mode itself must exist in the engine: see section 11) |
 | Watermark `custom` (own logo) | no | no | yes | 403 `watermark_premium` (now with `requires_plan: "max"`) |
-| Photos AND videos per video (one total; R230: runtime knobs `photos_per_video_free/pro/max`; unlimited accounts: only the technical 300) | 30 | 200 | 300 | 403 `plan_photos` (docs/MANY_PHOTOS_2026-11-29.md) |
+| Photos AND videos per video (one total; R230: runtime knobs `photos_per_video_free/pro/max`; unlimited accounts: only the technical 500) | 30 | 200 | 500 | 403 `plan_photos` (docs/MANY_PHOTOS_2026-11-29.md) |
 | Premium looks | no | no | flagged | not a refusal: `premium_looks: true` is added to the workflow input for Max |
 | Storage quota | 2 GB | 100 GB | 300 GB | the library's existing `quota` answers (`common/library.limits`) |
 | Free credits spent from the web / without device proof | refused | n/a | n/a | 403 `free_not_available` |

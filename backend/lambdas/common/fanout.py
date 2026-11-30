@@ -1,4 +1,4 @@
-"""Many small S3 calls at once (R230): a video can have 300 photos, and 300 HEADs or copies one after another do not fit the time of an API request (the launcher's 10 s)."""
+"""Many small S3 calls at once (R230): a video can have 500 photos, and 500 HEADs or copies one after another do not fit the time of an API request (the launcher's 10 s)."""
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Iterable, List
 

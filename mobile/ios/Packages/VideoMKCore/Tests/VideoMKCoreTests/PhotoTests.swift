@@ -243,8 +243,8 @@ extension CoreTests {
         #expect(PhotoLimits.limit(maxPhotos: 300, planMaxPhotos: 200) == 200)
         #expect(PhotoLimits.limit(maxPhotos: 300, planMaxPhotos: 999) == 300)
         #expect(PhotoLimits.limit(maxPhotos: 300, planMaxPhotos: nil) == 300)                  // an unlimited account: the technical maximum
-        #expect(PhotoLimits.limit(maxPhotos: nil, planMaxPhotos: nil) == 100)                  // a server that says nothing: what every earlier build allowed
-        #expect(PhotoLimits.limit(maxPhotos: 0, planMaxPhotos: -3) == 100)
+        #expect(PhotoLimits.limit(maxPhotos: nil, planMaxPhotos: nil) == 500)                  // a server that says nothing: the technical maximum (R241; it was 100)
+        #expect(PhotoLimits.limit(maxPhotos: 0, planMaxPhotos: -3) == 500)
         #expect(PhotoLimits.limit(maxPhotos: 100, planMaxPhotos: 10) == 10)
     }
 
@@ -266,18 +266,18 @@ extension CoreTests {
 }
 
 @Suite struct PhotoLimitTests {
-    @Test func theCapIsOneHundred() {
-        #expect(PhotoLimits.maxPhotos == 100)
+    @Test func theCapHoldsTheTechnicalMaximumUntilTheServerSpeaks() {
+        #expect(PhotoLimits.maxPhotos == 500)
         #expect(PhotoLimits.leftOutMessage(0) == nil)
-        #expect(PhotoLimits.leftOutMessage(1)!.contains("1 photo was left out") && PhotoLimits.leftOutMessage(5)!.contains("5 photos were left out") && PhotoLimits.leftOutMessage(5)!.contains("100"))
+        #expect(PhotoLimits.leftOutMessage(1)!.contains("1 photo was left out") && PhotoLimits.leftOutMessage(5)!.contains("5 photos were left out") && PhotoLimits.leftOutMessage(5)!.contains("500"))
     }
 
     @Test func aSelectionKeepsTheFirstOnesThatFit() {
-        #expect(PhotoLimits.fit(selected: 30, attached: 0) == (30, 0))
-        #expect(PhotoLimits.fit(selected: 30, attached: 90) == (10, 20))
-        #expect(PhotoLimits.fit(selected: 30, attached: 80, loading: 15) == (5, 25))
-        #expect(PhotoLimits.fit(selected: 5, attached: 100) == (0, 5))
-        #expect(PhotoLimits.fit(selected: 0, attached: 3) == (0, 0))
+        #expect(PhotoLimits.fit(selected: 30, attached: 0, limit: 100) == (30, 0))
+        #expect(PhotoLimits.fit(selected: 30, attached: 90, limit: 100) == (10, 20))
+        #expect(PhotoLimits.fit(selected: 30, attached: 80, loading: 15, limit: 100) == (5, 25))
+        #expect(PhotoLimits.fit(selected: 5, attached: 100, limit: 100) == (0, 5))
+        #expect(PhotoLimits.fit(selected: 0, attached: 3, limit: 100) == (0, 0))
     }
 
     @Test func boundedMapKeepsOrderAndNeverExceedsTheLimit() async {

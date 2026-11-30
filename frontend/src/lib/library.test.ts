@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { setPhotoLimit } from "./photoLimit";
+// R241: the limit holds 500 until the server speaks; these tests are about a 100-photo account
+beforeEach(() => { setPhotoLimit(100, 100); });
+afterEach(() => { setPhotoLimit(); });
 import { emptySelection, formatBytes, groupByMonth, idsBetween, monthLabel, parsePhoto, parseSearch, parseSlots, parseSummary, selectAll, selectClick, storageTone } from "./library";
 import type { Photo } from "./library";
 

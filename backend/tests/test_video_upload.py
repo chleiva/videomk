@@ -156,7 +156,7 @@ def probe_file(tmp_path, data):
 
 # ============================================================================ plans, caps, kill switch
 def test_the_rights_are_plan_settings_and_the_caps_are_the_justified_ones():
-    assert [(p, plans.PLANS[p]["video_upload"], plans.PLANS[p]["video_clips_per_day"], plans.PLANS[p]["video_clips_per_video"]) for p in plans.ORDER] == [("free", True, 3, 30), ("pro", True, 10, 200), ("max", True, 25, 300)]   # R230: clips per video = the plan's total of photos and videos
+    assert [(p, plans.PLANS[p]["video_upload"], plans.PLANS[p]["video_clips_per_day"], plans.PLANS[p]["video_clips_per_video"]) for p in plans.ORDER] == [("free", True, 3, 30), ("pro", True, 10, 200), ("max", True, 25, 500)]   # R230: clips per video = the plan's total of photos and videos
     k = plans.config()
     assert k["vidup_enabled"] is True and k["vidup_global_daily_usd"] == 5.0
     assert V.MAX_BYTES == 150 * 1024 * 1024 and V.USED_SECONDS == 5.0 and V.MAX_IDS_PER_VIDEO == max(r["video_clips_per_video"] for r in plans.PLANS.values())

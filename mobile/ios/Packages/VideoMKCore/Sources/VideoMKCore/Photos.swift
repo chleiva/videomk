@@ -4,8 +4,8 @@ import UniformTypeIdentifiers
 
 /// Photos the user attaches to a video.
 public enum PhotoLimits {
-    /// What every earlier build allowed, and what holds until the server has said the account's number (R230).
-    public static let defaultMaxPhotos = 100
+    /// What holds until the server has said the account's number (R230; R241: the technical maximum, 500, so no build holds a fixed 100; the server refuses honestly what the plan does not allow).
+    public static let defaultMaxPhotos = 500
     private final class Box: @unchecked Sendable {
         private let lock = NSLock()
         private var n = PhotoLimits.defaultMaxPhotos
@@ -35,14 +35,14 @@ public enum PhotoLimits {
     public static let slotChunk = 25             // presigned posts requested per call
 
     /// Splits a selection into what fits and what is left out, keeping the first ones.
-    public static func fit(selected: Int, attached: Int, loading: Int = 0) -> (keep: Int, leftOut: Int) {
-        let room = max(0, maxPhotos - attached - loading)
+    public static func fit(selected: Int, attached: Int, loading: Int = 0, limit: Int? = nil) -> (keep: Int, leftOut: Int) {
+        let room = max(0, (limit ?? maxPhotos) - attached - loading)
         let keep = min(max(0, selected), room)
         return (keep, max(0, selected) - keep)
     }
 
     public static func leftOutMessage(_ n: Int) -> String? {
-        n > 0 ? "\(n) \(n == 1 ? "photo was" : "photos were") left out: you can attach up to \(maxPhotos)." : nil
+        n > 0 ? "\(n) \(n == 1 ? "photo was" : "photos were") left out: you can attach up to \(maxPhotos) photos and videos in all." : nil
     }
 }
 

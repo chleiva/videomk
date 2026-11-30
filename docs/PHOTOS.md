@@ -1,6 +1,6 @@
 # Your own photos in a video (first slice, 2026-11-23)
 
-Up to **300 photos** per video (R230: the plan's number: Free 30, Pro 200, Max 300, runtime knobs; photos and videos share one total; see docs/MANY_PHOTOS_2026-11-29.md). In the app: tap the photo button in the composer (system photo picker: no permission prompt, the app only gets the photos
+Up to **500 photos** per video (R230/R241: the plan's number: Free 30, Pro 200, Max 500, runtime knobs; photos and videos share one total; see docs/MANY_PHOTOS_2026-11-29.md). In the app: tap the photo button in the composer (system photo picker: no permission prompt, the app only gets the photos
 you tap), say what the video should be about, send. The row in the list shows the upload, then the usual progress, then the video.
 
 ## Flow

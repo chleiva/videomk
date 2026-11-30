@@ -117,10 +117,12 @@ class AttachMenuTest {
     @Test fun `photos and videos share one total that follows the server, the room is what is left, and the counter says N of M over both`() {
         PhotoLimits.reset()
         try {
+            assertEquals(500, VideoCap.MAX); assertEquals(405, VideoCap.room(95))   // R241: 500 until the server has spoken
+            PhotoLimits.follow(100, 100)
             assertEquals(100, VideoCap.MAX); assertEquals(5, VideoCap.room(95)); assertEquals(0, VideoCap.room(100)); assertEquals(0, VideoCap.room(140)); assertEquals(100, VideoCap.room(0))
             assertEquals(null, VideoCap.counter(0)); assertEquals("95 of 100 photos and videos", VideoCap.counter(95))
             assertEquals("Up to 100 photos and videos in one video. Remove one to add another.", VideoCap.message())
-            PhotoLimits.follow(300, 200)                                                  // a Pro account
+            PhotoLimits.follow(500, 200)                                                  // a Pro account
             assertEquals(200, VideoCap.MAX); assertEquals(116, VideoCap.room(84)); assertEquals("84 of 200 photos and videos", VideoCap.counter(84))
             Txt.provider = JvmStringProvider("es")
             assertEquals("84 de 200 fotos y videos", VideoCap.counter(84)); assertEquals("Hasta 200 fotos y videos en un video. Quita uno para agregar otro.", VideoCap.message())
@@ -133,8 +135,9 @@ class AttachMenuTest {
         vm.toggle("v1"); vm.toggle("v2"); vm.toggle("p1")
         assertEquals(listOf("v1", "v2"), vm.selection.toList())                          // two videos are fine (the old cap of 6 videos is gone); the third item is over the total
         assertEquals(AddPhotosLogic.LIMIT_MESSAGE, vm.notice)
-        PhotoLimits.reset()
+        PhotoLimits.follow(100, 100)
         assertEquals("You can add up to 100 photos and videos. Remove one to choose another.", AddPhotosLogic.LIMIT_MESSAGE)
+        PhotoLimits.reset()
     }
 
     @Test fun `the server's validation sentence for too many videos becomes a plain one and the card offers an edit, not a resend`() {

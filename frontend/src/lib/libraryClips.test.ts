@@ -1,5 +1,9 @@
 // A My media video used in Create: the two questions' answers go to prepare, the clip is polled like a phone-picked one, and library_media carries {id, start, sound}. All with a fake server and clock.
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { setPhotoLimit } from "./photoLimit";
+// R241: the limit holds 500 until the server speaks; these tests are about a 100-photo account
+beforeEach(() => { setPhotoLimit(100, 100); });
+afterEach(() => { setPhotoLimit(); });
 import { clampStart, clockWords, DEFAULT_CHOICE, libFailureWords, libraryEntry, LibraryClips, maxStart, parsePrepareRefusal, prepareOutcome, spanWords } from "./libraryClips";
 import type { LibraryClipDeps, PrepareResult } from "./libraryClips";
 import { mediaExtras } from "./create";

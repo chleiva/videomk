@@ -2,9 +2,15 @@ package com.videomk.app
 
 import com.videomk.app.core.*
 import org.junit.Assert.*
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 class ComposerLogicTest {
+    // R241: the limit follows the server and holds 500 until it speaks; these tests are about a 100-photo account
+    @Before fun hundred() { com.videomk.app.core.PhotoLimits.follow(100, 100) }
+    @After fun backToDefault() { com.videomk.app.core.PhotoLimits.reset() }
+
     private val ok = "A short film about my golden retriever's first summer"
     private fun st(text: String = ok, minutes: Double = 3.0, balance: Int? = 5, photos: Int = 0, listening: Boolean = false, sending: Boolean = false) =
         ComposerLogic.status(text, CreateOptions(minutes), balance, photos, listening, sending)
@@ -67,13 +73,13 @@ class ComposerLogicTest {
     // Add photos sheet
 
     @Test fun `one selection across both tabs with counts and the limit`() {
-        assertEquals("Choose up to 100 photos", AddPhotosLogic.subline(0, 0, 3.0)); assertEquals("Choose photos", AddPhotosLogic.title(0)); assertEquals("Add", AddPhotosLogic.addLabel(0))
+        assertEquals("Choose up to 100 photos and videos", AddPhotosLogic.subline(0, 0, 3.0)); assertEquals("Choose photos", AddPhotosLogic.title(0)); assertEquals("Add", AddPhotosLogic.addLabel(0))
         assertEquals("7 selected", AddPhotosLogic.title(7)); assertEquals("Add 7", AddPhotosLogic.addLabel(7))
         assertEquals("4 from your phone, 3 from VideoMK. About 153 fit in 3 minutes.", AddPhotosLogic.subline(4, 3, 3.0))
         assertEquals("4 from your phone, 3 from VideoMK. About 51 fit in 1 minute.", AddPhotosLogic.subline(4, 3, 1.0))
         assertEquals("60 from your phone, 33 from VideoMK. 93 of 100. About 51 fit in 1 minute.", AddPhotosLogic.subline(60, 33, 1.0))
         assertEquals(93, AddPhotosLogic.total(60, 33)); assertEquals(7, AddPhotosLogic.room(60, 33)); assertFalse(AddPhotosLogic.limitReached(60, 39)); assertTrue(AddPhotosLogic.limitReached(60, 40)); assertEquals(0, AddPhotosLogic.room(100, 5))
-        assertEquals("You can add up to 100 photos. Remove one to choose another.", AddPhotosLogic.LIMIT_MESSAGE)
+        assertEquals("You can add up to 100 photos and videos. Remove one to choose another.", AddPhotosLogic.LIMIT_MESSAGE)
         assertNull(AddPhotosLogic.badge(0)); assertEquals("100", AddPhotosLogic.badge(100))
     }
 

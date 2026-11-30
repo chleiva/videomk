@@ -207,9 +207,9 @@ def test_clips_that_are_not_ready_or_not_yours_are_refused_and_nothing_is_copied
 
 
 def test_the_plan_limits_photos_and_videos_together():
-    """R230 (owner: "the same number in total of photos and videos, any number"): clips are no longer capped apart (2 / 4 / 6); photos and videos share the plan's one total (Free 30, Pro 200, Max 300)."""
+    """R230 (owner: "the same number in total of photos and videos, any number"): clips are no longer capped apart (2 / 4 / 6); photos and videos share the plan's one total (Free 30, Pro 200, Max 500, R241)."""
     cfg = plans.config()
-    for plan, photos, clips, ok in (("free", 0, 30, True), ("free", 0, 31, False), ("free", 20, 10, True), ("free", 20, 11, False), ("pro", 100, 100, True), ("pro", 100, 101, False), ("max", 150, 150, True), ("max", 200, 101, False)):
+    for plan, photos, clips, ok in (("free", 0, 30, True), ("free", 0, 31, False), ("free", 20, 10, True), ("free", 20, 11, False), ("pro", 100, 100, True), ("pro", 100, 101, False), ("max", 250, 250, True), ("max", 250, 251, False)):
         opts = {"media": ["b" * 16] * photos, "video_assets": ["a" * 32] * clips, "target_minutes": 0.25}
         if ok:
             plans.check_create(opts, plan, cfg)
@@ -220,7 +220,7 @@ def test_the_plan_limits_photos_and_videos_together():
     with pytest.raises(plans.PlanError) as e:
         plans.check_create({"media": ["b" * 16] * 20, "video_assets": ["a" * 32] * 11, "target_minutes": 0.25}, "free", cfg)
     assert e.value.body("en")["message"] == "You can use up to 30 photos and videos together in one video. Choose 30 or fewer (you picked 31). Pro lets you use up to 200."
-    plans.check_create({"video_assets": ["a" * 32] * 300, "target_minutes": 0.25}, "max", cfg, unlimited=True)   # an unlimited account: only the technical total
+    plans.check_create({"video_assets": ["a" * 32] * 500, "target_minutes": 0.25}, "max", cfg, unlimited=True)   # an unlimited account: only the technical total
 
 
 # ---- the clip's description is context for the planner, never narration or captions (docs/TITLES_AND_CLIP_NARRATION_2026-11-28.md)

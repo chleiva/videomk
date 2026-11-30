@@ -71,7 +71,7 @@ def _user_photos(video_id: str, user_id: str, media_ids: Any, spent: Dict[str, f
         spent["photos"] = spent.get("photos", 0.0) + meta["cost_usd"]   # (a dict update from several threads: add-and-store of floats, a lost update is a rounding error)
         return text
 
-    story_tokens = curate.story_max_tokens(len(photos))   # the answer names every photo once: its room follows the count (R230: 4,500 flat cut a 300-photo story off and replaced it with the mechanical grouping)
+    story_tokens = curate.story_max_tokens(curate.pool_size(len(photos), minutes))   # the answer names every photo once: its room follows the count (R230: 4,500 flat cut a 300-photo story off and replaced it with the mechanical grouping)
 
     def ask_text(system: str, user: str) -> str:
         text, meta = llm.complete(system, user, max_tokens=story_tokens)

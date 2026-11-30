@@ -207,16 +207,16 @@ def test_a_clip_taken_in_create_and_a_prepared_library_video_are_brought_togethe
 
 # ======================================================================== the clip cap (WP0)
 def test_the_six_clip_backstop_has_a_machine_code_a_plain_sentence_and_keeps_the_old_text(launcher):  # noqa: F811
-    seven = [format(i, "032x") for i in range(1, 302)]   # R230: the backstop is the technical total of photos and videos (300), not 6
+    seven = [format(i, "032x") for i in range(1, 502)]   # R230: the backstop is the technical total of photos and videos (500), not 6
     r = launcher.handler(_event(body={"prompt": PROMPT, "video_assets": seven}), None)
     body = json.loads(r["body"])
-    assert r["statusCode"] == 400 and body["code"] == "too_many_video_clips" and body["max"] == 300 and body["picked"] == 301
-    assert body["message"] == "'video_assets' must be a list of at most 300 different clip ids"                 # the shape of the text released apps match
-    assert body["user_message"] == "A video can use up to 300 photos and videos together. Remove some and send it again."
+    assert r["statusCode"] == 400 and body["code"] == "too_many_video_clips" and body["max"] == 500 and body["picked"] == 501
+    assert body["message"] == "'video_assets' must be a list of at most 500 different clip ids"                 # the shape of the text released apps match
+    assert body["user_message"] == "A video can use up to 500 photos and videos together. Remove some and send it again."
     ev = _event(body={"prompt": PROMPT, "video_assets": seven})
     ev["headers"]["X-Locale"] = "es"
     es = json.loads(launcher.handler(ev, None)["body"])
-    assert es["code"] == "too_many_video_clips" and es["user_message"].startswith("Un video puede usar hasta 300 fotos y videos juntos")
+    assert es["code"] == "too_many_video_clips" and es["user_message"].startswith("Un video puede usar hasta 500 fotos y videos juntos")
     dup = json.loads(launcher.handler(_event(body={"prompt": PROMPT, "video_assets": [seven[0], seven[0]]}), None)["body"])
     assert "code" not in dup and dup["message"].startswith("'video_assets' must be a list")                    # another malformed list is not the cap
 

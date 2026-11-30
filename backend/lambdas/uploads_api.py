@@ -17,7 +17,7 @@ from common.identity import extract_cognito_sub
 from common.photo_ids import MAX_PHOTOS, MAX_UPLOAD_BYTES, upload_key
 
 logger = logging.getLogger()
-DAILY_PHOTOS = int(os.environ.get("UPLOAD_PHOTOS_PER_DAY", "1500"))   # R230: was 600, which two 300-photo videos used up; abuse ceiling per account and UTC day, not a plan limit
+DAILY_PHOTOS = int(os.environ.get("UPLOAD_PHOTOS_PER_DAY", "2500"))   # R241: 2,500 = five 500-item videos a day (R230: 1500, was 600); abuse ceiling per account and UTC day, not a plan limit
 EXPIRES = 900
 
 

@@ -159,7 +159,7 @@ public enum PromptPhotoIntent {
 public enum ComposerPhotos {
     public static func total(phone: Int, library: Int) -> Int { phone + library }
     /// Room for photos from the phone given the library selection, and vice versa.
-    public static func room(phone: Int, library: Int) -> Int { max(0, PhotoLimits.maxPhotos - phone - library) }
+    public static func room(phone: Int, library: Int, limit: Int? = nil) -> Int { max(0, (limit ?? PhotoLimits.maxPhotos) - phone - library) }
 }
 
 /// "Select all" in a list of photos: whatever is in view (All photos, a collection, search results), loading further pages when needed, up to what one
