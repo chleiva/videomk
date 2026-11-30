@@ -1,0 +1,210 @@
+{
+ "status": {
+  "digest_id": "dg721a715334b835ff17e21af1383fc4",
+  "status": "ready",
+  "stage": "finish",
+  "pct": 100,
+  "light": false,
+  "moments": 12,
+  "tokens": 543,
+  "has_speech": false,
+  "language": "en",
+  "duration_s": 947.12,
+  "expires_at": "2026-12-30T04:09:24Z",
+  "degraded": false,
+  "cost": {
+   "bedrock_usd": 0.010125,
+   "c_digest_usd": 0.107939,
+   "compute_usd": 0.002902,
+   "images": 5,
+   "model_calls": 6,
+   "tokens_in": 9336,
+   "tokens_out": 2710,
+   "transcribe_seconds": 949.1,
+   "transcribe_usd": 0.094912
+  },
+  "cached": false
+ },
+ "seconds_to_ready_10s_resolution": 143.8,
+ "digest": {
+  "schema": "vmk.digest.v1",
+  "version": "dg1",
+  "digest_id": "dg721a715334b835ff17e21af1383fc4",
+  "source": {
+   "kind": "upload",
+   "ref": "f57ac034523d44c0a45b3540860f8b3e.mp4"
+  },
+  "header": {
+   "duration_s": 947.12,
+   "has_audio": true,
+   "has_speech": false,
+   "language": "en",
+   "gist": "A long road trip through snowy mountains, lakes, canyons and highways, mixed with stops at an outdoor gathering, waterfalls, a reservoir, a canyon overlook and woodland ferns. Some clips look faded like old film. There is sound but no one speaks.",
+   "kind": "full",
+   "width": 960,
+   "height": 540,
+   "degraded": false,
+   "speech_s": 0.0,
+   "moments": 12,
+   "moments_stored": 12,
+   "tokens": 543
+  },
+  "moments": [
+   {
+    "id": "m1",
+    "start_s": 16.2,
+    "end_s": 24.4,
+    "what_is_seen": "Snowy mountain road seen through windshield, a small building beside the road",
+    "what_is_said": "",
+    "has_speech": false,
+    "score": 0.534,
+    "why": "Opening view: snowy mountain road through windshield",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dg721a715334b835ff17e21af1383fc4/poster/m1.jpg"
+   },
+   {
+    "id": "m2",
+    "start_s": 57.7,
+    "end_s": 62.7,
+    "what_is_seen": "Car driving on a snowy road below snow-capped mountain peaks",
+    "what_is_said": "",
+    "has_speech": false,
+    "score": 0.69,
+    "why": "Scenic drive beneath snow-capped peaks",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dg721a715334b835ff17e21af1383fc4/poster/m2.jpg"
+   },
+   {
+    "id": "m3",
+    "start_s": 105.1,
+    "end_s": 114.5,
+    "what_is_seen": "Snowy mountains and a bridge over water seen from a car",
+    "what_is_said": "",
+    "has_speech": false,
+    "score": 0.716,
+    "why": "Snowy mountains and bridge over water",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dg721a715334b835ff17e21af1383fc4/poster/m3.jpg"
+   },
+   {
+    "id": "m4",
+    "start_s": 167.3,
+    "end_s": 175.0,
+    "what_is_seen": "Road passing between tall rock cliffs seen from a car",
+    "what_is_said": "",
+    "has_speech": false,
+    "score": 0.531,
+    "why": "Dramatic road between tall rock cliffs",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dg721a715334b835ff17e21af1383fc4/poster/m4.jpg"
+   },
+   {
+    "id": "m5",
+    "start_s": 190.8,
+    "end_s": 197.5,
+    "what_is_seen": "Car driving down a road in a rocky canyon with cars ahead",
+    "what_is_said": "",
+    "has_speech": false,
+    "score": 0.525,
+    "why": "Canyon drive with traffic ahead",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dg721a715334b835ff17e21af1383fc4/poster/m5.jpg"
+   },
+   {
+    "id": "m6",
+    "start_s": 241.9,
+    "end_s": 249.8,
+    "what_is_seen": "Smiling older woman wearing a flower lei beside a wooden staircase",
+    "what_is_said": "",
+    "has_speech": false,
+    "score": 0.707,
+    "why": "Warm portrait: smiling woman in flower lei",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dg721a715334b835ff17e21af1383fc4/poster/m6.jpg"
+   },
+   {
+    "id": "m7",
+    "start_s": 270.7,
+    "end_s": 278.3,
+    "what_is_seen": "Large outdoor crowd gathered on grass, a performer in a long dress…",
+    "what_is_said": "",
+    "has_speech": false,
+    "score": 0.531,
+    "why": "Lively crowd and performer at outdoor event",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dg721a715334b835ff17e21af1383fc4/poster/m7.jpg"
+   },
+   {
+    "id": "m8",
+    "start_s": 318.4,
+    "end_s": 327.8,
+    "what_is_seen": "Small framed view of a waterfall over rocks with green plants and…",
+    "what_is_said": "",
+    "has_speech": false,
+    "score": 0.406,
+    "why": "Pretty waterfall over rocks and greenery",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dg721a715334b835ff17e21af1383fc4/poster/m8.jpg"
+   },
+   {
+    "id": "m9",
+    "start_s": 515.4,
+    "end_s": 523.8,
+    "what_is_seen": "Close view of a large tree trunk with rocky ground, warm faded…",
+    "what_is_said": "",
+    "has_speech": false,
+    "score": 0.36,
+    "why": "Warm, vintage-looking tree trunk detail",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dg721a715334b835ff17e21af1383fc4/poster/m9.jpg"
+   },
+   {
+    "id": "m10",
+    "start_s": 678.0,
+    "end_s": 682.5,
+    "what_is_seen": "Wide view of a blue reservoir lake among arid brown mountains, small…",
+    "what_is_said": "",
+    "has_speech": false,
+    "score": 0.687,
+    "why": "Wide blue reservoir among arid mountains",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dg721a715334b835ff17e21af1383fc4/poster/m10.jpg"
+   },
+   {
+    "id": "m11",
+    "start_s": 748.4,
+    "end_s": 755.33,
+    "what_is_seen": "Man in light shirt walks on a rocky path toward a woman,…",
+    "what_is_said": "",
+    "has_speech": false,
+    "score": 0.459,
+    "why": "Man walking rocky path toward woman",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dg721a715334b835ff17e21af1383fc4/poster/m11.jpg"
+   },
+   {
+    "id": "m12",
+    "start_s": 863.3,
+    "end_s": 871.9,
+    "what_is_seen": "Layered canyon cliffs and distant haze seen from a rim overlook",
+    "what_is_said": "",
+    "has_speech": false,
+    "score": 0.712,
+    "why": "Grand canyon overlook, calm ending",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dg721a715334b835ff17e21af1383fc4/poster/m12.jpg"
+   }
+  ],
+  "created_at": "2026-11-30T04:09:24Z",
+  "expires_at": "2026-12-30T04:09:24Z",
+  "params": {
+   "light_max_s": 20.0,
+   "moments_cap": 12,
+   "target_moment_s": 10.0
+  },
+  "speech": {
+   "chunks": 2,
+   "chunks_without_speech": 0,
+   "gate": []
+  },
+  "cost": {
+   "c_digest_usd": 0.107939,
+   "transcribe_usd": 0.094912,
+   "bedrock_usd": 0.010125,
+   "compute_usd": 0.002902,
+   "transcribe_seconds": 949.1,
+   "model_calls": 6,
+   "images": 5,
+   "tokens_in": 9336,
+   "tokens_out": 2710
+  }
+ }
+}

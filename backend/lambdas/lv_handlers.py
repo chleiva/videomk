@@ -285,6 +285,7 @@ def stt_start(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
                 led.release("transcribe")
                 store.put(key, {"segments": [], "language": None, "billed_seconds": 0.0, "cost_usd": 0.0, "no_speech": True, "gate": gate})
                 return {"done": True, "chunk_key": key, "no_speech": True}
+            store.put(key + "-gate", gate)   # the numbers behind a YES are kept too (the digest header shows them: a wrong YES is a Transcribe job paid for nothing, a wrong NO lost words)
         s3c().upload_file(path, bucket(), in_key)
     except Exception:
         led.release("transcribe")

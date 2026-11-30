@@ -1,6 +1,7 @@
 """R247, the video digest: the pure parts (no AWS, no model, no ffmpeg except the speech gate's decode): identity, budgets, candidate windows (snapping to pauses and sentence ends, scene cuts where there is no speech), the pool, the final
 selection, the token budget and the read-time view, the document schema, the cost numbers, the speech gate on synthetic sound. USD 0."""
 import math
+import os
 import random
 
 import numpy as np
@@ -228,7 +229,7 @@ def _speech_like(seconds=30, seed=0):
     f0 = 120 + 20 * np.sin(2 * np.pi * 0.3 * t)
     ph = 2 * np.pi * np.cumsum(f0) / SR
     sp = sum(np.sin(k * ph) / k for k in range(1, 12))
-    am = np.clip(np.sin(2 * np.pi * 4 * t), 0, None) * (np.sin(2 * np.pi * 0.4 * t) > -0.3)
+    am = np.clip(np.sin(2 * np.pi * 1.4 * t), 0, None) * (np.sin(2 * np.pi * 0.4 * t) > -0.3)
     return 0.3 * sp * am + rng.normal(0, 0.002, len(t))
 
 
@@ -268,3 +269,31 @@ def test_the_gate_decodes_a_real_file(tmp_path):
     r = G.detect(p)
     assert r["speech"] is False and r["seconds"] == pytest.approx(8, abs=0.3)
     assert G.decode(str(tmp_path / "missing.wav")).size == 0
+
+
+# ------------------------------------------------------------------------------------------------ the gate on REAL footage (R247 live check, QA, 30 Nov 2026; CC0 / public domain excerpts)
+GATE_FIX = os.path.join(os.path.dirname(__file__), "fixtures", "digest", "gate")
+
+
+def test_the_gate_on_real_footage_speech_yes_running_water_no_background_music_yes_by_design():
+    """Found in the live check: the first gate (any voiced frame) said YES to running water, a waterfall and ferns: a 16-minute trip film paid Transcribe for 949 s (USD 0.095) and got no words. The gate now needs PITCHED RUNS (speech
+    holds a pitch for a quarter of a second, noise does not). Excerpts: 'speech_*' from NASA TV coverage (public domain) and a spoken clip; 'noise_*' phone footage of water (CC0); 'music_*' a stock clip with a looping melody."""
+    for name, want in (("speech_spoken_clip_10s", True), ("speech_broadcast_20s", True), ("noise_running_water_14s", False), ("noise_waterfall_14s", False), ("music_background_loop_14s", True)):
+        r = G.detect(os.path.join(GATE_FIX, name + ".flac"))
+        assert r["speech"] is want, (name, r)
+    assert G.detect(os.path.join(GATE_FIX, "noise_running_water_14s.flac"))["reason"] == "no_pitched_runs"            # voiced frames, but scattered
+
+
+def test_water_after_a_muted_stretch_is_still_not_speech():
+    """The live trip film had stretches of digital silence next to water: the noise floor must be the floor of the sound that is there, or every water frame looks like activity."""
+    water = G.decode(os.path.join(GATE_FIX, "noise_running_water_14s.flac"))
+    assert G.analyse(np.concatenate([np.zeros(SR * 200, dtype=np.int16), water]))["speech"] is False
+    sp = G.decode(os.path.join(GATE_FIX, "speech_spoken_clip_10s.flac"))
+    assert G.analyse(np.concatenate([np.zeros(SR * 200, dtype=np.int16), water, sp]))["speech"] is True               # speech after the muted stretch and the water is still found
+
+
+def test_the_run_threshold_is_a_knob(monkeypatch):
+    water = os.path.join(GATE_FIX, "noise_running_water_14s.flac")
+    assert G.detect(water)["speech"] is False
+    monkeypatch.setenv("DIGEST_SPEECH_MIN_RUN_S", "0")                                              # no run needed: every voiced-looking sound is speech again (the first gate's behaviour)
+    assert G.detect(water)["speech"] is True

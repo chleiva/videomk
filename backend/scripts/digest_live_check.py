@@ -55,6 +55,7 @@ def main() -> int:
     ap.add_argument("--cap-usd", type=float, default=0.60)
     ap.add_argument("--timeout-min", type=float, default=30.0)
     ap.add_argument("--keep", action="store_true", help="keep the uploaded originals")
+    ap.add_argument("--save-dir", default="", help="write each full digest (and its status) as <ref>.json here")
     ap.add_argument("--tokens", type=int, default=900, help="the token budget of the inline view that is printed")
     a = ap.parse_args()
     if a.stage != "qa":
@@ -105,10 +106,12 @@ def main() -> int:
         first = call({"op": "start", "sources": body})
         by = {r["ref"]: r for r in first["results"]}
         print("start:", json.dumps(first["summary"]))
-        done, spent = {}, 0.0
+        done, spent, seen_at = {}, 0.0, {}
         while time.time() - t0 < a.timeout_min * 60:
             st = call({"op": "status", "digest_ids": [r["digest_id"] for r in first["results"] if r.get("digest_id")]})["results"]
             done = {r["digest_id"]: r for r in st if r["status"] in TERMINAL}
+            for d_id in done:
+                seen_at.setdefault(d_id, round(time.time() - t0, 1))   # seconds from the start call to the first poll that saw it finished (10 s resolution)
             spent = sum(float(r.get("cost", {}).get("c_digest_usd", 0)) for r in st) + sum(float(r.get("cost_so_far_usd", 0)) for r in st)
             if spent > a.cap_usd:
                 print(f"STOP: {spent:.4f} USD spent, over the cap {a.cap_usd} (the running digests cannot be cancelled: they end by themselves)")
@@ -123,9 +126,14 @@ def main() -> int:
             ref = next(n for n, r in by.items() if r.get("digest_id") == g["digest_id"])
             c = g.get("cost", {})
             total += float(c.get("c_digest_usd", 0))
-            print(f"\n== {ref}: {g['status']}  moments {g.get('moments')}  tokens {g.get('tokens')}  cost {c.get('c_digest_usd')}  (transcribe {c.get('transcribe_seconds')} s, {c.get('model_calls')} model calls)")
+            print(f"\n== {ref}: {g['status']}  moments {g.get('moments')}  tokens {g.get('tokens')}  cost {c.get('c_digest_usd')}  (transcribe {c.get('transcribe_seconds')} s, {c.get('model_calls')} model calls)  done after {seen_at.get(g['digest_id'])} s")
             if g.get("digest"):
                 print(D.render_text(g["digest"]))
+            if a.save_dir:
+                os.makedirs(a.save_dir, exist_ok=True)
+                full = call({"op": "get", "digest_ids": [g["digest_id"]], "inline": True})["results"][0]
+                with open(os.path.join(a.save_dir, f"{ref}.json"), "w") as f:
+                    json.dump({"status": {k: v for k, v in full.items() if k != "digest"}, "seconds_to_ready_10s_resolution": seen_at.get(g["digest_id"]), "digest": full.get("digest")}, f, indent=1, ensure_ascii=False)
         print(f"\nall digests: {secs:.0f} s wall, {total:.4f} USD (estimate {p['typical_usd']}, cap {a.cap_usd})")
         again = call({"op": "start", "sources": body})
         print("again:", json.dumps(again["summary"]), [(r["ref"], r.get("action"), r.get("charge_usd")) for r in again["results"]])

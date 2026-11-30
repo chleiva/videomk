@@ -141,7 +141,12 @@ def merge(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         gated = sum(1 for r in tres if r.get("no_speech"))
         tr["chunks_without_speech"] = gated
         tr["chunks"] = len(tres)
-        tr["gate"] = [r.get("gate") for r in tres if r.get("gate")][:4]
+        gates = []
+        for c, r in zip(chunks, tres):
+            g = r.get("gate") or store.get(lvchunks.chunk_key(pr["fingerprint"], "stt", c, stt_chunks.stt_params(plan, True)) + "-gate")
+            if g:
+                gates.append({"chunk": c["index"], **g})
+        tr["gate"] = gates[:4]
     js.put("transcript", tr)
     if tr["degraded"]:
         jobs.set_video(H.table(), ctx["job_id"], ctx["video_id"], degraded=True)
@@ -295,6 +300,8 @@ def finish(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         degraded = degraded or out["degraded"]
         why, language = out["why"], (out["language"] or language)
         gist = out["gist"] or D.clamp_chars(" ".join(m["seen"] for m in ds["kept"][:3]), D.GIST_CHARS)
+    if not has_speech:
+        language = ""   # nobody speaks: the contract says "" (the live check showed "en" guessed by the gist call for a trip film with no speech)
     moments = []
     for m in ds["kept"]:
         w = {**m, "seen": m["seen"], "why": why.get(m["n"], ""), "score": m["score"]}

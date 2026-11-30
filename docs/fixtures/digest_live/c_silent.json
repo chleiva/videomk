@@ -1,0 +1,84 @@
+{
+ "status": {
+  "digest_id": "dgf17763f5109c6feb728c85432f0080",
+  "status": "ready",
+  "stage": "finish",
+  "pct": 100,
+  "light": true,
+  "moments": 1,
+  "tokens": 76,
+  "has_speech": false,
+  "language": "",
+  "duration_s": 10,
+  "expires_at": "2026-12-30T04:07:27Z",
+  "degraded": false,
+  "cost": {
+   "bedrock_usd": 0.000386,
+   "c_digest_usd": 0.000578,
+   "compute_usd": 0.000192,
+   "images": 2,
+   "model_calls": 2,
+   "tokens_in": 1464,
+   "tokens_out": 129,
+   "transcribe_seconds": 0,
+   "transcribe_usd": 0
+  },
+  "cached": false
+ },
+ "seconds_to_ready_10s_resolution": 22.7,
+ "digest": {
+  "schema": "vmk.digest.v1",
+  "version": "dg1",
+  "digest_id": "dgf17763f5109c6feb728c85432f0080",
+  "source": {
+   "kind": "upload",
+   "ref": "eb0a511f76c746839a800edd64e5455a.mp4"
+  },
+  "header": {
+   "duration_s": 10.0,
+   "has_audio": false,
+   "has_speech": false,
+   "language": "",
+   "gist": "A car drives along a snowy mountain road between snow-covered peaks and pine trees, with a red warning sign beside the road, shown in warm vintage-looking footage.",
+   "kind": "light",
+   "width": 640,
+   "height": 480,
+   "degraded": false,
+   "speech_s": 0.0,
+   "moments": 1,
+   "moments_stored": 1,
+   "tokens": 76
+  },
+  "moments": [
+   {
+    "id": "m1",
+    "start_s": 0.0,
+    "end_s": 10.0,
+    "what_is_seen": "Car driving on snowy mountain road past snow-covered peaks and pines",
+    "what_is_said": "",
+    "has_speech": false,
+    "score": 0.72,
+    "why": "",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dgf17763f5109c6feb728c85432f0080/poster/m1.jpg"
+   }
+  ],
+  "created_at": "2026-11-30T04:07:27Z",
+  "expires_at": "2026-12-30T04:07:27Z",
+  "params": {
+   "light_max_s": 20.0,
+   "moments_cap": 1,
+   "target_moment_s": 10.0
+  },
+  "cost": {
+   "c_digest_usd": 0.000578,
+   "transcribe_usd": 0.0,
+   "bedrock_usd": 0.000386,
+   "compute_usd": 0.000192,
+   "transcribe_seconds": 0.0,
+   "model_calls": 2,
+   "images": 2,
+   "tokens_in": 1464,
+   "tokens_out": 129
+  }
+ }
+}

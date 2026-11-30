@@ -1,0 +1,100 @@
+{
+ "status": {
+  "digest_id": "dg4272d280b7acbfdca94b8a0aa15a30",
+  "status": "ready",
+  "stage": "finish",
+  "pct": 100,
+  "light": true,
+  "moments": 1,
+  "tokens": 72,
+  "has_speech": false,
+  "language": "",
+  "duration_s": 10.07,
+  "expires_at": "2026-12-30T04:07:28Z",
+  "degraded": false,
+  "cost": {
+   "bedrock_usd": 0.000607,
+   "c_digest_usd": 0.000822,
+   "compute_usd": 0.000215,
+   "images": 2,
+   "model_calls": 2,
+   "tokens_in": 2194,
+   "tokens_out": 125,
+   "transcribe_seconds": 0,
+   "transcribe_usd": 0
+  },
+  "cached": false
+ },
+ "seconds_to_ready_10s_resolution": 22.7,
+ "digest": {
+  "schema": "vmk.digest.v1",
+  "version": "dg1",
+  "digest_id": "dg4272d280b7acbfdca94b8a0aa15a30",
+  "source": {
+   "kind": "upload",
+   "ref": "6f8c28371c804426be775904a8a0d1fb.mp4"
+  },
+  "header": {
+   "duration_s": 10.07,
+   "has_audio": true,
+   "has_speech": false,
+   "language": "",
+   "gist": "A waterfall cascades over rocky ledges under a dramatic sunset sky with orange and teal clouds and mountains in the distance.",
+   "kind": "light",
+   "width": 640,
+   "height": 1138,
+   "degraded": false,
+   "speech_s": 0.0,
+   "moments": 1,
+   "moments_stored": 1,
+   "tokens": 72
+  },
+  "moments": [
+   {
+    "id": "m1",
+    "start_s": 0.0,
+    "end_s": 10.07,
+    "what_is_seen": "Waterfall cascading over rocky ledges beneath a fiery sunset sky and mountains",
+    "what_is_said": "",
+    "has_speech": false,
+    "score": 0.895,
+    "why": "",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dg4272d280b7acbfdca94b8a0aa15a30/poster/m1.jpg"
+   }
+  ],
+  "created_at": "2026-11-30T04:07:28Z",
+  "expires_at": "2026-12-30T04:07:28Z",
+  "params": {
+   "light_max_s": 20.0,
+   "moments_cap": 1,
+   "target_moment_s": 10.0
+  },
+  "speech": {
+   "chunks": 1,
+   "chunks_without_speech": 1,
+   "gate": [
+    {
+     "seconds": 10.01,
+     "speech": false,
+     "reason": "no_voice",
+     "active_frac": 0.7372,
+     "voiced_frac": 0.1026,
+     "voiced_s": 1.0,
+     "cv": 0.766,
+     "floor_db": -43.1
+    }
+   ]
+  },
+  "cost": {
+   "c_digest_usd": 0.000822,
+   "transcribe_usd": 0.0,
+   "bedrock_usd": 0.000607,
+   "compute_usd": 0.000215,
+   "transcribe_seconds": 0.0,
+   "model_calls": 2,
+   "images": 2,
+   "tokens_in": 2194,
+   "tokens_out": 125
+  }
+ }
+}
