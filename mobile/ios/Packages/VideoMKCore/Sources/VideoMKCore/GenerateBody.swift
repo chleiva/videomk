@@ -3,7 +3,7 @@ import Foundation
 /// The body of `POST /videos/generate` (pure, so it is unit-tested: LookAwareOptionsTests). It sends what the options hold; which options APPLY to the chosen look is decided
 /// before, by `OptionsRules.forRequest` (a hidden or ignored choice never gets here).
 public enum GenerateBody {
-    public static func fields(prompt: String, clientRequestID: String, options: CreateOptions, media: [String], mediaMeta: [String: PhotoMeta], libraryMedia: [String], libraryChoices: [String: LibraryChoice], brief: [String: String]?, deck: String?, sendMinutes: Bool, dictationIDs: [String], videoAssets: [String]) -> [String: Any] {
+    public static func fields(prompt: String, clientRequestID: String, options: CreateOptions, media: [String], mediaMeta: [String: PhotoMeta], libraryMedia: [String], libraryChoices: [String: LibraryChoice], brief: [String: String]?, deck: String?, sendMinutes: Bool, dictationIDs: [String], videoAssets: [String], priceToken: String? = nil) -> [String: Any] {
         var fields: [String: Any] = ["client_request_id": clientRequestID]
         // a presentation: the prompt is optional (who it is for) and the length is only sent when the person chose one (absent: the deck's own, charged exactly that)
         // a background wish is asked for in words: the server's own phrase goes at the end of the description (docs/CREATE_API.md "Looks"); OptionsRules.forRequest already left it out when
@@ -30,6 +30,8 @@ public enum GenerateBody {
         if let brief, !brief.isEmpty { fields["brief"] = brief }
         // the person's own ready video clips (docs/VIDEO_UPLOAD_2026-11-28.md): ids only, ready ones only (the server checks the plan's limit)
         if !videoAssets.isEmpty { fields["video_assets"] = videoAssets }
+        // R252: the price the person was shown; Create charges at most this (a changed request that costs more answers 409 price_changed). Only a real token is sent.
+        if let priceToken, !priceToken.isEmpty, priceToken.count <= 600 { fields["price_token"] = priceToken }
         if !dictationIDs.isEmpty { fields["dictation_ids"] = Array(dictationIDs.suffix(DictationIDs.maximum)) }   // the Better dictation clips behind this prompt: their cost is recorded on the video
         return fields
     }

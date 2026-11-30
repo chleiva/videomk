@@ -104,6 +104,13 @@ final class BackgroundPhotoUploader: NSObject, URLSessionTaskDelegate, @unchecke
         return slotID
     }
 
+    /// One draft photo that was removed (or a draft that was discarded): its transfer stops and nothing of it stays on disk.
+    func cancel(key: String) {
+        session.getAllTasks { tasks in tasks.filter { $0.taskDescription == key }.forEach { $0.cancel() } }
+        lock.withLock { results[key] = nil }
+        cleanup(key)
+    }
+
     /// A request that was removed: its transfers stop and nothing of it stays on disk.
     func cancel(jobID: String) {
         session.getAllTasks { tasks in tasks.filter { $0.taskDescription?.hasPrefix(jobID + "/") == true }.forEach { $0.cancel() } }
@@ -161,7 +168,7 @@ struct AppQueueTransport: CreateQueueTransport {
     func startVideo(_ job: QueuedCreate, media: [String], mediaMeta: [String: PhotoMeta]) async throws -> StartedVideo {
         do {
             return try await api.startVideo(prompt: job.brief, clientRequestID: job.id, options: job.options, media: media, mediaMeta: mediaMeta, libraryMedia: job.library, libraryChoices: job.choices,
-                                            brief: job.intake, deck: job.deckID, sendMinutes: job.deckSendsMinutes, dictationIDs: job.dictation, videoAssets: job.clips)
+                                            brief: job.intake, deck: job.deckID, sendMinutes: job.deckSendsMinutes, dictationIDs: job.dictation, videoAssets: job.clips, priceToken: job.priceToken)
         }
         catch let e as AuthError { throw e == .signedOut ? APIError.unauthorized : APIError.network }
     }

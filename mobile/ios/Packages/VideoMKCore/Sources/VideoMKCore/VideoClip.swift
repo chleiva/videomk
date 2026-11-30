@@ -3,7 +3,7 @@ import Foundation
 import Observation
 
 // The person's own short video clips (docs/VIDEO_UPLOAD_2026-11-28.md, clients: docs/VIDEO_UPLOAD_CLIENTS_2026-11-28.md).
-// The feature exists only where `capabilities.video_upload.enabled`. At most the first 5 seconds of a clip are used (the server trims).
+// The feature exists only where `capabilities.video_upload.enabled`. A phone video is cut to its first `video_upload.used_seconds` seconds on the phone (the server's number, 15 today; R252: it follows the server).
 // Nothing here ever logs a file name, a hash or a token.
 
 /// `capabilities.video_upload`. Lenient: any missing field takes a safe default.
@@ -15,7 +15,7 @@ public struct VideoUploadCapabilities: Codable, Sendable, Equatable {
     public var apiURL: URL?
     public var requiresPlan: String?
     enum CodingKeys: String, CodingKey { case enabled, available, paused, clipsPerDay = "clips_per_day", clipsLeftToday = "clips_left_today", clipsPerVideo = "clips_per_video", maxBytes = "max_bytes", usedSeconds = "used_seconds", formats, apiURL = "api_url", requiresPlan = "requires_plan" }
-    public init(enabled: Bool = true, available: Bool = true, paused: Bool = false, clipsPerDay: Int = 3, clipsLeftToday: Int = 3, clipsPerVideo: Int = 2, maxBytes: Int = 25 * 1024 * 1024, usedSeconds: Int = 5,
+    public init(enabled: Bool = true, available: Bool = true, paused: Bool = false, clipsPerDay: Int = 3, clipsLeftToday: Int = 3, clipsPerVideo: Int = 2, maxBytes: Int = 25 * 1024 * 1024, usedSeconds: Int = VideoClipRules.defaultUsedSeconds,
                 formats: [String] = ["video/mp4", "video/quicktime", "video/webm"], apiURL: URL? = nil, requiresPlan: String? = nil) {
         self.enabled = enabled; self.available = available; self.paused = paused; self.clipsPerDay = clipsPerDay; self.clipsLeftToday = clipsLeftToday; self.clipsPerVideo = max(1, clipsPerVideo)
         self.maxBytes = maxBytes; self.usedSeconds = usedSeconds; self.formats = formats; self.apiURL = apiURL; self.requiresPlan = requiresPlan
@@ -26,7 +26,7 @@ public struct VideoUploadCapabilities: Codable, Sendable, Equatable {
         clipsPerDay = (try? c.decode(Int.self, forKey: .clipsPerDay)) ?? 0; clipsLeftToday = (try? c.decode(Int.self, forKey: .clipsLeftToday)) ?? 0
         clipsPerVideo = max(1, (try? c.decode(Int.self, forKey: .clipsPerVideo)) ?? 2)
         maxBytes = (try? c.decode(Int.self, forKey: .maxBytes)).flatMap { $0 > 0 ? $0 : nil } ?? 150 * 1024 * 1024
-        usedSeconds = (try? c.decode(Double.self, forKey: .usedSeconds)).map { Int($0) }.flatMap { $0 > 0 ? $0 : nil } ?? 5
+        usedSeconds = (try? c.decode(Double.self, forKey: .usedSeconds)).map { Int($0) }.flatMap { $0 > 0 ? $0 : nil } ?? VideoClipRules.defaultUsedSeconds
         let f = ((try? c.decode([String].self, forKey: .formats)) ?? []).map { $0.lowercased() }
         formats = f.isEmpty ? ["video/mp4", "video/quicktime", "video/webm"] : f
         apiURL = (try? c.decode(String.self, forKey: .apiURL)).flatMap { $0.isEmpty ? nil : URL(string: $0) }
@@ -39,7 +39,7 @@ public struct VideoUploadCapabilities: Codable, Sendable, Equatable {
 public enum VideoEntry: Sendable, Equatable {
     case hidden, enabled
     case disabled(Reason, plan: String? = nil)
-    public enum Reason: Sendable, Equatable { case paused, dailyLimit, requiresPlan, videoFull }
+    public enum Reason: Sendable, Equatable { case paused, dailyLimit, requiresPlan }
 }
 
 /// The clip as the server shows it (only what the app uses).
@@ -124,7 +124,7 @@ public protocol ClipMediaTools: Sendable {
 
 /// What went wrong, in the app's own calm words. Nothing here says why a clip was refused.
 public enum ClipProblem: Sendable, Equatable, CaseIterable {
-    case tooLarge, cutFailed, tooLong, badFile, rejected, prepFailed, dailyLimit, paused, plan, offline, stalled, other
+    case tooLarge, cutFailed, badFile, rejected, prepFailed, dailyLimit, paused, plan, offline, stalled, other
     public var canRetry: Bool { switch self { case .cutFailed, .prepFailed, .offline, .stalled, .other: true; default: false } }
 
     public static func from(http: Int, code: String?) -> ClipProblem {
@@ -149,7 +149,7 @@ public struct ClipFailure: Sendable, Equatable {
     public init(_ problem: ClipProblem, serverMessage: String? = nil, uploadAnyway: Bool = false) { self.problem = problem; self.serverMessage = serverMessage; self.uploadAnyway = uploadAnyway }
     public var title: String {
         switch problem {
-        case .tooLarge: tr("vclip.err.large.title"); case .cutFailed: tr("vclip.err.cut.title"); case .tooLong: tr("vclip.err.long.title"); case .badFile: tr("vclip.err.bad.title"); case .rejected: tr("vclip.err.rejected.title")
+        case .tooLarge: tr("vclip.err.large.title"); case .cutFailed: tr("vclip.err.cut.title"); case .badFile: tr("vclip.err.bad.title"); case .rejected: tr("vclip.err.rejected.title")
         case .prepFailed: tr("vclip.err.prep.title"); case .dailyLimit: tr("vclip.err.daily.title"); case .paused: tr("vclip.err.paused.title"); case .plan: tr("vclip.err.plan.title")
         case .offline: tr("vclip.err.network.title"); case .stalled: tr("vclip.err.stalled.title"); case .other: tr("vclip.err.other.title")
         }
@@ -160,22 +160,24 @@ public struct ClipFailure: Sendable, Equatable {
         case .cutFailed: tr("vclip.err.cut.body")
         case .plan: serverMessage.flatMap { $0.isEmpty ? nil : $0 } ?? tr("vclip.err.plan.body")
         case .other: serverMessage.flatMap { $0.isEmpty ? nil : $0 } ?? tr("vclip.err.other.body")
-        case .tooLong: tr("vclip.err.long.body"); case .badFile: tr("vclip.err.bad.body"); case .rejected: tr("vclip.err.rejected.body"); case .prepFailed: tr("vclip.err.prep.body")
+        case .badFile: tr("vclip.err.bad.body"); case .rejected: tr("vclip.err.rejected.body"); case .prepFailed: tr("vclip.err.prep.body")
         case .dailyLimit: tr("vclip.err.daily.body"); case .paused: tr("vclip.err.paused.body"); case .offline: tr("vclip.err.network.body"); case .stalled: tr("vclip.err.stalled.body")
         }
     }
 }
 
 public enum ClipPhase: Sendable, Equatable {
-    case inspecting, askSound, preparing
+    case inspecting, preparing
     /// Waiting for one of the two upload places (at most `VideoClipRules.maxParallel` clips are sent at once).
     case queued
     case uploading(Double)
+    /// R252: held by the network rule: no connection (`wifi` false) or mobile data with a lot still to send (`wifi` true). It goes on by itself.
+    case held(wifi: Bool)
     /// "Preparing your clip" on the server; `slow` after 45 s ("Still preparing. This clip is taking a little longer.").
     case analysing(slow: Bool)
     case ready
     case failed(ClipFailure)
-    public var isBusy: Bool { switch self { case .inspecting, .askSound, .queued, .preparing, .uploading, .analysing: true; default: false } }
+    public var isBusy: Bool { switch self { case .inspecting, .queued, .preparing, .uploading, .held, .analysing: true; default: false } }
 }
 
 public struct ClipEntry: Identifiable, Sendable, Equatable {
@@ -190,25 +192,37 @@ public struct ClipEntry: Identifiable, Sendable, Equatable {
     public var serverID: String?
     public var info: ClipInfo?
     public var trimmedOnPhone = false
+    /// The place in the order attached (one counter across photos, My media items and videos).
+    public var seq: Int?
     public init(id: String = UUID().uuidString, name: String? = nil, phase: ClipPhase = .inspecting, useAudio: Bool? = nil, hasAudio: Bool? = nil, duration: Double? = nil, width: Int? = nil, height: Int? = nil, thumbnail: Data? = nil, serverID: String? = nil, info: ClipInfo? = nil) {
         self.id = id; self.name = name; self.phase = phase; self.useAudio = useAudio; self.hasAudio = hasAudio; self.duration = duration; self.width = width; self.height = height; self.thumbnail = thumbnail; self.serverID = serverID; self.info = info
     }
     public var aspect: Double { let w = info?.width ?? width, h = info?.height ?? height; if let w, let h, w > 0, h > 0 { return Double(w) / Double(h) }; return 1 }
     public var isReady: Bool { phase == .ready }
-    /// Shows "first 5 s": the file is longer than what is used.
-    public var longer: Bool { (duration ?? 0) > Double(VideoClipRules.usedSeconds) + 0.25 }
     public var soundOn: Bool { if let info, isReady { info.audioUsed } else { useAudio == true } }
 }
 
 public enum ClipDecision: Sendable, Equatable { case asIs, trimFirst, reject(ClipProblem) }
 
 public enum VideoClipRules {
-    public static let usedSeconds = 5
+    /// What holds until the server has said the number (R252: it is the server's `video_upload.used_seconds`, 15 today; never a constant of the app).
+    public static let defaultUsedSeconds = 15
+    private final class Box: @unchecked Sendable {
+        private let lock = NSLock(); private var n = VideoClipRules.defaultUsedSeconds
+        var value: Int { get { lock.withLock { n } } set { lock.withLock { n = newValue } } }
+    }
+    private static let box = Box()
+    /// How many seconds of a phone video are used: the server's number for this account.
+    public static var usedSeconds: Int { box.value }
+    /// Called with every capabilities answer (`ClipsModel.setCaps`); a missing or invalid number is "not said".
+    public static func follow(usedSeconds: Int?) { box.value = resolve(usedSeconds) }
+    /// A missing or invalid number is "not said": the default.
+    public static func resolve(_ n: Int?) -> Int { n.flatMap { $0 >= 1 ? $0 : nil } ?? defaultUsedSeconds }
+    /// A clip longer than this is always cut to its first seconds on the phone (saves the person's data and our cost).
+    public static var cutAfterSeconds: Double { Double(usedSeconds) + 0.5 }
     /// An original this big is not worth even looking at; the server's own limit on length is 600 s.
     /// An ORIGINAL this big is refused; it is the only size check on the original (the server's cap applies to the cut).
     public static let absurdBytes = 2 * 1024 * 1024 * 1024
-    /// A clip longer than this is always cut to its first seconds on the phone (saves the person's data and our cost).
-    public static let cutAfterSeconds = 5.5
     public static let absurdSeconds = 600.0
     public static let slowAfter = 45.0, giveUp = 300.0, maxStatusErrors = 5
     /// Clips sent at the same time; the rest wait their turn (preparing on the server does not hold a place).
@@ -217,14 +231,13 @@ public enum VideoClipRules {
     /// Every 1 s for the first 10 s, then every 2 s until 30 s, then every 4 s.
     public static func pollInterval(elapsed: Double) -> Double { elapsed < 10 ? 1 : (elapsed < 30 ? 2 : 4) }
 
-    /// How many more clips the picker may offer: the video's room, and today's clips not yet taken by clips still on their way (never below 0).
-    /// `others`: photos and library videos already in the video, which share the plan's one total with the clips (R230).
-    public static func allowance(_ caps: VideoUploadCapabilities?, leftToday: Int?, entries: [ClipEntry], others: Int = 0) -> Int {
+    /// How many more clips the picker may offer: today's clips not yet taken by clips still on their way (never below 0). R252: there is no cap on videos apart from the ONE total of photos and videos
+    /// (`VideoCap`), which the caller applies; the server's daily quota of clips is the server's own fact and still counts.
+    public static func allowance(_ caps: VideoUploadCapabilities?, leftToday: Int?, entries: [ClipEntry]) -> Int {
         guard let caps else { return 0 }
         let live = entries.filter { if case .failed = $0.phase { false } else { true } }
-        let room = caps.clipsPerVideo - live.count - others
         let day = caps.clipsPerDay > 0 ? (leftToday ?? caps.clipsLeftToday) - live.filter { $0.serverID == nil }.count : Int.max
-        return max(0, min(room, day))
+        return max(0, day)
     }
 
     public static func fileExtension(_ contentType: String) -> String { switch contentType.lowercased() { case "video/quicktime": "mov"; case "video/webm": "webm"; default: "mp4" } }
@@ -233,33 +246,30 @@ public enum VideoClipRules {
         switch ext.lowercased() { case "mp4", "m4v": "video/mp4"; case "mov": "video/quicktime"; case "webm": "video/webm"; default: nil }
     }
 
-    public static func entry(_ caps: VideoUploadCapabilities?, leftToday: Int?, clipsInVideo: Int) -> VideoEntry {
+    public static func entry(_ caps: VideoUploadCapabilities?, leftToday: Int?) -> VideoEntry {
         guard let caps, caps.enabled else { return .hidden }
         if caps.paused { return .disabled(.paused) }
         if !caps.available, let plan = caps.requiresPlan { return .disabled(.requiresPlan, plan: plan) }
         if (leftToday ?? caps.clipsLeftToday) <= 0 && (caps.clipsPerDay > 0 || !caps.available) { return .disabled(.dailyLimit) }
         if !caps.available { return .disabled(.paused) }
-        if clipsInVideo >= caps.clipsPerVideo { return .disabled(.videoFull) }
         return .enabled
     }
 
     /// The one plain sentence for a video the plan cannot take after the picker returned it (the picker itself always shows videos, R203). Photos picked with it are unaffected.
-    public static func refusal(_ e: VideoEntry, clipsPerVideo: Int?) -> String {
+    public static func refusal(_ e: VideoEntry) -> String {
         guard case .disabled(let reason, let plan) = e else { return tr("vclip.reason.off") }
         switch reason {
         case .paused: return tr("vclip.reason.paused")
         case .dailyLimit: return tr("vclip.reason.daily")
         case .requiresPlan: return tr("vclip.reason.plan", (plan ?? "").capitalized)
-        case .videoFull: return tr("vclip.reason.full", clipsPerVideo ?? 2)
         }
     }
 
     public static func decide(size: Int?, contentType: String?, duration: Double?, caps: VideoUploadCapabilities) -> ClipDecision {
         guard let t = contentType?.lowercased().split(separator: ";").first.map({ $0.trimmingCharacters(in: .whitespaces) }), caps.formats.contains(t) else { return .reject(.badFile) }
         if let size, size <= 0 { return .reject(.badFile) }
-        // R207: a long video is not refused: only its first seconds are used, and the cut is made from the original without copying it (a 30 minute clip is a fine source for 5 seconds)
+        // R207: a long video is not refused: only its first seconds are used, and the cut is made from the original without copying it (a 30 minute clip is a fine source for 15 seconds)
         if let size, size > absurdBytes, duration ?? .infinity <= cutAfterSeconds { return .reject(.tooLarge) }      // an already short file this big is not a clip
-        if duration == nil || (duration ?? 0) > cutAfterSeconds { return .trimFirst }
         if duration == nil || (duration ?? 0) > cutAfterSeconds { return .trimFirst }
         return .asIs
     }
@@ -268,12 +278,6 @@ public enum VideoClipRules {
     public static func afterTrim(bytes: Int?, caps: VideoUploadCapabilities) -> ClipProblem? {
         guard let bytes, bytes > 0 else { return .cutFailed }
         return bytes <= caps.maxBytes ? nil : .tooLarge
-    }
-
-    /// The notice in the sheet: the first 5 seconds are used; when the file is longer its whole length is named too (at least 6 s).
-    public static func longerSeconds(_ duration: Double?) -> Int? {
-        guard let d = duration, d > Double(usedSeconds) + 0.25 else { return nil }
-        return max(usedSeconds + 1, Int(d.rounded()))
     }
 
     /// The body of `POST .../video-uploads` (the choice cannot be left empty; the hash is optional).
@@ -293,7 +297,7 @@ public enum VideoClipRules {
         return entries.contains(where: { if case .failed(let f) = $0.phase { f.problem != .stalled } else { false } }) ? .remove : .go
     }
     /// `video_assets` of `POST /videos`: ready clips only, in the order shown, never more than the plan's clips per video.
-    public static func videoAssets(_ entries: [ClipEntry], perVideo: Int) -> [String] {
+    public static func videoAssets(_ entries: [ClipEntry], perVideo: Int = VideoCap.max) -> [String] {
         var seen = Set<String>()
         return entries.filter { $0.isReady }.compactMap(\.serverID).filter { seen.insert($0).inserted }.prefix(perVideo).map { $0 }
     }
@@ -433,10 +437,13 @@ public final class ClipsModel {
     @ObservationIgnored private var types: [String: String] = [:]
     /// The untouched copy kept after a failed cut when it fits the cap: what "Upload anyway" sends.
     @ObservationIgnored private var uncut: [String: URL] = [:]
-    /// The batch each clip came from, and the answer the person already gave for it ("use for all"): a clip of that batch that is read later takes it without asking again.
-    @ObservationIgnored private var batchOf: [String: Int] = [:]
-    @ObservationIgnored private var batchAnswer: [Int: Bool] = [:]
-    @ObservationIgnored private var nextBatch = 0
+    /// R252: the one switch "Use the sound of my videos" (Options, default on). A clip whose file has sound uses it when the switch is on; nothing is ever asked per video.
+    public private(set) var defaultSound = true
+    /// R252: the one network rule (offline waits, metered with a lot left waits for Wi-Fi). nil: no rule (tests).
+    @ObservationIgnored public var uploadGate: UploadGate?
+    @ObservationIgnored private var clipBytes: [String: Int64] = [:]
+    /// Clips taken off the screen while an Undo window is open (their uploads go on; nothing is deleted until `commitRemove`), with the place they had.
+    @ObservationIgnored private var held: [String: (entry: ClipEntry, index: Int)] = [:]
     @ObservationIgnored private let gate = ClipGate(VideoClipRules.maxParallel)
     /// Called when a clip becomes READY (also a duplicate that was ready at once). "Add a video" in Media keeps it in the library from here.
     @ObservationIgnored public var onReady: (@MainActor (ClipEntry) -> Void)?
@@ -446,16 +453,14 @@ public final class ClipsModel {
     }
 
     public func attach(api: (any ClipServing)?, uploader: (any ClipUploading)? = nil) { self.api = api; if let uploader { self.uploader = uploader } }
-    public func setCaps(_ c: VideoUploadCapabilities?) { caps = c; leftToday = c?.clipsLeftToday }
+    public func setCaps(_ c: VideoUploadCapabilities?) { caps = c; leftToday = c?.clipsLeftToday; VideoClipRules.follow(usedSeconds: c?.usedSeconds) }
 
-    public var readyIDs: [String] { VideoClipRules.videoAssets(entries, perVideo: caps?.clipsPerVideo ?? 2) }
+    public var readyIDs: [String] { VideoClipRules.videoAssets(entries) }
     public var isBusy: Bool { entries.contains { $0.phase.isBusy } }
     public var createGate: VideoClipRules.CreateGate { VideoClipRules.createGate(entries) }
     public var counted: Int { entries.filter { if case .failed = $0.phase { false } else { true } }.count }
-    /// The clips the sound sheet is open for: one, or the whole batch (one question, "use for all").
-    public var asking: [ClipEntry] { entries.filter { $0.phase == .askSound } }
-    /// How many more clips the picker may offer right now.
-    public var allowance: Int { min(VideoClipRules.allowance(caps, leftToday: leftToday, entries: entries, others: libraryVideos + photosAttached), VideoCap.room(attached: counted + libraryVideos + photosAttached)) }
+    /// How many more clips the picker may offer right now: the ONE total of photos and videos, and the server's clips of today.
+    public var allowance: Int { min(VideoClipRules.allowance(caps, leftToday: leftToday, entries: entries), VideoCap.room(attached: counted + libraryVideos + photosAttached)) }
     /// Photos already in this video (phone and library): photos and videos share one total (R230). Set by Create.
     public var photosAttached = 0
     /// Videos from the VideoMK library already in this video: they share one cap with the clips from the phone (`VideoCap`). Set by Create.
@@ -465,7 +470,8 @@ public final class ClipsModel {
 
     private func update(_ id: String, _ f: (inout ClipEntry) -> Void) { if let i = entries.firstIndex(where: { $0.id == id }) { f(&entries[i]) } }
     private func entry(_ id: String) -> ClipEntry? { entries.first { $0.id == id } }
-    private func fail(_ id: String, _ f: ClipFailure) { update(id) { $0.phase = .failed(f) } }
+    private func fail(_ id: String, _ f: ClipFailure) { update(id) { $0.phase = .failed(f) }; clipBytes[id] = nil; reportBytes() }
+    private func reportBytes() { uploadGate?.report("clips", bytes: clipBytes.values.reduce(0, +)) }
 
     /// A pick: `file` is already a private copy made by the picker (the original is never touched). False when the video already holds all its clips.
     @discardableResult public func add(file: URL, name: String? = nil) -> Bool {
@@ -475,14 +481,13 @@ public final class ClipsModel {
     }
 
     /// A batch from the picker, in the order chosen: up to `allowance` entries appear at once (a calm tile each, while the picker copies the files); returns their ids.
-    /// Each is then given its file with `provide` (or `provideFailed`). The clips with sound ask ONE question together.
-    public func reserve(_ count: Int) -> [String] {
+    /// Each is then given its file with `provide` (or `provideFailed`). `seqs` are the places in the order attached (one per item of the pick).
+    public func reserve(_ count: Int, seqs: [Int?] = []) -> [String] {
         guard caps != nil, count > 0 else { return [] }
         let take = min(count, max(0, allowance))
         guard take > 0 else { return [] }
-        let batch = nextBatch; nextBatch += 1
         var ids: [String] = []
-        for _ in 0..<take { let e = ClipEntry(); batchOf[e.id] = batch; entries.append(e); ids.append(e.id) }
+        for i in 0..<take { var e = ClipEntry(); e.seq = i < seqs.count ? seqs[i] : nil; entries.append(e); ids.append(e.id) }
         return ids
     }
 
@@ -492,7 +497,7 @@ public final class ClipsModel {
     /// The picker could not hand over a reserved clip: its tile says so in the plain words.
     public func provideFailed(_ id: String, problem: ClipProblem = .badFile) { if entry(id) != nil { fail(id, ClipFailure(problem)) } }
 
-    /// A reserved clip's file arrived (a private copy): read it, then ask about its sound with the others, or go straight up when it has none.
+    /// A reserved clip's file arrived (a private copy): read it, then it goes straight up (cut on the phone to the server's seconds when it is longer). No question, ever.
     public func provide(_ id: String, file: URL, name: String? = nil) {
         guard let c = caps, entry(id) != nil else { try? FileManager.default.removeItem(at: file); return }
         files[id] = file
@@ -506,42 +511,21 @@ public final class ClipsModel {
             update(id) { $0.duration = probe?.duration; $0.hasAudio = probe?.hasAudio; $0.width = probe?.width; $0.height = probe?.height; $0.thumbnail = probe?.thumbnail }
             if case .reject(let p) = VideoClipRules.decide(size: size, contentType: ctype, duration: probe?.duration, caps: c) { fail(id, ClipFailure(p)); return }
             types[id] = ctype
-            if probe?.hasAudio == false { update(id) { $0.useAudio = false; $0.phase = .preparing }; await run(id) }
-            else if let known = batchOf[id].flatMap({ batchAnswer[$0] }) { update(id) { $0.useAudio = known; $0.phase = .preparing }; await run(id) }
-            else { update(id) { $0.phase = .askSound } }
+            let sound = defaultSound && probe?.hasAudio != false
+            update(id) { $0.useAudio = sound; $0.phase = .preparing }
+            await run(id)
         }
     }
 
-    /// "Use for all": the one answer applies to every clip waiting for it, and to the clips of the same batch that are still being copied.
-    public func answerAll(keepSound: Bool) {
-        let waiting = asking
-        for e in waiting { if let b = batchOf[e.id], e.info == nil { batchAnswer[b] = keepSound } }
-        for e in waiting { answer(e.id, keepSound: keepSound) }
-    }
-
-    /// The question was closed: the clips waiting for the answer go back to where they were (ready) or are dropped, and so does the rest of their batch that has not arrived yet.
-    public func dismissAsking() {
-        let waiting = asking
-        let batches = Set(waiting.compactMap { e in e.info == nil ? batchOf[e.id] : nil })
-        for e in waiting { dismissSheet(e.id) }
-        for b in batches { for e in entries where batchOf[e.id] == b && (e.phase == .inspecting || e.phase == .askSound) { remove(e.id) } }
-    }
-
-    /// The picker handed over nothing readable: one failed tile with the plain words.
-    public func addUnreadable() {
-        var e = ClipEntry(); e.phase = .failed(ClipFailure(.badFile)); entries.append(e)
-    }
-
-    /// The sheet's answer. On a ready or failed entry it changes the sound: the clip is made again with the other choice.
-    public func answer(_ id: String, keepSound: Bool) {
-        guard let e = entry(id) else { return }
-        switch e.phase {
-        case .askSound:
-            let old = e.serverID
-            if old != nil, e.info != nil, e.soundOn == keepSound { update(id) { $0.phase = .ready }; return }   // the same answer: nothing changes
-            restart(id, keepSound: keepSound, deleting: old)
-        case .failed: restart(id, keepSound: keepSound, deleting: nil)
-        default: break
+    /// The Options switch "Use the sound of my videos": clips from now on use it, and clips already made (or on their way) with the other choice are made again with this one.
+    public func setSound(_ on: Bool) {
+        guard on != defaultSound else { return }
+        defaultSound = on
+        for e in entries where e.hasAudio != false && (e.useAudio ?? false) != on {
+            switch e.phase {
+            case .ready, .uploading, .analysing: restart(e.id, keepSound: on, deleting: e.serverID)      // made (or on its way) with the other choice: made again with this one
+            default: update(e.id) { $0.useAudio = on }                                                       // not made yet, or failed: it is made with this one
+            }
         }
     }
 
@@ -553,14 +537,6 @@ public final class ClipsModel {
             if let old, let api { try? await api.delete(id: old) }
             await run(id)
         }
-    }
-
-    /// Reopens the sheet for a ready clip (tap on its tile).
-    public func askAgain(_ id: String) { if let e = entry(id), e.isReady, e.hasAudio != false { update(id) { $0.phase = .askSound } } }
-    /// The sheet was closed without an answer: a ready clip goes back to ready; a new pick is dropped (the choice cannot be left empty).
-    public func dismissSheet(_ id: String) {
-        guard let e = entry(id), e.phase == .askSound else { return }
-        if e.serverID != nil, e.info != nil { update(id) { $0.phase = .ready } } else { remove(id) }
     }
 
     private func run(_ id: String) async {
@@ -596,6 +572,11 @@ public final class ClipsModel {
             let target = file
             let hash = try await Task.detached { try VideoClipRules.sha256(of: target) }.value
             let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil ?? 0
+            clipBytes[id] = Int64(size); reportBytes()
+            if let gate = uploadGate {
+                await gate.awaitOpen { hold in Task { @MainActor [weak self] in self?.update(id) { $0.phase = .held(wifi: hold == .wifi) } } }
+                if Task.isCancelled { return }
+            }
             update(id) { $0.phase = .uploading(0) }
             switch try await api.createSlot(size: size, contentType: sendType, useAudio: entry(id)?.useAudio ?? false, sha256: hash) {
             case .duplicate(let clip): finish(id, clip)
@@ -642,6 +623,7 @@ public final class ClipsModel {
     }
 
     private func finish(_ id: String, _ clip: ClipInfo) {
+        clipBytes[id] = nil; reportBytes()
         if clip.ready { update(id) { $0.phase = .ready; if !clip.id.isEmpty { $0.serverID = clip.id }; $0.info = clip }; if let e = entry(id) { onReady?(e) } }
         else if clip.status == "rejected" || clip.code == "rejected" { fail(id, ClipFailure(.rejected)) }
         else { fail(id, ClipFailure(.prepFailed, serverMessage: clip.message)) }
@@ -677,10 +659,31 @@ public final class ClipsModel {
         tasks[id] = Task { [weak self] in await self?.poll(id, sid) }
     }
 
+    /// The grid sheet removed clips: they leave the screen at once, but nothing stops and nothing is deleted while the Undo window is open (`unhide` puts them back where they were).
+    @discardableResult public func hide(_ ids: [String]) -> [(Int, String)] {
+        var moved: [(Int, String)] = []
+        for id in ids { if let i = entries.firstIndex(where: { $0.id == id }) { held[id] = (entries[i], i); entries.remove(at: i); moved.append((i, id)) } }
+        return moved
+    }
+    public func unhide(_ ids: [String]) {
+        let back = ids.compactMap { id in held.removeValue(forKey: id).map { ($0.index, $0.entry) } }
+        entries = reinsert(entries, back)
+    }
+    /// The Undo window ended: now they are removed for real (as `remove`).
+    public func commitRemove(_ ids: [String]) {
+        for id in ids {
+            let e = held.removeValue(forKey: id)?.entry ?? entry(id)
+            tasks[id]?.cancel(); tasks[id] = nil; types[id] = nil; uncut[id] = nil; clipBytes[id] = nil; reportBytes()
+            if let f = files.removeValue(forKey: id) { try? FileManager.default.removeItem(at: f) }
+            entries.removeAll { $0.id == id }
+            if let sid = e?.serverID, let api { Task { try? await api.delete(id: sid) } }
+        }
+    }
+
     /// Take a clip out: everything for it stops, its private copy goes, and the server is asked to delete its record (a clip a made video uses keeps its own copy).
     public func remove(_ id: String) {
         let e = entry(id)
-        tasks[id]?.cancel(); tasks[id] = nil; types[id] = nil; uncut[id] = nil
+        tasks[id]?.cancel(); tasks[id] = nil; types[id] = nil; uncut[id] = nil; clipBytes[id] = nil; reportBytes()
         if let f = files.removeValue(forKey: id) { try? FileManager.default.removeItem(at: f) }
         entries.removeAll { $0.id == id }
         if let sid = e?.serverID, let api { Task { try? await api.delete(id: sid) } }
@@ -690,7 +693,7 @@ public final class ClipsModel {
     public func restore(_ previous: [ClipEntry]) async -> Int {
         let known = Set(entries.compactMap(\.serverID))
         let api = self.api
-        let r = await AttachRestore.clips(previous.filter { $0.serverID.map { !known.contains($0) } ?? false }, room: max(0, (caps?.clipsPerVideo ?? 0) - counted)) { sid in
+        let r = await AttachRestore.clips(previous.filter { $0.serverID.map { !known.contains($0) } ?? false }, room: max(0, VideoCap.room(attached: counted + libraryVideos + photosAttached))) { sid in
             guard let api else { return .unknown }
             return await AttachRestore.ask { try await api.status(id: sid) }
         }
@@ -700,14 +703,14 @@ public final class ClipsModel {
 
     /// The clip left the screen but its record stays (the library keeps it now): only the local copy goes, the server is not asked to delete anything.
     public func forget(_ id: String) {
-        tasks[id]?.cancel(); tasks[id] = nil; types[id] = nil; uncut[id] = nil
+        tasks[id]?.cancel(); tasks[id] = nil; types[id] = nil; uncut[id] = nil; clipBytes[id] = nil; reportBytes()
         if let f = files.removeValue(forKey: id) { try? FileManager.default.removeItem(at: f) }
         entries.removeAll { $0.id == id }
     }
 
     /// After a video was started: the clips belong to it. Local copies go; the server records stay.
     public func clearAfterSend() {
-        tasks.values.forEach { $0.cancel() }; tasks = [:]; types = [:]; uncut = [:]
+        tasks.values.forEach { $0.cancel() }; tasks = [:]; types = [:]; uncut = [:]; clipBytes = [:]; reportBytes()
         files.values.forEach { try? FileManager.default.removeItem(at: $0) }; files = [:]
         entries = []
     }

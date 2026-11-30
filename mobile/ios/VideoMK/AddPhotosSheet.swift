@@ -33,8 +33,8 @@ struct LibraryPickerSheet: View {
             topBar
             Group {
                 if let media {
-                    LibraryChooser(media: media, selection: selection, collectionID: $collectionID, feeds: $feeds, onLimit: { showToast(tr("add.limit_toast", PhotoLimits.maxPhotos)) },
-                                   videoRoom: nil, onVideoLimit: { showToast(VideoCap.message()) }, addingToLibrary: $addingToLibrary)
+                    LibraryChooser(media: media, selection: selection, collectionID: $collectionID, feeds: $feeds, onLimit: {},
+                                   videoRoom: nil, onVideoLimit: {}, addingToLibrary: $addingToLibrary)
                 } else {
                     MediaMessage(symbol: "photo.on.rectangle", title: tr("add.my_media_isnt_available"), text: tr("add.sign_in_again_to_use"), button: nil) {}
                 }
@@ -44,6 +44,7 @@ struct LibraryPickerSheet: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 if let toast { ToastBar(text: toast, symbol: "info.circle", identifier: "limitToast") }
+                else if forVideo, selection.count > 0, selection.count >= cap { ToastBar(text: tr("cx.lib.room", 0), symbol: "info.circle", identifier: "roomLine") }      // no toast, no refusal: the bar says there is no room left
                 Button { commit() } label: {
                     HStack(spacing: Theme.Space.s) { Image(systemName: "photo.badge.plus").accessibilityHidden(true); Text(LibraryAttach.addTitle(SelectionKinds.split(ids: selection.ordered, lookup: pickedLookup))).monospacedDigit() }
                 }
@@ -58,7 +59,6 @@ struct LibraryPickerSheet: View {
         .onChange(of: selection.count, initial: true) { _, _ in selection.limit = cap; selection.active = true }
         .onAppear { if let media { kindBefore = media.kindFilter; media.kindFilter = .all } }
         .onDisappear { if let media, let was = kindBefore { media.kindFilter = was; kindBefore = nil } }
-        .rawOfferDialog(media?.raw, host: "picker")
         .onChange(of: addingToLibrary) { _, items in
             guard !items.isEmpty, let media else { return }
             let picked = items; addingToLibrary = []

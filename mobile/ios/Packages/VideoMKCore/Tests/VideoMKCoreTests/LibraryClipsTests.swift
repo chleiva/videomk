@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import VideoMKCore
 
-// A video of My media used in a new video (R186, docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6): which 5 seconds (default 0) and the sound (default off) asked once, "use for all",
-// the prepare call and its poll, the `library_media` entries as {id, start, sound}, the 409 answers of Create.
+// A video of My media used in a new video (R186, docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6; R252: nothing is asked): ready at once with {start 0, sound}, the sound is the one Options switch,
+// the prepare call, the `library_media` entries as {id, start, sound}, the 409 answers of Create.
 
 private func spanish<T>(_ body: () throws -> T) rethrows -> T { try Localization.$override.withValue(.es, operation: body) }
 
@@ -22,13 +22,6 @@ private func video(_ id: String, duration: Double = 42, audio: Bool = true) -> L
         #expect(back[0] as? String == "p1" && (back[1] as? [String: Any])?["start"] as? Double == 0 && (back[1] as? [String: Any])?["sound"] as? Bool == false, "the defaults are sent: start 0, sound off")
         let body = LibraryMediaRequests.prepareBody(libraryID: "v1", start: -3, sound: false)
         #expect(body["library_id"] as? String == "v1" && body["start"] as? Double == 0 && body["sound"] as? Bool == false)
-    }
-
-    @Test func theFiveSecondsAlwaysFitInsideTheVideo() {
-        #expect(LibraryCut.maxStart(duration: 42) == 37 && LibraryCut.maxStart(duration: 12.4) == 7 && LibraryCut.maxStart(duration: 5) == 0 && LibraryCut.maxStart(duration: 3) == 0 && LibraryCut.maxStart(duration: nil) == 0)
-        #expect(LibraryCut.canChoose(duration: 42) && !LibraryCut.canChoose(duration: 5.2) && !LibraryCut.canChoose(duration: 3))
-        #expect(LibraryCut.clamp(50, duration: 42) == 37 && LibraryCut.clamp(-1, duration: 42) == 0)
-        #expect(LibraryCut.range(start: 12, duration: 42) == "0:12 - 0:17" && LibraryCut.range(start: 0, duration: 3) == "0:00 - 0:03")
     }
 
     @Test func aBriefRequestWritesTheChoicesToo() throws {
@@ -90,61 +83,31 @@ extension CoreTests {
 }
 
 @Suite struct LibraryClipsModelTests {
-    @Test @MainActor func aNewVideoAsksOnceAndPhotosNeverDo() {
+    @Test @MainActor func aNewVideoIsReadyAtOnceWithNoQuestionAndPhotosAreNeverPartOfIt() {
         let m = LibraryClipsModel()
         m.sync([LibraryPhoto(id: "p1"), video("v1"), video("v2"), video("v1")])
-        #expect(m.entries.map(\.id) == ["v1", "v2"] && m.asking.map(\.id) == ["v1", "v2"])
+        #expect(m.entries.map(\.id) == ["v1", "v2"] && m.choices() == ["v1": LibraryChoice(start: 0, sound: true), "v2": LibraryChoice(start: 0, sound: true)], "from the start, with the sound the switch says (on by default)")
         m.sync([video("v1"), video("v3")])
-        #expect(m.entries.map(\.id) == ["v1", "v3"] && m.asking.map(\.id) == ["v1", "v3"], "v2 left the draft")
+        #expect(m.entries.map(\.id) == ["v1", "v3"], "v2 left the draft")
     }
 
-    @Test @MainActor func theAnswerIsOnlyRecordedWithItsStartAndSoundAndNothingIsPreparedOnThePhone() {
+    @Test @MainActor func theOneSwitchDecidesTheSoundOfEveryVideoAndAVideoWithNoSoundNeverUsesAny() {
         let m = LibraryClipsModel()
-        m.sync([video("v1")])
-        m.choose("v1", LibraryChoice(start: 12, sound: true))
-        #expect(m.asking.isEmpty && m.entries[0].isReady && m.entries[0].choice == LibraryChoice(start: 12, sound: true))
-        #expect(m.choices() == ["v1": LibraryChoice(start: 12, sound: true)])
-        m.reopen("v1")
-        #expect(m.asking.map(\.id) == ["v1"], "tapping the video reopens the question")
-        m.choose("v1", LibraryChoice(start: 10, sound: false))
-        #expect(m.asking.isEmpty && m.choices()["v1"]?.start == 10)
+        m.sync([video("v1"), video("v2", audio: false)])
+        #expect(m.choices()["v1"]?.sound == true && m.choices()["v2"]?.sound == false)
+        m.setSound(false)
+        #expect(m.choices().values.allSatisfy { !$0.sound && $0.start == 0 })
+        m.sync([video("v1"), video("v2", audio: false), video("v3")])
+        #expect(m.choices()["v3"]?.sound == false, "a video that comes later follows the switch")
+        m.setSound(true)
+        #expect(m.choices()["v1"]?.sound == true && m.choices()["v3"]?.sound == true && m.choices()["v2"]?.sound == false)
     }
 
-    @Test @MainActor func theDefaultsAreTheFirstFiveSecondsWithNoSound() {
+    @Test @MainActor func everyVideoIsPartOfTheRequestWithItsChoiceAndRemovingOrClearingLeavesNothing() {
         let m = LibraryClipsModel()
         m.sync([video("v1"), video("v2")])
-        m.dismiss()                                    // the sheet was closed without an answer
-        #expect(m.choices() == ["v1": LibraryChoice(), "v2": LibraryChoice()] && m.entries.allSatisfy(\.isReady))
-    }
-
-    @Test @MainActor func aVideoWithNoSoundNeverAsksForIt() {
-        let m = LibraryClipsModel()
-        m.sync([video("v1", audio: false)])
-        m.choose("v1", LibraryChoice(start: 0, sound: true))
-        #expect(m.choices()["v1"]?.sound == false)
-    }
-
-    @Test @MainActor func useForAllKeepsEachStartInsideItsOwnLength() {
-        let m = LibraryClipsModel()
-        m.sync([video("v1", duration: 40), video("v2", duration: 8), video("v3", duration: 3)])
-        m.chooseAll(LibraryChoice(start: 20, sound: true))
-        let c = m.choices()
-        #expect(c["v1"]?.start == 20 && c["v2"]?.start == 3 && c["v3"]?.start == 0)
-        #expect(c["v1"]?.sound == true && c["v2"]?.sound == true, "one sound answer for the whole batch (a video without sound keeps none)")
-    }
-
-    @Test @MainActor func closingTheSheetOnAReopenedVideoLeavesItAsItWas() {
-        let m = LibraryClipsModel()
-        m.sync([video("v1")]); m.choose("v1", LibraryChoice(start: 4))
-        m.reopen("v1"); m.dismiss()
-        #expect(m.asking.isEmpty && m.entries[0].choice?.start == 4)
-    }
-
-    @Test @MainActor func aVideoNobodyAnsweredIsStillPartOfTheRequestAsItsPlainIdAndRemovingOrClearingLeavesNothing() {
-        let m = LibraryClipsModel()
-        m.sync([video("v1"), video("v2")]); m.choose("v2", LibraryChoice(start: 1))
-        #expect(m.choices() == ["v2": LibraryChoice(start: 1)])
-        #expect(LibraryMediaRequests.entries(["v1", "v2"], choices: m.choices())[0] as? String == "v1")
+        let entries = LibraryMediaRequests.entries(["v1", "v2"], choices: m.choices())
+        #expect((entries[0] as? [String: Any])?["id"] as? String == "v1" && (entries[1] as? [String: Any])?["start"] as? Double == 0)
         m.remove("v2"); #expect(m.entries.map(\.id) == ["v1"])
         m.clear(); #expect(m.isEmpty && m.choices().isEmpty)
     }
@@ -156,34 +119,33 @@ extension CoreTests {
         let done = try item(#"{"video_id":"b","status":"COMPLETE","skipped_media":[{"id":"L1","reason":"unusable"},{"id":"L2","reason":"gone"}]}"#)
         #expect(!done.preparing && done.skippedMedia == 2)
         let old = try item(#"{"video_id":"c","status":"COMPLETE"}"#)
-        #expect(!old.preparing && old.skippedMedia == 0, "an older server says nothing of this")
+        #expect(!old.preparing && old.skippedMedia == 0 && old.leftOutText == nil && old.leftOutLine == nil, "an older server says nothing of this")
+    }
+
+    @Test func theLeftOutLineIsTheServersAndShowsOnlyWhenSomethingWasLeftOut() throws {
+        func item(_ json: String) throws -> VideoItem { try JSONDecoder().decode(VideoItem.self, from: Data(json.utf8)) }
+        let some = try item(#"{"video_id":"a","status":"COMPLETE","left_out":{"count":14},"left_out_line":"We used 61 of your 75 photos and 4:10 of your 1 h 32 min of video.","partial_line":"We couldn't use 1 of your videos. The rest are in your video."}"#)
+        #expect(some.leftOutText == "We used 61 of your 75 photos and 4:10 of your 1 h 32 min of video." && some.leftOutCount == 14 && some.partialLine?.hasPrefix("We couldn't use 1") == true)
+        let none = try item(#"{"video_id":"b","status":"COMPLETE","left_out":{"count":0},"left_out_line":"Everything was used."}"#)
+        #expect(none.leftOutText == nil, "nothing is shown when everything was used")
+        let blank = try item(#"{"video_id":"c","status":"COMPLETE","left_out":{"count":2},"left_out_line":"   "}"#)
+        #expect(blank.leftOutText == nil)
     }
 
     @Test func theWordsOfThePhasesAndOfTheNoteAreInBothLanguages() {
-        #expect(tr("making.line.preparing") == "Getting your videos ready" && tr("videos.made_without", 1) == "Made without 1 clip that could not be used" && tr("videos.made_without", 2) == "Made without 2 clips that could not be used")
-        spanish {
-            #expect(tr("making.line.preparing") == "Preparando tus videos" && tr("videos.made_without", 1) == "Hecho sin 1 clip que no se pudo usar" && tr("videos.made_without", 3) == "Hecho sin 3 clips que no se pudieron usar")
-            #expect(tr("videos.uploading_photos", 2, 5) == "Enviando tus archivos, 2 de 5" && LibraryClipWords.sound(LibraryChoice(sound: true)) == "Con sonido")
-        }
+        #expect(tr("making.line.preparing") == "Getting your videos ready")
+        spanish { #expect(tr("making.line.preparing") == "Preparando tus videos") }
         #expect(tr("videos.uploading_photos", 2, 5) == "Sending your files, 2 of 5")
+        spanish { #expect(tr("videos.uploading_photos", 2, 5) == "Enviando tus archivos, 2 de 5") }
     }
 
-    @Test func aStalledClipOfThePhoneNeverHoldsCreateAndAFailedOneStillAsksToBeRemoved() {
+    @Test func aStalledVideoOfThePhoneNeverHoldsCreateAndAFailedOneStillAsksToBeRemoved() {
         let ready = ClipEntry(id: "a", phase: .ready)
         let stalled = ClipEntry(id: "b", phase: .failed(ClipFailure(.stalled)))
         let rejected = ClipEntry(id: "c", phase: .failed(ClipFailure(.rejected)))
         #expect(VideoClipRules.createGate([ready, stalled]) == .go)
         #expect(VideoClipRules.createGate([ready, stalled, rejected]) == .remove)
         #expect(VideoClipRules.createGate([ClipEntry(id: "d", phase: .analysing(slow: true))]) == .wait)
-    }
-
-    @Test func theWordsAreTheOnesAndroidUsesInBothLanguages() {
-        let e = LibraryClip(video: video("v1", duration: 20), choice: LibraryChoice(start: 3, sound: true), phase: .ready)
-        #expect(LibraryClipWords.tile(e).contains("0:03 - 0:08") || Localization.shared.language == .es)
-        #expect(LibraryClipWords.sound(LibraryChoice(sound: true)) == "Sound on" && LibraryClipWords.sound(LibraryChoice()) == "Sound off" || Localization.shared.language == .es)
-        spanish {
-            #expect(tr("mvid.pick.use_all", 4) == "Usar el mismo sonido en los 4 videos" && tr("mvid.pick.use_all", 1) == "Usar para este video")
-            #expect(tr("mvid.pick.sound") == "Usar el sonido de este video")
-        }
+        #expect(VideoClipRules.createGate([ClipEntry(id: "e", phase: .held(wifi: true))]) == .wait, "a video held for Wi-Fi is still on its way")
     }
 }

@@ -6,6 +6,8 @@ import Foundation
 
 /// `capabilities.looks`: the tiles of the picker and the cast. Never hard-coded: labels, notes and pictures are the server's.
 public struct LookCapabilities: Sendable, Equatable {
+    /// R252: the server says `looks_with_media`: every look is made with the person's own photos and videos. Attached media then restricts nothing (a presentation still does).
+    public var withMedia = false
     public struct Extra: Sendable, Equatable, Identifiable {
         public var id: String, label: String
         public var note: String?
@@ -194,20 +196,25 @@ public enum LookRules {
 
     public enum Reset: Sendable, Equatable { case photos, deck, plan, gone }
 
+    /// R252: with `looks_with_media` the person's own photos and videos restrict nothing; only a presentation does.
+    static func effective(_ a: Attached, _ caps: LookCapabilities) -> Attached { caps.withMedia ? Attached(photos: false, deck: a.deck) : a }
+
     /// A look made from these attachments? (The person's own photos or slides are the pictures of the video: the drawn looks are not offered then.)
     static func fits(_ o: LookCapabilities.Option, _ a: Attached) -> Bool { (!a.photos || o.withPhotos) && (!a.deck || o.withDeck) }
 
     /// At most four tiles in the server's order, always in the same places. Hidden: only a look this stage does not have. A look that is not made from
     /// what is attached, or that the plan does not include, stays in place, dimmed, with its reason (one treatment for "you cannot have this").
-    public static func tiles(_ caps: LookCapabilities, attached: Attached = .nothing) -> [Tile] {
-        Array(caps.options.filter(\.available).prefix(4)).map { o in
+    public static func tiles(_ caps: LookCapabilities, attached attachedIn: Attached = .nothing) -> [Tile] {
+        let attached = effective(attachedIn, caps)
+        return Array(caps.options.filter(\.available).prefix(4)).map { o in
             Tile(option: o, blocked: attached.photos && !o.withPhotos ? .photos : attached.deck && !o.withDeck ? .deck : !o.allowed ? .plan : nil)
         }
     }
 
     /// Keeps a choice inside what can be made now. Returns the reason when the look itself had to go back to Auto.
-    public static func normalized(_ choice: LookChoice, caps: LookCapabilities?, attached: Attached = .nothing) -> (choice: LookChoice, reset: Reset?) {
+    public static func normalized(_ choice: LookChoice, caps: LookCapabilities?, attached attachedIn: Attached = .nothing) -> (choice: LookChoice, reset: Reset?) {
         guard let caps else { return (LookChoice(), nil) }                 // an older server: nothing is sent
+        let attached = effective(attachedIn, caps)
         guard choice.look != LookChoice.auto else { return (LookChoice(), nil) }
         guard let o = caps.option(choice.look), o.available else { return (LookChoice(), .gone) }
         if attached.photos, !o.withPhotos { return (LookChoice(), .photos) }
@@ -225,7 +232,7 @@ public enum LookRules {
 
     /// A tap on a tile. Locked and hidden tiles change nothing. Choosing another look drops the cast and the extras of the one before.
     public static func select(_ id: String, in choice: LookChoice, caps: LookCapabilities, attached: Attached = .nothing) -> LookChoice {
-        guard tiles(caps, attached: attached).contains(where: { $0.id == id && !$0.locked }) else { return choice }
+        guard tiles(caps, attached: effective(attached, caps)).contains(where: { $0.id == id && !$0.locked }) else { return choice }
         return id == choice.look ? choice : LookChoice(look: id)
     }
 

@@ -24,13 +24,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "All photos"
+            "value" : "All"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Todas las fotos"
+            "value" : "Todo"
           }
         }
       }
@@ -65,23 +65,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Libera espacio en tu biblioteca de VideoMK para agregar fotos."
-          }
-        }
-      }
-    },
-    "add.limit_toast" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You can add up to %lld photos and videos. Remove one to choose another."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puedes agregar hasta %lld fotos y videos. Quita uno para elegir otro."
           }
         }
       }
@@ -392,23 +375,6 @@
         }
       }
     },
-    "attach.library_photo_n_of" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VideoMK photo %1$lld of %2$lld"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Foto %1$lld de %2$lld de VideoMK"
-          }
-        }
-      }
-    },
     "attach.nothing_selected" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -443,23 +409,6 @@
         }
       }
     },
-    "attach.photo_n_of" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Photo %1$lld of %2$lld"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Foto %1$lld de %2$lld"
-          }
-        }
-      }
-    },
     "attach.preparing" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -473,40 +422,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Preparando %1$lld de %2$lld"
-          }
-        }
-      }
-    },
-    "attach.remove_label" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quitar %@"
-          }
-        }
-      }
-    },
-    "attach.remove_photo" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove photo %lld"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quitar la foto %lld"
           }
         }
       }
@@ -1317,23 +1232,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agrega unas palabras más (faltan %lld)"
-          }
-        }
-      }
-    },
-    "create.add_more_photos" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add more photos"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agregar más fotos"
           }
         }
       }
@@ -11979,13 +11877,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add photos"
+            "value" : "Add photos or videos"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agregar fotos"
+            "value" : "Agregar fotos o videos"
           }
         }
       }
@@ -12991,23 +12889,6 @@
         }
       }
     },
-    "create.photo_library" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Photo library"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fototeca"
-          }
-        }
-      }
-    },
     "create.create_length" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13038,23 +12919,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quedan %lld"
-          }
-        }
-      }
-    },
-    "attach.add_dot_n" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add · %lld"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agregar · %lld"
           }
         }
       }
@@ -14076,23 +13940,6 @@
         }
       }
     },
-    "vclip.add" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add a video"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agregar un video"
-          }
-        }
-      }
-    },
     "vclip.reason.off" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14133,13 +13980,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You have added today's video clips. They come back tomorrow."
+            "value" : "You have added today's videos from your phone. They come back tomorrow."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ya agregaste los clips de video de hoy. Vuelven mañana."
+            "value" : "Ya agregaste los videos de tu teléfono de hoy. Vuelven mañana."
           }
         }
       }
@@ -14161,561 +14008,6 @@
         }
       }
     },
-    "vclip.sheet.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Use this clip's sound?"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Use these clips' sound?"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "¿Usar el sonido de este clip?"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "¿Usar el sonido de estos clips?"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "vclip.sheet.keep" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keep sound"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conservar el sonido"
-          }
-        }
-      }
-    },
-    "vclip.sheet.none" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No sound"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin sonido"
-          }
-        }
-      }
-    },
-    "vclip.sheet.keep_help" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "We turn the words into text so the clip can follow your story. Only use sound you are happy to share."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "We turn the words into text so the clips can follow your story. Only use sound you are happy to share."
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Convertimos las palabras en texto para que el clip siga tu historia. Usa solo sonido que quieras compartir."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Convertimos las palabras en texto para que los clips sigan tu historia. Usa solo sonido que quieras compartir."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "vclip.sheet.none_help" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "The clip plays without its own sound."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "The clips play without their own sound."
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "El clip se reproduce sin su propio sonido."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Los clips se reproducen sin su propio sonido."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "vclip.notice.first" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only the first 5 seconds of a clip are used."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo se usan los primeros 5 segundos de un clip."
-          }
-        }
-      }
-    },
-    "vclip.notice.longer" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your clip is %lld seconds. We will use the first 5."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu clip dura %lld segundos. Usaremos los primeros 5."
-          }
-        }
-      }
-    },
-    "vclip.privacy" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We keep a small 5-second copy of your clip to use in your videos. The original is deleted straight away, and copies you do not use are deleted after 14 days."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guardamos una copia pequeña de 5 segundos de tu clip para usarla en tus videos. El original se borra de inmediato, y las copias que no uses se borran después de 14 días."
-          }
-        }
-      }
-    },
-    "vclip.chip.first5" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "first 5 s"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "primeros 5 s"
-          }
-        }
-      }
-    },
-    "vclip.chip.5s" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "5 s"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "5 s"
-          }
-        }
-      }
-    },
-    "vclip.sound.on" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sound on"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Con sonido"
-          }
-        }
-      }
-    },
-    "vclip.sound.off" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sound off"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin sonido"
-          }
-        }
-      }
-    },
-    "vclip.remove" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove clip"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quitar clip"
-          }
-        }
-      }
-    },
-    "vclip.a11y.ready" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video clip, %1$@, %2$@. Double tap to change the sound."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clip de video, %1$@, %2$@. Toca dos veces para cambiar el sonido."
-          }
-        }
-      }
-    },
-    "vclip.a11y.uploading" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video clip, uploading, %lld percent"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clip de video, subiendo, %lld por ciento"
-          }
-        }
-      }
-    },
-    "vclip.a11y.preparing" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video clip, getting ready"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clip de video, preparándose"
-          }
-        }
-      }
-    },
-    "vclip.a11y.failed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video clip, did not work. %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clip de video, no funcionó. %@"
-          }
-        }
-      }
-    },
-    "vclip.a11y.asking" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video clip, waiting for your answer about its sound"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clip de video, esperando tu respuesta sobre su sonido"
-          }
-        }
-      }
-    },
-    "vclip.status.preparing" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preparing your clip…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preparando tu clip…"
-          }
-        }
-      }
-    },
-    "vclip.status.uploading" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uploading %lld%%"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subiendo %lld%%"
-          }
-        }
-      }
-    },
-    "vclip.status.slow" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Still preparing. This clip is taking a little longer."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Still preparing. These clips are taking a little longer."
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Todavía preparando. Este clip está tardando un poco más."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Todavía preparando. Estos clips están tardando un poco más."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "vclip.status.dropped" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "We used your clip without its sound."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usamos tu clip sin su sonido."
-          }
-        }
-      }
-    },
-    "vclip.status.trimmed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "First 5 seconds used"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se usan los primeros 5 segundos"
-          }
-        }
-      }
-    },
-    "vclip.announce.ready" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clip ready"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clip listo"
-          }
-        }
-      }
-    },
-    "vclip.try_again" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Try again"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reintentar"
-          }
-        }
-      }
-    },
-    "vclip.usage" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Each clip appears where your story talks about it."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cada clip aparece donde tu historia habla de él."
-          }
-        }
-      }
-    },
-    "vclip.wait_to_create" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your clips are almost ready. Create will be ready in a moment."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tus clips casi están listos. Crear estará listo en un momento."
-          }
-        }
-      }
-    },
     "vclip.remove_to_create" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14728,7 +14020,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo usar uno de tus videos. Quítalo o inténtalo de nuevo y luego toca Crear."
+            "value" : "No se pudo usar uno de tus videos. Quítalo o inténtalo de nuevo, y luego toca Crear."
           }
         }
       }
@@ -14739,13 +14031,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "That clip is still too large"
+            "value" : "That video is still too large"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ese clip sigue siendo demasiado grande"
+            "value" : "Ese video sigue siendo demasiado grande"
           }
         }
       }
@@ -14756,47 +14048,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This clip is still too large after trimming (limit %lld MB). Try a shorter or lower-resolution clip."
+            "value" : "This video is still too large after cutting (limit %lld MB). Try a shorter or lower-resolution video."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este clip sigue siendo demasiado grande después de recortarlo (límite %lld MB). Prueba con uno más corto o de menor resolución."
-          }
-        }
-      }
-    },
-    "vclip.err.long.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "That clip is too long"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ese clip es demasiado largo"
-          }
-        }
-      }
-    },
-    "vclip.err.long.body" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick a clip under 10 minutes, or shorten it in Photos first."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige un clip de menos de 10 minutos, o acórtalo antes en Fotos."
+            "value" : "Este video sigue siendo demasiado grande después de cortarlo (límite %lld MB). Prueba con uno más corto o de menor resolución."
           }
         }
       }
@@ -14807,13 +14065,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We could not use that clip"
+            "value" : "We couldn't read this video"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No pudimos usar ese clip"
+            "value" : "No pudimos leer este video"
           }
         }
       }
@@ -14841,13 +14099,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We couldn't use this clip"
+            "value" : "We couldn't use this video"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No pudimos usar este clip"
+            "value" : "No pudimos usar este video"
           }
         }
       }
@@ -14875,13 +14133,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "That is today's clips"
+            "value" : "That is today's videos from your phone"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esos son los clips de hoy"
+            "value" : "Esos son los videos de tu teléfono de hoy"
           }
         }
       }
@@ -14909,13 +14167,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adding clips is paused"
+            "value" : "Adding videos is paused"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agregar clips está en pausa"
+            "value" : "Agregar videos está en pausa"
           }
         }
       }
@@ -14943,13 +14201,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Clips need another plan"
+            "value" : "Videos need another plan"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los clips necesitan otro plan"
+            "value" : "Los videos necesitan otro plan"
           }
         }
       }
@@ -14960,13 +14218,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your plan does not include video clips yet."
+            "value" : "Your plan does not include videos from your phone yet."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu plan todavía no incluye clips de video."
+            "value" : "Tu plan todavía no incluye videos de tu teléfono."
           }
         }
       }
@@ -15028,13 +14286,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This clip is taking longer than expected. You can wait or remove it."
+            "value" : "This video is taking longer than expected. You can wait or remove it."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este clip está tardando más de lo esperado. Puedes esperar o quitarlo."
+            "value" : "Este video está tardando más de lo esperado. Puedes esperar o quitarlo."
           }
         }
       }
@@ -15073,60 +14331,19 @@
         }
       }
     },
-    "vclip.reason.full" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "This video is full: one photo or video is the most it can use."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "This video is full: it can use up to %lld photos and videos together."
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Este video está lleno: una foto o video es lo máximo que puede usar."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Este video está lleno: puede usar hasta %lld fotos y videos juntos."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "vclip.err.cut.title" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We couldn't prepare this clip"
+            "value" : "We couldn't prepare this video"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No pudimos preparar este clip"
+            "value" : "No pudimos preparar este video"
           }
         }
       }
@@ -15137,163 +14354,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The first 5 seconds could not be cut on your phone. Try again, or pick another clip."
+            "value" : "Try again, or choose another video."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudieron cortar los primeros 5 segundos en tu teléfono. Reintenta, o elige otro clip."
-          }
-        }
-      }
-    },
-    "vclip.upload_anyway" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upload anyway"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Subir de todos modos"
-          }
-        }
-      }
-    },
-    "vclip.a11y.waiting" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video clip, waiting its turn"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clip de video, esperando su turno"
-          }
-        }
-      }
-    },
-    "vclip.status.preparing_many" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Preparing %lld clip…"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Preparing %lld clips…"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Preparando %lld clip…"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Preparando %lld clips…"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "vclip.status.waiting" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Waiting…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esperando…"
-          }
-        }
-      }
-    },
-    "vclip.status.uploading_many" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Uploading %lld clip…"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Uploading %lld clips…"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Subiendo %lld clip…"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Subiendo %lld clips…"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "vclip.keep_waiting" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keep waiting"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seguir esperando"
+            "value" : "Reintenta, o elige otro video."
           }
         }
       }
@@ -15304,13 +14371,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't prepare this clip"
+            "value" : "Couldn't prepare this video"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo preparar este clip"
+            "value" : "No se pudo preparar este video"
           }
         }
       }
@@ -15321,30 +14388,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Try again. This one does not count against today's clips."
+            "value" : "Try again. This one does not count against today's videos."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inténtalo de nuevo. Este no cuenta para los clips de hoy."
-          }
-        }
-      }
-    },
-    "vclip.picked_some" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Added the first %lld. That is all that fits right now."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se agregaron los primeros %lld. Es todo lo que cabe por ahora."
+            "value" : "Inténtalo de nuevo. Este no cuenta para los videos de hoy."
           }
         }
       }
@@ -15624,13 +14674,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You have added today's clips. They come back tomorrow."
+            "value" : "You have added today's videos. They come back tomorrow."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ya agregaste los clips de hoy. Vuelven mañana."
+            "value" : "Ya agregaste los videos de hoy. Vuelven mañana."
           }
         }
       }
@@ -15641,13 +14691,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This clip is not available any more. Choose it again."
+            "value" : "This video is not available any more. Choose it again."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este clip ya no está disponible. Elígelo de nuevo."
+            "value" : "Este video ya no está disponible. Elígelo de nuevo."
           }
         }
       }
@@ -16295,115 +15345,6 @@
         }
       }
     },
-    "mvid.room.fits" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "1 of your videos fits in a video on this plan."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld of your videos fit in a video on this plan."
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "1 de tus videos cabe en un video de este plan."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld de tus videos caben en un video de este plan."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "mvid.room.over" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A video on this plan holds %lld of your %lld videos. Choose fewer."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un video de este plan admite %lld de tus %lld videos. Elige menos."
-          }
-        }
-      }
-    },
-    "mvid.add_n_one_video" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add %lld (1 video)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agregar %lld (1 video)"
-          }
-        }
-      }
-    },
-    "mvid.add_n_videos" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add %lld (%lld videos)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agregar %lld (%lld videos)"
-          }
-        }
-      }
-    },
-    "mvid.attached.video" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From VideoMK, video"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desde VideoMK, video"
-          }
-        }
-      }
-    },
     "mvid.storage.videos" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16434,23 +15375,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld de %lld"
-          }
-        }
-      }
-    },
-    "mvid.sound.dropped" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sound off"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin sonido"
           }
         }
       }
@@ -16512,13 +15436,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saves this clip in your VideoMK library"
+            "value" : "Saves this video in your VideoMK library"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guarda este clip en tu biblioteca de VideoMK"
+            "value" : "Guarda este video en tu biblioteca de VideoMK"
           }
         }
       }
@@ -17075,23 +15999,6 @@
         }
       }
     },
-    "mvid.add.videos.hint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add as many as you like. They stay just as they are."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agrega todos los que quieras. Se quedan tal como están."
-          }
-        }
-      }
-    },
     "mvid.create.preparing_wait" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17109,424 +16016,19 @@
         }
       }
     },
-    "mvid.pick.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Which 5 seconds?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Qué 5 segundos?"
-          }
-        }
-      }
-    },
-    "mvid.pick.position" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video %1$lld of %2$lld"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video %1$lld de %2$lld"
-          }
-        }
-      }
-    },
-    "mvid.pick.range" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ to %2$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ a %2$@"
-          }
-        }
-      }
-    },
-    "mvid.pick.slider" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start of the 5 seconds"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inicio de los 5 segundos"
-          }
-        }
-      }
-    },
-    "mvid.pick.slider_desc" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start of the 5 seconds, %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inicio de los 5 segundos, %@"
-          }
-        }
-      }
-    },
-    "mvid.pick.whole" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This video is short, so all of it is used."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este video es corto, así que se usa completo."
-          }
-        }
-      }
-    },
-    "mvid.pick.of_length" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "of %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "de %@"
-          }
-        }
-      }
-    },
-    "mvid.pick.sound" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use the sound of this video"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usar el sonido de este video"
-          }
-        }
-      }
-    },
-    "mvid.pick.sound_help" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Off by default. Turn it on to hear this video's own sound."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desactivado por defecto. Actívalo para oír el sonido propio de este video."
-          }
-        }
-      }
-    },
-    "mvid.pick.no_sound" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This video has no sound."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este video no tiene sonido."
-          }
-        }
-      }
-    },
-    "mvid.pick.use" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use these 5 seconds"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usar estos 5 segundos"
-          }
-        }
-      }
-    },
-    "mvid.pick.use_all" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Use for this video"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Use the same sound for all %lld videos"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Usar para este video"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Usar el mismo sonido en los %lld videos"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "mvid.pick.note" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only 5 seconds of a video are used. Tap the video later to change them."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De un video solo se usan 5 segundos. Toca el video más tarde para cambiarlos."
-          }
-        }
-      }
-    },
-    "mvid.pick.close" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use the first 5 seconds"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usar los primeros 5 segundos"
-          }
-        }
-      }
-    },
-    "mvid.prep.n" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Preparing %lld video"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Preparing %lld videos"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Preparando %lld video"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Preparando %lld videos"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "mvid.prep.a11y.preparing" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, preparing"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, preparando"
-          }
-        }
-      }
-    },
-    "mvid.prep.a11y.ready" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@, ready. %2$@. Double tap to change."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@, listo. %2$@. Toca dos veces para cambiar."
-          }
-        }
-      }
-    },
-    "mvid.prep.a11y.failed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, could not be prepared. Double tap to try again."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, no se pudo preparar. Toca dos veces para intentar de nuevo."
-          }
-        }
-      }
-    },
-    "mvid.prep.sound_on" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sound on"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Con sonido"
-          }
-        }
-      }
-    },
-    "mvid.prep.sound_off" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sound off"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin sonido"
-          }
-        }
-      }
-    },
-    "mvid.prep.change" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Change which 5 seconds"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambiar los 5 segundos"
-          }
-        }
-      }
-    },
     "create.from_videomk" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "From VideoMK"
+            "value" : "From VideoMK library"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desde VideoMK"
+            "value" : "Desde la biblioteca de VideoMK"
           }
         }
       }
@@ -17595,40 +16097,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "De un PowerPoint o PDF de tu teléfono"
-          }
-        }
-      }
-    },
-    "vcap.counter" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld of %2$lld photos and videos"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld de %2$lld fotos y videos"
-          }
-        }
-      }
-    },
-    "vcap.full" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Up to %lld photos and videos in one video. Remove one to add another."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hasta %lld fotos y videos en un video. Quita uno para agregar otro."
           }
         }
       }
@@ -17727,13 +16195,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Made without %lld clip that could not be used"
+                  "value" : "Made without %lld video that could not be used"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Made without %lld clips that could not be used"
+                  "value" : "Made without %lld videos that could not be used"
                 }
               }
             }
@@ -17745,13 +16213,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Hecho sin %lld clip que no se pudo usar"
+                  "value" : "Hecho sin %lld video que no se pudo usar"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Hecho sin %lld clips que no se pudieron usar"
+                  "value" : "Hecho sin %lld videos que no se pudieron usar"
                 }
               }
             }
@@ -17771,7 +16239,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usar solo mis medios"
+            "value" : "Usar solo mis fotos y videos"
           }
         }
       }
@@ -17782,13 +16250,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Extra pictures from open libraries are not added. Your clips and photos may repeat as still frames."
+            "value" : "Extra pictures from open libraries are not added. Your videos and photos may repeat as still frames."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se añaden imágenes de bibliotecas abiertas. Tus clips y fotos pueden repetirse como imágenes fijas."
+            "value" : "No se añaden imágenes de bibliotecas abiertas. Tus videos y fotos pueden repetirse como imágenes fijas."
           }
         }
       }
@@ -17799,13 +16267,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add stock photos and clips"
+            "value" : "Add stock photos and videos"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadir fotos y clips de stock"
+            "value" : "Añadir fotos y videos de stock"
           }
         }
       }
@@ -18548,57 +17016,6 @@
         }
       }
     },
-    "mvid.advice.title.one" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add 1 video?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Agregar 1 video?"
-          }
-        }
-      }
-    },
-    "mvid.advice.title.n" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add %lld videos?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Agregar %lld videos?"
-          }
-        }
-      }
-    },
-    "mvid.advice.mobile" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You are on mobile data. This will use %@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estás con datos móviles. Esto usará %@."
-          }
-        }
-      }
-    },
     "mvid.advice.est.under" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18667,74 +17084,6 @@
         }
       }
     },
-    "mvid.advice.add" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agregar"
-          }
-        }
-      }
-    },
-    "mvid.advice.wifi" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add when on Wi-Fi"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agregar con Wi-Fi"
-          }
-        }
-      }
-    },
-    "mvid.advice.now" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add now"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agregar ahora"
-          }
-        }
-      }
-    },
-    "mvid.advice.cancel" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancel"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancelar"
-          }
-        }
-      }
-    },
     "mvid.raw.waiting_wifi" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18765,6 +17114,1343 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, esperando Wi-Fi"
+          }
+        }
+      }
+    },
+    "cx.ex.1" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tell the story of our trip"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta la historia de nuestro viaje"
+          }
+        }
+      }
+    },
+    "cx.ex.2" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartoon friends react to my videos"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amigos de dibujos animados reaccionan a mis videos"
+          }
+        }
+      }
+    },
+    "cx.ex.3" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The best moments, with music"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los mejores momentos, con música"
+          }
+        }
+      }
+    },
+    "cx.menu.offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs a connection"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita conexión"
+          }
+        }
+      }
+    },
+    "cx.menu.full" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full: %1$lld of %2$lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lleno: %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "cx.count.photos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld foto"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fotos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "cx.count.videos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld video"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld videos"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld video"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld videos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "cx.count.both" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "cx.count.cap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "cx.count.full" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld · Full"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld · Lleno"
+          }
+        }
+      }
+    },
+    "cx.count.a11y" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ attached. Show all and remove."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ agregados. Ver todo y quitar."
+          }
+        }
+      }
+    },
+    "cx.up.progress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uploading %lld%%"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subiendo %lld%%"
+          }
+        }
+      }
+    },
+    "cx.up.preparing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing %1$lld of %2$lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "cx.up.wifi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for Wi-Fi"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando Wi-Fi"
+          }
+        }
+      }
+    },
+    "cx.up.offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for connection"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando conexión"
+          }
+        }
+      }
+    },
+    "cx.up.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld didn't upload"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld didn't upload"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld no se subió"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld no se subieron"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "cx.up.mobile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use mobile data"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar tus datos"
+          }
+        }
+      }
+    },
+    "cx.up.retry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar"
+          }
+        }
+      }
+    },
+    "cx.eta" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Takes about %@. You can leave the app."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarda unos %@. Puedes salir de la app."
+          }
+        }
+      }
+    },
+    "cx.eta.min" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min"
+          }
+        }
+      }
+    },
+    "cx.eta.h" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld h"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld h"
+          }
+        }
+      }
+    },
+    "cx.eta.h_min" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld h %2$lld min"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld h %2$lld min"
+          }
+        }
+      }
+    },
+    "cx.fit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That's a lot for %@. Some won't make it in."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es mucho para %@. Parte no cabrá."
+          }
+        }
+      }
+    },
+    "cx.fit.use" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar %@"
+          }
+        }
+      }
+    },
+    "cx.grid.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos and videos"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos y videos"
+          }
+        }
+      }
+    },
+    "cx.grid.sub" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "cx.grid.f.all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo %lld"
+          }
+        }
+      }
+    },
+    "cx.grid.f.photos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos %lld"
+          }
+        }
+      }
+    },
+    "cx.grid.f.videos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videos %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videos %lld"
+          }
+        }
+      }
+    },
+    "cx.grid.select" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleccionar"
+          }
+        }
+      }
+    },
+    "cx.grid.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo"
+          }
+        }
+      }
+    },
+    "cx.grid.selected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld selected"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld selected"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld seleccionado"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld seleccionados"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "cx.grid.select_all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select all %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleccionar todo %lld"
+          }
+        }
+      }
+    },
+    "cx.grid.remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar %lld"
+          }
+        }
+      }
+    },
+    "cx.grid.removed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se quitaron %lld"
+          }
+        }
+      }
+    },
+    "cx.undo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshacer"
+          }
+        }
+      }
+    },
+    "cx.grid.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing attached."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay nada agregado."
+          }
+        }
+      }
+    },
+    "cx.grid.failed_line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld didn't upload"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld no se subieron"
+          }
+        }
+      }
+    },
+    "cx.lib.room" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Room for %lld more"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caben %lld más"
+          }
+        }
+      }
+    },
+    "cx.video.remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar"
+          }
+        }
+      }
+    },
+    "cx.opt.sound" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the sound of my videos"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar el sonido de mis videos"
+          }
+        }
+      }
+    },
+    "cx.opt.sound_help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where people speak or something is worth hearing, we keep it and play the narration around it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Donde alguien habla o hay algo que vale la pena oír, lo conservamos y la narración se adapta."
+          }
+        }
+      }
+    },
+    "cx.cap.added" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added %1$lld. %2$lld is the most in one video."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se agregaron %1$lld. %2$lld es el máximo en un video."
+          }
+        }
+      }
+    },
+    "cx.cap.plan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your %1$@ plan allows %2$lld in one video."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu plan %1$@ permite %2$lld en un video."
+          }
+        }
+      }
+    },
+    "cx.added_more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added %lld. Add more any time."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se agregaron %lld. Puedes agregar más cuando quieras."
+          }
+        }
+      }
+    },
+    "cx.see_plans" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See plans"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver planes"
+          }
+        }
+      }
+    },
+    "cx.get_credits" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get credits"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obtener créditos"
+          }
+        }
+      }
+    },
+    "cx.need_credits" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You need %1$lld credits and have %2$lld."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesitas %1$lld créditos y tienes %2$lld."
+          }
+        }
+      }
+    },
+    "cx.price.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We couldn't get the price."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pudimos obtener el precio."
+          }
+        }
+      }
+    },
+    "cx.price.changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The price is now %lld credits. Tap Create to go on."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El precio ahora es de %lld créditos. Toca Crear para seguir."
+          }
+        }
+      }
+    },
+    "cx.price.loading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Price loading"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargando el precio"
+          }
+        }
+      }
+    },
+    "cx.item.unreadable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We couldn't read this video."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pudimos leer este video."
+          }
+        }
+      }
+    },
+    "cx.item.gone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This video is no longer on your phone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este video ya no está en tu teléfono."
+          }
+        }
+      }
+    },
+    "cx.tile.photo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo %1$lld of %2$lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "cx.tile.video" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video, %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video, %@"
+          }
+        }
+      }
+    },
+    "cx.tile.video_plain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video"
+          }
+        }
+      }
+    },
+    "cx.tile.uploading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uploading %lld percent"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "subiendo %lld por ciento"
+          }
+        }
+      }
+    },
+    "cx.tile.uploading_plain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uploading"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "subiendo"
+          }
+        }
+      }
+    },
+    "cx.tile.waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "waiting its turn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "esperando su turno"
+          }
+        }
+      }
+    },
+    "cx.tile.wifi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "waiting for Wi-Fi"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "esperando Wi-Fi"
+          }
+        }
+      }
+    },
+    "cx.tile.offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "waiting for connection"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "esperando conexión"
+          }
+        }
+      }
+    },
+    "cx.tile.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "did not upload. Double tap to try again"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se subió. Toca dos veces para reintentar"
+          }
+        }
+      }
+    },
+    "cx.tile.failed_remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "did not upload"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se subió"
+          }
+        }
+      }
+    },
+    "cx.tile.selected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, selected"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, seleccionado"
+          }
+        }
+      }
+    },
+    "cx.tile.unselected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, not selected"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, no seleccionado"
+          }
+        }
+      }
+    },
+    "cx.announce.added" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se agregó %@"
+          }
+        }
+      }
+    },
+    "cx.announce.removed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed %lld. Undo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se quitaron %lld. Deshacer"
+          }
+        }
+      }
+    },
+    "cx.settings.mobile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uploads on mobile data"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subidas con tus datos"
+          }
+        }
+      }
+    },
+    "cx.settings.wait" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wait for Wi-Fi for big files"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperar Wi-Fi para archivos grandes"
+          }
+        }
+      }
+    },
+    "cx.settings.always" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Always upload"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subir siempre"
+          }
+        }
+      }
+    },
+    "cx.settings.mobile_foot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files over 100 MB wait for Wi-Fi unless you tap Use mobile data."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los archivos de más de 100 MB esperan Wi-Fi, salvo que toques Usar tus datos."
+          }
+        }
+      }
+    },
+    "cx.cost.v2" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The price shows on Create. It depends on the length and on what you attach."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El precio aparece en Crear. Depende de la duración y de lo que agregues."
+          }
+        }
+      }
+    },
+    "cx.cost.scaled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld credits make up to 1 minute of video, rounded up."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld créditos alcanzan para hasta 1 minuto de video, redondeado hacia arriba."
           }
         }
       }

@@ -11,6 +11,7 @@ struct SettingsView: View {
     @State private var showFeedback = false
     @AppStorage(PhotoMetaSettings.datesKey) private var useDates = true
     @AppStorage(PhotoMetaSettings.locationsKey) private var useLocations = true
+    @AppStorage(MobilePolicy.defaultsKey) private var mobilePolicy = MobilePolicy.waitForWifi.rawValue
 
     var body: some View {
         ScrollView {
@@ -62,6 +63,22 @@ struct SettingsView: View {
                     }
                     // one sentence, always in view (a popover in a list header was cut off)
                     Text(tr("settings.photos_info")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs).accessibilityIdentifier("photosInfo")
+                }
+
+                // R252: "Uploads on mobile data": big files wait for Wi-Fi (default) or always go (the one network rule of the uploads)
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    SettingsCard {
+                        Menu {
+                            Picker(tr("cx.settings.mobile"), selection: Binding(get: { mobilePolicy }, set: { mobilePolicy = $0; UploadCenter.shared.policyChanged() })) {
+                                Text(tr("cx.settings.wait")).tag(MobilePolicy.waitForWifi.rawValue)
+                                Text(tr("cx.settings.always")).tag(MobilePolicy.always.rawValue)
+                            }
+                        } label: {
+                            SettingsRow(symbol: "antenna.radiowaves.left.and.right", value: tr(mobilePolicy == MobilePolicy.always.rawValue ? "cx.settings.always" : "cx.settings.wait"), trailing: "chevron.up.chevron.down") { Text(tr("cx.settings.mobile")).font(.role(.body)).foregroundStyle(Theme.text) }
+                        }
+                        .accessibilityIdentifier("mobileUploadsPolicy")
+                    }
+                    Text(tr("cx.settings.mobile_foot")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs)
                 }
 
                 SettingsCard {

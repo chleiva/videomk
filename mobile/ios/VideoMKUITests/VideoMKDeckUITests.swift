@@ -229,19 +229,19 @@ final class VideoMKDeckUITests: XCTestCase {
 
     func testChoosingADeckRemovesPhotosAfterAskingAndKeepingThemIsPossible() {
         var app = create("ok", file: nil, state: "photos")
-        XCTAssertTrue(el(app, "photosNote").waitForExistence(timeout: 15))
+        XCTAssertTrue(el(app, "attachCounter").waitForExistence(timeout: 15))
         XCTAssertTrue(openDeckMenu(app))
         el(app, "deckButton").tap()
         XCTAssertTrue(app.alerts["Use a presentation instead?"].waitForExistence(timeout: 5))
         shot(app, "deck-08-replace-photos")
         XCTAssertTrue(app.alerts.buttons["Use presentation"].exists, "the destructive choice is offered")
         app.alerts.buttons["Keep photos"].tap()        // the photos stay
-        XCTAssertTrue(el(app, "photosNote").exists, "photos stay when the person keeps them")
+        XCTAssertTrue(el(app, "attachCounter").exists, "photos stay when the person keeps them")
         app.terminate()
         app = create("ok", state: "photos")      // the file is picked: photos are dropped
         XCTAssertTrue(el(app, "deckSummary").waitForExistence(timeout: 30))
-        XCTAssertFalse(el(app, "photosNote").exists, "choosing a deck removed the photos")
-        XCTAssertFalse(el(app, "attachedPhoto").exists)
+        XCTAssertFalse(el(app, "attachCounter").exists, "choosing a deck removed the photos")
+        XCTAssertFalse(el(app, "attachedTile").exists)
         reveal(app, "photoButton")
         el(app, "photoButton").tap()
         app.buttons["photosMenuItem"].tap()   // "From your phone"

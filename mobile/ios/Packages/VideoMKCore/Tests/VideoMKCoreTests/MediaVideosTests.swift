@@ -333,25 +333,15 @@ extension CoreTests {
         #expect(SelectionKinds.deleteNeedsConfirm(.init(photos: 3, videos: 1)) && !SelectionKinds.deleteNeedsConfirm(.init(photos: 30, videos: 0)))
     }
 
-    @Test func theRoomOfAVideoIsTheClipsThePlanAllows() {
-        #expect(VideoRoom.verdict(videos: 0, perVideo: 2) == .none)
-        #expect(VideoRoom.verdict(videos: 2, perVideo: 2) == .fits(room: 2))
-        #expect(VideoRoom.verdict(videos: 3, perVideo: 2) == .over(room: 2, selected: 3))
-        #expect(VideoRoom.verdict(videos: 1, perVideo: 2, attachedClips: 2) == .over(room: 0, selected: 1), "clips already attached from the phone use the room too")
-        #expect(VideoRoom.line(.fits(room: 2)) == "2 of your videos fit in a video on this plan." || Localization.shared.language == .es)
-        #expect(VideoRoom.line(.fits(room: 1)) == "1 of your videos fits in a video on this plan." || Localization.shared.language == .es)
-        #expect(VideoRoom.line(.none) == nil && VideoRoom.line(.over(room: 2, selected: 3)) != nil)
-    }
-
     @Test func theAttachedMixKeepsTheOrderAndTheLimitsOfEachKind() {
         let many = (0..<5).map { LibraryPhoto(id: "p\($0)") } + [LibraryPhoto(id: "v1", kind: "video"), LibraryPhoto(id: "v2", kind: "video"), LibraryPhoto(id: "v3", kind: "video")]
-        let kept = LibraryAttach.limited(many, maxPhotos: 3, maxVideos: 2)
-        #expect(kept.map(\.id) == ["p0", "p1", "p2", "v1", "v2"])
+        let kept = LibraryAttach.limited(many, total: 6)      // photos and videos are ONE total: the first 6, order kept, no separate cap on videos
+        #expect(kept.map(\.id) == ["p0", "p1", "p2", "p3", "p4", "v1"])
         #expect(LibraryAttach.mediaIDs([LibraryPhoto(id: "a"), LibraryPhoto(id: "b", kind: "video"), LibraryPhoto(id: "a")]) == ["a", "b"])
         #expect(LibraryAttach.addTitle(.init(photos: 0, videos: 0)) == "Add" || Localization.shared.language == .es)
-        #expect(LibraryAttach.addTitle(.init(photos: 3, videos: 1)) == "Add 4 (1 video)" || Localization.shared.language == .es)
-        #expect(LibraryAttach.addTitle(.init(photos: 2, videos: 2)) == "Add 4 (2 videos)" || Localization.shared.language == .es)
-        #expect(LibraryAttach.addTitle(.init(photos: 4, videos: 0)) == tr("attach.add_dot_n", 4))
+        #expect(LibraryAttach.addTitle(.init(photos: 3, videos: 1)) == "Add 4" || Localization.shared.language == .es, "photos and videos together, never a suffix about videos")
+        #expect(LibraryAttach.addTitle(.init(photos: 2, videos: 2)) == "Add 4" || Localization.shared.language == .es)
+        #expect(LibraryAttach.addTitle(.init(photos: 4, videos: 0)) == tr("attach.add_n", 4))
     }
 }
 
@@ -385,7 +375,7 @@ extension CoreTests {
         let video = LibraryPhoto(id: "v", taken: "2024-07-14T10:00:00", kind: "video", duration: 4, hasAudio: true, sound: true, descriptionText: "Waves.")
         func texts() -> [String] {
             errors.map(\.message) + [VideoAddEntry.paused, .explain(.videosFull(limit: 10)), .explain(.storageFull), .explain(.dailyLimit)].compactMap(\.message)
-                + [VideoLabels.accessibility(video), SelectionKinds.deleteTitle(.init(photos: 3, videos: 1)), VideoRoom.line(.over(room: 2, selected: 3)) ?? "", RawWords.status(RawBatch(total: 25, done: 7)), RawWords.settled(RawBatch(total: 3, done: 3)) ?? "", RawFailure(.server).text, RawFailure(.offline).text, RawFailure(.unsupported).text, RawFailure(.fileGone).text, tr("mvid.pick.title"), tr("mvid.pick.note"), tr("mvid.viewer.used_note", 5)]
+                + [VideoLabels.accessibility(video), SelectionKinds.deleteTitle(.init(photos: 3, videos: 1)), RawWords.status(RawBatch(total: 25, done: 7)), RawWords.settled(RawBatch(total: 3, done: 3)) ?? "", RawFailure(.server).text, RawFailure(.offline).text, RawFailure(.unsupported).text, RawFailure(.fileGone).text, tr("mvid.viewer.used_note", 5)]
         }
         let both = texts() + Localization.$override.withValue(.es, operation: texts)
         do {

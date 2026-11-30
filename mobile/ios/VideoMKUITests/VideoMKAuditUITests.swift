@@ -182,8 +182,8 @@ final class VideoMKAuditUITests: XCTestCase {
         XCTAssertEqual(app.buttons["addSelected"].label, "Add · 2")
         shot(app, "create_media_picker")
         app.buttons["addSelected"].tap()
-        XCTAssertTrue(el(app, "photosNote").waitForExistence(timeout: 5))
-        XCTAssertTrue(el(app, "photosNote").label.contains("2 photos"), "one count")
+        XCTAssertTrue(el(app, "attachCounter").waitForExistence(timeout: 5))
+        XCTAssertTrue(el(app, "attachCounter").label.contains("2 photos"), "one count")
         let field = el(app, "composerField")
         field.tap(); field.typeText("My week in Lisbon")
         shot(app, "create_with_library_photos")
@@ -192,7 +192,7 @@ final class VideoMKAuditUITests: XCTestCase {
         XCTAssertTrue(app.buttons["newVideo"].waitForExistence(timeout: 5))
         app.buttons["newVideo"].tap()
         XCTAssertEqual(el(app, "composerField").value as? String, "My week in Lisbon", "the draft is there again")
-        XCTAssertTrue(el(app, "photosNote").label.contains("2 photos"))
+        XCTAssertTrue(el(app, "attachCounter").label.contains("2 photos"))
     }
 
     /// "Skip all" starts the video in one tap (three questions no longer cost three taps and a summary).

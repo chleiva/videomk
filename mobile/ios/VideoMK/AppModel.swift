@@ -48,6 +48,8 @@ final class AppModel {
     private var deckVideos: Set<String> = []               // videos made from a presentation: "Try again" cannot reuse the (deleted) deck
     private var heldStarts: Set<String> = []               // requests the Create screen is still waiting on ("Starting your video"): their outcome goes back to it
     private var heldProblems: [String: CreateProblem] = [:]
+    /// R252: a held start the server refused with 409 `price_changed`: Create is still on screen and shows the new price in place.
+    var heldPriceChanged: [String: Int] = [:]
     private var liveMaking: [String: MakingInfo] = [:]     // the freshest "making" of a video whose screen is open (the list answer may lag behind)
     private var lookNotes: [String: String] = [:]          // the server's one sentence when the chosen look had to be adapted (shown on Making)
     private var startedLooks: [String: AppliedLook] = [:]  // what the start answer said the video gets, until the video record says it itself
@@ -465,7 +467,7 @@ final class AppModel {
 
     /// Adds a placeholder row immediately and sends the request in the background; the user can keep browsing or ask for more.
     /// `held`: the Create screen stays open on "Starting your video" until the outcome is known (`startOutcome`), then calls `releaseStart` or `abandonStart`.
-    @discardableResult func submit(brief: String, options: CreateOptions, photos: [Data] = [], meta: [PhotoMeta?] = [], libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], intake: [String: String]? = nil, deckID: String? = nil, deckName: String? = nil, sendsMinutes: Bool = true, held: Bool = false, dictationIDs: [String] = [], clipIDs: [String] = [], restore: RestoreSnapshot? = nil) -> String {
+    @discardableResult func submit(brief: String, options: CreateOptions, photos: [Data] = [], meta: [PhotoMeta?] = [], photoServerIDs: [String?] = [], priceToken: String? = nil, libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], intake: [String: String]? = nil, deckID: String? = nil, deckName: String? = nil, sendsMinutes: Bool = true, held: Bool = false, dictationIDs: [String] = [], clipIDs: [String] = [], restore: RestoreSnapshot? = nil) -> String {
         let title = Brief.normalized(brief).isEmpty && deckID != nil ? tr("deck.video_title", deckName ?? "") : Brief.normalized(brief)
         let p = PendingVideo(brief: title, options: options, photoCount: photos.count, state: photos.isEmpty ? .sending : .uploading(done: 0, total: photos.count))
         if !photos.isEmpty { photoData[p.id] = photos; photoMeta[p.id] = meta }
@@ -481,11 +483,11 @@ final class AppModel {
         if runner != nil {
             // R205: the request is saved on the phone at once (photos as files), then sent through the durable queue; the card is already on screen
             let job = QueuedCreate(id: p.id, owner: queueOwner.value, brief: Brief.normalized(brief), shownTitle: title, options: options, library: libraryMedia, choices: libraryChoices, intake: intake,
-                                   deckID: deckID, deckPrompt: deckID != nil ? Brief.normalized(brief) : nil, deckSendsMinutes: sendsMinutes, dictation: dictationIDs, clips: clipIDs)
+                                   deckID: deckID, deckPrompt: deckID != nil ? Brief.normalized(brief) : nil, deckSendsMinutes: sendsMinutes, dictation: dictationIDs, clips: clipIDs, priceToken: priceToken)
             if photos.isEmpty { pending[0].state = .waiting }
             photoData[p.id] = nil; photoMeta[p.id] = nil; libraryIDs[p.id] = nil; self.libraryChoices[p.id] = nil; intakeBriefs[p.id] = nil; dictationIDsByStart[p.id] = nil; clipIDsByStart[p.id] = nil
             deckIDs[p.id] = nil; deckMinutes[p.id] = nil; deckPrompts[p.id] = nil
-            Task { await sendQueued(job, photos: photos, metas: meta) }
+            Task { await sendQueued(job, photos: photos, metas: meta, serverIDs: photoServerIDs) }
             return p.id
         }
         Task { await send(p.id) }
@@ -520,9 +522,9 @@ final class AppModel {
         createRequested = true
     }
 
-    /// What one video can hold of a choice from Media: up to 100 photos, and as many videos as the plan's clips per video (they are clips, the plan counts them).
+    /// What one video can hold of a choice from Media: photos and videos together, up to the one total (the server's number).
     private func librarySelection(_ items: [LibraryPhoto]) -> [LibraryPhoto] {
-        LibraryAttach.limited(items, maxPhotos: PhotoLimits.maxPhotos, maxVideos: max(1, createModel.caps.videoUpload?.clipsPerVideo ?? 2))
+        LibraryAttach.limited(items)
     }
 
     /// The round (+): on the Media tab, with photos ticked, the video starts with them (when nothing else is attached yet).
@@ -787,7 +789,6 @@ final class AppModel {
                 gone += r.gone
                 let known = Set(composerLibrary.map(\.id))
                 composerLibrary += librarySelection(r.items.filter { !known.contains($0.id) })
-                for item in r.items { if let c = snapshot.libraryChoices[item.id] { create.libraryClips.choose(item.id, c) } }
             }
             if !snapshot.clips.isEmpty { gone += await create.clips.restore(snapshot.clips) }
             if gone > 0 { create.restoreNotice = tr("restore.left_out") }
@@ -801,9 +802,9 @@ final class AppModel {
     // MARK: R205 the durable queue
 
     /// Saves a new request (photos as files), then sends it through the queue.
-    private func sendQueued(_ job: QueuedCreate, photos: [Data], metas: [PhotoMeta?]) async {
+    private func sendQueued(_ job: QueuedCreate, photos: [Data], metas: [PhotoMeta?], serverIDs: [String?] = []) async {
         guard let runner else { return }
-        do { _ = try await runner.enqueue(job, photos: photos, metas: metas) }
+        do { _ = try await runner.enqueue(job, photos: photos, metas: metas, serverIDs: serverIDs) }
         catch {      // the phone is full: the request could not even be saved
             if let i = pending.firstIndex(where: { $0.id == job.id }) { pending[i].state = .failed(tr("queue.not_saved")); pending[i].editable = false }
             return
@@ -821,6 +822,7 @@ final class AppModel {
                 switch e {
                 case .blocked: isKind = true
                 case .paused(_, let t): isKind = true; isPaused = true; retryAfter = t
+                case .priceChanged: heldPriceChanged[id] = 1      // 409 price_changed: Create is still on screen: it shows the new price in place and the next tap goes (R252)
                 case .firstVideoBudget: isKind = true; isPaused = true      // R196: today's first-video budget is spent: the calm "paused" sheet with the app's plain sentence
                 default: break
                 }
@@ -1037,7 +1039,6 @@ final class AppModel {
             case "paused": caps = caps.withVideoUpload(VideoUploadCapabilities(available: false, paused: true, apiURL: url))
             case "daily": caps = caps.withVideoUpload(VideoUploadCapabilities(clipsLeftToday: 0, apiURL: url))
             case "plan": caps = caps.withVideoUpload(VideoUploadCapabilities(available: false, clipsPerDay: 0, clipsLeftToday: 0, apiURL: url, requiresPlan: "pro"))
-            case "six": caps = caps.withVideoUpload(VideoUploadCapabilities(clipsPerVideo: 6, apiURL: url))      // R207: room for all three picked clips
             case "off": break
             default: caps = caps.withVideoUpload(VideoUploadCapabilities(apiURL: url))
             }
@@ -1047,6 +1048,9 @@ final class AppModel {
         // `VMK_DEBUG_LOOKS=1|locked|lockedplain|soon|noboard|short` (comma list): the fake server lists the look picker. `VMK_DEBUG_LOOKS_FILE=/path/looks.json` is a saved
         // capabilities answer with the real pictures (VideoMKUITests/Fixtures); without it tiles and faces draw their placeholders.
         if let spec = env["VMK_DEBUG_LOOKS"] { caps = caps.withLooks((env["VMK_DEBUG_LOOKS_FILE"].flatMap(LookCapabilities.from(file:)) ?? .fake).variant(spec)) }
+        // R252: `VMK_DEBUG_QUOTE=ok|eta|fit|plan|credits|fail|slow` switches the server quote on in the fake capabilities and scripts its answers; `VMK_DEBUG_LOOKS_MEDIA=1` is `looks_with_media: true`
+        if env["VMK_DEBUG_QUOTE"] != nil { caps = caps.withQuote() }
+        if env["VMK_DEBUG_LOOKS_MEDIA"] == "1" { caps = caps.withLooksWithMedia() }
         // `VMK_DEBUG_CAPS=fail`: the capabilities request fails (offline, a 5xx): the state in which the Create pills fall back to 16:9 only (R207).
         if env["VMK_DEBUG_CAPS"] == "fail" { return FakeCreateAPI(capabilities: .failure(APIError.network), deck: script) }
         return FakeCreateAPI(capabilities: .success(caps), deck: script)
@@ -1216,7 +1220,7 @@ final class AppModel {
     /// QA/automation only (compiled out of Release): `SIMCTL_CHILD_VMK_DEBUG_ID_TOKEN` / `_REFRESH_TOKEN` start a signed-in session; `VMK_DEBUG_RESET=1` signs out first.
     private func seedDebugSession(_ auth: AuthService) async {
         let env = ProcessInfo.processInfo.environment
-        if env["VMK_DEBUG_RESET"] == "1" { await auth.signOut() }
+        if env["VMK_DEBUG_RESET"] == "1" { await auth.signOut(); try? FileManager.default.removeItem(at: DraftFiles.directory) }      // a signed-out start also forgets the draft photos of an earlier run
         guard let id = env["VMK_DEBUG_ID_TOKEN"], !id.isEmpty else { return }
         let exp = (JWT.claims(id)?["exp"] as? Double).map(Date.init(timeIntervalSince1970:)) ?? Date().addingTimeInterval(3000)
         await auth.seed(Tokens(idToken: id, accessToken: "", refreshToken: env["VMK_DEBUG_REFRESH_TOKEN"], expiresAt: exp))

@@ -41,7 +41,7 @@ final class BriefStub: URLProtocol, @unchecked Sendable {
         func e(_ phase: ClipPhase, _ sid: String?) -> ClipEntry { ClipEntry(phase: phase, serverID: sid) }
         let list = [e(.ready, "a"), e(.analysing(slow: false), "b"), e(.uploading(0.1), nil), e(.failed(ClipFailure(.rejected)), "d"), e(.ready, "a"), e(.ready, "f"), e(.ready, "g")]
         #expect(VideoClipRules.videoAssets(list, perVideo: 2) == ["a", "f"] && VideoClipRules.videoAssets(list, perVideo: 5) == ["a", "f", "g"])
-        for p in [ClipPhase.inspecting, .askSound, .queued, .preparing, .uploading(0), .analysing(slow: false)] { #expect(p.isBusy) }   // Create waits for these
+        for p in [ClipPhase.inspecting, .queued, .preparing, .uploading(0), .analysing(slow: false)] { #expect(p.isBusy) }   // Create waits for these
         #expect(!ClipPhase.ready.isBusy)
     }
 

@@ -70,13 +70,12 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
     m.attach(api: api); m.setCaps(c); return m
 }
 @MainActor private func settle(_ m: ClipsModel, until done: (ClipsModel) -> Bool) async { for _ in 0..<500 where !done(m) { try? await Task.sleep(for: .milliseconds(5)) } }
+/// R252: nothing is asked: the one switch decides the sound, the clip goes up by itself.
 @MainActor private func addAnswered(_ m: ClipsModel, keep: Bool, file: URL? = nil) async throws -> String {
+    m.setSound(keep)
     #expect(m.add(file: try file ?? clipFile()))
-    await settle(m) { $0.entries.last?.phase == .askSound }
-    let id = m.entries.last!.id
-    m.answer(id, keepSound: keep)
-    await settle(m) { !($0.entries.last?.phase.isBusy ?? false) }
-    return id
+    await settle(m) { !($0.entries.last?.phase.isBusy ?? true) }
+    return m.entries.last!.id
 }
 @MainActor private func failure(_ m: ClipsModel) -> ClipProblem? { if case .failed(let f)? = m.entries.last?.phase { f.problem } else { nil } }
 
@@ -93,20 +92,19 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
     }
 
     @Test func theAddRowFollowsTheSwitchesThePlanTheDayAndTheVideo() {
-        #expect(VideoClipRules.entry(nil, leftToday: nil, clipsInVideo: 0) == .hidden)
-        #expect(VideoClipRules.entry(VideoUploadCapabilities(enabled: false), leftToday: nil, clipsInVideo: 0) == .hidden)
-        #expect(VideoClipRules.entry(bigCaps, leftToday: nil, clipsInVideo: 0) == .enabled)
-        #expect(VideoClipRules.entry(VideoUploadCapabilities(available: false, paused: true), leftToday: nil, clipsInVideo: 0) == .disabled(.paused))
-        #expect(VideoClipRules.entry(VideoUploadCapabilities(clipsLeftToday: 0), leftToday: nil, clipsInVideo: 0) == .disabled(.dailyLimit))
-        #expect(VideoClipRules.entry(bigCaps, leftToday: 0, clipsInVideo: 0) == .disabled(.dailyLimit))
-        #expect(VideoClipRules.entry(VideoUploadCapabilities(available: false, clipsLeftToday: 0, requiresPlan: "pro"), leftToday: nil, clipsInVideo: 0) == .disabled(.requiresPlan, plan: "pro"))
-        #expect(VideoClipRules.entry(bigCaps, leftToday: nil, clipsInVideo: 2) == .disabled(.videoFull))
+        #expect(VideoClipRules.entry(nil, leftToday: nil) == .hidden)
+        #expect(VideoClipRules.entry(VideoUploadCapabilities(enabled: false), leftToday: nil) == .hidden)
+        #expect(VideoClipRules.entry(bigCaps, leftToday: nil) == .enabled)
+        #expect(VideoClipRules.entry(VideoUploadCapabilities(available: false, paused: true), leftToday: nil) == .disabled(.paused))
+        #expect(VideoClipRules.entry(VideoUploadCapabilities(clipsLeftToday: 0), leftToday: nil) == .disabled(.dailyLimit))
+        #expect(VideoClipRules.entry(bigCaps, leftToday: 0) == .disabled(.dailyLimit))
+        #expect(VideoClipRules.entry(VideoUploadCapabilities(available: false, clipsLeftToday: 0, requiresPlan: "pro"), leftToday: nil) == .disabled(.requiresPlan, plan: "pro"))
     }
 
-    @Test func typeAndSanityAreCheckedOnTheOriginalAndAnythingLongerThan5SecondsIsAlwaysCut() {
+    @Test func typeAndSanityAreCheckedOnTheOriginalAndAnythingLongerThanTheServersSecondsIsAlwaysCut() {
         let d = { (size: Int?, type: String?, dur: Double?) in VideoClipRules.decide(size: size, contentType: type, duration: dur, caps: bigCaps) }
-        #expect(d(5_000_000, "video/mp4", 4) == .asIs && d(bigCaps.maxBytes, "video/quicktime", 5.5) == .asIs)
-        #expect(d(5_000_000, "video/mp4", 5.6) == .trimFirst)                                                  // small and long: still cut (saves data and cost)
+        #expect(d(5_000_000, "video/mp4", 4) == .asIs && d(bigCaps.maxBytes, "video/quicktime", 15.5) == .asIs)
+        #expect(d(5_000_000, "video/mp4", 15.6) == .trimFirst)                                                  // small and long: still cut (saves data and cost)
         #expect(d(900 * 1024 * 1024, "video/mp4", 90) == .trimFirst)                                           // a 900 MB original is fine: the size check is on the cut
         #expect(d(nil, "VIDEO/MP4; codecs=avc1", nil) == .trimFirst)                                           // unknown length: try the cut
         // R207: a long or huge original is a fine source for the first 5 seconds: it is cut, never refused for its length or size
@@ -119,9 +117,14 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
         #expect(VideoClipRules.afterTrim(bytes: bigCaps.maxBytes + 1, caps: bigCaps) == .tooLarge && VideoClipRules.afterTrim(bytes: nil, caps: bigCaps) == .cutFailed)   // a failed cut is NOT a size problem
     }
 
-    @Test func theNoticeNamesTheLengthOnlyWhenTheFileIsLonger() {
-        #expect(VideoClipRules.longerSeconds(4) == nil && VideoClipRules.longerSeconds(5.2) == nil && VideoClipRules.longerSeconds(nil) == nil)
-        #expect(VideoClipRules.longerSeconds(18) == 18 && VideoClipRules.longerSeconds(5.4) == 6 && VideoClipRules.longerSeconds(18.6) == 19)
+    /// The tests of this package run in parallel, so none of them changes the global number: they check the pure rule and the decoding.
+    @Test func theSecondsUsedFollowTheServerNeverAConstant() throws {
+        #expect(VideoClipRules.defaultUsedSeconds == 15 && VideoClipRules.cutAfterSeconds == Double(VideoClipRules.usedSeconds) + 0.5, "until the server speaks: the number it says today")
+        #expect(VideoClipRules.resolve(30) == 30 && VideoClipRules.resolve(nil) == 15 && VideoClipRules.resolve(0) == 15 && VideoClipRules.resolve(-3) == 15, "an invalid number is not said")
+        let caps = try JSONDecoder().decode(VideoUploadCapabilities.self, from: Data(#"{"enabled":true,"used_seconds":15.0}"#.utf8))
+        #expect(caps.usedSeconds == 15)
+        #expect(try JSONDecoder().decode(VideoUploadCapabilities.self, from: Data(#"{"enabled":true,"used_seconds":30}"#.utf8)).usedSeconds == 30, "the number comes from the server's answer")
+        #expect(try JSONDecoder().decode(VideoUploadCapabilities.self, from: Data(#"{"enabled":true}"#.utf8)).usedSeconds == 15)
     }
 
     @Test func createBodyHasExactlyTheWireFieldsAndTheChoiceIsNeverEmpty() {
@@ -155,10 +158,10 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
         let c = VideoUploadCapabilities(clipsPerDay: 10, clipsLeftToday: 4, clipsPerVideo: 6)
         func e(_ phase: ClipPhase = .ready, _ sid: String? = "s") -> ClipEntry { ClipEntry(phase: phase, serverID: sid) }
         #expect(VideoClipRules.allowance(c, leftToday: nil, entries: []) == 4)
-        #expect(VideoClipRules.allowance(VideoUploadCapabilities(clipsPerDay: 10, clipsLeftToday: 10, clipsPerVideo: 6), leftToday: 10, entries: [e(), e(), e(), e()]) == 2)
-        #expect(VideoClipRules.allowance(VideoUploadCapabilities(clipsPerDay: 10, clipsLeftToday: 10, clipsPerVideo: 6), leftToday: 10, entries: [e(), e(), e(), e(), e(.failed(ClipFailure(.rejected))), e(.preparing, nil)]) == 1)
+        #expect(VideoClipRules.allowance(VideoUploadCapabilities(clipsPerDay: 10, clipsLeftToday: 10, clipsPerVideo: 6), leftToday: 10, entries: [e(), e(), e(), e()]) == 10, "R252: no cap on videos but the one total, which the caller applies")
+        #expect(VideoClipRules.allowance(VideoUploadCapabilities(clipsPerDay: 10, clipsLeftToday: 10, clipsPerVideo: 6), leftToday: 10, entries: [e(), e(), e(), e(), e(.failed(ClipFailure(.rejected))), e(.preparing, nil)]) == 9, "today's clips not yet taken by clips still on their way")
         #expect(VideoClipRules.allowance(c, leftToday: 0, entries: []) == 0 && VideoClipRules.allowance(nil, leftToday: 5, entries: []) == 0)
-        #expect(VideoClipRules.allowance(VideoUploadCapabilities(clipsPerDay: 0, clipsLeftToday: 0, clipsPerVideo: 6), leftToday: 0, entries: []) == 6)   // no daily limit
+        #expect(VideoClipRules.allowance(VideoUploadCapabilities(clipsPerDay: 0, clipsLeftToday: 0, clipsPerVideo: 6), leftToday: 0, entries: []) == Int.max)   // no daily limit
     }
 
     @Test func everyProblemHasItsOwnWordsInBothLanguages() {
@@ -168,12 +171,10 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
                 for p in ClipProblem.allCases { let f = ClipFailure(p); #expect(!f.title.isEmpty && !f.body().isEmpty && !f.title.hasPrefix("vclip.") && !f.body().hasPrefix("vclip.") && titles.insert(f.title).inserted) }
             }
         }
-        #expect(ClipFailure(.tooLarge).body(maxMB: 150) == "This clip is still too large after trimming (limit 150 MB). Try a shorter or lower-resolution clip.")
-        #expect(ClipFailure(.rejected).title == "We couldn't use this clip" && ClipFailure(.rejected).body() == "Try a different one." && ClipFailure(.plan, serverMessage: "Needs Pro").body() == "Needs Pro")
-        #expect(ClipFailure(.prepFailed).title == "Couldn't prepare this clip" && tr("vclip.keep_waiting") == "Keep waiting")
-        #expect(tr("vclip.status.slow", 1) == "Still preparing. This clip is taking a little longer." && tr("vclip.usage") == "Each clip appears where your story talks about it.")
-        #expect(tr("vclip.notice.longer", 18) == "Your clip is 18 seconds. We will use the first 5.")
-        Localization.$override.withValue(.es) { #expect(tr("vclip.notice.first") == "Solo se usan los primeros 5 segundos de un clip.") }
+        #expect(ClipFailure(.tooLarge).body(maxMB: 150) == "This video is still too large after cutting (limit 150 MB). Try a shorter or lower-resolution video.")
+        #expect(ClipFailure(.rejected).title == "We couldn't use this video" && ClipFailure(.rejected).body() == "Try a different one." && ClipFailure(.plan, serverMessage: "Needs Pro").body() == "Needs Pro")
+        #expect(ClipFailure(.prepFailed).title == "Couldn't prepare this video")
+        Localization.$override.withValue(.es) { #expect(ClipFailure(.cutFailed).title == "No pudimos preparar este video") }
     }
 
     @Test func serverCodesBecomeTheRightProblems() {
@@ -186,46 +187,33 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
 }
 
 @MainActor @Suite struct ClipJourneyTests {
-    @Test func aClipWithSoundWaitsForTheAnswerThenUploadsIsCheckedAndReady() async throws {
+    @Test func aClipWithSoundGoesUpByItselfWithNoQuestionAndIsCheckedAndReady() async throws {
         let api = ScriptedAPI(), up = RecordingUploader(), m = model(api, up: up)
         #expect(m.add(file: try clipFile()))
-        await settle(m) { $0.entries.first?.phase == .askSound }
-        #expect(m.entries[0].useAudio == nil && api.created.isEmpty && m.entries[0].duration == 4)      // nothing is chosen for the person, nothing leaves the phone
-        m.answer(m.entries[0].id, keepSound: true)
         await settle(m) { $0.entries.first?.phase == .ready }
         #expect(m.entries[0].serverID == "c1" && m.readyIDs == ["c1"] && api.analysed == 1 && api.hashes[0]?.count == 64)
-        #expect(api.created[0].0 == 2048 && api.created[0].1 == "video/mp4" && api.created[0].2 == true)
+        #expect(api.created[0].0 == 2048 && api.created[0].1 == "video/mp4" && api.created[0].2 == true, "the sound follows the one switch, on by default")
         #expect(up.seen.count == 1 && up.seen[0].0 && up.seen[0].1 == 2048 && up.seen[0].2 == "video/mp4")
         #expect(m.leftToday == 2)
     }
 
-    @Test func aBatchAsksTheSoundQuestionOnceAppliesItToEveryClipAndSilentOnesGoUpMeanwhile() async throws {
+    @Test func aBatchGoesUpWithNoQuestionAndTheSoundFollowsTheSwitchForEveryClip() async throws {
         let api = ScriptedAPI(), media = FakeMedia(); api.statuses = [readyInfo()]
         let m = model(api, media: media, caps: VideoUploadCapabilities(clipsPerDay: 10, clipsLeftToday: 10, clipsPerVideo: 6))
-        let ids = m.reserve(4)
-        #expect(ids.count == 4 && m.entries.map(\.phase) == Array(repeating: ClipPhase.inspecting, count: 4))   // the tiles are there at once
+        let ids = m.reserve(4, seqs: [10, 11, 12, 13])
+        #expect(ids.count == 4 && m.entries.map(\.phase) == Array(repeating: ClipPhase.inspecting, count: 4) && m.entries.map(\.seq) == [10, 11, 12, 13])   // the tiles are there at once, with their place in the order
         media.probeResult = ClipProbe(duration: 4, hasAudio: true, width: 100, height: 100)
         m.provide(ids[0], file: try clipFile("a.mp4"))
-        await settle(m) { !$0.asking.isEmpty }
-        #expect(m.asking.map(\.id) == [ids[0]] && api.created.isEmpty)
+        await settle(m) { $0.entries[0].phase == .ready }
         media.probeResult = ClipProbe(duration: 4, hasAudio: false, width: 100, height: 100)
-        m.provide(ids[1], file: try clipFile("b.mp4"))      // a silent clip does not wait for the question
-        await settle(m) { !$0.entries[1].phase.isBusy || $0.entries[1].phase == .analysing(slow: false) }
-        #expect(api.created.map(\.2) == [false])
-        m.answerAll(keepSound: true)                          // one answer
+        m.provide(ids[1], file: try clipFile("b.mp4"))      // a file with no sound never asks for any
+        await settle(m) { $0.entries[1].phase == .ready }
+        #expect(api.created.map(\.2).sorted { !$0 && $1 } == [false, true])
+        m.setSound(false)
         media.probeResult = ClipProbe(duration: 4, hasAudio: true, width: 100, height: 100)
-        m.provide(ids[2], file: try clipFile("c.mp4"))       // a clip read later takes the same answer without asking again
-        await settle(m) { $0.entries[0].phase == .ready && $0.entries[2].phase == .ready }
-        #expect(m.asking.isEmpty && api.created.map(\.2) == [false, true, true])
-    }
-
-    @Test func closingTheBatchQuestionDropsTheClipsWaitingAndTheOnesNotYetCopied() async throws {
-        let api = ScriptedAPI(), m = model(api, caps: VideoUploadCapabilities(clipsPerDay: 10, clipsLeftToday: 10, clipsPerVideo: 6))
-        let ids = m.reserve(3)
-        m.provide(ids[0], file: try clipFile("a.mp4")); m.provide(ids[1], file: try clipFile("b.mp4"))
-        await settle(m) { $0.asking.count == 2 }
-        m.dismissAsking()
-        #expect(m.entries.isEmpty && !m.isWanted(ids[2]) && api.created.isEmpty && m.filesOnDisk == 0)
+        m.provide(ids[2], file: try clipFile("c.mp4"))       // a clip read later follows the switch
+        await settle(m) { $0.entries[2].phase == .ready }
+        #expect(api.created.last?.2 == false)
     }
 
     @Test func aBatchIsCutToTheAllowance() async throws {
@@ -251,14 +239,6 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
         #expect(m.add(file: try clipFile()))
         await settle(m) { $0.entries.first?.phase == .ready }
         #expect(api.created[0].2 == false)
-    }
-
-    @Test func closingTheSheetWithoutAnAnswerDropsThePick() async throws {
-        let api = ScriptedAPI(), m = model(api)
-        #expect(m.add(file: try clipFile()))
-        await settle(m) { !$0.asking.isEmpty }
-        m.dismissSheet(m.entries[0].id)
-        #expect(m.entries.isEmpty && api.created.isEmpty && m.filesOnDisk == 0)
     }
 
     @Test func anAlreadyReadyFileIsReadyAtOnceWithoutAnUpload() async throws {
@@ -312,11 +292,11 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
     }
 
     @Test func anAbsurdTypeIsRefusedBeforeAnythingIsSentAndALongLengthIsNot() async throws {
-        // R207: 700 seconds is no reason to refuse: the first 5 seconds are cut from it
+        // R207: 700 seconds is no reason to refuse: the first seconds are cut from it
         let media = FakeMedia(); media.probeResult = ClipProbe(duration: 700, hasAudio: true)
         let m = model(media: media)
-        #expect(m.add(file: try clipFile())); await settle(m) { $0.entries.first?.phase == .askSound }
-        #expect(failure(m) == nil && m.entries.first?.phase == .askSound)
+        #expect(m.add(file: try clipFile())); await settle(m) { $0.entries.first?.phase == .ready }
+        #expect(failure(m) == nil && media.trims == 1)
         let m2 = model(); #expect(m2.add(file: try clipFile("a.png"))); await settle(m2) { !($0.entries.first?.phase.isBusy ?? true) }
         #expect(failure(m2) == .badFile)
     }
@@ -383,28 +363,16 @@ private final class FakeMedia: ClipMediaTools, @unchecked Sendable {
         #expect(m.entries.isEmpty && m.filesOnDisk == 0 && api.deleted == ["c1"] && m.readyIDs.isEmpty)
     }
 
-    @Test func changingTheSoundOnAReadyClipMakesItAgainWithTheOtherChoice() async throws {
-        let api = ScriptedAPI(), m = model(api); let id = try await addAnswered(m, keep: false)
+    @Test func changingTheSwitchMakesAReadyClipAgainWithTheOtherChoice() async throws {
+        let api = ScriptedAPI(), m = model(api); _ = try await addAnswered(m, keep: false)
         api.statuses = [readyInfo("c2", audio: true)]; api.looks = 0
-        m.askAgain(id); #expect(m.entries[0].phase == .askSound)
-        m.answer(id, keepSound: true); await settle(m) { $0.entries.first?.phase == .ready }
+        m.setSound(true)
+        await settle(m) { $0.entries.first?.phase == .ready && $0.entries.first?.serverID == "c2" }
         #expect(api.created.map(\.2) == [false, true] && api.deleted == ["c1"] && m.entries[0].soundOn)
-        m.askAgain(id); m.dismissSheet(id); #expect(m.entries[0].phase == .ready)
     }
 
     @Test func aClipWhoseSoundCouldNotBeUsedSaysSoAndStaysUsable() {
         #expect(readyInfo("c1", audio: true, state: "unscreened", used: false).soundDropped && !readyInfo("c1", audio: true).soundDropped && !readyInfo("c1").soundDropped)
-        #expect(tr("vclip.status.dropped") == "We used your clip without its sound.")
-    }
-
-    @Test func theVideoHoldsAtMostThePlansClipsAndAFailedOneDoesNotCount() async throws {
-        let media = FakeMedia(); media.probeResult = ClipProbe(duration: 3, hasAudio: false)
-        let m = model(media: media, caps: VideoUploadCapabilities(clipsPerVideo: 1))
-        #expect(m.add(file: try clipFile())); await settle(m) { $0.entries.first?.phase == .ready }
-        #expect(!m.add(file: try clipFile()) && m.entries.count == 1)
-        let m2 = model(caps: VideoUploadCapabilities(clipsPerVideo: 1))
-        #expect(m2.add(file: try clipFile("a.png"))); await settle(m2) { !($0.entries.first?.phase.isBusy ?? true) }
-        #expect(m2.add(file: try clipFile("a.png")))
     }
 
     @Test func afterAVideoIsStartedTheLocalCopiesGo() async throws {

@@ -16,9 +16,9 @@ public protocol PickedMovieSource: Sendable {
 /// go in, ONE plain sentence is said (`say`), whatever the reason (the video is full, a file could not be read, iCloud did not deliver it).
 public enum VideoPick {
     /// `sources` in the order picked. Clips and library videos share one cap; the file is handed to `provide` the moment it arrives.
-    @MainActor public static func attach(_ sources: [any PickedMovieSource], to clips: ClipsModel, say: @MainActor (String) -> Void) async {
+    @MainActor public static func attach(_ sources: [any PickedMovieSource], to clips: ClipsModel, seqs: [Int?] = [], say: @MainActor (String) -> Void) async {
         guard !sources.isEmpty else { return }
-        let ids = clips.reserve(sources.count)
+        let ids = clips.reserve(sources.count, seqs: seqs)
         if ids.count < sources.count { say(shortfall(clips)) }      // nothing or not all fits: the reason is said, never a quiet drop
         var unreadable = 0
         var said: [String] = []
@@ -38,11 +38,11 @@ public enum VideoPick {
         for line in said { say(line) }
     }
 
-    /// Why not every picked video got a tile, in one plain sentence: the plan says no (off, paused, today's clips used, its plan), the plan's clips per video are full, or the cap of six.
+    /// Why not every picked video got a tile, in one plain sentence: the plan says no (off, paused, today's clips used, its plan), the plan's clips per video are full, or the one total is full.
     /// Read right after `reserve`, so a full video reads as full.
     @MainActor public static func shortfall(_ clips: ClipsModel) -> String {
-        let entry = VideoClipRules.entry(clips.caps, leftToday: clips.leftToday, clipsInVideo: clips.counted + clips.libraryVideos + clips.photosAttached)   // R230: photos and videos are one total
-        if entry != .enabled { return VideoClipRules.refusal(entry, clipsPerVideo: clips.caps?.clipsPerVideo) }
-        return VideoCap.message()
+        let entry = VideoClipRules.entry(clips.caps, leftToday: clips.leftToday)      // R230: photos and videos are one total; R252: no separate cap on videos
+        if entry != .enabled { return VideoClipRules.refusal(entry) }
+        return VideoCap.fullMessage(attached: VideoCap.max)
     }
 }

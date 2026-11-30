@@ -25,7 +25,7 @@ struct WalletView: View {
                             }
                         }
                     }
-                    Text(Self.rules(fourKMultiplier: model.createModel.caps.fourKMultiplier)).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("walletInfo")
+                    Text(Self.rules(fourKMultiplier: model.createModel.caps.fourKMultiplier, pricing: model.createModel.caps.pricing)).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("walletInfo")
                 } else {
                     LiveSpinner().frame(maxWidth: .infinity).padding(.vertical, Theme.Space.xxxl)
                 }
@@ -35,9 +35,16 @@ struct WalletView: View {
     }
 
     /// "1 minute costs 1 credit." and, only when the server offers 4K, "4K costs 3x." (the server's multiplier, never a number kept here).
-    static func rules(fourKMultiplier n: Int?) -> String {
-        guard let n else { return tr("wallet.rules_short") }
-        return tr("wallet.rules_short") + " " + tr("wallet.rules_4k", n)
+    /// R252: the words follow the server's `pricing` (never "1 credit per minute" written into the app once the ledger is x10 or v2): today's sentence, the same with the credit scale, or one sentence for v2.
+    static func rules(fourKMultiplier n: Int?, pricing: PricingCaps? = nil) -> String {
+        let base: String
+        switch QuoteRules.explainer(pricing) {
+        case .standard: base = tr("wallet.rules_short")
+        case .scaled(let scale): base = tr("cx.cost.scaled", scale)
+        case .perAttachment: return tr("cx.cost.v2")
+        }
+        guard let n else { return base }
+        return base + " " + tr("wallet.rules_4k", n)
     }
 
     /// "1 free credit tomorrow" (the server's `next_free_credit_at` and `next_free_credits`, said in the phone's own day). Hidden when the server

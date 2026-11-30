@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import VideoMKCore
 
-// R191: the attach menu on Create is two rows; clips from the phone and videos from the VideoMK library share one cap of 6 (mirrors the backend's MAX_IDS_PER_VIDEO);
+// R191/R252: the attach menu on Create is two rows, the phone first; photos and videos from the phone and from the VideoMK library share ONE total (the server's number, 500 at most);
 // a refused request never shows the server's own validation text.
 
 private func spanish<T>(_ body: () throws -> T) rethrows -> T { try Localization.$override.withValue(.es, operation: body) }
@@ -14,16 +14,16 @@ private final class NoMedia: ClipMediaTools, @unchecked Sendable {
 }
 
 @Suite struct AttachMenuTests {
-    @Test func theMenuHasExactlyTwoRowsTheLibraryFirst() {
-        #expect(AttachMenu.items == [.fromVideoMK, .fromPhone])
+    @Test func theMenuHasExactlyTwoRowsThePhoneFirst() {
+        #expect(AttachMenu.items == [.fromPhone, .fromVideoMK])
         #expect(Set(AttachMenu.items.map(\.identifier)).count == 2)
     }
 
     @Test func theTwoRowsReadTheSameInEnglishAndSpanish() {
-        #expect(tr("create.from_videomk") == "From VideoMK" || Localization.shared.language == .es)
+        #expect(tr("create.from_videomk") == "From VideoMK library" || Localization.shared.language == .es)
         #expect(tr("create.from_phone") == "From your phone" || Localization.shared.language == .es)
         spanish {
-            #expect(tr("create.from_videomk") == "Desde VideoMK"); #expect(tr("create.from_phone") == "Desde tu teléfono"); #expect(tr("create.library_title") == "Biblioteca de VideoMK")
+            #expect(tr("create.from_videomk") == "Desde la biblioteca de VideoMK"); #expect(tr("create.from_phone") == "Desde tu teléfono"); #expect(tr("create.library_title") == "Biblioteca de VideoMK")
         }
     }
 
@@ -38,35 +38,31 @@ private final class NoMedia: ClipMediaTools, @unchecked Sendable {
     }
 
     @Test func aVideoThePlanCannotTakeIsAnsweredInOnePlainSentenceInEnglishAndSpanish() {
-        #expect(VideoClipRules.refusal(.hidden, clipsPerVideo: nil) == "Adding videos is not available right now. Photos still work." || Localization.shared.language == .es)
-        #expect(VideoClipRules.refusal(.disabled(.paused), clipsPerVideo: 2) == "Adding videos is paused for a while. Photos still work." || Localization.shared.language == .es)
-        #expect(VideoClipRules.refusal(.disabled(.requiresPlan, plan: "pro"), clipsPerVideo: 2) == "Available on the Pro plan" || Localization.shared.language == .es)
-        spanish { #expect(VideoClipRules.refusal(.hidden, clipsPerVideo: nil) == "Agregar videos no está disponible por ahora. Las fotos siguen funcionando.") }
+        #expect(VideoClipRules.refusal(.hidden) == "Adding videos is not available right now. Photos still work." || Localization.shared.language == .es)
+        #expect(VideoClipRules.refusal(.disabled(.paused)) == "Adding videos is paused for a while. Photos still work." || Localization.shared.language == .es)
+        #expect(VideoClipRules.refusal(.disabled(.requiresPlan, plan: "pro")) == "Available on the Pro plan" || Localization.shared.language == .es)
+        spanish { #expect(VideoClipRules.refusal(.hidden) == "Agregar videos no está disponible por ahora. Las fotos siguen funcionando.") }
     }
 
     /// R230: photos and videos share ONE total per video (the server's number for the account); there is no separate cap on videos (it was 6). The tests of this package run in
     /// parallel, so none of them changes the global limit: they read the default (100) and check the pure rule.
     @Test func photosAndVideosShareOneTotalAndTheCounterSaysNOfMOverBoth() {
         #expect(VideoCap.max == PhotoLimits.maxPhotos && VideoCap.room(attached: 95) == VideoCap.max - 95 && VideoCap.room(attached: VideoCap.max) == 0 && VideoCap.room(attached: VideoCap.max + 40) == 0)
-        #expect(VideoCap.counter(attached: 0) == nil)
-        #expect(VideoCap.perVideo(plan: 10_000) == VideoCap.max && VideoCap.perVideo(plan: 2) == 2)
-        if Localization.shared.language == .en {
-            #expect(VideoCap.counter(attached: 84) == "84 of \(VideoCap.max) photos and videos"); #expect(VideoCap.message() == "Up to \(VideoCap.max) photos and videos in one video. Remove one to add another.")
-        }
-        spanish { #expect(VideoCap.counter(attached: 84) == "84 de \(VideoCap.max) fotos y videos"); #expect(VideoCap.message() == "Hasta \(VideoCap.max) fotos y videos en un video. Quita uno para agregar otro.") }
+        if Localization.shared.language == .en { #expect(VideoCap.fullMessage(attached: VideoCap.max) == "Full: \(VideoCap.max) of \(VideoCap.max)") }
+        spanish { #expect(VideoCap.fullMessage(attached: VideoCap.max) == "Lleno: \(VideoCap.max) de \(VideoCap.max)") }
     }
 
     @MainActor @Test func clipsAndLibraryVideosShareTheCapAtPickTime() {
         let m = ClipsModel(media: NoMedia(), directory: FileManager.default.temporaryDirectory.appendingPathComponent("clips-\(UUID().uuidString)"))
         m.setCaps(VideoUploadCapabilities(clipsPerDay: 0, clipsLeftToday: 100, clipsPerVideo: 10))
-        #expect(m.allowance == 10)                // R230: no separate cap of 6 videos: the plan's total is the limit
+        #expect(m.allowance == VideoCap.max, "R252: no cap on videos: the one total of photos and videos is the limit, whatever clips_per_video says")
         m.libraryVideos = 5
-        #expect(m.allowance == 5)
-        m.photosAttached = 3                      // photos share the same total
+        #expect(m.allowance == VideoCap.max - 5)
+        m.photosAttached = VideoCap.max - 7       // photos share the same total
         #expect(m.allowance == 2)
-        #expect(m.reserve(3).count == 2)          // five library videos and three photos in: only two more clips are taken, the rest are left out
+        #expect(m.reserve(3).count == 2)          // the total is nearly full: only two more videos are taken, the rest are left out
         #expect(m.allowance == 0 && m.reserve(1).isEmpty)
-        m.libraryVideos = 0; m.photosAttached = 0; #expect(m.allowance == 8)
+        m.libraryVideos = 0; m.photosAttached = 0; #expect(m.allowance == VideoCap.max - 2)
     }
 
     @Test func theServersValidationSentenceBecomesAPlainOneAndTheCardOffersEdit() {

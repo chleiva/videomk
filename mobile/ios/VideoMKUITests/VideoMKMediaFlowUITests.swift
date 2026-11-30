@@ -77,7 +77,7 @@ final class VideoMKMediaFlowUITests: XCTestCase {
         app.buttons["makeVideoFromSelection"].tap()
         XCTAssertTrue(el(app, "composerField").waitForExistence(timeout: 15), "Create opens")
         XCTAssertTrue(app.staticTexts["3 photos"].waitForExistence(timeout: 5), "the attached photos are counted")
-        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "attachedLibraryPhoto").count, 3)
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "attachedTile").count, 3)
         XCTAssertTrue(app.buttons["Remove photo 1"].exists || app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove'")).count >= 3, "each photo has its own (x)")
         shot(app, "13-create-with-three-photos")
         app.buttons["createCancel"].tap()

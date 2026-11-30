@@ -259,8 +259,7 @@ final class VideoMKMediaVideosUITests: XCTestCase {
         videoTiles(app).firstMatch.tap()
         app.buttons["makeVideoFromSelection"].tap()
         XCTAssertTrue(el(app, "composerField").waitForExistence(timeout: 15))
-        XCTAssertTrue(el(app, "attachedLibraryVideo").waitForExistence(timeout: 5))
-        XCTAssertTrue(el(app, "libraryVideosNote").exists)
+        XCTAssertTrue(el(app, "attachedTile").waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["1 photo"].exists, "a library video is not a photo")
         shot(app, "25-create-with-library-video")
     }
