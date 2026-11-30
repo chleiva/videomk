@@ -1,0 +1,538 @@
+{
+ "started": "2026-11-30T05:54:52Z",
+ "steps": {
+  "capabilities": {
+   "status": 200,
+   "video_upload": {
+    "enabled": true,
+    "available": true,
+    "paused": false,
+    "clips_per_day": 500,
+    "clips_left_today": 500,
+    "clips_per_video": 500,
+    "max_bytes": 235929600,
+    "used_seconds": 15.0,
+    "formats": [
+     "video/mp4",
+     "video/quicktime",
+     "video/webm"
+    ],
+    "api_url": "https://nct71w0g7b.execute-api.eu-west-1.amazonaws.com",
+    "requires_plan": null,
+    "prepare_after_create": true,
+    "understands_long_videos": true,
+    "whole_file": true,
+    "whole_file_limits": {
+     "max_bytes": 20000000000,
+     "max_seconds": 14400,
+     "light_seconds": 20,
+     "transient_days": 7,
+     "transient_bytes": 20000000000,
+     "upload": "library_raw_multipart",
+     "flag": "transient"
+    }
+   },
+   "looks_with_media": true,
+   "pricing": {
+    "model": "v1",
+    "credit_scale": 1,
+    "quote_required": false,
+    "quote_path": "videos/quote",
+    "token_ttl_s": 600,
+    "show": "credits"
+   }
+  },
+  "photos_upload": {
+   "count": 10,
+   "bytes": 12594553,
+   "s": 6.3
+  },
+  "videos_upload": {
+   "trip": {
+    "id": "87f8dd625d8a4e8d",
+    "bytes": 117039837,
+    "upload_s": 12.0,
+    "type": "multipart"
+   },
+   "talk": {
+    "id": "c3ef3d87c2364d23",
+    "bytes": 60898048,
+    "upload_s": 6.0,
+    "type": "post"
+   }
+  },
+  "library_ready": {
+   "ready": 12,
+   "of": 12,
+   "s_after_upload": 38.3,
+   "videos": {
+    "trip": {
+     "status": "ready",
+     "duration": null,
+     "has_audio": null
+    },
+    "talk": {
+     "status": "ready",
+     "duration": null,
+     "has_audio": null
+    }
+   }
+  },
+  "quote": {
+   "status": 200,
+   "credits": 2,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 2.0
+    }
+   ],
+   "eta_seconds": {
+    "low": 503,
+    "high": 821
+   },
+   "capacity": {
+    "fits_all": true,
+    "photos_fit": 10,
+    "clips_fit": 2,
+    "would_leave_out": 0,
+    "suggested_minutes": null
+   },
+   "attachments": {
+    "photos": 10,
+    "videos": 2,
+    "sources": 2
+   },
+   "allowed": true,
+   "issues": [],
+   "model": "v1"
+  },
+  "generate": {
+   "status": 202,
+   "answer": "{'message': 'workflow started', 'video_id': '141be5c0-dbd0-5f5d-8aef-562043ef80bc', 'startDate': '2026-11-30T05:55:33.791000+00:00', 'look': {'style': 'real', 'asked': ['real'], 'adapted': [], 'presenter': False, 'chosen': 'real', 'applied': 'real', 'enforced': True, 'recipe': 'footage', 'extras': [], 'reason': None}}",
+   "attachments": 12
+  }
+ },
+ "caps_usd": {
+  "hard": 1.5,
+  "script": 0.9
+ },
+ "throwaway_user": "c2e55434...",
+ "polling_timeline": [
+  {
+   "t": 2.3,
+   "status": "STARTED_PROCESSING",
+   "phase": "understanding",
+   "phase_done": 0,
+   "phase_total": 2,
+   "phase_line": "Watching your videos (0 of 2)",
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 409,
+   "cost_so_far": 0.0001
+  },
+  {
+   "t": 141.8,
+   "status": "STARTED_PROCESSING",
+   "phase": "understanding",
+   "phase_done": 1,
+   "phase_total": 2,
+   "phase_line": "Watching your videos (1 of 2)",
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 409,
+   "cost_so_far": 0.0001
+  },
+  {
+   "t": 174.5,
+   "status": "PLOT_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 409,
+   "cost_so_far": 0.1249
+  },
+  {
+   "t": 215.4,
+   "status": "ASSETS_CREATION",
+   "phase": "cutting",
+   "phase_done": 0,
+   "phase_total": 8,
+   "phase_line": "Cutting the best moments (0 of 8)",
+   "stage": null,
+   "scene_done": 0,
+   "scene_total": 15,
+   "live_line": "Placing your photos",
+   "http": 409,
+   "cost_so_far": 0.2211
+  },
+  {
+   "t": 231.9,
+   "status": "ASSETS_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": 9,
+   "scene_total": 15,
+   "live_line": "Placing your photos",
+   "http": 409,
+   "cost_so_far": 0.279
+  },
+  {
+   "t": 240.1,
+   "status": "ASSETS_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": 11,
+   "scene_total": 15,
+   "live_line": "Adding footage to this scene",
+   "http": 409,
+   "cost_so_far": 0.279
+  },
+  {
+   "t": 248.3,
+   "status": "ASSETS_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": 13,
+   "scene_total": 15,
+   "live_line": "Adding footage to this scene",
+   "http": 409,
+   "cost_so_far": 0.2801
+  },
+  {
+   "t": 256.6,
+   "status": "ASSETS_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": 14,
+   "scene_total": 15,
+   "live_line": "Adding footage to this scene",
+   "http": 409,
+   "cost_so_far": 0.281
+  },
+  {
+   "t": 297.7,
+   "status": "ASSETS_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": 15,
+   "scene_total": 15,
+   "live_line": "Putting the scenes together",
+   "http": 409,
+   "cost_so_far": 0.2812
+  },
+  {
+   "t": 470.6,
+   "status": "COMPLETE",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 200,
+   "cost_so_far": 0.3439
+  }
+ ],
+ "video_id": "141be5c0-dbd0-5f5d-8aef-562043ef80bc",
+ "wall_s": 471,
+ "final_http": 200,
+ "row": {
+  "c_digest": 0.124719,
+  "c_intake": 0.000139,
+  "c_photos": 0.018274,
+  "c_render": 0.062703,
+  "c_script": 0.07795,
+  "c_speech": 0.04731,
+  "c_vidup": 0.010628,
+  "cost_usd": 0.281189,
+  "credits_charged": 2.0,
+  "est_extra_usd": 0.01368,
+  "media_used": {
+   "clips_used": 1.0,
+   "moments_used": 4.0,
+   "photos_used": 10.0,
+   "sources_total": 2.0,
+   "total": 12.0
+  },
+  "moments_dropped": 4.0,
+  "n_attach": 12.0,
+  "n_beats": 15.0,
+  "planner": "v3",
+  "status": "COMPLETE",
+  "title": "Our Weekend in the Smokies, Start to Finish",
+  "video_assets_key": "generation/v2/141be5c0-dbd0-5f5d-8aef-562043ef80bc/assets/video_assets.json",
+  "vidup_ids": [
+   "d7a125fd32f543db8a69e7fad23c0cfe",
+   "ffb43d8ba1c34b469f57cf4457d9db84",
+   "0fc589490c8f42938a2df6f1becff7b2",
+   "b56da1624994490994dc9eba475c2217"
+  ]
+ },
+ "total_cost_usd": 0.3439,
+ "response_fields": {
+  "used": {
+   "photos": 10,
+   "clips": 1,
+   "total": 12,
+   "sources": 1,
+   "moments": 4
+  },
+  "left_out": {
+   "count": 1
+  },
+  "left_out_line": "Your video uses 11 of your 12 photos and videos, the ones that fit its length best.",
+  "title": "Our Weekend in the Smokies, Start to Finish",
+  "duration_s": null,
+  "look": {
+   "applied": "real",
+   "by": "auto",
+   "cast": [],
+   "chosen": "real",
+   "extras": [],
+   "recipe": "footage",
+   "repaired": 0,
+   "share": 1,
+   "why": "Made from your own photos."
+  },
+  "planner": "v3",
+  "skipped_media": null
+ },
+ "ffprobe": {
+  "programs": [],
+  "stream_groups": [],
+  "streams": [
+   {
+    "codec_type": "video",
+    "width": 1920,
+    "height": 1080
+   },
+   {
+    "codec_type": "audio"
+   }
+  ],
+  "format": {
+   "duration": "121.000000",
+   "size": "99187052"
+  }
+ },
+ "generation_keys": [
+  "assets/cands_1efda7c0.json",
+  "assets/cands_73711091.json",
+  "assets/understood.json",
+  "assets/video_assets.json",
+  "audio/1014bc85c4beaf31.f0.json",
+  "audio/1014bc85c4beaf31.words.json",
+  "audio/1af0c637e17678b5.f0.json",
+  "audio/1af0c637e17678b5.words.json",
+  "audio/2b7d8fd40b41183c.f0.json",
+  "audio/2b7d8fd40b41183c.words.json",
+  "audio/47310d31b5431ade.f0.json",
+  "audio/47310d31b5431ade.words.json",
+  "audio/5c20e37cfdc52ca0.f0.json",
+  "audio/5c20e37cfdc52ca0.words.json",
+  "audio/7d7f06959aada0a3.f0.json",
+  "audio/7d7f06959aada0a3.words.json",
+  "audio/8248e3542fa20fd5.f0.json",
+  "audio/8248e3542fa20fd5.words.json",
+  "audio/8b2f9b223a8519ae.f0.json",
+  "audio/8b2f9b223a8519ae.words.json",
+  "audio/9c5bbaef3bca93bb.f0.json",
+  "audio/9c5bbaef3bca93bb.words.json",
+  "audio/9eb0e27ae4796d85.f0.json",
+  "audio/9eb0e27ae4796d85.words.json",
+  "audio/c1643c8b9388dde5.f0.json",
+  "audio/c1643c8b9388dde5.words.json",
+  "audio/cfe9a51abd5aacfb.f0.json",
+  "audio/cfe9a51abd5aacfb.words.json",
+  "audio/e393f9b73cd01059.f0.json",
+  "audio/e393f9b73cd01059.words.json",
+  "audio/fd27220694ece315.f0.json",
+  "audio/fd27220694ece315.words.json",
+  "plan_r1.json",
+  "segments/f_005e59f115f466caa907f7d1.ts",
+  "segments/f_0769032842aba9ef4261080a.ts",
+  "segments/f_0d7010ae31bb18fafb237fd2.ts",
+  "segments/f_158278483c221176f094fce5.ts",
+  "segments/f_1c2bd75ec53e21ae4f1f5fa8.ts",
+  "segments/f_4502fac6e2359d3f079ca01d.ts",
+  "segments/f_d68b8a3092b2c30a37538481.ts"
+ ],
+ "cache_proof_early": [
+  {
+   "status": "ready",
+   "action": "cached",
+   "charge_usd": 0.0
+  },
+  {
+   "status": "ready",
+   "action": "cached",
+   "charge_usd": 0.0
+  }
+ ],
+ "state_machine": {
+  "first_entered_s": {
+   "V2Resume?": 0.0,
+   "V2NeedsUnderstand?": 0.0,
+   "V2UnderstandStart": 0.0,
+   "V2UnderstandCheck": 3.0,
+   "V2UnderstandReady?": 3.2,
+   "V2UnderstandWait": 3.2,
+   "V2UnderstandDone?": 165.5,
+   "V2UnderstandMerge": 165.5,
+   "V2Plan": 165.8,
+   "V2PromptLegit?": 209.7,
+   "V2NeedsCut?": 209.7,
+   "V2CutStart": 209.7,
+   "V2CutCheck": 211.4,
+   "V2CutDone?": 211.9,
+   "V2CutWait": 211.9,
+   "V2Beats": 223.2,
+   "V2Beat": 223.2,
+   "V2Timeline": 292.7,
+   "V2Render": 296.0,
+   "V2Chunks": 296.0,
+   "V2Audio": 296.0,
+   "V2ChunkSize?": 296.0,
+   "V2RenderChunkHd": 296.0,
+   "V2MarkFanOut?": 459.2,
+   "V2Finalize": 459.2,
+   "V2Gate?": 466.7,
+   "V2Done": 466.7
+  },
+  "polls": {
+   "V2UnderstandCheck": 8,
+   "V2UnderstandWait": 7,
+   "V2PrepareCheck": 0,
+   "V2CutCheck": 2
+  },
+  "total_s": 466.8
+ },
+ "cloudwatch": {
+  "v2_plan:CLIP_CAPACITY": [],
+  "v2_plan:plan warnings": [],
+  "v2_plan:ART_DIRECTION": [
+   "[WARNING]\t2026-11-30T05:59:02.346Z\tcb1c5e52-805f-45af-b8e2-10feaf28133c\tART_DIRECTION recipe=footage by=auto chosen=real share=1.0 written=1.0 repaired=0 systems=2"
+  ],
+  "VideoGenerationSFLauncher:UNDERSTAND_": [
+   "[INFO]\t2026-11-30T05:55:36.787Z\t2a397dbc-1516-436d-ba38-9a23aac3fd00\tUNDERSTAND_START video=141be5c0-dbd0-5f5d-8aef-562043ef80bc sources=2 waiting=2",
+   "[INFO]\t2026-11-30T05:58:19.606Z\t5e1116b0-04f8-49bb-99f9-5681483dd937\tUNDERSTAND_DONE video=141be5c0-dbd0-5f5d-8aef-562043ef80bc sources=2 moments=22 fallback=0 dropped=0 c_digest=0.124719"
+  ],
+  "VideoGenerationSFLauncher:CUT_": [
+   "[INFO]\t2026-11-30T05:59:16.931Z\tfe16edfd-5fd5-43fa-8152-f2334d1f4f18\tCUT_DONE video=141be5c0-dbd0-5f5d-8aef-562043ef80bc cut=4 dropped=4 beats_removed=0 c_vidup=0.010628"
+  ],
+  "VideoGenerationSFLauncher:PREPARE_MEDIA": []
+ },
+ "cache_proof": {
+  "ok": true,
+  "summary": {
+   "sources": 2,
+   "new": 0,
+   "cached": 2,
+   "joined": 0,
+   "errors": 0,
+   "paused": 0,
+   "est_usd": 0.0
+  },
+  "results": [
+   {
+    "status": "ready",
+    "action": "cached",
+    "cached": true,
+    "charge_usd": 0.0,
+    "moments": 12,
+    "tokens": 662,
+    "cost": {
+     "bedrock_usd": 0.010607,
+     "c_digest_usd": 0.050248,
+     "compute_usd": 0.003259,
+     "images": 5,
+     "model_calls": 6,
+     "tokens_in": 9836,
+     "tokens_out": 2650,
+     "transcribe_seconds": 363.8,
+     "transcribe_usd": 0.036382
+    }
+   },
+   {
+    "status": "ready",
+    "action": "cached",
+    "cached": true,
+    "charge_usd": 0.0,
+    "moments": 10,
+    "tokens": 801,
+    "cost": {
+     "bedrock_usd": 0.011697,
+     "c_digest_usd": 0.074471,
+     "compute_usd": 0.002771,
+     "images": 6,
+     "model_calls": 7,
+     "tokens_in": 12061,
+     "tokens_out": 2475,
+     "transcribe_seconds": 600,
+     "transcribe_usd": 0.060003
+    }
+   }
+  ]
+ },
+ "cleanup": {
+  "delete_video": 200,
+  "purge_trip": {
+   "ok": true,
+   "digests": 1,
+   "files": 13,
+   "skipped_running": 0
+  },
+  "purge_talk": {
+   "ok": true,
+   "digests": 1,
+   "files": 11,
+   "skipped_running": 0
+  },
+  "delete_library_items": 200,
+  "assets_objects_removed_by_sweep": 0,
+  "media_objects_removed_by_sweep": 0,
+  "vidup_objects_removed_by_sweep": 0,
+  "lvd_objects_removed_by_sweep": 0,
+  "usage_rows_deleted": 4,
+  "MediaLibraryMediaTable": 2,
+  "Wallet": 3,
+  "Entitlements": 1,
+  "AccountFlags": 0,
+  "SafetyTable": 2,
+  "lvd_job_rows_left": 0,
+  "cognito_user": "deleted"
+ },
+ "total_wall_s": 529,
+ "source_material": {
+  "trip": "961.8 s CC0 amateur travel footage from the Internet Archive (as in the first check), given a capture time 2026-04-11T09:00:00 (container creation_time and the upload's `taken` field)",
+  "talk": "first 600 s of NASA TV Crew-2 launch coverage (CC0), no capture time",
+  "photos": "the ten CC0/public-domain photos of the first check with EXIF dates 2026-04-11 10:05 to 15:00 (Smokies) and 2026-04-12 10:30 to 18:20 (Miami, plane window); the library kept the DATE only"
+ }
+}

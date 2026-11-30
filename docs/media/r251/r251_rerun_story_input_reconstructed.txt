@@ -1,0 +1,97 @@
+# RECONSTRUCTED from the stored data of the second live check (the live story call is not logged; the answer is lost).
+# A. the user message AS THE STORY CALL WAS SHOWN IT live: the pool left out the first moment of each video, and the header (length, sound, gist) lived on that moment: 'S1: video 1, 0 s; silent; about: (unknown)'.
+# B. the same with the fix of this branch.
+
+=== SYSTEM PROMPT ===
+You are the story producer for a video made from a person's OWN photos and videos. You get the person's request, the video's length and a numbered catalogue of their photos and of the moments of their videos. First work out what these photos are about and what the person wants the video to be (a holiday memory, a property tour, a family event, a project...). Then plan the video's moments.
+Return ONLY JSON: {"story": "2-4 sentences: what the photos are about (who, where, when, only as evident from the captions or the request) and what the video is for", "voice": "first_person" (the person tells their own trip or event: we, I) or "narrator" (a presenter explains it), "tone": "a few words", "title_idea": "<=60 chars", "chapters": [{"title": "<=50 chars", "summary": "one sentence", "moments": [{"photos": ["P3"], "layout": "single|sequence|collage", "role": "opening|establishing|detail|people|climax|transition|closing", "note": "<=20 words: why this moment matters to the story (its place in the arc), NOT a description of the photos"}, {"clips": ["V12"], "layout": "clip", "role": "...", "note": "..."}]}], "unused": [{"id": "P9", "reason": "duplicate|blurry|off-topic|surplus"}]}
+Rules:
+- You are shaping ONE story told as a whole, not a list of photo descriptions: give it an arc (how it begins, builds, peaks and closes) and group the photos so each moment serves a part of that arc. The video's script will be written from your story and the person's request; never write notes that describe what a photo shows.
+- Every photo appears in exactly one moment or in unused; a video moment is a moment of its own (`clips`, one id) and appears once or in unused, and a video none of whose moments you use is listed in unused by its S number. A moment has 1 to 9 photos and a layout: single (1 standout photo), sequence (2 to 5 photos shown one after another), collage (3 to 9 photos of the same subject, place and day shown TOGETHER on one screen, in a styled layout: use collages to fit many photos into a short video).
+- This video is 2 minutes and can show about 102 seconds of pictures (a photo takes about 1 second, a video moment its own length). If there are more photos than that, keep the best of near duplicates, drop POOR quality photos first and put the rest in unused; if there are fewer, use single and sequence moments for the best photos and collages for the rest. Prefer variety and what the request is about.
+PACE: about 5.1 seconds of screen time per photo (balanced). Mix them: standout photos single and full page (about a third of the moments), sequences of 2 to 4 to tell the story, and collages of 4 to 6 for groups of related photos (a market, a hike, a dinner). Vary the rhythm so it does not feel like the same layout repeated.
+- Order the moments to tell a story: usually the order things happened, or by theme when there is no sequence. Open with a strong, establishing photo and end with a fitting one.
+- Group into chapters by place, subject or time: 2 to 8 chapters, fewer for short videos (a chapter may be a day, a few days or a week).
+- Lines may say when ('taken Sun 12 Apr 14:32') and where ('GPS place: Paris, France') each photo was taken, from the photo's own data. Trust them over visual guesses for ORDER and for PLACE NAMES. A photo without them is placed by what it shows.
+- The photos are already grouped by DAY (and by session within a day) below. NEVER put photos of different days in the same moment (a collage or sequence is always from one day), and never reorder moments against the clock; chapters follow the days in order.
+- The request decides the emphasis. Never invent names, places, dates or events that the captions and the request do not support; say less rather than guess.
+
+=== A. USER MESSAGE (live) ===
+The person's request: Tell the story of this trip
+Video length: 2 minutes (about 102 seconds of pictures fit).
+About the photos: taken 11 Apr 2026 to 12 Apr 2026 (2 days, 2 with photos).
+
+Groups by day and session (from the photos' own dates):
+G1: no date - P1-P10 (10 photos)
+
+Photos:
+P1: Log cabin beside a forest road in the park | other | taken 2026-04-11
+P2: Entrance sign at the national park | other | taken 2026-04-11
+P3: Walking path through tall trees in forest | other | taken 2026-04-11
+P4: Creek beside wooden railing in green forest | other | taken 2026-04-11
+P5: Wide forest road with hikers walking ahead | other | taken 2026-04-11
+P6: Rolling mountain ridges under cloudy sky | other | taken 2026-04-11
+P7: Mountain valley view over autumn trees | other | taken 2026-04-11
+P8: Marina with sailboats under dramatic stormy sky | other | taken 2026-04-12
+P9: Waterfront view of city skyline across bay | other | taken 2026-04-12
+P10: Sunrise seen through airplane window above clouds | other | taken 2026-04-12
+
+Videos:
+S1: video 1, 0 s; silent; about: (unknown) (9 moments listed)
+  V2: Aerial view from high altitude over a coastline and bay with clouds; video 1 at 04:00, 7.93 s
+  V3: Aerial view of a coastal bay with causeway road and water channels; video 1 at 04:32, 9.77 s
+  V4: Aerial view over flat land with several retention ponds under cloudy sky; video 1 at 05:40, 9.78 s
+  V6: A hand rests on an outdoor information panel showing a historic village…; video 1 at 09:24, 9.47 s
+  V7: A small log cabin beside a gravel path across green grass, with…; said: "And his sister Aunt Becky raised his children. She never married. you"; video 1 at 10:02, 8.95 s, people speak
+  V9: Gravel path through trees with a few people walking far ahead beside…; said: "We're all hovering. Oh."; video 1 at 11:27, 9.6 s, people speak
+  V10: Close view of a wooden trough or chute filled with grey stones…; said: "That is don't even look like them. Pennies, quarters, dimes, nickels make some money."; video 1 at 11:52, 6.09 s, people speak
+  V11: Inside a dim wooden shed with an old wooden wagon wheel and…; said: "there's an old horse coach back here."; video 1 at 12:44, 8.9 s, people speak
+  V12: Person walking away down gravel path past split-rail fence, wooded setting; said: "In case we have to hurry and get ahead and then I gotta put…"; video 1 at 14:40, 10.97 s, people speak
+S2: video 2, 0 s; silent; about: (unknown) (5 moments listed)
+  V15: Astronaut in white suit at capsule hatch, helmeted crew member beside, helper…; said: "We'll provide them with a black Sharpie, and they're going to actually add their…"; video 2 at 01:59, 15.43 s, people speak
+  V16: A suited astronaut is helped toward a capsule hatch by staff in…; said: "Kimbrough. Here he is climbing inside Crew Dragon Endeavor. We call this process ingress."; video 2 at 03:04, 8.5 s, people speak
+  V18: Astronauts in white suits strapped into capsule seats, one in dark jacket…; said: "And again we see, uh, Commander Shane Kimbrough in the foreground of your screen.…"; video 2 at 05:15, 10.84 s, people speak
+  V19: Crew member in white suit reaching up inside capsule, news broadcast split-screen; said: "Again, we're right now we're watching. Crew ingressing the, the dragon capsule, which is…"; video 2 at 06:04, 9.77 s, people speak
+  V22: Tall rocket on launch pad at night, lit by floodlights, with capsule…; said: "Um, and that is to make sure that they can hear Mission Control, uh,…"; video 2 at 09:01, 12.78 s, people speak
+
+Return the JSON now.
+
+=== B. USER MESSAGE (fixed) ===
+The person's request: Tell the story of this trip
+Video length: 2 minutes (about 102 seconds of pictures fit).
+About the photos: taken 11 Apr 2026 to 12 Apr 2026 (2 days, 2 with photos).
+
+Groups by day and session (from the photos' own dates):
+G1: no date - P1-P10 (10 photos)
+
+Photos:
+P1: Log cabin beside a forest road in the park | other | taken 2026-04-11
+P2: Entrance sign at the national park | other | taken 2026-04-11
+P3: Walking path through tall trees in forest | other | taken 2026-04-11
+P4: Creek beside wooden railing in green forest | other | taken 2026-04-11
+P5: Wide forest road with hikers walking ahead | other | taken 2026-04-11
+P6: Rolling mountain ridges under cloudy sky | other | taken 2026-04-11
+P7: Mountain valley view over autumn trees | other | taken 2026-04-11
+P8: Marina with sailboats under dramatic stormy sky | other | taken 2026-04-12
+P9: Waterfront view of city skyline across bay | other | taken 2026-04-12
+P10: Sunrise seen through airplane window above clouds | other | taken 2026-04-12
+
+Videos:
+S1: video 1, 16 min 02 s; people speak (69.6 s of speech, language en); about: A flight from a small grassy airfield, with views of wings, runways, coastline, bays and suburbs, followed by a walk through an outdoor historic village museum with log cabins, sheds and wagons, as people chat about the exhibits.; taken Sat 11 Apr 09:00 (9 moments listed)
+  V2: Aerial view from high altitude over a coastline and bay with clouds; video 1 at 04:00, 7.93 s
+  V3: Aerial view of a coastal bay with causeway road and water channels; video 1 at 04:32, 9.77 s
+  V4: Aerial view over flat land with several retention ponds under cloudy sky; video 1 at 05:40, 9.78 s
+  V6: A hand rests on an outdoor information panel showing a historic village…; video 1 at 09:24, 9.47 s
+  V7: A small log cabin beside a gravel path across green grass, with…; said: "And his sister Aunt Becky raised his children. She never married. you"; video 1 at 10:02, 8.95 s, people speak
+  V9: Gravel path through trees with a few people walking far ahead beside…; said: "We're all hovering. Oh."; video 1 at 11:27, 9.6 s, people speak
+  V10: Close view of a wooden trough or chute filled with grey stones…; said: "That is don't even look like them. Pennies, quarters, dimes, nickels make some money."; video 1 at 11:52, 6.09 s, people speak
+  V11: Inside a dim wooden shed with an old wooden wagon wheel and…; said: "there's an old horse coach back here."; video 1 at 12:44, 8.9 s, people speak
+  V12: Person walking away down gravel path past split-rail fence, wooded setting; said: "In case we have to hurry and get ahead and then I gotta put…"; video 1 at 14:40, 10.97 s, people speak
+S2: video 2, 10 min 00 s; people speak (534.1 s of speech, language en); about: A live space agency broadcast from Kennedy Space Center in Florida, following astronauts in white suits as they walk to a Crew Dragon capsule at night, climb in, get strapped into their seats, connect their suits, and prepare for launch while hosts explain each step. (5 moments listed)
+  V15: Astronaut in white suit at capsule hatch, helmeted crew member beside, helper…; said: "We'll provide them with a black Sharpie, and they're going to actually add their…"; video 2 at 01:59, 15.43 s, people speak
+  V16: A suited astronaut is helped toward a capsule hatch by staff in…; said: "Kimbrough. Here he is climbing inside Crew Dragon Endeavor. We call this process ingress."; video 2 at 03:04, 8.5 s, people speak
+  V18: Astronauts in white suits strapped into capsule seats, one in dark jacket…; said: "And again we see, uh, Commander Shane Kimbrough in the foreground of your screen.…"; video 2 at 05:15, 10.84 s, people speak
+  V19: Crew member in white suit reaching up inside capsule, news broadcast split-screen; said: "Again, we're right now we're watching. Crew ingressing the, the dragon capsule, which is…"; video 2 at 06:04, 9.77 s, people speak
+  V22: Tall rocket on launch pad at night, lit by floodlights, with capsule…; said: "Um, and that is to make sure that they can hear Mission Control, uh,…"; video 2 at 09:01, 12.78 s, people speak
+
+Return the JSON now.

@@ -239,7 +239,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     video_assets = [a for a in clip_assets if a["id"] in used_clip_ids] if capacity and not capacity["fits_all"] else clip_assets   # what the planner is given
     if sees:
         shown = set(pool["clip_ids"])
-        video_assets = [a for a in clip_assets if a["id"] in shown]
+        from common import understand
+        video_assets = understand.chosen_view(clip_assets, shown, flag=False)   # the pool, each long video's header (length, sound, what it is about) on its first SHOWN moment
     if event.get("media"):
         photos, skipped, story = _user_photos(video_id, user_id, event["media"], spent, prompt, minutes, event.get("media_meta"), big=format_options.is_4k(event.get("resolution")),
                                               photo_cap=capacity["photo_cap"] if capacity else None, **({"clips": video_assets, "pool_photos": pool["photo_pool"]} if sees else {}))

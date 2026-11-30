@@ -152,9 +152,11 @@ def fmt_duration(seconds: float) -> str:
     return f"{s} s"
 
 
-def chosen_view(assets: Sequence[Dict[str, Any]], ids: Sequence[str]) -> List[Dict[str, Any]]:
+def chosen_view(assets: Sequence[Dict[str, Any]], ids: Sequence[str], flag: bool = True) -> List[Dict[str, Any]]:
     """The assets the STORY chose (R251), as the director is given them: each flagged `chosen` (a chosen moment is used once, like a short clip; a candidate nobody chose is not), in the order given, and each
-    video's header (what it is about) moved onto its first CHOSEN moment with the number of moments chosen, so the director still reads what the video is."""
+    video's header (what it is about) moved onto its first CHOSEN moment with the number of moments chosen, so the director still reads what the video is.
+    `flag=False` (the pool shown to the story): the same subset with each video's header moved onto its first SHOWN moment, nothing flagged. Without this the header lived on the video's first moment only and a pool that
+    left that moment out also left out the video's length, sound and gist (found by the second live check: "S1: video 1, 0 s; silent; about: (unknown)")."""
     want = set(ids)
     hdr = {int(a["moment"]["src"]): a["source_header"] for a in assets if is_moment(a) and a.get("source_header")}
     out: List[Dict[str, Any]] = []
@@ -163,7 +165,8 @@ def chosen_view(assets: Sequence[Dict[str, Any]], ids: Sequence[str]) -> List[Di
         if a["id"] not in want:
             continue
         b = {k: v for k, v in a.items() if k != "source_header"}
-        b["chosen"] = True
+        if flag:
+            b["chosen"] = True
         if is_moment(a):
             n = int(a["moment"]["src"])
             if n not in seen_src and n in hdr:

@@ -294,6 +294,14 @@ def clip_seconds(a: Dict[str, Any]) -> float:
     return vidup.clip_screen_seconds(a)
 
 
+def _clip_stamps(photos: List[Dict[str, Any]], clips: Optional[List[Dict[str, Any]]]) -> Dict[str, str]:
+    """The capture times of the video moments, at the PRECISION the photos have: the library keeps only the DATE of a photo (`2026-04-11`), so a moment taken at 09:04 must not sort before every photo of that
+    day (live check 2: a flight filmed at 09:04 came after the photos of the afternoon). With date-only photos the moments are placed by day, and within a day where the story put them."""
+    dated = [str(p.get("taken")) for p in photos if p.get("taken")]
+    width = 10 if dated and all(len(t) <= 10 for t in dated) else 19
+    return {a["id"]: clip_stamp(a)[:width] for a in clips or [] if clip_stamp(a)}
+
+
 def clip_stamp(a: Dict[str, Any]) -> str:
     """The capture time of a video moment ('' when its video has none): the video's capture time plus where the moment starts."""
     return str((a.get("moment") or {}).get("taken") or "")
@@ -613,7 +621,7 @@ def reconcile(story: Dict[str, Any], photos: List[Dict[str, Any]], cap: int, cli
             ch["moments"] = [m for m in ch["moments"] if m["photos"] or m.get("clips")]
         chapters = [ch for ch in chapters if ch["moments"]]
     if dated_share(photos) >= DATED_SHARE:
-        chapters = enforce_days(chapters, by_id, {a["id"]: clip_stamp(a) for a in clips or [] if clip_stamp(a)})
+        chapters = enforce_days(chapters, by_id, _clip_stamps(photos, clips))
     used = {i for ch in chapters for m in ch["moments"] for i in m["photos"]}
     reasons = {str(u.get("id", "")).upper(): _clean(u.get("reason"), 40) for u in (story.get("unused") or []) if isinstance(u, dict)}
     out = {

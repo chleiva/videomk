@@ -81,10 +81,30 @@ def moments_to_cut(plan: Dict[str, Any]) -> List[str]:
     return sorted(out, key=lambda i: int(i[1:]) if i[1:].isdigit() else 10**6)
 
 
+def _neighbour_photo(plan: Dict[str, Any], beat: Dict[str, Any]) -> str:
+    """The id of the person's own photo shown by the nearest beat before `beat` (else after it): what a narrated beat whose video moment could not be cut shows instead. '' when the plan shows no photo."""
+    import re
+    beats = plan.get("beats") or []
+    at = next((i for i, x in enumerate(beats) if x is beat), -1)
+
+    def photo_of(x: Dict[str, Any]) -> str:
+        pr = _props(x)
+        for v in ([pr.get("photo")] if pr.get("photo") else []) + (list(pr.get("photos")) if isinstance(pr.get("photos"), list) else []):
+            if isinstance(v, str) and re.match(r"^P\d{1,3}$", v.strip().upper()):
+                return v.strip().upper()
+        return ""
+    for rng in (range(at - 1, -1, -1), range(at + 1, len(beats))):
+        for i in rng:
+            got = photo_of(beats[i])
+            if got:
+                return got
+    return ""
+
+
 def drop_moment(plan: Dict[str, Any], cid: str) -> int:
     """A moment could not be cut (its source went away, the cut was refused, it took too long): it is taken out of the plan and the plan goes on, shorter by that beat; the video is never failed for it.
-    A beat that only showed the moment (silent, added by the rules, or a clip scene with no words) is removed; a clip scene with narration keeps its words over stock footage of what it said (the way an unknown
-    clip id is handled: `plan.ensure_video_clips`); a slot (the cartoon board) keeps its heading and loses the picture. Returns how many beats were removed."""
+    A beat that only showed the moment (silent, added by the rules, or a clip scene with no words) is removed; a clip scene with narration keeps its words over the person's nearest photo (stock footage of
+    what it said only when the plan shows no photo at all: the way an unknown clip id is handled, `plan.ensure_video_clips`); a slot (the cartoon board) keeps its heading and loses the picture. Returns how many beats were removed."""
     removed = 0
     keep: List[Dict[str, Any]] = []
     for b in plan.get("beats") or []:
@@ -98,7 +118,11 @@ def drop_moment(plan: Dict[str, Any], cid: str) -> int:
                 removed += 1
                 continue
             alt = str(pr.get("alt") or "").strip()
-            b["scene"] = {"type": "clip", "props": {"clip_query": alt, "alt": alt[:70]}} if alt else {"type": "title", "props": {"title": "", "subtitle": ""}}
+            pid = _neighbour_photo(plan, b)   # live check 2: four refused cuts became stock footage of another person's cabin and hiker: the person's own nearest photo is shown instead (their words keep playing)
+            if pid:
+                b["scene"] = {"type": "image", "props": {"image_query": alt or "scene", "alt": alt[:70], "ken_burns": "in", "photo": pid}}
+            else:
+                b["scene"] = {"type": "clip", "props": {"clip_query": alt, "alt": alt[:70]}} if alt else {"type": "title", "props": {"title": "", "subtitle": ""}}
         else:
             for k in ("user_clip", "clip_asset", "clip_audio", "start", "freeze"):
                 pr.pop(k, None)
@@ -133,6 +157,25 @@ def settle(plan: Dict[str, Any], assets: Sequence[Dict[str, Any]]) -> List[str]:
     taken = {b.get("id") for b in beats}
     for b in beats:
         if not _slot_beat(b):
+            cp = _props(b)
+            a0 = by_id.get(str(cp.get("user_clip"))) if (b.get("scene") or {}).get("type") == "clip" and cp.get("user_clip") else None
+            if a0 is not None and str(cp["user_clip"]) not in seen and MS.sound_mode(a0) == "speech":   # R251 live check 2: people speak in this moment and the beat is a full-frame clip scene: the same rule as on a board (nobody narrates over them)
+                seen.add(str(cp["user_clip"]))
+                if bool(str(b.get("narration") or "").strip()) and not b.get("silent"):
+                    bid = plan_mod.new_beat_id(None, taken)
+                    taken.add(bid)
+                    lead = copy.deepcopy(b)
+                    lead["id"] = bid
+                    lead["scene"]["props"]["freeze"] = 0.0   # the narration is said while the screen shows the moment's first frame
+                    lead.pop("hold", None)
+                    for k in ("clip_asset", "clip_audio", "start"):
+                        lead["scene"]["props"].pop(k, None)
+                    out.append(lead)
+                    b["narration"] = ""
+                    warns.append(f"beat {b.get('id')}: video {cp['user_clip']} has speech: the narration moved to the beat before it")
+                b["silent"] = True
+                b["hold"] = MS.moment_seconds(a0.get("duration"))
+                b.pop("pause", None)
             out.append(b)
             continue
         pr = _props(b)

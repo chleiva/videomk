@@ -154,7 +154,7 @@ def moment_seconds(duration: Any) -> float:
 
 def sound_mode(asset: Optional[Dict[str, Any]]) -> str:
     """What a video moment does with sound: 'speech' (people speak in it: its own sound, nobody narrates over it), 'ambient' (sound without speech: narration over it, ducked) or 'none'."""
-    if not asset or not asset.get("audio") or not asset.get("audio_key"):
+    if not asset or not asset.get("audio") or not (asset.get("audio_key") or isinstance(asset.get("moment"), dict)):   # R251: a MOMENT of a long video has no audio key until it is cut (after the plan): its sound is decided by what the digest heard
         return "none"
     return "speech" if str(asset.get("speech") or "").strip() else "ambient"
 
