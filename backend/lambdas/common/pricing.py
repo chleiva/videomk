@@ -53,7 +53,7 @@ def started_source_minutes(seconds: float, cap_minutes: int = 240) -> int:
 
 
 def multipliers(resolution: Any, cfg: Optional[Dict[str, Any]] = None) -> Tuple[float, float]:
-    """(v1 multiplier, v2 multiplier) of a resolution: v1 follows engine.format_options (3 for 4K), v2 the knob credits_4k_multiplier (default 3). 1 and 1 for everything but 4K."""
+    """(v1 multiplier, v2 multiplier) of a resolution: v1 follows engine.format_options (3 for 4K), v2 the knob credits_4k_multiplier (default 6: 60 a minute, flat). 1 and 1 for everything but 4K."""
     from engine import format_options
     v1 = float(format_options.credits_multiplier(resolution))
     return v1, (float(knobs(cfg)["credits_4k_multiplier"]) if v1 != 1 else 1.0)
@@ -172,6 +172,64 @@ def rates_version(k: Dict[str, Any]) -> str:
              "source_min_credits", "source_max_minutes", "attachments_free", "attachments_per_credit")
     raw = json.dumps([float(k.get(n) or 0) for n in names], separators=(",", ":"))
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:8]
+
+
+# ------------------------------------------------------------------------------------------------ the price of an edit (R264)
+def edit_price(facts: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """The credits of PUBLISHING an edit (the preview stays free), as lines like the price of a video (docs/GRACE_CANCEL_EDIT_PRICING_2026-11-30.md section 3):
+
+        scenes   every scene whose words, picture or look changed and must be rendered again           edit_scene_credits (2) per scene at 1080p; at 4K x credits_4k_multiplier (like the video minute); all scenes when the
+                 look of the whole video changed (theme, mood, subtitles), the total of this line never above `edit_cap_share` (0.6) of what a NEW video of this length costs
+        voices   scenes whose voice only changed (same words and picture: speech, no new render)       edit_voice_credits (0.5) per scene
+        length   the seconds this edit ADDS beyond the video as last published, at the normal per-minute rate of the price list (the first rate while the video is under 3 minutes, the long rate after)
+        minimum  the least a chargeable edit costs                                                       edit_min_credits (10 reference credits = 1 of today's credits)
+    Free (0 credits, no lines): title, description, chapter names, reorder, delete, sound effect, music: nothing is made again. Rates are reference credits (the x10 ledger), the total is rounded up ONCE to the live
+    ledger like a video's. `facts`: {scenes_remade, scenes_voice, scenes_added, look_all, added_s, scenes_total, now_s, resolution (or four_k)}. -> {credits, lines, rounding, total, chargeable, rates_version}"""
+    from common import plans
+    k = knobs(cfg)
+    c = plans.config() if cfg is None else cfg
+    scale = max(1, int(k["credit_scale"]))
+    factor = scale / float(REFERENCE_SCALE)
+    four_k = bool(facts.get("four_k")) or str(facts.get("resolution") or "").lower() in ("2160p", "4k")
+    mult = _f(k, "credits_4k_multiplier") if four_k else 1.0
+    n_remade = max(0, int(facts.get("scenes_remade") or 0))   # an ADDED scene pays by its length below, not twice
+    if facts.get("look_all"):
+        n_remade = max(n_remade, int(facts.get("scenes_total") or 0) - max(0, int(facts.get("scenes_added") or 0)) - max(0, int(facts.get("scenes_voice") or 0)))
+    n_voice = max(0, int(facts.get("scenes_voice") or 0))
+    added_s = max(0.0, float(facts.get("added_s") or 0.0))
+    scene_rate = float(c.get("edit_scene_credits", 2.0)) * mult
+    voice_rate = float(c.get("edit_voice_credits", 0.5))
+    base = _f(k, "credits_per_output_minute")
+    r1 = base * mult
+    r_long_knob = _f(k, "credits_4k_per_minute_long" if four_k else "credits_per_output_minute_long")
+    r_long = r_long_knob if r_long_knob > 0 else r1
+    rate_min = r_long if float(facts.get("original_s") or facts.get("now_s") or 0.0) >= 3 * 60.0 else r1   # the minutes added after the third pay the long rate
+    rate_s = rate_min / 60.0
+    cap = None
+    scenes_units = n_remade * scene_rate
+    if n_remade and facts.get("now_s"):   # editing everything never costs more than a share of making the video again
+        cap = float(c.get("edit_cap_share", 0.6)) * max(1.0, float(facts["now_s"]) / 60.0) * r1
+        scenes_units = min(scenes_units, cap)
+    length_units = math.ceil(added_s - EPS) * rate_s if added_s > EPS else 0.0
+    voice_units = n_voice * voice_rate
+    raw = scenes_units + voice_units + length_units
+    chargeable = raw > EPS
+    lines: List[Dict[str, Any]] = []
+    if not chargeable:
+        return {"credits": 0, "lines": [], "rounding": 0.0, "total": 0, "chargeable": False, "rates_version": rates_version(k)}
+    if scenes_units > EPS:
+        lines.append(_line("edit_scenes", n_remade, "scene", 1, (scenes_units / n_remade) * factor, scenes_units * factor, detail={"per_scene": round(scene_rate * factor, 4), **({"capped_at": round(cap * factor, 4)} if cap is not None and scenes_units >= cap - EPS else {})}))
+    if voice_units > EPS:
+        lines.append(_line("edit_voices", n_voice, "scene", 1, voice_rate * factor, voice_units * factor))
+    if length_units > EPS:
+        lines.append(_line("edit_length", int(math.ceil(added_s - EPS)), "second", 1, rate_s * factor, length_units * factor, detail={"per_minute": round(rate_min * factor, 4)}))
+    floor = float(c.get("edit_min_credits", 10.0))
+    if raw < floor - EPS:
+        lines.append(_line("edit_minimum", 1, "edit", 1, (floor - raw) * factor, (floor - raw) * factor))
+    total_units = max(raw, floor)
+    credits = max(1, _ceil(total_units * factor))
+    rounding = round(credits - sum(x["credits"] for x in lines), 4)
+    return {"credits": credits, "lines": lines, "rounding": rounding, "total": credits, "chargeable": True, "rates_version": rates_version(k)}
 
 
 # ------------------------------------------------------------------------------------------------ the public price list (R262)

@@ -20,7 +20,7 @@ LAUNCH = gen_price_vectors.LAUNCH
 VECTORS = os.path.join(os.path.dirname(__file__), "fixtures", "price_vectors.json")
 
 # the doc's worked examples (docs/CREDIT_CALCULATOR_DESIGN_2026-11-30.md section 1.2), x10 credits, worked out by hand there
-DOC_X10 = {"ex1": 40, "ex2": 232, "ex3": 21, "ex4": 39, "ex5": 174, "ex6": 10, "ex7": 174, "ex8": 183, "ex9": 540, "ex10": 138}
+DOC_X10 = {"ex1": 70, "ex2": 342, "ex3": 21, "ex4": 39, "ex5": 174, "ex6": 10, "ex7": 174, "ex8": 183, "ex9": 720, "ex10": 138}   # 30 Nov 2026: 4K is 60 a minute flat (owner): ex1 was 40, ex2 232, ex9 540
 
 
 def reference(minutes, four_k, photos, source_seconds, scale, k=LAUNCH):
@@ -36,7 +36,7 @@ def reference(minutes, four_k, photos, source_seconds, scale, k=LAUNCH):
 
 def v2(minutes=1, four_k=False, photos=0, videos=(), scale=10, **knobs):
     cfg = {**LAUNCH, "credit_scale": scale, "pricing_model": "v2", **knobs}
-    return pricing.price(minutes, multiplier=3.0 if four_k else 1.0, n_photos=photos, source_seconds=list(videos), cfg=cfg)
+    return pricing.price(minutes, multiplier=6.0 if four_k else 1.0, n_photos=photos, source_seconds=list(videos), cfg=cfg)
 
 
 # ======================================================================== the golden vectors
@@ -87,8 +87,8 @@ def test_with_the_tier_knobs_at_their_defaults_the_price_is_exactly_the_r248_pri
         four_k = rnd.random() < 0.5
         for scale in (1, 10):
             cfg = {"credit_scale": scale, "pricing_model": "v2"}   # the knobs as plans.KNOBS ships them
-            got = pricing.price(minutes, multiplier=3.0 if four_k else 1.0, n_photos=photos, source_seconds=vids, cfg={**{k: v[0] for k, v in plans.KNOBS.items()}, **cfg})["credits"]
-            assert got == r248(minutes, 3.0 if four_k else 1.0, photos, vids, scale)
+            got = pricing.price(minutes, multiplier=6.0 if four_k else 1.0, n_photos=photos, source_seconds=vids, cfg={**{k: v[0] for k, v in plans.KNOBS.items()}, **cfg})["credits"]
+            assert got == r248(minutes, 6.0 if four_k else 1.0, photos, vids, scale)   # the knob default of the 4K multiplier is 6 since 30 Nov 2026 (60 a minute, flat)
 
 
 def test_the_shipped_defaults_of_the_new_knobs_change_nothing():
@@ -106,20 +106,21 @@ def test_the_shipped_defaults_of_the_new_knobs_change_nothing():
 
 def test_minutes_four_and_up_use_their_own_rate_for_1080p_and_4k():
     assert v2(3)["credits"] == 30 and v2(4)["credits"] == 42 and v2(12)["credits"] == 30 + 9 * 12
-    assert v2(3, four_k=True)["credits"] == 90 and v2(4, four_k=True)["credits"] == 140 and v2(12, four_k=True)["credits"] == 90 + 9 * 50
-    only_hd = v2(5, four_k=True, credits_4k_per_minute_long=0)   # 0 = the 4K rate of minutes 1 to 3: 30 a minute
-    assert only_hd["credits"] == 150 and [ln["key"] for ln in only_hd["lines"]] == ["video_4k", "video_4k_long"] and only_hd["lines"][1]["rate"] == 30
+    assert v2(3, four_k=True)["credits"] == 180 and v2(4, four_k=True)["credits"] == 240 and v2(12, four_k=True)["credits"] == 720   # 4K is flat: 60 a minute for every minute (owner, 30 Nov 2026)
+    flat = v2(5, four_k=True, credits_4k_per_minute_long=0)   # 0 = the 4K rate of minutes 1 to 3: the same 60 (flat)
+    assert flat["credits"] == 300 and [ln["key"] for ln in flat["lines"]] == ["video_4k", "video_4k_long"] and flat["lines"][1]["rate"] == 60
+    assert v2(5, four_k=True, credits_4k_per_minute_long=50)["credits"] == 3 * 60 + 2 * 50   # the knob can still make minutes 4 and up differ
     assert v2(5, credits_per_output_minute_long=0)["credits"] == 50
 
 
 # ======================================================================== the lines
 def test_lines_say_exactly_how_the_number_was_made():
     r = v2(5, True, 84, [15] * 13 + [600] * 3)   # ex2
-    assert r["credits"] == 232 == r["total"] and r["rounding"] == 0 and r["model"] == "v2" and r["scale"] == 10 and len(r["rates_version"]) == 8
+    assert r["credits"] == 342 == r["total"] and r["rounding"] == 0 and r["model"] == "v2" and r["scale"] == 10 and len(r["rates_version"]) == 8
     by = {ln["key"]: ln for ln in r["lines"]}
     assert list(by) == ["video_4k", "video_4k_long", "sources", "items"]
-    assert (by["video_4k"]["quantity"], by["video_4k"]["rate"], by["video_4k"]["credits"], by["video_4k"]["unit"]) == (3, 30, 90, "minute")
-    assert (by["video_4k_long"]["quantity"], by["video_4k_long"]["rate"], by["video_4k_long"]["credits"]) == (2, 50, 100)
+    assert (by["video_4k"]["quantity"], by["video_4k"]["rate"], by["video_4k"]["credits"], by["video_4k"]["unit"]) == (3, 60, 180, "minute")
+    assert (by["video_4k_long"]["quantity"], by["video_4k_long"]["rate"], by["video_4k_long"]["credits"]) == (2, 60, 120)
     assert (by["sources"]["quantity"], by["sources"]["rate"], by["sources"]["credits"], by["sources"]["detail"]["videos"]) == (30, 1, 30, 3)
     assert (by["items"]["quantity"], by["items"]["per"], by["items"]["rate"], by["items"]["credits"], by["items"]["detail"]["free"]) == (80, 7, 1, 12, 20)
     assert all(ln["label_key"] == f"credits.line.{ln['key']}" for ln in r["lines"])
@@ -153,7 +154,7 @@ def test_the_price_list_is_the_same_function_with_no_account_data(monkeypatch):
     cfg = {**LAUNCH, "credit_scale": 10, "pricing_model": "v2"}
     pl = pricing.price_list(cfg)
     assert pl["active"] is True and pl["credit_scale"] == 10 and pl["unit"] == "credits" and pl["rules"]["rounding"] == "up_once" and pl["rules"]["minimum_credits"] == 10 and pl["rules"]["max_minutes"] == 12
-    assert pl["rates"]["video"]["first"] == 10 and pl["rates"]["video"]["long"] == 12 and pl["rates"]["video_4k"]["first"] == 30 and pl["rates"]["video_4k"]["long"] == 50
+    assert pl["rates"]["video"]["first"] == 10 and pl["rates"]["video"]["long"] == 12 and pl["rates"]["video_4k"]["first"] == 60 and pl["rates"]["video_4k"]["long"] == 60
     assert pl["rates"]["sources"] == {"per_minute": 1.0, "minimum_each": 3.0, "free_seconds": 20, "max_minutes": 240, "per": "started minute of each attached video longer than free_seconds"}
     assert pl["rates"]["items"]["free"] == 20 and pl["rates"]["items"]["per"] == 7 and pl["rates"]["items"]["credits"] == 1.0
     assert [e["id"] for e in pl["examples"]] == [f"ex{i}" for i in range(1, 9)] and {e["id"]: e["total"] for e in pl["examples"]} == {k: v for k, v in DOC_X10.items() if k not in ("ex9", "ex10")}
@@ -162,7 +163,7 @@ def test_the_price_list_is_the_same_function_with_no_account_data(monkeypatch):
     blob = json.dumps(pl).lower()
     assert not any(w in blob for w in ("user", "email", "token", "balance", "sub\""))   # nothing about anybody
     s1 = pricing.price_list({**cfg, "credit_scale": 1})
-    assert s1["rates"]["video"]["first"] == 1.0 and s1["rates"]["items"]["credits"] == 0.1 and {e["id"]: e["total"] for e in s1["examples"]}["ex2"] == 24
+    assert s1["rates"]["video"]["first"] == 1.0 and s1["rates"]["items"]["credits"] == 0.1 and {e["id"]: e["total"] for e in s1["examples"]}["ex2"] == 35
 
 
 def test_the_price_list_is_inactive_while_the_model_is_v1():
@@ -179,9 +180,9 @@ def test_the_price_list_is_inactive_while_the_model_is_v1():
 # ======================================================================== the quote
 def test_the_quote_returns_credits_lines_and_keeps_the_old_fields(launcher, monkeypatch):  # noqa: F811
     funded(A, 1000)
-    plans.set_config({"pricing_model": "v2", "credit_scale": 10, "credits_per_output_minute_long": 12.0, "credits_4k_per_minute_long": 50.0})
+    plans.set_config({"pricing_model": "v2", "credit_scale": 10, "credits_per_output_minute_long": 12.0, "credits_4k_per_minute_long": 60.0})
     status, q = quote(launcher, A, target_minutes=5, resolution="2160p", declared={"photos": 84, "videos": [15] * 13 + [600] * 3})
-    assert status == 200 and q["credits"] == 232 == sum(ln["credits"] for ln in q["credits_lines"]) + q["credits_rounding"]
+    assert status == 200 and q["credits"] == 342 == sum(ln["credits"] for ln in q["credits_lines"]) + q["credits_rounding"]
     assert [ln["key"] for ln in q["credits_lines"]] == ["video_4k", "video_4k_long", "sources", "items"] and q["rates_version"]
     assert [p["kind"] for p in q["credits_parts"]] == ["video", "long_sources", "attachments"] and q["breakdown"]["minutes"] == 5   # the old fields are still there
 

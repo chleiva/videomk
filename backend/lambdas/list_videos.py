@@ -10,7 +10,7 @@ from decimal import Decimal
 from botocore.config import Config
 from boto3.dynamodb.types import TypeDeserializer
 
-from common import eta, i18n, making, recovery
+from common import eta, grace, i18n, making, recovery
 
 
 def _extract_cognito_sub(event: Dict[str, Any]) -> Optional[str]:
@@ -291,6 +291,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                 out["cover_url"] = it["cover_url"]
             out.update(making.used_view(it, loc))   # R243: what a finished video used of the person's photos and videos (used, left_out, left_out_line); {} otherwise
             out.update(making.prepare_view(it, loc))   # R192: `phase: "preparing"` while the request's library videos are made ready; `skipped_media` on a video made without some of them
+            out.update(grace.card_fields(it))   # R264: `grace` (counting | held | started), `phase: "grace"` while nothing paid has started, `pay_rules: "v3"` (the cancel sheet asks `cancel_preview`)
             mk = making.for_owner(it, user_id, loc)   # a video being made: the scenes done so far, one plain line in the app's language, the sentence being narrated (docs/CREATE_API.md "Making status"); None otherwise
             if mk:
                 out["making"] = mk

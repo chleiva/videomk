@@ -43,7 +43,22 @@ def pricing_info() -> Dict[str, Any]:
     cfg = plans.config()
     model, scale = plans.pricing_model(cfg), plans.credit_scale(cfg)
     return {"model": model, "credit_scale": scale, "quote_required": bool(model == "v2" or scale != 1), "quote_path": "videos/quote", "token_ttl_s": int(cfg.get("quote_token_ttl_s", 600)), "show": "credits",
-            "list": pricing.price_list(cfg)}   # R262: the public price list (rates, free allowances, minimums, worked examples) from the same knobs and the same function that charges; `list.active` is false until the v2 model is on (an app shows it only when true)
+            "grace": grace_info(cfg), "list": pricing.price_list(cfg)}   # R264: the window, the stop rule and edit pricing (grace_info); R262: the public price list (rates, free allowances, minimums, worked examples) from the same knobs and the same function that charges; `list.active` is false until the v2 model is on (an app shows it only when true)
+
+
+def grace_info(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """R264 (docs/GRACE_CANCEL_EDIT_PRICING_2026-11-30.md): what an app needs to draw the start window and the stop sheet without hard-coding a number. `enabled`: the window exists (seconds above 0) for a Create that
+    sends `grace: true`; `seconds` its length; `hold_max_s` how long a held start waits before it ends as a free cancel; `staged_cancel`: a stop keeps the credits of work already started (rows made with `grace`);
+    `edit`: whether a Publish costs credits and whether the editor enforces a total length (the numbers come per edit from the quote and from the editor's `limits.seconds`); `copy`: the words, English and Spanish, with their
+    {placeholders} for the app to fill. Pure: no data access."""
+    from common import i18n as _i
+    keys = ("grace.title", "grace.sub", "grace.cancel", "grace.now", "grace.why", "grace.pref", "grace.hold.title", "grace.hold.sub", "grace.hold.start", "grace.hold.cancel", "grace.hold.expired", "grace.hold.retry",
+            "grace.started", "grace.already", "cancel.sheet.title", "cancel.sheet.keep", "cancel.sheet.stop", "cancel.sheet.stop_none", "cancel.sheet.stop_free", "receipt.window", "receipt.stopped",
+            "settings.grace.row", "settings.grace.sub")
+    return {"enabled": int(cfg.get("grace_seconds", 10) or 0) > 0, "seconds": int(cfg.get("grace_seconds", 10) or 0), "hold_max_s": int(cfg.get("grace_hold_max_s", 600)), "request_field": "grace",
+            "actions": {"route": "resume", "hold": {"grace": "hold"}, "start": {"grace": "start"}}, "staged_cancel": cfg.get("cancel_policy") == "staged", "cancel_preview": {"route": "cancel", "body": {"preview": True}},
+            "edit": {"pricing_on": bool(cfg.get("edit_pricing_on")), "length_rule_on": bool(cfg.get("edit_length_rule_on")), "quote_field": "quote", "token_field": "price_token"},
+            "copy": {"en": {k: _i.EN[k] for k in keys}, "es": {k: _i.CATALOG["es"][k] for k in keys}}}
 
 
 def long_video(plan: str, unlimited: bool) -> Dict[str, Any]:

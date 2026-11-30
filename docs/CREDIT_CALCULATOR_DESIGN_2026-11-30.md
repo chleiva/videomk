@@ -10,16 +10,19 @@ Keep your idea, with two simplifications. After Create the card says "36 credits
 
 ## 1. THE PRICE LIST (the public formula)
 
+> **UPDATE 30 Nov 2026 (owner, after seeing that rendering is 72 % of a 4K video's cost: "we need to charge more for 4K videos... let's adjust that"; R264).** The 4K rate is now **60 credits per started minute (x10 units; 6.0 of today's credits), FLAT for every minute**, replacing 30 / 50 everywhere below (rates table, section 1.1, worked cases 1, 2 and 9). 1080p is unchanged (10 for minutes 1 to 3, 12 from minute 4). Knobs: `credits_4k_multiplier` default **6** (x `credits_per_output_minute` 10 = 60), `credits_4k_per_minute_long` stays 0 = the same rate (set it only to make minutes 4 and up differ). The dark model v1 keeps x3 (`engine.format_options.MULTIPLIER_4K`) until the flip. Margin evidence (lead): 5-min real-look 4K cost USD 2.21, 5-min cartoon 3.47, 1-min cartoon 1.03, 12-min 8.33; at 60 a minute and USD 0.0283 per new credit (Max monthly) about 74 %, 59 %, 39 %, 51 %. `quote_max_credits` 800 -> 1000 (a 12-min 4K video is 720 before extras). Changed worked cases (x10): case 1 40 -> **70**, case 2 232 -> **342**, case 9 540 -> **720**; the rest are unchanged. App texts must never state a 4K multiple: they read the price list. The margin columns of cases 1, 2 and 9 and of table 1.1 (rows 2a, 2b) still show the pre-change margins at the old rates; the new margins are the ones above.
+
+
 Unit = **credit of the x10 ledger** (R248 `credit_scale` 10). "Today's units" = the same number in today's credits (divide by 10). A person can compute it offline from this table.
 
 | # | Line item | What is counted | Rate (x10 credits) | Today's units | Knobs (live, `plans_admin.py config set`) |
 |---|---|---|---|---|---|
 | 1 | **Video, 1080p** | each started minute of the finished video: minutes 1 to 3 / minutes 4 to 12 | **10 / 12** | 1.0 / 1.2 | `credits_per_output_minute` (exists), `credits_per_output_minute_long` (new) |
-| 2 | **Video, 4K** | same, instead of line 1 | **30 / 50** | 3.0 / 5.0 | `credits_4k_multiplier` (exists, 3), `credits_4k_per_minute_long` (new) |
+| 2 | **Video, 4K** | same, instead of line 1 | ~~30 / 50~~ **60 / 60 (flat, 30 Nov)** | ~~3.0 / 5.0~~ **6.0** | `credits_4k_multiplier` (6 since 30 Nov), `credits_4k_per_minute_long` (0 = same) |
 | 3 | **Long videos we watch** | each started minute of every attached video longer than 20 s; at least 3 per video; at most 240 min per video | **1** per minute | 0.1 | `source_minute_credits`, `source_min_credits`, `source_max_minutes` (exist) |
 | 4 | **Photos and short videos** | photos and videos together (every attached item counts, long videos too); the first 20 are free; then 1 credit per started block of 7 | **1 per 7** | 0.1 per 7 | `attachments_free`, `attachments_per_credit` (exist) |
 
-Rules: all lines are added, then **rounded up once** to a whole credit (never per line). Minimum: 1 started minute (10). Maximum video 12 minutes (`quote_max_credits` rises from 600 to 800 so a 12 min 4K video can be quoted: 540 + extras). **Free:** the first 20 attachments, browsing and searching My media, editing a finished video (60 a day), sharing, the price check, Try again after our failure, any part of a plan not started when you cancel. **Not a line item:** web research (about 0.17 USD in roughly 1 video of 5, M) and looks: averaged inside lines 1 and 2; they are not a choice the person makes. If research ever becomes an Option, it becomes a fifth line.
+Rules: all lines are added, then **rounded up once** to a whole credit (never per line). Minimum: 1 started minute (10). Maximum video 12 minutes (`quote_max_credits` rises from 600 to 800 so a 12 min 4K video can be quoted: 720 after 30 Nov (was 540) + extras; now 1000). **Free:** the first 20 attachments, browsing and searching My media, editing a finished video (60 a day), sharing, the price check, Try again after our failure, any part of a plan not started when you cancel. **Not a line item:** web research (about 0.17 USD in roughly 1 video of 5, M) and looks: averaged inside lines 1 and 2; they are not a choice the person makes. If research ever becomes an Option, it becomes a fifth line.
 
 What changes against R248 as built: lines 3 and 4 are exactly R248; line 1 and 2 gain a second rate for minutes 4 and up. With the two new knobs set equal to the first rates (10 and 30) the function returns R248's numbers to the credit, so it ships dark.
 
@@ -31,8 +34,8 @@ Cost per unit, M unless marked: 1080p minute **0.17** USD (minutes 1 to 3; 41 vi
 |---|---|---|---|---|---|
 | 1a Video 1080p min 1-3 | 0.17 | 15.0 / 20.0 / 30.0 | 10.0 / 13.3 / 20.0 | **10** | 60 / 40 / 28 % |
 | 1b Video 1080p min 4-12 | 0.22 | 19.4 / 25.9 / 38.9 | 12.9 / 17.3 / 25.9 | **12** | 57 / 35 / 22 % |
-| 2a 4K min 1-3 | 0.35 | 30.9 / 41.2 / 61.8 | 20.6 / 27.5 / 41.2 | **30** | 73 / 59 / 51 % |
-| 2b 4K min 4-12 | 0.85 | 75 / 100 / 150 | 50 / 67 / 100 | **50** | 60 / 40 / 28 % |
+| 2a 4K min 1-3 | 0.35 | 30.9 / 41.2 / 61.8 | 20.6 / 27.5 / 41.2 | ~~30~~ **60** (30 Nov) | 73 / 59 / 51 % |
+| 2b 4K min 4-12 | 0.85 | 75 / 100 / 150 | 50 / 67 / 100 | ~~50~~ **60** (30 Nov) | 60 / 40 / 28 % |
 | 3 Long video minute | 0.0085 | 0.75 / 1.0 / 1.5 | 0.5 / 0.67 / 1.0 | **1.0** | 80 / 70 / 64 % |
 | 4 Attachment (block of 7 = 1 credit) | 0.00114 | 1 per 10 / 7 / 5 | 1 per 14 / 10 / 7 | **1 per 7** | 81 / 72 / 66 % |
 
@@ -42,15 +45,15 @@ Reading: the launch rates are set so the **target 60 % holds at the Pro price** 
 
 | # | Case | Line 1 or 2 | Line 3 | Line 4 | **Credits (x10)** | Today's units | R248 as built | Our cost USD | Margin Pro / Max m. | Max yearly |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | **84 photos, 1 min, 4K** | 30 | 0 | 64 over 20 = 10 | **40** | 4.0 | 40 | 0.45 | 74 / 61 % | 53 % |
-| 2 | **84 photos + 13 clips (15 s) + 3 long videos (10 min each, assumed), 5 min 4K cartoon** | 3x30 + 2x50 = 190 | 3 x 10 = 30 | 100 items, 80 over = 12 | **232** | 23.2 | 192 | 3.46 (M 2.91 so far + sources + analysis) | 65 / 47 % | 37 % |
+| 1 | **84 photos, 1 min, 4K** | ~~30~~ 60 | 0 | 64 over 20 = 10 | ~~40~~ **70** | 7.0 | 40 | 0.45 | 74 / 61 % | 53 % |
+| 2 | **84 photos + 13 clips (15 s) + 3 long videos (10 min each, assumed), 5 min 4K cartoon** | ~~3x30 + 2x50 = 190~~ 5x60 = 300 | 3 x 10 = 30 | 100 items, 80 over = 12 | ~~232~~ **342** | 34.2 | 192 | 3.46 (M 2.91 so far + sources + analysis) | 65 / 47 % | 37 % |
 | 3 | 22 short videos + 75 photos, 30 s | 10 | 0 | 97, 77 over = 11 | **21** | 2.1 | 21 | 0.28 | 69 / 53 % | 43 % |
 | 4 | One 16 min video + 40 photos, 2 min | 20 | 16 | 41, 21 over = 3 | **39** | 3.9 | 39 | 0.55 | 67 / 50 % | 40 % |
 | 5 | Three 40 min videos, 5 min | 30 + 24 = 54 | 120 | 3 (free) | **174** | 17.4 | 170 | 2.06 | 72 / 58 % | 50 % |
 | 6 | Plain 1 min, text only | 10 | 0 | 0 | **10** | 1.0 | 10 | 0.16 (M) | 62 / 43 % | 32 % |
 | 7 | 2 hour talk, 5 min summary | 54 | 120 | 1 (free) | **174** | 17.4 | 170 | 2.00 | 73 / 59 % | 51 % |
 | 8 | 500 attachments (400 photos + 100 clips of 15 s), 10 min | 30 + 7x12 = 114 | 0 | 480 over = 69 | **183** | 18.3 | 169 | 2.62 | 66 / 49 % | 39 % |
-| 9 | 12 min 4K, 20 photos (flag) | 90 + 9x50 = 540 | 0 | 0 | **540** | 54.0 | **360** | 8.72 | 62 / 43 % | 32 % |
+| 9 | 12 min 4K, 20 photos (flag) | ~~90 + 9x50 = 540~~ 12x60 = 720 | 0 | 0 | ~~540~~ **720** | 72.0 | **360** | 8.72 | 62 / 43 % | 32 % |
 | 10 | 12 min 1080p, 20 photos (flag) | 30 + 9x12 = 138 | 0 | 0 | **138** | 13.8 | 120 | 2.51 | 57 / 36 % | 23 % |
 
 **Where the formula still loses or is thin, and the knob:** (a) R248 as built prices case 9 at 360 credits for a 8.72 USD cost: **14 % at Max monthly, a loss at Max yearly and at p90**; the 50 for minutes 4+ of 4K fixes it (knob `credits_4k_per_minute_long`). (b) Case 10 and every video over 3 minutes: 26 % in R248, 36 % with the 12 tier (knob `credits_per_output_minute_long`). (c) The plain 1 minute video is 43 % at Max monthly and 14 % at p90 cost (0.243): the base rate is **question 3**; nothing else in the formula is thin. (d) Cases 2 and 5 are whole plan months (23 and 17 Pro-credits of 30): the price is honest, the Create sheet says it before the person starts. (e) Case 2's cost of the three long videos and of the cut moments is E: `c_digest`, `c_cut`, `c_lv` are not on the row yet (section 6) so the first live runs calibrate lines 3 and 4. (f) Free plan and first video: pure cost by design (R244 gap 6), outside the formula.

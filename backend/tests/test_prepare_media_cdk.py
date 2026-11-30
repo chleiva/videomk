@@ -68,7 +68,7 @@ def test_the_workflow_prepares_first_and_waits_in_a_bounded_loop(t):
     sm = states(t["on"])
     st = sm["States"]
     assert sm["StartAt"] == "V2Resume?"
-    assert st["V2Resume?"]["Default"] == "V2NeedsPrepare?" and st["V2Resume?"]["Choices"][0]["Next"] == "V2ResumeStart"          # a resumed video has its plan: it never prepares again
+    assert st["V2Resume?"]["Default"] == "V2Graced?" and st["V2Graced?"]["Default"] == "V2NeedsPrepare?" and st["V2Resume?"]["Choices"][0]["Next"] == "V2ResumeStart"          # a resumed video has its plan: it never prepares again (R264: nor waits in a grace window; a start without `grace_s` goes straight on)
     needs = st["V2NeedsPrepare?"]
     assert needs["Choices"][0]["Variable"] == "$.prepare_media[0]" and needs["Choices"][0]["IsPresent"] is True and needs["Choices"][0]["Next"] == "V2PrepareStart" and needs["Default"] == "V2Plan"
     assert st["V2PrepareStart"]["Next"] == "V2PrepareCheck" and st["V2PrepareCheck"]["Next"] == "V2PrepareDone?"

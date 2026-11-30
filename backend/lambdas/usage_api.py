@@ -12,6 +12,7 @@ Credits are shown in the CURRENT ledger scale: a row written at scale 1 is multi
 `c_*` field is ever read or returned. The title is joined from the video row at read time (not copied into the ledger): a deleted video shows `title: null, video_deleted: true`.
 """
 import hashlib
+import json
 import logging
 import os
 import re
@@ -73,7 +74,7 @@ def video_facts(user: str, video_ids: List[str]) -> Dict[str, Dict[str, Any]]:
     client = boto3.resource("dynamodb")
     for i in range(0, len(ids), 100):
         keys = [{"video_id": v} for v in ids[i:i + 100]]
-        res = client.batch_get_item(RequestItems={name: {"Keys": keys, "ProjectionExpression": "video_id, user_id, #s, title, prompt_preview, prompt", "ExpressionAttributeNames": {"#s": "status"}}})
+        res = client.batch_get_item(RequestItems={name: {"Keys": keys, "ProjectionExpression": "video_id, user_id, #s, title, prompt_preview, prompt, cancel_detail", "ExpressionAttributeNames": {"#s": "status"}}})
         got = list(res.get("Responses", {}).get(name, []))
         pending = res.get("UnprocessedKeys") or {}
         for _ in range(2):
@@ -84,7 +85,7 @@ def video_facts(user: str, video_ids: List[str]) -> Dict[str, Dict[str, Any]]:
             pending = more.get("UnprocessedKeys") or {}
         for it in got:
             if str(it.get("user_id") or "") == user:
-                out[str(it["video_id"])] = {"title": recovery.title_or_preview(it) or None, "status": str(it.get("status") or "")}
+                out[str(it["video_id"])] = {"title": recovery.title_or_preview(it) or None, "status": str(it.get("status") or ""), "cancel_detail": it.get("cancel_detail")}   # `cancel_detail` (R264): what the receipt says about a stop; numbers only, no free text
     return out
 
 
@@ -207,7 +208,26 @@ def receipt(user: str, ident: str) -> Tuple[int, Dict[str, Any]]:
                            "itemised": bool(lines)}
     if r.get("type") == "return":
         out["charge_id"] = r.get("ref")
+    cancel = _cancel_view((video or {}).get("cancel_detail"), r, stored, cur)
+    if cancel:
+        out["cancel"] = cancel   # R264: how a stop was settled: {kind: window | staged | full, kept, returned, of, stage, stages: [{key, credits, due}]}; reason `window_cancel` on a window cancel
     return 200, out
+
+
+def _cancel_view(raw: Any, row: Dict[str, Any], stored: int, cur: int) -> Optional[Dict[str, Any]]:
+    """The receipt's account of a stop (window, staged, full): what was kept and why, per stage, in the live scale; None for a video that was not stopped (or an older stop with no record). Only numbers and stage codes."""
+    if row.get("type") != "charge" or str(row.get("reason") or "") not in ("cancelled", "window_cancel"):
+        return None
+    try:
+        d = json.loads(raw) if isinstance(raw, str) else None
+    except ValueError:
+        d = None
+    if not isinstance(d, dict) or d.get("kind") not in ("window", "staged", "full"):
+        return None
+    out: Dict[str, Any] = {"kind": d["kind"], "kept": _norm(d.get("kept"), stored, cur), "returned": _norm(d.get("returned"), stored, cur), "of": _norm(d.get("of"), stored, cur), "stage": d.get("stage")}
+    if isinstance(d.get("stages"), list):
+        out["stages"] = [{"key": x.get("key"), "credits": _normf(x.get("credits"), stored, cur), "due": _normf(x.get("due"), stored, cur)} for x in d["stages"] if isinstance(x, dict)]
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ summary

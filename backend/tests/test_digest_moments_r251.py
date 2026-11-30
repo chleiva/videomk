@@ -1101,7 +1101,7 @@ def machines():
 
 def test_without_the_digest_the_workflow_is_exactly_what_it_was(machines):
     off, tpl_off = machines["off"]
-    assert off["StartAt"] == "V2Resume?" and off["States"]["V2Resume?"]["Default"] == "V2NeedsPrepare?"
+    assert off["StartAt"] == "V2Resume?" and off["States"]["V2Resume?"]["Default"] == "V2Graced?" and off["States"]["V2Graced?"]["Default"] == "V2NeedsPrepare?"   # R264: a start without `grace_s` goes straight through the grace Choice to today's entry
     assert not [k for k in off["States"] if "Understand" in k or "Cut" in k] and off["States"]["V2PromptLegit?"]["Choices"][0]["Next"] == "V2Beats"
     assert off["States"]["V2PrepareDone?"]["Choices"][0]["Next"] == "V2Plan"
 
@@ -1109,7 +1109,7 @@ def test_without_the_digest_the_workflow_is_exactly_what_it_was(machines):
 def test_understand_comes_first_waits_in_a_bounded_loop_and_every_failure_falls_back(machines):
     on, tpl = machines["on"]
     st = on["States"]
-    assert st["V2Resume?"]["Default"] == "V2NeedsUnderstand?" and st["V2Resume?"]["Choices"][0]["Next"] == "V2ResumeStart"            # a resumed video has its plan: it never understands again
+    assert st["V2Resume?"]["Default"] == "V2Graced?" and st["V2Graced?"]["Default"] == "V2NeedsUnderstand?" and st["V2Resume?"]["Choices"][0]["Next"] == "V2ResumeStart"            # a resumed video has its plan: it never understands again (R264: nor waits in a grace window)
     needs = st["V2NeedsUnderstand?"]
     assert needs["Choices"][0] == {"Variable": "$.understand_media[0]", "IsPresent": True, "Next": "V2UnderstandStart"} and needs["Default"] == "V2NeedsPrepare?"
     assert st["V2UnderstandStart"]["Next"] == "V2UnderstandCheck" and st["V2UnderstandCheck"]["Next"] == "V2UnderstandReady?"

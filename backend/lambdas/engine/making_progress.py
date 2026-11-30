@@ -102,6 +102,15 @@ def render_started(video_id: str, total: int) -> None:
         pass
 
 
+def chunk_started(video_id: str, k: int) -> None:
+    """R264: render chunk number `k` begins (before it spends anything): the staged cancel counts a chunk as due from here (common/stage_cancel.py). A set that only grows; only while the video is being made; never raises."""
+    try:
+        _table().update_item(Key={"video_id": video_id}, UpdateExpression="ADD #d :k", ConditionExpression="#s = :making AND attribute_exists(#p)",
+                             ExpressionAttributeNames={"#d": making.ATTR_RS, "#s": "status", "#p": making.ATTR_PLAN}, ExpressionAttributeValues={":k": {int(k)}, ":making": making.MAKING_STATUS})
+    except Exception:   # noqa: BLE001
+        pass
+
+
 def chunk_done(video_id: str, k: int) -> None:
     """R259: render chunk number `k` is stored. A set that only grows (a retried chunk counts once) and the time of the latest one. Only while the video is being made; never raises."""
     try:

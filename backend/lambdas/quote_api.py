@@ -139,7 +139,7 @@ def sign(user: str, result: Dict[str, Any], cfg: Dict[str, Any]) -> Tuple[Option
 
 def _multipliers(resolution: Optional[str], cfg: Dict[str, Any]) -> Tuple[float, float]:
     v1 = float(format_options.credits_multiplier(resolution))
-    return v1, (float(cfg.get("credits_4k_multiplier", 3.0)) if v1 != 1 else 1.0)
+    return v1, (float(cfg.get("credits_4k_multiplier", plans.KNOBS["credits_4k_multiplier"][0])) if v1 != 1 else 1.0)
 
 
 def price_of(minutes: float, resolution: Optional[str], facts: Optional[Facts], cfg: Dict[str, Any], model: Optional[str] = None) -> Dict[str, Any]:

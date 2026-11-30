@@ -1,5 +1,6 @@
 """GET /users/{user_id}/videos/{video_id}/plan : everything the editor needs, with short-lived signed media URLs."""
 import logging
+import os
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -7,7 +8,7 @@ from common import i18n
 from common.http import json_response
 
 from ..scenes import SCENE_TYPES
-from .. import awsio, format_options, library as library_mod, plan as plan_mod, scene_posters
+from .. import awsio, edit_gate, format_options, library as library_mod, plan as plan_mod, scene_posters
 from ..audio import PLANNER_SFX
 from ..plan import MAX_BEATS
 from .editor_common import load_owned_video
@@ -25,6 +26,7 @@ def _beat_view(plan: Dict[str, Any], beat: Dict[str, Any], pfx: str) -> Dict[str
     view: Dict[str, Any] = {
         "id": beat["id"], "speaker": beat.get("speaker"), "narration": beat["narration"], "silent": bool(beat.get("silent")), "hold": beat.get("hold"), "scene": beat["scene"], "chapter": beat.get("chapter"), "pick": beat.get("pick"),
         "duration": m.get("duration"), "stale": plan_mod.needs_media(plan, beat),  # true => will be re-synthesised/re-fetched on next render
+        "words": edit_gate.beat_words(beat),  # R264: the counter "n of limits.max_words" under the scene's text
     }
     asset = m.get("asset")
     if beat["scene"]["type"] == "gallery":
@@ -68,6 +70,26 @@ def _scene_posters(item: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Dict
         return None, summary
 
 
+def _seconds(item: Dict[str, Any], plan: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """R264: {now, allowed, plan_max, original, published, rule_on, pricing_on, by} in the engine's speech estimate (the same estimator the length rule uses), from the launcher's limits; None when it cannot be asked."""
+    if not os.environ.get("EDIT_PRICING_FN"):
+        return None
+    try:
+        from .. import length
+        pfx = awsio.prefix(item["video_id"])
+        base_rev = max(int(item.get("edit_paid_rev") or 0), int(item.get("final_rev") or 0), 1)
+        published = length.estimate_total(awsio.get_json(f"{pfx}plan_r{base_rev}.json"))
+        original = length.estimate_total(awsio.get_json(f"{pfx}plan_r1.json")) if base_rev != 1 else published
+        got = edit_gate.call({"edit_op": "limits", "user_id": str(item["user_id"]), "facts": {"now_s": length.estimate_total(plan), "published_s": published, "original_s": original}})
+        lim = (got or {}).get("limits")
+        if not lim:
+            return None
+        return {"now": lim["now_s"], "allowed": lim["allowed_s"], "plan_max": lim["plan_max_s"], "original": lim["original_s"], "published": lim["published_s"], "rule_on": lim["rule_on"], "pricing_on": lim["pricing_on"], "by": lim["by"]}
+    except Exception:   # noqa: BLE001
+        logging.warning("EDITOR_SECONDS_UNAVAILABLE video=%s", item.get("video_id"), exc_info=True)
+        return None
+
+
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     item, err = load_owned_video(event)
     if err:
@@ -81,6 +103,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     state = item.get("edit_state")
     if state == "RENDERING" and time.time() - float(item.get("edit_started_at") or 0) > STALE_EDIT_S:
         state = "FAILED"  # a render that never reported back must not lock the editor forever
+        if item.get("edit_charge") and os.environ.get("EDIT_PRICING_FN"):   # R264: a Publish that was paid for and never reported back returns its credits (once: the row's record is removed by the refund)
+            edit_gate.call({"edit_op": "refund", "user_id": str(item["user_id"]), "video_id": video_id, "reason": "failed", "rev": int(item.get("edit_paid_rev") or 0)})
 
     def signed(uri_attr: str):
         key = _s3_uri_key(item.get(uri_attr, ""))
@@ -93,6 +117,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         sign = lambda k: awsio.presign(k, bkt=awsio.bucket(), expires=POSTER_URL_S)   # noqa: E731
         for v in beats:
             v["poster"] = scene_posters.public_view(posters, v["id"], fold, sign)
+    seconds = _seconds(item, plan)   # R264: the live numbers for the counters: the video's seconds now / allowed (null when the stack has no pricing function)
     return json_response(200, {
         "video_id": video_id, "rev": int(item.get("rev", 1)), "status": item.get("status"), "edit_state": state or "READY",
         "edit_mode": item.get("edit_mode"), "edit_error": item.get("edit_error"),
@@ -101,7 +126,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         "final": {"url": signed("video_uri"), "rev": item.get("final_rev")},
         "posters": posters_info,   # {rev: the revision of the final video the pictures come from (null = none), pending: how many are still being made: ask again}
         "preview": {"url": signed("preview_uri"), "rev": item.get("preview_rev")},
-        "limits": {"max_beats": MAX_BEATS, "min_words": plan_mod.MIN_BEAT_WORDS, "max_words": plan_mod.MAX_BEAT_WORDS},
+        "limits": {"max_beats": MAX_BEATS, "min_words": plan_mod.MIN_BEAT_WORDS, "max_words": plan_mod.MAX_BEAT_WORDS, **({"seconds": seconds} if seconds else {})},   # `seconds`: {now, allowed, plan_max, original, published, rule_on, pricing_on, by}
         "scene_types": list(SCENE_TYPES),
         "music": plan.get("music") or {}, "music_tracks": [{k: t[k] for k in ("id", "title", "description", "energy", "seconds")} for t in library_mod.load_catalog(awsio.get_json)], "sfx": sorted(PLANNER_SFX),
     })
