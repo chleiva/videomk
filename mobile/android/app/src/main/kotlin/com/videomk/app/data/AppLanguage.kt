@@ -18,22 +18,41 @@ class AppLanguage(context: Context) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("app_language", Context.MODE_PRIVATE)
 
+    // R284: the choice used to be asked of the system (LocaleManager, a binder call: 233 microseconds on an idle emulator) on EVERY string lookup, `Txt.s`, `Txt.n`, `Txt.locale`: 2,421 times on the
+    // main thread in 92 s of adding videos, from the tiles' captions. It is read once and kept; it is read again only when the system says the configuration changed (the "App languages" screen) or
+    // when [set] changes it.
+    @Volatile private var cachedChoice: String? = null
+    @Volatile private var cachedEffective: String? = null
+    private val invalidate = object : android.content.ComponentCallbacks {
+        override fun onConfigurationChanged(newConfig: Configuration) { cachedChoice = null; cachedEffective = null }
+        @Deprecated("Deprecated in Java") override fun onLowMemory() {}
+    }
+    init { runCatching { app.registerComponentCallbacks(invalidate) } }
+
     /** [AppLocale.SYSTEM], `en` or `es`. */
     val choice: String get() {
+        cachedChoice?.let { return it }
         com.videomk.app.DebugHooks.count(if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) "app language asked of the system (binder) ON THE MAIN THREAD" else "app language asked of the system (binder) off the main thread")
-        if (Build.VERSION.SDK_INT >= 33) {
+        val c = if (Build.VERSION.SDK_INT >= 33) {
             val l = app.getSystemService(LocaleManager::class.java)?.applicationLocales
-            return if (l == null || l.isEmpty) AppLocale.SYSTEM else AppLocale.tagOf(l[0])
-        }
-        return prefs.getString("choice", AppLocale.SYSTEM)?.takeIf { it in AppLocale.choices } ?: AppLocale.SYSTEM
+            if (l == null || l.isEmpty) AppLocale.SYSTEM else AppLocale.tagOf(l[0])
+        } else prefs.getString("choice", AppLocale.SYSTEM)?.takeIf { it in AppLocale.choices } ?: AppLocale.SYSTEM
+        cachedChoice = c
+        return c
     }
 
     /** `en` or `es`. */
-    val effective: String get() = AppLocale.effective(choice, deviceLanguages())
+    val effective: String get() {
+        cachedEffective?.let { return it }
+        val e = AppLocale.effective(choice, deviceLanguages())
+        cachedEffective = e
+        return e
+    }
 
     /** Stores the choice. Returns true when the caller must recreate its activity (Android 13+ does that itself). */
     fun set(value: String): Boolean {
         val v = value.takeIf { it in AppLocale.choices } ?: AppLocale.SYSTEM
+        cachedChoice = null; cachedEffective = null
         prefs.edit().putString("choice", v).apply()
         Locale.setDefault(Locale.forLanguageTag(AppLocale.effective(v, deviceLanguages())))   // code that still asks Locale.getDefault() agrees with the app
         if (Build.VERSION.SDK_INT >= 33) {
@@ -67,7 +86,8 @@ class AppLanguage(context: Context) {
             cached?.let { if (it.first == tag) return it.second }
             return localized(app, tag).also { cached = tag to it }
         }
-        override val locale: Locale get() = Locale.forLanguageTag(effective)
+        private var localeFor: Pair<String, Locale>? = null
+        override val locale: Locale get() { val tag = effective; localeFor?.let { if (it.first == tag) return it.second }; return Locale.forLanguageTag(tag).also { localeFor = tag to it } }
         override fun string(id: Int, args: Array<out Any>): String = ctx().resources.getString(id, *args)
         override fun plural(id: Int, count: Int, args: Array<out Any>): String = ctx().resources.getQuantityString(id, count, *args)
     }

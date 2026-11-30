@@ -52,28 +52,37 @@ class MediaSection(val key: String, val title: String, val items: List<MediaPhot
 object MediaGrouping {
     const val DAY_HEADERS_FROM = 30
 
-    /** The local date a photo belongs to: the capture time as written (wall clock), else the added instant converted to [zone]. */
-    fun dayOf(p: MediaPhoto, zone: ZoneId): LocalDate? =
-        runCatching { LocalDateTime.parse(p.taken!!).toLocalDate() }.getOrNull()
-            ?: runCatching { Instant.parse(p.added).atZone(zone).toLocalDate() }.getOrNull()
+    // R284: a video (or a photo with no date) has no `taken`; the old code threw and caught a NullPointerException for it on every comparison of every sort (293 ms for 1,000 items on an emulator,
+    // on the main thread, once for each video that finished). Nothing here throws for a missing value: it is checked, and each item's date is read ONCE per grouping.
+    private fun takenOf(p: MediaPhoto): LocalDateTime? {
+        val t = p.taken ?: return null
+        return try { LocalDateTime.parse(t) } catch (e: java.time.DateTimeException) { null }
+    }
 
-    private fun sortKey(p: MediaPhoto, zone: ZoneId): LocalDateTime =
-        runCatching { LocalDateTime.parse(p.taken!!) }.getOrNull()
-            ?: runCatching { Instant.parse(p.added).atZone(zone).toLocalDateTime() }.getOrNull() ?: LocalDateTime.MIN
+    private fun addedOf(p: MediaPhoto, zone: ZoneId): LocalDateTime? {
+        if (p.added.isEmpty()) return null
+        return try { Instant.parse(p.added).atZone(zone).toLocalDateTime() } catch (e: java.time.DateTimeException) { null }
+    }
+
+    /** The local date a photo belongs to: the capture time as written (wall clock), else the added instant converted to [zone]. */
+    fun dayOf(p: MediaPhoto, zone: ZoneId): LocalDate? = (takenOf(p) ?: addedOf(p, zone))?.toLocalDate()
+
+    private class Keyed(val photo: MediaPhoto, val key: LocalDateTime, val day: LocalDate?)
 
     fun group(items: List<MediaPhoto>, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Txt.locale): List<MediaSection> {
-        val sorted = items.sortedByDescending { sortKey(it, zone) }
-        val byMonth = LinkedHashMap<YearMonth?, MutableList<MediaPhoto>>()
-        for (p in sorted) byMonth.getOrPut(dayOf(p, zone)?.let { YearMonth.from(it) }) { mutableListOf() }.add(p)
+        val keyed = items.map { p -> val at = takenOf(p) ?: addedOf(p, zone); Keyed(p, at ?: LocalDateTime.MIN, at?.toLocalDate()) }
+        val sorted = keyed.sortedByDescending { it.key }   // stable, newest first, one key per item
+        val byMonth = LinkedHashMap<YearMonth?, MutableList<Keyed>>()
+        for (k in sorted) byMonth.getOrPut(k.day?.let { YearMonth.from(it) }) { mutableListOf() }.add(k)
         val out = ArrayList<MediaSection>()
-        for ((month, photos) in byMonth) {
-            if (month == null) { out += MediaSection("unknown", Txt.s(R.string.media_undated), photos); continue }
+        for ((month, list) in byMonth) {
+            if (month == null) { out += MediaSection("unknown", Txt.s(R.string.media_undated), list.map { it.photo }); continue }
             val title = Txt.s(R.string.media_month_year, MediaDates.monthName(month.month, locale), month.year)
-            if (photos.size < DAY_HEADERS_FROM) { out += MediaSection(month.toString(), title, photos); continue }
+            if (list.size < DAY_HEADERS_FROM) { out += MediaSection(month.toString(), title, list.map { it.photo }); continue }
             val byDay = LinkedHashMap<LocalDate, MutableList<MediaPhoto>>()
-            for (p in photos) byDay.getOrPut(dayOf(p, zone)!!) { mutableListOf() }.add(p)
-            for ((day, list) in byDay) {
-                out += MediaSection(day.toString(), Txt.s(R.string.media_day_header, day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale).trimEnd('.'), day.dayOfMonth, month.month.getDisplayName(TextStyle.FULL, locale), month.year), list)
+            for (k in list) byDay.getOrPut(k.day!!) { mutableListOf() }.add(k.photo)
+            for ((day, photos) in byDay) {
+                out += MediaSection(day.toString(), Txt.s(R.string.media_day_header, day.dayOfWeek.getDisplayName(TextStyle.SHORT, locale).trimEnd('.'), day.dayOfMonth, month.month.getDisplayName(TextStyle.FULL, locale), month.year), photos)
             }
         }
         return out

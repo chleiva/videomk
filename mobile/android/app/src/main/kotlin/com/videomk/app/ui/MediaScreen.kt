@@ -218,28 +218,17 @@ fun MediaScreen(
     val videoMax = runCatching { pickImagesMaxLimit() }.getOrDefault(100).coerceAtLeast(2)
     val videoPickerMany = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(videoMax)) { uris -> if (uris.isNotEmpty()) rawVideos?.add(uris) }
     fun launchVideoPicker() { runCatching { videoPickerMany.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) } }
-    val rawItems = rawVideos?.queue?.items?.collectAsState()?.value ?: emptyList()
-    val rawBatch = rawVideos?.queue?.batch?.collectAsState()?.value ?: com.videomk.app.core.RawBatch.EMPTY
+    // R284: this screen does NOT watch the queue's list. The panel (RawAddPanel) watches a small summary of its own; here only "is there anything to show" is read, through a derived value that changes
+    // twice (on and off), and the finished videos arrive in batches for the grid. Before, every change of any video recomposed this whole screen (about once a frame).
+    val rawUiState = rawVideos?.queue?.ui?.collectAsState()
+    val rawVisible by remember(rawVideos) { androidx.compose.runtime.derivedStateOf { rawUiState?.value?.visible == true } }
     val rawSkipped = rawVideos?.skipped?.collectAsState()?.value ?: 0
-    // a video the server finished (or already had) joins the grid and its tile hands over
-    LaunchedEffect(rawItems) {
-        val done = rawItems.filter { it.phase == com.videomk.app.core.RawPhase.Ready || it.phase == com.videomk.app.core.RawPhase.Duplicate }
-        if (done.isNotEmpty()) { vm.onRawReady(done.mapNotNull { it.item }); rawVideos?.release(done.map { it.uri }); rawVideos?.queue?.acknowledge(done.map { it.id }) }
-    }
-    // one polite line when a whole batch has settled with nothing failed; what failed is said by its own card
-    var rawWasActive by remember { mutableStateOf(false) }
-    LaunchedEffect(rawBatch.active, rawBatch.failed, rawBatch.done, rawBatch.duplicates) {
-        if (rawBatch.active) rawWasActive = true
-        else if (rawWasActive) {
-            val line = com.videomk.app.core.RawWords.settled(rawBatch)
-            if (line != null) { toast = line; view.announceForAccessibility(line) }
-            rawWasActive = false
-        }
-    }
+    LaunchedEffect(rawVideos) { rawVideos?.readyBatches()?.collect { batch -> vm.onRawReady(batch) } }   // one grouping and one library refresh for a batch of finished videos, not for each
+    RawSettledEffect(rawVideos) { line -> toast = line; view.announceForAccessibility(line) }
     LaunchedEffect(rawSkipped) { if (rawSkipped > 0) { val m = Txt.n(R.plurals.mvid_raw_skipped, rawSkipped); toast = m; view.announceForAccessibility(m); rawVideos?.clearSkipped() } }
 
-    val progress = uploads?.queue?.progress?.collectAsState()?.value
-    val items = uploads?.queue?.items?.collectAsState()?.value ?: emptyList()
+    val progress = uploads?.uiProgress?.collectAsState()?.value   // R284: the photo queue's changes, at most four a second
+    val items = uploads?.uiItems?.collectAsState()?.value ?: emptyList()
     val preparing = uploads?.preparing?.collectAsState()?.value
     val skipped = uploads?.skipped?.collectAsState()?.value ?: 0
     LaunchedEffect(progress?.uploaded) { vm.onUploaded(progress?.uploaded ?: 0) }
@@ -302,7 +291,7 @@ fun MediaScreen(
                 MediaSearchBar(vm, Modifier.padding(horizontal = Vmk.space.screen, vertical = 4.dp))
                 // All | Photos | Videos with counts, right under the search bar; the choice is remembered for the session
                 KindSegments(vm.kind, vm.segmentCounts, { vm.chooseKind(it) }, Modifier.padding(horizontal = Vmk.space.screen, vertical = 4.dp))
-                if (!vm.selecting && s?.readOnly != true && (vm.photos.isNotEmpty() || items.isNotEmpty() || rawItems.isNotEmpty() || vm.kind == MediaKind.Video || s?.videos?.enabled == true)) AddMenuButton(
+                if (!vm.selecting && s?.readOnly != true && (vm.photos.isNotEmpty() || items.isNotEmpty() || rawVisible || vm.kind == MediaKind.Video || s?.videos?.enabled == true)) AddMenuButton(
                     onAdd = choose,
                     modifier = Modifier.padding(horizontal = Vmk.space.screen, vertical = Vmk.space.s),
                 )
@@ -320,9 +309,9 @@ fun MediaScreen(
                             if (!vm.search.active && !vm.selecting) CollectionsStrip(vm, orgPref, onOpenCollection, onOpenCollections)
                         }
                     },
-                    localTiles = if ((items.isNotEmpty() || rawItems.isNotEmpty()) && !vm.search.active) ({
+                    localTiles = if ((items.isNotEmpty() || rawVisible) && !vm.search.active) ({
                         Column {
-                            RawVideoTiles(rawItems, rawBatch, columns, onRetry = { rawVideos?.queue?.retry(it); rawVideos?.start() }, onRemove = { rawVideos?.queue?.remove(it) }, onMobileData = { rawVideos?.useMobileData() })
+                            if (rawVideos != null) RawAddPanel(rawVideos)
                             if (items.isNotEmpty()) UploadBatchSection(items, vm.photos, columns, stopped, processingSeconds = processingSeconds, onRetry = { uploads?.queue?.retry(it.id); uploads?.start() })
                         }
                     }) else null,
@@ -675,5 +664,19 @@ fun SelectAllButton(vm: MediaViewModel, modifier: Modifier = Modifier) {
     Row(modifier.heightIn(min = Vmk.minTouch).clip(CircleShape).clickable(enabled = !vm.selectingAll, role = Role.Button) { vm.toggleSelectAll() }.padding(horizontal = Vmk.space.m).testTag("selectAllButton"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (vm.selectingAll) LiveRing(size = 16.dp) else Icon(Sym.SelectAll, null, Modifier.size(18.dp), tint = Vmk.colors.primary)
         Text(label, style = MaterialTheme.typography.titleSmall, color = Vmk.colors.primary)
+    }
+}
+
+/** One polite line when a whole add has settled with nothing failed ("Added 25 videos"); what failed is said by its own card. Watches the batch counts (they change once per finished video), not the screen. */
+@Composable
+private fun RawSettledEffect(rawVideos: com.videomk.app.data.RawVideoController?, say: (String) -> Unit) {
+    val batch = rawVideos?.queue?.batch?.collectAsState()?.value ?: com.videomk.app.core.RawBatch.EMPTY
+    var wasActive by remember { mutableStateOf(false) }
+    LaunchedEffect(batch.active, batch.failed, batch.done, batch.duplicates) {
+        if (batch.active) wasActive = true
+        else if (wasActive) {
+            com.videomk.app.core.RawWords.settled(batch)?.let(say)
+            wasActive = false
+        }
     }
 }

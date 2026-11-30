@@ -43,8 +43,9 @@ object RawVideoRules {
     }
     /** Videos sent at the same time (one part at a time for each). */
     const val PARALLEL = 3
-    /** R272: slots held ready (links given, waiting for their turn) at most; the rest of a big add waits as a list and is hashed and asked for as the window moves. */
-    const val SLOTS_AHEAD = 60
+    /** R272: slots held ready (links given, waiting for their turn) at most; the rest of a big add waits as a list and is hashed and asked for as the window moves.
+     *  R284: 30, not 60 (3 uploading, a window of 30 hashed one at a time while they go, refilled when half empty: a small look-ahead, and nothing prepared that will not be needed for minutes). */
+    const val SLOTS_AHEAD = 30
     const val POLL_MILLIS = 2_000L
     /** A video the server has been working on for this long is offered again with Try again. */
     const val PROCESSING_GIVE_UP_MILLIS = 30 * 60_000L
