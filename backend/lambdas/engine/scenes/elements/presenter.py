@@ -24,9 +24,11 @@ from ... import character_gestures as cg
 from ... import headline_motion as hm
 from ... import text_clean
 from ... import vector_presenter as vp
+from ... import own_media
 from ...canvas import Canvas, with_alpha
 from ...easing import ease_out_cubic, progress, reveal_times, smoothstep
 from ...theme import Theme
+from .. import media_slot as MS
 from ..base import SceneCtx
 from ..registry import Element, PrepareCtx
 
@@ -109,9 +111,33 @@ def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
             out.pop("points", None)
         except (ValueError, TypeError):
             pass
+    # R246: the person's own photo or video moment on the board (scenes/media_slot.py): the board is a screen that shows it WHOLE; it replaces the points, the chart, the stock picture and the
+    # hand-drawn board of this beat (the heading is kept: it is the beat's title for the editor, never drawn over the picture)
+    vid = str(p.get("user_clip") or "").strip().upper()
+    pid = str(p.get("photo") or "").strip().upper()
+    if MS.VIDEO_RE.match(vid):
+        out["user_clip"] = vid
+        out.update({k: v for k, v in own_media.clip_fx(p).items() if k in ("start", "freeze")})   # a moment plays ONCE: no loop, no reverse
+        for k in ("clip_asset", "clip_audio"):
+            if isinstance(p.get(k), str) and p[k]:
+                out[k] = p[k][:300]
+    elif MS.PHOTO_RE.match(pid):
+        out["photo"] = pid
+        if isinstance(p.get("asset"), str) and p["asset"]:
+            out["asset"] = p["asset"][:300]
+        if isinstance(p.get("ratio"), (int, float)) and not isinstance(p.get("ratio"), bool) and 0.2 <= float(p["ratio"]) <= 5.0:
+            out["ratio"] = round(float(p["ratio"]), 4)
+    if "user_clip" in out or "photo" in out:
+        for k in ("points", "chart", "board", "image_query", "credit"):
+            out.pop(k, None)
+        if "user_clip" in out:
+            out.pop("asset", None)   # (a photo's own `asset` is kept: that is the stored copy `_prepare` found)
+        alt = _s(p.get("alt"), 70)
+        if alt:
+            out["alt"] = alt
     if p.get("held") is True:   # what the scene before already showed, kept on screen finished (a line of a conversation that shows nothing new)
         out["held"] = True
-    has = heading or points or "chart" in out or "image_query" in out or "board" in out
+    has = heading or points or "chart" in out or "image_query" in out or "board" in out or "photo" in out or "user_clip" in out
     if p.get("talk") is True and not has:
         out["talk"] = True
     elif not has:
@@ -126,8 +152,12 @@ def _trim_board(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return [it for it in keep if all(it.get(k) is None or it[k] in ids for k in ("from", "to", "on", "near"))]
 
 
+def _media_on_board(props: Dict[str, Any]) -> bool:
+    return bool(props.get("photo") or props.get("user_clip"))
+
+
 def _anchors(props: Dict[str, Any]) -> List[str]:
-    if props.get("held"):
+    if props.get("held") or _media_on_board(props):
         return []
     if props.get("board"):
         return [it["say"] for it in props["board"].get("items", []) if it.get("say")]
@@ -135,7 +165,7 @@ def _anchors(props: Dict[str, Any]) -> List[str]:
 
 
 def _n_reveals(props: Dict[str, Any]) -> int:
-    if props.get("held"):
+    if props.get("held") or _media_on_board(props):
         return 0
     if props.get("board"):
         return len(_anchors(props))
@@ -149,14 +179,66 @@ def _cues(props: Dict[str, Any], dur: float) -> List[float]:
 
 def _fallback(props: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
     """The same scene without what could not be fetched (the picture): the presenter and the card stay."""
-    out = {k: v for k, v in props.items() if k not in ("image_query", "alt", "asset", "credit")}
+    out = {k: v for k, v in props.items() if k not in ("image_query", "alt", "asset", "credit", "photo", "ratio", "user_clip", "clip_asset", "clip_audio", "start", "freeze")}
     if not (out.get("heading") or out.get("points") or out.get("chart") or out.get("board") or out.get("talk")):
         out["heading"] = _s(props.get("alt") or props.get("image_query"), 48) or "…"
     return "presenter", out
 
 
+def _prepare_photo(props: Dict[str, Any], ctx: PrepareCtx) -> Dict[str, Any]:
+    from . import _photo_kit as K
+
+    item = next((m for m in (ctx.media_items or []) if isinstance(m, dict) and str(m.get("id")) == props["photo"] and m.get("key")), None)
+    if item is None:
+        raise ValueError(f"presenter: unknown photo {props['photo']}")
+    return {"asset": str(item["key"]), "ratio": K.ratio_of(item)}
+
+
+def media_rect(rect: Tuple[float, float, float, float], fr: Any, captions: bool = True) -> Tuple[float, float, float, float]:
+    """The screen of the person's media: the board's rectangle, never lower than just above the caption band (a few layouts of a single character in a square frame let the board reach into it)."""
+    from ... import stand_zone as sz_mod
+
+    x0, y0, x1, y1 = rect
+    if captions:
+        y1 = max(y0 + 0.1 * fr.H, min(y1, sz_mod.caption_top(fr) * fr.H - 8.0))
+    return x0, y0, x1, y1
+
+
+def board_rect(props: Dict[str, Any], frame: Dict[str, Any]) -> Tuple[Tuple[float, float, float, float], float]:
+    """(the rectangle the board, and so a media screen, takes for these props in this frame in design units, the frame's width), exactly as the scene lays itself out (captions on: the smaller, safer one)."""
+    from ...frame import Frame
+
+    fr = Frame.parse(str((frame or {}).get("aspect") or "16:9"), str((frame or {}).get("resolution") or "1080p"))
+    return media_rect(tuple(layout(props, SceneCtx(frame=fr, captions=True))["content"]), fr, True), fr.W
+
+
+def _prepare_moment(props: Dict[str, Any], ctx: PrepareCtx) -> Dict[str, Any]:
+    """The person's video moment on the board: the clip's stored copy (already normalised, checked and copied into this video's assets), its own sound when the rules keep it, and the size guard:
+    a screen narrower than 30 % of the frame shows a STILL frame of the moment, with no sound (scenes/media_slot.py)."""
+    from ... import awsio
+
+    a = next((x for x in (ctx.video_assets or []) if isinstance(x, dict) and x.get("id") == props["user_clip"]), None)
+    pfx = awsio.prefix(ctx.video_id) + "assets/uclip_"
+    key = str((a or {}).get("key") or "")
+    if not a or not key.startswith(pfx) or ".." in key:
+        raise RuntimeError(f"presenter: video {props['user_clip']} is not available")
+    rect, frame_w = board_rect(props, ctx.frame)
+    patch: Dict[str, Any] = {"clip_asset": key}
+    if MS.video_mode(rect[2] - rect[0], frame_w) == "still":
+        patch["freeze"] = round(min(own_media.MAX_FX_SECONDS, max(0.0, float(a.get("duration") or 0.0)) / 2.0), 2)
+        return patch
+    audio = str(a.get("audio_key") or "")
+    if a.get("audio") and audio.startswith(pfx) and ".." not in audio and not own_media.clip_fx(props) and not props.get("held"):
+        patch["clip_audio"] = audio
+    return patch
+
+
 def _prepare(props: Dict[str, Any], ctx: PrepareCtx) -> Dict[str, Any]:
-    """Beat stage: the picture beside the presenter, through the same reviewed stock search as an `image` scene. No picture asked: nothing to do."""
+    """Beat stage: the person's own photo or video moment on the board; else the picture beside the presenter, through the same reviewed stock search as an `image` scene. Nothing asked: nothing to do."""
+    if props.get("user_clip"):
+        return _prepare_moment(props, ctx)
+    if props.get("photo"):
+        return _prepare_photo(props, ctx)
     if not props.get("image_query"):
         return {}
     from ...handlers import beat_handler   # the beat Lambda's own photo path (search, review, store, credit)
@@ -452,7 +534,7 @@ def _draw_character(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, la
     k = cv.im.width / 2.0 / cv.W
     try:
         ch = vp.load_cached(cid, round(lay["ppu"] * k, 4), CAST[cid]["size"])
-        room = rooms(lay, fig, ch.g, CAST[cid]["size"], cv.W, 0.0 if (props.get("board") or props.get("asset")) else CARD_PAD)
+        room = rooms(lay, fig, ch.g, CAST[cid]["size"], cv.W, 0.0 if (props.get("board") or props.get("asset") or _media_on_board(props)) else CARD_PAD)
         perf = performance(props, dur, lay["lift"], lay["side"], cid, fig["slot"], fig["toward"], fig["content_side"], room=room, geom=ch.g) if fig else performance(props, dur, lay["lift"], lay["side"], room=room, geom=ch.g)
         pose, ex = perf.pose(lt, ch.g)
         if ex["alpha"] <= 0.003:
@@ -676,6 +758,24 @@ def _draw_board(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, flo
     return True
 
 
+def _draw_media(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, float, float], lt: float, dur: float, th: Theme, ctx: SceneCtx) -> bool:
+    """The person's photo, or the frame of their video moment that is playing now, WHOLE inside a screen at the board's rectangle (scenes/media_slot.py); False when the picture is not there
+    (the caller then draws a card). A moment plays once from the scene's start and holds its last frame; a held scene shows it finished."""
+    if props.get("user_clip"):
+        frames = ctx.resolve_clip(str(props["clip_asset"])) if props.get("clip_asset") else None
+        if frames is None:
+            return False
+        t = 1e3 if props.get("held") else max(0.0, min(lt, dur))
+        src = frames.frame(own_media.clip_frame_index(props, t, len(frames), frames.fps))
+    else:
+        src = ctx.resolve_image(str(props["asset"])) if props.get("asset") else None
+        if src is None:
+            return False
+    a = 1.0 if props.get("held") else smoothstep(progress(lt, 0.05, 0.4))
+    MS.draw_screen(cv, media_rect(rect, ctx.frame, ctx.captions), src, a, th.accent)
+    return True
+
+
 def _draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, ctx: SceneCtx) -> None:
     from ... import stand_zone as sz_mod
 
@@ -703,7 +803,9 @@ def _draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, c
     rect = lay["content"]
     lc = 1e3 if props.get("held") else lt                  # what the scene before already showed is there, finished, from the first frame
     drawn = False
-    if props.get("board"):
+    if _media_on_board(props):
+        drawn = _draw_media(cv, props, rect, lt, dur, th, ctx)
+    elif props.get("board"):
         drawn = _draw_board(cv, props, rect, lt, dur, th)
     elif props.get("asset"):
         drawn = _draw_picture(cv, props, rect, lc, th, ctx, ts)
@@ -735,6 +837,6 @@ ELEMENTS = [
                  {"character": "fox", "side": "right", "heading": "Hello, explorers!"},
                  {"character": "david", "heading": "Page load time", "chart": {"labels": ["Before", "Cached", "Now"], "values": [4.2, 2.1, 0.9], "unit": "s"}},
                  {"character": "priya", "framing": "waist_up", "heading": "Three daily habits", "points": ["Sleep seven hours", "Walk thirty minutes", "Drink water", "See friends"]}],
-        formats=("16:9", "9:16", "1:1", "4:5"), hidden=True, min_seconds=3.0,
+        formats=("16:9", "9:16", "1:1", "4:5"), hidden=True, min_seconds=3.0, media=MS.BOARD,
     )
 ]

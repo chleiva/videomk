@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence
 
 from ...llm import CACHE_BREAK
+from ...scenes import media_slot
 from . import genres, menu as menu_mod, snippets
 from .case import Case
 from .core import CORE_PROMPT
@@ -60,6 +61,7 @@ def beat_sheet_prompt(topic: str, notes: str, minutes: float, case: Case, *, lan
         ("brief", snippets.brief_snippet(options)),
         ("photos", snippets.photos_snippet(photos, story, minutes) if photos else ""),
         ("clips", snippets.clips_snippet(video_assets or [], frame or {"aspect": case.aspect}) if video_assets else ""),
+        ("media_look", media_slot.look_note(menu_mod.allowed_scene_types(case), bool(photos), bool(video_assets)) if case.look == "cartoon" else ""),   # R246: where the person's media goes in a look without image/clip
         ("treatment", treatment),
         ("notes", snippets.notes_snippet(notes, treatment=bool(treatment))),
         ("go", "Return the JSON beat sheet now."),

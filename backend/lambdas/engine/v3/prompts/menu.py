@@ -5,6 +5,7 @@ The props of a type are NOT here: they come from `specs.scene_specs`, for the ty
 offers to a director has a line here, so a new element cannot be left out of the menu by accident."""
 from typing import Dict, List
 
+from ...scenes import media_slot
 from .case import Case
 
 # One line each: what it shows and when. Order is the order of the menu. The plain types come first: they are the default.
@@ -73,6 +74,8 @@ def _lines(case: Case) -> Dict[str, str]:
         return dict(WHITEBOARD)
     if case.look == "cartoon":
         out = {"presenter": CARTOON["presenter"]}
+        if case.photos or case.video_clips:   # R246: the line says it takes the person's media: the sentence is generated from the element's declared slot (scenes/media_slot.py), not written here
+            out["presenter"] += "; " + media_slot.menu_note("presenter")
         if case.cartoon_scenes:
             out["vector_scene"] = CARTOON["vector_scene"]
         return out

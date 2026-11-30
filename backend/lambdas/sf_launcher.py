@@ -500,7 +500,7 @@ def look_note(prompt: str, options: Dict[str, Any], loc: str, read: Optional[Dic
     """`note` (and `look`) for the 202 answer when a look the person asked for was adapted (docs/CREATE_API.md "Looks"): the video is made in the closest look this
     stage has, never refused. Empty when nothing was asked. Reads the words, the `style` option and the server switches; no model call of its own."""
     try:
-        r = looks.resolve(prompt, options.get("style"), loc, model=read, presenter=options.get("presenter"), media_count=len(options.get("media") or []) + len(options.get("library_media") or []) + (1 if options.get("deck") else 0))
+        r = looks.resolve(prompt, options.get("style"), loc, model=read, presenter=options.get("presenter"), media_count=len(options.get("media") or []) + len(options.get("library_media") or []), deck=bool(options.get("deck")))
     except Exception:   # a note must never stop a video
         logger.exception("look note failed")
         return {}

@@ -21,7 +21,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import os
 
-from .. import (art_direction, background, own_media, length as length_mod, plan as plan_mod, polyglot as polyglot_mod, presenter_policy, research, researcher, staged as staged_mod, vector_policy,
+from .. import (art_direction, background, media_plan, own_media, length as length_mod, plan as plan_mod, polyglot as polyglot_mod, presenter_policy, research, researcher, staged as staged_mod, vector_policy,
                 voices, whiteboard_policy)
 from .. import language as lang_mod
 from ..netsafe import quality_fixes
@@ -228,7 +228,10 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         warnings += own_media.convert(plan, video_assets or [], photos or [], aspect=aspect, resolution=resolution)
         plan["own_media_only"] = True
     if video_assets:
-        warnings += plan_mod.ensure_video_clips(plan, video_assets, aspect, resolution, user_text=prompt, own_media_only=own_only)
+        # R246: a clip shown INSIDE another scene (a moment on the cartoon board) is shown: `ensure_video_clips` only looks after the clips that are not in a slot
+        warnings += plan_mod.ensure_video_clips(plan, media_plan.not_on_slots(plan, video_assets), aspect, resolution, user_text=prompt, own_media_only=own_only)
+        plan["video_assets"] = media_plan.asset_records(video_assets)
+        warnings += media_plan.scrub_placed(plan, video_assets, prompt)
     if region:
         plan["region"] = region
     warnings += vector_policy.enforce(plan, vpolicy)
@@ -275,7 +278,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         info["background"] = {k: plan["background"][k] for k in ("style", "palette", "by", "loop") if k in plan["background"]}
     elif bg_wish and background.enabled():
         info["background"] = {"by": "request", "style": "none"}
-    if photos:
+    if photos and direction.look == "real":   # (R246: a cartoon or whiteboard video that shows the person's photos starts with its character, not with music over silence)
         plan["intro_s"], plan["outro_s"] = ((SHORT_PHOTO_INTRO_S, SHORT_PHOTO_OUTRO_S) if plan_mod.is_short(minutes)
                                             else (PHOTO_INTRO_S, PHOTO_OUTRO_S))
     if fit_to_target() and not own:
@@ -311,7 +314,8 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         warnings = [w for w in warnings if "whiteboard twice in a row" not in w] + whiteboard_policy.settle(plan, wpolicy)
         warnings += hooks.whiteboard_review(plan, wpolicy, ask_review or ask_big, language, calls=calls, sessions=run.board_sessions)
     if video_assets:
-        lost = plan_mod.clips_missing(plan, video_assets)
+        warnings += media_plan.settle(plan, video_assets)   # R246: the rules for a moment inside a slot (speech: nobody narrates over it; a repeat is a still frame)
+        lost = plan_mod.clips_missing(plan, media_plan.not_on_slots(plan, video_assets))
         if lost:
             raise plan_mod.ClipDropped("attached video clips are not in the plan: " + ", ".join(lost))
     # S4: the music of the finished script (the beat numbers are final here), one small call from the catalogue

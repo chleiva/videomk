@@ -42,7 +42,7 @@ def prompt_block(f: Optional[Dict[str, bool]] = None) -> str:
         have.append("ANIMATED" + (" and 3D" if f.get("bg_loops") else "") + " moving backgrounds behind text scenes")
     if f.get("presenters"):
         have.append("animated PRESENTER CHARACTERS (a cartoon teacher, engineer, doctor or chef, or an animal: a fox, an owl professor, a bear, a cat, a parrot or a turtle, who stands beside the content and speaks the narration with gestures; "
-                    "for children's, fun and tutorial videos, not for serious news or the person's own photos)")
+                    "for children's, fun and tutorial videos, not for serious news; they can also show the person's own photos and videos on their board)")
     soon = [name for key, name in (("presenters", "talking animated characters"), ("cartoon", "cartoon scenes"), ("whiteboard", "the whiteboard look")) if not f.get(key)]
     return ("LOOKS AND STYLES. The app can make: " + "; ".join(have) + "."
             + (" Not available here yet: " + ", ".join(soon) + "." if soon else "")
@@ -166,13 +166,15 @@ def _base(f: Dict[str, bool], cartoon: bool = False) -> str:
 
 
 def resolve(prompt: Any, option: Any = None, lang: Optional[str] = None, *, model: Optional[Dict[str, Any]] = None, media_count: int = 0,
-            f: Optional[Dict[str, bool]] = None, presenter: Any = None) -> Dict[str, Any]:
+            f: Optional[Dict[str, bool]] = None, presenter: Any = None, deck: bool = False) -> Dict[str, Any]:
     """What the video will look like and what to tell the person.
 
     -> {"style": auto|cartoon|real|whiteboard (what `generate` will resolve to on this stage), "asked": [wishes], "presenter": bool (a presenter will be offered to the
         director), "note": a short localized sentence when a wish was adapted, else None, "adapted": [the wishes that could not be met as asked]}
     `option` is the create option `style`; `model` the request check's reading (`clean_model_look`), which adds to the words, never removes. The engine makes the final
     decision per video (engine/vector_policy.py, engine/whiteboard_policy.py): this is the same reading of the same words and switches, made before the video starts.
+    R246: the person's own photos or videos (`media_count`) no longer adapt a look wish (docs/MEDIA_ANY_LOOK_M0_2026-11-30.md): "cartoon friends watch my trip videos" is a cartoon video that
+    shows them. Only a `deck` (its own pages are the look) still does.
     """
     f = flags() if f is None else f
     asked = wishes(prompt)
@@ -185,7 +187,7 @@ def resolve(prompt: Any, option: Any = None, lang: Optional[str] = None, *, mode
     elif isinstance(presenter, str) and presenter not in ("", "auto") and "characters" not in asked:
         asked.append("characters")
     serious = about_news(prompt) or bool(model and model.get("serious"))
-    photos = media_count > 0
+    photos = bool(deck)   # R246: was `media_count > 0`; the name stays because the notes (`*_photos`) are the deck's too
     style, adapted, note, presenter = "auto", [], None, False
 
     def say(key: str, base: str) -> str:
