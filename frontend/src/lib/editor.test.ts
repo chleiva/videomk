@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { bulletsToText, chartToText, diagramToText, diffOps, emptyScene, stable, textToBullets, textToChart, textToDiagram, textToTimeline, timelineToText, validateBeat } from "./editor";
-import type { Beat, Meta } from "./editor";
+import { translate } from "./i18n";
+import { bulletsToText, chartToText, diagramToText, diffOps, emptyScene, progressView, stable, textToBullets, textToChart, textToDiagram, textToTimeline, timelineToText, validateBeat } from "./editor";
+import type { Beat, EditProgress, Meta } from "./editor";
 
 const beat = (id: string, text = "one two three four five six", scene: Beat["scene"] = { type: "title", props: { title: id } }): Beat => ({ id, narration: text, scene });
 const meta: Meta = { title: "T", theme: "midnight", mood: "calm", voice: "" };
@@ -95,5 +96,60 @@ describe("validateBeat", () => {
   });
   it("stable() ignores key order", () => {
     expect(stable({ a: 1, b: [1, { c: 2, d: 3 }] })).toBe(stable({ b: [1, { d: 3, c: 2 }], a: 1 }));
+  });
+});
+
+describe("progressView (R276: a running edit says where it is, and that the page can be left)", () => {
+  const en = (k: string, p?: Record<string, string | number>) => translate(k, "en", p);
+  const es = (k: string, p?: Record<string, string | number>) => translate(k, "es", p);
+  const prog = (o: Partial<EditProgress> = {}): EditProgress => ({ phase: "rendering", scope: null, changed_only: null, scenes: null, done: null, total: null, eta_s: null, late: false, ...o });
+
+  it("shows the phase, the parts that really render, a determinate bar and the time left", () => {
+    const v = progressView(prog({ done: 10, total: 25, eta_s: 535, changed_only: true, scenes: 8 }), "final", en);
+    expect(v.phase).toBe("Making the video");
+    expect(v.count).toBe("10 of 25 parts");
+    expect(v.fraction).toBeCloseTo(0.4);
+    expect(v.left).toBe("About 9 min left.");
+    expect(v.body).toMatch(/^Only the parts you changed are re-made\./);
+    expect(v.body).toMatch(/You can leave this page/);
+  });
+
+  it("promises 'only the parts you changed' only when the server says so", () => {
+    expect(progressView(prog({ changed_only: false }), "final", en).body).toMatch(/^Most of the video is re-made at full quality/);
+    const unknown = progressView(prog(), "final", en).body;
+    expect(unknown).not.toMatch(/changed/);
+    expect(progressView(undefined, "final", en).body).toBe(unknown);
+    expect(progressView(prog({ changed_only: true }), "preview", en).body).toMatch(/quick, lower-quality draft/); // a preview is a draft, never the publish promise
+  });
+
+  it("has no bar value and no count until the server knows, and says 'less than a minute' and 'taking longer' calmly", () => {
+    const early = progressView(prog({ phase: "preparing" }), "final", en);
+    expect(early.phase).toBe("Getting ready");
+    expect(early.fraction).toBeNull();
+    expect(early.count).toBeNull();
+    expect(early.left).toBeNull();
+    expect(progressView(prog({ eta_s: 30 }), "final", en).left).toBe("Less than a minute left.");
+    expect(progressView(prog({ late: true, eta_s: null }), "final", en).left).toBe("Taking longer than usual");
+    expect(progressView(prog({ phase: "finishing", done: 25, total: 25 }), "final", en).count).toBeNull(); // the parts are done: the bar is full, no count
+    expect(progressView(prog({ phase: "finishing", done: 25, total: 25 }), "final", en).fraction).toBe(1);
+    expect(progressView(prog({ done: 40, total: 25 }), "final", en).fraction).toBe(1);
+  });
+
+  it("is plain in both languages: no dash, no question, the page can be left", () => {
+    for (const tr of [en, es]) {
+      for (const p of [undefined, prog({ changed_only: true, done: 3, total: 9, eta_s: 130 }), prog({ changed_only: false, late: true }), prog({ phase: "narration" }), prog({ phase: "finishing", eta_s: 20 })]) {
+        for (const mode of ["final", "preview"]) {
+          const v = progressView(p, mode, tr);
+          for (const text of [v.phase, v.count, v.left, v.body]) if (text) expect(text).not.toMatch(/[—–?]/);
+          expect(v.body).toMatch(/leave this page|salir de esta página/);
+        }
+      }
+    }
+    expect(progressView(prog({ done: 3, total: 25, eta_s: 130, changed_only: true }), "final", es).count).toBe("3 de 25 partes");
+    expect(progressView(prog({ eta_s: 130 }), "final", es).left).toBe("Faltan unos 3 min.");
+  });
+
+  it("the old false sentence is gone from the preview tooltip in both languages", () => {
+    for (const l of ["en", "es"] as const) expect(translate("editor.preview_note", l)).not.toMatch(/Only scenes you changed|Solo se rehacen/);
   });
 });

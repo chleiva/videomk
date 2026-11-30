@@ -39,6 +39,43 @@ export interface Meta {
   voice: string;
 }
 
+/** R276: where a running edit is (the editor answer's `progress`, only while `edit_state` is RENDERING). `changed_only` is the server's word: true only when most of the video was NOT re-made. */
+export interface EditProgress {
+  phase: "preparing" | "narration" | "rendering" | "finishing";
+  scope?: "changed_only" | "whole_video" | null;
+  changed_only: boolean | null;
+  scenes: number | null;
+  done: number | null; // picture parts made so far (null: not known yet)
+  total: number | null; // picture parts that really have to be made
+  eta_s: number | null; // seconds left (null: unknown, or the run is late)
+  late: boolean;
+}
+
+export interface ProgressView {
+  phase: string;
+  count: string | null;
+  left: string | null;
+  body: string;
+  fraction: number | null; // 0..1 for a determinate bar, null for an indeterminate one
+}
+
+type Tr = (key: string, params?: Record<string, string | number>) => string;
+
+/** The words of the running-edit overlay (pure): the phase, "12 of 25 parts", the time left, and a body that says the page can be left. The "only the parts you changed" promise is made only when the server says so. */
+export function progressView(p: EditProgress | null | undefined, mode: string | undefined, tr: Tr = t): ProgressView {
+  const phase = p?.phase ?? "preparing";
+  const counted = phase === "rendering" && p?.total != null && p.total > 0 && p.done != null;
+  const fraction = p?.total != null && p.total > 0 && p.done != null && (phase === "rendering" || phase === "finishing") ? Math.min(1, Math.max(0, p.done / p.total)) : null;
+  let left: string | null = null;
+  if (p?.late) left = tr("editor.progress.late");
+  else if (p?.eta_s != null) {
+    const line = p.eta_s < 60 ? tr("making.eta_under_minute") : tr("making.eta_short", { n: Math.ceil(p.eta_s / 60) });
+    left = line.charAt(0).toUpperCase() + line.slice(1) + ".";
+  }
+  const body = mode !== "final" ? "editor.rendering_body_preview" : p?.changed_only === true ? "editor.rendering_body_changed" : p?.changed_only === false ? "editor.rendering_body_whole" : "editor.rendering_body_unknown";
+  return { phase: tr(`editor.progress.${phase}`), count: counted ? tr("editor.progress.parts", { done: Math.min(p!.done!, p!.total!), total: p!.total! }) : null, left, body: tr(body), fraction };
+}
+
 export interface PlanView {
   video_id: string;
   rev: number;
@@ -46,6 +83,7 @@ export interface PlanView {
   edit_state: "READY" | "RENDERING" | "FAILED";
   edit_mode?: string;
   edit_error?: string;
+  progress?: EditProgress | null;
   title: string;
   description: string;
   theme: string;
