@@ -189,3 +189,71 @@ class FakeGoogle:
         self.calls.append("revoke")
         self.revoked.append(token)
         self.subs[token]["subscriptionState"] = "SUBSCRIPTION_STATE_EXPIRED"
+
+
+# ----------------------------------------------------------------------------- Apple (R281)
+APPLE_BUNDLE = "com.videomk.app"
+APPLE_APP_ID = "6700000001"
+APPLE_PRO_M, APPLE_PRO_Y, APPLE_MAX_M, APPLE_MAX_Y = ("com.videomk.app.pro.monthly", "com.videomk.app.pro.yearly", "com.videomk.app.max.monthly", "com.videomk.app.max.yearly")
+
+
+def apple_tx(*, product=APPLE_PRO_M, otid="1000000000000001", txid=None, token="11111111-aaaa-bbbb-cccc-222222222222", env="Sandbox", purchase=1_800_000_000, original=None, expires=1_802_592_000,
+             bundle=APPLE_BUNDLE, kind="Auto-Renewable Subscription", revoked=None, signed=None) -> Dict[str, Any]:
+    """A decoded JWSTransactionDecodedPayload (times in milliseconds, as Apple sends them)."""
+    out = {"transactionId": txid or otid, "originalTransactionId": otid, "bundleId": bundle, "productId": product, "purchaseDate": purchase * 1000, "originalPurchaseDate": (original or purchase) * 1000,
+           "expiresDate": expires * 1000, "quantity": 1, "type": kind, "inAppOwnershipType": "PURCHASED", "signedDate": (signed or purchase + 5) * 1000, "environment": env, "storefront": "USA",
+           "transactionReason": "PURCHASE"}
+    if token:
+        out["appAccountToken"] = token
+    if revoked:
+        out["revocationDate"] = revoked * 1000
+        out["revocationReason"] = 0
+    return out
+
+
+def apple_renewal(*, otid="1000000000000001", product=APPLE_PRO_M, auto=1, grace=None, retry=False, intent=None, next_product=None, env="Sandbox", bundle=APPLE_BUNDLE, signed=1_800_000_010, price_increase=None) -> Dict[str, Any]:
+    out: Dict[str, Any] = {"originalTransactionId": otid, "productId": product, "autoRenewProductId": next_product or product, "autoRenewStatus": auto, "environment": env, "signedDate": signed * 1000, "bundleId": bundle}
+    if grace:
+        out["gracePeriodExpiresDate"] = grace * 1000
+    if retry:
+        out["isInBillingRetryPeriod"] = True
+    if intent:
+        out["expirationIntent"] = intent
+    if price_increase is not None:
+        out["priceIncreaseStatus"] = price_increase
+    return out
+
+
+def apple_note(ntype: str, subtype=None, *, tx=None, renewal=None, uuid=None, env="Sandbox", signed=1_800_000_060) -> Dict[str, Any]:
+    """The queue message the receiver makes from a verified V2 notification: {channel, message_id, notification: decoded}."""
+    data: Dict[str, Any] = {"environment": env, "bundleId": APPLE_BUNDLE, "appAppleId": APPLE_APP_ID, "bundleVersion": "1"}
+    if tx:
+        data["transaction"] = tx
+    if renewal:
+        data["renewal"] = renewal
+    mid = uuid or new_id("nu")
+    n = {"notificationType": ntype, "notificationUUID": mid, "version": "2.0", "signedDate": signed * 1000, "data": data}
+    if subtype:
+        n["subtype"] = subtype
+    return {"channel": "apple", "message_id": mid, "notification": n}
+
+
+class FakeApple:
+    """The surface of common/pay_apple.AppleClient (status_of, request_test_notification), no network and no key. `subs` is keyed by (environment, originalTransactionId)."""
+
+    def __init__(self) -> None:
+        self.subs: Dict[Any, Dict[str, Any]] = {}
+        self.calls: List[Any] = []
+        self.tests = 0
+
+    def set(self, tx: Dict[str, Any], *, status=1, renewal=None, otid=None) -> None:
+        key = (tx["environment"], otid or tx["originalTransactionId"])
+        self.subs[key] = {"status": status, "transaction": tx, "renewal": renewal if renewal is not None else apple_renewal(otid=tx["originalTransactionId"], product=tx["productId"], env=tx["environment"])}
+
+    def status_of(self, original_transaction_id, env):
+        self.calls.append(("status", env, original_transaction_id))
+        got = self.subs.get((env, original_transaction_id))
+        return dict(got) if got else None
+
+    def request_test_notification(self, env):
+        self.tests += 1

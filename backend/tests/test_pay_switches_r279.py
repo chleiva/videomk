@@ -38,10 +38,12 @@ def test_with_both_the_web_is_on_and_the_address_is_given_and_mobile_is_untouche
     assert caps["purchases"]["web"] is True and caps["can_upgrade"] is False
 
 
-def test_the_apple_switch_shows_nothing_until_its_slice_exists_and_google_follows_its_own_switch(plans_on):
-    set_knobs(purchases_apple_on=True, pay_api_base="https://abc.example")
+def test_the_apple_switch_alone_is_not_enough_and_google_follows_its_own_switch(plans_on):
+    set_knobs(purchases_apple_on=True)   # R281: Apple follows its own switch, and needs the pay address too (as Google does)
     assert plan_view()["purchases"] == {"apple": False, "google": False, "web": False}
-    set_knobs(purchases_google_on=True, purchases_apple_on=True, pay_api_base="https://abc.example")   # R280: Google Play is built
+    set_knobs(purchases_apple_on=True, pay_api_base="https://abc.example")
+    assert plan_view()["purchases"] == {"apple": True, "google": False, "web": False, "api_base": "https://abc.example"}
+    set_knobs(purchases_google_on=True, purchases_apple_on=False, pay_api_base="https://abc.example")   # R280: Google Play is built
     assert plan_view()["purchases"] == {"apple": False, "google": True, "web": False, "api_base": "https://abc.example"}
 
 

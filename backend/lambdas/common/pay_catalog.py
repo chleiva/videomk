@@ -127,6 +127,14 @@ def by_google(product: str, base_plan: Optional[str]) -> Optional[Dict[str, Any]
     return None
 
 
+def by_apple(product_id: str) -> Optional[Dict[str, Any]]:
+    """The plan SKU sold as App Store product `product_id` (retired SKUs too: a renewal of a plan that is no longer for sale must still be understood)."""
+    for sku_id, s in catalog()["skus"].items():
+        if s.get("kind") == "plan" and s.get("apple") == product_id:
+            return {"id": sku_id, **s}
+    return None
+
+
 def google_products() -> List[str]:
     return sorted({(s.get("google") or {}).get("product") for s in catalog()["skus"].values() if s.get("kind") == "plan" and (s.get("google") or {}).get("product")})
 
