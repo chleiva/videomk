@@ -40,7 +40,8 @@ Status marks: `[x]` done, `[~]` in progress, `[ ]` not started. Who: **O** = own
 
 - [x] Server quote (one price, one time estimate) live on QA, used by Android and iPhone.
 - [x] Credits ledger, receipts, usage API built and deployed on QA (switched off).
-- [~] 10-second window, staged cancel, edit pricing, total-length rule for edits (server). **L**
+- [x] 10-second window, staged cancel, edit pricing, total-length rule for edits: server built and on QA, switched off (R264, `docs/GRACE_CANCEL_EDIT_PRICING_2026-11-30.md`). 4K is 60 credits a minute in the new price model. **L**
+- [ ] One live check on QA of the window and a mid-way cancel (2 short videos, under USD 0.50). **L**
 - [ ] Apps: window card, "Why N credits?" sheet, cancel sheet, receipt, new Credits screen, Usage (Activity, Summary). Android, iPhone, web. **L**
 - [ ] Public price list and calculator on the website. **L**
 - [ ] Flip on the production stage from day one: `pricing_model v2`, `credit_scale 10`, `ledger_on`, `usage_api_on`, window and staged cancel on. **L**
@@ -120,12 +121,14 @@ Plan in progress (R265).
 - [ ] Safety: prompt, photo, clip and transcript checks on; zero-tolerance categories strike; own-clip rules as tuned on 30 Nov. **L**
 - [ ] The three old evidence screenshots that show the owner's private video text: remove or keep. **O decides**
 - [ ] Security review of the week's changes (roles, new routes, signed links). **L**
+- [ ] AWS "AI services opt-out" policy switched on for the organisation. It is off today, so AWS may use narration text and video sound sent to its speech services to improve them; the privacy policy cannot say "not used for training" until this is on. **O** approves, **L** can apply
+- [ ] Media library never stores the same file twice (owner request 30 Nov, R271, in progress); one-time cleanup of existing duplicates after a dry run. **L**
 
 ## 6. Legal texts (owner sign-off needed)
 
-- [ ] Terms of service updated: credits, price list, 10-second window, cancel rule, refunds, subscriptions, AI-made content. **L drafts, O signs**
-- [ ] Privacy policy matches real behaviour: what is stored and for how long (uploads 2 days, library until deleted, transient videos 7 days, digests 30 days), AI providers used, children in family media, deletion. **L drafts, O signs**
-- [ ] Refund policy and subscription terms published. **L drafts, O signs**
+- [~] Terms of service updated: credits, price list, 10-second window, cancel rule, refunds, subscriptions, AI-made content. Drafted in English and Spanish (R270, branch `legal-drafts`, sign-off sheet `docs/LEGAL_SIGNOFF_2026-11-30.md` on that branch); not published. **O signs**
+- [~] (drafted, R270) Privacy policy matches real behaviour: what is stored and for how long (uploads 2 days, library until deleted, transient videos 7 days, digests 30 days), AI providers used, children in family media, deletion. **L drafts, O signs**
+- [~] Refund policy page and subscription terms: drafted (R270); publish after sign-off. **O signs**
 - [ ] EULA choice for the App Store (Apple's standard or our own). **O**
 - [ ] Company details, support email and support page. **O**
 - [ ] Legal review by a professional (recommended before charging). **O**
