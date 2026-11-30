@@ -255,6 +255,8 @@ final class BetterDictation: DictationEngine {
     }
 
     func clearIDs() { ids.clear() }
+    /// R287: the clips of a request that is being edited again (they were paid for and stay recorded on the video).
+    func restoreIDs(_ list: [String]) { for id in list { ids.add(id) } }
 
     /// Uploads the clip held in memory. Nothing is logged.
     private nonisolated static func send(data: Data, seconds: Double, prompt: String, service: (any DictationServing)?) async -> Result<DictationAnswer, BetterDictationFailure> {

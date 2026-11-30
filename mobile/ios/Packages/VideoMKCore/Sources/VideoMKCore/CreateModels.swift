@@ -262,6 +262,13 @@ public struct CreateForm: Equatable, Sendable {
     public var deckVerticalWarning: Bool { hasDeck && VideoItem.ratio(aspect) < 1 }
     /// Sent as `target_minutes` only when the person chose a length; absent means the deck's suggestion, charged exactly that.
     public var sendsDeckMinutes: Bool { deckPrice == nil || lengthTouched || abs(minutes - (deckPrice?.suggestedMinutes ?? minutes)) > 1e-6 }
+    /// R287: "Edit and send again" puts the options of the saved request back: the format, the length (Auto stays Auto), the look, the language, the captions. What this server no longer lists is put right by `normalize`.
+    public mutating func restore(options o: CreateOptions, caps: CreateCapabilities) {
+        platform = o.platform; aspect = o.aspect; language = o.language; captions = o.captions; look = o.look; lookChoice = o.lookChoice; backgroundWish = o.backgroundWish
+        setResolution(o.resolution)
+        if o.autoLength == true { minutes = o.minutes; setAuto() } else { setMinutes(o.minutes) }
+        normalize(caps)
+    }
     public mutating func setResolution(_ id: String) { resolution = id; resolutionTouched = true; userTouched = true }
     public mutating func resetTouches() { lengthTouched = false; userTouched = false; resolutionTouched = false; autoPick = nil }
 

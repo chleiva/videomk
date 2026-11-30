@@ -58,6 +58,17 @@ final class CreateModel {
     /// One line under the attachments when "Edit and send again" could not bring everything back (an item that is gone was left out).
     var restoreNotice: String?
     func restorePhotos(_ list: [RestoredPhoto]) { restoreNotice = nil; if !list.isEmpty { photos.restore(list) } }
+    /// R287: the saved request Create replaces: it is deleted only when the new request is saved (`AppModel.submit(replacing:)`), never at the tap.
+    var replacesPending: String?
+    /// R287: the dictation clips of the restored request; the screen hands them to the dictation (their cost stays recorded on the video).
+    var restoredDictationIDs: [String] = []
+    /// R287: "Edit and send again": the options, the dictation clips and the photos of the saved request come back (the library items and clips are checked by `AppModel.restoreAttachments`).
+    func restoreRequest(_ s: RestoreSnapshot) {
+        replacesPending = s.pendingID
+        if let o = s.options, o.deck == nil { form.restore(options: o, caps: caps) }
+        restoredDictationIDs = s.dictationIDs
+        restorePhotos(s.photos)
+    }
     /// What this request is made with, for "Edit and send again" if it is refused or fails: the library items (and the 5 seconds chosen for each video) and the ready clips.
     func restoreSnapshot(library: [LibraryPhoto]) -> RestoreSnapshot {
         RestoreSnapshot(library: library, libraryChoices: libraryClips.choices(), clips: deck.ready == nil ? clips.entries.filter { $0.isReady && $0.serverID != nil } : [])
@@ -234,6 +245,7 @@ final class CreateModel {
         // A draft (a sentence, photos or a presentation left when Create was closed) is kept: closing never asks and never loses anything.
         // Anything that opens Create with its own content (an example, "Make another", Try again) starts fresh.
         if prefill == nil, minutes == nil, platformChip == nil, language == nil, hasEdits { return }
+        replacesPending = nil; restoredDictationIDs = []      // R287: a fresh start replaces nothing (a restore sets it again right after)
         form = CreateDefaults.load(userID: userID).form(caps); lookNotice = nil
         applyFirstRun()
         if let prefill { form.text = prefill }
@@ -401,7 +413,7 @@ final class CreateModel {
     /// The questions were answered or skipped (or there was nothing to check): the capsule says "Starting your video". False when it is already starting.
     func beginStart() -> Bool { capsule.handle(.confirmed); return capsule.phase == .starting && capsule.ending == nil }
     /// The server took the video (or the list took over while photos upload): the screen closes onto the Making card.
-    func started() { capsule.handle(.started) }
+    func started() { capsule.handle(.started); replacesPending = nil }
     /// The start did not work: everything is given back, with one line saying what happened.
     func startFailed(_ message: String) { capsule.handle(.failed); startError = message }
     /// The start was refused (the safety check, or a pause): the kind sheet explains; the form stays as it was underneath.
