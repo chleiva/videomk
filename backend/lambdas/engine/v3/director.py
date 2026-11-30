@@ -318,6 +318,8 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     if wpolicy.allowed:
         warnings = [w for w in warnings if "whiteboard twice in a row" not in w] + whiteboard_policy.settle(plan, wpolicy)
         warnings += hooks.whiteboard_review(plan, wpolicy, ask_review or ask_big, language, calls=calls, sessions=run.board_sessions)
+    if photos:
+        warnings += media_plan.fit_photo_sequences(plan)   # (a photo of a moment is on screen at least 1.2 s: what a scene is too short for is reported, not flashed)
     if photos:   # R246 hard guard: a request with the person's photos whose finished plan shows none of them (nor a clip) is a planning defect: repaired here, before the render, never shipped
         from .. import clip_capacity
         seen = clip_capacity.used_media(plan)

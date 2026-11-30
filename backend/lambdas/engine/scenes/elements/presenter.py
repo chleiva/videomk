@@ -138,6 +138,12 @@ def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
                 out["asset"] = p["asset"][:300]
             if isinstance(p.get("ratio"), (int, float)) and not isinstance(p.get("ratio"), bool) and 0.2 <= float(p["ratio"]) <= 5.0:
                 out["ratio"] = round(float(p["ratio"]), 4)
+            if isinstance(p.get("ratios"), list):
+                rs = [round(float(r), 4) for r in p["ratios"] if isinstance(r, (int, float)) and not isinstance(r, bool) and 0.2 <= float(r) <= 5.0][:MS.BOARD_PHOTOS]
+                if rs:
+                    out["ratios"] = rs
+    if "user_clip" in out and isinstance(p.get("ratio"), (int, float)) and not isinstance(p.get("ratio"), bool) and 0.2 <= float(p["ratio"]) <= 5.0:
+        out["ratio"] = round(float(p["ratio"]), 4)   # the moment's own shape: its screen is made for it
     if "user_clip" in out or "photo" in out or "photos" in out:
         for k in ("points", "chart", "board", "image_query", "credit"):
             out.pop(k, None)
@@ -190,7 +196,7 @@ def _cues(props: Dict[str, Any], dur: float) -> List[float]:
 
 def _fallback(props: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
     """The same scene without what could not be fetched (the picture): the presenter and the card stay."""
-    out = {k: v for k, v in props.items() if k not in ("image_query", "alt", "asset", "credit", "photo", "photos", "assets", "ratio", "user_clip", "clip_asset", "clip_audio", "start", "freeze")}
+    out = {k: v for k, v in props.items() if k not in ("image_query", "alt", "asset", "credit", "photo", "photos", "assets", "ratio", "ratios", "user_clip", "clip_asset", "clip_audio", "start", "freeze")}
     if not (out.get("heading") or out.get("points") or out.get("chart") or out.get("board") or out.get("talk")):
         out["heading"] = _s(props.get("alt") or props.get("image_query"), 48) or "…"
     return "presenter", out
@@ -206,7 +212,7 @@ def _prepare_photo(props: Dict[str, Any], ctx: PrepareCtx) -> Dict[str, Any]:
         raise ValueError(f"presenter: unknown photo {ids}")
     if len(ids) == 1:
         return {"asset": str(found[0]["key"]), "ratio": K.ratio_of(found[0])}
-    return {"assets": [str(m["key"]) for m in found], "asset": str(found[0]["key"])}
+    return {"assets": [str(m["key"]) for m in found], "asset": str(found[0]["key"]), "ratios": [K.ratio_of(m) for m in found]}
 
 
 def media_rect(rect: Tuple[float, float, float, float], fr: Any, captions: bool = True) -> Tuple[float, float, float, float]:
@@ -239,6 +245,8 @@ def _prepare_moment(props: Dict[str, Any], ctx: PrepareCtx) -> Dict[str, Any]:
         raise RuntimeError(f"presenter: video {props['user_clip']} is not available")
     rect, frame_w = board_rect(props, ctx.frame)
     patch: Dict[str, Any] = {"clip_asset": key}
+    if float(a.get("w") or 0) > 0 and float(a.get("h") or 0) > 0:
+        patch["ratio"] = round(max(0.2, min(5.0, float(a["w"]) / float(a["h"]))), 4)   # the screen is made for the moment's own shape
     if MS.video_mode(rect[2] - rect[0], frame_w) == "still":
         patch["freeze"] = round(min(own_media.MAX_FX_SECONDS, max(0.0, float(a.get("duration") or 0.0)) / 2.0), 2)
         return patch
@@ -398,7 +406,66 @@ def layout(props: Dict[str, Any], ctx: SceneCtx) -> Dict[str, Any]:
     c = lay.get("content")
     if top is not None and c and c[1] < top and c[3] - top >= 200.0 and not lay.get("stage_mode"):
         lay = {**lay, "content": (c[0], top, c[2], c[3])}
+    if _media_on_board(props):
+        lay = _media_layout(lay, props, ctx)
     return lay
+
+
+# ----------------------------------------------------------------------------- the screen of the person's media: made for the media, inside a safe region
+RATIO_MIN, RATIO_MAX = 0.5, 2.0          # the shapes a screen may take (a panorama or a very tall photo is shown whole over a blurred fill)
+REGION_FRAC = {"9:16": 0.52, "4:5": 0.55, "1:1": 0.55}   # how far down the frame the media region may reach in a tall, 4:5 or square frame (the characters stand lower and smaller for it)
+REGION_W = 0.88          # and how much of the width
+HEAD_GAP = 0.018         # clear space between the screen and the heads, a share of the frame height
+K_MIN = {"9:16": 0.62, "4:5": 0.68, "1:1": 0.72}   # the characters may be drawn down to this share of the stage plan's size (and never under MIN_FIG of the frame height)
+MIN_FIG = 0.18
+
+
+def media_ratio(props: Dict[str, Any]) -> Optional[float]:
+    """The shape (width / height) of the screen for these props: a moment's own shape, a photo's, or the middle shape of the photos of a moment; None when it is not known."""
+    rs = [float(r) for r in ([props["ratio"]] if props.get("user_clip") and props.get("ratio") else props.get("ratios") or ([props["ratio"]] if props.get("ratio") else []))]
+    if not rs:
+        return None
+    rs = sorted(min(RATIO_MAX, max(RATIO_MIN, r)) for r in rs)
+    return rs[len(rs) // 2]
+
+
+def _media_layout(lay: Dict[str, Any], props: Dict[str, Any], ctx: SceneCtx) -> Dict[str, Any]:
+    """The layout of a scene that shows the person's media: `screen` is the rectangle of the screen, `content` the region it lives in (hands keep out of it).
+    * The screen hugs the picture: its shape is the media's (the middle shape for the photos of one moment: one stable screen, the photos that differ sit WHOLE over a blurred copy of themselves,
+      not over black bars, and the characters never jump between photos).
+    * Wide frame: inside the board rectangle the stage plan gave (the characters keep their place).
+    * Tall, 4:5 and square frames: the media may take the upper part of the frame (REGION_FRAC, REGION_W); the characters keep their feet on the stage plan's ground line and are drawn smaller (down to K_MIN,
+      never below MIN_FIG of the frame) just as much as the screen needs, so the screen is as large as it can be, never behind a character, above the caption band."""
+    from ... import stage_plan as sp
+
+    fr = ctx.frame
+    r = media_ratio(props)
+    c = media_rect(tuple(lay["content"]), fr, ctx.captions)   # (never lower than the caption band: a few plain layouts reach into it)
+    if r is None:
+        return {**lay, "screen": c}
+    if fr.landscape or fr.W / fr.H >= 0.7 and not (lay.get("figures") or lay.get("stage_mode") == "above"):   # a side-by-side layout: the screen hugs the picture inside the board's rectangle
+        return {**lay, "screen": MS.hug(c, r)}
+    W, H = float(fr.W), float(fr.H)
+    cast = [x for x in (props.get("cast") or []) if x in CAST] if len(props.get("cast") or []) >= 2 else [props.get("character") if props.get("character") in CAST else DEFAULT_CHARACTER]
+    ppu0, ground = float(lay["ppu"]), float(lay["ground"])
+    tall = sp.TALLEST * max(CAST[x]["size"] for x in cast)        # the highest point of a figure above its feet, in drawing units per ppu
+    head = lambda k: ground - tall * ppu0 * k                       # noqa: E731
+    kmin = min(1.0, max(K_MIN.get(fr.aspect, 0.62), MIN_FIG * H / (sp.FIG_UNITS * ppu0)))
+    gap = HEAD_GAP * H
+    y0 = float(c[1])
+    rw = REGION_W * W
+    bottom = min(REGION_FRAC.get(fr.aspect, 0.55) * H, head(kmin) - gap)
+    rh = bottom - y0
+    if rh < 0.15 * H:   # no room to make it larger: the board's own rectangle
+        return {**lay, "screen": MS.hug(c, r)}
+    sw = min(rw, rh * r)
+    sh = sw / r
+    k = max(kmin, min(1.0, (ground - gap - (y0 + sh)) / (tall * ppu0)))
+    region = (W / 2.0 - rw / 2.0, y0, W / 2.0 + rw / 2.0, head(k) - gap)
+    out = {**lay, "ppu": ppu0 * k, "content": region, "screen": MS.hug(region, r), "media_scale": round(k, 4)}
+    if lay.get("figures"):
+        out["figures"] = [{**f, "ppu": f["ppu"] * k} for f in lay["figures"]]
+    return out
 
 
 def _stand(props: Dict[str, Any], ctx: SceneCtx) -> Dict[str, Any]:
@@ -776,6 +843,7 @@ def _draw_board(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, flo
 def _draw_media(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, float, float], lt: float, dur: float, th: Theme, ctx: SceneCtx) -> bool:
     """The person's photo, or the frame of their video moment that is playing now, WHOLE inside a screen at the board's rectangle (scenes/media_slot.py); False when the picture is not there
     (the caller then draws a card). A moment plays once from the scene's start and holds its last frame; a held scene shows it finished."""
+    n_shown = 1
     if props.get("user_clip"):
         frames = ctx.resolve_clip(str(props["clip_asset"])) if props.get("clip_asset") else None
         if frames is None:
@@ -788,13 +856,22 @@ def _draw_media(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, flo
         keys = [k for k in (props.get("assets") or [props.get("asset")]) if k]
         if not keys:
             return False
-        n = len(keys)
+        n_shown = max(1, min(len(keys), int(dur / MS.MIN_PHOTO_S)))   # a photo is on screen at least MIN_PHOTO_S: a scene too short for all of them shows the first few
+        keys = keys[:n_shown]
+        n = n_shown
         i = n - 1 if props.get("held") else min(n - 1, int(max(0.0, lt) / (max(dur, 0.1) / n)))
         src = ctx.resolve_image(str(keys[i]))
         if src is None:
             return False
     a = 1.0 if props.get("held") else smoothstep(progress(lt, 0.05, 0.4))
-    MS.draw_screen(cv, media_rect(rect, ctx.frame, ctx.captions), src, a, th.accent)
+    src2, mix = None, 0.0
+    if props.get("user_clip") is None and n_shown > 1 and not props.get("held"):   # the next photo of the moment fades in over the end of this one
+        seg = dur / n_shown
+        into = lt - i * seg
+        if i < n_shown - 1 and into > seg - MS.FADE_S:
+            src2 = ctx.resolve_image(str(keys[i + 1]))
+            mix = (into - (seg - MS.FADE_S)) / MS.FADE_S
+    MS.draw_screen(cv, media_rect(rect, ctx.frame, ctx.captions), src, a, th.accent, src2=src2, mix=mix)
     return True
 
 
@@ -826,7 +903,7 @@ def _draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, c
     lc = 1e3 if props.get("held") else lt                  # what the scene before already showed is there, finished, from the first frame
     drawn = False
     if _media_on_board(props):
-        drawn = _draw_media(cv, props, rect, lt, dur, th, ctx)
+        drawn = _draw_media(cv, props, lay.get("screen") or rect, lt, dur, th, ctx)
     elif props.get("board"):
         drawn = _draw_board(cv, props, rect, lt, dur, th)
     elif props.get("asset"):

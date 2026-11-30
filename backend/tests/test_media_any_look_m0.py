@@ -343,7 +343,7 @@ def test_a_video_moment_plays_inside_the_screen_and_the_picture_is_whole_over_it
     frames = _frames(tmp_path)
     seen = []
     real = MS.draw_screen
-    monkeypatch.setattr(MS, "draw_screen", lambda cv, rect, src, a, accent: (seen.append((rect, src.size)), real(cv, rect, src, a, accent))[1])
+    monkeypatch.setattr(MS, "draw_screen", lambda cv, rect, src, a, accent, **kw: (seen.append((rect, src.size)), real(cv, rect, src, a, accent, **kw))[1])
     a = _draw({"user_clip": "V1", "clip_asset": "k.mp4", "heading": "Our trip"}, lt=0.8, frames=frames)
     b = _draw({"user_clip": "V1", "clip_asset": "k.mp4", "heading": "Our trip"}, lt=2.4, frames=frames)
     (rect, size) = seen[0]
@@ -370,7 +370,7 @@ def test_a_portrait_photo_is_whole_on_the_screen_in_every_shape(aspect, monkeypa
     from PIL import Image
     seen = []
     real = MS.draw_screen
-    monkeypatch.setattr(MS, "draw_screen", lambda cv, rect, src, a, accent: (seen.append(real(cv, rect, src, a, accent)), None)[1])
+    monkeypatch.setattr(MS, "draw_screen", lambda cv, rect, src, a, accent, **kw: (seen.append(real(cv, rect, src, a, accent)), None)[1])
     photo = Image.new("RGB", (900, 1400), (30, 60, 200))
     im = _draw({"photo": "P1", "asset": "p.jpg", "heading": "x"}, aspect=aspect, photo=photo, lt=2.0)
     px0, py0, px1, py1 = seen[0]

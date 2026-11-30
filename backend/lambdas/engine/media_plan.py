@@ -286,10 +286,10 @@ def _photo_list(pr: Dict[str, Any]) -> List[str]:
     return ([pr["photo"]] if pr.get("photo") else []) + [x for x in (pr.get("photos") or []) if isinstance(x, str)]
 
 
-def place_photos_on_screens(plan: Dict[str, Any], groups: Sequence[Sequence[str]], seconds_per_photo: float = 1.0) -> Dict[str, List[str]]:
+def place_photos_on_screens(plan: Dict[str, Any], groups: Sequence[Sequence[str]], seconds_per_photo: float = 1.2) -> Dict[str, List[str]]:
     """Put the photos of `groups` (one group per moment of the story, in the story's order; or one photo each) on the screens of the cartoon scenes, deterministically and without a model: moment k of G goes
     to scene floor(k * E / G) of the E scenes that can carry it (a `presenter` scene that is not a held line and shows no video moment), so the story's order is the video's order; the photos of
-    a moment appear one after the other on that one screen (the screen never drops a moment's photos); a scene holds as many photos as it is long (about a second each, at most 12), the rest of
+    a moment appear one after the other on that one screen (the screen never drops a moment's photos); a scene holds as many photos as it is long (each on screen at least 1.2 s, at most 12), the rest of
     a full scene goes on to the next scene. A photo already on a screen is not placed again. The person's picture wins over a drawing: a scene that gets photos loses its hand-drawn board, card or chart
     (its heading stays). -> {"placed": [ids], "left": [ids that fitted nowhere]}."""
     from . import art_direction   # (imported here: this module is also imported where numpy is not available, see the note at the top)
@@ -327,3 +327,29 @@ def place_photos_on_screens(plan: Dict[str, Any], groups: Sequence[Sequence[str]
         b["scene"]["props"] = ELEMENTS["presenter"].sanitize({**base, "photos": ids})
         placed += extra
     return {"placed": placed, "left": left}
+
+
+def fit_photo_sequences(plan: Dict[str, Any]) -> List[str]:
+    """A photo of a moment is on screen at least `media_slot.MIN_PHOTO_S` (1.2 s). A scene whose photos do not fit its length (the writer named more than it can show) keeps the first ones, in order, and the
+    rest are reported, never flashed: they are then not shown, so the video's `left_out` count says so. Returns warnings."""
+    from . import art_direction
+    from .scenes import media_slot as MS
+
+    warns: List[str] = []
+    for b in plan.get("beats") or []:
+        pr = _props(b)
+        ids = pr.get("photos")
+        if (b.get("scene") or {}).get("type") != "presenter" or not isinstance(ids, list) or pr.get("held"):
+            continue
+        keep = max(1, int(art_direction.beat_seconds(b) / MS.MIN_PHOTO_S))
+        if len(ids) > keep:
+            for k in ("assets", "ratios"):
+                if isinstance(pr.get(k), list):
+                    pr[k] = pr[k][:keep]
+            pr["photos"] = ids[:keep]
+            if keep == 1:
+                pr["photo"] = pr.pop("photos")[0]
+                for k in ("assets", "ratios"):
+                    pr.pop(k, None)
+            warns.append(f"beat {b.get('id')}: {len(ids) - keep} photo(s) do not fit its length at {MS.MIN_PHOTO_S} s each, left out: " + ", ".join(ids[keep:]))
+    return warns
