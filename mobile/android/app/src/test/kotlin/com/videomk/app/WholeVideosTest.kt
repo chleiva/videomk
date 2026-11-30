@@ -154,7 +154,7 @@ class WholeVideosTest {
         assertEquals("You have a lot of videos waiting to be used. Try again after your video is made.", q.byId("b").failure!!.text())
         assertTrue("Try again is the next step", RawProblem.TransientFull.retry)
         assertEquals(RawPhase.Ready, q.byId("a").phase); assertEquals(RawPhase.Ready, q.byId("c").phase)
-        assertEquals(WaitState.Failed(true), WaitMapping.ofRaw(q.byId("b")))
+        assertEquals(WaitState.Failed(true, WaitWhy.TooMany), WaitMapping.ofRaw(q.byId("b")))
     }
 
     // ---- limits

@@ -46,7 +46,9 @@ data class PendingVideo(
         /** Photos going up before the video is requested. */
         data class Uploading(val done: Int, val total: Int) : State
         /** R253 (spec 3.15): [count] phone videos did not upload: the card offers Try again and "Skip them". */
-        data class VideosFailed(val count: Int, val canRetry: Boolean = true) : State
+        data class VideosFailed(val count: Int, val canRetry: Boolean = true,
+            /** R293: why, when the app knows (null: not known, the card says only that they did not upload), the server's sentence with the real limit for a single video, and how many things stay in the video when the failed ones are skipped. */
+            val why: WaitWhy? = null, val detail: String? = null, val staying: Int = 0) : State
         data class Accepted(val videoId: String) : State
         /** [editable]: the server refused the request itself (a check, the plan, a clip count): sending the same thing again would fail the same way, so the card offers "Edit and send again". */
         data class Failed(val message: String, val editable: Boolean = false) : State

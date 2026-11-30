@@ -432,7 +432,7 @@ internal fun PendingCard(pending: PendingVideo, onRetry: () -> Unit, onDismiss: 
     val counting = com.videomk.app.core.QueueWords.counting(st, now)
     val line = com.videomk.app.core.QueueWords.line(st, now) ?: when (st) {
         is PendingVideo.State.Uploading -> if (pct != null) stringResource(R.string.cx_phase_upload_row, pct) else stringResource(R.string.lib_pending_uploading, minOf(st.done + 1, st.total), st.total)
-        is PendingVideo.State.VideosFailed -> androidx.compose.ui.res.pluralStringResource(R.plurals.cx_up_failed, st.count, st.count)
+        is PendingVideo.State.VideosFailed -> com.videomk.app.core.QueueWords.failedHeadline(st.count)   // R293: "1 video didn't upload"
         PendingVideo.State.Paused -> stringResource(R.string.queue_paused)
         PendingVideo.State.WaitingWifi -> stringResource(R.string.cx_up_wifi)   // R249 (spec 3.6)
         else -> stringResource(R.string.lib_pending_sending)
@@ -441,7 +441,7 @@ internal fun PendingCard(pending: PendingVideo, onRetry: () -> Unit, onDismiss: 
     val calm = st == PendingVideo.State.Waiting || st is PendingVideo.State.Retrying || st == PendingVideo.State.SignIn || st == PendingVideo.State.Paused || st == PendingVideo.State.WaitingWifi || st is PendingVideo.State.VideosFailed
     // R253 (C4, mockup 08): the real share of the upload as one thin bar, and "3.4 GB · about 6 min left": the time only from a speed this phone measured (never invented)
     val container = LocalContainerOrNull.current
-    val subLine = if (pending.bytesLeft > 0) {
+    val subLine = if (st is PendingVideo.State.VideosFailed) com.videomk.app.core.QueueWords.whyLine(st.why, st.count, st.detail) else if (pending.bytesLeft > 0) {
         val size = com.videomk.app.core.RawUploadAdvice.sizeText(pending.bytesLeft)
         val speed = container?.uploadSpeed()?.takeIf { it > 0 }
         if (st == PendingVideo.State.WaitingWifi || speed == null) stringResource(R.string.cx_progress_size_only, size)
@@ -453,10 +453,15 @@ internal fun PendingCard(pending: PendingVideo, onRetry: () -> Unit, onDismiss: 
     RetryAnnouncer(if (st !is PendingVideo.State.Retrying) 0 else if (counting) 1 else 2, line)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         MakingCard(snapshot, Modifier.testTag("pendingRow"))
-        if (st is PendingVideo.State.VideosFailed) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            if (st.canRetry) TextAction(stringResource(R.string.cx_up_retry), onRetry, Modifier.testTag("pendingRetryVideos"))
-            TextAction(stringResource(R.string.cx_up_skip), onSkip, Modifier.testTag("pendingSkipVideos"))
-            TextAction(stringResource(R.string.common_remove), onDismiss, Modifier.testTag("removeQueuedButton"), color = Vmk.colors.textSecondary)
+        if (st is PendingVideo.State.VideosFailed) {
+            // R293: what each action does, in one small line with the real count of what stays in the video; with nothing else in it, skipping is not offered
+            val skipLine = com.videomk.app.core.QueueWords.skipLine(st.count, st.staying)
+            if (skipLine != null) Text(skipLine, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.padding(horizontal = 4.dp).testTag("pendingSkipLine"))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (st.canRetry) TextAction(stringResource(R.string.cx_up_retry), onRetry, Modifier.testTag("pendingRetryVideos"))
+                if (skipLine != null) TextAction(com.videomk.app.core.QueueWords.skipLabel(st.count), onSkip, Modifier.testTag("pendingSkipVideos"))
+                TextAction(stringResource(R.string.common_remove), onDismiss, Modifier.testTag("removeQueuedButton"), color = Vmk.colors.textSecondary)
+            }
         } else if (calm) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             // one tap lifts the Wi-Fi hold for what is queued (no dialog); Remove stays
             if (st == PendingVideo.State.WaitingWifi) TextAction(stringResource(R.string.cx_up_mobile), onMobileData, Modifier.testTag("pendingMobileData"))

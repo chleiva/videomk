@@ -127,7 +127,7 @@ class MediaWaitsTest {
         media.states["c1"] = WaitState.Ready("clip-srv"); media.states["w1"] = WaitState.Failed(canRetry = true)
         r.enqueueInputs(job(clip, whole), emptyList())
         val res = r.run("req-0001") as RunResult.Retry
-        assertEquals(PendingVideo.State.VideosFailed(1), res.job.toPending(media).state); assertEquals(QueueStatus.Paused, res.job.status)
+        assertEquals(1, (res.job.toPending(media).state as PendingVideo.State.VideosFailed).count); assertEquals(QueueStatus.Paused, res.job.status)
         assertEquals("a blocked request looks again only every 15 minutes", QueueRunnerLook.BLOCKED, plans.delays.last())
         // Try again
         r.retryWaits("req-0001"); assertEquals(listOf("w1"), media.retried)
@@ -142,7 +142,7 @@ class MediaWaitsTest {
         val r = runner()
         r.enqueueInputs(job(clip), emptyList())   // the new process has no entry for c1
         val res = r.run("req-0001") as RunResult.Retry
-        assertEquals(PendingVideo.State.VideosFailed(1, canRetry = false), res.job.toPending(media).state)
+        assertEquals(PendingVideo.State.VideosFailed(1, canRetry = false, why = WaitWhy.Closed, staying = 0), res.job.toPending(media).state)
         // "go on without them": the video is made from what is left (here the words)
         val after = r.skipFailedWaits("req-0001")
         assertTrue(after is RunResult.Accepted); assertTrue(backend.library.single().isEmpty() && backend.clips.single().isEmpty())
@@ -205,8 +205,8 @@ class MediaWaitsTest {
         assertEquals(WaitState.Lost, WaitMapping.ofClip(null))
         assertEquals(WaitState.Ready("srv"), WaitMapping.ofClip(e(ClipPhase.Ready, "srv")))
         assertEquals(WaitState.Held(true), WaitMapping.ofClip(e(ClipPhase.Held(true))))
-        assertEquals(WaitState.Failed(true), WaitMapping.ofClip(e(ClipPhase.Failed(ClipFailure(VideoProblem.Offline)))))
-        assertEquals(WaitState.Failed(false), WaitMapping.ofClip(e(ClipPhase.Failed(ClipFailure(VideoProblem.Rejected)))))
+        assertEquals(WaitState.Failed(true, WaitWhy.Connection), WaitMapping.ofClip(e(ClipPhase.Failed(ClipFailure(VideoProblem.Offline)))))
+        assertEquals(WaitState.Failed(false, WaitWhy.Refused), WaitMapping.ofClip(e(ClipPhase.Failed(ClipFailure(VideoProblem.Rejected)))))
         assertTrue(WaitMapping.ofClip(e(ClipPhase.Uploading(50, 100))) is WaitState.Busy)
         assertTrue(WaitMapping.ofClip(e(ClipPhase.Analysing())) is WaitState.Busy)
     }

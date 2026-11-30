@@ -96,6 +96,26 @@ class WaitingCardUiTest {
         }
     }
 
+    @Test fun aVideoThatDidNotUploadSaysWhyAndWhatEachActionDoes() {
+        host()
+        val one = PendingVideo.State.VideosFailed(1, canRetry = false, why = com.videomk.app.core.WaitWhy.FileGone, staying = 23)
+        show("en", one)
+        rule.onNodeWithText("1 video didn't upload").assertIsDisplayed(); rule.onNodeWithText("It is not on your phone any more.").assertIsDisplayed()
+        rule.onNodeWithText("Skip it and make the video with the other 23").assertIsDisplayed(); rule.onNodeWithText("Skip it").assertIsDisplayed()
+        rule.onAllNodesWithTagCount("pendingRetryVideos", 0)   // nothing to try again for a file that is gone
+        shot("r293_e_failed_one_en")
+        show("es", one)
+        rule.onNodeWithText("1 video no se subió").assertIsDisplayed(); rule.onNodeWithText("Ya no está en tu teléfono.").assertIsDisplayed()
+        rule.onNodeWithText("Sin él, el video se hace con los otros 23").assertIsDisplayed()
+        shot("r293_e_failed_one_es")
+        show("en", PendingVideo.State.VideosFailed(3, canRetry = true, why = com.videomk.app.core.WaitWhy.Connection, staying = 20))
+        rule.onNodeWithText("3 videos didn't upload").assertIsDisplayed(); rule.onNodeWithText("They stopped because the connection was lost.").assertIsDisplayed()
+        rule.onNodeWithText("Skip them and make the video with the other 20").assertIsDisplayed(); rule.onNodeWithTag("pendingRetryVideos").assertIsDisplayed()
+        shot("r293_e_failed_many_en")
+        show("en", PendingVideo.State.VideosFailed(1, canRetry = true, staying = 0))   // reason not known, nothing else in the video
+        rule.onNodeWithText("1 video didn't upload").assertIsDisplayed(); rule.onAllNodesWithTagCount("pendingSkipVideos", 0); rule.onAllNodesWithTagCount("pendingSkipLine", 0)
+    }
+
     @Test fun onlyTheCountingCardOffersTryNowAndItWorks() {
         host()
         show("en", PendingVideo.State.Retrying(System.currentTimeMillis() + 60_000))

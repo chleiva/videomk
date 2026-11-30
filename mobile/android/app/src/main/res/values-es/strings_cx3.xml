@@ -4,7 +4,6 @@
     <string name="cx_wf_too_long">Este video dura %1$s. Lo máximo que podemos usar es %2$s.</string>
     <string name="cx_wf_full">Tienes muchos videos esperando ser usados. Vuelve a intentarlo cuando tu video esté listo.</string>
     <string name="cx_notify_up">Enviando tus fotos y videos</string>
-    <string name="cx_up_skip">Seguir sin ellos</string>
 
     <string name="cx_phase_upload_row">Subiendo · %d%%</string>
     <string name="cx_phase_uploaded">Subido</string>

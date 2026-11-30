@@ -29,4 +29,77 @@
     <string name="notify_send_done_text">We\'ll tell you when it\'s ready.</string>
     <string name="notify_send_failed_title">Your video couldn\'t be sent</string>
     <string name="notify_send_failed_text">Open VideoMK to try again. Nothing was lost.</string>
+    <!-- R293: why videos did not upload and what each action does -->
+    <plurals name="queue_videos_failed">
+        <item quantity="one">%1$d video didn\'t upload</item>
+        <item quantity="other">%1$d videos didn\'t upload</item>
+    </plurals>
+    <plurals name="queue_why_connection">
+        <item quantity="one">It stopped because the connection was lost.</item>
+        <item quantity="other">They stopped because the connection was lost.</item>
+    </plurals>
+    <plurals name="queue_why_sending">
+        <item quantity="one">It did not finish sending.</item>
+        <item quantity="other">They did not finish sending.</item>
+    </plurals>
+    <plurals name="queue_why_gone">
+        <item quantity="one">It is not on your phone any more.</item>
+        <item quantity="other">They are not on your phone any more.</item>
+    </plurals>
+    <plurals name="queue_why_big">
+        <item quantity="one">It is too big to add.</item>
+        <item quantity="other">They are too big to add.</item>
+    </plurals>
+    <plurals name="queue_why_long">
+        <item quantity="one">It is longer than we can use.</item>
+        <item quantity="other">They are longer than we can use.</item>
+    </plurals>
+    <plurals name="queue_why_plan">
+        <item quantity="one">Your plan does not include adding it.</item>
+        <item quantity="other">Your plan does not include adding them.</item>
+    </plurals>
+    <plurals name="queue_why_paused">
+        <item quantity="one">Adding videos is paused for a while on our side.</item>
+        <item quantity="other">Adding videos is paused for a while on our side.</item>
+    </plurals>
+    <plurals name="queue_why_daily">
+        <item quantity="one">You added a lot of videos today. Try again tomorrow.</item>
+        <item quantity="other">You added a lot of videos today. Try again tomorrow.</item>
+    </plurals>
+    <plurals name="queue_why_refused">
+        <item quantity="one">Our server could not accept it.</item>
+        <item quantity="other">Our server could not accept them.</item>
+    </plurals>
+    <plurals name="queue_why_unsupported">
+        <item quantity="one">It is not a video we can use.</item>
+        <item quantity="other">They are not videos we can use.</item>
+    </plurals>
+    <plurals name="queue_why_storage">
+        <item quantity="one">Your media storage is full.</item>
+        <item quantity="other">Your media storage is full.</item>
+    </plurals>
+    <plurals name="queue_why_prepare">
+        <item quantity="one">We could not finish preparing it.</item>
+        <item quantity="other">We could not finish preparing them.</item>
+    </plurals>
+    <plurals name="queue_why_closed">
+        <item quantity="one">The app was closed while it was being prepared.</item>
+        <item quantity="other">The app was closed while they were being prepared.</item>
+    </plurals>
+    <plurals name="queue_why_toomany">
+        <item quantity="one">A lot of videos are waiting to be used. Try again after your video is made.</item>
+        <item quantity="other">A lot of videos are waiting to be used. Try again after your video is made.</item>
+    </plurals>
+    <plurals name="queue_skip_label">
+        <item quantity="one">Skip it</item>
+        <item quantity="other">Skip them</item>
+    </plurals>
+    <plurals name="queue_skip_it_line">
+        <item quantity="one">Skip it and make the video with the other one</item>
+        <item quantity="other">Skip it and make the video with the other %1$d</item>
+    </plurals>
+    <plurals name="queue_skip_them_line">
+        <item quantity="one">Skip them and make the video with the other one</item>
+        <item quantity="other">Skip them and make the video with the other %1$d</item>
+    </plurals>
 </resources>
