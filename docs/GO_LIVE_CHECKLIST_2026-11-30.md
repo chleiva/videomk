@@ -51,28 +51,44 @@ Status marks: `[x]` done, `[~]` in progress, `[ ]` not started. Who: **O** = own
 
 ## 3. Payments
 
-Design in progress (R266). Until it lands, treat this list as the minimum.
+Design done (R266, `docs/PAYMENTS_DESIGN_2026-11-30.md`); nothing built yet. One entitlement engine in its own stack, fed by Stripe (web), Google Play Billing (Android) and Apple StoreKit 2 (iPhone). The server verifies every purchase with the store.
 
-**Owner actions (start now):**
-- [ ] Stripe: confirm the legal entity and country on the account; activate payments; decide tax registrations (VAT). **O**
-- [ ] Stripe keys (restricted key + webhook signing secret) placed in a file on the Mac; tell the lead the path. Never in chat. **O**
-- [ ] App Store Connect: Paid Apps agreement signed, banking and tax forms complete. **O**
-- [ ] App Store Connect: in-app purchase key for server verification, sandbox tester accounts. **O**
-- [ ] Play Console: payments profile (merchant account) set up; licence testers added. **O**
-- [ ] Google Cloud: Pub/Sub topic for Play purchase notifications and access for the service account (the lead will give exact steps). **O**
-- [ ] Confirm launch prices and whether to sell one-off credit packs. **O**
+**What exists today:** plans, weekly plan credits, paid-credit grants and the ledger on the server. **What does not:** any store code in the apps, web checkout, payment secrets, refund claw-back.
 
-**Build (lead):**
-- [ ] Product catalogue: stable product ids per store, mapped to plans and credits in one server table.
-- [ ] One entitlement engine; server-side verification only (Apple signed transactions + server notifications; Play purchase tokens + real-time notifications; Stripe webhooks with signature checks).
-- [ ] Subscriptions: renewals, grace, billing retry, cancel at period end, upgrade and downgrade, one active subscription per account across channels.
-- [ ] Refunds, chargebacks, revocations: credits clawed back by a clear rule; abuse flags.
-- [ ] Restore purchases (iPhone), manage-subscription links, receipts in Usage.
-- [ ] Web checkout: Stripe Checkout, Customer Portal, Stripe Tax, the EU/UK withdrawal-right consent line.
-- [ ] Daily reconciliation against each store; alarms on webhook failures; revenue report.
-- [ ] Payments in their own stack (the main stack is near the 500-resource limit).
-- [ ] GATE: sandbox end-to-end on each channel: buy, renew, cancel, refund, restore; credits and receipts correct.
-- [ ] GATE: one real purchase on production per channel by the owner, refunded afterwards.
+**Launch catalogue (lead's decisions, say if you disagree):**
+- Plans: Pro USD 14.99 a month / 149.99 a year (300 credits a month); Max USD 39.99 / 399.99 (1,200 credits a month). UK and EU prices set by hand (Pro GBP 12.99 / EUR 14.99, Max GBP 34.99 / EUR 39.99), other countries converted by each store.
+- No free trial at launch; the free plan is the trial.
+- Credit packs not in the first release; one step later on all three channels together (200 credits USD 9.99, 450 credits USD 19.99, never expire).
+- Order: web and Android first, iPhone when its part is done and review passes.
+- Money kept after store fees: Apple and Google subscriptions 85 %, Google one-off products 75 %.
+
+**Owner actions, in this order (long waits first; A-numbers are the design's):**
+- [ ] A1. Confirm which company sells on all three channels (Agilegency Ltd?) and its country. **O**
+- [ ] A2. Apple: sign the Paid Apps agreement (only the account holder can). **O**
+- [ ] A3. Apple: banking and tax forms; apply to the Small Business Program (15 % fee instead of 30 %). **O**
+- [ ] A4. Google: payments profile linked to the Play developer account. **O**
+- [ ] A5. Stripe: activate the account for that company; apply for Managed Payments (Stripe then collects and files VAT and sales tax for us). **O**
+- [ ] A6. Only if Managed Payments is refused: tax registrations with the accountant, then Stripe Tax. **O**
+- [ ] A7. Google Cloud: a new project for billing with a notifications topic and its own service account (not the upload account, which belongs to another business's project). Lead gives exact steps. **O**
+- [ ] A8, A9. Play Console: invite that service account with order and subscription rights; set the notifications topic. **O**
+- [ ] A10. Apple: create the In-App Purchase key (file on the Mac, never in chat). **O**
+- [ ] A16. Stripe: restricted keys in a file on the Mac; tell the lead the path. **O**
+- [ ] A18. Legal sign-off: terms, privacy, refund and withdrawal text; one lawyer read before the first live charge (an EU court ruling of July 2026 narrows the usual waiver). **O**
+
+**Build (lead), in slices:**
+- [ ] Slice 1: engine, pay stack, Stripe web (checkout, portal, webhooks, consent boxes, withdrawal button, 14-day refund of unused credits, claw-back, daily reconciliation, alarms). About 8 to 10 working days of one agent.
+- [ ] Slice 2: Google Play (Billing Library 9, plans screen, restore, manage link). About 4 to 6 days.
+- [ ] Slice 3: Apple (StoreKit 2, plans screen, Restore Purchases, review notes, demo account). About 8 to 10 days.
+- [ ] Slice 4: credit packs on all three channels. About 4 to 6 days.
+- [ ] Slice 5: hardening and revenue report.
+- [~] Before any of it: remove the link in the Android app that opens the website's storage page (it steers people to pay outside Google Play). **L**, in progress
+- [ ] No app ever names another way to pay; an automatic check over the three code bases enforces it.
+- [ ] Products created in each store (lead, through the store APIs once the keys and rights exist); sandbox and licence testers.
+
+**Gates:**
+- [ ] GATE: every sandbox scenario passes on QA for the channel (buy, renew, upgrade, cancel, failed payment, refund, restore); reconciliation shows zero mismatches over 3 days.
+- [ ] GATE: production deployed with all purchase switches off; one channel switched on at a time.
+- [ ] GATE: one real purchase on production per channel with the owner's own card: credits and plan appear, refund removes them.
 
 ## 4. Production infrastructure
 
@@ -185,19 +201,21 @@ Audit done (R267). Passing today: target API level, photo picker without broad m
 
 ## What the owner should do first
 
-1. Stripe: entity, country, activate payments; put the keys in a file on the Mac.
-2. App Store Connect: Paid Apps agreement, banking, tax.
-3. Play Console: payments profile.
-4. Confirm launch prices and whether to sell credit packs.
-5. Rotate the exposed keys.
-6. Test the current Android build with your own media and say what is still wrong.
+1. Confirm the selling company and country (one answer unlocks Stripe, Apple and Google setup).
+2. App Store Connect: Paid Apps agreement, banking, tax, Small Business Program.
+3. Play Console: payments profile; check whether the account is a personal one created after 13 Nov 2023 (it would need a 12-tester, 14-day closed test).
+4. Stripe: activate the account, apply for Managed Payments, put restricted keys in a file on the Mac.
+5. Apple: Sign in with Apple Services ID and key, and the In-App Purchase key (files on the Mac).
+6. Book one lawyer read of the terms, privacy and refund texts (drafts come from the lead).
+7. Rotate the exposed keys.
+8. Test the current Android build with your own media and say what is still wrong.
 
 ## Where the details live
 
 | Topic | Document |
 |---|---|
 | Production stage | `docs/PRODUCTION_STAGE_PLAN_2026-11-30.md` (in progress) |
-| Payments | `docs/PAYMENTS_DESIGN_2026-11-30.md` (in progress) |
+| Payments | `docs/PAYMENTS_DESIGN_2026-11-30.md` |
 | Store compliance | `docs/STORE_COMPLIANCE_AUDIT_2026-11-30.md` |
 | Credits and prices | `docs/CREDIT_CALCULATOR_DESIGN_2026-11-30.md`, `docs/CREDITS_LEDGER_AND_USAGE_API_2026-11-30.md` |
 | Usage screens | `docs/USAGE_AND_CREDITS_SCREEN_DESIGN_2026-11-30.md` |
