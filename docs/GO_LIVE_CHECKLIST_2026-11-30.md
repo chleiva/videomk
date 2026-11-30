@@ -81,7 +81,7 @@ Design done (R266, `docs/PAYMENTS_DESIGN_2026-11-30.md`); nothing built yet. One
 - [ ] A18. Legal sign-off: terms, privacy, refund and withdrawal text; one lawyer read before the first live charge (an EU court ruling of July 2026 narrows the usual waiver). **O**
 
 **Build (lead), in slices:**
-- [ ] Slice 1: engine, pay stack, Stripe web (checkout, portal, webhooks, consent boxes, withdrawal button, 14-day refund of unused credits, claw-back, daily reconciliation, alarms). About 8 to 10 working days of one agent.
+- [~] Slice 1 (R279, `docs/PAYMENTS_SLICE1_2026-11-30.md`): BUILT and merged, all switches off. Entitlement engine (idempotent, claw-back on refund and dispute, 14-day withdrawal), the `videomk-<stage>-pay` stack (46 resources, none in the main stack; signed webhook receiver, queue, worker, checkout, portal and withdrawal routes, daily reconciliation, 10 alarms), web plans page with the two consent boxes (shown only when the server says web purchases are on). 293 server tests pass. Left: deploy dark on QA (in progress); owner's Stripe test keys; sandbox run (section 6 of the slice doc); real vitest run of the web tests; Terms and Privacy still say purchases are unavailable and must change before the web switch goes on; cancelling a Stripe subscription on account deletion; revenue report.
 - [ ] Slice 2: Google Play (Billing Library 9, plans screen, restore, manage link). About 4 to 6 days.
 - [ ] Slice 3: Apple (StoreKit 2, plans screen, Restore Purchases, review notes, demo account). About 8 to 10 days.
 - [ ] Slice 4: credit packs on all three channels. About 4 to 6 days.
