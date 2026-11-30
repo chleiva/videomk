@@ -11,14 +11,14 @@ const caps = (extra: Record<string, unknown>) => ({
 afterEach(() => { setPhotoLimit(); });
 
 describe("the photo limit follows the server (R230)", () => {
-  it("is the plan's number, never above the technical maximum, and 100 while the server says nothing", () => {
+  it("is the plan's number, never above the technical maximum, and the technical maximum (500) while the server says nothing", () => {
     expect(maxVideoPhotos()).toBe(DEFAULT_MAX_PHOTOS);
     expect(photoLimitOf(300, 30)).toBe(30);
     expect(photoLimitOf(300, 200)).toBe(200);
     expect(photoLimitOf(300, 999)).toBe(300);
     expect(photoLimitOf(300, undefined)).toBe(300);
-    expect(photoLimitOf(undefined, undefined)).toBe(100);
-    expect(photoLimitOf("x", -4)).toBe(100);                       // garbage is "not said"
+    expect(photoLimitOf(undefined, undefined)).toBe(500);
+    expect(photoLimitOf("x", -4)).toBe(500);                       // garbage is "not said"
     expect(photoLimitOf(100, 10)).toBe(10);                        // an older server: its own plan number now counts (Free 10)
   });
   it("reading the capabilities sets it for the whole page (composer, My media, request body)", () => {

@@ -160,7 +160,7 @@ class AppViewModelTest {
         backend.startError = ApiError.TooManyVideos(6)
         a.submitStart("A video of my cat at the beach", CreateOptions(), emptyList(), emptyList(), listOf("L1"), holdMillis = 0)
         val f = a.state.value.pending.single()
-        assertEquals(PendingVideo.State.Failed("One video can use up to 6 videos. Remove some and send it again.", editable = true), f.state)
+        assertEquals(PendingVideo.State.Failed("A video can use up to 6 photos and videos together. Remove some and send it again.", editable = true), f.state)
         assertEquals("A video of my cat at the beach", a.editPending(f.id)?.prompt); assertTrue(a.state.value.pending.isEmpty())   // Create opens with the words, the card goes
         backend.startError = ApiError.Server
         a.submitStart("Another video of the beach", CreateOptions(), holdMillis = 0)

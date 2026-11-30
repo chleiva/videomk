@@ -356,7 +356,7 @@ def test_capabilities_say_per_plan_whether_to_show_long_videos_and_stay_backward
     lvb = c["long_video"]
     assert lvb["enabled"] is True and lvb["available"] is True and lvb["paused"] is False and lvb["requires_plan"] is None and lvb["max_minutes"] == 5.0 and lvb["max_minutes_allowed"] == 6.5
     assert lvb["daily_jobs"] == 2 and lvb["credits_per_5min"] == 1 and lvb["credit_minutes"] == 5.0 and lvb["max_videos"] == 30 and lvb["max_job_minutes"] == 600.0 and lvb["max_file_gb"] == 20      # R230: was 4; the plan's total of photos and videos
-    assert lvb["plans"] == {"free": {"enabled": True, "max_minutes": 5.0, "daily_jobs": 2, "max_videos": 30}, "pro": {"enabled": True, "max_minutes": 30.0, "daily_jobs": 10, "max_videos": 200}, "max": {"enabled": True, "max_minutes": 120.0, "daily_jobs": 30, "max_videos": 300}}
+    assert lvb["plans"] == {"free": {"enabled": True, "max_minutes": 5.0, "daily_jobs": 2, "max_videos": 30}, "pro": {"enabled": True, "max_minutes": 30.0, "daily_jobs": 10, "max_videos": 200}, "max": {"enabled": True, "max_minutes": 120.0, "daily_jobs": 30, "max_videos": 500}}
     assert "plan" in c and "video_upload" in c and "lengths" in c                       # everything that was there still is
     give_plan(ALICE, "max")
     assert caps(ALICE)["long_video"]["max_minutes"] == 120.0 and caps(ALICE)["long_video"]["daily_jobs"] == 30

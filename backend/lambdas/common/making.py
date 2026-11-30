@@ -26,7 +26,7 @@ THUMB_URL_SECONDS = int(os.environ.get("MAKING_THUMB_URL_SECONDS", "600"))   # t
 MAX_LINE_WORDS = 8          # the live line: one short plain sentence
 MAX_SUBJECT_WORDS, MAX_SUBJECT_CHARS = 5, 40
 MAX_NARRATION_CHARS = 180
-MAX_SCENES = 200            # far above any real plan (12 minutes is about 50 scenes, 100 photos 100): a bound, not a feature
+MAX_SCENES = 500            # R241: was 200; a bound, not a feature (12 minutes is about 50 scenes; 500 photos can make up to 500 scenes; at about 250 bytes a scene it is 125 KB of the video row, which holds 400 KB)
 
 _BEAT_ID = re.compile(r"^[0-9A-Za-z]{1,32}$")
 _VIDEO_ID = re.compile(r"^[0-9A-Za-z-]{1,64}$")

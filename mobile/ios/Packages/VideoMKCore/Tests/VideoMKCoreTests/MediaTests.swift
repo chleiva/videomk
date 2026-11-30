@@ -143,7 +143,7 @@ private func utcCalendar(_ tz: String = "UTC") -> Calendar { var c = Calendar(id
     }
 
     @Test func theTotalOfPhoneAndLibraryPhotosIsCappedAtOneHundred() {
-        #expect(ComposerPhotos.total(phone: 30, library: 50) == 80 && ComposerPhotos.room(phone: 30, library: 50) == 20 && ComposerPhotos.room(phone: 70, library: 50) == 0)
+        #expect(ComposerPhotos.total(phone: 30, library: 50) == 80 && ComposerPhotos.room(phone: 30, library: 50, limit: 100) == 20 && ComposerPhotos.room(phone: 70, library: 50, limit: 100) == 0)
         #expect(PhotoCapacity.hint(photos: ComposerPhotos.total(phone: 30, library: 70), minutes: 1) != nil)   // the length hint sees all 100
     }
 }
@@ -574,7 +574,7 @@ private actor CallLog { var n = 0; func hit() -> Int { n += 1; return n } }
 
 @Suite struct AttachSelectionTests {
     @Test func selectionPersistsAcrossBothSourcesAndSumsUp() {
-        var sel = AttachSelection(attached: 0)
+        var sel = AttachSelection(attached: 0, limit: 100)
         sel.setPhone(["p1", "p2", "p3", "p4"])
         #expect(sel.selected == 4 && sel.buttonTitle() == "Add 4" && sel.title() == "4 selected")
         for id in ["a", "b", "c"] { sel.toggleLibrary(id) }
@@ -584,7 +584,7 @@ private actor CallLog { var n = 0; func hit() -> Int { n += 1; return n } }
     }
 
     @Test func emptyAndSingleSourceSublines() {
-        var sel = AttachSelection()
+        var sel = AttachSelection(limit: 100)
         #expect(sel.buttonTitle() == "Add" && sel.title() == "Nothing selected" && sel.subline(minutes: 1) == "Up to 100 photos and videos. About 51 fit in 1 minute.")
         sel.setPhone(["p1", "p2", "p3", "p4"])
         #expect(sel.subline(minutes: 1) == "Up to 100 photos and videos. About 51 fit in 1 minute.")
@@ -593,7 +593,7 @@ private actor CallLog { var n = 0; func hit() -> Int { n += 1; return n } }
     }
 
     @Test func theLimitIsSharedAndBlocksTheRest() {
-        var sel = AttachSelection(attached: 20)
+        var sel = AttachSelection(attached: 20, limit: 100)
         sel.setPhone((0..<60).map { "p\($0)" })
         #expect(sel.phoneCap == 80 && sel.libraryCap == 20)
         for n in 0..<20 { let ok = sel.toggleLibrary("l\(n)"); #expect(ok) }
@@ -884,7 +884,7 @@ private actor CallLog { var n = 0; func hit() -> Int { n += 1; return n } }
 
     @Test func labelsSayWhatWillHappen() {
         #expect(SelectAll.label(viewCount: 38, hasMore: false, allSelected: false) == "Select all 38")
-        #expect(SelectAll.label(viewCount: 60, hasMore: true, allSelected: false) == "Select all (up to 100)")
+        #expect(SelectAll.label(viewCount: 60, hasMore: true, allSelected: false, limit: 100) == "Select all (up to 100)")
         #expect(SelectAll.label(viewCount: 38, hasMore: false, allSelected: true) == "Clear")
     }
 
@@ -899,9 +899,9 @@ private actor CallLog { var n = 0; func hit() -> Int { n += 1; return n } }
         let r = SelectAll.apply(view: big, selected: [], room: 100)
         #expect(r.selected.count == 100 && r.limited && r.selected.last == "q100")                 // the first 100, in order
         // 30 photos already chosen from the phone: only 70 more fit
-        let mixed = SelectAll.apply(view: big, selected: [], room: AttachSelection(attached: 0, phone: (1...30).map { "ph\($0)" }).libraryCap)
+        let mixed = SelectAll.apply(view: big, selected: [], room: AttachSelection(attached: 0, phone: (1...30).map { "ph\($0)" }, limit: 100).libraryCap)
         #expect(mixed.selected.count == 70 && mixed.limited)
-        #expect(SelectAll.limitNote == "Selected the first 100: the limit for one video")
+        #expect(SelectAll.limitNote == "Selected the first \(PhotoLimits.maxPhotos): the limit for one video")
         let exact = SelectAll.apply(view: view, selected: [], room: 38)
         #expect(exact.selected.count == 38 && !exact.limited)                                       // it fits exactly: no note
     }

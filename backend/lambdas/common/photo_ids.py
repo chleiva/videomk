@@ -3,8 +3,8 @@ import re
 import datetime
 from typing import Any, Dict, List
 
-MAX_PHOTOS = 300   # R230: the TECHNICAL ceiling per video (every account, unlimited ones included): what the engine handles in one plan step (docs/MANY_PHOTOS_2026-11-29.md). Was 100.
-#                    The plan's own cap (Free 30, Pro 200, Max 300 by default) is below it and is a runtime knob (common/plans.py `photos_per_video_<plan>`); the engine catalogues photos
+MAX_PHOTOS = 500   # R241 (owner, 30 Nov: "no restrictions, the maximum should be 500, photos and videos together"; R230 had 300, 100 before): the TECHNICAL ceiling per video (every account, unlimited ones included): what the engine handles in one plan step (docs/MANY_PHOTOS_2026-11-29.md). Was 100.
+#                    The plan's own cap (Free 30, Pro 200, Max 500 by default) is below it and is a runtime knob (common/plans.py `photos_per_video_<plan>`); the engine catalogues photos
 #                    on contact sheets of 10 (engine/curate.py), so the cost grows slowly with the count (about USD 0.0005 a photo before the script)
 MAX_UPLOAD_BYTES = 10_000_000
 ID_RE = re.compile(r"^[0-9a-f]{16}$")

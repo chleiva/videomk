@@ -1082,7 +1082,7 @@ def test_a_bulk_slot_request_answers_every_item_on_its_own_and_takes_no_clip_cap
     assert all("message" in i and not any(w in i["message"].lower() for w in FORBIDDEN) for i in b["items"] if i["status"] == "error")
     assert lib.stats(A)["nv"] == 5 and V.used_today(A) == 0 and V.spent_today() == 0                                                         # no Create clip count, no analysis money
     assert lcall(A, "POST", "/items", {"items": []})[0] == 400 and lcall(A, "POST", "/items", {"items": [{}] * (R.MAX_BATCH + 1)})[0] == 400
-    assert R.DAILY_ADDS == 300 and R.MAX_BATCH == 50
+    assert R.DAILY_ADDS == 1000 and R.MAX_BATCH == 50   # R241: 300 before (owner: no restrictions on uploading videos)
 
 
 def test_a_bulk_of_25_is_queued_and_worked_by_five_at_a_time_with_every_item_ready_and_no_clip_cap(world, many):

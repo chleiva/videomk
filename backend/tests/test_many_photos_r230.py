@@ -1,4 +1,4 @@
-"""R230 (docs/MANY_PHOTOS_2026-11-29.md): up to 300 photos in one video. What is checked here WITHOUT a model: the limits agree with each other, the engine's deterministic stages
+"""R230 (docs/MANY_PHOTOS_2026-11-29.md): up to 500 photos in one video (R241: 300 before). What is checked here WITHOUT a model: the limits agree with each other, the engine's deterministic stages
 (prepare in chunks, contact sheets, the story's reconcile and its mechanical fallback) behave with 200 and 300 photos, the story call's room follows the count, and the launcher-side
 fan-out (uploads, HEADs, copies) is correct. Nothing here calls a paid service."""
 import json
@@ -12,8 +12,8 @@ from tests.test_curate import FakeVision, jpeg, photos_of, story_json
 
 
 def test_every_limit_that_follows_the_technical_maximum_agrees():
-    assert photo_ids.MAX_PHOTOS == format_options.MAX_PHOTOS == usermedia.MAX_PHOTOS == 300
-    assert usermedia.PHOTO_ID_RE.match("P300")                        # three digits: the cleaned copies P1..P300 and the contact-sheet numbers
+    assert photo_ids.MAX_PHOTOS == format_options.MAX_PHOTOS == usermedia.MAX_PHOTOS == 500
+    assert usermedia.PHOTO_ID_RE.match("P500")                        # three digits: the cleaned copies P1..P500 and the contact-sheet numbers
 
 
 # ----------------------------------------------------------------------------- the engine with 200 and 300 photos (fake model answers)
@@ -66,7 +66,7 @@ def test_the_story_call_stays_bounded_in_size_and_its_room_follows_the_count():
     user = f"x\n\nPhotos:\n{curate._catalogue_text(ph)}"
     tokens_in = (len(system) + len(user)) / 3.6
     assert tokens_in < 25_000, tokens_in                                                          # 300 fully described photos: well inside any model's window
-    assert [curate.story_max_tokens(n) for n in (1, 60, 100, 200, 300)] == [4500, 4500, 6900, 12900, 18900]
+    assert [curate.story_max_tokens(n) for n in (1, 60, 100, 200, 300, 500)] == [4500, 4500, 6900, 12900, 18900, 30900]
     assert curate.story_max_tokens(10_000) == curate.STORY_TOKENS_MAX
 
 
@@ -128,14 +128,13 @@ def test_the_daily_upload_quota_takes_a_whole_batch_or_nothing(aws):
 def test_300_upload_slots_are_one_request_with_one_quota_write_and_a_longer_expiry(bucket, monkeypatch):
     import uploads_api
     from tests.test_photos import _ev
-    out = uploads_api.handler(_ev(300), None)
+    out = uploads_api.handler(_ev(500), None)
     body = json.loads(out["body"])
-    assert out["statusCode"] == 200 and len(body["uploads"]) == 300 and len({u["id"] for u in body["uploads"]}) == 300 and 900 < body["expires_in"] <= 3600
+    assert out["statusCode"] == 200 and len(body["uploads"]) == 500 and len({u["id"] for u in body["uploads"]}) == 500 and 900 < body["expires_in"] <= 3600
     assert json.loads(uploads_api.handler(_ev(1), None)["body"])["expires_in"] == 908
-    assert uploads_api.DAILY_PHOTOS >= 1500                                                       # two 300-photo videos and a retry in one day
+    assert uploads_api.DAILY_PHOTOS >= 2500                                                       # five 500-item videos in one day
     monkeypatch.setattr(uploads_api, "DAILY_PHOTOS", 350)
-    assert uploads_api.handler(_ev(60), None)["statusCode"] == 429                                # 301 so far + 60 > 350: refused as a whole
-    assert uploads_api.handler(_ev(49), None)["statusCode"] == 200
+    assert uploads_api.handler(_ev(60), None)["statusCode"] == 429                                # 501 so far + 60 > 350: refused as a whole
 
 
 from tests.test_photos import bucket  # noqa: E402,F401  (the fixture)
@@ -144,11 +143,11 @@ from tests.test_photos import bucket  # noqa: E402,F401  (the fixture)
 # ======================================================================== photos AND videos are one total (owner, 29 Nov: "it can be any number")
 def test_long_video_jobs_follow_the_same_total_and_an_unlimited_account_has_only_the_backstop(plans_on):
     from common import lv_plan
-    assert [lv_plan.max_videos(p) for p in ("free", "pro", "max")] == [30, 200, 300] and lv_plan.max_videos("free", True) == 300 and lv_plan.MAX_VIDEOS == 300
+    assert [lv_plan.max_videos(p) for p in ("free", "pro", "max")] == [30, 200, 500] and lv_plan.max_videos("free", True) == 500 and lv_plan.MAX_VIDEOS == 500
     plans.set_config({**OPEN, "photos_per_video_free": 12, "photos_per_video_max": 40})                  # the same runtime knobs as photos
-    assert [lv_plan.max_videos(p) for p in ("free", "pro", "max")] == [12, 200, 40] and lv_plan.max_videos("max", True) == 300
+    assert [lv_plan.max_videos(p) for p in ("free", "pro", "max")] == [12, 200, 40] and lv_plan.max_videos("max", True) == 500
     i = lv_plan.info("free", False)
-    assert i["max_videos"] == 12 and lv_plan.info("free", True)["max_videos"] == 300
+    assert i["max_videos"] == 12 and lv_plan.info("free", True)["max_videos"] == 500
     c = lv_plan.capabilities("free", False)
     assert c["max_videos"] == 12 and c["plans"]["max"]["max_videos"] == 40 and c["max_job_minutes"] == 600.0
 
@@ -171,12 +170,12 @@ def test_the_long_video_request_says_the_real_numbers_and_the_job_has_a_total_mi
     assert r["statusCode"] == 400 and json.loads(r["body"]) == {"code": "too_many_videos", "message": "You can use up to 5 videos at once. Choose 5 or fewer (you picked 8)."}
     es = json.loads(A._facts_from_request("u", vids, "es", 5)["body"])
     assert es["message"] == "Puedes usar hasta 5 videos a la vez. Elige 5 o menos (elegiste 8)."
-    ok = A._facts_from_request("u", vids, "en", 300)
+    ok = A._facts_from_request("u", vids, "en", 500)
     assert isinstance(ok, list) and len(ok) == 8                                                         # more than the old 4
-    many = A._facts_from_request("u", [{"minutes": 100.0}] * 7, "en", 300)                               # 700 minutes of video in one job
+    many = A._facts_from_request("u", [{"minutes": 100.0}] * 7, "en", 500)                               # 700 minutes of video in one job
     assert json.loads(many["body"])["code"] == "job_too_long" and "10 hours" in json.loads(many["body"])["message"] and "11.7 hours" in json.loads(many["body"])["message"]
-    assert isinstance(A._facts_from_request("u", [{"minutes": 100.0}] * 6, "en", 300), list)             # 600 minutes: allowed
-    assert A._cap_videos(None) == 300 and A._cap_videos({"max_videos": 30}) == 30 and A._cap_videos({"max_videos": 9999}) == 300
+    assert isinstance(A._facts_from_request("u", [{"minutes": 100.0}] * 6, "en", 500), list)             # 600 minutes: allowed
+    assert A._cap_videos(None) == 500 and A._cap_videos({"max_videos": 30}) == 30 and A._cap_videos({"max_videos": 9999}) == 500
 
 
 def test_the_estimate_of_a_job_counts_waves_when_there_are_more_videos_than_run_at_once():
@@ -192,3 +191,47 @@ def test_the_estimate_of_a_job_counts_waves_when_there_are_more_videos_than_run_
 
 from tests.test_plans import OPEN, plans_on  # noqa: E402,F401  (the fixture and the opened free plan of the plans tests)
 from common import plans  # noqa: E402
+
+
+# ======================================================================== R241: 500 photos and videos in one video (offline: no model)
+def test_500_photos_capacity_pool_sheets_and_story_room_for_every_length():
+    """What fits, what the story call is shown and what it may answer, for 500 photos at the lengths the apps offer."""
+    table = {}
+    for minutes in (3, 5, 8, 10, 12):
+        cap = curate.max_used(minutes)
+        pool = curate.pool_size(500, minutes)
+        table[minutes] = (cap, pool, curate.story_max_tokens(pool))
+    assert table == {3: (153, 198, 12780), 5: (255, 331, 20760), 8: (408, 500, 30900), 10: (510, 500, 30900), 12: (612, 500, 30900)}
+    assert curate.minutes_for(500) == pytest.approx(9.8, abs=0.05)                                 # the shortest video that shows all 500
+    assert len(curate.make_sheets(photos_of(500), [jpeg(size=(40, 30)) for _ in range(500)])) == 50   # 50 contact sheets, five at a time
+
+
+def test_500_photos_in_3_minutes_the_story_is_shown_the_best_198_and_153_are_used():
+    ph, vision, asked, flagged, story = _curate(500, 3, lambda p: story_json(p, per=4))
+    assert vision.calls == 50 and len(asked) == 1
+    import re
+    shown = len(re.findall(r"(?m)^P\d+: ", asked[0][1]))
+    assert shown == 198, shown                                                                    # not 500: the answer (and its time) follows what is shown
+    used = curate.used_ids(story)
+    assert len(used) == 153 == len(set(used)) and "P1" in used and "P500" in used
+    assert len(story["unused"]) == 347 and {u["id"] for u in story["unused"]} | set(used) == {p["id"] for p in ph}
+
+
+def test_500_photos_in_10_minutes_all_are_used_and_in_8_the_story_sees_all_of_them():
+    ph, vision, asked, flagged, story = _curate(500, 10, lambda p: story_json(p, per=5))
+    assert len(curate.used_ids(story)) == 500 and story["unused"] == []
+    ph8, vision8, asked8, *_ , story8 = _curate(500, 8, lambda p: story_json(p, per=5))
+    assert len(curate.used_ids(story8)) == 408 and len(story8["unused"]) == 92
+
+
+def test_500_fully_described_photos_fit_the_story_prompt():
+    ph = photos_of(500)
+    for p in ph:
+        p.update({"caption": "family walking along a mountain path near the village", "place": "Wengen", "subject": "landscape", "people": True, "quality": "good", "similar": [],
+                  "taken": f"2026-07-1{p['id'][1:][-1]}T10:{int(p['id'][1:]) % 60:02d}:00", "where": "Wengen, Switzerland"})
+    tokens_in = (len(curate.story_system(8, curate.max_used(8), True, 500)) + len(curate._catalogue_text(ph))) / 3.6
+    assert tokens_in < 30_000, tokens_in
+
+
+def test_the_launcher_side_fan_out_handles_500():
+    assert fanout.run(lambda x: x + 1, range(500)) == list(range(1, 501))

@@ -32,7 +32,7 @@ data class LvCaps(
     fun topMaxMinutes(): Double? = plans.values.mapNotNull { it.maxMinutes }.maxOrNull()?.let { LvRules.allowedMinutes(it) }
 
     companion object {
-        const val DEFAULT_MAX_VIDEOS = 4
+        const val DEFAULT_MAX_VIDEOS = 500   // R241: the technical maximum (it was 4); the server says the account's number in `long_video.max_videos`
         const val DEFAULT_MAX_FILE_GB = 20
 
         /** Null when the server does not list the block (older server, or plans off): the app then shows what it showed before. */

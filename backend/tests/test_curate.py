@@ -228,12 +228,12 @@ def test_a_hundred_photos_are_prepared_in_parallel_but_numbered_in_the_order_giv
     assert photos[39]["key"] == "a/user_P40.jpg" and len(deleted) >= 98                        # the 41st upload (index 40) was missing, so photo index 40 is the 42nd upload; order preserved
 
 
-def test_the_technical_limit_is_300_per_video_and_three_digit_ids_are_accepted():
+def test_the_technical_limit_is_500_per_video_and_three_digit_ids_are_accepted():
     from common import photo_ids
-    assert photo_ids.MAX_PHOTOS == 300 and usermedia.PHOTO_ID_RE.match("P300") and usermedia.PHOTO_ID_RE.match("P7") and not usermedia.PHOTO_ID_RE.match("P1000")
-    assert len(photo_ids.valid_media_ids([f"{i:016x}" for i in range(300)])) == 300
+    assert photo_ids.MAX_PHOTOS == 500 and usermedia.PHOTO_ID_RE.match("P500") and usermedia.PHOTO_ID_RE.match("P7") and not usermedia.PHOTO_ID_RE.match("P1000")
+    assert len(photo_ids.valid_media_ids([f"{i:016x}" for i in range(500)])) == 500
     with pytest.raises(photo_ids.PhotoError):
-        photo_ids.valid_media_ids([f"{i:016x}" for i in range(301)])
+        photo_ids.valid_media_ids([f"{i:016x}" for i in range(501)])
 
 
 # ----------------------------------------------------------------------------- galleries of the user's own photos, end to end in the engine

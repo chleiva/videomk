@@ -41,12 +41,13 @@ def max_used(minutes: float) -> int:
     return max(3, int(float(minutes) * 60 * SHARE_FOR_PHOTOS / SECONDS_PER_PHOTO))
 
 
-STORY_TOKENS_BASE, STORY_TOKENS_PER_PHOTO, STORY_TOKENS_FROM, STORY_TOKENS_MAX = 4500, 60, 60, 24000
+STORY_TOKENS_BASE, STORY_TOKENS_PER_PHOTO, STORY_TOKENS_FROM, STORY_TOKENS_MAX = 4500, 60, 60, 32000   # 500 photos: 30,900 (the model limit the planner already uses)
+STORY_POOL = 1.3   # R241: the story call is shown at most this many times the capacity of the length (see story_pool)
 
 
 def story_max_tokens(n_photos: int) -> int:
     """The output room of the story call (R230). The answer lists every photo once (in a moment or in `unused`), about 60 tokens a photo: 4,500 held up to about 60 photos, and a cut-off
-    answer is no JSON at all (the mechanical grouping then replaces the whole story), so the room grows with the count: 100 photos 6,900, 200 photos 12,900, 300 photos 18,900."""
+    answer is no JSON at all (the mechanical grouping then replaces the whole story), so the room grows with the count: 100 photos 6,900, 200 photos 12,900, 300 photos 18,900, 500 photos 30,900."""
     return int(min(STORY_TOKENS_MAX, STORY_TOKENS_BASE + STORY_TOKENS_PER_PHOTO * max(0, int(n_photos) - STORY_TOKENS_FROM)))
 
 
@@ -508,8 +509,28 @@ def reconcile(story: Dict[str, Any], photos: List[Dict[str, Any]], cap: int) -> 
     }
 
 
+def pool_size(n: int, minutes: float) -> int:
+    """How many photos the story call is shown: all of them up to STORY_POOL x the capacity of the length, never more than that (R241). 500 photos for a 3-minute video (capacity 153) show the best 198
+    to the model instead of 500: the answer lists every photo once, so its length (and its time: a 30,000-token answer is about 5 to 8 minutes) follows what is shown, and `reconcile` would have
+    left the surplus out anyway."""
+    return min(int(n), max(int(max_used(minutes) * STORY_POOL), 1))
+
+
 def make_story(request: str, minutes: float, photos: List[Dict[str, Any]], ask_text: Callable[[str, str], str]) -> Dict[str, Any]:
     cap = max_used(minutes)
+    everyone = photos
+    if len(photos) > pool_size(len(photos), minutes):   # poor quality and near-duplicates go first, the first and last photo stay (the same ranking as the final trim)
+        by = {p["id"]: p for p in photos}
+        keep = set(rank_and_trim([p["id"] for p in photos], by, pool_size(len(photos), minutes)))
+        photos = [p for p in photos if p["id"] in keep]
+    out = _make_story(request, minutes, photos, ask_text, cap)
+    if len(photos) < len(everyone):
+        left = {u["id"] for u in out["unused"]}
+        out["unused"] += [{"id": p["id"], "reason": "surplus"} for p in everyone if p["id"] not in {q["id"] for q in photos} and p["id"] not in left]
+    return out
+
+
+def _make_story(request: str, minutes: float, photos: List[Dict[str, Any]], ask_text: Callable[[str, str], str], cap: int) -> Dict[str, Any]:
     summary = trip_summary(photos)
     groups = group_photos(photos)
     user = (f"The person's request: {request[:500]}\nVideo length: {_len_text(minutes)} (about {cap} photos fit)." + (f"\nAbout the photos: {summary}." if summary else "")

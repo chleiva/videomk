@@ -25,8 +25,8 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /** Photos the user attaches to a video. */
 object PhotoLimits {
-    /** What every earlier build allowed, and what holds until the server has said the account's number (R230). */
-    const val DEFAULT_MAX_PHOTOS = 100
+    /** What holds until the server has said the account's number (R230; R241: the technical maximum, 500, so no build ever holds a fixed 100: the server refuses honestly what the plan does not allow). */
+    const val DEFAULT_MAX_PHOTOS = 500
     @Volatile private var limit = DEFAULT_MAX_PHOTOS
 
     /** The most photos ONE video may take for THIS account: `plan_max_photos` of the capabilities (the plan's cap, or the technical maximum for an unlimited account), never above `max_photos`. The server decides, the app follows. */

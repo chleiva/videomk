@@ -372,8 +372,11 @@ class CreateTest {
         assertEquals(38, com.videomk.app.core.SelectAll.viewCount(38, false, 500))
         assertEquals(240, com.videomk.app.core.SelectAll.viewCount(60, true, 240))
         assertEquals(null, com.videomk.app.core.SelectAll.viewCount(60, true, null))
-        assertEquals("Selected the first 100: the limit for one video.", com.videomk.app.core.SelectAll.limitNote(100))
-        assertTrue(com.videomk.app.core.SelectAll.limitNote(60).contains("40 come from your phone"))
+        com.videomk.app.core.PhotoLimits.follow(100, 100)   // R241: the limit holds 500 until the server speaks; this is a 100-photo account
+        try {
+            assertEquals("Selected the first 100: the limit for one video.", com.videomk.app.core.SelectAll.limitNote(100))
+            assertTrue(com.videomk.app.core.SelectAll.limitNote(60).contains("40 come from your phone"))
+        } finally { com.videomk.app.core.PhotoLimits.reset() }
     }
 
     private val PAYLOAD = """{"aspects":[{"id":"16:9","label":"Landscape","ready":true,"beta":false},{"id":"9:16","label":"Vertical","ready":true,"beta":true},{"id":"1:1","label":"Square","ready":true,"beta":true},{"id":"4:5","label":"Portrait","ready":true,"beta":true}],

@@ -121,3 +121,46 @@ Videos (clips) with many in one video: the planner prompt lists every clip (abou
 * The long-video job backstop `MAX_JOB_MINUTES = 600` is a safety number for the workflow's 25,000-event history; unmeasured beyond 4 videos. Tune it after a live check.
 * iOS still treats every other 403 `plan_*` (length, resolution, watermark) as a sign-out (the Android audit P0-2 of 27 Nov); only `plan_photos` was made a refusal here.
 * The apps' own refusal sheets keep their old title "Not on your plan" in already released builds for the new messages; the message under it is honest.
+
+## 9. R241 (30 Nov): the total is 500, not 300 (owner: "I don't want restrictions on uploading videos and photos. The maximum should be 500, a combination of videos and photos.")
+
+Technical maximum **500** (`common/photo_ids.MAX_PHOTOS`); code defaults Free 30, Pro 200, **Max 500** (runtime knobs unchanged, `photos_per_video_<plan>`, 1 to 500); unlimited/test accounts 500.
+
+| Where | 300 -> 500 |
+|---|---|
+| `photo_ids.MAX_PHOTOS`, `format_options.MAX_PHOTOS` (capabilities `max_photos`), `vidup.MAX_IDS_PER_VIDEO`, `lv_plan.MAX_VIDEOS` (follows) | 500 |
+| API Gateway request model (`backend_stack.py`) `media`, `library_media`, `video_assets` | `max_items=500` (a test pins the first two) |
+| `uploads_api` per call / presigned POST life | 1..500 a call, one quota write; life `min(3600, 900 + 8 x count)` = 3,600 s at 500 |
+| `uploads_api` per day (`UPLOAD_PHOTOS_PER_DAY`) | 1500 -> **2500** (five 500-item videos a day; abuse ceiling, not a plan limit) |
+| `library_video_raw.DAILY_ADDS` (My media raw video adds a day, `LIBRARY_VIDEO_ADDS_PER_DAY`) | 300 -> **1000** (owner: no restrictions on uploading videos; abuse ceiling) |
+| `engine/curate`: story-call room `story_max_tokens` | cap 24,000 -> 32,000 (500 photos: 30,900) |
+| `engine/curate.pool_size` (new) | the story call is shown at most 1.3 x the capacity of the length (see below) |
+| `common/making.MAX_SCENES` (Making screen's scene list) | 200 -> 500 (about 250 bytes a scene: 125 KB of the 400 KB video row) |
+| `mark_failed_handler.keep_uploads`, `fanout`, `usermedia.PREPARE_CHUNK` (40) | follow `MAX_PHOTOS` / unchanged |
+| Web `lib/photoLimit.ts` fallback, Android `PhotoLimits.DEFAULT_MAX_PHOTOS`, iOS `PhotoLimits.defaultMaxPhotos` | 100 -> **500** (what holds until the server has said the account's number; no build holds a fixed 100 or 300 any more); Android `LvCaps.DEFAULT_MAX_VIDEOS` 4 -> 500 |
+| Marketing, FAQ, privacy page (en/es) | "up to 100" -> "up to 500 photos and videos" |
+
+**What the "100" badge on the Android attach button is (build 479403):** `AddPhotosLogic.badge(photoTotal)` in `CreateScreen.kt`: it is a **count** of the photos attached (`composer.totalPhotos`), not a cap. Reaching exactly 100 comes from the **Android system photo picker**: `PickMultipleVisualMedia(maxItems)` may not ask for more than `MediaStore.getPickImagesMaxLimit()`, which is 100 on current Android, and `PhotoIntake.pickerMax(platformMax, room)` clamps to it. So ONE pick brings at most 100; a second pick adds more (the counter is the sum). A real way past it is a document-style chooser (no limit) or the "From VideoMK" library picker; a design decision for the Create screen owner, not changed here (R237/R238 are in that code).
+
+### Engine with 500 (offline, `tests/test_many_photos_r230.py`)
+
+| Length | Capacity (`max_used`) | Photos the story call is shown (`pool_size`) | Story answer room | Used of 500 |
+|---|---|---|---|---|
+| 3 min | 153 | 198 | 12,780 tokens | 153 (347 left out) |
+| 5 min | 255 | 331 | 20,760 | 255 |
+| 8 min | 408 | 500 | 30,900 | 408 (92 left out) |
+| 10 min | 510 | 500 | 30,900 | all 500 |
+| 12 min | 612 | 500 | 30,900 | all 500 |
+
+The shortest video that shows all 500 is 9.8 minutes. Why the pool: the story answer lists every photo it is shown once (about 30 to 60 tokens each), and at about 60 to 100 tokens a second a 500-photo answer is 5 to 8 minutes, against a 420 s read timeout (`LLM_READ_TIMEOUT_S`) that botocore retries once. Showing the model only the best 1.3 x capacity (the same quality / near-duplicate ranking `reconcile` uses anyway) keeps 3 and 5 minute videos at 12,780 and 20,760 tokens. The photos not shown are `surplus` in `unused`, as before.
+
+* Contact sheets: **50** for 500 photos, 5 at a time (about 10 rounds of 6 to 8 s, about 60 to 80 s).
+* Plan Lambda memory (4 GB): cleaned copies in chunks of 40 (at most about 120 MB even for 4K photos) plus 500 thumbnails (about 30 MB) and the catalogue; the story prompt is about 23,000 tokens for 500 fully described photos (tested under 30,000).
+* Launcher (10 s): 500 HEADs and, for My media, 500 copies 16 at a time are about 1 to 3 s; 500 presigned POSTs take 0.03 s of compute (97 slots took 1.2 s end to end live, DynamoDB write included).
+* Workflow input and DynamoDB row: ids and `media_meta` about 60 KB (limit 256 KB for the workflow input), `photo_restore` about 35 KB, Making manifest up to 125 KB, request JSON guarded at 150 KB: under 400 KB, but the worst case was never built.
+
+**Unverified without a live run (say plainly):** (1) the story call at 8 to 12 minutes with all 500 photos shown (about 22,000 output tokens, 4 to 6 minutes of model time, near the 420 s read timeout; the plan step is allowed 15 minutes); (2) the director's answer for a 400-moment story (the output limit for 10 minutes is 32,000 tokens; at dense pace collages keep moments to about 60 to 150); (3) the finished length when many collages each need their 4 s minimum; (4) the full plan step time at 500 photos (estimate: prepare 15 s + sheets 70 s + story 150 to 300 s + script 100 to 200 s); (5) Android memory with 500 prepared JPEGs (about 250 to 500 MB; `largeHeap` is on, but this is the first real risk of a crash on a mid-range phone); (6) 500 uploads from a phone on a slow line (presigned URLs live 1 hour).
+
+### Proposed single live check after deploy
+
+About **450 small photos** (public domain, 1000 px long edge, about 100 KB each, 45 MB) plus **3 short clips**, one request, 5 minutes asked, throwaway Max user, the same driver (`scripts/r230_live_many_photos.py --minutes 5`). Exercises: 450 slots in one presign call, 450 HEADs in the launcher, 45 contact sheets, the pooled story call (331 photos shown), 255 used. Cost estimate from the R230 live run (USD 0.2006 for 97 photos + 3 clips at 2 minutes: photos 0.037 = 0.00038 a photo): photos 0.17, script about 0.30, speech about 0.11, render about 0.13, clips 0.01: **about USD 0.7**, cap USD 1.00. It does not exercise the 8 to 10 minute story (item 1 above); that one is a second check of about USD 1.2 and needs the lead's approval.

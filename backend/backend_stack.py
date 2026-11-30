@@ -712,16 +712,16 @@ class BackendStack(Stack):
                     "resolution": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, enum=["720p", "1080p", "2160p"]),   # readiness (readyResolutions): the launcher
                     "brief": apigw.JsonSchema(type=apigw.JsonSchemaType.OBJECT),   # bounded and checked in full by the launcher (2 KB)
                     "media_meta": apigw.JsonSchema(type=apigw.JsonSchemaType.OBJECT),   # {media id: {taken, lat, lon}}, checked in full by the launcher
-                    "media": apigw.JsonSchema(type=apigw.JsonSchemaType.ARRAY, min_items=1, max_items=300,   # = common.photo_ids.MAX_PHOTOS (R230: 100 before; tests/test_curate.py checks both lists)
+                    "media": apigw.JsonSchema(type=apigw.JsonSchemaType.ARRAY, min_items=1, max_items=500,   # = common.photo_ids.MAX_PHOTOS (R230: 100 before; tests/test_curate.py checks both lists)
                                               items=apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, pattern="^[0-9a-f]{16}$")),
-                    "library_media": apigw.JsonSchema(type=apigw.JsonSchemaType.ARRAY, min_items=1, max_items=300,   # an id (a photo, or a video with the defaults) or {id, start, sound} (a video's choices made in Create: docs/MEDIA_VIDEOS_RAW_2026-11-29.md); the launcher checks it in full
+                    "library_media": apigw.JsonSchema(type=apigw.JsonSchemaType.ARRAY, min_items=1, max_items=500,   # an id (a photo, or a video with the defaults) or {id, start, sound} (a video's choices made in Create: docs/MEDIA_VIDEOS_RAW_2026-11-29.md); the launcher checks it in full
                                                       items=apigw.JsonSchema(one_of=[
                                                           apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, pattern="^[0-9a-f]{16}$"),
                                                           apigw.JsonSchema(type=apigw.JsonSchemaType.OBJECT, required=["id"], additional_properties=False, properties={
                                                               "id": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, pattern="^[0-9a-f]{16}$"),
                                                               "start": apigw.JsonSchema(type=apigw.JsonSchemaType.NUMBER, minimum=0, maximum=600),
                                                               "sound": apigw.JsonSchema(type=apigw.JsonSchemaType.BOOLEAN)})])),
-                    "video_assets": apigw.JsonSchema(type=apigw.JsonSchemaType.ARRAY, min_items=1, max_items=300,   # = vidup.MAX_IDS_PER_VIDEO = photo_ids.MAX_PHOTOS (R230: 6 before; photos and videos share one total);   # the person's own clips (docs/VIDEO_UPLOAD_2026-11-28.md): ready ids; ownership and readiness: the launcher
+                    "video_assets": apigw.JsonSchema(type=apigw.JsonSchemaType.ARRAY, min_items=1, max_items=500,   # = vidup.MAX_IDS_PER_VIDEO = photo_ids.MAX_PHOTOS (R230: 6 before; photos and videos share one total);   # the person's own clips (docs/VIDEO_UPLOAD_2026-11-28.md): ready ids; ownership and readiness: the launcher
                                                      items=apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, pattern="^[0-9a-f]{32}$")),
                 },
             ),

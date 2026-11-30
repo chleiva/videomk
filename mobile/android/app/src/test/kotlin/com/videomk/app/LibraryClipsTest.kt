@@ -66,7 +66,7 @@ class LibraryClipsTest {
         val api = ApiClient(configFor(server), FixedAuth())
         server.enqueue(json(400, """{"code":"too_many_video_clips","message":"'video_assets' must be a list of at most 6 different clip ids","user_message":"x","max":6}"""))
         val e = try { api.startVideo("x", "r", CreateOptions()); null } catch (x: ApiError.TooManyVideos) { x }
-        assertEquals(6, e!!.max); assertEquals("One video can use up to 6 videos. Remove some and send it again.", e.message)
+        assertEquals(6, e!!.max); assertEquals("A video can use up to 6 photos and videos together. Remove some and send it again.", e.message)
         server.enqueue(json(400, """{"message":"'video_assets' must be a list of at most 6 different clip ids"}"""))
         val old = try { api.startVideo("x", "r", CreateOptions()); null } catch (x: ApiError.Invalid) { x }
         assertTrue(RejectText.plain(old!!.message).editable)
