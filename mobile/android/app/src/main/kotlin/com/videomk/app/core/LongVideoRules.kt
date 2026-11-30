@@ -10,12 +10,14 @@ import java.time.format.DateTimeFormatter
  * Nothing here reads Android or a string resource, so the same function can be ported and pinned by one cases file.
  */
 object LvRules {
-    /** Videos shorter than this cannot be summarized. 5 until the one live smoke below 30 s is done (backend gap G5); 30 would say "Videos under 30 s cannot be summarized yet". */
-    const val MIN_SOURCE_SECONDS = 5
+    /** The shortest video the server takes (`capabilities.long_video.min_source_seconds`, 1 s): every video from My media or the phone of 1 s and more can be used (owner, 30 Nov: even 4 and 17 second videos must be choosable). */
+    const val MIN_SOURCE_SECONDS = 1
     const val BRIEF_MAX = 600
     /** From this many characters one quiet line says the first 300 matter most (the timeline pass reads only those). */
     const val BRIEF_QUIET_FROM = 300
     const val TRIM_MIN_SECONDS = 5.0
+    /** A Trim button is offered only for a video this long or longer (owner, 30 Nov: a 6 s or 31 s clip needs no Trim; `capabilities.long_video.trim_min_source_seconds` can change it). */
+    const val TRIM_MIN_SOURCE_SECONDS = 15.0
     const val TRIM_STEP_SECONDS = 10.0
     const val TRIM_HOLD_STEP_SECONDS = 60.0
     const val DEBOUNCE_MS = 400L

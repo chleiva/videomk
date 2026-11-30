@@ -1,0 +1,12 @@
+{
+ "status": 409,
+ "headers": {
+  "Retry-After": "30"
+ },
+ "body": {
+  "code": "library_item_not_ready",
+  "message": "This video is still being added to My media. Try again in a moment.",
+  "retry_after_s": 30
+ },
+ "expect": "LibraryNotReady"
+}

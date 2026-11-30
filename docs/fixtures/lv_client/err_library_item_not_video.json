@@ -1,0 +1,9 @@
+{
+ "status": 400,
+ "headers": {},
+ "body": {
+  "code": "library_item_not_video",
+  "message": "This item in My media is a photo, not a video. Choose a video."
+ },
+ "expect": "BadRequest"
+}

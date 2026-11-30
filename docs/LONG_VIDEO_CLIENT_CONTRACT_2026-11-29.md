@@ -188,3 +188,35 @@ Plans knob **`vidup_retired`** (plans config, runtime, no deploy; `PLANS_ENABLED
 * `capabilities.video_upload`: same keys, `enabled: false`, `available: false`, `paused: false`, `requires_plan: null` (released apps hide "Add a video" by `available`).
 * The clip API (`POST /users/{id}/video-uploads`, `.../from-library`, `.../{clip}/analyse`) and a Create request that carries `video_assets` or a library video answer **503 `video_upload_paused`** with the sentence released apps show: "Adding video clips is paused for a while. Photos still work." Nothing is counted or charged; photos, My media (R216 raw videos), reading/listing/deleting existing clips and every string released apps match (`vidup.paused`, `vidup.too_many_clips`, the `'video_assets' must be a list of at most N ...` text) are untouched.
 Full list of steps and what each changes: `docs/LONG_VIDEO_CREATE_FLOW_BACKEND_2026-11-29.md` section 4.
+
+## 11. A video that is already in My media, short videos, Trim from 15 s *(R237, owner 30 Nov 2026; BUILT, NOT DEPLOYED)*
+
+Owner: "I have that very long video already stored in my media ... I cannot select it", "It's not letting me even to choose such short videos", "videos under 5 seconds don't need to be summarized ... keep it 5 seconds", and nobody is told the product is "summarizing". So: every video in My media can be chosen, short or long, with NO upload from the phone; a short video is never refused or warned about; Trim is offered only for videos of 15 s or more; no user-visible text says summary / summarize.
+
+**Request.** One source per video: `upload_id` (a file uploaded to this API) OR `library_item_id` (the id of one of the person's own My media videos, 16 hex characters). Quote and start take the same:
+```
+POST /long-videos/quote  {"videos": [{"library_item_id": "a1a1a1a1a1a1a1a1", "trim": {"start_s": 60, "end_s": 420}}, {"upload_id": "...mp4"}]}
+POST /long-videos        {"videos": [{"library_item_id": "a1a1a1a1a1a1a1a1", "name": "Beach 4K.mov", "trim": {...}}, {"upload_id": "...mp4", "name": "Clip.mp4"}], "prompt": "...", "client_request_id": "..."}
+```
+Both ids in one video, or a malformed id: 400 `bad_request`. Fixtures: `start_library_mixed.json`, `quote_library.json`, `caps_pro_library.json`.
+
+**What the server does (design choice: read in place, no copy).** The `lv` functions read the library original where it lies (a signed link made with their own role, ranged reads, exactly like an uploaded original): no copy of a 7 to 11 GB file, no second storage, no upload from the phone. The quote and the start price the REAL duration of the library item (trimmed length when trimmed), with the same plan limits, the same 20 GB check, the same per-job minutes and daily limit; ETA and credits are exactly as for an uploaded video. The `POST /long-videos` body, the job answers, the result document, the signed result links and the result moments are unchanged (results live in the lv bucket, 30 days). **A library item outlives the job: nothing the job does (cancel, "delete the originals", the 7-day lifecycle) ever deletes it**; `delete_originals` only deletes the job's own uploaded originals (`orig/<user>/...`), checked by the shape of the key. A job row marks such a video `source: "library"`; list items show `source.library: true`. The answers never carry a key, a bucket or the item id of a job.
+
+**Refusals** (nothing charged, no job). The person is the token's `sub`; another person's id is NOT distinguishable from a deleted one.
+| code | HTTP | when | what the app does |
+|---|---|---|---|
+| `library_item_not_found` | 404 | no such item for this person: another person's id, deleted, failed or rejected while being added | one honest line + "Choose another video" |
+| `library_item_not_video` | 400 | the id is a photo | "Choose a video" |
+| `library_item_not_ready` | 409 + `Retry-After: 30`, body `retry_after_s` | still being added or analysed (no duration yet) | try again in a moment (transient) |
+| `unreadable` | 400 | the item is under 1 second | the generic "couldn't read" chip |
+An older main stack (it does not know the operation yet) answers 503 `not_ready`. A job whose library video is deleted WHILE it runs fails with `error_code: "LvLibrarySourceMissing"` (terminal, `retry_kind: "edit"`, all credits back, `user_message` = "This video is no longer in My media, so it could not be used. Choose another video and send it again. You were not charged."; fixture `job_failed_library_gone.json`); a resume looks the item up again first (409 `source_missing` when it is gone, nothing charged).
+
+**Capabilities** (`long_video`, all new, optional, older apps ignore them; absent = false / 15):
+* `library_source: true`: this server accepts `videos[i].library_item_id`. An app lets the person choose My media videos as footage only when it is true (iOS and web: build the same, no upload step for such a video; send `library_item_id`, show the library poster and the duration the library already holds).
+* `short_source_whole: true`: a short video is never refused or warned about; any source from `min_source_seconds` (1 s) up is used as it is (the result is at most the video itself, 1 credit minimum like every video). Show NO sentence about a short video; under 1 second the app may say only "couldn't read this video".
+* `trim_min_source_seconds: 15`: draw the Trim control only for videos at least this long (and only when `trim` is true).
+Photos: `POST /long-videos` still takes videos only; the app keeps attached photos on the screen and says in one quiet line that they are not included yet (the one-flow redesign is R240's).
+
+**Wording (owner).** Nobody is told we "summarize": the app, the notifications and the server sentences (`user_message`, `message`) now say "video" / "your video" / "long video". The code, the API names (`/long-videos`, `summary_video_url`, `vmk.longvideo.result.v1`) and the `mode` words are unchanged. Changed server sentences (en, es): `lv.err.*`, `lv.cancelled*`, `lv.degraded`, `fail.lv_blocked`, `fail.lv_library_gone` (new).
+
+**Deploy order (the capabilities flag lives in the main stack, the reading lives in the lv stack): 1. `videomk-<stage>-lv` (IAM read on the media bucket's video originals, `LV_LIBRARY_BUCKET`, the code), 2. the main stack (the launcher operation `lv_library_item`, the capabilities flag).** Main first would show the flag before the lv API knows the field. IAM: the six functions that read the source (probe, scenes, stt_start, timeline, render_segment, render_join) get `s3:GetObject` on `<media bucket>/v/*/original.*` and `<media bucket>/v/*.mp4` and NOTHING else there (no list, put, delete); the API function gets no media right at all. IAM cannot name one person's prefix: every stage checks that the key is `v/<the job's user>/...` (`lv/library_source.key_ok`) before it reads. Only a deploy can prove the live S3 read of the media bucket with the role (a deleted object answers 403 for these roles, handled as "gone").

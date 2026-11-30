@@ -41,6 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import coil3.compose.AsyncImage
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
@@ -115,6 +116,8 @@ internal fun LvTrimScreen(
                 // the start frame
                 Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(Vmk.radii.videoCard)).background(Vmk.colors.surfaceRaised)) {
                     frame?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().semantics { contentDescription = "" }) }
+                    // R237: a My media video has no file on the phone to scrub: the trim is by the two time fields (length and price follow them), the library poster stands in for the frames
+                    if (frame == null && footage.posterUrl != null) AsyncImage(footage.posterUrl, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().semantics { contentDescription = "" })
                     GlassChip(stringResource(R.string.lv_trim_frame, LvRules.clock(trim.startS)), Modifier.align(Alignment.BottomStart).padding(Vmk.space.s))
                 }
                 LvTrimStrip(strip, duration, trim, onStart = { setStart(it) }, onEnd = { setEnd(it) })

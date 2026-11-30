@@ -20,6 +20,6 @@
  "videos": 1,
  "can_retry": false,
  "retry_kind": "edit",
- "user_message": "We can't make a summary of this video. If you had something else in mind, try a different request or video.",
+ "user_message": "We can't make a video from this. If you had something else in mind, try a different request or video.",
  "error_code": "LvBlocked"
 }

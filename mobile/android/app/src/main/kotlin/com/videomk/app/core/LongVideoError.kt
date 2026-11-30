@@ -32,6 +32,10 @@ sealed interface LvError {
     data class TooBig(override val message: String?) : LvError
     /** 409 `source_missing`: the original is gone (7 days): upload again. */
     data class SourceMissing(override val message: String?) : LvError
+    /** 404 `library_item_not_found` (R237): the My media video is gone (or never was yours): choose another video. */
+    data class LibraryGone(override val message: String?) : LvError
+    /** 409 `library_item_not_ready` (R237): the My media video is still being added: a moment. */
+    data class LibraryNotReady(override val message: String?, val retryAfterSeconds: Int?) : LvError
     /** 409 `still_settling`: a moment, try again. */
     data class StillSettling(override val message: String?) : LvError
     /** 409 `not_retryable` / `not_resumable` / `not_running`: nothing to do; the answer may carry `retry_kind`. */
@@ -54,7 +58,7 @@ sealed interface LvError {
     }
 
     /** Worth trying again by itself (a lost connection, a server hiccup, a moment of settling, the owner's pause): never a rule refusal. */
-    val transient: Boolean get() = this is Network || this is Server || this is StillSettling || this is Paused
+    val transient: Boolean get() = this is Network || this is Server || this is StillSettling || this is Paused || this is LibraryNotReady
 
     companion object {
         /** HTTP answer to class. [retryAfter] is the `Retry-After` header in seconds. Never throws. */
@@ -72,6 +76,8 @@ sealed interface LvError {
                 code == "paused" || (status == 503 && code == null && o?.str("status") == "paused") -> Paused(msg, retryAfter ?: o?.int("retry_after"))
                 code == "too_big" || status == 413 -> TooBig(msg)
                 code == "source_missing" -> SourceMissing(msg)
+                code == "library_item_not_found" -> LibraryGone(msg)
+                code == "library_item_not_ready" -> LibraryNotReady(msg, o?.int("retry_after_s") ?: retryAfter)
                 code == "still_settling" -> StillSettling(msg)
                 code == "not_retryable" || code == "not_resumable" || code == "not_running" -> NotAllowedNow(code, o?.str("retry_kind"), msg)
                 code == "bad_trim" || code == "invalid_trim" -> BadTrim(msg)
@@ -123,6 +129,7 @@ data class LvFailure(val kind: LvFailureKind, val action: LvAction, val message:
                 "LvPlanLimit" -> f(LvFailureKind.PlanLimit, if (canTrim) LvAction.TrimVideo else LvAction.ChooseAnother)
                 "LvUnreadable" -> f(LvFailureKind.Unreadable, LvAction.ChooseAnother)
                 "LvSourceMissing" -> f(LvFailureKind.SourceMissing, LvAction.UploadAgain)
+                "LvLibrarySourceMissing" -> f(LvFailureKind.SourceMissing, LvAction.ChooseAnother)   // R237: the My media video was deleted while the job ran: nothing to upload again, choose another
                 "CostHardCapExceeded" -> f(LvFailureKind.CostCap, LvAction.Ok)
                 else -> when {
                     job.canRetry == false || job.retryKind == "none" -> f(LvFailureKind.Terminal, LvAction.Ok)

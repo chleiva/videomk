@@ -149,20 +149,36 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** Clips picked from the phone (not the failed ones). */
     val clipCount: Int get() = clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed }
     /** Photos AND videos in this video: ONE total (R230). `totalPhotos` already holds the library's photos and videos; the phone's clips are added here. */
-    val attachedTotal: Int get() = totalPhotos + clipCount
+    val attachedTotal: Int get() = totalPhotos + clipCount + lv.footage.size   // R237: videos kept as footage (from the phone or from My media) are in the same ONE total
     val remaining: Int get() = maxOf(0, PhotoLimits.MAX_PHOTOS - attachedTotal)
+    /** Videos from the phone that are footage (not My media ones: those come back through the picker's own selection). */
+    val phoneFootageCount: Int get() = lv.footage.count { !it.fromLibrary }
     /** The most My media items (photos and videos) the picker may hold right now: what is left for them, counting the ones already chosen. */
-    val libraryRoom: Int get() = maxOf(0, PhotoLimits.MAX_PHOTOS - photos.size - loading - clipCount)
+    val libraryRoom: Int get() = maxOf(0, PhotoLimits.MAX_PHOTOS - photos.size - loading - clipCount - phoneFootageCount)
 
     /** The picker's answer: exactly this selection replaces the library photos (never beyond the 100 total). */
     fun setLibrary(list: List<MediaPhoto>) {
         if (list.isNotEmpty()) attachment.photosChosen()
         // photos, clips from the phone and library items share ONE total (R230): what does not fit is left out, said in plain words with the real number
-        val all = list.distinctBy { it.id }
-        val kept = all.take(libraryRoom)
+        val picked = list.distinctBy { it.id }
+        // R237: where the server can read My media videos in place, a video chosen from My media is footage like one from the phone (no upload): it leaves the photo strip and becomes a chip
+        val all = if (lvLibraryOn) picked.filter { !it.isVideo } else picked
+        val vids = if (lvLibraryOn) picked.filter { it.isVideo } else emptyList()
+        if (lvLibraryOn) {
+            val room = maxOf(0, PhotoLimits.MAX_PHOTOS - photos.size - loading - clipCount - phoneFootageCount - all.size)   // the ONE total: photos and videos draw on the same number
+            val r = longVideo.setLibraryVideos(vids.take(room))
+            if (r.leftOut > 0 || vids.size > room) notice = Txt.s(R.string.lv_max_videos, caps.longVideo?.maxVideos ?: com.videomk.app.core.LvCaps.DEFAULT_MAX_VIDEOS)
+        }
+        val kept = all.take(maxOf(0, libraryRoom - longVideo.state.footage.count { it.fromLibrary }))
         if (kept.size < all.size) notice = VideoCap.message()
         library.clear(); library.addAll(kept); libraryClipper.sync(library.toList())
     }
+
+    /** True where My media videos can be the footage (the server flag `library_source`, R237). */
+    val lvLibraryOn: Boolean get() = lvOn && caps.longVideo?.librarySource == true
+
+    /** What the My media picker shows as already chosen: the photos of the strip and the My media videos kept as footage. */
+    fun libraryChosen(): List<MediaPhoto> = library.toList() + lv.footage.mapNotNull { it.media }
 
     /** Videos in this video: clips from the phone (not the failed ones) and videos from the library. The one number the cap and the counter read. */
     val videoCount: Int get() = clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed } + library.count { it.isVideo }

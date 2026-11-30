@@ -26,8 +26,10 @@ data class LvQueuedVideo(
     val poster: String? = null,
     /** The phone's own word for the file type (`video/mp4`, ...), or null; the slot takes only the types the server lists. */
     val mime: String? = null,
+    /** R237: the id of a My media video used as it is (no upload: the server reads it from the library). */
+    val libraryId: String? = null,
 ) {
-    val uploaded: Boolean get() = uploadId != null
+    val uploaded: Boolean get() = uploadId != null || libraryId != null
     /** The same video with no upload in flight (a slot that is gone, or "Upload again"). */
     fun withoutSlot(): LvQueuedVideo = copy(uploadId = null, slotId = null, partSize = null, etags = emptyMap(), slotAt = 0L, sent = 0L)
 
@@ -43,7 +45,7 @@ data class LvQueuedVideo(
         slotId?.let { put("slot_id", it) }; partSize?.let { put("part_size", it) }
         if (etags.isNotEmpty()) put("etags", JsonObject(etags.entries.associate { it.key.toString() to JsonPrimitive(it.value) }))
         if (slotAt > 0) put("slot_at", slotAt); if (sent > 0) put("sent", sent); if (reslots > 0) put("reslots", reslots)
-        poster?.let { put("poster", it) }; mime?.let { put("mime", it) }
+        poster?.let { put("poster", it) }; mime?.let { put("mime", it) }; libraryId?.let { put("library_id", it) }
     }
 
     companion object {
@@ -51,7 +53,7 @@ data class LvQueuedVideo(
             val f = o.obj("facts")?.let { x -> LvFacts(x.num("seconds") ?: return@let null, x.int("width"), x.int("height"), x.str("codec"), x.int("bit_depth"), x.bool("has_audio"), x.num("size_bytes")?.toLong()) }
             return LvQueuedVideo(o.str("id") ?: return null, o.str("uri") ?: return null, o.str("name") ?: "", o.num("size_bytes")?.toLong(), f, o.obj("trim")?.let { t -> LvTrim(t.num("start_s") ?: return null, t.num("end_s") ?: return null) }, o.str("upload_id"),
                 o.str("slot_id"), o.num("part_size")?.toLong(), o.obj("etags")?.mapNotNull { (k, v) -> k.toIntOrNull()?.let { n -> (v as? JsonPrimitive)?.takeIf { x -> x.isString }?.let { x -> n to x.content } } }?.toMap() ?: emptyMap(),
-                o.num("slot_at")?.toLong() ?: 0L, o.num("sent")?.toLong() ?: 0L, o.int("reslots") ?: 0, o.str("poster"), o.str("mime"))
+                o.num("slot_at")?.toLong() ?: 0L, o.num("sent")?.toLong() ?: 0L, o.int("reslots") ?: 0, o.str("poster"), o.str("mime"), o.str("library_id"))
         }
     }
 }
@@ -67,11 +69,11 @@ data class LvRequest(
     /** Slice C: tries since the last step that worked (the R205 backoff), when the next try is due, and when a refused Start may be tried again (a daily limit's clock; epoch ms). */
     val attempts: Int = 0, val nextAttemptAt: Long = 0L, val failureUntilMs: Long? = null,
 ) {
-    val allUploaded: Boolean get() = videos.isNotEmpty() && videos.all { it.uploadId != null }
+    val allUploaded: Boolean get() = videos.isNotEmpty() && videos.all { it.uploaded }
 
     /** The Start body from the saved request (same `client_request_id` on every retry). */
     fun startRequest(): LvStartRequest = LvStartRequest(
-        videos = videos.map { LvStartVideo(it.uploadId ?: "", it.name, it.trim) }, clientRequestId = id, prompt = prompt, targetSeconds = targetSeconds, language = language, mixedLanguages = mixedLanguages,
+        videos = videos.map { LvStartVideo(it.uploadId ?: "", it.name, it.trim, it.libraryId) }, clientRequestId = id, prompt = prompt, targetSeconds = targetSeconds, language = language, mixedLanguages = mixedLanguages,
     )
 
     fun toJson(): JsonObject = buildJsonObject {
@@ -175,6 +177,7 @@ object LvQueueMachine {
         is LvError.Paused -> "paused"
         is LvError.TooBig -> "too_big"
         is LvError.SourceMissing -> "source_missing"
+        is LvError.LibraryGone -> "library_gone"
         is LvError.BadTrim -> "bad_trim"
         is LvError.BadRequest -> e.code ?: "bad_request"
         else -> "error"

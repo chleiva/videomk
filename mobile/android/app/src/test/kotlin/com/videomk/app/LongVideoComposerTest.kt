@@ -82,14 +82,14 @@ class LongVideoComposerTest {
         assertEquals(listOf<LvNote>(LvNote.Server("Video creation is paused on your account for now. Please try again later.")), notes(state(ready("a", 600.0), live = LvLive.Refused(LvError.AccountPaused("Video creation is paused on your account for now. Please try again later.")))))
         assertEquals(listOf<LvNote>(LvNote.Problem(CapsProblem.Server)), notes(state(ready("a", 600.0), live = LvLive.Refused(LvError.Server()))))
         assertEquals(listOf<LvNote>(LvNote.NeedCredits(24, 10)), LvComposerRules.notes(state(ready("a", 7200.0), live = priced("quote_balance_short.json")), maxCaps, 0, zone, false, ::name))
-        assertTrue(LvComposerRules.chipNotes(ready("a", 20.0)).single() is LvNote.ShortVideo)
+        assertTrue("R237: a short video has no note at all", LvComposerRules.chipNotes(ready("a", 20.0)).isEmpty())
         assertEquals(LvNote.NoSound, LvComposerRules.chipNotes(ready("a", 600.0, audio = false)).single())
         assertTrue(LvComposerRules.chipNotes(ready("a", 600.0)).isEmpty())
     }
 
     @Test fun `the length chip says what Auto makes, from the longest video`() {
         assertEquals(300.0, LvComposerRules.autoChipSeconds(listOf(ready("a", 7200.0), ready("b", 600.0)))!!, 0.0)
-        assertEquals("a trimmed video is priced and summarized by its trimmed length", 120.0, LvComposerRules.autoChipSeconds(listOf(ready("a", 7200.0, LvTrim(0.0, 1200.0))))!!, 0.0)
+        assertEquals("a trimmed video is priced and made by its trimmed length", 120.0, LvComposerRules.autoChipSeconds(listOf(ready("a", 7200.0, LvTrim(0.0, 1200.0))))!!, 0.0)
         assertNull(LvComposerRules.autoChipSeconds(emptyList()))
     }
 
@@ -194,7 +194,7 @@ class LongVideoComposerTest {
     }
 
     @Test fun `a file over 20 GB is refused at once and one the phone cannot read says so`() = runTest {
-        val reader = FakeReader(mutableMapOf("ok" to LvRead(LvFacts(600.0), null), "bad" to null, "tiny" to LvRead(LvFacts(2.0), null)))
+        val reader = FakeReader(mutableMapOf("ok" to LvRead(LvFacts(600.0), null), "bad" to null, "tiny" to LvRead(LvFacts(0.6), null)))
         val d = draft(reader, FakeApi { f, _ -> price(f) })
         d.add(listOf(LvPick("big", "big", "big.mp4", 21_000_000_000L, "video/mp4"), pick("bad"), pick("tiny"), pick("ok"))); advanceUntilIdle()
         assertEquals(listOf(LvFootagePhase.TooBig, LvFootagePhase.Unreadable, LvFootagePhase.TooShort, LvFootagePhase.Ready), d.state.footage.map { it.phase })

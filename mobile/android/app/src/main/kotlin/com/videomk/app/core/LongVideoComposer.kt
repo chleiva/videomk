@@ -25,15 +25,18 @@ enum class LvFootagePhase { Checking, Ready, Unreadable, TooBig, TooShort }
 class LvFootage(
     val id: String, val handle: Any, val name: String, val sizeBytes: Long?, val mime: String?, val phase: LvFootagePhase,
     val facts: LvFacts? = null, val poster: ByteArray? = null, val trim: LvTrim? = null,
+    /** R237: a video that is already in My media (its item id, its poster link and the item itself, so the picker can show it as chosen). Null for a video from the phone. */
+    val libraryId: String? = null, val posterUrl: String? = null, val media: MediaPhoto? = null,
 ) {
+    val fromLibrary: Boolean get() = libraryId != null
     val ready: Boolean get() = phase == LvFootagePhase.Ready && facts != null
     /** The length of the whole video, or null before it is read. */
     val seconds: Double? get() = facts?.seconds
     /** The length the price follows: the trimmed part, else the whole video. */
     val billedSeconds: Double? get() = trim?.seconds ?: seconds
     /** The facts the quote takes: the file's own facts with the trim and the size of the file. */
-    fun quoteFacts(): LvFacts? = facts?.copy(trim = trim, sizeBytes = facts.sizeBytes ?: sizeBytes)
-    fun copy(phase: LvFootagePhase = this.phase, facts: LvFacts? = this.facts, poster: ByteArray? = this.poster, trim: LvTrim? = this.trim) = LvFootage(id, handle, name, sizeBytes, mime, phase, facts, poster, trim)
+    fun quoteFacts(): LvFacts? = facts?.copy(trim = trim, sizeBytes = facts.sizeBytes ?: sizeBytes, libraryItemId = libraryId)
+    fun copy(phase: LvFootagePhase = this.phase, facts: LvFacts? = this.facts, poster: ByteArray? = this.poster, trim: LvTrim? = this.trim) = LvFootage(id, handle, name, sizeBytes, mime, phase, facts, poster, trim, libraryId, posterUrl, media)
 }
 
 /** The live price line inside Create. */
@@ -99,7 +102,6 @@ sealed interface LvNote {
     data class Daily(val time: String, val limit: Int?) : LvNote
     data class Server(val text: String) : LvNote
     data object Offline : LvNote
-    data class ShortVideo(val len: String) : LvNote
     data object NoSound : LvNote
     data class NeedCredits(val needed: Int?, val balance: Int?) : LvNote
     data class Locked(val plan: String?, val serverText: String?) : LvNote
@@ -194,12 +196,13 @@ object LvComposerRules {
         }
     }
 
-    /** One note about a video the person should know about, per chip: a short video, no sound. */
+    /** One note about a video the person should know about, per chip: no sound. (R237: a SHORT video gets no note and no refusal: it is used as it is, the tile just shows its length and size.) */
     fun chipNotes(f: LvFootage): List<LvNote> = buildList {
-        val s = f.seconds ?: return@buildList
-        if (f.ready && s < LvRules.AUTO_MIN_SECONDS) add(LvNote.ShortVideo(LvRules.length(s)))
         if (f.ready && f.facts?.hasAudio == false) add(LvNote.NoSound)
     }
+
+    /** Trim is drawn only when the server can trim AND the video is long enough for a trim to make sense (15 s or more). */
+    fun trimOffered(f: LvFootage, trimOn: Boolean, minSourceSeconds: Double = LvRules.TRIM_MIN_SOURCE_SECONDS): Boolean = trimOn && f.ready && (f.seconds ?: 0.0) >= minSourceSeconds - 1e-9
 }
 
 /** What [LongVideoDraft.add] did. */
@@ -254,6 +257,33 @@ class LongVideoDraft(
         }
         requote()
         return LvAddResult(added.size, left)
+    }
+
+    /**
+     * R237: videos chosen from My media become footage at once, READY (the library already knows the length, the picture and the sound): no read on the phone, no upload; the quote names the item and the
+     * server reads the real numbers. [videos] is the picker's WHOLE selection of videos: ones already here keep their trim, ones no longer chosen go, new ones are added (the room is the plan's
+     * total: what does not fit is left out and said). Returns how many were taken and how many left out.
+     */
+    fun setLibraryVideos(videos: List<MediaPhoto>): LvAddResult {
+        val wanted = videos.filter { it.isVideo }.distinctBy { it.id }
+        val keep = state.footage.filter { !it.fromLibrary || wanted.any { w -> w.id == it.libraryId } }
+        val phone = keep.count { !it.fromLibrary }
+        val room = LvComposerRules.room(phone + keep.count { it.fromLibrary }, maxVideos)
+        val fresh = wanted.filter { w -> keep.none { it.libraryId == w.id } }
+        val taken = fresh.take(room)
+        val added = taken.map { v -> footageOf(v) }
+        val before = state.footage
+        if (added.isEmpty() && keep.size == before.size) return LvAddResult(0, fresh.size - taken.size)   // nothing changed
+        set(state.copy(footage = keep + added, notice = if (fresh.size > taken.size) LvDraftNotice.MaxVideos else null))
+        requote()
+        return LvAddResult(added.size, fresh.size - taken.size)
+    }
+
+    private fun footageOf(v: MediaPhoto): LvFootage {
+        val secs = v.duration ?: 0.0
+        val phase = if (secs < LvRules.MIN_SOURCE_SECONDS) LvFootagePhase.TooShort else if (v.bytes > maxBytes) LvFootagePhase.TooBig else LvFootagePhase.Ready
+        val facts = LvFacts(secs, v.w.takeIf { it > 0 }, v.h.takeIf { it > 0 }, null, null, v.hasAudio, v.bytes.takeIf { it > 0 }, null, v.id)
+        return LvFootage("lib-${v.id}", "library:${v.id}", v.description?.takeIf { it.isNotBlank() } ?: "video", v.bytes.takeIf { it > 0 }, null, phase, facts, null, null, v.id, v.posterUrl ?: v.thumbUrl, v)
     }
 
     private fun update(id: String, f: (LvFootage) -> LvFootage) {
@@ -338,7 +368,9 @@ class LongVideoDraft(
         val shown = (state.live as? LvLive.Priced)?.quote?.credits
         return LvRequest(
             id = LvStartRequest.newClientRequestId(), createdAt = now(), owner = owner,
-            videos = ready.map { LvQueuedVideo(it.id, it.handle.toString(), it.name, it.sizeBytes, it.facts, it.trim, mime = it.mime) },
+            // a My media video has no file on the phone and nothing to upload: its size is not counted in the upload line, and when every video is one the request goes straight to the exact price
+            videos = ready.map { LvQueuedVideo(it.id, it.handle.toString(), it.name, if (it.fromLibrary) null else it.sizeBytes, it.facts, it.trim, mime = it.mime, libraryId = it.libraryId) },
+            state = if (ready.all { it.fromLibrary }) LvQueueState.Quoting else LvQueueState.Uploading,
             prompt = LvRules.clampBrief(brief).text.trim(), targetSeconds = state.targetSeconds, language = state.language,
             mixedLanguages = state.mixedLanguages, shownCredits = shown,
         )

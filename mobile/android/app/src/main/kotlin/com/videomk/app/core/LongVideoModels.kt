@@ -23,6 +23,10 @@ data class LvCaps(
     val maxMinutes: Double, val maxMinutesAllowed: Double, val dailyJobs: Int,
     val creditsPer5Min: Int = 1, val creditMinutes: Double = 5.0, val maxVideos: Int = DEFAULT_MAX_VIDEOS, val maxFileGb: Int = DEFAULT_MAX_FILE_GB,
     val trim: Boolean = false, val plans: Map<String, LvPlanRow> = emptyMap(),
+    /** R237: the server accepts `videos[i].library_item_id` (a My media video read in place, no upload). Absent means false. */
+    val librarySource: Boolean = false,
+    /** R237: Trim is offered only for videos at least this long (15 s; absent: 15). */
+    val trimMinSourceSeconds: Double = LvRules.TRIM_MIN_SOURCE_SECONDS,
 ) {
     /** The longest video any plan takes (for "or see Max (up to 2 h 3 min)"): the top plan's limit with the same tolerance the server uses. */
     fun topMaxMinutes(): Double? = plans.values.mapNotNull { it.maxMinutes }.maxOrNull()?.let { LvRules.allowedMinutes(it) }
@@ -42,7 +46,8 @@ data class LvCaps(
                 maxMinutes = max, maxMinutesAllowed = o.num("max_minutes_allowed") ?: LvRules.allowedMinutes(max), dailyJobs = o.int("daily_jobs") ?: 0,
                 creditsPer5Min = o.int("credits_per_5min") ?: 1, creditMinutes = o.num("credit_minutes") ?: 5.0,
                 maxVideos = (o.int("max_videos") ?: DEFAULT_MAX_VIDEOS).coerceIn(1, 600), maxFileGb = o.int("max_file_gb") ?: DEFAULT_MAX_FILE_GB,
-                trim = o.bool("trim") == true, plans = plans,
+                trim = o.bool("trim") == true, plans = plans, librarySource = o.bool("library_source") == true,
+                trimMinSourceSeconds = o.num("trim_min_source_seconds") ?: LvRules.TRIM_MIN_SOURCE_SECONDS,
             )
         }
     }
@@ -58,11 +63,14 @@ data class LvTrim(val startS: Double, val endS: Double) {
 data class LvFacts(
     val seconds: Double, val width: Int? = null, val height: Int? = null, val codec: String? = null, val bitDepth: Int? = null, val hasAudio: Boolean? = null,
     val sizeBytes: Long? = null, val trim: LvTrim? = null,
+    /** R237: set for a video that is already in My media: the quote names the item and the server reads the real length and size from the library. */
+    val libraryItemId: String? = null,
 ) {
     /** The length the price follows: the trimmed part when there is a trim. */
     val billedSeconds: Double get() = trim?.seconds ?: seconds
 
     fun toQuoteJson(): JsonObject = buildJsonObject {
+        if (libraryItemId != null) { put("library_item_id", libraryItemId); trim?.let { put("trim", it.toJson()) }; return@buildJsonObject }   // R237: the server knows the video: only the item and the optional trim
         put("minutes", billedMinutes(billedSeconds))
         width?.let { put("width", it) }; height?.let { put("height", it) }; codec?.let { put("codec", it) }; bitDepth?.let { put("bit_depth", it) }
         hasAudio?.let { put("has_audio", it) }; sizeBytes?.let { put("size_bytes", it) }
@@ -170,7 +178,7 @@ data class LvDonePart(val partNumber: Int, val etag: String)
 data class LvUploaded(val uploadId: String, val sizeBytes: Long?, val keptDays: Int?)
 
 /** One video of a Start: the uploaded file, the cleaned file name (G9: the list titles the job with it) and the optional trim. */
-data class LvStartVideo(val uploadId: String, val name: String?, val trim: LvTrim? = null)
+data class LvStartVideo(val uploadId: String, val name: String?, val trim: LvTrim? = null, val libraryItemId: String? = null)
 
 /**
  * The body of `POST /long-videos`. [prompt] is the Create text (the brief, at most 600), [targetSeconds] only when the length chip is not Auto, [clientRequestId] the one id of the Create tap
@@ -183,7 +191,7 @@ data class LvStartRequest(
     fun toJson(): JsonObject = buildJsonObject {
         put("videos", JsonArray(videos.map { v ->
             buildJsonObject {
-                put("upload_id", v.uploadId)
+                if (v.libraryItemId != null) put("library_item_id", v.libraryItemId) else put("upload_id", v.uploadId)   // R237: one source per video
                 v.name?.let { put("name", LvRules.cleanName(it)) }
                 v.trim?.let { put("trim", it.toJson()) }
             }

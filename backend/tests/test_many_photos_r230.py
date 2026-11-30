@@ -168,9 +168,9 @@ def test_the_long_video_request_says_the_real_numbers_and_the_job_has_a_total_mi
     import lv_api as A
     vids = [{"minutes": 3.0} for _ in range(8)]
     r = A._facts_from_request("u", vids, "en", 5)
-    assert r["statusCode"] == 400 and json.loads(r["body"]) == {"code": "too_many_videos", "message": "A summary can use up to 5 videos. Choose 5 or fewer (you picked 8)."}
+    assert r["statusCode"] == 400 and json.loads(r["body"]) == {"code": "too_many_videos", "message": "You can use up to 5 videos at once. Choose 5 or fewer (you picked 8)."}
     es = json.loads(A._facts_from_request("u", vids, "es", 5)["body"])
-    assert es["message"] == "Un resumen puede usar hasta 5 videos. Elige 5 o menos (elegiste 8)."
+    assert es["message"] == "Puedes usar hasta 5 videos a la vez. Elige 5 o menos (elegiste 8)."
     ok = A._facts_from_request("u", vids, "en", 300)
     assert isinstance(ok, list) and len(ok) == 8                                                         # more than the old 4
     many = A._facts_from_request("u", [{"minutes": 100.0}] * 7, "en", 300)                               # 700 minutes of video in one job

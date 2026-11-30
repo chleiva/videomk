@@ -188,7 +188,7 @@ class LvQueueRunner(
 
     private suspend fun quoteStep(r: LvRequest): LvRunResult? {
         val a = api() ?: return retryLater(r.id, network = true)
-        val q = try { a.quoteUploaded(r.videos.map { LvQuoteUpload(it.uploadId.orEmpty(), it.trim) }, r.targetSeconds) } catch (e: CancellationException) { throw e } catch (e: Exception) { return onError(r.id, LvError.of(e)) }
+        val q = try { a.quoteUploaded(r.videos.map { LvQuoteUpload(it.uploadId.orEmpty(), it.trim, it.libraryId) }, r.targetSeconds) } catch (e: CancellationException) { throw e } catch (e: Exception) { return onError(r.id, LvError.of(e)) }
         apply(r.id, LvQueueEvent.Quoted(q.credits, q.ok))
         update(r.id) { it.copy(attempts = 0, nextAttemptAt = 0L) }
         return when (get(r.id)?.state) { LvQueueState.PriceChanged -> LvRunResult.Waiting; LvQueueState.Failed -> LvRunResult.Failed; else -> null }

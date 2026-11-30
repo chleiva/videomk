@@ -142,7 +142,7 @@ def test_least_privilege(tpl):
     for n, s in all_st:
         if any(a.startswith("s3:") and a != "s3:ListBucket" for a in acts(s)):
             for r in (s["Resource"] if isinstance(s["Resource"], list) else [s["Resource"]]):
-                assert any(p in json.dumps(flat(r)) for p in ("/orig/*", "/work/*", "/res/*", "/lv-scratch/*", "/render/*")), (n, r)
+                assert any(p in json.dumps(flat(r)) for p in ("/orig/*", "/work/*", "/res/*", "/lv-scratch/*", "/render/*", "-media-123456789012/v/*/original.*", "-media-123456789012/v/*.mp4")), (n, r)   # (R237: the library originals, read only: see test_library_source_is_read_only_and_narrow)
     # a missing key must answer 404 (not 403): every function that can read a key under a prefix may also list that prefix (the first live run failed here: moto does not enforce IAM, the template test does)
     for n in functions(tpl):
         st = statements_of(tpl, n)
@@ -310,3 +310,37 @@ def test_the_api_may_only_read_the_stop_table_for_the_account_pause_slice4b():
     assert not [n for n in ("videomk-qa-lv-probe", "videomk-qa-lv-timeline", "videomk-qa-lv-select", "videomk-qa-lv-settle", "videomk-qa-lv-light") if on_stops(n)]
     api_env = functions(t)["videomk-qa-lv-api"][1]["Properties"]["Environment"]["Variables"]
     assert api_env["SAFETY_TABLE"] == "StopTable" and api_env["FLAGS_TABLE"] == "Flags"      # the flags table is already read-granted to the API (the kill switch item)
+
+
+LIB_READERS = {"videomk-qa-lv-probe", "videomk-qa-lv-scenes", "videomk-qa-lv-sttstart", "videomk-qa-lv-timeline", "videomk-qa-lv-rendersegment", "videomk-qa-lv-renderjoin"}
+
+
+def test_library_source_is_read_only_and_narrow(tpl):
+    """R237: a My media video is read IN PLACE. Proven from the synthesized template (a deploy is needed only to prove the live S3 call): the six functions that read the source get s3:GetObject on the video originals of the media
+    bucket and NOTHING else there (no list, put, delete, abort, no other prefix, no `*` bucket), and every other function, the API included, gets no media-bucket right at all."""
+    media = "videomk-qa-media-123456789012"
+    all_st = [(n, s) for n in functions(tpl) for s in statements_of(tpl, n)]
+    touching = [(n, s) for n, s in all_st if media in json.dumps(flat(s["Resource"]))]
+    assert touching and {n for n, _ in touching} == LIB_READERS                                           # the API, settle, select, safety, light, stt_parse have none
+    for n, s in touching:
+        assert acts(s) == ["s3:GetObject"], (n, acts(s))                                                # read only: no put, delete, abort, list, tagging
+        res_ = s["Resource"] if isinstance(s["Resource"], list) else [s["Resource"]]
+        assert sorted(res_) == sorted([f"arn:aws:s3:::{media}/v/*/original.*", f"arn:aws:s3:::{media}/v/*.mp4"]), (n, res_)   # video originals only: never a poster (poster.jpg), a thumbnail (t/), a photo (o/), the bucket itself or *
+    text = json.dumps([s for _, s in all_st])
+    assert f"arn:aws:s3:::{media}\"" not in text and f"{media}/*" not in text and "arn:aws:s3:::*" not in text
+    # the writes of the lv stack stay in its own work bucket: nothing that deletes or writes can name the media bucket
+    assert not [n for n, s in all_st if media in json.dumps(flat(s["Resource"])) and any(a in acts(s) for a in ("s3:PutObject", "s3:DeleteObject", "s3:AbortMultipartUpload", "s3:ListBucket", "s3:PutObjectAcl"))]
+    # the job functions know the bucket by name (no cross-stack reference) and the API knows it too only as an env name (it never reads it)
+    for n, (_, f) in functions(tpl).items():
+        assert f["Properties"]["Environment"]["Variables"]["LV_LIBRARY_BUCKET"] == media, n
+
+
+def test_library_bucket_name_follows_the_main_stacks_value_when_given():
+    cwd = os.getcwd()
+    os.chdir(ROOT)
+    try:
+        t = synth(main={**MAIN, "media_bucket": "videomk-qa-media-999999999999"})
+    finally:
+        os.chdir(cwd)
+    text = json.dumps(t)
+    assert "videomk-qa-media-999999999999/v/*/original.*" in text and "videomk-qa-media-123456789012" not in text

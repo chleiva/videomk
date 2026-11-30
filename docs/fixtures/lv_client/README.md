@@ -9,3 +9,4 @@ Created by the Android client (`mobile/android/app/src/test/kotlin/com/videomk/a
 * `err_*.json`: `{status, headers, body, expect}`; `expect` is the class name of the failure.
 * `result_doc_2h.json`: the real result document (`vmk.longvideo.result.v1`) of the 2-hour run: 14 moments, source time, `cut_list`.
 * `cases.json`: lengths, ETA rounding, plan limit shown, stage to step, percent rule, trim arithmetic, brief clamp, polling plan, composer rules.
+* R237 (library source, short videos, Trim from 15 s): `caps_pro_library.json` (`library_source`, `short_source_whole`, `trim_min_source_seconds`), `quote_library.json`, `start_library_mixed.json` (a request body with a My media video and an uploaded one), `err_library_item_not_found.json` / `err_library_item_not_video.json` / `err_library_item_not_ready.json`, `job_failed_library_gone.json`. Wording: the texts of the other fixtures no longer say "summary" (server sentences of R237).

@@ -2,15 +2,15 @@
 no user id in the path.
 
   POST /long-videos/upload-slot  {size_bytes, content_type}                          -> 201 {upload_id, upload: {url, fields}, max_bytes}
-  POST /long-videos/quote        {videos: [{upload_id, trim?} | {minutes, width?, height?, codec?, bit_depth?, has_audio?, size_bytes?, trim?}], render?}   -> {credits, videos, ok, issues, plan, max_video_minutes, max_video_minutes_allowed, balance, enough_credits, eta_*}
-  POST /long-videos              {videos: [{upload_id, name?, trim?: {start_s, end_s}}], prompt?, target_seconds?, language?, mixed_languages?, render?, client_request_id}  (or header Idempotency-Key)  -> 202 {id, status, credits, eta_*}
+  POST /long-videos/quote        {videos: [{upload_id, trim?} | {library_item_id, trim?} | {minutes, width?, height?, codec?, bit_depth?, has_audio?, size_bytes?, trim?}], render?}   -> {credits, videos, ok, issues, plan, max_video_minutes, max_video_minutes_allowed, balance, enough_credits, eta_*}
+  POST /long-videos              {videos: [{upload_id | library_item_id, name?, trim?: {start_s, end_s}}], prompt?, target_seconds?, language?, mixed_languages?, render?, client_request_id}  (or header Idempotency-Key)  -> 202 {id, status, credits, eta_*}
   GET  /long-videos/{id}         -> {id, status, stage, progress, credits, eta_*, can_retry/retry_kind/user_message when failed, result when done}
   GET  /long-videos?limit=&cursor=  (R222)  the caller's own jobs, newest first (default 20, max 50), each in the compact shape of GET /long-videos/{id} + `source`; user index of the jobs table, partition = the token's sub  -> {items, next_cursor, limit}
   POST /long-videos/{id}/cancel  {delete_originals?}  (slice 4)  stops the execution, returns the credits of everything not finished (once), deletes the originals when asked        -> the job
   POST /long-videos/{id}/resume  (slice 4)  continues the failed videos of a job whose failure is temporary (failure_kinds "continue"); their credits are charged again; chunk results are reused  -> 202 the job
   POST /long-videos/upload-slot/parts     {upload_id, part_numbers}   (slice 4)  signed URLs for parts of a multipart upload (files over 5 GB, or `multipart: true` on the slot)
   POST /long-videos/upload-slot/complete  {upload_id, parts: [{part_number, etag}]}   closes the multipart upload
-Refusals carry `code`: too_many_videos 400 (R230: more videos than the plan's total of photos and videos, max 300 for everybody), job_too_long 400 (R230: more than 10 hours of video in one job), bad_trim 400 (R227: the trim of a video is empty, inverted, outside the video or under 5 seconds), plan_no_long_video 403 (R222: the plan has long videos switched off; quote, start and resume), bad_request 400, unreadable 400, too_big 413, plan_limit 403, insufficient_credits 402, free_not_available 402, daily_limit 429, paused 503, account_paused 403 (slice 4b: terminal, can_retry false, retry_kind none), not_ready 503, not_found 404, not_running 409, not_resumable 409, not_retryable 409.
+Refusals carry `code`: too_many_videos 400 (R230: more videos than the plan's total of photos and videos, max 300 for everybody), job_too_long 400 (R230: more than 10 hours of video in one job), library_item_not_found 404 / library_item_not_video 400 / library_item_not_ready 409 (R237: a My media video as the footage, `videos[i].library_item_id`; read in place, never copied), bad_trim 400 (R227: the trim of a video is empty, inverted, outside the video or under 5 seconds), plan_no_long_video 403 (R222: the plan has long videos switched off; quote, start and resume), bad_request 400, unreadable 400, too_big 413, plan_limit 403, insufficient_credits 402, free_not_available 402, daily_limit 429, paused 503, account_paused 403 (slice 4b: terminal, can_retry false, retry_kind none), not_ready 503, not_found 404, not_running 409, not_resumable 409, not_retryable 409.
 
 What the answers never contain: any cost figure, margin, charge breakdown, bucket key or model name. The quote shows credits (an exact function of the lengths: 1 per started 5 minutes per video), the plan's limit, the balance and
 how long it will take (never a made-up number: eta.py).
@@ -31,7 +31,7 @@ from botocore.client import Config
 from common import i18n, intake, lv_plan, ops_switches
 from common.identity import extract_cognito_sub
 from common import failure_kinds
-from lv import credits as lvcredits, eta as lveta, jobs, media, pricing, s3store, settle as lvsettle, trim as lvtrim
+from lv import credits as lvcredits, eta as lveta, jobs, library_source as lvlib, media, pricing, s3store, settle as lvsettle, trim as lvtrim
 
 logger = logging.getLogger()
 HEADERS = {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Locale,Idempotency-Key", "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
@@ -152,6 +152,20 @@ def probe_upload(user: str, upload_id: str) -> Dict[str, Any]:
             "codec": f.get("codec"), "bit_depth": f.get("bit_depth"), "cls": pricing.video_class(f.get("width") or 0, f.get("height") or 0, f.get("codec") or "h264", f.get("bit_depth") or 8)}
 
 
+def _library_error(e: "lvlib.LibraryItemError", loc: str) -> Dict[str, Any]:
+    """R237: the honest answers for a My media video that cannot be the footage. 404 `library_item_not_found` (also another person's id, deleted, failed: one answer, nothing leaks), 400 `library_item_not_video` (a photo),
+    409 `library_item_not_ready` (still being added or analysed: `retry_after_s`, `Retry-After`), 400 `unreadable` (no usable length)."""
+    if e.code == lvlib.NOT_READY:
+        return _resp(409, {"code": e.code, "message": i18n.t("lv.err.library_item_not_ready", loc), "retry_after_s": e.retry_after_s or lvlib.RETRY_AFTER_S}, {"Content-Language": loc, "Retry-After": str(e.retry_after_s or lvlib.RETRY_AFTER_S)})
+    if e.code == lvlib.NOT_VIDEO:
+        return _err(400, e.code, "lv.err.library_item_not_video", loc)
+    if e.code == lvlib.NOT_FOUND:
+        return _err(404, e.code, "lv.err.library_item_not_found", loc)
+    if e.code == "unreadable":
+        return _err(400, "unreadable", "lv.err.unreadable", loc)
+    return _err(400, "bad_request", "lv.err.bad_request", loc)
+
+
 def _cap_videos(held: Optional[Dict[str, Any]]) -> int:
     """Videos allowed in this job: the plan's number (as the launcher says it), never above the technical backstop; where the plan could not be read, the backstop (the launcher's reserve still enforces the plan's number)."""
     try:
@@ -173,8 +187,18 @@ def _facts_from_request(user: str, raw: Any, loc: str, max_videos: Optional[int]
     for v in raw:
         if not isinstance(v, dict):
             return _err(400, "bad_request", "lv.err.bad_request", loc)
-        uid = v.get("upload_id")
-        if uid is not None:
+        uid, lid = v.get("upload_id"), v.get("library_item_id")
+        if lid is not None:   # R237: a video of My media. Exactly one source per video; the person is the token's sub (the main stack looks the item up in THEIR partition only)
+            if uid is not None:
+                return _err(400, "bad_request", "lv.err.bad_request", loc)
+            try:
+                item = lvlib.resolve(user, lid)
+            except lvlib.LibraryItemError as e:
+                return _library_error(e, loc)
+            except lvcredits.CreditsUnavailable:
+                logger.exception("LV_LIBRARY_UNAVAILABLE")
+                return _err(503, "not_ready", "lv.err.not_ready", loc)
+        elif uid is not None:
             if not isinstance(uid, str) or not UPLOAD_ID.match(uid):
                 return _err(400, "bad_request", "lv.err.bad_request", loc)
             try:
@@ -309,7 +333,7 @@ def quote(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
         return _plan_refusal(chk, loc)
     q = chk["quote"]
     plan = chk.get("plan") or "free"
-    rows = [{"minutes": round(r["minutes"], 2), "credits": r["credits"], **({"issues": r["issues"]} if r["issues"] else {}), **({"upload_id": f["upload_id"]} if f.get("upload_id") else {}),
+    rows = [{"minutes": round(r["minutes"], 2), "credits": r["credits"], **({"issues": r["issues"]} if r["issues"] else {}), **({"upload_id": f["upload_id"]} if f.get("upload_id") else {}), **({"library_item_id": f["library_item_id"]} if f.get("library_item_id") else {}),
              **({"trim": lvtrim.public(f["trim"]), "source_minutes": round(f["source_minutes"], 2)} if f.get("trim") else {})} for f, r in zip(facts, q["videos"])]
     limit_issues = [i for r in q["videos"] for i in r["issues"]]
     out = {"credits": q["credits"], "videos": rows, "ok": not limit_issues, "issues": limit_issues, "plan": plan, "max_video_minutes": pricing.PLAN_MAX_VIDEO_MIN.get(plan, pricing.PLAN_MAX_VIDEO_MIN["free"]),
@@ -355,7 +379,8 @@ def start(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
     render = b.get("render") is not False
     names = [_clean_name(v.get("name")) if isinstance(v, dict) else "" for v in b.get("videos") or []]
     videos = [{"video_id": f"v{i + 1}", "key": f["key"], "minutes": f["minutes"], "cls": f["cls"], "has_audio": f["has_audio"], "size_bytes": f["size_bytes"], "credits": pricing.credits_for(f["minutes"]),
-               **({"name": names[i]} if i < len(names) and names[i] else {}), **({"trim": f["trim"], "source_minutes": f["source_minutes"]} if f.get("trim") else {})} for i, f in enumerate(facts)]
+               **({"name": names[i]} if i < len(names) and names[i] else {}), **({"trim": f["trim"], "source_minutes": f["source_minutes"]} if f.get("trim") else {}),
+               **({"source": "library", "library_item_id": f["library_item_id"]} if f.get("library_item_id") else {})} for i, f in enumerate(facts)]
     row = jobs.new_row(job_id, user, videos, prompt=prompt, target_s=target_s, language=language, app_language=app_language, mixed_languages=bool(b.get("mixed_languages")), render=render, locale=loc,
                        credits=sum(v["credits"] for v in videos), credit_mode=lvcredits.mode(), cap_usd=jobs.cap_for_videos(videos),
                        render_output_min=_render_minutes(facts, target_s, render))
@@ -440,7 +465,7 @@ def _list_item(row: Dict[str, Any], loc: str, now: float) -> Dict[str, Any]:
     out = jobs.view(row, loc)
     vids = row.get("videos") or []
     out["source"] = {"videos": len(vids), "minutes": round(sum(float(v.get("minutes") or 0) for v in vids), 2), **({"name": vids[0]["name"]} if vids and vids[0].get("name") else {}),
-                     **({"trimmed": True} if any(v.get("trim") for v in vids) else {})}   # R227: `minutes` is the length that was priced (the trimmed length when a video was trimmed)
+                     **({"trimmed": True} if any(v.get("trim") for v in vids) else {}), **({"library": True} if any(v.get("source") == "library" for v in vids) else {})}   # R227: `minutes` is the length that was priced (the trimmed length when a video was trimmed)
     if row.get("prompt"):
         out["prompt"] = str(row["prompt"])[:140]
     if row.get("state") in ("done", "degraded"):
@@ -481,8 +506,12 @@ def _own_job(user: str, job_id: str) -> Optional[Dict[str, Any]]:
 
 
 def _delete_originals(row: Dict[str, Any]) -> int:
+    """Deletes the job's OWN uploaded originals (`orig/<user>/...` of the work bucket). A My media video (R237: `source: library`, a key under `v/`) is the person's library: it is never deleted here, whatever the request says
+    (checked twice: by the row and by the shape of the key, which must be one of this person's own work-bucket originals)."""
     n = 0
     for v in row.get("videos") or []:
+        if v.get("source") == "library" or not lvlib.own_original(str(row.get("user_id") or ""), v.get("key")):
+            continue
         try:
             s3c().delete_object(Bucket=bucket(), Key=v["key"])
             n += 1
@@ -563,6 +592,18 @@ def resume(user: str, job_id: str, event: Dict[str, Any], loc: str) -> Dict[str,
 
     again = [v for v in row["videos"] if v["video_id"] in ids]
     for v in again:   # the original must still be there (7 days): else say so before anything is charged
+        if v.get("source") == "library":   # R237: a My media video is looked up again by the main stack (the item may have been deleted since); this function has no access to the media bucket
+            try:
+                lvlib.resolve(user, v.get("library_item_id"))
+            except lvlib.LibraryItemError as e:
+                unlock()
+                if e.code == lvlib.NOT_READY:
+                    return _library_error(e, loc)
+                return _resp(409, {"code": "source_missing", "message": i18n.t("fail.lv_library_gone", loc), "can_retry": False, "retry_kind": failure_kinds.EDIT}, {"Content-Language": loc})
+            except lvcredits.CreditsUnavailable:
+                unlock()
+                return _err(503, "not_ready", "lv.err.not_ready", loc)
+            continue
         try:
             s3c().head_object(Bucket=bucket(), Key=v["key"])
         except Exception as e:   # noqa: BLE001

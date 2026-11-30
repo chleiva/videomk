@@ -21,6 +21,7 @@ MAX_VIDEOS = TECHNICAL_MAX_ITEMS   # R230: the technical backstop of videos in o
 MAX_JOB_MINUTES = 600.0      # R230: a job holds at most this many minutes of (trimmed) source video in all, whatever their number: 4 videos of the longest Max length (123.6 min) were 494 minutes, so nothing that worked is refused. A workflow keeps at most 25,000 history events and 13 chunks of a long video use hundreds of them: unmeasured beyond this, tune the constant after a live check
 MAX_FILE_GB = 20
 MIN_SOURCE_SECONDS = 1.0     # R227: the shortest source accepted (a video under one second is refused as unreadable); anything from 1 s up is summarised, 1 credit minimum, a short one is used whole when nothing else can be chosen
+TRIM_MIN_SOURCE_SECONDS = 15.0   # R237: the app offers a Trim control only for videos at least this long (owner, 30 Nov); the server still accepts any valid trim
 MIN_TRIM_SECONDS = 5.0       # R227: the shortest trimmed range (a source shorter than that may be taken whole); lv.trim.MIN_TRIM_S
 PAUSE_SWITCH = "stop_long_video"   # the owner's pause (ops-switches item): read by the `lv` stack (lv_api.SWITCH) and shown in capabilities as `paused`
 
@@ -86,5 +87,7 @@ def capabilities(plan: str, unlimited: bool, paused: bool = False, cfg: Optional
     top = max_minutes(plan if not unlimited else "max")
     return {"enabled": i["enabled"], "available": bool(i["enabled"] and not paused), "paused": bool(paused), "requires_plan": i["requires_plan"], "max_minutes": top, "max_minutes_allowed": limit_allowed_minutes(top),
             "daily_jobs": i["daily_jobs"], "credits_per_5min": 1, "credit_minutes": CREDIT_MINUTES, "max_videos": i["max_videos"], "max_job_minutes": MAX_JOB_MINUTES, "max_file_gb": MAX_FILE_GB,
+            "short_source_whole": True, "trim_min_source_seconds": TRIM_MIN_SOURCE_SECONDS,   # R237: a short video is NEVER refused or warned about (any source from `min_source_seconds` up is used as it is: the result is at most the video itself); offer Trim only for sources at least `trim_min_source_seconds` long (15)
+            "library_source": True,   # R237: this server accepts `videos[i].library_item_id` (a My media video read in place, no upload); an app shows My media videos as footage only when it is true (absent = the old rule: choose from the phone)
             "trim": True, "min_trim_seconds": MIN_TRIM_SECONDS, "min_source_seconds": MIN_SOURCE_SECONDS,   # R227: this server accepts `videos[i].trim {start_s, end_s}`; the clients draw the Trim control only when `trim` is true
             "plans": {p: {"enabled": enabled(p, cfg), "max_minutes": max_minutes(p), "daily_jobs": daily_jobs(p, cfg), "max_videos": max_videos(p, False, cfg)} for p in plans.ORDER}}
