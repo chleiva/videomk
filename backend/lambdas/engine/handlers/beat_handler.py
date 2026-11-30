@@ -317,7 +317,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         media.update(make_clip(plan, beat, video_id, cost_field, float(media["duration"]), began))
     else:
         el = ELEMENTS.get(beat["scene"]["type"])
-        if el is not None and el.prepare is not None and plan.get("own_media_only") and beat["scene"]["type"] in STOCK_ELEMENTS:   # their pictures come from the stock libraries: not in this video (its fallback is shown)
+        props_ = beat["scene"]["props"]
+        own_picture = bool(props_.get("photo") or props_.get("photos") or props_.get("user_clip"))   # R246: a presenter that shows the person's OWN photo or video needs its prepare step in an own-media-only video (it used to be failed here, which stripped the media)
+        if el is not None and el.prepare is not None and plan.get("own_media_only") and beat["scene"]["type"] in STOCK_ELEMENTS and not own_picture:   # their pictures come from the stock libraries: not in this video (its fallback is shown)
             media["element_failed"] = True
         elif el is not None and el.prepare is not None:   # an element that needs outside data (a map's places, ...): a failure falls back, it never fails the video
             try:

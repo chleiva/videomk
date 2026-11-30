@@ -61,7 +61,8 @@ PLAIN: Dict[str, MediaSlots] = {
 }
 ONE_PHOTO = MediaSlots((SlotSpec({"photo": "photo"}),))
 MANY_PHOTOS = MediaSlots((SlotSpec({"photo": "photos"}, many=True),))
-BOARD = MediaSlots((SlotSpec({"photo": "photo", "video": "user_clip"}),))   # the cartoon board: ONE picture or ONE moment
+BOARD_PHOTOS = 12                                                          # the most photos one cartoon screen shows in sequence within a beat (about a second each in a short beat)
+BOARD = MediaSlots((SlotSpec({"video": "user_clip"}), SlotSpec({"photo": "photos"}, many=True, cap=BOARD_PHOTOS)))   # the cartoon board: ONE moment, or the photos of one moment of the story in sequence (a video wins when a beat has both)
 
 
 def slots_for(stype: str) -> Optional[MediaSlots]:

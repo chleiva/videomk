@@ -538,8 +538,8 @@ def _own_media(scene: Dict[str, Any]) -> Dict[str, Any]:
         return {"user_clip": p["user_clip"], **{k: p[k] for k in ("start", "freeze", "clip_asset", "clip_audio") if k in p}}
     if t in ("image", "presenter", "photo_frame", "chapter_card") and p.get("photo"):
         return {"photo": p["photo"], **{k: p[k] for k in ("asset", "ratio") if k in p}}
-    if t in ("gallery", "photo_collage") and p.get("photos"):
-        return {"photo": p["photos"][0]}
+    if t in ("gallery", "photo_collage", "presenter") and p.get("photos"):   # R246: all of them, in sequence on the screen (it used to keep the first and drop the rest)
+        return {"photos": list(p["photos"]), **{k: p[k] for k in ("assets", "asset") if k in p}}
     return {}
 
 
@@ -835,7 +835,7 @@ def _enforce_cartoon(plan: Dict[str, Any], d: Direction, repairs: List[Dict[str,
             p["backdrop"] = backdrops[min(len(backdrops) - 1, k // stretch)]
         if len(cast) == 1:
             p["side"] = "left"
-        content = {key: p[key] for key in ("heading", "points", "chart", "image_query", "alt", "board", "photo", "asset", "ratio", "user_clip", "clip_asset", "start", "freeze") if key in p}
+        content = {key: p[key] for key in ("heading", "points", "chart", "image_query", "alt", "board", "photo", "photos", "assets", "asset", "ratio", "user_clip", "clip_asset", "start", "freeze") if key in p}
         if p.get("talk") and not content:
             if held:
                 p.update({**held, "held": True})

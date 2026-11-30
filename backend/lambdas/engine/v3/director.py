@@ -318,6 +318,15 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     if wpolicy.allowed:
         warnings = [w for w in warnings if "whiteboard twice in a row" not in w] + whiteboard_policy.settle(plan, wpolicy)
         warnings += hooks.whiteboard_review(plan, wpolicy, ask_review or ask_big, language, calls=calls, sessions=run.board_sessions)
+    if photos:   # R246 hard guard: a request with the person's photos whose finished plan shows none of them (nor a clip) is a planning defect: repaired here, before the render, never shipped
+        from .. import clip_capacity
+        seen = clip_capacity.used_media(plan)
+        if not seen["photos"] and not seen["clips"]:
+            logging.warning("OWN_MEDIA_MISSING_REPAIRED look=%s photos=%d clips=%d beats=%d", direction.look, len(photos), len(video_assets or []), len(plan.get("beats") or []))
+            warnings.append("own media missing from the plan: repaired before the render (OWN_MEDIA_MISSING_REPAIRED)")
+            warnings += stages.add_unused_photos(plan, run, force=True)
+            if not clip_capacity.used_media(plan)["photos"]:
+                logging.error("OWN_MEDIA_MISSING_UNREPAIRED look=%s photos=%d", direction.look, len(photos))
     if video_assets:
         warnings += media_plan.settle(plan, video_assets)   # R246: the rules for a moment inside a slot (speech: nobody narrates over it; a repeat is a still frame)
         from .. import clip_capacity

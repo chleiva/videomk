@@ -1217,7 +1217,7 @@ def free_props(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: List[int], sys
             try:
                 if row is None:
                     raise ValueError("no board for this beat")
-                props = board_props(row, stype)
+                props = overlay_media(run, sheet["beats"][i], stype, board_props(row, stype))   # R246: the person's media the beat names goes on the screen of a board scene too (this path used to drop it)
                 if stype == "whiteboard":
                     hooks.whiteboard_sanitize(props.get("items"), props.get("board"))
                 else:
@@ -1330,7 +1330,7 @@ def _photo_no(pid: Any) -> int:
     return int(m.group(1)) if m else 10 ** 9
 
 
-def add_unused_photos(plan: Dict[str, Any], run: Run) -> List[str]:
+def add_unused_photos(plan: Dict[str, Any], run: Run, force: bool = False) -> List[str]:
     """The person's photos are not dropped (v2's step in generate_plan): any photo no scene shows gets a scene of its own (galleries of up to four when there are many).
     R246 follow-up (docs/MEDIA_ANY_LOOK_M0_2026-11-30.md, live check): these beats are SILENT short holds with the photo on screen, in every look. They used to carry a spoken line made of the
     photo's catalogue caption and "A moment from the story.", which a narrator, or worse a cartoon character, then read out. They are added only while they fit the length asked
@@ -1347,9 +1347,20 @@ def add_unused_photos(plan: Dict[str, Any], run: Run) -> List[str]:
     unused = [p for p in run.photos if p["id"] in needed and p["id"] not in used]
     if not unused:
         return []
-    cartoon = run.case.look == "cartoon"   # a character scene shows one picture: one beat each (the engine would keep only the first photo of a gallery)
-    step = 1 if (len(unused) <= 6 or cartoon) else 4
-    room = float(run.minutes) * 60.0 - sum(art_direction.beat_seconds(b) for b in plan["beats"])
+    cartoon = run.case.look == "cartoon"
+    if cartoon:   # R246: a cartoon video shows them on the screens of its scenes, a moment's photos one after the other, in the story's order (no new scene, no length cost, none dropped silently)
+        from .. import media_plan
+        order = {p["id"]: n for n, p in enumerate(run.photos)}
+        want = {p["id"] for p in unused}
+        groups = [[x for x in m["photos"] if x in want] for m in curate.moments(story)] if story and story.get("chapters") else []
+        groups = [g for g in groups if g] + [[p["id"]] for p in sorted(unused, key=lambda p: order[p["id"]]) if not any(p["id"] in g for g in groups)]
+        got = media_plan.place_photos_on_screens(plan, groups)
+        out = ["photos put on the screens of the scenes: " + ", ".join(got["placed"])] if got["placed"] else []
+        if got["left"]:
+            out.append("left out (no scene has room for them on its screen): " + ", ".join(got["left"]))
+        return out
+    step = 1 if len(unused) <= 6 else 4
+    room = 1e9 if force else float(run.minutes) * 60.0 - sum(art_direction.beat_seconds(b) for b in plan["beats"])
     taken = {b["id"] for b in plan["beats"]}
     added: List[str] = []
     for k in range(0, len(unused), step):
