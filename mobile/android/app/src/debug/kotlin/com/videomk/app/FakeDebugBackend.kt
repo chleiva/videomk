@@ -19,8 +19,15 @@ class FakeDebugBackend(private val deckDemo: Boolean = false) : Backend {
         "render" -> MakingInfo(9, 9, "Putting the scenes together", "Deep in the forest, every tree is part of one slow breath.", (1..9).map { MakingInfo.Scene(it, true, pic("p%02d.jpg".format(it))) })
         else -> MakingInfo(9, 4, "Adding footage of sunlit canopies", "Sunlight pours through the canopy, and the forest breathes.", (1..9).map { MakingInfo.Scene(it, it <= 4, if (makingMode == "plain" || it > 4) null else pic("p%02d.jpg".format(it))) })
     }
+    /** `files/fake_eta` (R263): "server" (the server sends `eta` with its own line) or "stalled" (the calm line); absent: a server without `eta`, so the phone's own estimate shows. */
+    private val etaMode = runCatching { java.io.File("/data/data/com.videomk.app/files/fake_eta").readText().trim() }.getOrDefault("")
+    private val eta: ServerEta? = when (etaMode) {
+        "server" -> ServerEta(if (Txt.localeTag == "es") "Faltan unos 12 min" else "About 12 min left", stalled = false, late = false, expectedSeconds = 720.0, updatedAt = null)
+        "stalled" -> ServerEta(if (Txt.localeTag == "es") "Está tardando más de lo normal" else "Taking longer than usual", stalled = true, late = true, expectedSeconds = null, updatedAt = null)
+        else -> null
+    }
     private val videos = mutableListOf(
-        VideoItem("v2", VideoStatus.Running(VideoStatus.Stage.VoiceAndVisuals), "How a forest breathes", null, now.minusSeconds(240), null, null, null, false, "16:9", "1080p", making = making),
+        VideoItem("v2", VideoStatus.Running(VideoStatus.Stage.VoiceAndVisuals), "How a forest breathes", null, now.minusSeconds(240), null, null, null, false, "16:9", "1080p", making = making, eta = eta),
         VideoItem("v1", VideoStatus.Complete, "How bees make honey", 182.0, now.minusSeconds(3600), "https://example.com/v1.mp4", pic("s_bees.jpg"), null, true, "16:9", "1080p"),
         VideoItem("v6", VideoStatus.Complete, "3 focus tips", 30.0, now.minusSeconds(7200), "https://example.com/v6.mp4", pic("s_focus.jpg"), null, true, "9:16", "1080p"),
         VideoItem("v7", VideoStatus.Complete, "Why forests matter", 91.0, now.minusSeconds(9000), "https://example.com/v7.mp4", pic("s_forest.jpg"), null, true, "16:9", "1080p"),
@@ -133,6 +140,9 @@ class FakeDebugBackend(private val deckDemo: Boolean = false) : Backend {
             plans = PlanState(PlanInfo("free", "Free", 30, listOf("720p", "1080p"), true, 10), FreeInfo(true, creditsLeft = 2, maxSeconds = 30), "welcome"))
         "locked" -> WalletInfo(balance = 0, nextFreeAt = null, nextFreeCredits = 0,
             plans = PlanState(PlanInfo("free", "Free", 30, listOf("720p", "1080p"), true, 10), FreeInfo(false, "paused", "Free videos are done for today.", 0, 30, true, tomorrow), "welcome"))
+        // R263: a test account on Max's rights: the server keeps 999 for older apps and sends `unlimited` and `plan.test_account`
+        "unlimited" -> WalletInfo(balance = 999, buckets = listOf(WalletBucket("signup", 999, null)), nextFreeAt = null, nextFreeCredits = 0, unlimited = true,
+            plans = PlanState(PlanInfo("max", "Max", 720, listOf("720p", "1080p", "2160p"), false, 60, testAccount = true), null, "welcome"))
         "pro" -> WalletInfo(balance = 27, buckets = listOf(WalletBucket("plan", 27, now.plusSeconds(86400L * 18))), nextFreeAt = null, nextFreeCredits = 0, plans = PlanState(PlanInfo("pro", "Pro", 300, listOf("720p", "1080p"), false, 30), null, "welcome"))
         else -> WalletInfo(balance = 9, buckets = listOf(WalletBucket("daily", 1, now.plusSeconds(7200)), WalletBucket("signup", 3, now.plusSeconds(86400L * 20)), WalletBucket("paid", 5, null)), nextFreeAt = tomorrow)
     }

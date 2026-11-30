@@ -17,6 +17,7 @@
     <string name="cx_progress_size">%1$s · faltan unos %2$s</string>
     <string name="cx_progress_size_only">%s por enviar</string>
     <string name="cx_eta_left">Faltan unos %s</string>
+    <string name="eta_stalled">Está tardando más de lo normal</string>
     <string name="cx_eta_overrun">Está tardando más de lo normal. Seguimos trabajando.</string>
     <string name="cx_leave">Puedes salir de la app. Te avisaremos cuando esté listo.</string>
     <string name="cx_cancel_title">¿Cancelar este video?</string>

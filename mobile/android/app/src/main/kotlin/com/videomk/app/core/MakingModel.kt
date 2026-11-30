@@ -49,7 +49,7 @@ data class MakingSnapshot(
 
     /** What TalkBack reads for the whole card. */
     fun spoken(): String {
-        val line = listOfNotNull(scene?.let { Txt.s(R.string.making_scene_counter, it.index, it.total) + "." }, stageLine.trimEnd('.') + ".", subLine?.let { it.trimEnd('.') + "." }, eta).joinToString(" ")
+        val line = listOfNotNull(scene?.let { Txt.s(R.string.making_scene_counter, it.index, it.total) + "." }, stageLine.trimEnd('.') + ".", subLine?.let { it.trimEnd('.') + "." }, etaShort?.let { it + "." }).joinToString(" ")
         if (waiting) return Txt.s(R.string.queue_card_desc, title, line)
         return Txt.s(R.string.lib_making_desc, title, line)
     }

@@ -15,8 +15,11 @@
         <item quantity="other">Quedan %1$d créditos</item>
     </plurals>
     <string name="settings_photos_info">Sobre los ajustes de fotos</string>
-    <string name="wallet_how_short">1 min = 1 crédito. Los gratis caducan; los comprados no.</string>
-    <string name="wallet_how_4k">4K = %1$dx.</string>
+    <string name="wallet_how_short">Ves el precio antes de empezar. Los créditos gratis vencen en la fecha indicada; los comprados no vencen.</string>
+    <string name="wallet_account">Cuenta</string>
+    <string name="wallet_account_test">De prueba</string>
+    <string name="wallet_unlimited_word">Sin límite</string>
+    <string name="wallet_unlimited_line">Cuenta de prueba. Tus videos no usan créditos.</string>
     <string name="lib_example_chip_lighthouse">Faro</string>
     <string name="lib_example_chip_bees">Abejas</string>
     <string name="lib_example_chip_holiday">Fotos de viaje</string>
