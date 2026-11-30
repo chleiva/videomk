@@ -317,7 +317,8 @@ def split_library_videos(user_id: str, options: Dict[str, Any], loc: str, defer:
     for m in vids:
         if defer and understand_media.enabled(cfg) and understand.wants(found[m]):   # R251: a video longer than 20 s, stored as it is: the workflow understands it (a digest) and the producer picks its moments; a shorter one keeps the clip path below
             pick = picks.get(m) or {}
-            understood.append({"id": m, "start": pick.get("start", 0.0), "sound": bool(pick.get("sound")), "dur": round(float(found[m].get("dur") or 0.0), 1), "hear": bool(pick["sound"]) if m in picks else True})   # `hear`: keep the video's own sound (a bare id: yes); start and sound are what the clip path would use if the digest is not available
+            understood.append({"id": m, "start": pick.get("start", 0.0), "sound": bool(pick.get("sound")), "dur": round(float(found[m].get("dur") or 0.0), 1), "hear": bool(pick["sound"]) if m in picks else True,
+                               **({"taken": str(found[m]["taken"])[:19]} if found[m].get("taken") else {})})   # the video's capture time (from the library item) lets the story place its moments among dated photos   # `hear`: keep the video's own sound (a bare id: yes); start and sound are what the clip path would use if the digest is not available
             continue
         if library_video_raw.is_raw(found[m]):   # a video stored as it is: the clip made from it (prepared in Create, cached by hash + start + sound) is found, never made here
             pick = picks.get(m) or {}

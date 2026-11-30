@@ -1,0 +1,293 @@
+{
+ "dated12": {
+  "pool": 12,
+  "snippet": "The person attached 12 of their own photos. They have been studied and a story worked out (below). The video tells THIS story, and the request is the brief: it decides how the story is told, how much is said about the photos, and whether anything is explained photo by photo.\nTHE STORY: s\nVOICE: a narrator presents it. TONE: t\nWrite ONE continuous story: decide its arc (what it is about, how it builds, where it peaks, how it closes), then cut it into beats at natural breaks. The moments below are the pictures shown while each part is told: a beat's narration tells that part of the story, it does not describe its photos. The captions and notes are there to help you understand the photos: never read them aloud, never read out clothes, colours, poses, objects or small details (the viewer can see them), and never invent names, places, dates or events they and the request do not state. Each beat that shows photos lists their ids in `media`.\nMOMENTS, in order. Each is shown during one beat (a moment may be held without narration for a pause, and you may add beats without photos where the story needs context, facts or a link):\nChapter \"A\": x\n  - photos P1, P2, P3 [sequence]: n [opening]\n      P1: caption number 1 of a path (landscape, taken 2026-04-11T10:07:00, GPS place: near Gatlinburg, USA)\n      P2: caption number 2 of a path (landscape, taken 2026-04-11T11:14:00)\n      P3: caption number 3 of a path [Smoky Mountains] (landscape, taken 2026-04-11T12:21:00, GPS place: near Gatlinburg, USA)\nChapter \"More moments\"\n  - photos P4, P5 [sequence]:  [detail]\n      P4: caption number 4 of a path (landscape, taken 2026-04-11T13:28:00)\n      P5: caption number 5 of a path (landscape, taken 2026-04-11T14:35:00, GPS place: near Gatlinburg, USA)\n  - photos P6, P7, P8, P9 [collage]:  [detail]\n      P6: caption number 6 of a path [Smoky Mountains] (landscape, taken 2026-04-12T09:42:00)\n      P7: caption number 7 of a path (landscape, taken 2026-04-12T10:49:00, GPS place: near Gatlinburg, USA)\n      P8: caption number 8 of a path (landscape, taken 2026-04-12T11:56:00)\n      P9: caption number 9 of a path [Smoky Mountains] (landscape, taken 2026-04-12T12:03:00, GPS place: near Gatlinburg, USA)\n  - photos P10, P11 [sequence]:  [detail]\n      P10: caption number 10 of a path (landscape, taken 2026-04-12T13:10:00)\n      P11: caption number 11 of a path (landscape, taken 2026-04-12T14:17:00, GPS place: near Gatlinburg, USA)\n  - photo P12 [single]:  [detail]\n      P12: caption number 12 of a path [Smoky Mountains] (landscape, taken 2026-04-13T09:24:00)\nPACE: about 3.5 seconds of screen time per photo (balanced). Mix them: standout photos single and full page (about a third of the moments), sequences of 2 to 4 to tell the story, and collages of 4 to 6 for groups of related photos (a market, a hike, a dinner). Vary the rhythm so it does not feel like the same layout repeated.\nRULES for photo beats:\n- A [single] moment is an `image` beat (the default, clean and large), or a `photo_frame` for the one or two photos that deserve a presentation, such as the opening or the emotional high point; do not frame every photo. A [sequence] moment is a `gallery`; a [collage] moment is a `photo_collage` of all its photos on one screen, its style chosen for the mood and varied from beat to beat.\n- Use every photo of every moment, exactly as grouped (a moment never mixes days) and no photo that is not in a moment; no stock photographs for the person's own story (a map, a counter or another non-photo scene is fine where it helps, for example a map of the route).\n- With 3 or more chapters, a chapter after the first may open with a `chapter_card` and keep that beat's narration to one short line; set `chapter` on the first beat of every chapter anyway. When many photos must fit into a short video keep the narration of photo beats to one or two sentences of about 12 to 20 words; the number of beats follows the number of moments.\n- Use the days, times and places given (from the photos' own data: \"On Saturday morning...\") and add real facts about a named place only from the grounding notes.",
+  "story": {
+   "chapters": [
+    {
+     "moments": [
+      {
+       "layout": "sequence",
+       "note": "n",
+       "photos": [
+        "P1",
+        "P2",
+        "P3"
+       ],
+       "role": "opening"
+      }
+     ],
+     "summary": "x",
+     "title": "A"
+    },
+    {
+     "moments": [
+      {
+       "layout": "sequence",
+       "note": "",
+       "photos": [
+        "P4",
+        "P5"
+       ],
+       "role": "detail"
+      },
+      {
+       "layout": "collage",
+       "note": "",
+       "photos": [
+        "P6",
+        "P7",
+        "P8",
+        "P9"
+       ],
+       "role": "detail"
+      },
+      {
+       "layout": "sequence",
+       "note": "",
+       "photos": [
+        "P10",
+        "P11"
+       ],
+       "role": "detail"
+      },
+      {
+       "layout": "single",
+       "note": "",
+       "photos": [
+        "P12"
+       ],
+       "role": "detail"
+      }
+     ],
+     "summary": "",
+     "title": "More moments"
+    }
+   ],
+   "story": "s",
+   "title_idea": "T",
+   "tone": "t",
+   "unused": [],
+   "voice": "narrator"
+  },
+  "system": "You are the story producer for a video made from a person's OWN photos. You get the person's request, the video's length and a numbered catalogue of their photos. First work out what these photos are about and what the person wants the video to be (a holiday memory, a property tour, a family event, a project...). Then plan the video's moments.\nReturn ONLY JSON: {\"story\": \"2-4 sentences: what the photos are about (who, where, when, only as evident from the captions or the request) and what the video is for\", \"voice\": \"first_person\" (the person tells their own trip or event: we, I) or \"narrator\" (a presenter explains it), \"tone\": \"a few words\", \"title_idea\": \"<=60 chars\", \"chapters\": [{\"title\": \"<=50 chars\", \"summary\": \"one sentence\", \"moments\": [{\"photos\": [\"P3\"], \"layout\": \"single|sequence|collage\", \"role\": \"opening|establishing|detail|people|climax|transition|closing\", \"note\": \"<=20 words: why this moment matters to the story (its place in the arc), NOT a description of the photos\"}]}], \"unused\": [{\"id\": \"P9\", \"reason\": \"duplicate|blurry|off-topic|surplus\"}]}\nRules:\n- You are shaping ONE story told as a whole, not a list of photo descriptions: give it an arc (how it begins, builds, peaks and closes) and group the photos so each moment serves a part of that arc. The video's script will be written from your story and the person's request; never write notes that describe what a photo shows.\n- Every photo appears in exactly one moment or in unused. A moment has 1 to 9 photos and a layout: single (1 standout photo), sequence (2 to 5 photos shown one after another), collage (3 to 9 photos of the same subject, place and day shown TOGETHER on one screen, in a styled layout: use collages to fit many photos into a short video).\n- This video is 1 minutes and can show about 12 photos. If there are more photos than that, keep the best of near duplicates, drop POOR quality photos first and put the rest in unused; if there are fewer, use single and sequence moments for the best photos and collages for the rest. Prefer variety and what the request is about.\nPACE: about 1 seconds of screen time per photo (dense). Photos must share the screen: collages of 5 to 9 are the main device, with sequences of 2 to 3 for related shots; keep a few standout photos single and full page (about one moment in six) so the pace varies and the best pictures get their moment.\n- Order the moments to tell a story: usually the order things happened, or by theme when there is no sequence. Open with a strong, establishing photo and end with a fitting one.\n- Group into chapters by place, subject or time: 2 to 8 chapters, fewer for short videos (a chapter may be a day, a few days or a week).\n- Lines may say when ('taken Sun 12 Apr 14:32') and where ('GPS place: Paris, France') each photo was taken, from the photo's own data. Trust them over visual guesses for ORDER and for PLACE NAMES. A photo without them is placed by what it shows.\n- The photos are already grouped by DAY (and by session within a day) below. NEVER put photos of different days in the same moment (a collage or sequence is always from one day), and never reorder moments against the clock; chapters follow the days in order.\n- The request decides the emphasis. Never invent names, places, dates or events that the captions and the request do not support; say less rather than guess.",
+  "tokens": 4500,
+  "user": "The person's request: Tell the story of this trip\nVideo length: 1 minutes (about 12 photos fit).\nAbout the photos: taken 11 Apr 2026 to 13 Apr 2026 (3 days, 3 with photos); places from the photos' GPS: Gatlinburg, USA.\n\nGroups by day and session (from the photos' own dates):\nG1: Sat 11 Apr, morning, Gatlinburg, USA - P1-P5 (5 photos)\nG2: Sun 12 Apr, morning, Gatlinburg, USA - P6-P11 (6 photos)\nG3: Mon 13 Apr, morning - P12 (1 photos)\n\nPhotos:\nP1: caption number 1 of a path | landscape | taken Sat 11 Apr 10:07 | GPS place: near Gatlinburg, USA\nP2: caption number 2 of a path | landscape | taken Sat 11 Apr 11:14\nP3: caption number 3 of a path | place: Smoky Mountains | landscape | taken Sat 11 Apr 12:21 | GPS place: near Gatlinburg, USA\nP4: caption number 4 of a path | landscape, people | taken Sat 11 Apr 13:28\nP5: caption number 5 of a path | landscape | taken Sat 11 Apr 14:35 | GPS place: near Gatlinburg, USA\nP6: caption number 6 of a path | place: Smoky Mountains | landscape | taken Sun 12 Apr 09:42\nP7: caption number 7 of a path | landscape | taken Sun 12 Apr 10:49 | GPS place: near Gatlinburg, USA | POOR quality\nP8: caption number 8 of a path | landscape, people | taken Sun 12 Apr 11:56\nP9: caption number 9 of a path | place: Smoky Mountains | landscape | taken Sun 12 Apr 12:03 | GPS place: near Gatlinburg, USA | near-duplicate of P1\nP10: caption number 10 of a path | landscape | taken Sun 12 Apr 13:10\nP11: caption number 11 of a path | landscape | taken Sun 12 Apr 14:17 | GPS place: near Gatlinburg, USA\nP12: caption number 12 of a path | place: Smoky Mountains | landscape, people | taken Mon 13 Apr 09:24\n\nReturn the JSON now."
+ },
+ "many": {
+  "pool": 40,
+  "snippet": "The person attached 40 of their own photos. They have been studied and a story worked out (below). The video tells THIS story, and the request is the brief: it decides how the story is told, how much is said about the photos, and whether anything is explained photo by photo.\nTHE STORY: s\nVOICE: a narrator presents it. TONE: t\nWrite ONE continuous story: decide its arc (what it is about, how it builds, where it peaks, how it closes), then cut it into beats at natural breaks. The moments below are the pictures shown while each part is told: a beat's narration tells that part of the story, it does not describe its photos. The captions and notes are there to help you understand the photos: never read them aloud, never read out clothes, colours, poses, objects or small details (the viewer can see them), and never invent names, places, dates or events they and the request do not state. Each beat that shows photos lists their ids in `media`.\nMOMENTS, in order. Each is shown during one beat (a moment may be held without narration for a pause, and you may add beats without photos where the story needs context, facts or a link):\nChapter \"A\": x\n  - photos P1, P2, P3 [sequence]: n [opening]\n      P1: caption number 1 of a path (landscape, taken 2026-04-11T10:07:00, GPS place: near Gatlinburg, USA)\n      P2: caption number 2 of a path (landscape, taken 2026-04-11T11:14:00)\n      P3: caption number 3 of a path [Smoky Mountains] (landscape, taken 2026-04-11T12:21:00, GPS place: near Gatlinburg, USA)\nChapter \"More moments\"\n  - photos P4, P5 [sequence]:  [detail]\n      P4: caption number 4 of a path (landscape, taken 2026-04-11T13:28:00)\n      P5: caption number 5 of a path (landscape, taken 2026-04-11T14:35:00, GPS place: near Gatlinburg, USA)\n  - photos P6, P7, P8, P9 [collage]:  [detail]\n      P6: caption number 6 of a path [Smoky Mountains] (landscape, taken 2026-04-12T09:42:00)\n      P7: caption number 7 of a path (landscape, taken 2026-04-12T10:49:00, GPS place: near Gatlinburg, USA)\n      P8: caption number 8 of a path (landscape, taken 2026-04-12T11:56:00)\n      P9: caption number 9 of a path [Smoky Mountains] (landscape, taken 2026-04-12T12:03:00, GPS place: near Gatlinburg, USA)\n  - photos P10, P11 [sequence]:  [detail]\n      P10: caption number 10 of a path (landscape, taken 2026-04-12T13:10:00)\n      P11: caption number 11 of a path (landscape, taken 2026-04-12T14:17:00, GPS place: near Gatlinburg, USA)\n  - photos P12, P13, P14, P15 [collage]:  [detail]\n      P12: caption number 12 of a path [Smoky Mountains] (landscape, taken 2026-04-13T09:24:00)\n      P13: caption number 13 of a path (landscape, taken 2026-04-13T10:31:00, GPS place: near Gatlinburg, USA)\n      P14: caption number 14 of a path (landscape, taken 2026-04-13T11:38:00)\n      P15: caption number 15 of a path [Smoky Mountains] (landscape, taken 2026-04-13T12:45:00, GPS place: near Gatlinburg, USA)\n  - photos P16, P17 [sequence]:  [detail]\n      P16: caption number 16 of a path (landscape, taken 2026-04-13T13:52:00)\n      P17: caption number 17 of a path (landscape, taken 2026-04-13T14:59:00, GPS place: near Gatlinburg, USA)\n  - photos P18, P19, P20, P21 [collage]:  [detail]\n      P18: caption number 18 of a path [Smoky Mountains] (landscape, taken 2026-04-14T09:06:00)\n      P19: caption number 19 of a path (landscape, taken 2026-04-14T10:13:00, GPS place: near Gatlinburg, USA)\n      P20: caption number 20 of a path (landscape, taken 2026-04-14T11:20:00)\n      P21: caption number 21 of a path [Smoky Mountains] (landscape, taken 2026-04-14T12:27:00, GPS place: near Gatlinburg, USA)\n  - photos P22, P23 [sequence]:  [detail]\n      P22: caption number 22 of a path (landscape, taken 2026-04-14T13:34:00)\n      P23: caption number 23 of a path (landscape, taken 2026-04-14T14:41:00, GPS place: near Gatlinburg, USA)\n  - photos P24, P25, P26, P27 [collage]:  [detail]\n      P24: caption number 24 of a path [Smoky Mountains] (landscape, taken 2026-04-15T09:48:00)\n      P25: caption number 25 of a path (landscape, taken 2026-04-15T10:55:00, GPS place: near Gatlinburg, USA)\n      P26: caption number 26 of a path (landscape, taken 2026-04-15T11:02:00)\n      P27: caption number 27 of a path [Smoky Mountains] (landscape, taken 2026-04-15T12:09:00, GPS place: near Gatlinburg, USA)\n  - photos P28, P29 [sequence]:  [detail]\n      P28: caption number 28 of a path (landscape, taken 2026-04-15T13:16:00)\n      P29: caption number 29 of a path (landscape, taken 2026-04-15T14:23:00, GPS place: near Gatlinburg, USA)\n  - photos P30, P31, P32, P33 [collage]:  [detail]\n      P30: caption number 30 of a path [Smoky Mountains] (landscape, taken 2026-04-16T09:30:00)\n      P31: caption number 31 of a path (landscape, taken 2026-04-16T10:37:00, GPS place: near Gatlinburg, USA)\n      P32: caption number 32 of a path (landscape, taken 2026-04-16T11:44:00)\n      P33: caption number 33 of a path [Smoky Mountains] (landscape, taken 2026-04-16T12:51:00, GPS place: near Gatlinburg, USA)\n  - photos P34, P35 [sequence]:  [detail]\n      P34: caption number 34 of a path (landscape, taken 2026-04-16T13:58:00)\n      P35: caption number 35 of a path (landscape, taken 2026-04-16T14:05:00, GPS place: near Gatlinburg, USA)\n  - photos P36, P37, P38, P39 [collage]:  [detail]\n      P36: caption number 36 of a path [Smoky Mountains] (landscape, taken 2026-04-17T09:12:00)\n      P37: caption number 37 of a path (landscape, taken 2026-04-17T10:19:00, GPS place: near Gatlinburg, USA)\n      P38: caption number 38 of a path (landscape, taken 2026-04-17T11:26:00)\n      P39: caption number 39 of a path [Smoky Mountains] (landscape, taken 2026-04-17T12:33:00, GPS place: near Gatlinburg, USA)\n  - photo P40 [single]:  [detail]\n      P40: caption number 40 of a path (landscape, taken 2026-04-17T13:40:00)\nPACE: about 2.1 seconds of screen time per photo (dense). Photos must share the screen: collages of 5 to 9 are the main device, with sequences of 2 to 3 for related shots; keep a few standout photos single and full page (about one moment in six) so the pace varies and the best pictures get their moment.\nRULES for photo beats:\n- A [single] moment is an `image` beat (the default, clean and large), or a `photo_frame` for the one or two photos that deserve a presentation, such as the opening or the emotional high point; do not frame every photo. A [sequence] moment is a `gallery`; a [collage] moment is a `photo_collage` of all its photos on one screen, its style chosen for the mood and varied from beat to beat.\n- Use every photo of every moment, exactly as grouped (a moment never mixes days) and no photo that is not in a moment; no stock photographs for the person's own story (a map, a counter or another non-photo scene is fine where it helps, for example a map of the route).\n- With 3 or more chapters, a chapter after the first may open with a `chapter_card` and keep that beat's narration to one short line; set `chapter` on the first beat of every chapter anyway. When many photos must fit into a short video keep the narration of photo beats to one or two sentences of about 12 to 20 words; the number of beats follows the number of moments.\n- Use the days, times and places given (from the photos' own data: \"On Saturday morning...\") and add real facts about a named place only from the grounding notes.",
+  "story": {
+   "chapters": [
+    {
+     "moments": [
+      {
+       "layout": "sequence",
+       "note": "n",
+       "photos": [
+        "P1",
+        "P2",
+        "P3"
+       ],
+       "role": "opening"
+      }
+     ],
+     "summary": "x",
+     "title": "A"
+    },
+    {
+     "moments": [
+      {
+       "layout": "sequence",
+       "note": "",
+       "photos": [
+        "P4",
+        "P5"
+       ],
+       "role": "detail"
+      },
+      {
+       "layout": "collage",
+       "note": "",
+       "photos": [
+        "P6",
+        "P7",
+        "P8",
+        "P9"
+       ],
+       "role": "detail"
+      },
+      {
+       "layout": "sequence",
+       "note": "",
+       "photos": [
+        "P10",
+        "P11"
+       ],
+       "role": "detail"
+      },
+      {
+       "layout": "collage",
+       "note": "",
+       "photos": [
+        "P12",
+        "P13",
+        "P14",
+        "P15"
+       ],
+       "role": "detail"
+      },
+      {
+       "layout": "sequence",
+       "note": "",
+       "photos": [
+        "P16",
+        "P17"
+       ],
+       "role": "detail"
+      },
+      {
+       "layout": "collage",
+       "note": "",
+       "photos": [
+        "P18",
+        "P19",
+        "P20",
+        "P21"
+       ],
+       "role": "detail"
+      },
+      {
+       "layout": "sequence",
+       "note": "",
+       "photos": [
+        "P22",
+        "P23"
+       ],
+       "role": "detail"
+      },
+      {
+       "layout": "collage",
+       "note": "",
+       "photos": [
+        "P24",
+        "P25",
+        "P26",
+        "P27"
+       ],
+       "role": "detail"
+      },
+      {
+       "layout": "sequence",
+       "note": "",
+       "photos": [
+        "P28",
+        "P29"
+       ],
+       "role": "detail"
+      },
+      {
+       "layout": "collage",
+       "note": "",
+       "photos": [
+        "P30",
+        "P31",
+        "P32",
+        "P33"
+       ],
+       "role": "detail"
+      },
+      {
+       "layout": "sequence",
+       "note": "",
+       "photos": [
+        "P34",
+        "P35"
+       ],
+       "role": "detail"
+      },
+      {
+       "layout": "collage",
+       "note": "",
+       "photos": [
+        "P36",
+        "P37",
+        "P38",
+        "P39"
+       ],
+       "role": "detail"
+      },
+      {
+       "layout": "single",
+       "note": "",
+       "photos": [
+        "P40"
+       ],
+       "role": "detail"
+      }
+     ],
+     "summary": "",
+     "title": "More moments"
+    }
+   ],
+   "story": "s",
+   "title_idea": "T",
+   "tone": "t",
+   "unused": [],
+   "voice": "narrator"
+  },
+  "system": "You are the story producer for a video made from a person's OWN photos. You get the person's request, the video's length and a numbered catalogue of their photos. First work out what these photos are about and what the person wants the video to be (a holiday memory, a property tour, a family event, a project...). Then plan the video's moments.\nReturn ONLY JSON: {\"story\": \"2-4 sentences: what the photos are about (who, where, when, only as evident from the captions or the request) and what the video is for\", \"voice\": \"first_person\" (the person tells their own trip or event: we, I) or \"narrator\" (a presenter explains it), \"tone\": \"a few words\", \"title_idea\": \"<=60 chars\", \"chapters\": [{\"title\": \"<=50 chars\", \"summary\": \"one sentence\", \"moments\": [{\"photos\": [\"P3\"], \"layout\": \"single|sequence|collage\", \"role\": \"opening|establishing|detail|people|climax|transition|closing\", \"note\": \"<=20 words: why this moment matters to the story (its place in the arc), NOT a description of the photos\"}]}], \"unused\": [{\"id\": \"P9\", \"reason\": \"duplicate|blurry|off-topic|surplus\"}]}\nRules:\n- You are shaping ONE story told as a whole, not a list of photo descriptions: give it an arc (how it begins, builds, peaks and closes) and group the photos so each moment serves a part of that arc. The video's script will be written from your story and the person's request; never write notes that describe what a photo shows.\n- Every photo appears in exactly one moment or in unused. A moment has 1 to 9 photos and a layout: single (1 standout photo), sequence (2 to 5 photos shown one after another), collage (3 to 9 photos of the same subject, place and day shown TOGETHER on one screen, in a styled layout: use collages to fit many photos into a short video).\n- This video is 2 minutes and can show about 40 photos. If there are more photos than that, keep the best of near duplicates, drop POOR quality photos first and put the rest in unused; if there are fewer, use single and sequence moments for the best photos and collages for the rest. Prefer variety and what the request is about.\nPACE: about 1 seconds of screen time per photo (dense). Photos must share the screen: collages of 5 to 9 are the main device, with sequences of 2 to 3 for related shots; keep a few standout photos single and full page (about one moment in six) so the pace varies and the best pictures get their moment.\n- Order the moments to tell a story: usually the order things happened, or by theme when there is no sequence. Open with a strong, establishing photo and end with a fitting one.\n- Group into chapters by place, subject or time: 2 to 8 chapters, fewer for short videos (a chapter may be a day, a few days or a week).\n- Lines may say when ('taken Sun 12 Apr 14:32') and where ('GPS place: Paris, France') each photo was taken, from the photo's own data. Trust them over visual guesses for ORDER and for PLACE NAMES. A photo without them is placed by what it shows.\n- The photos are already grouped by DAY (and by session within a day) below. NEVER put photos of different days in the same moment (a collage or sequence is always from one day), and never reorder moments against the clock; chapters follow the days in order.\n- The request decides the emphasis. Never invent names, places, dates or events that the captions and the request do not support; say less rather than guess.",
+  "tokens": 4500,
+  "user": "The person's request: Tell the story of this trip\nVideo length: 2 minutes (about 40 photos fit).\nAbout the photos: taken 11 Apr 2026 to 17 Apr 2026 (7 days, 7 with photos); places from the photos' GPS: Gatlinburg, USA.\n\nGroups by day and session (from the photos' own dates):\nG1: Sat 11 Apr, morning, Gatlinburg, USA - P1-P5 (5 photos)\nG2: Sun 12 Apr, morning, Gatlinburg, USA - P6-P11 (6 photos)\nG3: Mon 13 Apr, morning, Gatlinburg, USA - P12-P17 (6 photos)\nG4: Tue 14 Apr, morning, Gatlinburg, USA - P18-P23 (6 photos)\nG5: Wed 15 Apr, morning, Gatlinburg, USA - P24-P29 (6 photos)\nG6: Thu 16 Apr, morning, Gatlinburg, USA - P30-P35 (6 photos)\nG7: Fri 17 Apr, morning, Gatlinburg, USA - P36-P40 (5 photos)\n\nPhotos:\nP1: caption number 1 of a path | landscape | taken Sat 11 Apr 10:07 | GPS place: near Gatlinburg, USA\nP2: caption number 2 of a path | landscape | taken Sat 11 Apr 11:14\nP3: caption number 3 of a path | place: Smoky Mountains | landscape | taken Sat 11 Apr 12:21 | GPS place: near Gatlinburg, USA\nP4: caption number 4 of a path | landscape, people | taken Sat 11 Apr 13:28\nP5: caption number 5 of a path | landscape | taken Sat 11 Apr 14:35 | GPS place: near Gatlinburg, USA\nP6: caption number 6 of a path | place: Smoky Mountains | landscape | taken Sun 12 Apr 09:42\nP7: caption number 7 of a path | landscape | taken Sun 12 Apr 10:49 | GPS place: near Gatlinburg, USA | POOR quality\nP8: caption number 8 of a path | landscape, people | taken Sun 12 Apr 11:56\nP9: caption number 9 of a path | place: Smoky Mountains | landscape | taken Sun 12 Apr 12:03 | GPS place: near Gatlinburg, USA | near-duplicate of P1\nP10: caption number 10 of a path | landscape | taken Sun 12 Apr 13:10\nP11: caption number 11 of a path | landscape | taken Sun 12 Apr 14:17 | GPS place: near Gatlinburg, USA\nP12: caption number 12 of a path | place: Smoky Mountains | landscape, people | taken Mon 13 Apr 09:24\nP13: caption number 13 of a path | landscape | taken Mon 13 Apr 10:31 | GPS place: near Gatlinburg, USA\nP14: caption number 14 of a path | landscape | taken Mon 13 Apr 11:38\nP15: caption number 15 of a path | place: Smoky Mountains | landscape | taken Mon 13 Apr 12:45 | GPS place: near Gatlinburg, USA\nP16: caption number 16 of a path | landscape, people | taken Mon 13 Apr 13:52\nP17: caption number 17 of a path | landscape | taken Mon 13 Apr 14:59 | GPS place: near Gatlinburg, USA\nP18: caption number 18 of a path | place: Smoky Mountains | landscape | taken Tue 14 Apr 09:06\nP19: caption number 19 of a path | landscape | taken Tue 14 Apr 10:13 | GPS place: near Gatlinburg, USA\nP20: caption number 20 of a path | landscape, people | taken Tue 14 Apr 11:20\nP21: caption number 21 of a path | place: Smoky Mountains | landscape | taken Tue 14 Apr 12:27 | GPS place: near Gatlinburg, USA\nP22: caption number 22 of a path | landscape | taken Tue 14 Apr 13:34\nP23: caption number 23 of a path | landscape | taken Tue 14 Apr 14:41 | GPS place: near Gatlinburg, USA\nP24: caption number 24 of a path | place: Smoky Mountains | landscape, people | taken Wed 15 Apr 09:48\nP25: caption number 25 of a path | landscape | taken Wed 15 Apr 10:55 | GPS place: near Gatlinburg, USA\nP26: caption number 26 of a path | landscape | taken Wed 15 Apr 11:02\nP27: caption number 27 of a path | place: Smoky Mountains | landscape | taken Wed 15 Apr 12:09 | GPS place: near Gatlinburg, USA\nP28: caption number 28 of a path | landscape, people | taken Wed 15 Apr 13:16\nP29: caption number 29 of a path | landscape | taken Wed 15 Apr 14:23 | GPS place: near Gatlinburg, USA\nP30: caption number 30 of a path | place: Smoky Mountains | landscape | taken Thu 16 Apr 09:30\nP31: caption number 31 of a path | landscape | taken Thu 16 Apr 10:37 | GPS place: near Gatlinburg, USA\nP32: caption number 32 of a path | landscape, people | taken Thu 16 Apr 11:44\nP33: caption number 33 of a path | place: Smoky Mountains | landscape | taken Thu 16 Apr 12:51 | GPS place: near Gatlinburg, USA\nP34: caption number 34 of a path | landscape | taken Thu 16 Apr 13:58\nP35: caption number 35 of a path | landscape | taken Thu 16 Apr 14:05 | GPS place: near Gatlinburg, USA\nP36: caption number 36 of a path | place: Smoky Mountains | landscape, people | taken Fri 17 Apr 09:12\nP37: caption number 37 of a path | landscape | taken Fri 17 Apr 10:19 | GPS place: near Gatlinburg, USA\nP38: caption number 38 of a path | landscape | taken Fri 17 Apr 11:26\nP39: caption number 39 of a path | place: Smoky Mountains | landscape | taken Fri 17 Apr 12:33 | GPS place: near Gatlinburg, USA\nP40: caption number 40 of a path | landscape, people | taken Fri 17 Apr 13:40\n\nReturn the JSON now."
+ },
+ "undated8": {
+  "pool": 8,
+  "snippet": "The person attached 8 of their own photos. They have been studied and a story worked out (below). The video tells THIS story, and the request is the brief: it decides how the story is told, how much is said about the photos, and whether anything is explained photo by photo.\nTHE STORY: s\nVOICE: a narrator presents it. TONE: t\nWrite ONE continuous story: decide its arc (what it is about, how it builds, where it peaks, how it closes), then cut it into beats at natural breaks. The moments below are the pictures shown while each part is told: a beat's narration tells that part of the story, it does not describe its photos. The captions and notes are there to help you understand the photos: never read them aloud, never read out clothes, colours, poses, objects or small details (the viewer can see them), and never invent names, places, dates or events they and the request do not state. Each beat that shows photos lists their ids in `media`.\nMOMENTS, in order. Each is shown during one beat (a moment may be held without narration for a pause, and you may add beats without photos where the story needs context, facts or a link):\nChapter \"A\": x\n  - photos P1, P2, P3 [sequence]: n [opening]\n      P1: caption number 1 of a path (landscape)\n      P2: caption number 2 of a path (landscape)\n      P3: caption number 3 of a path [Smoky Mountains] (landscape)\nChapter \"More moments\"\n  - photos P4, P5, P6, P7, P8 [collage]:  [detail]\n      P4: caption number 4 of a path (landscape)\n      P5: caption number 5 of a path (landscape)\n      P6: caption number 6 of a path [Smoky Mountains] (landscape)\n      P7: caption number 7 of a path (landscape)\n      P8: caption number 8 of a path (landscape)\nPACE: about 2.6 seconds of screen time per photo (dense). Photos must share the screen: collages of 5 to 9 are the main device, with sequences of 2 to 3 for related shots; keep a few standout photos single and full page (about one moment in six) so the pace varies and the best pictures get their moment.\nRULES for photo beats:\n- A [single] moment is an `image` beat (the default, clean and large), or a `photo_frame` for the one or two photos that deserve a presentation, such as the opening or the emotional high point; do not frame every photo. A [sequence] moment is a `gallery`; a [collage] moment is a `photo_collage` of all its photos on one screen, its style chosen for the mood and varied from beat to beat.\n- Use every photo of every moment, exactly as grouped (a moment never mixes days) and no photo that is not in a moment; no stock photographs for the person's own story (a map, a counter or another non-photo scene is fine where it helps, for example a map of the route).\n- With 3 or more chapters, a chapter after the first may open with a `chapter_card` and keep that beat's narration to one short line; set `chapter` on the first beat of every chapter anyway. When many photos must fit into a short video keep the narration of photo beats to one or two sentences of about 12 to 20 words; the number of beats follows the number of moments.\n- Use the days, times and places given (from the photos' own data: \"On Saturday morning...\") and add real facts about a named place only from the grounding notes.",
+  "story": {
+   "chapters": [
+    {
+     "moments": [
+      {
+       "layout": "sequence",
+       "note": "n",
+       "photos": [
+        "P1",
+        "P2",
+        "P3"
+       ],
+       "role": "opening"
+      }
+     ],
+     "summary": "x",
+     "title": "A"
+    },
+    {
+     "moments": [
+      {
+       "layout": "collage",
+       "note": "",
+       "photos": [
+        "P4",
+        "P5",
+        "P6",
+        "P7",
+        "P8"
+       ],
+       "role": "detail"
+      }
+     ],
+     "summary": "",
+     "title": "More moments"
+    }
+   ],
+   "story": "s",
+   "title_idea": "T",
+   "tone": "t",
+   "unused": [],
+   "voice": "narrator"
+  },
+  "system": "You are the story producer for a video made from a person's OWN photos. You get the person's request, the video's length and a numbered catalogue of their photos. First work out what these photos are about and what the person wants the video to be (a holiday memory, a property tour, a family event, a project...). Then plan the video's moments.\nReturn ONLY JSON: {\"story\": \"2-4 sentences: what the photos are about (who, where, when, only as evident from the captions or the request) and what the video is for\", \"voice\": \"first_person\" (the person tells their own trip or event: we, I) or \"narrator\" (a presenter explains it), \"tone\": \"a few words\", \"title_idea\": \"<=60 chars\", \"chapters\": [{\"title\": \"<=50 chars\", \"summary\": \"one sentence\", \"moments\": [{\"photos\": [\"P3\"], \"layout\": \"single|sequence|collage\", \"role\": \"opening|establishing|detail|people|climax|transition|closing\", \"note\": \"<=20 words: why this moment matters to the story (its place in the arc), NOT a description of the photos\"}]}], \"unused\": [{\"id\": \"P9\", \"reason\": \"duplicate|blurry|off-topic|surplus\"}]}\nRules:\n- You are shaping ONE story told as a whole, not a list of photo descriptions: give it an arc (how it begins, builds, peaks and closes) and group the photos so each moment serves a part of that arc. The video's script will be written from your story and the person's request; never write notes that describe what a photo shows.\n- Every photo appears in exactly one moment or in unused. A moment has 1 to 9 photos and a layout: single (1 standout photo), sequence (2 to 5 photos shown one after another), collage (3 to 9 photos of the same subject, place and day shown TOGETHER on one screen, in a styled layout: use collages to fit many photos into a short video).\n- This video is 30 seconds and can show about 8 photos. If there are more photos than that, keep the best of near duplicates, drop POOR quality photos first and put the rest in unused; if there are fewer, use single and sequence moments for the best photos and collages for the rest. Prefer variety and what the request is about.\nPACE: about 1 seconds of screen time per photo (dense). Photos must share the screen: collages of 5 to 9 are the main device, with sequences of 2 to 3 for related shots; keep a few standout photos single and full page (about one moment in six) so the pace varies and the best pictures get their moment.\n- Order the moments to tell a story: usually the order things happened, or by theme when there is no sequence. Open with a strong, establishing photo and end with a fitting one.\n- Group into chapters by place, subject or time: 2 to 8 chapters, fewer for short videos (a chapter may be a day, a few days or a week).\n- Lines may say when ('taken Sun 12 Apr 14:32') and where ('GPS place: Paris, France') each photo was taken, from the photo's own data. Trust them over visual guesses for ORDER and for PLACE NAMES. A photo without them is placed by what it shows.\n- The request decides the emphasis. Never invent names, places, dates or events that the captions and the request do not support; say less rather than guess.",
+  "tokens": 4500,
+  "user": "The person's request: Tell the story of this trip\nVideo length: 30 seconds (about 8 photos fit).\n\nPhotos:\nP1: caption number 1 of a path | landscape\nP2: caption number 2 of a path | landscape\nP3: caption number 3 of a path | place: Smoky Mountains | landscape\nP4: caption number 4 of a path | landscape, people\nP5: caption number 5 of a path | landscape\nP6: caption number 6 of a path | place: Smoky Mountains | landscape\nP7: caption number 7 of a path | landscape | POOR quality\nP8: caption number 8 of a path | landscape, people\n\nReturn the JSON now."
+ }
+}

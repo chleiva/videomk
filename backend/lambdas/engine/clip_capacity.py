@@ -161,6 +161,24 @@ def decide_sources(minutes: float, n_photos: int, assets: Sequence[Dict[str, Any
     if own_need + photo_need <= total + 1e-9:
         return {**out, "fits_all": True, "clip_ids": [a["id"] for a in assets], "left_out": [], "photo_cap": None, "clip_budget_s": round(own_need, 2), "sources": {n: len(v["ms"]) for n, v in src.items()}, "offered_s": round(own_need, 2)}
     budget = total if n_photos <= 0 else min(own_need, max(MIXED_CLIP_SHARE * target, total - photo_need))
+    sel = _select_clips(assets, budget, OVERSAMPLE)
+    photo_cap: Optional[int] = None
+    if n_photos > 0:
+        photo_cap = max(MIN_PHOTOS, int((total - sel["used_s"]) / SECONDS_PER_PHOTO))
+        if photo_cap >= n_photos:
+            photo_cap = None
+    return {**out, "fits_all": False, "clip_ids": sel["clip_ids"], "left_out": sel["left_out"], "photo_cap": photo_cap, "clip_budget_s": round(budget, 2),
+            "sources": sel["sources"], "offered_s": sel["offered_s"]}
+
+
+def _select_clips(assets: Sequence[Dict[str, Any]], budget: float, oversample: float) -> Dict[str, Any]:
+    """Which of the person's videos (short clips, and the candidate moments of long videos) are offered for `budget` seconds of pictures: the short clips by the clips' rule (`choose`), the long videos by
+    their share (sqrt of their length) offered as `oversample` x that share in best-scored moments, whole videos left out when not even one moment per video fits. -> {clip_ids (in the order given),
+    left_out, used_s (what the offer needs at most), sources {n: offered moments}, offered_s}."""
+    plain = [a for a in assets if not U.is_moment(a)]
+    grp = U.groups(assets)
+    plain_cost = clip_seconds(plain)
+    src = {n: {"ms": ms, "need": sum(vidup.clip_screen_seconds(a) for a in ms), "dur": _source_duration(ms), "rep": U.representative(ms)} for n, ms in grp.items()}
     w_plain = [U.weight(float(a.get("duration") or 0.0)) for a in plain]
     w_src = {n: U.weight(v["dur"]) for n, v in src.items()}
     wsum = (sum(w_plain) + sum(w_src.values())) or 1.0
@@ -191,16 +209,59 @@ def decide_sources(minutes: float, n_photos: int, assets: Sequence[Dict[str, Any
     src_used = 0.0
     for n in kept:
         share = src_budget * w_src[n] / wk
-        offered[n] = _offer(src[n]["ms"], OVERSAMPLE * share)
+        offered[n] = _offer(src[n]["ms"], oversample * share)
         src_used += min(share, src[n]["need"])
     ids = {a["id"] for a in keep_plain} | {a["id"] for ms in offered.values() for a in ms}
-    photo_cap: Optional[int] = None
+    return {"clip_ids": [a["id"] for a in assets if a["id"] in ids], "left_out": left, "used_s": plain_used + src_used, "sources": {n: len(ms) for n, ms in offered.items()},
+            "offered_s": round(sum(vidup.clip_screen_seconds(a) for ms in offered.values() for a in ms) + plain_used, 2)}
+
+
+def quote_capacity(minutes: float, n_photos: int, assets: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """What the QUOTE says fits (R251), for assets that include candidate moments (real, from a digest, or estimated from the length of each long video): everything fits when every photo and at least one
+    moment of every long video (and every short clip) fits the picture seconds of the length (the story then chooses which moments); otherwise the clips take the usual share and the photos what is left.
+    -> {"fits_all", "photos", "clips" (videos that fit, a long video counts once), "sources_total"}"""
+    target = max(1.0, float(minutes) * 60.0)
+    total = SHARE * target
+    plain = [a for a in assets if not U.is_moment(a)]
+    grp = U.groups(assets)
+    reps = {n: vidup.clip_screen_seconds(U.representative(ms)) for n, ms in grp.items()}
+    need_min = sum(clip_seconds(plain)) + sum(reps.values())
+    photo_need = max(0, int(n_photos)) * SECONDS_PER_PHOTO
+    total_sources = len(plain) + len(grp)
+    if need_min + photo_need <= total + 1e-9:
+        return {"fits_all": True, "photos": int(n_photos), "clips": total_sources, "sources_total": total_sources}
+    budget = total if n_photos <= 0 else min(need_min, max(MIXED_CLIP_SHARE * target, total - photo_need))
+    sel = _select_clips(assets, budget, 1.0)
+    kept = len([i for i in sel["clip_ids"] if i in {a["id"] for a in plain}]) + len(sel["sources"])
+    photos = int(n_photos) if n_photos <= 0 else min(int(n_photos), max(MIN_PHOTOS, int((total - sel["used_s"]) / SECONDS_PER_PHOTO)))
+    return {"fits_all": False, "photos": photos, "clips": kept, "sources_total": total_sources}
+
+
+STORY_POOL = 1.3   # curate.STORY_POOL: the story call is shown at most this many times the picture seconds of the length
+
+
+def decide_pool(minutes: float, n_photos: int, assets: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """R251, photos AND videos together, now that the story call chooses among them: ONE pool of picture seconds (STORY_POOL x the length's 85 %: a photo 1 s, a video moment its own length) is what the
+    story is SHOWN, not what the video uses; the story decides inside the one budget `total_s` and the mechanical trim (`curate.reconcile`) only acts when it comes back over.
+    Everything attached is shown when it fits the pool. Over the pool the clips take at most half of it (more when the photos need less, the formula of `decide`), the short clips by the clips' rule, a
+    long video by its share (sqrt of its length), and the photos are ranked down to what is left (`photo_pool`, at least 3). -> {"pool_s", "total_s", "clip_ids" (shown to the story, in the order given),
+    "left_out", "photo_pool" (None: every photo), "clip_need_s", "photo_need_s", "sources", "everything": bool}"""
+    target = max(1.0, float(minutes) * 60.0)
+    total = SHARE * target
+    pool_s = STORY_POOL * total
+    clip_need = sum(vidup.clip_screen_seconds(a) for a in assets)
+    photo_need = max(0, int(n_photos)) * SECONDS_PER_PHOTO
+    out: Dict[str, Any] = {"pool_s": round(pool_s, 2), "total_s": round(total, 2), "clip_need_s": round(clip_need, 2), "photo_need_s": round(photo_need, 2)}
+    if clip_need + photo_need <= pool_s + 1e-9:
+        return {**out, "everything": True, "clip_ids": [a["id"] for a in assets], "left_out": [], "photo_pool": None, "sources": {n: len(ms) for n, ms in U.groups(assets).items()}}
+    budget = min(clip_need, max(MIXED_CLIP_SHARE * pool_s, pool_s - photo_need)) if n_photos > 0 else pool_s
+    sel = _select_clips(assets, budget, 1.0)
+    photo_pool: Optional[int] = None
     if n_photos > 0:
-        photo_cap = max(MIN_PHOTOS, int((total - plain_used - src_used) / SECONDS_PER_PHOTO))
-        if photo_cap >= n_photos:
-            photo_cap = None
-    return {**out, "fits_all": False, "clip_ids": [a["id"] for a in assets if a["id"] in ids], "left_out": left, "photo_cap": photo_cap, "clip_budget_s": round(budget, 2),
-            "sources": {n: len(ms) for n, ms in offered.items()}, "offered_s": round(sum(vidup.clip_screen_seconds(a) for ms in offered.values() for a in ms) + plain_used, 2)}
+        photo_pool = max(MIN_PHOTOS, int((pool_s - min(sel["offered_s"], budget)) / SECONDS_PER_PHOTO))   # (the offer may pass its budget by one moment: the photos are not squeezed for that)
+        if photo_pool >= n_photos:
+            photo_pool = None
+    return {**out, "everything": False, "clip_ids": sel["clip_ids"], "left_out": sel["left_out"], "photo_pool": photo_pool, "sources": sel["sources"]}
 
 
 # ---------------------------------------------------------------------------------------------- what the finished plan used

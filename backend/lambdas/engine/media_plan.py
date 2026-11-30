@@ -49,7 +49,7 @@ def required_ids(plan: Dict[str, Any], assets: Sequence[Dict[str, Any]]) -> Set[
     from common import understand as U
 
     shown = shown_ids(plan)
-    need = {a["id"] for a in assets if a.get("id") and not U.is_moment(a)}
+    need = {a["id"] for a in assets if a.get("id") and (not U.is_moment(a) or a.get("chosen"))}   # R251: a moment the story chose is required like a short clip (each used once); a candidate nobody chose is not
     for ms in U.groups(assets).values():
         if not any(a["id"] in shown for a in ms):
             need.add(U.representative(ms)["id"])

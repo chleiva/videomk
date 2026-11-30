@@ -77,15 +77,25 @@ def _dims(header: Dict[str, Any]) -> Tuple[int, int]:
     return max(2, int(w * k) // 2 * 2), max(2, int(h * k) // 2 * 2)
 
 
-def source_header(n: int, of: int, doc: Dict[str, Any]) -> Dict[str, Any]:
+def source_header(n: int, of: int, doc: Dict[str, Any], taken: Optional[str] = None) -> Dict[str, Any]:
     """What the producer reads about the whole video. `language` only when people speak: `header.language` alone is not trusted (older digests said "en" for a video with no speech: R247 contract section 12)."""
     h = doc.get("header") or {}
     return {"n": int(n), "of": int(of), "duration_s": round(float(h.get("duration_s") or 0.0), 1), "has_audio": bool(h.get("has_audio")), "has_speech": bool(h.get("has_speech")),
             "speech_s": round(float(h.get("speech_s") or 0.0), 1), "language": vidup.clean_line(h.get("language"), 12) if h.get("has_speech") else "", "gist": vidup.clean_line(h.get("gist"), 320),
-            "moments": len(doc.get("moments") or []), "moments_stored": int(h.get("moments_stored") or len(doc.get("moments") or []))}
+            "moments": len(doc.get("moments") or []), "moments_stored": int(h.get("moments_stored") or len(doc.get("moments") or [])), **({"taken": str(taken)[:19]} if _stamp(taken, 0) else {})}
 
 
-def moment_assets(n: int, of: int, source_id: str, doc: Dict[str, Any], first_id: int, *, sound: bool) -> List[Dict[str, Any]]:
+def _stamp(taken: Optional[str], offset_s: float) -> str:
+    """The capture time of a moment: the video's own capture time (`taken`, ISO, from the library item) plus where in the video the moment starts; '' when the video has no capture time."""
+    import datetime
+    try:
+        t = datetime.datetime.strptime(str(taken)[:19], "%Y-%m-%dT%H:%M:%S")
+    except (TypeError, ValueError):
+        return ""
+    return (t + datetime.timedelta(seconds=float(offset_s))).strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def moment_assets(n: int, of: int, source_id: str, doc: Dict[str, Any], first_id: int, *, sound: bool, taken: Optional[str] = None) -> List[Dict[str, Any]]:
     """The planner assets of ONE source's digest (a `get` view cut to its budget): one per candidate moment, in time order, numbered `V<first_id>`, `V<first_id+1>`, ...
     `sound`: the person's sound choice for this video (default on for a bare id): a moment then carries what is said (the producer must not talk over it) and is cut with its sound.
     Every text that came from a model or a transcript is made safe for the prompt (one line, no brackets, bounded); nothing here is an instruction."""
@@ -104,9 +114,10 @@ def moment_assets(n: int, of: int, source_id: str, doc: Dict[str, Any], first_id
         a: Dict[str, Any] = {"id": f"V{first_id + len(out)}", "clip": None, "w": w, "h": hgt, "duration": length, "audio": bool(sound and has_audio), "key": None, "audio_key": None, "lines": [],
                              "summary": seen or vidup.NO_DESCRIPTION, "speech": said,
                              "moment": {"src": int(n), "m": vidup.clean_line(m.get("id"), 12), "source_id": str(source_id), "start": round(start, 2), "end": round(start + length, 2),
-                                        "score": round(float(m.get("score") or 0.0), 3), "speech": bool(m.get("has_speech")), "why": vidup.clean_line(m.get("why"), 60), "sound": bool(sound and has_audio)}}
+                                        "score": round(float(m.get("score") or 0.0), 3), "speech": bool(m.get("has_speech")), "why": vidup.clean_line(m.get("why"), 60), "sound": bool(sound and has_audio),
+                                        **({"taken": _stamp(taken, start)} if _stamp(taken, start) else {})}}
         if not out:
-            a["source_header"] = source_header(n, of, doc)
+            a["source_header"] = source_header(n, of, doc, taken)
         out.append(a)
     return out
 
@@ -139,3 +150,24 @@ def fmt_duration(seconds: float) -> str:
     if s >= 60:
         return f"{s // 60} min {s % 60:02d} s"
     return f"{s} s"
+
+
+def chosen_view(assets: Sequence[Dict[str, Any]], ids: Sequence[str]) -> List[Dict[str, Any]]:
+    """The assets the STORY chose (R251), as the director is given them: each flagged `chosen` (a chosen moment is used once, like a short clip; a candidate nobody chose is not), in the order given, and each
+    video's header (what it is about) moved onto its first CHOSEN moment with the number of moments chosen, so the director still reads what the video is."""
+    want = set(ids)
+    hdr = {int(a["moment"]["src"]): a["source_header"] for a in assets if is_moment(a) and a.get("source_header")}
+    out: List[Dict[str, Any]] = []
+    seen_src: set = set()
+    for a in assets:
+        if a["id"] not in want:
+            continue
+        b = {k: v for k, v in a.items() if k != "source_header"}
+        b["chosen"] = True
+        if is_moment(a):
+            n = int(a["moment"]["src"])
+            if n not in seen_src and n in hdr:
+                seen_src.add(n)
+                b["source_header"] = {**hdr[n], "moments": sum(1 for x in assets if x["id"] in want and is_moment(x) and int(x["moment"]["src"]) == n)}
+        out.append(b)
+    return out

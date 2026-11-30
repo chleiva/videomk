@@ -45,9 +45,26 @@ class Facts:
     def total(self) -> int:
         return self.photos + len(self.videos)
 
-    def assets(self) -> List[Dict[str, Any]]:
-        """The videos as the planner and the capacity rule see them (engine.clip_capacity.decide): id, the part used, speech."""
-        return [{"id": f"V{i + 1}", "duration": float(v["used_s"]), "speech": v.get("speech") or ""} for i, v in enumerate(self.videos)]
+    def assets(self, estimate_moments: bool = False) -> List[Dict[str, Any]]:
+        """The videos as the planner and the capacity rule see them (engine.clip_capacity.decide): id, the part used, speech.
+        R251 `estimate_moments` (the server understands long videos): a library or declared video longer than 20 s is counted as the moments its digest will have, ESTIMATED from its length (the digest's own
+        count: `lv.digest.moments_cap`, 3 at 20 s, 8 at 5 minutes, 12 at 16 minutes, 29 at 2 hours), each as long as a typical moment (8 s, no speech assumed); the quote does not know what is cached.
+        A long video counts once however many moments it has (`clip_capacity.quote_capacity`)."""
+        from common import understand as U
+        out: List[Dict[str, Any]] = []
+        src = 0
+        for v in self.videos:
+            if estimate_moments and v.get("origin") in ("library", "declared") and float(v["source_s"]) > U.LIGHT_S:
+                src += 1
+                n = max(3, min(48, int(round(2.5 * (float(v["source_s"]) / 60.0) ** 0.5)) + 2))
+                for k in range(n):
+                    a = {"id": f"V{len(out) + 1}", "duration": 8.0, "speech": "", "moment": {"src": src, "start": k * float(v["source_s"]) / n, "end": k * float(v["source_s"]) / n + 8.0, "score": 0.5}}
+                    if k == 0:
+                        a["source_header"] = {"duration_s": float(v["source_s"])}
+                    out.append(a)
+            else:
+                out.append({"id": f"V{len(out) + 1}", "duration": float(v["used_s"]), "speech": v.get("speech") or ""})
+        return out
 
 
 def collect_facts(user: str, options: Dict[str, Any], declared: Optional[Dict[str, Any]] = None, cfg: Optional[Dict[str, Any]] = None) -> Facts:
@@ -194,7 +211,7 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     r = gate.rights if gate is not None else None
     room = TECHNICAL_MAX_PHOTOS if (r is None or unlimited_plan) else int(r["photos_per_video"])
     plan_max_min = (int(r["max_seconds"]) / 60.0) if (r is not None and not unlimited_plan) else None
-    cap = pricing.capacity(minutes, facts.photos, facts.assets(), presets=format_options.LENGTH_PRESETS, plan_max_minutes=plan_max_min)
+    cap = pricing.capacity(minutes, facts.photos, facts.assets(understand_media.enabled(cfg)), presets=format_options.LENGTH_PRESETS, plan_max_minutes=plan_max_min)
     free_s = float(cfg.get("source_free_seconds", 20))
     long_minutes = [pricing.started_source_minutes(s, int(cfg.get("source_max_minutes", 240))) for s in facts.source_seconds if s > free_s]
     est = pricing.eta(minutes, resolution=resolution or "1080p", look=options.get("style"), n_photos=facts.photos, n_short_videos=len([s for s in facts.source_seconds if s <= free_s]),

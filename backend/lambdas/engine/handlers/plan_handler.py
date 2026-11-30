@@ -56,7 +56,8 @@ def _remember_photos(video_id: str, photos: Any) -> None:
         logging.warning("PHOTO_RESTORE_NOT_SAVED video=%s", video_id)
 
 
-def _user_photos(video_id: str, user_id: str, media_ids: Any, spent: Dict[str, float], prompt: str, minutes: float, media_meta: Any = None, big: bool = False, photo_cap: Optional[int] = None):
+def _user_photos(video_id: str, user_id: str, media_ids: Any, spent: Dict[str, float], prompt: str, minutes: float, media_meta: Any = None, big: bool = False, photo_cap: Optional[int] = None,
+                 clips: Optional[Any] = None, pool_photos: Optional[int] = None):
     """The user's uploads made safe and understood. Returns (usable photos, skipped [{id, reason}], story).
     Cheap by design (engine/curate.py): the photos are shown to a small model on contact sheets of 10, then one text-only call works out the story."""
     ids = usermedia.valid_media_ids(media_ids)
@@ -72,6 +73,8 @@ def _user_photos(video_id: str, user_id: str, media_ids: Any, spent: Dict[str, f
         return text
 
     story_tokens = curate.story_max_tokens(curate.pool_size(len(photos), minutes))   # the answer names every photo once: its room follows the count (R230: 4,500 flat cut a 300-photo story off and replaced it with the mechanical grouping)
+    if clips:   # R251: the answer also names every video moment once: the room follows the items it is shown (photos in the pool + video items)
+        story_tokens = curate.story_max_tokens(curate.story_items(len(photos) if pool_photos is None else min(len(photos), pool_photos), len(clips)))
 
     def ask_text(system: str, user: str) -> str:
         text, meta = llm.complete(system, user, max_tokens=story_tokens)
@@ -80,7 +83,7 @@ def _user_photos(video_id: str, user_id: str, media_ids: Any, spent: Dict[str, f
             logging.warning("PHOTO_STORY_CUT photos=%s max_tokens=%s (the story is replaced by the mechanical grouping)", len(photos), story_tokens)
         return text
 
-    flagged, story = curate.curate(photos, thumbs, prompt, minutes, ask_vision=ask_vision, ask_text=ask_text, **({"cap": photo_cap} if photo_cap else {}))   # photo_cap: the person's clips take part of the video (clip_capacity)
+    flagged, story = curate.curate(photos, thumbs, prompt, minutes, ask_vision=ask_vision, ask_text=ask_text, **({"cap": photo_cap} if photo_cap else {}), **({"clips": clips, "pool_photos": pool_photos} if clips else {}))   # photo_cap: the person's clips take part of the video (clip_capacity); R251: with `clips` the story chooses among photos and video moments in ONE budget
     if flagged:
         logging.warning("photo review flagged %s of %s photos: %s", len(flagged), len(ids), [f["reason"] for f in flagged])
     logging.warning("photos: %s uploaded, %s usable (%s with a time, %s with a place), story of %s moments (%s photos used), cost so far $%.4f", len(ids), len(photos), sum(1 for p in photos if p.get("taken")), named, len(curate.moments(story)), len(curate.used_ids(story)), spent.get("photos", 0.0))
@@ -220,15 +223,34 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     photos, skipped, story = [], [], None
     from common import vidup
     clip_assets = vidup.load_assets(event, awsio.get_json)   # every ready clip of the request (many clips: read back from the file the launcher kept in S3, vidup.spill_assets)
-    capacity = clip_capacity.decide(minutes, len(event.get("media") or []), clip_assets) if clip_assets else None   # R243: the clips and photos that fit this length (everything, when everything fits)
+    sees = bool(clip_assets and event.get("media") and os.environ.get("STORY_SEES_CLIPS", "1") != "0")   # R251: the story call is shown the person's videos too (short clips and moments of long videos), as items of the same catalogue as the photos
+    if sees:
+        pool = clip_capacity.decide_pool(minutes, len(event.get("media") or []), clip_assets)   # ONE pool of picture seconds: what the story is SHOWN; the story decides inside the one budget
+        logging.warning("STORY_POOL items=%s clips_shown=%s of %s photos=%s photo_pool=%s pool_s=%s total_s=%s clip_need_s=%s photo_need_s=%s left_out=%s", len(clip_assets), len(pool["clip_ids"]), len(clip_assets), len(event.get("media") or []),
+                        pool["photo_pool"], pool["pool_s"], pool["total_s"], pool["clip_need_s"], pool["photo_need_s"], len(pool["left_out"]))
+        capacity = None
+    else:
+        pool = None
+        capacity = clip_capacity.decide(minutes, len(event.get("media") or []), clip_assets) if clip_assets else None   # R243: the clips and photos that fit this length (everything, when everything fits)
     if capacity and not capacity["fits_all"]:
         logging.warning("CLIP_CAPACITY clips=%s used=%s left_out=%s photos=%s photo_cap=%s total_s=%s clip_budget_s=%s", len(clip_assets), len(capacity["clip_ids"]), len(capacity["left_out"]), len(event.get("media") or []),
                         capacity["photo_cap"], capacity["total_s"], capacity["clip_budget_s"])
     used_clip_ids = set(capacity["clip_ids"]) if capacity else set()
     video_assets = [a for a in clip_assets if a["id"] in used_clip_ids] if capacity and not capacity["fits_all"] else clip_assets   # what the planner is given
+    if sees:
+        shown = set(pool["clip_ids"])
+        video_assets = [a for a in clip_assets if a["id"] in shown]
     if event.get("media"):
         photos, skipped, story = _user_photos(video_id, user_id, event["media"], spent, prompt, minutes, event.get("media_meta"), big=format_options.is_4k(event.get("resolution")),
-                                              photo_cap=capacity["photo_cap"] if capacity else None)
+                                              photo_cap=capacity["photo_cap"] if capacity else None, **({"clips": video_assets, "pool_photos": pool["photo_pool"]} if sees else {}))
+        if sees and story and story.get("clips_seen"):   # the story SAW the videos: the director is given exactly the video items it chose (each used once, the clips' own rule); what it left out is left out
+            chosen = set(curate.used_clip_ids(story))
+            logging.warning("STORY_CLIPS seen=%s chosen=%s unused=%s sources_chosen=%s", len(story["clips_seen"]), len(chosen), len(story.get("clips_unused") or []),
+                            len({a["moment"]["src"] for a in video_assets if a["id"] in chosen and a.get("moment")}))
+            from common import understand
+            video_assets = understand.chosen_view(video_assets, chosen)
+        elif sees:
+            logging.warning("STORY_CLIPS the story did not see the videos (no usable answer): the engine's own rules place them")
         if not photos:
             return {**base, "plot": {"legit": False, "reason": "None of your photos could be used" + (f" ({skipped[0]['reason']})" if skipped else "") + ". Try different photos."}}
     provider, ask_tools = (None, None) if event.get("no_web_research") is True else _web_tools(spent)   # a first video reads the encyclopedia only (R196): no web agent, no search cost

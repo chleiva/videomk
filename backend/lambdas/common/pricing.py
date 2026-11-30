@@ -217,7 +217,13 @@ def capacity(minutes: float, n_photos: int, assets: Sequence[Dict[str, Any]], *,
     already fits or none does."""
     from engine import clip_capacity as cc
 
+    from common import understand as U
+    has_moments = any(U.is_moment(x) for x in assets)
+
     def fit(m: float) -> Dict[str, Any]:
+        if has_moments:   # R251: long videos are counted by their moments (a long video counts once: it fits when at least one of its moments does)
+            q = cc.quote_capacity(m, n_photos, assets)
+            return {"fits_all": q["fits_all"], "photos": q["photos"], "clips": q["clips"]}
         d = cc.decide(m, n_photos, assets)
         if not assets:
             keep_p = min(n_photos, photo_slots(m))
@@ -225,7 +231,7 @@ def capacity(minutes: float, n_photos: int, assets: Sequence[Dict[str, Any]], *,
         keep_p = n_photos if d["photo_cap"] is None else min(n_photos, d["photo_cap"])
         return {"fits_all": bool(d["fits_all"]), "photos": keep_p, "clips": len(d["clip_ids"])}
     now = fit(float(minutes))
-    out = {"fits_all": now["fits_all"], "photos_fit": now["photos"], "clips_fit": now["clips"], "would_leave_out": (n_photos - now["photos"]) + (len(assets) - now["clips"]), "suggested_minutes": None}
+    out = {"fits_all": now["fits_all"], "photos_fit": now["photos"], "clips_fit": now["clips"], "would_leave_out": (n_photos - now["photos"]) + ((len({x["moment"]["src"] for x in assets if U.is_moment(x)}) + len([x for x in assets if not U.is_moment(x)]) if has_moments else len(assets)) - now["clips"]), "suggested_minutes": None}
     if not now["fits_all"]:
         for m in sorted(float(x) for x in presets):
             if m > float(minutes) + EPS and (plan_max_minutes is None or m <= plan_max_minutes + EPS) and fit(m)["fits_all"]:

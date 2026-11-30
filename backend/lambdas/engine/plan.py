@@ -808,7 +808,7 @@ def settle_clip_order(plan: Dict[str, Any], assets: List[Dict[str, Any]], user_t
     warns: List[str] = []
     clip_idx = [i for i, b in enumerate(beats) if _is_clip_beat(b)]
     own_moment = {a["id"] for a in assets if isinstance(a.get("moment"), dict)}   # R251: a moment of a long video is where the producer put it (a talk summed up in time order ends with its last moment): never moved forward
-    late = [i for i in clip_idx if n >= 3 and i >= int(n * CLIP_FRONT_SHARE + 0.999) and i > 0 and beats[i]["scene"]["props"]["user_clip"] not in own_moment]
+    late = [i for i in clip_idx if n >= 3 and i >= int(n * CLIP_FRONT_SHARE + 0.999) and i > 0 and (beats[i]["scene"]["props"]["user_clip"] not in own_moment or beats[i].get("auto"))]   # R251: a moment the PRODUCER placed stays; one the rules had to add (`auto`) goes into the body like any added clip, never after the closing
     if late:   # R246: the silent clip beats right before the first late one go with it (the rules add the clips the planner left out in a row at the end: leaving the first of them behind put the others before it)
         run = late[0]
         while run - 1 > 0 and _is_clip_beat(beats[run - 1]) and beats[run - 1].get("silent") and (run - 1) not in late:
@@ -920,7 +920,7 @@ def ensure_video_clips(plan: Dict[str, Any], assets: List[Dict[str, Any]], aspec
             taken.add(bid)
             said = (a.get("summary") or "").strip().rstrip(".")
             sc = {"type": "clip", "props": {"user_clip": a["id"], "fit": vidup.settle_fit(None, a["w"], a["h"], aspect, resolution), "alt": (said or "My video clip")[:70]}}
-            added_beats.append({"id": bid, "narration": "", "silent": True, "hold": clamp_hold(vidup.clip_screen_seconds(a), vidup.HARD_MAX_USED_SECONDS), "scene": sc})
+            added_beats.append({"id": bid, "narration": "", "silent": True, "auto": True, "hold": clamp_hold(vidup.clip_screen_seconds(a), vidup.HARD_MAX_USED_SECONDS), "scene": sc})
             plan["beats"].append(added_beats[-1])
         warns.append("added scenes for unused video clips: " + ", ".join(a["id"] for a in missing))
         slot_added_by_order(plan, added_beats, assets)
