@@ -59,13 +59,13 @@ KNOBS: Dict[str, tuple] = {
     "enforce": (True, "bool", None, None),                       # the plan limits at the launcher (length, resolution, watermark, photos). False: limits are reported but not enforced
     "free_max_seconds": (30, "int", 15, 720),                    # longest video a Free account may make
     "free_max_resolution": ("1080p", "resolution", None, None),  # highest resolution on Free
-    "welcome_credits": (2, "int", 0, 50),                        # one-time welcome allowance (0 = none)
+    "welcome_credits": (2, "int", 0, 500),                        # one-time welcome allowance (0 = none)
     "welcome_valid_days": (30, "int", 1, 365),
-    "free_daily_credits": (0, "int", 0, 10),                     # the recurring free credit (0 = off)
+    "free_daily_credits": (0, "int", 0, 100),                    # the recurring free credit (0 = off)
     "free_credit_cadence": ("daily", "cadence", None, None),     # 'daily', or 'weekly' = at most free_credits_per_week claim days in a calendar week
     "free_credits_per_week": (3, "int", 1, 7),
     "weekly_allowance": (True, "bool", None, None),              # R178: Free gets `free_weekly_credits` per 7-day window counted from the signup day (UTC); unused ones are not carried. True replaces the recurring daily credit; False = the daily/cadence knobs above
-    "free_weekly_credits": (4, "int", 0, 50),
+    "free_weekly_credits": (4, "int", 0, 500),
     "plan_weekly_release": (True, "bool", None, None),           # R178: a paid plan's monthly bundle is released in four weekly parts (exact total, remainder in week 4); False = the whole bundle at the start of the month
     "free_daily_budget_credits": (15, "int", 0, 1_000_000),      # ALL free credits spent by ALL accounts in one UTC day; reached = free creation pauses until 00:00 UTC. 0 = no free creation at all
     "free_budget_unlimited": (False, "bool", None, None),        # True switches the global budget off (no ceiling)
@@ -104,8 +104,28 @@ KNOBS: Dict[str, tuple] = {
     "photos_per_video_pro": (200, "int", 1, TECHNICAL_MAX_PHOTOS),
     "photos_per_video_max": (TECHNICAL_MAX_PHOTOS, "int", 1, TECHNICAL_MAX_PHOTOS),
     "claim_retention_days": (730, "int", 30, 3650),              # how long a free-allowance claim (a salted hash, nothing else) is kept
+    # ---- R248 (docs/CREATE_QUOTE_AND_CREDITS_V2_2026-11-30.md): the price of a video, the quote and the ledger scale. Every number below is a runtime knob (no deploy). DARK by default: `pricing_model` v1 charges exactly what it always did.
+    "pricing_model": ("v1", "pricing_model", None, None),        # 'v1' (default): 1 credit per started minute, x the 4K multiplier, x credit_scale: what released apps compute on the phone. 'v2': + source minutes + attachments (common/pricing.py). Flip only after apps read POST .../videos/quote
+    "credit_scale": (1, "int", 1, 1000),                         # the LEDGER unit: 1 = today's credits, 10 = every balance, grant and price x10 (scripts: backend/scripts/credits_scale_migration.py moves the wallet rows and this knob together). Plan grants (code table) follow it at read time
+    "credits_per_output_minute": (10.0, "float", 0.0, 10000.0),  # v2: credits per started minute of video at 1080p, in REFERENCE units (scale 10): the live price is value x credit_scale / 10, rounded up once
+    "credits_4k_multiplier": (3.0, "float", 1.0, 100.0),         # v2: the multiplier of 4K on the output part only (v1 uses engine.format_options.MULTIPLIER_4K, the same 3)
+    "source_free_seconds": (20, "int", 0, 3600),                 # v2: a video of at most this long is an attachment only; longer is a SOURCE (priced by its minutes)
+    "source_minute_credits": (1.0, "float", 0.0, 10000.0),       # v2: reference credits per started minute of a source (0.75 = 60 % margin, 1.0 = 70 %, 1.5 = 80 %: docs/CREDITS_VS_COST_AUDIT_2026-11-30.md section 3)
+    "source_min_credits": (3.0, "float", 0.0, 10000.0),          # v2: the least a source over source_free_seconds pays (its fixed part)
+    "source_max_minutes": (240, "int", 1, 100000),               # v2: minutes of one source that are priced (4 hours)
+    "attachments_free": (20, "int", 0, 500),                     # v2: photos and videos together that cost nothing
+    "attachments_per_credit": (7.0, "float", 0.1, 100000.0),     # v2: above attachments_free, one reference credit per started block of this many
+    "quote_max_credits": (600.0, "float", 1.0, 1000000.0),       # v2: a price above this (reference units) is refused with a plain message
+    "quote_token_ttl_s": (600, "int", 30, 86400),                # how long a price token is valid
+    "quote_analysis_concurrency": (5, "int", 1, 500),            # the ETA model: analysis workers that run at once (QA 20, prod 5: keep in step with vidupConcurrency)
+    "net_credit_value_usd": (0.236, "float", 0.0, 100.0),        # what a PAID credit of scale 1 nets after the store fee (Max yearly 0.236, monthly 0.283, Pro 0.425): the R199 'unprofitable' check. Was the gross 0.278
+    "cost_alarm_counts_extras": (True, "bool", None, None),      # R199 thresholds also see the video's attachments and source minutes (recorded on the row at Create); False = length only, as before
+    "late_cancel_policy": (False, "bool", None, None),           # OFF by default: a cancel after the render started refunds in full. True: only `late_cancel_free_per_day` such cancels a day refund in full, the next ones keep back `late_cancel_keep_share` of the credits
+    "late_cancel_free_per_day": (3, "int", 0, 1000),
+    "late_cancel_keep_share": (0.5, "float", 0.0, 1.0),          # the sunk part: render, speech and script are about 90 % of a video's cost, the render alone about half (audit section 1)
 }
 CADENCES = ("daily", "weekly")
+PRICING_MODELS = ("v1", "v2")
 
 _cache: Dict[str, Any] = {"at": 0.0, "raw": None}
 _override: Optional[Dict[str, Any]] = None
@@ -154,6 +174,10 @@ def _coerce(name: str, value: Any) -> Any:
     if kind == "resolution":
         if value not in RESOLUTION_ORDER:
             raise ValueError(f"{name} must be one of {', '.join(RESOLUTION_ORDER)}")
+        return value
+    if kind == "pricing_model":
+        if value not in PRICING_MODELS:
+            raise ValueError(f"{name} must be one of {', '.join(PRICING_MODELS)}")
         return value
     if kind == "cadence":
         if value not in CADENCES:
@@ -221,6 +245,7 @@ def rights(plan: str, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     day_knob = cfg.get(f"video_clips_per_day_{out['id']}")   # R243: a runtime number for the daily clip analyses, when one is set
     if day_knob is not None:
         out["video_clips_per_day"] = int(day_knob)
+    out["credits_per_month"], out["credits_cap"] = scaled(out["credits_per_month"], cfg), scaled(out["credits_cap"], cfg)   # R248: the plan table is in today's credits; the ledger scale (knob credit_scale, 1 until the migration) applies at read time
     out["video_clips_per_video"] = out["photos_per_video"]   # R230: photos and videos share ONE total per video (the owner: "the same number in total, any number"); the clips' own per-video table is gone
     out["lv_enabled"], out["lv_jobs_per_day"] = bool(cfg.get(f"lv_enabled_{out['id']}", True)), int(cfg.get(f"lv_jobs_per_day_{out['id']}", KNOBS[f"lv_jobs_per_day_{out['id']}"][0]))   # R222: long videos by plan, from the runtime knobs
     if out["id"] == "free":
@@ -238,6 +263,25 @@ def lowest_plan(test, cfg: Optional[Dict[str, Any]] = None) -> Optional[str]:
         if test(rights(p, cfg)):
             return p
     return None
+
+
+def credit_scale(cfg: Optional[Dict[str, Any]] = None) -> int:
+    """The ledger scale in force (knob `credit_scale`: 1 until the x10 migration). Never below 1."""
+    cfg = config() if cfg is None else cfg
+    try:
+        return max(1, int(cfg.get("credit_scale", 1)))
+    except (TypeError, ValueError):
+        return 1
+
+
+def scaled(credits: Any, cfg: Optional[Dict[str, Any]] = None) -> int:
+    """`credits` of the code tables (in today's credits: the plan grants and caps) in the live ledger unit."""
+    return int(credits) * credit_scale(cfg)
+
+
+def pricing_model(cfg: Optional[Dict[str, Any]] = None) -> str:
+    cfg = config() if cfg is None else cfg
+    return "v2" if cfg.get("pricing_model") == "v2" else "v1"
 
 
 def usd(credits: float, cfg: Optional[Dict[str, Any]] = None) -> float:

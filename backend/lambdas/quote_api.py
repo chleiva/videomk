@@ -1,0 +1,260 @@
+"""POST /users/{user_id}/videos/quote : ONE price before Create (R248, docs/CREATE_QUOTE_AND_CREDITS_V2_2026-11-30.md). Served by the launcher function (sf_launcher.handler routes `.../videos/quote` here),
+so it reads the same library, clip records and wallet with the same permissions as Create and the price is worked out by the SAME function (common/pricing.py).
+
+Request: the Create fields that matter for the price, all optional: `target_minutes`, `resolution`, `style` (the look, only for the time), `media` (uploaded photo ids), `library_media` (My media ids,
+photos and videos), `video_assets` (clip ids), and `declared` {photos: n, videos: [seconds, ...]} for attachments that are not uploaded yet (the phone knows their count and duration). Same validation and
+limits as Create (the same `validate_options`): the quote never says yes to what Create would refuse; a plan limit is reported in `issues` (200) instead of a 403 so the screen can still show a price.
+
+Response 200: {credits, credits_parts, breakdown, minutes, resolution, model, balance, enough, unlimited, eta_seconds {low, high}, eta_model, capacity {fits_all, photos_fit, clips_fit, would_leave_out,
+suggested_minutes}, limits {max_total, plan, max_seconds, max_minutes, photos_per_video, resolutions}, attachments {photos, videos, sources}, allowed, issues, price_token, price_token_expires_at}.
+The app shows ONE thing from it: `credits`. Refusals: 401, 403, 400 (same texts as Create), 404 `attachment_not_found` (an id that is not the caller's own, ready attachment: another person's id looks exactly like a missing one),
+400 `quote_too_big` (v2 only: above quote_max_credits).
+
+Create with `price_token` (see `price_for_create`): the price shown is the price charged, never higher.
+"""
+import logging
+import os
+import time
+from typing import Any, Dict, List, Optional, Tuple
+
+from common import deletion, entitlements, fanout, free_grants, i18n, library, plans, pricing, vidup, wallet
+from common.http import json_response
+from common.identity import extract_cognito_sub
+from common.photo_ids import MAX_PHOTOS as TECHNICAL_MAX_PHOTOS
+from engine import format_options
+
+logger = logging.getLogger()
+MAX_DECLARED = TECHNICAL_MAX_PHOTOS
+
+
+class Facts:
+    """What the price needs to know about the attachments, read from the person's own records."""
+
+    def __init__(self) -> None:
+        self.photos = 0
+        self.videos: List[Dict[str, Any]] = []     # {id, origin, source_s, used_s, speech, ready}
+        self.not_found: List[str] = []
+        self.not_ready: List[str] = []
+
+    @property
+    def source_seconds(self) -> List[float]:
+        return [float(v["source_s"]) for v in self.videos]
+
+    @property
+    def total(self) -> int:
+        return self.photos + len(self.videos)
+
+    def assets(self) -> List[Dict[str, Any]]:
+        """The videos as the planner and the capacity rule see them (engine.clip_capacity.decide): id, the part used, speech."""
+        return [{"id": f"V{i + 1}", "duration": float(v["used_s"]), "speech": v.get("speech") or ""} for i, v in enumerate(self.videos)]
+
+
+def collect_facts(user: str, options: Dict[str, Any], declared: Optional[Dict[str, Any]] = None, cfg: Optional[Dict[str, Any]] = None) -> Facts:
+    """The attachments of a validated request (`options` as `sf_launcher.validate_options` returns them: media, library_media, video_assets) read from THIS user's records only: a library id or a clip id
+    of another person is simply absent (`not_found`). Photo uploads (`media`) are counted, not read (their price part is a count; Create checks they finished). `declared` adds attachments that are
+    not uploaded yet. Reads are 16 at a time (common/fanout)."""
+    cfg = plans.config() if cfg is None else cfg
+    used = float(vidup.used_seconds(cfg))
+    f = Facts()
+    f.photos = len(options.get("media") or [])
+    lib_ids = list(dict.fromkeys(options.get("library_media") or []))
+    found = library.batch_get(user, lib_ids) if lib_ids else {}
+    for mid in lib_ids:
+        it = found.get(mid)
+        if it is None:
+            f.not_found.append(mid)
+        elif library.is_video(it):
+            src = float(it.get("dur") or 0.0)
+            f.videos.append({"id": mid, "origin": "library", "source_s": src, "used_s": min(src, used) if src > 0 else vidup.CLIP_SLOT_S, "speech": "", "ready": True})
+        else:
+            f.photos += 1
+    clip_ids = list(options.get("video_assets") or [])
+    for cid, rec in zip(clip_ids, fanout.run(lambda c: vidup.get_record(user, c), clip_ids) if clip_ids else []):
+        if not rec:
+            f.not_found.append(cid)
+            continue
+        dur = float(rec.get("duration") or 0.0)
+        src = float(rec.get("source_duration") or dur)
+        ready = vidup.usable(rec)
+        if not ready:
+            f.not_ready.append(cid)
+        f.videos.append({"id": cid, "origin": "clip", "source_s": src, "used_s": dur if dur > 0 else vidup.CLIP_SLOT_S, "ready": ready,
+                         "speech": str(rec.get("transcript") or "") if rec.get("audio_used") else ""})
+    for i, s in enumerate((declared or {}).get("videos") or []):
+        s = float(s)
+        f.videos.append({"id": f"declared{i + 1}", "origin": "declared", "source_s": s, "used_s": min(s, used) if s > 0 else vidup.CLIP_SLOT_S, "speech": "", "ready": True})
+    f.photos += int((declared or {}).get("photos") or 0)
+    return f
+
+
+def parse_declared(body: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """`declared` {photos: int, videos: [seconds]}: attachments the phone knows but has not uploaded. Raises ValueError with a plain message for a wrong shape."""
+    d = body.get("declared")
+    if d is None:
+        return None
+    if not isinstance(d, dict) or set(d) - {"photos", "videos"}:
+        raise ValueError("'declared' must be {photos, videos}")
+    photos = d.get("photos", 0)
+    vids = d.get("videos", [])
+    if isinstance(photos, bool) or not isinstance(photos, int) or photos < 0 or not isinstance(vids, list):
+        raise ValueError("'declared.photos' must be a whole number and 'declared.videos' a list of seconds")
+    if any(isinstance(s, bool) or not isinstance(s, (int, float)) or not (0 <= s <= 24 * 3600) for s in vids):
+        raise ValueError("'declared.videos' must be durations in seconds")
+    if photos + len(vids) > MAX_DECLARED:
+        raise ValueError(f"'declared' holds at most {MAX_DECLARED} items")
+    return {"photos": photos, "videos": [float(s) for s in vids]}
+
+
+def _mac(domain: str, value: str) -> str:
+    return deletion.mac(domain, value)
+
+
+def sign(user: str, result: Dict[str, Any], cfg: Dict[str, Any]) -> Tuple[Optional[str], Optional[str]]:
+    """(price_token, expires_at ISO) or (None, None) when the server key cannot be read: the quote still answers, Create then charges the price at that time (like a released app)."""
+    ttl = int(cfg.get("quote_token_ttl_s", 600))
+    try:
+        return pricing.make_token(user, result, _mac, ttl_s=ttl), wallet._iso(time.time() + ttl)
+    except Exception:   # noqa: BLE001 - a signing problem never stops a quote
+        logger.exception("QUOTE_TOKEN_SIGN_FAILED")
+        return None, None
+
+
+def _multipliers(resolution: Optional[str], cfg: Dict[str, Any]) -> Tuple[float, float]:
+    v1 = float(format_options.credits_multiplier(resolution))
+    return v1, (float(cfg.get("credits_4k_multiplier", 3.0)) if v1 != 1 else 1.0)
+
+
+def price_of(minutes: float, resolution: Optional[str], facts: Optional[Facts], cfg: Dict[str, Any], model: Optional[str] = None) -> Dict[str, Any]:
+    """THE function both the quote and Create call: the price of this video with these attachments (common/pricing.price)."""
+    v1m, v2m = _multipliers(resolution, cfg)
+    return pricing.price(minutes, multiplier=v2m, v1_multiplier=v1m, n_photos=facts.photos if facts else 0, source_seconds=facts.source_seconds if facts else (), cfg=cfg, model=model)
+
+
+def _balance(user: str, event: Dict[str, Any], gate: Any) -> Tuple[Optional[int], bool]:
+    """(balance or None when unreadable, unlimited). Read only: nothing is granted by a quote."""
+    try:
+        if gate is not None:
+            w = wallet._balance_plans(user, now=time.time(), tz=None, ctx=free_grants.context(event), grant=False)
+            return int(w["balance"]), bool(w["unlimited"])
+        unlimited = wallet.is_unlimited(user)
+        return (wallet.UNLIMITED_DISPLAY if unlimited else sum(int(b["remaining"]) for b in wallet._live_buckets(user, time.time()))), unlimited
+    except Exception:   # noqa: BLE001
+        logger.exception("QUOTE_BALANCE_FAILED")
+        return None, False
+
+
+def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
+    import plan_gate
+    import sf_launcher as sl   # the same validation as Create (imported here: sf_launcher routes to this module)
+
+    loc = i18n.pick_locale(event)
+    path_user, user = ((event or {}).get("pathParameters") or {}).get("user_id"), extract_cognito_sub(event)
+    if not user:
+        return json_response(401, {"message": i18n.t("err.unauthorized", loc)})
+    if not path_user or path_user != user:
+        return json_response(403, {"message": i18n.t("err.forbidden", loc)})
+    try:
+        body = sl.parse_body(event)
+        options = sl.validate_options(body)
+        declared = parse_declared(body)
+    except sl.BadRequest as e:
+        return json_response(400, {"message": i18n.error_text(e, loc)})
+    except ValueError as e:
+        return json_response(400, {"message": str(e)})
+    cfg = plans.config()
+    gate = plan_gate.begin(user, event)
+    total_declared = (declared["photos"] + len(declared["videos"])) if declared else 0
+    if len(options.get("media") or []) + len(options.get("library_media") or []) + len(options.get("video_assets") or []) + total_declared > TECHNICAL_MAX_PHOTOS:
+        return json_response(400, {"message": i18n.t("plan.photos_max", loc, max=TECHNICAL_MAX_PHOTOS, picked=len(options.get("media") or []) + len(options.get("library_media") or []) + len(options.get("video_assets") or []) + total_declared),
+                                   "code": "too_many_attachments", "max": TECHNICAL_MAX_PHOTOS})
+    facts = collect_facts(user, options, declared, cfg)
+    if facts.not_found:
+        return json_response(404, {"code": "attachment_not_found", "message": i18n.t("plan.quote_not_found", loc), "ids": facts.not_found[:20]})
+
+    # the plan's limits, reported (never refused here): the same check Create runs, on a copy that has the right counts
+    probe = {k: v for k, v in options.items() if k in ("target_minutes", "resolution")}
+    probe["media"] = ["p"] * facts.photos
+    probe["video_assets"] = ["v"] * len(facts.videos)
+    issues: List[Dict[str, Any]] = []
+    plan_id, unlimited_plan = (gate.plan, bool(gate.ent.get("unlimited"))) if gate is not None else (None, False)
+    default_minutes = float(os.environ.get("DEFAULT_TARGET_MINUTES", "3"))
+    if gate is not None:
+        try:
+            plans.check_create(probe, gate.plan, gate.cfg, default_minutes=default_minutes, unlimited=unlimited_plan, user=user)
+        except plans.PlanError as e:
+            issues.append(e.body(loc))
+    minutes = float(options.get("target_minutes") or probe.get("target_minutes") or default_minutes)
+    resolution = options.get("resolution") or probe.get("resolution")
+    result = price_of(minutes, resolution, facts, cfg)
+    if result["too_big"]:
+        return json_response(400, {"code": "quote_too_big", "message": i18n.t("plan.quote_too_big", loc), "max_credits": result["breakdown"].get("max_credits")})
+    balance, unlimited = _balance(user, event, gate)
+    enough = True if unlimited else (None if balance is None else balance >= result["credits"])
+    r = gate.rights if gate is not None else None
+    room = TECHNICAL_MAX_PHOTOS if (r is None or unlimited_plan) else int(r["photos_per_video"])
+    plan_max_min = (int(r["max_seconds"]) / 60.0) if (r is not None and not unlimited_plan) else None
+    cap = pricing.capacity(minutes, facts.photos, facts.assets(), presets=format_options.LENGTH_PRESETS, plan_max_minutes=plan_max_min)
+    free_s = float(cfg.get("source_free_seconds", 20))
+    long_minutes = [pricing.started_source_minutes(s, int(cfg.get("source_max_minutes", 240))) for s in facts.source_seconds if s > free_s]
+    est = pricing.eta(minutes, resolution=resolution or "1080p", look=options.get("style"), n_photos=facts.photos, n_short_videos=len([s for s in facts.source_seconds if s <= free_s]),
+                      source_minutes=long_minutes, concurrency=int(cfg.get("quote_analysis_concurrency", 5)))
+    token, expires = sign(user, result, cfg)
+    out = {"credits": result["credits"], "credits_parts": result["parts"], "breakdown": result["breakdown"], "minutes": minutes, "resolution": resolution or format_options.DEFAULT_RESOLUTION, "model": result["model"],
+           "credit_scale": result["scale"], "balance": balance, "enough": enough, "unlimited": unlimited, "eta_seconds": {"low": est["low"], "high": est["high"]}, "eta_model": est["model"], "capacity": cap,
+           "limits": {"max_total": room, "plan": plan_id, "max_seconds": int(r["max_seconds"]) if r is not None else None, "max_minutes": round(int(r["max_seconds"]) / 60.0, 4) if r is not None else None,
+                      "photos_per_video": room, "resolutions": list(r["resolutions"]) if r is not None else None},
+           "attachments": {"photos": facts.photos, "videos": len(facts.videos), "sources": len(long_minutes), **({"not_ready": facts.not_ready[:20]} if facts.not_ready else {})},
+           "allowed": not issues, "issues": issues, "price_token": token, "price_token_expires_at": expires}
+    return json_response(200, out, {"Cache-Control": "private, no-store", "Content-Language": loc, **i18n.vary_headers()})
+
+
+# ------------------------------------------------------------------------------------------------ Create
+class PriceChanged(Exception):
+    """Create must not charge: the price now is above what the person was shown (`reason`: changed, expired, token_invalid)."""
+
+    def __init__(self, credits: int, quoted: Optional[int], reason: str):
+        super().__init__(reason)
+        self.credits, self.quoted, self.reason = credits, quoted, reason
+
+
+def wants_facts(cfg: Dict[str, Any]) -> bool:
+    """Create reads the attachments' records only where the price depends on them (v2). v1 charges by length alone: no extra read, nothing a released app does changes."""
+    return plans.pricing_model(cfg) == "v2"
+
+
+def price_for_create(user: str, minutes: float, resolution: Optional[str], facts: Optional[Facts], token: Any, cfg: Dict[str, Any], *, now: Optional[float] = None) -> Tuple[int, Dict[str, Any]]:
+    """(the credits Create charges, the fields the video row keeps). Raises PriceChanged.
+    The rules (docs/CREATE_QUOTE_AND_CREDITS_V2_2026-11-30.md section 3):
+      * no token: the price now (released apps; they computed it on the phone and v1 gives them the same number);
+      * a valid token and the same facts: at most the quoted credits (a knob raised after the quote cannot raise it; a price that fell is charged lower);
+      * a valid token and other facts, or an EXPIRED token (signature still valid): the price now when it is not above the quoted credits, else PriceChanged (nothing is charged, the app shows the new number);
+      * a token that is malformed, tampered or another account's: PriceChanged (the number the person saw cannot be trusted)."""
+    result = price_of(minutes, resolution, facts, cfg)
+    row: Dict[str, Any] = {}
+    if token not in (None, ""):
+        body, why = pricing.read_token(token, user, _mac, now=now)
+        if body is None:
+            raise PriceChanged(result["credits"], None, "token_invalid")
+        quoted = int(body["c"])
+        credits, rule = pricing.charge_for(result, body)
+        if why == "expired" and rule == "quoted":   # the signature is valid, only the time has passed: a stale quote no longer pins the price, it only caps what can be charged
+            credits, rule = (result["credits"], "changed_lower") if result["credits"] <= quoted else (result["credits"], "changed_higher")
+        if rule == "changed_higher":
+            raise PriceChanged(result["credits"], quoted, "expired" if why == "expired" else "changed")
+        row["quoted_credits"], row["price_rule"] = quoted, rule
+    else:
+        credits = int(result["credits"])
+    if result["model"] == "v2" or token not in (None, "") or result["scale"] != 1:   # v1 without a token keeps its row exactly as it always was
+        row.update({"pricing_model": result["model"], "credit_scale": result["scale"], "net_credit_usd": float(cfg.get("net_credit_value_usd", 0.236))})
+        if result["model"] == "v2":
+            row["price_parts"] = ",".join(f"{p['kind']}={p['credits']}" for p in result["parts"])
+    return credits, row
+
+
+def retry_credits(item: Dict[str, Any], minutes: float, resolution: Optional[str], cfg: Optional[Dict[str, Any]] = None) -> int:
+    """What 'Try again' charges. v1 (and any row made under v1): the price of the length, as always. A row made under v2: what it paid, in today's ledger unit (the person accepted that price; a retry never costs more)."""
+    cfg = plans.config() if cfg is None else cfg
+    if str(item.get("pricing_model") or "") == "v2" and item.get("credits_charged"):
+        was = max(1, int(item.get("credit_scale") or 1))
+        return max(1, int(round(float(item["credits_charged"]) * plans.credit_scale(cfg) / was)))
+    return wallet.credits_for_minutes(minutes, resolution)

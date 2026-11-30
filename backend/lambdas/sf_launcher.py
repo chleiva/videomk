@@ -21,8 +21,9 @@ from common.http import json_response
 from common.identity import extract_cognito_sub
 import plan_gate
 import prepare_media
+import quote_api   # R248: POST .../videos/quote and the price rules Create shares with it
 import video_retry
-from common import deck_limits, dictation, fanout, i18n, own_media_only, treatment_switch, recovery, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
+from common import deck_limits, dictation, fanout, i18n, own_media_only, pricing, treatment_switch, recovery, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
@@ -523,6 +524,8 @@ def handler(event: Dict[str, Any], context: Any):
     if isinstance(event, dict) and event.get("prepare_media_step"):   # R192: the generate workflow's own steps (only Step Functions can invoke this function this way): prepare the library videos AFTER Create
         return prepare_media.handle(event, context)
     resource, method = str((event or {}).get("resource") or ""), str((event or {}).get("httpMethod") or "").upper()
+    if resource.endswith("/videos/quote"):   # R248: POST /users/{user_id}/videos/quote, one price before Create (lambdas/quote_api.py). Read only: it keeps working while new videos are paused
+        return quote_api.handler(event, context)
     if not resource.endswith("/{video_id}/cancel") and method != "DELETE":   # the owner's emergency switch "stop all new videos" (common/ops_switches.py): generate and retry answer 503 `maintenance`; cancel and delete keep working; fails open
         stopped = ops_switches.maintenance(event)
         if stopped:
@@ -592,6 +595,13 @@ def handler(event: Dict[str, Any], context: Any):
         if existing:
             # R205: a phone that lost the first answer (or was killed before it read it) asks again with the same id: it must learn the same thing the first answer said
             return json_response(202, {"message": "workflow already started", "video_id": video_id, **({"first_video": True} if existing.get("first_video") is True else {})})
+
+    # R248: what the price may depend on, read BEFORE the library videos and clips are turned into clip ids. v1 (default) charges by length alone: no read, nothing changes for a released app. v2 reads the
+    # person's own library items and clip records (16 at a time) to know their durations; the token the quote gave is checked at the charge below.
+    pcfg = plans.config()
+    price_token = body.get("price_token")
+    n_attach = len(options.get("media") or []) + len(options.get("library_media") or []) + len(options.get("video_assets") or [])
+    price_facts = quote_api.collect_facts(user_id, options, None, pcfg) if quote_api.wants_facts(pcfg) else None
 
     if options.get("video_assets") and vidup.retired():   # R227: clip ids in the request (the checks of validate_options above keep their texts)
         return clips_retired_response(user_id, loc, "sf_launcher.video_assets")
@@ -676,7 +686,15 @@ def handler(event: Dict[str, Any], context: Any):
     minutes = options.get("target_minutes") or float(os.environ.get("DEFAULT_TARGET_MINUTES", "3"))
     options["target_minutes"] = minutes
     resolution = options.get("resolution")
-    credits = wallet.credits_for_minutes(minutes, resolution)   # 4K costs the options table's multiplier (3); the rule lives in the wallet
+    try:   # R248: the price comes from common/pricing.py (v1: the wallet's rule x the ledger scale; v2: + sources and attachments); with the quote's `price_token` it is never higher than the quote
+        credits, price_row = quote_api.price_for_create(user_id, minutes, resolution, price_facts, price_token, pcfg)
+    except quote_api.PriceChanged as e:
+        usage.release_recent(user_id, fingerprint)
+        return json_response(409, {"code": "price_changed", "message": i18n.t("plan.price_changed", loc, credits=e.credits), "credits": e.credits, "quoted": e.quoted, "reason": e.reason})
+    price_row = {k: (Decimal(str(v)) if isinstance(v, float) else v) for k, v in price_row.items()}
+    extras_usd = pricing.extras_cost_estimate_usd(n_attach, price_facts.source_seconds if price_facts else (), free_seconds=float(pcfg.get("source_free_seconds", 20))) if pcfg.get("cost_alarm_counts_extras", True) else 0.0
+    if extras_usd > 0:   # the R199 alarm gives a video with attachments or sources room for what they cost (engine/costs.py `est_extra_usd`); a plain video has none and its thresholds do not move
+        price_row.update({"est_extra_usd": Decimal(str(extras_usd)), "n_attach": n_attach})
     multiplier = format_options.credits_multiplier(resolution)
     try:
         if gate is not None:
@@ -701,7 +719,7 @@ def handler(event: Dict[str, Any], context: Any):
 
     try:
         _register_intent(user_id, prompt, video_id, usage_day, idempotent=idempotent, credits=credits, charge=charged, resolution=resolution,
-                         request={"options": options, "library_media": library_ids}, extra={**plan_gate.record(gate, credits), **stt_extra, **prepare_media.row_fields(options)})
+                         request={"options": options, "library_media": library_ids}, extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **prepare_media.row_fields(options)})
         resp = _sfn.start_execution(
             stateMachineArn=sm_arn,
             name=video_id,  # one execution per video; duplicate starts fail fast

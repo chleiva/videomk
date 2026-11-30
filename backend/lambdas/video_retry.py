@@ -27,7 +27,8 @@ from botocore.exceptions import ClientError
 from common.http import json_response
 from common.identity import extract_cognito_sub
 import plan_gate
-from common import failure_kinds, fanout, first_video as first_video_mod, i18n, library, recovery, share_revoke, usage, wallet
+import quote_api   # R248: what a retry charges
+from common import failure_kinds, fanout, first_video as first_video_mod, i18n, library, plans, recovery, share_revoke, usage, wallet
 from common.photo_ids import upload_key
 from engine import format_options
 
@@ -353,7 +354,7 @@ def retry_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
 
     minutes = options.get("target_minutes") or float(os.environ.get("DEFAULT_TARGET_MINUTES", "3"))
     resolution = options.get("resolution")
-    credits = wallet.credits_for_minutes(minutes, resolution)
+    credits = quote_api.retry_credits(item, minutes, resolution)   # v1: the price of the length, as always; a row made under v2: what it paid
     gate = plan_gate.begin(user, event)   # the same plan limits and free-credit rules as a new video (docs/PLANS.md); None where plans are off
     refused = plan_gate.check(gate, dict(options), loc, explicit_length=True, default_minutes=minutes)
     if refused:
@@ -512,6 +513,41 @@ def clear_published(user: str, video_id: str) -> int:
     return n
 
 
+def render_started(item: Dict[str, Any]) -> bool:
+    """True once money has gone into the render of this attempt (its chunks add `render_gbs` / `c_render` to the row): after that most of the cost of the video is spent and cannot be taken back."""
+    def f(k: str) -> float:
+        try:
+            return float(item.get(k) or 0)
+        except (TypeError, ValueError):
+            return 0.0
+    return f("c_render") > 0 or f("render_gbs") > 0
+
+
+def late_cancel_keep(user: str, item: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> int:
+    """Credits a cancel keeps back (R248, audit gap 3, docs/CREDITS_VS_COST_AUDIT_2026-11-30.md section 2). The rule, all knobs, OFF by default (`late_cancel_policy` false: returns 0, behaviour unchanged):
+    a cancel AFTER the render started (`render_started`) refunds in full for the first `late_cancel_free_per_day` such cancels of the account in a UTC day; every further one keeps back
+    `late_cancel_keep_share` (0.5: the render is about half the cost) of the credits charged, rounded to whole credits. A cancel before the render started always refunds in full. A failure of the
+    counter refunds in full (never punish a person for our fault). A test or staff account was charged nothing, so there is nothing to keep."""
+    cfg = plans.config() if cfg is None else cfg
+    if not cfg.get("late_cancel_policy") or not render_started(item):
+        return 0
+    try:
+        usage.consume(f"latecancel:{user}", limit=int(cfg.get("late_cancel_free_per_day", 3)))
+        return 0   # one of the free ones
+    except usage.QuotaExceeded:
+        pass
+    except Exception:   # noqa: BLE001
+        logger.exception("LATE_CANCEL_COUNTER_FAILED user=%s", plans.user_tag(user))
+        return 0
+    try:
+        credits = int(float(item.get("credits_charged") or 0))
+    except (TypeError, ValueError):
+        return 0
+    keep = int(round(credits * float(cfg.get("late_cancel_keep_share", 0.5))))
+    logger.info("VIDEO_LATE_CANCEL_KEPT video=%s credits=%s kept=%s", item.get("video_id"), credits, keep)
+    return max(0, min(credits, keep))
+
+
 def cancel_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     """POST /users/{user_id}/videos/{video_id}/cancel (docs/CREATE_API.md "Cancel a video"). Only the owner, only a video that is being made.
     Order: the row is moved to CANCELLED by ONE conditional write (two taps, or a tap racing the workflow's own end: exactly one wins); only the winner stops the
@@ -551,9 +587,10 @@ def cancel_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
             _sfn.stop_execution(executionArn=arn, error="CANCELLED", cause="cancelled by the owner")
         except Exception as e:   # noqa: BLE001 - already ended or never started: the row is cancelled either way, and status writes of late steps are refused (generate_video/db.FROZEN_STATUSES)
             logger.warning("VIDEO_CANCEL_STOP %s video=%s", type(e).__name__, video_id)
-    refunded = 0
+    refunded, kept = 0, 0
     try:
-        refunded = wallet.refund_video(item)   # exactly once per attempt
+        kept = late_cancel_keep(user, item)   # R248: OFF by default (0): a cancel after the render started refunds in full, as always
+        refunded = wallet.refund_video(item, keep=kept)   # exactly once per attempt
     except Exception:   # noqa: BLE001
         logger.exception("VIDEO_CANCEL_REFUND_FAILED video=%s", video_id)
     clear_prefix(video_id)   # the working files; the photos stay for "Try again"
@@ -566,7 +603,7 @@ def cancel_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
     except Exception:   # noqa: BLE001
         pass
     logger.info("VIDEO_CANCELLED video=%s refunded=%s", video_id, refunded)
-    return json_response(200, {"message": "cancelled", "video_id": video_id, "status": "CANCELLED", "retries": int(item.get("retries") or 0), "refunded": refunded})
+    return json_response(200, {"message": "cancelled", "video_id": video_id, "status": "CANCELLED", "retries": int(item.get("retries") or 0), "refunded": refunded, **({"kept": kept} if kept else {})})
 
 
 EDIT_BUSY_S = 20 * 60   # an edit that started rendering less than this ago is still writing the video's files
