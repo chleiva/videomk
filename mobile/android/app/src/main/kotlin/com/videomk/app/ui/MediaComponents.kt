@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -245,12 +246,14 @@ private fun SelectBadge(selected: Boolean, number: Int?, modifier: Modifier = Mo
 /** The search field (40 dp, filled, no border) and, under it, what was understood as removable chips. */
 @Composable
 fun MediaSearchBar(vm: MediaViewModel, modifier: Modifier = Modifier, label: String? = null) {
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         androidx.compose.foundation.text.BasicTextField(
             value = vm.search.query, onValueChange = { vm.onQuery(it) }, singleLine = true,
             textStyle = MaterialTheme.typography.bodyMedium.copy(color = Vmk.colors.text),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(Vmk.colors.primary),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { vm.searchNow(); keyboard?.hide() }),   // the Search key asks now (R273: it did nothing)
             modifier = Modifier.fillMaxWidth().testTag("mediaSearch"),
             decorationBox = { inner ->
                 Row(
@@ -268,6 +271,9 @@ fun MediaSearchBar(vm: MediaViewModel, modifier: Modifier = Modifier, label: Str
                 }
             },
         )
+        if (vm.relaxedFilters.isNotEmpty() && vm.photos.isNotEmpty()) {   // R273: a filter that would have left nothing was let go; say so
+            Text(stringResource(R.string.media_search_relaxed, vm.relaxedFilters.joinToString(", ")), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("searchRelaxed"))
+        }
         if (label != null || vm.understoodChips.isNotEmpty()) {
             androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (label != null) item { Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }

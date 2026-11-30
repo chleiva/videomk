@@ -420,7 +420,8 @@ fun MediaBody(
                 photos = emptyList(), selected = emptySet(), selecting = false, columns = columns, onOpen = {}, onToggle = {}, onLongPress = {}, onDragSelect = {}, onNearEnd = {},
                 header = header, localTiles = localTiles,
             )
-            vm.loading && vm.photos.isEmpty() -> SkeletonGrid(columns, Modifier.padding(top = 4.dp))
+            (vm.loading || vm.searching) && vm.photos.isEmpty() -> SkeletonGrid(columns, Modifier.padding(top = 4.dp))
+            vm.searchError != null && vm.photos.isEmpty() -> StateMessage(stringResource(R.string.media_search_failed), vm.searchError!!, stringResource(R.string.common_try_again)) { vm.searchNow() }
             vm.error != null && vm.photos.isEmpty() -> StateMessage(stringResource(R.string.media_load_failed), vm.error!!, stringResource(R.string.common_try_again)) { vm.refresh() }
             vm.photos.isEmpty() && vm.search.active && !vm.searching -> StateMessage(stringResource(R.string.media_no_match_title), stringResource(if (vm.kind == MediaKind.Video) R.string.mvid_no_video_match else R.string.media_no_match_text), stringResource(R.string.media_clear_search)) { vm.clearSearch() }
             vm.photos.isEmpty() && !vm.search.active && vm.kind == MediaKind.Video && !emptyInCollection -> Column(Modifier.fillMaxSize()) { header?.invoke(); VideosEmptyState(onAddVideos) }

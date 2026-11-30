@@ -310,4 +310,6 @@
         <item quantity="other">¿Cancelar %1$d subidas?</item>
     </plurals>
     <string name="media_loading_photos">Cargando tus fotos</string>
+    <string name="media_search_failed">La búsqueda no funcionó</string>
+    <string name="media_search_relaxed">Nada coincidió con %1$s, así que estas son las coincidencias más cercanas.</string>
 </resources>

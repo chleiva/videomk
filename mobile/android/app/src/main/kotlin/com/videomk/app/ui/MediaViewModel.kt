@@ -67,7 +67,7 @@ class MediaViewModel(
     private fun filter() = MediaFilter(collection = col, kind = kind, counts = true)
 
     fun setCollectionFilter(id: String?) { activeCollection = id; clearSearchOnly(); refresh() }
-    private fun clearSearchOnly() { debouncer.cancel(); search = SearchState(); searchResult = null; understoodChips = emptyList(); fromPrompt = false; counts = null }
+    private fun clearSearchOnly() { debouncer.cancel(); searchSeq++; search = SearchState(); searchResult = null; searchError = null; searching = false; understoodChips = emptyList(); fromPrompt = false; counts = null }
     var summary by mutableStateOf<MediaSummary?>(null); private set
     var collections by mutableStateOf<List<MediaCollection>>(emptyList()); private set
     var photos by mutableStateOf<List<MediaPhoto>>(emptyList()); private set      // what the grid shows right now (timeline or search result)
@@ -84,6 +84,11 @@ class MediaViewModel(
     var notice by mutableStateOf<String?>(null)
     var fromPrompt by mutableStateOf(false); private set
     private var searchResult: SearchResult? = null
+    /** R273: why the last search failed (shown in place of the list, with "Try again"); null when it worked or none is running. */
+    var searchError by mutableStateOf<String?>(null); private set
+    private var searchSeq = 0   // a search that was overtaken by a newer one never writes its answer
+    /** The timeline is what the grid shows only when no search is typed: a typed search owns the grid (its answer, its loading, its error), whatever the timeline's own refreshes do. */
+    private val timelineVisible: Boolean get() = searchResult == null && !search.active
     private var started = false
 
     /** Photos uploaded but not listed yet (the server is preparing them): the "Getting N photos ready" line. */
@@ -97,8 +102,8 @@ class MediaViewModel(
         val a = api ?: return null
         return try {
             val page = a.items(60, null, filter())
-            listing.mergeHead(page); offline = false; if (searchResult == null) page.counts?.let { counts = it }
-            if (searchResult == null) photos = listing.items
+            listing.mergeHead(page); offline = false; if (timelineVisible) page.counts?.let { counts = it }
+            if (timelineVisible) photos = listing.items
             val s = a.summary(); summary = s
             runCatching { collections = a.collections() }
             gettingReady = tracker.missing(s.count)
@@ -144,15 +149,15 @@ class MediaViewModel(
             loading = photos.isEmpty(); error = null
             try {
                 val page = a.items(60, null, filter())
-                listing.replace(page); offline = false; if (searchResult == null) page.counts?.let { counts = it }
+                listing.replace(page); offline = false; if (timelineVisible) page.counts?.let { counts = it }
                 if (collectionId == null) cache?.savePage("first-${kind.wire}", page)
-                if (searchResult == null) photos = listing.items
+                if (timelineVisible) photos = listing.items
                 runCatching { summary = a.summary(); collections = a.collections() }
             } catch (e: CancellationException) { throw e
             } catch (e: ApiError.Network) {
                 offline = true
                 val cached = if (collectionId == null) cache?.loadPage("first-${kind.wire}") else null
-                if (cached != null && photos.isEmpty()) { listing.replace(cached); photos = listing.items } else if (photos.isEmpty()) error = e.message
+                if (cached != null && photos.isEmpty()) { listing.replace(cached); if (timelineVisible) photos = listing.items } else if (photos.isEmpty()) error = e.message
             } catch (e: ApiError) { error = e.message } catch (e: Exception) { error = ApiError.Server.message }
             loading = false
         }
@@ -187,7 +192,7 @@ class MediaViewModel(
     fun refreshLinksIfStale() {
         val a = api ?: return
         if (!listing.linksStale()) return
-        viewModelScope.launch { runCatching { listing.refreshLinks(a.items(60, null, filter()).items); if (searchResult == null) photos = listing.items } }
+        viewModelScope.launch { runCatching { listing.refreshLinks(a.items(60, null, filter()).items); if (timelineVisible) photos = listing.items } }
     }
 
     // adding videos: the raw queue (core/RawVideoQueue.kt) does the work; the screen hands the finished ones to the grid
@@ -211,24 +216,45 @@ class MediaViewModel(
         viewModelScope.launch { runSearch(text.trim()); fromPrompt = understoodChips.isNotEmpty() || photos.isNotEmpty(); if (photos.isNotEmpty()) preselect(photos.map { it.id }) }
     }
 
-    fun clearSearch() { debouncer.cancel(); search = SearchState(); searchResult = null; understoodChips = emptyList(); fromPrompt = false; photos = listing.items; counts = null; if (tracker.pending) poller.start() }
+    fun clearSearch() { debouncer.cancel(); searchSeq++; search = SearchState(); searchResult = null; searchError = null; searching = false; understoodChips = emptyList(); fromPrompt = false; photos = listing.items; counts = null; if (tracker.pending) poller.start() }
 
     fun dropChip(label: String) {
         search = search.drop(label)
         viewModelScope.launch { runSearch(search.query.trim(), search.dropped) }
     }
 
+    /** The keyboard's Search key (and "Try again"): ask now, without waiting for the typing pause. */
+    fun searchNow() {
+        if (!search.active) return
+        debouncer.cancel()
+        viewModelScope.launch { runSearch(search.query.trim(), search.dropped) }
+    }
+
+    /**
+     * One search. The grid never keeps showing the timeline as if nothing happened: while it runs the grid is empty (the skeleton), and when it fails the grid says so ([searchError], the query stays
+     * in the field). An answer with no items is the honest "No photos match" state.
+     */
     private suspend fun runSearch(q: String, drop: List<String> = emptyList()) {
         val a = api ?: return
         if (q.isBlank()) { clearSearch(); return }
-        searching = true
+        val mine = ++searchSeq
+        searching = true; searchError = null
+        if (searchResult == null) photos = emptyList()
         try {
             val r = a.search(q, if (limit < 100) 100 else 60, drop, null, kind)
+            if (mine != searchSeq) return
             searchResult = r; understoodChips = r.understood.chips; photos = r.items; r.counts?.let { counts = it }
         } catch (e: CancellationException) { throw e
-        } catch (e: ApiError) { notice = e.message } catch (e: Exception) { notice = ApiError.Server.message }
-        searching = false
+        } catch (e: Exception) {
+            if (mine != searchSeq) return
+            searchResult = null; understoodChips = emptyList(); photos = emptyList()
+            searchError = (e as? ApiError)?.message ?: ApiError.Server.message
+        }
+        if (mine == searchSeq) searching = false
     }
+
+    /** What the server let go ("Nothing matched Wengen, so ..."): the labels, or empty. */
+    val relaxedFilters: List<String> get() = searchResult?.understood?.relaxed ?: emptyList()
 
     // selection
 

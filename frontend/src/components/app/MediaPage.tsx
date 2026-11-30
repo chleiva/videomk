@@ -231,7 +231,8 @@ export default function MediaPage() {
   const pendingOn = vids.snap.tiles.length > 0;
 
   let body: React.ReactNode;
-  if (lib.error === "load" && lib.items.length === 0) body = <EmptyState title={t("media.load_error")} action={<button type="button" className="btn btn-primary" onClick={() => void lib.refresh()}>{t("gen.retry")}</button>} />;
+  if (lib.error === "search" && lib.items.length === 0 && lib.query.trim()) body = <EmptyState title={t("media.search_error")} action={<button type="button" className="btn btn-primary" onClick={() => void lib.refresh()}>{t("gen.retry")}</button>} />;
+  else if (lib.error === "load" && lib.items.length === 0) body = <EmptyState title={t("media.load_error")} action={<button type="button" className="btn btn-primary" onClick={() => void lib.refresh()}>{t("gen.retry")}</button>} />;
   else if (settling > 0 && lib.items.length === 0 && !lib.query && !filterOn) body = <div className="mgrid" role="status" aria-label={t("gen.loading")}>{Array.from({ length: Math.min(settling, 24) }, (_, i) => <div key={i} className="mtile skeleton" />)}</div>;
   else if (lib.loading && lib.items.length === 0) body = <div className="mgrid" role="status" aria-label={t("gen.loading")}>{Array.from({ length: 12 }, (_, i) => <div key={i} className="mtile skeleton" />)}</div>;
   else if (!lib.query && !filterOn && lib.items.length === 0) body = pendingOn ? null : <EmptyState {...emptyOf(lib.kind)} />;
