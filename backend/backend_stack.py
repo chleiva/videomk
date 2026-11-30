@@ -492,7 +492,7 @@ class BackendStack(Stack):
         wallet_res = user_id.add_resource("wallet")
         usage_res = user_id.add_resource("usage")   # R262 (docs/CREDITS_LEDGER_AND_USAGE_API_2026-11-30.md): GET usage/{activity, receipt/{id}, summary}: ONE greedy child, served by the wallet function (wallet_api.py -> usage_api.py)
         usage_proxy = usage_res.add_resource("{proxy+}")
-        consent_res = user_id.add_resource("ai-consent")   # R269 (docs/AI_CONSENT_AND_REPORT_2026-11-30.md): GET / PUT / DELETE the AI data consent, served by the wallet function (wallet_api.consent_route). Native apps only: no CORS preflight (the web app adds one when it gets the sheet)
+        consent_res = user_id.add_resource("ai-consent")   # R269 (docs/AI_CONSENT_AND_REPORT_2026-11-30.md): GET / PUT / DELETE the AI data consent, served by the wallet function (wallet_api.consent_route). One CORS preflight (OPTIONS) for the web app's sheet, added in the loop below
         uploads_res = user_id.add_resource("uploads")
 
         # R265: where a stage is production-like the pool cannot be deleted by a stack update or a console click, and its sign-up and reset e-mails go through SES from our own domain (Cognito's
@@ -568,7 +568,7 @@ class BackendStack(Stack):
         CfnOutput(self, "AssetsBucketName", value=assets_bucket.bucket_name)
         authorizer = apigw.CognitoUserPoolsAuthorizer(self, "ApiAuthorizer", cognito_user_pools=[user_pool])
 
-        for resource, methods in ((users, ["GET", "POST", "OPTIONS"]), (user_id, ["GET", "POST", "OPTIONS"]), (videos, ["GET", "POST", "OPTIONS"]), (generate, ["POST", "OPTIONS"]), (quote_res, ["POST", "OPTIONS"]), (video_item, ["GET", "DELETE", "OPTIONS"]), (retry_res, ["POST", "OPTIONS"]), (resume_res, ["POST", "OPTIONS"]), (cancel_res, ["POST", "OPTIONS"]), (wallet_res, ["GET", "OPTIONS"]), (usage_proxy, ["GET", "OPTIONS"]), (uploads_res, ["POST", "OPTIONS"])):
+        for resource, methods in ((users, ["GET", "POST", "OPTIONS"]), (user_id, ["GET", "POST", "OPTIONS"]), (videos, ["GET", "POST", "OPTIONS"]), (generate, ["POST", "OPTIONS"]), (quote_res, ["POST", "OPTIONS"]), (video_item, ["GET", "DELETE", "OPTIONS"]), (retry_res, ["POST", "OPTIONS"]), (resume_res, ["POST", "OPTIONS"]), (cancel_res, ["POST", "OPTIONS"]), (wallet_res, ["GET", "OPTIONS"]), (usage_proxy, ["GET", "OPTIONS"]), (uploads_res, ["POST", "OPTIONS"]), (consent_res, ["GET", "PUT", "DELETE", "OPTIONS"])):
             resource.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=methods, allow_headers=["Content-Type", "Authorization", "X-Region", "X-Timezone", "X-Locale"])
 
         cognito_auth = dict(authorization_type=apigw.AuthorizationType.COGNITO, authorizer=authorizer)

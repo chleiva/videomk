@@ -11,6 +11,9 @@ import type { LookChoice, LookContext, LooksCaps } from "./looks";
 import { lengthLock, parseLengthLimits, parsePlanState } from "./plan";
 import type { LengthLimits, PlanState } from "./plan";
 import { parseDictationCaps } from "./betterDictation";
+import { parseConsentStatus } from "./aiConsent";
+import type { AiConsentStatus } from "./aiConsent";
+import { aiConsent } from "./aiConsentApi";
 import type { DictationCaps } from "./betterDictation";
 import { parseVideoUploadCaps } from "./videoClips";
 import { parsePricing } from "./quote";
@@ -35,6 +38,7 @@ export interface Capabilities {
   video_upload?: VideoUploadCaps;   // the person's own clips (docs/VIDEO_UPLOAD_CLIENTS_2026-11-28.md); absent: no "Add a video"
   quote?: boolean;                  // R248: POST .../videos/quote exists: the price, the time and the fit come from the server (absent: the local price)
   pricing?: PricingCaps;            // R248: `quote_required` true means the number is the server's alone (the local rule is not used)
+  aiConsent?: AiConsentStatus;      // R269: the AI data consent block (version, whether this account agreed, the providers, the privacy page); absent on a server without it
   first_video?: FirstVideoCaps;     // R196: the five starter ideas of a person's first video (docs/FIRST_VIDEO_EXPERIENCE_DESIGN.md); absent where the server has the policy off
 }
 
@@ -267,7 +271,7 @@ export function parseCapabilities(b: any): Capabilities | null {
     aspects: b.aspects, resolutions: b.resolutions, platforms: Array.isArray(b.platforms) ? b.platforms : [], languages: Array.isArray(b.languages) ? b.languages : [], lengths: b.lengths,
     max_photos: b.max_photos, plan_max_photos: typeof b.plan_max_photos === "number" ? b.plan_max_photos : undefined, intake: b.intake !== false, deck: parseDeckCaps(b.deck), watermark: parseWatermarkCaps(b.watermark),
     looks: parseLooks(b.looks, b.looks_with_media === true), ...(parseExperimental(b.experimental) ? { experimental: parseExperimental(b.experimental) } : {}), ...(limits.planMaxSeconds != null || limits.locked.length ? { limits } : {}), ...(plans.plan || plans.free ? { plans } : {}), dictation: parseDictationCaps(b.dictation),
-    video_upload: parseVideoUploadCaps(b.video_upload), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video), ...(b.quote === true ? { quote: true } : {}), pricing: parsePricing(b.pricing),
+    video_upload: parseVideoUploadCaps(b.video_upload), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video), ...(parseConsentStatus(b.ai_consent) ? { aiConsent: parseConsentStatus(b.ai_consent)! } : {}), ...(b.quote === true ? { quote: true } : {}), pricing: parsePricing(b.pricing),
   };
 }
 
@@ -284,6 +288,7 @@ export async function fetchCapabilities(): Promise<Capabilities> {
     parse: parseCapabilities,
   });
   freshCapsAnswers++;
+  aiConsent.adoptIfUnknown(caps.aiConsent ?? null);   // R269: the consent status rides along with the options: no extra call (a call's own answer is newer than this one)
   saveCapsCache(capsStore(), userId, getLocale(), body);
   return caps;
 }

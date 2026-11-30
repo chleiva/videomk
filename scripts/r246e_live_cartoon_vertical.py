@@ -49,6 +49,7 @@ def main() -> None:
     ap.add_argument("--poll", type=int, default=15)
     ap.add_argument("--max-wait", type=int, default=2400)
     ap.add_argument("--keep", action="store_true", help="do not clean up (debugging)")
+    ap.add_argument("--refund-check", action="store_true", help="R277: after the video is finished, ask for the one-time experimental refund (preview, real, then a second time) and print the answers (needs the knob experimental_refund_on)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     sess = boto3.Session(profile_name="qa", region_name="eu-west-1")
@@ -249,6 +250,21 @@ def main() -> None:
             pr = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=width,height,codec_type", "-of", "json", os.path.join(a.out, "video.mp4")], capture_output=True, text=True)
             run["ffprobe"] = json.loads(pr.stdout or "{}")
             print("downloaded", os.path.getsize(os.path.join(a.out, "video.mp4")), "bytes", json.dumps(run["ffprobe"])[:300], flush=True)
+        if a.refund_check and st == 200:   # R277: the one-time credits back, as the apps ask for it
+            rc = {}
+            rc["capabilities"] = (api("GET", f"/users/{sub}/capabilities")[1] or {}).get("experimental")
+            rc["video_before"] = (api("GET", f"/users/{sub}/videos/{video_id}")[1] or {}).get("experimental_refund")
+            rc["wallet_before"] = api("GET", f"/users/{sub}/wallet")[1]
+            rc["preview"] = api("POST", f"/users/{sub}/videos/{video_id}/cancel", {"action": "experimental_refund", "preview": True})
+            rc["refund"] = api("POST", f"/users/{sub}/videos/{video_id}/cancel", {"action": "experimental_refund"})
+            rc["second_try"] = api("POST", f"/users/{sub}/videos/{video_id}/cancel", {"action": "experimental_refund"})
+            rc["video_after"] = (api("GET", f"/users/{sub}/videos/{video_id}")[1] or {}).get("experimental_refund")
+            rc["capabilities_after"] = ((api("GET", f"/users/{sub}/capabilities")[1] or {}).get("experimental") or {}).get("refund")
+            rc["wallet_after"] = api("GET", f"/users/{sub}/wallet")[1]
+            rc["video_status_after"] = api("GET", f"/users/{sub}/videos/{video_id}")[0]
+            run["refund_check"] = rc
+            save()
+            print("refund check", json.dumps(rc, default=str)[:3000], flush=True)
         # ---- the plan: what was used and left out
         stp, plan = api("GET", f"/users/{sub}/videos/{video_id}/plan")
         if stp == 200:

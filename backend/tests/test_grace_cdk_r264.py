@@ -45,7 +45,7 @@ def test_no_function_role_table_or_route_was_added_by_the_grace_window_and_edit_
     paths = {r["Properties"]["PathPart"] for r in of(t, "AWS::ApiGateway::Resource").values()}
     assert not {p for p in paths if p in ("grace", "quote_edit", "edit_quote", "cancel_preview")} and {"cancel", "resume", "edits"} <= paths     # cancel preview, hold and start ride on the existing routes
     n = len(t["Resources"])
-    assert n <= 494, n   # the guard of tests/test_plans_cdk.py: this branch adds none (R262 left 10 under 500 in this configuration; R269's consent routes then took 4)
+    assert n <= 495, n   # the guard of tests/test_plans_cdk.py: this branch adds none (R262 left 10 under 500 in this configuration; R269 took 4 for the consent routes and 1 for their web preflight)
 
 
 def test_the_create_and_edit_request_models_declare_the_new_fields(synth):  # noqa: F811

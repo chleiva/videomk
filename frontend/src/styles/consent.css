@@ -1,0 +1,40 @@
+/* AI data consent sheet, the Settings row and "Report this video" (R269 web, docs/AI_CONSENT_AND_REPORT_2026-11-30.md). Tokens only; shared pieces (.sheet, .btn, .field, .notice) are in global.css. */
+.aic, .rep { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-3); }
+.aic p, .rep p { font-size: var(--fs-body); line-height: var(--lh-body); color: var(--text); }
+.rep .rep-intro { color: var(--text-secondary); }
+.aic-status { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-card); background: var(--surface-2); }
+.aic-status svg { flex: none; color: var(--text-secondary); }
+.aic-status.is-on svg { color: var(--success); }
+.aic-status strong { display: block; font-size: var(--fs-body); font-weight: 700; color: var(--text); }
+.aic-status span { display: block; font-size: var(--fs-subhead); color: var(--text-secondary); }
+.aic-toggle { display: inline-flex; align-items: center; align-self: flex-start; gap: var(--space-1); min-height: var(--min-touch); padding: 0 var(--space-1); color: var(--primary); font-size: var(--fs-body); font-weight: 600; text-align: left; }
+.aic-toggle svg { transition: transform var(--dur-select) var(--ease); }
+.aic-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.aic-providers { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-card); background: var(--surface-2); }
+.aic-providers dt { font-size: var(--fs-body); font-weight: 700; color: var(--text); }
+.aic-providers dd { margin: var(--space-1) 0 0; font-size: var(--fs-subhead); line-height: var(--lh-body); color: var(--text-secondary); }
+.aic-link { display: inline-flex; align-items: center; align-self: flex-start; min-height: var(--min-touch); color: var(--primary); font-size: var(--fs-body); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.aic-actions { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); }
+.aic-actions .btn { width: 100%; }
+.aic-danger { color: var(--danger); }
+.aic-row-end { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-secondary); font-size: var(--fs-subhead); }
+.aic-confirm { display: flex; flex-direction: column; gap: var(--space-3); }
+
+.rep legend { padding: 0; font-size: var(--fs-subhead); font-weight: 700; color: var(--text-secondary); }
+.rep fieldset { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.rep-opt { display: flex; align-items: center; min-height: 3.25rem; padding: var(--space-2) var(--space-4); border-radius: var(--radius-field); background: var(--surface-2); color: var(--text); font-size: var(--fs-body); font-weight: 500; cursor: pointer; position: relative; }
+.rep-opt:hover { background: var(--surface-3); }
+.rep-opt::before { content: ""; flex: none; box-sizing: border-box; width: 1.25rem; height: 1.25rem; margin-right: var(--space-3); border-radius: var(--radius-pill); border: 2px solid var(--text-secondary); background: transparent; }
+.rep-opt:has(input:checked)::before { border-color: var(--primary); background: var(--primary); box-shadow: inset 0 0 0 3px var(--primary-container); }
+.rep-opt input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.rep-opt:has(input:checked) { color: var(--primary); background: var(--primary-container); box-shadow: inset 0 0 0 1.5px var(--primary); font-weight: 700; }
+.rep-opt:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.rep-opt input:disabled { cursor: default; }
+.rep-meta { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
+.rep-count { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
+.rep-hint { text-align: center; font-size: var(--fs-subhead); color: var(--text-secondary); }
+.rep-thanks { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-4) 0 var(--space-2); text-align: center; outline: none; }
+.rep-thanks-mark { display: flex; align-items: center; justify-content: center; width: 3.5rem; height: 3.5rem; border-radius: var(--radius-pill); color: var(--success); background: var(--success-container); }
+.rep-thanks h3 { font-size: var(--fs-title2); font-weight: 700; line-height: var(--lh-snug); }
+.rep-thanks p { color: var(--text-secondary); }
+@media (prefers-reduced-motion: reduce) { .aic-toggle svg { transition: none; } }

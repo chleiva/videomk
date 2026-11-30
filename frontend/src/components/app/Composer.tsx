@@ -21,7 +21,9 @@ import { clipDeps, libraryClipDeps } from "../../lib/videoClipDeps";
 import { libraryEntry } from "../../lib/libraryClips";
 import { DEFAULT_MAX_PHOTOS, maxVideoPhotos } from "../../lib/photoLimit";
 import type { LibraryMediaEntry } from "../../lib/libraryClips";
-import { clipAllowance, videoAssetsExtra, videoGate } from "../../lib/videoClips";
+import { clipAllowance, looksLikeVideo, videoAssetsExtra, videoGate } from "../../lib/videoClips";
+import { aiConsent, aiConsentRefused, requestAiConsent } from "../../lib/aiConsentApi";
+import { AiConsentHost } from "./AiConsent";
 import type { ClipItem } from "../../lib/videoClips";
 import { ClipPrep } from "../../lib/clipPrep";
 import type { PrepItem } from "../../lib/clipPrep";
@@ -337,7 +339,16 @@ export default function Composer() {
   useEffect(() => () => window.clearTimeout(undoTimer.current), []);
 
   // ---- adding: the file chooser, a drop anywhere on the page, a paste. Photos and videos go the same way (no question), in the order they came.
+  /** R269: a video is read by AI services as soon as it is added, so the first one asks the AI data consent (once). "Not now": the videos are left out, the photos still go in. */
   function addFiles(list: File[]) {
+    if (!list.length) return;
+    if (vcaps && !aiConsent.isGranted && list.some((x) => looksLikeVideo(x))) {
+      void requestAiConsent().then((ok) => addNowRef.current(ok ? list : list.filter((x) => !looksLikeVideo(x))));
+      return;
+    }
+    addFilesNow(list);
+  }
+  function addFilesNow(list: File[]) {
     if (!list.length) return;
     const r = intake(list, { room, cap: photoMax, technicalMax: DEFAULT_MAX_PHOTOS, videos: !!vcaps });
     let vroom = vcaps && gateV?.open ? clipRoom : 0, blockedVideos = false;
@@ -359,6 +370,7 @@ export default function Composer() {
     else if (blockedVideos) setHint({ text: t("create.clip_locked_quota", { plan: "" }), soft: true });
   }
   const addRef = useRef(addFiles); addRef.current = addFiles;
+  const addNowRef = useRef(addFilesNow); addNowRef.current = addFilesNow;
   /** A My media item leaves this video (a video's prepared cut stops being asked for). */
   function removeLib(id: string) { lib.preparer?.forget(id); setLibPicks((x) => x.filter((y) => y.id !== id)); }
   function removePhoto(key: string) { photos.queue.remove(key); const u = previews[key]; if (u) { URL.revokeObjectURL(u); setPreviews((p) => { const { [key]: _x, ...rest } = p; return rest; }); } }
@@ -425,8 +437,10 @@ export default function Composer() {
     if (working) return;
     if (listening) { dict.current?.stop(); return; }
     setMicError(null); setMicNote(null);
+    if (asking.current) return;
+    const wantBetter = useBetter && (aiConsent.isGranted || (await askConsent()));   // R269: Better dictation sends the recording to a speech provider: ask first (once). Not now: the browser's own dictation is used
     voiceBase.current = textNow.current; fbDispatch({ type: "request" }); meter.current.reset();
-    if (useBetter && caps?.dictation) {
+    if (wantBetter && caps?.dictation) {
       const dc = caps.dictation, limitS = effectiveLimitS(dc.maxClipSeconds, dc.secondsLeft);
       setListening(true); setVoice("better");
       const h = await startBetter({
@@ -437,6 +451,7 @@ export default function Composer() {
         onRetryable: (kind) => { fbDispatch({ type: "fail", kind }); buzz(20); },
         onResult: (r) => {
           setWorking(false); setListening(false); dict.current = null; bh.current = null;
+          if (r.kind === "consent") aiConsentRefused();   // R269: the server wants the consent: the next use asks (the words the browser heard stay)
           if (r.denied) { setMicError("denied"); fbDispatch({ type: "denied" }); }
           else if (r.cancelled) fbDispatch({ type: "cancel" });
           else if (r.id) { dictIds.current.add(r.id); fbDispatch({ type: "ok" }); setInserted(true); setTimeout(() => setInserted(false), 1300); buzz(10); if (r.limit) setMicNote(t("create.better_limit")); }
@@ -543,6 +558,7 @@ export default function Composer() {
           return;
         }
         setSending(false);
+        if (r.kind === "consent") { aiConsentRefused(); setHint({ text: r.message }); return; }   // R269: 403 ai_consent_required: never a sign-out; the next Create shows the sheet
         if (ready && r.kind === "invalid" && r.code?.startsWith("deck_") && r.code !== "deck_not_ready") { deck.reportError(r.code, ready.name); return; }
         if (r.kind === "blocked" || r.kind === "paused") setStage({ k: "stop", kind: r.kind, message: r.message });
         else setHint({ text: r.message, credits: r.kind === "credits" });   // a plan refusal (403 plan_*, 429 free_budget_spent) is the server's own sentence, shown here; the draft stays as it is
@@ -559,6 +575,13 @@ export default function Composer() {
     }
   }
 
+  /** One consent question at a time from this page (a second tap while the sheet is coming up does nothing). */
+  const asking = useRef(false);
+  async function askConsent(): Promise<boolean> {
+    if (asking.current) return false;
+    asking.current = true;
+    try { return await requestAiConsent(); } finally { asking.current = false; }
+  }
   /** The tap on Create. With media and an empty prompt it makes a video (the server writes the neutral request). While uploads are still going it waits for them by itself (never a question), and the tab stays open. */
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
@@ -566,6 +589,7 @@ export default function Composer() {
     const text = f.text.trim();
     if (!ready && !hasWords(text, shown)) { setHint({ text: t("create.need_text"), soft: true }); area.current?.focus(); return; }   // the inactive Create stays tappable: it says what is missing
     if (!ready && attachedN === 0 && text.length < 15) { setHint({ text: t("gen.more_detail") }); area.current?.focus(); return; }
+    if (!aiConsent.isGranted && !(await askConsent())) return;   // R269: the first Create asks permission to send the request to AI services (once). Not now: nothing is sent, Create stays as it is and asks again next time
     if (flying) { setHint(null); setQueued(true); return; }
     await proceed();
   }
@@ -819,6 +843,7 @@ export default function Composer() {
         </Sheet>
       )}
       <Shortcuts />
+      <AiConsentHost />
     </section>
   );
 }

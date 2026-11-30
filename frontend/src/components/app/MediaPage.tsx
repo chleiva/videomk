@@ -18,6 +18,8 @@ import UploadBanner from "./UploadBanner";
 import { useLibrary } from "./useLibrary";
 import { useUploadQueue } from "./useUploadQueue";
 import { useRawAdder } from "./useRawAdder";
+import { AiConsentHost } from "./AiConsent";
+import { aiConsent, requestAiConsent } from "../../lib/aiConsentApi";
 import { addToCollection, createCollection, deleteCollection, deletePhotos, emptySelection, formatBytes, maxSelect, pendingIds, SETTLE_DELAYS_MS, storageTone } from "../../lib/library";
 import { DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_SECONDS } from "../../lib/library";
 import type { Photo, Selection } from "../../lib/library";
@@ -100,7 +102,17 @@ export default function MediaPage() {
     vids.adder.add(files);
   }, [t, sum, caps, vids.adder, limits.maxBytes]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const add = useCallback((files: File[]) => { addPhotos(files); const v = files.filter((f) => looksLikeVideo(f) && !pictureFiles([f]).length); if (v.length) addVideos(v); }, [addPhotos, addVideos]);
+  const addNow = useCallback((files: File[]) => { addPhotos(files); const v = files.filter((f) => looksLikeVideo(f) && !pictureFiles([f]).length); if (v.length) addVideos(v); }, [addPhotos, addVideos]);
+  // R269: adding photos or videos to My media asks the AI data consent first (once): they are described, checked and fingerprinted by AI services. "Not now": nothing is read, kept or sent.
+  const addNowRef = useRef(addNow); addNowRef.current = addNow;
+  const addVideosRef = useRef(addVideos); addVideosRef.current = addVideos;
+  const whenAllowed = useCallback((files: File[], go: (f: File[]) => void) => {
+    if (!files.length) return;
+    if (aiConsent.isGranted) { go(files); return; }
+    void requestAiConsent().then((ok) => { if (ok) go(files); });
+  }, []);
+  const add = useCallback((files: File[]) => whenAllowed(files, (f) => addNowRef.current(f)), [whenAllowed]);
+  const addVideosAsk = useCallback((files: File[]) => whenAllowed(files, (f) => addVideosRef.current(f)), [whenAllowed]);
 
   useEffect(() => {
     const over = (e: DragEvent) => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); } };
@@ -253,7 +265,7 @@ export default function MediaPage() {
           {addControl()}
         </div>
         <input ref={input} type="file" hidden tabIndex={-1} accept={deviceAccept(videosOffered)} multiple onChange={(e) => { add(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
-        {videosOffered && <input ref={videoInput} type="file" hidden tabIndex={-1} multiple accept="video/mp4,video/quicktime,video/webm,video/x-m4v,.mp4,.m4v,.mov,.webm" onChange={(e) => { addVideos(Array.from(e.target.files ?? [])); e.target.value = ""; }} />}
+        {videosOffered && <input ref={videoInput} type="file" hidden tabIndex={-1} multiple accept="video/mp4,video/quicktime,video/webm,video/x-m4v,.mp4,.m4v,.mov,.webm" onChange={(e) => { addVideosAsk(Array.from(e.target.files ?? [])); e.target.value = ""; }} />}
       </header>
 
       {privacy && <p className="privacy-note"><span>{t("media.privacy")}</span><button type="button" className="btn btn-line btn-sm" onClick={() => { setPrivacy(false); try { localStorage.setItem(PRIVACY_KEY, "1"); } catch { /* private mode */ } }}>{t("media.privacy_dismiss")}</button></p>}
@@ -305,6 +317,7 @@ export default function MediaPage() {
       {organize !== false && <OrganizeSheet since={organize ?? undefined} onClose={() => setOrganize(false)} onDone={() => { setOrganize(false); toast.show(t("library.organize_done")); void lib.refresh(); }} />}
       {dragging && <div className="drop-veil" aria-hidden="true"><div className="drop-card"><Icon name="upload" size={32} /><p>{t("media.drop_here")}</p></div></div>}
       {toast.node}
+      <AiConsentHost />
       <Shortcuts />
     </section>
   );

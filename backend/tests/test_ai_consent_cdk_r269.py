@@ -1,4 +1,4 @@
-"""R269 on the infrastructure: the AI data consent route is ONE API Gateway resource (`ai-consent`: GET, PUT, DELETE, Cognito, no CORS preflight) served by the EXISTING wallet function: no new function,
+"""R269 on the infrastructure: the AI data consent route is ONE API Gateway resource (`ai-consent`: GET, PUT, DELETE with Cognito, plus ONE CORS preflight for the web app) served by the EXISTING wallet function: no new function,
 role, table or index, and the video-upload stack may read ONLY the consent rows of the usage table. The main stack is near CloudFormation's 500 resources: the whole-stack guard is tests/test_plans_cdk.py."""
 import json
 import os
@@ -20,9 +20,14 @@ def test_the_consent_route_is_one_resource_with_three_cognito_methods_on_the_wal
     parent = of(t, "AWS::ApiGateway::Resource")[res["ai-consent"]]["Properties"]["ParentId"]["Ref"]
     assert "usersuserid" in parent.lower()   # /users/{user_id}/ai-consent
     m = methods_of(t, res["ai-consent"])
-    assert sorted(m) == ["DELETE", "GET", "PUT"]   # no OPTIONS: native apps only
+    assert sorted(m) == ["DELETE", "GET", "OPTIONS", "PUT"]   # OPTIONS: the one CORS preflight for the web app (R269 web)
     wallet_logical = next(k for k, v in of(t, "AWS::Lambda::Function").items() if v["Properties"].get("FunctionName") == "wallet_api")
+    assert m["OPTIONS"]["AuthorizationType"] == "NONE"
+    allowed = m["OPTIONS"]["Integration"]["IntegrationResponses"][0]["ResponseParameters"]["method.response.header.Access-Control-Allow-Methods"]
+    assert all(x in allowed for x in ("GET", "PUT", "DELETE", "OPTIONS"))
     for method, props in m.items():
+        if method == "OPTIONS":
+            continue
         assert props["AuthorizationType"] == "COGNITO_USER_POOLS", method
         assert wallet_logical in json.dumps(props["Integration"]["Uri"]), method
 
@@ -35,7 +40,7 @@ def test_it_adds_exactly_four_resources_and_no_function_role_table_or_index(synt
     # the same stack but with the route's resource and methods counted by name
     ours = [k for k, r in of(t, "AWS::ApiGateway::Resource").items() if r["Properties"]["PathPart"] == "ai-consent"]
     methods = [k for k, mth in of(t, "AWS::ApiGateway::Method").items() if ours[0] in json.dumps(mth["Properties"].get("ResourceId", ""))]
-    assert len(ours) == 1 and len(methods) == 3
+    assert len(ours) == 1 and len(methods) == 4   # three methods plus the preflight
     perms = [p for p in of(t, "AWS::Lambda::Permission").values() if "ai-consent" in json.dumps(p["Properties"].get("SourceArn", ""))]
     assert len(perms) <= 1   # at most one permission for the three methods (the function already had one for the API)
 

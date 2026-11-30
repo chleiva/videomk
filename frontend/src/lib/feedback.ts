@@ -71,3 +71,44 @@ export async function sendFeedback(input: { text: string; kind?: Kind | null; co
     return { ok: false, failure: "network" };
   }
 }
+
+// ---------------------------------------------------------------- "Report this video" (R269, docs/AI_CONSENT_AND_REPORT_2026-11-30.md, docs/FEEDBACK.md section 8)
+// The same route as feedback: POST /users/{userId}/feedback {"kind": "content_report", "video_id", "reason", "text"?: <= 1000, "app": "web", "locale", "context": "video_menu"} -> 202.
+// A person reads every report within 2 working days. The reason is required and never preselected; the text is optional.
+export const REPORT_REASONS = ["harmful", "misleading", "privacy", "other"] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+export const REPORT_TEXT_MAX = 1000;
+const VIDEO_ID = /^[A-Za-z0-9_-]{8,80}$/;
+
+export interface ReportBody { kind: "content_report"; video_id: string; reason: ReportReason; text?: string; app: "web"; locale?: Locale; context: "video_menu" }
+
+/** What the field keeps: a long paste is cut (by characters, not by UTF-16 halves), not refused. */
+export function clampReportText(raw: string): string {
+  const chars = [...String(raw ?? "")];
+  return chars.length > REPORT_TEXT_MAX ? chars.slice(0, REPORT_TEXT_MAX).join("") : String(raw ?? "");
+}
+/** The counter's number: characters as a person counts them. */
+export const reportTextLength = (raw: string): number => [...String(raw ?? "")].length;
+
+/** The request body, or null when it is not sendable (no known reason, or an id the server would refuse). The text is left out when empty. */
+export function buildReportRequest(input: { videoId: string; reason: ReportReason | null | undefined; text?: string; locale?: Locale }): ReportBody | null {
+  if (!input.reason || !(REPORT_REASONS as readonly string[]).includes(input.reason) || !VIDEO_ID.test(String(input.videoId ?? ""))) return null;
+  const text = cleanText(clampReportText(input.text ?? ""));
+  const body: ReportBody = { kind: "content_report", video_id: input.videoId, reason: input.reason, app: "web", context: "video_menu" };
+  if (text) body.text = text;
+  if (input.locale === "en" || input.locale === "es") body.locale = input.locale;
+  return body;
+}
+
+export async function sendReport(input: { videoId: string; reason: ReportReason | null; text?: string }): Promise<FeedbackResult> {
+  const body = buildReportRequest({ ...input, locale: getLocale() });
+  if (!body) return { ok: false, failure: "invalid" };
+  const { Authorization, userId } = await getAuthorizationHeader();
+  if (!userId) return { ok: false, failure: "auth" };
+  try {
+    const res = await fetch(apiGateway.feedback(userId), { method: "POST", headers: { "Content-Type": "application/json", Authorization, ...currentLocaleHeaders() }, body: JSON.stringify(body) });
+    return res.ok ? { ok: true } : { ok: false, failure: failureFor(res.status) };
+  } catch {
+    return { ok: false, failure: "network" };
+  }
+}
