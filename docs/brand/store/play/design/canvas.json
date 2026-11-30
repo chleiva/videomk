@@ -1,0 +1,39 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-30T21:45:00Z"},
+  "title": "VideoMK Google Play listing",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1024, "h": 500, "title": "Feature graphic · EN · 1024×500"},
+    "Feature-ES.dc.html": {"x": 1104, "y": 0, "w": 1024, "h": 500, "title": "Feature graphic · ES · 1024×500"},
+    "Icon.dc.html": {"x": 2208, "y": 0, "w": 512, "h": 512, "title": "App icon · 512×512"},
+    "EN-1-Create.dc.html": {"x": 0, "y": 920, "w": 1080, "h": 1920, "title": "EN 1 · Create"},
+    "EN-2-Media.dc.html": {"x": 1160, "y": 920, "w": 1080, "h": 1920, "title": "EN 2 · Your own media"},
+    "EN-3-Look.dc.html": {"x": 2320, "y": 920, "w": 1080, "h": 1920, "title": "EN 3 · Choose a look"},
+    "EN-4-Making.dc.html": {"x": 3480, "y": 920, "w": 1080, "h": 1920, "title": "EN 4 · Making"},
+    "EN-5-Video.dc.html": {"x": 4640, "y": 920, "w": 1080, "h": 1920, "title": "EN 5 · Finished video"},
+    "EN-6-Search.dc.html": {"x": 5800, "y": 920, "w": 1080, "h": 1920, "title": "EN 6 · Search"},
+    "EN-7-AI.dc.html": {"x": 6960, "y": 920, "w": 1080, "h": 1920, "title": "EN 7 · AI and privacy"},
+    "EN-8-Account.dc.html": {"x": 8120, "y": 920, "w": 1080, "h": 1920, "title": "EN 8 · Your account"},
+    "ES-1-Create.dc.html": {"x": 0, "y": 3260, "w": 1080, "h": 1920, "title": "ES 1 · Crear"},
+    "ES-2-Media.dc.html": {"x": 1160, "y": 3260, "w": 1080, "h": 1920, "title": "ES 2 · Tus fotos"},
+    "ES-3-Look.dc.html": {"x": 2320, "y": 3260, "w": 1080, "h": 1920, "title": "ES 3 · Estilo"},
+    "ES-4-Making.dc.html": {"x": 3480, "y": 3260, "w": 1080, "h": 1920, "title": "ES 4 · Creando"},
+    "ES-5-Video.dc.html": {"x": 4640, "y": 3260, "w": 1080, "h": 1920, "title": "ES 5 · Video listo"},
+    "ES-6-Search.dc.html": {"x": 5800, "y": 3260, "w": 1080, "h": 1920, "title": "ES 6 · Buscar"},
+    "ES-7-AI.dc.html": {"x": 6960, "y": 3260, "w": 1080, "h": 1920, "title": "ES 7 · IA y privacidad"},
+    "ES-8-Account.dc.html": {"x": 8120, "y": 3260, "w": 1080, "h": 1920, "title": "ES 8 · Tu cuenta"}
+  },
+  "order": [
+    "Main.dc.html", "Feature-ES.dc.html", "Icon.dc.html",
+    "EN-1-Create.dc.html", "EN-2-Media.dc.html", "EN-3-Look.dc.html", "EN-4-Making.dc.html", "EN-5-Video.dc.html", "EN-6-Search.dc.html", "EN-7-AI.dc.html", "EN-8-Account.dc.html",
+    "ES-1-Create.dc.html", "ES-2-Media.dc.html", "ES-3-Look.dc.html", "ES-4-Making.dc.html", "ES-5-Video.dc.html", "ES-6-Search.dc.html", "ES-7-AI.dc.html", "ES-8-Account.dc.html"
+  ],
+  "notes": {
+    "t-top": {"x": 0, "y": -300, "text": "Feature graphic and icon", "kind": "title1", "maxW": 2720},
+    "t-en": {"x": 0, "y": 620, "text": "Phone screenshots · English · 1080×1920", "kind": "title1", "maxW": 9200},
+    "t-es": {"x": 0, "y": 2960, "text": "Capturas de teléfono · Español · 1080×1920", "kind": "title1", "maxW": 9200}
+  },
+  "designSystems": []
+}
