@@ -1,0 +1,9 @@
+R287 emulator check (debug build from origin/main 03beea56, emulator-5554, QA stage, throwaway user, stock media)
+1 throwaway user + Max plan: ok
+2 My media: 12 stock photos + 2 stock videos via API, upload cost 0.0012 USD
+3 planted saved request (build 480718 format, Failed, editable, Auto length, 9:16, ownMediaOnly, 14 library ids, start 1.5 on one video): card "Didn't finish" shown after force-stop/start (01)
+4 Edit and send again: words, 12 photos + 2 videos, Auto about 35 s, format Custom 9:16 (02); card still on Videos with draft open; file still on disk; force-stop: card still there (05), Edit again restores all (06);
+  Create: accepted, old card gone, queue folder empty (08). Server row: n_attach 14, library_videos start 1.5, aspect 9:16, own_media_only true, auto_length true, 1 credit.
+  New video cancelled at once through the API (credits back); cost 0.0844 USD.
+5 Remove with undo: card gone + file kept while undo bar shows, Undo brings card back (15), Remove again: file deleted after undo time (16)
+Spend total about 0.0856 USD (upload 0.0012 + video 0.0844).
