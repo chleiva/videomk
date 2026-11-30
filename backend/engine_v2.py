@@ -26,6 +26,7 @@ class EngineV2(Construct):
         *,
         make_fn: Callable[..., _lambda.Function],
         engine_layer: _lambda.ILayerVersion,
+        engine_layer_arm: Optional[_lambda.ILayerVersion] = None,
         videos_table,
         assets_bucket: str,
         mark_failed_fn: _lambda.IFunction,
@@ -44,6 +45,9 @@ class EngineV2(Construct):
     ) -> None:
         super().__init__(scope, construct_id)
         layers = [engine_layer]
+        # R295: the render chunk functions run on arm64 with the arm64 copy of the layer when the stack made one (backend_stack `renderArch`); everything else stays on x86
+        render_layers = [engine_layer_arm] if engine_layer_arm is not None else layers
+        render_arch = {"arm": True} if engine_layer_arm is not None else {}
         base = "engine.handlers"
         v2_objects = f"arn:aws:s3:::{assets_bucket}/generation/v2/*"
         videos_objects = f"arn:aws:s3:::{assets_bucket}/videos/*"
@@ -51,7 +55,7 @@ class EngineV2(Construct):
         plan_fn = make_fn("V2PlanFn", "v2_plan", f"{base}.plan_handler.handler", timeout=Duration.minutes(15), memory=4096, env=env, layers=layers)   # long videos: an outline, then sections with their own research, in parallel
         beat_fn = make_fn("V2BeatFn", "v2_beat", f"{base}.beat_handler.handler", timeout=Duration.minutes(5), memory=4096, env=env, layers=layers)
         timeline_fn = make_fn("V2TimelineFn", "v2_timeline", f"{base}.timeline_handler.handler", timeout=Duration.seconds(60), memory=512, env=env, layers=layers)
-        chunk_fn = make_fn("V2RenderChunkFn", "v2_render_chunk", f"{base}.render_chunk_handler.handler", timeout=Duration.minutes(10), memory=10240, env=env, layers=layers, ephemeral_mb=1024)
+        chunk_fn = make_fn("V2RenderChunkFn", "v2_render_chunk", f"{base}.render_chunk_handler.handler", timeout=Duration.minutes(10), memory=10240, env=env, layers=render_layers, ephemeral_mb=1024, **render_arch)
         audio_fn = make_fn("V2AudioFn", "v2_audio", f"{base}.audio_handler.handler", timeout=Duration.minutes(5), memory=10240, env=env, layers=layers, ephemeral_mb=2048)
         # 8 GB of /tmp: the segments and the stitched MP4 are on disk together; a 12-minute 4K video is about 0.9 GB (measured), at most 2.2 GB at its bitrate ceiling, so up to 4.4 GB (docs/FOUR_K.md)
         finalize_fn = make_fn("V2FinalizeFn", "v2_finalize", f"{base}.finalize_handler.handler", timeout=Duration.minutes(15 if recovery else 10), memory=10240, env=env, layers=layers, ephemeral_mb=8192)   # recovery: the Lambda maximum (a 4K video with the mark took 183 s for 63 s of picture)
@@ -62,7 +66,7 @@ class EngineV2(Construct):
         # A second render function for HD (720p, 1080p): the same code on less memory, because a render keeps about 1.4 cores busy and peaks at 1.4 GB (docs/COST_LEVERS_2026-11-28.md),
         # while a function of 10,240 MB bills 2.5 times the GB-seconds for the same seconds. 4K (chunks marked `big` by the timeline step) stays on the 10 GB function.
         # 0 (cdk context hdRenderMemoryMb=0) = one function for everything, as before.
-        chunk_hd_fn = make_fn("V2RenderChunkHdFn", "v2_render_chunk_hd", f"{base}.render_chunk_handler.handler", timeout=Duration.minutes(10), memory=hd_render_memory, env=env, layers=layers, ephemeral_mb=1024) if 0 < hd_render_memory < 10240 else None
+        chunk_hd_fn = make_fn("V2RenderChunkHdFn", "v2_render_chunk_hd", f"{base}.render_chunk_handler.handler", timeout=Duration.minutes(10), memory=hd_render_memory, env=env, layers=render_layers, ephemeral_mb=1024, **render_arch) if 0 < hd_render_memory < 10240 else None
         self.chunk_fns = [f for f in (chunk_fn, chunk_hd_fn) if f is not None]   # every grant that chunk_fn has, the HD one has too
         self.chunk_fn = chunk_fn   # the cartoon scenes (backend_stack, `vectorScenes`) let it read scene packages from the catalog bucket
         self.plan_fn = plan_fn   # the deck path (deck.py) switches it on

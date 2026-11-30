@@ -12,12 +12,12 @@ import tempfile
 import time
 from typing import Any, Dict
 
-from .. import awsio, edit_progress, segment_mark as sm
+from .. import awsio, costs, edit_progress, segment_mark as sm
 from ..renderer import output_size
 
 
 def _gbs(t0: float, context: Any) -> float:
-    return round((time.time() - t0) * float(getattr(context, "memory_limit_in_mb", 0) or 0) / 1024.0, 2)
+    return costs.priced_gbs(time.time() - t0, context)   # R295: in x86 price units (the render functions run on arm64: 0.8)
 
 
 def _seg_key(video_id: str, key: str) -> str:

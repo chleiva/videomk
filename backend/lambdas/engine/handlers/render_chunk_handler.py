@@ -119,7 +119,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         info = pipeline.render_chunk(ct, f0, f0 + int(event["frames"]), out, make_image_loader(video_id), draft=draft, clip_loader=make_clip_loader(video_id, tmp))
         awsio.upload(out, key, "video/mp2t", working=True)
     # GB-seconds this chunk will be billed for (wall time x the function's memory): added to the video's `c_render` just below (costs.render_cost)
-    gbs = round((time.time() - t_start) * float(getattr(context, "memory_limit_in_mb", 0) or 0) / 1024.0, 2)
+    gbs = costs.priced_gbs(time.time() - t_start, context)   # R295: in x86 price units (arm64 counts 0.8)
     res = {"k": k, "key": key, "cached": False, **info, **({"gbs": gbs} if gbs > 0 else {})}
     if gbs > 0:
         costs.add_render(video_id, gbs, token="s" + costs.render_token([(key, 0)]))   # (once per segment key: a retried chunk is not counted twice) this chunk's compute goes on the video's c_render now (finalize no longer adds the sum: a finalize that timed out and ran again counted the same chunks twice)

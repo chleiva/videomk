@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Build a Lambda layer for linux/x86_64 + Python 3.12 from <layer>/requirements.txt.
+# Build a Lambda layer for linux/x86_64 (or linux/aarch64 with ARCH=arm64) + Python 3.12 from <layer>/requirements.txt.
 # No Docker needed: pip is told to fetch manylinux wheels, so it works from macOS/Linux/CI alike.
 #
+#   ARCH=arm64 backend/layers/build_layer.sh engine_deps   builds the Graviton copy into engine_deps_arm64/ (R295: the render functions run on arm64; same requirements.txt, aarch64 wheels, same ffmpeg 7.0.2)
 #   backend/layers/build_layer.sh [engine_deps|apple_deps|lv_deps ...]    (default: engine_deps; apple_deps is only needed with `cdk deploy -c appleRevoke=1`; lv_deps with `-c longVideo=1`, then scripts/lv_layer_size.py)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -9,18 +10,26 @@ cd "$(dirname "$0")"
 layers=("$@")
 if [ ${#layers[@]} -eq 0 ]; then layers=(engine_deps); fi
 
-for layer in "${layers[@]}"; do
-  [ -f "$layer/requirements.txt" ] || { echo "skip $layer (no requirements.txt)"; continue; }
-  echo "==> building $layer"
+ARCH="${ARCH:-x86_64}"
+case "$ARCH" in
+  x86_64) PLATFORMS=(--platform manylinux2014_x86_64 --platform manylinux_2_28_x86_64); SUFFIX="" ;;
+  arm64|aarch64) PLATFORMS=(--platform manylinux2014_aarch64 --platform manylinux_2_28_aarch64); SUFFIX="_arm64" ;;
+  *) echo "ARCH must be x86_64 or arm64"; exit 1 ;;
+esac
+
+for src in "${layers[@]}"; do
+  [ -f "$src/requirements.txt" ] || { echo "skip $src (no requirements.txt)"; continue; }
+  layer="$src$SUFFIX"   # the arm64 copy lives next to the x86 one: <layer>_arm64/python
+  echo "==> building $layer ($ARCH)"
   rm -rf "$layer/python"
   mkdir -p "$layer/python"
   python3 -m pip install \
     --quiet --upgrade \
-    --platform manylinux2014_x86_64 --platform manylinux_2_28_x86_64 \
+    "${PLATFORMS[@]}" \
     --implementation cp --python-version 3.12 \
     --only-binary=:all: \
     --target "$layer/python" \
-    -r "$layer/requirements.txt"
+    -r "$src/requirements.txt"
   # Trim what Lambda never needs (the unzipped limit for function + layers is 250 MB).
   find "$layer/python" -type d \( -name __pycache__ -o -name tests -o -name test \) -prune -exec rm -rf {} + 2>/dev/null || true
   find "$layer/python" -name '*.pyi' -delete

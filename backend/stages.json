@@ -5,6 +5,7 @@
     "profile": "qa",
     "domain": null,
     "adminHost": "d1aoqi2jnahm8s.cloudfront.net",
+    "renderArch": "arm64",
     "bgAnimated": true,
     "bgLoops": true,
     "vectorScenes": true,
@@ -30,6 +31,7 @@
       "https://app.videomk.com/"
     ],
     "lambdaMemoryCap": 10240,
+    "renderArch": "arm64",
     "videoRecovery": true,
     "firstVideoPolicy": true,
     "bgAnimated": true,

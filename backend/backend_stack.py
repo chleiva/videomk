@@ -188,6 +188,7 @@ class BackendStack(Stack):
             env: Optional[Dict[str, str]] = None,
             layers: Optional[List[_lambda.ILayerVersion]] = None,
             ephemeral_mb: Optional[int] = None,
+            arm: bool = False,
         ) -> _lambda.Function:
             # Lambda memory is generous on purpose (the AI is the cost, not the compute): every function gets at least MEM_FLOOR MB, which also buys CPU,
             # and the heavy ones ask for more. The account's own cap wins: 10240 MB normally, 3008 MB in the prod account until its Lambda quota is raised.
@@ -197,7 +198,7 @@ class BackendStack(Stack):
                 construct_id,
                 function_name=stage_names.scoped(stage, name),   # R265: account-wide name: the stage is in it except where stages.json says legacyNames (qa)
                 runtime=_lambda.Runtime.PYTHON_3_12,
-                architecture=_lambda.Architecture.X86_64,
+                architecture=_lambda.Architecture.ARM_64 if arm else _lambda.Architecture.X86_64,   # R295: only the render chunk functions ask for arm64 (engine_v2.py), with the arm64 copy of the engine layer
                 handler=handler,
                 code=_lambda.Code.from_asset("lambdas"),
                 timeout=timeout,
@@ -302,6 +303,23 @@ class BackendStack(Stack):
             compatible_architectures=[_lambda.Architecture.X86_64],
             description="Engine v2: numpy, Pillow, static ffmpeg (all manylinux wheels)",
         )
+        # R295: the render chunk functions (v2_render_chunk, v2_render_chunk_hd; the per-segment watermark steps run on them too) run on Graviton (arm64): 20 % cheaper per GB-second, same memory.
+        # stages.json "renderArch": "arm64" (qa, prod) or `-c renderArch=arm64` turns it on; `-c renderArch=x86_64` puts them back on x86 with the shared layer: no code, one deploy. It adds ONE resource (the arm64 LayerVersion), no function. The arm64 layer is the same four packages as engine_deps
+        # (numpy 1.26.4, Pillow 10.4.0, imageio-ffmpeg 0.6.0 = ffmpeg 7.0.2 on both, resvg-py 0.5.0) from aarch64 wheels: `ARCH=arm64 backend/layers/build_layer.sh engine_deps`. Measured: docs/RENDER_RIGHTSIZE_2026-11-30.md
+        render_arch = str(self.node.try_get_context("renderArch") or stage_cfg.get("renderArch") or "x86_64").strip().lower()   # stages.json says arm64 for qa and prod; a bare synth (the guard tests) stays x86: the arm64 layer is ONE more resource
+        if render_arch not in ("arm64", "x86_64"):
+            raise ValueError(f"renderArch must be arm64 or x86_64, not {render_arch!r}")
+        engine_layer_arm = None
+        if render_arch == "arm64":
+            if not os.path.isdir(os.path.join(os.path.dirname(__file__), "layers", "engine_deps_arm64", "python")) and not os.environ.get("CDK_SKIP_LAYER_CHECK"):
+                raise ValueError("arm64 engine layer not built. Run `ARCH=arm64 backend/layers/build_layer.sh engine_deps` first (or deploy with -c renderArch=x86_64).")
+            engine_layer_arm = _lambda.LayerVersion(
+                self, "EngineDepsArmLayer",
+                code=_lambda.Code.from_asset("layers/engine_deps_arm64"),
+                compatible_runtimes=[_lambda.Runtime.PYTHON_3_12],
+                compatible_architectures=[_lambda.Architecture.ARM_64],
+                description="Engine v2 render functions on Graviton: numpy, Pillow, static ffmpeg (aarch64 manylinux wheels)",
+            )
         video_languages = str(self.node.try_get_context("videoLanguages") or stage_cfg.get("videoLanguages") or "")
         engine_env = {
             "TTS_PROVIDER": str(self.node.try_get_context("ttsProvider") or "polly"),
@@ -351,7 +369,7 @@ class BackendStack(Stack):
                 engine_env[env_key] = str(self.node.try_get_context(ctx_key))
         v2 = EngineV2(
             self, "EngineV2",
-            make_fn=make_fn, engine_layer=engine_layer, videos_table=videos_table, assets_bucket=ASSETS_BUCKET,
+            make_fn=make_fn, engine_layer=engine_layer, engine_layer_arm=engine_layer_arm, videos_table=videos_table, assets_bucket=ASSETS_BUCKET,
             mark_failed_fn=mark_failed_fn, mark_rejected_fn=mark_rejected_fn, usage_table=usage_table, env=engine_env,
             account=self.account, region=self.region,
             hd_render_memory=int(self.node.try_get_context("hdRenderMemoryMb") if self.node.try_get_context("hdRenderMemoryMb") is not None else 4096),   # HD renders on a smaller function (docs/COST_LEVERS_2026-11-28.md); 0 = off
