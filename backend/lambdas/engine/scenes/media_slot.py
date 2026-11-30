@@ -237,8 +237,8 @@ def fitted(src: Any, pw: int, ph: int) -> Any:
     if key in _FILLS:
         _FILLS.move_to_end(key)
         return _FILLS[key]
-    small = src.convert("RGB").resize((32, max(8, int(round(32 / ar_s)))), Image.BILINEAR).filter(ImageFilter.GaussianBlur(2))
-    bg = small.resize((pw, ph), Image.BILINEAR).point(lambda v: int(v * 0.62))
+    small = src.convert("RGB").resize((20, max(8, int(round(20 / ar_s)))), Image.BILINEAR).filter(ImageFilter.GaussianBlur(1.6))
+    bg = small.resize((pw, ph), Image.BICUBIC).point(lambda v: int(v * 0.85))   # a soft copy of the picture itself, nearly as bright: it reads as part of the photo, not as a band
     _, _, w, h = contain(pw, ph, src.width, src.height)
     w, h = max(1, int(round(w))), max(1, int(round(h)))
     bg.paste(src.convert("RGB").resize((w, h), Image.BILINEAR), ((pw - w) // 2, (ph - h) // 2))

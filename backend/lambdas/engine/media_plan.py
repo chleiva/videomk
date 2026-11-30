@@ -329,27 +329,51 @@ def place_photos_on_screens(plan: Dict[str, Any], groups: Sequence[Sequence[str]
     return {"placed": placed, "left": left}
 
 
+def _set_photos(b: Dict[str, Any], ids: Sequence[str]) -> None:
+    """The scene shows exactly these photos (a board, card, chart or stale picture data is dropped; the beat stage fills in the pictures again)."""
+    from .scenes import ELEMENTS
+
+    pr = _props(b)
+    base = {k: v for k, v in pr.items() if k not in ("photo", "photos", "asset", "assets", "ratio", "ratios", "points", "chart", "board", "image_query", "credit", "talk")}
+    b["scene"]["props"] = ELEMENTS["presenter"].sanitize({**base, "photos": list(ids)})
+
+
 def fit_photo_sequences(plan: Dict[str, Any]) -> List[str]:
-    """A photo of a moment is on screen at least `media_slot.MIN_PHOTO_S` (1.2 s). A scene whose photos do not fit its length (the writer named more than it can show) keeps the first ones, in order, and the
-    rest are reported, never flashed: they are then not shown, so the video's `left_out` count says so. Returns warnings."""
+    """A photo of a moment is on screen at least `media_slot.MIN_PHOTO_S` (1.2 s). A scene that has more photos than it can show (the writer named more than its length holds) keeps the first ones, in order,
+    and the overflow goes on to the NEXT scenes that have room (then to the ones before it), as `place_photos_on_screens` does; a photo is left out only when no scene at all has room for it, and the warning
+    says so, so the video's `left_out` count stays true. Returns warnings."""
     from . import art_direction
     from .scenes import media_slot as MS
 
+    beats = [b for b in plan.get("beats") or [] if (b.get("scene") or {}).get("type") == "presenter" and not _props(b).get("held") and not _props(b).get("user_clip")]
+    cap = [max(1, min(MS.BOARD_PHOTOS, int(art_direction.beat_seconds(b) / MS.MIN_PHOTO_S))) for b in beats]
+    over: List[Any] = []
+    for j, b in enumerate(beats):
+        ids = _photo_list(_props(b))
+        if len(ids) > cap[j]:
+            over.append((j, ids[cap[j]:]))
+            _set_photos(b, ids[:cap[j]])
+    if not over:
+        return []
+    room = [cap[j] - len(_photo_list(_props(b))) for j, b in enumerate(beats)]
+    got: List[List[str]] = [[] for _ in beats]
+    left: List[str] = []
+    for src, ids in over:
+        for x in ids:
+            j = next((q for q in range(src + 1, len(beats)) if room[q] > len(got[q])), None)
+            if j is None:
+                j = next((q for q in range(src - 1, -1, -1) if room[q] > len(got[q])), None)
+            if j is None:
+                left.append(x)
+            else:
+                got[j].append(x)
+    for j, b in enumerate(beats):
+        if got[j]:
+            _set_photos(b, _photo_list(_props(b)) + got[j])
+    moved = [x for g in got for x in g]
     warns: List[str] = []
-    for b in plan.get("beats") or []:
-        pr = _props(b)
-        ids = pr.get("photos")
-        if (b.get("scene") or {}).get("type") != "presenter" or not isinstance(ids, list) or pr.get("held"):
-            continue
-        keep = max(1, int(art_direction.beat_seconds(b) / MS.MIN_PHOTO_S))
-        if len(ids) > keep:
-            for k in ("assets", "ratios"):
-                if isinstance(pr.get(k), list):
-                    pr[k] = pr[k][:keep]
-            pr["photos"] = ids[:keep]
-            if keep == 1:
-                pr["photo"] = pr.pop("photos")[0]
-                for k in ("assets", "ratios"):
-                    pr.pop(k, None)
-            warns.append(f"beat {b.get('id')}: {len(ids) - keep} photo(s) do not fit its length at {MS.MIN_PHOTO_S} s each, left out: " + ", ".join(ids[keep:]))
+    if moved:
+        warns.append(f"{len(moved)} photo(s) did not fit their scene at {MS.MIN_PHOTO_S} s each and went on to the next scenes with room: " + ", ".join(moved))
+    if left:
+        warns.append("left out (no scene has room for them on its screen): " + ", ".join(left))
     return warns
