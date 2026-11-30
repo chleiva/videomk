@@ -92,7 +92,9 @@ class AttachedPhoto(val id: String = UUID.randomUUID().toString(), val thumbnail
 /** What the composer hands over when the user sends: the text, the photos (files of the draft, with the server id of every one that is already up and what was read from its original) and the price the person was shown. */
 class Outgoing(val brief: String, val photos: List<com.videomk.app.core.QueueInput>, val libraryIds: List<String> = emptyList(), val deckId: String? = null, val deckTitle: String? = null, val dictationIds: List<String> = emptyList(), val clipIds: List<String> = emptyList(), val libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap(), val restore: com.videomk.app.core.RestoreSnapshot = com.videomk.app.core.RestoreSnapshot(), val priceToken: String? = null,
     /** R253 (C3b): phone videos the request must still wait for (being cut, uploaded or prepared, or failed), how many phone videos it has in all, and the server's time estimate from the quote (seconds). */
-    val waits: List<com.videomk.app.core.MediaWait> = emptyList(), val phoneVideos: Int = 0, val etaSeconds: Double? = null)
+    val waits: List<com.videomk.app.core.MediaWait> = emptyList(), val phoneVideos: Int = 0, val etaSeconds: Double? = null,
+    /** R287: the saved request this one replaces ("Edit and send again" on a failed card): the app deletes it once this request is saved. */
+    val replaces: String? = null)
 
 /**
  * Everything about the video being composed: the text, the length and look, the attached photos (up to 100) and dictation.
@@ -101,8 +103,8 @@ class Outgoing(val brief: String, val photos: List<com.videomk.app.core.QueueInp
 private const val OWN_MEDIA_KEY = "default"
 /** R257: how long "Edit and send again" waits for the server's draft before it falls back to what this app session remembers. */
 private const val DRAFT_WAIT_MILLIS = 15_000L
-/** ... and the longest "Edit and send again" holds Create back altogether. */
-private const val RESTORE_MAX_MILLIS = 60_000L
+/** ... and the longest "Edit and send again" holds Create back beyond its asks (R287: the asks have their own limit that grows with the number of items, see RestoreLimits). */
+private const val RESTORE_SLACK_MILLIS = 30_000L
 
 class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     var text by mutableStateOf("")
@@ -496,8 +498,12 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
             // what "Edit and send again" brings back if the request is refused or fails (the words always come back; this is the rest)
             restore = com.videomk.app.core.RestoreSnapshot(library.toList() + wholeReady.mapNotNull { it.item }, libraryClipper.choices() + wholeChoices, if (ready != null) emptyList() else clipper.visible.filter { it.ready && it.serverId != null }),   // R253: a whole video that is ready comes back as a library video (the server still holds its transient copy)
             priceToken = if (ready != null) null else quoteToken,
+            replaces = handedFrom,
         )
     }
+
+    /** R287: the saved request this draft was brought back from ("Edit and send again" on a card); it stays on the phone until the request made from this draft is saved. Null: a draft of its own. */
+    private var handedFrom: String? = null
 
     /**
      * R257: whether "Edit and send again" is still bringing the request back. While it is, Create does NOT send (the status line says so): a request that went out with its words while its photos and
@@ -514,7 +520,11 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun restoreAttachments(snapshot: com.videomk.app.core.RestoreSnapshot, media: com.videomk.app.core.MediaApi?, loadDraft: (suspend (String) -> com.videomk.app.core.VideoDraft?)? = null) {
         if (snapshot.isEmpty && snapshot.videoId == null) return
+        if (snapshot.pendingId != null && snapshot.pendingId == handedFrom && attachedTotal > 0) return   // the card stays on Videos until its request is sent: a second tap must not add everything again
         notice = null
+        handedFrom = snapshot.pendingId ?: handedFrom
+        snapshot.options?.let { restoreOptions(it) }
+        snapshot.dictationIds.forEach { better.ids.add(it) }   // the speech clips the request was made with go with it again (never more than the engine accepts)
         val token = restoreGate.begin(); restoring = true
         val opened = text
         if (snapshot.photos.isNotEmpty()) {
@@ -523,7 +533,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             try {
-                val finished = kotlinx.coroutines.withTimeoutOrNull(RESTORE_MAX_MILLIS) {   // Create never waits for ever on a connection that hangs: what has arrived stays, and the line says some may be missing
+                val finished = kotlinx.coroutines.withTimeoutOrNull(com.videomk.app.core.RestoreLimits.overallMillis(snapshot.library.size + snapshot.clips.size) + DRAFT_WAIT_MILLIS + RESTORE_SLACK_MILLIS) {   // Create never waits for ever on a connection that hangs: what has arrived stays, and the line says some may be missing
                 val draft = snapshot.videoId?.let { id -> loadDraft?.let { load -> kotlinx.coroutines.withTimeoutOrNull(DRAFT_WAIT_MILLIS) { runCatching { load(id) }.getOrNull() } } }
                 if (!restoreGate.current(token)) return@withTimeoutOrNull true
                 var gone = 0
@@ -541,7 +551,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
                 } else {
                     if (snapshot.library.isNotEmpty()) {
                         val r = com.videomk.app.core.AttachRestore.library(snapshot.library) { id -> if (media == null) com.videomk.app.core.Check.Unknown else com.videomk.app.core.AttachRestore.ask { media.item(id) } }
-                        gone += r.gone
+                        gone += r.gone   // unchecked items are in r.items: kept, and Create asks the server about them again
                         if (r.items.isNotEmpty() && restoreGate.current(token)) {
                             attachment.photosChosen()
                             setLibrary(library + r.items)
@@ -560,7 +570,18 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * R287: the options a saved request was made with come back on Create: length (Auto stays Auto), format, resolution, look, captions, language, "only use my media" and the rest. They are the person's
+     * own choices now (a remembered default or the server's capabilities no longer override them); "only use my media" is not saved as the next default (the person did not choose it just now).
+     */
+    private fun restoreOptions(saved: CreateOptions) {
+        updateOptions(saved.copy(suggestedCredits = null))
+        if (saved.autoLength) setAutoLength() else { lengthChosen = true; lengthPick = false }
+        saved.ownMediaOnly?.let { ownMediaOnly = it }
+    }
+
     fun clearAfterSend() {
+        handedFrom = null   // the request replaced it (the app deletes the saved one): nothing is carried over into the next draft
         epoch++
         restoreGate.reset(); restoring = false   // R257: an answer of "Edit and send again" that comes after this lands nowhere
         lookNotice = null
@@ -797,7 +818,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** Anything entered that Cancel should ask about. */
     val hasDraft: Boolean get() = text.isNotBlank() || totalPhotos > 0 || deckState.attached || clips.isNotEmpty() || wholeItems.isNotEmpty()
 
-    fun discardDraft() { epoch++; better.abandon(); text = ""; photos.clear(); photoQueue.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.discard(); discardWhole(); notice = null; priceNotice = null; cleanupIfIdle(); sheetKind = CreateSheetKind.None; cancelCheck() }
+    fun discardDraft() { handedFrom = null; epoch++; better.abandon(); text = ""; photos.clear(); photoQueue.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.discard(); discardWhole(); notice = null; priceNotice = null; cleanupIfIdle(); sheetKind = CreateSheetKind.None; cancelCheck() }
 
     /** Discarding the draft: every whole video of it stops uploading and a transient copy on the server goes. */
     private fun discardWhole() { for (id in draftWhole.toList()) wholeController?.queue?.remove(id); draftWhole.clear(); wholeHidden.clear(); refreshWhole() }

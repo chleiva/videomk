@@ -458,6 +458,8 @@ class AppViewModel(
         inputs: List<com.videomk.app.core.QueueInput> = emptyList(), priceToken: String? = null,
         /** R253 (C3b): the phone videos the request still has to wait for, how many it has in all, and the server's time estimate (quote). */
         waits: List<com.videomk.app.core.MediaWait> = emptyList(), phoneVideos: Int = 0, etaSeconds: Double? = null,
+        /** R287: the saved request this one replaces ("Edit and send again" on a card): it is deleted only once this request is saved on the phone and was accepted by the app. */
+        replaces: String? = null,
         holdMillis: Long = if (photos.isEmpty() && inputs.all { it.serverId != null } && waits.isEmpty()) HOLD_MILLIS else UPLOAD_HOLD_MILLIS): SubmitOutcome {
         val fingerprint = attemptFingerprint(brief, options, photos, libraryMedia, deck, dictationIds, clipIds, libraryChoices, inputs)
         val reuse = intent.reuse(fingerprint)   // the same Create tapped again after a lost answer, a moved price or a lost connection keeps its request id (no second video, no second charge); R257
@@ -470,7 +472,11 @@ class AppViewModel(
         // R249: Create closes and the draft's files are deleted: never before the request has made its own copies of them (500 photos take a moment to copy)
         if (outcome == null) kotlinx.coroutines.withTimeoutOrNull(120_000) { savedSignal?.await() }
         if (outcome is SubmitOutcome.Offline || (outcome is SubmitOutcome.Stopped && outcome.error is ApiError.PriceChanged)) intent.keep(fingerprint, p.id) else intent.clear()   // R257: nothing was created in either case, so the same request keeps its id
-        return outcome ?: SubmitOutcome.Accepted
+        val result = outcome ?: SubmitOutcome.Accepted
+        // R287: the hand-over is complete only now: the new request has its OWN saved copy on the phone (or the server has it already), so the old saved request can go. If the new one could not be saved
+        // (phone full) it stays: the old card is then the only copy of the person's selection.
+        if (replaces != null && replaces != p.id && result is SubmitOutcome.Accepted && (runner.job(p.id) != null || _state.value.pending.none { it.id == p.id })) dismissPending(replaces)
+        return result
     }
 
     /** "Use mobile data" on a card that waits for Wi-Fi (spec 3.6): what is queued goes now; nothing is remembered. */
@@ -485,14 +491,20 @@ class AppViewModel(
     /** Requests the old awaiting send (submitAwait) is waiting on: a lost connection there is told to the screen, which keeps the draft. */
     private val heldAwait: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
-    /** "Edit and send again" on a card that failed before the server took the request: the words (and the attachments the request had) go back to Create and the card goes away. */
+    /**
+     * "Edit and send again" on a card that failed before the server took the request: the words, the options and everything attached go back to Create, built from the request SAVED on the
+     * phone (so it also works after the app was killed or updated, when memory is empty) and, where this session knows more about an item, from memory (R287).
+     * The saved request is NOT deleted here: Create asks to replace it ([RestoreSnapshot.pendingId]) and [submitStart] deletes it once the new request is saved on the phone. If the app dies in
+     * between, the card (and the whole request) is still there after the restart. The card stays on Videos meanwhile.
+     */
     fun editPending(id: String): EditAgain? {
         val p = _state.value.pending.firstOrNull { it.id == id } ?: return null
-        val held = restoreData[id] ?: com.videomk.app.core.RestoreSnapshot()
         val photos = staged[id]?.let { st -> st.photos.mapIndexed { i, b -> com.videomk.app.core.RestoredPhoto(b, st.meta.getOrNull(i)) } + st.inputs.mapNotNull { p -> (p.bytes ?: p.file?.takeIf { it.isFile }?.readBytes())?.let { com.videomk.app.core.RestoredPhoto(it, p.meta) } } }
             ?: runner.job(id)?.let { runner.photos(it) }.orEmpty()   // saved on the phone: the request never got past the upload
-        dismissPending(id)
-        return EditAgain(p.brief, held.copy(photos = photos))
+        val saved = runner.job(id)
+        val snapshot = if (saved != null) com.videomk.app.core.SavedRequest.snapshot(saved, photos, restoreData[id])
+            else com.videomk.app.core.SavedRequest.fromMemory(id, restoreData[id], p.options, photos)
+        return EditAgain(saved?.brief ?: p.brief, snapshot)
     }
 
     /** "Edit and send again" on a video the server refused or failed: what its request was made with, while this app session remembers it (an empty snapshot otherwise). */

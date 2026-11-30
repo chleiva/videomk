@@ -306,7 +306,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         // R197 / R194: the request carries only what applies to the chosen look and what is attached (a hidden choice is kept on the screen, never sent)
         val o = OptionsRules.forRequest(composer.effectiveOptions, composer.caps, composer.attached, composer.ownMediaOnly)
         val out = composer.peekForSend()
-        return app.submitStart(out.brief, o, emptyList(), emptyList(), out.libraryIds, brief, out.deckId, out.deckTitle, out.dictationIds, out.clipIds, out.libraryChoices, out.restore, inputs = out.photos, priceToken = out.priceToken, waits = out.waits, phoneVideos = out.phoneVideos, etaSeconds = out.etaSeconds)   // R192: the app sends it from here on; Create closes on accept (or when the photos are still going up)
+        return app.submitStart(out.brief, o, emptyList(), emptyList(), out.libraryIds, brief, out.deckId, out.deckTitle, out.dictationIds, out.clipIds, out.libraryChoices, out.restore, inputs = out.photos, priceToken = out.priceToken, waits = out.waits, phoneVideos = out.phoneVideos, etaSeconds = out.etaSeconds, replaces = out.replaces)   // R192: the app sends it from here on; Create closes on accept (or when the photos are still going up)
     }
     /** Accepted: the library shows the Making card, Create closes. */
     fun accepted() {

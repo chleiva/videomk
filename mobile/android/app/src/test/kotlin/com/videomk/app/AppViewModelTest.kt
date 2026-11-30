@@ -161,7 +161,8 @@ class AppViewModelTest {
         a.submitStart("A video of my cat at the beach", CreateOptions(), emptyList(), emptyList(), listOf("L1"), holdMillis = 0)
         val f = a.state.value.pending.single()
         assertEquals(PendingVideo.State.Failed("A video can use up to 6 photos and videos together. Remove some and send it again.", editable = true), f.state)
-        assertEquals("A video of my cat at the beach", a.editPending(f.id)?.prompt); assertTrue(a.state.value.pending.isEmpty())   // Create opens with the words, the card goes
+        assertEquals("A video of my cat at the beach", a.editPending(f.id)?.prompt); assertEquals(1, a.state.value.pending.size)   // Create opens with the words; R287: the card (and the saved request) stays until the new request is saved
+        a.dismissPending(f.id)   // what the hand-over does once Create's new request is saved (see EditAgainFromSavedTest)
         backend.startError = ApiError.Server
         a.submitStart("Another video of the beach", CreateOptions(), holdMillis = 0)
         assertEquals(PendingVideo.State.Waiting, a.state.value.pending.single().state)      // R205: a hiccup is waited out and tried again by itself; only after its tries run out is it "Couldn't send" with Try again
@@ -179,7 +180,7 @@ class AppViewModelTest {
         assertEquals("Six clips of the fun fair", again.prompt)
         assertEquals(listOf("L1"), again.restore.library.map { it.id }); assertEquals(2.0, again.restore.libraryChoices["L1"]!!.start, 0.0)
         assertEquals(listOf("c1"), again.restore.clips.map { it.serverId }); assertEquals(1, again.restore.photos.size); assertTrue(again.restore.photos[0].data.contentEquals(byteArrayOf(7)))
-        assertTrue(a.state.value.pending.isEmpty())
+        assertEquals(1, a.state.value.pending.size)   // R287: kept until Create has sent the new request
     }
 
     @Test fun `a request the server accepted keeps its attachments for a refused video's Edit and send again, and a request without any leaves nothing`() = runBlocking {
