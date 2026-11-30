@@ -245,13 +245,6 @@ final class PathMeter: RawNetworkState, @unchecked Sendable {
     func onChange(_ h: @escaping @Sendable (Bool) -> Void) { lock.withLock { handler = h } }
 }
 
-/// Picks that wait for the person's answer (the size reached `RawVideoRules.confirmBytes`): the files are already inside the queue's folder, nothing was sent or asked of the server.
-struct RawOffer: Identifiable {
-    let id = UUID()
-    var items: [RawItem]
-    var advice: RawUploadAdvice
-}
-
 // MARK: the model
 
 /// The raw uploads of the Media tab for one session: the queue, what the tiles show, and the steps a person takes (pick, Try again, Remove).
@@ -280,14 +273,11 @@ final class RawUploadsModel {
     @ObservationIgnored private var posters: [String: UIImage] = [:]
     @ObservationIgnored private let meter: PathMeter?
     @ObservationIgnored private let speed: any UploadSpeedStoring
-    @ObservationIgnored private var hosts: [String] = []
     @ObservationIgnored private var settledBatch = false
     @ObservationIgnored private var announced = false
 
     /// The largest file the server takes (`summary.videos.max_file_bytes`, else 20 GB); set by the Media model when the summary arrives.
     @ObservationIgnored var maxFileBytes = RawVideoRules.defaultMaxFileBytes
-    /// Set when the person has to answer "Add 2 videos? 6.4 GB": the screen shows the question; `accept` and `decline` end it.
-    private(set) var offer: RawOffer?
 
     init(api: any LibraryAPI, fake: Bool = false) {
         let dir = fake ? FileManager.default.temporaryDirectory.appendingPathComponent("VMKRawFake-\(UUID().uuidString)", isDirectory: true) : Self.directory
@@ -313,6 +303,8 @@ final class RawUploadsModel {
         started = true
         await queue.setObserver { [weak self] items, batch in Task { @MainActor in self?.apply(items, batch) } }
         RawUploadWake.register { [weak self] in self?.kick() }
+        // R252: "Use mobile data" (on Create) and the Settings choice "Always upload" also release the videos that wait for Wi-Fi in My media
+        UploadCenter.shared.gate.observe { [weak self] in Task { @MainActor in if UploadCenter.shared.gate.mobileDataAllowed || MobilePolicy.load() == .always { self?.useMobileData() } } }
         meter?.onChange { [weak self] satisfied in
             // the connection is back, or Wi-Fi came or went: what only waited for it carries on, and videos that wait for Wi-Fi are looked at again
             Task { @MainActor in guard let self else { return }; if satisfied { _ = await self.queue.retryOffline() }; await self.queue.networkChanged(); self.kick() }
@@ -357,37 +349,20 @@ final class RawUploadsModel {
         await gate(moved)
     }
 
+    /// R252 (spec 3.6, acceptance 15): no question before any upload, at any size. The videos go into the queue at once. The one network rule decides: on mobile data with more than 100 MB to send they wait for
+    /// Wi-Fi (the tile says "Waiting for Wi-Fi"), unless the person chose "Always upload" or tapped "Use mobile data" (`useMobileData`).
     private func gate(_ moved: [RawItem]) async {
         guard !moved.isEmpty else { return }
-        let out = RawPickGate.decide(moved + (offer?.items ?? []), maxBytes: maxFileBytes, metered: meter?.isMetered() ?? false, bytesPerSecond: speed.bytesPerSecond)
+        let out = RawPickGate.decide(moved, maxBytes: maxFileBytes)
         if !out.tooBig.isEmpty { await queue.enqueue(out.tooBig, maxBytes: maxFileBytes); kick() }          // the plain refusal, no call, no byte
-        guard !out.ok.isEmpty else { offer = nil; return }
-        if out.needsConfirm { offer = RawOffer(items: out.ok, advice: out.advice); UIAccessibility.post(notification: .announcement, argument: out.advice.title); return }
-        offer = nil
-        await queue.enqueue(out.ok, maxBytes: maxFileBytes); kick()
+        guard !out.ok.isEmpty else { return }
+        let net = UploadCenter.shared.gate
+        let wait = net.hold() == .wifi || UploadRules.hold(net: net.current(), bytesLeft: Int64(out.ok.reduce(0) { $0 + $1.size }) + net.totalLeft(), policy: MobilePolicy.load(), mobileOK: net.mobileDataAllowed) == .wifi
+        await queue.enqueue(out.ok, maxBytes: maxFileBytes, wifiOnly: wait); kick()
     }
 
-    /// The answer "Add" or "Add when on Wi-Fi" / "Add now": the videos go into the queue (`wifiOnly`: not over mobile data).
-    func accept(wifiOnly: Bool) {
-        guard let o = offer else { return }
-        offer = nil
-        Task { await queue.enqueue(o.items, maxBytes: maxFileBytes, wifiOnly: wifiOnly); kick() }
-    }
-
-    /// "Cancel": nothing was sent, so nothing is left behind (the private copies and posters go).
-    func decline() {
-        guard let o = offer else { return }
-        offer = nil
-        for x in o.items {
-            try? FileManager.default.removeItem(at: directoryURL.appendingPathComponent(x.file))
-            if let p = x.posterFile { try? FileManager.default.removeItem(at: directoryURL.appendingPathComponent(p)) }
-        }
-    }
-
-    /// The screens that can show the question register while they are visible; only the one on top asks (a sheet over the Media tab, not both).
-    func registerHost(_ id: String) { hosts.removeAll { $0 == id }; hosts.append(id) }
-    func unregisterHost(_ id: String) { hosts.removeAll { $0 == id } }
-    func isHost(_ id: String) -> Bool { hosts.last == id }
+    /// "Use mobile data": what waits for Wi-Fi goes now.
+    func useMobileData() { let ids = items.map(\.id); Task { await queue.setWifiOnly(false, ids: ids); kick() } }
 
     // MARK: what the tiles do
 
@@ -410,7 +385,7 @@ final class RawUploadsModel {
         uploader?.cancelAll()
         await queue.clear()
         runner?.cancel(); runner = nil
-        posters = [:]; picking = 0; offer = nil
+        posters = [:]; picking = 0
         if let names = try? FileManager.default.contentsOfDirectory(atPath: directoryURL.path) { for n in names where n != "parts" { try? FileManager.default.removeItem(at: directoryURL.appendingPathComponent(n)) } }
     }
 
@@ -468,39 +443,4 @@ enum RawProbe {
         }
         return f
     }
-}
-
-// MARK: the question before a big add
-
-/// "Add 2 videos?  6.4 GB · About 25 min on this connection" with the choice of Wi-Fi only. Shown only from 1 GB together (small picks never ask). On Wi-Fi: Add / Cancel. On mobile data
-/// (expensive or constrained): the first button is "Add when on Wi-Fi", then "Add now", then Cancel. A native confirmation dialog: Dynamic Type, VoiceOver and the 44 pt targets come with it.
-private struct RawOfferDialog: ViewModifier {
-    let raw: RawUploadsModel?
-    let host: String
-
-    private var shown: Binding<Bool> {
-        Binding(get: { raw?.offer != nil && raw?.isHost(host) == true }, set: { on in if !on { raw?.decline() } })   // a tap outside is Cancel; after a button the offer is already gone
-    }
-
-    func body(content: Content) -> some View {
-        content
-            .onAppear { raw?.registerHost(host) }
-            .onDisappear { raw?.unregisterHost(host) }
-            .confirmationDialog(raw?.offer?.advice.title ?? "", isPresented: shown, titleVisibility: .visible, presenting: raw?.offer) { o in
-                if o.advice.metered {
-                    Button(tr("mvid.advice.wifi")) { Haptics.play(.selection); raw?.accept(wifiOnly: true) }
-                    Button(tr("mvid.advice.now")) { Haptics.play(.selection); raw?.accept(wifiOnly: false) }
-                } else {
-                    Button(tr("mvid.advice.add")) { Haptics.play(.selection); raw?.accept(wifiOnly: false) }
-                }
-                Button(tr("mvid.advice.cancel"), role: .cancel) { raw?.decline() }
-            } message: { o in
-                Text([o.advice.body, o.advice.mobileDataLine].compactMap { $0 }.joined(separator: "\n"))
-            }
-    }
-}
-
-extension View {
-    /// The question before a big add; `host` names the screen (only the one on top asks).
-    func rawOfferDialog(_ raw: RawUploadsModel?, host: String) -> some View { modifier(RawOfferDialog(raw: raw, host: host)) }
 }

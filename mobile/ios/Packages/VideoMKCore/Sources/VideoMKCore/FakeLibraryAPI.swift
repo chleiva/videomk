@@ -397,6 +397,27 @@ public actor FakeCreateAPI: CreateServing {
         self.caps = capabilities; self.responses = responses; self.delay = delay; self.deckScript = deck
     }
     public func setFails(_ b: Bool) { fails = b }
+    /// R252: how the fake server answers the quote (`VMK_DEBUG_QUOTE=ok|eta|fit|plan|credits|fail|slow`; nil: no quote route, as an older server).
+    public private(set) var quoteScript: String?
+    public func setQuoteScript(_ s: String?) { quoteScript = s }
+    public private(set) var quotes: [QuoteInputs] = []
+    public func quote(_ inputs: QuoteInputs, path: String) async throws -> QuoteResult {
+        quotes.append(inputs)
+        guard let script = quoteScript else { throw APIError.server }
+        if script == "slow" { try await Task.sleep(for: .seconds(3)) }
+        if script == "fail" { throw APIError.network }
+        let items = inputs.declaredPhotos + inputs.declaredVideos.count + inputs.libraryIDs.count + inputs.clipIDs.count
+        let credits = max(1, Int(inputs.minutes.rounded(.up)))
+        let fits = PhotoCapacity.capacity(minutes: inputs.minutes)
+        let leaveOut = script == "fit" ? max(0, items - fits) : 0
+        let suggestion = CreateOptions.lengths.sorted().first { $0 > inputs.minutes && PhotoCapacity.capacity(minutes: $0) >= items }
+        let eta: Double = script == "eta" ? 25 * 60 : (script == "fit" ? 8 * 60 : 120)
+        var issues: [QuoteIssue] = []
+        if script == "plan" { issues = [QuoteIssue(code: "plan_photos", message: "Pro lets you use up to 200", plan: "free", maxItems: 30, canUpgrade: false)] }
+        return QuoteResult(credits: credits, balance: script == "credits" ? 0 : 40, enough: script == "credits" ? false : true, etaLowSeconds: eta * 0.6, etaHighSeconds: eta,
+                           capacity: QuoteCapacity(fitsAll: leaveOut == 0, photosFit: fits, wouldLeaveOut: leaveOut, suggestedMinutes: suggestion), limits: QuoteLimits(maxTotal: script == "plan" ? 30 : 500, plan: script == "plan" ? "free" : "pro"),
+                           allowed: issues.isEmpty, issues: issues, priceToken: "q1.fake.\(credits)", creditScale: 1, model: "v1", minutes: inputs.minutes)
+    }
     public func capabilities() async throws -> CreateCapabilities { try caps.get() }
     public func checkRequest(_ request: BriefRequest) async throws -> BriefResponse {
         requests.append(request)
@@ -565,7 +586,11 @@ public extension CreateCapabilities {
     /// The same capabilities with the look picker (the server sends `looks.look` once the engine has it).
     /// The same capabilities with "continue a failed video from where it stopped" (the server sends `video_recovery` once it is on).
     func withVideoRecovery(_ r: VideoRecoveryCapabilities? = VideoRecoveryCapabilities()) -> CreateCapabilities { var c = self; c.videoRecovery = r; return c }
-    func withLooks(_ looks: LookCapabilities? = .fake) -> CreateCapabilities { var c = self; c.looks = looks; return c }
+    func withLooks(_ looks: LookCapabilities? = .fake) -> CreateCapabilities { var c = self; c.looks = looks; c.looks?.withMedia = c.looksWithMedia; return c }
+    /// R252: the server's quote and pricing (`quote: true`, `pricing {...}`).
+    func withQuote(_ p: PricingCaps = PricingCaps()) -> CreateCapabilities { var c = self; c.quote = true; c.pricing = p; return c }
+    /// R252: `looks_with_media: true`.
+    func withLooksWithMedia(_ on: Bool = true) -> CreateCapabilities { var c = self; c.looksWithMedia = on; c.looks?.withMedia = on; return c }
 }
 
 public enum FakeLook {

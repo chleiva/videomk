@@ -39,6 +39,8 @@ public struct QueuedCreate: Codable, Sendable, Equatable {
     public var deckSendsMinutes: Bool
     public var dictation: [String]
     public var clips: [String]
+    /// R252: the price the person was shown (`price_token` of the quote); sent with the request, so the price charged is never above it.
+    public var priceToken: String?
     public var createdAt: Date
     public var status: QueueStatus
     /// Tries that failed for a reason other than the network (the server answered with a hiccup): `QueueBackoff.maxTries` of them end it.
@@ -53,9 +55,9 @@ public struct QueuedCreate: Codable, Sendable, Equatable {
     public var note: String?
 
     public init(id: String = UUID().uuidString, owner: String? = nil, brief: String, shownTitle: String? = nil, options: CreateOptions, files: [QueuedFile] = [], library: [String] = [], choices: [String: LibraryChoice] = [:], intake: [String: String]? = nil,
-                deckID: String? = nil, deckPrompt: String? = nil, deckSendsMinutes: Bool = true, dictation: [String] = [], clips: [String] = [], createdAt: Date = .now, status: QueueStatus = .waiting) {
+                deckID: String? = nil, deckPrompt: String? = nil, deckSendsMinutes: Bool = true, dictation: [String] = [], clips: [String] = [], priceToken: String? = nil, createdAt: Date = .now, status: QueueStatus = .waiting) {
         self.id = id; self.owner = owner; self.brief = brief; self.shownTitle = shownTitle ?? brief; self.options = options; self.files = files; self.library = library; self.choices = choices; self.intake = intake
-        self.deckID = deckID; self.deckPrompt = deckPrompt; self.deckSendsMinutes = deckSendsMinutes; self.dictation = dictation; self.clips = clips; self.createdAt = createdAt; self.status = status
+        self.deckID = deckID; self.deckPrompt = deckPrompt; self.deckSendsMinutes = deckSendsMinutes; self.dictation = dictation; self.clips = clips; self.priceToken = priceToken; self.createdAt = createdAt; self.status = status
         attempts = 0; networkFailures = 0; nextAttemptAt = nil; message = nil; editable = false; videoID = nil; firstVideo = false; note = nil
     }
 
@@ -111,7 +113,7 @@ public enum QueueVerdict: Equatable, Sendable {
         // a refusal of the request itself (not a lost connection or a server hiccup) is read in plain words and edited, never sent again as it was
         let plain = RejectText.plain(e.message)
         var deterministic = plain.editable
-        switch e { case .blocked, .paused, .firstVideoBudget, .tooManyVideos: deterministic = true; default: break }
+        switch e { case .blocked, .paused, .firstVideoBudget, .tooManyVideos, .priceChanged: deterministic = true; default: break }
         return .terminal(message: plain.editable ? (plain.text ?? e.message) : e.message, editable: deterministic)
     }
 }
@@ -261,13 +263,13 @@ public actor CreateQueueRunner {
     public func photos(of job: QueuedCreate) -> [RestoredPhoto] { job.files.compactMap { f in store.readFile(f.ref).map { RestoredPhoto(data: $0, meta: f.meta) } } }
 
     /// Saves a new request (its photos as files). The card is already on screen: this only makes it durable.
-    @discardableResult public func enqueue(_ job: QueuedCreate, photos: [Data], metas: [PhotoMeta?]) throws -> QueuedCreate {
+    @discardableResult public func enqueue(_ job: QueuedCreate, photos: [Data], metas: [PhotoMeta?], serverIDs: [String?] = []) throws -> QueuedCreate {
         var saved = job
         saved.owner = job.owner ?? owner()
         saved.files = try photos.enumerated().map { i, data in
             let ref = try store.putFile(id: job.id, index: i, data: data)
             let m = metas.indices.contains(i) ? metas[i] : nil
-            return QueuedFile(ref: ref, taken: m?.taken, lat: m?.lat, lon: m?.lon)
+            return QueuedFile(ref: ref, taken: m?.taken, lat: m?.lat, lon: m?.lon, serverID: serverIDs.indices.contains(i) ? serverIDs[i] : nil)      // R252: a photo that went up at attach keeps its id
         }
         try store.save(saved)
         emit(.changed(saved))

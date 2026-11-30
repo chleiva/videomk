@@ -86,18 +86,24 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
     /// R196: the first-video policy and its starter ideas. nil from a server that has it off.
     public var firstVideo: FirstVideoCapabilities?
 
-    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video" }
+    /// R252: the server's quote (`quote: true`, `POST videos/quote`) and how credits are counted (`pricing`). nil/false from an older server: the phone's own price is used.
+    public var quote = false
+    public var pricing: PricingCaps?
+    /// R252 (the look gate): `looks_with_media: true`, top level or inside `looks`: every look is made with the person's own photos and videos, so media restricts nothing.
+    public var looksWithMedia = false
+
+    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video", quote, pricing, looksWithMedia = "looks_with_media" }
 
     enum CodingKeys: String, CodingKey { case aspects, resolutions, platforms, languages, lengths, maxPhotos = "max_photos", planMaxPhotos = "plan_max_photos", intake, deck, videoUpload = "video_upload", videoRecovery = "video_recovery" }
 
-    public init(aspects: [Aspect], resolutions: [Resolution], platforms: [Platform], languages: [Language] = [], maxPhotos: Int = 100, planMaxPhotos: Int? = nil, intake: Bool = true, lengths: Lengths = Lengths(), deck: DeckCapabilities? = nil, fromServer: Bool = true) {
+    public init(aspects: [Aspect], resolutions: [Resolution], platforms: [Platform], languages: [Language] = [], maxPhotos: Int = PhotoLimits.defaultMaxPhotos, planMaxPhotos: Int? = nil, intake: Bool = true, lengths: Lengths = Lengths(), deck: DeckCapabilities? = nil, fromServer: Bool = true) {
         self.fromServer = fromServer; self.deck = deck; self.lengths = lengths; self.aspects = aspects; self.resolutions = resolutions; self.platforms = platforms; self.languages = languages; self.maxPhotos = maxPhotos; self.planMaxPhotos = planMaxPhotos; self.intake = intake
     }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         aspects = (try? c.decode([Aspect].self, forKey: .aspects)) ?? []; resolutions = (try? c.decode([Resolution].self, forKey: .resolutions)) ?? []
         platforms = (try? c.decode([Platform].self, forKey: .platforms)) ?? []; languages = (try? c.decode([Language].self, forKey: .languages)) ?? []
-        maxPhotos = (try? c.decode(Int.self, forKey: .maxPhotos)) ?? 100; planMaxPhotos = try? c.decode(Int.self, forKey: .planMaxPhotos); intake = (try? c.decode(Bool.self, forKey: .intake)) ?? false
+        maxPhotos = (try? c.decode(Int.self, forKey: .maxPhotos)) ?? PhotoLimits.defaultMaxPhotos; planMaxPhotos = try? c.decode(Int.self, forKey: .planMaxPhotos); intake = (try? c.decode(Bool.self, forKey: .intake)) ?? false
         lengths = (try? c.decode(Lengths.self, forKey: .lengths)) ?? Lengths()
         deck = try? c.decode(DeckCapabilities.self, forKey: .deck)
         videoUpload = try? c.decode(VideoUploadCapabilities.self, forKey: .videoUpload)
@@ -105,6 +111,13 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
         dictation = DictationCapabilities(json: try? d.container(keyedBy: LenientKeys.self).decode(AnyJSON.self, forKey: .dictation))
         looks = LookCapabilities(json: try? d.container(keyedBy: LenientKeys.self).decode(AnyJSON.self, forKey: .looks))      // lenient: a malformed "looks" never fails the capabilities
         firstVideo = FirstVideoCapabilities(json: try? d.container(keyedBy: LenientKeys.self).decode(AnyJSON.self, forKey: .firstVideo))
+        let lenient = try? d.container(keyedBy: LenientKeys.self)
+        quote = (try? lenient?.decode(Bool.self, forKey: .quote)) ?? false
+        pricing = PricingCaps(json: (try? lenient?.decode(AnyJSON.self, forKey: .pricing)).flatMap { $0.foundationObject as? [String: Any] })
+        let flagTop = (try? lenient?.decode(Bool.self, forKey: .looksWithMedia)) ?? false
+        let flagInside = (try? lenient?.decode(AnyJSON.self, forKey: .looks)).flatMap { j -> Bool? in if case .object(let o) = j { return o["looks_with_media"]?.flag } else { return nil } } ?? false
+        looksWithMedia = flagTop || flagInside
+        looks?.withMedia = looksWithMedia
     }
 
     /// The length chips: the server's presets from 15 seconds up, or 1, 2, 3, 5, 8, 12 when it does not say.
@@ -467,6 +480,12 @@ public protocol CreateServing: Sendable {
     func capabilities() async throws -> CreateCapabilities
     func capabilitiesWithBody() async throws -> (caps: CreateCapabilities, body: Data?)
     func checkRequest(_ request: BriefRequest) async throws -> BriefResponse
+    /// R252: the server quote (`capabilities.quote`). A server or a fake without it throws `APIError.server`: the screen then falls back to the phone's own price.
+    func quote(_ inputs: QuoteInputs, path: String) async throws -> QuoteResult
+}
+
+public extension CreateServing {
+    func quote(_ inputs: QuoteInputs, path: String) async throws -> QuoteResult { throw APIError.server }
 }
 
 public extension CreateServing {

@@ -16,7 +16,12 @@ struct CreateView: View {
     @Bindable var create: CreateModel
     @State private var dictation = BetterDictation()
     @State private var showingLibrary = false          // "Media": the person's own library, as a picker
-    @State private var showingPhonePicker = false      // "Photo library": the system picker, directly
+    @State private var showingPhonePicker = false      // "From your phone": the system picker, directly
+    @State private var board = AttachBoard()
+    @State private var showingGrid = false
+    @State private var gridAnchor: String?
+    @State private var proxyTap: (() -> Void)?
+    @State private var waitingForClips = false         // Create was tapped while videos were still being prepared: it goes by itself when they are ready
     @State private var phoneItems: [PhotosPickerItem] = []
     @State private var pendingPresentation = false      // "Presentation to video" in Options: the file picker opens when the sheet has closed
     @State private var pendingSource: PhotoSource?     // what to open once a presentation was replaced (after asking)
@@ -36,7 +41,7 @@ struct CreateView: View {
     @Namespace private var morph
 
     private var balance: Int? { model.wallet.flatMap { $0.unlimited ? nil : $0.balance } }
-    /// Library PHOTOS share the 100-photo limit; library videos are clips (the plan counts them, not this number).
+    /// Library photos and videos are items like any other: ONE total with the phone's photos and videos.
     private var libraryCount: Int { model.composerLibrary.filter { !$0.isVideo }.count }
     private var libraryVideoCount: Int { model.composerLibrary.filter(\.isVideo).count }
     private var totalPhotos: Int { create.totalPhotos(library: libraryCount) }
@@ -44,15 +49,23 @@ struct CreateView: View {
     private var ownMediaAttached: Bool { totalPhotos > 0 || libraryVideoCount > 0 || !create.clips.isEmpty }
     private var capsule: CreateCapsule { create.capsule }
     private var locked: Bool { capsule.isLocked }
-    private var status: ComposerStatus { create.status(balance: balance, dictating: dictation.isListening) }
+    private var status: ComposerStatus { create.status(balance: balance, dictating: dictation.isListening, hasMedia: mediaAttached, price: price.credits) }
+    /// Photos or videos are attached (from the phone or from VideoMK): the words become optional.
+    private var mediaAttached: Bool { totalPhotos > 0 || create.photos.loading > 0 || attachedTotal > 0 }
+    private var attachItems: [AttachedItem] { board.items(create: create, library: model.composerLibrary) }
+    /// R252: ONE price, from the server's quote when it has one (the phone's own number otherwise or while it is on its way).
+    private var price: QuoteRules.Price { create.price(local: form.options.credits) }
+    private var capNumber: Int { PhotoLimits.maxPhotos }
     private var unaffordable: Bool { status.kind == .notAffordable || status.kind == .noCredits }
     private var form: CreateForm { create.form }
     /// Chips are the first-run accelerator: only an empty prompt, and only until the account has made its first video.
-    private var showsExamples: Bool { !create.firstRun && !locked && !model.hasFinishedVideo && form.text.isEmpty && typingTarget == nil && totalPhotos == 0 && create.photos.loading == 0 && !form.hasDeck && !create.deck.isActive && create.clips.isEmpty }
+    private var showsExamples: Bool { !create.firstRun && !locked && !model.hasFinishedVideo && form.text.isEmpty && typingTarget == nil && !mediaAttached && !form.hasDeck && !create.deck.isActive }
+    /// R252: with photos or videos attached and the field empty: up to three prompts that type themselves in (never send).
+    private var showsMediaExamples: Bool { !form.hasDeck && !create.deck.isActive && CreateAttach.showMediaExamples(mediaAttached: mediaAttached, textEmpty: form.text.isEmpty, typing: typingTarget != nil, listening: dictation.isListening, locked: locked) }
 
     /// R196: a person's first video: five starter ideas (a tap fills the field, one more tap creates) in place of the example chips.
     private var showsStarters: Bool {
-        FirstRun.showStarters(active: create.firstRun, textEmpty: form.text.isEmpty, typing: typingTarget != nil, attached: totalPhotos > 0 || create.photos.loading > 0 || form.hasDeck || create.deck.isActive || !create.clips.isEmpty,
+        FirstRun.showStarters(active: create.firstRun, textEmpty: form.text.isEmpty, typing: typingTarget != nil, attached: mediaAttached || form.hasDeck || create.deck.isActive,
                               listening: dictation.isListening, locked: locked)
     }
 
@@ -64,10 +77,11 @@ struct CreateView: View {
                         Group {         // locked and dimmed while the request is checked and started: nothing can change under the call
                             promptField.id("prompt")
                             if showsExamples { examples.transition(.opacity) }
+                            if showsMediaExamples { mediaExamples.transition(.opacity) }
                             if showsStarters { starters.transition(.opacity) }
                             if form.hasDeck { Text(tr("deck.prompt_hint")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("deckPromptHint") }
-                            attachments
                             attachNotices
+                            libraryHint
                             deckSection
                             if locked { chosen.transition(.opacity) }
                             notice
@@ -120,27 +134,40 @@ struct CreateView: View {
             }
         }
         // "Photo library" is the system picker itself: no sheet of ours in between. It only lets through what still fits in one video.
-        .photosPicker(isPresented: $showingPhonePicker, selection: $phoneItems, maxSelectionCount: phonePickerMax, selectionBehavior: .ordered, matching: phonePickerFilter, photoLibrary: .shared())
+        // R252: photos AND videos together, no limit asked of the system (it has no 100-item ceiling: selectionLimit 0): what does not fit the one total is left out after the pick, with one calm line.
+        // `.current`: no transcoding of a big video (it is cut straight from the file the system hands over).
+        .photosPicker(isPresented: $showingPhonePicker, selection: $phoneItems, maxSelectionCount: nil, selectionBehavior: .ordered, matching: phonePickerFilter, preferredItemEncoding: .current, photoLibrary: .shared())
         .modifier(ClipAttachments(create: create))
         .onChange(of: libraryVideoCount, initial: true) { _, n in create.clips.libraryVideos = n; create.photos.videosAttached = n + create.clips.counted }
         .onChange(of: create.clips.counted, initial: true) { _, n in create.photos.videosAttached = libraryVideoCount + n }
         .onChange(of: totalPhotos, initial: true) { _, n in create.clips.photosAttached = n }
-        // videos of My media: the one question (which 5 seconds, the sound), then the server prepares the cut
-        .onChange(of: model.composerLibrary, initial: true) { _, list in create.libraryClips.sync(list) }
-        .sheet(isPresented: Binding(get: { !create.libraryClips.asking.isEmpty }, set: { if !$0 { create.libraryClips.dismiss() } })) { LibraryCutSheet(clips: create.libraryClips, media: model.media) }
-        .onChange(of: create.libraryClips.asking.isEmpty) { _, empty in if !empty { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) } }
+        // videos of My media: ready at once (the one Options switch decides their sound); the server prepares the cut after Create
+        .onChange(of: model.composerLibrary, initial: true) { _, list in create.libraryClips.sync(list); create.noteLibrary(list.map(\.id)) }
+        .sheet(isPresented: $showingGrid, onDismiss: { gridAnchor = nil }) { AttachGridSheet(create: create, board: board, cap: capNumber, scrollTo: gridAnchor) }
+        .onChange(of: QuoteAsk(on: create.caps.quote, inputs: create.quoteInputs(libraryIDs: LibraryAttach.mediaIDs(model.composerLibrary))), initial: true) { _, _ in create.askQuote(libraryIDs: LibraryAttach.mediaIDs(model.composerLibrary)) }
+        .onChange(of: create.clips.createGate) { _, gate in if waitingForClips { resumeWaiting(gate) } }
         .onChange(of: phoneItems) { _, items in
             guard !items.isEmpty else { return }
             let picked = items; phoneItems = []
             create.photos.clearNotice()
-            // "From your phone" brings photos AND videos in one pick: the photos go the photo way, the videos the clip way (sound question, first seconds, resumable upload)
-            let (photos, videos) = AttachMenu.split(picked) { $0.supportedContentTypes.contains { $0.conforms(to: .movie) } }
-            if !photos.isEmpty { create.photos.add(photos); Haptics.play(.selection) }
+            // "From your phone" brings photos AND videos in one pick, in the order the person chose: each gets its place, what does not fit the ONE total is left out (said once, calmly),
+            // the photos go the photo way and the videos the clip way (cut to the server's first seconds, uploaded, no question).
+            let room = VideoCap.room(attached: attachedTotal)
+            let seqs = create.nextSeqs(picked.count)
+            let kept = Array(zip(picked, seqs).prefix(room))
+            let (photos, videos) = AttachMenu.split(kept) { $0.0.supportedContentTypes.contains { $0.conforms(to: .movie) } }
+            if !photos.isEmpty { create.photos.add(photos.map(\.0), seqs: photos.map { $0.1 }); Haptics.play(.selection) }
             if !videos.isEmpty {
-                // a video the plan cannot take (off, paused, over the plan, full for today) is answered in one plain sentence; the photos picked with it are already in
-                let entry = VideoClipRules.entry(create.caps.videoUpload, leftToday: create.clips.leftToday, clipsInVideo: create.clips.counted)
-                if entry != .enabled || create.deck.isActive { let m = VideoClipRules.refusal(entry, clipsPerVideo: create.caps.videoUpload?.clipsPerVideo); Haptics.play(.warning); UIAccessibility.post(notification: .announcement, argument: m); create.photos.say(m) }
-                else { attachPickedVideos(videos, to: create) }
+                // a video the plan cannot take (off, paused, today's clips used) is answered in one plain sentence; the photos picked with it are already in
+                let entry = VideoClipRules.entry(create.caps.videoUpload, leftToday: create.clips.leftToday)
+                if entry != .enabled || create.deck.isActive { let m = VideoClipRules.refusal(entry); Haptics.play(.warning); UIAccessibility.post(notification: .announcement, argument: m); create.photos.say(m) }
+                else { attachPickedVideos(videos.map(\.0), to: create, seqs: videos.map { $0.1 }) }
+            }
+            if let note = CreateAttach.pickNote(picked: picked.count, room: room, platformMax: 0, cap: capNumber, planName: capNumber < PhotoLimits.defaultMaxPhotos ? create.quoteView.result?.limits?.plan : nil) {
+                create.photos.sayBriefly(note); UIAccessibility.post(notification: .announcement, argument: note)
+            } else if !kept.isEmpty {
+                let words = [photos.isEmpty ? nil : tr("cx.count.photos", photos.count), videos.isEmpty ? nil : tr("cx.count.videos", videos.count)].compactMap { $0 }.joined(separator: ", ")
+                UIAccessibility.post(notification: .announcement, argument: tr("cx.announce.added", words))
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
@@ -161,7 +188,7 @@ struct CreateView: View {
         } message: { Text(tr("deck.replace_deck.message")) }
         .onChange(of: create.deck.state, initial: true) { _, _ in create.syncDeck() }
         .sheet(isPresented: $create.showMore, onDismiss: { if pendingPresentation { pendingPresentation = false; startDeckPick() } }) {
-            CreateOptionsSheet(create: create, onPresentation: create.deckAvailable && !create.deck.isActive ? { pendingPresentation = true; create.showMore = false } : nil, ownMediaAttached: ownMediaAttached, attached: attached)
+            CreateOptionsSheet(create: create, onPresentation: create.deckAvailable && !create.deck.isActive ? { pendingPresentation = true; create.showMore = false } : nil, ownMediaAttached: ownMediaAttached, attached: attached, videosAttached: videoCount > 0)
         }
         .sheet(isPresented: $create.showLook) { LookSheet(create: create, attached: attached) }
         .sheet(isPresented: $create.showCast) { CharactersSheet(create: create) }
@@ -200,6 +227,16 @@ struct CreateView: View {
         WrapLayout(spacing: Theme.Space.s) {
             ForEach(ExamplePrompt.all.prefix(shortScreen ? 2 : 3)) { e in
                 SparkleChip(title: e.label, identifier: "createExample", hint: tr("videos.fills_in_the_description_it")) { Haptics.play(.selection); typeIn(e.text) }
+            }
+        }
+        .padding(.top, Theme.Space.xs)
+    }
+
+    /// R252: with photos or videos attached and an empty field: three prompts that type themselves in (editable; never sent by themselves).
+    private var mediaExamples: some View {
+        WrapLayout(spacing: Theme.Space.s) {
+            ForEach(CreateAttach.exampleKeys.prefix(shortScreen ? 2 : 3), id: \.self) { key in
+                SparkleChip(title: tr(key), identifier: "createExample", hint: tr("videos.fills_in_the_description_it")) { Haptics.play(.selection); typeIn(tr(key)) }
             }
         }
         .padding(.top, Theme.Space.xs)
@@ -286,25 +323,30 @@ struct CreateView: View {
 
     // photos
 
-    /// One attach icon ("Add photos or videos"). It is a menu of exactly two rows (R191), in plain words: "From VideoMK" opens the person's VideoMK library (photos and videos, All first),
-    /// "From your phone" opens the system picker (photos and videos together). A presentation is in Options ("Presentation to video"). No explainer in between.
+    /// One attach icon ("Add photos or videos"). It is a native menu of exactly two rows (spec 3.3), in plain words: "From your phone" opens the system picker (photos and videos together),
+    /// "From VideoMK library" opens the person's library (photos and videos together). Offline the library row says "Needs a connection"; at the total both rows say "Full: 500 of 500". A row is never hidden.
+    /// A presentation is in Options ("Presentation to video"). No explainer in between.
     private var photoButton: some View {
         Menu { photoMenuItems } label: { IconButtonFace(symbol: "photo.badge.plus") }
             .menuOrder(.fixed)
-            .accessibilityLabel(tr("media.add_photos")).accessibilityValue(totalPhotos > 0 ? tr("photos.count", totalPhotos) : "").accessibilityIdentifier("photoButton")
+            .accessibilityLabel(tr("media.add_photos")).accessibilityValue(CreateAttach.counterText(CreateAttach.counts(attachItems)) ?? "").accessibilityIdentifier("photoButton")
     }
 
     @ViewBuilder private var photoMenuItems: some View {
         ForEach(AttachMenu.items, id: \.self) { item in
             switch item {
-            case .fromVideoMK:
-                Button { open(.library) } label: { Label(tr(item.titleKey), systemImage: "photo.stack") }.disabled(model.media == nil || create.photos.remaining <= 0).accessibilityIdentifier(item.identifier)
             case .fromPhone:
                 Button { open(.phone) } label: {
                     Label(tr(item.titleKey), systemImage: "iphone")
                     if let why = phoneReason { Text(why) }
                 }
                 .disabled(phoneKinds == .nothing).accessibilityIdentifier(item.identifier)
+            case .fromVideoMK:
+                Button { open(.library) } label: {
+                    Label(tr(item.titleKey), systemImage: "photo.stack")
+                    if let why = libraryReason { Text(why) }
+                }
+                .disabled(model.media == nil || attachedTotal >= VideoCap.max || !UploadCenter.shared.gate.current().online).accessibilityIdentifier(item.identifier)
             }
         }
     }
@@ -313,22 +355,20 @@ struct CreateView: View {
     private var videoCount: Int { create.clips.counted + libraryVideoCount }
     /// Photos AND videos in this video: ONE total (R230).
     private var attachedTotal: Int { totalPhotos + videoCount }
-    /// R203: the picker is sized by what a video can still hold (the cap), never by the plan: it always shows photos AND videos. The plan only decides what is done with a video after the pick.
+    /// R203: the picker always shows photos AND videos while there is room. The plan only decides what is done with a video after the pick.
     private var phoneKinds: AttachMenu.PhoneKinds { AttachMenu.phoneKinds(photoRoom: create.photos.remaining, videoRoom: VideoCap.room(attached: attachedTotal)) }
     private var phonePickerFilter: PHPickerFilter {
         switch phoneKinds { case .photosAndVideos: .any(of: [.images, .videos]); case .videosOnly: .videos; default: .images }
     }
-    private var phonePickerMax: Int {
-        switch phoneKinds {
-        case .photosAndVideos: max(1, create.photos.remaining)   // one pool for both kinds
-        case .videosOnly: max(1, VideoCap.room(attached: attachedTotal))
-        default: max(1, create.photos.remaining)
-        }
-    }
-    /// Under "From your phone": why videos are not part of this pick right now (the row stays usable for photos). Where the server does not offer clips: nothing.
+    /// Under "From your phone": why it cannot take everything right now ("Full: 500 of 500"; a video the plan cannot take). Where the server does not offer clips: nothing.
     private var phoneReason: String? {
-        if attachedTotal >= VideoCap.max { return VideoCap.message() }
-        return videoReason(VideoClipRules.entry(create.caps.videoUpload, leftToday: create.clips.leftToday, clipsInVideo: attachedTotal))
+        if attachedTotal >= VideoCap.max { return VideoCap.fullMessage(attached: attachedTotal) }
+        return videoReason(VideoClipRules.entry(create.caps.videoUpload, leftToday: create.clips.leftToday))
+    }
+    /// Under "From VideoMK library": full, or no connection.
+    private var libraryReason: String? {
+        if attachedTotal >= VideoCap.max { return VideoCap.fullMessage(attached: attachedTotal) }
+        return UploadCenter.shared.gate.current().online ? nil : tr("cx.menu.offline")
     }
 
     private func videoReason(_ e: VideoEntry) -> String? {
@@ -337,7 +377,6 @@ struct CreateView: View {
         case .paused: return tr("vclip.reason.paused")
         case .dailyLimit: return tr("vclip.reason.daily")
         case .requiresPlan: return tr("vclip.reason.plan", (plan ?? "").capitalized)
-        case .videoFull: let n = create.caps.videoUpload?.clipsPerVideo ?? 2; return tr("vclip.reason.full", n)
         }
     }
 
@@ -355,63 +394,9 @@ struct CreateView: View {
         if let n = create.restoreNotice { Label(n, systemImage: "exclamationmark.circle").font(.role(.footnote)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("restoreNotice") }
     }
 
-    /// The attached photos: every photo with its own (x), one tile to add more, and the count beneath. Only when something is attached.
-    @ViewBuilder private var attachments: some View {
-        if totalPhotos > 0 || create.photos.loading > 0 || !create.clips.isEmpty || libraryVideoCount > 0 {
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Theme.Space.s) {
-                        ForEach(Array(create.photos.items.enumerated()), id: \.element.id) { index, p in
-                            Image(uiImage: p.thumbnail).resizable().scaledToFill().frame(width: 62, height: 62)
-                                .clipShape(RoundedRectangle(cornerRadius: Theme.Radii.thumb, style: .continuous))
-                                .overlay(alignment: .topTrailing) { if !locked { RemoveX(label: tr("attach.remove_photo", index + 1)) { withAnimation(reduceMotion ? nil : Theme.Motion.spring) { create.photos.remove(p.id) } } } }
-                                .accessibilityElement(children: .contain).accessibilityLabel(tr("attach.photo_n_of", index + 1, create.photos.items.count)).accessibilityIdentifier("attachedPhoto")
-                        }
-                        ForEach(Array(model.composerLibrary.enumerated()), id: \.element.id) { index, photo in
-                            if photo.isVideo {
-                                // a video of My media: tap to change which 5 seconds and the sound (or to try again)
-                                LibraryClipTile(photo: photo, entry: create.libraryClips.entry(photo.id), media: model.media, showRemove: !locked, onRemove: {
-                                    withAnimation(reduceMotion ? nil : Theme.Motion.spring) { model.composerLibrary.removeAll { $0.id == photo.id } }
-                                }, onTap: { create.libraryClips.reopen(photo.id) })
-                            } else {
-                                LibraryStripTile(photo: photo, media: model.media, label: tr("attach.library_photo_n_of", index + 1, model.composerLibrary.count), showRemove: !locked) {
-                                    withAnimation(reduceMotion ? nil : Theme.Motion.spring) { model.composerLibrary.removeAll { $0.id == photo.id } }
-                                }
-                            }
-                        }
-                        ForEach(create.clips.entries) { clip in
-                            ClipTile(entry: clip, showRemove: !locked, onRemove: { withAnimation(reduceMotion ? nil : Theme.Motion.spring) { create.clips.remove(clip.id) } },
-                                     onTap: { if case .failed = clip.phase { create.clips.retry(clip.id) } else { create.clips.askAgain(clip.id) } })
-                        }
-                        if create.photos.loading > 0 { ProgressView().frame(width: 62, height: 62) }
-                        if !locked {
-                            Menu { photoMenuItems } label: {
-                                Image(systemName: "photo.badge.plus").font(.role(.headline)).foregroundStyle(Theme.primary).frame(width: 62, height: 62)
-                                    .background(Theme.primaryContainer, in: RoundedRectangle(cornerRadius: Theme.Radii.thumb, style: .continuous))
-                            }
-                            .menuOrder(.fixed).accessibilityLabel(tr("create.add_more_photos")).accessibilityIdentifier("editPhotos")
-                        }
-                    }
-                    .padding(.top, Theme.Space.m).padding(.trailing, Theme.Space.m)           // room for the (x) that sits over each corner
-                }
-                .padding(.horizontal, -Theme.gutter).contentMargins(.horizontal, Theme.gutter, for: .scrollContent)      // the strip runs to the screen edge
-                if totalPhotos > 0 || create.photos.loading > 0 { Text(tr("photos.count", totalPhotos)).font(.role(.footnote).monospacedDigit()).foregroundStyle(Theme.textSecondary)
-                    .accessibilityIdentifier("photosNote") }
-                if libraryVideoCount > 0 {
-                    Text(tr("mvid.videos.count", libraryVideoCount)).font(.role(.footnote).monospacedDigit()).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("libraryVideosNote")
-                }
-                if !create.clips.isEmpty {
-                    ClipStatus(clips: create.clips, maxMB: create.caps.videoUpload?.maxMB ?? 25)
-                    // "Keep in my media": one tap saves the ready clips in the library (a limit or a pause is said calmly; where videos are not offered, nothing shows)
-                    if let m = model.media, m.videoEntry.allowsKeep { KeepInMediaRow(clips: create.clips, keeper: m.keeper) }
-                }
-                if videoCount > 0, let c = VideoCap.counter(attached: attachedTotal) {   // "N of M photos and videos" once there is a video
-                    Text(c).font(.role(.footnote).monospacedDigit()).foregroundStyle(attachedTotal >= VideoCap.max ? Theme.warning : Theme.textSecondary).accessibilityIdentifier("videoCounter")
-                }
-                if let p = create.photos.preparingText { Text(p).font(.role(.footnote, weight: .semibold)).foregroundStyle(Theme.primary).accessibilityIdentifier("photosPreparing") }
-            }
-        } else if model.selectedTab == 1, !form.hasDeck, !create.deck.isActive, !locked {
-            // Create was opened from the Media tab with nothing ticked: the library is one tap away
+    /// Create was opened from the Media tab with nothing ticked: the library is one tap away.
+    @ViewBuilder private var libraryHint: some View {
+        if !mediaAttached, model.selectedTab == 1, !form.hasDeck, !create.deck.isActive, !locked {
             Button { open(.library) } label: { Label(tr("create.use_library"), systemImage: "photo.stack") }
                 .buttonStyle(TonalButtonStyle(fullWidth: false)).accessibilityIdentifier("useLibrary")
         }
@@ -466,7 +451,7 @@ struct CreateView: View {
     private var forValue: String { form.isCustom(create.caps) ? tr("create.custom") : (form.chip(create.caps).map(shortName) ?? tr("pill.video")) }
     private var lookValue: String { create.caps.looks.map { LookRules.pillLabel(form.lookChoice, caps: $0) } ?? tr("look.auto") }
     /// What is attached decides which looks can be made (the person's own photos or slides are the pictures of the video).
-    private var attached: LookRules.Attached { LookRules.Attached(photos: totalPhotos > 0 || create.photos.loading > 0 || !create.clips.isEmpty || libraryVideoCount > 0, deck: form.hasDeck || create.deck.isActive) }
+    private var attached: LookRules.Attached { LookRules.Attached(photos: mediaAttached, deck: form.hasDeck || create.deck.isActive) }
 
     private var forPill: some View {
         let current = form.chip(create.caps)
@@ -500,14 +485,15 @@ struct CreateView: View {
         let max = form.chip(create.caps)?.maxMinutes
         return Pill(value: LengthLabel.chip(form.minutes), spoken: tr("create.length"), identifier: "lengthPill", glyph: PillGlyph(symbol: "clock")) {
             ForEach(create.caps.lengthPresets, id: \.self) { m in
-                let credits = ComposerPlan.credits(forMinutes: m, multiplier: form.creditsMultiplier)
+                let local = ComposerPlan.credits(forMinutes: m, multiplier: form.creditsMultiplier)
+                let credits = QuoteRules.lengthRowCredits(caps: create.caps, localCredits: local, attached: mediaAttached)      // R252: follows the server's credit scale; none where the one price is on Create
                 let over = max.map { m > $0 + 1e-9 } ?? false
                 Button { create.form.setMinutes(m); Haptics.play(.selection) } label: {
-                    let title = "\(LengthLabel.chip(m))  ·  \(tr("credits.count", credits))"
+                    let title = credits.map { "\(LengthLabel.chip(m))  ·  \(tr("credits.count", $0))" } ?? LengthLabel.chip(m)
                     if form.minutes == m { Label(title, systemImage: "checkmark") } else { Text(title) }
                 }
                 .disabled(over)
-                .accessibilityLabel(tr("create.length_a11y", LengthLabel.spoken(m), tr("credits.count", credits)))
+                .accessibilityLabel(credits.map { tr("create.length_a11y", LengthLabel.spoken(m), tr("credits.count", $0)) } ?? LengthLabel.spoken(m))
                 .accessibilityIdentifier("length-\(m < 1 ? "\(Int((m * 60).rounded()))s" : "\(Int(m))")")
             }
             if let chip = form.chip(create.caps), let max { Text(tr("create.max_length", chip.label, LengthLabel.clock(max))) }
@@ -603,6 +589,9 @@ struct CreateView: View {
             else if dictation.showsPanel { DictationPanelView(dictation: dictation).transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomLeading))) }
             else {
                 VStack(spacing: Theme.Space.s) {
+                    if !attachItems.isEmpty { dock }
+                    calmLine
+                    estimateLine
                     statusLine(s)
                     if !(keyboardUp && typeSize.isAccessibilitySize) {      // largest text with the keyboard up: the room goes to the sentence
                         VStack(alignment: .leading, spacing: Theme.Space.s) {
@@ -626,6 +615,58 @@ struct CreateView: View {
         .animation(reduceMotion ? Theme.Motion.fade : Theme.Motion.spring, value: capsule.phase)
         .animation(reduceMotion ? Theme.Motion.fade : Theme.Motion.spring, value: dictation.showsPanel)
         .animation(reduceMotion ? nil : Theme.Motion.select, value: statusText(s))
+    }
+
+    // MARK: the attached area, the one calm line and the time (R252)
+
+    private var dock: some View {
+        AttachDock(items: attachItems, create: create, library: Dictionary(model.composerLibrary.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }), cap: capNumber, locked: locked,
+                   onOpenGrid: { id in focused = false; gridAnchor = id; showingGrid = true },
+                   onRetry: { item in if item.origin == .phonePhoto { create.photoQueue.retry(item.id) } else if item.origin == .phoneVideo { create.clips.retry(item.id) } },
+                   onUseMobileData: { Haptics.play(.selection); UploadCenter.shared.gate.useMobileData() },
+                   onRetryAll: { create.photoQueue.retryAll(); for e in create.clips.entries { create.clips.retry(e.id) } },
+                   menu: { photoMenuItems })
+    }
+
+    /// ONE calm line at most, never red or yellow, never blocking Create: the price could not be had (where the server needs it), a plan limit, or "That's a lot for 2 min. Some won't make it in." with its one tap.
+    @ViewBuilder private var calmLine: some View {
+        if price.needsRetry {
+            calm(tr("cx.price.failed"), id: "priceFailed", action: tr("cx.up.retry"), actionID: "priceRetry") { create.refreshQuote() }
+        } else if let text = QuoteRules.limitText(limit), limitIsPlan || !unaffordable {
+            calm(text, id: "limitLine", action: limitCanUpgrade ? tr("cx.see_plans") : nil, actionID: "seePlans") { model.requestCredits = true }
+        } else if case .tooMuch(let m, let use) = fit {
+            calm(QuoteRules.fitText(forMinutes: m), id: "fitLine", action: use.map { QuoteRules.fitUseLabel($0) }, actionID: "fitUse") { if let use { create.form.setMinutes(use); Haptics.play(.selection) } }
+                .onAppear { UIAccessibility.post(notification: .announcement, argument: QuoteRules.fitText(forMinutes: m)) }
+        }
+    }
+
+    private var limit: QuoteRules.Limit { QuoteRules.limit(price, balanceLocal: balance) }
+    private var limitIsPlan: Bool { if case .planItems = limit { true } else if case .message = limit { true } else { false } }
+    private var limitCanUpgrade: Bool { switch limit { case .planItems(_, _, let u): u; case .message(_, let u): u; default: false } }
+    private var fit: QuoteRules.Fit {
+        guard !form.hasDeck else { return .none }
+        let dismissed = create.fitDismissedFor
+        let allowed: (Double) -> Bool = { m in create.caps.lengthPresets.contains { abs($0 - m) < 1e-9 } }
+        return QuoteRules.fit(price, minutes: form.minutes, dismissedFor: dismissed, lengthAllowed: allowed)
+    }
+
+    private func calm(_ text: String, id: String, action: String?, actionID: String, perform: @escaping () -> Void) -> some View {
+        HStack(alignment: .center, spacing: Theme.Space.m) {
+            Text(text).font(.role(.subhead)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier(id)
+            Spacer(minLength: Theme.Space.xs)
+            if let action { FixChip(title: action, action: perform).accessibilityIdentifier(actionID) }
+        }
+        .padding(Theme.Space.m).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radii.field, style: .continuous))
+        .accessibilityElement(children: .contain)
+    }
+
+    /// "Takes about 12 min. You can leave the app." One value from the server's `eta.high`, only from 3 minutes.
+    @ViewBuilder private var estimateLine: some View {
+        if let line = CreateAttach.estimateLine(maxSeconds: QuoteRules.etaSeconds(price)) {
+            Text(line).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("etaLine")
+        }
     }
 
     /// The tools (48 pt high) and Create. One row while it fits: photos, mic, Options on the left, Create at the trailing end (mic stays far from Create: a
@@ -684,20 +725,26 @@ struct CreateView: View {
     private func createButton(_ s: ComposerStatus, _ proxy: ScrollViewProxy, full: Bool) -> some View {
         // Cannot afford this length but can afford a shorter one: the fix is written on the button ("Create · 1 min · 1") and one tap makes that video.
         let affordable = affordableFix(s)
-        let credits = affordable?.credits ?? form.options.credits
-        let inactive = !s.canSend && affordable == nil
-        return Button { if let affordable { create.form.setMinutes(affordable.minutes); Haptics.play(.selection) }; tapCreate(status, proxy) } label: {
+        let credits = affordable?.credits ?? price.credits
+        // R252 (spec 3.11): when the balance cannot pay for it, Create becomes "Get credits" (a shorter length that is affordable is offered on the button itself, as before)
+        let needsCredits = unaffordable && affordable == nil
+        let inactive = !s.canSend && affordable == nil && !needsCredits || price.blocksCreate
+        return Button {
+            if needsCredits { Haptics.play(.selection); model.requestCredits = true; return }
+            if let affordable { create.form.setMinutes(affordable.minutes); Haptics.play(.selection) }; tapCreate(status, proxy)
+        } label: {
             HStack(spacing: 6) {
-                Text(affordable.map { tr("create.create_length", LengthLabel.chip($0.minutes)) } ?? tr("create.create_video")).lineLimit(1).fixedSize()
-                if showsPrice {          // not while a presentation is still being read: its price is not known yet
-                    HStack(spacing: 3) { Image(systemName: "bolt.fill").font(.role(.subhead)); Text("\(credits)").monospacedDigit() }.accessibilityHidden(true)
+                Text(needsCredits ? tr("cx.get_credits") : affordable.map { tr("create.create_length", LengthLabel.chip($0.minutes)) } ?? tr("create.create_video")).lineLimit(1).fixedSize()
+                if showsPrice, !needsCredits {          // not while a presentation is still being read: its price is not known yet; "…" while the quote is on its way
+                    if waitingForClips { ProgressView().controlSize(.small).tint(Theme.onPrimary).accessibilityHidden(true) }
+                    else { HStack(spacing: 3) { Image(systemName: "bolt.fill").font(.role(.subhead)); Text(credits.map(String.init) ?? "…").monospacedDigit() }.accessibilityHidden(true) }
                 }
             }
         }
         .buttonStyle(PrimaryButtonStyle(fullWidth: full, looksDisabled: inactive, height: full ? 52 : 48, minWidth: full ? nil : 112, calm: true))
         .modifier(Morph(on: !reduceMotion, namespace: morph))
-        .accessibilityLabel(affordable.map { tr("create.create_length", LengthLabel.spoken($0.minutes)) } ?? tr("create.create_video"))
-        .accessibilityValue(!inactive ? tr("create.ready_costs", tr("credits.count", credits)) : tr("create.not_ready", explanation(s)))
+        .accessibilityLabel(needsCredits ? tr("cx.get_credits") : affordable.map { tr("create.create_length", LengthLabel.spoken($0.minutes)) } ?? tr("create.create_video"))
+        .accessibilityValue(needsCredits ? tr("cx.need_credits", form.options.credits, balance ?? 0) : !inactive ? (credits.map { tr("create.ready_costs", tr("credits.count", $0)) } ?? tr("cx.price.loading")) : tr("create.not_ready", explanation(s)))
         .accessibilityHint(!inactive ? tr("create.starts_video") : tr("create.tells_missing"))
         .accessibilityIdentifier("sendButton")
     }
@@ -784,7 +831,7 @@ struct CreateView: View {
     /// line only returns when it runs low (fewer credits would be left than this video costs).
     @ViewBuilder private func costCaption(_ s: ComposerStatus) -> some View {
         let calm = s.kind == .ready || s.kind == .price || (s.kind == .tooShort && !form.hasContent)
-        let cost = affordableFix(s)?.credits ?? form.options.credits
+        let cost = affordableFix(s)?.credits ?? price.credits ?? form.options.credits
         if calm, showsPrice, let balance, balance >= cost {
             let first = !model.hasFinishedVideo
             if first || balance - cost < cost {
@@ -810,7 +857,17 @@ struct CreateView: View {
         }
     }
 
+    /// Create was tapped while videos were still being prepared: when they are ready it goes by itself (nothing is asked, nothing is lost); a video that failed ends the wait and says so.
+    private func resumeWaiting(_ gate: VideoClipRules.CreateGate) {
+        switch gate {
+        case .wait: break
+        case .go: waitingForClips = false; if let proxyTap { proxyTap() }
+        case .remove: waitingForClips = false; Haptics.play(.warning); create.startError = tr("vclip.remove_to_create"); UIAccessibility.post(notification: .announcement, argument: tr("vclip.remove_to_create"))
+        }
+    }
+
     private func tapCreate(_ s: ComposerStatus, _ proxy: ScrollViewProxy) {
+        proxyTap = { tapCreate(self.status, proxy) }
         if locked { return }
         finishTyping()
         guard s.canSend else {
@@ -823,8 +880,9 @@ struct CreateView: View {
             if s.kind == .tooShort || s.kind == .price { withAnimation { proxy.scrollTo("prompt", anchor: .top) }; focused = true }
             return
         }
-        switch create.clips.createGate {   // only ready clips are sent: one that is not must never vanish from the video silently. Create waits or asks, nothing is lost
-        case .wait: Haptics.play(.warning); create.startError = tr("vclip.wait_to_create"); UIAccessibility.post(notification: .announcement, argument: tr("vclip.wait_to_create")); return
+        if waitingForClips { waitingForClips = false; Haptics.play(.selection); return }      // a second tap while it waits for the videos: not now after all
+        switch create.clips.createGate {   // only ready clips are sent: one that is not must never vanish from the video silently. Create waits (it goes by itself when they are ready) or asks, nothing is lost
+        case .wait: Haptics.play(.selection); waitingForClips = true; return
         case .remove: Haptics.play(.warning); create.startError = tr("vclip.remove_to_create"); UIAccessibility.post(notification: .announcement, argument: tr("vclip.remove_to_create")); return
         case .go: break
         }
@@ -841,21 +899,23 @@ struct CreateView: View {
         create.stage = .form
         guard create.beginStart() else { return }
         UIAccessibility.post(notification: .announcement, argument: tr("create.starting_your_video"))
+        board.commit(create: create)      // a removal still in its Undo window is final now
         let uploads = !create.photos.items.isEmpty
         // R197 / R194: the request carries only what applies to the chosen look; the toggle is explicit (true or false) when it was shown
         let options = OptionsRules.forRequest(form.options, caps: create.caps.looks, attached: attached, ownMediaAttached: ownMediaAttached, ownMediaOnly: OwnMediaPreference.isOn())
-        let id = model.submit(brief: form.text, options: options, photos: create.photos.items.map(\.data), meta: create.photos.items.map(\.meta), libraryMedia: model.composerLibrary.map(\.id), libraryChoices: create.libraryClips.choices(), intake: brief,
+        let id = model.submit(brief: form.text, options: options, photos: create.photos.items.map(\.data), meta: create.photos.items.map(\.meta), photoServerIDs: create.photos.items.map { create.photoQueue.readyID($0.id) }, priceToken: create.priceToken, libraryMedia: model.composerLibrary.map(\.id), libraryChoices: create.libraryClips.choices(), intake: brief,
                               deckID: create.deck.ready == nil ? nil : create.deck.deckID, deckName: create.deck.fileName, sendsMinutes: form.sendsDeckMinutes, held: true, dictationIDs: dictation.ids.list, clipIDs: create.deck.ready == nil ? create.clips.readyIDs : [], restore: create.restoreSnapshot(library: model.composerLibrary))
         Task {
             switch await model.startOutcome(id, wait: uploads ? .milliseconds(900) : .seconds(8), minimum: .milliseconds(900)) {
             case .accepted, .handedOff:
                 model.releaseStart(id); dictation.clearIDs()      // those clips now belong to this video
                 create.started(); create.remember()
-                create.photos.clear(); model.composerLibrary = []; create.clips.clearAfterSend(); create.libraryClips.clear()
+                create.photos.clearAfterSend(); model.composerLibrary = []; create.clips.clearAfterSend(); create.libraryClips.clear()
                 create.deck.consume(); create.form.clearDeck()
                 create.form.text = ""
                 dismiss()
             case .failed(let message):
+                if model.heldPriceChanged.removeValue(forKey: id) != nil { create.refreshQuote() }      // 409 price_changed: the new price is looked at at once; the line says it in place and the next tap goes
                 model.abandonStart(id)
                 create.startFailed(message); Haptics.play(.warning)
                 UIAccessibility.post(notification: .announcement, argument: message)

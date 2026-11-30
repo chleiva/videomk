@@ -96,6 +96,11 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
     public let userMessage: String?
     /// R196: the first-video gate refused it twice and the credit is back (`gate_failed`).
     public let gateFailed: Bool
+    /// R252 (spec 3.14): after completion the server says how much of what was attached was left out: `left_out {count}` and its own words in `left_out_line` (en/es). Shown once, quietly, under the title,
+    /// only when something was left out. `partialLine`: "We couldn't use 1 of your videos. The rest are in your video."
+    public let leftOutCount: Int
+    public let leftOutLine: String?
+    public let partialLine: String?
 
     public enum DeckStage: String, Sendable, Equatable { case reading = "deck_reading", writing = "deck_writing" }
 
@@ -105,12 +110,14 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
         case titleOrPreview = "title_or_preview", charged, requestedMinutes = "requested_minutes", requestedAspect = "requested_aspect", resumable, failedStage = "failed_stage", resumesLeft = "resumes_left"
         case phase, skippedMedia = "skipped_media"
         case firstVideo = "first_video", retryKind = "retry_kind", userMessage = "user_message", gateFailed = "gate_failed"
+        case leftOut = "left_out", leftOutLine = "left_out_line", partialLine = "partial_line"
     }
 
     public init(id: String, status: VideoStatus, title: String? = nil, durationSeconds: Double? = nil, createdAt: Date? = nil,
                 videoURL: URL? = nil, previewGifURL: URL? = nil, rejectReason: String? = nil, editable: Bool = false, aspect: String? = nil, resolution: String? = nil, deckStage: DeckStage? = nil, canRetry: Bool? = nil, making: MakingInfo? = nil, look: AppliedLook? = nil,
                 titleOrPreview: String? = nil, charged: Bool? = nil, requestedMinutes: Double? = nil, requestedAspect: String? = nil, resumable: Bool? = nil, failedStage: FailedStage? = nil, resumesLeft: Int? = nil,
-                preparing: Bool = false, skippedMedia: Int = 0, firstVideo: Bool? = nil, retryKind: RetryKind? = nil, userMessage: String? = nil, gateFailed: Bool = false) {
+                preparing: Bool = false, skippedMedia: Int = 0, firstVideo: Bool? = nil, retryKind: RetryKind? = nil, userMessage: String? = nil, gateFailed: Bool = false, leftOutCount: Int = 0, leftOutLine: String? = nil, partialLine: String? = nil) {
+        self.leftOutCount = leftOutCount; self.leftOutLine = leftOutLine; self.partialLine = partialLine
         self.firstVideo = firstVideo; self.retryKind = retryKind; self.userMessage = userMessage; self.gateFailed = gateFailed
         self.preparing = preparing; self.skippedMedia = skippedMedia
         self.titleOrPreview = titleOrPreview; self.charged = charged; self.requestedMinutes = requestedMinutes; self.requestedAspect = requestedAspect
@@ -151,7 +158,15 @@ public struct VideoItem: Sendable, Equatable, Identifiable, Decodable {
         retryKind = RetryKind.fromServer(try? c.decode(String.self, forKey: .retryKind))
         userMessage = (try? c.decode(String.self, forKey: .userMessage)).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
         gateFailed = (try? c.decode(Bool.self, forKey: .gateFailed)) ?? false
+        leftOutCount = (try? c.decode(LeftOut.self, forKey: .leftOut))?.count ?? 0
+        func line(_ k: CodingKeys) -> String? { (try? c.decode(String.self, forKey: k)).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 } }
+        leftOutLine = line(.leftOutLine); partialLine = line(.partialLine)
     }
+
+    private struct LeftOut: Decodable { let count: Int? }
+
+    /// The server's line about what was left out, shown only when something was (never when everything was used).
+    public var leftOutText: String? { leftOutCount > 0 ? leftOutLine : nil }
 
     private struct SkippedMedia: Decodable { let id: String? }
 
@@ -296,4 +311,7 @@ public enum Brief {
     /// Mirrors the server's whitespace collapse so the counter matches what is sent.
     public static func normalized(_ text: String) -> String { text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
     public static func isValid(_ text: String) -> Bool { (minLength...maxLength).contains(normalized(text).count) }
+    /// R252: whether a description is enough to send. With photos or videos attached (`hasMedia`) the words are optional (the server then tells the story of the media itself, also for a description shorter than
+    /// `minLength`); only a description that is too long is refused. Without media nothing changes: `minLength` to `maxLength`.
+    public static func sendable(_ text: String, hasMedia: Bool) -> Bool { isValid(text) || (hasMedia && normalized(text).count <= maxLength) }
 }

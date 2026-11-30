@@ -70,7 +70,7 @@ struct MediaView: View {
                     UploadBar(media: media, onManageStorage: { showStorage = true })
                     if media.bar == nil || media.bar?.kind == .finished { OrganizeBar(media: media) }
                     if showNextStep { NextStepBar(count: justAdded.count, onMake: { model.startVideo(with: justAdded) }, onDismiss: { withAnimation(reduceMotion ? nil : .snappy) { media.clearLastBatch() } }) }
-                    if selection.active { SelectionBar(selection: selection, onVideo: makeVideo, note: roomNote, icons: [.init(id: "addToCollection", symbol: "folder.badge.plus", label: tr("collections.add_to_collection")) { showAddToCollection = true }, .init(id: "deleteSelection", symbol: "trash", label: tr("common.delete"), danger: true) { deleteSelected() }]) }
+                    if selection.active { SelectionBar(selection: selection, onVideo: makeVideo, note: nil, icons: [.init(id: "addToCollection", symbol: "folder.badge.plus", label: tr("collections.add_to_collection")) { showAddToCollection = true }, .init(id: "deleteSelection", symbol: "trash", label: tr("common.delete"), danger: true) { deleteSelected() }]) }
                 }
                 .animation(reduceMotion ? nil : .snappy, value: media.toast)
                 .animation(reduceMotion ? nil : .snappy, value: media.bar?.kind)
@@ -109,7 +109,6 @@ struct MediaView: View {
             let picked = items; videoItems = []
             Task { await media.addVideos(picked) }
         }
-        .rawOfferDialog(media.raw, host: "media")
         .onChange(of: media.kindFilter) { _, _ in Task { await feed.kindDidChange() } }
         .onAppear { model.syncVideoAdding() }
         .onChange(of: model.createModel.caps.videoUpload) { _, _ in model.syncVideoAdding() }
@@ -301,18 +300,7 @@ struct MediaView: View {
     /// and it clears itself once the video is sent.
     private func makeVideo() {
         let chosen = selection.ordered.compactMap { id in feed.photos.first { $0.id == id } }
-        if case .over(let room, let n) = roomVerdict(chosen) { Haptics.play(.warning); media.notice = tr("mvid.room.over", room, n); return }
         model.startVideo(with: chosen)
-    }
-
-    private func roomVerdict(_ chosen: [LibraryPhoto]) -> VideoRoom.Verdict {
-        VideoRoom.verdict(videos: chosen.filter(\.isVideo).count, perVideo: model.createModel.caps.videoUpload?.clipsPerVideo ?? 2)
-    }
-
-    /// With videos in the selection: how many of them fit in one video on this plan.
-    private var roomNote: String? {
-        guard selection.active else { return nil }
-        return VideoRoom.line(roomVerdict(selection.ordered.compactMap { id in feed.photos.first { $0.id == id } }))
     }
 
     private func split(of ids: [String]) -> SelectionKinds.Split { SelectionKinds.split(ids: ids, lookup: Dictionary(feed.photos.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })) }

@@ -23,8 +23,6 @@ public enum RawVideoRules {
     /// R216: the largest file (20 GB: a 16 minute 4K 60 fps phone video is 10 to 11 GB) and the longest video until `summary.videos` says otherwise (the server's own numbers win): 4K 60 fps phone videos are about 400 MB a minute.
     public static let defaultMaxFileBytes = 20_000_000_000
     public static let defaultMaxSeconds = 14_400
-    /// From this many bytes (all the picks together) the person is asked once, with the size, the time and the choice of Wi-Fi only. Smaller picks add without a question.
-    public static let confirmBytes = 1_000_000_000
     /// How many times a video asks for fresh links after the old ones expired (a 20 GB upload on a slow line takes hours; the links last two).
     public static let maxReslots = 4
     /// A part or POST at least this big says something true about the line's speed.

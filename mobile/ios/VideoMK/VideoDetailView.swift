@@ -138,6 +138,7 @@ struct VideoDetailView: View {
             if firstReveal { Text(tr("first.reveal_title")).font(.role(.headline)).foregroundStyle(Theme.primary).padding(.bottom, Theme.Space.xs).accessibilityAddTraits(.isHeader).accessibilityIdentifier("revealTitle") }
             Text(video.displayTitle).textRole(.title).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader).accessibilityIdentifier("videoTitle")
             if let caption = caption(video) { Text(caption).font(.role(.footnote)).monospacedDigit().foregroundStyle(Theme.textSecondary).padding(.top, Theme.Space.xs).accessibilityIdentifier("videoCaption") }
+            if let line = video.leftOutText { Text(line).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).padding(.top, Theme.Space.xs).accessibilityIdentifier("leftOutLine") }      // R252: the server's line, once, quiet
             if video.skippedMedia > 0 { Text(tr("videos.made_without", video.skippedMedia)).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).padding(.top, 2).accessibilityIdentifier("madeWithoutDetail") }
             actions(video).padding(.top, 22)
             if save == .failed { Label(tr("detail.save_failed"), systemImage: "exclamationmark.circle").labelStyle(DangerMarkLabel()).font(.role(.footnote)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true).padding(.top, Theme.Space.m) }

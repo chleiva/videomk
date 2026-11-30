@@ -367,11 +367,16 @@ extension LibraryView {
         let c = model.createModel
         await c.loadCapabilities(userID: model.userID)
         c.open()
-        let text = state == "photos" || state == "shortphotos" ? "My holiday in Thailand: beaches, street food and the night market" : state == "unsupported" ? "A scene from a famous actor’s new movie" : "How bees make honey, explained for kids"
-        if state != "empty" { c.form.text = text }
+        let text = state == "photos" || state == "shortphotos" || state == "mixed" ? "My holiday in Thailand: beaches, street food and the night market" : state == "unsupported" ? "A scene from a famous actor’s new movie" : "How bees make honey, explained for kids"
+        if state != "empty", env["VMK_DEBUG_NOTEXT"] == nil { c.form.text = text }
         if state == "photos" || state == "shortphotos" {
             if state == "photos" { c.form.setMinutes(1) }
-            for i in 0..<100 { let img = MediaModel.fakeImage(seed: "attached\(i)", size: CGSize(width: 112, height: 112)); c.photos.debugAppend(AttachedPhoto(data: img.jpegData(compressionQuality: 0.7) ?? Data(), thumbnail: img)) }
+            for i in 0..<100 { let img = MediaModel.fakeImage(seed: "attached\(i)", size: CGSize(width: 192, height: 192)); if let p = AttachedPhoto(data: img.jpegData(compressionQuality: 0.7) ?? Data(), thumbnail: img) { c.photos.debugAppend(p) } }
+        }
+        // R252: the owner's case, 75 photos and 22 videos in one video (`VMK_DEBUG_CREATE=mixed`); the videos' states come from `VMK_DEBUG_CLIPS` when it is set
+        if state == "mixed" {
+            for i in 0..<75 { let img = MediaModel.fakeImage(seed: "attached\(i)", size: CGSize(width: 192, height: 192)); if let p = AttachedPhoto(data: img.jpegData(compressionQuality: 0.7) ?? Data(), thumbnail: img, seq: i) { c.photos.debugAppend(p) } }
+            if env["VMK_DEBUG_CLIPS"] == nil { c.debugSeedClips((Array(repeating: "ready", count: 14) + ["up", "up", "check", "queued", "ready_p", "ready", "ready", "ready"]).joined(separator: ",")) }
         }
         if state == "options" { c.showMore = true }
         if let spec = env["VMK_DEBUG_DECK_FILE"] { c.debugPickDeck(spec) }       // before the platform pick: a vertical pick after a deck shows the warning

@@ -55,11 +55,13 @@ public enum ComposerPlan {
         return .useMinutes(m, credits: credits(forMinutes: m, multiplier: multiplier))
     }
 
-    public static func status(text: String, balance: Int?, options: CreateOptions, photos: Int = 0, dictating: Bool = false, sending: Bool = false, lengths: [Double] = CreateOptions.lengths, deck: DeckComposer = .none) -> ComposerStatus {
-        let cost = options.credits
+    /// `hasMedia`: photos or videos are attached, so the words are optional (R252: with media an empty or short description is enough; only a too long one is refused). `price`: the server's one price
+    /// (the quote) when it is known, else the phone's own number.
+    public static func status(text: String, balance: Int?, options: CreateOptions, photos: Int = 0, dictating: Bool = false, sending: Bool = false, lengths: [Double] = CreateOptions.lengths, deck: DeckComposer = .none, hasMedia: Bool = false, price: Int? = nil) -> ComposerStatus {
+        let cost = price ?? options.credits
         let count = Brief.normalized(text).count
         let affordable = balance.map { cost <= $0 } ?? true
-        let valid = Brief.isValid(text)
+        let valid = Brief.sendable(text, hasMedia: hasMedia)
         if sending { return ComposerStatus(kind: .sending, message: tr("composer.sending"), fix: nil, canSend: false) }
         if dictating { return ComposerStatus(kind: .dictating, message: tr("composer.listening"), fix: nil, canSend: false) }
         if deck == .working { return ComposerStatus(kind: .deckWorking, message: tr("deck.status.preparing"), fix: nil, canSend: false) }
@@ -78,13 +80,13 @@ public enum ComposerPlan {
             let text = balance.map { tr("composer.ready_left", cost, $0 - cost) } ?? tr("credits.count", cost)
             return ComposerStatus(kind: .ready, message: text, fix: nil, canSend: true)
         }
-        if count > 0 && !valid {
+        if count > 0 && !valid && !hasMedia {
             return ComposerStatus(kind: .tooShort, message: tr("composer.too_short", Brief.minLength - count), fix: nil, canSend: false)
         }
         if let hint = PhotoCapacity.hint(photos: photos, minutes: options.minutes, options: lengths) {
             return ComposerStatus(kind: .photoHint, message: hint, fix: photoFix(photos: photos, minutes: options.minutes, balance: balance, lengths: lengths, multiplier: options.creditsMultiplier), canSend: valid)
         }
-        if valid {
+        if valid || hasMedia {
             let text = balance.map { tr("composer.ready_left", cost, $0 - cost) } ?? tr("credits.count", cost)
             return ComposerStatus(kind: .ready, message: text, fix: nil, canSend: true)
         }

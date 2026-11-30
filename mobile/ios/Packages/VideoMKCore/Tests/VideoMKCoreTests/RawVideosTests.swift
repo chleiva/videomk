@@ -414,8 +414,7 @@ private func phases(_ q: RawVideoQueue) async -> [RawPhase] { await q.snapshot()
     private var everything: [String] {
         let problems: [RawProblem] = [.unsupported, .tooBig, .full, .storageFull, .plan, .paused, .daily, .offline, .upload, .server, .rejected, .fileGone, .other]
         var out = problems.map { RawFailure($0).text }
-        out += RawUploadAdvice.make(totalBytes: 6_400_000_000, count: 2, metered: true, bytesPerSecond: 4_000_000).let { [$0.title, $0.body, $0.mobileDataLine ?? ""] }
-        out += [RawVideoRules.tooBigText(size: 24_800_000_000, max: 20_000_000_000), tr("mvid.advice.add"), tr("mvid.advice.wifi"), tr("mvid.advice.now"), tr("mvid.advice.cancel"), tr("mvid.raw.waiting_wifi"), RawUploadAdvice.estimate(seconds: 30), RawUploadAdvice.estimate(seconds: 7800), RawUploadAdvice.estimate(seconds: 10800)]
+        out += [RawVideoRules.tooBigText(size: 24_800_000_000, max: 20_000_000_000), tr("mvid.raw.waiting_wifi"), RawUploadAdvice.estimate(seconds: 30), RawUploadAdvice.estimate(seconds: 7800), RawUploadAdvice.estimate(seconds: 10800)]
         var item = RawItem(file: "a", size: 100, mime: "video/mp4", duration: 12)
         for p in [RawPhase.waiting, .uploading, .processing, .ready, .duplicate] { item.phase = p; item.sent = 42; out.append(RawWords.tile(item)) }
         item.phase = .waiting; item.held = true; out.append(RawWords.tile(item)); item.held = false
@@ -452,7 +451,6 @@ private func phases(_ q: RawVideoQueue) async -> [RawPhase] { await q.snapshot()
             #expect(RawWords.status(RawBatch(total: 25, done: 7)) == "Agregando 25 videos, 7 listos")
             #expect(RawFailure(.offline).text == "Sin conexión. Inténtalo de nuevo y sigue desde donde se detuvo.")
             #expect(RawFailure(.server).text == "No pudimos terminar de agregar este video. Inténtalo de nuevo.")
-            #expect(tr("mvid.pick.title") == "¿Qué 5 segundos?")
             #expect(RawWords.settled(RawBatch(total: 2, done: 1, duplicates: 1)) == "1 video agregado. 1 video ya estaba en tu biblioteca de VideoMK.")
         }
         #expect(RawWords.status(RawBatch(total: 25, done: 7)) == "Adding 25 videos, 7 done" || Localization.shared.language == .es)
@@ -509,7 +507,7 @@ private func queue2(_ dir: URL, api: FakeLibraryAPI, uploader: any RawUploading,
 @Suite struct RawLargeVideoTests {
     // ---- the ceiling and the plain refusal
     @Test func theLargestSizeIsTwentyGigabytesAndOneByteMoreIsRefusedBeforeAnyCall() async throws {
-        #expect(RawVideoRules.defaultMaxFileBytes == 20_000_000_000 && RawVideoRules.defaultMaxSeconds == 14_400 && RawVideoRules.confirmBytes == 1_000_000_000 && RawVideoRules.maxReslots == 4)
+        #expect(RawVideoRules.defaultMaxFileBytes == 20_000_000_000 && RawVideoRules.defaultMaxSeconds == 14_400 && RawVideoRules.maxReslots == 4)
         let dir = tempDir(), api = FakeLibraryAPI.demo(count: 1, videos: 0), up = ScriptUploader()
         await api.setRawMultipart(above: 100_000_000, partSize: 64 << 20)
         let q = queue2(dir, api: api, uploader: up)
@@ -567,43 +565,27 @@ private func queue2(_ dir: URL, api: FakeLibraryAPI, uploader: any RawUploading,
     }
 
     // ---- what the person is told
-    @Test func theQuestionIsAskedOnlyFromOneGigabyteTogether() {
-        let small = RawUploadAdvice.make(totalBytes: 999_999_999, count: 3, metered: false, bytesPerSecond: nil)
-        let big = RawUploadAdvice.make(totalBytes: 1_000_000_000, count: 1, metered: false, bytesPerSecond: nil)
-        #expect(!small.needsConfirm && big.needsConfirm)
-        let two = RawVideoRules.confirmBytes / 2
-        let gate = RawPickGate.decide([RawItem(file: "a", size: two, mime: "video/mp4"), RawItem(file: "b", size: two, mime: "video/mp4")], maxBytes: 20_000_000_000, metered: false, bytesPerSecond: nil)
-        #expect(gate.needsConfirm && gate.ok.count == 2 && gate.tooBig.isEmpty, "two half-gigabyte picks are a gigabyte together")
-        let mixed = RawPickGate.decide([RawItem(file: "a", size: 24_000_000_000, mime: "video/mp4"), RawItem(file: "b", size: 5, mime: "video/mp4")], maxBytes: 20_000_000_000, metered: true, bytesPerSecond: nil)
-        #expect(mixed.tooBig.map(\.file) == ["a"] && mixed.ok.map(\.file) == ["b"] && !mixed.needsConfirm, "what is too big is not part of the question")
-        let only = RawPickGate.decide([RawItem(file: "a", size: 24_000_000_000, mime: "video/mp4")], maxBytes: 20_000_000_000, metered: false, bytesPerSecond: 1e6)
-        #expect(!only.needsConfirm && only.ok.isEmpty)
+    @Test func noQuestionIsAskedAtAnySizeAndOnlyWhatIsTooBigIsRefused() {
+        let two = 600_000_000
+        let gate = RawPickGate.decide([RawItem(file: "a", size: two, mime: "video/mp4"), RawItem(file: "b", size: two, mime: "video/mp4")], maxBytes: 20_000_000_000)
+        #expect(gate.ok.count == 2 && gate.tooBig.isEmpty, "a gigabyte and more goes up by itself, with nothing to answer (R252)")
+        let mixed = RawPickGate.decide([RawItem(file: "a", size: 24_000_000_000, mime: "video/mp4"), RawItem(file: "b", size: 5, mime: "video/mp4")], maxBytes: 20_000_000_000)
+        #expect(mixed.tooBig.map(\.file) == ["a"] && mixed.ok.map(\.file) == ["b"], "what is too big is refused at once, with its plain sentence")
+        let only = RawPickGate.decide([RawItem(file: "a", size: 24_000_000_000, mime: "video/mp4")], maxBytes: 20_000_000_000)
+        #expect(only.ok.isEmpty)
     }
 
-    @Test func sizeTimeAndTheMobileDataLineAreInPlainWords() {
-        let a = RawUploadAdvice.make(totalBytes: 6_400_000_000, count: 1, metered: true, bytesPerSecond: 4_266_666)   // 1500 s = 25 min
-        #expect(a.sizeText == "6.4 GB" && a.estimateText == "About 25 min on this connection" && a.body == "6.4 GB · About 25 min on this connection")
-        #expect(a.mobileDataLine == "You are on mobile data. This will use 6.4 GB." && a.title == "Add 1 video?" && a.metered)
-        let w = RawUploadAdvice.make(totalBytes: 6_400_000_000, count: 3, metered: false, bytesPerSecond: 4_266_666)
-        #expect(w.mobileDataLine == nil && w.title == "Add 3 videos?")
+    @Test func sizeAndTimeAreInPlainWords() {
         #expect(RawUploadAdvice.estimate(seconds: 20) == "Under a minute" && RawUploadAdvice.estimate(seconds: 59) == "Under a minute")
         #expect(RawUploadAdvice.estimate(seconds: 7800) == "About 2 h 10 min on this connection" && RawUploadAdvice.estimate(seconds: 10_800) == "About 3 h on this connection")
         #expect(RawUploadAdvice.estimate(seconds: 90) == "About 2 min on this connection")
         #expect(RawUploadAdvice.sizeText(20_000_000_000) == "20 GB" && RawUploadAdvice.sizeText(20_100_000_000) == "20.1 GB" && RawUploadAdvice.sizeText(24_800_000_000) == "24.8 GB" && RawUploadAdvice.sizeText(640_000_000) == "640 MB")
         spanish {
             #expect(RawUploadAdvice.estimate(seconds: 1500) == "Unos 25 min con esta conexión" && RawUploadAdvice.estimate(seconds: 7800) == "Unas 2 h 10 min con esta conexión" && RawUploadAdvice.estimate(seconds: 5) == "Menos de un minuto")
-            #expect(RawUploadAdvice.make(totalBytes: 6_400_000_000, count: 1, metered: true, bytesPerSecond: nil).mobileDataLine == "Estás con datos móviles. Esto usará 6,4 GB.")
-            #expect(RawUploadAdvice.make(totalBytes: 2_000_000_000, count: 1, metered: false, bytesPerSecond: nil).title == "¿Agregar 1 video?" && RawUploadAdvice.make(totalBytes: 2_000_000_000, count: 4, metered: false, bytesPerSecond: nil).title == "¿Agregar 4 videos?")
+            #expect(RawUploadAdvice.sizeText(6_400_000_000) == "6,4 GB")
         }
     }
 
-    @Test func aTimeIsNeverInventedWhenTheSpeedWasNeverSeen() {
-        let a = RawUploadAdvice.make(totalBytes: 6_400_000_000, count: 1, metered: false, bytesPerSecond: nil)
-        #expect(a.estimateText == nil && a.body == "6.4 GB")
-        #expect(RawUploadAdvice.make(totalBytes: 6_400_000_000, count: 1, metered: false, bytesPerSecond: 0).estimateText == nil)
-    }
-
-    // ---- the speed the line really did
     @Test func theSpeedIsAMovingAverageOfWhatWasSeenAndSmallTransfersSayNothing() {
         let store = MemorySpeedStore()
         #expect(UploadSpeed.record(bytes: 8 << 20, seconds: 1, into: store) == Double(8 << 20) && store.bytesPerSecond == Double(8 << 20), "the first sample is the speed")
@@ -717,9 +699,8 @@ private func queue2(_ dir: URL, api: FakeLibraryAPI, uploader: any RawUploading,
 
     // ---- the words exist in both languages
     @Test func everyNewStringExistsInEnglishAndSpanish() {
-        let keys: [(String, [CVarArg])] = [("mvid.raw.err.too_big", []), ("mvid.raw.err.too_big_size", ["24.8 GB", "20 GB"]), ("mvid.advice.title.one", []), ("mvid.advice.title.n", [3]), ("mvid.advice.mobile", ["6.4 GB"]),
-                                          ("mvid.advice.est.under", []), ("mvid.advice.est.min", [25]), ("mvid.advice.est.h", [3]), ("mvid.advice.est.hmin", [2, 10]), ("mvid.advice.add", []), ("mvid.advice.wifi", []),
-                                          ("mvid.advice.now", []), ("mvid.advice.cancel", []), ("mvid.raw.waiting_wifi", []), ("mvid.raw.a11y.held", ["Video"])]
+        let keys: [(String, [CVarArg])] = [("mvid.raw.err.too_big", []), ("mvid.raw.err.too_big_size", ["24.8 GB", "20 GB"]), 
+                                          ("mvid.advice.est.under", []), ("mvid.advice.est.min", [25]), ("mvid.advice.est.h", [3]), ("mvid.advice.est.hmin", [2, 10]), ("mvid.raw.waiting_wifi", []), ("mvid.raw.a11y.held", ["Video"])]
         let en = keys.map { Localization.shared.string($0.0, $0.1) }
         let es = spanish { keys.map { Localization.shared.string($0.0, $0.1) } }
         for (i, k) in keys.enumerated() {

@@ -268,8 +268,8 @@ extension CoreTests {
 @Suite struct PhotoLimitTests {
     @Test func theCapHoldsTheTechnicalMaximumUntilTheServerSpeaks() {
         #expect(PhotoLimits.maxPhotos == 500)
-        #expect(PhotoLimits.leftOutMessage(0) == nil)
-        #expect(PhotoLimits.leftOutMessage(1)!.contains("1 photo was left out") && PhotoLimits.leftOutMessage(5)!.contains("5 photos were left out") && PhotoLimits.leftOutMessage(5)!.contains("500"))
+        #expect(CreateAttach.pickNote(picked: 10, room: 500, platformMax: 0, cap: 500) == nil)
+        #expect(CreateAttach.pickNote(picked: 150, room: 120, platformMax: 0, cap: 500) == "Added 120. 500 is the most in one video.")
     }
 
     @Test func aSelectionKeepsTheFirstOnesThatFit() {

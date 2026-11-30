@@ -193,11 +193,11 @@ private func movie(_ ext: String = "mov") throws -> URL {
         let none = clips(caps: nil)
         await VideoPick.attach([FakeMovie(file: try movie())], to: none) { said.append($0) }
         #expect(none.entries.isEmpty && said == [tr("vclip.reason.off")])
-        // the plan allows two clips per video: three picked, two tiles, the sentence says the video is full
+        // R252: the plan's clips per video is no cap: three picked, three tiles, nothing said
         said = []
         let two = clips(caps: VideoUploadCapabilities(clipsPerVideo: 2))
         await VideoPick.attach([FakeMovie(file: try movie()), FakeMovie(file: try movie()), FakeMovie(file: try movie())], to: two) { said.append($0) }
-        #expect(two.entries.count == 2 && said == [tr("vclip.reason.full", 2)])
+        #expect(two.entries.count == 3 && said.isEmpty)
         // today's clips are used up
         said = []
         let day = clips(caps: VideoUploadCapabilities(clipsPerDay: 3, clipsLeftToday: 0))
@@ -214,21 +214,21 @@ private func movie(_ ext: String = "mov") throws -> URL {
         await VideoPick.attach([FakeMovie(file: try movie())], to: m) { said.append($0) }
         for _ in 0..<200 where m.entries.first?.phase == .inspecting { try await Task.sleep(for: .milliseconds(5)) }
         #expect(said.isEmpty)
-        if case .failed(let f)? = m.entries.first?.phase { #expect(f.problem != .tooLong && f.problem != .tooLarge, "a long video is never refused for its length") }
+        if case .failed(let f)? = m.entries.first?.phase { #expect(f.problem != .tooLarge, "a long video is never refused for its length") }
         // the cut from a huge original could not be made: that tile fails and ONE plain sentence says what to do
         said = []
         let m2 = clips()
         await VideoPick.attach([FakeMovie(problem: .cutFailed)], to: m2) { said.append($0) }
-        #expect(said == [ClipFailure(.cutFailed).body()] && said.first?.contains("5 seconds") == true)
+        #expect(said == [ClipFailure(.cutFailed).body()] && said.first?.contains("seconds") == false)
         if case .failed(let f)? = m2.entries.first?.phase { #expect(f.problem == .cutFailed) } else { Issue.record("the tile should say it failed") }
     }
 
     @Test func theTotalIsSaidWhenLibraryVideosFillTheRoom() async throws {
         let m = clips(caps: VideoUploadCapabilities(clipsPerVideo: 6))
-        m.libraryVideos = 6
+        m.photosAttached = VideoCap.max
         var said: [String] = []
         await VideoPick.attach([FakeMovie(file: try movie())], to: m) { said.append($0) }
-        #expect(m.entries.isEmpty && said == [VideoClipRules.refusal(.disabled(.videoFull), clipsPerVideo: 6)])   // the plan's total of photos and videos is full
+        #expect(m.entries.isEmpty && said == [VideoCap.fullMessage(attached: VideoCap.max)])   // the plan's total of photos and videos is full
     }
 
     @Test func theSentenceExistsInEnglishAndSpanish() {

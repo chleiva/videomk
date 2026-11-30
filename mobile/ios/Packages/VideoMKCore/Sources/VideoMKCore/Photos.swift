@@ -41,9 +41,6 @@ public enum PhotoLimits {
         return (keep, max(0, selected) - keep)
     }
 
-    public static func leftOutMessage(_ n: Int) -> String? {
-        n > 0 ? "\(n) \(n == 1 ? "photo was" : "photos were") left out: you can attach up to \(maxPhotos) photos and videos in all." : nil
-    }
 }
 
 /// Runs `op` over `items` with at most `concurrency` in flight. Results come back in input order; `onEach` is called on the caller's

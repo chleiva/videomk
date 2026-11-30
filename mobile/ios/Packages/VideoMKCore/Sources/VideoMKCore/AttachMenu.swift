@@ -1,7 +1,7 @@
 import Foundation
 
-/// The attach menu on Create (tracker R191): exactly two rows, in plain words, and both bring photos AND videos.
-/// "From VideoMK" is the person's VideoMK library (All | Photos | Videos, All first); "From your phone" is the system picker.
+/// The attach menu on Create (tracker R191, R252): exactly two rows, in plain words, and both bring photos AND videos.
+/// "From your phone" is the system picker (the common choice, first); "From VideoMK library" is the person's library (All | Photos | Videos, All first).
 /// A presentation is not a third row: it lives in the Options sheet ("Presentation to video").
 public enum AttachMenu {
     public enum Item: String, CaseIterable, Sendable {
@@ -9,8 +9,8 @@ public enum AttachMenu {
         public var identifier: String { self == .fromVideoMK ? "mediaMenuItem" : "photosMenuItem" }
         public var titleKey: String { self == .fromVideoMK ? "create.from_videomk" : "create.from_phone" }
     }
-    /// Always these two, the library first.
-    public static let items: [Item] = [.fromVideoMK, .fromPhone]
+    /// Always these two, the phone first.
+    public static let items: [Item] = [.fromPhone, .fromVideoMK]
 
     /// What "From your phone" lets the picker offer (R203): photos AND videos together whenever there is room for both, whatever the plan says about video clips. The picker never hides
     /// videos (an images-only picker made people ask "where are the videos?"); a video the plan cannot take is answered after the pick with one plain sentence, and the photos still go in.
@@ -39,11 +39,8 @@ public enum VideoCap {
     public static var max: Int { PhotoLimits.maxPhotos }
     /// How many more photos or videos fit when `attached` (photos and videos together) are already in the video.
     public static func room(attached: Int) -> Int { Swift.max(0, max - attached) }
-    /// "N of M photos and videos".
-    public static func counter(attached: Int) -> String? { attached <= 0 ? nil : tr("vcap.counter", attached, max) }
-    public static func message() -> String { tr("vcap.full", max) }
-    /// The plan's clips per video (the same number as the photos: one total), never above the cap.
-    public static func perVideo(plan: Int?) -> Int { Swift.min(plan ?? 2, max) }
+    /// "Full: 500 of 500" (the attach menu rows, greyed).
+    public static func fullMessage(attached: Int) -> String { tr("cx.menu.full", Swift.min(attached, max), max) }
 }
 
 /// What a refused video says. The server's own text for a validation error ("'video_assets' must be a list of at most 6 different clip ids") is never shown: a known one

@@ -22,6 +22,8 @@ public enum APIError: Error, Equatable, Sendable {
     case firstVideoBudget
     /// The video (or its source) is not found.
     case notFound
+    /// R252: Create said 409 `price_changed`: the price now (`credits`) is above the one shown. Nothing was charged and nothing started: the screen shows the new price and the next tap goes through.
+    case priceChanged(credits: Int)
 
     public var message: String {
         switch self {
@@ -36,6 +38,7 @@ public enum APIError: Error, Equatable, Sendable {
         case .tooManyVideos(let n): tr("reject.too_many_videos", n)
         case .firstVideoBudget: tr("first.err_budget")
         case .notFound: tr("first.err_gone")
+        case .priceChanged(let c): tr("cx.price.changed", c)
         case .network: tr("err.network")
         case .server: tr("err.server")
         }
@@ -90,6 +93,16 @@ public struct APIClient: Sendable {
         return try decode(UploadSlotsResponse.self, data).uploads
     }
 
+    /// R252: the server quote (`POST videos/quote`, or the path `capabilities.pricing.quote_path` says): ONE price, the time after the upload, whether everything fits, the plan's limits and a price token.
+    /// Any failure is an `APIError` the screen falls back from (the phone's own price), never a message.
+    public func quote(_ inputs: QuoteInputs, path: String = "videos/quote") async throws -> QuoteResult {
+        let body = try JSONSerialization.data(withJSONObject: inputs.json)
+        let segments = path.split(separator: "/").map(String.init)
+        let (data, http) = try await perform("POST", segments.isEmpty ? ["videos", "quote"] : segments, body: body)
+        guard (200..<300).contains(http.statusCode), let result = QuoteResult(data: data) else { throw http.statusCode == 401 || http.statusCode == 403 ? APIError.unauthorized : APIError.server }
+        return result
+    }
+
     public func wallet() async throws -> WalletInfo {
         let (data, _) = try await send("GET", ["wallet"])
         return try decode(WalletInfo.self, data)
@@ -123,8 +136,8 @@ public struct APIClient: Sendable {
     }
 
     /// The same request, with what the answer says about the look: `look` (what the video gets) and `note` (one sentence when the chosen look had to be adapted).
-    public func startVideo(prompt: String, clientRequestID: String, options: CreateOptions = CreateOptions(), media: [String] = [], mediaMeta: [String: PhotoMeta] = [:], libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], brief: [String: String]? = nil, deck: String? = nil, sendMinutes: Bool = true, dictationIDs: [String] = [], videoAssets: [String] = []) async throws -> StartedVideo {
-        let fields = GenerateBody.fields(prompt: prompt, clientRequestID: clientRequestID, options: options, media: media, mediaMeta: mediaMeta, libraryMedia: libraryMedia, libraryChoices: libraryChoices, brief: brief, deck: deck, sendMinutes: sendMinutes, dictationIDs: dictationIDs, videoAssets: videoAssets)
+    public func startVideo(prompt: String, clientRequestID: String, options: CreateOptions = CreateOptions(), media: [String] = [], mediaMeta: [String: PhotoMeta] = [:], libraryMedia: [String] = [], libraryChoices: [String: LibraryChoice] = [:], brief: [String: String]? = nil, deck: String? = nil, sendMinutes: Bool = true, dictationIDs: [String] = [], videoAssets: [String] = [], priceToken: String? = nil) async throws -> StartedVideo {
+        let fields = GenerateBody.fields(prompt: prompt, clientRequestID: clientRequestID, options: options, media: media, mediaMeta: mediaMeta, libraryMedia: libraryMedia, libraryChoices: libraryChoices, brief: brief, deck: deck, sendMinutes: sendMinutes, dictationIDs: dictationIDs, videoAssets: videoAssets, priceToken: priceToken)
         let body = try JSONSerialization.data(withJSONObject: fields)
         let (data, _) = try await send("POST", ["videos", "generate"], body: body)
         guard let started = StartedVideo.decode(data) else { throw APIError.server }
@@ -238,6 +251,8 @@ public struct APIClient: Sendable {
             if Self.code(data) == "too_many_video_clips" { throw APIError.tooManyVideos(max: ((try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["max"] as? Int) ?? VideoCap.max) }
             throw APIError.invalid(Self.message(data) ?? tr("err.brief_invalid"))
         case 409 where conflictIsEdit: throw APIError.conflict(Self.message(data) ?? tr("err.video_changed"))
+        case 409 where Self.code(data) == "price_changed":
+            throw APIError.priceChanged(credits: Quote.int((try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["credits"]) ?? 0)
         case 409 where Self.code(data) == "video_preparing" || Self.code(data) == "video_not_prepared":
             throw APIError.libraryClip(code: Self.code(data) ?? "video_preparing", message: Self.message(data) ?? tr("mvid.create.preparing_wait"))
         case 409: throw APIError.notReady(VideoStatus(serverStatus: (try? JSONDecoder().decode(MessageResponse.self, from: data))?.status ?? ""))

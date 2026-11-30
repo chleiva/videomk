@@ -3,6 +3,9 @@ import SwiftUI
 import VideoMKCore
 
 /// The Create screen's state: the form, what the server offers, and the steps after the button (check, questions, summary, kind answers).
+/// What the quote is asked, as one value, so the screen asks again exactly when it changes.
+struct QuoteAsk: Equatable { var on: Bool; var inputs: QuoteInputs? }
+
 @MainActor @Observable
 final class CreateModel {
     enum Stage: Equatable {
@@ -33,6 +36,25 @@ final class CreateModel {
     var autoOpenPhotos: AutoOpen?
     struct AutoOpen: Equatable { var library: Bool }
     let photos = PhotoAttachments()
+    /// R252: photos go up when they are attached (three at a time, in order, under the one network rule): the strip and the grid read their state here.
+    let photoQueue: PhotoUploadQueue
+    @ObservationIgnored private let ownerBox = QueueOwner()
+    /// R252: the server quote (price, time, fit, limits, token): one answer for what is attached now.
+    private(set) var quoteView = QuoteView()
+    @ObservationIgnored private var quoteController: QuoteController?
+    /// "That's a lot for 2 min" was dismissed (by choosing, changing or ignoring) at this length: it shows once per length choice.
+    var fitDismissedFor: Double?
+    /// The place of each My media item in the order attached (they come in through the library picker, not through this model).
+    private(set) var librarySeq: [String: Int] = [:]
+    func noteLibrary(_ ids: [String]) {
+        for id in ids where librarySeq[id] == nil { librarySeq[id] = nextSeqs(1)[0] }
+        for k in librarySeq.keys where !ids.contains(k) { librarySeq[k] = nil }
+    }
+    /// One counter for the order of attaching, across photos, My media items and videos.
+    @ObservationIgnored private var seqCounter = 0
+    func nextSeqs(_ n: Int) -> [Int] { defer { seqCounter += max(0, n) }; return (0..<max(0, n)).map { seqCounter + $0 } }
+    /// R252: "Use the sound of my videos" (Options, default on): wired to the clips from the phone and the videos of My media.
+    var soundOfVideos = true { didSet { guard soundOfVideos != oldValue else { return }; clips.setSound(soundOfVideos); libraryClips.setSound(soundOfVideos) } }
     /// One line under the attachments when "Edit and send again" could not bring everything back (an item that is gone was left out).
     var restoreNotice: String?
     func restorePhotos(_ list: [RestoredPhoto]) { restoreNotice = nil; if !list.isEmpty { photos.restore(list) } }
@@ -54,6 +76,7 @@ final class CreateModel {
     private func applyFirstRun() { if firstRun { FirstRun.apply(to: &form, caps: caps, appLanguage: Localization.shared.language.rawValue) } }
     private(set) var userID: String?
     private var loaded = false
+    private var draftRestored = false
     private var defaultsApplied = false      // the remembered platform, length and look are applied once real capabilities are known (a failed first request must not throw them away)
     private var openedMinutes: Double?     // a length chosen when the screen opened (an example's) survives the capabilities arriving
 
@@ -64,7 +87,52 @@ final class CreateModel {
         if fake { timing.intervals = [(.infinity, 0.4)] }
         clips = ClipsModel(media: AVClipMedia(), directory: PickedMovie.directory)
         clips.wipe()      // an app start removes what a killed process left
+        clips.uploadGate = UploadCenter.shared.gate
+        let sender: @Sendable (String, Data) async throws -> String
+        if let client = api as? APIClient { let transport = AppQueueTransport(api: client); sender = { key, data in try await transport.uploadPhoto(key: key, data: data, waiting: {}) } }
+        else { sender = Self.fakeSender }
+        let owner = ownerBox
+        photoQueue = PhotoUploadQueue(send: sender, gate: UploadCenter.shared.gate, journal: FilePhotoJournal(directory: DraftFiles.directory, owner: { owner.value }))
+        photoQueue.onCancelled = { id in BackgroundPhotoUploader.shared.cancel(key: "draft/\(id)") }
+        photos.queue = photoQueue
         deck = DeckJourney(api: api as? any DeckServing, uploader: deckUploader ?? (fake ? FakeDeckUploader(Self.fakeScript) : DeckS3Uploader()), store: deckStore, timing: timing)
+    }
+
+    /// Fake runs: a photo "goes up" after a moment. `VMK_DEBUG_UPLOAD=slow` never ends (the bars stay on screen), `part:N` lets the first N finish and holds the rest, `fail:N` makes the first N photos fail
+    /// every try (they end as "didn't upload").
+    nonisolated static var fakeSender: @Sendable (String, Data) async throws -> String {
+        #if DEBUG
+        let script = FakeUpload(ProcessInfo.processInfo.environment["VMK_DEBUG_UPLOAD"] ?? "")
+        return { key, _ in
+            try await Task.sleep(for: .milliseconds(script.fastFail ? 50 : 300))
+            switch script.verdict(key) {
+            case .ok: return "fake-" + key
+            case .fail: throw APIError.server
+            case .hold: try await Task.sleep(for: .seconds(3600)); throw CancellationError()
+            }
+        }
+        #else
+        return { _, _ in throw APIError.server }
+        #endif
+    }
+    private final class FakeUpload: @unchecked Sendable {
+        enum Verdict { case ok, fail, hold }
+        private let lock = NSLock(); private var seen: [String] = []
+        private let mode: String, n: Int
+        init(_ spec: String) { let p = spec.split(separator: ":", maxSplits: 1).map(String.init); mode = p.first ?? ""; n = p.count > 1 ? Int(p[1]) ?? 0 : 0 }
+        var fastFail: Bool { mode == "fail" }
+        func verdict(_ key: String) -> Verdict {
+            lock.withLock {
+                if !seen.contains(key) { seen.append(key) }
+                let index = seen.firstIndex(of: key) ?? 0
+                switch mode {
+                case "slow": return .hold
+                case "part": return index < n ? .ok : .hold
+                case "fail": return index < n ? .fail : .ok
+                default: return .ok
+                }
+            }
+        }
     }
 
     /// The fake server's script for the fake upload (debug runs only; production never reads it).
@@ -102,6 +170,8 @@ final class CreateModel {
     /// one the app shows `fallback`: 16:9 and 1080p, no request check.
     func loadCapabilities(userID: String?) async {
         self.userID = userID
+        ownerBox.set(userID)
+        if userID != nil, !draftRestored { draftRestored = true; photos.restoreDraft() }      // a killed app finds its draft photos again (the ones that were up stay up)
         guard let api else { capsState = .ready; capsProblem = nil; loaded = true; applyLoadedCaps(); return }
         let first = !loaded
         let locale = Localization.shared.language.rawValue
@@ -133,6 +203,8 @@ final class CreateModel {
     private func applyLoadedCaps() {
         PhotoLimits.follow(maxPhotos: caps.maxPhotos, planMaxPhotos: caps.planMaxPhotos)   // R230: how many photos one video takes is the server's number for this account
         clips.setCaps(caps.videoUpload)
+        if quoteController == nil { startQuote() }
+        if !QuoteRules.on(caps) { quoteController?.ask(nil) }
         let clipAPI = (api as? APIClient).flatMap { client in caps.videoUpload?.apiURL.map { ClipAPI(client: client, base: $0) } }
         clips.attach(api: clipAPI)
         if !defaultsApplied, caps.fromServer, stage == .form, !form.hasContent, !form.userTouched {
@@ -235,9 +307,39 @@ final class CreateModel {
     func totalPhotos(library: Int) -> Int { ComposerPlan.photosTotal(phone: photos.items.count + photos.loading, library: library) }
 
     /// The bottom status line: price, reason and fix (the photo hint has its own place under the lengths).
-    func status(balance: Int?, dictating: Bool) -> ComposerStatus {
-        ComposerPlan.status(text: form.text, balance: balance, options: form.options, photos: 0, dictating: dictating, sending: capsule.isLocked, lengths: caps.lengthPresets, deck: deckComposer)
+    func status(balance: Int?, dictating: Bool, hasMedia: Bool = false, price: Int? = nil) -> ComposerStatus {
+        ComposerPlan.status(text: form.text, balance: balance, options: form.options, photos: 0, dictating: dictating, sending: capsule.isLocked, lengths: caps.lengthPresets, deck: deckComposer, hasMedia: hasMedia, price: price)
     }
+
+    // MARK: the server quote (R252)
+
+    private func startQuote() {
+        let api = self.api
+        quoteController = QuoteController(fetch: { [weak self] inputs in
+            guard let client = api as? APIClient else { if let fake = api as? FakeCreateAPI { return try await fake.quote(inputs, path: "videos/quote") }; throw APIError.server }
+            let path = await MainActor.run { self?.caps.pricing?.quotePath } ?? "videos/quote"
+            return try await client.quote(inputs, path: path)
+        }, onChange: { [weak self] v in self?.quoteView = v })
+        #if DEBUG
+        if let fake = api as? FakeCreateAPI { let script = ProcessInfo.processInfo.environment["VMK_DEBUG_QUOTE"]; Task { await fake.setQuoteScript(script) } }
+        #endif
+    }
+
+    /// What the quote is asked now (nil when the server has no quote).
+    func quoteInputs(libraryIDs: [String]) -> QuoteInputs? {
+        guard QuoteRules.on(caps) else { return nil }
+        let pending: [Double?] = clips.entries.filter { e in switch e.phase { case .ready, .failed: false; default: true } }.map { $0.duration }
+        return QuoteRules.inputs(options: form.options, libraryIDs: libraryIDs, libraryChoices: libraryClips.choices(), readyClipIDs: clips.readyIDs, phonePhotos: photos.items.count, pendingVideoSeconds: pending, usedSeconds: VideoClipRules.usedSeconds)
+    }
+
+    /// What is attached or chosen changed: ask the quote (400 ms after the last change). Off when the server has no quote.
+    func askQuote(libraryIDs: [String]) { quoteController?.ask(quoteInputs(libraryIDs: libraryIDs)) }
+
+    /// The retry line, and after a 409 `price_changed`: look at the price again at once.
+    func refreshQuote() { quoteController?.refresh() }
+    /// The token of the price on screen, only while that price is current (never one that is being refreshed or failed).
+    var priceToken: String? { quoteView.loading || quoteView.failed ? nil : quoteView.result?.priceToken }
+    func price(local: Int) -> QuoteRules.Price { QuoteRules.price(caps: caps, view: quoteView, local: local) }
 
     // MARK: Create
 
@@ -252,7 +354,7 @@ final class CreateModel {
     func create(mediaCount: Int, libraryMedia: [String] = [], submit: @escaping ([String: String]?) -> Void) {
         guard stage == .form, !capsule.isLocked else { return }
         startError = nil
-        let needsCheck = caps.intake && !form.hasDeck && checker != nil       // a presentation skips the request check: its prompt is only a tone hint
+        let needsCheck = caps.intake && !form.hasDeck && checker != nil && Brief.isValid(form.text)       // a presentation skips the request check: its prompt is only a tone hint; no words (media only) means nothing to check
         capsule.handle(.tapCreate(needsCheck: needsCheck))
         guard needsCheck, let checker else { submit(nil); return }
         let req = request(answers: [], mediaCount: mediaCount, libraryMedia: libraryMedia)
@@ -362,7 +464,7 @@ final class CreateModel {
                 ClipEntry(id: id, name: "clip", phase: phase, useAudio: audio, hasAudio: true, duration: dur, width: portrait ? 1080 : 1920, height: portrait ? 1920 : 1080, thumbnail: portrait ? port : land, serverID: info == nil ? nil : id, info: info)
             }
             switch token {
-            case "ask": list.append(e(.askSound, audio: nil)); case "ask_short": list.append(e(.askSound, audio: nil, dur: 4)); case "ask_p": list.append(e(.askSound, portrait: true, audio: nil))
+            case "held_wifi": list.append(e(.held(wifi: true), audio: true)); case "held_offline": list.append(e(.held(wifi: false), audio: true))
             case "prep": list.append(e(.preparing, audio: true)); case "queued": list.append(e(.queued, audio: false)); case "prep_p": list.append(e(.preparing, portrait: true, audio: false)); case "up_p": list.append(e(.uploading(0.61), portrait: true, audio: false)); case "check_p": list.append(e(.analysing(slow: false), portrait: true, audio: false)); case "slow_p": list.append(e(.analysing(slow: true), portrait: true, audio: false)); case "up": list.append(e(.uploading(0.43), audio: true)); case "check": list.append(e(.analysing(slow: false), audio: true)); case "slow": list.append(e(.analysing(slow: true), audio: true))
             case "ready": list.append(e(.ready, audio: true, info: info(true))); case "ready_p": list.append(e(.ready, portrait: true, audio: false, info: info(false, w: 1080, h: 1920)))
             case "dropped": list.append(e(.ready, audio: true, info: info(true, state: "unscreened", used: false)))
@@ -371,6 +473,7 @@ final class CreateModel {
             default: break
             }
         }
+        for i in list.indices { list[i].seq = i * 3 + 2 }      // the videos sit between the photos, as a mixed pick would
         clips.debugSet(list)
     }
 

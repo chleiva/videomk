@@ -269,43 +269,15 @@ public enum SelectionKinds {
     public static func deleteNeedsConfirm(_ s: Split) -> Bool { s.hasVideos }
 }
 
-public enum VideoRoom {
-    /// How many library videos fit in one video: the plan's clips per video minus the clips already attached from this phone.
-    public static func room(perVideo: Int, attachedClips: Int = 0) -> Int { max(0, perVideo - attachedClips) }
-    public enum Verdict: Equatable, Sendable { case none, fits(room: Int), over(room: Int, selected: Int) }
-    public static func verdict(videos: Int, perVideo: Int, attachedClips: Int = 0) -> Verdict {
-        guard videos > 0 else { return .none }
-        let r = room(perVideo: perVideo, attachedClips: attachedClips)
-        return videos <= r ? .fits(room: r) : .over(room: r, selected: videos)
-    }
-    public static func line(_ v: Verdict) -> String? {
-        switch v {
-        case .none: nil
-        case .fits(let r): tr("mvid.room.fits", r)
-        case .over(let r, let n): tr("mvid.room.over", r, n)
-        }
-    }
-}
-
 public enum LibraryAttach {
     /// `library_media` of `POST /videos/generate` and `POST /videos/brief`: photos and videos together, in the order chosen, no repeats.
     public static func mediaIDs(_ items: [LibraryPhoto]) -> [String] {
         var seen = Set<String>(); return items.map(\.id).filter { seen.insert($0).inserted }
     }
 
-    /// What a video can hold: the first `maxPhotos` photos and the first `maxVideos` videos, order kept.
-    public static func limited(_ items: [LibraryPhoto], maxPhotos: Int = PhotoLimits.maxPhotos, maxVideos: Int) -> [LibraryPhoto] {
-        var p = 0, v = 0
-        return items.filter { i in
-            if i.isVideo { if v < maxVideos { v += 1; return true }; return false }
-            if p < maxPhotos { p += 1; return true }; return false
-        }
-    }
+    /// What a video can hold: the first `total` items, photos and videos together (R230/R252: ONE total, no separate cap on videos), order kept.
+    public static func limited(_ items: [LibraryPhoto], total: Int = PhotoLimits.maxPhotos) -> [LibraryPhoto] { Array(items.prefix(max(0, total))) }
 
-    /// The picker's confirm: "Add 4" or "Add 4 (1 video)".
-    public static func addTitle(_ s: SelectionKinds.Split) -> String {
-        if s.total == 0 { return tr("attach.add") }
-        if s.videos == 0 { return tr("attach.add_dot_n", s.total) }
-        return s.videos == 1 ? tr("mvid.add_n_one_video", s.total) : tr("mvid.add_n_videos", s.total, s.videos)
-    }
+    /// The picker's confirm: "Add 4" (photos and videos together, never a "(1 video)" suffix).
+    public static func addTitle(_ s: SelectionKinds.Split) -> String { s.total == 0 ? tr("attach.add") : tr("attach.add_n", s.total) }
 }

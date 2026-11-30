@@ -1,7 +1,6 @@
 import Foundation
 
-// R216 (docs/MEDIA_LARGE_VIDEO_UPLOAD_2026-11-29.md): what a person is told before a big video goes up. Pure logic, no UIKit: the size in plain words, the time it should take on
-// THIS connection (only when we have really seen its speed: a number is never invented), and, on mobile data, how much it will use. The sheet is shown only from `RawVideoRules.confirmBytes`.
+// R216 (docs/MEDIA_LARGE_VIDEO_UPLOAD_2026-11-29.md): the size of a file in plain words, the speed the line really did and the metered rule. Pure logic, no UIKit. R252: the confirmation sheet this once fed is gone.
 
 /// The connection as the queue sees it. The app wraps `NWPathMonitor` (`isExpensive || isConstrained` = metered); tests use a fake.
 public protocol RawNetworkState: Sendable {
@@ -44,30 +43,8 @@ public enum UploadSpeed {
     }
 }
 
-public struct RawUploadAdvice: Sendable, Equatable {
-    /// True from `RawVideoRules.confirmBytes` of picks together: below it, videos are added without a question.
-    public let needsConfirm: Bool
-    /// "6.4 GB" (all the picks together).
-    public let sizeText: String
-    /// "About 25 min on this connection"; nil when the speed was never seen.
-    public let estimateText: String?
-    /// On mobile data: "You are on mobile data. This will use 6.4 GB."
-    public let mobileDataLine: String?
-    public let metered: Bool
-    public let count: Int
-
-    /// "Add 1 video?" / "Add 3 videos?"
-    public var title: String { tr(count == 1 ? "mvid.advice.title.one" : "mvid.advice.title.n", count) }
-    /// "6.4 GB · About 25 min on this connection" (the time is left out when unknown).
-    public var body: String { [sizeText, estimateText].compactMap { $0 }.joined(separator: " · ") }
-
-    public static func make(totalBytes: Int, count: Int, metered: Bool, bytesPerSecond: Double?) -> RawUploadAdvice {
-        let size = sizeText(totalBytes)
-        return RawUploadAdvice(needsConfirm: totalBytes >= RawVideoRules.confirmBytes, sizeText: size,
-                               estimateText: bytesPerSecond.flatMap { $0 > 0 ? estimate(seconds: Double(totalBytes) / $0) : nil },
-                               mobileDataLine: metered ? tr("mvid.advice.mobile", size) : nil, metered: metered, count: count)
-    }
-
+/// Sizes in plain words ("6.4 GB") for the messages about a file (R252: there is no question before an upload any more, so nothing here advises; the size is only information).
+public enum RawUploadAdvice {
     /// Decimal units, one decimal for gigabytes unless whole: "20 GB", "6.4 GB", "24.8 GB"; "640 MB". (The meter's own format rounds from 10 GB, which would hide "12.4".)
     public static func sizeText(_ bytes: Int) -> String {
         let b = Double(max(0, bytes)), loc = Localization.shared.locale
@@ -94,18 +71,14 @@ public enum RawNetworkRule {
     public static func metered(expensive: Bool, constrained: Bool) -> Bool { expensive || constrained }
 }
 
-/// The one gate every way of adding videos goes through (after the files are on the phone and their sizes are known): what is too big is refused at once, the rest is added
-/// directly when small, or offered with the advice when the picks together reach `RawVideoRules.confirmBytes`.
+/// The one gate every way of adding videos goes through (after the files are on the phone and their sizes are known): what is too big is refused at once, the rest goes into the queue.
 public enum RawPickGate {
     public struct Outcome: Sendable, Equatable {
         public let ok: [RawItem]
         public let tooBig: [RawItem]
-        public let advice: RawUploadAdvice
-        public var needsConfirm: Bool { advice.needsConfirm && !ok.isEmpty }
     }
 
-    public static func decide(_ picks: [RawItem], maxBytes: Int, metered: Bool, bytesPerSecond: Double?) -> Outcome {
-        let big = picks.filter { $0.size > maxBytes }, ok = picks.filter { $0.size <= maxBytes }
-        return Outcome(ok: ok, tooBig: big, advice: .make(totalBytes: ok.reduce(0) { $0 + $1.size }, count: ok.count, metered: metered, bytesPerSecond: bytesPerSecond))
+    public static func decide(_ picks: [RawItem], maxBytes: Int) -> Outcome {
+        Outcome(ok: picks.filter { $0.size <= maxBytes }, tooBig: picks.filter { $0.size > maxBytes })
     }
 }

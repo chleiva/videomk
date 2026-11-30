@@ -13,6 +13,8 @@ struct CreateOptionsSheet: View {
     var ownMediaAttached = false
     /// What is attached decides the sections (the person's own pictures or slides keep a still background, so there is no Background with them).
     var attached = LookRules.Attached.nothing
+    /// R252: a video is attached (from the phone or from VideoMK): the one switch "Use the sound of my videos" is shown (default on; no per-video question anywhere).
+    var videosAttached = false
     @AppStorage(OwnMediaPreference.key) private var ownMediaOnly = true
     @Environment(\.dismiss) private var dismiss
     private var form: CreateForm { create.form }
@@ -43,6 +45,14 @@ struct CreateOptionsSheet: View {
                         .frame(minHeight: Theme.minTouch).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("deckButton")
+                    Divider().overlay(Theme.outline)
+                }
+                if videosAttached {
+                    VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                        Toggle(isOn: $create.soundOfVideos) { Label(tr("cx.opt.sound"), systemImage: "speaker.wave.2").font(.role(.body)).foregroundStyle(Theme.text) }
+                            .tint(Theme.primary).frame(minHeight: 52).accessibilityIdentifier("soundOfVideosToggle")
+                        Text(tr("cx.opt.sound_help")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    }
                     Divider().overlay(Theme.outline)
                 }
                 colorsControl
