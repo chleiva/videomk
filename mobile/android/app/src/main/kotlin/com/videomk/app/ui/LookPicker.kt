@@ -127,7 +127,7 @@ fun LookSheet(composer: ComposerViewModel, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     PickerSheet(stringResource(R.string.create_look), "lookSheet", "lookDone", onDismiss) { close ->
-        LookTiles(LookRules.tiles(looks, composer.attached), composer.options.lookChoice.look) { tile ->
+        LookTiles(LookRules.tiles(looks, composer.lookAttached), composer.options.lookChoice.look) { tile ->
             haptics.play(DesignTokens.Haptic.Selection)
             if (tile.locked) return@LookTiles          // a dimmed tile answers softly and changes nothing
             composer.pickLook(tile.id)?.let { view.announceForAccessibility(it) }      // the look needs a longer video: the length was moved, Create says so above the pills

@@ -52,7 +52,7 @@ class VideoBriefLengthTest {
     }
 
     @Test fun `a clip still preparing makes Create wait, a ready or failed one does not`() {
-        listOf<ClipPhase>(ClipPhase.Inspecting, ClipPhase.AskSound, ClipPhase.Queued, ClipPhase.Preparing, ClipPhase.Uploading(0, 1), ClipPhase.Analysing()).forEach { assertTrue("$it", it.busy) }
+        listOf<ClipPhase>(ClipPhase.Inspecting, ClipPhase.Queued, ClipPhase.Preparing, ClipPhase.Uploading(0, 1), ClipPhase.Analysing()).forEach { assertTrue("$it", it.busy) }
         assertFalse(ClipPhase.Ready.busy)
     }
 

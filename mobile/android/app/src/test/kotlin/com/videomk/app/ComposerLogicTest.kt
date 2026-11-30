@@ -80,7 +80,7 @@ class ComposerLogicTest {
         assertEquals("60 from your phone, 33 from VideoMK. 93 of 100. About 51 fit in 1 minute.", AddPhotosLogic.subline(60, 33, 1.0))
         assertEquals(93, AddPhotosLogic.total(60, 33)); assertEquals(7, AddPhotosLogic.room(60, 33)); assertFalse(AddPhotosLogic.limitReached(60, 39)); assertTrue(AddPhotosLogic.limitReached(60, 40)); assertEquals(0, AddPhotosLogic.room(100, 5))
         assertEquals("You can add up to 100 photos and videos. Remove one to choose another.", AddPhotosLogic.LIMIT_MESSAGE)
-        assertNull(AddPhotosLogic.badge(0)); assertEquals("100", AddPhotosLogic.badge(100))
+
     }
 
     // upload journey

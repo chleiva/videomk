@@ -81,9 +81,9 @@ import com.videomk.app.core.PhotoLimits
 import com.videomk.app.core.PromptSearch
 
 /**
- * "From your phone" (tracker R191): ONE system picker for photos and videos together, any number (no storage permission, no explainer in between). What comes back is split by type:
- * photos land in Create's strip as before; videos take the clip path (sound question, first seconds, resumable upload). Returns the function that opens it; when there is no room left it says so instead.
- * Where videos cannot be added (off, paused, full for today) the picker offers photos only and the menu row says why ([VideoMenuRow]).
+ * "From your phone" (tracker R191, R245): ONE system picker for photos and videos together. What comes back is split by type: photos land in Create's strip; videos go the clip way (the first seconds are cut on the
+ * phone, the sound follows the switch in Options, resumable upload; nothing is asked). The system picker returns at most [MediaStore.getPickImagesMaxLimit] (100) per pick: the person simply opens it
+ * again and what they pick is added; the counter shows the running total and "100" is never shown as a cap. What does not fit the real cap (the server's number) is said once, in the status slot.
  */
 @Composable
 fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.core.VideoUploadCaps?, capsKnown: Boolean = true, say: (String) -> Unit): () -> Unit {
@@ -92,34 +92,28 @@ fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.
         if (ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(context)) runCatching { pickImagesMaxLimit() }.getOrDefault(PhotoLimits.MAX_PHOTOS) else PhotoLimits.MAX_PHOTOS
     }
     val phoneCount = composer.photos.size + composer.loading
-    val photoRoom = AddPhotosLogic.room(phoneCount + composer.clipCount + composer.lv.footage.size, composer.library.size)
-    // the picker is sized by what a video can still hold, not by the plan: it always shows photos AND videos (R203); the plan only decides what is done with a video after the pick
-    val lvOn = composer.lvOn
-    val lvMax = composer.caps.longVideo?.maxVideos ?: 4
-    // R228: where videos are summarized the room is the summary's own; R230: otherwise photos and videos draw on the same total
-    val videoRoom = if (lvOn) com.videomk.app.core.LvComposerRules.room(composer.lv.footage.size, lvMax) else composer.remaining
-    val kinds = AttachMenu.phoneKinds(photoRoom, videoRoom)
-    val entry = com.videomk.app.core.VideoRules.entry(caps, composer.clipper.leftToday, composer.attachedTotal, known = capsKnown)   // R230: the video is full when photos and videos together reach the plan's total
+    val photoRoom = AddPhotosLogic.room(phoneCount + composer.clipCount, composer.library.size)
+    val kinds = AttachMenu.phoneKinds(photoRoom, composer.remaining)
+    val entry = com.videomk.app.core.VideoRules.entry(caps, composer.clipper.leftToday, composer.attachedTotal, known = capsKnown)   // photos and videos together reach the plan's total
     val videoRefused = if (composer.clipper.allowance <= 0 && entry !is com.videomk.app.core.VideoEntry.Enabled) com.videomk.app.core.VideoRules.refusal(entry, caps) else null
     val videoFull = pluralStringResource(R.plurals.vclip_reason_full, caps?.clipsPerVideo ?: 2, caps?.clipsPerVideo ?: 2)
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(PhotoIntake.pickerMax(platformMax, composer.remaining))) { uris ->
+    val planName = composer.caps.takeIf { c -> c.planMaxPhotos != null && c.planMaxPhotos < c.maxPhotos }?.plans?.plan?.name
+    val pickMax = PhotoIntake.pickerMax(platformMax, composer.remaining)
+    fun note(picked: Int, room: Int) { com.videomk.app.core.CreateAttach.pickNote(picked, room, pickMax, PhotoLimits.MAX_PHOTOS, planName)?.let { composer.showNotice(it) } }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(pickMax)) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        val room = composer.remaining
         val (photos, videos) = AttachMenu.split(uris) { runCatching { context.contentResolver.getType(it) }.getOrNull() }
         if (photos.isNotEmpty()) composer.addPhotos(context.contentResolver, photos)
-        if (videos.isNotEmpty() && lvOn) {
-            // the whole video is the footage of a summary: no 5 seconds, no sound question; the chip, the brief and the live price are on Create
-            val r = composer.addLongVideos(videos.map { com.videomk.app.data.LvPicker.pickOf(context.contentResolver, it) })
-            if (r.leftOut > 0) say(context.getString(R.string.lv_max_videos, lvMax))
-        }
-        else if (videos.isNotEmpty() && videoRefused != null) say(videoRefused)
+        if (videos.isNotEmpty() && videoRefused != null) say(videoRefused)
         else if (videos.isNotEmpty()) {
             val added = composer.addVideos(videos.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) })
-            if (composer.remaining == 0 && added < videos.size) say(com.videomk.app.core.VideoCap.message())
-            else if (added == 0) say(videoFull) else if (added < videos.size) say(context.getString(R.string.vclip_picked_some, added))
+            if (added == 0 && composer.remaining > 0) say(videoFull) else if (added < videos.size && composer.remaining > 0) say(context.getString(R.string.vclip_picked_some, added))
         }
+        note(uris.size, room)
     }
     // only when the system picker is missing: the same two kinds through the chooser
-    val chooser = rememberPhotoChooser(onVideos = { videos -> if (lvOn) { val r = composer.addLongVideos(videos.map { com.videomk.app.data.LvPicker.pickOf(context.contentResolver, it) }); if (r.leftOut > 0) say(context.getString(R.string.lv_max_videos, lvMax)) } else if (videoRefused != null) say(videoRefused) else composer.addVideos(videos.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) }) }) { uris -> composer.addPhotos(context.contentResolver, uris) }
+    val chooser = rememberPhotoChooser(onVideos = { videos -> if (videoRefused != null) say(videoRefused) else composer.addVideos(videos.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) }) }) { uris -> composer.addPhotos(context.contentResolver, uris) }
     return {
         val type = when (kinds) {
             AttachMenu.PhoneKinds.PhotosAndVideos -> ActivityResultContracts.PickVisualMedia.ImageAndVideo
@@ -151,23 +145,10 @@ fun AddPhotosSheet(composer: ComposerViewModel, api: MediaApi?, tracker: Arrival
     // library behind the sheet for a frame (the strip then measured items that were gone)
     var ready by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.start(); vm.reopenPicker(); vm.startPicker(initialLibrary); ready = true; vm.onVisible() }
-    val phoneClips = composer.clipCount + composer.phoneFootageCount   // videos from the phone count here; My media videos are in the picker's own selection
+    val phoneClips = composer.clipCount   // videos from the phone count here; My media videos are in the picker's own selection
     LaunchedEffect(phoneCount, phoneClips, PhotoLimits.MAX_PHOTOS) { vm.setLimit(PhotoLimits.MAX_PHOTOS - phoneCount - phoneClips) }   // R230: ONE total for photos and videos
-    // R237: every My media video can be chosen, short or long: where the server reads library videos in place it becomes footage (a chip with its poster and length, no upload). Only the plan's
-    // number of videos limits it, said with the real number. Where the server cannot (an older server), a video is kept for the phone's own picker with one neutral line, never silently ignored.
-    val lvOnHere = composer.lvOn
-    val lvLibrary = composer.lvLibraryOn
-    val lvMaxVideos = composer.caps.longVideo?.maxVideos ?: 4
-    val phoneVideos = composer.phoneFootageCount
-    val maxVideosText = stringResource(R.string.lv_max_videos, lvMaxVideos)
-    val phoneOnlyText = stringResource(R.string.lv_library_hint)
-    LaunchedEffect(lvOnHere, lvLibrary, lvMaxVideos, phoneVideos) {
-        when {
-            lvLibrary -> { vm.videoBlockedText = maxVideosText; vm.setVideoLimit(maxOf(0, lvMaxVideos - phoneVideos)) }
-            lvOnHere -> { vm.videoBlockedText = phoneOnlyText; vm.setVideoLimit(0) }
-            else -> { vm.videoBlockedText = null; vm.setVideoLimit(Int.MAX_VALUE) }   // R230: no separate cap on videos
-        }
-    }
+    // videos are selectable exactly like photos in All, Photos and Videos: no blocked state, no message (R245)
+    LaunchedEffect(Unit) { vm.videoBlockedText = null; vm.setVideoLimit(Int.MAX_VALUE) }
     // live: the strip behind the sheet is always what is chosen
     LaunchedEffect(vm.selection.toList(), ready) { if (ready) composer.setLibrary(vm.selectedPhotos()) }
     DisposableEffect(vm) { onDispose { vm.stopWaiting() } }
@@ -184,7 +165,7 @@ fun AddPhotosSheet(composer: ComposerViewModel, api: MediaApi?, tracker: Arrival
                 val note = vm.notice ?: composer.notice
                 if (note != null) Snack(note, Modifier.align(Alignment.BottomCenter).padding(16.dp))
             }
-            SelectionBar(vm.selection.size, vm.selectedPhotos().count { it.isVideo }, onDone = onDismiss, selectAll = vm)
+            SelectionBar(vm.selection.size, PhotoLimits.MAX_PHOTOS - phoneCount - phoneClips, onDone = onDismiss, selectAll = vm)
         }
     }
 }
@@ -202,7 +183,7 @@ private fun MyMediaTab(vm: MediaViewModel, composer: ComposerViewModel, phoneCou
             }
             // album chips: All, then each collection
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { AlbumChip(stringResource(R.string.photos_all), vm.activeCollection == null) { vm.setCollectionFilter(null) } }
+                item { AlbumChip(stringResource(R.string.cx_lib_all), vm.activeCollection == null) { vm.setCollectionFilter(null) } }
                 items(vm.collections, key = { it.id }) { c -> AlbumChip(c.name, vm.activeCollection == c.id) { vm.setCollectionFilter(c.id) } }
             }
         }
@@ -238,15 +219,19 @@ private fun Snack(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** The one bar under the grid: Select all on the left, and the ONE primary, "Add · 3" (opaque and quiet until something is chosen). */
+/**
+ * The one bar under the grid (spec 3.4): "Select all N" on the left (the current filter, up to the room left), the ONE primary "Add 5" on the right, and, when the selection has used all the room,
+ * "Room for 0 more" between them (no toast). Videos and photos are added together.
+ */
 @Composable
-private fun SelectionBar(count: Int, videos: Int, onDone: () -> Unit, selectAll: MediaViewModel) {
+private fun SelectionBar(count: Int, room: Int, onDone: () -> Unit, selectAll: MediaViewModel) {
     Row(
         Modifier.fillMaxWidth().background(Vmk.colors.surface).navigationBarsPadding().padding(horizontal = Vmk.space.sheet, vertical = Vmk.space.m),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.m),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s),
     ) {
         SelectAllButton(selectAll)
         androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-        PrimaryButton(if (videos > 0) com.videomk.app.core.ByKind.attachLabel(count, videos) else AddPhotosLogic.addLabel(count), onDone, Modifier.widthIn(min = 132.dp).testTag("addPhotosDone").semantics { liveRegion = LiveRegionMode.Polite }, enabled = count > 0, fill = false)
+        if (count > 0 && room - count <= 0) Text(stringResource(R.string.cx_lib_room, 0), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("libraryRoom"))
+        PrimaryButton(if (count == 0) stringResource(R.string.composer_add) else stringResource(R.string.cx_lib_add, count), onDone, Modifier.widthIn(min = 132.dp).testTag("addPhotosDone").semantics { liveRegion = LiveRegionMode.Polite }, enabled = count > 0, fill = false)
     }
 }

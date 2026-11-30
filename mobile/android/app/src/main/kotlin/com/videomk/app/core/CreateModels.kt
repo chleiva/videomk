@@ -80,8 +80,11 @@ data class Capabilities(
     val videoRecovery: VideoRecoveryCaps? = null,
     /** R196: the first-video policy and its starter ideas; absent where the server has it off. */
     val firstVideo: FirstVideoCaps? = null,
-    /** R228: `long_video` (summarize a whole video). Absent where plans are off or the server is older: a video then goes the way it always went. */
-    val longVideo: LvCaps? = null,
+    /**
+     * R245 (docs/CREATE_EXPERIENCE_DESIGN_2026-11-30.md section 6, "the look gate"): `looks_with_media: true` is the server saying every look is made with the person's own photos and videos
+     * attached (server slice M0). Absent or false (today): the look picker keeps following each look's own `with_photos`, exactly as before. The client never promises more than the server says.
+     */
+    val looksWithMedia: Boolean = false,
     /**
      * R209: true only for an answer the SERVER gave (or the copy of one kept on the phone). [FALLBACK] is "nothing known yet": it is never allowed to say "coming soon", to say
      * that clips are off, or to say that plans are not for sale. A server that truly has no capabilities endpoint is [NO_ENDPOINT] (also from the server's side of the story).
@@ -130,7 +133,7 @@ data class Capabilities(
             videoUpload = VideoUploadCaps.fromJson(o.obj("video_upload")),
             videoRecovery = VideoRecoveryCaps.fromJson(o.obj("video_recovery")),
             firstVideo = FirstVideoCaps.fromJson(o.obj("first_video")),
-            longVideo = LvCaps.fromJson(o.obj("long_video")),
+            looksWithMedia = o.bool("looks_with_media") ?: false,
         ).let { c -> if (c.readyAspects.isEmpty() || c.resolutions.isEmpty()) NO_ENDPOINT else c }
     }
 }

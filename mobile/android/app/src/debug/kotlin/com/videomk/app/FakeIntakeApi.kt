@@ -28,8 +28,8 @@ class FakeIntakeApi(private val deck: Boolean = false, private val looksJson: ((
         val free = planMode == "free" || planMode == "locked"
         return base().copy(
             videoUpload = videoCaps(),
-            // `files/fake_lv`: the long-video block of the server (R222), so Create shows the one-time "Attach a long video" hint above the attach button (R238 screenshots)
-            longVideo = if (java.io.File("/data/data/com.videomk.app/files/fake_lv").exists()) LvCaps(true, true, false, null, 120.0, 120.0, 3) else null,
+            // `files/fake_looks_media`: the server says every look is made with the person's own media (R245 flag `looks_with_media`)
+            looksWithMedia = java.io.File("/data/data/com.videomk.app/files/fake_looks_media").exists(),
             // `files/fake_failed` (the failed-card fixtures) and `files/fake_recovery` switch "Continue from where it stopped" on; `fake_recovery` holding "off" is an older server
             videoRecovery = if (java.io.File("/data/data/com.videomk.app/files/fake_recovery").let { f -> if (f.exists()) f.readText().trim() != "off" else java.io.File("/data/data/com.videomk.app/files/fake_failed").exists() }) VideoRecoveryCaps(true, 3) else null,
             lookPicker = lookPicker(),
@@ -61,6 +61,7 @@ class FakeIntakeApi(private val deck: Boolean = false, private val looksJson: ((
     }
 
     private fun base() = Capabilities(
+        maxPhotos = 500,   // R241: photos and videos together, 500 at most (the real server's answer)
         aspects = listOf(AspectInfo("16:9", "Landscape", true, false), AspectInfo("9:16", "Vertical", true, true), AspectInfo("1:1", "Square", true, true), AspectInfo("4:5", "Portrait", true, true)),
         resolutions = listOf(ResolutionInfo("720p", "720p"), ResolutionInfo("1080p", "1080p")),
         platforms = listOf(

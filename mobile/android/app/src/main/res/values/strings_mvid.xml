@@ -16,7 +16,6 @@
     <string name="mvid_add_menu_photos">Photos</string>
     <string name="mvid_add_menu_videos">Videos</string>
     <string name="mvid_add_a_video">Add a video</string>
-    <string name="mvid_first5_hint">Videos keep their first 5 seconds.</string>
     <string name="mvid_paused_line">Adding videos is paused for a while. Your videos are still here.</string>
     <plurals name="mvid_reason_full">
         <item quantity="one">Your videos are full (1 video). Delete one to add another.</item>
@@ -47,7 +46,6 @@
         <item quantity="one">%1$d second</item>
         <item quantity="other">%1$d seconds</item>
     </plurals>
-    <string name="mvid_sound_mark">Sound kept</string>
     <string name="mvid_open_video">Open video</string>
     <string name="mvid_preview">Preview</string>
     <string name="mvid_close_preview">Close preview</string>
@@ -85,7 +83,6 @@
         <item quantity="one">1 of your videos fits in a video on this plan.</item>
         <item quantity="other">%1$d of your videos fit in a video on this plan.</item>
     </plurals>
-    <string name="mvid_attached_video">From VideoMK, video</string>
     <string name="mvid_delete_this_video">Delete this video</string>
     <string name="mvid_storage_videos_value">%1$d of %2$d</string>
 
@@ -138,33 +135,6 @@
 
     <!-- A video of My media in a new video: once, which 5 seconds and whether to use the sound. -->
     <string name="mvid_create_preparing_wait">Your videos are being prepared. Create will be ready in a moment.</string>
-    <string name="mvid_pick_title">Which 5 seconds?</string>
-    <string name="mvid_pick_position">Video %1$d of %2$d</string>
-    <string name="mvid_pick_range">%1$s to %2$s</string>
-    <string name="mvid_pick_slider">Start of the 5 seconds</string>
-    <string name="mvid_pick_slider_desc">Start of the 5 seconds, %1$s</string>
-    <string name="mvid_pick_whole">This video is short, so all of it is used.</string>
-    <string name="mvid_pick_of_length">of %1$s</string>
-    <string name="mvid_pick_sound">Use the sound of this video</string>
-    <string name="mvid_pick_sound_help">Off by default. Turn it on to hear this video\'s own sound.</string>
-    <string name="mvid_pick_no_sound">This video has no sound.</string>
-    <string name="mvid_pick_use">Use these 5 seconds</string>
-    <plurals name="mvid_pick_use_all">
-        <item quantity="one">Use for this video</item>
-        <item quantity="other">Use the same sound for all %1$d videos</item>
-    </plurals>
-    <string name="mvid_pick_note">Only 5 seconds of a video are used. Tap the video later to change them.</string>
-    <string name="mvid_pick_close">Use the first 5 seconds</string>
-    <plurals name="mvid_prep_n">
-        <item quantity="one">Preparing %1$d video</item>
-        <item quantity="other">Preparing %1$d videos</item>
-    </plurals>
-    <string name="mvid_prep_a11y_preparing">%1$s, preparing</string>
-    <string name="mvid_prep_a11y_ready">%1$s, ready. %2$s. Double tap to change.</string>
-    <string name="mvid_prep_a11y_failed">%1$s, could not be prepared. Double tap to try again.</string>
-    <string name="mvid_prep_sound_on">Sound on</string>
-    <string name="mvid_prep_sound_off">Sound off</string>
-    <string name="mvid_prep_change">Change which 5 seconds</string>
     <string name="mvid_raw_err_too_big_size">This video is %1$s. The most we can add is %2$s.</string>
     <string name="mvid_status_wifi">Waiting for Wi-Fi</string>
     <string name="mvid_raw_a11y_wifi">%1$s, waiting for Wi-Fi</string>

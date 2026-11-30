@@ -77,6 +77,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
+/** What the grid sheet's "Remove N" took out of the draft, so Undo can put it back exactly where it was; the clips are only hidden until [ComposerViewModel.commitRemoval]. */
+class RemovedBatch(val epoch: Int, val photos: List<Pair<Int, AttachedPhoto>>, val library: List<Pair<Int, MediaPhoto>>, val libraryChoices: Map<String, com.videomk.app.core.LibraryChoice>, val clipIds: List<String>) {
+    val count: Int get() = photos.size + library.size + clipIds.size
+}
+
 class AttachedPhoto(val id: String = UUID.randomUUID().toString(), val data: ByteArray, val thumbnail: Bitmap?, val meta: PhotoMeta? = null)
 
 /** What the composer hands over when the user sends: the text, the prepared photos and (parallel to them) what was read from each original. */
@@ -149,36 +154,23 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** Clips picked from the phone (not the failed ones). */
     val clipCount: Int get() = clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed }
     /** Photos AND videos in this video: ONE total (R230). `totalPhotos` already holds the library's photos and videos; the phone's clips are added here. */
-    val attachedTotal: Int get() = totalPhotos + clipCount + lv.footage.size   // R237: videos kept as footage (from the phone or from My media) are in the same ONE total
+    val attachedTotal: Int get() = totalPhotos + clipCount
     val remaining: Int get() = maxOf(0, PhotoLimits.MAX_PHOTOS - attachedTotal)
-    /** Videos from the phone that are footage (not My media ones: those come back through the picker's own selection). */
-    val phoneFootageCount: Int get() = lv.footage.count { !it.fromLibrary }
     /** The most My media items (photos and videos) the picker may hold right now: what is left for them, counting the ones already chosen. */
-    val libraryRoom: Int get() = maxOf(0, PhotoLimits.MAX_PHOTOS - photos.size - loading - clipCount - phoneFootageCount)
+    val libraryRoom: Int get() = maxOf(0, PhotoLimits.MAX_PHOTOS - photos.size - loading - clipCount)
 
     /** The picker's answer: exactly this selection replaces the library photos (never beyond the 100 total). */
     fun setLibrary(list: List<MediaPhoto>) {
         if (list.isNotEmpty()) attachment.photosChosen()
         // photos, clips from the phone and library items share ONE total (R230): what does not fit is left out, said in plain words with the real number
         val picked = list.distinctBy { it.id }
-        // R237: where the server can read My media videos in place, a video chosen from My media is footage like one from the phone (no upload): it leaves the photo strip and becomes a chip
-        val all = if (lvLibraryOn) picked.filter { !it.isVideo } else picked
-        val vids = if (lvLibraryOn) picked.filter { it.isVideo } else emptyList()
-        if (lvLibraryOn) {
-            val room = maxOf(0, PhotoLimits.MAX_PHOTOS - photos.size - loading - clipCount - phoneFootageCount - all.size)   // the ONE total: photos and videos draw on the same number
-            val r = longVideo.setLibraryVideos(vids.take(room))
-            if (r.leftOut > 0 || vids.size > room) notice = Txt.s(R.string.lv_max_videos, caps.longVideo?.maxVideos ?: com.videomk.app.core.LvCaps.DEFAULT_MAX_VIDEOS)
-        }
-        val kept = all.take(maxOf(0, libraryRoom - longVideo.state.footage.count { it.fromLibrary }))
-        if (kept.size < all.size) notice = VideoCap.message()
+        val kept = picked.take(libraryRoom)
+        if (kept.size < picked.size) notice = VideoCap.message()
         library.clear(); library.addAll(kept); libraryClipper.sync(library.toList())
     }
 
-    /** True where My media videos can be the footage (the server flag `library_source`, R237). */
-    val lvLibraryOn: Boolean get() = lvOn && caps.longVideo?.librarySource == true
-
-    /** What the My media picker shows as already chosen: the photos of the strip and the My media videos kept as footage. */
-    fun libraryChosen(): List<MediaPhoto> = library.toList() + lv.footage.mapNotNull { it.media }
+    /** What the My media picker shows as already chosen: the library items of the strip. */
+    fun libraryChosen(): List<MediaPhoto> = library.toList()
 
     /** Videos in this video: clips from the phone (not the failed ones) and videos from the library. The one number the cap and the counter read. */
     val videoCount: Int get() = clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed } + library.count { it.isVideo }
@@ -269,6 +261,59 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         cleanupIfIdle()
     }
 
+    /**
+     * Every attached photo and video as ONE list (R245): phone photos, then My media items (photos and videos), then the phone's videos. The strip, the counter and the grid sheet all read this.
+     * (Within a kind the order is the order added; across kinds it is not yet the exact order of attaching.)
+     */
+    val items: List<com.videomk.app.core.AttachedItem> get() {
+        val out = ArrayList<com.videomk.app.core.AttachedItem>(photos.size + library.size + clips.size)
+        for (p in photos) out += com.videomk.app.core.AttachedItem(p.id, com.videomk.app.core.ItemKind.Photo, com.videomk.app.core.ItemOrigin.PhonePhoto)
+        for (m in library.distinctBy { it.id }) out += if (m.isVideo) com.videomk.app.core.AttachedItem(m.id, com.videomk.app.core.ItemKind.Video, com.videomk.app.core.ItemOrigin.LibraryVideo, seconds = m.duration)
+            else com.videomk.app.core.AttachedItem(m.id, com.videomk.app.core.ItemKind.Photo, com.videomk.app.core.ItemOrigin.LibraryPhoto)
+        for (c in clips) out += com.videomk.app.core.AttachedItem(c.id, com.videomk.app.core.ItemKind.Video, com.videomk.app.core.ItemOrigin.PhoneVideo, clipItemState(c), seconds = c.durationMs?.let { it / 1000.0 })
+        return out
+    }
+
+    private fun clipItemState(c: ClipEntry): com.videomk.app.core.ItemState = when (val ph = c.phase) {
+        is ClipPhase.Ready -> com.videomk.app.core.ItemState.Ready
+        is ClipPhase.Queued -> com.videomk.app.core.ItemState.Waiting
+        is ClipPhase.Failed -> com.videomk.app.core.ItemState.Failed(ph.failure.problem.retry)   // a clip the server is slow to prepare is "didn't upload" with Try again too: it is NOT in the video unless it is ready
+        else -> com.videomk.app.core.ItemState.Sending(com.videomk.app.core.CreateAttach.clipPercent(ph))
+    }
+
+    private var epoch = 0
+
+    /** The server's estimate of the work after the upload (`eta.max_s` of the quote), in seconds. The server does not send one yet, so this stays null and the estimate line stays hidden. */
+    var etaMaxSeconds by mutableStateOf<Double?>(null)
+        private set
+
+    fun clearNotice() { notice = null }
+    fun showNotice(text: String?) { notice = text }
+
+    /** The grid's "Remove N": the items leave the draft at once; the batch lets Undo bring them back, and [commitRemoval] finishes it when the Undo window is over. */
+    fun removeItems(ids: Set<String>): RemovedBatch {
+        val ph = photos.withIndex().filter { it.value.id in ids }.map { it.index to it.value }
+        val lib = library.withIndex().filter { it.value.id in ids }.map { it.index to it.value }
+        val choices = libraryClipper.choices().filterKeys { it in ids }
+        val clipIds = clips.filter { it.id in ids }.map { it.id }
+        photos.removeAll { it.id in ids }
+        library.removeAll { it.id in ids }; libraryClipper.sync(library.toList())
+        clipper.hide(clipIds)
+        cleanupIfIdle()
+        return RemovedBatch(epoch, ph, lib, choices, clipIds)
+    }
+
+    /** Undo of [removeItems]. */
+    fun restoreRemoved(b: RemovedBatch) {
+        if (b.epoch != epoch) return   // the draft was sent or discarded meanwhile: nothing comes back into a new one
+        if (b.photos.isNotEmpty()) { val next = com.videomk.app.core.reinsert(photos.toList(), b.photos); photos.clear(); photos.addAll(next) }
+        if (b.library.isNotEmpty()) { val next = com.videomk.app.core.reinsert(library.toList(), b.library); library.clear(); library.addAll(next); libraryClipper.sync(library.toList()); b.libraryChoices.forEach { (id, c) -> libraryClipper.choose(id, c) } }
+        clipper.unhide(b.clipIds)
+    }
+
+    /** The Undo window is over: the removed clips stop uploading and their server records go. */
+    fun commitRemoval(b: RemovedBatch) { clipper.commitRemove(b.clipIds) }
+
     val canSend: Boolean get() = Brief.isValid(text) || deckState is DeckState.Ready
 
     /** Hands back what to send and clears the composer, ready for the next request. */
@@ -317,9 +362,10 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearAfterSend() {
+        epoch++
         lookNotice = null
         better.abandon(); better.clearIds()   // the video took the dictations: they count once, and nothing lands in the emptied field
-        photos.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.clearAfterSend(); longVideo.clear()
+        photos.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.clearAfterSend()
         cleanupIfIdle()
         notice = null
         text = ""
@@ -418,13 +464,18 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         private set
     /** What is attached decides which looks can be made (the person's own photos or slides are the pictures of the video). */
     val attached: com.videomk.app.core.LookRules.Attached get() = com.videomk.app.core.LookRules.Attached(photos = totalPhotos > 0 || clips.isNotEmpty(), deck = deckState.attached)
+    /**
+     * What the LOOK picker takes into account. Today the server still makes a video with the person's own photos in the real look only (each look's `with_photos`), so media attached restricts the
+     * tiles. Once the server says `looks_with_media` (R245; its slice M0) nothing restricts a look any more: every style stays selectable and kept, whatever is attached or removed.
+     */
+    val lookAttached: com.videomk.app.core.LookRules.Attached get() = com.videomk.app.core.LookRules.forLooks(attached, caps.looksWithMedia)
     val lookHasCast: Boolean get() = com.videomk.app.core.LookRules.hasCast(options.lookChoice, caps.lookPicker)
 
     /** A tap on a look tile; the length moves when the look needs a longer video, and the line above the pills says so (the returned line is also read out). */
     fun pickLook(id: String): String? {
         val looks = caps.lookPicker ?: return null
         lookNotice = null
-        options = options.copy(lookChoice = com.videomk.app.core.LookRules.select(id, options.lookChoice, looks, attached)); touched = true
+        options = options.copy(lookChoice = com.videomk.app.core.LookRules.select(id, options.lookChoice, looks, lookAttached)); touched = true
         return applyLookLength()?.let { com.videomk.app.core.LookRules.movedLine(it, options.lookChoice, looks) }?.also { lookNotice = it }
     }
 
@@ -452,11 +503,11 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** Photos or a presentation were attached or removed (or the server's list changed): a look that is not made from them goes back to Auto, with one line saying so. Returns that line. */
     fun syncLook(): String? {
         val was = options.lookChoice
-        val r = com.videomk.app.core.LookRules.normalized(was, caps.lookPicker, attached)
+        val r = com.videomk.app.core.LookRules.normalized(was, caps.lookPicker, lookAttached)
         if (r.choice != was) options = options.copy(lookChoice = r.choice)
         val label = caps.lookPicker?.option(was.look)?.label
         if (r.reset != null && label != null) { lookNotice = com.videomk.app.core.LookRules.resetLine(r.reset, label); return lookNotice }
-        if (!attached.any && r.choice == was && lookNoticeIsReset) lookNotice = null
+        if (!lookAttached.any && r.choice == was && lookNoticeIsReset) lookNotice = null
         return null
     }
     private val lookNoticeIsReset: Boolean get() = lookNotice != null && options.lookChoice.isAuto
@@ -479,9 +530,9 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Anything entered that Cancel should ask about. */
-    val hasDraft: Boolean get() = text.isNotBlank() || totalPhotos > 0 || deckState.attached || clips.isNotEmpty() || lv.any
+    val hasDraft: Boolean get() = text.isNotBlank() || totalPhotos > 0 || deckState.attached || clips.isNotEmpty()
 
-    fun discardDraft() { better.abandon(); text = ""; photos.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.discard(); longVideo.clear(); notice = null; cleanupIfIdle(); sheetKind = CreateSheetKind.None; cancelCheck() }
+    fun discardDraft() { epoch++; better.abandon(); text = ""; photos.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.discard(); notice = null; cleanupIfIdle(); sheetKind = CreateSheetKind.None; cancelCheck() }
 
     private fun request(answers: List<Answer>) = IntakeRequest(text, options, totalPhotos - library.count { it.isVideo }, answers, clipIds = if (deck.ready != null) emptyList() else clipper.readyIds, libraryVideoIds = MediaVideoRequests.briefVideoIds(library.toList()), libraryChoices = libraryClipper.choices())
 
@@ -600,17 +651,17 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     var clips by mutableStateOf<List<ClipEntry>>(emptyList())
         private set
     private val clipRoot = java.io.File(app.cacheDir, "clips").also { ClipController.cleanLeftovers(it) }   // an app start removes what a killed process left
-    val clipper = ClipController(viewModelScope, clipRoot, AndroidClipMedia(app), onState = { clips = it })
+    val clipper = ClipController(viewModelScope, clipRoot, AndroidClipMedia(app), onState = { clips = it }).also { it.defaultSound = { soundOfVideos } }
 
     // ---- My media videos in this video (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): once per video, which 5 seconds and whether to use its sound; the server prepares that cut
     var libraryClips by mutableStateOf<List<com.videomk.app.core.LibraryClip>>(emptyList())
         private set
-    /** The videos the one question is open for (empty: closed). */
-    var libraryAsking by mutableStateOf<List<String>>(emptyList())
+    val libraryClipper: com.videomk.app.core.LibraryClipController = com.videomk.app.core.LibraryClipController(onState = { libraryClips = it }).also { it.defaultSound = { soundOfVideos } }
+
+    /** "Use the sound of my videos" (Options, on by default; only drawn while a video is attached): one answer for every video, none of them is asked. */
+    var soundOfVideos by mutableStateOf(true)
         private set
-    val libraryClipper: com.videomk.app.core.LibraryClipController = com.videomk.app.core.LibraryClipController(onState = { libraryClips = it; libraryAsking = libraryClipper.asking.map { e -> e.id } })
-    /** The clip sheet is open for this entry (the sound question). */
-    val askingClips: List<ClipEntry> get() = clips.filter { it.phase is ClipPhase.AskSound }
+    fun chooseSoundOfVideos(on: Boolean) { soundOfVideos = on; clipper.setSound(on); libraryClipper.setSound(on) }
     fun attachClipApi(api: ClipApi?, uploader: ClipUploader?) { clipper.attach(api, uploader) }
     /** Pick answered: false when the video already holds all its clips (the caller says so). */
     fun addVideo(pick: VideoPick): Boolean = clipper.add(pick)
@@ -625,41 +676,40 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     val keepable: List<ClipEntry> get() = clips.filter { it.ready && it.serverId != null && keepUi(it) != KeepUi.Kept }
     fun keepClips(api: com.videomk.app.core.MediaApi?) {
         val a = api ?: return
-        for (e in clips.filter { it.ready && it.serverId != null && keepUi(it).let { s -> s == null || s == KeepUi.Failed } }) {
-            keeps = keeps + (e.id to KeepUi.Keeping)
-            viewModelScope.launch {
-                try { a.keep(e.serverId!!); keeps = keeps + (e.id to KeepUi.Kept) }
-                catch (x: kotlinx.coroutines.CancellationException) { throw x }
-                catch (x: Exception) { keeps = keeps + (e.id to KeepUi.Failed); notice = com.videomk.app.core.MediaVideoErrors.of(x).text() }
-            }
+        for (e in clips.filter { it.ready && it.serverId != null && keepUi(it).let { s -> s == null || s == KeepUi.Failed } }) keepOne(a, e)
+    }
+    /** "Keep in VideoMK library" for one clip (the video sheet). */
+    fun keepClip(api: com.videomk.app.core.MediaApi?, id: String) {
+        val a = api ?: return
+        clips.firstOrNull { it.id == id && it.ready && it.serverId != null && keepUi(it).let { s -> s == null || s == KeepUi.Failed } }?.let { keepOne(a, it) }
+    }
+    private fun keepOne(a: com.videomk.app.core.MediaApi, e: ClipEntry) {
+        keeps = keeps + (e.id to KeepUi.Keeping)
+        viewModelScope.launch {
+            try { a.keep(e.serverId!!); keeps = keeps + (e.id to KeepUi.Kept) }
+            catch (x: kotlinx.coroutines.CancellationException) { throw x }
+            catch (x: Exception) { keeps = keeps + (e.id to KeepUi.Failed); notice = com.videomk.app.core.MediaVideoErrors.of(x).text() }
         }
+    }
+
+    /** Try again on one item of the strip or the grid: a phone video that failed goes up again (its sound follows the switch); anything else has nothing to retry. */
+    fun retryItem(item: com.videomk.app.core.AttachedItem) {
+        if (item.origin != com.videomk.app.core.ItemOrigin.PhoneVideo) return
+        val stalled = (clips.firstOrNull { it.id == item.id }?.phase as? ClipPhase.Failed)?.failure?.problem == com.videomk.app.core.VideoProblem.Stalled
+        if (stalled) clipper.keepWaiting(item.id) else clipper.retry(item.id)   // a slow one is looked at again; a failed one goes up again
+    }
+
+    /** The trim of a My media video: it starts at [start] seconds (the first seconds by default). */
+    fun trimLibrary(id: String, start: Double) {
+        val e = libraryClipper.entries.firstOrNull { it.id == id } ?: return
+        libraryClipper.choose(id, e.choice.copy(start = start))
     }
 
     /** Debug and tests only: puts entries on screen as the journey would. */
     fun debugSetClips(list: List<ClipEntry>) { clips = list }
 
 
-    // ---- R228: summarize a whole video. A video attached in Create is the footage of a summary (docs/LONG_VIDEO_APP_SCREENS_2026-11-29.md), not a 5-second clip.
-    /** What Create shows about the attached video(s): chips, the live price, the trim, the length, the language. Immutable snapshots from [longVideo]. */
-    var lv by mutableStateOf(com.videomk.app.core.LvDraftState())
-        private set
-    private var lvApi: com.videomk.app.core.LongVideoApi? = null
-    /** Reads a picked video's length, picture and sound; also gives the Trim screen its frames. */
-    val lvReader = com.videomk.app.data.AndroidLvMediaReader(app)
-    val longVideo = com.videomk.app.core.LongVideoDraft(viewModelScope, lvReader, api = { lvApi }, caps = { caps.longVideo }, onState = { lv = it })
-    /** The real long-video API (null in a build without its address): without it a video keeps going the old way. */
-    fun attachLongVideoApi(api: com.videomk.app.core.LongVideoApi?) { lvApi = api }
-    /** A video attached in Create is footage of a summary only where the server says `long_video.available` AND this build can reach its API. Otherwise the released behaviour stands. */
-    val lvOn: Boolean get() = caps.longVideo?.available == true && lvApi != null
-    /** The server accepts a trim (R227): Trim is drawn only when this is true. Absent means false. */
-    val lvTrimOn: Boolean get() = caps.longVideo?.trim == true
-    /** Counts requests to open the attach menu on arrival ("Choose another video" from a summary's failure screen). */
-    var attachRequests by mutableStateOf(0)
-        private set
-    fun requestAttachMenu() { attachRequests++ }
-    /** The video(s) just picked on the phone become footage chips; the photos picked with them keep their own path. */
-    fun addLongVideos(picks: List<com.videomk.app.core.LvPick>): com.videomk.app.core.LvAddResult { dictation.stop(); return longVideo.add(picks) }
-    /** Removes every photo of the draft (the one tap of "Remove photos" under a video). */
+    /** Removes every photo of the draft (the grid's "Remove all"). */
     fun removeAllPhotos() { photos.clear(); library.clear(); libraryClipper.clear(); cleanupIfIdle() }
 
     fun attachDeckApi(api: DeckApi?, uploader: DeckUploader?) = deck.attach(api, uploader)
@@ -671,7 +721,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         val c = caps.deck ?: return false
         dictation.stop()
         val ok = attachment.add(pick, c, replacePhotos)
-        if (ok) { longVideo.clear(); options = DeckOptions.landscape(options, caps); touched = true }   // slides are wide: 16:9 unless the person picks another shape later; a presentation and a video to summarize are different stories (last choice wins)
+        if (ok) { options = DeckOptions.landscape(options, caps); touched = true }   // slides are wide: 16:9 unless the person picks another shape later
         return ok
     }
 

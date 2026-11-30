@@ -113,9 +113,6 @@ object AddPhotosLogic {
     }
 
     fun addLabel(selected: Int) = if (selected == 0) Txt.s(R.string.composer_add) else Txt.s(R.string.composer_add_n, selected)
-
-    /** The attach button's badge: total photos from both sources, "99+" never needed (the cap is 100). */
-    fun badge(total: Int): String? = if (total <= 0) null else total.toString()
 }
 
 /** The look of one tile in the Media grid while uploading (docs/UI_DESIGN.md section m). */

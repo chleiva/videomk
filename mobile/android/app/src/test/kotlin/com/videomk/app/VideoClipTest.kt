@@ -74,11 +74,11 @@ class VideoClipTest {
     private fun ctl(scope: kotlinx.coroutines.CoroutineScope, api: ClipApi? = ScriptedClipApi(), up: ClipUploader? = RecordingClipUploader(), media: ClipMedia = FakeClipMedia(), caps: VideoUploadCaps = CAPS) =
         ClipController(scope, root, media, onState = { lists += it }, wait = { clock += it }, nowMillis = { clock }, io = EmptyCoroutineContext).also { it.attach(api, up); it.setCaps(caps) }
 
+    /** R245: nothing is asked: the clip goes up by itself with the sound the one switch says (here [keep]). */
     private fun TestScope.addAndAnswer(c: ClipController, keep: Boolean, p: VideoPick = pick()): String {
+        c.defaultSound = { keep }
         assertTrue(c.add(p)); advanceUntilIdle()
-        val id = c.entries.last().id
-        c.answer(id, keep); advanceUntilIdle()
-        return id
+        return c.entries.last().id
     }
 
     // ---- capabilities: where the feature shows
@@ -103,7 +103,7 @@ class VideoClipTest {
 
     // ---- the checks on the phone before any upload
 
-    @Test fun `type and sanity are checked on the original, and anything longer than 5 seconds is always cut`() {
+    @Test fun `type and sanity are checked on the original, and anything longer than the used seconds is always cut`() {
         assertEquals(ClipDecision.AsIs, VideoRules.decide(5_000_000, "video/mp4", 4_000, CAPS))
         assertEquals(ClipDecision.AsIs, VideoRules.decide(CAPS.maxBytes, "video/quicktime", 5_500, CAPS))
         assertEquals(ClipDecision.TrimFirst, VideoRules.decide(5_000_000, "video/mp4", 5_501, CAPS))   // small and long: still cut (saves data and cost)
@@ -118,6 +118,19 @@ class VideoClipTest {
         assertEquals(VideoProblem.TooLarge, VideoRules.afterTrim(CAPS.maxBytes + 1, CAPS))
         assertEquals(VideoProblem.CutFailed, VideoRules.afterTrim(null, CAPS))   // the phone could not cut it: NOT a size problem
         assertEquals(150, CAPS.maxMb)
+        // the server raises its number (used_seconds 20): a clip of up to 20.5 s goes up as it is, a longer one is cut to the first 20 s (never a hard-coded 5)
+        val twenty = CAPS.copy(usedSeconds = 20)
+        assertEquals(ClipDecision.AsIs, VideoRules.decide(5_000_000, "video/mp4", 20_500, twenty)); assertEquals(ClipDecision.TrimFirst, VideoRules.decide(5_000_000, "video/mp4", 20_501, twenty))
+        assertEquals(ClipDecision.TrimFirst, VideoRules.decide(5_000_000, "video/mp4", 6_000, CAPS)); assertEquals(25_000L, VideoRules.cutAfterMillis(25) - 500)
+        assertTrue(ClipEntry("x", durationMs = 21_000).longerThan(20)); assertFalse(ClipEntry("x", durationMs = 20_100).longerThan(20))
+    }
+
+    @Test fun `the phone cuts as many seconds as the server uses`() = runTest {
+        val media = FakeClipMedia(ClipProbe(60_000, false, 1920, 1080, null), trimmedBytes = 500)
+        val seconds = mutableListOf<Double>()
+        val spy = object : ClipMedia by media { override fun trim(src: File, dst: File, seconds0: Double, keepAudio: Boolean): Boolean { seconds += seconds0; return media.trim(src, dst, seconds0, keepAudio) } }
+        val c = ctl(this, media = spy, caps = CAPS.copy(usedSeconds = 20)); assertTrue(c.add(pick(size = 2048))); advanceUntilIdle()
+        assertEquals(listOf(20.0), seconds)
     }
 
     @Test fun `a file without sound is never asked about sound and goes up silent`() = runTest {
@@ -133,11 +146,13 @@ class VideoClipTest {
         assertEquals(false, api.created.single().third)
     }
 
-    @Test fun `the sheet cannot be skipped - closing it without an answer drops the pick`() = runTest {
+    @Test fun `a clip with sound is never asked about it, it goes up by itself with the sound the switch says, on by default`() = runTest {
         val api = ScriptedClipApi(); val c = ctl(this, api)
         assertTrue(c.add(pick())); advanceUntilIdle()
-        c.dismissSheet(c.entries.single().id); advanceUntilIdle()
-        assertTrue(c.entries.isEmpty()); assertEquals(0, api.created.size); assertEquals(0, c.filesOnDisk())
+        assertEquals(ClipPhase.Ready, c.entries.single().phase); assertEquals(true, api.created.single().third)    // the switch is on by default
+        val api2 = ScriptedClipApi(); val c2 = ctl(this, api2).also { it.defaultSound = { false } }
+        assertTrue(c2.add(pick())); advanceUntilIdle()
+        assertEquals(false, api2.created.single().third)
     }
 
     @Test fun `an already ready file is ready at once without a slot or an upload (duplicate)`() = runTest {
@@ -230,7 +245,7 @@ class VideoClipTest {
     @Test fun `when the first seconds cannot be cut from a huge original the tile fails with one plain sentence and nothing is left on disk`() = runTest {
         val media = FakeClipMedia(ClipProbe(30L * 60 * 1000, true, 3840, 2160, null), trimResult = false)
         val huge = VideoPick("long.mp4", "video/mp4", 6L * 1024 * 1024 * 1024, null) { error("must not be opened") }
-        val c = ctl(this, media = media); assertTrue(c.add(huge)); advanceUntilIdle(); c.answer(c.entries.single().id, false); advanceUntilIdle()
+        val c = ctl(this, media = media); assertTrue(c.add(huge)); advanceUntilIdle(); advanceUntilIdle()
         val f = (c.entries.single().phase as ClipPhase.Failed).failure
         assertEquals(VideoProblem.CutFailed, f.problem); assertFalse(f.uploadAnyway); assertEquals(0, c.filesOnDisk())
         assertEquals("We couldn't prepare this clip", f.title()); assertTrue(f.body(CAPS).contains("Free up some space")); assertTrue(f.body(CAPS).contains("pick another video"))
@@ -346,14 +361,17 @@ class VideoClipTest {
         assertTrue(c.entries.isEmpty()); assertEquals(0, c.filesOnDisk()); assertEquals(listOf("c1"), api.deleted); assertTrue(c.readyIds.isEmpty())
     }
 
-    @Test fun `changing the sound on a ready clip makes it again with the other choice`() = runTest {
+    @Test fun `changing the switch makes every ready clip with sound again with the other choice, and a silent clip is left alone`() = runTest {
         val api = ScriptedClipApi(); val c = ctl(this, api); val id = addAndAnswer(c, keep = false)
         api.statuses = listOf(ready("c2", useAudio = true, audioState = "speech")); api.looks = 0
-        c.askAgain(id); assertEquals(ClipPhase.AskSound, c.entries.single().phase)
-        c.answer(id, keepSound = true); advanceUntilIdle()
+        c.setSound(true); advanceUntilIdle()
         assertEquals(listOf(false, true), api.created.map { it.third }); assertEquals(listOf("c1"), api.deleted)
         assertEquals(ClipPhase.Ready, c.entries.single().phase); assertTrue(c.entries.single().soundOn)
-        c.askAgain(id); c.dismissSheet(id); assertEquals(ClipPhase.Ready, c.entries.single().phase)   // closing the sheet on a ready clip keeps it
+        c.setSound(true); advanceUntilIdle(); assertEquals(2, api.created.size)   // the same answer changes nothing
+        assertEquals(id, c.entries.single().id)
+        val silent = ScriptedClipApi(); val c2 = ctl(this, silent, media = FakeClipMedia(ClipProbe(4_000, false, 1920, 1080, null)))
+        assertTrue(c2.add(pick())); advanceUntilIdle(); c2.setSound(true); advanceUntilIdle()
+        assertEquals(1, silent.created.size)
     }
 
     @Test fun `a clip whose sound could not be used says so and stays usable`() {
@@ -361,7 +379,6 @@ class VideoClipTest {
         assertTrue(info.soundDropped); assertFalse(info.audioUsed)
         assertFalse(ready("c1", useAudio = true, audioState = "speech").soundDropped)
         assertFalse(ready("c1", useAudio = false).soundDropped)
-        assertEquals("We used your clip without its sound.", Txt.s(com.videomk.app.R.string.vclip_status_dropped))
     }
 
     @Test fun `the video holds at most the plan's clips, and a failed one does not count`() = runTest {
@@ -395,15 +412,10 @@ class VideoClipTest {
             }
             Txt.provider = JvmStringProvider("es")
             assertEquals("Ese clip sigue siendo demasiado grande", ClipFailure(VideoProblem.TooLarge).title())
-            assertEquals("Solo se usan los primeros 5 segundos de un clip.", Txt.s(com.videomk.app.R.string.vclip_notice_first))
         } finally { Txt.provider = old }
     }
 
     @Test fun `limit words`() {
-        assertEquals("Your clip is 18 seconds. We will use the first 5.", Txt.s(com.videomk.app.R.string.vclip_notice_longer, 18))
-        assertEquals("Each clip appears where your story talks about it.", Txt.s(com.videomk.app.R.string.vclip_usage_note))
-        assertEquals("Still preparing. This clip is taking a little longer.", Txt.n(com.videomk.app.R.plurals.vclip_status_slow, 1))
-        assertEquals("Keep waiting", Txt.s(com.videomk.app.R.string.vclip_keep_waiting))
         assertEquals("We couldn't use this clip", ClipFailure(VideoProblem.Rejected).title()); assertEquals("Try a different one.", ClipFailure(VideoProblem.Rejected).body(CAPS))
         assertEquals("Couldn't prepare this clip", ClipFailure(VideoProblem.PrepFailed).title())
     }
@@ -433,7 +445,7 @@ class VideoClipTest {
         assertEquals(0, VideoRules.allowance(null, 5, emptyList()))
     }
 
-    @Test fun `a batch asks the sound question once and applies the answer to every clip, silent clips go up meanwhile`() = runTest {
+    @Test fun `a batch goes up by itself, every clip with the one sound answer, silent clips silent`() = runTest {
         val media = object : ClipMedia {
             override fun probe(pick: VideoPick) = ClipProbe(3_000, pick.name != "silent.mp4", 100, 100, byteArrayOf(1))
             override fun trim(src: File, dst: File, seconds: Double, keepAudio: Boolean) = false
@@ -443,11 +455,20 @@ class VideoClipTest {
         val c = ctl(this, api, media = media, caps = CAPS.copy(clipsPerVideo = 6, clipsLeftToday = 6))
         val batch = listOf("a.mp4", "silent.mp4", "b.mp4", "d.mp4").map { VideoPick(it, "video/mp4", 2048, null) { ByteArrayInputStream(BYTES) } }
         assertEquals(4, c.addAll(batch)); advanceUntilIdle()
-        assertEquals(listOf("a.mp4", "b.mp4", "d.mp4"), c.askingClips.map { it.name })   // one sheet, in the order chosen
-        assertTrue(c.entries.first { it.name == "silent.mp4" }.phase.let { it is ClipPhase.Ready || it is ClipPhase.Analysing || it is ClipPhase.Uploading })
-        c.answerAll(true); advanceUntilIdle()
-        assertTrue(c.askingClips.isEmpty()); assertTrue(c.entries.all { it.phase == ClipPhase.Ready })
-        assertEquals(listOf(false, true, true, true), api.created.map { it.third })   // the silent one first, then the three that kept their sound
+        assertTrue(c.entries.all { it.phase == ClipPhase.Ready })
+        assertEquals(listOf(true, false, true, true), api.created.map { it.third })   // in the order chosen: sound where there is some (the switch is on), none for the silent one
+    }
+
+    @Test fun `removing clips hides them at once, Undo brings them back, and only the end of the window really removes them`() = runTest {
+        val api = ScriptedClipApi(); val c = ctl(this, api, caps = CAPS.copy(clipsPerVideo = 4, clipsLeftToday = 4), media = FakeClipMedia(ClipProbe(3_000, false, 100, 100, null)))
+        val a = addAndAnswer(c, keep = false); val b = addAndAnswer(c, keep = false)
+        assertEquals(2, c.visible.count { it.ready })
+        c.hide(listOf(a)); advanceUntilIdle()
+        assertEquals(listOf(b), lists.last().map { it.id }); assertEquals(1, c.visible.count { it.ready }); assertTrue(api.deleted.isEmpty())   // nothing is deleted yet
+        c.unhide(listOf(a)); assertEquals(listOf(a, b), lists.last().map { it.id }); assertEquals(2, c.visible.count { it.ready })
+        c.hide(listOf(a)); c.commitRemove(listOf(a)); advanceUntilIdle()
+        assertEquals(listOf(b), c.entries.map { it.id }); assertEquals(1, api.deleted.size)
+        c.commitRemove(listOf(b)); assertEquals(1, c.entries.size)   // a clip that was not hidden is never removed by a late commit
     }
 
     @Test fun `a batch is cut to the allowance and says how many were taken`() = runTest {
@@ -455,13 +476,6 @@ class VideoClipTest {
         assertEquals(2, c.addAll(List(5) { pick() })); advanceUntilIdle()
         assertEquals(2, c.entries.size)
         assertEquals(0, c.addAll(List(2) { pick() }))
-    }
-
-    @Test fun `closing the batch sheet drops every clip that was waiting for the answer`() = runTest {
-        val c = ctl(this, caps = CAPS.copy(clipsPerVideo = 4, clipsLeftToday = 4))
-        c.addAll(List(3) { pick() }); advanceUntilIdle()
-        assertEquals(3, c.askingClips.size)
-        c.dismissAsking(); assertTrue(c.entries.isEmpty())
     }
 
     @Test fun `at most two clips are sent at a time and the rest wait their turn`() = runTest {

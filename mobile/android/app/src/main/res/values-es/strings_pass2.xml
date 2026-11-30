@@ -69,8 +69,6 @@
     <string name="player_pause">Pausar</string>
     <string name="player_seek">Posición en el video</string>
     <string name="collection_empty_title">Aún no hay fotos aquí</string>
-    <string name="vcap_counter">%1$d de %2$d fotos y videos</string>
-    <string name="vcap_full">Hasta %1$d fotos y videos en un video. Quita uno para agregar otro.</string>
     <string name="reject_too_many_videos">Un video puede usar hasta %1$d fotos y videos juntos. Quita algunos y envíalo de nuevo.</string>
     <string name="reject_edit_generic">Algo de esta solicitud no se pudo usar. Cámbialo y envíalo de nuevo.</string>
     <string name="reject_edit_send">Editar y enviar de nuevo</string>
