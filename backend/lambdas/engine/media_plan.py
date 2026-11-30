@@ -279,3 +279,51 @@ def scrub_placed(plan: Dict[str, Any], assets: Sequence[Dict[str, Any]], user_te
             b["narration"] = clean
             warns.append(f"beat {b.get('id')}: narration copied the clip description, removed: " + " | ".join(d[:60] for d in dropped))
     return warns
+
+
+# ----------------------------------------------------------------------------- the person's photos on the screens of a cartoon video (R246: the owner's 84 photos were all missing)
+def _photo_list(pr: Dict[str, Any]) -> List[str]:
+    return ([pr["photo"]] if pr.get("photo") else []) + [x for x in (pr.get("photos") or []) if isinstance(x, str)]
+
+
+def place_photos_on_screens(plan: Dict[str, Any], groups: Sequence[Sequence[str]], seconds_per_photo: float = 1.0) -> Dict[str, List[str]]:
+    """Put the photos of `groups` (one group per moment of the story, in the story's order; or one photo each) on the screens of the cartoon scenes, deterministically and without a model: moment k of G goes
+    to scene floor(k * E / G) of the E scenes that can carry it (a `presenter` scene that is not a held line and shows no video moment), so the story's order is the video's order; the photos of
+    a moment appear one after the other on that one screen (the screen never drops a moment's photos); a scene holds as many photos as it is long (about a second each, at most 12), the rest of
+    a full scene goes on to the next scene. A photo already on a screen is not placed again. The person's picture wins over a drawing: a scene that gets photos loses its hand-drawn board, card or chart
+    (its heading stays). -> {"placed": [ids], "left": [ids that fitted nowhere]}."""
+    from . import art_direction   # (imported here: this module is also imported where numpy is not available, see the note at the top)
+    from .scenes import ELEMENTS, media_slot as MS
+
+    beats = [b for b in plan.get("beats") or [] if (b.get("scene") or {}).get("type") == "presenter" and not _props(b).get("held") and not _props(b).get("user_clip")]
+    shown = {x for b in plan.get("beats") or [] for x in _photo_list(_props(b))}
+    todo = [[x for x in g if x not in shown] for g in groups]
+    todo = [g for g in todo if g]
+    if not beats or not todo:
+        return {"placed": [], "left": [x for g in todo for x in g]}
+    cap = [max(1, min(MS.BOARD_PHOTOS, int(art_direction.beat_seconds(b) / max(0.2, seconds_per_photo)))) - len(_photo_list(_props(b))) for b in beats]
+    got: List[List[str]] = [[] for _ in beats]
+    left: List[str] = []
+    E, G = len(beats), len(todo)
+    for k, g in enumerate(todo):
+        at = min(E - 1, int(k * E / G))
+        for x in g:
+            j = at
+            while j < E and len(got[j]) >= cap[j]:
+                j += 1
+            if j >= E:   # nothing at or after the moment's scene has room: look before it (a short scene near the end)
+                j = next((q for q in range(at - 1, -1, -1) if len(got[q]) < cap[q]), E)
+            if j >= E:
+                left.append(x)
+            else:
+                got[j].append(x)
+    placed: List[str] = []
+    for b, extra in zip(beats, got):
+        if not extra:
+            continue
+        pr = _props(b)
+        ids = _photo_list(pr) + extra
+        base = {k: v for k, v in pr.items() if k not in ("photo", "photos", "asset", "assets", "ratio", "points", "chart", "board", "image_query", "credit", "talk")}
+        b["scene"]["props"] = ELEMENTS["presenter"].sanitize({**base, "photos": ids})
+        placed += extra
+    return {"placed": placed, "left": left}

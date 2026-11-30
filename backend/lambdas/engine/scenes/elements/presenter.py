@@ -121,13 +121,24 @@ def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
         for k in ("clip_asset", "clip_audio"):
             if isinstance(p.get(k), str) and p[k]:
                 out[k] = p[k][:300]
-    elif MS.PHOTO_RE.match(pid):
-        out["photo"] = pid
-        if isinstance(p.get("asset"), str) and p["asset"]:
-            out["asset"] = p["asset"][:300]
-        if isinstance(p.get("ratio"), (int, float)) and not isinstance(p.get("ratio"), bool) and 0.2 <= float(p["ratio"]) <= 5.0:
-            out["ratio"] = round(float(p["ratio"]), 4)
-    if "user_clip" in out or "photo" in out:
+    else:   # one photo, or the photos of one moment of the story shown in sequence on the screen (R246: a cartoon scene never drops a moment's photos)
+        raw_ids = ([p.get("photo")] if p.get("photo") else []) + (list(p.get("photos")) if isinstance(p.get("photos"), list) else [])
+        pids = list(dict.fromkeys(x for x in (str(v or "").strip().upper() for v in raw_ids) if MS.PHOTO_RE.match(x)))[:MS.BOARD_PHOTOS]
+        if len(pids) == 1:
+            out["photo"] = pids[0]
+        elif pids:
+            out["photos"] = pids
+        if pids:
+            if isinstance(p.get("assets"), list):
+                keys = [a[:300] for a in p["assets"] if isinstance(a, str) and a][:MS.BOARD_PHOTOS]
+                if keys:
+                    out["assets"] = keys
+                    out["asset"] = keys[0]
+            elif isinstance(p.get("asset"), str) and p["asset"]:
+                out["asset"] = p["asset"][:300]
+            if isinstance(p.get("ratio"), (int, float)) and not isinstance(p.get("ratio"), bool) and 0.2 <= float(p["ratio"]) <= 5.0:
+                out["ratio"] = round(float(p["ratio"]), 4)
+    if "user_clip" in out or "photo" in out or "photos" in out:
         for k in ("points", "chart", "board", "image_query", "credit"):
             out.pop(k, None)
         if "user_clip" in out:
@@ -137,7 +148,7 @@ def _sanitize(props: Dict[str, Any]) -> Dict[str, Any]:
             out["alt"] = alt
     if p.get("held") is True:   # what the scene before already showed, kept on screen finished (a line of a conversation that shows nothing new)
         out["held"] = True
-    has = heading or points or "chart" in out or "image_query" in out or "board" in out or "photo" in out or "user_clip" in out
+    has = heading or points or "chart" in out or "image_query" in out or "board" in out or "photo" in out or "photos" in out or "user_clip" in out
     if p.get("talk") is True and not has:
         out["talk"] = True
     elif not has:
@@ -153,7 +164,7 @@ def _trim_board(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def _media_on_board(props: Dict[str, Any]) -> bool:
-    return bool(props.get("photo") or props.get("user_clip"))
+    return bool(props.get("photo") or props.get("photos") or props.get("user_clip"))
 
 
 def _anchors(props: Dict[str, Any]) -> List[str]:
@@ -179,7 +190,7 @@ def _cues(props: Dict[str, Any], dur: float) -> List[float]:
 
 def _fallback(props: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
     """The same scene without what could not be fetched (the picture): the presenter and the card stay."""
-    out = {k: v for k, v in props.items() if k not in ("image_query", "alt", "asset", "credit", "photo", "ratio", "user_clip", "clip_asset", "clip_audio", "start", "freeze")}
+    out = {k: v for k, v in props.items() if k not in ("image_query", "alt", "asset", "credit", "photo", "photos", "assets", "ratio", "user_clip", "clip_asset", "clip_audio", "start", "freeze")}
     if not (out.get("heading") or out.get("points") or out.get("chart") or out.get("board") or out.get("talk")):
         out["heading"] = _s(props.get("alt") or props.get("image_query"), 48) or "…"
     return "presenter", out
@@ -188,10 +199,14 @@ def _fallback(props: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
 def _prepare_photo(props: Dict[str, Any], ctx: PrepareCtx) -> Dict[str, Any]:
     from . import _photo_kit as K
 
-    item = next((m for m in (ctx.media_items or []) if isinstance(m, dict) and str(m.get("id")) == props["photo"] and m.get("key")), None)
-    if item is None:
-        raise ValueError(f"presenter: unknown photo {props['photo']}")
-    return {"asset": str(item["key"]), "ratio": K.ratio_of(item)}
+    ids = [props["photo"]] if props.get("photo") else list(props.get("photos") or [])
+    by_id = {str(m.get("id")): m for m in (ctx.media_items or []) if isinstance(m, dict) and m.get("key")}
+    found = [by_id[i] for i in ids if i in by_id]
+    if not found:
+        raise ValueError(f"presenter: unknown photo {ids}")
+    if len(ids) == 1:
+        return {"asset": str(found[0]["key"]), "ratio": K.ratio_of(found[0])}
+    return {"assets": [str(m["key"]) for m in found], "asset": str(found[0]["key"])}
 
 
 def media_rect(rect: Tuple[float, float, float, float], fr: Any, captions: bool = True) -> Tuple[float, float, float, float]:
@@ -237,7 +252,7 @@ def _prepare(props: Dict[str, Any], ctx: PrepareCtx) -> Dict[str, Any]:
     """Beat stage: the person's own photo or video moment on the board; else the picture beside the presenter, through the same reviewed stock search as an `image` scene. Nothing asked: nothing to do."""
     if props.get("user_clip"):
         return _prepare_moment(props, ctx)
-    if props.get("photo"):
+    if props.get("photo") or props.get("photos"):
         return _prepare_photo(props, ctx)
     if not props.get("image_query"):
         return {}
@@ -769,8 +784,13 @@ def _draw_media(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, flo
             src = frames.frame(len(frames) - 1)
         else:
             src = frames.frame(own_media.clip_frame_index(props, max(0.0, min(lt, dur)), len(frames), frames.fps))
-    else:
-        src = ctx.resolve_image(str(props["asset"])) if props.get("asset") else None
+    else:   # a photo, or the photos of one moment one after the other, each for an equal share of the scene (the last one when the scene only holds what was shown before)
+        keys = [k for k in (props.get("assets") or [props.get("asset")]) if k]
+        if not keys:
+            return False
+        n = len(keys)
+        i = n - 1 if props.get("held") else min(n - 1, int(max(0.0, lt) / (max(dur, 0.1) / n)))
+        src = ctx.resolve_image(str(keys[i]))
         if src is None:
             return False
     a = 1.0 if props.get("held") else smoothstep(progress(lt, 0.05, 0.4))

@@ -165,7 +165,7 @@ def test_overlay_media_of_the_planner_is_the_generic_fill_and_changes_nothing_fo
         assert stages.overlay_media(run, {"media": ["P1", "V1"]}, stype, {"a": 1}) == {"a": 1}                # no slot: the ids are ignored, as before
     assert stages.overlay_media(run, {"media": ["P1"]}, "image", {"image_query": "x"}) == {"image_query": "x", "photo": "P1"}
     assert stages.overlay_media(run, {}, "image", {"image_query": "x"}) == {"image_query": "x"}
-    assert stages.overlay_media(run, {"media": ["V2", "P1"]}, "presenter", {"heading": "H"}) == {"heading": "H", "user_clip": "V2"}   # the board takes the FIRST id: one picture or one moment
+    assert stages.overlay_media(run, {"media": ["V2", "P1"]}, "presenter", {"heading": "H"}) == {"heading": "H", "user_clip": "V2", "photos": ["P1"]}   # a moment and photos both placed in the slots; the scene's own sanitizer lets the video win
 
 
 def test_every_element_that_shows_the_persons_media_declares_its_slots_and_the_types_without_one_do_not():
@@ -301,7 +301,7 @@ def test_counting_guards_at_most_two_moving_slots_and_one_with_sound_per_scene()
     out = MS.limit_scene(s)
     assert [x["moving"] for x in out] == [True, True, False, False] and [x["sound"] for x in out] == [True, False, False, False] and MS.scene_problems(out) == []
     assert MS.limit_scene([{"moving": False, "sound": True}])[0]["sound"] is False                           # a still has no sound
-    assert MS.MAX_MOVING_PER_SCENE == 2 and MS.MAX_SOUND_PER_SCENE == 1 and all(len(MS.slots_for(t).slots) == 1 for t in ("presenter", "image", "clip"))   # M0: one slot per scene, so a scene is always inside the limits
+    assert MS.MAX_MOVING_PER_SCENE == 2 and MS.MAX_SOUND_PER_SCENE == 1 and all(len(MS.slots_for(t).slots) == 1 for t in ("image", "clip")) and len(MS.slots_for("presenter").slots) == 2   # a screen shows a moment OR photos in sequence (the video wins), so a scene is always inside the limits
 
 
 def test_a_moment_plays_once_between_two_and_a_half_and_twenty_seconds_and_never_loops():
@@ -470,7 +470,7 @@ def test_the_timeline_keeps_the_moment_and_its_sound_on_the_presenter_scene():
 
 def test_art_direction_turns_a_beat_with_the_persons_media_into_a_board_screen():
     for t, p, want in (("clip", {"user_clip": "V3", "fit": "fit", "freeze": 1.0}, {"user_clip": "V3", "freeze": 1.0}), ("image", {"photo": "P2", "image_query": "x"}, {"photo": "P2"}),
-                       ("gallery", {"photos": ["P4", "P5"]}, {"photo": "P4"}), ("presenter", {"heading": "H", "photo": "P1"}, {"photo": "P1"})):
+                       ("gallery", {"photos": ["P4", "P5"]}, {"photos": ["P4", "P5"]}), ("presenter", {"heading": "H", "photo": "P1"}, {"photo": "P1"})):
         for board in (False, True):
             out = ad.as_presenter({"type": t, "props": p}, "narration words here", board)
             assert all(out.get(k) == v for k, v in want.items()) and "board" not in out, (t, board)

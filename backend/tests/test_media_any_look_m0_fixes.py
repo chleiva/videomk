@@ -32,7 +32,7 @@ def _img(pid):
 TEXT = "A spoken line of the story that is long enough to count as narration here."
 
 
-@pytest.mark.parametrize("look", ["real", "cartoon", "whiteboard"])
+@pytest.mark.parametrize("look", ["real", "whiteboard"])
 def test_photos_the_writer_left_out_are_silent_holds_with_no_caption_and_no_canned_line(look):
     plan = {"legit": True, "beats": [_beat(1, TEXT, _img("P1")), _beat(2, TEXT, {"type": "title", "props": {"title": "End", "subtitle": ""}})]}
     warns = stages.add_unused_photos(plan, _run(look, minutes=1.0, n=4))
@@ -49,18 +49,16 @@ def test_added_photos_go_where_the_persons_order_puts_them():
     assert order == ["P1", "P2", "P3", "P4", "P5", "P6", None]            # P2 and P3 after P1, P5 after P4: the closing scene stays last
 
 
-def test_a_cartoon_gets_one_beat_per_photo_never_a_gallery_and_many_photos_in_a_real_video_go_in_galleries():
-    for look, kinds in (("cartoon", {"image"}), ("real", {"gallery"})):
-        plan = {"legit": True, "beats": [_beat(1, TEXT, {"type": "title", "props": {"title": "End", "subtitle": ""}})]}
-        stages.add_unused_photos(plan, _run(look, minutes=3.0, n=8))
-        assert {b["scene"]["type"] for b in plan["beats"][:-1]} <= kinds or look == "real"
-        assert (len(plan["beats"]) - 1) == (8 if look == "cartoon" else 2)
+def test_many_photos_in_a_real_video_go_in_silent_galleries():
+    plan = {"legit": True, "beats": [_beat(1, TEXT, {"type": "title", "props": {"title": "End", "subtitle": ""}})]}
+    stages.add_unused_photos(plan, _run("real", minutes=3.0, n=8))
+    assert [b["scene"]["type"] for b in plan["beats"][:-1]] == ["gallery", "gallery"] and all(b["silent"] for b in plan["beats"][:-1])
 
 
 def test_photos_are_added_only_while_they_fit_the_length_asked_the_rest_is_reported():
     long_text = " ".join(["word"] * 60)                                  # about 26 s of speech each
     plan = {"legit": True, "beats": [_beat(1, long_text, _img("P1")), _beat(2, long_text, _img("P2"))]}   # about 52 s of a 60 s video
-    warns = stages.add_unused_photos(plan, _run("cartoon", minutes=1.0, n=6))
+    warns = stages.add_unused_photos(plan, _run("real", minutes=1.0, n=6))
     added = [b for b in plan["beats"] if b.get("silent")]
     assert len(added) == 3 and 52 + 3 * 2.5 <= 60 + 1                      # the 4th would pass the 60 s
     assert any("left out for the length asked" in w and "P6" in w for w in warns)
@@ -68,13 +66,14 @@ def test_photos_are_added_only_while_they_fit_the_length_asked_the_rest_is_repor
     assert stages.add_unused_photos(full, _run("real", minutes=1.0, n=3)) and not [b for b in full["beats"] if b.get("silent")]
 
 
-def test_the_cartoon_engine_keeps_the_silent_photo_on_a_screen_beside_a_silent_character():
-    plan = {"legit": True, "title": "T", "language": "en", "beats": [_beat(1, TEXT, {"type": "presenter", "props": {"heading": "H", "points": ["a", "b"], "character": "fox"}})]}
-    stages.add_unused_photos(plan, _run("cartoon", minutes=1.0, n=3))
+def test_a_cartoon_puts_the_photos_on_the_screens_of_its_scenes_and_adds_no_scene():
+    plan = {"legit": True, "title": "T", "language": "en", "beats": [_beat(i, TEXT, {"type": "presenter", "props": {"heading": f"H{i}", "points": ["a", "b"], "character": "fox"}}) for i in range(1, 4)]}
+    warns = stages.add_unused_photos(plan, _run("cartoon", minutes=1.0, n=3))
+    assert len(plan["beats"]) == 3 and not any(b.get("silent") for b in plan["beats"]) and any(w.startswith("photos put on the screens") for w in warns)
+    assert [b["scene"]["props"].get("photo") for b in plan["beats"]] == ["P1", "P2", "P3"] and all("points" not in b["scene"]["props"] for b in plan["beats"])
     direction = ad.Direction("presenter", by="you", chosen="cartoon", cast=["fox"])
     ad.enforce(plan, direction, backdrops=[], aspect="16:9")
-    added = [b for b in plan["beats"] if b.get("silent")]
-    assert len(added) == 3 and all(b["scene"]["type"] == "presenter" and b["narration"] == "" and b["scene"]["props"].get("photo") in ("P1", "P2", "P3") for b in added)
+    assert [b["scene"]["props"].get("photo") for b in plan["beats"]] == ["P1", "P2", "P3"] and all(b["narration"] == TEXT for b in plan["beats"])
 
 
 # ============================================================================ 2. a held scene after a moment
