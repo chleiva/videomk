@@ -78,6 +78,17 @@ def _chunk_done(video_id: str, k: int, draft: bool) -> None:
         pass
 
 
+def _chunk_started(video_id: str, k: int, draft: bool) -> None:
+    """R264: tells the row this chunk has begun (the staged cancel counts it as due from here); a set that only grows, never raises, nothing for a draft or an edit."""
+    if draft:
+        return
+    try:
+        from .. import making_progress
+        making_progress.chunk_started(video_id, k)
+    except Exception:   # noqa: BLE001
+        pass
+
+
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if event.get("op"):   # the per-segment watermark steps run in this function too (engine/segment_mark.py): no new function in the stack
         from . import mark_ops
@@ -87,6 +98,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     draft = bool(event.get("draft"))
     key = segment_key(video_id, str(event["hash"]), draft)
     first = int(event.get("lo") or 0) == 0 and int(event.get("f0") or 0) == 0 and not draft   # the chunk that opens the video makes its cover
+    _chunk_started(video_id, k, draft)   # R264
     if awsio.head(key):  # same scenes, same look => reuse the segment, whatever its position in the video
         res = {"k": k, "key": key, "cached": True}
         _chunk_done(video_id, k, draft)

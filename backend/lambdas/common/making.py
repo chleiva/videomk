@@ -21,7 +21,8 @@ ATTR_PLAN, ATTR_DONE, ATTR_THUMBS, ATTR_STEP = "making_plan", "making_done", "ma
 # Epoch seconds, except the render counters: p0 the plan step began, p1 the plan was stored (the scenes begin), last the latest scene finished, rn the render chunks in all,
 # rd the chunks finished (a set of their numbers: it only grows), rt when the latest chunk finished, f0 the last step began (stitching).
 ATTR_P0, ATTR_P1, ATTR_LAST, ATTR_RN, ATTR_RD, ATTR_RT, ATTR_F0 = "making_p0", "making_p1", "making_last", "making_rn", "making_rd", "making_rt", "making_f0"
-STAMPS = (ATTR_P0, ATTR_P1, ATTR_LAST, ATTR_RN, ATTR_RD, ATTR_RT, ATTR_F0)
+ATTR_RS = "making_rs"   # R264 (staged cancel, common/stage_cancel.py): the render chunks whose function has STARTED (a set that only grows); a chunk is due when it starts, `rd` says when it ended
+STAMPS = (ATTR_P0, ATTR_P1, ATTR_LAST, ATTR_RN, ATTR_RD, ATTR_RT, ATTR_F0, ATTR_RS)
 ATTRS = (ATTR_PLAN, ATTR_DONE, ATTR_THUMBS, ATTR_STEP) + STAMPS
 STEP_FINISH = "finish"
 MAKING_STATUS = "ASSETS_CREATION"   # the record's status from the moment the plan exists until the video is complete (the only state in which progress is written)

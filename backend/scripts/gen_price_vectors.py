@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes the golden price vectors (R262): `backend/tests/fixtures/price_vectors.json`, from `common/pricing.price()` with the LAUNCH knobs of docs/CREDIT_CALCULATOR_DESIGN_2026-11-30.md section 1
-(12 and 50 for minutes 4 and up). The server tests check the file against the function; the Android, iOS and web clients check their own implementation (or just their rendering of `lines`) against the same file,
+(12 for 1080p minutes 4 and up; 4K is 60 a minute, flat: multiplier 6, no separate long rate, owner 30 Nov 2026). The server tests check the file against the function; the Android, iOS and web clients check their own implementation (or just their rendering of `lines`) against the same file,
 so no client can disagree with the server. Pure: no AWS, no model, no network. The numbers of ex1 to ex10 are the doc's worked examples (checked by hand in tests/test_price_lines_r262.py).
 
   python backend/scripts/gen_price_vectors.py            # prints the file's JSON
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(ROOT, "lambdas"))
 
 from common import pricing  # noqa: E402
 
-LAUNCH = {"credits_per_output_minute": 10.0, "credits_per_output_minute_long": 12.0, "credits_4k_per_minute_long": 50.0, "credits_4k_multiplier": 3.0, "source_free_seconds": 20, "source_minute_credits": 1.0,
+LAUNCH = {"credits_per_output_minute": 10.0, "credits_per_output_minute_long": 12.0, "credits_4k_per_minute_long": 60.0, "credits_4k_multiplier": 6.0, "source_free_seconds": 20, "source_minute_credits": 1.0,
           "source_min_credits": 3.0, "source_max_minutes": 240, "attachments_free": 20, "attachments_per_credit": 7.0, "quote_max_credits": 800.0}
 
 EDGES = [   # the places where a client most easily goes wrong
@@ -43,7 +43,7 @@ def build() -> dict:
         cases.append(row)
     return {"version": 1, "about": "Golden price vectors of the R262 price list. `scale10` = the x10 ledger (the knobs are literally the credits), `scale1` = today's ledger (rounded up once), `v1` = the dark model "
                                    "(started minutes x 3 for 4K x scale; no attachments or sources). `lines[].credits` are before the single rounding; `rounding` is the difference to the total.",
-            "knobs": LAUNCH, "formula": ["minutes = clamp(ceil(asked minutes), 1, 12)", "video = min(minutes, 3) x rate1 + max(0, minutes - 3) x rate2   (1080p: 10 and 12, 4K: 30 and 50)",
+            "knobs": LAUNCH, "formula": ["minutes = clamp(ceil(asked minutes), 1, 12)", "video = min(minutes, 3) x rate1 + max(0, minutes - 3) x rate2   (1080p: 10 and 12, 4K: 60 and 60)",
                                          "sources = sum over attached videos longer than 20 s of max(3, ceil(seconds / 60))   (at most 240 minutes each)",
                                          "items = ceil(max(0, photos + all attached videos - 20) / 7)", "credits = max(1, ceil((video + sources + items) x credit_scale / 10))   (rounded up ONCE)"],
             "cases": cases}

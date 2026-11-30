@@ -277,6 +277,10 @@ def _opts(item: Dict[str, Any]) -> Dict[str, Any]:
 
 def _started(item: Dict[str, Any]) -> Optional[float]:
     from datetime import datetime
+    from common import grace
+    g = grace.started_at(item)   # R264: a video with a grace window counts from the moment paid work could start (the window and a hold are not "making time")
+    if g:
+        return g
     raw = item.get("created_at")
     try:
         return datetime.fromisoformat(str(raw).replace("Z", "+00:00")).timestamp() if raw else None
@@ -399,6 +403,9 @@ def live(item: Dict[str, Any], now: Optional[float] = None, locale: Optional[str
     `late`: the run is older than its high bound (or the phase is, where nothing measures its progress). `stalled`: nothing has moved for longer than the phase's p99."""
     from common import making
     if str(item.get("status") or "").upper() not in MAKING_STATUSES:
+        return {}
+    from common import grace
+    if grace.waiting(item):   # R264: nothing has started: the card says "starts in 10 s" (`grace`), not a time left
         return {}
     k = knobs(cfg)
     f = facts_of_item(item)

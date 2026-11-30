@@ -1,7 +1,14 @@
 """An edit failed: the existing video stays playable; only the edit session is marked failed."""
 from typing import Any, Dict
 
+import logging
+import os
+
+import boto3
+
 from generate_video.db import set_attributes
+
+from .. import edit_gate
 
 
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
@@ -9,4 +16,17 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     err = event.get("error") if isinstance(event.get("error"), dict) else {}
     if video_id:
         set_attributes(video_id, {"edit_state": "FAILED", "edit_error": str(err.get("Error") or "UNKNOWN")[:120]})
+        _give_back(video_id, event.get("rev"))
     return {"status": "EDIT_FAILED", "video_id": video_id}
+
+
+def _give_back(video_id: str, rev: Any) -> None:
+    """R264: a Publish that was paid and did not render returns its credits (once, and only for THIS revision: common/edit_pricing.refund). Nothing happens for a free edit, a preview or a stack without edit pricing."""
+    if not os.environ.get("EDIT_PRICING_FN"):
+        return
+    try:
+        item = boto3.resource("dynamodb").Table(os.environ.get("VIDEOS_TABLE", "Videos")).get_item(Key={"video_id": video_id}, ConsistentRead=True).get("Item") or {}
+        if item.get("edit_charge") and item.get("user_id"):
+            edit_gate.call({"edit_op": "refund", "user_id": str(item["user_id"]), "video_id": video_id, "reason": "failed", "rev": int(rev) if rev is not None else int(item.get("edit_paid_rev") or 0)})
+    except Exception:   # noqa: BLE001 - the failure is recorded already; the credits can be returned by hand from the receipt
+        logging.exception("EDIT_REFUND_FAILED video=%s", video_id)

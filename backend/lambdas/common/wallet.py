@@ -566,14 +566,18 @@ def refund_video(item: Dict[str, Any], keep: int = 0, reason: str = "failed") ->
     if not charge_json or not video_id or not user_id:
         return 0
     try:
-        boto3.resource("dynamodb").Table(os.environ["VIDEOS_TABLE"]).update_item(
+        done = boto3.resource("dynamodb").Table(os.environ["VIDEOS_TABLE"]).update_item(
             Key={"video_id": video_id}, UpdateExpression="SET refunded = :t" + (", kept_credits = :k" if keep > 0 else ""), ConditionExpression="attribute_not_exists(refunded)",
-            ExpressionAttributeValues={":t": True, **({":k": int(keep)} if keep > 0 else {})})
+            ExpressionAttributeValues={":t": True, **({":k": int(keep)} if keep > 0 else {})}, ReturnValues="ALL_NEW")
     except ClientError as e:
         if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
             return 0
         raise
     breakdown = json.loads(charge_json)
+    given = ((done or {}).get("Attributes") or {}).get("parts_returned_takes") or item.get("parts_returned_takes")
+    if given:   # R264: a part of this charge already came back (a long video the engine dropped): only the rest is returned now (common/dropped_parts.py)
+        from common import dropped_parts
+        breakdown = dropped_parts.minus(breakdown, given)
     ret = ledger.Return(reason, video_id=str(video_id), attempt=int(item.get("retries") or 0)) if (ledger.enabled() or _ledgered_charge(user_id, video_id, item)) else None   # R262: closes the charge row of this attempt
     return refund(user_id, _keep_back(breakdown, keep) if keep > 0 else breakdown, ret=ret)
 

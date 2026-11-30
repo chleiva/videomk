@@ -28,7 +28,7 @@ from common.http import json_response
 from common.identity import extract_cognito_sub
 import plan_gate
 import quote_api   # R248: what a retry charges
-from common import failure_kinds, fanout, first_video as first_video_mod, i18n, library, plans, recovery, share_revoke, usage, vidup, wallet
+from common import deletion, failure_kinds, fanout, first_video as first_video_mod, grace as grace_mod, i18n, library, plans, recovery, share_revoke, stage_cancel, usage, vidup, wallet
 from common.photo_ids import upload_key, video_media_id
 from engine import format_options
 
@@ -48,7 +48,8 @@ STALE_ATTRS = ("failure_code", "plan_key", "plan_checkpoint", "plan_failed_stage
                "failed_stage", "failed_state", "resumes", "resumed_at", "auto_recoveries", "last_error_sig", "last_error_state", "recovery_base_usd", "recovery_base_render",
                "cut_costed", "understand_phase", "cut_phase", "understand_fallback", "moments_dropped", "video_assets_key", "media_used",   # R251: a new attempt understands and cuts again (the digests and the cuts are cached: no second charge by the services)
                "failure_sig", "failed_at", "auto_retry_at", "auto_retry_wait", "resumed_from_sig", "cost_alert", "cost_hard_stop", "unprofitable",   # R199: a new attempt starts its failure signature, its cost alert and its stop again
-               "first_video_gate", "fv_attempts")   # recovery (docs/VIDEO_RECOVERY_2026-11-29.md): a new attempt starts them again
+               "first_video_gate", "fv_attempts",
+               "grace", "cancel_detail", "kept_credits", "parts_returned_n", "parts_returned_takes")   # R264: a new attempt has no window of its own ("Try again" is a new charge the person just accepted), and a stop's receipt detail is of the attempt that was stopped   # recovery (docs/VIDEO_RECOVERY_2026-11-29.md): a new attempt starts them again
 COST_ATTRS = ("cost_usd", "c_speech", "c_script", "c_research", "c_photos", "c_stock", "c_deck", "c_stt", "c_intake", "c_digest", "c_render", "render_gbs", "render_billed", "cache_read_tokens", "cache_write_tokens")
 
 _s3 = boto3.client("s3")
@@ -407,6 +408,23 @@ def retry_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
                                "startDate": start_date.isoformat() if hasattr(start_date, "isoformat") else ""})
 
 
+def grace_action(user: str, item: Dict[str, Any], action: Any, loc: str) -> Dict[str, Any]:
+    """`hold` or `start` for a video with a grace window (R264). 200 with the window as it is now: idempotent (hold on a held video, start on one that has started: the card then says "Already started"; a hold after the
+    window ended is a start, because the window is over). 400 for any other action, 409 `no_window` for a video made without one, 409 `not_making` once it is cancelled, failed or finished. Never charges: the credits were
+    set aside when the video was created."""
+    if action not in ("hold", "start"):
+        return json_response(400, {"code": "bad_grace_action", "message": "'grace' must be 'hold' or 'start'"})
+    if not grace_mod.of(item):
+        return json_response(409, {"code": "no_window", "message": i18n.t("grace.no_window", loc), **_state(item)})
+    status = str(item.get("status") or "")
+    if status not in recovery.MAKING:
+        return json_response(409, {"code": "not_making", "message": i18n.t("retry.cancel_not_making", loc), **_state(item)})
+    res = grace_mod.act(user, item, str(action))
+    row = res["row"] or item
+    v = grace_mod.view(row)
+    return json_response(200, {"message": "grace " + res["state"], **_state(row), "grace": v, **({"phase": "grace"} if v and v["state"] in grace_mod.WAITING else {})})
+
+
 def resume_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     """POST /users/{user_id}/videos/{video_id}/resume (docs/VIDEO_RECOVERY_2026-11-29.md): "Try again from where it stopped". The SAME video continues from its stored plan: the plan, the
     speech, the render segments and the timeline that exist are used as they are, nothing is made twice and no model is called. Never charged: the failed attempt was refunded when it failed
@@ -418,6 +436,9 @@ def resume_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
     item = _own_item(user, video_id)
     if not item:
         return json_response(404, {"code": "not_found", "message": i18n.t("retry.not_found", loc)})
+    body = _body(event)
+    if "grace" in body:   # R264: the grace window's two taps ride on this route (docs/GRACE_CANCEL_EDIT_PRICING_2026-11-30.md): {"grace": "hold"} pauses before the first paid step, {"grace": "start"} starts now
+        return grace_action(user, item, body.get("grace"), loc)
     status = str(item.get("status") or "")
     if status in recovery.MAKING:   # a second tap, or another phone: nothing is started
         return json_response(200, {"message": "already running", **_state(item), "resumes": recovery.resumes_used(item)})
@@ -614,35 +635,80 @@ def render_started(item: Dict[str, Any]) -> bool:
     return f("c_render") > 0 or f("render_gbs") > 0
 
 
-def late_cancel_keep(user: str, item: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> int:
-    """Credits a cancel keeps back (R248, audit gap 3, docs/CREDITS_VS_COST_AUDIT_2026-11-30.md section 2). The rule, all knobs, OFF by default (`late_cancel_policy` false: returns 0, behaviour unchanged):
-    a cancel AFTER the render started (`render_started`) refunds in full for the first `late_cancel_free_per_day` such cancels of the account in a UTC day; every further one keeps back
-    `late_cancel_keep_share` (0.5: the render is about half the cost) of the credits charged, rounded to whole credits. A cancel before the render started always refunds in full. A failure of the
-    counter refunds in full (never punish a person for our fault). A test or staff account was charged nothing, so there is nothing to keep."""
-    cfg = plans.config() if cfg is None else cfg
-    if not cfg.get("late_cancel_policy") or not render_started(item):
-        return 0
+def _body(event: Dict[str, Any]) -> Dict[str, Any]:
+    """The JSON body of a POST, {} when there is none or it is not an object (the cancel and resume routes took no body before R264)."""
+    raw = (event or {}).get("body")
     try:
-        usage.consume(f"latecancel:{user}", limit=int(cfg.get("late_cancel_free_per_day", 3)))
-        return 0   # one of the free ones
-    except usage.QuotaExceeded:
-        pass
+        data = json.loads(raw) if isinstance(raw, str) and raw.strip() else raw
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _mac(domain: str, value: str) -> str:
+    return deletion.mac(domain, value)
+
+
+def _finish_cancel(user: str, video_id: str, item: Dict[str, Any], *, keep: int, ledger_reason: str, detail: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """After the row is CANCELLED (the one conditional write is done by the caller): stop the workflow, give the credits back (`keep` stays with us), clear the working files, end the Making status.
+    -> {refunded, kept}. Every step is best effort and logged: the row is cancelled either way."""
+    arn = _execution_arn(item)
+    if arn:
+        try:
+            _sfn.stop_execution(executionArn=arn, error="CANCELLED", cause="cancelled by the owner")
+        except Exception as e:   # noqa: BLE001 - already ended or never started: the row is cancelled either way, and status writes of late steps are refused (generate_video/db.FROZEN_STATUSES)
+            logger.warning("VIDEO_CANCEL_STOP %s video=%s", type(e).__name__, video_id)
+    refunded = 0
+    try:
+        if detail:   # R264: what the receipt says about this stop (kind, kept, returned, per stage)
+            _table().update_item(Key={"video_id": video_id}, UpdateExpression="SET cancel_detail = :d", ExpressionAttributeValues={":d": json.dumps(detail, separators=(",", ":"))})
+        refunded = wallet.refund_video(item, keep=keep, reason=ledger_reason)   # exactly once per attempt
     except Exception:   # noqa: BLE001
-        logger.exception("LATE_CANCEL_COUNTER_FAILED user=%s", plans.user_tag(user))
-        return 0
+        logger.exception("VIDEO_CANCEL_REFUND_FAILED video=%s", video_id)
+    clear_prefix(video_id)   # the working files; the photos stay for "Try again"
+    try:   # the Making status is over
+        from common import making
+        attrs = [a for a in making.ATTRS if a in item]
+        if attrs:
+            _table().update_item(Key={"video_id": video_id}, UpdateExpression="REMOVE " + ", ".join(f"#a{i}" for i in range(len(attrs))),
+                                 ConditionExpression="#s = :c", ExpressionAttributeNames={"#s": "status", **{f"#a{i}": a for i, a in enumerate(attrs)}}, ExpressionAttributeValues={":c": "CANCELLED"})
+    except Exception:   # noqa: BLE001
+        pass
+    logger.info("VIDEO_CANCELLED video=%s refunded=%s kept=%s reason=%s", video_id, refunded, keep, ledger_reason)
+    return {"refunded": refunded, "kept": keep}
+
+
+def window_cancel(user: str, item: Dict[str, Any], *, why: str = "user") -> Optional[Dict[str, Any]]:
+    """A FREE cancel of a row that is still in its grace window or held (R264): nothing paid has started, so the whole charge comes back (ledger reason `window_cancel`). One conditional write on the status
+    decides (a second tap, or the check of the workflow racing the person: exactly one wins). -> {refunded, kept} or None when the row was no longer waiting."""
+    video_id, status = str(item["video_id"]), str(item.get("status") or "")
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     try:
-        credits = int(float(item.get("credits_charged") or 0))
-    except (TypeError, ValueError):
-        return 0
-    keep = int(round(credits * float(cfg.get("late_cancel_keep_share", 0.5))))
-    logger.info("VIDEO_LATE_CANCEL_KEPT video=%s credits=%s kept=%s", item.get("video_id"), credits, keep)
-    return max(0, min(credits, keep))
+        _table().update_item(
+            Key={"video_id": video_id}, UpdateExpression="SET #s = :c, cancelled_at = :now, cancel_reason = :why, #g.#st = :ex",
+            ConditionExpression="user_id = :u AND #s = :was AND #g.#st IN (:a, :b) AND (attribute_not_exists(retries) OR retries = :n)",
+            ExpressionAttributeNames={"#s": "status", "#g": "grace", "#st": "state"},
+            ExpressionAttributeValues={":c": "CANCELLED", ":now": now, ":why": "window" if why == "user" else why, ":u": user, ":was": status, ":a": grace_mod.COUNTING, ":b": grace_mod.HELD, ":ex": grace_mod.EXPIRED if why != "user" else "cancelled",
+                                       ":n": int(item.get("retries") or 0)})
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
+            raise
+        return None
+    return _finish_cancel(user, video_id, item, keep=0, ledger_reason="window_cancel", detail=stage_cancel.detail(item, 0, {}, True))
+
+
+def _cancel_changed(item: Dict[str, Any], loc: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
+    pv = stage_cancel.preview(item, loc, cfg, _mac)
+    return json_response(409, {"code": "cancel_changed", "message": i18n.t("cancel.changed", loc), **_state(item), "preview": pv})
 
 
 def cancel_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     """POST /users/{user_id}/videos/{video_id}/cancel (docs/CREATE_API.md "Cancel a video"). Only the owner, only a video that is being made.
     Order: the row is moved to CANCELLED by ONE conditional write (two taps, or a tap racing the workflow's own end: exactly one wins); only the winner stops the
-    workflow, refunds (wallet.refund_video is itself once-only, by the `refunded` flag on the row) and clears the working files. The photos are kept so "Try again" works."""
+    workflow, refunds (wallet.refund_video is itself once-only, by the `refunded` flag on the row) and clears the working files. The photos are kept so "Try again" works.
+    R264 (docs/GRACE_CANCEL_EDIT_PRICING_2026-11-30.md): body `{"preview": true}` answers what stopping returns now (nothing changes); inside the grace window or a hold a cancel is FREE; on a row made with `grace`
+    (pay_rules v3) while the knob `cancel_policy` is `staged`, a cancel keeps the credits of the work that has started (common/stage_cancel.py) and must carry the preview's `token`: if a stage started since, 409
+    `cancel_changed` with the new preview. Every other row (released apps) gets the whole charge back, as ever."""
     loc = i18n.pick_locale(event)
     user, video_id, bad = _auth(event, loc)
     if bad:
@@ -655,6 +721,28 @@ def cancel_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
         return json_response(200, {"message": "already cancelled", **_state(item), "refunded": 0})
     if status in ("COMPLETE", "FAILED", "REJECTED"):
         return json_response(409, {"code": "not_cancellable", "message": i18n.t("retry.cancel_not_making", loc), **_state(item)})
+    cfg = plans.config()
+    body = _body(event)
+    item = grace_mod.settle(item, time.time()) if grace_mod.of(item) else item   # a window that has just ended is `started`: the cancel below is then a cancel of a running video
+    if body.get("preview") is True:
+        return json_response(200, {"video_id": video_id, **stage_cancel.preview(item, loc, cfg, _mac)})
+    window = grace_mod.waiting(item)
+    keep = 0
+    if window:   # nothing paid has started: free, no token needed
+        done = window_cancel(user, item)
+        if done is not None:
+            return json_response(200, {"message": "cancelled", "video_id": video_id, "status": "CANCELLED", "retries": int(item.get("retries") or 0), "refunded": done["refunded"], "window": True})
+        cur = _own_item(user, video_id)   # the window ended (or the video moved) between the read and the write: look again, once
+        if not cur:
+            return json_response(404, {"code": "not_found", "message": i18n.t("retry.not_found", loc)})
+        if str(cur.get("status") or "") == "CANCELLED":
+            return json_response(200, {"message": "already cancelled", **_state(cur), "refunded": 0})
+        return _cancel_changed(cur, loc, cfg) if stage_cancel.staged(cur, cfg) else json_response(409, {"code": "try_again", "message": i18n.t("retry.cancel_try_again", loc), **_state(cur)})
+    if stage_cancel.staged(item, cfg):
+        shown, why = stage_cancel.token_keep(item, body.get("token"), _mac)
+        if shown is None or shown != stage_cancel.keep_for(item, cfg):
+            return _cancel_changed(item, loc, cfg)   # no token, a token of another attempt, or a stage started since the sheet was drawn: the person sees the new number first
+        keep = shown
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     try:
         _table().update_item(
@@ -672,29 +760,8 @@ def cancel_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
         if str(cur.get("status") or "") in ("COMPLETE", "FAILED", "REJECTED"):
             return json_response(409, {"code": "not_cancellable", "message": i18n.t("retry.cancel_not_making", loc), **_state(cur)})
         return json_response(409, {"code": "try_again", "message": i18n.t("retry.cancel_try_again", loc), **_state(cur)})   # between two steps: the app sends it once more
-    arn = _execution_arn(item)
-    if arn:
-        try:
-            _sfn.stop_execution(executionArn=arn, error="CANCELLED", cause="cancelled by the owner")
-        except Exception as e:   # noqa: BLE001 - already ended or never started: the row is cancelled either way, and status writes of late steps are refused (generate_video/db.FROZEN_STATUSES)
-            logger.warning("VIDEO_CANCEL_STOP %s video=%s", type(e).__name__, video_id)
-    refunded, kept = 0, 0
-    try:
-        kept = late_cancel_keep(user, item)   # R248: OFF by default (0): a cancel after the render started refunds in full, as always
-        refunded = wallet.refund_video(item, keep=kept, reason="cancelled")   # exactly once per attempt
-    except Exception:   # noqa: BLE001
-        logger.exception("VIDEO_CANCEL_REFUND_FAILED video=%s", video_id)
-    clear_prefix(video_id)   # the working files; the photos stay for "Try again"
-    try:   # the Making status is over
-        from common import making
-        attrs = [a for a in making.ATTRS if a in item]
-        if attrs:
-            _table().update_item(Key={"video_id": video_id}, UpdateExpression="REMOVE " + ", ".join(f"#a{i}" for i in range(len(attrs))),
-                                 ConditionExpression="#s = :c", ExpressionAttributeNames={"#s": "status", **{f"#a{i}": a for i, a in enumerate(attrs)}}, ExpressionAttributeValues={":c": "CANCELLED"})
-    except Exception:   # noqa: BLE001
-        pass
-    logger.info("VIDEO_CANCELLED video=%s refunded=%s", video_id, refunded)
-    return json_response(200, {"message": "cancelled", "video_id": video_id, "status": "CANCELLED", "retries": int(item.get("retries") or 0), "refunded": refunded, **({"kept": kept} if kept else {})})
+    done = _finish_cancel(user, video_id, item, keep=keep, ledger_reason="cancelled", detail=stage_cancel.detail(item, keep, cfg, False) if item.get("pay_rules") == grace_mod.PAY_RULES else None)
+    return json_response(200, {"message": "cancelled", "video_id": video_id, "status": "CANCELLED", "retries": int(item.get("retries") or 0), "refunded": done["refunded"], **({"kept": done["kept"]} if done["kept"] else {})})
 
 
 EDIT_BUSY_S = 20 * 60   # an edit that started rendering less than this ago is still writing the video's files

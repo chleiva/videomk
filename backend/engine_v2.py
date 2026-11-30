@@ -38,6 +38,7 @@ class EngineV2(Construct):
         recovery: bool = False,
         prepare_media_fn_name: str = "",
         understand: bool = False,
+        launcher_fn_name: str = "",
     ) -> None:
         super().__init__(scope, construct_id)
         layers = [engine_layer]
@@ -67,6 +68,13 @@ class EngineV2(Construct):
         self.editor_get_fn = make_fn("V2EditorGetFn", "v2_editor_get", f"{base}.editor_get.handler", timeout=Duration.seconds(28), memory=1024, env=env, layers=layers)
         self.editor_apply_fn = make_fn("V2EditorApplyFn", "v2_editor_apply", f"{base}.editor_apply.handler", timeout=Duration.seconds(20), memory=512, env=env, layers=layers)
         self.selftest_fn = make_fn("V2SelfTestFn", "engine_selftest", f"{base}.selftest_handler.handler", timeout=Duration.seconds(180), memory=10240, env=env, layers=layers)
+
+        # R264 (docs/GRACE_CANCEL_EDIT_PRICING_2026-11-30.md): the editor asks the launcher function (which already holds the wallet, the plans and the ledger) for an edit's limits, quote, charge and refund,
+        # by a direct invoke with an `edit_op` event (common/edit_pricing.py). The name is a plain string like the prepare steps': no resource depends on it. One IAM statement each on three existing roles, no new resource.
+        if launcher_fn_name:
+            for fn in (self.editor_get_fn, self.editor_apply_fn, edit_failed_fn):
+                fn.add_environment("EDIT_PRICING_FN", launcher_fn_name)
+                fn.add_to_role_policy(iam.PolicyStatement(actions=["lambda:InvokeFunction"], resources=[f"arn:aws:lambda:{region}:{account}:function:{launcher_fn_name}"]))
 
         # --- least-privilege IAM: the engine can only touch generation/v2/* (+ write videos/*)
         for fn in (plan_fn, beat_fn, finalize_fn):
@@ -339,6 +347,24 @@ class EngineV2(Construct):
             plan_reprep.add_catch(failure, errors=["States.ALL"], result_path="$.reprep_error")   # the original error stays on the state: MarkFailed names it and refunds
             plan_wait.next(plan_reprep)
             plan_reprep.next(entry)
+        if prepare_media_fn_name:   # R264 (docs/GRACE_CANCEL_EDIT_PRICING_2026-11-30.md): the grace window. A Create that said `grace: true` starts the workflow with `grace_s`; the first states wait on the video's row (common/grace.py)
+            # until the window is over or the person said Start, BEFORE the first paid step: Graced? -> GraceCheck -> (Wait -> GraceCheck)* -> the entry below. A start without `grace_s` (every released app, a resume, a retry) goes
+            # straight to the entry: no extra state, no delay. The check is served by the launcher function (imported by NAME like the prepare steps). States only: no new resource.
+            grace_lambda = _lambda.Function.from_function_name(self, "GraceCheckFn", prepare_media_fn_name)
+            g_check = tasks.LambdaInvoke(self, "V2GraceCheck", lambda_function=grace_lambda, payload_response_only=True, result_path="$",
+                                         payload=sfn.TaskInput.from_object({"grace_step": True, "state.$": "$"}))
+            g_check.add_retry(errors=TRANSIENT + ["Lambda.Unknown", "Sandbox.Timedout"], interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)
+            g_check.add_catch(failure, errors=["States.ALL"], result_path="$.error")   # a broken check: MarkFailed refunds (the whole charge: nothing had started)
+            g_wait = sfn.Wait(self, "V2GraceWait", time=sfn.WaitTime.seconds_path("$.grace_wait_s"))   # 2 s while counting, 5 s while held (common/grace.CHECK_WAIT_*)
+            g_done = sfn.Choice(self, "V2GraceDone?")
+            g_done.when(sfn.Condition.and_(sfn.Condition.is_present("$.grace_cancelled"), sfn.Condition.boolean_equals("$.grace_cancelled", True)), sfn.Succeed(self, "V2GraceEnded"))   # cancelled in the window or by an expired hold: already refunded
+            g_done.when(sfn.Condition.and_(sfn.Condition.is_present("$.grace_done"), sfn.Condition.boolean_equals("$.grace_done", True)), entry)
+            g_done.otherwise(g_wait)
+            g_check.next(g_done)
+            g_wait.next(g_check)
+            graced = sfn.Choice(self, "V2Graced?")
+            graced.when(sfn.Condition.and_(sfn.Condition.is_present("$.grace_s"), sfn.Condition.number_greater_than("$.grace_s", 0)), g_check).otherwise(entry)
+            entry = graced
         if recovery:   # {resume: true} (POST .../resume): the plan is stored, so start at the tail with the input the plan step would have given (no model, nothing made twice)
             resume_t = tasks.LambdaInvoke(self, "V2ResumeStart", lambda_function=reenter_fn, payload_response_only=True, result_path="$", payload=sfn.TaskInput.from_object({"video_id.$": "$.video_id"}))
             resume_t.add_retry(errors=TRANSIENT, interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)

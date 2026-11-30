@@ -66,7 +66,8 @@ def test_a_plain_video_costs_the_same_under_v1_and_v2_at_every_scale():
         for m in (0.1, 0.25, 0.5, 1, 1.01, 2, 2.5, 3, 5, 8, 12, 99):
             for res in (None, "720p", "1080p", "2160p", "nonsense"):
                 v1 = pricing.price(m, multiplier=1, model="v1", v1_multiplier=format_options.credits_multiplier(res), cfg=cfg(credit_scale=scale))
-                assert v2(m, res=res, credit_scale=scale)["credits"] == v1["credits"], (scale, m, res)
+                # 30 Nov 2026 (owner): 4K is 6 x in v2 (60 a minute, flat) and stays 3 x in the dark v1 until the flip; every other resolution is the same number in both
+                assert v2(m, res=res, credit_scale=scale)["credits"] == v1["credits"] * (2 if res == "2160p" else 1), (scale, m, res)
 
 
 def test_twenty_attachments_are_free_and_the_21st_costs_a_block():
@@ -86,7 +87,7 @@ def test_every_number_is_a_knob_and_4k_triples_only_the_output():
     assert v2(2, 0, [600], credit_scale=10, source_minute_credits=1.5)["credits"] == 20 + 15
     assert v2(2, 0, [600], credit_scale=10, source_minute_credits=0.75, source_min_credits=5)["credits"] == 20 + 8       # 7.5 -> the extras part rounds up with the total: 27.5 -> 28
     assert v2(1, 30, [15] * 10, credit_scale=10, attachments_free=10, attachments_per_credit=10)["credits"] == 10 + 3
-    assert v2(2, 40, [3600], res="2160p", credit_scale=10)["credits"] == 2 * 3 * 10 + 60 + 3                            # 4K x3 on the 2 output minutes only: 60 + 60 + ceil(21 / 7)
+    assert v2(2, 40, [3600], res="2160p", credit_scale=10)["credits"] == 2 * 6 * 10 + 60 + 3                            # 4K x6 (60 a minute) on the 2 output minutes only: 120 + 60 + ceil(21 / 7)
     assert v2(1, credit_scale=10, credits_per_output_minute=12)["credits"] == 12
     assert v2(1, 0, [], res="2160p", credit_scale=10, credits_4k_multiplier=2)["credits"] == 20
 

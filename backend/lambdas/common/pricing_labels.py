@@ -35,5 +35,16 @@ ES.update({"credits.reason.failed": "No pudimos terminarlo", "credits.reason.can
            "credits.reason.not_started": "No empezó", "credits.reason.window_cancel": "Cancelado antes de empezar", "credits.reason.make_good": "De soporte de VideoMK"})
 
 
+# R264: the lines of an edit's price, the unit words and the stages of a stop (the cancel receipt)
+EN.update({"credits.line.edit_scenes": "Scenes made again", "credits.line.edit_voices": "Voices made again", "credits.line.edit_length": "Added length", "credits.line.edit_minimum": "Minimum for an edit",
+           "credits.unit.scene": "scene", "credits.unit.second": "second",
+           "credits.stage.watching": "Watching your videos and photos", "credits.stage.writing": "Writing your story", "credits.stage.voices": "Voices and pictures", "credits.stage.making": "Putting it together",
+           "credits.kept.title": "Work already started"})
+ES.update({"credits.line.edit_scenes": "Escenas rehechas", "credits.line.edit_voices": "Voces rehechas", "credits.line.edit_length": "Duración añadida", "credits.line.edit_minimum": "Mínimo por una edición",
+           "credits.unit.scene": "escena", "credits.unit.second": "segundo",
+           "credits.stage.watching": "Ver tus videos y fotos", "credits.stage.writing": "Escribir tu historia", "credits.stage.voices": "Voces e imágenes", "credits.stage.making": "Montarlo todo",
+           "credits.kept.title": "Trabajo ya empezado"})
+
+
 def labels() -> Dict[str, Dict[str, str]]:
     return {"en": dict(EN), "es": dict(ES)}

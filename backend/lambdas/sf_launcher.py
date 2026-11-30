@@ -24,7 +24,7 @@ import prepare_media
 import understand_media   # R251: the long library videos are understood (a digest) before the plan and the moments the plan shows are cut after it (lambdas/understand_media.py)
 import quote_api   # R248: POST .../videos/quote and the price rules Create shares with it
 import video_retry
-from common import deck_limits, dictation, fanout, i18n, own_media_only, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
+from common import deck_limits, dictation, fanout, grace as grace_mod, i18n, own_media_only, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
@@ -597,6 +597,34 @@ def look_note(prompt: str, options: Dict[str, Any], loc: str, read: Optional[Dic
     return out
 
 
+def pay_rules_row(grace_req: Optional[bool], credits: int, price_row: Dict[str, Any], facts: Any, minutes: float, resolution: Optional[str], cfg: Dict[str, Any]) -> Tuple[Dict[str, Any], Optional[Dict[str, Any]]]:
+    """R264: the row fields of the pay rules the person was shown and the grace window. ({}, None) for a request without `grace` (every released app: the row is exactly what it was). With `grace` (true or false):
+    `pay_rules: "v3"` (staged cancel applies when the knob says so), `price_parts` (what staged cancel and the receipt split the charge by: always there on a v3 row), `price_sources` (credits of each long source, so a
+    dropped one can be returned) and, for `grace: true` while the knob `grace_seconds` is above 0, the window itself (`grace {state counting, until, ...}`, stored once)."""
+    if grace_req is None:
+        return {}, None
+    row: Dict[str, Any] = {"pay_rules": grace_mod.PAY_RULES, "price_parts": price_row.get("price_parts") or f"video={int(credits)}"}
+    try:   # the credits of each long source (a source dropped by the engine returns its own line, common/stage_cancel.py return_dropped)
+        if price_facts_has_sources(facts):
+            res = quote_api.price_of(minutes, resolution, facts, cfg)
+            factor = int(res["scale"]) / 10.0
+            free_s = float(cfg.get("source_free_seconds", 20))
+            longs = [v for v in facts.videos if float(v["source_s"]) > free_s + 1e-6]
+            amounts = {str(v["id"]): round(float(x["units"]) * factor, 4) for v, x in zip(longs, res["breakdown"].get("sources") or [])}
+            if amounts and len(amounts) <= 60:
+                row["price_sources"] = json.dumps(amounts, separators=(",", ":"))
+    except Exception:   # noqa: BLE001 - a missing split only means a dropped source is not returned separately
+        logger.exception("PRICE_SOURCES_NOT_STORED")
+    window = grace_mod.initial(time.time(), cfg) if grace_req and os.environ.get("GRACE_WORKFLOW") == "1" else None   # a stack whose workflow has no grace states never opens a window it could not close
+    if window:
+        row["grace"] = window
+    return row, window
+
+
+def price_facts_has_sources(facts: Any) -> bool:
+    return bool(facts is not None and getattr(facts, "videos", None))
+
+
 def handler(event: Dict[str, Any], context: Any):
     if lv_credits.internal(event):   # R189: lv_quote_check / lv_reserve / lv_settle, invoked by the `lv` stack's API function (identity policy there); never from API Gateway
         return lv_credits.handle(event)
@@ -604,6 +632,11 @@ def handler(event: Dict[str, Any], context: Any):
         return prepare_media.handle(event, context)
     if isinstance(event, dict) and event.get("plan_retry_step"):   # R257: the workflow's own step after the backoff of a temporary Plan failure: the Plan step's input again, the photos given back (video_retry.plan_retry_input); only Step Functions invokes this function so
         return video_retry.plan_retry_input(event, context)
+    if isinstance(event, dict) and event.get("grace_step"):   # R264: the workflow's own check of the grace window (common/grace.check_step); only Step Functions invokes this function so
+        return grace_mod.check_step(event, context)
+    if isinstance(event, dict) and event.get("edit_op"):   # R264: the editor's own calls (limits, quote, charge, refund of an edit: common/edit_pricing.py), invoked by the engine's editor functions, never from API Gateway
+        from common import edit_pricing
+        return edit_pricing.handle(event)
     if isinstance(event, dict) and (event.get("understand_step") or event.get("cut_step")):   # R251: the workflow's UNDERSTAND steps (before the plan) and CUT steps (after it), same rule: only Step Functions invokes this function so
         return understand_media.handle(event, context)
     resource, method = str((event or {}).get("resource") or ""), str((event or {}).get("httpMethod") or "").upper()
@@ -647,6 +680,10 @@ def handler(event: Dict[str, Any], context: Any):
         prompt = validate_prompt(body)
         options = validate_options(body)
         brief = intake.clean_brief(body.get("brief"))   # the answers to the clarifying questions: known keys, short strings, at most 2 KB
+        try:
+            grace_req = grace_mod.requested(body)   # R264: true = the 10 second window and the v3 cancel rules; false = "Don't wait next time" (same rules, no window); absent (every released app) = nothing changes
+        except ValueError as e:
+            raise BadRequest(str(e)) from e
     except (BadRequest, intake.Invalid) as e:
         if getattr(e, "code", "") == TOO_MANY_CLIPS["code"]:
             plans.log_clip_refusal("sf_launcher.validate_options", TOO_MANY_CLIPS["code"], user=user_id, status=400)
@@ -679,7 +716,7 @@ def handler(event: Dict[str, Any], context: Any):
         existing = _dynamodb.Table(os.environ.get("VIDEOS_TABLE", "Videos")).get_item(Key={"video_id": video_id}).get("Item")
         if existing:
             # R205: a phone that lost the first answer (or was killed before it read it) asks again with the same id: it must learn the same thing the first answer said
-            return json_response(202, {"message": "workflow already started", "video_id": video_id, **({"first_video": True} if existing.get("first_video") is True else {})})
+            return json_response(202, {"message": "workflow already started", "video_id": video_id, **({"first_video": True} if existing.get("first_video") is True else {}), **grace_mod.card_fields(existing)})   # R264: the window is the one stored with the row: a replay sees what is left, never a restart
 
     # R248: what the price may depend on, read BEFORE the library videos and clips are turned into clip ids. v1 (default) charges by length alone: no read, nothing changes for a released app. v2 reads the
     # person's own library items and clip records (16 at a time) to know their durations; the token the quote gave is checked at the charge below.
@@ -784,6 +821,7 @@ def handler(event: Dict[str, Any], context: Any):
     if extras_usd > 0:   # the R199 alarm gives a video with attachments or sources room for what they cost (engine/costs.py `est_extra_usd`); a plain video has none and its thresholds do not move
         price_row.update({"est_extra_usd": Decimal(str(extras_usd)), "n_attach": n_attach})
     multiplier = format_options.credits_multiplier(resolution)
+    v3_row, window = pay_rules_row(grace_req, credits, price_row, price_facts, minutes, resolution, pcfg)   # R264: only a request that says `grace` is stamped pay_rules v3 and gets the window
     movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None)   # R262: None while the ledger is off
     try:
         if gate is not None:
@@ -809,11 +847,11 @@ def handler(event: Dict[str, Any], context: Any):
     try:
         _register_intent(user_id, prompt, video_id, usage_day, idempotent=idempotent, credits=credits, charge=charged, resolution=resolution,
                          request={"options": options, "library_media": library_ids, **({"library_videos": lib_videos} if lib_videos else {})},
-                         extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **prepare_media.row_fields(options), **client_fields(event)})
+                         extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **v3_row, **prepare_media.row_fields(options), **client_fields(event)})
         resp = _sfn.start_execution(
             stateMachineArn=sm_arn,
             name=video_id,  # one execution per video; duplicate starts fail fast
-            input=json.dumps({"user_id": user_id, "video_id": video_id, "prompt": prompt, "usage_day": usage_day, **options}),
+            input=json.dumps({"user_id": user_id, "video_id": video_id, "prompt": prompt, "usage_day": usage_day, **options, **({"grace_s": int(window["seconds"])} if window else {})}),   # R264: `grace_s` sends the workflow through its grace states first
         )
     except ClientError as e:
         code = e.response.get("Error", {}).get("Code")
@@ -842,6 +880,7 @@ def handler(event: Dict[str, Any], context: Any):
             "video_id": video_id,
             "startDate": start_date.isoformat() if hasattr(start_date, "isoformat") else "",
             **({"first_video": True} if fv and fv["kind"] == "first" else {}),
+            **grace_mod.card_fields({"credits_charged": credits, "charge": json.dumps(charged or []), "pay_rules": v3_row.get("pay_rules"), **({"grace": window} if window else {})}),   # R264: pay_rules, and the window with `server_now` so every device draws the same countdown
             **noted,   # optional `note` + `look`: a look the person asked for that was adapted (a line on the Making screen or a toast)
         },
     )

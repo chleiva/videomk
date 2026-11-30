@@ -322,6 +322,9 @@ def _note(video_id: str, drops: List[Dict[str, str]], cost: float, assets_key: s
             write(False)
     except Exception:   # noqa: BLE001 - the note is never worth a failed video
         logger.exception("UNDERSTAND_NOTE_FAILED video=%s", video_id)
+    if drops:   # R264: a long video we could not use gives back its own line of the price, once (common/dropped_parts.py; only rows made with `grace` know the split)
+        from common import dropped_parts
+        dropped_parts.return_dropped(video_id, [str(d.get("id") or "") for d in drops])
 
 
 # ----------------------------------------------------------------------------- CUT (after the plan)

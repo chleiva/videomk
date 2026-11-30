@@ -281,31 +281,15 @@ def test_a_late_cancel_refunds_in_full_while_the_policy_is_off_which_is_the_defa
     assert json.loads(r["body"])["refunded"] == 4 and "kept" not in json.loads(r["body"]) and wallet.balance("u1")["balance"] == 5
 
 
-def test_a_late_cancel_after_the_free_ones_keeps_back_the_sunk_share(env, stops):  # noqa: F811
-    plans.set_config({"late_cancel_policy": True, "late_cancel_free_per_day": 1, "late_cancel_keep_share": 0.5})
-    wallet.balance("u1")
-    wallet.give_credits("u1", 20)
-    first = _video(env, credits=2, c_render=Decimal("0.05"))
-    second = _video(env, credits=4, c_render=Decimal("0.05"))
-    early = _video(env, credits=1)                                                                       # the render has not started: always in full
-    assert json.loads(_cancel(env, first)["body"])["refunded"] == 2                                      # the day's free late cancel
-    body = json.loads(_cancel(env, second)["body"])
-    assert body["refunded"] == 2 and body["kept"] == 2 and int(env.ddb.Table("Videos").get_item(Key={"video_id": second})["Item"]["kept_credits"]) == 2
-    body = json.loads(_cancel(env, early)["body"])
-    assert body["refunded"] == 1 and "kept" not in body
-    assert wallet.balance("u1")["balance"] == 25 - 2                                                     # welcome 5 + 20 given, 2 kept
-    again = json.loads(_cancel(env, second)["body"])
-    assert again["refunded"] == 0                                                                        # a second tap refunds nothing more
-
-
-def test_the_late_cancel_rule_is_off_by_default_counts_per_account_and_fails_open(env, monkeypatch):  # noqa: F811
-    item = {"video_id": "v", "credits_charged": 10, "c_render": Decimal("1")}
-    assert video_retry.late_cancel_keep("u1", item, plans.clean_config({})) == 0
-    on = plans.clean_config({"late_cancel_policy": True, "late_cancel_free_per_day": 0, "late_cancel_keep_share": 0.3})
-    assert video_retry.late_cancel_keep("u1", item, on) == 3 and video_retry.late_cancel_keep("u1", {**item, "c_render": 0}, on) == 0     # before the render: nothing kept
-    assert video_retry.late_cancel_keep("u1", {**item, "credits_charged": 0}, on) == 0
-    monkeypatch.setattr(usage, "consume", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("table down")))
-    assert video_retry.late_cancel_keep("u1", item, on) == 0                                             # a counter failure never costs the person
+def test_the_retired_late_cancel_knobs_still_parse_and_change_nothing(env, stops):  # noqa: F811
+    """R264 retired R248's late-cancel rule (docs/GRACE_CANCEL_EDIT_PRICING_2026-11-30.md): the knobs stay in the config (a stored value parses, nothing breaks) but a cancel no longer reads them; the pay-for-work-started rule
+    replaces them and applies only to rows made with `grace` (tests/test_stage_cancel_r264.py)."""
+    plans.set_config({"late_cancel_policy": True, "late_cancel_free_per_day": 0, "late_cancel_keep_share": 0.5})
+    assert plans.config()["late_cancel_policy"] is True and plans.config()["late_cancel_keep_share"] == 0.5
+    assert not hasattr(video_retry, "late_cancel_keep")
+    vid = _video(env, credits=4, c_render=Decimal("0.05"))
+    body = json.loads(_cancel(env, vid)["body"])
+    assert body["refunded"] == 4 and "kept" not in body
 
 
 def test_capabilities_say_the_quote_exists_and_what_the_app_must_not_compute(monkeypatch):
@@ -314,6 +298,7 @@ def test_capabilities_say_the_quote_exists_and_what_the_app_must_not_compute(mon
         return json.loads(capabilities_api.handler(ev, None)["body"])
     body = caps()
     listed = body["pricing"].pop("list")   # R262: the public price list rides along; inactive while the model is v1 (tests/test_price_lines_r262.py)
+    body["pricing"].pop("grace")   # R264: the start window, stop rule and edit pricing flags ride along (tests/test_grace_r264.py)
     assert listed["active"] is False and body["usage"] is False
     assert body["quote"] is True and body["pricing"] == {"model": "v1", "credit_scale": 1, "quote_required": False, "quote_path": "videos/quote", "token_ttl_s": 600, "show": "credits"}
     plans.set_config({"pricing_model": "v2", "credit_scale": 10, "quote_token_ttl_s": 120})

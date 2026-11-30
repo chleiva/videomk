@@ -354,8 +354,12 @@ class BackendStack(Stack):
             recovery=video_recovery,
             prepare_media_fn_name="VideoGenerationSFLauncher" if str(self.node.try_get_context("videoUpload") or "").lower() in ("1", "true") else "",   # R192: library videos are prepared after Create, by the launcher function's steps (lambdas/prepare_media.py)
             understand=digest_flag,   # R251: UNDERSTAND before the plan and CUT after it, served by the same launcher function (lambdas/understand_media.py)
+            launcher_fn_name="VideoGenerationSFLauncher",   # R264: the editor's limits, quote, charge and refund of an edit are served by the launcher (common/edit_pricing.py)
             render_concurrency=int(self.node.try_get_context("renderConcurrency") or 32),   # Step Functions inline Map allows at most 40; the account needs the Lambda concurrency
         )
+        if str(self.node.try_get_context("videoUpload") or "").lower() in ("1", "true"):   # R264: the grace states of the workflow exist (engine_v2.py V2Graced?) only with the launcher's workflow steps: the launcher gives a window only then
+            launcher_fn.add_environment("GRACE_WORKFLOW", "1")
+        launcher_fn.add_environment("RENDER_CONCURRENCY", str(int(self.node.try_get_context("renderConcurrency") or 32)))   # R264: the staged cancel counts a render chunk as started when it is in flight (common/stage_cancel.chunk_counts)
         active_machine = v2.state_machine
         if guard_fn is not None:   # any generate execution that ends badly: the guard checks whether its video still waits (no cost while nothing fails)
             events.Rule(self, "GenerateEndedBadly", event_pattern=events.EventPattern(
@@ -726,6 +730,7 @@ class BackendStack(Stack):
                     "deck": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, pattern="^[0-9a-f]{16}$"),   # a prepared presentation (docs/DECK_TO_VIDEO.md); ownership and readiness: the launcher
                     "client_request_id": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, min_length=8, max_length=64),
                     "price_token": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, max_length=600),   # R248: the signed price the quote gave; checked by the launcher (common/pricing.py)
+                    "grace": apigw.JsonSchema(type=apigw.JsonSchemaType.BOOLEAN),   # R264: true = the start window and the stop rules shown to the person; false = "Don't wait next time" (common/grace.py)
                     "target_minutes": apigw.JsonSchema(type=apigw.JsonSchemaType.NUMBER, minimum=0.25, maximum=12),
                     "theme": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, enum=["midnight", "paper", "sunrise"]),
                     "max_images_per_minute": apigw.JsonSchema(type=apigw.JsonSchemaType.NUMBER, minimum=0, maximum=10),
@@ -785,6 +790,8 @@ class BackendStack(Stack):
                     "base_rev": apigw.JsonSchema(type=apigw.JsonSchemaType.INTEGER, minimum=1),
                     "mode": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, enum=["preview", "final"]),
                     "ops": apigw.JsonSchema(type=apigw.JsonSchemaType.ARRAY, max_items=40, items=apigw.JsonSchema(type=apigw.JsonSchemaType.OBJECT)),
+                    "quote": apigw.JsonSchema(type=apigw.JsonSchemaType.BOOLEAN),   # R264: a dry run: the price and the limits of a Publish of these ops, nothing written (engine/handlers/editor_apply.py)
+                    "price_token": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, max_length=900),   # R264: the signed price that quote gave
                 },
             ),
         )

@@ -4,8 +4,8 @@
  "knobs": {
   "credits_per_output_minute": 10.0,
   "credits_per_output_minute_long": 12.0,
-  "credits_4k_per_minute_long": 50.0,
-  "credits_4k_multiplier": 3.0,
+  "credits_4k_per_minute_long": 60.0,
+  "credits_4k_multiplier": 6.0,
   "source_free_seconds": 20,
   "source_minute_credits": 1.0,
   "source_min_credits": 3.0,
@@ -16,7 +16,7 @@
  },
  "formula": [
   "minutes = clamp(ceil(asked minutes), 1, 12)",
-  "video = min(minutes, 3) x rate1 + max(0, minutes - 3) x rate2   (1080p: 10 and 12, 4K: 30 and 50)",
+  "video = min(minutes, 3) x rate1 + max(0, minutes - 3) x rate2   (1080p: 10 and 12, 4K: 60 and 60)",
   "sources = sum over attached videos longer than 20 s of max(3, ceil(seconds / 60))   (at most 240 minutes each)",
   "items = ceil(max(0, photos + all attached videos - 20) / 7)",
   "credits = max(1, ceil((video + sources + items) x credit_scale / 10))   (rounded up ONCE)"
@@ -31,7 +31,7 @@
     "source_seconds": []
    },
    "scale10": {
-    "credits": 40,
+    "credits": 70,
     "rounding": 0.0,
     "lines": [
      {
@@ -39,8 +39,8 @@
       "quantity": 1,
       "unit": "minute",
       "per": 1,
-      "rate": 30.0,
-      "credits": 30.0
+      "rate": 60.0,
+      "credits": 60.0
      },
      {
       "key": "items",
@@ -53,7 +53,7 @@
     ]
    },
    "scale1": {
-    "credits": 4,
+    "credits": 7,
     "rounding": 0.0,
     "lines": [
      {
@@ -61,8 +61,8 @@
       "quantity": 1,
       "unit": "minute",
       "per": 1,
-      "rate": 3.0,
-      "credits": 3.0
+      "rate": 6.0,
+      "credits": 6.0
      },
      {
       "key": "items",
@@ -105,7 +105,7 @@
     ]
    },
    "scale10": {
-    "credits": 232,
+    "credits": 342,
     "rounding": 0.0,
     "lines": [
      {
@@ -113,16 +113,16 @@
       "quantity": 3,
       "unit": "minute",
       "per": 1,
-      "rate": 30.0,
-      "credits": 90.0
+      "rate": 60.0,
+      "credits": 180.0
      },
      {
       "key": "video_4k_long",
       "quantity": 2,
       "unit": "minute",
       "per": 1,
-      "rate": 50.0,
-      "credits": 100.0
+      "rate": 60.0,
+      "credits": 120.0
      },
      {
       "key": "sources",
@@ -143,7 +143,7 @@
     ]
    },
    "scale1": {
-    "credits": 24,
+    "credits": 35,
     "rounding": 0.8,
     "lines": [
      {
@@ -151,16 +151,16 @@
       "quantity": 3,
       "unit": "minute",
       "per": 1,
-      "rate": 3.0,
-      "credits": 9.0
+      "rate": 6.0,
+      "credits": 18.0
      },
      {
       "key": "video_4k_long",
       "quantity": 2,
       "unit": "minute",
       "per": 1,
-      "rate": 5.0,
-      "credits": 10.0
+      "rate": 6.0,
+      "credits": 12.0
      },
      {
       "key": "sources",
@@ -716,7 +716,7 @@
     "source_seconds": []
    },
    "scale10": {
-    "credits": 540,
+    "credits": 720,
     "rounding": 0.0,
     "lines": [
      {
@@ -724,21 +724,21 @@
       "quantity": 3,
       "unit": "minute",
       "per": 1,
-      "rate": 30.0,
-      "credits": 90.0
+      "rate": 60.0,
+      "credits": 180.0
      },
      {
       "key": "video_4k_long",
       "quantity": 9,
       "unit": "minute",
       "per": 1,
-      "rate": 50.0,
-      "credits": 450.0
+      "rate": 60.0,
+      "credits": 540.0
      }
     ]
    },
    "scale1": {
-    "credits": 54,
+    "credits": 72,
     "rounding": 0.0,
     "lines": [
      {
@@ -746,16 +746,16 @@
       "quantity": 3,
       "unit": "minute",
       "per": 1,
-      "rate": 3.0,
-      "credits": 9.0
+      "rate": 6.0,
+      "credits": 18.0
      },
      {
       "key": "video_4k_long",
       "quantity": 9,
       "unit": "minute",
       "per": 1,
-      "rate": 5.0,
-      "credits": 45.0
+      "rate": 6.0,
+      "credits": 54.0
      }
     ]
    },
@@ -1067,7 +1067,7 @@
     "source_seconds": []
    },
    "scale10": {
-    "credits": 90,
+    "credits": 180,
     "rounding": 0.0,
     "lines": [
      {
@@ -1075,13 +1075,13 @@
       "quantity": 3,
       "unit": "minute",
       "per": 1,
-      "rate": 30.0,
-      "credits": 90.0
+      "rate": 60.0,
+      "credits": 180.0
      }
     ]
    },
    "scale1": {
-    "credits": 9,
+    "credits": 18,
     "rounding": 0.0,
     "lines": [
      {
@@ -1089,8 +1089,8 @@
       "quantity": 3,
       "unit": "minute",
       "per": 1,
-      "rate": 3.0,
-      "credits": 9.0
+      "rate": 6.0,
+      "credits": 18.0
      }
     ]
    },
@@ -1108,7 +1108,7 @@
     "source_seconds": []
    },
    "scale10": {
-    "credits": 140,
+    "credits": 240,
     "rounding": 0.0,
     "lines": [
      {
@@ -1116,21 +1116,21 @@
       "quantity": 3,
       "unit": "minute",
       "per": 1,
-      "rate": 30.0,
-      "credits": 90.0
+      "rate": 60.0,
+      "credits": 180.0
      },
      {
       "key": "video_4k_long",
       "quantity": 1,
       "unit": "minute",
       "per": 1,
-      "rate": 50.0,
-      "credits": 50.0
+      "rate": 60.0,
+      "credits": 60.0
      }
     ]
    },
    "scale1": {
-    "credits": 14,
+    "credits": 24,
     "rounding": 0.0,
     "lines": [
      {
@@ -1138,16 +1138,16 @@
       "quantity": 3,
       "unit": "minute",
       "per": 1,
-      "rate": 3.0,
-      "credits": 9.0
+      "rate": 6.0,
+      "credits": 18.0
      },
      {
       "key": "video_4k_long",
       "quantity": 1,
       "unit": "minute",
       "per": 1,
-      "rate": 5.0,
-      "credits": 5.0
+      "rate": 6.0,
+      "credits": 6.0
      }
     ]
    },
