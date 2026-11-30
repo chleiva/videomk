@@ -69,6 +69,8 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
     public var platforms: [Platform]
     public var languages: [Language]
     public var maxPhotos: Int
+    /// The photos ONE video may take for this account (the plan's cap, or the technical maximum for an unlimited account); nil from a server that does not say.
+    public var planMaxPhotos: Int?
     public var intake: Bool
     public var lengths: Lengths
     /// Present only when the server has presentation decks switched on; the whole feature is hidden otherwise.
@@ -86,16 +88,16 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
 
     private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video" }
 
-    enum CodingKeys: String, CodingKey { case aspects, resolutions, platforms, languages, lengths, maxPhotos = "max_photos", intake, deck, videoUpload = "video_upload", videoRecovery = "video_recovery" }
+    enum CodingKeys: String, CodingKey { case aspects, resolutions, platforms, languages, lengths, maxPhotos = "max_photos", planMaxPhotos = "plan_max_photos", intake, deck, videoUpload = "video_upload", videoRecovery = "video_recovery" }
 
-    public init(aspects: [Aspect], resolutions: [Resolution], platforms: [Platform], languages: [Language] = [], maxPhotos: Int = 100, intake: Bool = true, lengths: Lengths = Lengths(), deck: DeckCapabilities? = nil, fromServer: Bool = true) {
-        self.fromServer = fromServer; self.deck = deck; self.lengths = lengths; self.aspects = aspects; self.resolutions = resolutions; self.platforms = platforms; self.languages = languages; self.maxPhotos = maxPhotos; self.intake = intake
+    public init(aspects: [Aspect], resolutions: [Resolution], platforms: [Platform], languages: [Language] = [], maxPhotos: Int = 100, planMaxPhotos: Int? = nil, intake: Bool = true, lengths: Lengths = Lengths(), deck: DeckCapabilities? = nil, fromServer: Bool = true) {
+        self.fromServer = fromServer; self.deck = deck; self.lengths = lengths; self.aspects = aspects; self.resolutions = resolutions; self.platforms = platforms; self.languages = languages; self.maxPhotos = maxPhotos; self.planMaxPhotos = planMaxPhotos; self.intake = intake
     }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         aspects = (try? c.decode([Aspect].self, forKey: .aspects)) ?? []; resolutions = (try? c.decode([Resolution].self, forKey: .resolutions)) ?? []
         platforms = (try? c.decode([Platform].self, forKey: .platforms)) ?? []; languages = (try? c.decode([Language].self, forKey: .languages)) ?? []
-        maxPhotos = (try? c.decode(Int.self, forKey: .maxPhotos)) ?? 100; intake = (try? c.decode(Bool.self, forKey: .intake)) ?? false
+        maxPhotos = (try? c.decode(Int.self, forKey: .maxPhotos)) ?? 100; planMaxPhotos = try? c.decode(Int.self, forKey: .planMaxPhotos); intake = (try? c.decode(Bool.self, forKey: .intake)) ?? false
         lengths = (try? c.decode(Lengths.self, forKey: .lengths)) ?? Lengths()
         deck = try? c.decode(DeckCapabilities.self, forKey: .deck)
         videoUpload = try? c.decode(VideoUploadCapabilities.self, forKey: .videoUpload)

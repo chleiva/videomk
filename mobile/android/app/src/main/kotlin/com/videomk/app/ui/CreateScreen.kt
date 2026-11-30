@@ -464,7 +464,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                             VmkMenu(photoMenu, { photoMenu = false }) {
                                 for (item in AttachMenu.items) when (item) {
                                     AttachMenu.Item.FromVideoMK -> VmkMenuItem(stringResource(R.string.photo_menu_videomk), Sym.PhotoLibrary, Modifier.testTag(item.tag)) { photoMenu = false; composer.openAddPhotos(1) }
-                                    AttachMenu.Item.FromPhone -> PhoneMenuRow(com.videomk.app.core.VideoRules.entry(caps.videoUpload, composer.clipper.leftToday, composer.clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed }, known = caps.fromServer), caps.videoUpload, capReached = composer.videoCount >= com.videomk.app.core.VideoCap.MAX, longVideo = composer.lvOn, longVideoFullAt = (caps.longVideo?.maxVideos ?: 4).takeIf { lv.footage.size >= it }) { photoMenu = false; pickFromPhone() }
+                                    AttachMenu.Item.FromPhone -> PhoneMenuRow(com.videomk.app.core.VideoRules.entry(caps.videoUpload, composer.clipper.leftToday, composer.attachedTotal, known = caps.fromServer), caps.videoUpload, capReached = composer.attachedTotal >= com.videomk.app.core.VideoCap.MAX) { photoMenu = false; pickFromPhone() }
                                 }
                             }
                         }
@@ -518,9 +518,9 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                     } else if (deckState.attached) DeckCard(
                         deckState, caps.deck, onRemove = { composer.removeDeck() }, onPickAgain = { composer.removeDeck(); launchDeckPicker() }, onRetry = { composer.deck.retry() }, onKeepWaiting = { composer.deck.keepWaiting() },
                     ) else if (photoTotal > 0 || composer.clips.isNotEmpty()) PhotoStrip(composer, locked) { photoMenu = true }
-                    // once there is a video: how many of the most one video can take (clips from the phone and VideoMK videos together)
-                    com.videomk.app.core.VideoCap.counter(composer.videoCount)?.takeIf { !deckState.attached && !lvMode }?.let { c ->
-                        Text(c, style = MaterialTheme.typography.bodySmall, color = if (composer.videoCount >= com.videomk.app.core.VideoCap.MAX) Vmk.colors.warning else Vmk.colors.textSecondary, modifier = Modifier.testTag("videoCounter"))
+                    // R230: the one "N of M" over photos and videos together is the strip's own counter (ComposerBar); here only the plain word when the video is full
+                    if (!deckState.attached && !lvMode && composer.attachedTotal >= com.videomk.app.core.VideoCap.MAX && composer.videoCount > 0) {
+                        Text(com.videomk.app.core.VideoCap.message(), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.warning, modifier = Modifier.testTag("videoCounter"))
                     }
                     tip?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.semantics { contentDescription = it }) }
                     // only when there is something to say: slides are wide, a platform's limit, what the photos can fill

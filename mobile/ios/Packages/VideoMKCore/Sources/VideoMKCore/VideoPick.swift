@@ -41,7 +41,7 @@ public enum VideoPick {
     /// Why not every picked video got a tile, in one plain sentence: the plan says no (off, paused, today's clips used, its plan), the plan's clips per video are full, or the cap of six.
     /// Read right after `reserve`, so a full video reads as full.
     @MainActor public static func shortfall(_ clips: ClipsModel) -> String {
-        let entry = VideoClipRules.entry(clips.caps, leftToday: clips.leftToday, clipsInVideo: clips.counted)
+        let entry = VideoClipRules.entry(clips.caps, leftToday: clips.leftToday, clipsInVideo: clips.counted + clips.libraryVideos + clips.photosAttached)   // R230: photos and videos are one total
         if entry != .enabled { return VideoClipRules.refusal(entry, clipsPerVideo: clips.caps?.clipsPerVideo) }
         return VideoCap.message()
     }

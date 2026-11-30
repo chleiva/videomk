@@ -10,7 +10,7 @@ no user id in the path.
   POST /long-videos/{id}/resume  (slice 4)  continues the failed videos of a job whose failure is temporary (failure_kinds "continue"); their credits are charged again; chunk results are reused  -> 202 the job
   POST /long-videos/upload-slot/parts     {upload_id, part_numbers}   (slice 4)  signed URLs for parts of a multipart upload (files over 5 GB, or `multipart: true` on the slot)
   POST /long-videos/upload-slot/complete  {upload_id, parts: [{part_number, etag}]}   closes the multipart upload
-Refusals carry `code`: bad_trim 400 (R227: the trim of a video is empty, inverted, outside the video or under 5 seconds), plan_no_long_video 403 (R222: the plan has long videos switched off; quote, start and resume), bad_request 400, unreadable 400, too_big 413, plan_limit 403, insufficient_credits 402, free_not_available 402, daily_limit 429, paused 503, account_paused 403 (slice 4b: terminal, can_retry false, retry_kind none), not_ready 503, not_found 404, not_running 409, not_resumable 409, not_retryable 409.
+Refusals carry `code`: too_many_videos 400 (R230: more videos than the plan's total of photos and videos, max 300 for everybody), job_too_long 400 (R230: more than 10 hours of video in one job), bad_trim 400 (R227: the trim of a video is empty, inverted, outside the video or under 5 seconds), plan_no_long_video 403 (R222: the plan has long videos switched off; quote, start and resume), bad_request 400, unreadable 400, too_big 413, plan_limit 403, insufficient_credits 402, free_not_available 402, daily_limit 429, paused 503, account_paused 403 (slice 4b: terminal, can_retry false, retry_kind none), not_ready 503, not_found 404, not_running 409, not_resumable 409, not_retryable 409.
 
 What the answers never contain: any cost figure, margin, charge breakdown, bucket key or model name. The quote shows credits (an exact function of the lengths: 1 per started 5 minutes per video), the plan's limit, the balance and
 how long it will take (never a made-up number: eta.py).
@@ -36,7 +36,7 @@ from lv import credits as lvcredits, eta as lveta, jobs, media, pricing, s3store
 logger = logging.getLogger()
 HEADERS = {"Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Locale,Idempotency-Key", "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
            "Cache-Control": "no-store"}
-MAX_VIDEOS = 4
+MAX_VIDEOS = lv_plan.MAX_VIDEOS   # R230: the technical backstop (it was 4); the account's own number comes from the plan (lv_plan.max_videos, knob photos_per_video_<plan>)
 MAX_UPLOAD_BYTES = 5 * 1024 ** 3          # one presigned POST; larger files (or `multipart: true`) use the multipart flow below. The plan limit is 20 GB (pricing.MAX_FILE_BYTES).
 MULTIPART_PART_BYTES = 64 * 1024 ** 2     # S3 allows 10,000 parts of 5 MiB to 5 GiB; 64 MiB parts make 20 GB = 313 parts, and a part that fails is a small retry
 MULTIPART_MAX_URLS = 50                   # signed part URLs per call (each lives one hour: a slow link asks again for the next batch)
@@ -152,11 +152,23 @@ def probe_upload(user: str, upload_id: str) -> Dict[str, Any]:
             "codec": f.get("codec"), "bit_depth": f.get("bit_depth"), "cls": pricing.video_class(f.get("width") or 0, f.get("height") or 0, f.get("codec") or "h264", f.get("bit_depth") or 8)}
 
 
-def _facts_from_request(user: str, raw: Any, loc: str) -> Any:
+def _cap_videos(held: Optional[Dict[str, Any]]) -> int:
+    """Videos allowed in this job: the plan's number (as the launcher says it), never above the technical backstop; where the plan could not be read, the backstop (the launcher's reserve still enforces the plan's number)."""
+    try:
+        n = int((held or {}).get("max_videos") or 0)
+    except (TypeError, ValueError):
+        n = 0
+    return min(MAX_VIDEOS, n) if n >= 1 else MAX_VIDEOS
+
+
+def _facts_from_request(user: str, raw: Any, loc: str, max_videos: Optional[int] = None) -> Any:
     """[{facts}] for the videos of a quote or a start, or an error response. R227: `videos[i].trim = {start_s, end_s}` (any length) makes `minutes` the TRIMMED length (that is what is priced, limited and processed); `source_minutes` is
     the whole file and `trim` the validated range (400 `bad_trim` when it is empty, inverted, outside the video or under 5 seconds)."""
-    if not isinstance(raw, list) or not raw or len(raw) > MAX_VIDEOS:
+    if not isinstance(raw, list) or not raw:
         return _err(400, "bad_request", "lv.err.bad_request", loc)
+    cap = min(MAX_VIDEOS, max_videos or MAX_VIDEOS)
+    if len(raw) > cap:   # R230: the real number and how many were picked, in the person's language
+        return _err(400, "too_many_videos", "lv.err.too_many_videos", loc, max=cap, picked=len(raw))
     out: List[Dict[str, Any]] = []
     for v in raw:
         if not isinstance(v, dict):
@@ -186,14 +198,16 @@ def _facts_from_request(user: str, raw: Any, loc: str) -> Any:
         if trim:
             item = {**item, "source_minutes": item["minutes"], "minutes": (trim["end_s"] - trim["start_s"]) / 60.0, "trim": trim}
         out.append(item)
+    total = sum(float(i["minutes"]) for i in out)
+    if total > lv_plan.MAX_JOB_MINUTES + 1e-6:   # R230: the backstop that replaces "4 videos": by the minutes of video in the job, not by their number
+        return _err(400, "job_too_long", "lv.err.job_too_long", loc, max=int(lv_plan.MAX_JOB_MINUTES // 60), hours=round(total / 60.0, 1))
     return out
 
 
 def _eta(videos: List[Dict[str, Any]], render_out_min: float, loc: str) -> Dict[str, Any]:
-    best = None
-    for v in videos:
-        e = lveta.estimate(v["minutes"], v.get("cls") or "1080p_h264", bool(v.get("has_audio", True)), render_out_min)
-        best = e if best is None or e[0] > best[0] else best
+    """The job's time: the videos run VIDEO_CONCURRENCY side by side, so many videos take waves (R230: it was the longest one, right for 4 videos and too short for 40). `lveta.job` sums the slowest of each wave."""
+    ests = [lveta.estimate(v["minutes"], v.get("cls") or "1080p_h264", bool(v.get("has_audio", True)), render_out_min) for v in videos]
+    best = lveta.job(ests)
     if not best:
         return {}
     out: Dict[str, Any] = {"eta_seconds_p50": best[0], "eta_seconds_p90": best[1], "eta_minutes": lveta.minutes_pair(best[0], best[1]), "eta_note": lveta.note(best[0], best[1], loc)}
@@ -281,7 +295,8 @@ def upload_complete(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any
 
 def quote(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
     b = _body(event)
-    facts = _facts_from_request(user, b.get("videos"), loc)
+    held0 = lvcredits.plan_info(user)   # R230: how many videos this account's plan allows in one job
+    facts = _facts_from_request(user, b.get("videos"), loc, _cap_videos(held0))
     if isinstance(facts, dict):
         return facts
     render = b.get("render") is not False
@@ -328,7 +343,7 @@ def start(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
     held = lvcredits.plan_info(user)   # R222: the plan's switch and daily limit (plans config, runtime); None = could not be read: the old behaviour (the launcher's reserve still enforces the switch)
     if held and not held.get("enabled", True):
         return _plan_refusal(held, loc)
-    facts = _facts_from_request(user, b.get("videos"), loc)
+    facts = _facts_from_request(user, b.get("videos"), loc, _cap_videos(held))
     if isinstance(facts, dict):
         return facts
     prompt = str(b.get("prompt") or "").strip()[:PROMPT_MAX]
@@ -366,6 +381,8 @@ def start(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
         code = res.get("code")
         if code == "plan_no_long_video":   # the switch was turned off between the plan check and the charge (or the plan check could not be read): nothing was charged
             return _plan_refusal(res, loc)
+        if code == "too_many_videos":   # the plan's number, read again at the charge (R230)
+            return _err(400, "too_many_videos", "lv.err.too_many_videos", loc, max=int(res.get("max_videos") or 0), picked=len(videos))
         if code == "plan_limit":
             worst = max(v["minutes"] for v in videos)
             return _resp(403, {"code": "plan_limit", "message": i18n.t("lv.err.plan_limit", loc, minutes=int(round(worst)), max=int(res.get("max_minutes") or 0)), "plan": res.get("plan"), "max_video_minutes": res.get("max_minutes"), "max_video_minutes_allowed": res.get("max_minutes_allowed") or pricing.limit_allowed_minutes(res.get("max_minutes") or 0),

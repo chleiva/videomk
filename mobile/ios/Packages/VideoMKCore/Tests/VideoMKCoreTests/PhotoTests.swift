@@ -236,6 +236,35 @@ extension CoreTests {
     }
 }
 
+@Suite struct PhotoLimitFollowsServerTests {
+    /// R230: the pure rule (no global is changed here: the tests of this package run in parallel).
+    @Test func theLimitIsThePlansNumberNeverAboveTheTechnicalMaximum() {
+        #expect(PhotoLimits.limit(maxPhotos: 300, planMaxPhotos: 30) == 30)
+        #expect(PhotoLimits.limit(maxPhotos: 300, planMaxPhotos: 200) == 200)
+        #expect(PhotoLimits.limit(maxPhotos: 300, planMaxPhotos: 999) == 300)
+        #expect(PhotoLimits.limit(maxPhotos: 300, planMaxPhotos: nil) == 300)                  // an unlimited account: the technical maximum
+        #expect(PhotoLimits.limit(maxPhotos: nil, planMaxPhotos: nil) == 100)                  // a server that says nothing: what every earlier build allowed
+        #expect(PhotoLimits.limit(maxPhotos: 0, planMaxPhotos: -3) == 100)
+        #expect(PhotoLimits.limit(maxPhotos: 100, planMaxPhotos: 10) == 10)
+    }
+
+    @Test func theCapabilitiesCarryThePlansNumber() throws {
+        let base = #"{"aspects":[{"id":"16:9","label":"Landscape","ready":true,"beta":false}],"resolutions":[{"id":"1080p","label":"1080p"}],"lengths":{"min_minutes":1,"max_minutes":12},"max_photos":300,"intake":true"#
+        let c = try JSONDecoder().decode(CreateCapabilities.self, from: Data((base + #","plan_max_photos":200}"#).utf8))
+        #expect(c.maxPhotos == 300 && c.planMaxPhotos == 200)
+        #expect(try JSONDecoder().decode(CreateCapabilities.self, from: Data((base + "}").utf8)).planMaxPhotos == nil)
+    }
+
+    @Test func aLargerLimitFollowsThroughTheSelectionAndTheCounter() {
+        var sel = AttachSelection(attached: 150, limit: 200)
+        sel.setPhone((0..<80).map { "p\($0)" })
+        #expect(sel.selected == 50 && sel.total == 200 && sel.isFull && sel.phoneCap == 50)
+        #expect(sel.subline(minutes: 3) == "200 of 200 photos and videos. About 153 fit in 3 minutes.")
+        #expect(AttachSelection(attached: 84, limit: 200).subline(minutes: 3) == "Up to 116 photos and videos. About 153 fit in 3 minutes.")    // 84 is under four fifths of 200: the quiet line
+        #expect(AttachSelection(attached: 170, limit: 200).subline(minutes: 3) == "170 of 200 photos and videos. About 153 fit in 3 minutes.")
+    }
+}
+
 @Suite struct PhotoLimitTests {
     @Test func theCapIsOneHundred() {
         #expect(PhotoLimits.maxPhotos == 100)

@@ -22,7 +22,7 @@ from common.identity import extract_cognito_sub
 import plan_gate
 import prepare_media
 import video_retry
-from common import deck_limits, dictation, i18n, own_media_only, treatment_switch, recovery, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
+from common import deck_limits, dictation, fanout, i18n, own_media_only, treatment_switch, recovery, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
@@ -63,8 +63,9 @@ def clips_retired_response(user_id: str, loc: str, where: str) -> Dict[str, Any]
     return json_response(e.status, {"code": e.code, "message": i18n.t(e.key, loc)})
 
 
-def too_many_clips_response(loc: str) -> Dict[str, Any]:
-    return json_response(400, {"code": TOO_MANY_CLIPS["code"], "message": too_many_clips_text(), "user_message": i18n.t(TOO_MANY_CLIPS["key"], loc, max=vidup.MAX_IDS_PER_VIDEO), "max": vidup.MAX_IDS_PER_VIDEO})
+def too_many_clips_response(loc: str, picked: Optional[int] = None) -> Dict[str, Any]:
+    return json_response(400, {"code": TOO_MANY_CLIPS["code"], "message": too_many_clips_text(), "user_message": i18n.t(TOO_MANY_CLIPS["key"], loc, max=vidup.MAX_IDS_PER_VIDEO), "max": vidup.MAX_IDS_PER_VIDEO,
+                               **({"picked": int(picked)} if picked else {})})
 
 
 class BadRequest(Exception):
@@ -125,6 +126,9 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
         if isinstance(m, bool) or not isinstance(m, (int, float)) or not (MIN_MINUTES <= m <= MAX_MINUTES):
             raise BadRequest(f"'target_minutes' must be a number from {MIN_MINUTES:g} to {MAX_MINUTES:g}")
         out["target_minutes"] = float(m)
+    raw_count = sum(len(body[k]) for k in ("media", "library_media", "video_assets") if isinstance(body.get(k), list))   # photos and videos are ONE total (R230)
+    if raw_count > MAX_PHOTOS:   # said in the person's language with the real numbers, before anything else is looked at (R230)
+        raise BadRequest(i18n.Localized("plan.photos_max", max=MAX_PHOTOS, picked=raw_count), **(TOO_MANY_CLIPS if body.get("video_assets") else {}))   # with clips in it: the code released apps map (too_many_video_clips), with the count
     if body.get("media") is not None:
         try:
             out["media"] = valid_media_ids(body["media"])
@@ -141,8 +145,9 @@ def validate_options(body: Dict[str, Any]) -> Dict[str, Any]:
                 out["library_media_opts"] = picks   # per-video choices ({id: {start, sound}}); consumed by split_library_videos, never reaches the engine
         except PhotoError as e:
             raise BadRequest(str(e).replace("'media'", "'library_media'")) from e
-    if len(out.get("media", [])) + len(out.get("library_media", [])) > MAX_PHOTOS:
-        raise BadRequest(f"at most {MAX_PHOTOS} photos per video")
+    picked = len(out.get("media", [])) + len(out.get("library_media", []))
+    if picked > MAX_PHOTOS:
+        raise BadRequest(i18n.Localized("plan.photos_max", max=MAX_PHOTOS, picked=picked))
     if set(out.get("media", [])) & set(out.get("library_media", [])):
         raise BadRequest("a photo cannot be in both 'media' and 'library_media'")
     if body.get("deck") is not None:   # a prepared deck (POST .../decks, then .../process): its id; checked in the handler. A deck and photos are different stories: not both.
@@ -333,6 +338,17 @@ def split_library_videos(user_id: str, options: Dict[str, Any], loc: str, defer:
     return None
 
 
+def all_uploaded(user_id: str, ids) -> bool:
+    """True when every photo id really is in this user's own uploads folder (a HEAD each, in parallel)."""
+    def head(mid: str) -> None:
+        _s3.head_object(Bucket=os.environ["ASSETS_BUCKET"], Key=upload_key(user_id, mid))
+    try:
+        fanout.run(head, ids)   # 300 photos: a second or two instead of ten
+    except ClientError:
+        return False
+    return True
+
+
 def bring_library_photos(user_id: str, options: Dict[str, Any]) -> bool:
     """Copies the chosen library photos into the video's own uploads (so the engine reads them like any other photo) and gives them their capture time and place name
     (the library keeps only names, never coordinates). Every id must be a ready photo of THIS user, else nothing is copied. Returns False when one is not."""
@@ -343,9 +359,12 @@ def bring_library_photos(user_id: str, options: Dict[str, Any]) -> bool:
     if len(found) != len(ids):
         return False
     meta = dict(options.get("media_meta") or {})
-    for mid in ids:
+
+    def copy(mid: str) -> None:
         _s3.copy_object(CopySource={"Bucket": os.environ["MEDIA_BUCKET"], "Key": library.orig_key(user_id, mid)}, Bucket=os.environ["ASSETS_BUCKET"], Key=upload_key(user_id, mid),
                         ContentType="image/jpeg", MetadataDirective="REPLACE")
+    fanout.run(copy, ids)   # R230: 300 sequential copies would not fit the launcher's time (ClientError of any copy is raised here, as before)
+    for mid in ids:
         it = found[mid]
         row = {k: v for k, v in (("taken", it.get("taken")), ("where", it.get("pl"))) if v}
         if row:
@@ -373,17 +392,21 @@ def bring_video_clips(user_id: str, video_id: str, options: Dict[str, Any], loc:
         recs.append({**rec, "clip_id": cid})
     pfx = f"generation/v2/{video_id}/assets/"
     usd = 0.0
-    for n, rec in enumerate(recs, start=1):
-        try:
-            src = os.environ["MEDIA_BUCKET"] if rec.get("src") == "media" and os.environ.get("MEDIA_BUCKET") else os.environ["VIDUP_BUCKET"]   # a clip kept in My media is read from the library copy
-            _s3.copy_object(CopySource={"Bucket": src, "Key": rec["mezz_key"]}, Bucket=os.environ["ASSETS_BUCKET"], Key=f"{pfx}uclip_V{n}.mp4", ContentType="video/mp4", MetadataDirective="REPLACE")
-            rec["asset_key"] = f"{pfx}uclip_V{n}.mp4"
-            if rec.get("audio_used") and rec.get("audio_key"):
-                _s3.copy_object(CopySource={"Bucket": src, "Key": rec["audio_key"]}, Bucket=os.environ["ASSETS_BUCKET"], Key=f"{pfx}uclip_V{n}.m4a", ContentType="audio/mp4", MetadataDirective="REPLACE")
-                rec["asset_audio_key"] = f"{pfx}uclip_V{n}.m4a"
-        except ClientError:
-            logger.exception("could not copy video clips")
-            return json_response(400, {"code": "clip_not_ready", "message": i18n.t("vidup.not_ready", loc)}), {}
+
+    def copy_clip(item) -> None:
+        n, rec = item
+        src = os.environ["MEDIA_BUCKET"] if rec.get("src") == "media" and os.environ.get("MEDIA_BUCKET") else os.environ["VIDUP_BUCKET"]   # a clip kept in My media is read from the library copy
+        _s3.copy_object(CopySource={"Bucket": src, "Key": rec["mezz_key"]}, Bucket=os.environ["ASSETS_BUCKET"], Key=f"{pfx}uclip_V{n}.mp4", ContentType="video/mp4", MetadataDirective="REPLACE")
+        rec["asset_key"] = f"{pfx}uclip_V{n}.mp4"
+        if rec.get("audio_used") and rec.get("audio_key"):
+            _s3.copy_object(CopySource={"Bucket": src, "Key": rec["audio_key"]}, Bucket=os.environ["ASSETS_BUCKET"], Key=f"{pfx}uclip_V{n}.m4a", ContentType="audio/mp4", MetadataDirective="REPLACE")
+            rec["asset_audio_key"] = f"{pfx}uclip_V{n}.m4a"
+    try:
+        fanout.run(copy_clip, list(enumerate(recs, start=1)))   # R230: many clips are copied in parallel (the launcher's 10 s)
+    except ClientError:
+        logger.exception("could not copy video clips")
+        return json_response(400, {"code": "clip_not_ready", "message": i18n.t("vidup.not_ready", loc)}), {}
+    for rec in recs:   # the claims stay one after another, in order: each is one conditional write and the cost goes to the first video that uses the clip
         if vidup.claim_cost(user_id, rec["clip_id"], video_id):
             usd += vidup.clip_cost(rec)
     options["video_assets"] = vidup.assets_for_plan(recs)
@@ -531,7 +554,7 @@ def handler(event: Dict[str, Any], context: Any):
     except (BadRequest, intake.Invalid) as e:
         if getattr(e, "code", "") == TOO_MANY_CLIPS["code"]:
             plans.log_clip_refusal("sf_launcher.validate_options", TOO_MANY_CLIPS["code"], user=user_id, status=400)
-            return too_many_clips_response(loc)
+            return too_many_clips_response(loc, (getattr(getattr(e, "localized", None), "params", None) or {}).get("picked"))
         return json_response(400, {"message": i18n.error_text(e, loc)})
     except first_video.FollowupError as e:
         return json_response(e.status, {"code": e.code, "message": i18n.t(e.key, loc)})
@@ -592,11 +615,8 @@ def handler(event: Dict[str, Any], context: Any):
     prepare_media.uncount_pending(options)
     if refused:
         return refused
-    for mid in options.get("media", []):  # every photo must really be uploaded, into this user's own folder
-        try:
-            _s3.head_object(Bucket=os.environ["ASSETS_BUCKET"], Key=upload_key(user_id, mid))
-        except ClientError:
-            return json_response(400, {"message": i18n.t("create.photo_unfinished", loc)})
+    if not all_uploaded(user_id, options.get("media", [])):   # every photo must really be uploaded, into this user's own folder
+        return json_response(400, {"message": i18n.t("create.photo_unfinished", loc)})
 
     bad_wm = apply_watermark(user_id, options, loc)
     if bad_wm:

@@ -130,7 +130,7 @@ public struct AttachSelection: Equatable, Sendable {
     public func subline(minutes: Double) -> String {
         let fit = tr("attach.fit", PhotoCapacity.capacity(minutes: minutes), PhotoCapacity.length(minutes))
         if !phone.isEmpty && !library.isEmpty { return tr("attach.subline_both", phone.count, library.count, fit) }
-        if total > 80 { return tr("attach.subline_total", total, limit, fit) }
+        if total * 5 > limit * 4 { return tr("attach.subline_total", total, limit, fit) }   // within a fifth of the limit (it was a fixed 80 of 100)
         return tr("attach.subline_up_to", limit - attached, fit)
     }
 }

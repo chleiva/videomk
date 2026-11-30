@@ -19,7 +19,8 @@ final class PhotoAttachments {
     private(set) var items: [AttachedPhoto] = []
     private(set) var loading = 0            // selected photos not prepared yet
     private(set) var batchTotal = 0         // size of the batch being prepared, for "Preparing 37 of 100"
-    var libraryCount = 0                // photos chosen from My media: they share the limit of 100
+    var libraryCount = 0                // photos chosen from My media: they share the one total of photos and videos
+    var videosAttached = 0              // R230: clips from the phone and videos from My media: the same total, so they take room from the photos too
     private var photoNotice: String?        // left out / unreadable photos
     private var videoNotice: String?        // a video the plan cannot take, a clip that could not be read (R207: kept apart, so a photo batch finishing later never wipes it)
     /// What did not go in, in plain words, shown under the strip (or on its own when nothing is attached).
@@ -35,7 +36,7 @@ final class PhotoAttachments {
 
     func add(_ items: [PhotosPickerItem]) { if !items.isEmpty { picked = items } }
 
-    var remaining: Int { ComposerPhotos.room(phone: items.count + loading, library: libraryCount) }
+    var remaining: Int { ComposerPhotos.room(phone: items.count + loading, library: libraryCount + videosAttached) }
     var isEmpty: Bool { items.isEmpty && loading == 0 }
     var preparingText: String? { loading > 0 ? tr("attach.preparing", batchTotal - loading + 1, batchTotal) : nil }
 
@@ -53,7 +54,7 @@ final class PhotoAttachments {
 
     private func ingest() async {
         guard loading == 0 else { picked = []; return }       // the picker is disabled while preparing; ignore a late selection
-        let fit = PhotoLimits.fit(selected: picked.count, attached: items.count + libraryCount)
+        let fit = PhotoLimits.fit(selected: picked.count, attached: items.count + libraryCount + videosAttached)
         let batch = Array(picked.prefix(fit.keep))
         picked = []
         photoNotice = PhotoLimits.leftOutMessage(fit.leftOut)

@@ -160,7 +160,7 @@ internal fun PhotoStrip(composer: ComposerViewModel) {
     val phone = composer.photos.size + composer.loading
     val library = composer.library.size
     val source = stringResource(when { phone > 0 && library > 0 -> R.string.composer_source_both; library > 0 -> R.string.composer_source_library; else -> R.string.composer_source_phone })
-    val total = composer.photos.size + composer.library.size
+    val total = composer.photos.size + composer.library.size + composer.clipCount   // R230: photos and videos together, "N of M"
     // plain copies for the lazy row: a lazy item lambda that reads the live SnapshotStateList can run after the list changed (library cleared or trimmed in an effect)
     // and crash with IndexOutOfBounds; a copy taken in composition always agrees with the count it was taken with
     val stripPhotos = composer.photos.toList()

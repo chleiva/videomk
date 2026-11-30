@@ -585,11 +585,11 @@ private actor CallLog { var n = 0; func hit() -> Int { n += 1; return n } }
 
     @Test func emptyAndSingleSourceSublines() {
         var sel = AttachSelection()
-        #expect(sel.buttonTitle() == "Add" && sel.title() == "Nothing selected" && sel.subline(minutes: 1) == "Up to 100 photos. About 51 fit in 1 minute.")
+        #expect(sel.buttonTitle() == "Add" && sel.title() == "Nothing selected" && sel.subline(minutes: 1) == "Up to 100 photos and videos. About 51 fit in 1 minute.")
         sel.setPhone(["p1", "p2", "p3", "p4"])
-        #expect(sel.subline(minutes: 1) == "Up to 100 photos. About 51 fit in 1 minute.")
+        #expect(sel.subline(minutes: 1) == "Up to 100 photos and videos. About 51 fit in 1 minute.")
         sel.attached = 90
-        #expect(sel.subline(minutes: 2) == "94 of 100 photos. About 102 fit in 2 minutes.")
+        #expect(sel.subline(minutes: 2) == "94 of 100 photos and videos. About 102 fit in 2 minutes.")
     }
 
     @Test func theLimitIsSharedAndBlocksTheRest() {

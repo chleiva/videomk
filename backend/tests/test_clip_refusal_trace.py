@@ -128,9 +128,10 @@ def test_the_line_says_unlimited_for_a_test_account_and_covers_the_pause_the_quo
     V.reserve_clip(OTHER, "max", r, plans.config())
     with pytest.raises(V.Refused):
         V.reserve_clip(OTHER, "max", r, plans.config())
-    assert create_gate(OTHER, {"video_assets": [f"{i}" * 32 for i in "abcdefg"]})["statusCode"] == 403    # 7 clips: over Max's 6 per video
+    assert create_gate(OTHER, {"video_assets": [format(i, "032x") for i in range(1, 8)]}) is None      # R230: 7 clips are fine now
+    assert create_gate(OTHER, {"video_assets": [format(i, "032x") for i in range(301)]})["statusCode"] == 403    # R230: 7 clips are fine now; 301 photos and videos are over the one technical total
     seen = {(x["path"], x["code"]): x for x in refusals(caplog)}
-    assert set(seen) == {("vidup.check", "video_upload_paused"), ("vidup.reserve_clip", "video_upload_quota"), ("plans.check_create", "plan_video_clips")}
+    assert set(seen) == {("vidup.check", "video_upload_paused"), ("vidup.reserve_clip", "video_upload_quota"), ("plans.check_create", "plan_photos_total")}
     assert all(x["unlimited"] is True and x["user"] == plans.user_tag(OTHER) for x in seen.values())
     assert seen[("vidup.reserve_clip", "video_upload_quota")]["status"] == 429
 

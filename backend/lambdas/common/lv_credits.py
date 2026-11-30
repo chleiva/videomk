@@ -84,6 +84,8 @@ def reserve(event: Dict[str, Any]) -> Dict[str, Any]:
     held = lv_plan.info(p["plan"], p["unlimited"])
     if not held["enabled"]:   # R222: also here, whatever the caller asked before (the switch can be turned off between the plan check and the charge): nothing is charged
         return {"ok": False, "code": "plan_no_long_video", "plan": p["plan"], "requires_plan": held["requires_plan"]}
+    if len(videos) > int(held.get("max_videos") or lv_plan.MAX_VIDEOS):   # R230: the plan's total of photos and videos per video (the account's runtime knob); nothing is charged
+        return {"ok": False, "code": "too_many_videos", "plan": p["plan"], "max_videos": int(held["max_videos"])}
     q = pricing.quote([_facts(v) for v in videos], plan=p["plan"])
     limits = [i for r in q["videos"] for i in r["issues"]]
     if limits:   # plan limits first, before anything is charged

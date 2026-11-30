@@ -223,12 +223,12 @@ private func movie(_ ext: String = "mov") throws -> URL {
         if case .failed(let f)? = m2.entries.first?.phase { #expect(f.problem == .cutFailed) } else { Issue.record("the tile should say it failed") }
     }
 
-    @Test func theSixVideoCapIsSaidWhenLibraryVideosFillTheRoom() async throws {
+    @Test func theTotalIsSaidWhenLibraryVideosFillTheRoom() async throws {
         let m = clips(caps: VideoUploadCapabilities(clipsPerVideo: 6))
         m.libraryVideos = 6
         var said: [String] = []
         await VideoPick.attach([FakeMovie(file: try movie())], to: m) { said.append($0) }
-        #expect(m.entries.isEmpty && said == [VideoCap.message()])
+        #expect(m.entries.isEmpty && said == [VideoClipRules.refusal(.disabled(.videoFull), clipsPerVideo: 6)])   // the plan's total of photos and videos is full
     }
 
     @Test func theSentenceExistsInEnglishAndSpanish() {

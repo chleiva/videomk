@@ -5,6 +5,7 @@ import re
 from typing import Any, Dict
 
 from common import failure_kinds, recovery, wallet
+from common.photo_ids import MAX_PHOTOS
 from ..db import get_video_item, update_status
 
 
@@ -59,7 +60,7 @@ def keep_uploads(item: Dict[str, Any]) -> int:
             return 0
 
     with ThreadPoolExecutor(max_workers=16) as ex:
-        return sum(ex.map(one, [str(m) for m in media[:200]]))
+        return sum(ex.map(one, [str(m) for m in media[:MAX_PHOTOS]]))   # R230: was 200 (every photo of the request, at most the technical maximum)
 
 
 _EXECUTION_NAME = re.compile(r"^([0-9a-fA-F-]{36})(?:-r(\d+))?(?:-x(\d+))?$")

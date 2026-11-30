@@ -23,8 +23,6 @@ struct LibraryPickerSheet: View {
     @State private var kindBefore: MediaKind?
 
     private var media: MediaModel? { model.media }
-    /// Videos already in the video being made: clips from the phone and videos from the library share one cap (`VideoCap`).
-    private var attachedVideos: Int { model.createModel.clips.counted + model.composerLibrary.filter(\.isVideo).count }
     private var currentFeed: PhotoFeed? { feeds[collectionID ?? "all"] }
     private var cap: Int { AttachSelection(attached: attached, phone: [], library: selection.ordered).libraryCap }
     private var pickedLookup: [String: LibraryPhoto] { Dictionary(feeds.values.flatMap(\.photos).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) }
@@ -36,7 +34,7 @@ struct LibraryPickerSheet: View {
             Group {
                 if let media {
                     LibraryChooser(media: media, selection: selection, collectionID: $collectionID, feeds: $feeds, onLimit: { showToast(tr("add.limit_toast", PhotoLimits.maxPhotos)) },
-                                   videoRoom: forVideo ? VideoCap.room(videos: attachedVideos) : nil, onVideoLimit: { showToast(VideoCap.message()) }, addingToLibrary: $addingToLibrary)
+                                   videoRoom: nil, onVideoLimit: { showToast(VideoCap.message()) }, addingToLibrary: $addingToLibrary)
                 } else {
                     MediaMessage(symbol: "photo.on.rectangle", title: tr("add.my_media_isnt_available"), text: tr("add.sign_in_again_to_use"), button: nil) {}
                 }
@@ -107,11 +105,7 @@ struct LibraryPickerSheet: View {
         let all = feeds.values.flatMap(\.photos)
         let lookup = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let chosen = selection.ordered.compactMap { lookup[$0] }
-        // a video can hold only so many clips on this plan, together with the clips already attached (from the phone or from Media)
-        if forVideo, case .over(let room, let n) = VideoRoom.verdict(videos: chosen.filter(\.isVideo).count, perVideo: VideoCap.perVideo(plan: model.createModel.caps.videoUpload?.clipsPerVideo),
-                                                         attachedClips: attachedVideos) {
-            showToast(chosen.filter(\.isVideo).count > VideoCap.room(videos: attachedVideos) ? VideoCap.message() : tr("mvid.room.over", room, n)); return
-        }
+        // R230: photos and videos share ONE total (`cap` above stops the selection at it): there is no separate cap on the videos of a selection
         onAdd(chosen)
         Haptics.play(.selection)
         dismiss()

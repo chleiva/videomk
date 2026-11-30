@@ -52,7 +52,7 @@
     12
    ]
   },
-  "max_photos": 100,
+  "max_photos": 300,
   "platforms": [
    {
     "aspect": "16:9",
@@ -265,7 +265,7 @@
     12
    ]
   },
-  "max_photos": 100,
+  "max_photos": 300,
   "platforms": [
    {
     "aspect": "16:9",

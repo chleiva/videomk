@@ -104,9 +104,9 @@
     <string name="composer_no_credits">You have no credits</string>
     <string name="composer_describe">Describe your video</string>
     <string name="composer_add_words">Add a few more words (%1$d to go)</string>
-    <string name="composer_limit_message">You can add up to %1$d photos. Remove one to choose another.</string>
+    <string name="composer_limit_message">You can add up to %1$d photos and videos. Remove one to choose another.</string>
     <string name="composer_choose_photos">Choose photos</string>
-    <string name="composer_choose_up_to">Choose up to %1$d photos</string>
+    <string name="composer_choose_up_to">Choose up to %1$d photos and videos</string>
     <string name="composer_from_phone">%1$d from your phone</string>
     <string name="composer_from_library">%1$d from VideoMK</string>
     <string name="composer_n_of_max">%1$d of %2$d.</string>
@@ -122,13 +122,13 @@
     <string name="composer_source_both">From your phone and VideoMK</string>
     <string name="composer_source_library">From VideoMK</string>
     <string name="composer_source_phone">From your phone</string>
-    <string name="composer_photos_of_max">%1$d of %2$d photos</string>
+    <string name="composer_photos_of_max">%1$d of %2$d photos and videos</string>
     <string name="composer_photo_n_of">Photo %1$d of %2$d</string>
     <string name="composer_remove_photo_n">Remove photo %1$d</string>
     <string name="composer_from_library_photo">From VideoMK: %1$s</string>
     <string name="composer_remove_from_video">Remove from the video</string>
     <string name="photos_preparing">Preparing %1$d of %2$d</string>
-    <string name="photos_choose_between">Choose between 1 and %1$d photos.</string>
+    <string name="photos_choose_between">Choose between 1 and %1$d photos and videos.</string>
     <string name="photos_upload_failed_one">A photo couldn\'t be uploaded. Please try again.</string>
     <string name="photos_upload_failed_some">%1$d of %2$d photos couldn\'t be uploaded. Tap Try again: your photos are still here.</string>
     <string name="dictation_mic_off_keyboard">Microphone access is off for VideoMK, so use the microphone key on your keyboard instead.</string>
@@ -243,8 +243,8 @@
         <item quantity="other">About %2$d of your %1$d photos fit in the longest video.</item>
     </plurals>
     <plurals name="photos_left_out">
-        <item quantity="one">%1$d photo was left out: a video can use up to %2$d.</item>
-        <item quantity="other">%1$d photos were left out: a video can use up to %2$d.</item>
+        <item quantity="one">%1$d photo was left out: a video can use up to %2$d photos and videos together.</item>
+        <item quantity="other">%1$d photos were left out: a video can use up to %2$d photos and videos together.</item>
     </plurals>
     <plurals name="photos_unreadable">
         <item quantity="one">%1$d photo couldn\'t be read and was skipped.</item>

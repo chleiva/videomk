@@ -317,16 +317,60 @@ def test_the_free_resolution_knob(launcher, plans_on):
     assert launch(launcher, target_minutes=0.5)["statusCode"] == 202 and started(launcher)["resolution"] == "720p"   # none given: the plan's best
 
 
-def test_photos_per_video_follow_the_plan(launcher, plans_on):
-    ids = [f"{i:016x}" for i in range(31)]
+def _upload(plans_on, user, n):
+    ids = [f"{i:016x}" for i in range(n)]
     for i in ids:
-        plans_on.s3.put_object(Bucket="assets-plans", Key=f"uploads/{USER}/{i}.jpg", Body=b"x")
-    r = launch(launcher, target_minutes=0.5, media=ids[:11])
-    assert r["statusCode"] == 403 and body_of(r)["code"] == "plan_photos" and body_of(r)["requires_plan"] == "pro" and body_of(r)["limit"] == {"photos_per_video": 10}
-    assert launch(launcher, target_minutes=0.5, media=ids[:10])["statusCode"] == 202
+        plans_on.s3.put_object(Bucket="assets-plans", Key=f"uploads/{user}/{i}.jpg", Body=b"x")
+    return ids
+
+
+def test_photos_per_video_follow_the_plan(launcher, plans_on):
+    """R230: Free 30, Pro 200, Max 300 (was 10, 30, 60). The refusal says the real number, how many were picked and, only when a higher plan allows more, which one."""
+    ids = _upload(plans_on, USER, 201)
+    r = launch(launcher, target_minutes=0.5, media=ids[:31])
+    assert r["statusCode"] == 403 and body_of(r)["code"] == "plan_photos" and body_of(r)["requires_plan"] == "pro" and body_of(r)["limit"] == {"photos_per_video": 30}
+    assert body_of(r)["message"] == "You can use up to 30 photos in one video. Choose 30 or fewer (you picked 31). Pro lets you use up to 200."
+    assert launch(launcher, target_minutes=0.5, media=ids[:30])["statusCode"] == 202
     give_plan(USER, "pro")
-    assert body_of(launch(launcher, target_minutes=1, media=ids[:31]))["requires_plan"] == "max"
-    assert launch(launcher, target_minutes=1, media=ids[:30])["statusCode"] == 202
+    r = launch(launcher, target_minutes=3, media=ids[:201])
+    assert body_of(r)["requires_plan"] == "max" and body_of(r)["message"].startswith("You can use up to 200 photos in one video. Choose 200 or fewer (you picked 201). Max lets you use up to 300.")
+    assert launch(launcher, target_minutes=3, media=ids[:200])["statusCode"] == 202
+
+
+def test_the_top_plan_refusal_names_no_upgrade_and_speaks_spanish(launcher, plans_on):
+    plans.set_config({**OPEN, "photos_per_video_max": 40})   # a knob, no deploy: Max now holds 40
+    give_plan(USER, "max")
+    ids = _upload(plans_on, USER, 45)
+    r = launch(launcher, target_minutes=3, media=ids)
+    b = body_of(r)
+    assert r["statusCode"] == 403 and b["code"] == "plan_photos" and b["requires_plan"] is None and b["limit"] == {"photos_per_video": 40}
+    assert b["message"] == "You can use up to 40 photos in one video. Choose 40 or fewer (you picked 45)." and "upgrade" not in b["message"].lower() and "Not on your plan" not in b["message"]
+    es = body_of(launcher.handler({**app_event(body={"prompt": PROMPT, "target_minutes": 3, "media": ids}), "headers": {**app_event()["headers"], "X-Locale": "es"}}, None))
+    assert es["message"] == "Puedes usar hasta 40 fotos en un video. Elige 40 o menos (elegiste 45)."
+
+
+def test_the_photo_caps_are_runtime_knobs(launcher, plans_on):
+    plans.set_config({**OPEN, "photos_per_video_free": 12, "photos_per_video_pro": 50})
+    assert [plans.rights(p)["photos_per_video"] for p in plans.ORDER] == [12, 50, 300]
+    ids = _upload(plans_on, USER, 13)
+    assert body_of(launch(launcher, target_minutes=0.5, media=ids))["limit"] == {"photos_per_video": 12}
+    plans.set_config({**OPEN, "photos_per_video_free": 9999, "photos_per_video_pro": "x"})   # out of range or not a number: the default, knob by knob
+    assert [plans.rights(p)["photos_per_video"] for p in plans.ORDER] == [30, 200, 300]
+    assert plans.KNOBS["photos_per_video_free"][0] == plans.PLANS["free"]["photos_per_video"] and plans.KNOBS["photos_per_video_pro"][0] == plans.PLANS["pro"]["photos_per_video"]
+    assert plans.KNOBS["photos_per_video_max"][0] == plans.PLANS["max"]["photos_per_video"] == plans.TECHNICAL_MAX_PHOTOS == 300
+
+
+def test_an_unlimited_account_is_held_only_by_the_technical_maximum(launcher, plans_on):
+    plans.set_config({**OPEN, "photos_per_video_max": 40, "photos_per_video_free": 5})   # the plan caps are low on purpose
+    plans_on.ddb.Table("Flags").put_item(Item={"user_id": OTHER, "unlimited": True})
+    ids = _upload(plans_on, OTHER, 301)
+    ok = launch(launcher, user=OTHER, target_minutes=12, media=ids[:84], platform=None)       # the owner's 84 photos
+    assert ok["statusCode"] == 202, ok["body"]
+    assert launch(launcher, user=OTHER, target_minutes=12, media=ids[:300], platform=None)["statusCode"] == 202
+    r = launch(launcher, user=OTHER, target_minutes=12, media=ids[:301], platform=None)      # more than the engine handles: the same plain answer for everybody
+    assert r["statusCode"] == 400 and body_of(r)["message"] == "A video can use up to 300 photos and videos together. Choose 300 or fewer (you picked 301)."
+    c = caps(user=OTHER)
+    assert c["max_photos"] == 300 and c["plan_max_photos"] == 300 and c["plan"]["limits"]["photos_per_video"] == 300
 
 
 def test_premium_looks_are_flagged_for_max_only(launcher, plans_on):
@@ -439,7 +483,7 @@ def test_capabilities_say_the_plan_what_is_locked_and_that_upgrading_cannot_be_b
     res = {r["id"]: r for r in c["resolutions"]}
     assert res["2160p"]["available"] is False and res["2160p"]["requires_plan"] == "max" and res["1080p"]["available"] is True and res["1080p"]["requires_plan"] is None
     assert c["lengths"]["max_minutes"] == 12 and c["lengths"]["plan_max_seconds"] == 30 and [x["requires_plan"] for x in c["lengths"]["locked"]] == ["pro", "max"]   # every length stays listed: locked ones get a badge
-    assert c["max_photos"] == 100 and c["plan_max_photos"] == 10
+    assert c["max_photos"] == 300 and c["plan_max_photos"] == 30
     assert [(p["id"], p["limits"]["credits_per_month"]) for p in c["plan"]["plans"]] == [("free", 0), ("pro", 30), ("max", 120)]
     assert c["plan"]["plans"][2]["products"]["apple"]["monthly"] == "com.videomk.app.max.monthly" and c["plan"]["plans"][1]["price_usd"] == {"monthly": 14.99, "yearly": 149.99}
     wm = {m["id"]: m for m in c["watermark"]["modes"]}
@@ -447,7 +491,7 @@ def test_capabilities_say_the_plan_what_is_locked_and_that_upgrading_cannot_be_b
     give_plan(USER, "max", until=int(__import__("time").time()) + 30 * DAY, renews=True, source="apple")
     c = caps()
     assert c["plan"]["id"] == "max" and c["plan"]["managed_by"] == "apple" and c["plan"]["renews"] and c["plan"]["period_end"].endswith("Z") and c["plan"]["locked"] == []
-    assert {r["id"]: r["available"] for r in c["resolutions"]}["2160p"] is True and c["plan_max_photos"] == 60 and c["lengths"]["plan_max_seconds"] == 720
+    assert {r["id"]: r["available"] for r in c["resolutions"]}["2160p"] is True and c["plan_max_photos"] == 300 and c["lengths"]["plan_max_seconds"] == 720
     assert not c["watermark"]["forced"] and all(m["available"] for m in c["watermark"]["modes"])
 
 

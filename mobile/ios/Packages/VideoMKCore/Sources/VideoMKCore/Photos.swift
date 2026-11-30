@@ -2,9 +2,32 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Photos the user attaches to a video (up to 100).
+/// Photos the user attaches to a video.
 public enum PhotoLimits {
-    public static let maxPhotos = 100
+    /// What every earlier build allowed, and what holds until the server has said the account's number (R230).
+    public static let defaultMaxPhotos = 100
+    private final class Box: @unchecked Sendable {
+        private let lock = NSLock()
+        private var n = PhotoLimits.defaultMaxPhotos
+        var value: Int { get { lock.lock(); defer { lock.unlock() }; return n } set { lock.lock(); n = newValue; lock.unlock() } }
+    }
+    private static let box = Box()
+
+    /// The most photos ONE video may take for THIS account: `plan_max_photos` of the capabilities (the plan's cap, or the technical maximum for an unlimited account), never above `max_photos`.
+    /// The server decides, the app follows.
+    public static var maxPhotos: Int { box.value }
+
+    /// The limit from the two numbers of the capabilities answer; a missing or invalid number is "not said" (pure).
+    public static func limit(maxPhotos: Int?, planMaxPhotos: Int?) -> Int {
+        let tech = maxPhotos.flatMap { $0 >= 1 ? $0 : nil } ?? defaultMaxPhotos
+        let plan = planMaxPhotos.flatMap { $0 >= 1 ? $0 : nil } ?? tech
+        return max(1, min(tech, plan))
+    }
+    /// Called with every capabilities answer (`CreateModel.applyLoadedCaps`).
+    public static func follow(maxPhotos: Int?, planMaxPhotos: Int?) { box.value = limit(maxPhotos: maxPhotos, planMaxPhotos: planMaxPhotos) }
+    /// Tests only: back to the default.
+    public static func reset() { box.value = defaultMaxPhotos }
+
     public static let maxUploadBytes = 10_000_000
     public static let prepareParallelism = 3     // originals are big: only a few are decoded at a time
     public static let uploadParallelism = 4

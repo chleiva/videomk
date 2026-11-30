@@ -11,12 +11,14 @@ Unlimited (staff and test) accounts are never held by the plan table: enabled, a
 from typing import Any, Dict, Optional, Union
 
 from common import plans
+from common.photo_ids import MAX_PHOTOS as TECHNICAL_MAX_ITEMS   # the one technical ceiling of photos + videos in one video (R230)
 
 PLAN_MAX_VIDEO_MIN = {"free": 5.0, "pro": 30.0, "max": 120.0}   # D3
 LIMIT_TOLERANCE_S = 90.0     # slice 5a: a video is within the limit up to the limit + max(90 s, 3 %)
 LIMIT_TOLERANCE_FRAC = 0.03
 CREDIT_MINUTES = 5.0         # 1 credit per started 5 minutes of each video (lv.pricing.credits_for)
-MAX_VIDEOS = 4               # videos in one job
+MAX_VIDEOS = TECHNICAL_MAX_ITEMS   # R230: the technical backstop of videos in one job (it was 4). The per-plan number is the SAME runtime knob as photos (`photos_per_video_<plan>`: photos and videos share one total); an unlimited account has only this backstop
+MAX_JOB_MINUTES = 600.0      # R230: a job holds at most this many minutes of (trimmed) source video in all, whatever their number: 4 videos of the longest Max length (123.6 min) were 494 minutes, so nothing that worked is refused. A workflow keeps at most 25,000 history events and 13 chunks of a long video use hundreds of them: unmeasured beyond this, tune the constant after a live check
 MAX_FILE_GB = 20
 MIN_SOURCE_SECONDS = 1.0     # R227: the shortest source accepted (a video under one second is refused as unreadable); anything from 1 s up is summarised, 1 credit minimum, a short one is used whole when nothing else can be chosen
 MIN_TRIM_SECONDS = 5.0       # R227: the shortest trimmed range (a source shorter than that may be taken whole); lv.trim.MIN_TRIM_S
@@ -45,6 +47,13 @@ def daily_jobs(plan: str, cfg: Optional[Dict[str, Any]] = None) -> int:
     return int(plans.rights(plan, cfg)["lv_jobs_per_day"])
 
 
+def max_videos(plan: str, unlimited: bool = False, cfg: Optional[Dict[str, Any]] = None) -> int:
+    """Videos in one job for this account: the plan's total of photos and videos per video (knob `photos_per_video_<plan>`), the technical backstop for an unlimited account. Never above the backstop."""
+    if unlimited:
+        return MAX_VIDEOS
+    return min(MAX_VIDEOS, int(plans.rights(plan, cfg)["photos_per_video"]))
+
+
 def requires_plan(cfg: Optional[Dict[str, Any]] = None) -> Optional[str]:
     """The cheapest plan with long videos on (what the refusal names as the upgrade), or None when no plan has it."""
     return plans.lowest_plan(lambda x: x["lv_enabled"], cfg)
@@ -57,11 +66,11 @@ def best_daily_jobs(cfg: Optional[Dict[str, Any]] = None) -> int:
 def info(plan: str, unlimited: bool = False, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """What one account may do with long videos now. `unlimited` accounts are never held by the plan table. With plans switched off `daily_jobs` is None (the stack's setting decides)."""
     if not plans.enabled():
-        return {"plan": plan, "unlimited": bool(unlimited), "enabled": True, "daily_jobs": None, "requires_plan": None, "max_minutes": max_minutes(plan)}
+        return {"plan": plan, "unlimited": bool(unlimited), "enabled": True, "daily_jobs": None, "requires_plan": None, "max_minutes": max_minutes(plan), "max_videos": MAX_VIDEOS}
     cfg = plans.config() if cfg is None else cfg
     on = True if unlimited else enabled(plan, cfg)
     return {"plan": plan, "unlimited": bool(unlimited), "enabled": on, "daily_jobs": best_daily_jobs(cfg) if unlimited else daily_jobs(plan, cfg),
-            "requires_plan": None if on else requires_plan(cfg), "max_minutes": max_minutes("max" if unlimited else plan)}
+            "requires_plan": None if on else requires_plan(cfg), "max_minutes": max_minutes("max" if unlimited else plan), "max_videos": max_videos(plan, unlimited, cfg)}
 
 
 def refusal(i: Dict[str, Any], locale: Optional[str]) -> Dict[str, Any]:
@@ -76,6 +85,6 @@ def capabilities(plan: str, unlimited: bool, paused: bool = False, cfg: Optional
     i = info(plan, unlimited, cfg)
     top = max_minutes(plan if not unlimited else "max")
     return {"enabled": i["enabled"], "available": bool(i["enabled"] and not paused), "paused": bool(paused), "requires_plan": i["requires_plan"], "max_minutes": top, "max_minutes_allowed": limit_allowed_minutes(top),
-            "daily_jobs": i["daily_jobs"], "credits_per_5min": 1, "credit_minutes": CREDIT_MINUTES, "max_videos": MAX_VIDEOS, "max_file_gb": MAX_FILE_GB,
+            "daily_jobs": i["daily_jobs"], "credits_per_5min": 1, "credit_minutes": CREDIT_MINUTES, "max_videos": i["max_videos"], "max_job_minutes": MAX_JOB_MINUTES, "max_file_gb": MAX_FILE_GB,
             "trim": True, "min_trim_seconds": MIN_TRIM_SECONDS, "min_source_seconds": MIN_SOURCE_SECONDS,   # R227: this server accepts `videos[i].trim {start_s, end_s}`; the clients draw the Trim control only when `trim` is true
-            "plans": {p: {"enabled": enabled(p, cfg), "max_minutes": max_minutes(p), "daily_jobs": daily_jobs(p, cfg)} for p in plans.ORDER}}
+            "plans": {p: {"enabled": enabled(p, cfg), "max_minutes": max_minutes(p), "daily_jobs": daily_jobs(p, cfg), "max_videos": max_videos(p, False, cfg)} for p in plans.ORDER}}

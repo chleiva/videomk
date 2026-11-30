@@ -41,7 +41,7 @@ data class LvCaps(
                 requiresPlan = o.str("requires_plan")?.takeIf { it.isNotBlank() },
                 maxMinutes = max, maxMinutesAllowed = o.num("max_minutes_allowed") ?: LvRules.allowedMinutes(max), dailyJobs = o.int("daily_jobs") ?: 0,
                 creditsPer5Min = o.int("credits_per_5min") ?: 1, creditMinutes = o.num("credit_minutes") ?: 5.0,
-                maxVideos = (o.int("max_videos") ?: DEFAULT_MAX_VIDEOS).coerceIn(1, 10), maxFileGb = o.int("max_file_gb") ?: DEFAULT_MAX_FILE_GB,
+                maxVideos = (o.int("max_videos") ?: DEFAULT_MAX_VIDEOS).coerceIn(1, 600), maxFileGb = o.int("max_file_gb") ?: DEFAULT_MAX_FILE_GB,
                 trim = o.bool("trim") == true, plans = plans,
             )
         }

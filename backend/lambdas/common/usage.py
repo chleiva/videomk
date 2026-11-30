@@ -34,16 +34,19 @@ def daily_limit() -> int:
         return DEFAULT_DAILY_LIMIT
 
 
-def consume(user_id: str, *, limit: Optional[int] = None, table_name: Optional[str] = None) -> int:
-    """Atomically take one unit of today's quota. Raises QuotaExceeded when spent."""
+def consume(user_id: str, *, limit: Optional[int] = None, table_name: Optional[str] = None, n: int = 1) -> int:
+    """Atomically take `n` units (default one) of today's quota, all or none. Raises QuotaExceeded when spent (R230: `n` lets 300 photos take their quota in ONE write)."""
     limit = daily_limit() if limit is None else limit
+    n = max(1, int(n))
+    if n > limit:
+        raise QuotaExceeded(f"Daily limit of {limit} reached")
     try:
         res = _table(table_name).update_item(
             Key={"user_id": user_id, "day": _today()},
             UpdateExpression="ADD #c :one SET #ttl = :ttl",
-            ConditionExpression="attribute_not_exists(#c) OR #c < :limit",
+            ConditionExpression="attribute_not_exists(#c) OR #c <= :limit",
             ExpressionAttributeNames={"#c": "count", "#ttl": "ttl"},
-            ExpressionAttributeValues={":one": 1, ":limit": limit, ":ttl": int(time.time()) + 3 * 86400},
+            ExpressionAttributeValues={":one": n, ":limit": limit - n, ":ttl": int(time.time()) + 3 * 86400},
             ReturnValues="UPDATED_NEW",
         )
         return int(res["Attributes"]["count"])

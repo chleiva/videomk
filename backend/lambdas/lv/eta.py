@@ -19,6 +19,7 @@ from lv import media, pricing
 
 CHUNK_CONCURRENCY = 13      # R213: a Max-plan video (123.6 min) is 13 chunks, all run at once (it was 10: the last 2 waited for a second wave, about 75 s). Same number as the Map in lv_stack.py (test_lv_stack_cdk.py pins both)
 WINDOW_CONCURRENCY = 4
+VIDEO_CONCURRENCY = 4       # R230: videos of one job that run side by side (lv_stack.py has the same number); a job with more videos runs them in waves
 FIXED_S = 20.0              # probe, merge, reduce, result, state machine overhead
 STT_BASE_S = 30.0           # fitted on the first live job (12.15 minutes, 2 chunks, mixed languages: Transcribe 600 s of audio about 75 s, 131 s of audio about 25 s); one data point: re-fit with more
 STT_PER_MIN_S = 4.5
@@ -46,6 +47,16 @@ def estimate(minutes: float, cls: str = "1080p_h264", has_audio: bool = True, re
     if render_output_min > 0:
         p50 += RENDER_S_PER_OUT_MIN * render_output_min + JOIN_S
     return int(round(p50)), int(round(p50 * P90_FACTOR))
+
+
+def job(estimates) -> Optional[Tuple[int, int]]:
+    """(p50, p90) seconds of a job from the (p50, p90) of each of its videos: the videos run VIDEO_CONCURRENCY at a time, so the longest ones go first and each wave takes as long as its slowest video
+    (up to 4 videos: the slowest one, as before). None for no videos."""
+    ests = sorted(((int(a), int(b)) for a, b in estimates), key=lambda e: -e[0])
+    if not ests:
+        return None
+    waves = [ests[i:i + VIDEO_CONCURRENCY] for i in range(0, len(ests), VIDEO_CONCURRENCY)]
+    return sum(max(e[0] for e in w) for w in waves), sum(max(e[1] for e in w) for w in waves)
 
 
 NOTE = {

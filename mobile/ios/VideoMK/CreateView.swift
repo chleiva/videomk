@@ -113,7 +113,7 @@ struct CreateView: View {
         .onDisappear { dictation.stop(); typing?.cancel() }
         .onChange(of: focused) { _, f in if f { finishTyping() } }
         .sheet(isPresented: $showingLibrary) {
-            LibraryPickerSheet(attached: totalPhotos) { library in
+            LibraryPickerSheet(attached: attachedTotal) { library in
                 let known = Set(model.composerLibrary.map(\.id))
                 model.composerLibrary += library.filter { !known.contains($0.id) }
                 create.photos.libraryCount = libraryCount
@@ -122,7 +122,9 @@ struct CreateView: View {
         // "Photo library" is the system picker itself: no sheet of ours in between. It only lets through what still fits in one video.
         .photosPicker(isPresented: $showingPhonePicker, selection: $phoneItems, maxSelectionCount: phonePickerMax, selectionBehavior: .ordered, matching: phonePickerFilter, photoLibrary: .shared())
         .modifier(ClipAttachments(create: create))
-        .onChange(of: libraryVideoCount, initial: true) { _, n in create.clips.libraryVideos = n }
+        .onChange(of: libraryVideoCount, initial: true) { _, n in create.clips.libraryVideos = n; create.photos.videosAttached = n + create.clips.counted }
+        .onChange(of: create.clips.counted, initial: true) { _, n in create.photos.videosAttached = libraryVideoCount + n }
+        .onChange(of: totalPhotos, initial: true) { _, n in create.clips.photosAttached = n }
         // videos of My media: the one question (which 5 seconds, the sound), then the server prepares the cut
         .onChange(of: model.composerLibrary, initial: true) { _, list in create.libraryClips.sync(list) }
         .sheet(isPresented: Binding(get: { !create.libraryClips.asking.isEmpty }, set: { if !$0 { create.libraryClips.dismiss() } })) { LibraryCutSheet(clips: create.libraryClips, media: model.media) }
@@ -296,7 +298,7 @@ struct CreateView: View {
         ForEach(AttachMenu.items, id: \.self) { item in
             switch item {
             case .fromVideoMK:
-                Button { open(.library) } label: { Label(tr(item.titleKey), systemImage: "photo.stack") }.disabled(model.media == nil || (create.photos.remaining <= 0 && VideoCap.room(videos: videoCount) <= 0)).accessibilityIdentifier(item.identifier)
+                Button { open(.library) } label: { Label(tr(item.titleKey), systemImage: "photo.stack") }.disabled(model.media == nil || create.photos.remaining <= 0).accessibilityIdentifier(item.identifier)
             case .fromPhone:
                 Button { open(.phone) } label: {
                     Label(tr(item.titleKey), systemImage: "iphone")
@@ -309,22 +311,24 @@ struct CreateView: View {
 
     /// Videos in this video: clips from the phone (not the failed ones) and videos from the library. The one number the cap and the counter read.
     private var videoCount: Int { create.clips.counted + libraryVideoCount }
+    /// Photos AND videos in this video: ONE total (R230).
+    private var attachedTotal: Int { totalPhotos + videoCount }
     /// R203: the picker is sized by what a video can still hold (the cap), never by the plan: it always shows photos AND videos. The plan only decides what is done with a video after the pick.
-    private var phoneKinds: AttachMenu.PhoneKinds { AttachMenu.phoneKinds(photoRoom: create.photos.remaining, videoRoom: VideoCap.room(videos: videoCount)) }
+    private var phoneKinds: AttachMenu.PhoneKinds { AttachMenu.phoneKinds(photoRoom: create.photos.remaining, videoRoom: VideoCap.room(attached: attachedTotal)) }
     private var phonePickerFilter: PHPickerFilter {
         switch phoneKinds { case .photosAndVideos: .any(of: [.images, .videos]); case .videosOnly: .videos; default: .images }
     }
     private var phonePickerMax: Int {
         switch phoneKinds {
-        case .photosAndVideos: max(1, create.photos.remaining + VideoCap.room(videos: videoCount))
-        case .videosOnly: max(1, VideoCap.room(videos: videoCount))
+        case .photosAndVideos: max(1, create.photos.remaining)   // one pool for both kinds
+        case .videosOnly: max(1, VideoCap.room(attached: attachedTotal))
         default: max(1, create.photos.remaining)
         }
     }
     /// Under "From your phone": why videos are not part of this pick right now (the row stays usable for photos). Where the server does not offer clips: nothing.
     private var phoneReason: String? {
-        if videoCount >= VideoCap.max { return VideoCap.message() }
-        return videoReason(VideoClipRules.entry(create.caps.videoUpload, leftToday: create.clips.leftToday, clipsInVideo: create.clips.counted))
+        if attachedTotal >= VideoCap.max { return VideoCap.message() }
+        return videoReason(VideoClipRules.entry(create.caps.videoUpload, leftToday: create.clips.leftToday, clipsInVideo: attachedTotal))
     }
 
     private func videoReason(_ e: VideoEntry) -> String? {
@@ -401,8 +405,8 @@ struct CreateView: View {
                     // "Keep in my media": one tap saves the ready clips in the library (a limit or a pause is said calmly; where videos are not offered, nothing shows)
                     if let m = model.media, m.videoEntry.allowsKeep { KeepInMediaRow(clips: create.clips, keeper: m.keeper) }
                 }
-                if let c = VideoCap.counter(videos: videoCount) {
-                    Text(c).font(.role(.footnote).monospacedDigit()).foregroundStyle(videoCount >= VideoCap.max ? Theme.warning : Theme.textSecondary).accessibilityIdentifier("videoCounter")
+                if videoCount > 0, let c = VideoCap.counter(attached: attachedTotal) {   // "N of M photos and videos" once there is a video
+                    Text(c).font(.role(.footnote).monospacedDigit()).foregroundStyle(attachedTotal >= VideoCap.max ? Theme.warning : Theme.textSecondary).accessibilityIdentifier("videoCounter")
                 }
                 if let p = create.photos.preparingText { Text(p).font(.role(.footnote, weight: .semibold)).foregroundStyle(Theme.primary).accessibilityIdentifier("photosPreparing") }
             }

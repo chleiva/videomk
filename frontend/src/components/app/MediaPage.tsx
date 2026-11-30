@@ -19,7 +19,7 @@ import UploadBanner from "./UploadBanner";
 import { useLibrary } from "./useLibrary";
 import { useUploadQueue } from "./useUploadQueue";
 import { useRawAdder } from "./useRawAdder";
-import { addToCollection, createCollection, deleteCollection, deletePhotos, emptySelection, formatBytes, MAX_SELECT, pendingIds, SETTLE_DELAYS_MS, storageTone } from "../../lib/library";
+import { addToCollection, createCollection, deleteCollection, deletePhotos, emptySelection, formatBytes, maxSelect, pendingIds, SETTLE_DELAYS_MS, storageTone } from "../../lib/library";
 import { DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_SECONDS } from "../../lib/library";
 import type { Photo, Selection } from "../../lib/library";
 import { getCapabilities } from "../../lib/create";
@@ -52,7 +52,7 @@ export default function MediaPage() {
   const sumLimits = lib.summary?.videos;
   const limits = useMemo(() => ({ maxBytes: sumLimits?.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES, maxSeconds: sumLimits?.maxSeconds ?? DEFAULT_MAX_SECONDS }), [sumLimits?.maxFileBytes, sumLimits?.maxSeconds]);
   const vids = useRawAdder((items) => readyRef.current(items), limits);
-  const [sel, setSelRaw] = useState<Selection>(() => { try { const ids = JSON.parse(sessionStorage.getItem(SELECTION) || "null"); return Array.isArray(ids) && ids.length ? { ids: ids.filter((x) => typeof x === "string").slice(0, MAX_SELECT), anchor: null } : emptySelection; } catch { return emptySelection; } });
+  const [sel, setSelRaw] = useState<Selection>(() => { try { const ids = JSON.parse(sessionStorage.getItem(SELECTION) || "null"); return Array.isArray(ids) && ids.length ? { ids: ids.filter((x) => typeof x === "string").slice(0, maxSelect()), anchor: null } : emptySelection; } catch { return emptySelection; } });
   const setSel = useCallback((next: Selection) => { setSelRaw(next); try { if (next.ids.length) sessionStorage.setItem(SELECTION, JSON.stringify(next.ids)); else sessionStorage.removeItem(SELECTION); } catch { /* private mode */ } }, []);
   const [selectMode, setSelectMode] = useState(() => sel.ids.length > 0);   // Select: tiles tick instead of opening; it ends with Done, the close (x), or when the video is sent
   const [viewer, setViewer] = useState<number | null>(null);
@@ -184,14 +184,13 @@ export default function MediaPage() {
   const places = sum?.places.slice(0, 3) ?? [];
   const inCollection = lib.filter.kind === "collection" ? sum?.collections.find((c) => c.id === (lib.filter as any).value) : undefined;
   const tally = useMemo(() => kindTally(sel.ids, lib.items), [sel.ids, lib.items]);
-  const perVideo = vcaps?.clipsPerVideo ?? 2;
-  const room = videoRoom(tally.videos, perVideo);
+  const room = videoRoom(tally.photos + tally.videos, maxSelect());   // R230: photos and videos are ONE total, the account's number from the server
   const toggleFilter = (f: Parameters<typeof lib.setFilter>[0]) => { const cur = lib.filter; lib.setFilter(cur.kind === f.kind && (cur as any).value === (f as any).value ? { kind: "all" } : f); };
 
   function makeVideo(ids: string[]) {
     const byId = new Map(lib.items.map((p) => [p.id, p] as const));
     const picks = ids.map((id) => byId.get(id)).filter(Boolean).map((p) => ({ id: p!.id, thumb_url: p!.thumb_url, kind: p!.kind, ...(p!.kind === "video" ? { duration: p!.duration, hasAudio: p!.hasAudio, ...(!p!.original ? { legacy: true } : {}) } : {}) }));
-    try { sessionStorage.setItem(HANDOFF, JSON.stringify(picks.slice(0, MAX_SELECT))); } catch { /* full: the composer opens without them */ }
+    try { sessionStorage.setItem(HANDOFF, JSON.stringify(picks.slice(0, maxSelect()))); } catch { /* full: the composer opens without them */ }
     location.assign("/new");
   }
   async function doDelete(ids: string[]) {
@@ -243,7 +242,7 @@ export default function MediaPage() {
   else if (lib.loading && lib.items.length === 0) body = <div className="mgrid" role="status" aria-label={t("gen.loading")}>{Array.from({ length: 12 }, (_, i) => <div key={i} className="mtile skeleton" />)}</div>;
   else if (!lib.query && !filterOn && lib.items.length === 0) body = pendingOn ? null : <EmptyState {...emptyOf(lib.kind)} />;
   else if (lib.items.length === 0) body = <EmptyState {...noMatch} />;
-  else body = <MediaGrid items={lib.items} grouped={!lib.query.trim() && lib.filter.kind !== "collection"} selection={sel} onSelection={setSel} onOpen={(id) => setViewer(order.indexOf(id))} selectOnly={selectMode} max={MAX_SELECT} hasMore={lib.more} onMore={lib.loadMore} />;
+  else body = <MediaGrid items={lib.items} grouped={!lib.query.trim() && lib.filter.kind !== "collection"} selection={sel} onSelection={setSel} onOpen={(id) => setViewer(order.indexOf(id))} selectOnly={selectMode} max={maxSelect()} hasMore={lib.more} onMore={lib.loadMore} />;
 
   const confirmTally = confirm ? kindTally(confirm, lib.items) : { photos: 0, videos: 0 };
   const dt = confirm ? deleteTitleKey(confirmTally.photos || (confirmTally.videos ? 0 : confirm.length), confirmTally.videos) : null;
@@ -294,9 +293,9 @@ export default function MediaPage() {
             items={[...(sum?.collections ?? []).map((c) => ({ id: c.id, label: `${c.emoji ? c.emoji + " " : ""}${c.name}`, disabled: !selecting })), { id: "__new", label: t("media.new_collection"), disabled: !selecting }]}
             onPick={(id) => { if (id === "__new") { setPendingAdd(sel.ids); setNewName(""); } else void addTo(id, sel.ids, sum?.collections.find((c) => c.id === id)?.name ?? ""); }} />
           <button type="button" className="icon-btn selbar-del" aria-label={t("media.delete")} disabled={!selecting} onClick={() => setConfirm(sel.ids)}><Icon name="trash" size={22} /></button>
-          <button type="button" className="btn btn-primary selbar-go" disabled={!selecting || !room.fits} aria-describedby={tally.videos > 0 ? "selbar-room" : undefined} onClick={() => makeVideo(sel.ids)}><Icon name="newvideo" size={18} />{t("media.make_video_n", { n: sel.ids.length })}</button>
+          <button type="button" className="btn btn-primary selbar-go" disabled={!selecting || !room.fits} aria-describedby={!room.fits ? "selbar-room" : undefined} onClick={() => makeVideo(sel.ids)}><Icon name="newvideo" size={18} />{t("media.make_video_n", { n: sel.ids.length })}</button>
           <button type="button" className="icon-btn" aria-label={t("media.clear_selection")} onClick={endSelect}><Icon name="close" size={20} /></button>
-          {tally.videos > 0 && <p id="selbar-room" className={`selbar-room ${room.fits ? "" : "is-over"}`} role="status">{room.fits ? t("media.v_room", { n: room.room }) : t("media.v_room_over", { n: room.room })}{!room.fits && sum?.can_upgrade && <> <a className="cost-link" href="/wallet/">{t("media.v_see_plans")}</a></>}</p>}
+          {!room.fits && <p id="selbar-room" className="selbar-room is-over" role="status">{t("media.v_room_over", { n: room.room })}{sum?.can_upgrade && <> <a className="cost-link" href="/wallet/">{t("media.v_see_plans")}</a></>}</p>}
         </div>
       )}
 

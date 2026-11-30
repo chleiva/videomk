@@ -50,13 +50,15 @@ export function kindTally(ids: readonly string[], items: readonly Pick<Photo, "i
   for (const id of ids) { const k = by.get(id); if (k === "video") videos++; else if (k) photos++; }
   return { photos, videos };
 }
-/** The ids kept within a cap per kind, in the order given (so the newest pick is the one dropped). */
-export function limitByKind(ids: readonly string[], items: readonly Pick<Photo, "id" | "kind">[], max: { photos: number; videos: number }): { ids: string[]; droppedVideos: boolean; droppedPhotos: boolean } {
+/** The ids kept within a cap per kind and, when given, a total over both kinds, in the order given (so the newest pick is the one dropped). */
+export function limitByKind(ids: readonly string[], items: readonly Pick<Photo, "id" | "kind">[], max: { photos: number; videos: number }, total = Infinity): { ids: string[]; droppedVideos: boolean; droppedPhotos: boolean } {
   const by = new Map(items.map((p) => [p.id, p.kind] as const));
   let ph = 0, vi = 0, droppedVideos = false, droppedPhotos = false;
   const out: string[] = [];
   for (const id of ids) {
-    if (by.get(id) === "video") { if (vi < max.videos) { vi++; out.push(id); } else droppedVideos = true; }
+    const video = by.get(id) === "video";
+    if (out.length >= total) { if (video) droppedVideos = true; else droppedPhotos = true; continue; }   // R230: photos and videos share ONE total (`total`), whatever the kind
+    if (video) { if (vi < max.videos) { vi++; out.push(id); } else droppedVideos = true; }
     else if (ph < max.photos) { ph++; out.push(id); } else droppedPhotos = true;
   }
   return { ids: out, droppedVideos, droppedPhotos };

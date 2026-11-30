@@ -29,7 +29,7 @@ private final class NoMedia: ClipMediaTools, @unchecked Sendable {
 
     @Test func fromYourPhoneAlwaysOffersPhotosAndVideosTogetherWhateverThePlanSaysAboutClips() {
         #expect(AttachMenu.phoneKinds(photoRoom: 50, videoRoom: 2) == .photosAndVideos)
-        #expect(AttachMenu.phoneKinds(photoRoom: 50, videoRoom: VideoCap.room(videos: 0)) == .photosAndVideos)   // the room is the video cap (6), never the plan
+        #expect(AttachMenu.phoneKinds(photoRoom: 50, videoRoom: VideoCap.room(attached: 0)) == .photosAndVideos)   // the room is the one total of photos and videos (R230), never the plan
         #expect(AttachMenu.phoneKinds(photoRoom: 50, videoRoom: 0) == .photosOnly)
         #expect(AttachMenu.phoneKinds(photoRoom: 0, videoRoom: 2) == .videosOnly)
         #expect(AttachMenu.phoneKinds(photoRoom: 0, videoRoom: 0) == .nothing)
@@ -44,25 +44,29 @@ private final class NoMedia: ClipMediaTools, @unchecked Sendable {
         spanish { #expect(VideoClipRules.refusal(.hidden, clipsPerVideo: nil) == "Agregar videos no está disponible por ahora. Las fotos siguen funcionando.") }
     }
 
-    @Test func theCapIsSixAndTheCounterShowsOnceThereIsAVideo() {
-        #expect(VideoCap.max == 6 && VideoCap.room(videos: 5) == 1 && VideoCap.room(videos: 6) == 0 && VideoCap.room(videos: 9) == 0)
-        #expect(VideoCap.counter(videos: 0) == nil)
-        #expect(VideoCap.perVideo(plan: 10) == 6 && VideoCap.perVideo(plan: 2) == 2)
+    /// R230: photos and videos share ONE total per video (the server's number for the account); there is no separate cap on videos (it was 6). The tests of this package run in
+    /// parallel, so none of them changes the global limit: they read the default (100) and check the pure rule.
+    @Test func photosAndVideosShareOneTotalAndTheCounterSaysNOfMOverBoth() {
+        #expect(VideoCap.max == PhotoLimits.maxPhotos && VideoCap.room(attached: 95) == VideoCap.max - 95 && VideoCap.room(attached: VideoCap.max) == 0 && VideoCap.room(attached: VideoCap.max + 40) == 0)
+        #expect(VideoCap.counter(attached: 0) == nil)
+        #expect(VideoCap.perVideo(plan: 10_000) == VideoCap.max && VideoCap.perVideo(plan: 2) == 2)
         if Localization.shared.language == .en {
-            #expect(VideoCap.counter(videos: 5) == "5 of 6 videos"); #expect(VideoCap.message() == "Up to 6 videos in one video. Remove one to add another.")
+            #expect(VideoCap.counter(attached: 84) == "84 of \(VideoCap.max) photos and videos"); #expect(VideoCap.message() == "Up to \(VideoCap.max) photos and videos in one video. Remove one to add another.")
         }
-        spanish { #expect(VideoCap.counter(videos: 5) == "5 de 6 videos"); #expect(VideoCap.message() == "Hasta 6 videos en un video. Quita uno para agregar otro.") }
+        spanish { #expect(VideoCap.counter(attached: 84) == "84 de \(VideoCap.max) fotos y videos"); #expect(VideoCap.message() == "Hasta \(VideoCap.max) fotos y videos en un video. Quita uno para agregar otro.") }
     }
 
     @MainActor @Test func clipsAndLibraryVideosShareTheCapAtPickTime() {
         let m = ClipsModel(media: NoMedia(), directory: FileManager.default.temporaryDirectory.appendingPathComponent("clips-\(UUID().uuidString)"))
         m.setCaps(VideoUploadCapabilities(clipsPerDay: 0, clipsLeftToday: 100, clipsPerVideo: 10))
-        #expect(m.allowance == 6)
+        #expect(m.allowance == 10)                // R230: no separate cap of 6 videos: the plan's total is the limit
         m.libraryVideos = 5
-        #expect(m.allowance == 1)
-        #expect(m.reserve(3).count == 1)          // five library videos in: only one more clip is taken, the rest are left out
+        #expect(m.allowance == 5)
+        m.photosAttached = 3                      // photos share the same total
+        #expect(m.allowance == 2)
+        #expect(m.reserve(3).count == 2)          // five library videos and three photos in: only two more clips are taken, the rest are left out
         #expect(m.allowance == 0 && m.reserve(1).isEmpty)
-        m.libraryVideos = 0; #expect(m.allowance == 5)
+        m.libraryVideos = 0; m.photosAttached = 0; #expect(m.allowance == 8)
     }
 
     @Test func theServersValidationSentenceBecomesAPlainOneAndTheCardOffersEdit() {
@@ -70,13 +74,13 @@ private final class NoMedia: ClipMediaTools, @unchecked Sendable {
         let p = RejectText.plain(raw)
         #expect(p.editable)
         #expect(!(p.text ?? "").contains("video_assets") && !(p.text ?? "").contains("'"))
-        if Localization.shared.language == .en { #expect(p.text == "One video can use up to 6 videos. Remove some and send it again.") }
+        if Localization.shared.language == .en { #expect(p.text == "A video can use up to 6 photos and videos together. Remove some and send it again.") }
         let other = RejectText.plain("'dictation_ids' must be a list of at most 20 dictation ids")
         #expect(other.editable && !(other.text ?? "").contains("dictation_ids"))
         #expect(RejectText.plain("invalid_request: bad field").editable)
         let human = RejectText.plain("This request is not something we can make a video about.")
         #expect(human.text == "This request is not something we can make a video about." && !human.editable)
         #expect(RejectText.plain(nil) == RejectText.Plain(text: nil, editable: false))
-        spanish { #expect(RejectText.plain(raw).text == "Un video puede usar hasta 6 videos. Quita algunos y envíalo de nuevo."); #expect(tr("reject.edit_send") == "Editar y enviar de nuevo") }
+        spanish { #expect(RejectText.plain(raw).text == "Un video puede usar hasta 6 fotos y videos juntos. Quita algunos y envíalo de nuevo."); #expect(tr("reject.edit_send") == "Editar y enviar de nuevo") }
     }
 }

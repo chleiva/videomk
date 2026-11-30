@@ -207,22 +207,23 @@ def test_a_clip_taken_in_create_and_a_prepared_library_video_are_brought_togethe
 
 # ======================================================================== the clip cap (WP0)
 def test_the_six_clip_backstop_has_a_machine_code_a_plain_sentence_and_keeps_the_old_text(launcher):  # noqa: F811
-    seven = [format(i, "032x") for i in range(1, 8)]
+    seven = [format(i, "032x") for i in range(1, 302)]   # R230: the backstop is the technical total of photos and videos (300), not 6
     r = launcher.handler(_event(body={"prompt": PROMPT, "video_assets": seven}), None)
     body = json.loads(r["body"])
-    assert r["statusCode"] == 400 and body["code"] == "too_many_video_clips" and body["max"] == 6
-    assert body["message"] == "'video_assets' must be a list of at most 6 different clip ids"                 # released apps match this text
-    assert body["user_message"] == "One video can use up to 6 videos. Remove some and send it again."
+    assert r["statusCode"] == 400 and body["code"] == "too_many_video_clips" and body["max"] == 300 and body["picked"] == 301
+    assert body["message"] == "'video_assets' must be a list of at most 300 different clip ids"                 # the shape of the text released apps match
+    assert body["user_message"] == "A video can use up to 300 photos and videos together. Remove some and send it again."
     ev = _event(body={"prompt": PROMPT, "video_assets": seven})
     ev["headers"]["X-Locale"] = "es"
     es = json.loads(launcher.handler(ev, None)["body"])
-    assert es["code"] == "too_many_video_clips" and es["user_message"].startswith("Un video puede usar hasta 6 videos")
+    assert es["code"] == "too_many_video_clips" and es["user_message"].startswith("Un video puede usar hasta 300 fotos y videos juntos")
     dup = json.loads(launcher.handler(_event(body={"prompt": PROMPT, "video_assets": [seven[0], seven[0]]}), None)["body"])
     assert "code" not in dup and dup["message"].startswith("'video_assets' must be a list")                    # another malformed list is not the cap
 
 
-def test_library_and_create_clips_over_the_cap_get_the_code_too_before_and_after_preparation(wf, clips):
+def test_library_and_create_clips_over_the_cap_get_the_code_too_before_and_after_preparation(wf, clips, monkeypatch):
     from tests.test_media_videos import kept
+    monkeypatch.setattr(V, "MAX_IDS_PER_VIDEO", 6)   # the code path is the same at any number: a small backstop keeps the test small
     many = [kept(A, seed=f"m{n}") for n in range(7)]
     r = sf_launcher.split_library_videos(A, {"library_media": many}, "en")
     b = json.loads(r["body"])
@@ -238,9 +239,11 @@ def test_pending_library_videos_count_as_clips_for_the_plans_limit_and_are_not_l
     o = {"video_assets": ["a" * 32], "prepare_media": [{"id": "x" * 16}, {"id": "y" * 16}]}
     PM.count_pending(o)
     assert len(o["video_assets"]) == 3
+    plans.set_config({"photos_per_video_free": 2})   # a knob: Free holds 2 photos and videos together (30 by default)
     with pytest.raises(plans.PlanError) as e:
         plans.check_create({**o, "target_minutes": 0.25}, "free", plans.config())
-    assert e.value.code == "plan_video_clips"
+    plans.set_config(None)
+    assert e.value.code == "plan_photos" and "photos and videos together" in e.value.body("en")["message"]
     PM.uncount_pending(o)
     assert o["video_assets"] == ["a" * 32]
     only = {"prepare_media": [{"id": "x" * 16}]}

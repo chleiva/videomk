@@ -27,7 +27,7 @@ from botocore.exceptions import ClientError
 from common.http import json_response
 from common.identity import extract_cognito_sub
 import plan_gate
-from common import failure_kinds, first_video as first_video_mod, i18n, library, recovery, share_revoke, usage, wallet
+from common import failure_kinds, fanout, first_video as first_video_mod, i18n, library, recovery, share_revoke, usage, wallet
 from common.photo_ids import upload_key
 from engine import format_options
 
@@ -173,11 +173,9 @@ def _from_clean_copies(user: str, video_id: str, item: Dict[str, Any], opts: Dic
         ordered = _order_like_prepare(media, meta_in)[: len(keys)]
         rows = [{"t": (meta_in.get(m) or {}).get("taken"), "w": (meta_in.get(m) or {}).get("where")} for m in ordered]
         rows += [{"t": None, "w": None}] * (len(keys) - len(rows))
-    new_ids, meta = [], {}
-    for key, row in zip(keys, rows):
-        mid = uuid.uuid4().hex[:16]
-        _copy_up(key, user, mid)
-        new_ids.append(mid)
+    new_ids, meta = [uuid.uuid4().hex[:16] for _ in keys], {}
+    fanout.run(lambda kv: _copy_up(kv[0], user, kv[1]), list(zip(keys, new_ids)))   # in parallel (R230); the ids keep the order of the keys
+    for mid, row in zip(new_ids, rows):
         if row.get("t") or row.get("w"):
             meta[mid] = {k: v for k, v in (("taken", row.get("t")), ("where", row.get("w"))) if v}
     out = dict(opts)
@@ -196,25 +194,24 @@ def restore_media(user: str, video_id: str, item: Dict[str, Any], req: Dict[str,
     if not media:
         return None, opts
     lib = set(req.get("library_media") or [])
-    missing = [m for m in media if not _have(upload_key(user, m))]
+    there = fanout.run(lambda m: _have(upload_key(user, m)), media)   # R230: a video of 300 photos is checked in parallel (the launcher's 10 s)
+    missing = [m for m, ok in zip(media, there) if not ok]
     if not missing:
         return None, opts
-    unrecovered: List[str] = []
-    for mid in missing:
+
+    def restore_kept(mid: str) -> bool:
         kept = f"generation/v2/{video_id}/retry_uploads/{mid}.jpg"
         if _have(kept):
             _copy_up(kept, user, mid)
-        else:
-            unrecovered.append(mid)
+            return True
+        return False
+    unrecovered = [m for m, ok in zip(missing, fanout.run(restore_kept, missing)) if not ok]
     from_library = [m for m in unrecovered if m in lib]
     unrecovered = [m for m in unrecovered if m not in lib]
     if from_library:
         found = library.batch_get(user, from_library)
-        for mid in from_library:
-            if mid in found:
-                _copy_up_from_library(user, mid)
-            else:
-                unrecovered.append(mid)
+        fanout.run(lambda m: _copy_up_from_library(user, m), [m for m in from_library if m in found])
+        unrecovered += [m for m in from_library if m not in found]
     if not unrecovered:
         return None, opts
     if len(unrecovered) == len(media):   # nothing is left of the uploads: they were all made into cleaned copies

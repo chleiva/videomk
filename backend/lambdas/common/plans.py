@@ -15,6 +15,8 @@ import os
 import time
 from typing import Any, Dict, List, Optional
 
+from common.photo_ids import MAX_PHOTOS as TECHNICAL_MAX_PHOTOS   # the most photos ONE video can take, for every account (R230)
+
 logger = logging.getLogger()
 
 PURCHASES_LIVE = False   # phase 2 flips this (store verification and webhooks exist); until then no app may show a buy button
@@ -26,19 +28,19 @@ FREE_POLICY_MAX_SECONDS = 45   # the Free length cap where FIRST_VIDEO_POLICY=1 
 # The approved ladder. `max_seconds` of Free is the plan's ceiling; the ACTIVE free cap is the knob `free_max_seconds` (rights()).
 PLANS: Dict[str, Dict[str, Any]] = {
     "free": {"id": "free", "name": "Free", "rank": 0, "credits_per_month": 0, "rollover_months": 0, "credits_cap": 0, "max_seconds": 60,
-             "resolutions": ["720p", "1080p"], "watermark_modes": ["videomk"], "watermark_forced": True, "storage_bytes": 2 * GB, "photos_per_video": 10,
+             "resolutions": ["720p", "1080p"], "watermark_modes": ["videomk"], "watermark_forced": True, "storage_bytes": 2 * GB, "photos_per_video": 30,
              "priority_queue": False, "premium_looks": False, "commercial_use": False, "stt_premium": False, "stt_seconds_per_day": 0,
-             "video_upload": True, "video_clips_per_day": 3, "video_clips_per_video": 2,
+             "video_upload": True, "video_clips_per_day": 3, "video_clips_per_video": 30,
              "library_videos": 10, "library_video_bytes": 1 * GB},
     "pro": {"id": "pro", "name": "Pro", "rank": 1, "credits_per_month": 30, "rollover_months": 0, "credits_cap": 30, "max_seconds": 300,
-            "resolutions": ["720p", "1080p"], "watermark_modes": ["none", "videomk", "moments"], "watermark_forced": False, "storage_bytes": 100 * GB, "photos_per_video": 30,
+            "resolutions": ["720p", "1080p"], "watermark_modes": ["none", "videomk", "moments"], "watermark_forced": False, "storage_bytes": 100 * GB, "photos_per_video": 200,
             "priority_queue": False, "premium_looks": False, "commercial_use": True, "stt_premium": True, "stt_seconds_per_day": 600,
-            "video_upload": True, "video_clips_per_day": 10, "video_clips_per_video": 4,
+            "video_upload": True, "video_clips_per_day": 10, "video_clips_per_video": 200,
             "library_videos": 500, "library_video_bytes": 60 * GB},   # R216: was 20 GB (three 6 GB phone videos); the library total stays 100 GB
     "max": {"id": "max", "name": "Max", "rank": 2, "credits_per_month": 120, "rollover_months": 1, "credits_cap": 240, "max_seconds": 720,
-            "resolutions": ["720p", "1080p", "2160p"], "watermark_modes": ["none", "videomk", "moments", "custom"], "watermark_forced": False, "storage_bytes": 300 * GB, "photos_per_video": 60,
+            "resolutions": ["720p", "1080p", "2160p"], "watermark_modes": ["none", "videomk", "moments", "custom"], "watermark_forced": False, "storage_bytes": 300 * GB, "photos_per_video": TECHNICAL_MAX_PHOTOS,
             "priority_queue": True, "premium_looks": True, "commercial_use": True, "stt_premium": True, "stt_seconds_per_day": 1200,
-            "video_upload": True, "video_clips_per_day": 25, "video_clips_per_video": 6,
+            "video_upload": True, "video_clips_per_day": 25, "video_clips_per_video": TECHNICAL_MAX_PHOTOS,
             "library_videos": 1000, "library_video_bytes": 200 * GB},   # R216: was 50 GB; the library total stays 300 GB
 }
 # What the apps need to show a paywall later (docs/PLANS_PROPOSAL_2026-11-27.md section 5.6). Prices are the US base; the stores are the source of truth once products exist.
@@ -94,6 +96,9 @@ KNOBS: Dict[str, tuple] = {
     "lv_jobs_per_day_free": (2, "int", 1, 1000),                 # R222: long-video jobs one person may START per UTC day, by plan (cost exposure: docs/LONG_VIDEO_PLAN_LIMITS_2026-11-29.md). Refused with 429 `daily_limit`. The lv stack's own LV_JOBS_PER_DAY, when set, is an upper bound on top
     "lv_jobs_per_day_pro": (10, "int", 1, 1000),
     "lv_jobs_per_day_max": (30, "int", 1, 1000),
+    "photos_per_video_free": (30, "int", 1, TECHNICAL_MAX_PHOTOS),   # R230: photos one video may use, by plan (docs/MANY_PHOTOS_2026-11-29.md). Over it: 403 `plan_photos` with the number in the message. Capped by the technical maximum (common/photo_ids.MAX_PHOTOS); unlimited/test accounts only have that maximum. No deploy
+    "photos_per_video_pro": (200, "int", 1, TECHNICAL_MAX_PHOTOS),
+    "photos_per_video_max": (TECHNICAL_MAX_PHOTOS, "int", 1, TECHNICAL_MAX_PHOTOS),
     "claim_retention_days": (730, "int", 30, 3650),              # how long a free-allowance claim (a salted hash, nothing else) is kept
 }
 CADENCES = ("daily", "weekly")
@@ -208,6 +213,8 @@ def rights(plan: str, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     out = dict(PLANS.get(plan) or PLANS["free"])
     out["resolutions"], out["watermark_modes"] = list(out["resolutions"]), list(out["watermark_modes"])
     cfg = config() if cfg is None else cfg
+    out["photos_per_video"] = min(TECHNICAL_MAX_PHOTOS, int(cfg.get(f"photos_per_video_{out['id']}", KNOBS[f"photos_per_video_{out['id']}"][0])))   # R230: from the runtime knobs
+    out["video_clips_per_video"] = out["photos_per_video"]   # R230: photos and videos share ONE total per video (the owner: "the same number in total, any number"); the clips' own per-video table is gone
     out["lv_enabled"], out["lv_jobs_per_day"] = bool(cfg.get(f"lv_enabled_{out['id']}", True)), int(cfg.get(f"lv_jobs_per_day_{out['id']}", KNOBS[f"lv_jobs_per_day_{out['id']}"][0]))   # R222: long videos by plan, from the runtime knobs
     if out["id"] == "free":
         out["max_seconds"] = int(cfg["free_max_seconds"])
@@ -294,17 +301,19 @@ def check_create(options: Dict[str, Any], plan: str, cfg: Optional[Dict[str, Any
         need = lowest_plan(lambda x: res in x["resolutions"], cfg)
         raise PlanError("plan_resolution", "plan.resolution", plan=plan, requires_plan=need, feature="resolution", limit={"resolutions": r["resolutions"]}, resolution="4K" if res == "2160p" else res)
     photos = len(options.get("media") or []) + len(options.get("library_media") or [])
-    if photos > int(r["photos_per_video"]):
-        need = lowest_plan(lambda x: photos <= x["photos_per_video"], cfg)
-        raise PlanError("plan_photos", "plan.photos", plan=plan, requires_plan=need, feature="photos", limit={"photos_per_video": r["photos_per_video"]}, max=r["photos_per_video"])
-    clips = len(options.get("video_assets") or [])
+    clips = len(options.get("video_assets") or [])   # includes the library videos still to be prepared (prepare_media.count_pending)
     if clips and not unlimited and not r.get("video_upload", True):
         log_clip_refusal("plans.check_create", "plan_video_upload", user=user, plan=plan, unlimited=unlimited, status=403)
         raise PlanError("plan_video_upload", "plan.video_upload", plan=plan, requires_plan=lowest_plan(lambda x: x["video_upload"], cfg), feature="video_upload")
-    if clips > int(r["video_clips_per_video"]):
-        need = lowest_plan(lambda x: clips <= x["video_clips_per_video"], cfg)
-        log_clip_refusal("plans.check_create", "plan_video_clips", user=user, plan=plan, unlimited=unlimited, status=403)
-        raise PlanError("plan_video_clips", "plan.video_clips", plan=plan, requires_plan=need, feature="video_clips", limit={"video_clips_per_video": r["video_clips_per_video"]}, max=r["video_clips_per_video"])
+    total = photos + clips   # R230: photos and videos are ONE total; the plan's number (an unlimited/test account: only the technical maximum, never a plan cap)
+    room = TECHNICAL_MAX_PHOTOS if unlimited else int(r["photos_per_video"])
+    if total > room:
+        above = ORDER[ORDER.index(plan) + 1:] if plan in ORDER else ORDER[1:]   # only a HIGHER plan can be offered, and only when it really allows this many (knobs may be set oddly)
+        need = next((p for p in above if total <= rights(p, cfg)["photos_per_video"] and not unlimited), None)
+        more = rights(need, cfg)["photos_per_video"] if need else room
+        if clips:
+            log_clip_refusal("plans.check_create", "plan_photos_total", user=user, plan=plan, unlimited=unlimited, status=403)
+        raise PlanError("plan_photos", "plan.media" if clips else "plan.photos", plan=plan, requires_plan=need, feature="photos", limit={"photos_per_video": room}, max=room, picked=total, more=more)
     if r["premium_looks"]:
         options["premium_looks"] = True
 

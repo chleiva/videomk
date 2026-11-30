@@ -92,17 +92,17 @@ fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.
         if (ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(context)) runCatching { pickImagesMaxLimit() }.getOrDefault(PhotoLimits.MAX_PHOTOS) else PhotoLimits.MAX_PHOTOS
     }
     val phoneCount = composer.photos.size + composer.loading
-    val photoRoom = AddPhotosLogic.room(phoneCount, composer.library.size)
+    val photoRoom = AddPhotosLogic.room(phoneCount + composer.clipCount, composer.library.size)
     // the picker is sized by what a video can still hold, not by the plan: it always shows photos AND videos (R203); the plan only decides what is done with a video after the pick
     val lvOn = composer.lvOn
     val lvMax = composer.caps.longVideo?.maxVideos ?: 4
-    // R228: where videos are summarized the room is the summary's own (up to 4 videos), not the old clip cap
-    val videoRoom = if (lvOn) com.videomk.app.core.LvComposerRules.room(composer.lv.footage.size, lvMax) else com.videomk.app.core.VideoCap.room(composer.videoCount)
+    // R228: where videos are summarized the room is the summary's own; R230: otherwise photos and videos draw on the same total
+    val videoRoom = if (lvOn) com.videomk.app.core.LvComposerRules.room(composer.lv.footage.size, lvMax) else composer.remaining
     val kinds = AttachMenu.phoneKinds(photoRoom, videoRoom)
-    val entry = com.videomk.app.core.VideoRules.entry(caps, composer.clipper.leftToday, composer.clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed }, known = capsKnown)
+    val entry = com.videomk.app.core.VideoRules.entry(caps, composer.clipper.leftToday, composer.attachedTotal, known = capsKnown)   // R230: the video is full when photos and videos together reach the plan's total
     val videoRefused = if (composer.clipper.allowance <= 0 && entry !is com.videomk.app.core.VideoEntry.Enabled) com.videomk.app.core.VideoRules.refusal(entry, caps) else null
     val videoFull = pluralStringResource(R.plurals.vclip_reason_full, caps?.clipsPerVideo ?: 2, caps?.clipsPerVideo ?: 2)
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(PhotoIntake.pickerMax(platformMax, photoRoom + videoRoom))) { uris ->
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(PhotoIntake.pickerMax(platformMax, composer.remaining))) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         val (photos, videos) = AttachMenu.split(uris) { runCatching { context.contentResolver.getType(it) }.getOrNull() }
         if (photos.isNotEmpty()) composer.addPhotos(context.contentResolver, photos)
@@ -114,7 +114,7 @@ fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.
         else if (videos.isNotEmpty() && videoRefused != null) say(videoRefused)
         else if (videos.isNotEmpty()) {
             val added = composer.addVideos(videos.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) })
-            if (composer.videoCount >= com.videomk.app.core.VideoCap.MAX && added < videos.size) say(com.videomk.app.core.VideoCap.message())
+            if (composer.remaining == 0 && added < videos.size) say(com.videomk.app.core.VideoCap.message())
             else if (added == 0) say(videoFull) else if (added < videos.size) say(context.getString(R.string.vclip_picked_some, added))
         }
     }
@@ -151,12 +151,12 @@ fun AddPhotosSheet(composer: ComposerViewModel, api: MediaApi?, tracker: Arrival
     // library behind the sheet for a frame (the strip then measured items that were gone)
     var ready by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.start(); vm.reopenPicker(); vm.startPicker(initialLibrary); ready = true; vm.onVisible() }
-    LaunchedEffect(phoneCount) { vm.setLimit(PhotoLimits.MAX_PHOTOS - phoneCount) }
-    val phoneClips = composer.clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed }
+    val phoneClips = composer.clipCount
+    LaunchedEffect(phoneCount, phoneClips, PhotoLimits.MAX_PHOTOS) { vm.setLimit(PhotoLimits.MAX_PHOTOS - phoneCount - phoneClips) }   // R230: ONE total for photos and videos
     // R228: with summaries on, a My media video cannot be footage yet (gap G3): it stays visible, a tap says so in one honest line, never silently ignored
     val lvOnHere = composer.lvOn
     val lvLibraryHint = stringResource(R.string.lv_library_hint)
-    LaunchedEffect(phoneClips, lvOnHere) { vm.videoBlockedText = if (lvOnHere) lvLibraryHint else null; vm.setVideoLimit(if (lvOnHere) 0 else com.videomk.app.core.VideoCap.room(phoneClips)) }
+    LaunchedEffect(lvOnHere) { vm.videoBlockedText = if (lvOnHere) lvLibraryHint else null; vm.setVideoLimit(if (lvOnHere) 0 else Int.MAX_VALUE) }   // R230: no separate cap on videos
     // live: the strip behind the sheet is always what is chosen
     LaunchedEffect(vm.selection.toList(), ready) { if (ready) composer.setLibrary(vm.selectedPhotos()) }
     DisposableEffect(vm) { onDispose { vm.stopWaiting() } }

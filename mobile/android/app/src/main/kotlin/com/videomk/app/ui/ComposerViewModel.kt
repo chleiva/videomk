@@ -146,18 +146,21 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** Photos picked from My media (they count towards the same 100 as the phone's photos). */
     val library: SnapshotStateList<MediaPhoto> = mutableStateListOf()
     val totalPhotos: Int get() = photos.size + loading + library.size
-    val remaining: Int get() = maxOf(0, PhotoLimits.MAX_PHOTOS - totalPhotos)
-    /** The most My media photos the picker may hold right now: what is left for them, counting the ones already chosen. */
-    val libraryRoom: Int get() = maxOf(0, PhotoLimits.MAX_PHOTOS - photos.size - loading)
+    /** Clips picked from the phone (not the failed ones). */
+    val clipCount: Int get() = clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed }
+    /** Photos AND videos in this video: ONE total (R230). `totalPhotos` already holds the library's photos and videos; the phone's clips are added here. */
+    val attachedTotal: Int get() = totalPhotos + clipCount
+    val remaining: Int get() = maxOf(0, PhotoLimits.MAX_PHOTOS - attachedTotal)
+    /** The most My media items (photos and videos) the picker may hold right now: what is left for them, counting the ones already chosen. */
+    val libraryRoom: Int get() = maxOf(0, PhotoLimits.MAX_PHOTOS - photos.size - loading - clipCount)
 
     /** The picker's answer: exactly this selection replaces the library photos (never beyond the 100 total). */
     fun setLibrary(list: List<MediaPhoto>) {
         if (list.isNotEmpty()) attachment.photosChosen()
-        // clips from the phone and videos from the library share one cap (VideoCap): the library videos beyond it are left out, said in plain words
-        val room = VideoCap.room(clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed })
-        var videos = 0
-        val kept = list.distinctBy { it.id }.take(libraryRoom).filter { !it.isVideo || (videos < room).also { ok -> if (ok) videos++ } }
-        if (kept.size < list.distinctBy { it.id }.take(libraryRoom).size) notice = VideoCap.message()
+        // photos, clips from the phone and library items share ONE total (R230): what does not fit is left out, said in plain words with the real number
+        val all = list.distinctBy { it.id }
+        val kept = all.take(libraryRoom)
+        if (kept.size < all.size) notice = VideoCap.message()
         library.clear(); library.addAll(kept); libraryClipper.sync(library.toList())
     }
 
@@ -450,6 +453,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun applyCapabilities(c: Capabilities, fresh: Boolean = true) {
         if (clipper.caps != c.videoUpload) clipper.setCaps(c.videoUpload)
+        com.videomk.app.core.PhotoLimits.follow(c.maxPhotos, c.planMaxPhotos)   // R230: how many photos one video takes is the server's number for this account
         caps = c; capsLoaded = true
         if (fresh && c.fromServer) freshCaps++
         if (c.fromServer && capsPhase != CapsPhase.Ready) capsPhase = CapsPhase.Ready   // any caller that got a server answer (Library, Media, Create) settles the line
@@ -473,7 +477,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         if (run.phase != CreateSubmit.Phase.Idle) return
         dictation.stop()
         intakeApi = intake; submitFn = submitter; acceptedFn = onAccepted; inlineError = null
-        if (videoCount > VideoCap.MAX) { inlineError = VideoCap.message(); return }   // never reaches the server over the cap
+        if (attachedTotal > VideoCap.MAX) { inlineError = VideoCap.message(); return }   // never reaches the server over the total
         when (clipper.createGate) {   // only ready clips are sent: one that is not must never vanish from the video silently. Create waits or asks, nothing is lost
             com.videomk.app.core.ClipCreate.Wait -> { inlineError = Txt.s(R.string.vclip_wait_to_create); return }
             com.videomk.app.core.ClipCreate.Remove -> { inlineError = Txt.s(R.string.vclip_remove_to_create); return }
@@ -595,7 +599,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** Pick answered: false when the video already holds all its clips (the caller says so). */
     fun addVideo(pick: VideoPick): Boolean = clipper.add(pick)
     /** A batch from the picker: how many were taken (fewer than given when the video or today's clips run out). */
-    fun addVideos(picks: List<VideoPick>): Int = clipper.addAll(picks.take(VideoCap.room(videoCount)))
+    fun addVideos(picks: List<VideoPick>): Int = clipper.addAll(picks.take(remaining))
     fun addVideoNote(): String? = null
     /** "Keep in my media" for the ready clips of this draft: entry id -> state. A clip the server already holds in My media (`kept`) is kept from the start. */
     enum class KeepUi { Keeping, Kept, Failed }
