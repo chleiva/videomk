@@ -253,6 +253,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             video_assets = understand.chosen_view(video_assets, chosen)
         elif sees:
             logging.warning("STORY_CLIPS the story did not see the videos (no usable answer): the engine's own rules place them")
+        if not photos and skipped and all(x.get("reason") == "photo not found" for x in skipped):
+            logging.error("PHOTOS_LOST video=%s photos=%s (every photo was missing when the plan step read it)", video_id, len(skipped))   # R255: our fault, not the person's (docs/LOST_PHOTOS_AND_LENGTH_FAILURE_2026-11-30.md)
+            raise usermedia.PhotosLost(f"all {len(skipped)} photos were missing")
         if not photos:
             return {**base, "plot": {"legit": False, "reason": "None of your photos could be used" + (f" ({skipped[0]['reason']})" if skipped else "") + ". Try different photos."}}
     provider, ask_tools = (None, None) if event.get("no_web_research") is True else _web_tools(spent)   # a first video reads the encyclopedia only (R196): no web agent, no search cost
@@ -279,8 +282,24 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             except Exception:   # noqa: BLE001 - bookkeeping never stops a video
                 logging.exception("PLAN_CHECKPOINT_NOT_RECORDED")
 
+            auto_retry = [1]   # R255: ONE automatic fresh attempt per video of the stage that failed (a planner stage that ended with V3Failure); then the failure is resumable as before
+
             def run_direct():
-                return plan_once(ckpt_left.pop() if ckpt_left else None)   # only the FIRST plan reads and writes it: the first-video gate's second plan must be a new plan, not the same answers again
+                ckpt = ckpt_left.pop() if ckpt_left else None   # only the FIRST plan reads and writes it: the first-video gate's second plan must be a new plan, not the same answers again
+                try:
+                    return plan_once(ckpt)
+                except Exception as e:   # noqa: BLE001
+                    if ckpt is None or not auto_retry[0] or type(e).__name__ != "V3Failure":   # a refusal is a result, not an error; the cost caps, a rejected schema and a timeout are other errors
+                        raise
+                    auto_retry[0] = 0
+                    logging.warning("V3_AUTO_RETRY stage=%s reason=%s", str(getattr(e, "v3_stage", ""))[:40], str(e)[:300])   # the failed stage's answers were forgotten by the director: this asks it again, everything before it is read back from the checkpoint at no cost
+                    for part, usd in ((getattr(e, "v3_spend", None) or {}).get("parts") or {}).items():   # what the failed attempt cost is recorded (the second attempt's cost comes with its own result)
+                        spent[part] = spent.get(part, 0.0) + float(usd)
+                    try:
+                        set_attributes(video_id, {"v3_auto_retry": str(getattr(e, "v3_stage", ""))[:40] or "plan"})
+                    except Exception:   # noqa: BLE001
+                        logging.exception("V3_AUTO_RETRY_NOT_RECORDED")
+                    return plan_once(ckpt)
             result = run_direct()
             if fv_gate and result.get("legit") and result.get("plan"):   # the first-video gate before any speech or render money is spent (engine/first_gate.py): at most one more plan
                 prev_gate = first_gate.loads((get_video_item(video_id) or {}).get("first_video_gate")) if attempt > 1 else None

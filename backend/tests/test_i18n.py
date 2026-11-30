@@ -107,6 +107,7 @@ ENGLISH_BEFORE = [
     ("safety.blocked", {}, "We can't make this video. If you had something else in mind, try describing a different idea."),
     ("safety.paused", {}, "Video creation is paused on your account for now. Please try again later."),
     ("safety.hold", {}, "Video creation is on hold while we take a look at your account. If you think this is a mistake, please contact support."),
+    ("library.transient_full", {}, "Too many videos waiting to be used. Try again after your video is made."),   # R255: was an English-only literal (R253), now in es too
 ]
 
 

@@ -17,6 +17,7 @@ import copy
 import dataclasses
 import json
 import logging
+import math
 import re
 import threading
 import time
@@ -38,7 +39,8 @@ log = logging.getLogger(__name__)
 MAX_ROUNDS = 2                 # patch rounds per stage (review 4.5); after them the deterministic steps apply (the sanitizer, a written title for a board), or the stage fails
 THEMES = ("midnight", "paper", "sunrise")
 HARD_SHARE = 0.4               # more than this share of the beats still failing after the rounds: the model is not following the task
-LONG_HARD, SHORT_HARD = 1.6, 0.5   # a script this far from the length asked cannot be mended by the deterministic steps
+LONG_HARD, SHORT_HARD = 1.6, 0.5   # a script this far from the length asked cannot be mended by the deterministic steps ... by THEM; R255: an over-long one is first sent back beat by beat (below), then shed by code
+OVER_FATAL = 2.0   # R255: a script this many times longer than asked is not mended by cutting a few lines (the writer ignored the length): the stage fails, resumable. Between LONG_HARD and this the narration is shed by code (`shed_narration`)
 SPECIAL_MAX_SHARE = 0.3        # of the beats: the menu asks for specialised types (not the plain ten) at most about one beat in four; the first live run (2026-11-29) used them for 8 of 19 beats, with one photograph and one clip
 CLIP_MAX_SHARE = 0.5           # of the narrated beats (v2 asked for about a third, up to 45 percent)
 SCHEMA_OPTIONAL_LIMIT = 24     # optional fields of ONE structured request (measured on Bedrock 2026-11-29: 25 is refused: "too many optional parameters")
@@ -596,8 +598,79 @@ def length_problems(run: Run, unit: Unit, beats: List[Dict[str, Any]]) -> List[D
         for i in _excess_beats(beats, long_, have - target, lambda i: _words(beats[i]) - avg, cap):
             out.append(_problem(i + 1, "length", f"narration has {_words(beats[i])} words and the video is over its length: cut it to about {avg} words (keep its one idea and its first sentence)"))
     if target >= 60 and have and (have < SHORT_HARD * target or have > LONG_HARD * target):
+        if have > LONG_HARD * target and not out:   # R255: over by far, yet no single beat is long (a photo story: 17 short moments, 150 words for 90): no beat was named, so no repair round would have run. Name every narrated beat that can give, each with its share of the cut
+            out.extend(proportional_cuts(unit, beats, target, have))
         out.append(_problem(None, "length", f"the narration totals {have} words for about {target} asked", hard=True))
     return out
+
+
+def protected_beats(unit: Unit, n: int) -> set:
+    """The beats a length cut never touches: the opening line of the video and its closing line (the first beat of the first section, the last beat of the last)."""
+    return {0, n - 1} if unit.first and unit.last else ({0} if unit.first else ({n - 1} if unit.last else set()))
+
+
+def proportional_cuts(unit: Unit, beats: List[Dict[str, Any]], target: int, have: int) -> List[Dict[str, Any]]:
+    """R255: the length is over by far and no beat stands out. EVERY narrated beat except the protected ones is asked to give its share: its words times target/have, never under the minimum a
+    beat has. Same problem shape and wording as the long-beat case above (the existing repair mechanism, reaching the case it missed)."""
+    keep = protected_beats(unit, len(beats))
+    out: List[Dict[str, Any]] = []
+    for i, b in enumerate(beats):
+        w = _words(b)
+        if b.get("pause") or i in keep or not w:
+            continue
+        goal = max(plan_mod.MIN_BEAT_WORDS, round(w * target / have))
+        if goal < w:
+            out.append(_problem(i + 1, "length", f"narration has {w} words and the video is over its length (the narration totals {have} words for about {target} asked): cut it to about {goal} words (keep its one idea and its first sentence)"))
+    return out
+
+
+def shed_narration(unit: Unit, sheet: Dict[str, Any], target: int, share: float = 0.25) -> Tuple[Dict[str, Any], Dict[str, int]]:
+    """R255: a script still over its length after the repair rounds. Deterministic, never adds a word, never touches the opening or closing line:
+      1. a beat of two or more sentences loses its LAST sentences (never mid-sentence, the first sentence stays, a beat keeps at least the minimum of words);
+      2. a spoken picture moment (image, gallery, clip, title, quote, stat) becomes a SILENT HOLD of 3 s (the music carries it), spread evenly through the video, until the narration is at the budget
+         or the silence rules are used up (at most `share` of the beats, never two in a row, never the first or last: a hold past them would be dropped with its photo). What is still over is carried:
+         the timeline tightens its pauses, and the stage no longer fails for a script under twice the length.
+    Returns (the new sheet, {"cut_sentences", "silenced", "before", "after"})."""
+    from .. import length as length_mod
+    out = copy.deepcopy(sheet)
+    beats = out["beats"]
+    keep = protected_beats(unit, len(beats))
+    have = sum(_words(b) for b in beats if not b.get("pause"))
+    rep = {"cut_sentences": 0, "silenced": 0, "before": have, "after": have}
+    while have > target:
+        best = None
+        for i, b in enumerate(beats):
+            if i in keep or b.get("pause") or b.get("speaker"):
+                continue
+            ss = length_mod.sentences(str(b.get("narration") or ""))
+            if len(ss) < 2:
+                continue
+            rest = " ".join(ss[:-1])
+            if len(rest.split()) >= plan_mod.MIN_BEAT_WORDS and (best is None or len(ss[-1].split()) > best[0]):
+                best = (len(ss[-1].split()), i, rest)
+        if best is None:
+            break
+        have -= _words(beats[best[1]]) - len(best[2].split())
+        beats[best[1]]["narration"] = best[2]
+        rep["cut_sentences"] += 1
+    if have > target:   # the silence rules of plan.enforce_silence: never first or last, never two in a row, at most `share` of the beats: a moment past them would be dropped (and its photo left out)
+        room = max(0, int(len(beats) * share + 1e-9) - sum(1 for b in beats if b.get("pause")))
+        cands = [i for i, b in enumerate(beats) if 0 < i < len(beats) - 1 and i not in keep and not b.get("pause") and not b.get("speaker") and b.get("scene_type") in plan_mod.SILENT_SCENES and _words(b)]
+        mean = max(1.0, sum(_words(beats[i]) for i in cands) / max(1, len(cands)))
+        k = min(len(cands), room, max(1, math.ceil((have - target) / mean)))
+        chosen = [cands[int((j + 0.5) * len(cands) / k)] for j in range(k)] if cands and k else []
+        order = chosen + sorted((i for i in cands if i not in chosen), key=lambda i: -_words(beats[i]))
+        for i in order:
+            if have <= target or rep["silenced"] >= room:
+                break
+            if any(beats[j].get("pause") for j in (i - 1, i + 1) if 0 <= j < len(beats)):
+                continue
+            have -= _words(beats[i])
+            beats[i]["narration"] = ""
+            beats[i]["pause"] = {"hold": 3.0, "why": "a moment to land"}
+            rep["silenced"] += 1
+    rep["after"] = have
+    return out, rep
 
 
 def sheet_problems(run: Run, unit: Unit, sheet: Any) -> List[Dict[str, Any]]:
@@ -790,8 +863,17 @@ def write_beat_sheet(run: Run, unit: Unit) -> SheetResult:
         problems = sheet_problems(run, unit, sheet)
         if any(p["hard"] and p["beat"] is None and p["field"] != "length" for p in problems):
             raise V3Failure(f"{stage}: the patch broke the beat sheet")
-    failing_now = {p["beat"] for p in problems if p["beat"] is not None}
     hard = [p for p in problems if p["hard"]]
+    if hard and all(p["field"] == "length" and p["beat"] is None for p in hard):   # R255: the only hard problem is the total length
+        target = plan_mod.expected_words(unit.minutes, run.slots, run.language)
+        have = sum(_words(b) for b in sheet["beats"] if not b.get("pause"))
+        if LONG_HARD * target < have <= OVER_FATAL * target:   # over (not wildly): the script is not the person's video killed by a long writer: shed what is over, by code, then carry on (an under-length script keeps its rule)
+            sheet, rep = shed_narration(unit, sheet, target, share=1 / 3 if run.photos else 0.25)
+            run.calls.ledger.note("s1_length_shed")
+            logging.warning("V3_LENGTH_SHED stage=%s words=%s target=%s after=%s cut_sentences=%s silenced=%s", stage, rep["before"], target, rep["after"], rep["cut_sentences"], rep["silenced"])
+            problems = sheet_problems(run, unit, sheet)
+            hard = [p for p in problems if p["hard"]]
+    failing_now = {p["beat"] for p in problems if p["beat"] is not None}
     if hard or len(failing_now) > HARD_SHARE * max(1, len(sheet["beats"])):
         raise V3Failure(f"{stage}: {len(problems)} problem(s) remain after {rounds} round(s): {S.repair_request(hard or problems)[:3]}")
     return SheetResult(sheet, problems, rounds, messages, bs.system)

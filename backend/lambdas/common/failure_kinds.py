@@ -90,6 +90,7 @@ CODES: Dict[str, Entry] = {
     "RuntimeError": Entry(RETRYABLE, _INTERNAL, after=AFTER),
     "JSONDecodeError": Entry(RETRYABLE, _INTERNAL, after=AFTER),
     "V3Failure": Entry(RETRYABLE, _INTERNAL, after=AFTER),
+    "PhotosLost": Entry(RETRYABLE, "fail.photos_lost", after=AFTER),   # R255: every photo of the request was gone when the Plan step read it (our fault, not the person's): "Try again" gives them back from the library / the kept copies
     "SchemaRejected": Entry(RETRYABLE, _INTERNAL, after=AFTER),
     "ResolveError": Entry(RETRYABLE, _INTERNAL, after=AFTER),
     "ReviewUnreadable": Entry(RETRYABLE, _INTERNAL, after=AFTER),
@@ -214,7 +215,7 @@ def verdict(item: Dict[str, Any]) -> Verdict:
     if deck:
         return Verdict(TERMINAL, False, EDIT, "retry.deck_used", "deck_used")
     if retries < max_retries():
-        return Verdict(entry.kind, True, TRY_AGAIN, "fail.try_again", code)
+        return Verdict(entry.kind, True, TRY_AGAIN, entry.message if entry.message == "fail.photos_lost" else "fail.try_again", code)
     return Verdict(TERMINAL, False, NONE, "fail.tried_enough", "retry_limit")
 
 
@@ -230,7 +231,7 @@ def message(item: Dict[str, Any], v: Verdict, locale: Optional[str] = None) -> s
     if not v.message_key:
         return ""
     text = i18n.t(v.message_key, locale)
-    if v.message_key in ("fail.internal", "fail.cost_hard", "fail.repeated", "fail.tried_enough", "fail.try_again", "fail.continue", "fail.media") and not charged(item):
+    if v.message_key in ("fail.internal", "fail.cost_hard", "fail.repeated", "fail.tried_enough", "fail.try_again", "fail.continue", "fail.media", "fail.photos_lost") and not charged(item):
         text += " " + i18n.t("fail.not_charged", locale)
     if v.terminal and v.retry_kind == NONE and v.message_key in ("fail.internal", "fail.cost_hard", "fail.repeated", "fail.tried_enough"):
         text += " " + i18n.t("fail.nothing_to_do", locale)
