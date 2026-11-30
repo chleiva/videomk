@@ -53,13 +53,13 @@ def wants(body: Dict[str, Any]) -> bool:
 
 def count_pending(options: Dict[str, Any]) -> None:
     """For the plan's own limits (clips per video): the library videos still to prepare count as clips. Undone by `uncount_pending`."""
-    pend = options.get("prepare_media") or []
+    pend = list(options.get("prepare_media") or []) + list(options.get("understand_media") or [])   # R251: a long video to understand counts as one clip of the video, as one to prepare does
     if pend:
         options["video_assets"] = list(options.get("video_assets") or []) + [f"pending:{e['id']}" for e in pend]
 
 
 def uncount_pending(options: Dict[str, Any]) -> None:
-    if options.get("prepare_media"):
+    if options.get("prepare_media") or options.get("understand_media"):
         kept = [c for c in options.get("video_assets") or [] if not str(c).startswith("pending:")]
         if kept:
             options["video_assets"] = kept
@@ -69,6 +69,8 @@ def uncount_pending(options: Dict[str, Any]) -> None:
 
 def row_fields(options: Dict[str, Any]) -> Dict[str, Any]:
     """Fields for the new video's record: the phase the apps show as 'getting your videos ready'."""
+    if options.get("understand_media"):   # R251: the first thing the workflow does is to understand the long videos: the card says so ("Watching your videos", n of m)
+        return {"understand_phase": {"n": 0, "of": len(options["understand_media"])}, **({"prepare_phase": PHASE} if options.get("prepare_media") else {})}
     return {"prepare_phase": PHASE} if options.get("prepare_media") else {}
 
 
@@ -161,7 +163,7 @@ def finish(state: Dict[str, Any], entries: List[Dict[str, Any]], user: str, vide
         bad, extra = sl.bring_video_clips(user, video_id, opts, loc)
         if bad:
             raise RuntimeError("could not bring the clips into the video")
-    elif not (state.get("media") or state.get("library_media") or state.get("deck")):
+    elif not (state.get("media") or state.get("library_media") or state.get("deck") or int((state.get("understand") or {}).get("ready") or 0)):   # R251: understood videos are something to make a video from
         _note(video_id, skipped, {})
         raise NothingUsable(",".join(s["reason"] for s in skipped) or "no clips")
     _note(video_id, skipped, extra)

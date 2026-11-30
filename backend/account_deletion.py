@@ -42,7 +42,7 @@ class AccountDeletion(Construct):
         cognito_auth: Dict, cors_headers: List[str], common_env: Dict[str, str], videos_table: Any, usage_table: Any, wallet_table: Any, flags_table: Any, safety_table: Any, feedback_table: Optional[Any] = None,
         assets_bucket_name: str, generate_machines: List[Any], edit_machine: Optional[Any], media: Optional[Any], tombstone: bool, tombstone_days: int, domain: Optional[str],
         web_return_url: str, apple: bool, apple_layer: Optional[_lambda.ILayerVersion] = None,
-        share_bucket: Optional[str] = None, share_distribution_id: Optional[str] = None, vidup_bucket: Optional[str] = None, lvd_bucket: Optional[str] = None,
+        share_bucket: Optional[str] = None, share_distribution_id: Optional[str] = None, vidup_bucket: Optional[str] = None, lvd_bucket: Optional[str] = None, lv_bucket: Optional[str] = None, lv_jobs_table: Optional[str] = None,
     ) -> None:
         super().__init__(scope, construct_id)
         stack = Stack.of(self)
@@ -129,6 +129,16 @@ class AccountDeletion(Construct):
             worker.add_environment("VIDUP_BUCKET", vidup_bucket)
             worker.add_to_role_policy(iam.PolicyStatement(actions=["s3:ListBucket"], resources=[f"arn:aws:s3:::{vidup_bucket}"], conditions={"StringLike": {"s3:prefix": ["in/*", "clips/*"]}}))
             worker.add_to_role_policy(iam.PolicyStatement(actions=["s3:DeleteObject"], resources=[f"arn:aws:s3:::{vidup_bucket}/in/*", f"arn:aws:s3:::{vidup_bucket}/clips/*"]))
+        if lv_bucket:   # the customer long-video stack (lv_stack.py, R251): `orig/<user>/` and `work/<user>/` by account, and `work/`, `res/`, `render/` of each of the person's jobs (found in the jobs table by its `by_user` index, which is deleted with them). Names only
+            worker.add_environment("LV_BUCKET", lv_bucket)
+            lv_prefixes = ["orig/*", "work/*", "res/*", "render/*"]
+            worker.add_to_role_policy(iam.PolicyStatement(actions=["s3:ListBucket"], resources=[f"arn:aws:s3:::{lv_bucket}"], conditions={"StringLike": {"s3:prefix": lv_prefixes}}))
+            worker.add_to_role_policy(iam.PolicyStatement(actions=["s3:DeleteObject"], resources=[f"arn:aws:s3:::{lv_bucket}/{p}" for p in lv_prefixes]))
+            if lv_jobs_table:
+                worker.add_environment("LV_JOBS_TABLE", lv_jobs_table)
+                jobs_arn = f"arn:aws:dynamodb:{region}:{account}:table/{lv_jobs_table}"
+                worker.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:Query"], resources=[f"{jobs_arn}/index/by_user"]))
+                worker.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:BatchWriteItem", "dynamodb:DeleteItem"], resources=[jobs_arn]))
         if lvd_bucket:   # video digest (R247, lv_digest_stack.py): the account's `dg/<user>/` (digest, posters, work files): ONE prefix. Names only, like the vidup one above
             worker.add_environment("LVD_BUCKET", lvd_bucket)
             worker.add_to_role_policy(iam.PolicyStatement(actions=["s3:ListBucket"], resources=[f"arn:aws:s3:::{lvd_bucket}"], conditions={"StringLike": {"s3:prefix": ["dg/*"]}}))

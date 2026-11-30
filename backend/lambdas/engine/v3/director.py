@@ -229,7 +229,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         plan["own_media_only"] = True
     if video_assets:
         # R246: a clip shown INSIDE another scene (a moment on the cartoon board) is shown: `ensure_video_clips` only looks after the clips that are not in a slot
-        warnings += plan_mod.ensure_video_clips(plan, media_plan.not_on_slots(plan, video_assets), aspect, resolution, user_text=prompt, own_media_only=own_only)
+        warnings += plan_mod.ensure_video_clips(plan, media_plan.not_on_slots(plan, video_assets), aspect, resolution, user_text=prompt, own_media_only=own_only, required=media_plan.required_ids(plan, video_assets))   # R251: required = every short clip and one moment per long video the producer did not use
         plan["video_assets"] = media_plan.asset_records(video_assets)
         warnings += media_plan.scrub_placed(plan, video_assets, prompt)
     if region:
@@ -315,7 +315,7 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
         warnings += hooks.whiteboard_review(plan, wpolicy, ask_review or ask_big, language, calls=calls, sessions=run.board_sessions)
     if video_assets:
         warnings += media_plan.settle(plan, video_assets)   # R246: the rules for a moment inside a slot (speech: nobody narrates over it; a repeat is a still frame)
-        lost = plan_mod.clips_missing(plan, media_plan.not_on_slots(plan, video_assets))
+        lost = plan_mod.clips_missing(plan, media_plan.not_on_slots(plan, video_assets), required=media_plan.required_ids(plan, video_assets))
         if lost:
             raise plan_mod.ClipDropped("attached video clips are not in the plan: " + ", ".join(lost))
     # S4: the music of the finished script (the beat numbers are final here), one small call from the catalogue

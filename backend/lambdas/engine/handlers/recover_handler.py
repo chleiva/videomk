@@ -68,7 +68,8 @@ def replan_input(event: Dict[str, Any]) -> Dict[str, Any]:
     options = req.get("options") if isinstance(req.get("options"), dict) else None
     if not options:
         raise RuntimeError("no stored request to plan again from")
-    return {"user_id": str(item.get("user_id") or ""), "video_id": video_id, "prompt": str(item.get("prompt") or ""), "usage_day": item.get("usage_day"), **options,
+    again = {"video_assets_key": str(item["video_assets_key"])} if item.get("video_assets_key") and str(item["video_assets_key"]).startswith(awsio.prefix(video_id)) and not options.get("video_assets") else {}   # R251: the clips and moments the workflow made ready (they are not in the stored request)
+    return {"user_id": str(item.get("user_id") or ""), "video_id": video_id, "prompt": str(item.get("prompt") or ""), "usage_day": item.get("usage_day"), **options, **again,
             "fv_attempt": int(item.get("fv_attempts") or 1) + 1}
 
 

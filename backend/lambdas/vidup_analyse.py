@@ -585,6 +585,8 @@ def run(user: str, cid: str) -> str:
 def _mark_bad(user: str, cid: str, code: str, reason: str = "") -> None:
     try:
         rec = V.get_record(user, cid) or {}
+        if rec.get("moment"):   # R251: ONE cut of a long video was refused (the cut is what is shown, and each cut has its own verdict): the whole video's hash is not marked, the other moments are judged on their own
+            return
         if rec.get("src_lib"):   # a library video: its hash is the key
             row = lib.get_item(user, str(rec["src_lib"]), ready_only=False) or {}
             if row.get("hash"):

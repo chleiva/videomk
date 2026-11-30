@@ -225,6 +225,8 @@ EN: Dict[str, str] = {
     "making.line.clip": "Adding footage to this scene",
     "making.line.image_of": "Finding pictures of {subject}",
     "making.line.image": "Finding the right picture",
+    "making.phase.understanding": "Watching your videos ({n} of {total})",   # R251: the card's phase while the long videos are understood (before any plan); `n` of `total` videos watched
+    "making.phase.cutting": "Cutting the best moments ({n} of {total})",   # R251: after the plan, while the moments it shows are cut from the originals
     "making.line.own": "Placing your photos",
     "making.line.slide": "Placing your slides",
     "making.line.words_of": "Narrating “{subject}”",
@@ -528,6 +530,8 @@ ES: Dict[str, str] = {
     "making.line.clip": "Añadiendo video a esta escena",
     "making.line.image_of": "Buscando imágenes de {subject}",
     "making.line.image": "Buscando la imagen adecuada",
+    "making.phase.understanding": "Viendo tus videos ({n} de {total})",
+    "making.phase.cutting": "Cortando los mejores momentos ({n} de {total})",
     "making.line.own": "Colocando tus fotos",
     "making.line.slide": "Colocando tus diapositivas",
     "making.line.words_of": "Narrando «{subject}»",

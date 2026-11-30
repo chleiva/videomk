@@ -1,7 +1,7 @@
 """Engine v2 infrastructure: serverless-only (Lambda + Step Functions + S3), zero cost at idle.
 
-generate:  Plan ─ legit? ─ no ─▶ MarkRejected ─▶ Succeed
-                     └ yes ─▶ TAIL
+generate:  [Understand* ─▶] [Prepare* ─▶] [UnderstandMerge ─▶] Plan ─ legit? ─ no ─▶ MarkRejected ─▶ Succeed
+                     └ yes ─▶ [Cut*] ─▶ TAIL      (R251, `understand=True`: the long library videos are understood before the plan and the moments the plan shows are cut after it: docs/ENGINE_DIGEST_MOMENTS_2026-11-30.md)
 edit:      EditPrep (which beats changed?) ─▶ TAIL
 TAIL:      Beats (Map: TTS + photo scout, only what changed) ─▶ Timeline ─▶ Parallel{ Chunks (Map: ~30 s each, cached by content hash) | Audio } ─▶ Finalize
 Any generate failure ─▶ MarkFailed (refunds the quota) ─▶ Fail.   Any edit failure ─▶ EditFailed (the video stays playable) ─▶ Fail.
@@ -37,6 +37,7 @@ class EngineV2(Construct):
         hd_render_memory: int = 4096,
         recovery: bool = False,
         prepare_media_fn_name: str = "",
+        understand: bool = False,
     ) -> None:
         super().__init__(scope, construct_id)
         layers = [engine_layer]
@@ -237,11 +238,43 @@ class EngineV2(Construct):
         mark_rejected.add_catch(failure, errors=["States.ALL"], result_path="$.error")
         rejected = sfn.Chain.start(mark_rejected).next(sfn.Succeed(self, "V2Rejected"))
         legit = sfn.Choice(self, "V2PromptLegit?")
-        legit.when(sfn.Condition.boolean_equals("$.plot.legit", True), first).otherwise(rejected)
+        after_plan: sfn.IChainable = first
+        if understand and prepare_media_fn_name:   # R251: CUT (after the plan): only the moments the plan shows are cut from the originals. A step that breaks goes on with the plan as it is: a moment that was not cut plays as stock footage of what its scene says
+            cut_fn = _lambda.Function.from_function_name(self, "CutMediaFn", prepare_media_fn_name)
+
+            def cut_step(cid: str, step: str) -> tasks.LambdaInvoke:
+                t = tasks.LambdaInvoke(self, cid, lambda_function=cut_fn, payload_response_only=True, result_path="$",
+                                       payload=sfn.TaskInput.from_object({"cut_step": step, "state.$": "$"}))
+                t.add_retry(errors=TRANSIENT + ["Lambda.Unknown", "Sandbox.Timedout"], interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)
+                t.add_catch(first, errors=["States.ALL"], result_path="$.cut_error")
+                return t
+            cut_start, cut_check = cut_step("V2CutStart", "start"), cut_step("V2CutCheck", "check")
+            cut_wait = sfn.Wait(self, "V2CutWait", time=sfn.WaitTime.duration(Duration.seconds(10)))
+            cut_done = sfn.Choice(self, "V2CutDone?")
+            cut_done.when(sfn.Condition.boolean_equals("$.cut_done", True), first).otherwise(cut_wait)
+            cut_start.next(cut_check)
+            cut_wait.next(cut_check)
+            cut_check.next(cut_done)
+            needs_cut = sfn.Choice(self, "V2NeedsCut?")
+            needs_cut.when(sfn.Condition.is_present("$.cut_moments[0]"), cut_start).otherwise(first)
+            after_plan = needs_cut
+        legit.when(sfn.Condition.boolean_equals("$.plot.legit", True), after_plan).otherwise(rejected)
         entry: sfn.IChainable = sfn.Chain.start(plan_t).next(legit)
         if prepare_media_fn_name:   # R192: library videos are prepared AFTER Create (lambdas/prepare_media.py): Start -> Check -> (Wait -> Check)* -> Plan. The launcher function serves the steps; it is imported by NAME, so the
             # workflow depends on no resource of the function (which itself holds this machine's ARN) and nothing is added to the stack but states.
             prep_fn = _lambda.Function.from_function_name(self, "PrepareMediaFn", prepare_media_fn_name)
+
+            def understand_step(cid: str, step: str, catch: Optional[sfn.IChainable] = None) -> tasks.LambdaInvoke:
+                t = tasks.LambdaInvoke(self, cid, lambda_function=prep_fn, payload_response_only=True, result_path="$",
+                                       payload=sfn.TaskInput.from_object({"understand_step": step, "state.$": "$"}))
+                t.add_retry(errors=TRANSIENT + ["Lambda.Unknown", "Sandbox.Timedout"], interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)
+                if catch is not None:
+                    t.add_catch(catch, errors=["States.ALL"], result_path="$.understand_error")   # the digest never fails a video: the plan goes on with what it has
+                return t
+            u_merge = None
+            if understand:   # R251: ONE merge state, reached after the prepare steps or straight from the digests
+                u_merge = understand_step("V2UnderstandMerge", "merge", catch=plan_t)
+                u_merge.next(plan_t)
 
             def prep_step(cid: str, step: str) -> tasks.LambdaInvoke:
                 t = tasks.LambdaInvoke(self, cid, lambda_function=prep_fn, payload_response_only=True, result_path="$",
@@ -252,13 +285,35 @@ class EngineV2(Construct):
             prep_start, prep_check = prep_step("V2PrepareStart", "start"), prep_step("V2PrepareCheck", "check")
             prep_wait = sfn.Wait(self, "V2PrepareWait", time=sfn.WaitTime.duration(Duration.seconds(10)))
             prep_done = sfn.Choice(self, "V2PrepareDone?")
-            prep_done.when(sfn.Condition.boolean_equals("$.prepare_done", True), plan_t).otherwise(prep_wait)
+            after_prepare: sfn.IChainable = plan_t
+            if understand:   # R251: the digests are merged into the planner's clips after the prepare steps (understand_media.merge_step)
+                post_prepare = sfn.Choice(self, "V2Understood?")
+                post_prepare.when(sfn.Condition.and_(sfn.Condition.is_present("$.understand_done"), sfn.Condition.boolean_equals("$.understand_done", True)), u_merge).otherwise(plan_t)
+                after_prepare = post_prepare
+            prep_done.when(sfn.Condition.boolean_equals("$.prepare_done", True), after_prepare).otherwise(prep_wait)
             prep_start.next(prep_check)
             prep_wait.next(prep_check)
             prep_check.next(prep_done)
             needs_prep = sfn.Choice(self, "V2NeedsPrepare?")
             needs_prep.when(sfn.Condition.is_present("$.prepare_media[0]"), prep_start).otherwise(plan_t)
             entry = needs_prep
+            if understand:   # R251: UNDERSTAND comes first: Start -> Check -> (Wait -> Check)* -> [Prepare for the sources that fall back and the short clips] -> Merge -> Plan
+                u_fallback = understand_step("V2UnderstandFallback", "fallback")   # a broken start or poll: every source takes the clip path (the first seconds), exactly as without the digest
+                u_fallback.add_catch(failure, errors=["States.ALL"], result_path="$.error")
+                u_fallback.next(needs_prep)
+                u_start = understand_step("V2UnderstandStart", "start", catch=u_fallback)
+                u_check = understand_step("V2UnderstandCheck", "check", catch=u_fallback)
+                u_wait = sfn.Wait(self, "V2UnderstandWait", time=sfn.WaitTime.seconds_path("$.understand.wait_s"))
+                after_understand = sfn.Choice(self, "V2UnderstandDone?")
+                after_understand.when(sfn.Condition.or_(sfn.Condition.is_present("$.prepare_media[0]"), sfn.Condition.is_present("$.video_assets[0]")), prep_start).otherwise(u_merge)
+                u_done = sfn.Choice(self, "V2UnderstandReady?")
+                u_done.when(sfn.Condition.boolean_equals("$.understand_done", True), after_understand).otherwise(u_wait)
+                u_start.next(u_check)
+                u_wait.next(u_check)
+                u_check.next(u_done)
+                needs_understand = sfn.Choice(self, "V2NeedsUnderstand?")
+                needs_understand.when(sfn.Condition.is_present("$.understand_media[0]"), u_start).otherwise(needs_prep)
+                entry = needs_understand
         if recovery:   # {resume: true} (POST .../resume): the plan is stored, so start at the tail with the input the plan step would have given (no model, nothing made twice)
             resume_t = tasks.LambdaInvoke(self, "V2ResumeStart", lambda_function=reenter_fn, payload_response_only=True, result_path="$", payload=sfn.TaskInput.from_object({"video_id.$": "$.video_id"}))
             resume_t.add_retry(errors=TRANSIENT, interval=Duration.seconds(2), max_attempts=3, backoff_rate=2.0)

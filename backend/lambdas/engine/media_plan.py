@@ -32,6 +32,84 @@ def _slot_beat(b: Dict[str, Any]) -> bool:
     return sc.get("type") != "clip" and bool((sc.get("props") or {}).get("user_clip"))
 
 
+def shown_ids(plan: Dict[str, Any]) -> Set[str]:
+    """The ids of the person's clips (and moments) any scene of the plan shows: a full-frame `clip` scene or a slot (the cartoon board)."""
+    out: Set[str] = set()
+    for b in plan.get("beats") or []:
+        v = _props(b).get("user_clip")
+        if isinstance(v, str) and v.strip():
+            out.add(v.strip())
+    return out
+
+
+def required_ids(plan: Dict[str, Any], assets: Sequence[Dict[str, Any]]) -> Set[str]:
+    """The clips the engine must see shown (R251): every short clip, as always; of a long video's candidate moments, ONE per video that the producer used none of (`understand.representative`: the best scored,
+    the earliest on a tie). A video is REPRESENTED when at least one of its moments is shown: the producer is free to use many moments of one video, one, or (when the capacity rule offers the videos that
+    fit) never fewer than one per offered video. Never forces every candidate in."""
+    from common import understand as U
+
+    shown = shown_ids(plan)
+    need = {a["id"] for a in assets if a.get("id") and not U.is_moment(a)}
+    for ms in U.groups(assets).values():
+        if not any(a["id"] in shown for a in ms):
+            need.add(U.representative(ms)["id"])
+    return need
+
+
+def annotate_moments(plan: Dict[str, Any], assets: Sequence[Dict[str, Any]]) -> None:
+    """R251: the plan's own record of each clip (ASSET_KEYS) also keeps where a MOMENT comes from (`moment`: source item, start, end, sound), so the CUT step needs nothing but the plan: it cuts the moments the
+    plan SHOWS from the originals and fills the record's `key` / `audio_key` / size / length. A candidate moment the plan does not show is dropped from the record. In place."""
+    by_id = {a["id"]: a for a in assets if a.get("id") and isinstance(a.get("moment"), dict)}
+    if not by_id:
+        return
+    shown = shown_ids(plan)
+    keep = []
+    for rec in plan.get("video_assets") or []:
+        a = by_id.get(rec.get("id"))
+        if a is None:
+            keep.append(rec)
+        elif rec["id"] in shown:   # a candidate the plan does not show is not kept: it is never cut, and the plan stays small
+            rec["moment"] = dict(a["moment"])
+            keep.append(rec)
+    plan["video_assets"] = keep
+
+
+def moments_to_cut(plan: Dict[str, Any]) -> List[str]:
+    """The ids of the moments the plan SHOWS that are not cut yet (no `key`): the only ones that are ever cut from an original (V numbering order)."""
+    shown = shown_ids(plan)
+    out = [str(r["id"]) for r in plan.get("video_assets") or [] if isinstance(r.get("moment"), dict) and not r.get("key") and str(r.get("id")) in shown]
+    return sorted(out, key=lambda i: int(i[1:]) if i[1:].isdigit() else 10**6)
+
+
+def drop_moment(plan: Dict[str, Any], cid: str) -> int:
+    """A moment could not be cut (its source went away, the cut was refused, it took too long): it is taken out of the plan and the plan goes on, shorter by that beat; the video is never failed for it.
+    A beat that only showed the moment (silent, added by the rules, or a clip scene with no words) is removed; a clip scene with narration keeps its words over stock footage of what it said (the way an unknown
+    clip id is handled: `plan.ensure_video_clips`); a slot (the cartoon board) keeps its heading and loses the picture. Returns how many beats were removed."""
+    removed = 0
+    keep: List[Dict[str, Any]] = []
+    for b in plan.get("beats") or []:
+        sc = b.get("scene") or {}
+        pr = sc.get("props") or {}
+        if pr.get("user_clip") != cid:
+            keep.append(b)
+            continue
+        if sc.get("type") == "clip":
+            if b.get("silent") or not str(b.get("narration") or "").strip():
+                removed += 1
+                continue
+            alt = str(pr.get("alt") or "").strip()
+            b["scene"] = {"type": "clip", "props": {"clip_query": alt, "alt": alt[:70]}} if alt else {"type": "title", "props": {"title": "", "subtitle": ""}}
+        else:
+            for k in ("user_clip", "clip_asset", "clip_audio", "start", "freeze"):
+                pr.pop(k, None)
+            if isinstance(b.get("media"), list):
+                b["media"] = [x for x in b["media"] if str(x).strip().upper() != cid]
+        keep.append(b)
+    plan["beats"] = keep
+    plan["video_assets"] = [r for r in plan.get("video_assets") or [] if r.get("id") != cid]
+    return removed
+
+
 def on_slots(plan: Dict[str, Any]) -> Set[str]:
     return {str(_props(b).get("user_clip")) for b in plan.get("beats") or [] if _slot_beat(b)}
 

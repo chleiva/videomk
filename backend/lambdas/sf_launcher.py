@@ -21,9 +21,10 @@ from common.http import json_response
 from common.identity import extract_cognito_sub
 import plan_gate
 import prepare_media
+import understand_media   # R251: the long library videos are understood (a digest) before the plan and the moments the plan shows are cut after it (lambdas/understand_media.py)
 import quote_api   # R248: POST .../videos/quote and the price rules Create shares with it
 import video_retry
-from common import deck_limits, dictation, fanout, i18n, own_media_only, pricing, treatment_switch, recovery, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
+from common import deck_limits, dictation, fanout, i18n, own_media_only, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
@@ -308,8 +309,13 @@ def split_library_videos(user_id: str, options: Dict[str, Any], loc: str, defer:
         return clips_retired_response(user_id, loc, "sf_launcher.split_library_videos")
     if os.environ.get("VIDUP_BUCKET", "") == "":
         return json_response(400, {"message": "video clips are not available yet"})
-    clips, pending = [], []
+    clips, pending, understood = [], [], []
+    cfg = plans.config() if defer else None
     for m in vids:
+        if defer and understand_media.enabled(cfg) and understand.wants(found[m]):   # R251: a video longer than 20 s, stored as it is: the workflow understands it (a digest) and the producer picks its moments; a shorter one keeps the clip path below
+            pick = picks.get(m) or {}
+            understood.append({"id": m, "start": pick.get("start", 0.0), "sound": bool(pick.get("sound")), "dur": round(float(found[m].get("dur") or 0.0), 1), "hear": bool(pick["sound"]) if m in picks else True})   # `hear`: keep the video's own sound (a bare id: yes); start and sound are what the clip path would use if the digest is not available
+            continue
         if library_video_raw.is_raw(found[m]):   # a video stored as it is: the clip made from it (prepared in Create, cached by hash + start + sound) is found, never made here
             pick = picks.get(m) or {}
             tag = vidup.lib_tag(str(found[m].get("hash") or ""), pick.get("start", 0.0), bool(pick.get("sound")) and bool(found[m].get("aud")))
@@ -328,12 +334,15 @@ def split_library_videos(user_id: str, options: Dict[str, Any], loc: str, defer:
             return json_response(400, {"code": "clip_not_ready", "message": i18n.t("vidup.not_ready", loc)})
         clips.append(clip)
     merged = list(dict.fromkeys(list(options.get("video_assets") or []) + clips))
-    if len(merged) + len(pending) > vidup.MAX_IDS_PER_VIDEO:
+    if len(merged) + len(pending) + len(understood) > vidup.MAX_IDS_PER_VIDEO:
         return too_many_clips_response(loc)
-    if pending:   # the workflow prepares these after Create; a clip taken in Create must still be ready now, as it always had to be
+    if pending or understood:   # the workflow prepares / understands these after Create; a clip taken in Create must still be ready now, as it always had to be
         if any(not vidup.usable(vidup.get_record(user_id, c)) for c in merged):
             return json_response(400, {"code": "clip_not_ready", "message": i18n.t("vidup.not_ready", loc)})
-        options["prepare_media"] = pending
+        if pending:
+            options["prepare_media"] = pending
+        if understood:
+            options["understand_media"] = understood
     if merged:
         options["video_assets"] = merged
     rest = [m for m in ids if m not in vids]
@@ -385,7 +394,7 @@ def bring_video_clips(user_id: str, video_id: str, options: Dict[str, Any], loc:
     """(an error response or None, the cost fields for the video record). Every id must be a READY clip of THIS account; its normalised copy (and sound, when it is used) is copied
     into the video's own assets, so the engine reads only its own bucket. `options['video_assets']` becomes what the planner is given (ids V1.., size, length, description). The
     clips' analysis cost (c_vidup) is charged to the first video that uses each clip."""
-    if options.get("prepare_media"):   # R192: the clips are brought by the workflow's PrepareMedia step, after the library videos are prepared (prepare_media.py)
+    if options.get("prepare_media") or options.get("understand_media"):   # R192: the clips are brought by the workflow's PrepareMedia step, after the library videos are prepared (prepare_media.py); R251: also when long videos are still to be understood (their fallbacks join the prepare step)
         return None, {}
     ids = options.pop("video_assets", None) or []
     if not ids:
@@ -523,6 +532,8 @@ def handler(event: Dict[str, Any], context: Any):
         return lv_credits.handle(event)
     if isinstance(event, dict) and event.get("prepare_media_step"):   # R192: the generate workflow's own steps (only Step Functions can invoke this function this way): prepare the library videos AFTER Create
         return prepare_media.handle(event, context)
+    if isinstance(event, dict) and (event.get("understand_step") or event.get("cut_step")):   # R251: the workflow's UNDERSTAND steps (before the plan) and CUT steps (after it), same rule: only Step Functions invokes this function so
+        return understand_media.handle(event, context)
     resource, method = str((event or {}).get("resource") or ""), str((event or {}).get("httpMethod") or "").upper()
     if resource.endswith("/videos/quote"):   # R248: POST /users/{user_id}/videos/quote, one price before Create (lambdas/quote_api.py). Read only: it keeps working while new videos are paused
         return quote_api.handler(event, context)

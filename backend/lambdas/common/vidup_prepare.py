@@ -30,9 +30,12 @@ class Failure(Exception):
 
 
 def start(user: str, mid: Any, start_s: Any, sound: Any, *, loc: str, invoke: Callable[[str, bytes], None], files_there: Callable[[Dict[str, Any]], bool],
-          cfg: Optional[Dict[str, Any]] = None) -> Tuple[int, Optional[str], Optional[Dict[str, Any]]]:
+          cfg: Optional[Dict[str, Any]] = None, length: Optional[float] = None, count_quota: bool = True) -> Tuple[int, Optional[str], Optional[Dict[str, Any]]]:
     """-> (200 | 202, the clip id, its record). 200: already decided (ready with its files, or refused); 202: being prepared (by this call or an earlier one).
-    `invoke(function_name, payload)` starts the analysis asynchronously; `files_there(record)` says whether a cached clip's files still exist."""
+    `invoke(function_name, payload)` starts the analysis asynchronously; `files_there(record)` says whether a cached clip's files still exist.
+    R251 (a MOMENT chosen by the producer from a long video, docs/ENGINE_DIGEST_MOMENTS_2026-11-30.md): `length` = the seconds to cut from `start` (2.5 to 20; cached per source, start and length: `lib_tag`),
+    instead of the knob's length; `count_quota` False = this cut does not count as one more clip of the day (a long video counts ONCE, whatever number of its moments are cut). The safety verdict, the
+    description and the budget guard of every cut are exactly those of any clip."""
     if not isinstance(mid, str) or not lib.ID_RE.match(mid) or not isinstance(sound, bool) or isinstance(start_s, bool) or not isinstance(start_s, (int, float)) or not 0 <= float(start_s) <= V.LIBRARY_MAX_SOURCE_SECONDS:
         raise Failure(400, "bad_request", "vidup.bad_file")
     start_s = round(float(start_s), 1)
@@ -50,14 +53,19 @@ def start(user: str, mid: Any, start_s: Any, sound: Any, *, loc: str, invoke: Ca
     digest = str(row["hash"])
     if V.is_bad_hash(digest):
         raise Failure(400, "rejected", "vidup.rejected")
-    tag = V.lib_tag(digest, start_s, sound and bool(row.get("aud")))   # a video without sound is the same cut with or without the wish for it
-    used = V.used_seconds(cfg)   # R243: the knob `video_clip_seconds`; stamped on the record (the worker has no access to the knob)
+    moment = length is not None
+    if moment:
+        if isinstance(length, bool) or not isinstance(length, (int, float)) or not V.MIN_CUT_SECONDS <= float(length) <= V.HARD_MAX_USED_SECONDS:
+            raise Failure(400, "bad_request", "vidup.bad_file")
+        length = round(float(length), 1)
+    tag = V.lib_tag(digest, start_s, sound and bool(row.get("aud")), length)   # a video without sound is the same cut with or without the wish for it
+    used = length if moment else V.used_seconds(cfg)   # R243: the knob `video_clip_seconds`; stamped on the record (the worker has no access to the knob). R251: a moment's own length
     want = max(0.5, min(used, dur - start_s)) if dur else used   # what a clip of this cut should last now
     prior = V.find_by_hash(user, tag)
     old = V.get_record(user, prior) if prior else None
     if old:
         st = old.get("status")
-        if st == V.READY and float(old.get("duration") or 0.0) + 0.3 < want and files_there(old):   # made when the knob was shorter: make it again at the new length (a cached clip never silently stays shorter)
+        if not moment and st == V.READY and float(old.get("duration") or 0.0) + 0.3 < want and files_there(old):   # made when the knob was shorter: make it again at the new length (a cached clip never silently stays shorter)
             V.forget_hash(user, tag)
             old, st = None, ""
     if old:
@@ -68,20 +76,22 @@ def start(user: str, mid: Any, start_s: Any, sound: Any, *, loc: str, invoke: Ca
         if st in (V.PENDING, V.ANALYSING) and time.time() - int(old.get("created") or 0) < PREPARE_STALE_S:
             return 202, prior, old
         V.forget_hash(user, tag)   # failed, expired files, lost: make it again
-    day = V.reserve_clip(user, plan, rights, cfg)   # raises Refused 429
+    day = V.reserve_clip(user, plan, rights, cfg) if count_quota else None   # raises Refused 429
     try:
         bday = V.reserve_budget(plan, rights, cfg)   # the budget guard: the worst case of one analysis against today's ceiling
     except V.Refused:
-        V.release_clip(user, day)
+        if day:
+            V.release_clip(user, day)
         raise
     cid = uuid.uuid4().hex
     use_audio = sound and bool(row.get("aud"))
-    V.put_record(user, cid, {"status": V.ANALYSING, "use_audio": use_audio, "size_bytes": int(row.get("size_b") or 0), "count_day": day, "created": int(time.time()), "plan": plan, "src_lib": mid,
-                             "start": start_s, "tag": tag, "used_seconds": used, "budget_day": bday, "budget_reserved": V.WORST_CASE_USD, "started": int(time.time())})
+    V.put_record(user, cid, {"status": V.ANALYSING, "use_audio": use_audio, "size_bytes": int(row.get("size_b") or 0), **({"count_day": day} if day else {}), "created": int(time.time()), "plan": plan, "src_lib": mid,
+                             "start": start_s, "tag": tag, "used_seconds": used, "budget_day": bday, "budget_reserved": V.WORST_CASE_USD, "started": int(time.time()), **({"moment": True} if moment else {})})
     if not V.claim_hash(user, tag, cid):   # another request for the same cut got there first: its clip is the answer, nothing is charged twice
         V.delete_record(user, cid)
         V.release_budget(bday, V.WORST_CASE_USD)
-        V.release_clip(user, day)
+        if day:
+            V.release_clip(user, day)
         wid = V.find_by_hash(user, tag) or ""
         winner = V.get_record(user, wid)
         return (202 if not V.usable(winner) else 200), (wid or None), winner
@@ -92,6 +102,7 @@ def start(user: str, mid: Any, start_s: Any, sound: Any, *, loc: str, invoke: Ca
         V.forget_hash(user, tag)
         V.delete_record(user, cid)
         V.release_budget(bday, V.WORST_CASE_USD)
-        V.release_clip(user, day)
+        if day:
+            V.release_clip(user, day)
         raise Failure(502, "check_failed", "vidup.failed")
     return 202, cid, V.get_record(user, cid) or {"day": cid, "status": V.ANALYSING}
