@@ -92,7 +92,7 @@ class Plans(Construct):
         if watermark_fn is not None:
             attach(watermark_fn, "Watermark", [read_ent, read_cfg])
         for i, fn in enumerate(library_fns):   # the storage quota follows the plan: these only need to read it
-            attach(fn, f"Library{i}", [read_ent], {"PLANS_ENABLED": "1", "ENTITLEMENTS_TABLE": entitlements.table_name})
+            attach(fn, f"Library{i}", [read_ent, read_cfg], {"PLANS_ENABLED": "1", "ENTITLEMENTS_TABLE": entitlements.table_name, "PLANS_CONFIG_PARAM": param_name})   # R285: also the plans config (read only): the knob `media_analysis_mode` (and `vidup_global_daily_usd`, `vidup_enabled`) must be seen by the add of a video; without it the library API ran on the defaults
         attach(deletion.worker, "Deleter", [iam.PolicyStatement(actions=["dynamodb:DeleteItem"], resources=[entitlements.table_arn])], {"ENTITLEMENTS_TABLE": entitlements.table_name})
 
         # ---- GET /users/{user}/plan and the purchase contract of phase 2 (501 today)

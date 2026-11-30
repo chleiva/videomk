@@ -1,0 +1,166 @@
+{
+ "started": "2026-11-30T20:28:22Z",
+ "checks": {
+  "knob_set_lazy": {
+   "pass": true,
+   "detail": "plans_admin config set media_analysis_mode lazy --stage qa"
+  },
+  "capabilities": {
+   "pass": true,
+   "detail": "{'status': 200, 'plan': 'max', 'prepare_after_create': True, 'available': True}"
+  },
+  "add_ready": {
+   "pass": true,
+   "detail": "{'deee95bae7544657': 3.4, '2986cf17d9c845eb': 4.7}"
+  },
+  "add_rows_lazy_unread": {
+   "pass": false,
+   "detail": "{'deee95bae7544657': [None, False, None], '2986cf17d9c845eb': [None, False, None]}"
+  },
+  "add_no_model_call_but_the_embedding": {
+   "pass": false,
+   "detail": "{'deee95bae7544657': ['eager', ['compute', 'embed', 'vision']], '2986cf17d9c845eb': ['eager', ['compute', 'embed', 'vision']]}"
+  },
+  "add_reserved_nothing_against_the_day": {
+   "pass": false,
+   "detail": "vidup:global micros 1024802 -> 1026675 (other QA activity may explain a change)"
+  },
+  "photos_ready": {
+   "pass": true,
+   "detail": "3/3"
+  },
+  "quote": {
+   "pass": true,
+   "detail": "{'status': 200, 'credits': 1, 'eta_seconds': {'low': 178, 'expected': 227, 'shown': 305, 'high': 378}, 'first_read_in_eta_model': True, 'attachments': {'photos': 3, 'videos': 2, 'sources': 0}}"
+  },
+  "generate_accepted": {
+   "pass": true,
+   "detail": "{'status': 202, 'answer': \"{'message': 'workflow started', 'video_id': 'da4539cc-e99d-5868-b9db-3dcc51657f06', 'startDate': '2026-11-30T20:30:10.062000+00:00', 'look': {'style': 'real', 'asked': ['real'], 'adapted': [], 'presenter': False, 'chosen': 'real', 'applied': 'real', 'enforced': True, 'reci"
+  },
+  "script_completed": {
+   "pass": false,
+   "detail": "KeyboardInterrupt()"
+  }
+ },
+ "steps": {
+  "capabilities": {
+   "status": 200,
+   "plan": "max",
+   "prepare_after_create": true,
+   "available": true
+  },
+  "add_videos": {
+   "added": {
+    "deee95bae7544657": {
+     "file": "trip_clip_landscape.mp4",
+     "ready_s": 3.4
+    },
+    "2986cf17d9c845eb": {
+     "file": "trip_clip_portrait.mp4",
+     "ready_s": 4.7
+    }
+   },
+   "wall_s": 14.1,
+   "global_micros_before": 1024802,
+   "global_micros_after": 1026675,
+   "rows": {
+    "deee95bae7544657": {
+     "st": "ready",
+     "analysis": null,
+     "safety": null,
+     "ma": null,
+     "c_up": 0.000926,
+     "bday": null,
+     "bres": null
+    },
+    "2986cf17d9c845eb": {
+     "st": "ready",
+     "analysis": null,
+     "safety": null,
+     "ma": null,
+     "c_up": 0.000947,
+     "bday": null,
+     "bres": null
+    }
+   },
+   "logs": {
+    "deee95bae7544657": {
+     "status": "ready",
+     "mode": "eager",
+     "parts": {
+      "vision": 0.000224,
+      "embed": 0.0005,
+      "compute": 0.000202
+     },
+     "total_ms": 2088
+    },
+    "2986cf17d9c845eb": {
+     "status": "ready",
+     "mode": "eager",
+     "parts": {
+      "vision": 0.000224,
+      "embed": 0.0005,
+      "compute": 0.000223
+     },
+     "total_ms": 2298
+    }
+   }
+  },
+  "quote": {
+   "status": 200,
+   "credits": 1,
+   "eta_seconds": {
+    "low": 178,
+    "expected": 227,
+    "shown": 305,
+    "high": 378
+   },
+   "first_read_in_eta_model": true,
+   "attachments": {
+    "photos": 3,
+    "videos": 2,
+    "sources": 0
+   }
+  },
+  "generate": {
+   "status": 202,
+   "answer": "{'message': 'workflow started', 'video_id': 'da4539cc-e99d-5868-b9db-3dcc51657f06', 'startDate': '2026-11-30T20:30:10.062000+00:00', 'look': {'style': 'real', 'asked': ['real'], 'adapted': [], 'presenter': False, 'chosen': 'real', 'applied': 'real', 'enforced': True, 'recipe': 'footage', 'extras': ["
+  }
+ },
+ "spend_usd": {
+  "add_videos": 0.001873
+ },
+ "throwaway_user": "d2658444...",
+ "all_pass": false,
+ "knob_back_to_eager": true,
+ "knob_final": "eager",
+ "cleanup": {
+  "delete_video": 409,
+  "library_delete_api": [
+   200
+  ],
+  "media_bucket_objects": 0,
+  "vidup_bucket_objects": 0,
+  "assets_bucket_objects": 11,
+  "media_rows": 2,
+  "usage_rows": 1,
+  "wallettable": 3,
+  "entitlementstable": 1,
+  "safety_rows": 0,
+  "vectors": 5,
+  "cognito_user": {
+   "ResponseMetadata": {
+    "RequestId": "e1c8affe-2858-4e36-815b-00c137a9e84a",
+    "HTTPStatusCode": 200,
+    "HTTPHeaders": {
+     "date": "Mon, 30 Nov 2026 20:30:51 GMT",
+     "content-type": "application/x-amz-json-1.1",
+     "content-length": "0",
+     "connection": "keep-alive",
+     "x-amzn-requestid": "e1c8affe-2858-4e36-815b-00c137a9e84a"
+    },
+    "RetryAttempts": 0
+   }
+  }
+ }
+}

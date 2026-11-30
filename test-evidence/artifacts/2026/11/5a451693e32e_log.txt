@@ -1,0 +1,25 @@
+PASS knob_set_lazy plans_admin config set media_analysis_mode lazy --stage qa
+waiting 75 s for the 60 s config cache
+PASS capabilities {'status': 200, 'plan': 'max', 'prepare_after_create': True, 'available': True}
+PASS add_ready {'deee95bae7544657': 3.4, '2986cf17d9c845eb': 4.7}
+FAIL add_rows_lazy_unread {'deee95bae7544657': [None, False, None], '2986cf17d9c845eb': [None, False, None]}
+FAIL add_no_model_call_but_the_embedding {'deee95bae7544657': ['eager', ['compute', 'embed', 'vision']], '2986cf17d9c845eb': ['eager', ['compute', 'embed', 'vision']]}
+FAIL add_reserved_nothing_against_the_day vidup:global micros 1024802 -> 1026675 (other QA activity may explain a change)
+PASS photos_ready 3/3
+PASS quote {'status': 200, 'credits': 1, 'eta_seconds': {'low': 178, 'expected': 227, 'shown': 305, 'high': 378}, 'first_read_in_eta_model': True, 'attachments': {'photos': 3, 'videos': 2, 'sources': 0}}
+generate 202 {'message': 'workflow started', 'video_id': 'da4539cc-e99d-5868-b9db-3dcc51657f06', 'startDate': '2026-11-30T20:30:10.062000+00:00', 'look': {'style': 'real', 'asked': ['real'], 'adapted': [], 'presen
+PASS generate_accepted {'status': 202, 'answer': "{'message': 'workflow started', 'video_id': 'da4539cc-e99d-5868-b9db-3dcc51657f06', 'startDate': '2026-11-30T20:30:10.062000+00:00', 'look': {'style': 'real', 'asked': ['rea
+3 409 STARTED_PROCESSING preparing cost 0.0
+23 409 PLOT_CREATION None cost 0.004
+FAIL script_completed KeyboardInterrupt()
+a check failed: media_analysis_mode set back to eager: True
+cleanup {"delete_video": 409, "library_delete_api": [200], "media_bucket_objects": 0, "vidup_bucket_objects": 0, "assets_bucket_objects": 11, "media_rows": 2, "usage_rows": 1, "wallettable": 3, "entitlementstable": 1, "safety_rows": 0, "vectors": 5, "cognito_user": {"ResponseMetadata": {"RequestId": "e1c8affe-2858-4e36-815b-00c137a9e84a", "HTTPStatusCode": 200, "HTTPHeaders": {"date": "Mon, 30 Nov 2026 20:30:51 GMT", "content-type": "application/x-amz-json-1.1", "content-length": "0", "connection": "keep-alive", "x-amzn-requestid": "e1c8affe-2858-4e36-815b-00c137a9e84a"}, "RetryAttempts": 0}}}
+knob_final: eager | all_pass: False
+Traceback (most recent call last):
+  File "/private/tmp/vmk-r285/scripts/r285_live_lazy_check.py", line 394, in <module>
+    main()
+    ~~~~^^
+  File "/private/tmp/vmk-r285/scripts/r285_live_lazy_check.py", line 262, in main
+    time.sleep(a.poll)
+    ~~~~~~~~~~^^^^^^^^
+KeyboardInterrupt
