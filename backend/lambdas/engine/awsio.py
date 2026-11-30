@@ -45,6 +45,11 @@ def get_bytes(key: str) -> bytes:
     return s3().get_object(Bucket=bucket(), Key=key)["Body"].read()
 
 
+def get_head(key: str, n: int = 262144) -> bytes:
+    """The first `n` bytes of an object (R296: the EXIF of a photo sits at the front of the file; enough to read a capture time without fetching the whole upload)."""
+    return s3().get_object(Bucket=bucket(), Key=key, Range=f"bytes=0-{int(n) - 1}")["Body"].read()
+
+
 def download(key: str, path: str) -> None:
     s3().download_file(bucket(), key, path)
 

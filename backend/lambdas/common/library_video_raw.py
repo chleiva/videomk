@@ -306,6 +306,11 @@ def init_upload(user: str, body: Dict[str, Any], *, consume) -> Tuple[int, Dict[
             row["hash"] = sha
         if when:
             row["taken"] = when
+            tsrc, tz = _time_source(body)   # R296: where the phone's time came from and its zone, so a time the phone sent is never taken for a container's UTC one
+            if tsrc:
+                row["tsrc"] = tsrc
+            if tz:
+                row["tz"] = tz
         if mpu:
             row["mpu"] = mpu
         tx = [{"Put": {"TableName": lib.table().name, "Item": row, "ConditionExpression": "attribute_not_exists(sk)"}}]
@@ -513,6 +518,14 @@ def claim_fingerprint(user: str, mid: str, row: Dict[str, Any]) -> Optional[str]
     return None
 
 
+def _time_source(body: Dict[str, Any]) -> Tuple[Optional[str], Optional[str]]:
+    """R296: (source, zone) the phone said its `taken` came from: `src` (exif | gallery | container | name) and `tz` ('+02:00'); both optional, never an error."""
+    from common import timeline
+    src = body.get("src") if body.get("src") in timeline.SOURCES else None
+    tz = timeline.offset_minutes(body.get("tz")) if body.get("tz") is not None else None
+    return src, timeline.tz_text(tz)
+
+
 def capture_time(row: Dict[str, Any], facts: Dict[str, Any]) -> Optional[str]:
     """When the video was taken: what the phone sent, else the container's own creation time (UTC, only a sane one). None when neither is usable (the add time is used)."""
     taken = row.get("taken")
@@ -541,6 +554,7 @@ def mark_ready(user: str, mid: str, facts: Dict[str, Any], cost_usd: float, *, n
         sets["ac"] = str(facts["audio_codec"])[:20]
     if taken and not row.get("taken"):
         sets["taken"] = taken
+        sets["tsrc"] = "container"   # R296: the container's creation time is UTC: the planner's timeline needs to know it is not a local wall-clock time like a photo's
     if nov:
         sets["nov"] = True
     if lazy:   # R285: added under lazy: `analysis.v = 0` = "not read yet" (no safety verdict, no description); a row without it was checked at add

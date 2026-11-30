@@ -259,10 +259,14 @@ def valid_slot(raw: Any) -> Dict[str, Any]:
     from common.photo_ids import PhotoError, valid_media_meta
 
     try:
-        meta = valid_media_meta({"0" * 16: {k: raw[k] for k in ("taken", "lat", "lon") if raw.get(k) is not None}}, ["0" * 16]).get("0" * 16, {})
+        meta = valid_media_meta({"0" * 16: {k: raw[k] for k in ("taken", "lat", "lon", "src", "tz", "gallery", "name") if raw.get(k) is not None}}, ["0" * 16]).get("0" * 16, {})
     except PhotoError as e:
         raise LibraryError(400, str(e)) from e
-    out.update(meta)
+    from common import timeline
+    st = timeline.stamp({k: meta.get(k) for k in ("taken", "src", "tz", "gallery", "name_taken", "name_prec")})   # R296: ONE capture-time rule (the best source the phone sent), kept with where it came from
+    out.update({k: v for k, v in meta.items() if k in ("lat", "lon")})
+    if st["at"]:
+        out.update(taken=st["at"], tsrc=st["src"], **({"tz": st["tz"]} if st["tz"] else {}))
     return out
 
 
@@ -305,7 +309,7 @@ def create_slots(user: str, items: Any, *, consume: Callable[[str], None], now: 
         mid = uuid.uuid4().hex[:16]
         place, pkey, country = place_for(s.get("lat"), s.get("lon"))
         item = {"user_id": user, "sk": f"m#{mid}", "st": "pending", "size_b": s["size"], "hash": s["sha256"], "added": added, "created": added, "pend": "1"}
-        for k, v in (("taken", s.get("taken")), ("pl", place), ("plk", pkey), ("cc", country)):
+        for k, v in (("taken", s.get("taken")), ("tsrc", s.get("tsrc")), ("tz", s.get("tz")), ("pl", place), ("plk", pkey), ("cc", country)):
             if v:
                 item[k] = v
         try:

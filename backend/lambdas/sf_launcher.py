@@ -320,7 +320,7 @@ def split_library_videos(user_id: str, options: Dict[str, Any], loc: str, defer:
         if defer and understand_media.enabled(cfg) and understand.wants(found[m]):   # R251: a video longer than 20 s, stored as it is: the workflow understands it (a digest) and the producer picks its moments; a shorter one keeps the clip path below
             pick = picks.get(m) or {}
             understood.append({"id": m, "start": pick.get("start", 0.0), "sound": bool(pick.get("sound")), "dur": round(float(found[m].get("dur") or 0.0), 1), "hear": bool(pick["sound"]) if m in picks else True,
-                               **({"taken": str(found[m]["taken"])[:19]} if found[m].get("taken") else {})})   # the video's capture time (from the library item) lets the story place its moments among dated photos   # `hear`: keep the video's own sound (a bare id: yes); start and sound are what the clip path would use if the digest is not available
+                               **({"taken": str(found[m]["taken"])[:19]} if found[m].get("taken") else {}), **({"tsrc": found[m]["tsrc"]} if found[m].get("taken") and found[m].get("tsrc") else {}), **({"tz": found[m]["tz"]} if found[m].get("taken") and found[m].get("tz") else {})})   # the video's capture time (R296: and where it came from: a container's is UTC) (from the library item) lets the story place its moments among dated photos   # `hear`: keep the video's own sound (a bare id: yes); start and sound are what the clip path would use if the digest is not available
             continue
         if library_video_raw.is_raw(found[m]):   # a video stored as it is: the clip made from it (prepared in Create, cached by hash + start + sound) is found, never made here
             pick = picks.get(m) or {}
@@ -446,6 +446,11 @@ def drop_originals(user_id: str, video_id: str, ids: List[str]) -> None:
         logger.warning("PHOTO_ORIGINALS_NOT_DROPPED video=%s", video_id)
 
 
+def r_taken_known(recs: List[Dict[str, Any]]) -> bool:
+    """True when every clip that came from My media already has a capture time."""
+    return all(r.get("taken") for r in recs if r.get("src_lib"))
+
+
 def bring_video_clips(user_id: str, video_id: str, options: Dict[str, Any], loc: str) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
     """(an error response or None, the cost fields for the video record). Every id must be a READY clip of THIS account; its normalised copy (and sound, when it is used) is copied
     into the video's own assets, so the engine reads only its own bucket. `options['video_assets']` becomes what the planner is given (ids V1.., size, length, description). The
@@ -462,6 +467,19 @@ def bring_video_clips(user_id: str, video_id: str, options: Dict[str, Any], loc:
         recs.append({**rec, "clip_id": cid})
     pfx = f"generation/v2/{video_id}/assets/"
     usd = 0.0
+    lib_ids = [r["src_lib"] for r in recs if r.get("src_lib")]
+    if lib_ids and not r_taken_known(recs):   # R296: a clip cut from a video of My media has no capture time of its own (the cut has the cut's time): it gets the library's (docs/TIMELINE_AND_REPEATS_2026-11-30.md)
+        try:
+            rows = library.batch_get(user_id, list(dict.fromkeys(lib_ids)))
+            for r in recs:
+                row = rows.get(r.get("src_lib")) if r.get("src_lib") else None
+                if row and row.get("taken") and not r.get("taken"):
+                    r["taken"] = str(row["taken"])[:19]
+                    for k_rec, k_row in (("tsrc", "tsrc"), ("tz", "tz")):
+                        if row.get(k_row):
+                            r[k_rec] = row[k_row]
+        except Exception:   # noqa: BLE001 - the capture time is never worth a failed video
+            logger.warning("CLIP_LIBRARY_TIME_NOT_READ video=%s", video_id)
 
     def copy_clip(item) -> None:
         n, rec = item
@@ -769,6 +787,9 @@ def handler(event: Dict[str, Any], context: Any):
     noted = look_note(prompt, options, i18n.explicit_locale(event) or looks.guess_lang(prompt, options.get("language")), look_read)   # a look wish that was adapted is said, never refused (docs/CREATE_API.md "Looks")
     if brief:
         options["brief"] = brief
+    options.pop("timeline_off", None)   # never from the body: R296 decides it here (plans knob `timeline_order_on`, default on): False sends the old photo order and no enforcement to the plan step
+    if not pcfg.get("timeline_order_on", True):
+        options["timeline_off"] = True
     options.pop("auto_hold", None)   # never from the body: R278 decides it here (common/experimental.auto_hold): the experimental looks Auto may not pick unless the request asks for them
     hold = experimental.auto_hold(prompt, options, pcfg, look_read)
     if hold:

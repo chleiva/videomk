@@ -222,17 +222,17 @@ def photo_budget_snippet(minutes: float, per_minute: Optional[float], case: Case
 
 
 # ---------------------------------------------------------------------------------------------------- the person's own photos and clips
-def _photo_line(p: Dict[str, Any]) -> str:
+def _photo_line(p: Dict[str, Any], with_time: bool = True) -> str:
     extra = (f' [{p["place"]}]' if p.get("place") and p["place"].lower() not in (p.get("caption") or "").lower() else "")
     gps = (f' GPS place: {p["where"]}' if p.get("where") else "")
-    return f'{p["id"]}: {p.get("caption") or "a photo"}{extra} ({p.get("orientation", "landscape")}' + (f', taken {p["taken"]}' if p.get("taken") else "") + (f',{gps}' if gps else "") + ")"
+    return f'{p["id"]}: {p.get("caption") or "a photo"}{extra} ({p.get("orientation", "landscape")}' + (f', taken {p["taken"]}' if p.get("taken") and with_time else "") + (f',{gps}' if gps else "") + ")"
 
 
 PHOTOS_COMMON = ("The captions and notes are there to help you understand the photos: never read them aloud, never read out clothes, colours, poses, objects or small details (the viewer can see them), "
                  "and never invent names, places, dates or events they and the request do not state. Each beat that shows photos lists their ids in `media`.")
 
 
-def photos_snippet(photos: List[Dict[str, Any]], story: Optional[Dict[str, Any]] = None, minutes: Optional[float] = None, span: Optional[Dict[str, Any]] = None) -> str:
+def photos_snippet(photos: List[Dict[str, Any]], story: Optional[Dict[str, Any]] = None, minutes: Optional[float] = None, span: Optional[Dict[str, Any]] = None, tl: Optional[Dict[str, Any]] = None) -> str:
     """The person's own photos: what they are and how the video uses them. The request is the brief and decides what the narration does."""
     from ... import plan as plan_mod
     if not story or not story.get("chapters"):
@@ -253,10 +253,26 @@ def photos_snippet(photos: List[Dict[str, Any]], story: Optional[Dict[str, Any]]
            "Write ONE continuous story: decide its arc (what it is about, how it builds, where it peaks, how it closes), then cut it into beats at natural breaks. The moments below are the pictures shown while "
            "each part is told: a beat's narration tells that part of the story, it does not describe its photos. " + PHOTOS_COMMON + "\n"
            "MOMENTS, in order. Each is shown during one beat (a moment may be held without narration for a pause, and you may add beats without photos where the story needs context, facts or a link):"]
+    heads: Dict[int, str] = {}
+    if tl:   # R296: ONE header per moment (the date, the part of the day, the place, how many of its photos and videos the story shows), and no capture time on each photo (data and layout only: no new rule)
+        from common import timeline as TL
+        shown = [i for ch in story["chapters"] for m in ch["moments"] for i in list(m["photos"]) + list(m.get("clips") or [])]
+        for n, g in enumerate(tl["groups"]):
+            mine = [i for i in shown if tl["group_of"].get(i) == n]
+            if mine:
+                heads[n] = TL.header({**g, "photos": sum(1 for i in mine if i[:1] == "P"), "videos": sum(1 for i in mine if i[:1] == "V")})
+    shown_groups: set = set()
+
+    def heads_for(ids_: List[str]) -> List[str]:
+        """The headers of the moments this scene's items belong to that have not been written yet, in time order (a scene across midnight names both)."""
+        gs = sorted({tl["group_of"].get(i) for i in ids_ if tl and tl["group_of"].get(i) is not None} - shown_groups)
+        shown_groups.update(gs)
+        return [heads[g] for g in gs if g in heads]
     for ch in story["chapters"]:
         out.append(f'Chapter "{ch.get("title") or "-"}"' + (f": {ch['summary']}" if ch.get("summary") else ""))
         for m in ch["moments"]:
             ids = m["photos"]
+            out += ["  " + hd for hd in (heads_for(list(ids) + list(m.get("clips") or [])) if tl else [])]
             if m.get("clips"):   # R251: a video moment (or short clip) of the story: its data is in the clips block below, exactly as a clip's always was
                 out.append(f'  - video {", ".join(m["clips"])} [clip]: ' + (m.get("note") or "") + f" [{m.get('role', 'detail')}]")
                 continue
@@ -264,7 +280,7 @@ def photos_snippet(photos: List[Dict[str, Any]], story: Optional[Dict[str, Any]]
             out.append("  - " + (f'photo {ids[0]} [single]: ' if len(ids) == 1 else f'photos {", ".join(ids)} [{lay}]: ') + (m.get("note") or "") + f" [{m.get('role', 'detail')}]")
             for i in ids:
                 if i in by_id:
-                    out.append("      " + _photo_line(by_id[i]))
+                    out.append("      " + _photo_line(by_id[i], with_time=not tl))
     if story.get("unused"):
         out.append("LEFT OUT (do not use): " + ", ".join(u["id"] for u in story["unused"]))
     used = sum(len(m["photos"]) for ch in story["chapters"] for m in ch["moments"])

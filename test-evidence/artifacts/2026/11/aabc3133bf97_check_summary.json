@@ -1,0 +1,16 @@
+{
+  "what": "R296 plan-only check: the new planning code run locally with QA's real models on invented media (no deploy, no render, no speech, no clip analysis, no AWS write)",
+  "media": {"photos": 40, "clips": 6, "days": 3, "burst_series": 2, "time_sources": {"exif_with_offset": 30, "gallery": 5, "file_name": 5}, "attach_order": "scrambled", "clip_time": "container UTC, one with none"},
+  "result": {
+    "photo_numbering_is_true_time_order": "40 of 40",
+    "clip_times_moved_from_utc_to_local": "5 of 6 (the sixth has none)",
+    "moments": 6,
+    "items_in_a_moment_with_the_wrong_date_or_part_of_day": "0 of 45",
+    "clusters": 2,
+    "alternates": {"P2": ["P3", "P4"], "P31": ["P30", "P32"]},
+    "pictures_shown": 33, "distinct": 33, "scenes": 11,
+    "scenes_in_moment_order": "10 of 10 scenes whose pictures have a time (the 11th shows the clip with no time and stays where the writer put it)",
+    "repairs_needed": 0
+  },
+  "spend_usd": {"photo_reading": 0.0030, "story": 0.0143, "planner": 0.0651, "total": 0.0824, "c_render": 0, "c_stt": 0, "c_vidup": 0, "cap": 1.00}
+}

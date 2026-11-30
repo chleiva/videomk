@@ -175,6 +175,8 @@ KNOBS: Dict[str, tuple] = {
     # ---- R277/R278 (docs/EXPERIMENTAL_REFUND_ONCE_2026-11-30.md): one goodwill refund per account for an experimental video; and Auto never picks an experimental look unless the request asks for it
     "experimental_refund_on": (False, "bool", None, None),       # R277: True: a finished experimental video can be refunded ONCE per account (POST .../videos/{id}/cancel with {"action": "experimental_refund"}); the offer rides on capabilities and the video record. False (default): nothing is offered and the route answers politely
     "experimental_refund_days": (14, "int", 1, 90),              # R277: how many days after a video finished the person can ask for the refund
+    # ---- R296 (docs/TIMELINE_AND_REPEATS_2026-11-30.md): the order of the person's photos and videos in time, the moments, the repeats. Default ON (QA); False = the old order and no enforcement. No deploy
+    "timeline_order_on": (True, "bool", None, None),             # R296: True: photos and videos are put in capture-time order by ONE rule (common/timeline.py), grouped into moments (one header with the date), same-moment shots collapsed to one, and the plan is repaired in code (a picture once, scenes in time order). False: the order the planner always had (the launcher tells the plan step with options.timeline_off)
 }
 CADENCES = ("daily", "weekly")
 PRICING_MODELS = ("v1", "v2")

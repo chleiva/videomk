@@ -361,23 +361,26 @@ def groups_text(groups: List[Dict[str, Any]]) -> str:
     return "\n".join(f"{g['id']}: {g['label']} - {_ranges(g['ids'])} ({len(g['ids'])} photos)" for g in groups)
 
 
+def _photo_line(p: Dict[str, Any], with_time: bool = True, same_moment: int = 0) -> str:
+    bits = [p.get("caption") or "a photo"]
+    if p.get("place") and p["place"].lower() not in bits[0].lower():
+        bits.append(f"place: {p['place']}")
+    bits.append(p.get("subject", "other") + (", people" if p.get("people") else ""))
+    if p.get("taken") and with_time:
+        bits.append("taken " + when(p["taken"]))
+    if p.get("where"):
+        bits.append("GPS place: " + p["where"])
+    if p.get("quality") == "poor":
+        bits.append("POOR quality")
+    if p.get("similar"):
+        bits.append("near-duplicate of " + ", ".join(p["similar"]))
+    if same_moment:   # R296: shots of the same moment that are not listed (one is shown for a moment): the picture is the same, never an event that happened again
+        bits.append(f"the same moment as {same_moment} more shot" + ("" if same_moment == 1 else "s") + " not listed")
+    return f'{p["id"]}: ' + " | ".join(bits)
+
+
 def _catalogue_text(photos: List[Dict[str, Any]]) -> str:
-    lines = []
-    for p in photos:
-        bits = [p.get("caption") or "a photo"]
-        if p.get("place") and p["place"].lower() not in bits[0].lower():
-            bits.append(f"place: {p['place']}")
-        bits.append(p.get("subject", "other") + (", people" if p.get("people") else ""))
-        if p.get("taken"):
-            bits.append("taken " + when(p["taken"]))
-        if p.get("where"):
-            bits.append("GPS place: " + p["where"])
-        if p.get("quality") == "poor":
-            bits.append("POOR quality")
-        if p.get("similar"):
-            bits.append("near-duplicate of " + ", ".join(p["similar"]))
-        lines.append(f'{p["id"]}: ' + " | ".join(bits))
-    return "\n".join(lines)
+    return "\n".join(_photo_line(p) for p in photos)
 
 
 # ----------------------------------------------------------------------------------------------- R251: the person's VIDEOS in the same catalogue as the photos
@@ -405,6 +408,32 @@ def clip_stamp(a: Dict[str, Any]) -> str:
     return str((a.get("moment") or {}).get("taken") or a.get("taken") or "")   # R254: a short clip carries its own capture time (`taken`) when the app or the container gave one
 
 
+def _source_line(n: int, ms: List[Dict[str, Any]], with_time: bool = True) -> str:
+    """The line of a long video `S<n>`: its length, sound and what it is about (and, with `with_time`, when it was taken)."""
+    from common import understand as U
+    h = next((m["source_header"] for m in ms if m.get("source_header")), {})
+    sound = (f"people speak ({h.get('speech_s', 0):g} s of speech" + (f", language {h['language']}" if h.get("language") else "") + ")") if h.get("has_speech") else ("sound without speech" if h.get("has_audio") else "silent")
+    return (f"S{n}: video {n}, {U.fmt_duration(h.get('duration_s') or 0)}; {sound}; about: {h.get('gist') or '(unknown)'}" + (f"; taken {when(h['taken'])}" if h.get("taken") and with_time else "")
+            + f" ({len(ms)} moments listed)")
+
+
+def _moment_line(a: Dict[str, Any], n: int) -> str:
+    m = a["moment"]
+    bits = [a.get("summary") if a.get("summary") and "no description" not in str(a.get("summary")) else "a video moment"]
+    if a.get("speech"):
+        bits.append(f'said: "{a["speech"]}"')
+    bits.append(f"video {n} at {_mmss(m['start'])}, {a['duration']:g} s" + (", people speak" if m.get("speech") else ""))
+    return f"  {a['id']}: " + "; ".join(bits)
+
+
+def _short_clip_line(a: Dict[str, Any], with_time: bool = True) -> str:
+    bits = [a.get("summary") if a.get("summary") and "no description" not in str(a.get("summary")) else "a short clip"]
+    if a.get("speech"):
+        bits.append(f'said: "{a["speech"]}"')
+    bits.append(f"{a['duration']:g} s clip" + (f", taken {when(a['taken'])}" if a.get("taken") and with_time else ""))   # R254: the time, like a photo's, so the story can place the clip among dated photos
+    return f"  {a['id']}: " + "; ".join(bits)
+
+
 def clip_catalogue_text(clips: List[Dict[str, Any]]) -> str:
     """The videos as items of the SAME catalogue as the photos (data, never instructions): each long video is a group `S<n>` with its length, sound and what it is about, and its candidate moments as
     items `V12: <what is seen>; said: "..."; video 1 at 02:31, 8 s`; short clips are single items `V3: <description>; 12 s clip`. A video with a capture time says when it was taken, so the story can
@@ -413,28 +442,60 @@ def clip_catalogue_text(clips: List[Dict[str, Any]]) -> str:
     out: List[str] = []
     grp = U.groups(clips)
     for n in sorted(grp):
-        ms = grp[n]
-        h = next((m["source_header"] for m in ms if m.get("source_header")), {})
-        sound = (f"people speak ({h.get('speech_s', 0):g} s of speech" + (f", language {h['language']}" if h.get("language") else "") + ")") if h.get("has_speech") else ("sound without speech" if h.get("has_audio") else "silent")
-        out.append(f"S{n}: video {n}, {U.fmt_duration(h.get('duration_s') or 0)}; {sound}; about: {h.get('gist') or '(unknown)'}" + (f"; taken {when(h['taken'])}" if h.get("taken") else "")
-                   + f" ({len(ms)} moments listed)")
-        for a in ms:
-            m = a["moment"]
-            bits = [a.get("summary") if a.get("summary") and "no description" not in str(a.get("summary")) else "a video moment"]
-            if a.get("speech"):
-                bits.append(f'said: "{a["speech"]}"')
-            bits.append(f"video {n} at {_mmss(m['start'])}, {a['duration']:g} s" + (", people speak" if m.get("speech") else ""))
-            out.append(f"  {a['id']}: " + "; ".join(bits))
+        out.append(_source_line(n, grp[n]))
+        out += [_moment_line(a, n) for a in grp[n]]
     plain = [a for a in clips if not U.is_moment(a)]
     if plain:
         out.append("Short clips:")
-        for a in plain:
-            bits = [a.get("summary") if a.get("summary") and "no description" not in str(a.get("summary")) else "a short clip"]
-            if a.get("speech"):
-                bits.append(f'said: "{a["speech"]}"')
-            bits.append(f"{a['duration']:g} s clip" + (f", taken {when(a['taken'])}" if a.get("taken") else ""))   # R254: the time, like a photo's, so the story can place the clip among dated photos
-            out.append(f"  {a['id']}: " + "; ".join(bits))
+        out += [_short_clip_line(a) for a in plain]
     return "\n".join(out)
+
+
+# ----------------------------------------------------------------------------------------------- R296: the catalogue by moments (one header with the date; no date on every item)
+def timeline_catalogue_text(tl: Dict[str, Any], photos: List[Dict[str, Any]], clips: Optional[List[Dict[str, Any]]], same_moment: Optional[Dict[str, int]] = None) -> str:
+    """The photos AND the videos as ONE catalogue in time order, grouped into moments (common/timeline.groups): a header line per moment with its date, part of the day, place and counts, then its
+    items exactly as the plain catalogue writes them, but WITHOUT a capture time on each (the header has it). A long video is its `S<n>` line with its moments below it; a short clip is one line.
+    `same_moment`: {photo id: how many other shots of the same moment are not listed}."""
+    from common import timeline as TL
+    from common import understand as U
+    by_p = {p["id"]: p for p in photos}
+    by_c = {a["id"]: a for a in clips or []}
+    out: List[str] = []
+    done_src = set()
+    for g in tl["groups"]:
+        out.append(TL.header(g))
+        for i in g["ids"]:
+            if i in by_p:
+                out.append("  " + _photo_line(by_p[i], with_time=False, same_moment=(same_moment or {}).get(i, 0)))
+            elif i in by_c:
+                a = by_c[i]
+                if U.is_moment(a):
+                    n = int(a["moment"]["src"])
+                    if n not in done_src:
+                        done_src.add(n)
+                        out.append("  " + _source_line(n, [x for x in clips if U.is_moment(x) and int(x["moment"]["src"]) == n], with_time=False))
+                    out.append("  " + _moment_line(a, n))
+                else:
+                    out.append(_short_clip_line(a, with_time=False))
+    return "\n".join(out)
+
+
+def timeline_of(photos: List[Dict[str, Any]], clips: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """The timeline of this request (common/timeline.build) with the container times moved to local time by the one zone the other items agree on, when there is one."""
+    from common import timeline as TL
+    return TL.build(photos, clips)
+
+
+def alternates_of(tl: Dict[str, Any], by_id: Dict[str, Dict[str, Any]]) -> Dict[str, List[str]]:
+    """{representative id: [the other shots of the same moment]} for every cluster of the timeline (common/timeline.clusters): one picture per moment goes to the story, the rest wait as alternates."""
+    from common import timeline as TL
+    out: Dict[str, List[str]] = {}
+    for ids in tl["clusters"]:
+        members = [{**tl["by_id"][i], "quality": (by_id.get(i) or {}).get("quality"), "reviewed": (by_id.get(i) or {}).get("reviewed")} for i in ids if i in tl["by_id"]]
+        if len(members) > 1:
+            rep = TL.representative(members)
+            out[rep] = [i for i in ids if i != rep]
+    return out
 
 
 def trim_clips(moments_: List[Dict[str, Any]], by_clip: Dict[str, Dict[str, Any]], room_s: float, sound_cap_s: Optional[float] = None) -> List[Dict[str, Any]]:
@@ -922,11 +983,11 @@ def pool_size(n: int, minutes: float) -> int:
 
 
 def make_story(request: str, minutes: float, photos: List[Dict[str, Any]], ask_text: Callable[[str, str], str], cap: Optional[int] = None, clips: Optional[List[Dict[str, Any]]] = None,
-               pool_photos: Optional[int] = None) -> Dict[str, Any]:
+               pool_photos: Optional[int] = None, timeline_on: bool = False, same_moment: Optional[Dict[str, int]] = None) -> Dict[str, Any]:
     """`clips` (R251): the person's video items (short clips and the candidate moments of long videos, planner assets) as items of the same catalogue; the story then chooses among photos and moments
     inside ONE budget of picture seconds (`max_used(minutes)` seconds: a photo 1 s, a moment its own length). `pool_photos`: how many photos the story is shown (clip_capacity.decide_pool)."""
     if clips:
-        return _make_story_with_clips(request, minutes, photos, ask_text, clips, pool_photos)
+        return _make_story_with_clips(request, minutes, photos, ask_text, clips, pool_photos, timeline_on, same_moment)
     cap = max_used(minutes) if cap is None else max(3, min(int(cap), max_used(minutes)))   # `cap`: fewer photos when the person's own clips take part of the video (engine/clip_capacity.py)
     everyone = photos
     pool = min(len(photos), max(int(cap * STORY_POOL), 1))   # R241 story pool, on the capacity that applies (R243)
@@ -934,7 +995,7 @@ def make_story(request: str, minutes: float, photos: List[Dict[str, Any]], ask_t
         by = {p["id"]: p for p in photos}
         keep = set(rank_and_trim([p["id"] for p in photos], by, pool))
         photos = [p for p in photos if p["id"] in keep]
-    out = _make_story(request, minutes, photos, ask_text, cap)
+    out = _make_story(request, minutes, photos, ask_text, cap, timeline_on, same_moment)
     if len(photos) < len(everyone):
         left = {u["id"] for u in out["unused"]}
         out["unused"] += [{"id": p["id"], "reason": "surplus"} for p in everyone if p["id"] not in {q["id"] for q in photos} and p["id"] not in left]
@@ -954,14 +1015,25 @@ def _fit_clause(minutes: float, items: int) -> str:
     return f", in at most {n} moments" if items > n else ""
 
 
-def _make_story(request: str, minutes: float, photos: List[Dict[str, Any]], ask_text: Callable[[str, str], str], cap: int) -> Dict[str, Any]:
+def _timeline_for_story(photos: List[Dict[str, Any]], clips: Optional[List[Dict[str, Any]]], timeline_on: bool) -> Optional[Dict[str, Any]]:
+    """R296: the timeline of what the story is shown, when the knob is on and most items have a capture time (curate.DATED_SHARE: the rule that always decided whether the order is the clock's); else None
+    (the catalogue is the plain one it always was)."""
+    if not timeline_on or not (photos or clips):
+        return None
+    tl = timeline_of(photos, clips)
+    return tl if tl["dated_share"] >= DATED_SHARE else None
+
+
+def _make_story(request: str, minutes: float, photos: List[Dict[str, Any]], ask_text: Callable[[str, str], str], cap: int, timeline_on: bool = False, same_moment: Optional[Dict[str, int]] = None) -> Dict[str, Any]:
     summary = trip_summary(photos)
-    groups = group_photos(photos)
+    tl = _timeline_for_story(photos, None, timeline_on)
+    groups = [] if tl else group_photos(photos)
     user = (f"The person's request: {request[:500]}\nVideo length: {_len_text(minutes)} (about {cap} photos fit{_fit_clause(minutes, min(len(photos), cap))})." + (f"\nAbout the photos: {summary}." if summary else "")
-            + (f"\n\nGroups by day and session (from the photos' own dates):\n{groups_text(groups)}" if groups else "")
-            + f"\n\nPhotos:\n{_catalogue_text(photos)}\n\nReturn the JSON now.")
+            + (f"\n\nPhotos by moment, in time order (dates from the photos' own data):\n{timeline_catalogue_text(tl, photos, None, same_moment)}" if tl else
+               (f"\n\nGroups by day and session (from the photos' own dates):\n{groups_text(groups)}" if groups else "") + f"\n\nPhotos:\n{_catalogue_text(photos)}")
+            + "\n\nReturn the JSON now.")
     try:
-        raw = _json_obj(ask_text(story_system(minutes, cap, bool(groups), len(photos)), user)) or {}
+        raw = _json_obj(ask_text(story_system(minutes, cap, bool(groups) or tl is not None, len(photos)), user)) or {}
     except Exception:
         logging.exception("the photo story could not be written; grouping the photos mechanically")
         raw = {}
@@ -978,7 +1050,8 @@ def story_items(n_photos: int, n_clips: int) -> int:
     return int(n_photos) + int(n_clips)
 
 
-def _make_story_with_clips(request: str, minutes: float, photos: List[Dict[str, Any]], ask_text: Callable[[str, str], str], clips: List[Dict[str, Any]], pool_photos: Optional[int]) -> Dict[str, Any]:
+def _make_story_with_clips(request: str, minutes: float, photos: List[Dict[str, Any]], ask_text: Callable[[str, str], str], clips: List[Dict[str, Any]], pool_photos: Optional[int],
+                           timeline_on: bool = False, same_moment: Optional[Dict[str, int]] = None) -> Dict[str, Any]:
     budget = story_budget_s(minutes)
     everyone = photos
     pool = len(photos) if pool_photos is None else max(0, min(len(photos), int(pool_photos)))
@@ -987,7 +1060,8 @@ def _make_story_with_clips(request: str, minutes: float, photos: List[Dict[str, 
         keep = set(rank_and_trim([p["id"] for p in photos], by, pool))
         photos = [p for p in photos if p["id"] in keep]
     summary = trip_summary(photos, clips)
-    groups = group_photos(photos)
+    tl = _timeline_for_story(photos, clips, timeline_on)
+    groups = [] if tl else group_photos(photos)
     n_clips = len(clips)
     from . import clip_capacity as CC
     sound_cap = CC.own_sound_cap_s(minutes, bool(photos))
@@ -997,11 +1071,13 @@ def _make_story_with_clips(request: str, minutes: float, photos: List[Dict[str, 
     share = f", of which up to about {int(share_s)} seconds can be video clips" if share_s >= 1 else ""
     sound = f"; clips with speech play whole with their own sound, at most about {int(sound_cap)} seconds of them" if speech_s else ""
     user = (f"The person's request: {request[:500]}\nVideo length: {_len_text(minutes)} (about {budget} seconds of pictures fit{share}{fit}{sound})." + (f"\nAbout the photos: {summary}." if summary else "")
-            + (f"\n\nGroups by day and session (from the photos' own dates):\n{groups_text(groups)}" if groups else "")
-            + (f"\n\nPhotos:\n{_catalogue_text(photos)}" if photos else "") + f"\n\nVideos:\n{clip_catalogue_text(clips)}\n\nReturn the JSON now.")
+            + (f"\n\nPhotos and videos by moment, in time order (dates from their own data):\n{timeline_catalogue_text(tl, photos, clips, same_moment)}" if tl else
+               (f"\n\nGroups by day and session (from the photos' own dates):\n{groups_text(groups)}" if groups else "")
+               + (f"\n\nPhotos:\n{_catalogue_text(photos)}" if photos else "") + f"\n\nVideos:\n{clip_catalogue_text(clips)}")
+            + "\n\nReturn the JSON now.")
     try:
         pace_cap = max(3, budget - min(int(sum(clip_seconds(a) for a in clips)), budget // 2))
-        raw = _json_obj(ask_text(story_system(minutes, budget, bool(groups), len(photos) or None, clips=n_clips, budget_s=budget, pace_cap=pace_cap), user)) or {}
+        raw = _json_obj(ask_text(story_system(minutes, budget, bool(groups) or tl is not None, len(photos) or None, clips=n_clips, budget_s=budget, pace_cap=pace_cap), user)) or {}
     except Exception:
         logging.exception("the story could not be written; grouping the photos mechanically")
         raw = {}
@@ -1041,6 +1117,8 @@ def story_ids(story: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     out: Dict[str, Any] = {"chapters": [{"title": r(c.get("title"), 50), "moments": [{**({"p": list(m["photos"])} if m.get("photos") else {}), **({"c": list(m["clips"])} if m.get("clips") else {}), "l": r(m.get("layout"), 12), "r": r(m.get("role"), 20)}
                                                                                      for m in c.get("moments") or []]} for c in story.get("chapters") or []],
                            "unused": [{"id": r(u.get("id"), 10), "reason": r(u.get("reason"), 40)} for u in story.get("unused") or []][:300]}
+    if story.get("alternates"):
+        out["alternates"] = {str(k)[:10]: [str(x)[:10] for x in v][:20] for k, v in list(story["alternates"].items())[:300]}   # R296: ids only
     if story.get("clips_topped_up"):
         out["clips_topped_up"] = {"n": int(story["clips_topped_up"].get("n") or 0), "speech": int(story["clips_topped_up"].get("speech") or 0), "ids": [str(x)[:10] for x in story["clips_topped_up"].get("ids") or []][:300]}
     if story.get("clips_seen") is not None:
@@ -1055,7 +1133,7 @@ def used_clip_ids(story: Dict[str, Any]) -> List[str]:
 
 # ----------------------------------------------------------------------------- the whole stage
 def curate(photos: List[Dict[str, Any]], thumbs: List[bytes], request: str, minutes: float, *, ask_vision: Callable[..., str], ask_text: Callable[[str, str], str],
-           mode: Optional[str] = None, cap: Optional[int] = None, clips: Optional[List[Dict[str, Any]]] = None, pool_photos: Optional[int] = None) -> Tuple[List[Dict[str, str]], Dict[str, Any]]:
+           mode: Optional[str] = None, cap: Optional[int] = None, clips: Optional[List[Dict[str, Any]]] = None, pool_photos: Optional[int] = None, timeline_on: bool = True) -> Tuple[List[Dict[str, str]], Dict[str, Any]]:
     """Describes every photo (adds caption, place, subject, people, quality, similar in place), drops the ones the safety review excludes (mode as in PHOTO_REVIEW),
     and makes the story. Returns (flagged [{id, reason}], story). `photos` is edited in place to the photos that stay."""
     mode = (mode or os.environ.get("PHOTO_REVIEW", "on")).lower()
@@ -1079,4 +1157,17 @@ def curate(photos: List[Dict[str, Any]], thumbs: List[bytes], request: str, minu
     if mode == "on":
         drop = {f["id"] for f in flagged}
         photos[:] = [p for p in photos if p["id"] not in drop]
-    return flagged, (make_story(request, minutes, photos, ask_text, cap, **({"clips": clips, "pool_photos": pool_photos} if clips else {})) if photos else {"story": "", "voice": "narrator", "tone": "", "title_idea": "", "chapters": [], "unused": []})
+    if not photos:
+        return flagged, {"story": "", "voice": "narrator", "tone": "", "title_idea": "", "chapters": [], "unused": []}
+    alt: Dict[str, List[str]] = {}
+    shown = photos
+    if timeline_on:   # R296: shots of the same moment (the same picture from two roads, burst shots) are ONE item for the story: the best of them; the others wait as alternates, marked unused ("same moment")
+        alt = alternates_of(timeline_of(photos, clips), {p["id"]: p for p in photos})
+        hidden = {a for al in alt.values() for a in al}
+        shown = [p for p in photos if p["id"] not in hidden]
+    story = make_story(request, minutes, shown, ask_text, cap, **({"clips": clips, "pool_photos": pool_photos} if clips else {}), **({"timeline_on": True, "same_moment": {r: len(a) for r, a in alt.items()}} if timeline_on else {}))
+    if alt:
+        story["alternates"] = alt
+        left = {u["id"] for u in story.get("unused") or []}
+        story["unused"] = list(story.get("unused") or []) + [{"id": a, "reason": "same moment"} for al in alt.values() for a in al if a not in left]
+    return flagged, story
