@@ -83,3 +83,33 @@ Not verified: audio of the clip on the board in a real render (the mixer is test
 ## 8. Live check proposal (ONE, after the lead deploys; cost cap USD 1.00)
 
 Throwaway QA user; look `cartoon`, cast `["fox", "owl"]` (a conversation), prompt "Cartoon friends watch my trip videos on a big screen and comment", 3 short CC0 clips (one with speech, one with ambient sound, one mute; 4 to 5 s each, 16:9) plus 6 public-domain photos, 16:9, 1080p, 45 s. Expected cost about USD 0.25 to 0.40 (script and look decisions about 0.12, clips analysis 3 x 0.003, photos 6 x 0.0007, speech about 0.05, render about 0.07 per 45 s at 1080p); cap USD 1.00, stop at the cap, one video, no retry loop. Check: look applied `cartoon`; the screen shows photos and the three moments; the speech moment plays with its own sound and the characters speak before and after it, never over it; the ambient moment has the narration over low sound; no clip missing; no research (`c_research` absent); the screen is inside the safe area and the whole picture is visible. Then re-run only the case that changed. Record with `record_test_run.py --manual`.
+
+## 9. Live check result (30 Nov 2026, QA, after the merge with R243: `a36983be`)
+
+ONE video, throwaway Max user (deleted), no retry, script `scripts/r246_live_cartoon_media.py` (derived from `r243_live_one_flow.py`; it changes no runtime knob). Video `7a30e0fe-5328-5f48-a37d-ab6415e32830` (deleted after the download). Request: `look: cartoon`, `cast: [fox, owl]`, 16:9, 1080p, 0.75 min, prompt "Cartoon friends watch my trip videos on a big screen and comment". Inputs (real, not colour bars): 6 photos of Yosemite and the Grand Canyon (Wikimedia Commons, CC0 / public domain); 3 clips of 5 to 5.5 s: V1 NASA "Space Station Astronauts Offer Holiday Greetings" (public domain, REAL speech, sound kept), V2 Madrid street music at dusk (CC0, sound kept), V3 Laiuse castle ruins (CC0, mute).
+
+**Spend: USD 0.154** (`cost_usd` 0.0894 = script 0.0374, speech 0.0383, photos 0.0088, clip analysis 0.0049, intake 0.0001; `c_render` 0.0648). Cap USD 1.00. Wall time 187 s, 47.6 s video, 1 credit.
+
+| Check | Result |
+|---|---|
+| look applied | `cartoon`, recipe `conversation`, cast fox + owl, `by: you`, `enforced: true`; `capabilities.looks.looks_with_media` was `true` on QA |
+| the model placed media on presenter beats | YES: 11 beats, all `presenter`; photos P1, P2, P3, P5 and clips V2, V1, V3 on boards, chosen by the model (`media` ids), the rest by the rules; no prompt change was needed |
+| screens show the photos and the three moments | yes (contact sheet): photos whole (portrait ones pillarboxed on the dark mat), the street video plays, the astronaut clip plays, the castle clip plays |
+| speech moment | beat 3 is a SILENT 5.5 s beat on V1 (no caption, no narration, characters idle); the line that follows is on a still of it. Audio energy is continuous across the moment (the clip's own sound plays); I could not listen, so "nobody speaks over it" is read from the captions and the timeline, not by ear |
+| ambient moment | V2 has the characters' line over it ("Ooh, a dusk by a lake!"); the clip's street music is ducked under the voice (mixer rule; not listened to either) |
+| mute clip | V3: the owl talks over it ("Even I like a castle, Fox.") |
+| no clip missing, accounting | 3 of 3 clips and 6 of 6 photos used; `used {photos 6, clips 3, total 9}`, `left_out 0`, no left-out line |
+| no research | `c_research` absent; no web sources |
+| safe area, whole picture | inside the frame, above the caption band, never behind a character; nothing cropped |
+
+Files in `docs/media/r246/`: `r246_live_contact_sheet.jpg` (16 frames, one every 3 s), `r246_live_cartoon_media_phone.mp4` (640x360, 47.7 s, 1.4 MB), `r246_live_run.json` (plan beats, costs, inputs with licences).
+
+What I saw that is worth a fix (not made, not a prompt change):
+1. **Unused photos are read aloud by the characters.** P4 and P6 were not placed by the model, so the existing unused-photo rule (`engine/v3/stages.py` ~line 1214: "<caption>. A moment from the story.") added two beats and the fox and the owl SAY "Close-up of white frosted ridges on dark brown surface." and "A moment from the story." In the real look that rule is already a spoken caption; in the cartoon look it is worse. Smallest fix: when the look is cartoon, make those added beats silent (a short hold with the photo on the screen) or give them a line of the character's own; a data-side change in that one function.
+2. A "held" talk beat after a video moment copies the moment's props and so is counted as a second use: it correctly becomes a still frame (`freeze 2.75`, the middle of the clip), where holding the moment's last frame would read better. Cosmetic.
+3. The model gave the owl "Splendid, Fox." style lines with names Otto/Fox mixed ("Otto, the big screen is on!"): the model invented a name for the owl; not a media matter.
+
+Cleanup read back: video deleted (200), clip records deleted, uploads and generation prefixes empty (0 objects), usage rows, wallet and entitlements and the Cognito user removed.
+
+### Capacity (R243) and the cartoon case
+`engine/clip_capacity.used_media` already counts a `photo` or `user_clip` prop of ANY scene, so a photo or clip on a board counts as used (tests in `tests/test_media_any_look_m0_capacity.py`; no code change was needed; also confirmed live: `used 6 photos, 3 clips`). `clip_capacity.decide` for 45 s (38.25 s of pictures) with 3 clips of 5 s and 6 photos: everything fits (21 s needed), all 3 clips and all 6 photos are kept, `photo_cap` none. With 3 clips and 60 photos: all 3 clips kept, photos capped at 23. With 10 clips of 5 s and 6 photos: 6 clips kept (the first and the last always, the rest spread), photos not capped.

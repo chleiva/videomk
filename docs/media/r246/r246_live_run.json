@@ -1,0 +1,212 @@
+{
+ "video_id": "7a30e0fe-5328-5f48-a37d-ab6415e32830",
+ "look": {
+  "applied": "cartoon",
+  "by": "you",
+  "cast": [
+   "fox",
+   "owl"
+  ],
+  "chosen": "cartoon",
+  "extras": [],
+  "recipe": "conversation",
+  "repaired": 6,
+  "share": 1,
+  "why": "You chose this look."
+ },
+ "used": {
+  "photos": 6,
+  "clips": 3,
+  "total": 9
+ },
+ "left_out": {
+  "count": 0
+ },
+ "row": {
+  "c_intake": "0.000147",
+  "c_photos": "0.008787",
+  "c_render": "0.064764",
+  "c_script": "0.037358",
+  "c_speech": "0.03828",
+  "c_vidup": "0.004862",
+  "cost_usd": "0.089434",
+  "credits_charged": "1",
+  "duration_s": "47",
+  "n_beats": "11",
+  "plan": "max",
+  "planner": "v3",
+  "status": "COMPLETE",
+  "title": "Cartoon Friends React to My Trip Videos"
+ },
+ "total_cost_usd": 0.1542,
+ "wall_s": 187,
+ "ffprobe": {
+  "programs": [],
+  "stream_groups": [],
+  "streams": [
+   {
+    "codec_type": "video",
+    "width": 1920,
+    "height": 1080
+   },
+   {
+    "codec_type": "audio"
+   }
+  ],
+  "format": {
+   "duration": "47.600000"
+  }
+ },
+ "beats": [
+  {
+   "i": 0,
+   "type": "presenter",
+   "speaker": "fox",
+   "silent": false,
+   "hold": null,
+   "media": {
+    "photo": "P1"
+   },
+   "heading": "Trip Video Night",
+   "narration": "Otto, the big screen is on!"
+  },
+  {
+   "i": 1,
+   "type": "presenter",
+   "speaker": "owl",
+   "silent": false,
+   "hold": null,
+   "media": {
+    "photo": "P2"
+   },
+   "heading": "Tenaya Lake, Yosemite",
+   "narration": "Splendid, Fox. This is Tenaya Lake in Yosemite, and look, a traveler resting by the water."
+  },
+  {
+   "i": 2,
+   "type": "presenter",
+   "speaker": "fox",
+   "silent": false,
+   "hold": null,
+   "media": {
+    "user_clip": "V2"
+   },
+   "heading": "Dusk by the Lake",
+   "narration": "Ooh, a dusk by a lake!"
+  },
+  {
+   "i": 3,
+   "type": "presenter",
+   "speaker": "owl",
+   "silent": true,
+   "hold": 5.5,
+   "media": {
+    "user_clip": "V1"
+   },
+   "heading": null,
+   "narration": ""
+  },
+  {
+   "i": 4,
+   "type": "presenter",
+   "speaker": "owl",
+   "silent": false,
+   "hold": null,
+   "media": {
+    "user_clip": "V1",
+    "freeze": 2.75,
+    "held": true
+   },
+   "heading": null,
+   "narration": "Now hold on to your tail, because here come the giant sequoias!"
+  },
+  {
+   "i": 5,
+   "type": "presenter",
+   "speaker": "fox",
+   "silent": false,
+   "hold": null,
+   "media": {
+    "photo": "P3"
+   },
+   "heading": "Sequoia National Park",
+   "narration": "Sequoia National Park is like a forest of skyscrapers!"
+  },
+  {
+   "i": 6,
+   "type": "presenter",
+   "speaker": "owl",
+   "silent": false,
+   "hold": null,
+   "media": {
+    "user_clip": "V3"
+   },
+   "heading": "A Quick Ruin",
+   "narration": "Even I like a castle, Fox."
+  },
+  {
+   "i": 7,
+   "type": "presenter",
+   "speaker": "fox",
+   "silent": false,
+   "hold": null,
+   "media": {
+    "photo": "P5"
+   },
+   "heading": "Frosty and Misty",
+   "narration": "Now it is all frosty and misty."
+  },
+  {
+   "i": 8,
+   "type": "presenter",
+   "speaker": "owl",
+   "silent": false,
+   "hold": null,
+   "media": {
+    "photo": "P5",
+    "held": true
+   },
+   "heading": "Frosty and Misty",
+   "narration": "Quite so, Fox. Great trip, great company."
+  },
+  {
+   "i": 9,
+   "type": "presenter",
+   "speaker": "fox",
+   "silent": false,
+   "hold": null,
+   "media": {
+    "photo": "P4"
+   },
+   "heading": null,
+   "narration": "Close-up of white frosted ridges on dark brown surface."
+  },
+  {
+   "i": 10,
+   "type": "presenter",
+   "speaker": "owl",
+   "silent": false,
+   "hold": null,
+   "media": {
+    "photo": "P6"
+   },
+   "heading": null,
+   "narration": "Giant sequoia trunks forming a tunnel in forest. A moment from the story."
+  }
+ ],
+ "inputs": {
+  "photos": [
+   "Dog Lake, Yosemite (CC0)",
+   "Lower Gaylor Lake (CC0)",
+   "Sunrise giant sequoias, Mariposa Grove (CC0)",
+   "Grand Canyon NPS 0707 (public domain)",
+   "Grand Canyon NPS fog 0770 (public domain)",
+   "Giant sequoia, DPLA (public domain)"
+  ],
+  "clips": [
+   "V1 NASA 'Space Station Astronauts Offer Holiday Greetings' 5.5 s with real speech (public domain)",
+   "V2 Madrid street music at dusk, Wikimedia Commons CC0, 5 s with sound",
+   "V3 Laiuse castle ruins, Wikimedia Commons CC0, 5 s mute"
+  ]
+ }
+}
