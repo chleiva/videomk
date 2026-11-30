@@ -1,0 +1,462 @@
+{
+ "note": "Recorded QA runs with attachments (neutral CC0 content). `asked_s` is the length asked (for the hero runs, which did not record it, inferred from the finished length: asked to asked + 5 %, plus the outro). `used` and `left_out` are what the finished video reported.",
+ "cases": [
+  {
+   "id": "r254_case1",
+   "source": "docs/media/r254/case1_run.json",
+   "what": "30 dated photos + 12 clips (4 with speech), 'Tell the story of our trip', real look",
+   "photos": 30,
+   "clips": [
+    {
+     "s": 13.0,
+     "speech": true
+    },
+    {
+     "s": 12.0,
+     "speech": false
+    },
+    {
+     "s": 10.0,
+     "speech": false
+    },
+    {
+     "s": 14.0,
+     "speech": true
+    },
+    {
+     "s": 15.0,
+     "speech": true
+    },
+    {
+     "s": 10.0,
+     "speech": false
+    },
+    {
+     "s": 14.0,
+     "speech": false
+    },
+    {
+     "s": 12.0,
+     "speech": false
+    },
+    {
+     "s": 15.0,
+     "speech": true
+    },
+    {
+     "s": 15.0,
+     "speech": false
+    },
+    {
+     "s": 14.0,
+     "speech": false
+    },
+    {
+     "s": 10.0,
+     "speech": false
+    }
+   ],
+   "long_s": [],
+   "asked_s": 60,
+   "used": {
+    "photos": 30,
+    "videos": 2
+   },
+   "left_out": 10,
+   "finished_s": 75.9
+  },
+  {
+   "id": "r256_live",
+   "source": "docs/media/r256/r256_live_run.json",
+   "what": "60 photos + 15 clips (6 with speech), 'Tell the story of our trip'",
+   "photos": 60,
+   "clips": [
+    {
+     "s": 8.0,
+     "speech": false
+    },
+    {
+     "s": 6.0,
+     "speech": false
+    },
+    {
+     "s": 9.0,
+     "speech": false
+    },
+    {
+     "s": 12.0,
+     "speech": true
+    },
+    {
+     "s": 8.0,
+     "speech": false
+    },
+    {
+     "s": 12.0,
+     "speech": true
+    },
+    {
+     "s": 8.0,
+     "speech": false
+    },
+    {
+     "s": 8.0,
+     "speech": true
+    },
+    {
+     "s": 9.0,
+     "speech": false
+    },
+    {
+     "s": 10.0,
+     "speech": true
+    },
+    {
+     "s": 6.0,
+     "speech": false
+    },
+    {
+     "s": 10.0,
+     "speech": true
+    },
+    {
+     "s": 7.0,
+     "speech": false
+    },
+    {
+     "s": 9.0,
+     "speech": false
+    },
+    {
+     "s": 12.0,
+     "speech": true
+    }
+   ],
+   "long_s": [],
+   "asked_s": 120,
+   "used": {
+    "photos": 52,
+    "videos": 2
+   },
+   "left_out": 21,
+   "finished_s": 121.0
+  },
+  {
+   "id": "r256b_live",
+   "source": "docs/media/r256/r256b_live_run.json",
+   "what": "the same 60 photos + 15 clips, second run",
+   "photos": 60,
+   "clips": [
+    {
+     "s": 8.0,
+     "speech": false
+    },
+    {
+     "s": 6.0,
+     "speech": false
+    },
+    {
+     "s": 9.0,
+     "speech": false
+    },
+    {
+     "s": 12.0,
+     "speech": true
+    },
+    {
+     "s": 8.0,
+     "speech": false
+    },
+    {
+     "s": 12.0,
+     "speech": true
+    },
+    {
+     "s": 8.0,
+     "speech": false
+    },
+    {
+     "s": 8.0,
+     "speech": true
+    },
+    {
+     "s": 9.0,
+     "speech": false
+    },
+    {
+     "s": 10.0,
+     "speech": true
+    },
+    {
+     "s": 6.0,
+     "speech": false
+    },
+    {
+     "s": 10.0,
+     "speech": true
+    },
+    {
+     "s": 7.0,
+     "speech": false
+    },
+    {
+     "s": 9.0,
+     "speech": false
+    },
+    {
+     "s": 12.0,
+     "speech": true
+    }
+   ],
+   "long_s": [],
+   "asked_s": 120,
+   "used": {
+    "photos": 53,
+    "videos": 5
+   },
+   "left_out": 17,
+   "finished_s": 121.0
+  },
+  {
+   "id": "r243_mix",
+   "source": "scratchpad out/run.json (R243, 30 Nov)",
+   "what": "79 photos + 23 clips of 10 to 20 s, real look, 9:16",
+   "photos": 79,
+   "clips": [
+    {
+     "s": 10,
+     "speech": false
+    },
+    {
+     "s": 10,
+     "speech": false
+    },
+    {
+     "s": 11,
+     "speech": false
+    },
+    {
+     "s": 11,
+     "speech": false
+    },
+    {
+     "s": 12,
+     "speech": false
+    },
+    {
+     "s": 12,
+     "speech": false
+    },
+    {
+     "s": 13,
+     "speech": false
+    },
+    {
+     "s": 13,
+     "speech": false
+    },
+    {
+     "s": 14,
+     "speech": false
+    },
+    {
+     "s": 14,
+     "speech": false
+    },
+    {
+     "s": 15,
+     "speech": false
+    },
+    {
+     "s": 15,
+     "speech": false
+    },
+    {
+     "s": 16,
+     "speech": false
+    },
+    {
+     "s": 16,
+     "speech": false
+    },
+    {
+     "s": 17,
+     "speech": false
+    },
+    {
+     "s": 17,
+     "speech": false
+    },
+    {
+     "s": 18,
+     "speech": false
+    },
+    {
+     "s": 18,
+     "speech": false
+    },
+    {
+     "s": 19,
+     "speech": false
+    },
+    {
+     "s": 19,
+     "speech": false
+    },
+    {
+     "s": 20,
+     "speech": false
+    },
+    {
+     "s": 20,
+     "speech": false
+    },
+    {
+     "s": 20,
+     "speech": false
+    }
+   ],
+   "long_s": [],
+   "asked_s": 60,
+   "used": {
+    "photos": 21,
+    "videos": 5
+   },
+   "left_out": 76,
+   "finished_s": 63.3
+  },
+  {
+   "id": "hero_cartoon_a",
+   "source": "scratchpad hero_live/out/run.json",
+   "what": "12 photos + 2 clips of 4 s, cartoon with presenters",
+   "photos": 12,
+   "clips": [
+    {
+     "s": 4.0,
+     "speech": false
+    },
+    {
+     "s": 4.0,
+     "speech": false
+    }
+   ],
+   "long_s": [],
+   "asked_s": 45,
+   "used": {
+    "photos": 12,
+    "videos": 2
+   },
+   "left_out": 0,
+   "finished_s": 45.4
+  },
+  {
+   "id": "hero_cartoon_b",
+   "source": "scratchpad hero_live/out3/run.json",
+   "what": "the same 12 photos + 2 clips, second run",
+   "photos": 12,
+   "clips": [
+    {
+     "s": 4.0,
+     "speech": false
+    },
+    {
+     "s": 4.0,
+     "speech": false
+    }
+   ],
+   "long_s": [],
+   "asked_s": 45,
+   "used": {
+    "photos": 12,
+    "videos": 2
+   },
+   "left_out": 0,
+   "finished_s": 46.4
+  },
+  {
+   "id": "hero_cartoon_small",
+   "source": "scratchpad hero_live/out2/run.json",
+   "what": "4 photos, cartoon with presenters",
+   "photos": 4,
+   "clips": [],
+   "long_s": [],
+   "asked_s": 30,
+   "used": {
+    "photos": 3,
+    "videos": 0
+   },
+   "left_out": 1,
+   "finished_s": 30.4
+  },
+  {
+   "id": "r251_live",
+   "source": "docs/media/r251/r251_live_run.json",
+   "what": "10 photos + 2 long videos (16 min and 10 min), real look",
+   "photos": 10,
+   "clips": [],
+   "long_s": [
+    961.8,
+    600.0
+   ],
+   "asked_s": 120,
+   "used": {
+    "photos": 9,
+    "videos": 2
+   },
+   "left_out": 1,
+   "finished_s": 121.0
+  },
+  {
+   "id": "r251_rerun",
+   "source": "docs/media/r251/r251_rerun_run.json",
+   "what": "the same, second run",
+   "photos": 10,
+   "clips": [],
+   "long_s": [
+    961.8,
+    600.0
+   ],
+   "asked_s": 120,
+   "used": {
+    "photos": 10,
+    "videos": 1
+   },
+   "left_out": 1,
+   "finished_s": 121.0
+  },
+  {
+   "id": "r254_case2",
+   "source": "docs/media/r254/case2_run.json",
+   "what": "8 photos + one 10 minute library video, cartoon fox and owl",
+   "photos": 8,
+   "clips": [],
+   "long_s": [
+    600.0
+   ],
+   "asked_s": 60,
+   "used": {
+    "photos": 5,
+    "videos": 1
+   },
+   "left_out": 3,
+   "finished_s": 61.0
+  },
+  {
+   "id": "r254_case3",
+   "source": "docs/media/r254/case3_run.json",
+   "what": "one 10 minute broadcast, no photos, 'Summarize this broadcast'",
+   "photos": 0,
+   "clips": [],
+   "long_s": [
+    600.0
+   ],
+   "asked_s": 120,
+   "used": {
+    "photos": 0,
+    "videos": 1
+   },
+   "left_out": 0,
+   "finished_s": 142.0
+  }
+ ]
+}
