@@ -293,6 +293,9 @@ def main():
             mk = (j or {}).get("making") or {}
             view = {k: (j or {}).get(k) for k in ("status", "phase", "phase_done", "phase_total", "phase_line")}
             view.update(stage=stage, scene_done=mk.get("scene_done"), scene_total=mk.get("scene_total"), live_line=mk.get("live_line"), http=st)
+            eta_ = (j or {}).get("eta") or {}
+            run.setdefault("eta_polls", []).append({"t": round(time.time() - t3, 1), "status": (j or {}).get("status"), "line": eta_.get("line"), "left_s": eta_.get("left_s"), "stalled": eta_.get("stalled"), "late": eta_.get("late"),
+                                                    "eta_seconds": (j or {}).get("eta_seconds"), "p50": (j or {}).get("eta_seconds_p50"), "p90": (j or {}).get("eta_seconds_p90")})   # R259: the live time left, read at every poll
             key = json.dumps(view, sort_keys=True, default=str)
             if key != last:
                 timeline.append({"t": round(time.time() - t3, 1), **view, "cost_so_far": round(cost, 4)})
@@ -383,7 +386,7 @@ def main():
         start_ms = int(t3 * 1000) - 5000
         lines = {}
         for grp, pats in (("/aws/lambda/v2_plan", ["CLIP_CAPACITY", "STORY_POOL", "STORY_CLIPS", "STORY_JSON", "STORY_MOMENTS_BOUND", "RESEARCH_SKIPPED", "V3_DURATION_FIXED", "V3_AUTO_RETRY", "V3_LENGTH_SHED", "plan warnings", "ART_DIRECTION", "research:"]), ("/aws/lambda/VideoGenerationSFLauncher", ["UNDERSTAND_", "CUT_", "PREPARE_MEDIA"]),
-                          ("/aws/lambda/videomk-qa-vidup-analyse", ["MOMENT_", "SAFETY_STRIKE", "VIDUP_DONE"])):
+                          ("/aws/lambda/videomk-qa-vidup-analyse", ["MOMENT_", "CLIP_MODERATION_SCORE", "CLIP_UNSURE_ALLOWED", "CLIP_REFUSED", "SAFETY_STRIKE", "SAFETY_STATE_UNAVAILABLE", "VIDUP_DONE"])):
             for pat in pats:
                 try:
                     r = logs.filter_log_events(logGroupName=grp, startTime=start_ms, filterPattern=f'"{pat}"', limit=30)
