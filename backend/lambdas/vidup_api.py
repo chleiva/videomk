@@ -1,6 +1,6 @@
 """Video upload API (docs/VIDEO_UPLOAD_2026-11-28.md section 3). One function behind an HTTP API of its own stack (backend/vidup_stack.py), every route behind the customer pool's token.
 
-  POST   /users/{user_id}/video-uploads                    {size_bytes, content_type, use_audio, sha256?}  -> 201 {id, upload: {url, fields}, ...} | 200 {duplicate: true, clip}
+  POST   /users/{user_id}/video-uploads                    {size_bytes, content_type, use_audio, sha256?, taken?}  -> 201 {id, upload: {url, fields}, ...} | 200 {duplicate: true, clip}
   POST   /users/{user_id}/video-uploads/{clip_id}/analyse  (after the file is uploaded)                    -> 202 {clip} (analysis started) | 200 (already decided)
   POST   /users/{user_id}/video-uploads/from-library       {library_id, start?, sound?}  -> 200 {clip} (cached, ready) | 202 {clip} (preparing)   (docs/MEDIA_VIDEOS_RAW_2026-11-29.md)
   GET    /users/{user_id}/video-uploads/{clip_id}          -> {clip}: status, metadata, what we understood, a signed poster link when ready
@@ -137,7 +137,8 @@ def create(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
         return _resp(e.error.status, e.error.body(loc), {"Content-Language": loc, **({"Retry-After": "3600"} if e.error.status == 429 else {})})
     import uuid
     cid = uuid.uuid4().hex
-    V.put_record(user, cid, {"status": V.PENDING, "use_audio": use_audio, "size_bytes": size, "count_day": day, "created": int(time.time()), "plan": plan, "used_seconds": used})   # the worker reads the length from here (it has no access to the knob)
+    taken = V.norm_taken(body.get("taken"))   # R254: optional, when the clip was filmed ('YYYY-MM-DDTHH:MM:SS'); anything that is not a believable time is dropped, never refused
+    V.put_record(user, cid, {"status": V.PENDING, "use_audio": use_audio, "size_bytes": size, "count_day": day, "created": int(time.time()), "plan": plan, "used_seconds": used, **({"taken": taken} if taken else {})})   # the worker reads the length from here (it has no access to the knob)
     post = s3().generate_presigned_post(Bucket=bucket(), Key=V.in_key(user, cid), Fields={"Content-Type": ctype},
                                         Conditions=[{"Content-Type": ctype}, ["content-length-range", 1, max_bytes]], ExpiresIn=V.UPLOAD_SECONDS)
     left = max(0, int(rights["video_clips_per_day"]) - V.used_today(user, day))

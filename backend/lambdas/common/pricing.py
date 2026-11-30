@@ -210,29 +210,40 @@ def photo_slots(minutes: float) -> int:
     return max(3, int(float(minutes) * 60 * cc.SHARE / cc.SECONDS_PER_PHOTO))
 
 
-def capacity(minutes: float, n_photos: int, assets: Sequence[Dict[str, Any]], *, presets: Sequence[float], plan_max_minutes: Optional[float] = None) -> Dict[str, Any]:
-    """What fits a video of `minutes`: {"fits_all", "photos_fit", "clips_fit", "would_leave_out", "suggested_minutes"}.
+def capacity(minutes: float, n_photos: int, assets: Sequence[Dict[str, Any]], *, presets: Sequence[float], plan_max_minutes: Optional[float] = None, max_items: Optional[int] = None) -> Dict[str, Any]:
+    """What fits a video of `minutes`: {"fits_all", "photos_fit", "clips_fit", "would_leave_out", "suggested_minutes", "plan_cap", "limited_by"}.
     `assets` are the person's videos as the planner sees them (`id`, `duration` = the part used, `speech`); `engine.clip_capacity.decide` decides for clips and photos together; photos alone
     follow the photos' own rule (`photo_slots`). `suggested_minutes`: the smallest standard length longer than the chosen one (and within the plan) where everything fits; None when it
-    already fits or none does."""
+    already fits or none does (a plan's item cap is never lifted by a longer video, so it suggests nothing then).
+    R254 `max_items` (the plan's items per video, `limits.max_total`): photos and videos together never go above it, whatever the length (clips first, then the photos that are left); `plan_cap` echoes it and
+    `limited_by` says what holds the video back: "plan" (the item cap, even when the length would fit them), "length" (the length) or None (everything fits)."""
     from engine import clip_capacity as cc
 
     from common import understand as U
     has_moments = any(U.is_moment(x) for x in assets)
+    units = (len({x["moment"]["src"] for x in assets if U.is_moment(x)}) + len([x for x in assets if not U.is_moment(x)])) if has_moments else len(assets)   # a long video counts once
+    room = None if max_items is None else max(0, int(max_items))
+    over_cap = room is not None and int(n_photos) + units > room
 
-    def fit(m: float) -> Dict[str, Any]:
+    def raw(m: float) -> Dict[str, Any]:   # what the length alone allows
         if has_moments:   # R251: long videos are counted by their moments (a long video counts once: it fits when at least one of its moments does)
             q = cc.quote_capacity(m, n_photos, assets)
             return {"fits_all": q["fits_all"], "photos": q["photos"], "clips": q["clips"]}
-        d = cc.decide(m, n_photos, assets)
         if not assets:
-            keep_p = min(n_photos, photo_slots(m))
-            return {"fits_all": n_photos <= photo_slots(m), "photos": keep_p, "clips": 0}
-        keep_p = n_photos if d["photo_cap"] is None else min(n_photos, d["photo_cap"])
-        return {"fits_all": bool(d["fits_all"]), "photos": keep_p, "clips": len(d["clip_ids"])}
+            return {"fits_all": n_photos <= photo_slots(m), "photos": min(n_photos, photo_slots(m)), "clips": 0}
+        d = cc.decide(m, n_photos, assets)
+        return {"fits_all": bool(d["fits_all"]), "photos": n_photos if d["photo_cap"] is None else min(n_photos, d["photo_cap"]), "clips": len(d["clip_ids"])}
+
+    def fit(m: float) -> Dict[str, Any]:
+        f = raw(m)
+        if over_cap:   # the item cap: nothing above it is used, so not everything fits at any length
+            clips = min(f["clips"], room)
+            f = {"fits_all": False, "photos": min(f["photos"], room - clips), "clips": clips}
+        return f
     now = fit(float(minutes))
-    out = {"fits_all": now["fits_all"], "photos_fit": now["photos"], "clips_fit": now["clips"], "would_leave_out": (n_photos - now["photos"]) + ((len({x["moment"]["src"] for x in assets if U.is_moment(x)}) + len([x for x in assets if not U.is_moment(x)]) if has_moments else len(assets)) - now["clips"]), "suggested_minutes": None}
-    if not now["fits_all"]:
+    out = {"fits_all": now["fits_all"], "photos_fit": now["photos"], "clips_fit": now["clips"], "would_leave_out": (n_photos - now["photos"]) + (units - now["clips"]), "suggested_minutes": None,
+           "plan_cap": room, "limited_by": "plan" if over_cap else (None if now["fits_all"] else "length")}
+    if not now["fits_all"] and not over_cap:
         for m in sorted(float(x) for x in presets):
             if m > float(minutes) + EPS and (plan_max_minutes is None or m <= plan_max_minutes + EPS) and fit(m)["fits_all"]:
                 out["suggested_minutes"] = m
@@ -242,7 +253,7 @@ def capacity(minutes: float, n_photos: int, assets: Sequence[Dict[str, Any]], *,
 
 # ------------------------------------------------------------------------------------------------ how long
 def eta(minutes: Any, *, resolution: Any = "1080p", look: Any = None, n_photos: int = 0, n_short_videos: int = 0, source_minutes: Sequence[int] = (), concurrency: int = 5,
-        watermark: bool = True, digest: bool = False, cached_sources: int = 0) -> Dict[str, Any]:
+        watermark: bool = True, digest: bool = False, cached_sources: int = 0, cached_flags: Optional[Sequence[bool]] = None) -> Dict[str, Any]:
     """Seconds AFTER the upload: {"low", "high", "model"}. low = the median of the length-based run (planning, voices, pictures, render: common.eta, M on 315 QA videos) plus the longest of the
     understanding parts that run side by side; high = its p90 plus ALL understanding parts one after the other, sources at their p90. Upload time is NOT included (the app measures it).
     Understanding: short videos by count at the live analysis concurrency (waves of ETA_CLIP_S), photos by count, long sources by minutes (the longest, they run side by side)."""
@@ -254,9 +265,14 @@ def eta(minutes: Any, *, resolution: Any = "1080p", look: Any = None, n_photos: 
     photos = (ETA_PHOTO_FIXED_S + ETA_PHOTO_PER_S * int(n_photos)) if n_photos > 0 else 0.0
     cut_lo = cut_hi = 0.0
     if digest and source_minutes:   # R251: long sources are understood by the digest service (side by side, 8 at a time: the longest decides) and only the moments the plan shows are cut after the plan
-        mins = sorted((int(m) for m in source_minutes), reverse=True)
-        cached = min(max(0, int(cached_sources)), len(mins))
-        per = [ETA_DIGEST_CACHED_S] * cached + [min(ETA_DIGEST_MAX_S, ETA_DIGEST_FIXED_S + ETA_DIGEST_PER_MIN_S * m) for m in mins[cached:]]   # the shortest ones are the cached ones (the optimistic reading)
+        def own(m: int) -> float:
+            return min(ETA_DIGEST_MAX_S, ETA_DIGEST_FIXED_S + ETA_DIGEST_PER_MIN_S * m)
+        if cached_flags is not None and len(cached_flags) == len(source_minutes):   # R254: the digest service said which sources are cached: each one is read as it is
+            per = [ETA_DIGEST_CACHED_S if c else own(int(m)) for m, c in zip(source_minutes, cached_flags)]
+        else:
+            mins = sorted((int(m) for m in source_minutes), reverse=True)
+            cached = min(max(0, int(cached_sources)), len(mins))
+            per = [ETA_DIGEST_CACHED_S] * cached + [own(m) for m in mins[cached:]]   # the shortest ones are the cached ones (the optimistic reading)
         src_lo, cut_lo, cut_hi = max(per), ETA_CUT_S[0], ETA_CUT_S[1]
     else:
         src_lo = max([ETA_SOURCE_FIXED_S + ETA_SOURCE_PER_MIN_S * int(m) for m in source_minutes], default=0.0)

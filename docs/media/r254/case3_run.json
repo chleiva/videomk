@@ -1,0 +1,479 @@
+{
+ "started": "2026-11-30T07:40:51Z",
+ "steps": {
+  "capabilities": {
+   "status": 200,
+   "video_upload": {
+    "enabled": true,
+    "available": true,
+    "paused": false,
+    "clips_per_day": 500,
+    "clips_left_today": 500,
+    "clips_per_video": 500,
+    "max_bytes": 235929600,
+    "used_seconds": 15.0,
+    "formats": [
+     "video/mp4",
+     "video/quicktime",
+     "video/webm"
+    ],
+    "api_url": "https://nct71w0g7b.execute-api.eu-west-1.amazonaws.com",
+    "requires_plan": null,
+    "prepare_after_create": true,
+    "understands_long_videos": true,
+    "whole_file": true,
+    "whole_file_limits": {
+     "max_bytes": 20000000000,
+     "max_seconds": 14400,
+     "light_seconds": 20,
+     "transient_days": 7,
+     "transient_bytes": 20000000000,
+     "upload": "library_raw_multipart",
+     "flag": "transient"
+    }
+   },
+   "looks_with_media": true,
+   "pricing": {
+    "model": "v1",
+    "credit_scale": 1,
+    "quote_required": false,
+    "quote_path": "videos/quote",
+    "token_ttl_s": 600,
+    "show": "credits"
+   }
+  },
+  "photos_upload": {
+   "count": 0,
+   "path": "library",
+   "bytes": 0,
+   "s": 0.0
+  },
+  "videos_upload": {
+   "v1": {
+    "id": "de3a068b23754be2",
+    "bytes": 72697678,
+    "upload_s": 7.1,
+    "type": "post"
+   }
+  },
+  "library_ready": {
+   "ready": 1,
+   "of": 1,
+   "s_after_start": 23.5,
+   "videos": {
+    "v1": {
+     "status": "ready",
+     "duration": null,
+     "has_audio": null
+    }
+   }
+  },
+  "quote": {
+   "status": 200,
+   "credits": 2,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 2.0
+    }
+   ],
+   "eta_seconds": {
+    "low": 443,
+    "high": 703
+   },
+   "capacity": {
+    "fits_all": true,
+    "photos_fit": 0,
+    "clips_fit": 1,
+    "would_leave_out": 0,
+    "suggested_minutes": null
+   },
+   "attachments": {
+    "photos": 0,
+    "videos": 1,
+    "sources": 1
+   },
+   "allowed": true,
+   "issues": [],
+   "model": "v1"
+  },
+  "generate": {
+   "status": 202,
+   "answer": "{'message': 'workflow started', 'video_id': '1e01d6c8-b849-5c17-a0ea-d1d49ec0172e', 'startDate': '2026-11-30T07:41:16.295000+00:00', 'look': {'style': 'real', 'asked': ['real'], 'adapted': [], 'presenter': False, 'chosen': 'real', 'applied': 'real', 'enforced': True, 'recipe': 'footage', 'extras': [], 'reason': None}}",
+   "attachments": 1
+  }
+ },
+ "case": 3,
+ "prompt": "Summarize this broadcast",
+ "caps_usd": {
+  "task_hard": 1.5,
+  "script": 0.6
+ },
+ "throwaway_user": "22053444...",
+ "polling_timeline": [
+  {
+   "t": 1.6,
+   "status": "STARTED_PROCESSING",
+   "phase": "understanding",
+   "phase_done": 0,
+   "phase_total": 1,
+   "phase_line": "Watching your videos (0 of 1)",
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 409,
+   "cost_so_far": 0.0001
+  },
+  {
+   "t": 379.1,
+   "status": "STARTED_PROCESSING",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 409,
+   "cost_so_far": 0.0745
+  },
+  {
+   "t": 387.3,
+   "status": "PLOT_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 409,
+   "cost_so_far": 0.0745
+  },
+  {
+   "t": 420.1,
+   "status": "ASSETS_CREATION",
+   "phase": "cutting",
+   "phase_done": 0,
+   "phase_total": 9,
+   "phase_line": "Cutting the best moments (0 of 9)",
+   "stage": null,
+   "scene_done": 0,
+   "scene_total": 21,
+   "live_line": "Adding footage to this scene",
+   "http": 409,
+   "cost_so_far": 0.1524
+  },
+  {
+   "t": 428.3,
+   "status": "ASSETS_CREATION",
+   "phase": "cutting",
+   "phase_done": 6,
+   "phase_total": 9,
+   "phase_line": "Cutting the best moments (6 of 9)",
+   "stage": null,
+   "scene_done": 0,
+   "scene_total": 21,
+   "live_line": "Adding footage to this scene",
+   "http": 409,
+   "cost_so_far": 0.1524
+  },
+  {
+   "t": 444.7,
+   "status": "ASSETS_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": 21,
+   "scene_total": 21,
+   "live_line": "Putting the scenes together",
+   "http": 409,
+   "cost_so_far": 0.218
+  },
+  {
+   "t": 674.8,
+   "status": "COMPLETE",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 200,
+   "cost_so_far": 0.3115
+  }
+ ],
+ "video_id": "1e01d6c8-b849-5c17-a0ea-d1d49ec0172e",
+ "wall_s": 675,
+ "final_http": 200,
+ "row": {
+  "c_digest": 0.074348,
+  "c_intake": 0.000139,
+  "c_render": 0.093479,
+  "c_research": 0.029011,
+  "c_script": 0.048893,
+  "c_speech": 0.04146,
+  "c_vidup": 0.024156,
+  "cost_usd": 0.218007,
+  "credits_charged": 2.0,
+  "est_extra_usd": 0.00114,
+  "media_used": {
+   "clips_used": 1.0,
+   "moments_used": 9.0,
+   "photos_used": 0.0,
+   "sources_total": 1.0,
+   "total": 1.0
+  },
+  "n_attach": 1.0,
+  "n_beats": 21.0,
+  "planner": "v3",
+  "status": "COMPLETE",
+  "title": "Reused Crew Dragon: Inside a Crewed Launch Broadcast",
+  "video_assets_key": "generation/v2/1e01d6c8-b849-5c17-a0ea-d1d49ec0172e/assets/video_assets.json",
+  "vidup_ids": [
+   "aaa40097530944f28318bd7cc459ede3",
+   "18913ca5320f47e6a4be22482748b5c8",
+   "3830cb0c24394e6889b3aaa866df4202",
+   "f9e88e42834141b594932fa9a41e1271",
+   "85a330fa8777470bb36054edf1725a95",
+   "848f8815fa8549cbaf186453ddeb096d",
+   "8203417046c7455ca201a08a68961395",
+   "9a32d3a729b94e4784b9518e5c4cfbaa",
+   "3fe5a5a527c64624b64624aae6d753ba"
+  ]
+ },
+ "total_cost_usd": 0.3115,
+ "response_fields": {
+  "used": {
+   "photos": 0,
+   "clips": 1,
+   "total": 1,
+   "sources": 1,
+   "moments": 9
+  },
+  "left_out": {
+   "count": 0
+  },
+  "left_out_line": null,
+  "title": "Reused Crew Dragon: Inside a Crewed Launch Broadcast",
+  "duration_s": null,
+  "look": {
+   "applied": "real",
+   "by": "auto",
+   "cast": [],
+   "chosen": "real",
+   "extras": [],
+   "recipe": "footage",
+   "repaired": 0,
+   "share": 1,
+   "why": "Made from your own photos."
+  },
+  "planner": "v3",
+  "skipped_media": null
+ },
+ "ffprobe": {
+  "programs": [],
+  "stream_groups": [],
+  "streams": [
+   {
+    "codec_type": "video",
+    "width": 1920,
+    "height": 1080
+   },
+   {
+    "codec_type": "audio"
+   }
+  ],
+  "format": {
+   "duration": "141.962993",
+   "size": "50404566"
+  }
+ },
+ "generation_keys": [
+  "assets/understood.json",
+  "assets/video_assets.json",
+  "audio/0266be60946fc6c1.words.json",
+  "audio/1d62a9e897bf0b8b.f0.json",
+  "audio/1d62a9e897bf0b8b.words.json",
+  "audio/24cab082860ac812.f0.json",
+  "audio/24cab082860ac812.words.json",
+  "audio/46841be5013237a2.f0.json",
+  "audio/46841be5013237a2.words.json",
+  "audio/4b439d227e05cb9d.f0.json",
+  "audio/4b439d227e05cb9d.words.json",
+  "audio/6797d7947e6c2cf1.f0.json",
+  "audio/6797d7947e6c2cf1.words.json",
+  "audio/7e899710349cf4b8.f0.json",
+  "audio/7e899710349cf4b8.words.json",
+  "audio/8c835ef948c6c2cd.words.json",
+  "audio/8d9ad3456849c4ef.f0.json",
+  "audio/8d9ad3456849c4ef.words.json",
+  "audio/9e181ce990367b0c.words.json",
+  "audio/ab1fca86f4d4d556.f0.json",
+  "audio/ab1fca86f4d4d556.words.json",
+  "audio/b1635d8c402a0800.words.json",
+  "audio/baf0d045a3061d5e.f0.json",
+  "audio/baf0d045a3061d5e.words.json",
+  "audio/cb8e33864aa4c675.words.json",
+  "audio/e0d8a2514b1c146d.f0.json",
+  "audio/e0d8a2514b1c146d.words.json",
+  "audio/e5eab57975209b45.f0.json",
+  "audio/e5eab57975209b45.words.json",
+  "audio/e88adfcf037c89d4.words.json",
+  "audio/f955463763e53590.f0.json",
+  "audio/f955463763e53590.words.json",
+  "plan_r1.json",
+  "segments/f_0e5b30a0e1076e5463383580.ts",
+  "segments/f_3d32c147d941bab4e536802e.ts",
+  "segments/f_6b0c59af345c789edf09dba7.ts",
+  "segments/f_794930375fd20ab41cee0e36.ts",
+  "segments/f_8c4d517137cafc4aec09a1a8.ts",
+  "segments/f_acc44192789f8aecc151047e.ts",
+  "segments/f_ada2e87b4df14f9dafd2dbe3.ts"
+ ],
+ "cache_proof_early": [
+  {
+   "status": "ready",
+   "action": "cached",
+   "charge_usd": 0.0
+  }
+ ],
+ "state_machine": {
+  "first_entered_s": {
+   "V2Resume?": 0.0,
+   "V2NeedsUnderstand?": 0.0,
+   "V2UnderstandStart": 0.0,
+   "V2UnderstandCheck": 0.4,
+   "V2UnderstandReady?": 0.7,
+   "V2UnderstandWait": 0.7,
+   "V2UnderstandDone?": 374.7,
+   "V2UnderstandMerge": 374.7,
+   "V2Plan": 375.0,
+   "V2PromptLegit?": 412.0,
+   "V2NeedsCut?": 412.0,
+   "V2CutStart": 412.0,
+   "V2CutCheck": 413.9,
+   "V2CutDone?": 414.5,
+   "V2CutWait": 414.5,
+   "V2Beats": 436.7,
+   "V2Beat": 436.7,
+   "V2Timeline": 443.1,
+   "V2Render": 446.8,
+   "V2Chunks": 446.8,
+   "V2Audio": 446.8,
+   "V2ChunkSize?": 446.8,
+   "V2RenderChunkHd": 446.9,
+   "V2MarkFanOut?": 663.0,
+   "V2Finalize": 663.0,
+   "V2Gate?": 670.4,
+   "V2Done": 670.4
+  },
+  "polls": {
+   "V2UnderstandCheck": 15,
+   "V2UnderstandWait": 14,
+   "V2PrepareCheck": 0,
+   "V2CutCheck": 3
+  },
+  "total_s": 670.4
+ },
+ "cloudwatch": {
+  "v2_plan:CLIP_CAPACITY": [],
+  "v2_plan:STORY_POOL": [],
+  "v2_plan:STORY_CLIPS": [],
+  "v2_plan:STORY_JSON": [],
+  "v2_plan:plan warnings": [
+   "[WARNING]\t2026-11-30T07:48:08.195Z\t4da741e2-08b7-4806-99e1-223d35a04b0a\tplan warnings: ['beat df8cb489: narration copied the clip description, removed: Commander Shane Kimbrough and pilot Megan McArthur lead, wit', 'beat df8cb489: narration of clip V2 shares no word with the request or the clip', 'beat 31a62255: video V1 has speech: the narration moved to the beat before it', 'beat df8cb489: video V2 has speech: the narration moved to the beat before it', 'beat f51c4ba7: video V3 has speech: the narration moved to the beat before it', 'beat dcbb7001: video V4 has speech: the narration moved to"
+  ],
+  "v2_plan:ART_DIRECTION": [
+   "[WARNING]\t2026-11-30T07:48:06.768Z\t4da741e2-08b7-4806-99e1-223d35a04b0a\tART_DIRECTION recipe=footage by=auto chosen=real share=1.0 written=1.0 repaired=0 systems=2"
+  ],
+  "VideoGenerationSFLauncher:UNDERSTAND_": [
+   "[INFO]\t2026-11-30T07:41:16.713Z\t4dfe24ae-2f16-4546-9d2c-d7d147bef1ad\tUNDERSTAND_START video=1e01d6c8-b849-5c17-a0ea-d1d49ec0172e sources=1 waiting=1",
+   "[INFO]\t2026-11-30T07:47:31.274Z\ta8a53d7a-8d39-437a-9237-c9bfd9336ecc\tUNDERSTAND_DONE video=1e01d6c8-b849-5c17-a0ea-d1d49ec0172e sources=1 moments=10 fallback=0 dropped=0 c_digest=0.074348"
+  ],
+  "VideoGenerationSFLauncher:CUT_": [
+   "[INFO]\t2026-11-30T07:48:32.967Z\tc2f1ad6f-e5f0-400c-8e17-08682f900de9\tCUT_DONE video=1e01d6c8-b849-5c17-a0ea-d1d49ec0172e cut=9 dropped=0 beats_removed=0 c_vidup=0.024156"
+  ],
+  "VideoGenerationSFLauncher:PREPARE_MEDIA": [],
+  "videomk-qa-vidup-analyse:MOMENT_": [],
+  "videomk-qa-vidup-analyse:SAFETY_STRIKE": [],
+  "videomk-qa-vidup-analyse:VIDUP_DONE": [
+   "[INFO]\t2026-11-30T07:48:20.079Z\t230b38d2-a400-498d-ab91-aa373396214b\tVIDUP_DONE user=22053444-40c1-706e-ba61-62c695e2358b clip=aaa40097530944f28318bd7cc459ede3 status=ready code=None reason= stage= cost_usd=0.003484 parts={\"vision\": 0.000307, \"stt\": 0.000525, \"text\": 0.000119, \"describe\": 0.000369, \"compute\": 0.000878} total_ms=8919 timing_ms={}",
+   "[INFO]\t2026-11-30T07:48:20.169Z\t81e5f902-8438-4174-a514-a4e458729162\tVIDUP_DONE user=22053444-40c1-706e-ba61-62c695e2358b clip=85a330fa8777470bb36054edf1725a95 status=ready code=None reason= stage= cost_usd=0.002117 parts={\"vision\": 0.000311, \"stt\": 0.00045, \"text\": 0.000117, \"describe\": 0.000355, \"compute\": 0.000883} total_ms=8950 timing_ms={}",
+   "[INFO]\t2026-11-30T07:48:20.427Z\ta9ab6756-3da8-4297-b2b8-d9bbda4735a6\tVIDUP_DONE user=22053444-40c1-706e-ba61-62c695e2358b clip=848f8815fa8549cbaf186453ddeb096d status=ready code=None reason= stage= cost_usd=0.002537 parts={\"vision\": 0.000307, \"stt\": 0.00075, \"text\": 0.00012, \"describe\": 0.000439, \"compute\": 0.000922} total_ms=9343 timing_ms={}",
+   "[INFO]\t2026-11-30T07:48:20.869Z\t0a8cfe02-17db-400c-9a85-efd09d42998f\tVIDUP_DONE user=22053444-40c1-706e-ba61-62c695e2358b clip=3830cb0c24394e6889b3aaa866df4202 status=ready code=None reason= stage= cost_usd=0.002555 parts={\"vision\": 0.000304, \"stt\": 0.00075, \"text\": 0.00012, \"describe\": 0.000416, \"compute\": 0.000964} total_ms=9768 timing_ms={}",
+   "[INFO]\t2026-11-30T07:48:20.883Z\t76eacb1e-b3fe-4321-9c2f-49b581bf4d40\tVIDUP_DONE user=22053444-40c1-706e-ba61-62c695e2358b clip=18913ca5320f47e6a4be22482748b5c8 status=ready code=None reason= stage= cost_usd=0.002605 parts={\"vision\": 0.000309, \"stt\": 0.00075, \"text\": 0.000121, \"describe\": 0.000449, \"compute\": 0.000977} total_ms=9882 timing_ms={}",
+   "[INFO]\t2026-11-30T07:48:21.231Z\t6cad2c52-1d60-4658-8d5a-3f0c73aa6961\tVIDUP_DONE user=22053444-40c1-706e-ba61-62c695e2358b clip=9a32d3a729b94e4784b9518e5c4cfbaa status=ready code=None reason= stage= cost_usd=0.002525 parts={\"vision\": 0.000318, \"stt\": 0.000675, \"text\": 0.00012, \"describe\": 0.000413, \"compute\": 0.000999} total_ms=10114 timing_ms={}",
+   "[INFO]\t2026-11-30T07:48:21.277Z\t9ebb94af-cc7f-44a6-8e1f-4e0b0ad533fb\tVIDUP_DONE user=22053444-40c1-706e-ba61-62c695e2358b clip=f9e88e42834141b594932fa9a41e1271 status=ready code=None reason= stage= cost_usd=0.002691 parts={\"vision\": 0.00032, \"stt\": 0.00075, \"text\": 0.000197, \"describe\": 0.000422, \"compute\": 0.001002} total_ms=10152 timing_ms={}",
+   "[INFO]\t2026-11-30T07:48:21.464Z\tfa8ae50d-c4e0-4514-822c-f844956a26db\tVIDUP_DONE user=22053444-40c1-706e-ba61-62c695e2358b clip=8203417046c7455ca201a08a68961395 status=ready code=None reason= stage= cost_usd=0.002764 parts={\"vision\": 0.000344, \"stt\": 0.00075, \"text\": 0.000119, \"describe\": 0.00042, \"compute\": 0.001131} total_ms=11415 timing_ms={}",
+   "[INFO]\t2026-11-30T07:48:22.216Z\t30c2b6be-fca4-4cb6-8fb8-ce852b3b15b3\tVIDUP_DONE user=22053444-40c1-706e-ba61-62c695e2358b clip=3fe5a5a527c64624b64624aae6d753ba status=ready code=None reason= stage= cost_usd=0.002878 parts={\"vision\": 0.000287, \"stt\": 0.0009, \"text\": 0.000122, \"describe\": 0.000478, \"compute\": 0.001092} total_ms=11046 timing_ms={}"
+  ]
+ },
+ "safety_rows": {
+  "count": 0,
+  "categories": []
+ },
+ "cache_proof": {
+  "ok": true,
+  "summary": {
+   "sources": 1,
+   "new": 0,
+   "cached": 1,
+   "joined": 0,
+   "errors": 0,
+   "paused": 0,
+   "est_usd": 0.0
+  },
+  "results": [
+   {
+    "status": "ready",
+    "action": "cached",
+    "cached": true,
+    "charge_usd": 0.0,
+    "moments": 10,
+    "tokens": 780,
+    "cost": {
+     "bedrock_usd": 0.011162,
+     "c_digest_usd": 0.074348,
+     "compute_usd": 0.003183,
+     "images": 5,
+     "model_calls": 6,
+     "tokens_in": 10567,
+     "tokens_out": 2431,
+     "transcribe_seconds": 600,
+     "transcribe_usd": 0.060003
+    }
+   }
+  ]
+ },
+ "cleanup": {
+  "delete_video": 200,
+  "purge_v1": {
+   "ok": true,
+   "digests": 1,
+   "files": 11,
+   "skipped_running": 0
+  },
+  "delete_library_items": 200,
+  "assets_objects_removed_by_sweep": 0,
+  "media_objects_removed_by_sweep": 0,
+  "vidup_objects_removed_by_sweep": 0,
+  "lvd_objects_removed_by_sweep": 0,
+  "usage_rows_deleted": 3,
+  "MediaLibraryMediaTable": 2,
+  "Wallet": 3,
+  "Entitlements": 1,
+  "AccountFlags": 0,
+  "SafetyTable": 0,
+  "lvd_job_rows_left": 0,
+  "cognito_user": "deleted"
+ },
+ "total_wall_s": 715
+}

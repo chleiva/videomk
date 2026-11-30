@@ -82,7 +82,7 @@ def test_a_v1_quote_is_todays_number_plus_the_context(launcher):  # noqa: F811
     assert q["balance"] == 9 and q["enough"] is True and q["unlimited"] is False                     # 5 welcome + 4 given
     assert q["credits_parts"] == [{"kind": "video", "credits": 6.0}] and q["breakdown"]["multiplier"] == 3
     assert 0 < q["eta_seconds"]["low"] < q["eta_seconds"]["high"] and q["eta_model"]["upload"] == "excluded"
-    assert q["capacity"] == {"fits_all": True, "photos_fit": 0, "clips_fit": 0, "would_leave_out": 0, "suggested_minutes": None}
+    assert q["capacity"] == {"fits_all": True, "photos_fit": 0, "clips_fit": 0, "would_leave_out": 0, "suggested_minutes": None, "plan_cap": 500, "limited_by": None}   # R254: the last two are additive
     assert q["limits"]["max_total"] == 500 and q["allowed"] is True and q["issues"] == [] and q["attachments"] == {"photos": 0, "videos": 0, "sources": 0}
     assert q["price_token"].startswith("q1.") and q["price_token_expires_at"].endswith("Z")
     assert quote(launcher)[1]["minutes"] == 3 and quote(launcher)[1]["credits"] == 3                    # no length: the server default, as Create

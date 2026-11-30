@@ -1,0 +1,656 @@
+{
+ "video_id": "69b1ebae-b194-55be-a38d-ddbb0aa4d886",
+ "rev": 1,
+ "status": "COMPLETE",
+ "edit_state": "READY",
+ "edit_mode": null,
+ "edit_error": null,
+ "frame": {
+  "aspect": "16:9",
+  "resolution": "1080p",
+  "width": 1920,
+  "height": 1080,
+  "orientation": "landscape",
+  "platform": "other"
+ },
+ "title": "Cartoon Friends React to My Trip Videos",
+ "description": "Fox and Otto, two cartoon friends, watch trip footage on a big screen and comment on forest roads, Mount Rainier, Zion National Park, flights and an aquarium. It is a playful trip showcase with a cabin, a canyon, aerial clips and a sunset.",
+ "theme": "sunrise",
+ "mood": "bright",
+ "captions": true,
+ "voice": "",
+ "voices": {
+  "fox": "Joanna",
+  "owl": "Brian"
+ },
+ "beats": [
+  {
+   "id": "30813e56",
+   "speaker": "fox",
+   "narration": "Hi, I'm Fox! Otto, the big screen is on. What trip are we about to watch?",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "presenter",
+    "props": {
+     "character": "fox",
+     "side": "left",
+     "framing": "auto",
+     "heading": "Welcome to Movie Time",
+     "backdrop": "forest_cottage_kids",
+     "cast": [
+      "fox",
+      "owl"
+     ],
+     "photo": "P1"
+    }
+   },
+   "chapter": "Into the Woods",
+   "pick": null,
+   "duration": 4.634,
+   "stale": false
+  },
+  {
+   "id": "cce12a2a",
+   "speaker": "owl",
+   "narration": "Wouldn't you love to sleep there?",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "presenter",
+    "props": {
+     "character": "owl",
+     "side": "left",
+     "framing": "auto",
+     "heading": "Welcome to Movie Time",
+     "backdrop": "forest_cottage_kids",
+     "cast": [
+      "fox",
+      "owl"
+     ],
+     "photo": "P1",
+     "held": true
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 2.007,
+   "stale": false
+  },
+  {
+   "id": "d7b75934",
+   "speaker": "fox",
+   "narration": "It feels like a real adventure, Otto!",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "presenter",
+    "props": {
+     "character": "fox",
+     "side": "left",
+     "framing": "auto",
+     "heading": "Forest Road and Tall Trees",
+     "backdrop": "forest_cottage_kids",
+     "cast": [
+      "fox",
+      "owl"
+     ],
+     "photo": "P3"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 2.199,
+   "stale": false
+  },
+  {
+   "id": "34c4c59b",
+   "speaker": "owl",
+   "narration": "Exactly, Fox. Next come the big views: green meadows and white flowers under a snowy mountain at Mount Rainier.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "presenter",
+    "props": {
+     "character": "owl",
+     "side": "left",
+     "framing": "auto",
+     "heading": "Mount Rainier Views",
+     "backdrop": "forest_cottage_kids",
+     "cast": [
+      "fox",
+      "owl"
+     ],
+     "photo": "P7"
+    }
+   },
+   "chapter": "Big Views",
+   "pick": null,
+   "duration": 7.453,
+   "stale": false
+  },
+  {
+   "id": "d5492fc6",
+   "speaker": "fox",
+   "narration": "Ooh, and now a giant red canyon! Otto, this is Zion National Park. How deep is it?",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "presenter",
+    "props": {
+     "character": "fox",
+     "side": "left",
+     "framing": "auto",
+     "heading": "Zion National Park",
+     "backdrop": "forest_cottage_kids",
+     "cast": [
+      "fox",
+      "owl"
+     ],
+     "photo": "P8"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 6.712,
+   "stale": false
+  },
+  {
+   "id": "d2968425",
+   "speaker": "owl",
+   "narration": "Very deep, Fox! Now we fly.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "presenter",
+    "props": {
+     "character": "owl",
+     "side": "left",
+     "framing": "auto",
+     "heading": "Flying Over the Coast",
+     "backdrop": "spring_orchard",
+     "cast": [
+      "fox",
+      "owl"
+     ],
+     "user_clip": "V1"
+    }
+   },
+   "chapter": "Up in the Air",
+   "pick": null,
+   "duration": 2.739,
+   "stale": false
+  },
+  {
+   "id": "4c7fe73e",
+   "speaker": "fox",
+   "narration": "The town looks tiny! And look, planes on the runway, zoom!",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "presenter",
+    "props": {
+     "character": "fox",
+     "side": "left",
+     "framing": "auto",
+     "heading": "A Tiny Town From Above",
+     "backdrop": "spring_orchard",
+     "cast": [
+      "fox",
+      "owl"
+     ],
+     "user_clip": "V3"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 4.076,
+   "stale": false
+  },
+  {
+   "id": "71e91dcf",
+   "speaker": "owl",
+   "narration": "So many planes, Fox. Busy airports are exciting. But next, we dive down to the aquarium!",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "presenter",
+    "props": {
+     "character": "owl",
+     "side": "left",
+     "framing": "auto",
+     "heading": "Busy Airport",
+     "backdrop": "spring_orchard",
+     "cast": [
+      "fox",
+      "owl"
+     ],
+     "user_clip": "V4"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 5.927,
+   "stale": false
+  },
+  {
+   "id": "0179d1f7",
+   "speaker": "fox",
+   "narration": "Wow, so many fish, Otto! They swim together like a silver parade. Can you count them?",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "presenter",
+    "props": {
+     "character": "fox",
+     "side": "left",
+     "framing": "auto",
+     "heading": "A Silver Parade of Fish",
+     "backdrop": "spring_orchard",
+     "cast": [
+      "fox",
+      "owl"
+     ],
+     "user_clip": "V10"
+    }
+   },
+   "chapter": "Under the Surface",
+   "pick": null,
+   "duration": 5.599,
+   "stale": false
+  },
+  {
+   "id": "75e36e0f",
+   "speaker": "owl",
+   "narration": "Too many to count, Fox! We end with a quiet harbour and a sunset bird. Goodbye, friends!",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "presenter",
+    "props": {
+     "character": "owl",
+     "side": "left",
+     "framing": "auto",
+     "heading": "Harbour and Sunset Bird",
+     "backdrop": "spring_orchard",
+     "cast": [
+      "fox",
+      "owl"
+     ],
+     "photo": "P4"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 6.316,
+   "stale": false
+  }
+ ],
+ "chapters": [
+  "Into the Woods",
+  "Big Views",
+  "Up in the Air",
+  "Under the Surface"
+ ],
+ "final": {
+  "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/42c5b454-f001-70e8-3fe1-837d6f131d16/69b1ebae-b194-55be-a38d-ddbb0aa4d886/r1.mp4?<signature removed>",
+  "rev": 1
+ },
+ "preview": {
+  "url": null,
+  "rev": null
+ },
+ "limits": {
+  "max_beats": 90,
+  "min_words": 6,
+  "max_words": 70
+ },
+ "scene_types": [
+  "title",
+  "bullets",
+  "diagram",
+  "chart",
+  "timeline",
+  "stat",
+  "quote",
+  "image",
+  "clip",
+  "gallery",
+  "code",
+  "equation",
+  "versus",
+  "table",
+  "ranking",
+  "matrix",
+  "flowchart",
+  "sequence",
+  "scale_compare",
+  "pictogram",
+  "bar_race",
+  "pie",
+  "area",
+  "stacked",
+  "scatter",
+  "map",
+  "headline",
+  "dialogue",
+  "icons",
+  "annotated_image",
+  "photo_collage",
+  "photo_frame",
+  "chapter_card",
+  "presenter",
+  "slide",
+  "kinetic_text",
+  "definition",
+  "counter",
+  "checklist",
+  "steps",
+  "funnel",
+  "vector_scene",
+  "whiteboard"
+ ],
+ "music": {
+  "track": "playful-kids",
+  "changes": [
+   {
+    "beat": 4,
+    "track": "indie-pop-sunshine"
+   },
+   {
+    "beat": 6,
+    "track": "bright-pluck-morning"
+   }
+  ]
+ },
+ "music_tracks": [
+  {
+   "id": "calm-pad-dawn",
+   "title": "Calm pad, dawn",
+   "description": "Slow, weightless ambient pads with a few soft bell notes, no drums. Very quiet and spacious: science, nature, meditation, long explanations.",
+   "energy": 1,
+   "seconds": 120.0
+  },
+  {
+   "id": "soft-piano-memory",
+   "title": "Soft piano, memory",
+   "description": "Gentle felt-piano arpeggios over warm strings, tender and a little nostalgic. History, people, personal stories, reflection.",
+   "energy": 2,
+   "seconds": 118.4
+  },
+  {
+   "id": "lofi-evening",
+   "title": "Lo-fi evening",
+   "description": "Mellow lo-fi: dusty drums, warm electric piano, soft bass, relaxed swing. Everyday topics, culture, modern life, study and how-to.",
+   "energy": 2,
+   "seconds": 126.2
+  },
+  {
+   "id": "bright-pluck-morning",
+   "title": "Bright plucks, morning",
+   "description": "Upbeat, bright plucked strings and light claps, optimistic and clean. Tips, learning, kids, positive news, everyday science.",
+   "energy": 3,
+   "seconds": 119.0
+  },
+  {
+   "id": "cinematic-rise",
+   "title": "Cinematic rise",
+   "description": "Deep drones and slowly building strings, sparse low hits, never loud. Documentary, space, mystery, big ideas, stakes.",
+   "energy": 3,
+   "seconds": 118.5
+  },
+  {
+   "id": "tense-pulse",
+   "title": "Tense pulse",
+   "description": "Dark pulsing bass with ticking hats and low strings, suspenseful but restrained. News, risk, finance, problems, thrillers.",
+   "energy": 3,
+   "seconds": 118.0
+  },
+  {
+   "id": "acoustic-warm",
+   "title": "Acoustic warm",
+   "description": "Warm strummed and fingerpicked acoustic guitar, light shaker, soft bass. Travel, food, family, nature, human stories.",
+   "energy": 3,
+   "seconds": 114.9
+  },
+  {
+   "id": "minimal-tech",
+   "title": "Minimal tech",
+   "description": "Clean, minimal electronic: sparse bell-like arpeggios, soft steady kick. Technology, software, data, engineering.",
+   "energy": 3,
+   "seconds": 113.8
+  },
+  {
+   "id": "uplifting-business",
+   "title": "Uplifting business",
+   "description": "Uplifting and steady: bright piano, plucks, handclaps, gentle build. Business, progress, achievements, product stories.",
+   "energy": 3,
+   "seconds": 118.5
+  },
+  {
+   "id": "dreamy-bells",
+   "title": "Dreamy bells",
+   "description": "Music-box bells and celesta over airy pads, magical and gentle, no drums. Wonder, space, childhood, fairy-tale stories.",
+   "energy": 1,
+   "seconds": 113.6
+  },
+  {
+   "id": "nature-strings",
+   "title": "Nature strings",
+   "description": "Calm chamber strings with flute and harp, open like a landscape. Nature, wildlife, geography, travel scenery.",
+   "energy": 2,
+   "seconds": 112.2
+  },
+  {
+   "id": "travel-folk",
+   "title": "Travel folk",
+   "description": "Sunny upbeat folk: acoustic guitar, mandolin, soft stomp and clap. Travel, adventure, cultures, road trips.",
+   "energy": 4,
+   "seconds": 116.8
+  },
+  {
+   "id": "mediterranean-sun",
+   "title": "Mediterranean sun",
+   "description": "Sunlit nylon-string guitar with soft hand percussion and a touch of accordion. Southern Europe, food, cities, holidays.",
+   "energy": 3,
+   "seconds": 120.6
+  },
+  {
+   "id": "jazz-cafe",
+   "title": "Jazz cafe",
+   "description": "Late-night jazz trio: brushed drums, upright bass, gentle piano, unhurried. Culture, design, food, city life, interviews.",
+   "energy": 2,
+   "seconds": 119.5
+  },
+  {
+   "id": "documentary-wonder",
+   "title": "Documentary wonder",
+   "description": "Gentle documentary underscore: warm strings, soft piano, light percussion, curious and wide-eyed. Science and discovery explainers.",
+   "energy": 2,
+   "seconds": 109.3
+  },
+  {
+   "id": "history-solemn",
+   "title": "History, solemn",
+   "description": "Solemn and dignified: low cello, soft piano, distant pads, no drums. History, war and memory, serious subjects.",
+   "energy": 2,
+   "seconds": 117.2
+  },
+  {
+   "id": "inspire-build",
+   "title": "Inspire, building",
+   "description": "Hopeful, slowly building from piano to strings and soft drums, never bombastic. Success stories, motivation, the takeaway of a talk.",
+   "energy": 4,
+   "seconds": 121.7
+  },
+  {
+   "id": "playful-kids",
+   "title": "Playful",
+   "description": "Cheerful and whimsical: pizzicato strings, xylophone, bouncy bass. Kids, fun facts, light-hearted explainers.",
+   "energy": 4,
+   "seconds": 122.4
+  },
+  {
+   "id": "mystery-night",
+   "title": "Mystery, night",
+   "description": "Quiet, creeping mystery: muted piano, low drone, subtle textures. Unsolved questions, the unknown, true-crime-style explainers.",
+   "energy": 2,
+   "seconds": 117.6
+  },
+  {
+   "id": "electro-chill",
+   "title": "Electro chill",
+   "description": "Smooth chilled electronic: warm synth chords, soft pads, light beat. Technology, startups, modern culture.",
+   "energy": 3,
+   "seconds": 113.7
+  },
+  {
+   "id": "hopeful-ambient-piano",
+   "title": "Hopeful ambient piano",
+   "description": "Hopeful ambient piano over a slow string pad. Health, wellbeing, the future, positive closing moments.",
+   "energy": 2,
+   "seconds": 146.6
+  },
+  {
+   "id": "meditative-drone",
+   "title": "Meditative drone",
+   "description": "Almost still: evolving drone, singing bowls, very soft pads, no rhythm. Silent beats, breathing and mindfulness, minimal narration.",
+   "energy": 1,
+   "seconds": 117.7
+  },
+  {
+   "id": "driving-electro-pop",
+   "title": "Driving electro pop",
+   "description": "Driving four-on-the-floor electro pop with bright synth plucks and rolling bass: propulsive and modern, steady energy. Product launches, innovation, fast-moving tech, countdowns and top-10 lists.",
+   "energy": 5,
+   "seconds": 126.8
+  },
+  {
+   "id": "indie-pop-sunshine",
+   "title": "Indie pop sunshine",
+   "description": "Bright indie pop: jangly guitar, handclaps, bouncy bass, glockenspiel. Lifestyle, tips and hacks, creators, youth culture, feel-good explainers.",
+   "energy": 4,
+   "seconds": 120.5
+  },
+  {
+   "id": "funk-groove",
+   "title": "Funk groove",
+   "description": "Groovy funk: slap bass, wah guitar, tight drums, light horn stabs. Fun facts, music and culture, design, quirky history, lighter business topics.",
+   "energy": 4,
+   "seconds": 121.9
+  },
+  {
+   "id": "boom-bap-beat",
+   "title": "Boom-bap beat",
+   "description": "Confident head-nod hip-hop beat: punchy dusty drums, Rhodes, deep bass. Urban culture, money and markets, street history, sneaker and fashion stories.",
+   "energy": 4,
+   "seconds": 117.3
+  },
+  {
+   "id": "synthwave-drive",
+   "title": "Synthwave drive",
+   "description": "Retro 80s synthwave: pulsing bass, shimmering arpeggios, gated drums. Tech and gaming history, cars, the 80s and 90s, sci-fi, the future.",
+   "energy": 4,
+   "seconds": 116.0
+  },
+  {
+   "id": "cinematic-percussive-drive",
+   "title": "Cinematic percussive drive",
+   "description": "Driving percussion and a relentless string ostinato: intense, high stakes, steady level. Sports, space race, wars and rivalries, disasters, big battles of ideas.",
+   "energy": 5,
+   "seconds": 143.6
+  },
+  {
+   "id": "rock-guitar-light",
+   "title": "Rock guitar, light",
+   "description": "Light, energetic rock: a clean riff, steady backbeat, driving bass. Sports, startups and challengers, cars, courage and competition.",
+   "energy": 4,
+   "seconds": 114.9
+  },
+  {
+   "id": "bossa-nova-sunny",
+   "title": "Bossa nova, sunny",
+   "description": "Sunny bossa nova: syncopated nylon guitar, brushes, upright bass. Food and drink, Brazil and Latin culture, beaches, easy lifestyle topics.",
+   "energy": 3,
+   "seconds": 120.0
+  },
+  {
+   "id": "afrobeat-sunny",
+   "title": "Afrobeat, sunny",
+   "description": "Joyful interlocking guitars and layered percussion with a rolling bass. World cultures, music and dance, markets and cities, celebration, growth.",
+   "energy": 4,
+   "seconds": 116.8
+  },
+  {
+   "id": "swing-jazz-upbeat",
+   "title": "Swing jazz, upbeat",
+   "description": "Jaunty swing with walking bass, clarinet and bright piano. The 1920s to 40s, history with a smile, trivia, cities like New York and Paris, quirky stories.",
+   "energy": 4,
+   "seconds": 122.7
+  },
+  {
+   "id": "baroque-strings-light",
+   "title": "Baroque strings, light",
+   "description": "Elegant harpsichord and strings in a baroque style: orderly and clever. European history, science and mathematics, art, architecture, royalty.",
+   "energy": 3,
+   "seconds": 121.5
+  },
+  {
+   "id": "newsroom-pulse",
+   "title": "Newsroom pulse",
+   "description": "A steady ticking pulse, staccato strings and crisp percussion: urgent but not alarming. News roundups, current affairs, politics and economy, explainers about what just happened.",
+   "energy": 4,
+   "seconds": 120.5
+  },
+  {
+   "id": "space-synth-wonder",
+   "title": "Space synth wonder",
+   "description": "Evolving synth pads, soft pulsing arpeggios, deep bass: vast and futuristic. Space, physics, artificial intelligence, the far future, science fiction.",
+   "energy": 3,
+   "seconds": 116.8
+  },
+  {
+   "id": "east-asian-serene",
+   "title": "East Asian, serene",
+   "description": "Plucked zither strings, bamboo flute and warm pads, calm and refined. East Asia, tea, gardens and philosophy, travel in Japan and China, mindful topics.",
+   "energy": 2,
+   "seconds": 117.2
+  },
+  {
+   "id": "deep-focus-electronic",
+   "title": "Deep focus electronic",
+   "description": "Steady minimal electronic with almost no melody: it stays out of the way. Coding and programming, software and data tutorials, study, long technical explanations.",
+   "energy": 2,
+   "seconds": 118.9
+  },
+  {
+   "id": "sitcom-quirky",
+   "title": "Sitcom quirky",
+   "description": "Cheeky and light: pizzicato, clarinet, bouncy bass, finger snaps. Funny explainers, myths and mistakes, awkward situations, parodies, everyday absurdities.",
+   "energy": 4,
+   "seconds": 120.9
+  },
+  {
+   "id": "noir-slow-jazz",
+   "title": "Noir slow jazz",
+   "description": "Smoky noir: muted trumpet, brushes, lonely piano. True crime and unsolved cases, detective stories, scandals, dark history of cities.",
+   "energy": 2,
+   "seconds": 120.1
+  },
+  {
+   "id": "chiptune-adventure",
+   "title": "Chiptune adventure",
+   "description": "8-bit game music: bouncy, nostalgic and adventurous. Video games and their history, retro tech, programming for fun, quests and challenges, playful tech topics.",
+   "energy": 4,
+   "seconds": 117.0
+  }
+ ],
+ "sfx": [
+  "click",
+  "impact",
+  "shutter",
+  "swipe",
+  "typing",
+  "whoosh"
+ ]
+}

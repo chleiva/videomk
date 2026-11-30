@@ -6,7 +6,7 @@ photos and videos), `video_assets` (clip ids), and `declared` {photos: n, videos
 limits as Create (the same `validate_options`): the quote never says yes to what Create would refuse; a plan limit is reported in `issues` (200) instead of a 403 so the screen can still show a price.
 
 Response 200: {credits, credits_parts, breakdown, minutes, resolution, model, balance, enough, unlimited, eta_seconds {low, high}, eta_model, capacity {fits_all, photos_fit, clips_fit, would_leave_out,
-suggested_minutes}, limits {max_total, plan, max_seconds, max_minutes, photos_per_video, resolutions}, attachments {photos, videos, sources}, allowed, issues, price_token, price_token_expires_at}.
+suggested_minutes, plan_cap, limited_by}, limits {max_total, plan, max_seconds, max_minutes, photos_per_video, resolutions}, attachments {photos, videos, sources}, allowed, issues, price_token, price_token_expires_at}.
 The app shows ONE thing from it: `credits`. Refusals: 401, 403, 400 (same texts as Create), 404 `attachment_not_found` (an id that is not the caller's own, ready attachment: another person's id looks exactly like a missing one),
 400 `quote_too_big` (v2 only: above quote_max_credits).
 
@@ -18,7 +18,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 import understand_media   # R251: whether long sources are understood (the ETA then has a digest term)
-from common import deletion, entitlements, fanout, free_grants, i18n, library, plans, pricing, vidup, wallet
+from common import deletion, digest_client, entitlements, fanout, free_grants, i18n, library, plans, pricing, vidup, wallet
 from common.http import json_response
 from common.identity import extract_cognito_sub
 from common.photo_ids import MAX_PHOTOS as TECHNICAL_MAX_PHOTOS
@@ -161,6 +161,27 @@ def _balance(user: str, event: Dict[str, Any], gate: Any) -> Tuple[Optional[int]
         return None, False
 
 
+DIGEST_ESTIMATE_MAX = 20   # the most library sources one quote asks the digest service about (a quote stays quick; the rest count as not cached)
+
+
+def digest_cached(user: str, longs: List[Dict[str, Any]], cfg: Dict[str, Any]) -> Optional[List[bool]]:
+    """R254: for each long source of the request (same order), whether its digest is already cached (the digest service's `estimate`, `cached` per source). None when nothing can be known (the digest is off, no
+    library source, the service unreachable): the ETA then keeps its optimistic reading. Only the person's own library videos are asked about; clips and declared videos are never cached. Never raises."""
+    ask = [(i, v) for i, v in enumerate(longs) if v.get("origin") == "library"][:DIGEST_ESTIMATE_MAX]
+    if not ask or not understand_media.enabled(cfg) or not digest_client.enabled():
+        return None
+    try:
+        r = digest_client.estimate(user, [{"ref": v["id"], "library_item_id": v["id"], "duration_s": float(v["source_s"])} for _, v in ask])
+        by = {x.get("ref"): bool(x.get("cached")) for x in r.get("results", []) if isinstance(x, dict)}
+    except Exception:   # noqa: BLE001 - a quote never fails for the digest
+        logger.warning("QUOTE_DIGEST_ESTIMATE_FAILED", exc_info=True)
+        return None
+    flags = [False] * len(longs)
+    for i, v in ask:
+        flags[i] = by.get(v["id"], False)
+    return flags
+
+
 def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     import plan_gate
     import sf_launcher as sl   # the same validation as Create (imported here: sf_launcher routes to this module)
@@ -196,11 +217,8 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     issues: List[Dict[str, Any]] = []
     plan_id, unlimited_plan = (gate.plan, bool(gate.ent.get("unlimited"))) if gate is not None else (None, False)
     default_minutes = float(os.environ.get("DEFAULT_TARGET_MINUTES", "3"))
-    if gate is not None:
-        try:
-            plans.check_create(probe, gate.plan, gate.cfg, default_minutes=default_minutes, unlimited=unlimited_plan, user=user)
-        except plans.PlanError as e:
-            issues.append(e.body(loc))
+    if gate is not None:   # R254: every limit the request breaks, in the plan gate's own order (length, resolution, video upload, items in total); a released app reads the first
+        issues.extend(e.body(loc) for e in plans.violations(probe, gate.plan, gate.cfg, default_minutes=default_minutes, unlimited=unlimited_plan, user=user))
     minutes = float(options.get("target_minutes") or probe.get("target_minutes") or default_minutes)
     resolution = options.get("resolution") or probe.get("resolution")
     result = price_of(minutes, resolution, facts, cfg)
@@ -211,17 +229,19 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     r = gate.rights if gate is not None else None
     room = TECHNICAL_MAX_PHOTOS if (r is None or unlimited_plan) else int(r["photos_per_video"])
     plan_max_min = (int(r["max_seconds"]) / 60.0) if (r is not None and not unlimited_plan) else None
-    cap = pricing.capacity(minutes, facts.photos, facts.assets(understand_media.enabled(cfg)), presets=format_options.LENGTH_PRESETS, plan_max_minutes=plan_max_min)
+    cap = pricing.capacity(minutes, facts.photos, facts.assets(understand_media.enabled(cfg)), presets=format_options.LENGTH_PRESETS, plan_max_minutes=plan_max_min, max_items=room)   # R254: the plan's item cap counts
     free_s = float(cfg.get("source_free_seconds", 20))
-    long_minutes = [pricing.started_source_minutes(s, int(cfg.get("source_max_minutes", 240))) for s in facts.source_seconds if s > free_s]
+    longs = [v for v in facts.videos if float(v["source_s"]) > free_s]
+    long_minutes = [pricing.started_source_minutes(float(v["source_s"]), int(cfg.get("source_max_minutes", 240))) for v in longs]
+    cached_flags = digest_cached(user, longs, cfg)   # R254: which long sources already have a digest (their ETA term is about 0)
     est = pricing.eta(minutes, resolution=resolution or "1080p", look=options.get("style"), n_photos=facts.photos, n_short_videos=len([s for s in facts.source_seconds if s <= free_s]),
-                      source_minutes=long_minutes, concurrency=int(cfg.get("quote_analysis_concurrency", 5)), digest=understand_media.enabled(cfg))   # R251: with the digest the long sources take the digest's time (cached ones, when known, about 0) and the cut
+                      source_minutes=long_minutes, concurrency=int(cfg.get("quote_analysis_concurrency", 5)), digest=understand_media.enabled(cfg), cached_flags=cached_flags)   # R251: with the digest the long sources take the digest's time (cached ones, when known, about 0) and the cut
     token, expires = sign(user, result, cfg)
     out = {"credits": result["credits"], "credits_parts": result["parts"], "breakdown": result["breakdown"], "minutes": minutes, "resolution": resolution or format_options.DEFAULT_RESOLUTION, "model": result["model"],
            "credit_scale": result["scale"], "balance": balance, "enough": enough, "unlimited": unlimited, "eta_seconds": {"low": est["low"], "high": est["high"]}, "eta_model": est["model"], "capacity": cap,
            "limits": {"max_total": room, "plan": plan_id, "max_seconds": int(r["max_seconds"]) if r is not None else None, "max_minutes": round(int(r["max_seconds"]) / 60.0, 4) if r is not None else None,
                       "photos_per_video": room, "resolutions": list(r["resolutions"]) if r is not None else None},
-           "attachments": {"photos": facts.photos, "videos": len(facts.videos), "sources": len(long_minutes), **({"not_ready": facts.not_ready[:20]} if facts.not_ready else {})},
+           "attachments": {"photos": facts.photos, "videos": len(facts.videos), "sources": len(long_minutes), **({"cached_sources": sum(1 for c in cached_flags if c)} if cached_flags is not None else {}), **({"not_ready": facts.not_ready[:20]} if facts.not_ready else {})},
            "allowed": not issues, "issues": issues, "price_token": token, "price_token_expires_at": expires}
     return json_response(200, out, {"Cache-Control": "private, no-store", "Content-Language": loc, **i18n.vary_headers()})
 

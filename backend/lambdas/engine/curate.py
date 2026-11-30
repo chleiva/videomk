@@ -304,7 +304,7 @@ def _clip_stamps(photos: List[Dict[str, Any]], clips: Optional[List[Dict[str, An
 
 def clip_stamp(a: Dict[str, Any]) -> str:
     """The capture time of a video moment ('' when its video has none): the video's capture time plus where the moment starts."""
-    return str((a.get("moment") or {}).get("taken") or "")
+    return str((a.get("moment") or {}).get("taken") or a.get("taken") or "")   # R254: a short clip carries its own capture time (`taken`) when the app or the container gave one
 
 
 def clip_catalogue_text(clips: List[Dict[str, Any]]) -> str:
@@ -334,7 +334,7 @@ def clip_catalogue_text(clips: List[Dict[str, Any]]) -> str:
             bits = [a.get("summary") if a.get("summary") and "no description" not in str(a.get("summary")) else "a short clip"]
             if a.get("speech"):
                 bits.append(f'said: "{a["speech"]}"')
-            bits.append(f"{a['duration']:g} s clip")
+            bits.append(f"{a['duration']:g} s clip" + (f", taken {when(a['taken'])}" if a.get("taken") else ""))   # R254: the time, like a photo's, so the story can place the clip among dated photos
             out.append(f"  {a['id']}: " + "; ".join(bits))
     return "\n".join(out)
 

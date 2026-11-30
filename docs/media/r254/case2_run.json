@@ -1,0 +1,493 @@
+{
+ "started": "2026-11-30T07:33:59Z",
+ "steps": {
+  "capabilities": {
+   "status": 200,
+   "video_upload": {
+    "enabled": true,
+    "available": true,
+    "paused": false,
+    "clips_per_day": 500,
+    "clips_left_today": 500,
+    "clips_per_video": 500,
+    "max_bytes": 235929600,
+    "used_seconds": 15.0,
+    "formats": [
+     "video/mp4",
+     "video/quicktime",
+     "video/webm"
+    ],
+    "api_url": "https://nct71w0g7b.execute-api.eu-west-1.amazonaws.com",
+    "requires_plan": null,
+    "prepare_after_create": true,
+    "understands_long_videos": true,
+    "whole_file": true,
+    "whole_file_limits": {
+     "max_bytes": 20000000000,
+     "max_seconds": 14400,
+     "light_seconds": 20,
+     "transient_days": 7,
+     "transient_bytes": 20000000000,
+     "upload": "library_raw_multipart",
+     "flag": "transient"
+    }
+   },
+   "looks_with_media": true,
+   "pricing": {
+    "model": "v1",
+    "credit_scale": 1,
+    "quote_required": false,
+    "quote_path": "videos/quote",
+    "token_ttl_s": 600,
+    "show": "credits"
+   }
+  },
+  "photos_upload": {
+   "count": 8,
+   "path": "library",
+   "bytes": 9397140,
+   "s": 5.0
+  },
+  "videos_upload": {
+   "v1": {
+    "id": "696748db3dee4b1d",
+    "bytes": 176804026,
+    "upload_s": 16.7,
+    "type": "multipart"
+   }
+  },
+  "library_ready": {
+   "ready": 9,
+   "of": 9,
+   "s_after_start": 34.7,
+   "videos": {
+    "v1": {
+     "status": "ready",
+     "duration": null,
+     "has_audio": null
+    }
+   }
+  },
+  "quote": {
+   "status": 200,
+   "credits": 1,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 1.0
+    }
+   ],
+   "eta_seconds": {
+    "low": 394,
+    "high": 650
+   },
+   "capacity": {
+    "fits_all": true,
+    "photos_fit": 8,
+    "clips_fit": 1,
+    "would_leave_out": 0,
+    "suggested_minutes": null
+   },
+   "attachments": {
+    "photos": 8,
+    "videos": 1,
+    "sources": 1
+   },
+   "allowed": true,
+   "issues": [],
+   "model": "v1"
+  },
+  "generate": {
+   "status": 202,
+   "answer": "{'message': 'workflow started', 'video_id': '69b1ebae-b194-55be-a38d-ddbb0aa4d886', 'startDate': '2026-11-30T07:34:36.253000+00:00', 'look': {'style': 'cartoon', 'asked': ['cartoon', 'characters'], 'adapted': [], 'presenter': True, 'chosen': 'cartoon', 'applied': 'cartoon', 'enforced': True, 'recipe': 'conversation', 'extras': [], 'reason': None, 'cast': ['fox', 'owl']}}",
+   "attachments": 9
+  }
+ },
+ "case": 2,
+ "prompt": "Cartoon friends watch my trip videos on a big screen and comment",
+ "caps_usd": {
+  "task_hard": 1.5,
+  "script": 0.6
+ },
+ "throwaway_user": "42c5b454...",
+ "polling_timeline": [
+  {
+   "t": 1.6,
+   "status": "STARTED_PROCESSING",
+   "phase": "understanding",
+   "phase_done": 0,
+   "phase_total": 1,
+   "phase_line": "Watching your videos (0 of 1)",
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 409,
+   "cost_so_far": 0.0001
+  },
+  {
+   "t": 75.3,
+   "status": "STARTED_PROCESSING",
+   "phase": "understanding",
+   "phase_done": 1,
+   "phase_total": 1,
+   "phase_line": "Watching your videos (1 of 1)",
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 409,
+   "cost_so_far": 0.0001
+  },
+  {
+   "t": 83.5,
+   "status": "PLOT_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 409,
+   "cost_so_far": 0.0132
+  },
+  {
+   "t": 124.4,
+   "status": "ASSETS_CREATION",
+   "phase": "cutting",
+   "phase_done": 0,
+   "phase_total": 4,
+   "phase_line": "Cutting the best moments (0 of 4)",
+   "stage": null,
+   "scene_done": 0,
+   "scene_total": 10,
+   "live_line": "Placing your photos",
+   "http": 409,
+   "cost_so_far": 0.0728
+  },
+  {
+   "t": 132.6,
+   "status": "ASSETS_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": 0,
+   "scene_total": 10,
+   "live_line": "Placing your photos",
+   "http": 409,
+   "cost_so_far": 0.103
+  },
+  {
+   "t": 140.8,
+   "status": "ASSETS_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": 10,
+   "scene_total": 10,
+   "live_line": "Putting the scenes together",
+   "http": 409,
+   "cost_so_far": 0.1251
+  },
+  {
+   "t": 239.3,
+   "status": "ASSETS_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": 10,
+   "scene_total": 10,
+   "live_line": "Adding the finishing touches",
+   "http": 409,
+   "cost_so_far": 0.1988
+  },
+  {
+   "t": 247.5,
+   "status": "COMPLETE",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 200,
+   "cost_so_far": 0.1996
+  }
+ ],
+ "video_id": "69b1ebae-b194-55be-a38d-ddbb0aa4d886",
+ "wall_s": 248,
+ "final_http": 200,
+ "row": {
+  "c_digest": 0.013072,
+  "c_intake": 0.000147,
+  "c_photos": 0.014728,
+  "c_render": 0.074485,
+  "c_script": 0.044856,
+  "c_speech": 0.0426,
+  "c_vidup": 0.009719,
+  "cost_usd": 0.125122,
+  "credits_charged": 1.0,
+  "est_extra_usd": 0.01026,
+  "media_used": {
+   "clips_used": 1.0,
+   "moments_used": 4.0,
+   "photos_used": 5.0,
+   "sources_total": 1.0,
+   "total": 9.0
+  },
+  "n_attach": 9.0,
+  "n_beats": 10.0,
+  "planner": "v3",
+  "status": "COMPLETE",
+  "title": "Cartoon Friends React to My Trip Videos",
+  "video_assets_key": "generation/v2/69b1ebae-b194-55be-a38d-ddbb0aa4d886/assets/video_assets.json",
+  "vidup_ids": [
+   "2ec4d1202a134f8d8d1a6d1ccaad6423",
+   "a6bc3753903c48ef8052fc81270bfeac",
+   "87c43ef79d6548958f72d25b10092aee",
+   "c2f62dc31e2a4c76acdcc1496e9dd36a"
+  ]
+ },
+ "total_cost_usd": 0.1996,
+ "response_fields": {
+  "used": {
+   "photos": 5,
+   "clips": 1,
+   "total": 9,
+   "sources": 1,
+   "moments": 4
+  },
+  "left_out": {
+   "count": 3
+  },
+  "left_out_line": "Your video uses 6 of your 9 photos and videos, the ones that fit its length best.",
+  "title": "Cartoon Friends React to My Trip Videos",
+  "duration_s": null,
+  "look": {
+   "applied": "cartoon",
+   "by": "you",
+   "cast": [
+    "fox",
+    "owl"
+   ],
+   "chosen": "cartoon",
+   "extras": [],
+   "recipe": "conversation",
+   "repaired": 0,
+   "share": 1,
+   "why": "You chose this look."
+  },
+  "planner": "v3",
+  "skipped_media": null
+ },
+ "ffprobe": {
+  "programs": [],
+  "stream_groups": [],
+  "streams": [
+   {
+    "codec_type": "video",
+    "width": 1920,
+    "height": 1080
+   },
+   {
+    "codec_type": "audio"
+   }
+  ],
+  "format": {
+   "duration": "61.000000",
+   "size": "26681191"
+  }
+ },
+ "generation_keys": [
+  "assets/understood.json",
+  "assets/video_assets.json",
+  "audio/4a02f7b298aa90f0.f0.json",
+  "audio/4a02f7b298aa90f0.words.json",
+  "audio/5f227124a5ff822d.f0.json",
+  "audio/5f227124a5ff822d.words.json",
+  "audio/7735762aaf76aa22.f0.json",
+  "audio/7735762aaf76aa22.words.json",
+  "audio/806359c816f6e9e7.f0.json",
+  "audio/806359c816f6e9e7.words.json",
+  "audio/81a9affdf614501f.f0.json",
+  "audio/81a9affdf614501f.words.json",
+  "audio/9e848d86bb7867c3.f0.json",
+  "audio/9e848d86bb7867c3.words.json",
+  "audio/9ebf226b2d929df0.f0.json",
+  "audio/9ebf226b2d929df0.words.json",
+  "audio/ed6458b50e4dbc8e.f0.json",
+  "audio/ed6458b50e4dbc8e.words.json",
+  "audio/efe35573555b02f5.f0.json",
+  "audio/efe35573555b02f5.words.json",
+  "audio/fc2576abda04e913.f0.json",
+  "audio/fc2576abda04e913.words.json",
+  "plan_r1.json",
+  "segments/f_0204333b53bbec77b1d698dd.ts",
+  "segments/f_0fa10a704b1f3cdb7b62e86c.ts",
+  "segments/f_10064e27ad787693c061239f.ts",
+  "segments/f_120e4e9b97e0fd5bb9a53872.ts",
+  "segments/f_1fc3aa8130701ee3c0f490bf.ts",
+  "segments/f_23ec73b10b81f878cf62daba.ts",
+  "segments/f_484f0c83d094ce6d06df020d.ts",
+  "segments/f_6168ecc6e736aaac75f9138e.ts",
+  "segments/f_6b22447d813c847cc5496f0e.ts",
+  "segments/f_7f1ecdd0c424386d92bcfabc.ts",
+  "segments/f_80570f12633e8ec84fe6d4b8.ts",
+  "segments/f_952fe2409d23e8c56ea303aa.ts",
+  "segments/f_bebf9f9cd1564f5137373c14.ts",
+  "segments/f_ea7dc2838d9cd5dd041f7e2d.ts",
+  "segments/f_fb689158ba1388a237760192.ts",
+  "timeline_r1.json",
+  "v3_checkpoint.json"
+ ],
+ "cache_proof_early": [
+  {
+   "status": "ready",
+   "action": "cached",
+   "charge_usd": 0.0
+  }
+ ],
+ "state_machine": {
+  "first_entered_s": {
+   "V2Resume?": 0.0,
+   "V2NeedsUnderstand?": 0.0,
+   "V2UnderstandStart": 0.0,
+   "V2UnderstandCheck": 2.2,
+   "V2UnderstandReady?": 2.5,
+   "V2UnderstandWait": 2.5,
+   "V2UnderstandDone?": 73.9,
+   "V2UnderstandMerge": 73.9,
+   "V2Plan": 74.1,
+   "V2PromptLegit?": 115.8,
+   "V2NeedsCut?": 115.8,
+   "V2CutStart": 115.8,
+   "V2CutCheck": 116.9,
+   "V2CutDone?": 117.1,
+   "V2CutWait": 117.1,
+   "V2Beats": 128.2,
+   "V2Beat": 128.2,
+   "V2Timeline": 135.7,
+   "V2Render": 138.7,
+   "V2Chunks": 138.7,
+   "V2Audio": 138.7,
+   "V2ChunkSize?": 138.7,
+   "V2RenderChunkHd": 138.8,
+   "V2MarkFanOut?": 231.5,
+   "V2Finalize": 231.5,
+   "V2Gate?": 238.8,
+   "V2Done": 238.8
+  },
+  "polls": {
+   "V2UnderstandCheck": 5,
+   "V2UnderstandWait": 4,
+   "V2PrepareCheck": 0,
+   "V2CutCheck": 2
+  },
+  "total_s": 238.8
+ },
+ "cloudwatch": {
+  "v2_plan:CLIP_CAPACITY": [],
+  "v2_plan:STORY_POOL": [
+   "[WARNING]\t2026-11-30T07:35:53.173Z\te72a48d7-2436-45ae-bdd9-10c066557b0c\tSTORY_POOL items=10 clips_shown=10 of 10 photos=8 photo_pool=None pool_s=66.3 total_s=51.0 clip_need_s=60.0 photo_need_s=8.0 left_out=0"
+  ],
+  "v2_plan:STORY_CLIPS": [
+   "[WARNING]\t2026-11-30T07:36:07.753Z\te72a48d7-2436-45ae-bdd9-10c066557b0c\tSTORY_CLIPS seen=10 chosen=4 unused=6 sources_chosen=1"
+  ],
+  "v2_plan:STORY_JSON": [
+   "[WARNING]\t2026-11-30T07:36:07.752Z\te72a48d7-2436-45ae-bdd9-10c066557b0c\tSTORY_JSON {\"chapters\":[{\"title\":\"Into the Woods\",\"moments\":[{\"p\":[\"P1\"],\"l\":\"single\",\"r\":\"opening\"},{\"p\":[\"P3\",\"P2\"],\"l\":\"sequence\",\"r\":\"establishing\"}]},{\"title\":\"Big Views\",\"moments\":[{\"p\":[\"P7\",\"P6\"],\"l\":\"sequence\",\"r\":\"establishing\"},{\"p\":[\"P8\"],\"l\":\"single\",\"r\":\"climax\"}]},{\"title\":\"Up in the Air\",\"moments\":[{\"c\":[\"V1\"],\"l\":\"clip\",\"r\":\"transition\"},{\"c\":[\"V3\"],\"l\":\"clip\",\"r\":\"detail\"},{\"c\":[\"V4\"],\"l\":\"clip\",\"r\":\"detail\"}]},{\"title\":\"Under the Surface\",\"moments\":[{\"c\":[\"V10\"],\"l\":\"clip\",\"r\":\"climax\"},{\"p\":[\"P4\",\"P5\"],"
+  ],
+  "v2_plan:plan warnings": [
+   "[WARNING]\t2026-11-30T07:36:31.886Z\te72a48d7-2436-45ae-bdd9-10c066557b0c\tplan warnings: ['left out for the length asked (no room for a silent scene): P2, P5, P6', 'length: estimated 72 s for 60 s asked, cut 4 sentences and 0 beats (35 words) to 60 s']"
+  ],
+  "v2_plan:ART_DIRECTION": [
+   "[WARNING]\t2026-11-30T07:36:30.757Z\te72a48d7-2436-45ae-bdd9-10c066557b0c\tART_DIRECTION recipe=conversation by=you chosen=cartoon share=1.0 written=1.0 repaired=0 systems=1",
+   "[WARNING]\t2026-11-30T07:36:30.778Z\te72a48d7-2436-45ae-bdd9-10c066557b0c\tART_DIRECTION recipe=conversation by=you chosen=cartoon share=1.0 written=1.0 repaired=0 systems=1"
+  ],
+  "VideoGenerationSFLauncher:UNDERSTAND_": [
+   "[INFO]\t2026-11-30T07:34:38.380Z\td4ebfc9c-3953-4b0b-8e6f-d98d06d4130b\tUNDERSTAND_START video=69b1ebae-b194-55be-a38d-ddbb0aa4d886 sources=1 waiting=1",
+   "[INFO]\t2026-11-30T07:35:50.363Z\t118793f2-6b35-4011-8970-77617a7ba52b\tUNDERSTAND_DONE video=69b1ebae-b194-55be-a38d-ddbb0aa4d886 sources=1 moments=10 fallback=0 dropped=0 c_digest=0.013072"
+  ],
+  "VideoGenerationSFLauncher:CUT_": [
+   "[INFO]\t2026-11-30T07:36:44.447Z\te386f219-b132-4202-9aca-e5fe3dfb009f\tCUT_DONE video=69b1ebae-b194-55be-a38d-ddbb0aa4d886 cut=4 dropped=0 beats_removed=0 c_vidup=0.009719"
+  ],
+  "VideoGenerationSFLauncher:PREPARE_MEDIA": [],
+  "videomk-qa-vidup-analyse:MOMENT_": [],
+  "videomk-qa-vidup-analyse:SAFETY_STRIKE": [],
+  "videomk-qa-vidup-analyse:VIDUP_DONE": [
+   "[INFO]\t2026-11-30T07:36:40.889Z\t05f9d023-b23c-4b7c-ad85-b42f57297089\tVIDUP_DONE user=42c5b454-f001-70e8-3fe1-837d6f131d16 clip=2ec4d1202a134f8d8d1a6d1ccaad6423 status=ready code=None reason= stage= cost_usd=0.003165 parts={\"vision\": 0.000288, \"stt\": 0.0006, \"describe\": 0.000375, \"compute\": 0.000764} total_ms=7784 timing_ms={}",
+   "[INFO]\t2026-11-30T07:36:41.051Z\t8a13b2e6-47ae-4240-9082-b9a1dd73ca89\tVIDUP_DONE user=42c5b454-f001-70e8-3fe1-837d6f131d16 clip=c2f62dc31e2a4c76acdcc1496e9dd36a status=ready code=None reason= stage= cost_usd=0.00145 parts={\"vision\": 0.000275, \"describe\": 0.00038, \"compute\": 0.000794} total_ms=8064 timing_ms={}",
+   "[INFO]\t2026-11-30T07:36:43.441Z\tf0fee1b4-52ac-4dd5-b3da-41cdde68eeb5\tVIDUP_DONE user=42c5b454-f001-70e8-3fe1-837d6f131d16 clip=a6bc3753903c48ef8052fc81270bfeac status=ready code=None reason= stage= cost_usd=0.002449 parts={\"vision\": 0.000275, \"stt\": 0.00075, \"describe\": 0.000411, \"compute\": 0.001013} total_ms=10275 timing_ms={}",
+   "[INFO]\t2026-11-30T07:36:43.643Z\ta6544bc1-47d5-496b-abb2-7c113a9fea13\tVIDUP_DONE user=42c5b454-f001-70e8-3fe1-837d6f131d16 clip=87c43ef79d6548958f72d25b10092aee status=ready code=None reason= stage= cost_usd=0.002655 parts={\"vision\": 0.000289, \"stt\": 0.000825, \"describe\": 0.000503, \"compute\": 0.001038} total_ms=10492 timing_ms={}"
+  ]
+ },
+ "safety_rows": {
+  "count": 0,
+  "categories": []
+ },
+ "cache_proof": {
+  "ok": true,
+  "summary": {
+   "sources": 1,
+   "new": 0,
+   "cached": 1,
+   "joined": 0,
+   "errors": 0,
+   "paused": 0,
+   "est_usd": 0.0
+  },
+  "results": [
+   {
+    "status": "ready",
+    "action": "cached",
+    "cached": true,
+    "charge_usd": 0.0,
+    "moments": 10,
+    "tokens": 488,
+    "cost": {
+     "bedrock_usd": 0.008705,
+     "c_digest_usd": 0.013072,
+     "compute_usd": 0.004367,
+     "images": 4,
+     "model_calls": 5,
+     "tokens_in": 7293,
+     "tokens_out": 2268,
+     "transcribe_seconds": 0,
+     "transcribe_usd": 0
+    }
+   }
+  ]
+ },
+ "cleanup": {
+  "delete_video": 200,
+  "purge_v1": {
+   "ok": true,
+   "digests": 1,
+   "files": 11,
+   "skipped_running": 0
+  },
+  "delete_library_items": 200,
+  "assets_objects_removed_by_sweep": 0,
+  "media_objects_removed_by_sweep": 0,
+  "vidup_objects_removed_by_sweep": 0,
+  "lvd_objects_removed_by_sweep": 0,
+  "usage_rows_deleted": 4,
+  "MediaLibraryMediaTable": 2,
+  "Wallet": 3,
+  "Entitlements": 1,
+  "AccountFlags": 0,
+  "SafetyTable": 0,
+  "lvd_job_rows_left": 0,
+  "cognito_user": "deleted"
+ },
+ "total_wall_s": 302
+}

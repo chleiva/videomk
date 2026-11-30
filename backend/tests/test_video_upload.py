@@ -813,3 +813,41 @@ def test_a_4k_hevc_10bit_five_second_cut_is_normalised_to_1080p_within_bounds(tm
     i = seen[0].index("-i")
     assert seen[0][i - 2:i] == ["-threads", "2"] or "-threads" in seen[0][:i]
     assert V.MAX_BYTES == 150 * 1024 * 1024
+
+
+# ============================================================================ R254: when the clip was filmed
+def _timed_clip(path, created, seconds=4):
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"testsrc=duration={seconds}:size=320x240:rate=15", "-c:v", "libx264", "-pix_fmt", "yuv420p"] + (["-metadata", f"creation_time={created}"] if created else []) + [str(path)]
+    subprocess.run(cmd, check=True)
+    return open(path, "rb").read()
+
+
+def test_a_clip_keeps_when_it_was_filmed_from_the_slot_else_the_container_and_the_planner_is_given_it(env, tmp_path):
+    with_tag = _timed_clip(tmp_path / "a.mp4", "2026-04-11T09:10:00Z")
+    no_tag = _timed_clip(tmp_path / "b.mp4", None, seconds=5)
+    epoch = _timed_clip(tmp_path / "c.mp4", "1970-01-01T00:00:00Z", seconds=6)
+    # 1 the slot's own `taken` (the app knows when it filmed) wins over the container
+    code, b = call("POST", body={"size_bytes": len(with_tag), "content_type": "video/mp4", "use_audio": False, "taken": "2026-04-12T15:30:00"})
+    assert code == 201 and rec(b["id"])["taken"] == "2026-04-12T15:30:00"
+    env["s3"].put_object(Bucket=BUCKET, Key=V.in_key(USER, b["id"]), Body=with_tag)
+    assert call("POST", cid=b["id"], analyse=True)[0] == 202
+    W.handler({"user": USER, "clip": b["id"]})
+    r1 = rec(b["id"])
+    assert r1["status"] == V.READY and r1["taken"] == "2026-04-12T15:30:00" and r1["created_tag"] == "2026-04-11T09:10:00"
+    assert V.assets_for_plan([{**r1, "clip_id": b["id"], "asset_key": "k"}])[0]["taken"] == "2026-04-12T15:30:00"
+    # 2 no `taken` in the slot: the container's creation time
+    c2 = upload(env, _timed_clip(tmp_path / "d.mp4", "2026-04-11T09:10:00Z", seconds=7), use_audio=False)
+    r2 = rec(c2)
+    dup = upload(env, with_tag, use_audio=False)                                                      # the same bytes again: the first clip's facts are copied, the container time with them
+    assert rec(dup)["dup_of"] and rec(dup)["created_tag"] == "2026-04-11T09:10:00"
+    assert "taken" not in r2 and r2["created_tag"] == "2026-04-11T09:10:00"
+    assert V.assets_for_plan([{**r2, "clip_id": c2, "asset_key": "k"}])[0]["taken"] == "2026-04-11T09:10:00"
+    # 3 neither: no time at all, and nothing else changes; an unset-clock epoch and a bad `taken` are dropped, never refused
+    c3 = upload(env, no_tag, use_audio=False)
+    assert "created_tag" not in rec(c3) and "taken" not in V.assets_for_plan([{**rec(c3), "clip_id": c3, "asset_key": "k"}])[0]
+    code, b4 = call("POST", body={"size_bytes": len(epoch), "content_type": "video/mp4", "use_audio": False, "taken": "not a time"})
+    assert code == 201 and "taken" not in rec(b4["id"])
+    env["s3"].put_object(Bucket=BUCKET, Key=V.in_key(USER, b4["id"]), Body=epoch)
+    call("POST", cid=b4["id"], analyse=True)
+    W.handler({"user": USER, "clip": b4["id"]})
+    assert "created_tag" not in rec(b4["id"]) and rec(b4["id"])["status"] == V.READY

@@ -1,0 +1,208 @@
+{
+ "duration": 61.0,
+ "scenes": [
+  {
+   "i": 0,
+   "type": "presenter",
+   "t0": 0.0,
+   "t1": 5.83,
+   "clip": null,
+   "clip_audio": false,
+   "photo": "P1",
+   "silent": false,
+   "narration": {
+    "words": 16,
+    "from": 0.43,
+    "to": 5.0,
+    "text": "Hi, I'm Fox! Otto, the big screen is on. What trip are we about to watch?"
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.7
+  },
+  {
+   "i": 1,
+   "type": "presenter",
+   "t0": 5.83,
+   "t1": 9.03,
+   "clip": null,
+   "clip_audio": false,
+   "photo": "P1",
+   "silent": false,
+   "narration": {
+    "words": 6,
+    "from": 6.27,
+    "to": 8.19,
+    "text": "Wouldn't you love to sleep there?"
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.7
+  },
+  {
+   "i": 2,
+   "type": "presenter",
+   "t0": 9.03,
+   "t1": 12.42,
+   "clip": null,
+   "clip_audio": false,
+   "photo": "P3",
+   "silent": false,
+   "narration": {
+    "words": 7,
+    "from": 9.47,
+    "to": 11.57,
+    "text": "It feels like a real adventure, Otto!"
+   },
+   "has_narration_audio": true,
+   "rms_db": -16.8
+  },
+  {
+   "i": 3,
+   "type": "presenter",
+   "t0": 12.42,
+   "t1": 21.07,
+   "clip": null,
+   "clip_audio": false,
+   "photo": "P7",
+   "silent": false,
+   "narration": {
+    "words": 19,
+    "from": 12.86,
+    "to": 20.25,
+    "text": "Exactly, Fox. Next come the big views: green meadows and white flowers under a snowy mount"
+   },
+   "has_narration_audio": true,
+   "rms_db": -16.5
+  },
+  {
+   "i": 4,
+   "type": "presenter",
+   "t0": 21.07,
+   "t1": 28.97,
+   "clip": null,
+   "clip_audio": false,
+   "photo": "P8",
+   "silent": false,
+   "narration": {
+    "words": 17,
+    "from": 21.51,
+    "to": 28.13,
+    "text": "Ooh, and now a giant red canyon! Otto, this is Zion National Park. How deep is it?"
+   },
+   "has_narration_audio": true,
+   "rms_db": -16.8
+  },
+  {
+   "i": 5,
+   "type": "presenter",
+   "t0": 28.97,
+   "t1": 32.91,
+   "clip": "",
+   "clip_audio": true,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 6,
+    "from": 29.39,
+    "to": 32.07,
+    "text": "Very deep, Fox! Now we fly."
+   },
+   "has_narration_audio": true,
+   "rms_db": -13.4
+  },
+  {
+   "i": 6,
+   "type": "presenter",
+   "t0": 32.91,
+   "t1": 38.18,
+   "clip": "",
+   "clip_audio": true,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 11,
+    "from": 33.34,
+    "to": 37.34,
+    "text": "The town looks tiny! And look, planes on the runway, zoom!"
+   },
+   "has_narration_audio": true,
+   "rms_db": -14.9
+  },
+  {
+   "i": 7,
+   "type": "presenter",
+   "t0": 38.18,
+   "t1": 45.3,
+   "clip": "",
+   "clip_audio": true,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 16,
+    "from": 38.61,
+    "to": 44.47,
+    "text": "So many planes, Fox. Busy airports are exciting. But next, we dive down to the aquarium!"
+   },
+   "has_narration_audio": true,
+   "rms_db": -15.6
+  },
+  {
+   "i": 8,
+   "type": "presenter",
+   "t0": 45.3,
+   "t1": 52.09,
+   "clip": "",
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 16,
+    "from": 45.73,
+    "to": 51.26,
+    "text": "Wow, so many fish, Otto! They swim together like a silver parade. Can you count them?"
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.4
+  },
+  {
+   "i": 9,
+   "type": "presenter",
+   "t0": 52.09,
+   "t1": 61.0,
+   "clip": null,
+   "clip_audio": false,
+   "photo": "P4",
+   "silent": false,
+   "narration": {
+    "words": 17,
+    "from": 52.53,
+    "to": 58.76,
+    "text": "Too many to count, Fox! We end with a quiet harbour and a sunset bird. Goodbye, friends!"
+   },
+   "has_narration_audio": true,
+   "rms_db": -18.7
+  }
+ ],
+ "top_keys": [
+  "music",
+  "version",
+  "video_id",
+  "fps",
+  "width",
+  "height",
+  "theme",
+  "mood",
+  "captions",
+  "language",
+  "sync",
+  "duration",
+  "intro_s",
+  "outro_s",
+  "scenes",
+  "chapters",
+  "title",
+  "frame",
+  "ledger",
+  "sources",
+  "description"
+ ]
+}

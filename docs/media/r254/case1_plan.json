@@ -1,0 +1,870 @@
+{
+ "video_id": "12e07a15-7e80-566c-8e1e-ccb4e87bd41e",
+ "rev": 1,
+ "status": "COMPLETE",
+ "edit_state": "READY",
+ "edit_mode": null,
+ "edit_error": null,
+ "frame": {
+  "aspect": "9:16",
+  "resolution": "1080p",
+  "width": 1080,
+  "height": 1920,
+  "orientation": "portrait",
+  "platform": "other"
+ },
+ "title": "Our April Road Trip: Smokies to Zion",
+ "description": "A first-person memory of an April 2026 road trip through American national parks and coasts. It runs from the Great Smoky Mountains to Mount Rainier's wildflower meadows and the red rock of Zion.",
+ "theme": "sunrise",
+ "mood": "bright",
+ "captions": true,
+ "voice": "",
+ "voices": {
+  "narrator": "Amy"
+ },
+ "beats": [
+  {
+   "id": "ac651e8a",
+   "speaker": null,
+   "narration": "Eleven days, four landscapes, one road trip.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_frame",
+    "props": {
+     "photo": "P2",
+     "alt": "National park entrance sign in autumn",
+     "style": "matte",
+     "title": "Where the road began",
+     "subtitle": "The national park entrance sign in autumn",
+     "captions": [
+      "Entrance sign at the national park in autumn"
+     ]
+    }
+   },
+   "chapter": "Into the Smokies",
+   "pick": null,
+   "duration": 3.377,
+   "stale": false
+  },
+  {
+   "id": "a24a4326",
+   "speaker": null,
+   "narration": "On Saturday we found a cabin, quiet forest roads and long ridges.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_collage",
+    "props": {
+     "photos": [
+      "P1",
+      "P3",
+      "P5",
+      "P4",
+      "P6",
+      "P7"
+     ],
+     "alt": "Cabin, forest paths and mountain ridges",
+     "style": "mosaic",
+     "title": "Saturday",
+     "subtitle": "Cabin, forest roads and long ridges",
+     "captions": [
+      "Log cabin beside a winding forest road",
+      "Tree-lined forest path under a cloudy sky",
+      "Walkers on a forest road lined with tall trees",
+      "Creek beside a wooden railing in green forest",
+      "Layered mountain ridges views under cumulus clouds",
+      "Mountain overlook with rustic wooden fence"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 4.345,
+   "stale": false
+  },
+  {
+   "id": "ba6758a5",
+   "speaker": null,
+   "narration": "Then Sunday, we traded mountains for water.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "chapter_card",
+    "props": {
+     "title": "Coast, Sunsets and Skies",
+     "subtitle": "Mountains behind us, water ahead",
+     "kicker": "SUNDAY"
+    }
+   },
+   "chapter": "Coast, Sunsets and Skies",
+   "pick": null,
+   "duration": 2.858,
+   "stale": false
+  },
+  {
+   "id": "a491d472",
+   "speaker": null,
+   "narration": "Harbour, bay and wetlands showed us how wide this trip would get.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_collage",
+    "props": {
+     "photos": [
+      "P8",
+      "P9",
+      "P11",
+      "P13"
+     ],
+     "alt": "Harbour, bay, wetland and lake views",
+     "style": "polaroids",
+     "title": "Harbour, bay and wetlands",
+     "captions": [
+      "Harbor with sailboats and city skyline under stormy clouds",
+      "Bay waters with distant city shoreline",
+      "Wetland with bare trees under a bright blue sky",
+      "Calm lake edged with reeds and palm trees"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 4.225,
+   "stale": false
+  },
+  {
+   "id": "aa4def76",
+   "speaker": null,
+   "narration": "The day ended in gold, with sunset light over the water.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "gallery",
+    "props": {
+     "photos": [
+      "P10",
+      "P12"
+     ],
+     "alt": "Sunset silhouettes of a bird and a palm",
+     "word": "Sunset",
+     "image_queries": [
+      "Bird silhouetted on branch at orange sunset",
+      "Palm tree silhouetted against a bright orange sunset"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 3.747,
+   "stale": false,
+   "gallery": {
+    "photos": [
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/12e07a15-7e80-566c-8e1e-ccb4e87bd41e/assets/user_P10.jpg?<signature removed>"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/12e07a15-7e80-566c-8e1e-ccb4e87bd41e/assets/user_P12.jpg?<signature removed>"
+     }
+    ],
+    "no_photo": false
+   }
+  },
+  {
+   "id": "131fa04c",
+   "speaker": null,
+   "narration": "Then we flew on, watching the ground slip away below us.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V1",
+     "fit": "fit",
+     "alt": "Camera flying above a lake and green farmland",
+     "freeze": 0.0
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 3.489,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "0ee7af29",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 13.03,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V1",
+     "fit": "fit",
+     "alt": "Camera flying above a lake and green farmland"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 13.03,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "5272a8b5",
+   "speaker": null,
+   "narration": "We even found time for a playful break with the fish.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V12",
+     "fit": "fit",
+     "alt": "School of large fish passing rocks in a tank"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 2.799,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "d365d56f",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 2.5,
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "airplane wing above sunset clouds",
+     "alt": "Aircraft wing above clouds at sunset",
+     "ken_burns": "in",
+     "photo": "P14"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 2.5,
+   "stale": false,
+   "photo": {
+    "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/12e07a15-7e80-566c-8e1e-ccb4e87bd41e/assets/user_P14.jpg?<signature removed>",
+    "credit": null,
+    "chosen": null,
+    "no_photo": false
+   },
+   "candidates": []
+  },
+  {
+   "id": "24b4e3e9",
+   "speaker": null,
+   "narration": "By Tuesday, we were in Mount Rainier's meadows.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "chapter_card",
+    "props": {
+     "title": "Mount Rainier Meadows",
+     "subtitle": "Wildflowers below the snowy peaks",
+     "kicker": "TUESDAY"
+    }
+   },
+   "chapter": "Mount Rainier Meadows",
+   "pick": null,
+   "duration": 2.882,
+   "stale": false
+  },
+  {
+   "id": "ac5b3d73",
+   "speaker": null,
+   "narration": "We walked through lupines with snow still on the peaks above us.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_collage",
+    "props": {
+     "photos": [
+      "P15",
+      "P16",
+      "P17",
+      "P19"
+     ],
+     "alt": "Hikers, lupines and a snowy mountain",
+     "style": "grid",
+     "title": "Lupines and snow",
+     "captions": [
+      "Snowy mountain above a meadow of white wildflowers",
+      "Hikers walking a trail through a lupine-filled alpine meadow",
+      "Close-up of purple lupine flowers beside a rocky outcrop",
+      "Mountain seen through forest beside a rocky stream"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 3.37,
+   "stale": false
+  },
+  {
+   "id": "ac486d11",
+   "speaker": null,
+   "narration": "The best view of the trip.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "gallery",
+    "props": {
+     "photos": [
+      "P18",
+      "P20"
+     ],
+     "alt": "Glaciered peak above blooming wildflowers",
+     "image_queries": [
+      "Wildflowers in bloom below a glaciered mountain peak",
+      "Snow-capped peak rising above a grassy slope and conifers"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 1.292,
+   "stale": false,
+   "gallery": {
+    "photos": [
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/12e07a15-7e80-566c-8e1e-ccb4e87bd41e/assets/user_P18.jpg?<signature removed>"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/12e07a15-7e80-566c-8e1e-ccb4e87bd41e/assets/user_P20.jpg?<signature removed>"
+     }
+    ],
+    "no_photo": false
+   }
+  },
+  {
+   "id": "a121e1fc",
+   "speaker": null,
+   "narration": "A rocky shoreline gave us one last breath of sea air.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "driftwood rocky coast sea stacks",
+     "alt": "Driftwood on a rocky coastline with sea stacks",
+     "ken_burns": "in",
+     "photo": "P21"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 3.194,
+   "stale": false,
+   "photo": {
+    "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/12e07a15-7e80-566c-8e1e-ccb4e87bd41e/assets/user_P21.jpg?<signature removed>",
+    "credit": null,
+    "chosen": null,
+    "no_photo": false
+   },
+   "candidates": []
+  },
+  {
+   "id": "43a912b6",
+   "speaker": null,
+   "narration": "Next came Zion, and snow on red rock.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_collage",
+    "props": {
+     "photos": [
+      "P22",
+      "P23",
+      "P24",
+      "P25"
+     ],
+     "alt": "Snowy red cliffs, canyon and sandstone arch",
+     "style": "mosaic",
+     "title": "Zion",
+     "subtitle": "Snow on red rock",
+     "captions": [
+      "Snow dusting red rock cliffs under a clear blue sky",
+      "Overlook of a deep red canyon with towering cliffs",
+      "Walking beneath a large sandstone alcove with a shallow pool",
+      "Looking through a sandstone arch framing the blue sky"
+     ]
+    }
+   },
+   "chapter": "Red Rock Finale",
+   "pick": null,
+   "duration": 3.052,
+   "stale": false
+  },
+  {
+   "id": "29cb208d",
+   "speaker": null,
+   "narration": "On our last days, arches and towering walls closed in around us.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_collage",
+    "props": {
+     "photos": [
+      "P26",
+      "P27",
+      "P28",
+      "P29"
+     ],
+     "alt": "Sandstone arches and towering canyon walls",
+     "style": "filmstrip",
+     "title": "Arches and walls",
+     "captions": [
+      "Sandstone arch framing the sky above a sandy floor",
+      "Twin sandstone walls rising toward a narrow strip of sky",
+      "Large sandstone arch above a sandy wash with pine trees",
+      "Shaded sandstone overhang beside a small pine tree"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 4.597,
+   "stale": false
+  },
+  {
+   "id": "a097741e",
+   "speaker": null,
+   "narration": "And that wide red arch was the perfect way to finish.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "wide red sandstone arch",
+     "alt": "Wide red sandstone arch under blue sky",
+     "ken_burns": "in",
+     "photo": "P30"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 3.182,
+   "stale": false,
+   "photo": {
+    "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/12e07a15-7e80-566c-8e1e-ccb4e87bd41e/assets/user_P30.jpg?<signature removed>",
+    "credit": null,
+    "chosen": null,
+    "no_photo": false
+   },
+   "candidates": []
+  }
+ ],
+ "chapters": [
+  "Into the Smokies",
+  "Coast, Sunsets and Skies",
+  "Mount Rainier Meadows",
+  "Red Rock Finale"
+ ],
+ "final": {
+  "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/22f5e4e4-20f1-701a-f6a5-3c03e5ede406/12e07a15-7e80-566c-8e1e-ccb4e87bd41e/r1.mp4?<signature removed>",
+  "rev": 1
+ },
+ "preview": {
+  "url": null,
+  "rev": null
+ },
+ "limits": {
+  "max_beats": 90,
+  "min_words": 6,
+  "max_words": 70
+ },
+ "scene_types": [
+  "title",
+  "bullets",
+  "diagram",
+  "chart",
+  "timeline",
+  "stat",
+  "quote",
+  "image",
+  "clip",
+  "gallery",
+  "code",
+  "equation",
+  "versus",
+  "table",
+  "ranking",
+  "matrix",
+  "flowchart",
+  "sequence",
+  "scale_compare",
+  "pictogram",
+  "bar_race",
+  "pie",
+  "area",
+  "stacked",
+  "scatter",
+  "map",
+  "headline",
+  "dialogue",
+  "icons",
+  "annotated_image",
+  "photo_collage",
+  "photo_frame",
+  "chapter_card",
+  "presenter",
+  "slide",
+  "kinetic_text",
+  "definition",
+  "counter",
+  "checklist",
+  "steps",
+  "funnel",
+  "vector_scene",
+  "whiteboard"
+ ],
+ "music": {
+  "track": "travel-folk",
+  "changes": [
+   {
+    "beat": 7,
+    "track": "acoustic-warm"
+   },
+   {
+    "beat": 14,
+    "track": "travel-folk"
+   }
+  ]
+ },
+ "music_tracks": [
+  {
+   "id": "calm-pad-dawn",
+   "title": "Calm pad, dawn",
+   "description": "Slow, weightless ambient pads with a few soft bell notes, no drums. Very quiet and spacious: science, nature, meditation, long explanations.",
+   "energy": 1,
+   "seconds": 120.0
+  },
+  {
+   "id": "soft-piano-memory",
+   "title": "Soft piano, memory",
+   "description": "Gentle felt-piano arpeggios over warm strings, tender and a little nostalgic. History, people, personal stories, reflection.",
+   "energy": 2,
+   "seconds": 118.4
+  },
+  {
+   "id": "lofi-evening",
+   "title": "Lo-fi evening",
+   "description": "Mellow lo-fi: dusty drums, warm electric piano, soft bass, relaxed swing. Everyday topics, culture, modern life, study and how-to.",
+   "energy": 2,
+   "seconds": 126.2
+  },
+  {
+   "id": "bright-pluck-morning",
+   "title": "Bright plucks, morning",
+   "description": "Upbeat, bright plucked strings and light claps, optimistic and clean. Tips, learning, kids, positive news, everyday science.",
+   "energy": 3,
+   "seconds": 119.0
+  },
+  {
+   "id": "cinematic-rise",
+   "title": "Cinematic rise",
+   "description": "Deep drones and slowly building strings, sparse low hits, never loud. Documentary, space, mystery, big ideas, stakes.",
+   "energy": 3,
+   "seconds": 118.5
+  },
+  {
+   "id": "tense-pulse",
+   "title": "Tense pulse",
+   "description": "Dark pulsing bass with ticking hats and low strings, suspenseful but restrained. News, risk, finance, problems, thrillers.",
+   "energy": 3,
+   "seconds": 118.0
+  },
+  {
+   "id": "acoustic-warm",
+   "title": "Acoustic warm",
+   "description": "Warm strummed and fingerpicked acoustic guitar, light shaker, soft bass. Travel, food, family, nature, human stories.",
+   "energy": 3,
+   "seconds": 114.9
+  },
+  {
+   "id": "minimal-tech",
+   "title": "Minimal tech",
+   "description": "Clean, minimal electronic: sparse bell-like arpeggios, soft steady kick. Technology, software, data, engineering.",
+   "energy": 3,
+   "seconds": 113.8
+  },
+  {
+   "id": "uplifting-business",
+   "title": "Uplifting business",
+   "description": "Uplifting and steady: bright piano, plucks, handclaps, gentle build. Business, progress, achievements, product stories.",
+   "energy": 3,
+   "seconds": 118.5
+  },
+  {
+   "id": "dreamy-bells",
+   "title": "Dreamy bells",
+   "description": "Music-box bells and celesta over airy pads, magical and gentle, no drums. Wonder, space, childhood, fairy-tale stories.",
+   "energy": 1,
+   "seconds": 113.6
+  },
+  {
+   "id": "nature-strings",
+   "title": "Nature strings",
+   "description": "Calm chamber strings with flute and harp, open like a landscape. Nature, wildlife, geography, travel scenery.",
+   "energy": 2,
+   "seconds": 112.2
+  },
+  {
+   "id": "travel-folk",
+   "title": "Travel folk",
+   "description": "Sunny upbeat folk: acoustic guitar, mandolin, soft stomp and clap. Travel, adventure, cultures, road trips.",
+   "energy": 4,
+   "seconds": 116.8
+  },
+  {
+   "id": "mediterranean-sun",
+   "title": "Mediterranean sun",
+   "description": "Sunlit nylon-string guitar with soft hand percussion and a touch of accordion. Southern Europe, food, cities, holidays.",
+   "energy": 3,
+   "seconds": 120.6
+  },
+  {
+   "id": "jazz-cafe",
+   "title": "Jazz cafe",
+   "description": "Late-night jazz trio: brushed drums, upright bass, gentle piano, unhurried. Culture, design, food, city life, interviews.",
+   "energy": 2,
+   "seconds": 119.5
+  },
+  {
+   "id": "documentary-wonder",
+   "title": "Documentary wonder",
+   "description": "Gentle documentary underscore: warm strings, soft piano, light percussion, curious and wide-eyed. Science and discovery explainers.",
+   "energy": 2,
+   "seconds": 109.3
+  },
+  {
+   "id": "history-solemn",
+   "title": "History, solemn",
+   "description": "Solemn and dignified: low cello, soft piano, distant pads, no drums. History, war and memory, serious subjects.",
+   "energy": 2,
+   "seconds": 117.2
+  },
+  {
+   "id": "inspire-build",
+   "title": "Inspire, building",
+   "description": "Hopeful, slowly building from piano to strings and soft drums, never bombastic. Success stories, motivation, the takeaway of a talk.",
+   "energy": 4,
+   "seconds": 121.7
+  },
+  {
+   "id": "playful-kids",
+   "title": "Playful",
+   "description": "Cheerful and whimsical: pizzicato strings, xylophone, bouncy bass. Kids, fun facts, light-hearted explainers.",
+   "energy": 4,
+   "seconds": 122.4
+  },
+  {
+   "id": "mystery-night",
+   "title": "Mystery, night",
+   "description": "Quiet, creeping mystery: muted piano, low drone, subtle textures. Unsolved questions, the unknown, true-crime-style explainers.",
+   "energy": 2,
+   "seconds": 117.6
+  },
+  {
+   "id": "electro-chill",
+   "title": "Electro chill",
+   "description": "Smooth chilled electronic: warm synth chords, soft pads, light beat. Technology, startups, modern culture.",
+   "energy": 3,
+   "seconds": 113.7
+  },
+  {
+   "id": "hopeful-ambient-piano",
+   "title": "Hopeful ambient piano",
+   "description": "Hopeful ambient piano over a slow string pad. Health, wellbeing, the future, positive closing moments.",
+   "energy": 2,
+   "seconds": 146.6
+  },
+  {
+   "id": "meditative-drone",
+   "title": "Meditative drone",
+   "description": "Almost still: evolving drone, singing bowls, very soft pads, no rhythm. Silent beats, breathing and mindfulness, minimal narration.",
+   "energy": 1,
+   "seconds": 117.7
+  },
+  {
+   "id": "driving-electro-pop",
+   "title": "Driving electro pop",
+   "description": "Driving four-on-the-floor electro pop with bright synth plucks and rolling bass: propulsive and modern, steady energy. Product launches, innovation, fast-moving tech, countdowns and top-10 lists.",
+   "energy": 5,
+   "seconds": 126.8
+  },
+  {
+   "id": "indie-pop-sunshine",
+   "title": "Indie pop sunshine",
+   "description": "Bright indie pop: jangly guitar, handclaps, bouncy bass, glockenspiel. Lifestyle, tips and hacks, creators, youth culture, feel-good explainers.",
+   "energy": 4,
+   "seconds": 120.5
+  },
+  {
+   "id": "funk-groove",
+   "title": "Funk groove",
+   "description": "Groovy funk: slap bass, wah guitar, tight drums, light horn stabs. Fun facts, music and culture, design, quirky history, lighter business topics.",
+   "energy": 4,
+   "seconds": 121.9
+  },
+  {
+   "id": "boom-bap-beat",
+   "title": "Boom-bap beat",
+   "description": "Confident head-nod hip-hop beat: punchy dusty drums, Rhodes, deep bass. Urban culture, money and markets, street history, sneaker and fashion stories.",
+   "energy": 4,
+   "seconds": 117.3
+  },
+  {
+   "id": "synthwave-drive",
+   "title": "Synthwave drive",
+   "description": "Retro 80s synthwave: pulsing bass, shimmering arpeggios, gated drums. Tech and gaming history, cars, the 80s and 90s, sci-fi, the future.",
+   "energy": 4,
+   "seconds": 116.0
+  },
+  {
+   "id": "cinematic-percussive-drive",
+   "title": "Cinematic percussive drive",
+   "description": "Driving percussion and a relentless string ostinato: intense, high stakes, steady level. Sports, space race, wars and rivalries, disasters, big battles of ideas.",
+   "energy": 5,
+   "seconds": 143.6
+  },
+  {
+   "id": "rock-guitar-light",
+   "title": "Rock guitar, light",
+   "description": "Light, energetic rock: a clean riff, steady backbeat, driving bass. Sports, startups and challengers, cars, courage and competition.",
+   "energy": 4,
+   "seconds": 114.9
+  },
+  {
+   "id": "bossa-nova-sunny",
+   "title": "Bossa nova, sunny",
+   "description": "Sunny bossa nova: syncopated nylon guitar, brushes, upright bass. Food and drink, Brazil and Latin culture, beaches, easy lifestyle topics.",
+   "energy": 3,
+   "seconds": 120.0
+  },
+  {
+   "id": "afrobeat-sunny",
+   "title": "Afrobeat, sunny",
+   "description": "Joyful interlocking guitars and layered percussion with a rolling bass. World cultures, music and dance, markets and cities, celebration, growth.",
+   "energy": 4,
+   "seconds": 116.8
+  },
+  {
+   "id": "swing-jazz-upbeat",
+   "title": "Swing jazz, upbeat",
+   "description": "Jaunty swing with walking bass, clarinet and bright piano. The 1920s to 40s, history with a smile, trivia, cities like New York and Paris, quirky stories.",
+   "energy": 4,
+   "seconds": 122.7
+  },
+  {
+   "id": "baroque-strings-light",
+   "title": "Baroque strings, light",
+   "description": "Elegant harpsichord and strings in a baroque style: orderly and clever. European history, science and mathematics, art, architecture, royalty.",
+   "energy": 3,
+   "seconds": 121.5
+  },
+  {
+   "id": "newsroom-pulse",
+   "title": "Newsroom pulse",
+   "description": "A steady ticking pulse, staccato strings and crisp percussion: urgent but not alarming. News roundups, current affairs, politics and economy, explainers about what just happened.",
+   "energy": 4,
+   "seconds": 120.5
+  },
+  {
+   "id": "space-synth-wonder",
+   "title": "Space synth wonder",
+   "description": "Evolving synth pads, soft pulsing arpeggios, deep bass: vast and futuristic. Space, physics, artificial intelligence, the far future, science fiction.",
+   "energy": 3,
+   "seconds": 116.8
+  },
+  {
+   "id": "east-asian-serene",
+   "title": "East Asian, serene",
+   "description": "Plucked zither strings, bamboo flute and warm pads, calm and refined. East Asia, tea, gardens and philosophy, travel in Japan and China, mindful topics.",
+   "energy": 2,
+   "seconds": 117.2
+  },
+  {
+   "id": "deep-focus-electronic",
+   "title": "Deep focus electronic",
+   "description": "Steady minimal electronic with almost no melody: it stays out of the way. Coding and programming, software and data tutorials, study, long technical explanations.",
+   "energy": 2,
+   "seconds": 118.9
+  },
+  {
+   "id": "sitcom-quirky",
+   "title": "Sitcom quirky",
+   "description": "Cheeky and light: pizzicato, clarinet, bouncy bass, finger snaps. Funny explainers, myths and mistakes, awkward situations, parodies, everyday absurdities.",
+   "energy": 4,
+   "seconds": 120.9
+  },
+  {
+   "id": "noir-slow-jazz",
+   "title": "Noir slow jazz",
+   "description": "Smoky noir: muted trumpet, brushes, lonely piano. True crime and unsolved cases, detective stories, scandals, dark history of cities.",
+   "energy": 2,
+   "seconds": 120.1
+  },
+  {
+   "id": "chiptune-adventure",
+   "title": "Chiptune adventure",
+   "description": "8-bit game music: bouncy, nostalgic and adventurous. Video games and their history, retro tech, programming for fun, quests and challenges, playful tech topics.",
+   "energy": 4,
+   "seconds": 117.0
+  }
+ ],
+ "sfx": [
+  "click",
+  "impact",
+  "shutter",
+  "swipe",
+  "typing",
+  "whoosh"
+ ]
+}

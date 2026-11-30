@@ -13,7 +13,7 @@ import json
 import logging
 import os
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 
 from common.photo_ids import MAX_PHOTOS as TECHNICAL_MAX_PHOTOS   # the most photos ONE video can take, for every account (R230)
 
@@ -331,8 +331,9 @@ def _minutes_text(seconds: int) -> str:
     return f"{seconds // 60}:{seconds % 60:02d}"
 
 
-def check_create(options: Dict[str, Any], plan: str, cfg: Optional[Dict[str, Any]] = None, *, default_minutes: float = 3.0, unlimited: bool = False, user: str = "") -> None:
-    """The launcher's plan gate for one create request (raises PlanError; changes `options` only to pick a default the plan allows).
+def violations(options: Dict[str, Any], plan: str, cfg: Optional[Dict[str, Any]] = None, *, default_minutes: float = 3.0, unlimited: bool = False, user: str = "") -> Iterator[PlanError]:
+    """The launcher's plan gate for one create request, as a sequence of every limit it breaks, in this stable order: length, resolution, video upload, photos and videos in total (`check_create` raises the first;
+    the quote, R254, returns all of them). Changes `options` only to pick a default the plan allows.
     Length: an explicit length over the plan's longest video is refused; no length given = the server default, shortened to the plan's longest.
     Resolution: an explicit one the plan lacks is refused; none given = the default, or the plan's best when the default is above it.
     Photos: more than the plan's photos per video is refused. Premium looks: `premium_looks: true` is added for plans that have them (the engine reads it).
@@ -347,19 +348,19 @@ def check_create(options: Dict[str, Any], plan: str, cfg: Optional[Dict[str, Any
         options["target_minutes"] = min(float(default_minutes), cap / 60.0)
     elif float(asked) * 60.0 > cap + 1e-6:
         need = lowest_plan(lambda x: float(asked) * 60.0 <= x["max_seconds"] + 1e-6, cfg)
-        raise PlanError("plan_length", "plan.length", plan=plan, requires_plan=need, feature="length", limit={"max_seconds": cap, "max_minutes": round(cap / 60.0, 4)}, max=_minutes_text(cap))
+        yield PlanError("plan_length", "plan.length", plan=plan, requires_plan=need, feature="length", limit={"max_seconds": cap, "max_minutes": round(cap / 60.0, 4)}, max=_minutes_text(cap))
     res = options.get("resolution")
     if res is None:
         if "1080p" not in r["resolutions"]:
             options["resolution"] = r["resolutions"][-1]
     elif res not in r["resolutions"]:
         need = lowest_plan(lambda x: res in x["resolutions"], cfg)
-        raise PlanError("plan_resolution", "plan.resolution", plan=plan, requires_plan=need, feature="resolution", limit={"resolutions": r["resolutions"]}, resolution="4K" if res == "2160p" else res)
+        yield PlanError("plan_resolution", "plan.resolution", plan=plan, requires_plan=need, feature="resolution", limit={"resolutions": r["resolutions"]}, resolution="4K" if res == "2160p" else res)
     photos = len(options.get("media") or []) + len(options.get("library_media") or [])
     clips = len(options.get("video_assets") or [])   # includes the library videos still to be prepared (prepare_media.count_pending)
     if clips and not unlimited and not r.get("video_upload", True):
         log_clip_refusal("plans.check_create", "plan_video_upload", user=user, plan=plan, unlimited=unlimited, status=403)
-        raise PlanError("plan_video_upload", "plan.video_upload", plan=plan, requires_plan=lowest_plan(lambda x: x["video_upload"], cfg), feature="video_upload")
+        yield PlanError("plan_video_upload", "plan.video_upload", plan=plan, requires_plan=lowest_plan(lambda x: x["video_upload"], cfg), feature="video_upload")
     total = photos + clips   # R230: photos and videos are ONE total; the plan's number (an unlimited/test account: only the technical maximum, never a plan cap)
     room = TECHNICAL_MAX_PHOTOS if unlimited else int(r["photos_per_video"])
     if total > room:
@@ -368,9 +369,15 @@ def check_create(options: Dict[str, Any], plan: str, cfg: Optional[Dict[str, Any
         more = rights(need, cfg)["photos_per_video"] if need else room
         if clips:
             log_clip_refusal("plans.check_create", "plan_photos_total", user=user, plan=plan, unlimited=unlimited, status=403)
-        raise PlanError("plan_photos", "plan.media" if clips else "plan.photos", plan=plan, requires_plan=need, feature="photos", limit={"photos_per_video": room}, max=room, picked=total, more=more)
+        yield PlanError("plan_photos", "plan.media" if clips else "plan.photos", plan=plan, requires_plan=need, feature="photos", limit={"photos_per_video": room}, max=room, picked=total, more=more)
     if r["premium_looks"]:
         options["premium_looks"] = True
+
+
+def check_create(options: Dict[str, Any], plan: str, cfg: Optional[Dict[str, Any]] = None, *, default_minutes: float = 3.0, unlimited: bool = False, user: str = "") -> None:
+    """The launcher's plan gate for one create request: raises the FIRST limit `violations` finds (PlanError, the localized 403); changes `options` only to pick a default the plan allows."""
+    for e in violations(options, plan, cfg, default_minutes=default_minutes, unlimited=unlimited, user=user):
+        raise e
 
 
 def public_limits(r: Dict[str, Any]) -> Dict[str, Any]:
