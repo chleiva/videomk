@@ -20,7 +20,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import understand_media   # R251: whether long sources are understood (the ETA then has a digest term)
-from common import auto_length, deletion, digest_client, entitlements, fanout, free_grants, i18n, library, plans, pricing, vidup, wallet
+from common import auto_length, deletion, digest_client, entitlements, fanout, free_grants, i18n, library, media_state as MS, plans, pricing, vidup, wallet
 from common.http import json_response
 from common.identity import extract_cognito_sub
 from common.photo_ids import MAX_PHOTOS as TECHNICAL_MAX_PHOTOS
@@ -75,6 +75,7 @@ def collect_facts(user: str, options: Dict[str, Any], declared: Optional[Dict[st
     not uploaded yet. Reads are 16 at a time (common/fanout)."""
     cfg = plans.config() if cfg is None else cfg
     used = float(vidup.used_seconds(cfg))
+    lazy_on, want_v = MS.lazy(cfg), MS.safety_version(cfg)
     f = Facts()
     f.photos = len(options.get("media") or [])
     lib_ids = list(dict.fromkeys(options.get("library_media") or []))
@@ -85,7 +86,8 @@ def collect_facts(user: str, options: Dict[str, Any], declared: Optional[Dict[st
             f.not_found.append(mid)
         elif library.is_video(it):
             src = float(it.get("dur") or 0.0)
-            f.videos.append({"id": mid, "origin": "library", "source_s": src, "used_s": min(src, used) if src > 0 else vidup.CLIP_SLOT_S, "speech": "", "ready": True})
+            f.videos.append({"id": mid, "origin": "library", "source_s": src, "used_s": min(src, used) if src > 0 else vidup.CLIP_SLOT_S, "speech": "", "ready": True,
+                             **({"unread": MS.needs_read(it, want_v)} if lazy_on else {})})   # R285: under lazy, whether using it will cost a first reading (the ETA counts those)
         else:
             f.photos += 1
     clip_ids = list(options.get("video_assets") or [])
@@ -274,8 +276,12 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     longs = [v for v in facts.videos if float(v["source_s"]) > free_s]
     long_minutes = [pricing.started_source_minutes(float(v["source_s"]), int(cfg.get("source_max_minutes", 240))) for v in longs]
     cached_flags = digest_cached(user, longs, cfg)   # R254: which long sources already have a digest (their ETA term is about 0)
-    est = pricing.eta(minutes, resolution=resolution or "1080p", look=options.get("style"), n_photos=facts.photos, n_short_videos=len([s for s in facts.source_seconds if s <= free_s]),
-                      source_minutes=long_minutes, concurrency=int(cfg.get("quote_analysis_concurrency", 5)), digest=understand_media.enabled(cfg), cached_flags=cached_flags,
+    shorts = [v for v in facts.videos if float(v["source_s"]) <= free_s]
+    lazy_eta = {}
+    if MS.lazy(cfg):   # R285: only the UNREAD short videos are read now, at most what the length can show times the knob (the shortlist of Create); a read or prepared one costs the analysis phase nothing, an unread one a first reading on top of the clip analysis
+        lazy_eta = {"n_read_now": min(sum(1 for v in shorts if v.get("unread")), MS.read_budget(minutes, cfg)), "first_read_s": pricing.LAZY_FIRST_READ_S}
+    est = pricing.eta(minutes, resolution=resolution or "1080p", look=options.get("style"), n_photos=facts.photos, n_short_videos=len(shorts),
+                      **lazy_eta, source_minutes=long_minutes, concurrency=int(cfg.get("quote_analysis_concurrency", 5)), digest=understand_media.enabled(cfg), cached_flags=cached_flags,
                       watermark=not (isinstance(options.get("watermark"), dict) and options["watermark"].get("mode") == "none"), cfg=cfg)   # R251: with the digest the long sources take the digest's time (cached ones, when known, about 0) and the cut
     token, expires = sign(user, result, cfg)
     out = {"credits": result["credits"], "credits_parts": result["parts"], "credits_lines": result.get("lines"), "credits_rounding": result.get("rounding"), "rates_version": result.get("rates_version"), "breakdown": result["breakdown"], "minutes": minutes, "resolution": resolution or format_options.DEFAULT_RESOLUTION, "model": result["model"],
