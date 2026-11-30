@@ -243,11 +243,27 @@ def shape(item: Dict[str, Any], locale: str, sign: Optional[Callable[[str], Opti
 SKIP_REASONS = ("gone", "unusable", "limit", "slow", "unavailable")   # plain codes of a library video left out of a video (prepare_media.py)
 
 
-def prepare_view(item: Dict[str, Any]) -> Dict[str, Any]:
+def _count(v: Any) -> Optional[Dict[str, int]]:
+    try:
+        n, of = int(v.get("n") or 0), int(v.get("of") or 0)
+    except (AttributeError, TypeError, ValueError):
+        return None
+    return {"n": max(0, min(n, of)), "of": of} if of > 0 else None
+
+
+def prepare_view(item: Dict[str, Any], locale: str = "en") -> Dict[str, Any]:
     """What the Create workflow's PrepareMedia step shows on a card (R192, docs/CREATE_FIRE_AND_FORGET_DESIGN.md): `phase: "preparing"` while the library videos of the request are being
-    made ready (before any plan exists), and `skipped_media: [{id, reason}]` on a video that was made without some of them (the app says "Made without 1 clip"). Empty for every other video."""
+    made ready (before any plan exists), and `skipped_media: [{id, reason}]` on a video that was made without some of them (the app says "Made without 1 clip"). Empty for every other video.
+    R251 (docs/ENGINE_DIGEST_MOMENTS_2026-11-30.md): `phase: "understanding"` with `phase_done` / `phase_total` (videos watched, of all the long ones) and the server text `phase_line` ("Watching your videos
+    (1 of 3)") while the long videos are understood, before any plan; `phase: "cutting"` (same fields) after the plan, while the moments it shows are cut from the originals. Both are extra to `making`."""
     out: Dict[str, Any] = {}
-    if item.get("prepare_phase") == "preparing" and str(item.get("status") or "").upper() in ("", "STARTED_PROCESSING"):
+    status = str(item.get("status") or "").upper()
+    u, c = _count(item.get("understand_phase")), _count(item.get("cut_phase"))
+    if u and status in ("", "STARTED_PROCESSING"):
+        out.update(phase="understanding", phase_done=u["n"], phase_total=u["of"], phase_line=i18n.t("making.phase.understanding", locale, n=u["n"], total=u["of"]))
+    elif c and status == MAKING_STATUS:
+        out.update(phase="cutting", phase_done=c["n"], phase_total=c["of"], phase_line=i18n.t("making.phase.cutting", locale, n=c["n"], total=c["of"]))
+    elif item.get("prepare_phase") == "preparing" and status in ("", "STARTED_PROCESSING"):
         out["phase"] = "preparing"
     skipped = item.get("skipped_media")
     if isinstance(skipped, list) and skipped:
@@ -270,6 +286,11 @@ def used_view(item: Dict[str, Any], locale: str) -> Dict[str, Any]:
         return {}
     left = max(0, total - pu - cu)
     out: Dict[str, Any] = {"used": {"photos": pu, "clips": cu, "total": total}, "left_out": {"count": left}}
+    if u.get("moments_used") is not None:   # R251: the video used long videos by their moments: `sources` = videos used (a long video counts once, when at least one of its moments is shown; = `clips`), `moments` = the segments shown
+        try:
+            out["used"].update(sources=cu, moments=int(u.get("moments_used") or 0))
+        except (TypeError, ValueError):
+            pass
     if left > 0:
         out["left_out_line"] = i18n.t("video.left_out_line", locale, n=pu + cu, total=total)
     return out

@@ -46,13 +46,15 @@ DATA_STEPS = ["media", "videos", "vidup", "wallet", "usage", "flags", "safety", 
 
 # every usage-table partition a person can have (code: usage.consume(f"<prefix>:{user}") and the plain `user` of the daily video quota)
 USAGE_PREFIXES = ("", "upload:", "libup:", "libvid:", "libsearch:", "brief:", "unlimited:", "dup:", "edit:", "deck:", "deckproc:", "feedback:", "feedbackh:", "wmlogo:", "freemonth:", "devch:", "clipgen:acct:",
-                  "vidrec:", "vidup:", "vidhash:", "stt:", "sttrec:")   # video upload (docs/VIDEO_UPLOAD_2026-11-28.md): the clips, the daily count, the same-file hashes. `vidup:global` and `vidbad` hold no account; stt:/sttrec: = paid dictation seconds and records (docs/SPEECH_TO_TEXT_2026-11-28.md), found missing by the prefix scan test
+                  "vidrec:", "vidup:", "vidhash:", "stt:", "sttrec:", "latecancel:")   # video upload (docs/VIDEO_UPLOAD_2026-11-28.md): the clips, the daily count, the same-file hashes. `vidup:global` and `vidbad` hold no account; stt:/sttrec: = paid dictation seconds and records (docs/SPEECH_TO_TEXT_2026-11-28.md), found missing by the prefix scan test; latecancel: = the daily count of late cancels of the account (R248, video_retry), found missing by the same scan
 FLAG_KEYS = ("{u}", "safety:{u}")
 ASSET_USER_PREFIXES = ("videos/{u}/", "uploads/{u}/", "watermark/{u}/")   # watermark/: the saved watermark settings and logo (docs/WATERMARK.md)
 ASSET_VIDEO_PREFIXES = ("generation/v2/{v}/", "generation/assets/{v}/")
 MEDIA_PREFIXES = ("o/{u}/", "t/{u}/", "v/{u}/")   # photos, thumbnails, and the videos kept in My media (docs/MEDIA_VIDEOS_2026-11-28.md)
 VIDUP_PREFIXES = ("in/{u}/", "clips/{u}/")   # the video-upload bucket (vidup_stack.py): an original not yet read, and the kept normalised clips
 DIGEST_PREFIXES = ("dg/{u}/",)   # the video-digest bucket (lv_digest_stack.py, R247): every file of a person's digests (digest.json, posters, the run's work files) is under this ONE prefix; the digest rows hold ids and numbers only and expire by TTL
+LV_USER_PREFIXES = ("orig/{u}/", "work/{u}/")   # the customer long-video bucket (lv_stack.py, R189/R251): the person's uploaded originals and the account-level work files of a source (keyed by account and fingerprint)
+LV_JOB_PREFIXES = ("work/{j}/", "res/{j}/", "render/{j}/")   # ... and everything of one long-video JOB (keyed by the job's id: its work files, its results, its per-segment renders). The person's jobs are found in the lv jobs table by its `by_user` index
 SHARED_PREFIXES = ("music/",)   # the shared music catalogue: belongs to nobody
 
 SAFETY_KEEP_DAYS = 90      # privacy policy: stops are kept 90 days
@@ -452,17 +454,31 @@ def step_videos(user: str, budget: Budget) -> Dict[str, int]:
     return {"videos": n, "files": files}
 
 
+def _lv_job_ids(user: str, budget: Budget) -> List[str]:
+    """The ids of this person's long-video jobs: the lv jobs table's `by_user` index (only rows that carry a user_id: counters and upload rows are not in it)."""
+    table = ddb().Table(os.environ["LV_JOBS_TABLE"])
+    return [r["job_id"] for r in _query_all(table, budget, IndexName="by_user", KeyConditionExpression=Key("user_id").eq(user), ProjectionExpression="job_id")]
+
+
 def step_vidup(user: str, budget: Budget) -> Dict[str, int]:
-    """The account's video-upload files (the vidup stack's private bucket, only its own prefixes) and, R247, the account's video digests (the digest stack's private bucket, `dg/<user>/`). The `vidrec:`/`vidhash:`/`vidup:` rows go
+    """The account's video-upload files (the vidup stack's private bucket, only its own prefixes), R247 the account's video digests (the digest stack's private bucket, `dg/<user>/`) and R251 the customer long-video
+    stack's own data: its originals and work files by account, and every job of the person (work files, results, per-segment renders, the job row with the prompt it holds). The `vidrec:`/`vidhash:`/`vidup:` rows go
     with the usage step; the digest rows carry no text and expire by TTL."""
-    bucket, dbucket = os.environ.get("VIDUP_BUCKET"), os.environ.get("LVD_BUCKET")
-    if not bucket and not dbucket:
-        return {"skipped": 1}   # this stage has no video upload and no video digest
+    bucket, dbucket, lvbucket = os.environ.get("VIDUP_BUCKET"), os.environ.get("LVD_BUCKET"), os.environ.get("LV_BUCKET")
+    if not bucket and not dbucket and not lvbucket:
+        return {"skipped": 1}   # this stage has no video upload, no video digest and no long-video stack
     out: Dict[str, int] = {}
     if bucket:
         out["files"] = sum(_s3_delete_prefix(bucket, p.format(u=user), budget) for p in VIDUP_PREFIXES)
     if dbucket:
         out["digest_files"] = sum(_s3_delete_prefix(dbucket, p.format(u=user), budget) for p in DIGEST_PREFIXES)
+    if lvbucket:
+        out["lv_files"] = sum(_s3_delete_prefix(lvbucket, p.format(u=user), budget) for p in LV_USER_PREFIXES)
+        if os.environ.get("LV_JOBS_TABLE"):
+            jobs = _lv_job_ids(user, budget)
+            out["lv_files"] += sum(_s3_delete_prefix(lvbucket, p.format(j=j), budget) for j in jobs for p in LV_JOB_PREFIXES)   # the files first: a failure is retried and the row still names the job
+            table = ddb().Table(os.environ["LV_JOBS_TABLE"])
+            out["lv_jobs"] = _delete_keys(table, ({"job_id": j} for j in jobs), budget)
     return out
 
 
@@ -664,6 +680,12 @@ def inventory(user: str, budget: Optional[Budget] = None) -> Dict[str, int]:
         out["vidup_files"] = sum(1 for p in VIDUP_PREFIXES for _ in _s3_keys(os.environ["VIDUP_BUCKET"], p.format(u=user), budget))
     if os.environ.get("LVD_BUCKET"):
         out["digest_files"] = sum(1 for p in DIGEST_PREFIXES for _ in _s3_keys(os.environ["LVD_BUCKET"], p.format(u=user), budget))
+    if os.environ.get("LV_BUCKET"):   # R251: the customer long-video stack
+        out["lv_files"] = sum(1 for p in LV_USER_PREFIXES for _ in _s3_keys(os.environ["LV_BUCKET"], p.format(u=user), budget))
+        if os.environ.get("LV_JOBS_TABLE"):
+            jobs = _lv_job_ids(user, budget)
+            out["lv_jobs"] = len(jobs)
+            out["lv_files"] += sum(1 for j in jobs for p in LV_JOB_PREFIXES for _ in _s3_keys(os.environ["LV_BUCKET"], p.format(j=j), budget))
     if os.environ.get("MEDIA_TABLE"):
         out["media_rows"] = sum(1 for _ in _query_all(ddb().Table(_env("MEDIA_TABLE")), budget, KeyConditionExpression=Key("user_id").eq(user)))
         out["media_files"] = sum(1 for p in MEDIA_PREFIXES for _ in _s3_keys(_env("MEDIA_BUCKET"), p.format(u=user), budget))

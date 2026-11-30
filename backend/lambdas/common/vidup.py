@@ -147,13 +147,17 @@ def used_seconds(cfg: Optional[Dict[str, Any]] = None) -> float:
     return float(min(HARD_MAX_USED_SECONDS, max(MIN_USED_SECONDS, v)))
 
 
+MIN_CUT_SECONDS = 2.5               # R251: the shortest MOMENT cut from a long video (the digest's moments are 2.5 to 20 s); the knob `video_clip_seconds` keeps its own floor (MIN_USED_SECONDS)
+
+
 def rec_used_seconds(rec: Optional[Dict[str, Any]]) -> float:
     """The length a clip record was made for (stamped by the API when the slot or the preparation was made); the worker has no access to the knob, so it reads this. Old records: the default."""
     try:
         v = float((rec or {}).get("used_seconds") or USED_SECONDS)
     except (TypeError, ValueError):
         v = USED_SECONDS
-    return float(min(HARD_MAX_USED_SECONDS, max(MIN_USED_SECONDS, v)))
+    floor = MIN_CUT_SECONDS if (rec or {}).get("moment") else MIN_USED_SECONDS   # R251: a record made for a moment (`moment: true`) is cut at exactly the moment's length (at least 2.5 s)
+    return float(min(HARD_MAX_USED_SECONDS, max(floor, v)))
 
 
 def max_bytes_for(used: float) -> int:
@@ -327,12 +331,15 @@ def delete_record(user: str, cid: str) -> None:
     _table().delete_item(Key={"user_id": f"vidrec:{user}", "day": cid})
 
 
-LIB_TAG_RE = re.compile(r"^[0-9a-f]{64}:l\d{1,5}:[an]$")
+LIB_TAG_RE = re.compile(r"^[0-9a-f]{64}:l\d{1,6}:[an](:d\d{1,4})?$")   # (R251: 6 digits of start: 4 hours is 144,000 tenths; the optional `:d` is the length of a MOMENT in tenths)
 
 
-def lib_tag(digest: str, start: float, sound: bool) -> str:
-    """The cache key of a clip made from a RAW library video (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): the video's hash, where the cut starts (tenths of a second) and whether its sound is used."""
-    return f"{digest}:l{int(round(float(start) * 10))}:{'a' if sound else 'n'}"
+def lib_tag(digest: str, start: float, sound: bool, length: Optional[float] = None) -> str:
+    """The cache key of a clip made from a RAW library video (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): the video's hash, where the cut starts (tenths of a second) and whether its sound is used.
+    R251: a MOMENT of a long video (a cut chosen by the producer, `length` seconds from `start`) adds its length, so the same start with another length is another clip; without `length` the key is
+    exactly what it always was (the clip's length then follows the knob `video_clip_seconds`)."""
+    base = f"{digest}:l{int(round(float(start) * 10))}:{'a' if sound else 'n'}"
+    return base if length is None else f"{base}:d{int(round(float(length) * 10))}"
 
 
 def find_by_hash(user: str, digest: str) -> Optional[str]:
@@ -525,7 +532,7 @@ def spill_assets(options: Dict[str, Any], key: str, put: Any) -> bool:
 def load_assets(event: Dict[str, Any], get: Any) -> List[Dict[str, Any]]:
     """The planner's data about the clips of a request: the list in the event, or the file `spill_assets` wrote (`get(key)` -> the JSON object)."""
     got = list(event.get("video_assets") or [])
-    if got and not isinstance(got[0], dict) and event.get("video_assets_key"):
+    if event.get("video_assets_key") and not (got and isinstance(got[0], dict)):   # R251: also with no list at all (a plan made again for the video: its assets are the file)
         loaded = get(str(event["video_assets_key"]))
         return [a for a in (loaded if isinstance(loaded, list) else []) if isinstance(a, dict)]
     return [a for a in got if isinstance(a, dict)]
@@ -612,6 +619,17 @@ SCENE_DOC = ('- clip with the PERSON\'S OWN video: {user_clip ("V1"... one of th
              'No clip_query. The clip is theirs: place it, never invent what it shows.')
 
 
+def _whole_file_block(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """R251 (docs/ENGINE_DIGEST_MOMENTS_2026-11-30.md section 7): what a NEW app reads to attach a phone video of ANY length to a Create: `whole_file` (this server understands long videos and takes a phone video as it is, through the
+    My media raw-video upload with `transient: true`) and its limits. Old apps never read it; where the server does not understand long videos nothing here is true."""
+    from common import library_video_raw as raw
+    from common import understand
+    on = bool(understand.server_enabled(cfg) and os.environ.get("PREPARE_MEDIA_STEP") == "1")
+    return {"understands_long_videos": on, "whole_file": on,
+            "whole_file_limits": {"max_bytes": raw.MAX_FILE_BYTES, "max_seconds": int(LIBRARY_MAX_SOURCE_SECONDS), "light_seconds": int(understand.LIGHT_S), "transient_days": raw.transient_days(cfg),
+                                  "transient_bytes": raw.transient_cap_bytes(cfg), "upload": "library_raw_multipart", "flag": "transient"}}
+
+
 def capabilities(user: str, limits: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """What the apps need to show or hide "Add a video" (GET .../capabilities, field `video_upload`). Needs the feature deployed (VIDUP_BUCKET). Reading usage never stops the answer."""
     cfg = plans.config() if cfg is None else cfg
@@ -636,4 +654,5 @@ def capabilities(user: str, limits: Dict[str, Any], cfg: Optional[Dict[str, Any]
     return {"enabled": on, "available": available, "paused": bool(is_paused), "clips_per_day": cap, "clips_left_today": left,
             "clips_per_video": per_video, "max_bytes": max_bytes_for(used_seconds(cfg)), "used_seconds": used_seconds(cfg), "formats": list(MIME_OK), "api_url": os.environ.get("VIDUP_API_URL") or None,
             "requires_plan": None if has else plans.lowest_plan(lambda x: x.get("video_upload"), cfg),
-            "prepare_after_create": os.environ.get("PREPARE_MEDIA_STEP") == "1"}   # R192: this server prepares library videos AFTER Create (send `prepare_after_create: true`); otherwise Create still answers 409 for a video not prepared
+            "prepare_after_create": os.environ.get("PREPARE_MEDIA_STEP") == "1",
+            **_whole_file_block(cfg)}   # R192: this server prepares library videos AFTER Create (send `prepare_after_create: true`); otherwise Create still answers 409 for a video not prepared

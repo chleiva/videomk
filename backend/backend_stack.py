@@ -222,8 +222,9 @@ class BackendStack(Stack):
         treatment_default = str(self.node.try_get_context("treatment") or stage_cfg.get("treatment") or "off").strip().lower()
         if treatment_default not in ("on", "off"):
             raise ValueError(f"treatment must be on or off, not {treatment_default!r}")
+        digest_flag = str(self.node.try_get_context("videoDigest") or "").lower() in ("1", "true") and str(self.node.try_get_context("videoUpload") or "").lower() in ("1", "true")   # R251: understand long library videos (needs the digest stack, -c videoDigest=1, and the clip path it falls back to, -c videoUpload=1)
         launcher_fn = make_fn(
-            "VideoGenerationSFLauncher", "VideoGenerationSFLauncher", "sf_launcher.handler", timeout=Duration.seconds(10),
+            "VideoGenerationSFLauncher", "VideoGenerationSFLauncher", "sf_launcher.handler", timeout=Duration.seconds(60 if digest_flag else 10),   # R251: with the digest the workflow's understand / cut steps run on this function (500 library lookups, up to 100 cuts started in parallel); API Gateway still cuts a request at 29 s
             env={"DAILY_VIDEO_LIMIT": str(self.node.try_get_context("dailyVideoLimit") or 5), "TREATMENT_DEFAULT": treatment_default},
         )
 
@@ -351,6 +352,7 @@ class BackendStack(Stack):
             hd_render_memory=int(self.node.try_get_context("hdRenderMemoryMb") if self.node.try_get_context("hdRenderMemoryMb") is not None else 4096),   # HD renders on a smaller function (docs/COST_LEVERS_2026-11-28.md); 0 = off
             recovery=video_recovery,
             prepare_media_fn_name="VideoGenerationSFLauncher" if str(self.node.try_get_context("videoUpload") or "").lower() in ("1", "true") else "",   # R192: library videos are prepared after Create, by the launcher function's steps (lambdas/prepare_media.py)
+            understand=digest_flag,   # R251: UNDERSTAND before the plan and CUT after it, served by the same launcher function (lambdas/understand_media.py)
             render_concurrency=int(self.node.try_get_context("renderConcurrency") or 32),   # Step Functions inline Map allows at most 40; the account needs the Lambda concurrency
         )
         active_machine = v2.state_machine
@@ -566,16 +568,28 @@ class BackendStack(Stack):
             launcher_fn.add_environment("VIDUP_BUCKET", vidup_bucket)
             launcher_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[f"arn:aws:s3:::{vidup_bucket}/clips/*"]))
             launcher_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject"], resources=[f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/assets/uclip_*"]))   # the copy of each clip (and its sound) into the video's own assets
+            # R243 spilled the planner's data about many clips to `assets/video_assets.json` (vidup.spill_assets) and R251's steps also write `assets/understood.json` and the cut moments' keys into the stored plan:
+            # three exact objects, in the separate policy (a longer default policy overflows into a new resource)
+            launcher_retry_policy.add_statements(iam.PolicyStatement(actions=["s3:PutObject"], resources=[f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/assets/video_assets.json", f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/assets/understood.json",
+                                                                                                          f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*/plan_r1.json"]))
             # R192 (docs/CREATE_FIRE_AND_FORGET_DESIGN.md): the launcher also runs the generate workflow's PrepareMedia steps (lambdas/prepare_media.py): it starts the analysis of a library video by the analysis
             # function's fixed NAME (the precedent of the media library) and the workflow calls the launcher by name. One variable per function and one statement, no resource. 
             analyse_name = f"videomk-{stage}-vidup-analyse"
             launcher_fn.add_environment("ANALYSE_FUNCTION", analyse_name)
             launcher_fn.add_environment("PREPARE_MEDIA_STEP", "1")
             launcher_fn.add_to_role_policy(iam.PolicyStatement(actions=["lambda:InvokeFunction"], resources=[f"arn:aws:lambda:{self.region}:{self.account}:function:{analyse_name}"]))
+            if digest_flag:   # R251: the launcher (its UNDERSTAND steps) calls the digest API by name; least privilege: ONE function. The digest stack's resource policy lets the launcher's role in (-c lvdCallers, default the launcher). In the separate policy: one more statement on the default policy overflows it.
+                digest_name = f"videomk-{stage}-lvd-api"
+                launcher_fn.add_environment("DIGEST_FUNCTION", digest_name)
+                launcher_fn.add_environment("UNDERSTAND_STEP", "1")
+                launcher_retry_policy.add_statements(iam.PolicyStatement(actions=["lambda:InvokeFunction"], resources=[f"arn:aws:lambda:{self.region}:{self.account}:function:{digest_name}"]))
             if self.node.try_get_context("vidupApiUrl"):   # the apps learn where to send clips from GET .../capabilities (`video_upload.api_url`)
                 req_options.fn.add_environment("VIDUP_API_URL", str(self.node.try_get_context("vidupApiUrl")))
                 req_options.fn.add_environment("VIDUP_BUCKET", vidup_bucket)   # capabilities reports `enabled` from this variable (common/vidup.capabilities)
                 req_options.fn.add_environment("PREPARE_MEDIA_STEP", "1")   # capabilities tells the apps this server prepares library videos after Create (`video_upload.prepare_after_create`)
+                if digest_flag:   # R251: ... and understands long ones (`video_upload.understands_long_videos`); names only, no invoke right
+                    req_options.fn.add_environment("DIGEST_FUNCTION", f"videomk-{stage}-lvd-api")
+                    req_options.fn.add_environment("UNDERSTAND_STEP", "1")
 
         # Share links (docs/SHARE_PREVIEWS_2026-11-28.md): only with `-c shareBucket=<ShareBucketName output> -c shareDistributionId=<ShareDistributionId output>` of the share stack (deploy that first).
         # A deleted video must take its public link with it: the launcher (DELETE .../videos/{id}) learns the two names and may delete objects in that bucket and invalidate that one distribution,
@@ -661,6 +675,8 @@ class BackendStack(Stack):
             web_return_url=callback_urls[0].rsplit("/auth/callback", 1)[0].rstrip("/") + "/delete-account", apple=apple_revoke, apple_layer=apple_layer,
             share_bucket=share_bucket_ctx, share_distribution_id=share_dist_ctx,
             vidup_bucket=__import__("vidup_stack").bucket_name(stage, self.account) if vidup_flag else None,
+            lv_bucket=__import__("lv_stack").bucket_name(stage, self.account) if str(self.node.try_get_context("lvDeletion") or "").lower() in ("1", "true") else None,   # R251: the customer long-video stack's data: its originals, work files, results and jobs (-c lvDeletion=1, once that stack is deployed)
+            lv_jobs_table=f"videomk-{stage}-lv-jobs" if str(self.node.try_get_context("lvDeletion") or "").lower() in ("1", "true") else None,
             lvd_bucket=__import__("lv_digest_stack").bucket_name(stage, self.account) if str(self.node.try_get_context("videoDigest") or "").lower() in ("1", "true") else None,   # R247: the digest stack's bucket, by name only (-c videoDigest=1 once that stack is deployed)
         )
         for fn in (wallet_fn, launcher_fn):   # the wallet refuses a welcome credit to an account that is being deleted (and, with the tombstone on, to a returning one)

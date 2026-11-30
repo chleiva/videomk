@@ -9,7 +9,7 @@ from generate_video.db import get_video_item, set_attributes, update_status
 from common import treatment_switch
 from common.secrets import get_secret_param
 
-from .. import clip_capacity, curate, deck_plan, deckio, first_gate, library, awsio, costs, format_options, llm, making_progress, plan as plan_mod, usermedia, voices, websearch
+from .. import clip_capacity, curate, media_plan, deck_plan, deckio, first_gate, library, awsio, costs, format_options, llm, making_progress, plan as plan_mod, usermedia, voices, websearch
 from ..v3 import checkpoint as v3_checkpoint, director as v3_director
 
 logger = logging.getLogger(__name__)
@@ -333,12 +333,14 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         # `rate` 24000: the engine's own sample rate (as MP3); raw PCM stops at 16 kHz and loses everything above 8 kHz (engine/tts.PollyTTS)
         plan["tts"].update({"engine": os.environ.get("POLLY_ENGINE", "generative"), "region": os.environ.get("POLLY_REGION", "us-east-1"),
                             "rate": int(os.environ.get("POLLY_SAMPLE_RATE", "24000"))})
+    media_plan.annotate_moments(plan, clip_assets)   # R251: the plan remembers where each moment comes from (the CUT step needs nothing else)
+    cut_ids = media_plan.moments_to_cut(plan)   # the moments the plan SHOWS: the only ones ever cut from an original
     key = awsio.prefix(video_id) + "plan_r1.json"
     awsio.put_json(key, plan)
     v3_attrs = _v3_attributes(r)
     update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {}), **({"own_media_only": True} if own_only else {}), **v3_attrs,
                                                                         **({"first_video_gate": first_gate.dumps(gate_rec), "fv_attempts": attempt} if fv_gate and gate_rec else {})})   # + the planned scenes for the Making screen
-    used_rec = {k: v for k, v in clip_capacity.accounting(plan, [p["id"] for p in photos], [a["id"] for a in clip_assets]).items() if k in ("photos_used", "clips_used", "total")} if (photos or clip_assets) else None   # R243: what the video used of what it could use (shown once, after the video: common/making.used_view)
-    set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {}), **({"media_used": used_rec} if used_rec and used_rec["total"] else {})},
+    used_rec = {k: v for k, v in clip_capacity.accounting(plan, [p["id"] for p in photos], [a["id"] for a in clip_assets], clip_assets).items() if k in ("photos_used", "clips_used", "total", "moments_used", "sources_total")} if (photos or clip_assets) else None   # R243: what the video used of what it could use (shown once, after the video: common/making.used_view)
+    set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {}), **({"media_used": used_rec} if used_rec and used_rec["total"] else {}), **({"cut_phase": {"n": 0, "of": len(cut_ids)}} if cut_ids else {})},
                    remove=[k for k in ("v3_stages", "v3_fallback_reason", "v3_fallback_cost", "v3_research_reused_usd", "plan_checkpoint", "plan_failed_stage") if k not in v3_attrs] + ([] if used_rec and used_rec["total"] else ["media_used"]))   # a re-plan (Try again) leaves no stale v3 record
-    return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": [b["id"] for b in plan["beats"]]}
+    return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": [b["id"] for b in plan["beats"]], **({"cut_moments": cut_ids} if cut_ids else {})}

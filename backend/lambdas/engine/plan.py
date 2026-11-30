@@ -807,7 +807,8 @@ def settle_clip_order(plan: Dict[str, Any], assets: List[Dict[str, Any]], user_t
     n = len(beats)
     warns: List[str] = []
     clip_idx = [i for i, b in enumerate(beats) if _is_clip_beat(b)]
-    late = [i for i in clip_idx if n >= 3 and i >= int(n * CLIP_FRONT_SHARE + 0.999) and i > 0]
+    own_moment = {a["id"] for a in assets if isinstance(a.get("moment"), dict)}   # R251: a moment of a long video is where the producer put it (a talk summed up in time order ends with its last moment): never moved forward
+    late = [i for i in clip_idx if n >= 3 and i >= int(n * CLIP_FRONT_SHARE + 0.999) and i > 0 and beats[i]["scene"]["props"]["user_clip"] not in own_moment]
     if late:   # R246: the silent clip beats right before the first late one go with it (the rules add the clips the planner left out in a row at the end: leaving the first of them behind put the others before it)
         run = late[0]
         while run - 1 > 0 and _is_clip_beat(beats[run - 1]) and beats[run - 1].get("silent") and (run - 1) not in late:
@@ -867,17 +868,21 @@ class ClipDropped(RuntimeError):
     """A clip the person attached is not in the plan that is about to be rendered. Never swallowed: the video must fail before the render, not be made without their footage."""
 
 
-def clips_missing(plan: Dict[str, Any], assets: List[Dict[str, Any]]) -> List[str]:
-    """The ids of attached clips that no beat of the plan shows (a `clip` scene naming the clip). Model-free; empty when the guarantee holds."""
+def clips_missing(plan: Dict[str, Any], assets: List[Dict[str, Any]], required: Optional[set] = None) -> List[str]:
+    """The ids of attached clips that no beat of the plan shows (a `clip` scene naming the clip). Model-free; empty when the guarantee holds.
+    R251: `required` (ids) limits the guarantee to those clips: the candidate moments of a long video are not all required (media_plan.required_ids: a video is represented by at least one of its moments)."""
     shown = {b["scene"]["props"].get("user_clip") for b in plan.get("beats") or [] if _is_clip_beat(b)}
-    return [a["id"] for a in assets if a["id"] not in shown]
+    return [a["id"] for a in assets if a["id"] not in shown and (required is None or a["id"] in required)]
 
 
-def ensure_video_clips(plan: Dict[str, Any], assets: List[Dict[str, Any]], aspect: str = "16:9", resolution: Optional[str] = "1080p", user_text: str = "", own_media_only: bool = False) -> List[str]:
+def ensure_video_clips(plan: Dict[str, Any], assets: List[Dict[str, Any]], aspect: str = "16:9", resolution: Optional[str] = "1080p", user_text: str = "", own_media_only: bool = False,
+                       required: Optional[set] = None) -> List[str]:
     """After the plan is valid: every `user_clip` scene names a clip that exists (else it becomes the stock clip of its alt text), its `fit` is the planner's choice when that is
     sensible and the rule's otherwise (common/vidup.settle_fit: never a blurry full-frame clip), and every clip the person gave is used (a clip nobody placed gets a beat of its
     own before the closing one: their footage is never dropped). A clip nobody placed goes right after the narrated beat that talks about what it shows (engine/own_media.place_with_match),
-    else where the rules below place every clip. `own_media_only`: a clip shown again stays the person's own (a still frame, set by engine/own_media.convert) and is never swapped for stock footage. Returns warnings."""
+    else where the rules below place every clip. `own_media_only`: a clip shown again stays the person's own (a still frame, set by engine/own_media.convert) and is never swapped for stock footage. Returns warnings.
+    R251: `required` (a set of ids, default: every asset) names the clips the rules must show; the others of `assets` are only known (their ids are valid, their descriptions guard the narration) and are never added: a long
+    video's candidate moments are not all required (engine/media_plan.required_ids)."""
     from common import vidup
     by_id = {a["id"]: a for a in assets}
     warns: List[str] = []
@@ -906,7 +911,7 @@ def ensure_video_clips(plan: Dict[str, Any], assets: List[Dict[str, Any]], aspec
         pr["user_clip"] = a["id"]
         if b.get("silent") and str(a.get("speech") or "").strip():   # R243: people speak in this clip and the beat has no narration (its own sound is the point): the clip plays whole, up to its length (a pause is at most 8 s otherwise)
             b["hold"] = max(float(b.get("hold") or 0.0), clamp_hold(vidup.clip_screen_seconds(a), vidup.HARD_MAX_USED_SECONDS))
-    missing = [a for a in assets if a["id"] not in used]
+    missing = [a for a in assets if a["id"] not in used and (required is None or a["id"] in required)]
     added_beats: List[Dict[str, Any]] = []
     if missing:   # a clip nobody placed gets a silent beat of its own (never a made-up sentence), put where the rules below place every clip
         taken = {b["id"] for b in plan["beats"]}

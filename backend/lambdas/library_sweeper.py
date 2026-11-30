@@ -45,5 +45,18 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, int]:
         start = res.get("LastEvaluatedKey")
         if not start:
             break
-    logger.info("sweeper released=%s processed=%s", released, processed)
-    return {"released": released, "processed": processed}
+    removed = 0
+    tcut = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - raw_video.transient_days() * 86400))
+    start = None
+    while True:   # R251: transient videos (a phone video of any length attached to ONE Create) nobody used for N days: `created` is the time of last use
+        res = lib.table().query(IndexName="Pending", KeyConditionExpression=Key("pend").eq(raw_video.TRANSIENT_PEND) & Key("created").lt(tcut), **({"ExclusiveStartKey": start} if start else {}))
+        for it in res.get("Items", []):
+            try:
+                removed += 1 if raw_video.sweep(it["user_id"], it["sk"][2:], it) == "transient_removed" else 0
+            except Exception:
+                logger.exception("sweeper could not remove a transient video")
+        start = res.get("LastEvaluatedKey")
+        if not start:
+            break
+    logger.info("sweeper released=%s processed=%s transient_removed=%s", released, processed, removed)
+    return {"released": released, "processed": processed, **({"transient_removed": removed} if removed else {})}

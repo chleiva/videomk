@@ -136,7 +136,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         mk = making.for_owner(item, user_id, loc)   # the same Making status the list carries, for a screen that follows one video (the owner only: checked above)
         if mk:
             body["making"] = mk
-        body.update(making.prepare_view(item))   # R192: phase "preparing", skipped_media
+        body.update(making.prepare_view(item, loc))   # R192: phase "preparing", skipped_media
         body.update(eta.fields(item, loc))   # how long it is expected to take, by length and resolution (common/eta.py); {} when it is not being made
         body.update(recovery.card_fields(item, loc))   # FAILED: can_retry, retry_kind, user_message (R199), resumable, failed_stage, resumes_left (docs/VIDEO_RECOVERY_2026-11-29.md)
         if status == "FAILED" and item.get("failure_code") == "FirstVideoGateFailed":   # R196: the first-video gate refused it twice; the credit is back (MarkFailed refunded it)
@@ -204,7 +204,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             **({"planner": item["planner"]} if item.get("planner") in ("v2", "v3", "v2-fallback", "deck") else {}),   # which planner made the video (docs/ENGINE_V3_SWITCH.md): v2, v3 or v2-fallback; absent on videos made before the stamp. The v3 stage ledger and the fallback reason stay on the item (v3_stages, v3_fallback_reason): never in this answer
             **({"own_media_only": True} if item.get("own_media_only") is True else {}),   # the video was made from the person's own photos and clips only, no stock pictures (docs/OWN_MEDIA_ONLY.md); absent = off
             **({"treatment": "on"} if item.get("treatment") == "on" else {}),   # planner v3 wrote a treatment before the beat sheet (docs/ENGINE_V3_TREATMENT.md); absent = off
-            **making.prepare_view(item),   # R192: skipped_media (library videos left out of this video: the app says "Made without 1 clip")
+            **making.prepare_view(item, loc),   # R192: skipped_media (library videos left out of this video: the app says "Made without 1 clip")
             **making.used_view(item, loc),   # R243: used {photos, clips, total}, left_out {count} and the server text left_out_line (only when some were not used), shown once, after the video
         },
     )

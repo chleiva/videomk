@@ -101,8 +101,55 @@ def reserve_video(user: str, size: int, limit_bytes: int, cap_items: int, cap_by
         return False
 
 
-def release_video(user: str, size: int) -> None:
+def release_video(user: str, size: int, transient: bool = False) -> None:
+    if transient:   # R251: a transient video was reserved against its own counter (`tb`), never the library's
+        lib.table().update_item(Key={"user_id": user, "sk": "stats"}, UpdateExpression="ADD tb :d", ExpressionAttributeValues={":d": -int(size)})
+        return
     lib.table().update_item(Key={"user_id": user, "sk": "stats"}, UpdateExpression="ADD used :d, nv :n, vb :d", ExpressionAttributeValues={":d": -int(size), ":n": -1})
+
+
+# ----------------------------------------------------------------------------- R251: the transient video (a phone video of ANY length attached to ONE Create)
+TRANSIENT_DAYS = 7          # default of the knob `transient_video_days`: removed this many days after it was last used (or added, when it was never used)
+TRANSIENT_GB = 20           # default of the knob `transient_video_gb`: the bytes of an account's transient videos at once (their own counter, NOT the library's storage and NOT the plan's video caps)
+TRANSIENT_PEND = "t"        # the sparse `pend` value of a ready transient video: the hourly sweeper finds them through the same index as unfinished uploads
+
+
+def transient_days(cfg: Optional[Dict[str, Any]] = None) -> int:
+    try:
+        return int((plans.config() if cfg is None else cfg).get("transient_video_days") or TRANSIENT_DAYS)
+    except Exception:   # noqa: BLE001
+        return TRANSIENT_DAYS
+
+
+def transient_cap_bytes(cfg: Optional[Dict[str, Any]] = None) -> int:
+    try:
+        return int((plans.config() if cfg is None else cfg).get("transient_video_gb") or TRANSIENT_GB) * lib.GB
+    except Exception:   # noqa: BLE001
+        return TRANSIENT_GB * lib.GB
+
+
+def reserve_transient(user: str, size: int, cap_bytes: int) -> bool:
+    """Reserve `size` bytes against the account's TRANSIENT counter in one conditional update (parallel adds cannot pass the cap)."""
+    if size > cap_bytes:
+        return False
+    try:
+        lib.table().update_item(Key={"user_id": user, "sk": "stats"}, UpdateExpression="ADD tb :s", ConditionExpression="attribute_not_exists(tb) OR tb <= :room", ExpressionAttributeValues={":s": size, ":room": cap_bytes - size})
+        return True
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
+        return False
+
+
+def touch_use(user: str, mid: str, it: Optional[Dict[str, Any]] = None) -> None:
+    """A transient video was used by a Create: its clock starts again (`created` is the sort key of the sweeper's index, here the time of last use). Best effort; nothing for a library video."""
+    if it is not None and not it.get("transient"):
+        return
+    try:
+        lib.table().update_item(Key={"user_id": user, "sk": f"m#{mid}"}, UpdateExpression="SET created = :n", ConditionExpression="transient = :t AND st = :r", ExpressionAttributeValues={":n": lib.now_iso(), ":t": True, ":r": READY})
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+            raise
 
 
 # ----------------------------------------------------------------------------- the slot
@@ -203,6 +250,9 @@ def init_upload(user: str, body: Dict[str, Any], *, consume) -> Tuple[int, Dict[
     if sha is not None and not (isinstance(sha, str) and lib.HASH_RE.match(sha)):
         raise lib.LibraryError(400, "'sha256' must be 64 lowercase hex characters", code="bad_request")
     when = LV._taken(body.get("taken"))
+    transient = body.get("transient", False)   # R251: a phone video of any length attached to ONE Create, not kept in My media (docs/ENGINE_DIGEST_MOMENTS_2026-11-30.md section 7)
+    if not isinstance(transient, bool):
+        raise lib.LibraryError(400, "'transient' must be true or false", code="bad_request")
     cfg = plans.config()
     try:
         V.check(user, cfg)   # the kill switch and the plan's right: before anything is reserved
@@ -213,14 +263,16 @@ def init_upload(user: str, body: Dict[str, Any], *, consume) -> Tuple[int, Dict[
     pointer = False
     if sha:
         known = _known(user, sha)
-        if known:
+        if known and (known[1] or {}).get("transient") and not transient:   # the person now wants it KEPT: a hidden transient copy is not the library's: a new, ordinary upload
+            pointer = True
+        elif known:
             ans = _already(user, known[1])
             if ans:
                 return 200, ans
             pointer = True    # taken by something that cannot be used (a photo): no same-file pointer for this one
     plan, r = LV.rights_for(user)
     st = lib.stats(user)
-    full = LV._full(plan, r, st, size)
+    full = None if transient else LV._full(plan, r, st, size)   # a transient video is not a library video: the plan's video number and bytes do not apply (its own counter below)
     if full:
         raise full
     try:
@@ -230,7 +282,11 @@ def init_upload(user: str, body: Dict[str, Any], *, consume) -> Tuple[int, Dict[
             raise lib.LibraryError(429, i18n.Localized("library.video.adds"), code="library_video_adds") from None
         raise
     lim = lib.limits(user)
-    if not reserve_video(user, size, lim["limit_bytes"], int(r["library_videos"]), int(r["library_video_bytes"])):
+    if transient:
+        cap = transient_cap_bytes(cfg)
+        if not reserve_transient(user, size, cap):
+            raise lib.LibraryError(402, "Too many videos waiting to be used. Try again after your video is made.", code="transient_full", limit_bytes=cap)
+    elif not reserve_video(user, size, lim["limit_bytes"], int(r["library_videos"]), int(r["library_video_bytes"])):
         again = lib.stats(user)   # lost a race, or the library's own bytes: say which
         full = LV._full(plan, r, again, size)
         if full:
@@ -241,7 +297,7 @@ def init_upload(user: str, body: Dict[str, Any], *, consume) -> Tuple[int, Dict[
     try:
         if size > POST_MAX:
             mpu = lib.s3().create_multipart_upload(Bucket=lib.bucket(), Key=original_key(user, mid, ext), ContentType=ctype, StorageClass=IT, CacheControl=KEEP_CACHE)["UploadId"]
-        row: Dict[str, Any] = {"user_id": user, "sk": f"m#{mid}", "kind": "video", "raw": True, "st": PENDING, "size_b": size, "ct": ctype, "ext": ext, "added": added, "created": added, "upd": added, "pend": "1"}
+        row: Dict[str, Any] = {"user_id": user, "sk": f"m#{mid}", "kind": "video", "raw": True, "st": PENDING, "size_b": size, "ct": ctype, "ext": ext, "added": added, "created": added, "upd": added, "pend": "1", **({"transient": True} if transient else {})}
         if sha:
             row["hash"] = sha
         if when:
@@ -253,13 +309,13 @@ def init_upload(user: str, body: Dict[str, Any], *, consume) -> Tuple[int, Dict[
             tx.append({"Put": {"TableName": lib.table().name, "Item": {"user_id": user, "sk": f"h#{sha}", "mid": mid}, "ConditionExpression": "attribute_not_exists(sk)"}})
         created = lib.transact(tx)
     except lib.Busy:
-        _undo_slot(user, mid, ext, size, mpu)
+        _undo_slot(user, mid, ext, size, mpu, transient)
         raise lib.LibraryError(503, i18n.Localized("err.busy")) from None
     except Exception:
-        _undo_slot(user, mid, ext, size, mpu)
+        _undo_slot(user, mid, ext, size, mpu, transient)
         raise
     if not created:   # lost a race for the same file: it is the other add's now
-        _undo_slot(user, mid, ext, size, mpu)
+        _undo_slot(user, mid, ext, size, mpu, transient)
         known = _known(user, sha) if sha else None
         ans = _already(user, known[1]) if known else None
         if ans:
@@ -307,8 +363,8 @@ def status_many(user: str, ids: Any, loc: Any = None) -> Dict[str, Any]:
     return {"items": out}
 
 
-def _undo_slot(user: str, mid: str, ext: str, size: int, mpu: Optional[str]) -> None:
-    release_video(user, size)
+def _undo_slot(user: str, mid: str, ext: str, size: int, mpu: Optional[str], transient: bool = False) -> None:
+    release_video(user, size, transient)
     if mpu:
         try:
             lib.s3().abort_multipart_upload(Bucket=lib.bucket(), Key=original_key(user, mid, ext), UploadId=mpu)
@@ -462,7 +518,8 @@ def mark_ready(user: str, mid: str, facts: Dict[str, Any], cost_usd: float, *, n
     taken = capture_time(row, facts)
     base = (taken or row["added"])[:19]
     srt = f"{base}#{mid}"
-    sets = {"st": READY, "srt": srt, "w": int(facts["w"]), "h": int(facts["h"]), "dur": Decimal(str(round(float(facts["source_duration"]), 2))), "aud": bool(facts.get("has_audio")),
+    transient = bool(row.get("transient"))   # R251: no index row, no timeline entry, no facet: it is not in My media; its `pend` becomes the sweeper's mark and `created` its time of last use
+    sets = {"st": READY, **({} if transient else {"srt": srt}), "w": int(facts["w"]), "h": int(facts["h"]), "dur": Decimal(str(round(float(facts["source_duration"]), 2))), "aud": bool(facts.get("has_audio")),
             "vc": str(facts.get("codec") or "")[:20], "rot": int(facts.get("rotation") or 0), "c_up": Decimal(str(round(float(cost_usd), 6))), "upd": lib.now_iso()}
     if facts.get("fps"):
         sets["fps"] = Decimal(str(round(float(facts["fps"]), 2)))
@@ -472,17 +529,20 @@ def mark_ready(user: str, mid: str, facts: Dict[str, Any], cost_usd: float, *, n
         sets["taken"] = taken
     if nov:
         sets["nov"] = True
+    if transient:
+        sets["pend"], sets["created"] = TRANSIENT_PEND, lib.now_iso()
     names = {f"#a{i}": k for i, k in enumerate(sets)}
     vals = {f":a{i}": v for i, v in enumerate(sets.values())}
     vals[":p"] = PROCESSING
     after = {**row, **sets}
     tx: List[Dict[str, Any]] = [
         {"Update": {"TableName": lib.table().name, "Key": {"user_id": user, "sk": f"m#{mid}"}, "ConditionExpression": "st = :p",
-                    "UpdateExpression": "SET " + ", ".join(f"#a{i} = :a{i}" for i in range(len(sets))) + " REMOVE pend, bday, bres", "ExpressionAttributeNames": names, "ExpressionAttributeValues": vals}},
-        {"Put": {"TableName": lib.table().name, "Item": {"user_id": user, "sk": f"kv#{srt}", "mid": mid, "txt": ""}, "ConditionExpression": "attribute_not_exists(sk)"}},
+                    "UpdateExpression": "SET " + ", ".join(f"#a{i} = :a{i}" for i in range(len(sets))) + (" REMOVE bday, bres" if transient else " REMOVE pend, bday, bres"), "ExpressionAttributeNames": names, "ExpressionAttributeValues": vals}},
     ]
+    if not transient:
+        tx.append({"Put": {"TableName": lib.table().name, "Item": {"user_id": user, "sk": f"kv#{srt}", "mid": mid, "txt": ""}, "ConditionExpression": "attribute_not_exists(sk)"}})
     done = lib.transact(tx)   # (the row and its index row only: distinct keys per video, so a bulk finishing at once does not conflict)
-    if done:   # the year facet is ONE row shared by every video: a plain atomic ADD after the transition (a conflict there would strand a finished video)
+    if done and not transient:   # the year facet is ONE row shared by every video: a plain atomic ADD after the transition (a conflict there would strand a finished video)
         fn = lib._facet_names(after)
         if fn:
             lib.table().update_item(Key={"user_id": user, "sk": "facets"}, **lib._facet_update(fn, 1))
@@ -529,7 +589,7 @@ def mark_rejected(user: str, mid: str, code: str, *, dup_of: Optional[str] = Non
     _drop_files(user, mid, row)
     if code != "duplicate":
         _drop_pointer(user, mid, row)
-    release_video(user, size)
+    release_video(user, size, bool(row.get("transient")))
     return True
 
 
@@ -579,10 +639,10 @@ def forget(user: str, mid: str, it: Dict[str, Any]) -> None:
     """After a raw video's files, vector and library row are deleted (library.delete_items): its index row, counters, facets and the clips made from it."""
     st = it.get("st")
     if st != REJECTED:   # a rejected row has already returned its reservation
-        release_video(user, int(it.get("size_b") or 0))
+        release_video(user, int(it.get("size_b") or 0), bool(it.get("transient")))
     if it.get("srt"):
         lib.table().delete_item(Key={"user_id": user, "sk": f"kv#{it['srt']}"})
-    if st == READY:
+    if st == READY and not it.get("transient"):
         names = lib._facet_names(it)
         if names:
             lib.table().update_item(Key={"user_id": user, "sk": "facets"}, **lib._facet_update(names, -1))
@@ -606,16 +666,19 @@ def sweep(user: str, mid: str, it: Dict[str, Any], now: Optional[float] = None) 
         _drop_files(user, mid, it)
         _drop_pointer(user, mid, it)
         lib.table().delete_item(Key={"user_id": user, "sk": f"m#{mid}"}, ConditionExpression="st = :p", ExpressionAttributeValues={":p": PENDING})
-        release_video(user, int(it.get("size_b") or 0))
+        release_video(user, int(it.get("size_b") or 0), bool(it.get("transient")))
         return "abandoned"
     if st == PROCESSING and age > PROCESSING_MAX_S:
         return "failed" if mark_failed(user, mid, "check_failed") else ""
+    if st == READY and it.get("transient") and now - _iso_epoch(it.get("created")) > transient_days() * 86400:   # R251: a transient video nobody used for N days (`created` = the last use): its files, its counters and the clips made from it go
+        lib.delete_items(user, [mid])
+        return "transient_removed"
     if st in (FAILED, REJECTED) and age > DONE_MAX_S:
         _drop_files(user, mid, it)
         _drop_pointer(user, mid, it)
         lib.table().delete_item(Key={"user_id": user, "sk": f"m#{mid}"}, ConditionExpression="st = :s", ExpressionAttributeValues={":s": st})
         if st == FAILED:
-            release_video(user, int(it.get("size_b") or 0))
+            release_video(user, int(it.get("size_b") or 0), bool(it.get("transient")))
         return "removed"
     return ""
 
@@ -632,6 +695,8 @@ def video_json(user: str, it: Dict[str, Any], *, full: bool = False) -> Dict[str
         out["fps"] = float(it["fps"])
     if it.get("taken"):
         out["taken"] = it["taken"]
+    if it.get("transient"):
+        out["transient"] = True
     if full:
         ext = str(it.get("ext") or "mp4")
         out["url"] = lib.s3().generate_presigned_url("get_object", Params={"Bucket": lib.bucket(), "Key": original_key(user, mid, ext), "ResponseContentType": EXT_TYPE.get(ext, "video/mp4")}, ExpiresIn=LINK_SECONDS)
