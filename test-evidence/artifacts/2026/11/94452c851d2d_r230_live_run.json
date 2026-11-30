@@ -1,0 +1,118 @@
+{
+ "started": "2026-11-30T00:15:41Z",
+ "steps": {
+  "capabilities": {
+   "status": 200,
+   "max_photos": 300,
+   "plan_max_photos": 300,
+   "plan": "max",
+   "clips_per_video": 300,
+   "long_video_max_videos": 300
+  },
+  "presign": {
+   "status": 200,
+   "count": 97,
+   "s": 1.17,
+   "expires_in": 1676
+  },
+  "photos_upload": {
+   "count": 97,
+   "ok": 97,
+   "bytes": 26288422,
+   "s": 6.9
+  },
+  "clips": {
+   "files": 3,
+   "report": [
+    {
+     "file": "clip1.mp4",
+     "id": "519a392d",
+     "analyse": 202
+    },
+    {
+     "file": "clip2.mp4",
+     "id": "d77d8313",
+     "analyse": 202
+    },
+    {
+     "file": "clip3.mp4",
+     "id": "fcc281cd",
+     "analyse": 202
+    }
+   ],
+   "statuses": [
+    "ready",
+    "ready",
+    "ready"
+   ],
+   "s": 18.5
+  },
+  "generate": {
+   "status": 202,
+   "answer": "{'message': 'workflow started', 'video_id': '0b36ffc3-3c04-5e08-91f5-2c266effe97b', 'startDate': '2026-11-30T00:16:18.294000+00:00', 'look': {'style': 'auto', 'asked': ['characters'], 'adapted': ['characters'], 'presenter': False}, 'note': 'Made from your photos: presenter characters are not added to videos of your own photos.'}",
+   "photos": 97,
+   "clips": 3,
+   "s": 4.13
+  }
+ },
+ "throwaway_user": "f275f4f4...",
+ "video_id": "0b36ffc3-3c04-5e08-91f5-2c266effe97b",
+ "wall_s": 234,
+ "final_status": 200,
+ "row": {
+  "c_intake": "0.000233",
+  "c_photos": "0.037177",
+  "c_render": "0.053535",
+  "c_script": "0.114828",
+  "c_speech": "0.04476",
+  "c_vidup": "0.003591",
+  "cost_usd": "0.200589",
+  "credits_charged": "2",
+  "duration_s": "121",
+  "n_beats": "27",
+  "plan": "max",
+  "planner": "v3",
+  "status": "COMPLETE",
+  "title": "From Apollo to the Stars: NASA's Photographs"
+ },
+ "ffprobe": {
+  "programs": [],
+  "stream_groups": [],
+  "streams": [
+   {
+    "codec_type": "video",
+    "width": 1920,
+    "height": 1080
+   },
+   {
+    "codec_type": "audio"
+   }
+  ],
+  "format": {
+   "duration": "121.500000"
+  }
+ },
+ "plan": {
+  "photos_in_plan": 0,
+  "photos_used": 81,
+  "unused": 0,
+  "unused_reasons": [],
+  "beats": 27,
+  "scene_types": {
+   "image": 6,
+   "clip": 3,
+   "photo_collage": 11,
+   "gallery": 6,
+   "kinetic_text": 1
+  },
+  "target_seconds": null,
+  "warnings_in_plan": 0
+ },
+ "cleanup": {
+  "delete_video": 200,
+  "s3_objects_deleted": 0,
+  "wallet": 4,
+  "entitlements": 1,
+  "cognito_user": "deleted"
+ }
+}
