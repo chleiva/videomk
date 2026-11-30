@@ -1,0 +1,365 @@
+{
+ "started": "2026-11-30T20:39:25Z",
+ "checks": {
+  "knob_set_lazy": {
+   "pass": true,
+   "detail": "plans_admin config set media_analysis_mode lazy --stage qa"
+  },
+  "capabilities": {
+   "pass": true,
+   "detail": "{'status': 200, 'plan': 'max', 'prepare_after_create': True, 'available': True}"
+  },
+  "add_ready": {
+   "pass": true,
+   "detail": "{'d1b04f46a14d491c': 3.4, 'acc40004ddaa4737': 4.6}"
+  },
+  "add_rows_lazy_unread": {
+   "pass": true,
+   "detail": "{'d1b04f46a14d491c': [{'v': Decimal('0')}, False, 'lazy'], 'acc40004ddaa4737': [{'v': Decimal('0')}, False, 'lazy']}"
+  },
+  "add_no_model_call_but_the_embedding": {
+   "pass": true,
+   "detail": "{'d1b04f46a14d491c': ['lazy', ['compute', 'embed']], 'acc40004ddaa4737': ['lazy', ['compute', 'embed']]}"
+  },
+  "add_reserved_nothing_against_the_day": {
+   "pass": true,
+   "detail": "vidup:global micros 1030563 -> 1030563"
+  },
+  "photos_ready": {
+   "pass": true,
+   "detail": "3/3"
+  },
+  "quote": {
+   "pass": true,
+   "detail": "{'status': 200, 'credits': 1, 'eta_seconds': {'low': 178, 'expected': 227, 'shown': 305, 'high': 378}, 'first_read_in_eta_model': True, 'attachments': {'photos': 3, 'videos': 2, 'sources': 0}}"
+  },
+  "generate_accepted": {
+   "pass": true,
+   "detail": "{'status': 202, 'answer': \"{'message': 'workflow started', 'video_id': '0e90de99-6a49-5438-86af-1aa6c5029850', 'startDate': '2026-11-30T20:41:10.590000+00:00', 'look': {'style': 'real', 'asked': ['real'], 'adapted': [], 'presenter': False, 'chosen': 'real', 'applied': 'real', 'enforced': True, 'reci"
+  },
+  "video_finished": {
+   "pass": true,
+   "detail": "http 200, stored status COMPLETE, wall 248 s"
+  },
+  "no_clip_left_out": {
+   "pass": true,
+   "detail": "None"
+  },
+  "no_shortlist_cut_for_five_items": {
+   "pass": true,
+   "detail": "None"
+  },
+  "video_contains_footage_from_the_clips": {
+   "pass": true,
+   "detail": "own clip scenes in the plan: ['V1', 'V2']"
+  },
+  "first_use_read_once_per_video": {
+   "pass": true,
+   "detail": "2 whole-video reads for 2 videos"
+  },
+  "verdict_stored_on_the_item": {
+   "pass": true,
+   "detail": "{'d1b04f46a14d491c': [{'at': '2026-11-30T20:41:13Z', 'v': Decimal('1'), 'verdict': 'verified'}, Decimal('1')], 'acc40004ddaa4737': [{'at': '2026-11-30T20:41:13Z', 'v': Decimal('1'), 'verdict': 'verified'}, Decimal('1')]}"
+  },
+  "first_use_seconds_measured": {
+   "pass": true,
+   "detail": "{'d1b04f46a14d491c': 2158, 'acc40004ddaa4737': 2084}"
+  },
+  "second_use_same_cut_is_cached_no_new_clip": {
+   "pass": true,
+   "detail": "http 200, clips 2 -> 3"
+  },
+  "second_use_other_cut_reads_no_whole_video_again": {
+   "pass": true,
+   "detail": "new clip status ready, parts ['compute', 'describe', 'vision'], verdict timestamps unchanged: True"
+  },
+  "second_quote_no_unread_wave": {
+   "pass": true,
+   "detail": "{'status': 200, 'eta_seconds': {'low': 176, 'expected': 225, 'shown': 301, 'high': 332}, 'credits': 1}"
+  }
+ },
+ "steps": {
+  "capabilities": {
+   "status": 200,
+   "plan": "max",
+   "prepare_after_create": true,
+   "available": true
+  },
+  "add_videos": {
+   "added": {
+    "d1b04f46a14d491c": {
+     "file": "trip_clip_landscape.mp4",
+     "ready_s": 3.4
+    },
+    "acc40004ddaa4737": {
+     "file": "trip_clip_portrait.mp4",
+     "ready_s": 4.6
+    }
+   },
+   "wall_s": 14.1,
+   "global_micros_before": 1030563,
+   "global_micros_after": 1030563,
+   "rows": {
+    "d1b04f46a14d491c": {
+     "st": "ready",
+     "analysis": {
+      "v": "0"
+     },
+     "safety": null,
+     "ma": "lazy",
+     "c_up": 0.000632,
+     "bday": null,
+     "bres": null
+    },
+    "acc40004ddaa4737": {
+     "st": "ready",
+     "analysis": {
+      "v": "0"
+     },
+     "safety": null,
+     "ma": "lazy",
+     "c_up": 0.000652,
+     "bday": null,
+     "bres": null
+    }
+   },
+   "logs": {
+    "d1b04f46a14d491c": {
+     "status": "ready",
+     "mode": "lazy",
+     "parts": {
+      "embed": 0.0005,
+      "compute": 0.000132
+     },
+     "total_ms": 1352
+    },
+    "acc40004ddaa4737": {
+     "status": "ready",
+     "mode": "lazy",
+     "parts": {
+      "embed": 0.0005,
+      "compute": 0.000152
+     },
+     "total_ms": 1555
+    }
+   }
+  },
+  "quote": {
+   "status": 200,
+   "credits": 1,
+   "eta_seconds": {
+    "low": 178,
+    "expected": 227,
+    "shown": 305,
+    "high": 378
+   },
+   "first_read_in_eta_model": true,
+   "attachments": {
+    "photos": 3,
+    "videos": 2,
+    "sources": 0
+   }
+  },
+  "generate": {
+   "status": 202,
+   "answer": "{'message': 'workflow started', 'video_id': '0e90de99-6a49-5438-86af-1aa6c5029850', 'startDate': '2026-11-30T20:41:10.590000+00:00', 'look': {'style': 'real', 'asked': ['real'], 'adapted': [], 'presenter': False, 'chosen': 'real', 'applied': 'real', 'enforced': True, 'recipe': 'footage', 'extras': ["
+  },
+  "clip_records": {
+   "89abe0a3ecea4a9baf6e12cc928c9a20": {
+    "status": "ready",
+    "src_lib": "d1b04f46a14d491c",
+    "start": 0.0,
+    "c_vidup": 0.002046,
+    "cost_parts": {
+     "compute": 0.000607,
+     "describe": 0.000295,
+     "vision": 0.000286,
+     "vision_source": 0.000226
+    },
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 1332,
+     "frames": 274,
+     "moderation": 332,
+     "probe": 109,
+     "sound": 0,
+     "source_safety": 2158,
+     "store": 113,
+     "transcode": 1040,
+     "verdict": 669
+    },
+    "duration": 4.0,
+    "described": true
+   },
+   "af164cdde0a3469894c0803adcdf4915": {
+    "status": "ready",
+    "src_lib": "acc40004ddaa4737",
+    "start": 0.0,
+    "c_vidup": 0.002092,
+    "cost_parts": {
+     "compute": 0.000631,
+     "describe": 0.000298,
+     "vision": 0.000286,
+     "vision_source": 0.000224
+    },
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 1196,
+     "frames": 292,
+     "moderation": 430,
+     "probe": 166,
+     "sound": 0,
+     "source_safety": 2084,
+     "store": 116,
+     "transcode": 1216,
+     "verdict": 765
+    },
+    "duration": 4.0,
+    "described": true
+   }
+  },
+  "first_use": {
+   "source_safety_ms": {
+    "d1b04f46a14d491c": 2158,
+    "acc40004ddaa4737": 2084
+   },
+   "vision_source_usd": {
+    "d1b04f46a14d491c": 0.000226,
+    "acc40004ddaa4737": 0.000224
+   },
+   "cost_parts": {
+    "d1b04f46a14d491c": {
+     "compute": 0.000607,
+     "describe": 0.000295,
+     "vision": 0.000286,
+     "vision_source": 0.000226
+    },
+    "acc40004ddaa4737": {
+     "compute": 0.000631,
+     "describe": 0.000298,
+     "vision": 0.000286,
+     "vision_source": 0.000224
+    }
+   },
+   "timing_ms": {
+    "d1b04f46a14d491c": {
+     "audio_extract": 0,
+     "describe": 1332,
+     "frames": 274,
+     "moderation": 332,
+     "probe": 109,
+     "sound": 0,
+     "source_safety": 2158,
+     "store": 113,
+     "transcode": 1040,
+     "verdict": 669
+    },
+    "acc40004ddaa4737": {
+     "audio_extract": 0,
+     "describe": 1196,
+     "frames": 292,
+     "moderation": 430,
+     "probe": 166,
+     "sound": 0,
+     "source_safety": 2084,
+     "store": 116,
+     "transcode": 1216,
+     "verdict": 765
+    }
+   },
+   "c_vidup": {
+    "d1b04f46a14d491c": 0.002046,
+    "acc40004ddaa4737": 0.002092
+   }
+  },
+  "second_quote": {
+   "status": 200,
+   "eta_seconds": {
+    "low": 176,
+    "expected": 225,
+    "shown": 301,
+    "high": 332
+   },
+   "credits": 1
+  }
+ },
+ "spend_usd": {
+  "add_videos": 0.001284,
+  "video_cost_usd_plus_render": 0.0729,
+  "clips_c_vidup": 0.004138,
+  "second_use_cut": 0.001057
+ },
+ "throwaway_user": "92851404...",
+ "video_id": "0e90de99-6a49-5438-86af-1aa6c5029850",
+ "wall_s": 248,
+ "row": {
+  "c_intake": 0.000149,
+  "c_photos": 0.008007,
+  "c_render": 0.019933,
+  "c_script": 0.033187,
+  "c_speech": 0.00747,
+  "c_vidup": 0.004138,
+  "cost_usd": 0.052951,
+  "credits_charged": 1.0,
+  "planner": "v3",
+  "status": "COMPLETE",
+  "vidup_ids": [
+   "89abe0a3ecea4a9baf6e12cc928c9a20",
+   "af164cdde0a3469894c0803adcdf4915"
+  ]
+ },
+ "total_cost_usd": 0.0729,
+ "ffprobe": {
+  "programs": [],
+  "stream_groups": [],
+  "streams": [
+   {
+    "codec_type": "video",
+    "width": 1920,
+    "height": 1080
+   },
+   {
+    "codec_type": "audio"
+   }
+  ],
+  "format": {
+   "duration": "30.400000"
+  }
+ },
+ "plan_own_clips": [
+  "V1",
+  "V2"
+ ],
+ "all_pass": true,
+ "knob_final": "lazy",
+ "video_final_status": "COMPLETE",
+ "cleanup": {
+  "delete_video": 200,
+  "library_delete_api": [
+   200
+  ],
+  "media_bucket_objects": 0,
+  "vidup_bucket_objects": 0,
+  "assets_bucket_objects": 0,
+  "media_rows": 2,
+  "usage_rows": 1,
+  "wallettable": 3,
+  "entitlementstable": 1,
+  "safety_rows": 0,
+  "vectors": 5,
+  "cognito_user": {
+   "ResponseMetadata": {
+    "RequestId": "dd086fb7-25bf-4355-9321-99778471637a",
+    "HTTPStatusCode": 200,
+    "HTTPHeaders": {
+     "date": "Mon, 30 Nov 2026 20:45:37 GMT",
+     "content-type": "application/x-amz-json-1.1",
+     "content-length": "0",
+     "connection": "keep-alive",
+     "x-amzn-requestid": "dd086fb7-25bf-4355-9321-99778471637a"
+    },
+    "RetryAttempts": 0
+   }
+  }
+ }
+}

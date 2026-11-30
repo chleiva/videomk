@@ -1,0 +1,27 @@
+PASS knob_set_lazy plans_admin config set media_analysis_mode lazy --stage qa
+waiting 75 s for the 60 s config cache
+PASS capabilities {'status': 200, 'plan': 'max', 'prepare_after_create': True, 'available': True}
+PASS add_ready {'d1b04f46a14d491c': 3.4, 'acc40004ddaa4737': 4.6}
+PASS add_rows_lazy_unread {'d1b04f46a14d491c': [{'v': Decimal('0')}, False, 'lazy'], 'acc40004ddaa4737': [{'v': Decimal('0')}, False, 'lazy']}
+PASS add_no_model_call_but_the_embedding {'d1b04f46a14d491c': ['lazy', ['compute', 'embed']], 'acc40004ddaa4737': ['lazy', ['compute', 'embed']]}
+PASS add_reserved_nothing_against_the_day vidup:global micros 1030563 -> 1030563
+PASS photos_ready 3/3
+PASS quote {'status': 200, 'credits': 1, 'eta_seconds': {'low': 178, 'expected': 227, 'shown': 305, 'high': 378}, 'first_read_in_eta_model': True, 'attachments': {'photos': 3, 'videos': 2, 'sources': 0}}
+generate 202 {'message': 'workflow started', 'video_id': '0e90de99-6a49-5438-86af-1aa6c5029850', 'startDate': '2026-11-30T20:41:10.590000+00:00', 'look': {'style': 'real', 'asked': ['real'], 'adapted': [], 'presen
+PASS generate_accepted {'status': 202, 'answer': "{'message': 'workflow started', 'video_id': '0e90de99-6a49-5438-86af-1aa6c5029850', 'startDate': '2026-11-30T20:41:10.590000+00:00', 'look': {'style': 'real', 'asked': ['rea
+3 409 STARTED_PROCESSING preparing cost 0.0
+23 409 PLOT_CREATION None cost 0.004
+44 409 ASSETS_CREATION None cost 0.053
+248 200 COMPLETE None cost 0.073
+PASS video_finished http 200, stored status COMPLETE, wall 248 s
+PASS no_clip_left_out None
+PASS no_shortlist_cut_for_five_items None
+PASS video_contains_footage_from_the_clips own clip scenes in the plan: ['V1', 'V2']
+PASS first_use_read_once_per_video 2 whole-video reads for 2 videos
+PASS verdict_stored_on_the_item {'d1b04f46a14d491c': [{'at': '2026-11-30T20:41:13Z', 'v': Decimal('1'), 'verdict': 'verified'}, Decimal('1')], 'acc40004ddaa4737': [{'at': '2026-11-30T20:41:13Z', 'v': Decimal('1'), 'verdict': 'verifi
+PASS first_use_seconds_measured {'d1b04f46a14d491c': 2158, 'acc40004ddaa4737': 2084}
+PASS second_use_same_cut_is_cached_no_new_clip http 200, clips 2 -> 3
+PASS second_use_other_cut_reads_no_whole_video_again new clip status ready, parts ['compute', 'describe', 'vision'], verdict timestamps unchanged: True
+PASS second_quote_no_unread_wave {'status': 200, 'eta_seconds': {'low': 176, 'expected': 225, 'shown': 301, 'high': 332}, 'credits': 1}
+cleanup {"delete_video": 200, "library_delete_api": [200], "media_bucket_objects": 0, "vidup_bucket_objects": 0, "assets_bucket_objects": 0, "media_rows": 2, "usage_rows": 1, "wallettable": 3, "entitlementstable": 1, "safety_rows": 0, "vectors": 5, "cognito_user": {"ResponseMetadata": {"RequestId": "dd086fb7-25bf-4355-9321-99778471637a", "HTTPStatusCode": 200, "HTTPHeaders": {"date": "Mon, 30 Nov 2026 20:45:37 GMT", "content-type": "application/x-amz-json-1.1", "content-length": "0", "connection": "keep-alive", "x-amzn-requestid": "dd086fb7-25bf-4355-9321-99778471637a"}, "RetryAttempts": 0}}}
+knob_final: lazy | all_pass: True
