@@ -9,7 +9,7 @@ from generate_video.db import get_video_item, set_attributes, update_status
 
 from common import making
 
-from .. import assets, awsio, costs, final_stage, first_gate, making_progress, media, pipeline, segment_mark
+from .. import assets, awsio, costs, final_stage, first_gate, making_progress, media, pipeline, scene_posters, segment_mark
 
 OUTPUT_BUCKET = os.environ.get("ASSETS_BUCKET", "videomk.com")
 
@@ -150,6 +150,11 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         awsio.upload(mp4, vkey, "video/mp4", bkt=OUTPUT_BUCKET)
         if have_gif:
             awsio.upload(gif, gkey, "image/gif", bkt=OUTPUT_BUCKET)
+        try:
+            left_s = float(context.get_remaining_time_in_millis()) / 1000.0
+        except Exception:   # noqa: BLE001 - tests and local runs have no Lambda context
+            left_s = None
+        scene_posters.after_final(mp4, tl, user_id, video_id, rev, left_s)   # R260: one small and one large picture per scene for the editor's scene list, cut from this very file (unchanged scenes keep theirs); never raises
 
     covers = copy_cover(event, base, rev)
     description = "\n\n".join(x for x in (tl.get("description", ""), _chapters_text(tl.get("chapters", []), tl.get("language", "en")), assets.credits_block(tl.get("ledger", []), tl.get("sources", []), tl.get("language", "en"))) if x)

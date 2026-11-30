@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -102,6 +102,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     var reorder by rememberSaveable { mutableStateOf(false) }
+    var previewId by rememberSaveable { mutableStateOf<String?>(null) }   // R260: the enlarged scene view
 
     fun requestClose() { if (state.isDirty && state.phase == EditorPhase.Editing) confirmDiscard = true else onClose() }
 
@@ -130,9 +131,16 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
                 is EditorPhase.Failed -> MessageState(stringResource(R.string.editor_failed_title), phase.message, stringResource(R.string.editor_reload), { vm.load() })
                 is EditorPhase.Rendering -> RenderingView(phase.mode)
                 is EditorPhase.Done -> DoneView(phase.mode, state.resultUrl, onKeepEditing = { vm.keepEditing() }, onClose = onClose)
-                EditorPhase.Editing -> BeatList(vm, state, reorder, onSelect = { selected = it })
+                EditorPhase.Editing -> BeatList(vm, state, reorder, onSelect = { selected = it }, onPreview = { previewId = it })
             }
         }
+    }
+
+    previewId?.let { pid ->
+        if (state.phase == EditorPhase.Editing) ScenePreviewSheet(
+            beats = state.beats, startId = pid, edited = { state.isEdited(it) }, playback = { state.playback(it) },
+            onEditWords = { previewId = null; selected = it }, onDismiss = { previewId = null },
+        ) else previewId = null
     }
 
     if (confirmDiscard) {
@@ -146,7 +154,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
 }
 
 @Composable
-private fun BeatList(vm: EditorViewModel, state: EditorState, reorder: Boolean, onSelect: (String) -> Unit) {
+private fun BeatList(vm: EditorViewModel, state: EditorState, reorder: Boolean, onSelect: (String) -> Unit, onPreview: (String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize().testTag("beatList"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         state.banner?.let { banner ->
             item(key = "banner") {
@@ -166,10 +174,11 @@ private fun BeatList(vm: EditorViewModel, state: EditorState, reorder: Boolean, 
                 Text(stringResource(R.string.editor_scenes_count, state.beats.size), style = MaterialTheme.typography.titleSmall, color = Vmk.colors.textSecondary, modifier = Modifier.padding(top = 12.dp))
             }
         }
-        items(state.beats, key = { it.id }) { beat ->
+        itemsIndexed(state.beats, key = { _, b -> b.id }) { index, beat ->
             BeatRow(beat, state.isEdited(beat.id), state.narrationError(beat.id), reorder, state.picks[beat.id] != null,
                 canUp = state.beats.firstOrNull()?.id != beat.id, canDown = state.beats.lastOrNull()?.id != beat.id,
-                onClick = { onSelect(beat.id) }, onUp = { vm.move(beat.id, -1) }, onDown = { vm.move(beat.id, 1) }, onDelete = { vm.delete(beat.id) })
+                onClick = { onSelect(beat.id) }, onUp = { vm.move(beat.id, -1) }, onDown = { vm.move(beat.id, 1) }, onDelete = { vm.delete(beat.id) },
+                position = index + 1, total = state.beats.size, posterLoading = state.postersPending > 0, onPreview = { onPreview(beat.id) })
         }
         item(key = "footer") {
             Text(
@@ -214,20 +223,19 @@ private fun ActionBar(vm: EditorViewModel, state: EditorState) {
 internal fun BeatRow(
     beat: EditorBeat, edited: Boolean, error: String?, reorder: Boolean, picked: Boolean, canUp: Boolean, canDown: Boolean,
     onClick: () -> Unit, onUp: () -> Unit, onDown: () -> Unit, onDelete: () -> Unit,
+    /** R260: where the scene is in the list (for TalkBack), whether its picture is still being made, and the tap on the picture (null: the whole card edits, as before). */
+    position: Int = 0, total: Int = 0, posterLoading: Boolean = false, onPreview: (() -> Unit)? = null,
 ) {
+    val hasPicture = beat.poster != null && onPreview != null
     Surface(shape = RoundedCornerShape(Vmk.radius), color = Vmk.colors.surface, modifier = Modifier.fillMaxWidth().testTag("beatRow")) {
         Row(Modifier.padding(vertical = 4.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.weight(1f).heightIn(min = 56.dp).clickable(onClickLabel = stringResource(R.string.editor_edit_scene), onClick = onClick).padding(8.dp),
+                Modifier.weight(1f).heightIn(min = 56.dp).then(if (hasPicture) Modifier else Modifier.clickable(onClickLabel = stringResource(R.string.editor_edit_scene), onClick = onClick)).padding(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(Modifier.size(64.dp, 44.dp).clip(RoundedCornerShape(8.dp)).background(Vmk.colors.surfaceRaised), contentAlignment = Alignment.Center) {
-                    val photoUrl = beat.photo?.url
-                    if (beat.kind == SceneKind.Image && photoUrl != null) {
-                        AsyncImage(photoUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    } else Icon(beat.kind.icon(), null, tint = MaterialTheme.colorScheme.primary)
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (hasPicture) SceneTileButton(beat, position, total, onPreview!!)
+                else SceneTile(beat, posterLoading)
+                Column(Modifier.weight(1f).then(if (hasPicture) Modifier.heightIn(min = 48.dp).clickable(onClickLabel = stringResource(R.string.editor_edit_scene), onClick = onClick) else Modifier), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(beat.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                         beat.duration?.let { Text(stringResource(R.string.len_short_seconds, Math.round(it).toInt()), style = MaterialTheme.typography.labelMedium, color = Vmk.colors.textSecondary) }

@@ -1,17 +1,19 @@
 """GET /users/{user_id}/videos/{video_id}/plan : everything the editor needs, with short-lived signed media URLs."""
+import logging
 import time
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 from common import i18n
 from common.http import json_response
 
 from ..scenes import SCENE_TYPES
-from .. import awsio, format_options, library as library_mod, plan as plan_mod
+from .. import awsio, format_options, library as library_mod, plan as plan_mod, scene_posters
 from ..audio import PLANNER_SFX
 from ..plan import MAX_BEATS
 from .editor_common import load_owned_video
 
 STALE_EDIT_S = 45 * 60
+POSTER_URL_S = 3600   # the same lifetime as the other signed links of this answer
 
 
 def _s3_uri_key(uri: str) -> str:
@@ -40,6 +42,32 @@ def _beat_view(plan: Dict[str, Any], beat: Dict[str, Any], pfx: str) -> Dict[str
     return view
 
 
+def _scene_posters(item: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
+    """R260: (the posters manifest of the video's FINAL render, a summary for the response). A video made before posters existed gets them here, at most MAX_PER_CALL a request (the answer says
+    how many are still `pending`, the app asks again); a video with its final file and a complete manifest costs one small read. Never raises: no posters = the kind icons, as before."""
+    summary: Dict[str, Any] = {"rev": None, "pending": 0}
+    try:
+        user_id, video_id, rev = str(item["user_id"]), str(item["video_id"]), item.get("final_rev")
+        vkey = _s3_uri_key(item.get("video_uri", ""))
+        if rev is None or not vkey.startswith(f"videos/{user_id}/{video_id}/"):
+            return None, summary
+        rev = int(rev)
+        manifest = scene_posters.load_manifest(user_id, video_id)
+        if not (manifest and manifest.get("rev") == rev and manifest.get("complete")):
+            tl = awsio.get_json(f"{awsio.prefix(video_id)}timeline_r{rev}.json")
+            if scene_posters.todo(tl, manifest):
+                manifest, _, _ = scene_posters.generate(awsio.presign(vkey, bkt=awsio.bucket(), expires=300), tl, user_id, video_id, rev, manifest,
+                                                         max_new=scene_posters.MAX_PER_CALL, budget_s=scene_posters.LAZY_BUDGET_S)
+                summary["pending"] = len(scene_posters.todo(tl, manifest))
+            elif manifest and manifest.get("rev") != rev:   # nothing changed in the pictures, only the revision number moved on
+                manifest = {**manifest, "rev": rev, "complete": True}
+        summary["rev"] = manifest.get("rev") if manifest else None
+        return manifest, summary
+    except Exception:   # noqa: BLE001
+        logging.warning("EDITOR_POSTERS_FAILED video=%s", item.get("video_id"), exc_info=True)
+        return None, summary
+
+
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     item, err = load_owned_video(event)
     if err:
@@ -59,12 +87,19 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         return awsio.presign(key, bkt=awsio.bucket()) if key.startswith(f"videos/{item['user_id']}/") else None
 
     beats: List[Dict[str, Any]] = [_beat_view(plan, b, pfx) for b in plan["beats"]]
+    posters, posters_info = _scene_posters(item)
+    if posters:
+        fold = scene_posters.folder(item["user_id"], video_id)
+        sign = lambda k: awsio.presign(k, bkt=awsio.bucket(), expires=POSTER_URL_S)   # noqa: E731
+        for v in beats:
+            v["poster"] = scene_posters.public_view(posters, v["id"], fold, sign)
     return json_response(200, {
         "video_id": video_id, "rev": int(item.get("rev", 1)), "status": item.get("status"), "edit_state": state or "READY",
         "edit_mode": item.get("edit_mode"), "edit_error": item.get("edit_error"),
         "frame": format_options.frame_of(plan), "title": plan.get("title"), "description": plan.get("description"), "theme": plan.get("theme"), "mood": plan.get("mood"), "captions": plan.get("captions", True),
         "voice": (plan.get("tts") or {}).get("voice", ""), "voices": plan.get("voices") or {}, "beats": beats, "chapters": [b["chapter"] for b in plan["beats"] if b.get("chapter")],
         "final": {"url": signed("video_uri"), "rev": item.get("final_rev")},
+        "posters": posters_info,   # {rev: the revision of the final video the pictures come from (null = none), pending: how many are still being made: ask again}
         "preview": {"url": signed("preview_uri"), "rev": item.get("preview_rev")},
         "limits": {"max_beats": MAX_BEATS, "min_words": plan_mod.MIN_BEAT_WORDS, "max_words": plan_mod.MAX_BEAT_WORDS},
         "scene_types": list(SCENE_TYPES),

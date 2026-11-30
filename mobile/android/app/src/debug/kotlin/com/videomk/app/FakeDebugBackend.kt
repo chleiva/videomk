@@ -182,15 +182,46 @@ class FakeDebugBackend(private val deckDemo: Boolean = false) : Backend {
         val local = java.io.File("/data/data/com.videomk.app/files/fake_video.mp4")
         return PlaybackInfo(if (local.exists()) "file://${local.path}" else "https://example.invalid/$videoId.mp4", "A short story about how bees turn nectar into honey.\n\nVideo by Jane Doe on Pexels (https://www.pexels.com)")
     }
-    override suspend fun editorSnapshot(videoId: String) = EditorSnapshot(
-        videoId, 3, EditState.fromServer("IDLE"), null, "How bees make honey", true,
-        listOf(
-            EditorBeat("b1", "Bees visit thousands of flowers every day to collect nectar.", SceneKind.Title, "title", "How bees make honey", "Nectar"),
-            EditorBeat("b2", "Back at the hive, the nectar is passed from bee to bee.", SceneKind.Bullets, "bullets", "Passing the nectar"),
-            EditorBeat("b3", "", SceneKind.Image, "image", "A honeycomb", null, 3.0, false, true, 3.0),
-            EditorBeat("b4", "Fanning wings dries it into honey.", null, "mystery", "", null),
-        ),
-        EditorLimits(6, 70, 90),
-    )
+    override suspend fun editorSnapshot(videoId: String): EditorSnapshot {
+        val dir = java.io.File("/data/data/com.videomk.app/files/fake_posters")
+        if (dir.isDirectory) return postersSnapshot(videoId, dir)
+        return EditorSnapshot(
+            videoId, 3, EditState.fromServer("IDLE"), null, "How bees make honey", true,
+            listOf(
+                EditorBeat("b1", "Bees visit thousands of flowers every day to collect nectar.", SceneKind.Title, "title", "How bees make honey", "Nectar"),
+                EditorBeat("b2", "Back at the hive, the nectar is passed from bee to bee.", SceneKind.Bullets, "bullets", "Passing the nectar"),
+                EditorBeat("b3", "", SceneKind.Image, "image", "A honeycomb", null, 3.0, false, true, 3.0),
+                EditorBeat("b4", "Fanning wings dries it into honey.", null, "mystery", "", null),
+            ),
+            EditorLimits(6, 70, 90),
+        )
+    }
+
+    /** R260 screenshots: `files/fake_posters/` holds scene pictures (`<n>_s.jpg` small, `<n>_l.jpg` large, made from the real renderer by scripts in docs/EDIT_SCENE_PREVIEWS_2026-11-30.md); the list cycles through them like a real video's scenes. `files/fake_video.mp4` makes the play button work. */
+    private fun postersSnapshot(videoId: String, dir: java.io.File): EditorSnapshot {
+        val n = (dir.listFiles { f -> f.name.endsWith("_s.jpg") }?.size ?: 0).coerceAtLeast(1)
+        val kinds = listOf(SceneKind.Title, SceneKind.Gallery, SceneKind.Bullets, SceneKind.Chart, SceneKind.Stat, SceneKind.Quote, SceneKind.Image, SceneKind.Diagram)   // the kind of the picture with the same number (the Mac script draws them in this order)
+        val narr = listOf(
+            "This is a test. A Swiss village with no roads and a two-year-old guide: Matia. Today we walk the cliff path together.",
+            "May 2026, Wengen. With Giovanni, Christian and grandma Elda, Matia steps on her new trail for the first time.",
+            "The walk starts between chalets and viewpoints. Everyone heads for the mountains, smiling.",
+            "Below, the Lauterbrunnen valley opens up, about four hundred metres down. From the terrace, right to the end.",
+            "Meanwhile, someone quietly walks down the village path.",
+        )
+        val finalFile = java.io.File("/data/data/com.videomk.app/files/fake_video.mp4")
+        val beats = (0 until 22).map { i ->
+            val k = i % n
+            val kind = kinds[k % kinds.size]
+            val dur = listOf(7.0, 9.0, 7.0, 8.0, 3.0)[i % 5]
+            EditorBeat(
+                "b$i", narr[i % narr.size], kind, kind.wire, "", null, dur, false,
+                poster = ScenePoster("file://${dir.path}/${k}_s.jpg", "file://${dir.path}/${k}_l.jpg", i * 4.0, i * 4.0 + 3.0, 1080, 607),
+            )
+        }
+        return EditorSnapshot(
+            videoId, 3, EditState.fromServer("IDLE"), null, "Matia en Suiza: Wengen, vacas y cascadas", false, beats, EditorLimits(6, 70, 90),
+            finalUrl = if (finalFile.exists()) "file://${finalFile.path}" else null, finalRev = 3, postersRev = 3,
+        )
+    }
     override suspend fun applyEdits(videoId: String, baseRev: Int, ops: List<EditOp>, mode: RenderMode) = baseRev + 1
 }

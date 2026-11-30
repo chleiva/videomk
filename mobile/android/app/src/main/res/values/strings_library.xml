@@ -183,6 +183,24 @@
     <string name="editor_scene_clip">Video clip</string>
     <string name="editor_scene_gallery">Photo gallery</string>
     <string name="editor_scene_generic">Scene</string>
+    <!-- R260: scene pictures in the editor (docs/EDIT_SCENE_PREVIEWS_2026-11-30.md) -->
+    <plurals name="editor_preview_scene_desc">
+        <item quantity="one">Scene %2$d of %3$d, %4$s, %1$d second, preview</item>
+        <item quantity="other">Scene %2$d of %3$d, %4$s, %1$d seconds, preview</item>
+    </plurals>
+    <string name="editor_preview_scene_desc_no_length">Scene %1$d of %2$d, %3$s, preview</string>
+    <string name="editor_preview_open">Open preview</string>
+    <string name="editor_preview_title">Scene %1$d of %2$d</string>
+    <string name="editor_preview_image_desc">Picture of scene %1$d</string>
+    <string name="editor_preview_play">Play this scene</string>
+    <string name="editor_preview_pause">Pause</string>
+    <string name="editor_preview_sound_on">Turn sound on</string>
+    <string name="editor_preview_sound_off">Turn sound off</string>
+    <string name="editor_preview_prev">Previous scene</string>
+    <string name="editor_preview_next">Next scene</string>
+    <string name="editor_preview_edit_words">Edit words</string>
+    <string name="editor_preview_before_edit">This is the scene as it is in the published video. Your change shows after Preview or Publish.</string>
+    <string name="editor_preview_no_words">A silent pause: nothing is said here.</string>
     <string name="editor_silent_pause">Silent pause</string>
     <string name="editor_silent_pause_hold">Silent pause, %1$d s</string>
     <plurals name="editor_err_min_words">

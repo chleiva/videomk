@@ -64,7 +64,7 @@ class EngineV2(Construct):
         self.chunk_fn = chunk_fn   # the cartoon scenes (backend_stack, `vectorScenes`) let it read scene packages from the catalog bucket
         self.plan_fn = plan_fn   # the deck path (deck.py) switches it on
         self.beat_fn = beat_fn   # the image catalog (catalog.py) gives it read rights when `-c imageCatalog=1`
-        self.editor_get_fn = make_fn("V2EditorGetFn", "v2_editor_get", f"{base}.editor_get.handler", timeout=Duration.seconds(20), memory=512, env=env, layers=layers)
+        self.editor_get_fn = make_fn("V2EditorGetFn", "v2_editor_get", f"{base}.editor_get.handler", timeout=Duration.seconds(28), memory=1024, env=env, layers=layers)
         self.editor_apply_fn = make_fn("V2EditorApplyFn", "v2_editor_apply", f"{base}.editor_apply.handler", timeout=Duration.seconds(20), memory=512, env=env, layers=layers)
         self.selftest_fn = make_fn("V2SelfTestFn", "engine_selftest", f"{base}.selftest_handler.handler", timeout=Duration.seconds(180), memory=10240, env=env, layers=layers)
 
@@ -115,6 +115,10 @@ class EngineV2(Construct):
             fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:GetItem", "dynamodb:UpdateItem"], resources=[videos_table.table_arn]))
         self.editor_get_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject", "s3:GetBucketLocation"], resources=[v2_objects, videos_objects, f"arn:aws:s3:::{assets_bucket}"]))
         self.editor_apply_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject", "s3:PutObject"], resources=[v2_objects]))
+        # R260: the scene posters (engine/scene_posters.py) live in the video's own folder, videos/<user>/<video>/scenes/: the editor makes the missing ones of an older video (a few per request) from its final file,
+        # the finalize step reads the previous index to keep the pictures of unchanged scenes. Existing roles and functions only: no new resource.
+        self.editor_get_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:PutObject"], resources=[f"arn:aws:s3:::{assets_bucket}/videos/*/scenes/*"]))
+        finalize_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[f"arn:aws:s3:::{assets_bucket}/videos/*/scenes/index.json"]))
 
         def invoke(cid: str, fn: _lambda.IFunction, **kw) -> tasks.LambdaInvoke:
             t = tasks.LambdaInvoke(self, cid, lambda_function=fn, payload_response_only=True, **kw)

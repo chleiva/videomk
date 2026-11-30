@@ -14,6 +14,8 @@ import com.videomk.app.core.EditorLimits
 import com.videomk.app.core.EditorSnapshot
 import com.videomk.app.core.PhotoCandidate
 import com.videomk.app.core.RenderMode
+import com.videomk.app.core.ScenePlayback
+import com.videomk.app.core.ScenePreviews
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -49,6 +51,12 @@ data class EditorState(
     val canPublishWithoutChanges: Boolean get() = snapshot?.let { it.previewRev != null && it.previewRev == it.rev && it.finalRev != it.rev } ?: false
     val isLocked: Boolean get() = phase is EditorPhase.Rendering
 
+    /** R260: scene pictures the server is still making (older videos get them a few at a time while the editor is open). */
+    val postersPending: Int get() = snapshot?.postersPending ?: 0
+
+    /** Just this scene of the published video, when it can be played (the enlarged view's play button). */
+    fun playback(beat: EditorBeat): ScenePlayback? = snapshot?.let { ScenePreviews.playback(beat, it.finalUrl, it.finalRev, it.postersRev, allowFile = com.videomk.app.BuildConfig.DEBUG) }   // a local file only in the debug build's fake server
+
     fun isEdited(id: String): Boolean {
         val server = snapshot?.beats?.firstOrNull { it.id == id } ?: return false
         val local = beats.firstOrNull { it.id == id } ?: return false
@@ -58,10 +66,11 @@ data class EditorState(
     fun narrationError(id: String): String? = beats.firstOrNull { it.id == id }?.let { EditorDiff.narrationError(it.narration, limits, it.silent) }
 }
 
-class EditorViewModel(private val videoId: String, private val backend: Backend?, private val onChanged: () -> Unit = {}, private val pollMillis: Long = 4000) : ViewModel() {
+class EditorViewModel(private val videoId: String, private val backend: Backend?, private val onChanged: () -> Unit = {}, private val pollMillis: Long = 4000, private val posterMillis: Long = ScenePreviews.REFETCH_MILLIS) : ViewModel() {
     private val _state = MutableStateFlow(EditorState())
     val state: StateFlow<EditorState> = _state.asStateFlow()
     private var loadJob: Job? = null
+    private var posterJob: Job? = null
 
     init { load() }
 
@@ -69,6 +78,7 @@ class EditorViewModel(private val videoId: String, private val backend: Backend?
 
     fun load() {
         loadJob?.cancel()
+        posterJob?.cancel()
         loadJob = viewModelScope.launch {
             _state.update { it.copy(phase = EditorPhase.Loading, banner = null) }
             try {
@@ -78,10 +88,36 @@ class EditorViewModel(private val videoId: String, private val backend: Backend?
                     val mode = if (s.editMode == "final") RenderMode.Final else RenderMode.Preview
                     _state.update { it.copy(phase = EditorPhase.Rendering(mode)) }
                     waitForRender(mode)
-                } else _state.update { it.copy(phase = EditorPhase.Editing) }
+                } else { _state.update { it.copy(phase = EditorPhase.Editing) }; chasePosters() }
             } catch (e: CancellationException) { throw e }
             catch (e: ApiError) { _state.update { it.copy(phase = EditorPhase.Failed(e.message)) } }
             catch (e: Exception) { _state.update { it.copy(phase = EditorPhase.Failed(ApiError.Server.message)) } }
+        }
+    }
+
+    /**
+     * R260: a video made before scene pictures existed gets them from the server a few at a time, each time the editor asks. While some are still pending, ask again (at most [ScenePreviews.MAX_REFETCH]
+     * times, a second and a half apart) and put the new pictures on the scenes; nothing else of the answer is taken, so unsent edits stay. Any failure just stops it: the kind icons stay.
+     */
+    private fun chasePosters() {
+        if (_state.value.postersPending <= 0) return
+        posterJob?.cancel()
+        posterJob = viewModelScope.launch {
+            repeat(ScenePreviews.MAX_REFETCH) {
+                delay(posterMillis)
+                val st = _state.value
+                val snap = st.snapshot
+                if (snap == null || st.phase != EditorPhase.Editing) return@launch
+                val fresh = try { backendOrFail().editorSnapshot(videoId) } catch (e: CancellationException) { throw e } catch (e: Exception) { return@launch }
+                if (fresh.rev != snap.rev) return@launch   // someone else changed the video: the person reloads when they choose to
+                _state.update { cur ->
+                    cur.copy(
+                        beats = ScenePreviews.mergePosters(cur.beats, fresh.beats),
+                        snapshot = cur.snapshot?.copy(beats = ScenePreviews.mergePosters(cur.snapshot.beats, fresh.beats), postersRev = fresh.postersRev, postersPending = fresh.postersPending, finalUrl = fresh.finalUrl ?: cur.snapshot.finalUrl),
+                    )
+                }
+                if (fresh.postersPending <= 0) return@launch
+            }
         }
     }
 
@@ -125,6 +161,7 @@ class EditorViewModel(private val videoId: String, private val backend: Backend?
         st.beats.firstNotNullOfOrNull { st.narrationError(it.id) }?.let { msg -> _state.update { it.copy(banner = msg) }; return }
         _state.update { it.copy(banner = null) }
         loadJob?.cancel()
+        posterJob?.cancel()
         loadJob = viewModelScope.launch {
             try {
                 backendOrFail().applyEdits(videoId, s.rev, st.ops, mode)
