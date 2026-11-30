@@ -160,6 +160,11 @@ KNOBS: Dict[str, tuple] = {
     "auto_length_on": (True, "bool", None, None),                # R283: True: the length choice "Auto" is offered (capabilities `lengths.auto`) and the quote and Create resolve `target_minutes: "auto"` from the attachments and the request (common/auto_length.py). False: Auto is hidden and a request that still sends it gets today's default length
     "auto_length_photo_s": (3.0, "float", 1.0, 10.0),            # R283: seconds a photo is shown at the natural pace Auto plans for (3.0 = engine.curate.DENSE_SPP, where photos stop sharing the screen)
     "auto_length_max_minutes": (12.0, "float", 0.5, 12.0),       # R283: the longest length Auto proposes (12 = the product maximum; set 8 to keep Auto from proposing more than 8 minutes for a huge library, the plan's own maximum still applies)
+    # ---- R285 (docs/LAZY_MEDIA_ANALYSIS_2026-11-30.md): when a video of My media is READ (safety verdict, description). Flip with `plans_admin.py config set media_analysis_mode lazy`, no deploy.
+    "media_analysis_mode": ("eager", "media_mode", None, None),  # R285: 'eager' (default: today: a video added to My media is checked at ADD, under the day's analysis budget) or 'lazy' (adding stores the file, facts, poster and one picture embedding and nothing else; the safety verdict and the description run once, at FIRST USE in a video)
+    "media_safety_version": (1, "int", 1, 1000),                 # R285: the version of the safety policy a verdict was given under (`safety: {v}` on the item). Bump it to have every item checked again, lazily, at its next use only. Items checked at add under eager count as version 1
+    "lazy_read_factor": (2.0, "float", 1.0, 20.0),               # R285: with lazy, a request with many unread videos reads at most this many times what the video's length can show (length x 0.85 / 6 s a clip); the person's own picks are always read
+    "lazy_read_min": (8, "int", 0, 500),                         # R285: ... and never fewer than this many unread videos (a short video with a few videos still reads them all)
     "pay_api_base": ("", "url", None, None),                     # R279: the pay stack's API address (its ApiUrl output), returned as purchases.api_base so the web knows where to call. Empty = no pay stack
     "pay_tax_mode": ("stripe_tax", "tax_mode", None, None),      # R279: 'stripe_tax' (automatic tax in Checkout, we are the seller) or 'managed' (Stripe Managed Payments, Stripe is the merchant of record: needs Stripe's approval)
     "past_due_grace_days": (7, "int", 0, 60),                    # R279: a card payment that fails keeps the plan this many days (state grace), then the plan is on hold
@@ -226,6 +231,10 @@ def _coerce(name: str, value: Any) -> Any:
     if kind == "pricing_model":
         if value not in PRICING_MODELS:
             raise ValueError(f"{name} must be one of {', '.join(PRICING_MODELS)}")
+        return value
+    if kind == "media_mode":
+        if value not in ("eager", "lazy"):
+            raise ValueError(f"{name} must be eager or lazy")
         return value
     if kind == "cancel_policy":
         if value not in ("full", "staged"):

@@ -29,7 +29,7 @@ from common import library as lib
 from common import library_search as search
 from common import library_video as LV
 from common import library_video_raw as raw
-from common import media_policy, model_roles, safety, stt, vidup as V, vidup_media as M, vision_policy as _vp
+from common import media_policy, media_state as MS, model_roles, safety, stt, vidup as V, vidup_media as M, vision_policy as _vp
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -429,6 +429,69 @@ def library_source(user: str, mid: str, row: Dict[str, Any]) -> M.Remote:
     return M.Remote(url, raw.EXT_FORMAT[ext])
 
 
+VERIFY_WAIT_S, VERIFY_POLL_S = 60.0, 2.0   # another reader has the item: wait this long for its verdict (a read is a few seconds) before reading it again here
+
+
+def _verify_source(user: str, mid: str, row: Dict[str, Any], rec: Dict[str, Any], parts: Dict[str, float]) -> bool:
+    """R285, tier 2: the safety verdict of the WHOLE video, given ONCE, at its first use (what add did under eager: the same sample of up to 9 frames spread over the video, the same provider moderation, the same
+    vision reviewer and policy, the same zero-tolerance strike and hash mark). Returns True when it read the video now. Raises Outcome when the item is (or is now found) refused or unsure: the clip is then
+    `rejected`, which the Create workflow already leaves out of the video (`skipped_media`, reason `unusable`), and the verdict stays on the item for every later video until `media_safety_version` rises.
+    Reads nothing when the item already has a current verdict (checked at add under eager, or given by an earlier use), or its twin under another id of the same person has."""
+    want = int(rec.get("safety_v") or 1)
+    st = MS.safety_state(row, want)
+    if st == MS.VERIFIED:
+        return False
+    if st in (MS.REFUSED, MS.UNSURE):
+        raise Outcome("rejected", reason=str((row.get("safety") or {}).get("why") or st), stage="safety_known")   # known: no cost, nothing re-judged
+    sib, sib_safety = MS.sibling_state(user, mid, row, want)   # the same file under another id: its verdict is this one's (the hash pointer, as for every other duplicate)
+    if sib != MS.UNREAD:
+        MS.record_safety(user, mid, sib, int((sib_safety or {}).get("v") or want), str((sib_safety or {}).get("why") or ""))
+        if sib != MS.VERIFIED:
+            raise Outcome("rejected", reason=str((sib_safety or {}).get("why") or sib), stage="safety_twin")
+        return False
+    waited = 0.0
+    while not MS.claim_read(user, mid):   # one reader at a time per item (two moments of one video, two videos using it at once)
+        if waited >= VERIFY_WAIT_S:
+            break
+        time.sleep(VERIFY_POLL_S)
+        waited += VERIFY_POLL_S
+        fresh = lib.get_item(user, mid) or {}
+        if MS.safety_state(fresh, want) == MS.VERIFIED:
+            return False
+        if MS.safety_state(fresh, want) in (MS.REFUSED, MS.UNSURE):
+            raise Outcome("rejected", reason=str((fresh.get("safety") or {}).get("why") or "refused"), stage="safety_known")
+    try:
+        src = library_source(user, mid, row)
+        samples = M.sample(src, float(row.get("dur") or 0.0) or 1.0)
+        sheet = M.contact_sheet(samples)
+    except M.Rejected as e:   # the file cannot be read right now: nothing is decided, nothing is recorded; the clip fails and a later use tries again
+        MS.release_read(user, mid)
+        raise Technical(f"source unreadable: {e.code}") from e
+    mod: Dict[str, Any] = {}
+    why = moderate_image(sheet, mod)
+    if why:
+        real = _real_verdict(why)
+        if not real:   # "moderation:unavailable" and the like: the provider could not answer
+            MS.release_read(user, mid)
+            raise Technical("moderation unavailable")
+        MS.record_safety(user, mid, MS.REFUSED, want, str(why))
+        raise Outcome("rejected", bad=True, strike=True, reason=str(why), stage="source_moderation", confirmed=bool(mod.get("flagged")))
+    ok, reason, verdict, usd = vision_verdict(sheet)
+    parts["vision_source"] = usd
+    if ok:
+        MS.record_safety(user, mid, MS.VERIFIED, want)
+        return True
+    real = _real_verdict(reason) and reason != "policy:unsure"
+    if real:
+        MS.record_safety(user, mid, MS.REFUSED, want, str(reason))
+        raise Outcome("rejected", bad=True, strike=True, reason=str(reason), stage="source_verdict", confirmed=True)
+    if reason == "policy:unsure" and verdict:   # the reviewer ANSWERED and was not sure: that is a verdict (kept until the policy changes); an error or an unreadable answer is not
+        MS.record_safety(user, mid, MS.UNSURE, want, "unsure")
+        raise Outcome("rejected", reason=str(reason), stage="source_verdict")
+    MS.release_read(user, mid)
+    raise Technical(f"safety reading failed: {str(reason)[:40]}")
+
+
 def _analyse_library(user: str, cid: str, rec: Dict[str, Any], parts: Dict[str, float]) -> Dict[str, Any]:
     """PREPARE: the 5 s cut (from `start`) of a raw library video becomes a clip, by the same pipeline as a phone clip (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6)."""
     mid, start, use_audio = str(rec["src_lib"]), float(rec.get("start") or 0.0), bool(rec.get("use_audio"))
@@ -448,6 +511,8 @@ def _analyse_library(user: str, cid: str, rec: Dict[str, Any], parts: Dict[str, 
         tm[name] = round((now - t_mark[0]) * 1000.0)
         t_mark[0] = now
 
+    if _verify_source(user, mid, row, rec, parts):   # R285: the whole video's safety verdict, once, at first use (no-op for an item that already has a current one)
+        lap("source_safety")
     src = library_source(user, mid, row)
     used = V.rec_used_seconds(rec)   # the length this clip was prepared for (stamped when the preparation was asked)
     with tempfile.TemporaryDirectory() as tmp:
@@ -474,8 +539,12 @@ def _library_claim_upload_cost(user: str, mid: str) -> float:
     return float(row.get("c_up") or 0.0)
 
 
-def _library_first_use(user: str, mid: str, summary: str, lines: List[str]) -> None:
+def _library_first_use(user: str, mid: str, summary: str, lines: List[str], cost: float = 0.0) -> None:
     """The first time a library video is made into a clip its description is kept on the item and its words go into the index row, so a search by words finds it from then on."""
+    try:
+        MS.record_analysis(user, mid, cost)   # R285: a lazy item has been read for the planner (no-op for an item added under eager)
+    except Exception:   # noqa: BLE001
+        logger.exception("VIDUP_ANALYSIS_STAMP_FAILED")
     if not summary or summary == V.NO_DESCRIPTION:
         return
     try:
@@ -510,16 +579,17 @@ def _ingest(user: str, mid: str, row: Dict[str, Any], parts: Dict[str, float]) -
     facts = M.validate(info, V.LIBRARY_MAX_SOURCE_SECONDS)
     facts.update({"created": info.get("created"), "rotation": int((info.get("video") or {}).get("rotation") or 0), "audio_codec": (info.get("audio") or {}).get("codec")})
     samples = M.sample(src, facts["source_duration"])
-    sheet = M.contact_sheet(samples)
-    mod: Dict[str, Any] = {}
-    why = moderate_image(sheet, mod)
-    if why:
-        raise Outcome("rejected", bad=_real_verdict(why), strike=_real_verdict(why), reason=str(why), confirmed=bool(mod.get("flagged")) and _real_verdict(why))
-    ok, reason, _verdict, usd = vision_verdict(sheet)
-    parts["vision"] = usd
-    if not ok:
-        real = _real_verdict(reason) and reason != "policy:unsure"
-        raise Outcome("rejected", bad=real, strike=real, reason=str(reason), confirmed=real)
+    if row.get("ma") != MS.LAZY:   # R285: under lazy the add reads NOTHING with a model: the verdict is given once, at the first use (`_verify_source`); eager is exactly what it was
+        sheet = M.contact_sheet(samples)
+        mod: Dict[str, Any] = {}
+        why = moderate_image(sheet, mod)
+        if why:
+            raise Outcome("rejected", bad=_real_verdict(why), strike=_real_verdict(why), reason=str(why), confirmed=bool(mod.get("flagged")) and _real_verdict(why))
+        ok, reason, _verdict, usd = vision_verdict(sheet)
+        parts["vision"] = usd
+        if not ok:
+            real = _real_verdict(reason) and reason != "policy:unsure"
+            raise Outcome("rejected", bad=real, strike=real, reason=str(reason), confirmed=real)
     i = M.pick_poster(samples)
     big = samples[i][1]
     try:
@@ -547,6 +617,7 @@ def ingest_library(user: str, mid: str) -> str:
         return "skipped"   # a second delivery of the same invoke, or a video that was deleted
     started = time.time()
     parts: Dict[str, float] = {}
+    lazy_add = row.get("ma") == MS.LAZY   # R285: nothing was reserved against the day's analysis budget, and what the add costs is not counted against it either
     reserved_day, reserved = str(row.get("bday") or V.today()), float(row.get("bres") or raw.UPLOAD_RESERVE_USD)
     status, code, facts, nov = "failed", "check_failed", {}, False
     _JUDGE.rejudge = None
@@ -555,12 +626,16 @@ def ingest_library(user: str, mid: str) -> str:
             dup = raw.claim_fingerprint(user, mid, row)
             if dup:
                 raw.mark_rejected(user, mid, "duplicate", dup_of=dup)
-                V.settle_budget(reserved_day, reserved, 0.0)
+                if not lazy_add:
+                    V.settle_budget(reserved_day, reserved, 0.0)
                 return "rejected"
             row = lib.get_item(user, mid, ready_only=False) or row
         facts, nov = _ingest(user, mid, row, parts)
         status, code = "ready", ""
-        _settle_rejudge("allowed")   # an old unconfirmed mark on this file: judged again, passed: the mark is cleared
+        if lazy_add:
+            _JUDGE.rejudge = None   # R285: nothing was judged at add: an old unconfirmed mark stays until the file is judged at its first use
+        else:
+            _settle_rejudge("allowed")   # an old unconfirmed mark on this file: judged again, passed: the mark is cleared
     except Outcome as o:
         status, code = "rejected", "rejected"
         if o.bad and row.get("hash"):
@@ -590,7 +665,7 @@ def ingest_library(user: str, mid: str) -> str:
         if status == "ready":
             for attempt in range(4):   # many videos of one person finishing at once can conflict on a row: try again, then fail closed (the app retries) rather than leave it processing
                 try:
-                    if not raw.mark_ready(user, mid, facts, cost, nov=nov):
+                    if not raw.mark_ready(user, mid, facts, cost, nov=nov, lazy=lazy_add):
                         status = "skipped"
                     break
                 except lib.Busy:
@@ -605,11 +680,12 @@ def ingest_library(user: str, mid: str) -> str:
             raw.mark_failed(user, mid, code)
     except Exception:   # noqa: BLE001
         logger.exception("VIDUP_LIBRARY_RECORD_FAILED")
-    try:
-        V.settle_budget(reserved_day, reserved, cost)
-    except Exception:   # noqa: BLE001
-        logger.exception("VIDUP_SETTLE_FAILED")
-    logger.info("VIDUP_LIBRARY_DONE user=%s id=%s status=%s code=%s cost_usd=%s parts=%s total_ms=%s", user, mid, status, code, cost, json.dumps({k: round(v, 6) for k, v in parts.items()}),
+    if not lazy_add:
+        try:
+            V.settle_budget(reserved_day, reserved, cost)
+        except Exception:   # noqa: BLE001
+            logger.exception("VIDUP_SETTLE_FAILED")
+    logger.info("VIDUP_LIBRARY_DONE user=%s id=%s status=%s code=%s mode=%s cost_usd=%s parts=%s total_ms=%s", user, mid, status, code, "lazy" if lazy_add else "eager", cost, json.dumps({k: round(v, 6) for k, v in parts.items()}),
                 round((time.time() - started) * 1000))   # counters only
     return status
 
@@ -666,7 +742,7 @@ def run(user: str, cid: str) -> str:
             V.update_record(user, cid, fields, expect=V.ANALYSING)
             if lib_id:
                 V.remember_hash(user, str(tag), cid)
-                _library_first_use(user, str(lib_id), final.get("summary") or "", list(final.get("lines") or []))
+                _library_first_use(user, str(lib_id), final.get("summary") or "", list(final.get("lines") or []), cost)
             elif not final.get("dup_of"):
                 V.remember_hash(user, f"{final['hash']}:{'a' if rec.get('use_audio') else 'n'}", cid)
         else:   # nothing but the verdict and what it cost is kept: no frames, no description, no transcript

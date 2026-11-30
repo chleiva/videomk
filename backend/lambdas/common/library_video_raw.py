@@ -423,16 +423,25 @@ def complete(user: str, mid: str, body: Dict[str, Any]) -> Tuple[int, Dict[str, 
     if int(head["ContentLength"]) != int(row["size_b"]):   # the slot's size is exact (signed part lengths / POST policy), so a different size is not the file that was reserved
         mark_rejected(user, mid, "unsupported")
         raise lib.LibraryError(400, i18n.Localized("library.video.unsupported"), code="unsupported")
-    try:
-        day = V.reserve_budget(plan, r, cfg, UPLOAD_RESERVE_USD)
-    except V.Refused:
-        raise lib.LibraryError(503, i18n.Localized("vidup.paused"), code="video_upload_paused") from None
+    from common import media_state as MS
+    lazy = MS.lazy(cfg)   # R285: adding stores the file, its facts, a poster and one embedding: no model reads it, so the day's analysis budget has nothing to reserve and `video_upload_paused` cannot come from it
+    day = None
+    if not lazy:
+        try:
+            day = V.reserve_budget(plan, r, cfg, UPLOAD_RESERVE_USD)
+        except V.Refused:
+            raise lib.LibraryError(503, i18n.Localized("vidup.paused"), code="video_upload_paused") from None
     now = lib.now_iso()
     try:
-        lib.table().update_item(Key={"user_id": user, "sk": f"m#{mid}"}, UpdateExpression="SET st = :p, upd = :u, bday = :d, bres = :r REMOVE mpu", ConditionExpression="st IN (:a, :f)",
-                                ExpressionAttributeValues={":p": PROCESSING, ":u": now, ":d": day, ":r": Decimal(str(UPLOAD_RESERVE_USD)), ":a": PENDING, ":f": FAILED})
+        if lazy:
+            lib.table().update_item(Key={"user_id": user, "sk": f"m#{mid}"}, UpdateExpression="SET st = :p, upd = :u, ma = :ma REMOVE mpu, bday, bres", ConditionExpression="st IN (:a, :f)",
+                                    ExpressionAttributeValues={":p": PROCESSING, ":u": now, ":ma": MS.LAZY, ":a": PENDING, ":f": FAILED})
+        else:
+            lib.table().update_item(Key={"user_id": user, "sk": f"m#{mid}"}, UpdateExpression="SET st = :p, upd = :u, bday = :d, bres = :r REMOVE mpu, ma", ConditionExpression="st IN (:a, :f)",
+                                    ExpressionAttributeValues={":p": PROCESSING, ":u": now, ":d": day, ":r": Decimal(str(UPLOAD_RESERVE_USD)), ":a": PENDING, ":f": FAILED})
     except ClientError as e:
-        V.release_budget(day, UPLOAD_RESERVE_USD)
+        if day:
+            V.release_budget(day, UPLOAD_RESERVE_USD)
         if e.response["Error"]["Code"] == "ConditionalCheckFailedException":   # another call got there first
             return 202, {"status": "processing", "id": mid}
         raise
@@ -440,8 +449,9 @@ def complete(user: str, mid: str, body: Dict[str, Any]) -> Tuple[int, Dict[str, 
         _lam().invoke(FunctionName=os.environ["VIDUP_ANALYSE_FUNCTION"], InvocationType="Event", Payload=__import__("json").dumps({"mode": "library_ingest", "user": user, "id": mid}).encode())
     except Exception:   # noqa: BLE001
         logger.exception("LIBRARY_VIDEO_INVOKE_FAILED")
-        V.release_budget(day, UPLOAD_RESERVE_USD)
-        lib.table().update_item(Key={"user_id": user, "sk": f"m#{mid}"}, UpdateExpression="SET st = :f, upd = :u REMOVE bday, bres", ExpressionAttributeValues={":f": FAILED, ":u": lib.now_iso()})
+        if day:
+            V.release_budget(day, UPLOAD_RESERVE_USD)
+        lib.table().update_item(Key={"user_id": user, "sk": f"m#{mid}"}, UpdateExpression="SET st = :f, upd = :u REMOVE bday, bres, ma", ExpressionAttributeValues={":f": FAILED, ":u": lib.now_iso()})
         raise lib.LibraryError(502, i18n.Localized("library.video.failed"), code="check_failed") from None
     return 202, {"status": "processing", "id": mid}
 
@@ -510,7 +520,7 @@ def capture_time(row: Dict[str, Any], facts: Dict[str, Any]) -> Optional[str]:
     return taken
 
 
-def mark_ready(user: str, mid: str, facts: Dict[str, Any], cost_usd: float, *, nov: bool = False) -> bool:
+def mark_ready(user: str, mid: str, facts: Dict[str, Any], cost_usd: float, *, nov: bool = False, lazy: bool = False) -> bool:
     """processing -> ready in ONE transaction with the video's index row and the year facet. False when it was not processing any more (a repeated invocation)."""
     row = lib.get_item(user, mid, ready_only=False)
     if not is_raw(row) or row.get("st") != PROCESSING:
@@ -519,7 +529,7 @@ def mark_ready(user: str, mid: str, facts: Dict[str, Any], cost_usd: float, *, n
     base = (taken or row["added"])[:19]
     srt = f"{base}#{mid}"
     transient = bool(row.get("transient"))   # R251: no index row, no timeline entry, no facet: it is not in My media; its `pend` becomes the sweeper's mark and `created` its time of last use
-    sets = {"st": READY, **({} if transient else {"srt": srt}), "w": int(facts["w"]), "h": int(facts["h"]), "dur": Decimal(str(round(float(facts["source_duration"]), 2))), "aud": bool(facts.get("has_audio")),
+    sets: Dict[str, Any] = {"st": READY, **({} if transient else {"srt": srt}), "w": int(facts["w"]), "h": int(facts["h"]), "dur": Decimal(str(round(float(facts["source_duration"]), 2))), "aud": bool(facts.get("has_audio")),
             "vc": str(facts.get("codec") or "")[:20], "rot": int(facts.get("rotation") or 0), "c_up": Decimal(str(round(float(cost_usd), 6))), "upd": lib.now_iso()}
     if facts.get("fps"):
         sets["fps"] = Decimal(str(round(float(facts["fps"]), 2)))
@@ -529,6 +539,8 @@ def mark_ready(user: str, mid: str, facts: Dict[str, Any], cost_usd: float, *, n
         sets["taken"] = taken
     if nov:
         sets["nov"] = True
+    if lazy:   # R285: added under lazy: `analysis.v = 0` = "not read yet" (no safety verdict, no description); a row without it was checked at add
+        sets["analysis"] = {"v": 0}
     if transient:
         sets["pend"], sets["created"] = TRANSIENT_PEND, lib.now_iso()
     names = {f"#a{i}": k for i, k in enumerate(sets)}
