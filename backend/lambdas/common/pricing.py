@@ -253,12 +253,13 @@ def capacity(minutes: float, n_photos: int, assets: Sequence[Dict[str, Any]], *,
 
 # ------------------------------------------------------------------------------------------------ how long
 def eta(minutes: Any, *, resolution: Any = "1080p", look: Any = None, n_photos: int = 0, n_short_videos: int = 0, source_minutes: Sequence[int] = (), concurrency: int = 5,
-        watermark: bool = True, digest: bool = False, cached_sources: int = 0, cached_flags: Optional[Sequence[bool]] = None) -> Dict[str, Any]:
-    """Seconds AFTER the upload: {"low", "high", "model"}. low = the median of the length-based run (planning, voices, pictures, render: common.eta, M on 315 QA videos) plus the longest of the
-    understanding parts that run side by side; high = its p90 plus ALL understanding parts one after the other, sources at their p90. Upload time is NOT included (the app measures it).
-    Understanding: short videos by count at the live analysis concurrency (waves of ETA_CLIP_S), photos by count, long sources by minutes (the longest, they run side by side)."""
-    from common import eta as base_eta
-    p50, p90 = base_eta.estimate(minutes, resolution or "1080p", look, watermark=watermark)
+        watermark: bool = True, digest: bool = False, cached_sources: int = 0, cached_flags: Optional[Sequence[bool]] = None, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Seconds AFTER the upload: {"low", "expected", "high", "phases", "model"} (p20, p50, p90 of the run). R259: ONE model for the quote and for the live time left (common/eta.py: plan, scenes, render
+    and finish by length, resolution and look, fitted on the Step Functions history of QA, docs/ETA_CALCULATOR_2026-11-30.md) plus the understanding of what the person attached, which the quote knows
+    best: short videos by count at the live analysis concurrency (waves of ETA_CLIP_S), photos by count, long sources by minutes (the longest: they run side by side; with the digest, cached ones about 0,
+    then the cut of the moments the plan shows). Upload time is NOT included (the app measures it)."""
+    from common import eta as model
+    k = model.knobs(cfg)
     conc = max(1, int(concurrency))
     waves = math.ceil(max(0, int(n_short_videos)) / conc)
     clips_lo, clips_hi = waves * ETA_CLIP_S[0], waves * ETA_CLIP_S[1]
@@ -276,14 +277,17 @@ def eta(minutes: Any, *, resolution: Any = "1080p", look: Any = None, n_photos: 
         src_lo, cut_lo, cut_hi = max(per), ETA_CUT_S[0], ETA_CUT_S[1]
     else:
         src_lo = max([ETA_SOURCE_FIXED_S + ETA_SOURCE_PER_MIN_S * int(m) for m in source_minutes], default=0.0)
-    low = p50 + max(clips_lo, photos, src_lo) + cut_lo
-    high = p90 + clips_hi + photos + src_lo * ETA_SOURCE_P90 + cut_hi
-    return {"low": int(round(low)), "high": int(round(max(high, low))),
-            "model": {"upload": "excluded", "plan_and_render": "M: common/eta.py, Step Functions wall time of 315 completed QA videos (29 Nov 2026), by length and resolution",
-                      "clip_analysis": f"M: {ETA_CLIP_S[0]:g} s median, {ETA_CLIP_S[1]:g} s worst measured per clip, in waves of {conc} (concurrency knob quote_analysis_concurrency)",
-                      "photo_analysis": f"E: {ETA_PHOTO_FIXED_S:g} s + {ETA_PHOTO_PER_S:g} s per photo",
-                      **({"digest": f"M/E: {ETA_DIGEST_FIXED_S:g} s + {ETA_DIGEST_PER_MIN_S:g} s per source minute (at most {ETA_DIGEST_MAX_S:g} s), {ETA_DIGEST_CACHED_S:g} s when cached, then the cut {ETA_CUT_S[0]:g} to {ETA_CUT_S[1]:g} s"} if digest and source_minutes else {}),
-                      "long_sources": f"M for one 120 min source (296 s): {ETA_SOURCE_FIXED_S:g} s + {ETA_SOURCE_PER_MIN_S:g} s per source minute, sources side by side (E), p90 x{ETA_SOURCE_P90}"}}
+    und_exp = max(max(clips_lo, photos, src_lo) + cut_lo, k["understand_floor_s"])
+    und_hi = clips_hi + photos + src_lo * ETA_SOURCE_P90 + cut_hi
+    f = model.facts(minutes, resolution or "1080p", look, watermark=watermark, n_photos=n_photos, n_clips=n_short_videos, source_minutes=[float(m) for m in source_minutes], concurrency=conc)
+    r = model.predict(f, k, understand=(und_exp * k["bands"]["understand"][0], und_exp, max(und_hi, und_exp)))
+    model_info = {"upload": "excluded", "plan_and_render": "M: common/eta.py phases, fitted on the Step Functions wall time of the completed QA videos (docs/fixtures/eta/qa_fit.json), by length, resolution and look",
+                  "clip_analysis": f"M: {ETA_CLIP_S[0]:g} s median, {ETA_CLIP_S[1]:g} s worst measured per clip, in waves of {conc} (concurrency knob quote_analysis_concurrency)",
+                  "photo_analysis": f"E: {ETA_PHOTO_FIXED_S:g} s + {ETA_PHOTO_PER_S:g} s per photo",
+                  **({"digest": f"M/E: {ETA_DIGEST_FIXED_S:g} s + {ETA_DIGEST_PER_MIN_S:g} s per source minute (at most {ETA_DIGEST_MAX_S:g} s), {ETA_DIGEST_CACHED_S:g} s when cached, then the cut {ETA_CUT_S[0]:g} to {ETA_CUT_S[1]:g} s"} if digest and source_minutes else {}),
+                  "long_sources": f"M for one 120 min source (296 s): {ETA_SOURCE_FIXED_S:g} s + {ETA_SOURCE_PER_MIN_S:g} s per source minute, sources side by side (E), p90 x{ETA_SOURCE_P90}",
+                  "bands": "low = p20, expected = p50, high = p90 of actual / predicted on the measured runs", "formula": [{"phase": p, "line": t} for p, t in model.explain(f, k)]}
+    return {"low": r["low"], "expected": r["expected"], "high": r["high"], "phases": r["phases"], "model": model_info}
 
 
 # ------------------------------------------------------------------------------------------------ the R199 alarm

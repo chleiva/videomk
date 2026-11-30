@@ -395,12 +395,12 @@ def test_the_estimate_is_close_to_what_was_measured(minutes, res, look, p50, p90
 
 def test_a_long_4k_video_is_told_to_take_half_an_hour_not_eight_minutes():
     p50, p90 = eta.estimate(12, "2160p", "cartoon")
-    assert 25 * 60 <= p50 <= 35 * 60 and 35 * 60 <= p90 <= 45 * 60                 # the QA video: 24 minutes of rendering alone, then the finish
+    assert 25 * 60 <= p50 <= 40 * 60 and 35 * 60 <= p90 <= 50 * 60                 # the QA video: 24 minutes of rendering alone, then the finish (R259: refitted on 342 QA runs)
     p50_hd, _ = eta.estimate(12, "1080p", "cartoon")
-    assert p50 > 3 * p50_hd and p50_hd < 12 * 60                                    # 4K is several times slower; HD stays under ten minutes of the old formula's range
-    assert eta.minutes_range(p50, p90) == (30, 40)
-    assert eta.note(p50, p90, "en") == "This is a long video: about 30 to 40 minutes. You can leave: we will tell you when it is ready."
-    assert eta.note(p50, p90, "es") == "Este es un video largo: tardará entre 30 y 40 minutos. Puedes salir: te avisaremos cuando esté listo."
+    assert p50 > 1.5 * p50_hd and p50_hd < 20 * 60                                  # 4K is slower; a 12-minute HD cartoon took 17 minutes on QA (R259: the old formula said under 10)
+    assert eta.minutes_range(p50, p90) == (30, 45)
+    assert eta.note(p50, p90, "en") == "This is a long video: about 30 to 45 minutes. You can leave: we will tell you when it is ready."
+    assert eta.note(p50, p90, "es") == "Este es un video largo: tardará entre 30 y 45 minutos. Puedes salir: te avisaremos cuando esté listo."
     assert eta.note(p50, p90, "fr") == eta.note(p50, p90, "en")
 
 
@@ -419,17 +419,18 @@ def _making(minutes, res, created, status="ASSETS_CREATION", look="cartoon"):
     return {"status": status, "created_at": created, "request_json": json.dumps({"options": {"target_minutes": minutes, "resolution": res, "look": look}})}
 
 
-def test_the_card_fields_say_what_is_left_and_never_invent_minutes_past_the_p90():
+def test_the_card_fields_say_what_is_left_and_never_keep_a_stale_number_past_the_p90():
     from datetime import datetime, timezone
     t0 = datetime(2026, 11, 29, 12, 0, 0, tzinfo=timezone.utc)
     iso = "2026-11-29T12:00:00Z"
     p50, p90 = eta.estimate(12, "2160p", "cartoon")
     early = eta.fields(_making(12, "2160p", iso), "en", now=t0.timestamp() + 60)
-    assert early["eta_seconds_p50"] == p50 and early["eta_seconds_p90"] == p90 and early["eta_seconds"] == p50 - 60 and early["eta_long"] is True and "30 to 40" in early["eta_note"]
+    assert early["eta_seconds_p50"] == p50 and early["eta_seconds_p90"] == p90 and early["eta_seconds"] == p50 - 60 and early["eta_long"] is True and "30 to 45" in early["eta_note"]
+    assert early["eta"]["left_s"]["expected"] == p50 - 60 and early["eta"]["late"] is False and early["eta"]["stalled"] is False
     mid = eta.fields(_making(12, "2160p", iso), "es", now=t0.timestamp() + p50 + 10)
-    assert mid["eta_seconds"] == p90 - p50 - 10 and "entre 30 y 40" in mid["eta_note"]   # past the median: until the p90
+    assert "entre 30 y 45" in mid["eta_note"] and mid["eta_seconds"] >= 60              # past the median: a fresh remainder, never a stale small number
     late = eta.fields(_making(12, "2160p", iso), "en", now=t0.timestamp() + p90 + 1)
-    assert late["eta_seconds"] is None and late["eta_overrun"] is True            # the case of the 42 minutes of "about 8 min left"
+    assert late["eta"]["late"] is True and late["eta_overrun"] is True                    # the case of the 42 minutes of "about 8 min left": it is now said to be late
     short = eta.fields(_making(1, "1080p", iso, look=None), "en", now=t0.timestamp() + 30)
     assert "eta_long" not in short and "eta_note" not in short and short["eta_seconds"] >= 60
     for status in ("COMPLETE", "FAILED", "CANCELLED", "REJECTED"):

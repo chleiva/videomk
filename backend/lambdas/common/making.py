@@ -17,7 +17,12 @@ from typing import Any, Callable, Dict, List, Optional
 from . import i18n
 
 ATTR_PLAN, ATTR_DONE, ATTR_THUMBS, ATTR_STEP = "making_plan", "making_done", "making_thumbs", "making_step"
-ATTRS = (ATTR_PLAN, ATTR_DONE, ATTR_THUMBS, ATTR_STEP)
+# R259 (docs/ETA_CALCULATOR_2026-11-30.md): the stamps the live time-left reads, written next to the progress above (engine/making_progress.py), removed with it when the video is complete.
+# Epoch seconds, except the render counters: p0 the plan step began, p1 the plan was stored (the scenes begin), last the latest scene finished, rn the render chunks in all,
+# rd the chunks finished (a set of their numbers: it only grows), rt when the latest chunk finished, f0 the last step began (stitching).
+ATTR_P0, ATTR_P1, ATTR_LAST, ATTR_RN, ATTR_RD, ATTR_RT, ATTR_F0 = "making_p0", "making_p1", "making_last", "making_rn", "making_rd", "making_rt", "making_f0"
+STAMPS = (ATTR_P0, ATTR_P1, ATTR_LAST, ATTR_RN, ATTR_RD, ATTR_RT, ATTR_F0)
+ATTRS = (ATTR_PLAN, ATTR_DONE, ATTR_THUMBS, ATTR_STEP) + STAMPS
 STEP_FINISH = "finish"
 MAKING_STATUS = "ASSETS_CREATION"   # the record's status from the moment the plan exists until the video is complete (the only state in which progress is written)
 # a video in one of these states has no Making status: nothing is planned yet, or nothing is being made any more

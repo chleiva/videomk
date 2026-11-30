@@ -15,6 +15,8 @@ video runs the same beat function and records nothing).
 import io
 import logging
 import os
+import time
+from decimal import Decimal
 from typing import Any, Dict, Optional, Tuple
 
 import boto3
@@ -37,10 +39,12 @@ def _table():
 
 # ----------------------------------------------------------------------------- the record
 def begin(video_id: str) -> None:
-    """The plan step starts: an earlier attempt's progress is forgotten, so the counter of this run starts from nothing."""
+    """The plan step starts: an earlier attempt's progress is forgotten, so the counter of this run starts from nothing. R259: and the time it started is stamped (making_p0)."""
     try:
-        _table().update_item(Key={"video_id": video_id}, UpdateExpression="REMOVE " + ", ".join(f"#a{i}" for i in range(len(making.ATTRS))),
-                             ConditionExpression="attribute_exists(video_id)", ExpressionAttributeNames={f"#a{i}": a for i, a in enumerate(making.ATTRS)})
+        gone = [a for a in making.ATTRS if a != making.ATTR_P0]
+        _table().update_item(Key={"video_id": video_id}, UpdateExpression="SET #p0 = :now REMOVE " + ", ".join(f"#a{i}" for i in range(len(gone))),
+                             ConditionExpression="attribute_exists(video_id)", ExpressionAttributeNames={**{f"#a{i}": a for i, a in enumerate(gone)}, "#p0": making.ATTR_P0},
+                             ExpressionAttributeValues={":now": Decimal(str(round(time.time(), 1)))})
     except Exception:   # noqa: BLE001
         logging.warning("MAKING_BEGIN_FAILED video=%s", video_id)
 
@@ -48,7 +52,7 @@ def begin(video_id: str) -> None:
 def plan_attributes(plan: Dict[str, Any]) -> Dict[str, Any]:
     """The attributes the plan step stores together with the status change: the manifest of the planned scenes. {} if it cannot be built (the video is made all the same)."""
     try:
-        return {making.ATTR_PLAN: making.manifest(plan)}
+        return {making.ATTR_PLAN: making.manifest(plan), making.ATTR_P1: Decimal(str(round(time.time(), 1)))}   # R259: the plan is stored now: the scenes begin
     except Exception:   # noqa: BLE001
         logging.warning("MAKING_MANIFEST_FAILED")
         return {}
@@ -64,13 +68,14 @@ def mark_done(video_id: str, beat_id: str, has_thumb: bool) -> bool:
     """Adds the scene to the done set (and to the thumbnail set). Sets only grow: a repeated or late call changes nothing, and the count never goes down.
     Only while the video is being made; False when it is not (finished, failed, cancelled, or an edit)."""
     names = {"#s": "status", "#d": making.ATTR_DONE, "#p": making.ATTR_PLAN}
-    expr = "ADD #d :b"
+    names["#l"] = making.ATTR_LAST   # R259: when the latest scene finished (the live time-left reads it; a stalled run is one where it stops moving)
+    expr = "SET #l = :now ADD #d :b"
     if has_thumb:
         names["#t"] = making.ATTR_THUMBS
         expr += ", #t :b"
     try:
         _table().update_item(Key={"video_id": video_id}, UpdateExpression=expr, ConditionExpression="#s = :making AND attribute_exists(#p)",
-                             ExpressionAttributeNames=names, ExpressionAttributeValues={":b": {beat_id}, ":making": making.MAKING_STATUS})
+                             ExpressionAttributeNames=names, ExpressionAttributeValues={":b": {beat_id}, ":making": making.MAKING_STATUS, ":now": Decimal(str(round(time.time(), 1)))})
         return True
     except ClientError as e:
         if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
@@ -81,11 +86,43 @@ def mark_done(video_id: str, beat_id: str, has_thumb: bool) -> bool:
 def finishing(video_id: str) -> None:
     """The last step has started (stitching the scenes into the file). Only while the video is being made."""
     try:
-        _table().update_item(Key={"video_id": video_id}, UpdateExpression="SET #k = :v", ConditionExpression="#s = :making AND attribute_exists(#p)",
-                             ExpressionAttributeNames={"#k": making.ATTR_STEP, "#s": "status", "#p": making.ATTR_PLAN},
-                             ExpressionAttributeValues={":v": making.STEP_FINISH, ":making": making.MAKING_STATUS})
+        _table().update_item(Key={"video_id": video_id}, UpdateExpression="SET #k = :v, #f = :now", ConditionExpression="#s = :making AND attribute_exists(#p)",
+                             ExpressionAttributeNames={"#k": making.ATTR_STEP, "#s": "status", "#p": making.ATTR_PLAN, "#f": making.ATTR_F0},
+                             ExpressionAttributeValues={":v": making.STEP_FINISH, ":making": making.MAKING_STATUS, ":now": Decimal(str(round(time.time(), 1)))})
     except Exception:   # noqa: BLE001 - includes "not being made": nothing to say
         pass
+
+
+def render_started(video_id: str, total: int) -> None:
+    """R259: the timeline is built and `total` render chunks will run (timeline step, first render only). Only while the video is being made; never raises."""
+    try:
+        _table().update_item(Key={"video_id": video_id}, UpdateExpression="SET #n = :n", ConditionExpression="#s = :making AND attribute_exists(#p)",
+                             ExpressionAttributeNames={"#n": making.ATTR_RN, "#s": "status", "#p": making.ATTR_PLAN}, ExpressionAttributeValues={":n": int(total), ":making": making.MAKING_STATUS})
+    except Exception:   # noqa: BLE001
+        pass
+
+
+def chunk_done(video_id: str, k: int) -> None:
+    """R259: render chunk number `k` is stored. A set that only grows (a retried chunk counts once) and the time of the latest one. Only while the video is being made; never raises."""
+    try:
+        _table().update_item(Key={"video_id": video_id}, UpdateExpression="SET #t = :now ADD #d :k", ConditionExpression="#s = :making AND attribute_exists(#p)",
+                             ExpressionAttributeNames={"#t": making.ATTR_RT, "#d": making.ATTR_RD, "#s": "status", "#p": making.ATTR_PLAN},
+                             ExpressionAttributeValues={":k": {int(k)}, ":making": making.MAKING_STATUS, ":now": Decimal(str(round(time.time(), 1)))})
+    except Exception:   # noqa: BLE001
+        pass
+
+
+def actual(video_id: str, now: Optional[float] = None) -> Dict[str, Any]:
+    """R259: the REAL seconds of each phase of a video that has just finished, as `{"eta_actual": '<compact JSON>'}` for the row (the daily calibration reads them, common/eta_cal.py), or {}.
+    From the stamps above and the row's own `created_at`: u (Create to the plan step), p (plan), s (scenes: the cut and the pictures and voices), r (timeline, render, watermark), f (this last step),
+    t (all), with what drove them: m minutes asked, px 1|4, lc look class, ch render chunks, sc scenes. Never raises."""
+    try:
+        from common import eta
+        item = _table().get_item(Key={"video_id": video_id}, ConsistentRead=True).get("Item") or {}
+        js = eta.actual_json(item, time.time() if now is None else now)
+        return {"eta_actual": js} if js else {}
+    except Exception:   # noqa: BLE001
+        return {}
 
 
 # ----------------------------------------------------------------------------- the thumbnail

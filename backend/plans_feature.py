@@ -41,7 +41,7 @@ class Plans(Construct):
     def __init__(self, scope: Construct, cid: str, *, stage: str, is_prod: bool, make_fn: Callable[..., Any], api: apigw.RestApi, user_id_resource: apigw.IResource, cognito_auth: Dict,
                  cors_headers: List[str], assets_bucket_name: str, videos_table: Any, usage_table: Any, wallet_table: Any, flags_table: Any, launcher_fn: _lambda.Function,
                  wallet_fn: _lambda.Function, capabilities_fn: _lambda.Function, watermark_fn: Optional[_lambda.Function], library_fns: List[_lambda.Function], deletion: Any,
-                 tombstone: bool, user_pool_arn: str, device_layer: Optional[_lambda.ILayerVersion]) -> None:
+                 tombstone: bool, user_pool_arn: str, device_layer: Optional[_lambda.ILayerVersion], eta_fns: Optional[List[_lambda.Function]] = None) -> None:
         super().__init__(scope, cid)
         stack = Stack.of(self)
         keep = RemovalPolicy.RETAIN if is_prod else RemovalPolicy.DESTROY
@@ -141,7 +141,10 @@ class Plans(Construct):
 
         # ---- measurement: yesterday's free and paid usage as metrics, and two alarms on free spend (no action: there is no notification topic yet)
         daily_fn = make_fn("PlansDailyFunction", "plans_daily", "plans_daily.handler", timeout=Duration.minutes(5), env=env)
-        attach(daily_fn, "PlansDaily", [iam.PolicyStatement(actions=["dynamodb:Scan"], resources=[videos_table.table_arn]), read_usage, read_cfg], {})
+        attach(daily_fn, "PlansDaily", [iam.PolicyStatement(actions=["dynamodb:Scan"], resources=[videos_table.table_arn]), read_usage, read_cfg,
+                                        iam.PolicyStatement(actions=["ssm:PutParameter"], resources=[param_arn])], {})   # R259: the daily time calibration writes its factors (`eta_cal`) into the plans config
+        for i, fn in enumerate(eta_fns or []):   # R259: the video list and the single video read the plans config (the self-calibrated time knobs): the parameter's name and read access, nothing else
+            attach(fn, f"EtaCfg{i}", [read_cfg], {"PLANS_CONFIG_PARAM": param_name})
         events.Rule(self, "DailySchedule", schedule=events.Schedule.cron(minute="20", hour="0"), targets=[targets.LambdaFunction(daily_fn, retry_attempts=1)])
         node = stack.node
         cost_usd = float(node.try_get_context("freeCostAlarmUsd") or 3)

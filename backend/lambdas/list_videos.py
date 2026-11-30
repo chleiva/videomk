@@ -277,12 +277,13 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         # Sanitize response: expose only fields needed by clients and a presigned GIF URL
         allowed_keys = {"user_id", "video_id", "status", "title", "duration_s", "created_at", "video_url", "reject_reason", "aspect", "resolution", "stage", "look"}   # stage: the step of a deck video (docs/DECK_TO_VIDEO.md), absent otherwise; aspect/resolution: the picture shape, so the app can size its player (absent: 16:9)
         sanitized: list[dict] = []
+        eta_cfg = eta.runtime_cfg() if any(str(it.get("status") or "") in eta.MAKING_STATUSES for it in enriched) else None   # R259: the self-calibrated time knobs, read only when a video is being made
         for it in enriched:
             out = {k: v for k, v in it.items() if k in allowed_keys}
             out["editable"] = bool(it.get("plan_key"))  # made by the v2 engine: has an editable plan
             if str(it.get("status") or "") in ("FAILED", "CANCELLED"):   # "Try again" reuses this very video (POST .../videos/{id}/retry): worth offering unless it was retried enough or its presentation is used up
                 out["can_retry"] = int(it.get("retries") or 0) < int(os.environ.get("MAX_VIDEO_RETRIES", "3")) and not (it.get("deck") or str(it.get("stage") or "").startswith("deck"))
-            out.update(eta.fields(it, loc))   # a video being made: eta_seconds_p50 / _p90 / eta_seconds / eta_overrun / eta_long / eta_note, from the length and resolution asked (common/eta.py)
+            out.update(eta.fields(it, loc, cfg=eta_cfg))   # a video being made: eta_seconds_p50 / _p90 / eta_seconds / eta_overrun / eta_long / eta_note, from the length and resolution asked (common/eta.py)
             out.update(recovery.card_fields(it, loc))   # R199: a FAILED video also says `can_retry` (only when a retry or resume can plausibly succeed), `retry_kind` and `user_message`; they replace the plain `can_retry` above   # every card: title_or_preview, charged; a failed one also resumable, failed_stage, resumes_left; a video not finished: requested_minutes / requested_aspect (docs/VIDEO_RECOVERY_2026-11-29.md)
             if "preview_gif_url" in it:
                 out["preview_gif_url"] = it["preview_gif_url"]

@@ -67,6 +67,17 @@ def ensure_cover(video_id: str, tl: Dict[str, Any]) -> Optional[Dict[str, str]]:
         return None
 
 
+def _chunk_done(video_id: str, k: int, draft: bool) -> None:
+    """R259: tells the row this chunk is stored (the live time left counts chunks done of all); a set that only grows, only while the video is being made, never raises."""
+    if draft:
+        return
+    try:
+        from .. import making_progress
+        making_progress.chunk_done(video_id, k)
+    except Exception:   # noqa: BLE001
+        pass
+
+
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     if event.get("op"):   # the per-segment watermark steps run in this function too (engine/segment_mark.py): no new function in the stack
         from . import mark_ops
@@ -78,6 +89,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     first = int(event.get("lo") or 0) == 0 and int(event.get("f0") or 0) == 0 and not draft   # the chunk that opens the video makes its cover
     if awsio.head(key):  # same scenes, same look => reuse the segment, whatever its position in the video
         res = {"k": k, "key": key, "cached": True}
+        _chunk_done(video_id, k, draft)
         if first:
             ck = ensure_cover(video_id, awsio.get_json(event["timeline_key"]))
             if ck:
@@ -103,4 +115,5 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         ck = ensure_cover(video_id, tl)
         if ck:
             res["cover"] = ck
+    _chunk_done(video_id, k, draft)
     return res

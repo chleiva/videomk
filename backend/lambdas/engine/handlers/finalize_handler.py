@@ -165,6 +165,11 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         costs.add_render(video_id, (time.time() - t_start) * float(getattr(context, "memory_limit_in_mb", 0) or 0) / 1024.0, token=("fin" + rid) if rid else None)
     except Exception:   # noqa: BLE001
         pass
+    if rev == 1:   # R259: the real seconds of each phase stay on the row (the daily calibration of the time estimate reads them); never raises, {} when the stamps do not allow it
+        try:
+            attrs.update(making_progress.actual(video_id))
+        except Exception:   # noqa: BLE001
+            pass
     update_status(video_id, "COMPLETE", extra_attributes=attrs)  # first render: flips status (no-op once COMPLETE)
     set_attributes(video_id, attrs, remove=["edit_error", *making.ATTRS])   # edits: refresh the playable video on an already-COMPLETE item; the Making status is over
     return {"video_id": video_id, "status": "COMPLETE", "rev": rev, "duration_s": got}

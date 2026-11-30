@@ -67,6 +67,8 @@ KNOBS: Dict[str, tuple] = {
     "weekly_allowance": (True, "bool", None, None),              # R178: Free gets `free_weekly_credits` per 7-day window counted from the signup day (UTC); unused ones are not carried. True replaces the recurring daily credit; False = the daily/cadence knobs above
     "free_weekly_credits": (4, "int", 0, 500),
     "plan_weekly_release": (True, "bool", None, None),           # R178: a paid plan's monthly bundle is released in four weekly parts (exact total, remainder in week 4); False = the whole bundle at the start of the month
+    "eta_freeze": (False, "bool", None, None),                   # R259: true = the time estimate uses the fitted numbers only (the daily self-calibration is kept but ignored; docs/ETA_CALCULATOR_2026-11-30.md)
+    "eta_cal": ({}, "eta_cal", None, None),                      # R259: written by the daily calibration (common/eta_cal.py): per bucket and phase factors in [0.6, 1.8]; `config set` may clear it with {}
     "free_daily_budget_credits": (15, "int", 0, 1_000_000),      # ALL free credits spent by ALL accounts in one UTC day; reached = free creation pauses until 00:00 UTC. 0 = no free creation at all
     "free_budget_unlimited": (False, "bool", None, None),        # True switches the global budget off (no ceiling)
     "first_video_daily_budget": (100, "int", 0, 1_000_000),      # R196: free credits ALL accounts may spend on a person's FIRST video in one UTC day (a separate counter from the global budget above; docs/FIRST_VIDEO_EXPERIENCE_DESIGN.md). Reached = new first videos are refused with a plain message until 00:00 UTC. 0 = none. Only read where the first-video policy is on
@@ -187,6 +189,13 @@ def _coerce(name: str, value: Any) -> Any:
         if value not in CADENCES:
             raise ValueError(f"{name} must be one of {', '.join(CADENCES)}")
         return value
+    if kind == "eta_cal":
+        from common import eta
+        if not isinstance(value, dict) or len(json.dumps(value, default=str)) > 3000:
+            raise ValueError(f"{name} must be an object")
+        scale = eta.clean_cal(value)
+        n = value.get("n") if isinstance(value.get("n"), dict) else {}
+        return {"v": 1, "at": str(value.get("at") or "")[:32], "n": {b: int(n.get(b) or 0) for b in scale}, "scale": scale} if scale else {}
     if kind == "domains":
         if isinstance(value, str):
             value = [x for x in value.replace(",", " ").split() if x]
@@ -197,7 +206,7 @@ def _coerce(name: str, value: Any) -> Any:
 
 
 def clean_config(raw: Any) -> Dict[str, Any]:
-    out = {k: (list(v[0]) if isinstance(v[0], list) else v[0]) for k, v in KNOBS.items()}
+    out = {k: (list(v[0]) if isinstance(v[0], list) else dict(v[0]) if isinstance(v[0], dict) else v[0]) for k, v in KNOBS.items()}
     for k, v in (raw.items() if isinstance(raw, dict) else []):
         if k in KNOBS:
             try:

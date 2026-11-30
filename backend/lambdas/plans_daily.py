@@ -27,4 +27,6 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         free_grants.emit(name, value, unit)
     rep["top_free_users"] = [{**u, "user": str(u["user"])[:8]} for u in rep["top_free_users"]]   # the log keeps a short prefix only
     logger.info("PLANS_DAILY %s", json.dumps(rep, default=str))
+    from common import eta_cal
+    logger.info("ETA_CALIBRATION %s", json.dumps(eta_cal.run_daily(), default=str))   # R259: the time model's factors from the last videos (never raises; `eta_freeze` stops it)
     return rep
