@@ -26,6 +26,7 @@ class SceneCtx:
     captions: bool = True
     language: str = "en"   # the video's language ('en'/'es'): numbers are written and read the way that language does (engine/numfmt.py)
     frame: Frame = DEFAULT_FRAME   # the shape being rendered (engine/frame.py): lay out in design units from it, never from 1920/1080 literals
+    cartoon_media_layout: Optional[str] = None   # R274: "hero" | "classic" | None (the environment / the default): how a cartoon scene stages the person's media (engine/cartoon_hero.py)
 
     @property
     def bottom(self) -> int:

@@ -7,7 +7,7 @@ the code. HIDDEN from the ordinary scene list: the planner only learns about it 
 a plain card with its `alt` line: a missing package never fails a render."""
 import os
 import re
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 from PIL import Image
 
@@ -83,7 +83,8 @@ def _card(cv: Canvas, props: Dict[str, Any], lt: float, theme: Theme, ctx: Scene
         cv.text(fr.W / 2, fr.H / 2, alt, "semibold", 56 if len(alt) <= 34 else 44, (*theme.text[:3], 255), anchor="mm")
 
 
-def _draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, theme: Theme, ctx: SceneCtx) -> None:
+def _draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, theme: Theme, ctx: SceneCtx, treat: Optional[Callable[[Image.Image], Image.Image]] = None) -> None:
+    # `treat`: a filter applied to the drawn world before it is pasted (the presenter's receded world behind the person's media, engine/cartoon_hero.calm); never to the cached drawing itself.
     # The finished picture is the canvas at half its pixel size (the renderer reduces 2x): the scene is drawn at that size (at most vector_scene.MAX_RASTER_SIDE on
     # its long side, enlarged above that) and pasted doubled with NEAREST (the 2x reduce gives the very same pixels back).
     w, h = max(2, cv.im.width // 2), max(2, cv.im.height // 2)
@@ -101,6 +102,8 @@ def _draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, theme: Theme
             _FOLDERS[props["catalog_id"]] = None
         _card(cv, props, lt, theme, ctx)
         return
+    if treat is not None:
+        frame = treat(frame)
     cv.im.paste(frame.resize(cv.im.size, Image.NEAREST), (0, 0))
 
 

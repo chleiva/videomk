@@ -16,6 +16,13 @@ from tests.element_utils import render
 from tests.test_media_any_look_m0 import stage   # noqa: F401  (autouse)
 
 PLANS = sp._data()["plans"]
+
+
+@pytest.fixture(autouse=True)
+def classic_layout(monkeypatch):
+    """R274: these are the geometry rules of the CLASSIC cartoon layout (K_MIN, REGION_FRAC, the stage plan's x). Option A, the hero stage, is the default now (tests/test_cartoon_hero_stage.py); the knob
+    `cartoon_media_layout` = classic must reproduce exactly what these tests describe."""
+    monkeypatch.setenv("CARTOON_MEDIA_LAYOUT", "classic")
 CAST4 = ["fox", "bear", "owl", "cat"]
 RATIOS = (0.5625, 0.75, 1.0, 1.333, 1.778)        # a portrait video, a portrait photo, a square one, a landscape photo, a 16:9 video
 
