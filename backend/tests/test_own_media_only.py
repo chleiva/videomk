@@ -51,7 +51,7 @@ def test_old_spread_put_the_clip_far_from_its_narration_and_the_match_puts_them_
     with monkeypatch.context() as m:
         m.setattr(own_media, "place_with_match", lambda *a, **k: [])   # what the code did before R193
         plan_mod.ensure_video_clips(plan, ASSETS, "9:16", "1080p")
-    assert [b["scene"]["props"].get("user_clip") for b in plan["beats"]].index("V3") == 1 and idx_text(plan, "Car number 86") == 7   # the clip at beat 2 (7 s), its words at beat 8 (about 34 s)
+    assert [b["scene"]["props"].get("user_clip") for b in plan["beats"]].index("V3") == 3 and idx_text(plan, "Car number 86") == 9   # R246: the clips keep the order they were attached in (V1, V2, V3...) spread over the first two thirds: V3 at beat 4, its words at beat 10 (the match puts them together below)
     plan = narrated()
     warns = plan_mod.ensure_video_clips(plan, ASSETS, "9:16", "1080p")
     assert any("next to the beat that talks about them" in w for w in warns)

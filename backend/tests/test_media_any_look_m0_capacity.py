@@ -26,7 +26,9 @@ def test_used_media_counts_a_photo_and_a_moment_on_the_board_and_a_moment_shown_
 
 
 def test_a_finished_cartoon_video_reports_what_its_boards_showed_in_the_after_video_line():
-    res, _ = TD.run(_cartoon_fixture({1: ["P1"], 2: ["V1"], 4: ["V2"]}), photos=copy.deepcopy(PHOTOS[:3]), video_assets=_assets())
+    fx = _cartoon_fixture({1: ["P1"], 2: ["V1"], 4: ["V2"]})
+    fx["request"]["minutes"] = 2.3                                                                              # room for the silent holds of the photos the writer left out
+    res, _ = TD.run(fx, photos=copy.deepcopy(PHOTOS[:3]), video_assets=_assets())
     plan = res["plan"]
     acc = cc.accounting(plan, [p["id"] for p in PHOTOS[:3]], [a["id"] for a in _assets()])
     assert acc["clips_used"] == 2 and acc["photos_used"] == 3 and acc["left_out"] == 0                        # P2 and P3 were left to the unused-photo rule: still shown, on the board
@@ -36,7 +38,9 @@ def test_a_finished_cartoon_video_reports_what_its_boards_showed_in_the_after_vi
 
 
 def test_nothing_placed_on_a_board_by_the_planner_is_still_counted_when_a_later_rule_shows_it():
-    res, _ = TD.run(_cartoon_fixture({}), photos=copy.deepcopy(PHOTOS[:2]), video_assets=_assets()[:1])
+    fx = _cartoon_fixture({})
+    fx["request"]["minutes"] = 2.3
+    res, _ = TD.run(fx, photos=copy.deepcopy(PHOTOS[:2]), video_assets=_assets()[:1])
     acc = cc.accounting(res["plan"], [p["id"] for p in PHOTOS[:2]], ["V1"])
     assert acc["clips_used"] == 1 and acc["photos_used"] == 2                                                   # silent board scenes added by the rules count as used
 
@@ -53,3 +57,10 @@ def test_when_it_does_not_fit_the_cartoon_case_keeps_the_clips_first_then_trims_
     d = cc.decide(0.75, n_photos, [_a(i, 5.0) for i in range(1, n_clips + 1)])
     assert len(d["clip_ids"]) == keeps and d["photo_cap"] == cap and d["clip_ids"][0] == "V1"
     assert keeps >= 1 and (cap is None or cap >= cc.MIN_PHOTOS)
+
+
+def test_with_no_room_left_the_unused_photos_are_left_out_and_the_accounting_says_so():
+    res, _ = TD.run(_cartoon_fixture({1: ["P1"]}), photos=copy.deepcopy(PHOTOS[:3]), video_assets=[])   # a 2-minute script that already fills its 2 minutes
+    acc = cc.accounting(res["plan"], [p["id"] for p in PHOTOS[:3]], [])
+    assert acc["photos_used"] + acc["left_out"] == 3 and acc["photos_used"] >= 1
+    assert any("left out for the length asked" in w for w in res["warnings"]) == (acc["left_out"] > 0)

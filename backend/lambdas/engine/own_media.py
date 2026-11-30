@@ -89,14 +89,47 @@ def place_with_match(plan: Dict[str, Any], added: Sequence[Dict[str, Any]], asse
     done_m: Set[int] = set()
     done_t: Set[int] = set()
     after: Dict[int, Dict[str, Any]] = {}
+    # R246: a clip never jumps over another clip of the person that was attached on the other side of it: the order they were attached in is kept (the text match only chooses WHERE inside that room)
+    rank = {a["id"]: k for k, a in enumerate(assets)}
+    krank = lambda b: rank.get(b["scene"]["props"]["user_clip"], len(rank))   # noqa: E731
+    at_pos = {id(b): float(i) for i, b in enumerate(beats)}
+    clip_beats = [b for b in beats if _is_own_clip(b)]
+
+    mover_ids = {id(m) for m in movers}
+    fixed = [b for b in clip_beats if id(b) not in mover_ids]   # the clips already placed (the director's, or placed by the rules before)
+
+    def room_ok(m: Dict[str, Any], tpos: float) -> bool:
+        x, k = tpos + 0.5, krank(m)
+        for o in fixed:
+            ko, p = krank(o), at_pos[id(o)]
+            if (ko < k and not p < x) or (ko > k and not p > x):
+                return False
+        return True
+
+    score_of: Dict[int, float] = {}
     for sc, mi, ti in pairs:
         if sc < MATCH_MIN:
             break
         if mi in done_m or ti in done_t:
             continue
+        if not room_ok(movers[mi], at_pos[id(targets[ti])]):
+            continue
         done_m.add(mi)
         done_t.add(ti)
         after[id(targets[ti])] = movers[mi]
+        score_of[id(movers[mi])] = sc
+    place = {id(m): (at_pos[id(t)] + 0.5 if after.get(id(t)) is m else None) for t in targets for m in ([after[id(t)]] if id(t) in after else [])}   # mover -> its new place
+    while place:   # the movers among themselves keep the attach order too: drop the weakest match that would reverse two of them
+        now = {id(m): (place.get(id(m)) if place.get(id(m)) is not None else at_pos[id(m)]) for m in movers}
+        bad = [(a, b) for a in movers for b in movers if krank(a) < krank(b) and now[id(a)] > now[id(b)] and (id(a) in place or id(b) in place)]
+        if not bad:
+            break
+        a, b = bad[0]
+        drop = min((x for x in (a, b) if id(x) in place), key=lambda x: score_of.get(id(x), 0.0))
+        del place[id(drop)]
+        for t_id, m in list(after.items()):
+            if m is drop:
+                del after[t_id]
     if not after:
         return []
     moved = {id(m) for m in after.values()}

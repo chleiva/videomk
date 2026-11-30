@@ -1187,37 +1187,66 @@ def voices_of(sheet: Dict[str, Any]) -> Dict[str, Any]:
     return out or {"narrator": {}}
 
 
+UNUSED_HOLD_S = 2.5   # a photo the writer left out is held this long, silent (plan.MIN_HOLD_S)
+
+
+def _photo_ids_of(b: Dict[str, Any]) -> List[str]:
+    pr = ((b.get("scene") or {}).get("props")) or {}
+    return ([pr["photo"]] if pr.get("photo") else []) + [x for x in (pr.get("photos") or []) if isinstance(x, str)]
+
+
+def _photo_no(pid: Any) -> int:
+    m = re.match(r"^P(\d+)$", str(pid or ""))
+    return int(m.group(1)) if m else 10 ** 9
+
+
 def add_unused_photos(plan: Dict[str, Any], run: Run) -> List[str]:
-    """The person's photos are never dropped (v2's step in generate_plan): any photo no scene shows gets a scene of its own (galleries of up to four when there are many)."""
+    """The person's photos are not dropped (v2's step in generate_plan): any photo no scene shows gets a scene of its own (galleries of up to four when there are many).
+    R246 follow-up (docs/MEDIA_ANY_LOOK_M0_2026-11-30.md, live check): these beats are SILENT short holds with the photo on screen, in every look. They used to carry a spoken line made of the
+    photo's catalogue caption and "A moment from the story.", which a narrator, or worse a cartoon character, then read out. They are added only while they fit the length asked
+    (what does not fit is left out and reported: the video's `left_out` count says so), and each goes where the person's order puts it: after the scene of the nearest earlier photo."""
     from .. import curate
+    from .. import art_direction
     if not run.photos or not plan.get("legit"):
         return []
     used: set = set()
     for b in plan["beats"]:
-        pr = b["scene"]["props"]
-        if pr.get("photo"):
-            used.add(pr["photo"])
-        used.update(pr.get("photos") or [])
+        used.update(_photo_ids_of(b))
     story = run.story
     needed = set(curate.used_ids(story)) if story and story.get("chapters") else {p["id"] for p in run.photos}
     unused = [p for p in run.photos if p["id"] in needed and p["id"] not in used]
     if not unused:
         return []
+    cartoon = run.case.look == "cartoon"   # a character scene shows one picture: one beat each (the engine would keep only the first photo of a gallery)
+    step = 1 if (len(unused) <= 6 or cartoon) else 4
+    room = float(run.minutes) * 60.0 - sum(art_direction.beat_seconds(b) for b in plan["beats"])
     taken = {b["id"] for b in plan["beats"]}
-    step = 1 if len(unused) <= 6 else 4
+    added: List[str] = []
     for k in range(0, len(unused), step):
         grp = unused[k:k + step]
+        hold = round(min(plan_mod.MAX_HOLD_S, UNUSED_HOLD_S * (1 if len(grp) == 1 else 0.8 * len(grp))), 2)
+        if hold > room + 1e-9:
+            break   # the rest do not fit the length asked
+        room -= hold
         caps = [(p.get("caption") or "a photo").rstrip(". ")[:80] for p in grp]
         bid = plan_mod.new_beat_id(None, taken)
         taken.add(bid)
         if len(grp) == 1:
-            text = f"{caps[0][:1].upper()}{caps[0][1:]}. A moment from the story." if len(caps[0].split()) >= 3 else f"{caps[0]}. A moment from the story, shown here as it was."
             scene = {"type": "image", "props": {"image_query": caps[0], "alt": caps[0][:70], "ken_burns": "in", "photo": grp[0]["id"]}}
         else:
-            text = "More moments from the story. " + " ".join(f"{c[:1].upper()}{c[1:]}." for c in caps)
             scene = {"type": "gallery", "props": {"photos": [p["id"] for p in grp], "image_queries": caps, "alt": caps[0][:70]}}
-        plan["beats"].append({"id": bid, "narration": text, "scene": scene})
-    return ["added scenes for unused photos: " + ", ".join(p["id"] for p in unused)]
+        beat = {"id": bid, "narration": "", "silent": True, "hold": hold, "scene": scene}
+        mine = min(_photo_no(p["id"]) for p in grp)
+        before = [n for n, b in enumerate(plan["beats"]) if any(_photo_no(x) < mine for x in _photo_ids_of(b))]
+        after = [n for n, b in enumerate(plan["beats"]) if any(_photo_no(x) > mine for x in _photo_ids_of(b))]
+        at = (before[-1] + 1) if before else (after[0] if after else max(0, len(plan["beats"]) - 1))   # after the nearest earlier photo; else before the first later one; else before the closing scene
+        plan["beats"].insert(min(at, len(plan["beats"])), beat)
+        added += [p["id"] for p in grp]
+    left = [p["id"] for p in unused if p["id"] not in added]
+    out = ["added scenes for unused photos: " + ", ".join(added)] if added else []
+    if left:
+        out.append("left out for the length asked (no room for a silent scene): " + ", ".join(left))
+    return out
 
 
 def assemble(run: Run, head: Dict[str, Any], beats_raw: List[Dict[str, Any]], minutes: float) -> Tuple[Dict[str, Any], List[str], List[Dict[str, Any]]]:

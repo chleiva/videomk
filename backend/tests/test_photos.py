@@ -143,7 +143,8 @@ def test_a_photo_the_writer_left_out_is_added_rather_than_dropped(monkeypatch):
     r = _direct(monkeypatch, ["P1"], ph)       # the writer used one photo of three
     plan, warns = r["plan"], r["warnings"]
     assert [b["scene"]["props"].get("photo") for b in plan["beats"]] == ["P1", "P2", "P3"] and any("unused photos: P2, P3" in w for w in warns)
-    assert all(len(b["narration"].split()) >= plan_mod.MIN_BEAT_WORDS for b in plan["beats"]) and len({b["id"] for b in plan["beats"]}) == 3
+    assert len(plan["beats"][0]["narration"].split()) >= plan_mod.MIN_BEAT_WORDS and len({b["id"] for b in plan["beats"]}) == 3
+    assert all(b["narration"] == "" and b["silent"] and b["hold"] == 2.5 for b in plan["beats"][1:])   # R246: the added photos are silent holds, nobody reads a caption or "A moment from the story."
 
 
 def test_the_director_records_the_users_photos_in_the_plan(monkeypatch):

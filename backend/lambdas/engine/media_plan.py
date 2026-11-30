@@ -67,6 +67,11 @@ def settle(plan: Dict[str, Any], assets: Sequence[Dict[str, Any]]) -> List[str]:
             warns.append(f"beat {b.get('id')}: video {cid} is unknown, not shown on the board")
             out.append(b)
             continue
+        if pr.get("held"):   # a line that keeps showing what the scene before showed: the LAST frame of the moment, held; it is not a second use and plays no sound
+            for k in ("freeze", "start", "clip_audio"):
+                pr.pop(k, None)
+            out.append(b)
+            continue
         if cid in seen:   # a moment is shown once: its next appearance is a still frame of it (never a second playback, never a loop)
             pr.update(own_media.reuse_effect(1, a.get("duration") or 0.0))
             pr.pop("clip_audio", None)

@@ -765,8 +765,10 @@ def _draw_media(cv: Canvas, props: Dict[str, Any], rect: Tuple[float, float, flo
         frames = ctx.resolve_clip(str(props["clip_asset"])) if props.get("clip_asset") else None
         if frames is None:
             return False
-        t = 1e3 if props.get("held") else max(0.0, min(lt, dur))
-        src = frames.frame(own_media.clip_frame_index(props, t, len(frames), frames.fps))
+        if props.get("held"):   # what the scene before showed, finished: the moment's last frame (whatever effect the copy of its props carries)
+            src = frames.frame(len(frames) - 1)
+        else:
+            src = frames.frame(own_media.clip_frame_index(props, max(0.0, min(lt, dur)), len(frames), frames.fps))
     else:
         src = ctx.resolve_image(str(props["asset"])) if props.get("asset") else None
         if src is None:

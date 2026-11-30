@@ -808,14 +808,23 @@ def settle_clip_order(plan: Dict[str, Any], assets: List[Dict[str, Any]], user_t
     warns: List[str] = []
     clip_idx = [i for i, b in enumerate(beats) if _is_clip_beat(b)]
     late = [i for i in clip_idx if n >= 3 and i >= int(n * CLIP_FRONT_SHARE + 0.999) and i > 0]
-    if late:
-        moved = [beats[i] for i in late]
-        rest = [b for i, b in enumerate(beats) if i not in set(late)]
+    if late:   # R246: the silent clip beats right before the first late one go with it (the rules add the clips the planner left out in a row at the end: leaving the first of them behind put the others before it)
+        run = late[0]
+        while run - 1 > 0 and _is_clip_beat(beats[run - 1]) and beats[run - 1].get("silent") and (run - 1) not in late:
+            run -= 1
+            late = [run] + late
+        moved = [beats[i] for i in late]   # R246: the director's own order stays; only the silent beats (the clips the rules added) take the order the person attached them in, among their own places
         order = {a["id"]: k for k, a in enumerate(assets)}
-        moved.sort(key=lambda b: order.get(b["scene"]["props"]["user_clip"], len(order)))   # (it was 99: more than 99 clips would sort wrongly)
+        quiet = sorted((b for b in moved if b.get("silent")), key=lambda b: order.get(b["scene"]["props"]["user_clip"], len(order)))   # (numeric: with more than 99 clips a default of 99 sorted wrongly)
+        it = iter(quiet)
+        moved = [next(it) if b.get("silent") else b for b in moved]
+        rest = [b for i, b in enumerate(beats) if i not in set(late)]
         room = max(1, int(len(rest) * CLIP_FRONT_SHARE))   # slots 1..room of the rest (never before the opening beat)
+        floor = max([i for i, b in enumerate(rest) if _is_clip_beat(b)], default=-1)   # R246: a clip that was after the other clips stays after them: moving forward never passes another clip of the person
         for k, b in enumerate(moved):
-            rest.insert(max(1, min(len(rest) - 1, int(round((k + 1) * room / (len(moved) + 1))))), b)
+            at = max(1, min(len(rest) - 1, int(round((k + 1) * room / (len(moved) + 1)))), floor + 1)
+            rest.insert(min(at, len(rest)), b)
+            floor = at
         plan["beats"] = rest
         warns.append("video clips moved before the last third of the video: " + ", ".join(b["scene"]["props"]["user_clip"] for b in moved))
     by_id = {a["id"]: a for a in assets}
@@ -829,6 +838,29 @@ def settle_clip_order(plan: Dict[str, Any], assets: List[Dict[str, Any]], user_t
         if known and not (set(vidup._words(b["narration"])) & known) and len(known) > 2:
             warns.append(f"beat {b['id']}: narration of clip {a['id'] if a else '?'} shares no word with the request or the clip")
     return warns
+
+
+def slot_added_by_order(plan: Dict[str, Any], added: List[Dict[str, Any]], assets: List[Dict[str, Any]]) -> None:
+    """R246: a clip the rules add (the planner left it out) goes where the person's order puts it among the clips already in the plan: right after the nearest clip (in plan order) that was
+    attached BEFORE it, else right before the first clip attached after it. The order the person attached their clips in is never reversed by an insertion. With no other clip in the plan the
+    beats stay at the end (settle_clip_order spreads them in attach order). `added` is in attach order."""
+    order = {a["id"]: k for k, a in enumerate(assets)}
+    key = lambda b: order.get(b["scene"]["props"]["user_clip"], len(order))   # noqa: E731
+    waiting = {id(b) for b in added}
+    for b in added:
+        waiting.discard(id(b))
+        beats = [x for x in plan["beats"] if x is not b]
+        others = [(i, x) for i, x in enumerate(beats) if _is_clip_beat(x) and id(x) not in waiting]
+        before = [i for i, x in others if key(x) < key(b)]
+        after = [i for i, x in others if key(x) > key(b)]
+        if before:
+            at = before[-1] + 1
+        elif after:
+            at = after[0]
+        else:
+            continue
+        beats.insert(at, b)
+        plan["beats"] = beats
 
 
 class ClipDropped(RuntimeError):
@@ -886,6 +918,7 @@ def ensure_video_clips(plan: Dict[str, Any], assets: List[Dict[str, Any]], aspec
             added_beats.append({"id": bid, "narration": "", "silent": True, "hold": clamp_hold(vidup.clip_screen_seconds(a), vidup.HARD_MAX_USED_SECONDS), "scene": sc})
             plan["beats"].append(added_beats[-1])
         warns.append("added scenes for unused video clips: " + ", ".join(a["id"] for a in missing))
+        slot_added_by_order(plan, added_beats, assets)
     warns += settle_clip_order(plan, assets, user_text)
     if added_beats:   # R193: a clip is shown where the story talks about it, not at a share of the video (the beat about "car number 86" came 30 s after the footage of it)
         from . import own_media
