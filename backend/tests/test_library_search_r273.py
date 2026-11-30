@@ -113,3 +113,19 @@ def test_the_kind_filter_still_applies_to_the_answer(meaning):
     _library_without_places()
     assert search.search(A, "switzerland", ask=lambda s, u: NO_MODEL, kind="video")["items"] == []   # the library has no video: an empty answer, not the photos
     assert len(search.search(A, "switzerland", ask=lambda s, u: NO_MODEL, kind="photo")["items"]) == 4
+
+
+def test_a_question_that_is_only_a_date_never_asks_the_model_and_always_reads_the_same(meaning):
+    """Live on QA the small model read "May" as a month in one run and as the word "may" in the next: a bare month or year is read by pattern."""
+    ids = _library_without_places()
+
+    def never(system, user):
+        raise AssertionError("a date-only question must not call the model")
+    for q in ("May", "may 2026", "photos from May", "2026"):
+        out = search.search(A, q, ask=never, today="2026-11-30", kind="all")
+        assert out["mode"] == "timeline" and out["understood"]["from"] is not None, q
+    may = search.search(A, "May", ask=never, today="2026-11-30", kind="all")
+    assert {i["id"] for i in may["items"]} == {ids["snow1"], ids["snow2"]}
+    asked = []
+    search.search(A, "may flowers", ask=lambda s, u: asked.append(1) or NO_MODEL, today="2026-11-30", kind="all")   # other words: the model still reads the question
+    assert asked

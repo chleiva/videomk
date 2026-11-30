@@ -84,6 +84,9 @@ def fallback_parse(query: str, vocab: List[str], today: Optional[str] = None) ->
 
 
 def parse_query(query: str, vocab: List[str], today: str, ask: Optional[AskFn]) -> Dict[str, Any]:
+    plain = fallback_parse(query, vocab, today)
+    if plain["from"] and not plain["text"] and not plain["places"]:   # only a date ("May", "2024", "May 2025", "photos from May"): read by pattern, always the same answer, no model call (the model read "May" as a month only some of the time)
+        return plain
     raw: Optional[Dict[str, Any]] = None
     if ask is not None:
         try:
