@@ -178,6 +178,12 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     key = f"{pfx}timeline_r{rev}.json"
     awsio.put_json(key, tl)
     big, chunks = plan_chunks(tl, mode)
+    if rev == 1 and mode != "preview":   # R259: how many render chunks there will be (the live time left counts them as they finish); only while the video is being made, never raises
+        try:
+            from .. import making_progress
+            making_progress.render_started(video_id, len(chunks))
+        except Exception:   # noqa: BLE001
+            pass
     return {
         "video_id": video_id,
         "user_id": event.get("user_id"),

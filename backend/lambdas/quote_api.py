@@ -5,7 +5,7 @@ Request: the Create fields that matter for the price, all optional: `target_minu
 photos and videos), `video_assets` (clip ids), and `declared` {photos: n, videos: [seconds, ...]} for attachments that are not uploaded yet (the phone knows their count and duration). Same validation and
 limits as Create (the same `validate_options`): the quote never says yes to what Create would refuse; a plan limit is reported in `issues` (200) instead of a 403 so the screen can still show a price.
 
-Response 200: {credits, credits_parts, breakdown, minutes, resolution, model, balance, enough, unlimited, eta_seconds {low, high}, eta_model, capacity {fits_all, photos_fit, clips_fit, would_leave_out,
+Response 200: {credits, credits_parts, breakdown, minutes, resolution, model, balance, enough, unlimited, eta_seconds {low, expected, high}, eta_parts [{phase, label, expected_s, low_s, high_s}], eta_model, capacity {fits_all, photos_fit, clips_fit, would_leave_out,
 suggested_minutes, plan_cap, limited_by}, limits {max_total, plan, max_seconds, max_minutes, photos_per_video, resolutions}, attachments {photos, videos, sources}, allowed, issues, price_token, price_token_expires_at}.
 The app shows ONE thing from it: `credits`. Refusals: 401, 403, 400 (same texts as Create), 404 `attachment_not_found` (an id that is not the caller's own, ready attachment: another person's id looks exactly like a missing one),
 400 `quote_too_big` (v2 only: above quote_max_credits).
@@ -235,15 +235,21 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     long_minutes = [pricing.started_source_minutes(float(v["source_s"]), int(cfg.get("source_max_minutes", 240))) for v in longs]
     cached_flags = digest_cached(user, longs, cfg)   # R254: which long sources already have a digest (their ETA term is about 0)
     est = pricing.eta(minutes, resolution=resolution or "1080p", look=options.get("style"), n_photos=facts.photos, n_short_videos=len([s for s in facts.source_seconds if s <= free_s]),
-                      source_minutes=long_minutes, concurrency=int(cfg.get("quote_analysis_concurrency", 5)), digest=understand_media.enabled(cfg), cached_flags=cached_flags)   # R251: with the digest the long sources take the digest's time (cached ones, when known, about 0) and the cut
+                      source_minutes=long_minutes, concurrency=int(cfg.get("quote_analysis_concurrency", 5)), digest=understand_media.enabled(cfg), cached_flags=cached_flags,
+                      watermark=not (isinstance(options.get("watermark"), dict) and options["watermark"].get("mode") == "none"), cfg=cfg)   # R251: with the digest the long sources take the digest's time (cached ones, when known, about 0) and the cut
     token, expires = sign(user, result, cfg)
     out = {"credits": result["credits"], "credits_parts": result["parts"], "breakdown": result["breakdown"], "minutes": minutes, "resolution": resolution or format_options.DEFAULT_RESOLUTION, "model": result["model"],
-           "credit_scale": result["scale"], "balance": balance, "enough": enough, "unlimited": unlimited, "eta_seconds": {"low": est["low"], "high": est["high"]}, "eta_model": est["model"], "capacity": cap,
+           "credit_scale": result["scale"], "balance": balance, "enough": enough, "unlimited": unlimited, "eta_seconds": {"low": est["low"], "expected": est["expected"], "high": est["high"]}, "eta_parts": eta_parts(est, loc), "eta_model": est["model"], "capacity": cap,
            "limits": {"max_total": room, "plan": plan_id, "max_seconds": int(r["max_seconds"]) if r is not None else None, "max_minutes": round(int(r["max_seconds"]) / 60.0, 4) if r is not None else None,
                       "photos_per_video": room, "resolutions": list(r["resolutions"]) if r is not None else None},
            "attachments": {"photos": facts.photos, "videos": len(facts.videos), "sources": len(long_minutes), **({"cached_sources": sum(1 for c in cached_flags if c)} if cached_flags is not None else {}), **({"not_ready": facts.not_ready[:20]} if facts.not_ready else {})},
            "allowed": not issues, "issues": issues, "price_token": token, "price_token_expires_at": expires}
     return json_response(200, out, {"Cache-Control": "private, no-store", "Content-Language": loc, **i18n.vary_headers()})
+
+
+def eta_parts(est: Dict[str, Any], locale: str) -> List[Dict[str, Any]]:
+    """R259: the quote's time per phase, for a 'Why about N min?' screen: [{phase, label (in the app's language), expected_s, low_s, high_s}]. The phases that take nothing are left out."""
+    return [{"phase": p["phase"], "label": i18n.t(f"eta.phase.{p['phase']}", locale), "expected_s": p["expected_s"], "low_s": p["low_s"], "high_s": p["high_s"]} for p in est.get("phases") or [] if p["expected_s"] >= 5]
 
 
 # ------------------------------------------------------------------------------------------------ Create

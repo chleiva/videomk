@@ -254,7 +254,8 @@ def test_a_new_attempt_starts_from_nothing(cloud):
     making_progress.finishing(VID)
     making_progress.begin(VID)                                      # "Try again": the plan step of the new attempt
     item = _item(cloud)
-    assert not any(a in item for a in making.ATTRS) and item["status"] == "ASSETS_CREATION" and item["user_id"] == USER
+    assert not any(a in item for a in making.ATTRS if a != making.ATTR_P0) and item["status"] == "ASSETS_CREATION" and item["user_id"] == USER
+    assert float(item[making.ATTR_P0]) > 1.7e9                      # R259: and the plan step's start time is stamped (the live time left reads it)
     making_progress.begin("no-such-video")                          # never creates a record, never raises
     assert "Item" not in cloud.table.get_item(Key={"video_id": "no-such-video"})
 

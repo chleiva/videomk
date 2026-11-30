@@ -704,7 +704,7 @@ class BackendStack(Stack):
                 cors_headers=["Content-Type", "Authorization", "X-Region", "X-Timezone", "X-Locale", "X-Platform"], assets_bucket_name=ASSETS_BUCKET, videos_table=videos_table,
                 usage_table=usage_table, wallet_table=wallet_table, flags_table=flags_table, launcher_fn=launcher_fn, wallet_fn=wallet_fn, capabilities_fn=req_options.fn,
                 watermark_fn=watermark.api_fn if watermark is not None else None, library_fns=[media.api_fn, media.ingest_fn] if media is not None else [], deletion=deletion,
-                tombstone=tombstone, user_pool_arn=user_pool.user_pool_arn, device_layer=device_layer,
+                tombstone=tombstone, user_pool_arn=user_pool.user_pool_arn, device_layer=device_layer, eta_fns=[list_videos_fn, get_video_fn],   # R259: the cards read the self-calibrated time knobs
             )
 
         # Reject malformed/oversized prompts at the edge, before any Lambda runs.
