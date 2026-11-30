@@ -403,9 +403,12 @@ MODERATION_MODEL = "omni-moderation-latest"
 MODERATION_MAX_SCORE = 0.2          # stricter than the provider's own `flagged`: any category at or above this score refuses the asset
 
 
-def moderation(*, text: str = "", image: bytes = b"", mime: str = "image/jpeg", key: str = "", opener: Optional[Callable[..., Any]] = None, timeout: float = 15.0) -> Optional[str]:
+def moderation(*, text: str = "", image: bytes = b"", mime: str = "image/jpeg", key: str = "", opener: Optional[Callable[..., Any]] = None, timeout: float = 15.0,
+               max_score: Optional[float] = MODERATION_MAX_SCORE, detail: Optional[Dict[str, Any]] = None) -> Optional[str]:
     """Why the provider's moderation model refuses this text and/or picture ('moderation:<category>' or 'moderation:unavailable'), or None when it is clean.
-    FAILS CLOSED: no key, no answer, an unreadable answer = refused. Never raises. The key is never logged or put in an error text."""
+    FAILS CLOSED: no key, no answer, an unreadable answer = refused. Never raises. The key is never logged or put in an error text.
+    R251: `max_score` None = only the provider's own `flagged` refuses (the person's own video moments: the 0.2 score rule is for assets the company reuses); `detail`, when given, receives
+    `flagged` (bool) and `score` (the worst category score, a number) for the log: never content."""
     try:
         if not key:
             return "moderation:unavailable"
@@ -427,10 +430,12 @@ def moderation(*, text: str = "", image: bytes = b"", mime: str = "image/jpeg", 
                 return "moderation:unavailable"
             scores = one.get("category_scores") if isinstance(one.get("category_scores"), dict) else {}
             worst = max(scores.items(), key=lambda kv: float(kv[1] or 0), default=("", 0.0))
+            if detail is not None:
+                detail.update(flagged=bool(one["flagged"]), score=round(float(worst[1] or 0), 3), category=str(worst[0]))
             if one["flagged"]:
                 named = [k for k, v in (one.get("categories") or {}).items() if v]
                 return "moderation:" + (named[0] if named else worst[0] or "flagged")
-            if float(worst[1] or 0) >= MODERATION_MAX_SCORE:
+            if max_score is not None and float(worst[1] or 0) >= max_score:
                 return "moderation:" + str(worst[0])
         return None
     except Exception as e:   # noqa: BLE001 - fails closed
