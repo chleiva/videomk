@@ -184,15 +184,18 @@ public struct PhotoUploader: Sendable {
 /// What the phone tells the server about one photo, read from the ORIGINAL bytes before they are stripped. It travels only in the
 /// generate request (`media_meta`), never in the uploaded file. Coordinates are rounded to 2 decimals (about 1 km).
 public struct PhotoMeta: Sendable, Equatable {
-    public var taken: String?       // "YYYY-MM-DDTHH:MM:SS", local wall-clock time, no timezone
+    public var taken: String?       // "YYYY-MM-DDTHH:MM:SS", local wall-clock time
     public var lat: Double?
     public var lon: Double?
-    public init(taken: String? = nil, lat: Double? = nil, lon: Double? = nil) { self.taken = taken; self.lat = lat; self.lon = lon }
+    /// R296: where `taken` came from (`exif`) and its zone (EXIF OffsetTimeOriginal, else OffsetTime), when the camera wrote one. Both optional: an older saved request has neither.
+    public var src: String?
+    public var tz: String?
+    public init(taken: String? = nil, lat: Double? = nil, lon: Double? = nil, src: String? = nil, tz: String? = nil) { self.taken = taken; self.lat = lat; self.lon = lon; self.src = src; self.tz = tz }
     public var isEmpty: Bool { taken == nil && lat == nil && lon == nil }
 
     var json: [String: Any] {
         var out: [String: Any] = [:]
-        if let taken { out["taken"] = taken }
+        if let taken { out["taken"] = taken; if let src { out["src"] = src }; if let tz { out["tz"] = tz } }   // a source or a zone with no time says nothing
         if let lat, let lon { out["lat"] = lat; out["lon"] = lon }
         return out
     }
@@ -217,6 +220,11 @@ public enum PhotoMetaReader {
             let tiff = props[kCGImagePropertyTIFFDictionary] as? [CFString: Any]
             let raw = (exif?[kCGImagePropertyExifDateTimeOriginal] as? String) ?? (tiff?[kCGImagePropertyTIFFDateTime] as? String)
             meta.taken = raw.flatMap(isoDate)
+            if meta.taken != nil {
+                meta.src = CaptureTime.srcExif
+                // R296: the zone of the date: OffsetTimeOriginal belongs to DateTimeOriginal, OffsetTime to DateTime; a camera that writes one writes the same zone in both
+                meta.tz = CaptureTime.normalizeOffset(exif?["OffsetTimeOriginal" as CFString] as? String) ?? CaptureTime.normalizeOffset(exif?["OffsetTime" as CFString] as? String)
+            }
         }
         if locations, let gps = props[kCGImagePropertyGPSDictionary] as? [CFString: Any] {
             if let lat = coordinate(gps[kCGImagePropertyGPSLatitude], gps[kCGImagePropertyGPSLatitudeRef], negative: "S", limit: 90),

@@ -10,6 +10,12 @@ public struct PickedMovieError: Error, Equatable, Sendable {
 
 public protocol PickedMovieSource: Sendable {
     func loadMovie() async throws -> URL
+    /// R296: the file and when its ORIGINAL was filmed (read before any cut, so never the cut's own creation time). A source that does not know says nil.
+    func loadMovieWithTime() async throws -> (url: URL, filmed: VideoWhen?)
+}
+
+public extension PickedMovieSource {
+    func loadMovieWithTime() async throws -> (url: URL, filmed: VideoWhen?) { (try await loadMovie(), nil) }
 }
 
 /// R207: what happens to the videos of one "From your phone" pick. There is never a silent no-op: the tiles appear at once (with their spinner) and, for anything that does not
@@ -26,8 +32,8 @@ public enum VideoPick {
         for (source, id) in zip(sources, ids) {
             guard clips.isWanted(id) else { continue }
             do {
-                let file = try await source.loadMovie()
-                if clips.isWanted(id) { clips.provide(id, file: file) } else { try? FileManager.default.removeItem(at: file) }
+                let (file, filmed) = try await source.loadMovieWithTime()
+                if clips.isWanted(id) { clips.provide(id, file: file, filmed: filmed) } else { try? FileManager.default.removeItem(at: file) }
             } catch {
                 guard clips.isWanted(id) else { continue }
                 let problem = (error as? PickedMovieError)?.problem ?? .badFile

@@ -79,9 +79,9 @@ class RawVideosTest {
     @After fun tearDown() { server.close() }
 
     private var clock = 1_000_000L
-    private fun queue(api: MediaApi, up: RawUploader = Up(), storage: QueueStorage = MemoryQueueStorage(), gone: Set<String> = emptySet(), hashed: MutableList<String> = mutableListOf(), parallel: Int = 3) =
+    private fun queue(api: MediaApi, up: RawUploader = Up(), storage: QueueStorage = MemoryQueueStorage(), gone: Set<String> = emptySet(), hashed: MutableList<String> = mutableListOf(), parallel: Int = 3, filmed: suspend (RawItem) -> VideoWhen? = { null }) =
         RawVideoQueue(api, storage, { item -> if (item.id in gone) null else object : RawSource { override val length = item.size; override fun open(offset: Long): InputStream = ByteArrayInputStream(ByteArray(0)) } }, up,
-            hasher = { hashed += it.id; "h-" + it.id }, wait = { clock += it }, now = { clock }, parallel = parallel, tries = 3, backoffMillis = { 0 })
+            hasher = { hashed += it.id; "h-" + it.id }, filmed = filmed, wait = { clock += it }, now = { clock }, parallel = parallel, tries = 3, backoffMillis = { 0 })
     private fun RawVideoQueue.byId(id: String) = items.value.first { it.id == id }
     private fun client() = ApiMediaApi(ApiClient(configFor(server), FixedAuth()))
 
@@ -159,6 +159,48 @@ class RawVideosTest {
         q.run()
         assertEquals(listOf("small"), hashed)
         assertEquals(listOf("h-small", null, "preset"), api.inits.single().map { it.sha256 })
+    }
+
+    // ---- R296: when each video was filmed
+
+    @Test fun `each video is asked ONCE for when it was filmed, one at a time, and the slot request carries time, source and zone`() = runTest {
+        val api = RawApi(); val asked = mutableListOf<String>(); var inFlight = 0; var maxInFlight = 0
+        val q = queue(api, filmed = { item ->
+            inFlight++; maxInFlight = maxOf(maxInFlight, inFlight); yield(); asked += item.id; inFlight--
+            when (item.id) { "g" -> VideoWhen("2026-07-15T09:30:00", "gallery", "+02:00"); "c" -> VideoWhen("2026-01-15T08:30:00", null, "+01:00"); "n" -> VideoWhen("2026-11-30T12:00:00", "name", null); else -> null }
+        })
+        q.enqueue(listOf(raw("g"), raw("c"), raw("n"), raw("none"))); q.run()
+        assertEquals(listOf("g", "c", "n", "none"), asked); assertEquals("one file at a time", 1, maxInFlight)
+        val bodies = api.inits.single().map { it.toJson().toString() }
+        assertEquals("""{"size_bytes":1000,"content_type":"video/mp4","sha256":"h-g","taken":"2026-07-15T09:30:00","src":"gallery","tz":"+02:00"}""", bodies[0])
+        assertEquals("""{"size_bytes":1000,"content_type":"video/mp4","sha256":"h-c","taken":"2026-01-15T08:30:00","tz":"+01:00"}""", bodies[1])
+        assertEquals("""{"size_bytes":1000,"content_type":"video/mp4","sha256":"h-n","taken":"2026-11-30T12:00:00","src":"name"}""", bodies[2])
+        assertEquals("""{"size_bytes":1000,"content_type":"video/mp4","sha256":"h-none"}""", bodies[3])   // no time known: nothing is sent for it, and it is still added
+        assertTrue(q.items.value.all { it.phase == RawPhase.Ready })
+        assertTrue(q.items.value.all { it.whenChecked })
+    }
+
+    @Test fun `a video that already has its time is not asked again, and one that failed once is not asked again in the next pass`() = runTest {
+        val api = RawApi(); val asked = mutableListOf<String>()
+        val q = queue(api, filmed = { asked += it.id; null })
+        q.enqueue(listOf(raw("pre").copy(taken = "2026-07-15T09:30:00", src = "gallery", tz = "+02:00", whenChecked = true), raw("checked").copy(whenChecked = true), raw("fresh"))); q.run()
+        assertEquals(listOf("fresh"), asked)
+        assertEquals("2026-07-15T09:30:00", api.inits.single()[0].taken); assertEquals("gallery", api.inits.single()[0].src)
+    }
+
+    @Test fun `a failure while reading the time is no time, never a failed upload`() = runTest {
+        val api = RawApi(); val up = Up()
+        val q = queue(api, up, filmed = { if (it.id == "boom") throw IllegalStateException("provider went away") else null })
+        q.enqueue(listOf(raw("boom"), raw("fine"))); q.run()
+        assertEquals(2, up.posts.size); assertTrue(q.items.value.all { it.phase == RawPhase.Ready })
+        assertNull(api.inits.single()[0].taken)
+    }
+
+    @Test fun `a duplicate pair in one add is asked for once and keeps its own time`() = runTest {
+        val api = RawApi(); val q = queue(api, filmed = { VideoWhen("2026-07-15T09:30:00", "gallery", "+02:00") })
+        q.enqueue(listOf(raw("a", sha = "same"), raw("b", sha = "same"))); q.run()
+        assertEquals(1, api.inits.single().size)
+        assertEquals("2026-07-15T09:30:00", api.inits.single().single().taken)
     }
 
     @Test fun `a duplicate is answered at once, nothing is sent, and the batch counts it apart`() = runTest {

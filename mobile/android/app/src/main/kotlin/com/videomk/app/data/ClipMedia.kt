@@ -9,7 +9,6 @@ import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
 import android.net.Uri
-import android.provider.OpenableColumns
 import com.videomk.app.core.ClipMedia
 import com.videomk.app.core.ClipProbe
 import com.videomk.app.core.VideoPick
@@ -20,18 +19,9 @@ import java.nio.ByteBuffer
 /** What the system photo picker handed over (a video). The grant is temporary and never made persistable: the file is read once into a private copy. Name and size are never logged. */
 object VideoPicker {
     fun pickOf(resolver: ContentResolver, uri: Uri): VideoPick {
-        var name: String? = null
-        var size: Long? = null
-        try {
-            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
-                if (c.moveToFirst()) {
-                    c.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 && !c.isNull(it) }?.let { name = c.getString(it) }
-                    c.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !c.isNull(it) }?.let { size = c.getLong(it) }
-                }
-            }
-        } catch (e: Exception) { /* a provider that will not say: the copy checks the size itself */ }
+        val facts = MediaFacts.query(resolver, uri)   // a provider that will not say: the copy checks the size itself. R296: the same query also asks the gallery's date taken
         val mime = try { resolver.getType(uri) } catch (e: Exception) { null }
-        return VideoPick(name, mime, size, uri) { try { resolver.openInputStream(uri) } catch (e: Exception) { null } }
+        return VideoPick(facts.name, mime, facts.size, uri) { try { resolver.openInputStream(uri) } catch (e: Exception) { null } }.also { it.dateTakenMs = facts.dateTakenMs }
     }
 }
 
@@ -53,7 +43,7 @@ class AndroidClipMedia(private val context: Context) : ClipMedia {
         var h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
         val rot = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
         if (rot == 90 || rot == 270) { val t = w; w = h; h = t }
-        return ClipProbe(dur, audio, w, h, frame(r, dur))
+        return ClipProbe(dur, audio, w, h, frame(r, dur), r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE))   // R296: the container's creation time (UTC) costs nothing more: the header is already read
     }
 
     /** A poster from the clip itself: a frame about half a second in (or the first one for a very short clip). */

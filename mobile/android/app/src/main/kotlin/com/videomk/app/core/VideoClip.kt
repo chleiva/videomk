@@ -119,6 +119,8 @@ sealed interface ClipSlotAnswer {
 /** The calls, behind an interface so tests and the debug build can fake them. */
 interface ClipApi {
     suspend fun createSlot(sizeBytes: Long, contentType: String, useAudio: Boolean, sha256: String?): ClipSlotAnswer
+    /** R296: the same with the time the original was filmed (`taken`, `src`, `tz`); an api that does not know it ignores it. */
+    suspend fun createSlot(sizeBytes: Long, contentType: String, useAudio: Boolean, sha256: String?, filmed: VideoWhen?): ClipSlotAnswer = createSlot(sizeBytes, contentType, useAudio, sha256)
     suspend fun analyse(id: String): ClipInfo
     suspend fun status(id: String): ClipInfo
     suspend fun delete(id: String)
@@ -131,9 +133,10 @@ class ClipRefusal(val http: Int, val code: String?, val text: String?, val canUp
 
 /** The pure request body of `POST .../video-uploads` (the choice cannot be left empty; the hash is optional). */
 object ClipRequests {
-    fun createBody(sizeBytes: Long, contentType: String, useAudio: Boolean, sha256: String?): JsonObject = buildJsonObject {
+    fun createBody(sizeBytes: Long, contentType: String, useAudio: Boolean, sha256: String?, filmed: VideoWhen? = null): JsonObject = buildJsonObject {
         put("size_bytes", sizeBytes); put("content_type", contentType); put("use_audio", useAudio)
         if (!sha256.isNullOrBlank()) put("sha256", sha256)
+        if (filmed != null) { put("taken", filmed.taken); filmed.src?.let { put("src", it) }; filmed.tz?.let { put("tz", it) } }   // R296: the ORIGINAL's time, never the cut's
     }
     /** `video_assets` of `POST /videos`: ready clips only, in the order shown, never more than the plan's clips per video. */
     fun videoAssets(entries: List<ClipEntry>, perVideo: Int): List<String> = entries.filter { it.phase is ClipPhase.Ready && it.serverId != null }.mapNotNull { it.serverId }.distinct().take(perVideo)
@@ -142,8 +145,9 @@ object ClipRequests {
 
 class ApiClipApi(private val api: ApiClient, private val base: HttpUrl) : ClipApi {
     private val c = api.forBase(base)
-    override suspend fun createSlot(sizeBytes: Long, contentType: String, useAudio: Boolean, sha256: String?): ClipSlotAnswer {
-        val o = c.clips("POST", listOf("video-uploads"), ClipRequests.createBody(sizeBytes, contentType, useAudio, sha256))
+    override suspend fun createSlot(sizeBytes: Long, contentType: String, useAudio: Boolean, sha256: String?): ClipSlotAnswer = createSlot(sizeBytes, contentType, useAudio, sha256, null)
+    override suspend fun createSlot(sizeBytes: Long, contentType: String, useAudio: Boolean, sha256: String?, filmed: VideoWhen?): ClipSlotAnswer {
+        val o = c.clips("POST", listOf("video-uploads"), ClipRequests.createBody(sizeBytes, contentType, useAudio, sha256, filmed))
         if (o.bool("duplicate") == true) return ClipSlotAnswer.Duplicate(ClipInfo.fromJson(o.obj("clip") ?: throw ApiError.Server).let { if (o.bool("kept") == true) it.copy(kept = true) else it })
         val up = o.obj("upload") ?: throw ApiError.Server
         return ClipSlotAnswer.Slot(
@@ -269,6 +273,8 @@ data class ClipEntry(
     val seq: Long? = null,
     /** R294: failures in a row the app tries again by itself, when the streak began, and when the next automatic try is due (0: none planned; memory only, like the rest of the entry). */
     val tries: Int = 0, val failSince: Long = 0L, val retryAt: Long = 0L,
+    /** R296: when the ORIGINAL was filmed (read before the cut: the cut starts at the original's first second, so its time is the original's, and the cut's own creation time, the moment of the cut, is never used). Memory only. */
+    val captured: VideoWhen? = null,
 ) {
     val aspect: Float get() { val w = info?.width ?: width; val h = info?.height ?: height; return if (w != null && h != null && w > 0 && h > 0) w.toFloat() / h else 1f }
     val ready: Boolean get() = phase is ClipPhase.Ready
@@ -373,10 +379,13 @@ object VideoRules {
 }
 
 /** What the picker gave: [open] reads it with the one-time grant. [handle] is the platform's own reference (a Uri), used only by [ClipMedia]. */
-class VideoPick(val name: String?, val mime: String?, val size: Long?, val handle: Any?, val open: () -> InputStream?)
+class VideoPick(val name: String?, val mime: String?, val size: Long?, val handle: Any?, val open: () -> InputStream?) {
+    /** R296: the gallery's date taken of the ORIGINAL (MediaStore, milliseconds since 1970), read at the pick with the name and size; null when the provider has none. Set by the picker; never from the cut. */
+    var dateTakenMs: Long? = null
+}
 
 /** What the phone can say about a clip without copying it. */
-data class ClipProbe(val durationMs: Long?, val hasAudio: Boolean?, val width: Int?, val height: Int?, val thumb: ByteArray?)
+data class ClipProbe(val durationMs: Long?, val hasAudio: Boolean?, val width: Int?, val height: Int?, val thumb: ByteArray?, val createdUtc: String? = null)
 
 /** The platform's media tools (probe, cut the first seconds, a poster frame), behind an interface so the journey is tested without a codec. */
 interface ClipMedia {
@@ -423,6 +432,9 @@ class ClipController(
     private val uncut = HashMap<String, File>()
 
     fun attach(api: ClipApi?, uploader: ClipUploader?) { this.api = api; this.uploader = uploader }
+
+    /** R296: the Settings switch for dates (default on): when it is off no time is read from a video and none is sent. */
+    var useDates: () -> Boolean = { true }
 
     /** The one sound choice of the draft ("Use the sound of my videos" in Options, on by default): read when a clip is attached. A clip with no sound never asks and never uses any. */
     var defaultSound: () -> Boolean = { true }
@@ -524,7 +536,9 @@ class ClipController(
                 if (entry(id) == null) continue
                 val probe = try { withContext(io) { media.probe(pick) } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
                 if (entry(id) == null) continue
-                update(id) { it.copy(durationMs = probe?.durationMs, hasAudio = probe?.hasAudio, width = probe?.width, height = probe?.height, thumb = probe?.thumb) }
+                // R296: when the ORIGINAL was filmed, read now from the pick (gallery date, the container date the probe just read, the name), before the cut rewrites the creation time
+                val filmed = try { if (!useDates()) null else CaptureTime.forVideo(pick.dateTakenMs, probe?.createdUtc, pick.name, java.time.ZoneId.systemDefault(), System.currentTimeMillis()) } catch (e: Exception) { null }
+                update(id) { it.copy(durationMs = probe?.durationMs, hasAudio = probe?.hasAudio, width = probe?.width, height = probe?.height, thumb = probe?.thumb, captured = filmed) }
                 when (val d = VideoRules.decide(pick.size, pick.mime, probe?.durationMs, c)) {
                     is ClipDecision.Reject -> { fail(id, ClipFailure(d.problem)); continue }
                     else -> {}
@@ -578,7 +592,8 @@ class ClipController(
                 g.awaitOpen { h -> update(id) { e -> if (e.phase is ClipPhase.Preparing || e.phase is ClipPhase.Held) e.copy(phase = ClipPhase.Held(wifi = h == UploadRules.Hold.Wifi)) else e } }
             }
             update(id) { it.copy(phase = ClipPhase.Uploading(0, size)) }
-            val slot = a.createSlot(size, sendType, entry(id)?.useAudio ?: false, hash)
+            com.videomk.app.DebugHooks.note("clip-slot", "taken=${entry(id)?.captured?.taken} src=${entry(id)?.captured?.src} tz=${entry(id)?.captured?.tz}")   // debug builds only
+            val slot = a.createSlot(size, sendType, entry(id)?.useAudio ?: false, hash, entry(id)?.captured)
             when (slot) {
                 is ClipSlotAnswer.Duplicate -> { finish(id, slot.clip); return }
                 is ClipSlotAnswer.Slot -> {

@@ -20,6 +20,9 @@ object DebugHooks {
     /** R284: counts an event (a recomposition, a save) into the perf report; the release twin does nothing. */
     fun count(name: String) { PerfProbe.count(name) }
 
+    /** R296: one line in the log (tag `R296`) saying WHICH source of a capture time answered: presence only, never a name or a date. The release twin does nothing. */
+    fun note(what: String, text: String) { android.util.Log.d("R296", "$what $text") }
+
     fun seed(intent: Intent?, auth: AuthService) {
         intent ?: return
         if (intent.getStringExtra("vmk_debug_reset") == "1") auth.signOut()

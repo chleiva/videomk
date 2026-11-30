@@ -6,6 +6,7 @@ import com.videomk.app.core.AuthService
 /** Release twin of the debug hooks: does nothing, so no test entry point exists in a release build. */
 object DebugHooks {
     @Suppress("UNUSED_PARAMETER") fun count(name: String) {}
+    @Suppress("UNUSED_PARAMETER") fun note(what: String, text: String) {}
     val enabled = false
     @Suppress("UNUSED_PARAMETER") fun seed(intent: Intent?, auth: AuthService) {}
     @Suppress("UNUSED_PARAMETER") fun defaultMinutes(intent: Intent?): Double? = null

@@ -91,6 +91,8 @@ public struct ClipRefusal: Error, Sendable, Equatable {
 
 public protocol ClipServing: Sendable {
     func createSlot(size: Int, contentType: String, useAudio: Bool, sha256: String?) async throws -> ClipSlotAnswer
+    /// R296: the same with the time the ORIGINAL was filmed (`taken`, `tz`; a server that does not read them ignores them). A service that does not know about it uses the call above.
+    func createSlot(size: Int, contentType: String, useAudio: Bool, sha256: String?, filmed: VideoWhen?) async throws -> ClipSlotAnswer
     func analyse(id: String) async throws -> ClipInfo
     func status(id: String) async throws -> ClipInfo
     func delete(id: String) async throws
@@ -100,6 +102,7 @@ public protocol ClipServing: Sendable {
 }
 
 public extension ClipServing {
+    func createSlot(size: Int, contentType: String, useAudio: Bool, sha256: String?, filmed: VideoWhen?) async throws -> ClipSlotAnswer { try await createSlot(size: size, contentType: contentType, useAudio: useAudio, sha256: sha256) }
     func fromLibrary(libraryID: String, start: Double, sound: Bool) async throws -> ClipInfo { throw APIError.server }
 }
 
@@ -194,6 +197,8 @@ public struct ClipEntry: Identifiable, Sendable, Equatable {
     public var trimmedOnPhone = false
     /// The place in the order attached (one counter across photos, My media items and videos).
     public var seq: Int?
+    /// R296: when the ORIGINAL was filmed, read at the pick before the cut (the cut starts at the original's first second, so its time is the original's; the cut's own creation time, the moment of the cut, is never used). Memory only.
+    public var captured: VideoWhen?
     public init(id: String = UUID().uuidString, name: String? = nil, phase: ClipPhase = .inspecting, useAudio: Bool? = nil, hasAudio: Bool? = nil, duration: Double? = nil, width: Int? = nil, height: Int? = nil, thumbnail: Data? = nil, serverID: String? = nil, info: ClipInfo? = nil) {
         self.id = id; self.name = name; self.phase = phase; self.useAudio = useAudio; self.hasAudio = hasAudio; self.duration = duration; self.width = width; self.height = height; self.thumbnail = thumbnail; self.serverID = serverID; self.info = info
     }
@@ -281,9 +286,10 @@ public enum VideoClipRules {
     }
 
     /// The body of `POST .../video-uploads` (the choice cannot be left empty; the hash is optional).
-    public static func createBody(size: Int, contentType: String, useAudio: Bool, sha256: String?) -> [String: Any] {
+    public static func createBody(size: Int, contentType: String, useAudio: Bool, sha256: String?, filmed: VideoWhen? = nil) -> [String: Any] {
         var b: [String: Any] = ["size_bytes": size, "content_type": contentType, "use_audio": useAudio]
         if let sha256, !sha256.isEmpty { b["sha256"] = sha256 }
+        if let filmed { b["taken"] = filmed.taken; if let s = filmed.src { b["src"] = s }; if let z = filmed.tz { b["tz"] = z } }      // R296: the ORIGINAL's time, never the cut's
         return b
     }
 
@@ -362,8 +368,9 @@ public struct ClipAPI: ClipServing {
     }
     private struct ClipBox: Decodable { let clip: ClipInfo? }
 
-    public func createSlot(size: Int, contentType: String, useAudio: Bool, sha256: String?) async throws -> ClipSlotAnswer {
-        let (d, _) = try await call("POST", ["video-uploads"], body: VideoClipRules.createBody(size: size, contentType: contentType, useAudio: useAudio, sha256: sha256))
+    public func createSlot(size: Int, contentType: String, useAudio: Bool, sha256: String?) async throws -> ClipSlotAnswer { try await createSlot(size: size, contentType: contentType, useAudio: useAudio, sha256: sha256, filmed: nil) }
+    public func createSlot(size: Int, contentType: String, useAudio: Bool, sha256: String?, filmed: VideoWhen?) async throws -> ClipSlotAnswer {
+        let (d, _) = try await call("POST", ["video-uploads"], body: VideoClipRules.createBody(size: size, contentType: contentType, useAudio: useAudio, sha256: sha256, filmed: filmed))
         struct Answer: Decodable {
             let duplicate: Bool?, clip: ClipInfo?, id: String?, clips_left_today: Int?, kept: Bool?, library_id: String?
             struct Up: Decodable { let url: String; let fields: [String: String] }
@@ -500,9 +507,9 @@ public final class ClipsModel {
     private func reportBytes() { uploadGate?.report("clips", bytes: clipBytes.values.reduce(0, +)) }
 
     /// A pick: `file` is already a private copy made by the picker (the original is never touched). False when the video already holds all its clips.
-    @discardableResult public func add(file: URL, name: String? = nil) -> Bool {
+    @discardableResult public func add(file: URL, name: String? = nil, filmed: VideoWhen? = nil) -> Bool {
         guard let id = reserve(1).first else { return false }
-        provide(id, file: file, name: name)
+        provide(id, file: file, name: name, filmed: filmed)
         return true
     }
 
@@ -524,10 +531,10 @@ public final class ClipsModel {
     public func provideFailed(_ id: String, problem: ClipProblem = .badFile) { if entry(id) != nil { fail(id, ClipFailure(problem)) } }
 
     /// A reserved clip's file arrived (a private copy): read it, then it goes straight up (cut on the phone to the server's seconds when it is longer). No question, ever.
-    public func provide(_ id: String, file: URL, name: String? = nil) {
+    public func provide(_ id: String, file: URL, name: String? = nil, filmed: VideoWhen? = nil) {
         guard let c = caps, entry(id) != nil else { try? FileManager.default.removeItem(at: file); return }
         files[id] = file
-        update(id) { $0.name = name.map { String($0.prefix(120)) } }
+        update(id) { $0.name = name.map { String($0.prefix(120)) }; $0.captured = filmed }
         tasks[id] = Task { [weak self] in
             guard let self else { return }
             let probe = await media.probe(file)
@@ -604,7 +611,7 @@ public final class ClipsModel {
                 if Task.isCancelled { return }
             }
             update(id) { $0.phase = .uploading(0) }
-            switch try await api.createSlot(size: size, contentType: sendType, useAudio: entry(id)?.useAudio ?? false, sha256: hash) {
+            switch try await api.createSlot(size: size, contentType: sendType, useAudio: entry(id)?.useAudio ?? false, sha256: hash, filmed: entry(id)?.captured) {
             case .duplicate(let clip): finish(id, clip)
             case .slot(let sid, let url, let fields, let left):
                 if let left { leftToday = left } else { leftToday = max(0, (leftToday ?? 1) - 1) }

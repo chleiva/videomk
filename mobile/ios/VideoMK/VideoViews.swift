@@ -571,7 +571,7 @@ struct KeepInMediaRow: View {
                 } else {
                     Button {
                         Haptics.play(.selection)
-                        Task { for e in pending { if let sid = e.serverID { await keeper.keep(clipID: sid, info: e.info) } } }
+                        Task { for e in pending { if let sid = e.serverID { await keeper.keep(clipID: sid, info: e.info, taken: e.captured?.taken) } } }
                     } label: {
                         HStack(spacing: Theme.Space.s) {
                             if keeping { LiveSpinner(size: 16) } else { Image(systemName: "square.and.arrow.down").accessibilityHidden(true) }

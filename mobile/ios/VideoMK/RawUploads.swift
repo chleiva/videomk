@@ -342,8 +342,8 @@ final class RawUploadsModel {
             var poster: String?
             if let data = probe.poster { let name = movie.url.deletingPathExtension().lastPathComponent + ".jpg"; try? data.write(to: directoryURL.appendingPathComponent(name)); poster = name }
             let ext = movie.url.pathExtension
-            moved.append(RawItem(file: movie.url.lastPathComponent, size: size, mime: RawVideoRules.contentType(mime: UTType(filenameExtension: ext)?.preferredMIMEType, ext: ext), taken: probe.taken,
-                                 duration: probe.duration, posterFile: poster, hasAudio: probe.hasAudio))
+            moved.append(RawItem(file: movie.url.lastPathComponent, size: size, mime: RawVideoRules.contentType(mime: UTType(filenameExtension: ext)?.preferredMIMEType, ext: ext), taken: probe.filmed?.taken,
+                                 duration: probe.duration, posterFile: poster, hasAudio: probe.hasAudio, src: probe.filmed?.src, tz: probe.filmed?.tz))
         }
         if unreadable > 0 { await queue.addUnreadable(count: unreadable) }
         await gate(moved)
@@ -420,7 +420,16 @@ private struct FakeRawUploader: RawUploading {
 
 /// What the phone can say about a video without sending it: its length, whether it has sound, a poster frame and the time it was taken.
 enum RawProbe {
-    struct Facts { var duration: Double?; var hasAudio = false; var poster: Data?; var taken: String? }
+    /// `filmed`: R296 when it was filmed (`CaptureTime.forVideo`): the creation date the phone wrote with its offset, else the container's instant moved to the local clock at that date; nil without a believable one.
+    struct Facts { var duration: Double?; var hasAudio = false; var poster: Data?; var filmed: VideoWhen? }
+
+    /// The time a video was filmed, read from the header only (no frames, no full read). Any problem is "no time". Used by the whole-video road and, on the ORIGINAL before it is cut, by the clip road.
+    static func filmed(_ asset: AVAsset) async -> VideoWhen? {
+        guard let item = try? await asset.load(.creationDate) else { return nil }
+        let text = try? await item.load(.stringValue)
+        let instant = try? await item.load(.dateValue)
+        return CaptureTime.forVideo(creationText: text, creationInstant: instant, zone: .current, now: Date())
+    }
 
     static func read(_ file: URL, dates: Bool) async -> Facts {
         let asset = AVURLAsset(url: file)
@@ -433,14 +442,8 @@ enum RawProbe {
         var frame = try? await gen.image(at: CMTime(seconds: (f.duration ?? 0) > 1.2 ? 0.5 : 0, preferredTimescale: 600)).image
         if frame == nil { frame = try? await gen.image(at: .zero).image }
         f.poster = frame.flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.8) }
-        if dates, let item = try? await asset.load(.creationDate) {
-            // "2024-07-14T10:12:03+0200": the wall-clock time as the phone wrote it (the server keeps local time, never converted)
-            if let s = try? await item.load(.stringValue), s.count >= 19 { f.taken = String(s.prefix(19)) }
-            else if let d = try? await item.load(.dateValue) {
-                let fmt = DateFormatter(); fmt.locale = Locale(identifier: "en_US_POSIX"); fmt.timeZone = .current; fmt.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
-                f.taken = fmt.string(from: d)
-            }
-        }
+        // "2024-07-14T10:12:03+0200": the wall-clock time as the phone wrote it, now WITH its offset (R296; the offset used to be cut off); a "...Z" or bare instant is moved to the local clock at that date
+        if dates { f.filmed = await filmed(asset) }
         return f
     }
 }

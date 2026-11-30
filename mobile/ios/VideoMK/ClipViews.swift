@@ -9,6 +9,8 @@ import VideoMKCore
 /// original is copied only if it is small enough to be a clip; otherwise `PickedMovieError(.cutFailed)` says so in plain words.
 struct PickedMovie: Transferable {
     let url: URL
+    /// R296: when the ORIGINAL was filmed, read BEFORE any cut (the cut's own creation time is the moment of the cut, never the filming). Nil without a believable time or with the Settings switch for dates off.
+    var filmed: VideoWhen? = nil
     static var directory: URL { FileManager.default.temporaryDirectory.appendingPathComponent("VMKClips", isDirectory: true) }
     /// Above this the original is cut, not copied: the first seconds never need more.
     static let copyWholeUpTo = 40 * 1024 * 1024
@@ -22,16 +24,18 @@ struct PickedMovie: Transferable {
     /// the debug runs of R289 take exactly the same road as a real pick.
     static func ingest(_ file: URL) async throws -> PickedMovie {
         try FileManager.default.createDirectory(at: PickedMovie.directory, withIntermediateDirectories: true)
+        var filmed: VideoWhen?
+        if PhotoMetaSettings.dates() { filmed = await RawProbe.filmed(AVURLAsset(url: file)) }      // header only, off the original
         let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         if size > PickedMovie.copyWholeUpTo {
             let cut = PickedMovie.directory.appendingPathComponent("\(UUID().uuidString).mp4")
-            if await ClipCutter.cut(file, to: cut, seconds: Double(VideoClipRules.usedSeconds), keepAudio: true) { return PickedMovie(url: cut) }
+            if await ClipCutter.cut(file, to: cut, seconds: Double(VideoClipRules.usedSeconds), keepAudio: true) { return PickedMovie(url: cut, filmed: filmed) }
             guard size <= 150 * 1024 * 1024 else { throw PickedMovieError(.cutFailed) }      // too big to be a clip as it is, and the first seconds could not be cut
         }
         let ext = file.pathExtension.isEmpty ? "mov" : file.pathExtension.lowercased()
         let dest = PickedMovie.directory.appendingPathComponent("\(UUID().uuidString).\(ext)")
         try FileManager.default.copyItem(at: file, to: dest)
-        return PickedMovie(url: dest)
+        return PickedMovie(url: dest, filmed: filmed)
     }
 }
 
@@ -77,6 +81,10 @@ struct PickerMovieSource: PickedMovieSource, @unchecked Sendable {
     func loadMovie() async throws -> URL {
         guard let movie = try await item.loadTransferable(type: PickedMovie.self) else { throw CocoaError(.fileReadUnknown) }
         return movie.url
+    }
+    func loadMovieWithTime() async throws -> (url: URL, filmed: VideoWhen?) {
+        guard let movie = try await item.loadTransferable(type: PickedMovie.self) else { throw CocoaError(.fileReadUnknown) }
+        return (movie.url, movie.filmed)
     }
 }
 

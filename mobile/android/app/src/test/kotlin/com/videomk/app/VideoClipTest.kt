@@ -489,6 +489,45 @@ class VideoClipTest {
         assertEquals(listOf(true, false, true, true), api.created.map { it.third })   // in the order chosen: sound where there is some (the switch is on), none for the silent one
     }
 
+    // ---- R296: a clip cut in Create carries the time of its ORIGINAL
+
+    private class FilmedApi : ClipApi {
+        val filmed = mutableListOf<VideoWhen?>()
+        override suspend fun createSlot(sizeBytes: Long, contentType: String, useAudio: Boolean, sha256: String?): ClipSlotAnswer = error("the new call is used")
+        override suspend fun createSlot(sizeBytes: Long, contentType: String, useAudio: Boolean, sha256: String?, filmed: VideoWhen?): ClipSlotAnswer { this.filmed += filmed; return ClipSlotAnswer.Slot("c1", "https://s3.example/in", emptyMap(), 2) }
+        override suspend fun analyse(id: String) = ClipInfo(id, "analysing", false, null, null, false, false, false, null, null, null, null, null)
+        override suspend fun status(id: String) = ready()
+        override suspend fun delete(id: String) {}
+    }
+
+    @Test fun `a clip is sent with the time its original was filmed - the gallery date first, then the container date the probe read, then the name, never the cut`() = runTest {
+        val zone = java.time.ZoneId.systemDefault(); val real = System.currentTimeMillis()
+        val gallery = java.time.Instant.parse("2026-07-15T07:30:00Z").toEpochMilli()
+        val api = FilmedApi()
+        val media = object : ClipMedia {
+            // g.mp4's container date is only the moment of a cut: the gallery date of the original must win; c.mp4 has no gallery date
+            override fun probe(pick: VideoPick) = ClipProbe(18_000, true, 1080, 1920, byteArrayOf(1), createdUtc = when (pick.name) { "g.mp4" -> "20261111T201500.000Z"; "c.mp4" -> "20260115T073000.000Z"; else -> null })
+            override fun trim(src: File, dst: File, seconds: Double, keepAudio: Boolean): Boolean { dst.writeBytes(ByteArray(1000)); return true }   // the cut writes ITS OWN creation time: nothing here may read it
+            override fun thumbnail(file: File): ByteArray? = byteArrayOf(9)
+        }
+        fun vp(name: String) = VideoPick(name, "video/mp4", 2048, null) { ByteArrayInputStream(BYTES) }
+        val c = ctl(this, api, media = media, caps = CAPS.copy(clipsPerVideo = 6, clipsLeftToday = 6))
+        assertEquals(4, c.addAll(listOf(vp("g.mp4").also { it.dateTakenMs = gallery }, vp("c.mp4"), vp("PXL_20260102_030405123.mp4"), vp("holiday.mp4")))); advanceUntilIdle()
+        assertTrue(c.entries.all { it.phase == ClipPhase.Ready })
+        val (lt, off) = CaptureTime.localOf(gallery, zone, real)!!
+        val (ct, coff) = CaptureTime.localOfContainer("20260115T073000.000Z", zone, real)!!
+        assertEquals(listOf<VideoWhen?>(VideoWhen(lt, "gallery", off), VideoWhen(ct, null, coff), VideoWhen("2026-01-02T03:04:05", "name", null), null), api.filmed)
+        assertEquals(api.filmed, c.entries.map { it.captured })
+    }
+
+    @Test fun `with the Settings switch for dates off no time is read or sent for a clip`() = runTest {
+        val api = FilmedApi()
+        val media = FakeClipMedia(ClipProbe(18_000, true, 1080, 1920, byteArrayOf(1), createdUtc = "20260115T073000.000Z"))
+        val c = ctl(this, api, media = media, caps = CAPS.copy(clipsPerVideo = 6, clipsLeftToday = 6)); c.useDates = { false }
+        assertEquals(1, c.addAll(listOf(VideoPick("PXL_20260102_030405123.mp4", "video/mp4", 2048, null) { ByteArrayInputStream(BYTES) }.also { it.dateTakenMs = java.time.Instant.parse("2026-07-15T07:30:00Z").toEpochMilli() }))); advanceUntilIdle()
+        assertEquals(listOf<VideoWhen?>(null), api.filmed); assertNull(c.entries.single().captured)
+    }
+
     @Test fun `removing clips hides them at once, Undo brings them back, and only the end of the window really removes them`() = runTest {
         val api = ScriptedClipApi(); val c = ctl(this, api, caps = CAPS.copy(clipsPerVideo = 4, clipsLeftToday = 4), media = FakeClipMedia(ClipProbe(3_000, false, 100, 100, null)))
         val a = addAndAnswer(c, keep = false); val b = addAndAnswer(c, keep = false)
