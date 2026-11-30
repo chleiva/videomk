@@ -1,8 +1,8 @@
-"""Videos built from the user's OWN photos (up to 100): understand the photos cheaply, then understand the story, before any script is written.
+"""Videos built from the user's OWN photos (up to common.photo_ids.MAX_PHOTOS, 300 since R230): understand the photos cheaply, then understand the story, before any script is written.
 
 Cost is the design constraint, so the pictures are shown to a model as few times as possible:
   1. CATALOGUE  the photos are laid on contact sheets of 10, each numbered in its corner, and a small vision model describes every numbered photo (one image per
-                10 photos: 100 photos = 10 images, in parallel). Nothing downstream ever sees the pictures again.
+                10 photos: 100 photos = 10 images, 300 = 30, five at a time). Nothing downstream ever sees the pictures again.
   2. STORY      one text-only call to the writing model reads the person's request and the numbered captions and works out what the photos are about, what the video
                 is for, how to order them, how to group them into chapters and "moments" (1 photo, or 2-5 that belong together and are shown as a gallery), and which
                 to leave out (duplicates, blurred, surplus for the length asked).
@@ -39,6 +39,15 @@ SUBJECTS = ("landmark", "landscape", "city", "food", "people", "pet", "indoor", 
 def max_used(minutes: float) -> int:
     """The most photos a video of this length can show: about SECONDS_PER_PHOTO each over most of its time."""
     return max(3, int(float(minutes) * 60 * SHARE_FOR_PHOTOS / SECONDS_PER_PHOTO))
+
+
+STORY_TOKENS_BASE, STORY_TOKENS_PER_PHOTO, STORY_TOKENS_FROM, STORY_TOKENS_MAX = 4500, 60, 60, 24000
+
+
+def story_max_tokens(n_photos: int) -> int:
+    """The output room of the story call (R230). The answer lists every photo once (in a moment or in `unused`), about 60 tokens a photo: 4,500 held up to about 60 photos, and a cut-off
+    answer is no JSON at all (the mechanical grouping then replaces the whole story), so the room grows with the count: 100 photos 6,900, 200 photos 12,900, 300 photos 18,900."""
+    return int(min(STORY_TOKENS_MAX, STORY_TOKENS_BASE + STORY_TOKENS_PER_PHOTO * max(0, int(n_photos) - STORY_TOKENS_FROM)))
 
 
 def _len_text(minutes: float) -> str:

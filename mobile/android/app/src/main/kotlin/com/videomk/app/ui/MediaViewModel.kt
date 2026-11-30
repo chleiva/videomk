@@ -235,22 +235,10 @@ class MediaViewModel(
     /** The toolbar's "Select": selection mode with nothing chosen yet. */
     fun beginSelecting() { selecting = true }
 
-    /** How many more videos this selection may take (VideoCap: the phone's clips and the library's videos share one cap); photos are never held back by it. */
-    private var videoLimit = Int.MAX_VALUE
-    fun setVideoLimit(n: Int) { videoLimit = n; trimVideos() }
-    private fun selectedVideos(): Int = selection.count { id -> (picked[id] ?: photos.firstOrNull { it.id == id })?.isVideo == true }
-    private fun videoBlocked(id: String): Boolean = (photos.firstOrNull { it.id == id }?.isVideo == true) && selectedVideos() >= videoLimit
-    /** Videos past the cap leave the selection (the newest first), with the plain sentence. */
-    private fun trimVideos() {
-        var over = selectedVideos() - videoLimit
-        if (over <= 0) return
-        for (id in selection.toList().reversed()) { if (over <= 0) break; if ((picked[id] ?: photos.firstOrNull { it.id == id })?.isVideo == true) { selection.remove(id); picked.remove(id); over-- } }
-        notice = com.videomk.app.core.VideoCap.message()
-    }
-
-    fun startSelecting(id: String) { selecting = true; if (id !in selection && selection.size < limit && !videoBlocked(id)) { selection.add(id); photos.firstOrNull { it.id == id }?.let { picked[id] = it } } }
+    // R230: photos and videos share ONE total (`limit`): there is no separate cap on videos (it was 6, with its own sentence)
+    fun startSelecting(id: String) { selecting = true; if (id !in selection && selection.size < limit) { selection.add(id); photos.firstOrNull { it.id == id }?.let { picked[id] = it } } }
     fun toggle(id: String) {
-        if (id in selection) selection.remove(id) else if (videoBlocked(id)) notice = com.videomk.app.core.VideoCap.message()
+        if (id in selection) selection.remove(id)
         else if (selection.size < limit) { selection.add(id); photos.firstOrNull { it.id == id }?.let { picked[id] = it } } else notice = com.videomk.app.core.AddPhotosLogic.LIMIT_MESSAGE
         if (selection.isEmpty() && limit == Int.MAX_VALUE) selecting = false
     }

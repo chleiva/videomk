@@ -58,8 +58,8 @@ class AttachMenuTest {
 
     @Test fun `From your phone always offers photos and videos together, whatever the plan says about clips (R203)`() {
         assertEquals(AttachMenu.PhoneKinds.PhotosAndVideos, AttachMenu.phoneKinds(50, 2))
-        assertEquals(AttachMenu.PhoneKinds.PhotosAndVideos, AttachMenu.phoneKinds(50, VideoCap.room(0)))   // the room is the video cap (6), never the plan: videos are never left out of the picker
-        assertEquals(AttachMenu.PhoneKinds.PhotosOnly, AttachMenu.phoneKinds(50, 0))      // this video holds its 6 already
+        assertEquals(AttachMenu.PhoneKinds.PhotosAndVideos, AttachMenu.phoneKinds(50, VideoCap.room(0)))   // the room is the one total of photos and videos (R230), never the plan: videos are never left out of the picker
+        assertEquals(AttachMenu.PhoneKinds.PhotosOnly, AttachMenu.phoneKinds(50, 0))      // this video holds its total already
         assertEquals(AttachMenu.PhoneKinds.VideosOnly, AttachMenu.phoneKinds(0, 2))
         assertEquals(AttachMenu.PhoneKinds.Nothing, AttachMenu.phoneKinds(0, 0))
     }
@@ -112,30 +112,36 @@ class AttachMenuTest {
         assertEquals(listOf("v2"), clips.asking.map { it.id })                                   // the same cut-and-sound question as the old "Media" path
     }
 
-    // ---- the cap: clips from the phone and library videos together, at most VideoCap.MAX (mirrors the backend's vidup.MAX_IDS_PER_VIDEO = 6)
+    // ---- R230 (owner: "the same number in total of photos and videos, any number"): photos and videos are ONE total, the server's number for the account (PhotoLimits)
 
-    @Test fun `the cap is six, the room is what is left, and the counter shows once there is a video`() {
-        assertEquals(6, VideoCap.MAX); assertEquals(1, VideoCap.room(5)); assertEquals(0, VideoCap.room(6)); assertEquals(0, VideoCap.room(9)); assertEquals(6, VideoCap.room(0))
-        assertEquals(null, VideoCap.counter(0)); assertEquals("5 of 6 videos", VideoCap.counter(5))
-        assertEquals("Up to 6 videos in one video. Remove one to add another.", VideoCap.message())
-        Txt.provider = JvmStringProvider("es")
-        assertEquals("5 de 6 videos", VideoCap.counter(5)); assertEquals("Hasta 6 videos en un video. Quita uno para agregar otro.", VideoCap.message())
+    @Test fun `photos and videos share one total that follows the server, the room is what is left, and the counter says N of M over both`() {
+        PhotoLimits.reset()
+        try {
+            assertEquals(100, VideoCap.MAX); assertEquals(5, VideoCap.room(95)); assertEquals(0, VideoCap.room(100)); assertEquals(0, VideoCap.room(140)); assertEquals(100, VideoCap.room(0))
+            assertEquals(null, VideoCap.counter(0)); assertEquals("95 of 100 photos and videos", VideoCap.counter(95))
+            assertEquals("Up to 100 photos and videos in one video. Remove one to add another.", VideoCap.message())
+            PhotoLimits.follow(300, 200)                                                  // a Pro account
+            assertEquals(200, VideoCap.MAX); assertEquals(116, VideoCap.room(84)); assertEquals("84 of 200 photos and videos", VideoCap.counter(84))
+            Txt.provider = JvmStringProvider("es")
+            assertEquals("84 de 200 fotos y videos", VideoCap.counter(84)); assertEquals("Hasta 200 fotos y videos en un video. Quita uno para agregar otro.", VideoCap.message())
+        } finally { PhotoLimits.reset() }
     }
 
-    @Test fun `the library picker stops at the cap with the plain sentence, never blocks photos, and gives the room back when a clip is removed`() {
+    @Test fun `the library picker has no separate cap on videos any more, only the one total, said with the real number`() {
         val api = MixedLibrary(); val vm = MediaViewModel(api, pickerKind = MediaKind.All); vm.start()
-        vm.startPicker(emptyList()); vm.setVideoLimit(1)          // five clips from the phone are already in: one video left
-        vm.toggle("v1"); vm.toggle("v2")
-        assertEquals(listOf("v1"), vm.selection.toList()); assertEquals(VideoCap.message(), vm.notice)
-        vm.toggle("p1"); assertEquals(listOf("v1", "p1"), vm.selection.toList())   // a photo is never held back by the video cap
-        vm.setVideoLimit(0); assertEquals(listOf("p1"), vm.selection.toList())      // a clip arrived meanwhile: the video leaves the selection, said in words
-        vm.setVideoLimit(2); vm.toggle("v1"); vm.toggle("v2"); assertEquals(listOf("p1", "v1", "v2"), vm.selection.toList())
+        vm.startPicker(emptyList()); vm.setLimit(2)
+        vm.toggle("v1"); vm.toggle("v2"); vm.toggle("p1")
+        assertEquals(listOf("v1", "v2"), vm.selection.toList())                          // two videos are fine (the old cap of 6 videos is gone); the third item is over the total
+        assertEquals(AddPhotosLogic.LIMIT_MESSAGE, vm.notice)
+        PhotoLimits.reset()
+        assertEquals("You can add up to 100 photos and videos. Remove one to choose another.", AddPhotosLogic.LIMIT_MESSAGE)
     }
 
     @Test fun `the server's validation sentence for too many videos becomes a plain one and the card offers an edit, not a resend`() {
         val raw = "'video_assets' must be a list of at most 6 different clip ids"
         val p = RejectText.plain(raw)
-        assertEquals("One video can use up to 6 videos. Remove some and send it again.", p.text); assertTrue(p.editable)
+        assertEquals("A video can use up to 6 photos and videos together. Remove some and send it again.", p.text); assertTrue(p.editable)
+        assertEquals("A video can use up to 300 photos and videos together. Remove some and send it again.", RejectText.plain("'video_assets' must be a list of at most 300 different clip ids").text)
         assertTrue("never the raw text", !p.text!!.contains("video_assets") && !p.text!!.contains("'"))
         val other = RejectText.plain("'dictation_ids' must be a list of at most 20 dictation ids")
         assertEquals("Something in this request could not be used. Change it and send it again.", other.text); assertTrue(other.editable)
@@ -144,7 +150,7 @@ class AttachMenuTest {
         assertEquals("This request is not something we can make a video about.", human.text); assertTrue(!human.editable)   // a moderation reason is already words
         assertEquals(RejectText.Plain(null, false), RejectText.plain(null))
         Txt.provider = JvmStringProvider("es")
-        assertEquals("Un video puede usar hasta 6 videos. Quita algunos y envíalo de nuevo.", RejectText.plain(raw).text)
+        assertEquals("Un video puede usar hasta 6 fotos y videos juntos. Quita algunos y envíalo de nuevo.", RejectText.plain(raw).text)
         assertEquals("Editar y enviar de nuevo", Txt.s(R.string.reject_edit_send))
     }
 }

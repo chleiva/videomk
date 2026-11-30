@@ -49,6 +49,7 @@ NOTES = {
     "claims_per_ip_block_day": "allowances per /24 or /48 and day", "signups_per_ip_hour": "accounts first seen per IP address and hour", "claim_retention_days": "days a claim hash is kept",
     "lv_enabled_free": "long-video summaries on the Free plan (false: 403 plan_no_long_video)", "lv_enabled_pro": "long-video summaries on Pro", "lv_enabled_max": "long-video summaries on Max",
     "lv_jobs_per_day_free": "long-video jobs a Free person may start per UTC day (429 daily_limit)", "lv_jobs_per_day_pro": "same, Pro", "lv_jobs_per_day_max": "same, Max",
+    "photos_per_video_free": "photos one Free video may use (403 plan_photos above; at most the technical 300)", "photos_per_video_pro": "same, Pro", "photos_per_video_max": "same, Max (unlimited/test accounts only have the technical maximum)",
 }
 
 

@@ -273,6 +273,7 @@ describe("ClipUploader", () => {
     expect(clipAllowance({ ...c, clipsLeftToday: 10 }, [{ state: "ready", id: "a" }, { state: "failed", id: undefined }, { state: "queued", id: undefined }])).toBe(4);
     expect(clipAllowance({ ...c, clipsLeftToday: 1 }, [{ state: "queued", id: undefined }, { state: "queued", id: undefined }])).toBe(0);
     expect(clipAllowance({ ...c, clipsPerDay: 0, clipsLeftToday: 0 }, [])).toBe(6);   // no daily limit
+    expect(clipAllowance({ ...c, clipsPerVideo: 30, clipsPerDay: 0, clipsLeftToday: 0 }, [{ state: "ready", id: "a" }], 20)).toBe(9);   // R230: 20 photos and My media videos and 1 clip are in a total of 30
   });
   it("the screen-reader line changes with the state, not with the progress", () => {
     const base = { name: "", pct: 0, useAudio: false, bytes: 1, slow: false } as const;

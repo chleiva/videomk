@@ -34,11 +34,15 @@ public enum AttachMenu {
 /// (backend/lambdas/common/vidup.py, 6); the server refuses more with "'video_assets' must be a list of at most 6 different clip ids", so both pickers stop here, at pick time.
 /// The plan's own `clips_per_video` can be lower and still applies on top.
 public enum VideoCap {
-    public static let max = 6
-    public static func room(videos: Int) -> Int { Swift.max(0, max - videos) }
-    public static func counter(videos: Int) -> String? { videos <= 0 ? nil : tr("vcap.counter", videos, max) }
+    /// R230 (owner, 29 Nov: "the same number in total of photos and videos, any number"): photos and videos share ONE total per video, the account's number from the server
+    /// (`PhotoLimits.maxPhotos`). There is no separate cap on videos (it was 6).
+    public static var max: Int { PhotoLimits.maxPhotos }
+    /// How many more photos or videos fit when `attached` (photos and videos together) are already in the video.
+    public static func room(attached: Int) -> Int { Swift.max(0, max - attached) }
+    /// "N of M photos and videos".
+    public static func counter(attached: Int) -> String? { attached <= 0 ? nil : tr("vcap.counter", attached, max) }
     public static func message() -> String { tr("vcap.full", max) }
-    /// The plan's clips per video, never above the cap.
+    /// The plan's clips per video (the same number as the photos: one total), never above the cap.
     public static func perVideo(plan: Int?) -> Int { Swift.min(plan ?? 2, max) }
 }
 

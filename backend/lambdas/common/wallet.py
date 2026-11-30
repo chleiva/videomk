@@ -358,6 +358,7 @@ def _balance_plans(user_id: str, *, now: float, tz: Optional[str], ctx: Optional
     r = plans.rights(ent["plan"], cfg)
     if unlimited:   # the same ceiling the dictation service applies, so what is shown is what is allowed
         r["stt_seconds_per_day"] = plans.unlimited_stt_seconds()
+        r["photos_per_video"] = plans.TECHNICAL_MAX_PHOTOS   # R230: no plan cap on photos for an unlimited/test account (check_create applies the same rule)
     free = free_grants.summary(user_id, plan=ent["plan"], unlimited=unlimited, meta=meta, buckets=live, ctx=ctx, cfg=cfg, now=now)
     paid = ent["plan"] != "free"   # a paid plan (or a test account on Max's rights) has no weekly FREE window: only its own next release is shown
     allowance = {**free_grants.next_credit(meta, {**cfg, "weekly_allowance": False} if paid else cfg, now, tz), **(next_plan_release(ent, now=now) if paid else {})}

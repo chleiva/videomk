@@ -73,7 +73,7 @@ extension CoreTests {
         let api = APIClient(config: config, auth: FixedAuth(), session: stubSession())
         StubProtocol.handler = { _ in (400, Data(#"{"code":"too_many_video_clips","message":"'video_assets' must be a list of at most 6 different clip ids","user_message":"x","max":6}"#.utf8)) }
         await #expect(throws: APIError.tooManyVideos(max: 6)) { _ = try await api.startVideo(prompt: "A day out with the family", clientRequestID: "r") }
-        #expect(APIError.tooManyVideos(max: 6).message == "One video can use up to 6 videos. Remove some and send it again.")
+        #expect(APIError.tooManyVideos(max: 6).message == "A video can use up to 6 photos and videos together. Remove some and send it again.")
         StubProtocol.handler = { _ in (400, Data(#"{"message":"'video_assets' must be a list of at most 6 different clip ids"}"#.utf8)) }
         do { _ = try await api.startVideo(prompt: "A day out with the family", clientRequestID: "r2"); Issue.record("expected a throw") }
         catch let e as APIError { #expect(RejectText.plain(e.message).editable) }

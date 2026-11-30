@@ -206,16 +206,21 @@ def test_clips_that_are_not_ready_or_not_yours_are_refused_and_nothing_is_copied
     assert not s3.list_objects_v2(Bucket="assets-x").get("Contents")
 
 
-def test_the_plan_limits_the_clips_per_video():
+def test_the_plan_limits_photos_and_videos_together():
+    """R230 (owner: "the same number in total of photos and videos, any number"): clips are no longer capped apart (2 / 4 / 6); photos and videos share the plan's one total (Free 30, Pro 200, Max 300)."""
     cfg = plans.config()
-    for plan, n, ok in (("free", 2, True), ("free", 3, False), ("pro", 4, True), ("pro", 5, False), ("max", 6, True)):
-        opts = {"video_assets": ["a" * 32] * n, "target_minutes": 0.25}
+    for plan, photos, clips, ok in (("free", 0, 30, True), ("free", 0, 31, False), ("free", 20, 10, True), ("free", 20, 11, False), ("pro", 100, 100, True), ("pro", 100, 101, False), ("max", 150, 150, True), ("max", 200, 101, False)):
+        opts = {"media": ["b" * 16] * photos, "video_assets": ["a" * 32] * clips, "target_minutes": 0.25}
         if ok:
             plans.check_create(opts, plan, cfg)
         else:
             with pytest.raises(plans.PlanError) as e:
                 plans.check_create(opts, plan, cfg)
-            assert e.value.code == "plan_video_clips" and e.value.requires_plan in ("pro", "max")
+            assert e.value.code == "plan_photos" and e.value.requires_plan in ("pro", "max", None) and "photos and videos together" in e.value.body("en")["message"]
+    with pytest.raises(plans.PlanError) as e:
+        plans.check_create({"media": ["b" * 16] * 20, "video_assets": ["a" * 32] * 11, "target_minutes": 0.25}, "free", cfg)
+    assert e.value.body("en")["message"] == "You can use up to 30 photos and videos together in one video. Choose 30 or fewer (you picked 31). Pro lets you use up to 200."
+    plans.check_create({"video_assets": ["a" * 32] * 300, "target_minutes": 0.25}, "max", cfg, unlimited=True)   # an unlimited account: only the technical total
 
 
 # ---- the clip's description is context for the planner, never narration or captions (docs/TITLES_AND_CLIP_NARRATION_2026-11-28.md)

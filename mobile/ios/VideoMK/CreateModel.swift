@@ -131,6 +131,7 @@ final class CreateModel {
     /// What follows whenever the options on screen change: the clip rules, and the stored choices (applied once, when real capabilities first arrive; later only the form is kept inside
     /// what the server lists: a chip the person already tapped is never reset).
     private func applyLoadedCaps() {
+        PhotoLimits.follow(maxPhotos: caps.maxPhotos, planMaxPhotos: caps.planMaxPhotos)   // R230: how many photos one video takes is the server's number for this account
         clips.setCaps(caps.videoUpload)
         let clipAPI = (api as? APIClient).flatMap { client in caps.videoUpload?.apiURL.map { ClipAPI(client: client, base: $0) } }
         clips.attach(api: clipAPI)

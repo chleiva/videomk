@@ -64,7 +64,7 @@ def _clips(user_id: str, body: Dict[str, Any]) -> list:
                 out.append({"lines": rec.get("lines") or [], "summary": rec.get("summary") or ""})
         if lib_ids and os.environ.get("MEDIA_TABLE"):   # videos picked from My media: what each shows is stored on the library item (no model, no clip record read)
             from common import library
-            ok = [i for i in lib_ids if isinstance(i, str) and library.ID_RE.match(i)][:100]
+            ok = [i for i in lib_ids if isinstance(i, str) and library.ID_RE.match(i)][:vidup.MAX_IDS_PER_VIDEO]
             for it in library.batch_get(user_id, ok).values():
                 if library.is_video(it) and len(out) < vidup.MAX_IDS_PER_VIDEO:
                     lines, summary = list(it.get("lines") or []), it.get("desc") or ""

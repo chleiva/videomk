@@ -75,13 +75,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can add up to %lld photos. Remove one to choose another."
+            "value" : "You can add up to %lld photos and videos. Remove one to choose another."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puedes agregar hasta %lld fotos. Quita una para elegir otra."
+            "value" : "Puedes agregar hasta %lld fotos y videos. Quita uno para elegir otro."
           }
         }
       }
@@ -575,13 +575,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld of %2$lld photos. %3$@"
+            "value" : "%1$lld of %2$lld photos and videos. %3$@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld fotos. %3$@"
+            "value" : "%1$lld de %2$lld fotos y videos. %3$@"
           }
         }
       }
@@ -592,13 +592,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Up to %1$lld photos. %2$@"
+            "value" : "Up to %1$lld photos and videos. %2$@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hasta %1$lld fotos. %2$@"
+            "value" : "Hasta %1$lld fotos y videos. %2$@"
           }
         }
       }
@@ -6972,13 +6972,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose between 1 and %lld photos."
+            "value" : "Choose between 1 and %lld photos and videos."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige entre 1 y %lld fotos."
+            "value" : "Elige entre 1 y %lld fotos y videos."
           }
         }
       }
@@ -15082,13 +15082,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "This video has its clip. One is the most it can use."
+                  "value" : "This video is full: one photo or video is the most it can use."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "This video has all the clips it can use (%lld)."
+                  "value" : "This video is full: it can use up to %lld photos and videos together."
                 }
               }
             }
@@ -15100,13 +15100,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Este video ya tiene su clip. Es el máximo que puede usar."
+                  "value" : "Este video está lleno: una foto o video es lo máximo que puede usar."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Este video ya tiene todos los clips que puede usar (%lld)."
+                  "value" : "Este video está lleno: puede usar hasta %lld fotos y videos juntos."
                 }
               }
             }
@@ -17605,13 +17605,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld of %2$lld videos"
+            "value" : "%1$lld of %2$lld photos and videos"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld de %2$lld videos"
+            "value" : "%1$lld de %2$lld fotos y videos"
           }
         }
       }
@@ -17622,13 +17622,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Up to %lld videos in one video. Remove one to add another."
+            "value" : "Up to %lld photos and videos in one video. Remove one to add another."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hasta %lld videos en un video. Quita uno para agregar otro."
+            "value" : "Hasta %lld fotos y videos en un video. Quita uno para agregar otro."
           }
         }
       }
@@ -17639,13 +17639,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "One video can use up to %lld videos. Remove some and send it again."
+            "value" : "A video can use up to %lld photos and videos together. Remove some and send it again."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un video puede usar hasta %lld videos. Quita algunos y envíalo de nuevo."
+            "value" : "Un video puede usar hasta %lld fotos y videos juntos. Quita algunos y envíalo de nuevo."
           }
         }
       }

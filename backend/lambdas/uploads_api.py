@@ -1,4 +1,4 @@
-"""POST /users/{user_id}/uploads  {count: 1..10}  ->  one presigned POST per photo.
+"""POST /users/{user_id}/uploads  {count: 1..MAX_PHOTOS (300)}  ->  one presigned POST per photo.
 
 The app uploads each photo straight to S3 under uploads/<user>/<id>.jpg. The presigned POST fixes the key, the content type and a size range, so a
 user can only write small JPEGs into their own folder; nothing else about the upload is trusted (the engine re-reads and re-encodes every photo).
@@ -17,7 +17,7 @@ from common.identity import extract_cognito_sub
 from common.photo_ids import MAX_PHOTOS, MAX_UPLOAD_BYTES, upload_key
 
 logger = logging.getLogger()
-DAILY_PHOTOS = int(os.environ.get("UPLOAD_PHOTOS_PER_DAY", "600"))
+DAILY_PHOTOS = int(os.environ.get("UPLOAD_PHOTOS_PER_DAY", "1500"))   # R230: was 600, which two 300-photo videos used up; abuse ceiling per account and UTC day, not a plan limit
 EXPIRES = 900
 
 
@@ -43,14 +43,14 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     except (ValueError, TypeError, AttributeError):
         return json_response(400, {"message": f"'count' must be a whole number from 1 to {MAX_PHOTOS}"})
     try:
-        for _ in range(count):
-            usage.consume(f"upload:{user}", limit=DAILY_PHOTOS)
+        usage.consume(f"upload:{user}", limit=DAILY_PHOTOS, n=count)   # all or none: one write for the whole batch
     except usage.QuotaExceeded:
         return json_response(429, {"message": i18n.t("uploads.too_many", loc)}, {"Retry-After": "3600"})
     bucket, s3, slots = os.environ["ASSETS_BUCKET"], _s3(), []
+    expires = min(3600, EXPIRES + 8 * count)   # 300 photos at four a time on a slow line need more than 15 minutes
     for _ in range(count):
         mid = uuid.uuid4().hex[:16]
         post = s3.generate_presigned_post(Bucket=bucket, Key=upload_key(user, mid), Fields={"Content-Type": "image/jpeg"},
-                                          Conditions=[{"Content-Type": "image/jpeg"}, ["content-length-range", 1, MAX_UPLOAD_BYTES]], ExpiresIn=EXPIRES)
+                                          Conditions=[{"Content-Type": "image/jpeg"}, ["content-length-range", 1, MAX_UPLOAD_BYTES]], ExpiresIn=expires)
         slots.append({"id": mid, "url": post["url"], "fields": post["fields"]})
-    return json_response(200, {"uploads": slots, "max_bytes": MAX_UPLOAD_BYTES, "expires_in": EXPIRES})
+    return json_response(200, {"uploads": slots, "max_bytes": MAX_UPLOAD_BYTES, "expires_in": expires})

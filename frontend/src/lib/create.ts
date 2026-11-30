@@ -13,6 +13,7 @@ import { parseDictationCaps } from "./betterDictation";
 import type { DictationCaps } from "./betterDictation";
 import { parseVideoUploadCaps } from "./videoClips";
 import { libraryEntryId } from "./libraryClips";
+import { maxVideoPhotos, setPhotoLimit } from "./photoLimit";
 import type { LibraryMediaEntry } from "./libraryClips";
 import type { VideoUploadCaps } from "./videoClips";
 
@@ -21,7 +22,7 @@ export interface Resolution { id: string; label: string; credits_multiplier: num
 export interface Platform { id: string; label: string; aspect: string; resolution: string; recommended_minutes: number; max_minutes: number | null; other_aspects?: string[]; note?: string; supports_4k?: boolean; note_4k?: string | null }
 export interface Capabilities {
   aspects: Aspect[]; resolutions: Resolution[]; platforms: Platform[]; languages: { id: string; label: string }[];
-  lengths: { min_minutes: number; max_minutes: number; presets: number[] }; max_photos?: number; intake?: boolean; deck?: DeckCaps; watermark?: WatermarkCaps;
+  lengths: { min_minutes: number; max_minutes: number; presets: number[] }; max_photos?: number; plan_max_photos?: number; intake?: boolean; deck?: DeckCaps; watermark?: WatermarkCaps;
   looks?: LooksCaps;        // the chosen, enforced look (docs/CREATE_API.md "Video look"); absent on a server without it: the Look pill is then the colour theme, as before
   limits?: LengthLimits;    // the plan's longest video and the lengths over it (docs/PLANS.md); absent: no plan limit
   plans?: PlanState;        // plan, free, can_upgrade
@@ -197,16 +198,15 @@ export function lengthMenu(c: Capabilities, f: Pick<Form, "platform" | "resoluti
 }
 
 // ---------------------------------------------------------------- photos in a video (docs/PHOTOS.md): the generate body carries them
-export const MAX_VIDEO_PHOTOS = 100;
 /** About 51 photos per minute fit (collages show several at once). Returns how many fit in `minutes`, and the shortest length that holds `n` photos in the presets. */
 export const photoCapacity = (minutes: number): number => Math.floor(51 * minutes);
 export function minutesForPhotos(n: number, c: Capabilities): number | null { return c.lengths.presets.find((m) => photoCapacity(m) >= n) ?? null; }
 
 /** `media` (direct uploads of this video), `library_media` (My media: a plain id for a photo, `{id, start, sound}` for a video, whose 5 seconds and sound were chosen in Create) and `media_meta`
- *  (capture time and position per direct id), at most 100 photos in all. Each id once. */
+ *  (capture time and position per direct id), at most `maxVideoPhotos()` photos in all (the account's limit from the server). Each id once. */
 export function mediaExtras(direct: string[], library: LibraryMediaEntry[], meta: Record<string, { taken?: string; lat?: number; lon?: number }> = {}): Record<string, unknown> {
-  const d = direct.slice(0, MAX_VIDEO_PHOTOS), seen = new Set<string>();
-  const l = library.filter((e) => { const id = libraryEntryId(e); if (d.includes(id) || seen.has(id)) return false; seen.add(id); return true; }).slice(0, Math.max(0, MAX_VIDEO_PHOTOS - d.length));
+  const max = maxVideoPhotos(), d = direct.slice(0, max), seen = new Set<string>();
+  const l = library.filter((e) => { const id = libraryEntryId(e); if (d.includes(id) || seen.has(id)) return false; seen.add(id); return true; }).slice(0, Math.max(0, max - d.length));
   const m: Record<string, unknown> = {};
   for (const id of d) if (meta[id] && Object.keys(meta[id]).length) m[id] = meta[id];   // library photos already carry their date and place on the server
   return { ...(d.length ? { media: d } : {}), ...(l.length ? { library_media: l } : {}), ...(Object.keys(m).length ? { media_meta: m } : {}) };
@@ -256,9 +256,10 @@ export function parseVideoRecoveryCaps(raw: any): VideoRecoveryCaps | undefined 
 export function parseCapabilities(b: any): Capabilities | null {
   if (!Array.isArray(b?.aspects) || !Array.isArray(b?.resolutions) || !b?.lengths?.presets?.length) return null;
   const limits = parseLengthLimits(b.lengths), plans = parsePlanState(b);
+  setPhotoLimit(b.max_photos, b.plan_max_photos);   // every path that reads the capabilities (network or the copy on this device) sets the one photo limit of the page
   return {
     aspects: b.aspects, resolutions: b.resolutions, platforms: Array.isArray(b.platforms) ? b.platforms : [], languages: Array.isArray(b.languages) ? b.languages : [], lengths: b.lengths,
-    max_photos: b.max_photos, intake: b.intake !== false, deck: parseDeckCaps(b.deck), watermark: parseWatermarkCaps(b.watermark),
+    max_photos: b.max_photos, plan_max_photos: typeof b.plan_max_photos === "number" ? b.plan_max_photos : undefined, intake: b.intake !== false, deck: parseDeckCaps(b.deck), watermark: parseWatermarkCaps(b.watermark),
     looks: parseLooks(b.looks), ...(limits.planMaxSeconds != null || limits.locked.length ? { limits } : {}), ...(plans.plan || plans.free ? { plans } : {}), dictation: parseDictationCaps(b.dictation),
     video_upload: parseVideoUploadCaps(b.video_upload), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video),
   };

@@ -104,9 +104,9 @@
     <string name="composer_no_credits">No tienes créditos</string>
     <string name="composer_describe">Describe tu video</string>
     <string name="composer_add_words">Agrega unas palabras más (faltan %1$d)</string>
-    <string name="composer_limit_message">Puedes agregar hasta %1$d fotos. Quita una para elegir otra.</string>
+    <string name="composer_limit_message">Puedes agregar hasta %1$d fotos y videos. Quita uno para elegir otro.</string>
     <string name="composer_choose_photos">Elegir fotos</string>
-    <string name="composer_choose_up_to">Elige hasta %1$d fotos</string>
+    <string name="composer_choose_up_to">Elige hasta %1$d fotos y videos</string>
     <string name="composer_from_phone">%1$d de este teléfono</string>
     <string name="composer_from_library">%1$d desde VideoMK</string>
     <string name="composer_n_of_max">%1$d de %2$d.</string>
@@ -122,13 +122,13 @@
     <string name="composer_source_both">Desde tu teléfono y VideoMK</string>
     <string name="composer_source_library">Desde VideoMK</string>
     <string name="composer_source_phone">De este teléfono</string>
-    <string name="composer_photos_of_max">%1$d de %2$d fotos</string>
+    <string name="composer_photos_of_max">%1$d de %2$d fotos y videos</string>
     <string name="composer_photo_n_of">Foto %1$d de %2$d</string>
     <string name="composer_remove_photo_n">Quitar la foto %1$d</string>
     <string name="composer_from_library_photo">Desde VideoMK: %1$s</string>
     <string name="composer_remove_from_video">Quitar del video</string>
     <string name="photos_preparing">Preparando %1$d de %2$d</string>
-    <string name="photos_choose_between">Elige entre 1 y %1$d fotos.</string>
+    <string name="photos_choose_between">Elige entre 1 y %1$d fotos y videos.</string>
     <string name="photos_upload_failed_one">No se pudo subir una foto. Inténtalo de nuevo.</string>
     <string name="photos_upload_failed_some">No se pudieron subir %1$d de %2$d fotos. Toca Inténtalo de nuevo: tus fotos siguen aquí.</string>
     <string name="dictation_mic_off_keyboard">El acceso al micrófono está desactivado para VideoMK. Usa la tecla de micrófono de tu teclado.</string>
@@ -243,8 +243,8 @@
         <item quantity="other">Caben unas %2$d de tus %1$d fotos en el video más largo.</item>
     </plurals>
     <plurals name="photos_left_out">
-        <item quantity="one">Se dejó fuera %1$d foto: un video puede usar hasta %2$d.</item>
-        <item quantity="other">Se dejaron fuera %1$d fotos: un video puede usar hasta %2$d.</item>
+        <item quantity="one">Se dejó fuera %1$d foto: un video puede usar hasta %2$d fotos y videos juntos.</item>
+        <item quantity="other">Se dejaron fuera %1$d fotos: un video puede usar hasta %2$d fotos y videos juntos.</item>
     </plurals>
     <plurals name="photos_unreadable">
         <item quantity="one">No se pudo leer %1$d foto y se omitió.</item>

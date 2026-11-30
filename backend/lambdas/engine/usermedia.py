@@ -20,6 +20,7 @@ MAX_PIXELS = 80_000_000      # a decompression-bomb guard well above any phone c
 MAX_SIDE = 2048
 MAX_SIDE_4K = 4096           # a 4K video keeps the person's photo up to this size (the apps upload 2048 px today, so this only matters once they send more)
 THUMB_SIDE = 768
+PREPARE_CHUNK = 40           # photos read, cleaned and stored per round (bounds the memory of a 300-photo video, R230)
 PHOTO_ID_RE = re.compile(r"^P\d{1,3}$")
 
 
@@ -67,7 +68,7 @@ def normalize(raw: bytes, max_side: int = MAX_SIDE) -> Tuple[bytes, bytes, Dict[
 def prepare(video_id: str, user_id: str, media_ids: List[str], *, get: Callable[[str], bytes], put: Callable[[str, bytes], None],
             delete: Callable[[str], None], asset_prefix: str, workers: int = 8, meta: Optional[Dict[str, Dict[str, Any]]] = None, max_side: int = MAX_SIDE) -> Tuple[List[Dict[str, Any]], List[bytes], List[Dict[str, str]]]:
     """Returns (photos P1..Pn in upload order, their thumbnails, skipped [{id, reason}]). Originals are deleted whether or not they were usable.
-    The photos are read, cleaned and stored in parallel (up to 100 of them), but numbered in the order the person gave them."""
+    The photos are read, cleaned and stored in parallel (PREPARE_CHUNK at a time, any number up to MAX_PHOTOS), but numbered in the order the person gave them."""
     from concurrent.futures import ThreadPoolExecutor
 
     meta = meta or {}
@@ -87,28 +88,30 @@ def prepare(video_id: str, user_id: str, media_ids: List[str], *, get: Callable[
             return mid, None, "photo not found"
         return mid, (key, full, thumb, facts), ""
 
-    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(media_ids) or 1))) as ex:
-        results = list(ex.map(one, media_ids))
-    photos, thumbs, skipped, pending = [], [], [], []
-    for mid, ok, reason in results:
-        if ok is None:
-            skipped.append({"id": mid, "reason": reason})
-            continue
-        key, full, thumb, facts = ok
-        pid = f"P{len(photos) + 1}"
-        akey = f"{asset_prefix}user_{pid}.jpg"
-        extra = {k: v for k, v in (meta.get(mid) or {}).items() if k in ("taken", "lat", "lon", "where")}
-        photos.append({"id": pid, "key": akey, "src": mid, **facts, **({"taken": extra["taken"]} if extra.get("taken") else {}), **({k: extra[k] for k in ("lat", "lon") if k in extra}), **({"where": str(extra["where"])[:80]} if extra.get("where") else {})})
-        thumbs.append(thumb)
-        pending.append((key, akey, full))
-
     def store(item) -> None:
         key, akey, full = item
         put(akey, full)
         delete(key)
 
-    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(pending) or 1))) as ex:
-        list(ex.map(store, pending))
+    photos, thumbs, skipped = [], [], []
+    # R230: in chunks of PREPARE_CHUNK, so the cleaned full-size copies (up to ~3 MB each in a 4K video) never all sit in memory together: 300 photos held at once would be ~1 GB.
+    # Numbering stays P1..Pn in the order given (the chunks follow that order and the results of each keep it).
+    with ThreadPoolExecutor(max_workers=max(1, min(workers, len(media_ids) or 1))) as ex:
+        for lo in range(0, len(media_ids), PREPARE_CHUNK):
+            pending = []
+            for mid, ok, reason in ex.map(one, media_ids[lo:lo + PREPARE_CHUNK]):
+                if ok is None:
+                    skipped.append({"id": mid, "reason": reason})
+                    continue
+                key, full, thumb, facts = ok
+                pid = f"P{len(photos) + 1}"
+                akey = f"{asset_prefix}user_{pid}.jpg"
+                extra = {k: v for k, v in (meta.get(mid) or {}).items() if k in ("taken", "lat", "lon", "where")}
+                photos.append({"id": pid, "key": akey, "src": mid, **facts, **({"taken": extra["taken"]} if extra.get("taken") else {}), **({k: extra[k] for k in ("lat", "lon") if k in extra}), **({"where": str(extra["where"])[:80]} if extra.get("where") else {})})
+                thumbs.append(thumb)
+                pending.append((key, akey, full))
+            list(ex.map(store, pending))
+            del pending
     return photos, thumbs, skipped
 
 

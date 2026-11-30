@@ -16,6 +16,7 @@
     </plurals>
     <string name="stop_paused_minute">Paused · try again in a minute</string>
     <string name="stop_plan_title">Not on your plan</string>
+    <string name="stop_photos_title">Too many photos</string>
     <string name="stop_free_paused_title">Free videos are done for today</string>
     <string name="stop_free_unavailable_title">Free videos aren\'t available</string>
     <string name="stop_resumes">Back %1$s.</string>
@@ -70,9 +71,9 @@
     <string name="player_pause">Pause</string>
     <string name="player_seek">Position in the video</string>
     <string name="collection_empty_title">No photos here yet</string>
-    <string name="vcap_counter">%1$d of %2$d videos</string>
-    <string name="vcap_full">Up to %1$d videos in one video. Remove one to add another.</string>
-    <string name="reject_too_many_videos">One video can use up to %1$d videos. Remove some and send it again.</string>
+    <string name="vcap_counter">%1$d of %2$d photos and videos</string>
+    <string name="vcap_full">Up to %1$d photos and videos in one video. Remove one to add another.</string>
+    <string name="reject_too_many_videos">A video can use up to %1$d photos and videos together. Remove some and send it again.</string>
     <string name="reject_edit_generic">Something in this request could not be used. Change it and send it again.</string>
     <string name="reject_edit_send">Edit and send again</string>
     <string name="reject_edit_send_sub">Opens Create with your words</string>

@@ -228,12 +228,12 @@ def test_a_hundred_photos_are_prepared_in_parallel_but_numbered_in_the_order_giv
     assert photos[39]["key"] == "a/user_P40.jpg" and len(deleted) >= 98                        # the 41st upload (index 40) was missing, so photo index 40 is the 42nd upload; order preserved
 
 
-def test_limits_are_a_hundred_per_video_and_three_digit_ids_are_accepted():
+def test_the_technical_limit_is_300_per_video_and_three_digit_ids_are_accepted():
     from common import photo_ids
-    assert photo_ids.MAX_PHOTOS == 100 and usermedia.PHOTO_ID_RE.match("P100") and usermedia.PHOTO_ID_RE.match("P7") and not usermedia.PHOTO_ID_RE.match("P1000")
-    assert len(photo_ids.valid_media_ids([f"{i:016x}" for i in range(100)])) == 100
+    assert photo_ids.MAX_PHOTOS == 300 and usermedia.PHOTO_ID_RE.match("P300") and usermedia.PHOTO_ID_RE.match("P7") and not usermedia.PHOTO_ID_RE.match("P1000")
+    assert len(photo_ids.valid_media_ids([f"{i:016x}" for i in range(300)])) == 300
     with pytest.raises(photo_ids.PhotoError):
-        photo_ids.valid_media_ids([f"{i:016x}" for i in range(101)])
+        photo_ids.valid_media_ids([f"{i:016x}" for i in range(301)])
 
 
 # ----------------------------------------------------------------------------- galleries of the user's own photos, end to end in the engine
@@ -289,12 +289,13 @@ def test_a_changed_user_gallery_is_remade_and_an_unchanged_one_is_not():
 
 
 def test_the_api_schema_allows_exactly_as_many_media_ids_as_the_server_limit():
-    """API Gateway validates the request body before any code runs: its limit must follow common.photo_ids.MAX_PHOTOS (it was left at 10 once, and 100-photo requests were refused)."""
+    """API Gateway validates the request body before any code runs: its limits must follow common.photo_ids.MAX_PHOTOS (it was left at 10 once, and 100-photo requests were refused; R230: 100 -> 300, both lists)."""
     import re
     from common import photo_ids
     src = open(__import__("os").path.join(__import__("os").path.dirname(__file__), "..", "backend_stack.py"), encoding="utf-8").read()
-    m = re.search(r'"media": apigw\.JsonSchema\(type=apigw\.JsonSchemaType\.ARRAY, min_items=1, max_items=(\d+)', src)
-    assert m and int(m.group(1)) == photo_ids.MAX_PHOTOS
+    for name in ("media", "library_media"):
+        m = re.search(r'"%s": apigw\.JsonSchema\(type=apigw\.JsonSchemaType\.ARRAY, min_items=1, max_items=(\d+)' % name, src)
+        assert m and int(m.group(1)) == photo_ids.MAX_PHOTOS, name
 
 
 # ----------------------------------------------------------------------------- grouping by day, never mixing days, layouts

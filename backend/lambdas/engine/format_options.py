@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .frame import SHORT_SIDE, Frame
 
-MAX_PHOTOS = 100   # keep equal to common.photo_ids.MAX_PHOTOS (a test checks)
+MAX_PHOTOS = 300   # keep equal to common.photo_ids.MAX_PHOTOS (a test checks)
 
 DEFAULT_ASPECT = "16:9"
 DEFAULT_RESOLUTION = "1080p"

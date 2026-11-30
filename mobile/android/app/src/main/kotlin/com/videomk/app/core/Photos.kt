@@ -23,9 +23,28 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Photos the user attaches to a video (up to 100). */
+/** Photos the user attaches to a video. */
 object PhotoLimits {
-    const val MAX_PHOTOS = 100
+    /** What every earlier build allowed, and what holds until the server has said the account's number (R230). */
+    const val DEFAULT_MAX_PHOTOS = 100
+    @Volatile private var limit = DEFAULT_MAX_PHOTOS
+
+    /** The most photos ONE video may take for THIS account: `plan_max_photos` of the capabilities (the plan's cap, or the technical maximum for an unlimited account), never above `max_photos`. The server decides, the app follows. */
+    val MAX_PHOTOS: Int get() = limit
+
+    /** The limit from the two numbers of the capabilities answer; a missing or invalid number is "not said" (pure). */
+    fun of(maxPhotos: Int?, planMaxPhotos: Int?): Int {
+        val tech = maxPhotos?.takeIf { it >= 1 } ?: DEFAULT_MAX_PHOTOS
+        val plan = planMaxPhotos?.takeIf { it >= 1 } ?: tech
+        return maxOf(1, minOf(tech, plan))
+    }
+
+    /** Called with every capabilities answer ([ComposerViewModel.applyCapabilities]). */
+    fun follow(maxPhotos: Int?, planMaxPhotos: Int?) { limit = of(maxPhotos, planMaxPhotos) }
+
+    /** Tests only: back to the default. */
+    fun reset() { limit = DEFAULT_MAX_PHOTOS }
+
     /** Photos prepared (decoded, scaled, re-encoded) at the same time: each one briefly holds a decoded bitmap, so this stays small. */
     const val PREP_PARALLELISM = 2
     /** Photos uploaded at the same time. */

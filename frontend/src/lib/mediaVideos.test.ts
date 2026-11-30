@@ -67,6 +67,10 @@ describe("selection by kind", () => {
     expect(limitByKind(["a", "c", "d", "e"], items, { photos: 5, videos: 2 })).toEqual({ ids: ["a", "c", "d"], droppedVideos: true, droppedPhotos: false });
     expect(limitByKind(["a", "b", "c"], items, { photos: 1, videos: 0 })).toEqual({ ids: ["a"], droppedVideos: true, droppedPhotos: true });
     expect(limitByKind(["a", "b"], items, { photos: 5, videos: 0 })).toEqual({ ids: ["a", "b"], droppedVideos: false, droppedPhotos: false });
+    // R230: photos and videos share ONE total whatever the kind (the owner: "the same number in total, any number"); the newest pick is the one dropped
+    expect(limitByKind(["a", "c", "d", "e"], items, { photos: 9, videos: 9 }, 3)).toEqual({ ids: ["a", "c", "d"], droppedVideos: true, droppedPhotos: false });
+    expect(limitByKind(["a", "b", "c", "d", "e"], items, { photos: 50, videos: 50 }, 4)).toMatchObject({ ids: ["a", "b", "c", "d"] });
+    expect(limitByKind(["a", "c", "d", "e"], items, { photos: 9, videos: 9 })).toMatchObject({ ids: ["a", "c", "d", "e"] });   // no total given: as before
   });
   it("how many videos fit in one video on the plan", () => {
     expect(videoRoom(2, 4)).toEqual({ fits: true, room: 4 }); expect(videoRoom(5, 4)).toEqual({ fits: false, room: 4 }); expect(videoRoom(1, 0)).toEqual({ fits: false, room: 0 });

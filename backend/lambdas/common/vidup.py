@@ -23,14 +23,14 @@ from typing import Any, Dict, List, Optional, Tuple
 import boto3
 from botocore.exceptions import ClientError
 
-from common import entitlements, ops_switches, plans
+from common import entitlements, ops_switches, photo_ids, plans
 
 logger = logging.getLogger()
 
 STOP_SWITCH = "stop_video_upload"
 ID_RE = re.compile(r"^[0-9a-f]{32}$")
 HASH_RE = re.compile(r"^[0-9a-f]{64}$")
-MAX_IDS_PER_VIDEO = 6
+MAX_IDS_PER_VIDEO = photo_ids.MAX_PHOTOS   # R230: the technical backstop of videos in one video (it was 6): photos and videos share ONE total, the plan's (`photos_per_video_<plan>`), at most this
 
 MAX_BYTES = 150 * 1024 * 1024       # the file as uploaded, i.e. the 5-second cut the phone made (5 s of 4K at 200 Mbps is about 125 MB); the presigned POST enforces it, the worker checks again
 USED_SECONDS = 5.0                  # only the first 5 s of a clip are ever used
@@ -142,7 +142,7 @@ def unlimited_rights(cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     r = plans.rights("max", cfg)
     r["video_upload"] = True
     r["video_clips_per_day"] = unlimited_clips_per_day()
-    r["video_clips_per_video"] = max(int(r.get("video_clips_per_video") or 0), 1)
+    r["video_clips_per_video"] = MAX_IDS_PER_VIDEO   # R230: photos and videos share one total; an unlimited account only has the technical backstop
     return r
 
 

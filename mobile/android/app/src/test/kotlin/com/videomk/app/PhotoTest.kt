@@ -128,7 +128,24 @@ class PhotoTest {
 
     // 100 photos
 
+    @Test fun `the cap is 100 until the server says the account's number, then it follows the server (R230)`() {
+        PhotoLimits.reset()
+        assertEquals(100, PhotoLimits.MAX_PHOTOS)
+        assertEquals(30, PhotoLimits.of(300, 30)); assertEquals(200, PhotoLimits.of(300, 200)); assertEquals(300, PhotoLimits.of(300, 999)); assertEquals(300, PhotoLimits.of(300, null))
+        assertEquals(100, PhotoLimits.of(null, null)); assertEquals(100, PhotoLimits.of(0, -3)); assertEquals(10, PhotoLimits.of(100, 10))
+        try {
+            PhotoLimits.follow(300, 200)
+            assertEquals(200, PhotoLimits.MAX_PHOTOS)
+            assertEquals(120, com.videomk.app.core.AddPhotosLogic.room(60, 20))                                  // 200 - 80
+            assertEquals(PhotoIntake(accepted = 116, leftOut = 4), PhotoIntake.plan(selected = 120, remaining = 116))
+            PhotoLimits.follow(300, 300)                                                                         // an unlimited account
+            assertEquals(300, PhotoLimits.MAX_PHOTOS)
+        } finally { PhotoLimits.reset() }
+        assertEquals(100, PhotoLimits.MAX_PHOTOS)
+    }
+
     @Test fun `the cap is 100 and the uploader accepts 100 in one presign call and refuses 101`() = runBlocking {
+        PhotoLimits.reset()
         assertEquals(100, PhotoLimits.MAX_PHOTOS)
         val api = ApiClient(configFor(server), FixedAuth())
         server.enqueue(json(body = slotsJson(100)))

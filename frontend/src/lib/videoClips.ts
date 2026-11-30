@@ -151,9 +151,9 @@ export function pollDelay(elapsedMs: number): number { return elapsedMs < POLL_M
 export const MAX_PARALLEL_UPLOADS = 2;
 
 /** How many more clips the picker may take: the video's room, and today's clips not yet taken by clips still on their way (never below 0). */
-export function clipAllowance(caps: Pick<VideoUploadCaps, "clipsPerVideo" | "clipsPerDay" | "clipsLeftToday">, items: Pick<ClipItem, "state" | "id">[], libraryVideos = 0): number {
+export function clipAllowance(caps: Pick<VideoUploadCaps, "clipsPerVideo" | "clipsPerDay" | "clipsLeftToday">, items: Pick<ClipItem, "state" | "id">[], others = 0): number {
   const live = items.filter((i) => i.state !== "failed" && i.state !== "rejected" && i.state !== "cancelled");
-  const room = caps.clipsPerVideo - live.length - libraryVideos;   // videos from My media fill the video's room too, but use none of today's clips
+  const room = caps.clipsPerVideo - live.length - others;   // `others`: the photos and My media videos already in the video (R230: one total for all of them); they use none of today's clips
   const day = caps.clipsPerDay > 0 ? caps.clipsLeftToday - live.filter((i) => !i.id).length : Infinity;
   return Math.max(0, Math.min(room, day));
 }

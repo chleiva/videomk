@@ -11,20 +11,20 @@ import type { Photo, Selection } from "../../lib/library";
 import { kindTally, limitByKind, pickerUseKey } from "../../lib/mediaVideos";
 import { useLocale } from "../../lib/useLocale";
 
-export default function MediaPicker({ max, maxVideos = 0, onClose, onUse, initialQuery = "" }: { max: number; maxVideos?: number; onClose: () => void; onUse: (p: Photo[]) => void; initialQuery?: string }) {
+export default function MediaPicker({ max, onClose, onUse, initialQuery = "" }: { max: number; onClose: () => void; onUse: (p: Photo[]) => void; initialQuery?: string }) {
   const { t } = useLocale();
   const lib = useLibrary();
   const [sel, setSel] = useState<Selection>(emptySelection);
   const [known, setKnown] = useState<Photo[]>([]);   // what was shown when it was ticked: a tick survives a new search or filter
   const [dropped, setDropped] = useState<"video" | "photo" | null>(null);
-  const caps = { photos: max, videos: maxVideos };
+  const caps = { photos: max, videos: max };   // R230: no separate cap on videos: `max` is the room left in the ONE total of photos and videos
   const all = [...lib.items, ...known.filter((k) => !lib.items.some((p) => p.id === k.id))];
   const picked = sel.ids.map((id) => all.find((p) => p.id === id)).filter(Boolean) as Photo[];
   const tally = kindTally(sel.ids, all);
   const empty = !lib.loading && lib.items.length === 0 && !lib.query && lib.kind === "all";
   // the grid asks this before any change: the ticks that fit, oldest first; the one that does not is said
   const accept = (next: Selection): Selection => {
-    const r = limitByKind(next.ids, all, caps);
+    const r = limitByKind(next.ids, all, caps, max);
     setDropped(r.droppedVideos ? "video" : r.droppedPhotos ? "photo" : null);
     return { ids: r.ids, anchor: next.anchor };
   };
@@ -42,11 +42,10 @@ export default function MediaPicker({ max, maxVideos = 0, onClose, onUse, initia
           {lib.loading && lib.items.length === 0 ? <p className="muted" role="status"><Spinner /> {t("gen.loading")}</p>
             : empty ? <p className="muted">{t("media.empty_body")} <a href="/media">{t("media.title")}</a></p>
             : lib.items.length === 0 ? <p className="muted">{t(lib.kind === "video" ? (lib.query ? "media.v_no_match_videos" : "media.v_empty_videos_title") : lib.kind === "photo" ? (lib.query ? "media.v_no_match_photos" : "media.v_empty_photos_title") : "media.no_match")}</p>
-            : <MediaGrid items={lib.items} grouped={!lib.query.trim()} selection={sel} onSelection={choose} canSelect={accept} selectOnly max={max + maxVideos} hasMore={lib.more} onMore={lib.loadMore} />}
+            : <MediaGrid items={lib.items} grouped={!lib.query.trim()} selection={sel} onSelection={choose} canSelect={accept} selectOnly max={max} hasMore={lib.more} onMore={lib.loadMore} />}
         </div>
         <div className="dialog-actions">
-          {dropped === "video" && <p className="hint" role="status">{t("media.v_max_videos", { n: maxVideos })}</p>}
-          {dropped === "photo" && <p className="hint" role="status">{t("media.max_select", { n: max })}</p>}
+          {dropped && <p className="hint" role="status">{t("media.max_select", { n: max })}</p>}
           <button type="button" className="btn btn-line btn-sm" onClick={selectAll} disabled={lib.items.length === 0}>{t("media.select_all")}</button>
           <button type="button" className="btn btn-primary btn-sm" disabled={picked.length === 0} onClick={() => onUse(picked)}>{t(use.key, use.params)}</button>
         </div>

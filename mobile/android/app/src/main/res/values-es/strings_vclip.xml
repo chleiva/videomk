@@ -6,8 +6,8 @@
     <string name="vclip_reason_off">Agregar videos no está disponible por ahora. Las fotos siguen funcionando.</string>
     <string name="vclip_reason_plan">Disponible en el plan %1$s</string>
     <plurals name="vclip_reason_full">
-        <item quantity="one">Este video ya tiene su clip. Es el máximo que puede usar.</item>
-        <item quantity="other">Este video ya tiene todos los clips que puede usar (%1$d).</item>
+        <item quantity="one">Este video está lleno: una foto o video es lo máximo que puede usar.</item>
+        <item quantity="other">Este video está lleno: puede usar hasta %1$d fotos y videos juntos.</item>
     </plurals>
     <plurals name="vclip_sheet_title">
         <item quantity="one">¿Usar el sonido de este clip?</item>

@@ -22,13 +22,14 @@ import { ClipNotes, ClipTile, RecentClipsSheet } from "./ClipTile";
 import type { KeepControl } from "./ClipTile";
 import { clipDeps, libraryClipDeps } from "../../lib/videoClipDeps";
 import { DEFAULT_CHOICE, libraryEntry, clockWords } from "../../lib/libraryClips";
+import { maxVideoPhotos, nearLimit } from "../../lib/photoLimit";
 import type { LibChoice, LibraryMediaEntry } from "../../lib/libraryClips";
 import { clipAllowance, clipAnnouncementKey, looksLikeVideo, videoAssetsExtra, videoGate } from "../../lib/videoClips";
 import type { Clip } from "../../lib/videoClips";
 import { newRequestId, startGeneration, getWallet } from "../../lib/api";
 import type { Wallet } from "../../lib/api";
 import {
-  FALLBACK_CAPS, LOOKS, MAX_VIDEO_PHOTOS, buildOptions, cachedCapabilities, checkRequest, creditsFor, defaultForm, fetchCapabilities, fourKAdvice, freshCapsCount, getCapabilities, lengthLabel, lengthMenu, loadSaved, requestKey, mediaExtras, minutesForPhotos,
+  FALLBACK_CAPS, LOOKS, buildOptions, cachedCapabilities, checkRequest, creditsFor, defaultForm, fetchCapabilities, fourKAdvice, freshCapsCount, getCapabilities, lengthLabel, lengthMenu, loadSaved, requestKey, mediaExtras, minutesForPhotos,
   normalize, overPlatformLimit, photoCapacity, pillValues, platformOf, qualityChoices, resolutionOf, resolutionsFor, saveChoices, selectPlatform,
 } from "../../lib/create";
 import type { Answer, Capabilities, Form, Question } from "../../lib/create";
@@ -75,7 +76,7 @@ function readHandoff(): LibPick[] {
     if (!raw) return [];
     sessionStorage.removeItem(HANDOFF);
     const a = JSON.parse(raw);
-    return Array.isArray(a) ? a.filter((p: any) => typeof p?.id === "string").map((p: any): LibPick => ({ id: p.id, thumb_url: typeof p.thumb_url === "string" ? p.thumb_url : "", ...(p.kind === "video" ? { kind: "video" as const, duration: typeof p.duration === "number" ? p.duration : undefined, ...(typeof p.hasAudio === "boolean" ? { hasAudio: p.hasAudio } : {}), ...(p.legacy === true ? { legacy: true } : {}) } : {}) })).slice(0, MAX_VIDEO_PHOTOS) : [];
+    return Array.isArray(a) ? a.filter((p: any) => typeof p?.id === "string").map((p: any): LibPick => ({ id: p.id, thumb_url: typeof p.thumb_url === "string" ? p.thumb_url : "", ...(p.kind === "video" ? { kind: "video" as const, duration: typeof p.duration === "number" ? p.duration : undefined, ...(typeof p.hasAudio === "boolean" ? { hasAudio: p.hasAudio } : {}), ...(p.legacy === true ? { legacy: true } : {}) } : {}) })).slice(0, maxVideoPhotos()) : [];
   } catch { return []; }
 }
 
@@ -253,7 +254,9 @@ export default function Composer() {
   const addingPhotos = photos.items.some((i) => i.state === "queued" || i.state === "preparing" || i.state === "uploading");
   const libVideos = libPicks.filter((p) => p.kind === "video");   // My media videos count as clips of this video (the plan's clips per video), not as photos, and use no clip of today's
   const totalPhotos = directItems.filter((i) => i.state !== "failed" && i.state !== "unsupported" && i.state !== "no_space").length + libPicks.length - libVideos.length;
-  const room = Math.max(0, MAX_VIDEO_PHOTOS - totalPhotos);
+  const photoMax = maxVideoPhotos();   // this account's limit, from the server (lib/photoLimit.ts)
+  const clipsLive = clips.items.filter((i) => i.state !== "failed" && i.state !== "rejected" && i.state !== "cancelled").length;
+  const room = Math.max(0, photoMax - totalPhotos - clipsLive - libVideos.length);   // R230: photos and videos (clips and My media videos) are ONE total
   // ---- clips: photos and clips share the strip; a clip that failed or was refused does not count toward the video's limit
   const clipItems = clips.items;
   const clipCount = clipItems.filter((i) => i.state !== "failed" && i.state !== "rejected" && i.state !== "cancelled").length + libVideos.length;
@@ -264,8 +267,7 @@ export default function Composer() {
   const libPreparing = libVideos.some((p) => lib.clips[p.id]?.status === "preparing");
   const libFailed = libVideos.some((p) => lib.clips[p.id]?.status === "failed");
   const clipsBusy = clipItems.some((i) => i.state === "queued" || i.state === "hashing" || i.state === "uploading" || i.state === "analysing") || libPreparing || libWaiting.length > 0;
-  const clipRoom = vcaps ? clipAllowance(vcaps, clipItems, libVideos.length) : 0;
-  const libVideoRoom = Math.max(0, (vcaps?.clipsPerVideo ?? 2) - clipCount);
+  const clipRoom = vcaps ? Math.min(clipAllowance(vcaps, clipItems, libVideos.length + totalPhotos), room) : 0;
   const gateV = vcaps ? videoGate(vcaps) : null;
   const clipReady = clipItems.filter((i) => i.state === "ready").length;
   const stripEmpty = directItems.length === 0 && libPicks.length === 0 && clipItems.length === 0;
@@ -290,7 +292,7 @@ export default function Composer() {
     const pics = pictureFiles(list ? Array.from(list) : []);
     if (!pics.length) return;
     const take = pics.slice(0, room);
-    if (take.length < pics.length) setHint({ text: t("create.photos_max", { n: MAX_VIDEO_PHOTOS }) });
+    if (take.length < pics.length) setHint({ text: t("create.photos_max", { n: photoMax }) });
     if (!take.length) return;
     const keys = photos.queue.add(take);
     const next: Record<string, string> = {};
@@ -301,8 +303,8 @@ export default function Composer() {
   function pickVideo(list: File[]) {
     if (!vcaps || !list.length) return;
     if (gateV && !gateV.open) { setHint({ text: t(gateV.reason === "paused" ? "create.clip_locked_paused" : gateV.reason === "quota" ? "create.clip_locked_quota" : "create.clip_locked_plan", { plan: nameOfPlan(gateV.plan) ?? gateV.plan ?? "" }) }); return; }
-    if (clipRoom <= 0) { setHint({ text: t("create.clip_max", { n: vcaps.clipsPerVideo }) }); return; }
-    if (list.length > clipRoom) setHint({ text: t("create.clip_max", { n: vcaps.clipsPerVideo }), soft: true });
+    if (clipRoom <= 0) { setHint({ text: t("create.clip_max", { n: photoMax }) }); return; }
+    if (list.length > clipRoom) setHint({ text: t("create.clip_max", { n: photoMax }), soft: true });
     setClipFiles(list.slice(0, clipRoom));   // up to what the video and today still allow, in the order chosen
   }
   function addClip(p: ClipPick) {
@@ -577,7 +579,7 @@ export default function Composer() {
               </div>
             ))}
             {clipItems.map((i) => <ClipTile key={i.key} item={i} t={t} used={vcaps?.usedSeconds} onRemove={() => clips.uploader?.remove(i.key)} />)}
-            <p className="attach-count">{[totalPhotos > 0 || clipItems.length + libVideos.length === 0 ? t("create.photos_n", { n: totalPhotos }) : "", clipItems.length + libVideos.length ? t("create.clip_n", { n: clipItems.length + libVideos.length }) : ""].filter(Boolean).join(" · ")}</p>
+            <p className="attach-count">{[totalPhotos > 0 || clipItems.length + libVideos.length === 0 ? (nearLimit(totalPhotos, photoMax) ? t("create.photos_of_max", { n: totalPhotos, max: photoMax }) : t("create.photos_n", { n: totalPhotos })) : "", clipItems.length + libVideos.length ? t("create.clip_n", { n: clipItems.length + libVideos.length }) : ""].filter(Boolean).join(" · ")}</p>
           </div>
         )}
         {libVideos.length > 0 && <LibraryClipNotes videos={libVideos} clips={lib.clips} t={t} onRetry={(id) => lib.preparer?.retry(id)} onRemove={removeLib} />}
@@ -705,7 +707,7 @@ export default function Composer() {
       {askLib && vcaps && <LibraryClipSheet key={askLib.id} video={askLib} initial={askLib.choice} used={vcaps.usedSeconds} position={editingLib ? undefined : { i: askTotal.current - libWaiting.length + 1, n: askTotal.current }} t={t}
         onConfirm={(c) => chooseLib(askLib.id, c)} onCancel={() => (askLib.choice ? setEditingLib(null) : removeLib(askLib.id))} />}
       {recent && vcaps && <RecentClipsSheet caps={vcaps} t={t} taken={clips.items.map((i) => i.id ?? "")} room={clipRoom} onUse={useRecent} onClose={() => setRecent(false)} />}
-      {picker && <MediaPicker max={room} maxVideos={libVideoRoom} initialQuery={f.text} onClose={() => setPicker(false)} onUse={(photos: Photo[]) => { setPicker(false); setLibPicks((x) => [...x, ...photos.filter((p) => !x.some((y) => y.id === p.id)).map((p): LibPick => ({ id: p.id, thumb_url: p.thumb_url, ...(isVideo(p) ? { kind: "video" as const, duration: p.duration, ...(typeof p.hasAudio === "boolean" ? { hasAudio: p.hasAudio } : {}), ...(!p.original ? { legacy: true } : {}) } : {}) }))].slice(0, MAX_VIDEO_PHOTOS)); }} />}
+      {picker && <MediaPicker max={room} initialQuery={f.text} onClose={() => setPicker(false)} onUse={(photos: Photo[]) => { setPicker(false); setLibPicks((x) => [...x, ...photos.filter((p) => !x.some((y) => y.id === p.id)).map((p): LibPick => ({ id: p.id, thumb_url: p.thumb_url, ...(isVideo(p) ? { kind: "video" as const, duration: p.duration, ...(typeof p.hasAudio === "boolean" ? { hasAudio: p.hasAudio } : {}), ...(!p.original ? { legacy: true } : {}) } : {}) }))].slice(0, photoMax)); }} />}
 
       {(stage.k === "questions" || stage.k === "stop") && (
         <Sheet title={questionTitle} onClose={() => setStage({ k: "form" })}>

@@ -3,6 +3,7 @@
 import { getAuthorizationHeader } from "./auth";
 import { API_BASE } from "./config";
 import { currentLocaleHeaders } from "./i18n";
+import { maxVideoPhotos } from "./photoLimit";
 
 // A library item is a photo or (docs/MEDIA_VIDEOS_2026-11-28.md) a kept video clip. `Photo` keeps its name for the photo code; `MediaItem` is the same type, said for both kinds.
 export type MediaKind = "photo" | "video";
@@ -37,7 +38,9 @@ export type SlotStatus = "upload" | "duplicate" | "no_space" | "rejected";
 export interface UploadSlot { index: number; status: SlotStatus; id?: string; url?: string; fields?: Record<string, string>; duplicate_of?: string; reason?: string }
 export interface OrganizePreview { total: number; organized: number; skipped: number; home?: string | null; groups: { name: string; count: number; existing?: boolean; sample_ids?: string[] }[] }
 
-export const MAX_SELECT = 100;       // a video takes at most 100 photos in total
+/** A video takes at most this many photos in total: the account's limit from the server (lib/photoLimit.ts; 100 until it has spoken, R230). */
+export const maxSelect = (): number => maxVideoPhotos();
+const SEARCH_PAGE = 100;   // the most one search answer carries (the server's own page limit)
 export const MAX_BATCH = 100;        // upload slots per request
 
 // ---------------------------------------------------------------- pure parsers (anything unexpected is dropped, never thrown)
@@ -151,7 +154,7 @@ export interface Selection { ids: string[]; anchor: string | null }
 export const emptySelection: Selection = { ids: [], anchor: null };
 
 /** Click toggles; with `range` it selects everything between the anchor and this photo in the visible order. Never more than `max` photos. */
-export function selectClick(sel: Selection, order: string[], id: string, range: boolean, max = MAX_SELECT): Selection {
+export function selectClick(sel: Selection, order: string[], id: string, range: boolean, max = maxSelect()): Selection {
   if (range && sel.anchor && order.includes(sel.anchor)) {
     const a = order.indexOf(sel.anchor), b = order.indexOf(id);
     if (b >= 0) {
@@ -164,7 +167,7 @@ export function selectClick(sel: Selection, order: string[], id: string, range: 
   if (sel.ids.length >= max) return sel;
   return { ids: [...sel.ids, id], anchor: id };
 }
-export const selectAll = (order: string[], max = MAX_SELECT): Selection => ({ ids: order.slice(0, max), anchor: order[0] ?? null });
+export const selectAll = (order: string[], max = maxSelect()): Selection => ({ ids: order.slice(0, max), anchor: order[0] ?? null });
 
 /** The photos between two grid positions (drag select), as ids in grid order. */
 export function idsBetween(order: string[], from: string, to: string): string[] {
@@ -226,7 +229,7 @@ export async function getPhoto(id: string): Promise<(Photo & { url: string }) | 
 
 export async function searchLibrary(query: string, o: { kind?: KindFilter; drop?: string[] } = {}): Promise<SearchResult | null> {
   const drop = o.drop ?? [];
-  const r = await call("/search", { body: { query, limit: MAX_SELECT, kind: o.kind ?? "all", ...(drop.length ? { drop } : {}) } });
+  const r = await call("/search", { body: { query, limit: SEARCH_PAGE, kind: o.kind ?? "all", ...(drop.length ? { drop } : {}) } });
   return r.ok ? parseSearch(r.body) : null;
 }
 export const searchPhotos = (query: string, drop: string[] = [], kind: KindFilter = "all") => searchLibrary(query, { kind, drop });

@@ -37,10 +37,13 @@ object AttachMenu {
  * The plan's own `clips_per_video` can be lower and still applies on top.
  */
 object VideoCap {
-    const val MAX = 6
+    /** R230 (owner, 29 Nov): photos and videos share ONE total per video, the account's number from the server ([PhotoLimits.MAX_PHOTOS]); there is no separate cap on videos (it was 6). */
+    val MAX: Int get() = PhotoLimits.MAX_PHOTOS
 
-    fun room(videos: Int): Int = maxOf(0, MAX - videos)
-    fun counter(videos: Int): String? = if (videos <= 0) null else Txt.s(com.videomk.app.R.string.vcap_counter, videos, MAX)
+    /** How many more photos or videos fit when [attached] (photos and videos together) are already in the video. */
+    fun room(attached: Int): Int = maxOf(0, MAX - attached)
+    /** "N of M" over photos and videos together, once the video is near the total (the composer shows it with the photos). */
+    fun counter(attached: Int): String? = if (attached <= 0) null else Txt.s(com.videomk.app.R.string.vcap_counter, attached, MAX)
     fun message(): String = Txt.s(com.videomk.app.R.string.vcap_full, MAX)
 }
 

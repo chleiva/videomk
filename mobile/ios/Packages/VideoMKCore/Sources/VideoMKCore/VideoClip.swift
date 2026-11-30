@@ -218,10 +218,11 @@ public enum VideoClipRules {
     public static func pollInterval(elapsed: Double) -> Double { elapsed < 10 ? 1 : (elapsed < 30 ? 2 : 4) }
 
     /// How many more clips the picker may offer: the video's room, and today's clips not yet taken by clips still on their way (never below 0).
-    public static func allowance(_ caps: VideoUploadCapabilities?, leftToday: Int?, entries: [ClipEntry]) -> Int {
+    /// `others`: photos and library videos already in the video, which share the plan's one total with the clips (R230).
+    public static func allowance(_ caps: VideoUploadCapabilities?, leftToday: Int?, entries: [ClipEntry], others: Int = 0) -> Int {
         guard let caps else { return 0 }
         let live = entries.filter { if case .failed = $0.phase { false } else { true } }
-        let room = caps.clipsPerVideo - live.count
+        let room = caps.clipsPerVideo - live.count - others
         let day = caps.clipsPerDay > 0 ? (leftToday ?? caps.clipsLeftToday) - live.filter { $0.serverID == nil }.count : Int.max
         return max(0, min(room, day))
     }
@@ -454,7 +455,9 @@ public final class ClipsModel {
     /// The clips the sound sheet is open for: one, or the whole batch (one question, "use for all").
     public var asking: [ClipEntry] { entries.filter { $0.phase == .askSound } }
     /// How many more clips the picker may offer right now.
-    public var allowance: Int { min(VideoClipRules.allowance(caps, leftToday: leftToday, entries: entries), VideoCap.room(videos: counted + libraryVideos)) }
+    public var allowance: Int { min(VideoClipRules.allowance(caps, leftToday: leftToday, entries: entries, others: libraryVideos + photosAttached), VideoCap.room(attached: counted + libraryVideos + photosAttached)) }
+    /// Photos already in this video (phone and library): photos and videos share one total (R230). Set by Create.
+    public var photosAttached = 0
     /// Videos from the VideoMK library already in this video: they share one cap with the clips from the phone (`VideoCap`). Set by Create.
     public var libraryVideos = 0
     public var isEmpty: Bool { entries.isEmpty }

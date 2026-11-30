@@ -156,7 +156,7 @@ def probe_file(tmp_path, data):
 
 # ============================================================================ plans, caps, kill switch
 def test_the_rights_are_plan_settings_and_the_caps_are_the_justified_ones():
-    assert [(p, plans.PLANS[p]["video_upload"], plans.PLANS[p]["video_clips_per_day"], plans.PLANS[p]["video_clips_per_video"]) for p in plans.ORDER] == [("free", True, 3, 2), ("pro", True, 10, 4), ("max", True, 25, 6)]
+    assert [(p, plans.PLANS[p]["video_upload"], plans.PLANS[p]["video_clips_per_day"], plans.PLANS[p]["video_clips_per_video"]) for p in plans.ORDER] == [("free", True, 3, 30), ("pro", True, 10, 200), ("max", True, 25, 300)]   # R230: clips per video = the plan's total of photos and videos
     k = plans.config()
     assert k["vidup_enabled"] is True and k["vidup_global_daily_usd"] == 5.0
     assert V.MAX_BYTES == 150 * 1024 * 1024 and V.USED_SECONDS == 5.0 and V.MAX_IDS_PER_VIDEO == max(r["video_clips_per_video"] for r in plans.PLANS.values())
@@ -784,7 +784,7 @@ def test_capabilities_say_whether_to_show_add_a_video(env, monkeypatch):
     monkeypatch.setenv("VIDUP_API_URL", "https://v.example")
     free = plans.public_limits(plans.rights("free"))
     c = V.capabilities(USER, free, plans.config())
-    assert c["enabled"] and c["available"] and c["clips_per_day"] == 3 and c["clips_left_today"] == 3 and c["clips_per_video"] == 2 and c["api_url"] == "https://v.example" and c["used_seconds"] == 5.0
+    assert c["enabled"] and c["available"] and c["clips_per_day"] == 3 and c["clips_left_today"] == 3 and c["clips_per_video"] == 30 and c["api_url"] == "https://v.example" and c["used_seconds"] == 5.0
     ops_switches.set_state({"stop_video_upload": True})
     assert V.capabilities(USER, free, plans.config())["paused"] is True and V.capabilities(USER, free, plans.config())["available"] is False
     monkeypatch.delenv("VIDUP_BUCKET")
