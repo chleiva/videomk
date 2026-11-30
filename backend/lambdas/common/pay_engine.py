@@ -153,6 +153,38 @@ def user_of_customer(customer: str) -> Optional[str]:
     return (_get(f"LINK#CUS#{customer}") or {}).get("user_id")
 
 
+def remember_payment(payment_ref: str, channel: str, store_sub: str, order: Optional[str], amount_minor: Optional[int], user: str) -> None:
+    """The way back from a charge to its subscription (a refund or a dispute names the payment, not the subscription). Once per payment."""
+    try:
+        table().put_item(Item={"pk": f"PAYREF#{channel}#{payment_ref}", "sk": "META", "channel": channel, "store_sub": store_sub, "order": order, "amount_minor": amount_minor, "user_id": user},
+                         ConditionExpression="attribute_not_exists(pk)")
+    except ClientError as e:
+        if not _cancelled(e):
+            raise
+
+
+def recall_payment(payment_ref: str, channel: str = "web") -> Optional[Dict[str, Any]]:
+    return _get(f"PAYREF#{channel}#{payment_ref}")
+
+
+def record_checkout(session_id: str, user: str, sku_id: str, consent: Dict[str, Any], *, locale: str, country: Optional[str], now: float) -> None:
+    """The proof of consent (design 5.3): who, which product, when, which text version, which boxes, which country. Kept with the checkout (it is also in the Checkout metadata)."""
+    table().put_item(Item={"pk": f"CHK#{session_id}", "sk": "META", "user_id": user, "sku": sku_id, "at": int(now), "consent_version": consent["version"], "boxes": consent["boxes"], "locale": locale,
+                           **({"country": country[:2]} if country else {})})
+
+
+def rate_ok(user: str, what: str, limit: int, *, now: Optional[float] = None) -> bool:
+    """At most `limit` of `what` per account and hour (a DynamoDB counter that expires by itself)."""
+    now = int(time.time() if now is None else now)
+    res = table().update_item(Key={"pk": f"RL#{user}#{what}#{now // 3600}", "sk": "META"}, UpdateExpression="ADD n :one SET #t = :t", ExpressionAttributeNames={"#t": "ttl"},
+                              ExpressionAttributeValues={":one": 1, ":t": now + 7200}, ReturnValues="UPDATED_NEW")
+    return int(res["Attributes"]["n"]) <= limit
+
+
+def mark_withdraw(channel: str, order_id: str) -> None:
+    table().update_item(Key={"pk": order_key(channel, order_id), "sk": "META"}, UpdateExpression="SET withdraw_ref = :t", ConditionExpression="attribute_exists(pk)", ExpressionAttributeValues={":t": True})
+
+
 # ----------------------------------------------------------------------------- subscriptions
 def subs_of(user: str) -> List[Dict[str, Any]]:
     out, kw = [], {"IndexName": "by_user", "KeyConditionExpression": Key("gsi_user").eq(user) & Key("gsi_sk").begins_with("SUB#"), "ConsistentRead": False}
@@ -467,7 +499,7 @@ def refund_plan(channel: str, store_sub: str, order_id: str, refund_id: str, ref
     used = used_plan_credits(sub["user_id"], int(sub["anchor"]))
     new = _end_plan(channel, store_sub, "refunded", order_id, now=now)
     wallet.revoke_plan_credits(sub["user_id"], now=now)
-    if used > 0 and strike:
+    if used > 0 and strike and not sub.get("withdrawn_at"):
         add_strike(sub["user_id"], f"{channel}#{store_sub}#{refund_id}", now=now)
     pay_metrics.emit("RefundCount", dims={"channel": channel})
     return {"state": (new or {}).get("state"), "partial": False, "used_credits": used}

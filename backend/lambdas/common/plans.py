@@ -347,6 +347,15 @@ def lowest_plan(test, cfg: Optional[Dict[str, Any]] = None) -> Optional[str]:
     return None
 
 
+def purchases_view(cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """R276: what the apps and the web are told about buying, per channel. Default: nothing can be bought anywhere. `web` is true only when the switch `purchases_web_on` is on AND the pay stack's address
+    (`pay_api_base`) is known, and then `api_base` says where to call. Apple and Google stay on the constant until their slices exist, so flipping their knobs early shows nothing. `can_upgrade` (the
+    mobile apps' flag) is NOT touched: the apps never learn of the web."""
+    cfg = config() if cfg is None else cfg
+    web = bool(cfg.get("purchases_web_on")) and bool(cfg.get("pay_api_base"))
+    return {"apple": PURCHASES_LIVE, "google": PURCHASES_LIVE, "web": web, **({"api_base": str(cfg["pay_api_base"])} if web else {})}
+
+
 def credit_scale(cfg: Optional[Dict[str, Any]] = None) -> int:
     """The ledger scale in force (knob `credit_scale`: 1 until the x10 migration). Never below 1."""
     cfg = config() if cfg is None else cfg

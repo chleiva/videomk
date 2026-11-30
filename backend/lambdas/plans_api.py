@@ -29,7 +29,7 @@ def view(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
     w = wallet._balance_plans(user, now=time.time(), tz=None, ctx=free_grants.context(event), grant=False)
     free = {**w["free"], "message": i18n.t(f"plan.free.{w['free']['reason']}", loc) if w["free"]["reason"] else None}
     return {"plan": w["plan"], "plans": plans.catalog(), "free_creation": w["free_creation"], "free": free, "can_upgrade": w["can_upgrade"],
-            "purchases": {"apple": plans.PURCHASES_LIVE, "google": plans.PURCHASES_LIVE, "web": plans.PURCHASES_LIVE}}
+            "purchases": plans.purchases_view()}
 
 
 def not_built(loc: str) -> Dict[str, Any]:
