@@ -24,6 +24,8 @@ sealed interface WaitState {
     data class Busy(val percent: Int, val bytesLeft: Long = 0L) : WaitState
     /** Held by the network rule: [wifi] true = waiting for Wi-Fi (the one tap "Use mobile data" lifts it), false = waiting for a connection. */
     data class Held(val wifi: Boolean, val bytesLeft: Long = 0L) : WaitState
+    /** R294: it failed in a way a retry can fix and the app tries again by itself at [atMillis] (a time already past: the try is starting): not a failure the person has to act on. */
+    data class Backoff(val atMillis: Long, val percent: Int = 0, val bytesLeft: Long = 0L) : WaitState
     /** It did not make it. [canRetry]: Try again can help. R293: [why] is the reason when the app knows it (null: it does not) and [detail] the server's own sentence with the real limit, when it wrote one. */
     data class Failed(val canRetry: Boolean, val why: WaitWhy? = null, val detail: String? = null) : WaitState
     /** Nobody knows it any more (the app was killed while a short clip was being cut): the person can only skip it. */
@@ -35,6 +37,8 @@ interface MediaSource {
     fun state(w: MediaWait): WaitState
     /** Try again on a wait that failed. */
     fun retry(w: MediaWait) {}
+    /** R294: "Try now" on a wait that is waiting for its next automatic try: the wait is skipped. */
+    fun tryNow(w: MediaWait) {}
     /** The request has taken this wait's result: what the device kept for it can go (the uploaded copy stays: the video uses it). */
     fun release(w: MediaWait) {}
     /** The request was removed or the person skipped this video: it stops uploading and everything kept for it goes (a transient copy on the server too). */
@@ -47,29 +51,32 @@ interface MediaSource {
 
 /** What a request that waits for videos looks like, from the states of its waits. */
 data class WaitView(val total: Int, val ready: Int, val busy: Int, val heldWifi: Int, val heldOffline: Int, val failed: Int, val lost: Int, val percent: Int, val bytesLeft: Long, val retryable: Int = 0,
+    /** R294: waits that are waiting for their next automatic try, and when the first is due (0: none). */
+    val backoff: Int = 0, val retryAt: Long = 0L,
     /** R293: the one reason every failed video shares (null when the reasons differ or one is not known) and, for a single failed video, the server's own sentence with the real limit. */
     val why: WaitWhy? = null, val detail: String? = null) {
     val finished: Boolean get() = ready == total
     val unfinished: Int get() = total - ready
     /** Something went wrong and only the person can decide (Try again / Skip them). */
-    val blocked: Boolean get() = failed + lost > 0 && busy + heldWifi + heldOffline == 0
+    val blocked: Boolean get() = failed + lost > 0 && busy + heldWifi + heldOffline + backoff == 0
     val countFailed: Int get() = failed + lost
 }
 
 object MediaWaits {
     fun view(waits: List<MediaWait>, source: MediaSource?): WaitView {
-        var ready = 0; var busy = 0; var wifi = 0; var off = 0; var failed = 0; var lost = 0; var left = 0L; var pct = 0; var retryable = 0
+        var ready = 0; var busy = 0; var wifi = 0; var off = 0; var failed = 0; var lost = 0; var left = 0L; var pct = 0; var retryable = 0; var backoff = 0; var retryAt = 0L
         val whys = ArrayList<WaitWhy?>(); val details = ArrayList<String?>()
         for (w in waits) when (val s = source?.state(w) ?: WaitState.Lost) {
             is WaitState.Ready -> { ready++; pct += 100 }
             is WaitState.Busy -> { busy++; left += s.bytesLeft; pct += s.percent.coerceIn(0, 100) }
+            is WaitState.Backoff -> { backoff++; left += s.bytesLeft; pct += s.percent.coerceIn(0, 100); if (retryAt == 0L || s.atMillis < retryAt) retryAt = s.atMillis }
             is WaitState.Held -> { if (s.wifi) wifi++ else off++; left += s.bytesLeft }
             is WaitState.Failed -> { failed++; if (s.canRetry) retryable++; whys += s.why; details += s.detail }
             WaitState.Lost -> { lost++; whys += WaitWhy.Closed; details += null }   // nobody knows it any more: the app was closed while it was being prepared
         }
         val n = waits.size
         val common = whys.distinct().singleOrNull()
-        return WaitView(n, ready, busy, wifi, off, failed, lost, if (n == 0) 100 else pct / n, left, retryable, why = common, detail = if (whys.size == 1) details.single() else null)
+        return WaitView(n, ready, busy, wifi, off, failed, lost, if (n == 0) 100 else pct / n, left, retryable, backoff, retryAt, why = common, detail = if (whys.size == 1) details.single() else null)
     }
 
     /** The request with every wait that is ready moved in: a whole video is a library id (with `{start 0, sound}`), a short clip a clip id. [source] is told ([MediaSource.release]) after the caller saved. */
@@ -104,6 +111,7 @@ fun QueuedCreate.toPending(source: MediaSource?, signedIn: Boolean = true): Pend
         // R293: the reason (when known) and how many things stay in the video if the failed ones are skipped: photos, library items, clips and videos still waiting that did not fail
         v.blocked -> PendingVideo.State.VideosFailed(v.countFailed, canRetry = v.retryable > 0, why = v.why, detail = v.detail, staying = files.size + library.size + clips.size + (waits.size - v.countFailed))
         v.heldOffline > 0 && v.busy == 0 -> PendingVideo.State.Paused
+        v.backoff > 0 && v.busy == 0 -> PendingVideo.State.Retrying(v.retryAt)   // R294: "A problem on our side. Trying again in 30 seconds", with Try now
         else -> PendingVideo.State.Uploading(done, total)
     }
     return base.copy(state = state, uploadPercent = percent, bytesLeft = v.bytesLeft, etaSeconds = etaSeconds, photoCount = files.size)
@@ -145,6 +153,7 @@ object WaitMapping {
 
     fun ofClip(e: ClipEntry?): WaitState {
         e ?: return WaitState.Lost
+        if (e.retryAt > 0 && e.phase !is ClipPhase.Ready && e.phase !is ClipPhase.Failed) return WaitState.Backoff(e.retryAt)   // R294: waiting for its next automatic try
         return when (val ph = e.phase) {
             is ClipPhase.Ready -> e.serverId?.let { WaitState.Ready(it) } ?: WaitState.Busy(99)
             is ClipPhase.Failed -> WaitState.Failed(ph.failure.problem.retry, whyOf(ph.failure.problem), ph.failure.serverMessage?.takeIf { ph.failure.problem == VideoProblem.Plan && it.isNotBlank() })
@@ -163,7 +172,7 @@ object WaitMapping {
             RawPhase.Failed -> when (val f = i.failure) { null -> WaitState.Failed(true); else -> if (f.problem == RawProblem.Offline) WaitState.Held(false, left) else WaitState.Failed(f.problem.retry, whyOf(f.problem), f.serverText?.takeIf { f.problem in LIMIT_TEXT }) }
             RawPhase.Processing -> WaitState.Busy(99)
             RawPhase.Uploading -> WaitState.Busy(i.percent, left)
-            RawPhase.Waiting -> if (i.held) WaitState.Held(true, left) else WaitState.Busy(i.percent, left)
+            RawPhase.Waiting -> if (i.held) WaitState.Held(true, left) else if (i.retryAt > 0) WaitState.Backoff(i.retryAt, i.percent, left) else WaitState.Busy(i.percent, left)
         }
     }
 }
@@ -188,6 +197,10 @@ class AppMediaSource(
             }
             MediaWait.Kind.Whole -> { raw()?.retry(w.id); startRaw() }
         }
+    }
+
+    override fun tryNow(w: MediaWait) {
+        when (w.kind) { MediaWait.Kind.Clip -> clips.tryNow(w.id); MediaWait.Kind.Whole -> { raw()?.tryNow(w.id); startRaw() } }
     }
 
     override fun release(w: MediaWait) {

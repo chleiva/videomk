@@ -433,6 +433,12 @@ class CreateQueueRunner(
         return retryNow(id)
     }
 
+    /** R294: "Try now" on a request whose phone videos are waiting for their next automatic try: each wait is skipped and its try starts at once. The request itself is looked at again when one finishes. */
+    fun tryNowWaits(id: String) {
+        val j = store.load(id) ?: return
+        for (w in j.waits) { if (media?.state(w) is WaitState.Backoff) media?.tryNow(w) }
+    }
+
     /** "Skip them": the videos that did not upload are left out and the video is made with the rest. */
     suspend fun skipFailedWaits(id: String): RunResult {
         val j = store.load(id) ?: return RunResult.Gone

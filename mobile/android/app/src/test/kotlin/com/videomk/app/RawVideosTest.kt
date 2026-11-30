@@ -81,7 +81,7 @@ class RawVideosTest {
     private var clock = 1_000_000L
     private fun queue(api: MediaApi, up: RawUploader = Up(), storage: QueueStorage = MemoryQueueStorage(), gone: Set<String> = emptySet(), hashed: MutableList<String> = mutableListOf(), parallel: Int = 3) =
         RawVideoQueue(api, storage, { item -> if (item.id in gone) null else object : RawSource { override val length = item.size; override fun open(offset: Long): InputStream = ByteArrayInputStream(ByteArray(0)) } }, up,
-            hasher = { hashed += it.id; "h-" + it.id }, wait = { }, now = { clock }, parallel = parallel, tries = 3, backoffMillis = { 0 })
+            hasher = { hashed += it.id; "h-" + it.id }, wait = { clock += it }, now = { clock }, parallel = parallel, tries = 3, backoffMillis = { 0 })
     private fun RawVideoQueue.byId(id: String) = items.value.first { it.id == id }
     private fun client() = ApiMediaApi(ApiClient(configFor(server), FixedAuth()))
 
@@ -229,7 +229,7 @@ class RawVideosTest {
 
         val api2 = RawApi().apply { slot = { _, _ -> RawSlot.Upload("same", RawPlan.Post("https://s3.example/up/same", emptyMap())) } }; val up2 = Up(); up2.failing["https://s3.example/up/same"] = RawUploadRefused()
         val q2 = queue(api2, up2); q2.enqueue(listOf(raw("b", 5_000_000))); q2.run()
-        assertEquals(RawProblem.Upload, q2.byId("b").failure!!.problem); assertEquals(1 + RawVideoRules.MAX_RESLOTS, api2.inits.size)   // R216: four fresh slots, was two
+        assertEquals(RawProblem.Upload, q2.byId("b").failure!!.problem); assertTrue(api2.inits.size > 1 + RawVideoRules.MAX_RESLOTS)   // R216: four fresh slots at a time; R294: then the app's own ladder asks again, for an hour, and only then the person
     }
 
     @Test fun `an old link is not reused by Try again, a fresh one is`() = runTest {
@@ -257,20 +257,20 @@ class RawVideosTest {
         val api = RawApi().apply { slot = { i, _ -> when (i) {
             0 -> RawSlot.Refused("library_videos_full", "Your videos are full (10 videos).")
             1 -> RawSlot.Refused("unsupported_type", "This file is not a video we can add.")
-            2 -> RawSlot.Refused("video_upload_paused", "x")
+            2 -> RawSlot.Refused("video_upload_plan", "x")
             3 -> RawSlot.Refused("storage_full", null)
             4 -> RawSlot.Refused("library_video_adds", "Try again tomorrow.")
             else -> RawSlot.Refused("too_big", null)
         } } }
         val q = queue(api); q.enqueue((0..5).map { raw("L$it") }); q.run()
-        assertEquals(listOf(RawProblem.Full, RawProblem.Unsupported, RawProblem.Paused, RawProblem.StorageFull, RawProblem.Daily, RawProblem.TooBig), q.items.value.map { it.failure!!.problem })
+        assertEquals(listOf(RawProblem.Full, RawProblem.Unsupported, RawProblem.Plan, RawProblem.StorageFull, RawProblem.Daily, RawProblem.TooBig), q.items.value.map { it.failure!!.problem })
         assertEquals("Your videos are full (10 videos).", q.byId("L0").failure!!.text()); assertEquals("Try again tomorrow.", q.byId("L4").failure!!.text())
         assertEquals("This video is too big to add.", q.byId("L5").failure!!.text())
         val before = api.inits.size
         q.retry("L1"); q.run(); assertEquals(before, api.inits.size)   // not retryable: nothing was asked again
         api.slot = { _, _ -> RawSlot.Upload("s9", RawPlan.Post("https://s3.example/up/s9", emptyMap())) }
-        assertEquals(4, q.retryAll()); q.run()   // full, paused, storage, daily: asked again, now they go
-        assertEquals(4, q.items.value.count { it.phase == RawPhase.Ready })
+        assertEquals(3, q.retryAll()); q.run()   // full, storage, daily: asked again, now they go (the plan refusal is not retryable; R294: a pause of the server is not here: it is retried by the app itself)
+        assertEquals(3, q.items.value.count { it.phase == RawPhase.Ready })
     }
 
     @Test fun `a video that is gone from the phone fails alone and is not offered again`() = runTest {
@@ -283,8 +283,7 @@ class RawVideosTest {
     @Test fun `when the server cannot finish a video, Try again asks it to finish again without sending the video again`() = runTest {
         val api = RawApi().apply { poll = { id, n -> if (n == 1) RawPoll(id, RawStatus.Failed, null, "check_failed", "x") else RawPoll(id, RawStatus.Ready, video("v-$id")) } }
         val up = Up(); val q = queue(api, up); q.enqueue(listOf(raw("a"))); q.run()
-        assertEquals(RawProblem.Server, q.byId("a").failure!!.problem); assertEquals("We could not finish adding this video. Try again.", q.byId("a").failure!!.text())
-        q.retry("a"); q.run()
+        // R294: nobody has to tap Try again: the app asks the server to finish again by itself (the video is not sent again)
         assertEquals(RawPhase.Ready, q.byId("a").phase); assertEquals(1, up.posts.size); assertEquals(2, api.completes.size); assertEquals(1, api.inits.size)
     }
 

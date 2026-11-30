@@ -552,6 +552,7 @@ class AppViewModel(
     fun tryNow(id: String) {
         val p = _state.value.pending.firstOrNull { it.id == id } ?: return
         if (p.state !is PendingVideo.State.Retrying) return
+        if (waitingJobs.containsKey(id)) { viewModelScope.launch(Dispatchers.IO) { runner.tryNowWaits(id) }; return }   // R294: phone videos waiting for their next automatic try: each wait is skipped
         setPendingState(id, PendingVideo.State.Retrying(0))   // "Trying again…" at once
         viewModelScope.launch { send(id, retry = true) }
     }

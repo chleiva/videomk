@@ -267,6 +267,8 @@ data class ClipEntry(
     val trimmedOnPhone: Boolean = false,
     /** R249: the place in the order attached (one counter across photos, My media items and videos: the strip keeps the true order). Null: not said (sorted by arrival). */
     val seq: Long? = null,
+    /** R294: failures in a row the app tries again by itself, when the streak began, and when the next automatic try is due (0: none planned; memory only, like the rest of the entry). */
+    val tries: Int = 0, val failSince: Long = 0L, val retryAt: Long = 0L,
 ) {
     val aspect: Float get() { val w = info?.width ?: width; val h = info?.height ?: height; return if (w != null && h != null && w > 0 && h > 0) w.toFloat() / h else 1f }
     val ready: Boolean get() = phase is ClipPhase.Ready
@@ -401,6 +403,8 @@ class ClipController(
     private val wait: suspend (Long) -> Unit = { delay(it) },
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val io: kotlin.coroutines.CoroutineContext = Dispatchers.IO,
+    /** R294: the random number (0..1) that spreads the automatic waits. */
+    private val jitter: () -> Double = { Math.random() },
 ) {
     var entries: List<ClipEntry> = emptyList()
         private set
@@ -450,7 +454,38 @@ class ClipController(
     fun stateOf(id: String): ClipEntry? = entry(id)
     private fun update(id: String, f: (ClipEntry) -> ClipEntry) { entries = entries.map { if (it.id == id) f(it) else it }; publish() }
     private fun entry(id: String) = entries.firstOrNull { it.id == id }
-    private fun fail(id: String, f: ClipFailure) = update(id) { it.copy(phase = ClipPhase.Failed(f)) }
+    /**
+     * R294: a failure a retry can fix (no connection, the server could not prepare it, a pause, an unnamed hiccup) is not shown to the person: the clip waits for its next automatic try on the growing
+     * ladder ([UploadBackoff]) and starts again from the file it already has on the phone. Only a failure a retry cannot fix, or an hour of them in a row, becomes "didn't upload".
+     */
+    private fun fail(id: String, f: ClipFailure, auto: Boolean = true) {
+        val e = entry(id)
+        if (e != null && auto) {
+            val d = UploadBackoff.decide(UploadBackoff.autoRetry(f.problem), e.tries, e.failSince, nowMillis(), jitter())
+            if (d is UploadBackoff.Decision.Retry) { scheduleRetry(id, e, f, d); return }
+        }
+        update(id) { it.copy(phase = ClipPhase.Failed(f), retryAt = 0L) }
+    }
+
+    private fun scheduleRetry(id: String, e: ClipEntry, f: ClipFailure, d: UploadBackoff.Decision.Retry) {
+        val old = e.serverId
+        update(id) { it.copy(phase = ClipPhase.Preparing, serverId = null, info = null, tries = d.failures, failSince = d.since, retryAt = d.atMillis) }
+        jobs[id]?.cancel()
+        jobs[id] = scope.launch {
+            if (old != null && f.problem == VideoProblem.PrepFailed) runCatching { api?.delete(old) }
+            wait((d.atMillis - nowMillis()).coerceAtLeast(1L))   // ONE sleep for this wait
+            update(id) { it.copy(retryAt = 0L) }
+            runPipeline(id)
+        }
+    }
+
+    /** R294: "Try now" on a clip that waits for its next automatic try: the wait is skipped. */
+    fun tryNow(id: String) {
+        val e = entry(id) ?: return
+        if (e.retryAt <= 0L) return
+        update(id) { it.copy(retryAt = 0L) }
+        jobs[id]?.cancel(); jobs[id] = scope.launch { runPipeline(id) }
+    }
 
     val readyIds: List<String> get() = ClipRequests.videoAssets(visible, caps?.clipsPerVideo ?: 2)
     val busy: Boolean get() = visible.any { it.phase.busy }
@@ -519,7 +554,7 @@ class ClipController(
         val c = caps ?: return
         val a = api; val up = uploader
         val pick = picks[id]
-        if (a == null || up == null || pick == null) { fail(id, ClipFailure(VideoProblem.Other)); return }
+        if (a == null || up == null || pick == null) { fail(id, ClipFailure(VideoProblem.Other), auto = false); return }
         var held = false
         try {
             // at most two clips are sent at a time; the others wait their turn (their tile says so)
@@ -643,7 +678,7 @@ class ClipController(
 
     private fun finish(id: String, clip: ClipInfo) {
         when {
-            clip.ready -> update(id) { it.copy(phase = ClipPhase.Ready, serverId = clip.id.ifEmpty { it.serverId }, info = clip) }
+            clip.ready -> update(id) { it.copy(phase = ClipPhase.Ready, serverId = clip.id.ifEmpty { it.serverId }, info = clip, tries = 0, failSince = 0L, retryAt = 0L) }
             clip.status == "rejected" || clip.code == "rejected" -> fail(id, ClipFailure(VideoProblem.Rejected))
             else -> fail(id, ClipFailure(VideoProblem.PrepFailed, clip.message))
         }
@@ -657,7 +692,7 @@ class ClipController(
         if (!f.problem.retry) return
         val old = e.serverId
         uncut.remove(id)?.let { runCatching { it.delete() } }
-        update(id) { it.copy(phase = ClipPhase.Preparing, serverId = null, info = null) }
+        update(id) { it.copy(phase = ClipPhase.Preparing, serverId = null, info = null, tries = 0, failSince = 0L, retryAt = 0L) }
         jobs[id]?.cancel(); jobs[id] = scope.launch { if (old != null && f.problem == VideoProblem.PrepFailed) runCatching { api?.delete(old) }; runPipeline(id) }
     }
 

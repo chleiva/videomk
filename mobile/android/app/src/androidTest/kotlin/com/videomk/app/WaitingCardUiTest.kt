@@ -116,6 +116,24 @@ class WaitingCardUiTest {
         rule.onNodeWithText("1 video didn't upload").assertIsDisplayed(); rule.onAllNodesWithTagCount("pendingSkipVideos", 0); rule.onAllNodesWithTagCount("pendingSkipLine", 0)
     }
 
+    @Test fun theMediaPanelSaysWhenTheNextAutomaticTryIsAndOffersTryNow() {
+        var taps = 0
+        val now = System.currentTimeMillis()
+        val ui = com.videomk.app.core.RawUi(total = 25, done = 7, waiting = 18, active = true, retrying = 3, retryAt = now + 30_000, bytesSent = 300, bytesTotal = 1000)
+        rule.setContent {
+            val base = LocalContext.current
+            val cfg = Configuration(androidx.compose.ui.platform.LocalConfiguration.current).apply { setLocale(Locale.forLanguageTag("en")) }
+            CompositionLocalProvider(LocalContext provides base.createConfigurationContext(cfg)) {
+                VideoMkTheme(dark = false) { androidx.compose.foundation.layout.Box(Modifier.background(androidx.compose.ui.graphics.Color.White)) { Column(Modifier.width(360.dp).padding(12.dp)) {
+                    com.videomk.app.ui.RawHeader(ui, onPause = {}, onResume = {}, onCancelAll = {}, onMobileData = {}, onTryNow = { taps++ })
+                } } }
+            }
+        }
+        rule.onNodeWithText("A problem on our side. Trying again in 30 seconds").assertIsDisplayed()
+        shot("r293_f_media_panel_retry_en")
+        rule.onNodeWithTag("addTryNow").assertIsDisplayed().performClick(); assertEquals(1, taps)
+    }
+
     @Test fun onlyTheCountingCardOffersTryNowAndItWorks() {
         host()
         show("en", PendingVideo.State.Retrying(System.currentTimeMillis() + 60_000))

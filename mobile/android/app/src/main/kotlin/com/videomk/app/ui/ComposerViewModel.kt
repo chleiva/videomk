@@ -415,6 +415,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         is com.videomk.app.core.WaitState.Ready -> com.videomk.app.core.ItemState.Ready
         is com.videomk.app.core.WaitState.Held -> com.videomk.app.core.ItemState.Held(s.wifi)
         is com.videomk.app.core.WaitState.Failed -> com.videomk.app.core.ItemState.Failed(s.canRetry)
+        is com.videomk.app.core.WaitState.Backoff -> com.videomk.app.core.ItemState.Waiting   // R294: waiting for its next automatic try (the panel says when)
         is com.videomk.app.core.WaitState.Busy -> if (w.phase == com.videomk.app.core.RawPhase.Waiting && w.sent == 0L) com.videomk.app.core.ItemState.Waiting else com.videomk.app.core.ItemState.Sending(s.percent)
         com.videomk.app.core.WaitState.Lost -> com.videomk.app.core.ItemState.Failed(false)
     }

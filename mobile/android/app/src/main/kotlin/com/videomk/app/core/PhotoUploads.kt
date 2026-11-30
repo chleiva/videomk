@@ -102,8 +102,11 @@ class PhotoUploadQueue(
     private val io: CoroutineContext = EmptyCoroutineContext,
     /** A server id older than this is not trusted (the server removes unused uploads after two days): the photo is sent again. */
     private val staleAfterMillis: Long = STALE_MILLIS,
+    /** R294: after the quick tries the photo waits on the growing ladder ([UploadBackoff]): this is the one sleep (injected so tests run in virtual time), and the random number (0..1) that spreads it. */
+    private val backoffWait: suspend (Long) -> Unit = { delay(it) },
+    private val jitter: () -> Double = { Math.random() },
 ) {
-    private class Item(var entry: DraftPhoto, var state: PhotoUp, var failures: Int = 0, var job: Job? = null)
+    private class Item(var entry: DraftPhoto, var state: PhotoUp, var failures: Int = 0, var job: Job? = null, var failSince: Long = 0L, var backoffAt: Long = 0L)
 
     private val lock = Any()
     private val items = LinkedHashMap<String, Item>()
@@ -179,7 +182,7 @@ class PhotoUploadQueue(
         val now = inFlight.incrementAndGet(); synchronized(lock) { if (now > peakInFlight) peakInFlight = now }
         try {
             val serverId = send(bytes)
-            synchronized(lock) { items[id]?.let { it.entry = it.entry.copy(serverId = serverId, uploadedAt = clock()); it.failures = 0 } }
+            synchronized(lock) { items[id]?.let { it.entry = it.entry.copy(serverId = serverId, uploadedAt = clock()); it.failures = 0; it.failSince = 0L; it.backoffAt = 0L } }
             setState(id, PhotoUp.Done(serverId)); persistSoon()
             return Next.Done
         } catch (e: CancellationException) {
@@ -192,17 +195,34 @@ class PhotoUploadQueue(
                 withTimeoutOrNull(offlineLookMillis) { gate.version.first { it != v } }
                 return Next.Again
             }
-            val n = synchronized(lock) { items[id]?.let { it.failures += 1; it.failures } } ?: return Next.Stop
-            if (n >= tries) { setState(id, PhotoUp.Failed()); return Next.Stop }
+            val n = synchronized(lock) { items[id]?.let { it.failures += 1; if (it.failSince == 0L) it.failSince = clock(); it.failures } } ?: return Next.Stop
+            if (n >= tries) {
+                // R294: the quick tries are used up. A hiccup of the server or a refused post is tried again by the app itself on the growing ladder (5 s, 15 s, 30 s, 1 min ... every 15 min); only an hour of them in a row is "didn't upload"
+                val since = synchronized(lock) { items[id]?.failSince } ?: return Next.Stop
+                val d = UploadBackoff.decide(true, n - tries, since, clock(), jitter()) as? UploadBackoff.Decision.Retry
+                if (d == null) { setState(id, PhotoUp.Failed()); return Next.Stop }
+                setState(id, PhotoUp.Queued)
+                synchronized(lock) { items[id]?.backoffAt = d.atMillis }
+                backoffWait((d.atMillis - clock()).coerceAtLeast(1L))   // ONE sleep for this wait
+                synchronized(lock) { items[id]?.backoffAt = 0L }
+                return Next.Again
+            }
             setState(id, PhotoUp.Queued)
             retryWait(n)
             return Next.Again
         } finally { inFlight.decrementAndGet() }
     }
 
+    /** R294: "Try now" on photos waiting for their next automatic try: the wait is skipped and the try starts at once. Returns how many. */
+    fun tryNow(): Int {
+        val waiting = synchronized(lock) { items.values.filter { it.backoffAt > 0 }.onEach { it.backoffAt = 0L } }
+        waiting.forEach { start(it) }
+        return waiting.size
+    }
+
     /** "Try again" on one photo that did not upload. */
     fun retry(id: String) {
-        val item = synchronized(lock) { items[id]?.takeIf { (it.state as? PhotoUp.Failed)?.canRetry == true }?.also { it.failures = 0 } } ?: return
+        val item = synchronized(lock) { items[id]?.takeIf { (it.state as? PhotoUp.Failed)?.canRetry == true }?.also { it.failures = 0; it.failSince = 0L } } ?: return
         setState(id, PhotoUp.Queued); start(item)
     }
 

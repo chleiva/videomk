@@ -6,6 +6,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -42,9 +43,12 @@ private class FakeClipMedia(var probe: ClipProbe? = ClipProbe(18_000, true, 1080
 
 private class ScriptedClipApi(var statuses: List<ClipInfo> = listOf(ClipInfo("c1", "analysing", false, null, null, false, false, false, null, null, null, null, null), ready())) : ClipApi {
     var slotError: Exception? = null; var statusError: Exception? = null; var duplicate: ClipInfo? = null
+    /** R294: the connection drops for the first N slot calls (then it works). */
+    var slotFailFirst = 0
     val created = mutableListOf<Triple<Long, String, Boolean>>(); val hashes = mutableListOf<String?>(); val deleted = mutableListOf<String>(); var analysed = 0; var looks = 0; var left = 2
     override suspend fun createSlot(sizeBytes: Long, contentType: String, useAudio: Boolean, sha256: String?): ClipSlotAnswer {
         slotError?.let { throw it }
+        if (slotFailFirst > 0) { slotFailFirst--; throw ApiError.Network }
         created += Triple(sizeBytes, contentType, useAudio); hashes += sha256
         duplicate?.let { return ClipSlotAnswer.Duplicate(it) }
         return ClipSlotAnswer.Slot("c1", "https://s3.example/in", mapOf("key" to "in/u/c1", "Content-Type" to contentType), left--)
@@ -290,10 +294,36 @@ class VideoClipTest {
         val api = ScriptedClipApi(listOf(ClipInfo("c1", "failed", false, null, null, false, false, false, null, null, null, "check_failed", "x")))
         val up = RecordingClipUploader()
         val c = ctl(this, api, up); val id = addAndAnswer(c, keep = false)
-        assertEquals(VideoProblem.PrepFailed, (c.entries.single().phase as ClipPhase.Failed).failure.problem)
+        assertEquals(VideoProblem.PrepFailed, (c.entries.single().phase as ClipPhase.Failed).failure.problem)   // R294: after an hour of tries by the app itself
+        val before = up.seen.size; assertTrue(before > 2)
         api.statuses = listOf(ready("c2")); api.looks = 0
         c.retry(id); advanceUntilIdle()
-        assertEquals(ClipPhase.Ready, c.entries.single().phase); assertEquals(2, up.seen.size); assertEquals(listOf("c1"), api.deleted)
+        assertEquals(ClipPhase.Ready, c.entries.single().phase); assertEquals(before + 1, up.seen.size); assertEquals("c1", api.deleted.first())
+    }
+
+    @Test fun `R294 a lost connection is retried by the app on the ladder from the same private copy, never shows as failed, and ends ready`() = runTest {
+        val api = ScriptedClipApi().apply { slotFailFirst = 2; statuses = listOf(ready("c1")) }
+        val up = RecordingClipUploader()
+        val c = ctl(this, api, up); addAndAnswer(c, keep = false)
+        assertEquals(ClipPhase.Ready, c.entries.single().phase); assertEquals(0, c.entries.single().tries)   // the success reset the ladder
+        assertTrue("it never showed as failed", lists.none { l -> l.any { it.phase is ClipPhase.Failed } })
+        assertTrue("it waited about 5 s and then 15 s ($clock ms)", clock in 16_000L..40_000L)
+        assertEquals("only the try that got a place sent the file", 1, up.seen.size)
+    }
+
+    @Test fun `R294 a clip that cannot be fixed by trying again fails at once`() = runTest {
+        val api = ScriptedClipApi().apply { slotError = ClipRefusal(413, "too_big", "Too big.", false) }
+        val c = ctl(this, api); addAndAnswer(c, keep = false)
+        assertEquals(VideoProblem.TooLarge, (c.entries.single().phase as ClipPhase.Failed).failure.problem); assertEquals("no waiting", 0L, clock)
+    }
+
+    @Test fun `R294 Try now on a clip waiting for its next automatic try skips the wait`() = runTest {
+        val api = ScriptedClipApi().apply { slotFailFirst = 1 }
+        val c = ClipController(this, root, FakeClipMedia(), onState = { lists += it }, wait = { kotlinx.coroutines.delay(it) }, nowMillis = { testScheduler.currentTime }, io = EmptyCoroutineContext).also { it.attach(api, RecordingClipUploader()); it.setCaps(CAPS) }
+        c.defaultSound = { false }; assertTrue(c.add(pick())); testScheduler.runCurrent()
+        val e = c.entries.single(); assertTrue(e.retryAt > 0); assertEquals(WaitState.Backoff(e.retryAt), WaitMapping.ofClip(e))
+        c.tryNow(e.id); advanceUntilIdle()
+        assertEquals(ClipPhase.Ready, c.entries.single().phase); assertTrue("no 5 s wait: ${testScheduler.currentTime} ms", testScheduler.currentTime < 4_000)
     }
 
     @Test fun `a lost connection during the upload is a retry with the same private copy`() = runTest {

@@ -41,6 +41,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -206,14 +208,14 @@ fun RawAddPanel(rawVideos: RawVideoController, modifier: Modifier = Modifier) {
     val ids = ui.strip.joinToString(",") { it.id }
     LaunchedEffect(ids) { rawVideos.ensurePosters(ui.strip.map { it.id }) }
     Column(modifier.fillMaxWidth().testTag("addingTiles"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        RawHeader(ui, onPause = { rawVideos.pauseUploads() }, onResume = { rawVideos.resumeUploads() }, onCancelAll = { rawVideos.cancelAll() }, onMobileData = { rawVideos.useMobileData() })
+        RawHeader(ui, onPause = { rawVideos.pauseUploads() }, onResume = { rawVideos.resumeUploads() }, onCancelAll = { rawVideos.cancelAll() }, onMobileData = { rawVideos.useMobileData() }, onTryNow = { rawVideos.queue.tryNow(); rawVideos.start() })
         if (ui.strip.isNotEmpty()) RawStrip(ui)
         RawFailureCards(ui.failures, onRetry = { p -> rawVideos.queue.retryAll(p); rawVideos.start() }, onRemove = { p -> rawVideos.queue.removeFailed(p) })
     }
 }
 
 @Composable
-private fun RawHeader(ui: RawUi, onPause: () -> Unit, onResume: () -> Unit, onCancelAll: () -> Unit, onMobileData: () -> Unit) {
+internal fun RawHeader(ui: RawUi, onPause: () -> Unit, onResume: () -> Unit, onCancelAll: () -> Unit, onMobileData: () -> Unit, onTryNow: () -> Unit = {}) {
     val heldOnly = ui.held > 0 && !ui.active && ui.left <= ui.held
     val title = if (heldOnly) stringResource(R.string.mvid_status_wifi) else pluralStringResource(R.plurals.rawpanel_title, maxOf(1, ui.total), maxOf(1, ui.total))
     val parts = buildList {
@@ -221,7 +223,17 @@ private fun RawHeader(ui: RawUi, onPause: () -> Unit, onResume: () -> Unit, onCa
         if (ui.failed > 0) add(pluralStringResource(R.plurals.rawpanel_attention, ui.failed, ui.failed))
     }
     val line = when (parts.size) { 2 -> stringResource(R.string.rawpanel_join, parts[0], parts[1]); 1 -> parts[0]; else -> "" }
+    // R294: videos waiting for their next automatic try say when ("A problem on our side. Trying again in 30 seconds"), counting down once a second while the panel is on screen and the app in front
+    var clock by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val retryAt = if (ui.retrying > 0 && !ui.paused) ui.retryAt else 0L
+    if (retryAt > 0) LaunchedEffect(retryAt) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { while (true) { clock = System.currentTimeMillis(); if (clock >= retryAt) break; delay(1000) } }
+    }
+    val counting = retryAt > clock
+    val retryLine = if (retryAt > 0) com.videomk.app.core.QueueWords.retryLine(com.videomk.app.core.QueueWords.secondsLeft(retryAt, clock)) else ""
     val note = when {
+        retryAt > 0 -> retryLine
         ui.paused -> stringResource(R.string.rawpanel_paused)
         ui.pace == PaceReason.Heat -> stringResource(R.string.rawpanel_pace_heat)
         ui.pace == PaceReason.LowBattery -> stringResource(R.string.rawpanel_pace_battery)
@@ -239,6 +251,7 @@ private fun RawHeader(ui: RawUi, onPause: () -> Unit, onResume: () -> Unit, onCa
         }
         if (!heldOnly) LinearProgressIndicator(progress = { ui.fraction }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp).clip(RoundedCornerShape(50)), trackColor = Vmk.colors.surface3)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            if (counting) TextButton(onClick = onTryNow, modifier = Modifier.heightIn(min = 48.dp).testTag("addTryNow")) { Text(stringResource(R.string.queue_try_now)) }
             if (heldOnly) TextButton(onClick = onMobileData, modifier = Modifier.heightIn(min = 48.dp).testTag("addMobileData")) { Text(stringResource(R.string.cx_up_mobile)) }
             else {
                 if (ui.paused) TextButton(onClick = onResume, modifier = Modifier.heightIn(min = 48.dp).testTag("addResume")) { Text(stringResource(R.string.rawpanel_resume)) }

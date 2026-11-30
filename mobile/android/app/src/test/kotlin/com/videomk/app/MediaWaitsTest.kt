@@ -38,10 +38,11 @@ import kotlin.coroutines.EmptyCoroutineContext
 /** What the device says about each wait, scripted; records what the request did with them. */
 private class ScriptedMedia : MediaSource {
     val states = HashMap<String, WaitState>()
-    val released = mutableListOf<String>(); val cancelled = mutableListOf<String>(); val retried = mutableListOf<String>(); var mobile = 0
+    val released = mutableListOf<String>(); val cancelled = mutableListOf<String>(); val retried = mutableListOf<String>(); val tried = mutableListOf<String>(); var mobile = 0
     val bus = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     override fun state(w: MediaWait) = states[w.id] ?: WaitState.Lost
     override fun retry(w: MediaWait) { retried += w.id; states[w.id] = WaitState.Busy(0) }
+    override fun tryNow(w: MediaWait) { tried += w.id; states[w.id] = WaitState.Busy(0) }
     override fun release(w: MediaWait) { released += w.id }
     override fun cancel(w: MediaWait) { cancelled += w.id }
     override fun useMobileData() { mobile++ }
@@ -198,6 +199,35 @@ class MediaWaitsTest {
         assertEquals("(photo up + ready video + the two shares) over five", 50, card.uploadPercent)
     }
 
+    @Test fun `R294 a video waiting for its next automatic try is not a failure - the card says when, Try now skips the wait, and only a failure for good asks the person`() = runBlocking<Unit> {
+        val r = runner()
+        media.states["c1"] = WaitState.Ready("clip-srv"); media.states["w1"] = WaitState.Backoff(now + 30_000, 40, 1_000)
+        r.enqueueInputs(job(clip, whole), emptyList())
+        val res = r.run("req-0001") as RunResult.Retry
+        assertEquals(PendingVideo.State.Retrying(now + 30_000), res.job.toPending(media).state)
+        assertEquals("A problem on our side. Trying again in 30 seconds", QueueWords.line(res.job.toPending(media).state, now))
+        assertEquals(QueueStatus.Waiting, res.job.status)
+        r.tryNowWaits("req-0001"); assertEquals(listOf("w1"), media.tried)
+        // a wait that is not in a back-off is left alone by Try now
+        r.tryNowWaits("req-0001"); assertEquals(listOf("w1"), media.tried)
+        // the automatic tries are over: now it is a failure the person decides on
+        media.states["w1"] = WaitState.Failed(true, WaitWhy.Connection)
+        assertTrue(r.job("req-0001")!!.toPending(media).state is PendingVideo.State.VideosFailed)
+    }
+
+    @Test fun `R294 the clip pipeline and the whole-video queue read as a back-off while they wait for their next try`() {
+        assertEquals(WaitState.Backoff(5_000), WaitMapping.ofClip(ClipEntry("c", phase = ClipPhase.Preparing, retryAt = 5_000)))
+        assertEquals(WaitState.Ready("srv"), WaitMapping.ofClip(ClipEntry("c", phase = ClipPhase.Ready, serverId = "srv", retryAt = 5_000)))
+        val item = RawItem(id = "r", uri = "content://x", size = 1000, mime = "video/mp4", sent = 250, retryAt = 9_000)
+        assertEquals(WaitState.Backoff(9_000, 25, 750), WaitMapping.ofRaw(item))
+        assertTrue(item.backingOff); assertFalse(item.copy(phase = RawPhase.Failed).backingOff)
+        // saved on the phone and read back, also by a build that does not know the fields
+        val json = item.copy(tries = 3, failSince = 7_000).toJson()
+        assertEquals(item.copy(tries = 3, failSince = 7_000), RawItem.fromJson(json))
+        val old = kotlinx.serialization.json.JsonObject(json.filterKeys { it !in setOf("tries", "fail_since", "retry_at") })
+        assertEquals(0, RawItem.fromJson(old).tries); assertEquals(0L, RawItem.fromJson(old).retryAt)
+    }
+
     // ---- the app side
 
     @Test fun `the clip pipeline mapping reads as wait states`() {
@@ -227,7 +257,8 @@ class MediaWaitsTest {
             override suspend fun delete(id: String) {}
         }
         val up = ClipUploader { _, _, _, f, progress -> progress(f.length() / 2, f.length()); progress(f.length(), f.length()) }
-        return ClipController(scope, root, media, wait = { }, io = EmptyCoroutineContext).also { it.attach(api, up); it.setCaps(VideoUploadCaps(true, true, false, 3, 3, 2, 150L * 1024 * 1024, 5, listOf("video/mp4"), "https://x", null)) }
+        var cc = 1_000_000L
+        return ClipController(scope, root, media, wait = { cc += it }, nowMillis = { cc }, io = EmptyCoroutineContext).also { it.attach(api, up); it.setCaps(VideoUploadCaps(true, true, false, 3, 3, 2, 150L * 1024 * 1024, 5, listOf("video/mp4"), "https://x", null)) }
     }
 
     @Test fun `a clip handed to a request keeps going after the draft is cleared, and the request takes it when it is ready`() = runTest {

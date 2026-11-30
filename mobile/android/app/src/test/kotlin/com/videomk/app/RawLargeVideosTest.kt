@@ -2,6 +2,7 @@ package com.videomk.app
 
 import com.videomk.app.core.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
@@ -69,11 +70,14 @@ private class LUp : RawUploader {
     val failing = HashMap<String, Throwable>()
     /** Links in here keep failing (the connection stays down); the others fail once. */
     val persistent = HashSet<String>()
+    /** R294: a link that fails its first N calls (the connection drops for a while) and then works. */
+    val failFirst = HashMap<String, Int>()
     /** Runs after each part that was sent (a test flips the network or moves the clock here). */
     var afterPart: (Int) -> Unit = {}
     override suspend fun post(url: String, fields: Map<String, String>, contentType: String, source: RawSource, progress: (Long) -> Unit) { yield(); failing[url]?.let { if (url !in persistent) failing.remove(url); throw it }; progress(source.length); posts += url }
     override suspend fun putPart(url: String, source: RawSource, offset: Long, length: Long, progress: (Long) -> Unit): String {
         yield(); failing[url]?.let { if (url !in persistent) failing.remove(url); throw it }
+        failFirst[url]?.let { n -> if (n > 0) { failFirst[url] = n - 1; throw ApiError.Network } }
         progress(length); parts += Triple(url, offset, length); afterPart(parts.size); return "etag-${url.substringAfterLast('/')}"
     }
 }
@@ -86,11 +90,15 @@ class RawLargeVideosTest {
 
     private var clock = 1_000_000L
     private var metered = false
+    private val waits = mutableListOf<Long>()
+    private var onWait: suspend (Long) -> Unit = {}
+    private var idleDelay = false   // a test that stops the clock mid-wait: the poller's short waits must really wait (virtual time), or it would spin
+    private var advance = true   // the queue's waits move the clock (R294); the speed test measures the clock itself
     private val hashed = mutableListOf<String>()
     private val speed = MemorySpeedStore()
     private fun queue(api: MediaApi, up: RawUploader, storage: QueueStorage = MemoryQueueStorage()) =
         RawVideoQueue(api, storage, { item -> object : RawSource { override val length = item.size; override fun open(offset: Long): InputStream = ByteArrayInputStream(ByteArray(0)) } }, up,
-            hasher = { hashed += it.id; "h-" + it.id }, wait = { }, now = { clock }, parallel = 3, tries = 3, backoffMillis = { 0 }, metered = { metered }, speed = speed)
+            hasher = { hashed += it.id; "h-" + it.id }, wait = { waits += it; onWait(it); if (advance && it >= 4000) clock += it else if (idleDelay) kotlinx.coroutines.delay(it) }, now = { clock }, jitter = { 0.5 }, parallel = 3, tries = 3, backoffMillis = { 0 }, metered = { metered }, speed = speed)
     private fun RawVideoQueue.byId(id: String) = items.value.first { it.id == id }
 
     // ---- the true maximum
@@ -149,6 +157,7 @@ class RawLargeVideosTest {
     }
 
     @Test fun `the measured speed is a moving average that ignores small transfers`() {
+        advance = false
         assertNull(RawUploadAdvice.learn(null, 1 * MIB, 1000))                                          // too small to say anything
         val first = RawUploadAdvice.learn(null, 64 * MIB, 16_000)!!; assertEquals(64 * MIB / 16.0, first, 1.0)   // 4 MiB/s
         val next = RawUploadAdvice.learn(first, 64 * MIB, 8_000)!!; assertEquals(0.3 * (64 * MIB / 8.0) + 0.7 * first, next, 1.0)
@@ -225,7 +234,7 @@ class RawLargeVideosTest {
     @Test fun `a server that answers batch_full for everything cannot make the queue loop for ever`() = runTest {
         val api = LApi().apply { slot = { _, _ -> RawSlot.Refused("batch_full", null) } }
         val q = queue(api, LUp()); q.enqueue(listOf(big("a", 5_000_000, "h1"))); q.run()
-        assertEquals(RawPhase.Failed, q.byId("a").phase); assertEquals(3, api.inits.size)
+        assertEquals(RawPhase.Failed, q.byId("a").phase); assertTrue("bounded: the ladder gives up after an hour (${api.inits.size} asks)", api.inits.size in 3..80)
     }
 
     // ---- fresh links by id: the same slot, no hash
@@ -259,7 +268,7 @@ class RawLargeVideosTest {
         val api = LApi().apply { slot = { _, r -> bigSlot("m", r.sizeBytes, ps) }; linkAnswer = { id, k -> bigSlot(id, size, ps, gen = "-g$k") } }
         val up = LUp(); for (k in 0..4) up.failing["https://s3.example/p/m-1" + (if (k == 0) "" else "-g$k")] = RawUploadRefused()
         val q = queue(api, up); q.enqueue(listOf(big("v", size))); q.run()
-        assertEquals(RawProblem.Upload, q.byId("v").failure!!.problem); assertEquals(4, api.links.size); assertEquals(1, api.inits.size)
+        assertEquals("R294: the fifth refusal no longer fails it: the app waits and tries again by itself", RawPhase.Ready, q.byId("v").phase); assertTrue(api.links.size >= 4)
         // one refusal fewer: the video makes it
         val api2 = LApi().apply { slot = { _, r -> bigSlot("m", r.sizeBytes, ps) }; linkAnswer = { id, k -> bigSlot(id, size, ps, gen = "-g$k") } }
         val up2 = LUp(); for (k in 0..3) up2.failing["https://s3.example/p/m-1" + (if (k == 0) "" else "-g$k")] = RawUploadRefused()
@@ -327,5 +336,83 @@ class RawLargeVideosTest {
         server.enqueue(json(404, """{"message":"Not found"}""")); var gone = false
         try { api.rawLinks("a1") } catch (e: ApiError.NotFound) { gone = true }
         assertTrue(gone); assertNotNull(server)
+    }
+
+    // ---- R294: the app tries again by itself, on a growing ladder, from the parts already sent
+
+    @Test fun `a connection that drops in the middle is retried by the app on the ladder, never shows as failed, and sends no part twice`() = runTest {
+        val size = 200L * MIB; val ps = 64 * MIB   // four parts
+        val api = LApi().apply { slot = { _, r -> bigSlot("m", r.sizeBytes, ps) } }
+        val up = LUp().apply { failFirst["https://s3.example/p/m-3"] = 6 }   // three quick tries, a wait, three more, a longer wait, then it works
+        val q = queue(api, up); val seen = mutableListOf<Triple<RawPhase, WaitState, Int>>()
+        onWait = { if (it >= 4000) q.byId("a").let { x -> seen += Triple(x.phase, WaitMapping.ofRaw(x), x.tries) } }
+        q.enqueue(listOf(big("a", size))); val start = clock; q.run()
+        assertEquals("the ladder: 5 s, then 15 s", listOf(5_000L, 15_000L), waits.filter { it >= 4000 })
+        assertTrue("while it waited the video was waiting, never failed", seen.size == 2 && seen.all { it.first == RawPhase.Waiting && it.second is WaitState.Backoff })
+        assertEquals(listOf(1, 2), seen.map { it.third })
+        assertEquals(RawPhase.Ready, q.byId("a").phase); assertEquals(0, q.byId("a").tries)   // the success reset the ladder
+        assertEquals("every part exactly once: the parts that arrived were never sent again", listOf("m-1", "m-2", "m-3", "m-4"), up.parts.map { it.first.substringAfterLast('/') })
+        assertEquals(1, api.completes.size); assertEquals(1, api.inits.size); assertTrue(clock - start >= 20_000)
+    }
+
+    @Test fun `the ladder is 5 s, 15 s, 30 s, 1 min, 2, 5, 10 minutes, then every 15 minutes, and after an hour of failures in a row the person is asked`() = runTest {
+        val size = 200L * MIB; val ps = 64 * MIB
+        val api = LApi().apply { slot = { _, r -> bigSlot("m", r.sizeBytes, ps) } }
+        val up = LUp().apply { failing["https://s3.example/p/m-2"] = ApiError.Network; persistent += "https://s3.example/p/m-2" }
+        val q = queue(api, up); q.enqueue(listOf(big("a", size))); val start = clock; q.run()
+        val sleeps = waits.filter { it >= 4000 }
+        assertEquals(listOf(5L, 15, 30, 60, 120, 300, 600).map { it * 1000 }, sleeps.take(7)); assertTrue(sleeps.drop(7).all { it == 900_000L })
+        assertEquals(RawPhase.Failed, q.byId("a").phase); assertEquals(RawProblem.Offline, q.byId("a").failure!!.problem)
+        assertTrue("it gave up after about an hour (${clock - start} ms)", clock - start in 3_600_000L..(3_600_000L + 900_000L + 60_000L))
+        assertEquals("part 1 was sent once, however many tries followed", listOf("m-1"), up.parts.map { it.first.substringAfterLast('/') })
+        // the person's Try again starts a new streak, from the same parts
+        up.persistent.clear(); up.failing.clear(); q.retry("a"); assertEquals(0, q.byId("a").tries); q.run()
+        assertEquals(RawPhase.Ready, q.byId("a").phase); assertEquals(listOf("m-1", "m-2", "m-3", "m-4"), up.parts.map { it.first.substringAfterLast('/') })
+    }
+
+    @Test fun `a restart in the middle of a wait carries on from the saved wait and the saved parts`() = runTest {
+        val size = 200L * MIB; val ps = 64 * MIB
+        val api = LApi().apply { slot = { _, r -> bigSlot("m", r.sizeBytes, ps) } }
+        val up = LUp().apply { failFirst["https://s3.example/p/m-3"] = 3 }
+        val storage = MemoryQueueStorage()
+        val q1 = queue(api, up, storage)
+        idleDelay = true; onWait = { if (it >= 4000) kotlinx.coroutines.awaitCancellation() }   // the process dies during the wait
+        q1.enqueue(listOf(big("a", size)))
+        val job = launch { q1.run() }; testScheduler.runCurrent()
+        val saved = q1.byId("a"); assertTrue(saved.backingOff); assertEquals(clock + 5_000, saved.retryAt); assertEquals(setOf(1, 2), saved.etags.keys); job.cancel(); job.join()
+        // a new process reads only what is saved
+        waits.clear(); onWait = {}; idleDelay = false
+        val q2 = queue(api, up, storage)
+        assertEquals(saved.retryAt, q2.byId("a").retryAt); assertEquals(1, q2.byId("a").tries); assertEquals(setOf(1, 2), q2.byId("a").etags.keys)
+        q2.run()
+        assertEquals("one sleep for the rest of the wait", listOf(5_000L), waits.filter { it >= 4000 })
+        assertEquals(RawPhase.Ready, q2.byId("a").phase)
+        assertEquals(listOf("m-1", "m-2", "m-3", "m-4"), up.parts.map { it.first.substringAfterLast('/') }); assertEquals(1, api.inits.size)
+    }
+
+    @Test fun `Try now skips the wait and one wait is one sleep, never a poll`() = runTest {
+        val size = 200L * MIB; val ps = 64 * MIB
+        val api = LApi().apply { slot = { _, r -> bigSlot("m", r.sizeBytes, ps) } }
+        val up = LUp().apply { failFirst["https://s3.example/p/m-2"] = 3 }
+        val sleeps = mutableListOf<Long>()
+        val base = 1_000_000L
+        val q = RawVideoQueue(api, MemoryQueueStorage(), { item -> object : RawSource { override val length = item.size; override fun open(offset: Long): InputStream = ByteArrayInputStream(ByteArray(0)) } }, up,
+            hasher = { "h-" + it.id }, wait = { sleeps += it; kotlinx.coroutines.delay(it) }, now = { base + testScheduler.currentTime }, jitter = { 0.5 }, parallel = 3, tries = 3, backoffMillis = { 0 })
+        q.enqueue(listOf(big("a", size)))
+        val job = launch { q.run() }; testScheduler.runCurrent()
+        assertTrue(q.byId("a").backingOff); assertEquals(RawPhase.Waiting, q.byId("a").phase)
+        val t = testScheduler.currentTime
+        assertEquals(1, q.tryNow("a")); testScheduler.runCurrent(); job.join()
+        assertEquals(RawPhase.Ready, q.byId("a").phase); assertTrue("no 5 s wait (${testScheduler.currentTime - t} ms, the poll of the finished video only)", testScheduler.currentTime - t < 5_000)
+        assertEquals("the wait was ONE sleep of 5 s (plus the short poll waits of a running upload)", 1, sleeps.count { it == 5_000L })
+        assertEquals(0, q.tryNow("a"))
+    }
+
+    @Test fun `failures a retry cannot fix are handed to the person at once, with no automatic try`() = runTest {
+        val api = LApi().apply { slot = { i, _ -> RawSlot.Refused(if (i == 0) "video_upload_plan" else "too_big", "no") } }
+        val q = queue(api, LUp()); q.enqueue(listOf(big("a", 5_000_000, "h1"), big("b", 5_000_000, "h2"))); val start = clock; q.run()
+        assertEquals(RawProblem.Plan, q.byId("a").failure!!.problem); assertEquals(RawProblem.TooBig, q.byId("b").failure!!.problem)
+        assertEquals("no waiting", start, clock); assertTrue(waits.none { it >= 4000 })
+        for (p in RawProblem.entries) assertEquals("$p", p in setOf(RawProblem.Offline, RawProblem.Upload, RawProblem.Server, RawProblem.Paused, RawProblem.Other), UploadBackoff.autoRetry(p))
     }
 }

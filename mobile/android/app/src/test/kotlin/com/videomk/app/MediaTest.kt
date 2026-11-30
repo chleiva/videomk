@@ -238,7 +238,8 @@ class MediaTest {
 
     private fun items(n: Int, prefix: String = "i") = (0 until n).map { QueueItem("$prefix$it", "/f/$prefix$it", 100L + it, "h$prefix$it", taken = if (it == 0) "2025-01-02T03:04:05" else null) }
     private fun queue(api: MediaApi, blobs: Blobs, storage: QueueStorage = MemoryQueueStorage(), poster: SlotPoster = SlotPoster { _, _, _ -> }, concurrency: Int = 3, batch: Int = 100) =
-        MediaUploadQueue(api, storage, blobs, poster, concurrency, 3, { 0L }, batch)
+        MediaUploadQueue(api, storage, blobs, poster, concurrency, 3, { 0L }, batch, clock = { vclock }, wait = { vclock += it }, jitter = { 0.5 })
+    private var vclock = 1_000_000L   // R294: the queue's own waits move this clock, so a ladder of an hour takes no time
     private fun Blobs.put(list: List<QueueItem>) = list.forEach { files[it.path] = byteArrayOf(1, 2, 3) }
 
     @Test fun `250 photos go in slot batches of at most 100 and finish with progress counts`() = runBlocking {
@@ -296,10 +297,30 @@ class MediaTest {
         var broken = true
         val q = queue(api, blobs, poster = SlotPoster { _, _, _ -> tries.incrementAndGet(); if (broken) throw ApiError.Invalid("refused") })
         val list = items(2); blobs.put(list); q.enqueue(list); q.run()
-        assertEquals(6, tries.get()); assertEquals(2, q.progress.value.failed); assertNull(q.items.value[0].slotUrl)
+        assertTrue("three quick tries, then the app's own ladder for an hour (${tries.get()} tries)", tries.get() > 6); assertEquals(2, q.progress.value.failed); assertNull(q.items.value[0].slotUrl)
+        assertTrue("about an hour of waiting before the person is asked", vclock - 1_000_000L >= 3_000_000L)
         assertTrue("failed photos keep their file so nothing is lost", blobs.files.size == 2)
+        val asked = api.uploadCalls.size; assertTrue("a fresh slot for every round of the ladder ($asked asks)", asked > 2)
         broken = false; q.retryFailed(); q.run()
-        assertEquals(2, api.uploadCalls.size); assertEquals(2, q.progress.value.uploaded)
+        assertEquals(asked + 1, api.uploadCalls.size); assertEquals(2, q.progress.value.uploaded)
+    }
+
+    @Test fun `R294 a server hiccup that lasts longer than the quick tries is retried by the app on the ladder, with a fresh slot, and never shows as failed`() = runBlocking {
+        val api = FakeMedia(); val blobs = Blobs(); val tries = AtomicInteger(); val seen = mutableListOf<Pair<UploadState, Long>>()
+        val q = queue(api, blobs, poster = SlotPoster { _, _, _ -> if (tries.incrementAndGet() <= 5) throw ApiError.Server })
+        val list = items(1); blobs.put(list); q.enqueue(list); q.run()
+        assertEquals(6, tries.get()); assertEquals(0, q.progress.value.failed); assertEquals(1, q.progress.value.uploaded)
+        assertEquals("a fresh slot for the second round", 2, api.uploadCalls.size)
+        assertEquals(0, q.items.value[0].tries); assertEquals(0L, q.items.value[0].retryAt)   // the success reset the ladder
+        assertEquals("one wait of 5 s (jitter 0.5)", 1_000_000L + 5_000, vclock)
+    }
+
+    @Test fun `R294 a lost connection stays the connection rule's business, and a refusal that a retry cannot fix fails at once`() = runBlocking {
+        val api = FakeMedia(); val blobs = Blobs()
+        val q = queue(api, blobs, poster = SlotPoster { _, _, _ -> throw ApiError.Unauthorized })
+        val list = items(1); blobs.put(list); q.enqueue(list); q.run()
+        assertEquals(1, q.progress.value.failed); assertEquals(1_000_000L, vclock)   // no automatic wait
+        assertEquals(0, q.tryNow())
     }
 
     @Test fun `offline stops the run, keeps the photos queued and resumes later`() = runBlocking {
