@@ -504,7 +504,7 @@ def _hero_layout(lay: Dict[str, Any], props: Dict[str, Any], ctx: SceneCtx, shap
     the classic layout."""
     cast = [x for x in (props.get("cast") or []) if x in CAST] if len(props.get("cast") or []) >= 2 else [props.get("character") if props.get("character") in CAST else DEFAULT_CHARACTER]
     speaker = props.get("character") if props.get("character") in cast else cast[0]
-    h = CH.place(ctx.frame, shapes, cast, speaker, ctx.captions, ground_hint=lay["ground"] if lay.get("stage_mode") else None)   # a backdrop's stage plan: its ground line is the hint
+    h = CH.place(ctx.frame, media_ratios(props), cast, speaker, ctx.captions, ground_hint=lay["ground"] if lay.get("stage_mode") else None)   # each picture's OWN shape (pass 2); a backdrop's stage plan: its ground line is the hint
     if h is None:
         return None
     out: Dict[str, Any] = {"ppu": h["ppu"], "x": h["x"], "ground": h["ground"], "content": h["region"], "preset": "group" if h["figures"] else "full", "side": h["side"], "lift": 0.0,

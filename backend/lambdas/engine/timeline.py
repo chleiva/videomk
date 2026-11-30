@@ -17,7 +17,7 @@ TAIL = 0.55     # breathing room after the last word
 MIN_SCENE = 2.8
 END_HOLD = 1.4  # extra on the final scene for the outro fade
 GOP_SECONDS = 2
-RENDER_VERSION = "5"  # bump (5: the cartoon hero stage R274 and its receded world; 4: headline motion R190, sub-pixel headline text, eased outro fade) when scene/renderer code changes: invalidates every cached segment
+RENDER_VERSION = "6"  # bump (6: the hero stage pass 2, the group centred and the guides fitted, a media scene inherits the world R274; 5: the cartoon hero stage R274 and its receded world; 4: headline motion R190, sub-pixel headline text, eased outro fade) when scene/renderer code changes: invalidates every cached segment
 MIN_TAIL_CHUNK_S = 8.0
 
 
@@ -215,7 +215,7 @@ def build_timeline(
     if any(sc["type"] == "presenter" for sc in scenes):   # presenter scenes (docs/PRESENTERS.md): each learns the words it speaks and when, for its gestures and mouth
         from . import presenter_policy
 
-        presenter_policy.link(scenes)
+        presenter_policy.link(scenes, cartoon_hero.resolve(plan.get("cartoon_media_layout")))   # (R274 pass 2: a media scene with no backdrop inherits the nearest one; the layout knob decides whether)
     # the director's animated background (engine/background.py; only in a plan made with BG_ANIMATED on): each scene knows where in the loop it starts, so the
     # background flows on across scene changes and chunks instead of jumping
     bg = plan.get("background") if isinstance(plan.get("background"), dict) else None

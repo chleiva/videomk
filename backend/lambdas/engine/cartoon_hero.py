@@ -110,8 +110,11 @@ LAYOUT: Dict[str, Dict[str, Tuple[str, Tuple[float, float, float, Optional[float
 }
 K_CAST = 0.71            # 0.22 H beside in 9:16 for each of two or three guides (0.31 x 0.71)
 MIN_FIG = 0.18           # a figure is never smaller than this share of the frame height (engine/stage_plan.MIN_FIG): the hero stage's own floor, K_MIN does not apply
-HEAD_GAP = 0.018         # clear space between a wide screen and the heads, a share of the frame height (presenter.HEAD_GAP)
+HEAD_GAP = 0.018         # clear space between a wide screen and the heads, a share of the frame height (presenter.HEAD_GAP); used by the table's own row (no picture shape known yet)
 SIDE_GAP = 0.013         # clear space between the screen and the narrator beside it, a share of the frame width
+GAP_Y = 0.014            # pass 2: THE spacing between a screen and the guides standing under it (share of H, from the screen's bottom edge to the highest point of the heads): the same in every shape
+NUDGE = 0.012            # pass 2: how far (share of H) the group may leave the centre of the band to follow the backdrop's ground line; the group stays centred within 2 x NUDGE
+PICK = 1.05              # pass 2: the other arrangement (guides under the screen instead of beside it, or the reverse) is taken when its screen is at least this much larger than the table's own
 RESERVE_MIN = 0.025      # at least this share of the width stays free at the right edge (9:16: the platform's own 130 px column)
 MIN_REGION_W = 0.25      # a beside region narrower than this share of the width is not made (the classic layout is used)
 FEET_UP, FEET_DOWN = 0.04, 0.008   # how far (share of H) the feet may leave the table's row to stand on the backdrop's ground line: up to 4 % higher, 0.8 % lower (the caption band is just below)
@@ -122,6 +125,8 @@ SIL: Dict[str, Tuple[float, float]] = {
     "bear": (55.0, 55.0), "cat": (55.0, 80.0), "david": (46.0, 45.0), "fox": (54.0, 83.0), "ines": (56.0, 57.0),
     "mateo": (51.0, 53.0), "owl": (55.0, 56.0), "parrot": (49.0, 55.0), "priya": (51.0, 49.0), "turtle": (51.0, 52.0),
 }
+# The MEASURED height of each character above its feet at rest and in its gestures (drawing units per ppu x size, rounded up; stage_plan.silhouettes()["above"]): pass 2 spaces the screen from the real heads, not from TALLEST. A test keeps it honest.
+ABOVE: Dict[str, float] = {"bear": 282.0, "cat": 286.0, "david": 285.0, "fox": 286.0, "ines": 286.0, "mateo": 285.0, "owl": 285.0, "parrot": 285.0, "priya": 273.0, "turtle": 285.0}
 SIZE = {"ines": 1.0, "david": 1.02, "priya": 1.04, "mateo": 1.03, "fox": 0.95, "owl": 0.95, "bear": 1.04, "cat": 0.96, "parrot": 0.94, "turtle": 0.97}   # = presenter.CAST sizes (a test keeps it honest)
 
 
@@ -145,8 +150,8 @@ def _hug(rect: Tuple[float, float, float, float], ratio: float, v: str) -> Tuple
     return cx - sw / 2.0, top, cx + sw / 2.0, top + sh
 
 
-def place(fr: Any, shapes: Sequence[float], cast: Sequence[str], speaker: str, captions: bool = True, ground_hint: Optional[float] = None) -> Optional[Dict[str, Any]]:
-    """The hero stage of one scene: `shapes` = the shape of each picture (screen_shapes; [] when not known yet), `cast` = the characters in screen order (1 to 3), `speaker` the one who talks.
+def _place_table(fr: Any, shapes: Sequence[float], cast: Sequence[str], speaker: str, captions: bool = True, ground_hint: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    """The table's own row, used while NO picture shape is known yet (a scene before the beat stage; `place` fits the real shapes). The hero stage of one scene: `shapes` = the shape of each picture (screen_shapes; [] when not known yet), `cast` = the characters in screen order (1 to 3), `speaker` the one who talks.
     -> {region (x0, y0, x1, y1), screens, screen, mode, x, ppu, ground, fig_h, figures (a list of {character, x, ppu, ground, lift, content_side, slot, toward}; None for a single narrator)}, in design units;
     None when this frame shape has no row or the room is too small (the caller then keeps the classic layout).
     `ground_hint`: the y (design units) of the backdrop's stage-plan ground line; the narrator's feet follow it within FEET_UP above / FEET_DOWN below the table's row (the world is receded, but a
@@ -211,3 +216,151 @@ def place(fr: Any, shapes: Sequence[float], cast: Sequence[str], speaker: str, c
     me = xs[cast.index(speaker)] if speaker in cast else xs[0]
     return {"region": region, "screens": scr, "screen": scr[0], "mode": kind, "x": me, "ppu": ppu, "ground": feet, "fig_h": fig_h, "figures": figures,
             "side": "left" if sides[cast.index(speaker) if speaker in cast else 0] > 0 else "right", "xs": xs}
+
+
+# ----------------------------------------------------------------------------- pass 2: the screen and the guides fitted to the picture, as ONE group centred in the safe band
+def _anchor(rect: Tuple[float, float, float, float], ratio: float, h: str, v: str) -> Tuple[float, float, float, float]:
+    """The largest rectangle of width / height `ratio` inside `rect`, aligned `h` ("left", "right" or "centre") across and `v` ("top", "bottom" or "centre") along."""
+    x0, y0, x1, y1 = rect
+    w, ht = x1 - x0, y1 - y0
+    if w <= 0 or ht <= 0 or ratio <= 0:
+        return rect
+    sw = min(w, ht * ratio)
+    sh = sw / ratio
+    left = x0 if h == "left" else x1 - sw if h == "right" else (x0 + x1) / 2.0 - sw / 2.0
+    top = y0 if v == "top" else y1 - sh if v == "bottom" else (y0 + y1) / 2.0 - sh / 2.0
+    return left, top, left + sw, top + sh
+
+
+def _row_for(aspect: str, kind: str, row: Tuple[Any, ...]) -> Optional[Tuple[Any, ...]]:
+    """The table row to use for an arrangement `kind` ("beside" | "below") of this frame shape: the picture's own row when it has that kind, else the frame's tall row (beside) or wide row (below);
+    16:9 has no row that stands the guides under the screen (the frame is too short for it), so it keeps its beside rows."""
+    if row[0] == kind:
+        return row
+    rows = LAYOUT.get(aspect, {})
+    cand = rows.get("tall" if kind == "beside" else "wide")
+    return cand if cand is not None and cand[0] == kind else None
+
+
+def _guides_x(fr: Any, kind: str, nx: float, n: int, left: Sequence[float], right: Sequence[float], col_right: float) -> List[float]:
+    W = float(fr.W)
+    if kind == "beside":
+        xs = [0.0] * n
+        xs[-1] = min((nx + 0.05 * (n - 1)) * W, col_right - right[-1])
+        for i in range(n - 2, -1, -1):
+            xs[i] = xs[i + 1] - left[i + 1] - right[i] - 0.01 * W
+        return xs
+    if n == 1:
+        return [min(max(nx * W, left[0] + fr.margin_x * 0.4), col_right - right[0])]
+    gap = 0.01 * W
+    total = sum(left[i] + right[i] for i in range(n)) + gap * (n - 1)
+    x = 0.5 * W - total / 2.0
+    xs = []
+    for i in range(n):
+        xs.append(x + left[i])
+        x += left[i] + right[i] + gap
+    return xs
+
+
+def _fit(fr: Any, kind: str, row: Tuple[Any, ...], shapes: Sequence[float], cast: Sequence[str], speaker: str, ground_hint: Optional[float]) -> Optional[Dict[str, Any]]:
+    """One arrangement of the hero stage for KNOWN picture shapes. The SCREEN comes first: the largest the safe band allows for the middle picture; the guides take the height that is left (down to
+    MIN_FIG, up to the row's own size); then screen + guides are ONE group, centred between the band's top and the caption side (within NUDGE x H: the feet may lean towards the backdrop's ground
+    line); the spacing between screen and guides is GAP_Y (under) or SIDE_GAP (beside) whatever the shape. Every other picture of the scene hugs its OWN shape inside the middle picture's slot,
+    on the side of the guides (the guides never move between pictures: no re-layout flicker). None: no room (the caller tries the other arrangement, then the classic layout)."""
+    _, (rx0, rx1, ry0, _ry1), nx, nh, feet_s = row
+    W, H = float(fr.W), float(fr.H)
+    n = len(cast)
+    top_band, bot_band = ry0 * H, feet_s * H
+    band = bot_band - top_band
+    rm = sorted(shapes)[len(shapes) // 2]
+    col_right = W - max(float(fr.right_reserve), RESERVE_MIN * W)
+    hk = max(ABOVE.get(c, TALLEST) * SIZE.get(c, 1.0) for c in cast)   # the highest point of the group above the feet, per ppu
+
+    def sizes(fig_px: float) -> Tuple[float, List[float], List[float]]:
+        ppu = fig_px / TALLEST
+        s = [ppu * SIZE.get(c, 1.0) for c in cast]
+        return ppu, [SIL.get(c, (58.0, 88.0))[0] * k for c, k in zip(cast, s)], [SIL.get(c, (58.0, 88.0))[1] * k for c, k in zip(cast, s)]
+
+    if kind == "beside":
+        fig_px = max(nh * (K_CAST if n > 1 else 1.0), MIN_FIG) * H
+        ppu, left, right = sizes(fig_px)
+        rel = _guides_x(fr, kind, 0.0, n, left, right, 0.0)    # the guides side by side, the last one at x 0
+        shift = left[0] - rel[0]
+        rel = [x + shift for x in rel]                          # ... the leftmost guide's left edge at x 0
+        gw = rel[-1] + right[-1]
+        avail_lo = rx0 * W if fr.right_reserve > 0 else W - col_right   # a frame with a platform column keeps the table's left margin; the others are centred on the frame
+        sgap = SIDE_GAP * W
+        sw_cap = min((rx1 - rx0) * W, col_right - avail_lo - sgap - gw)
+        if sw_cap < MIN_REGION_W * W:
+            return None
+        bx0, by0, bx1, by1 = _anchor((0.0, 0.0, sw_cap, band), rm, "centre", "centre")
+        sw, sh = bx1 - bx0, by1 - by0
+        gh = max(sh, hk * fig_px / TALLEST)
+        x_left = avail_lo + (col_right - avail_lo - (sw + sgap + gw)) / 2.0   # screen + guides: one cluster, centred across
+        xs = [x_left + sw + sgap + x for x in rel]
+    else:
+        gap = GAP_Y * H
+        fig_cap = nh * H
+        sw0 = (rx1 - rx0) * W
+        sh = sw0 / rm
+        room = band - gap - MIN_FIG * H
+        if sh > room:
+            sh = room
+        sw = sh * rm
+        if sh < 0.15 * H:
+            return None
+        fig_px = min(fig_cap, (band - gap - sh) * TALLEST / hk)   # the highest head (hk x ppu) is GAP_Y below the screen
+        for _ in range(8):   # the guides in a row fit inside the region's width (three guides at the full size are about half of it)
+            ppu, left, right = sizes(fig_px)
+            xs = _guides_x(fr, kind, nx, n, left, right, col_right)
+            if n == 1 or xs[-1] + right[-1] - (xs[0] - left[0]) <= 0.94 * sw0:
+                break
+            fig_px *= 0.92
+        gh = sh + gap + hk * fig_px / TALLEST
+    top = top_band + (band - gh) / 2.0                       # the group, centred in the band between the safe top and the caption side
+    if ground_hint is not None:                              # the feet may lean towards the backdrop's ground line, never more than NUDGE x H, never above the band, never into the caption side
+        feet0 = top + gh
+        d = min(NUDGE * H, max(-NUDGE * H, float(ground_hint) - feet0))
+        d = max(top_band - top, min(d, bot_band + FEET_DOWN * H - feet0))
+        top += d
+    feet = top + gh
+    if kind == "beside":
+        slot = (x_left, feet - sh, x_left + sw, feet)        # against the guides, standing on their line
+        region = (x_left - (sw_cap - sw), max(top_band, feet - band), x_left + sw, feet)   # (the room the picture may take; a screen is measured on it, never on the hugged screen)
+        screens = [_anchor(slot, r, "right", "bottom") for r in shapes]
+        sides = [-1] * n
+    else:
+        cx = (rx0 + rx1) / 2.0 * W
+        slot = (cx - sw / 2.0, top, cx + sw / 2.0, top + sh)
+        region = (rx0 * W, top, rx1 * W, top + sh)
+        screens = [_anchor(slot, r, "centre", "bottom") for r in shapes]   # a flatter picture sits on the guides' side of the slot: the spacing stays the same
+        sides = [1 if x < W / 2.0 else -1 for x in xs]
+    me = xs[cast.index(speaker)] if speaker in cast else xs[0]
+    figures = None
+    if n > 1:
+        figures = [{"character": c, "x": x, "ppu": ppu, "ground": feet, "lift": 0.0, "content_side": sides[i], "slot": i,
+                    "toward": 0.0 if c == speaker else (1.0 if me > x else -1.0)} for i, (c, x) in enumerate(zip(cast, xs))]
+    area = (slot[2] - slot[0]) * (slot[3] - slot[1]) / (W * H)
+    return {"region": region, "screens": screens, "screen": screens[0], "mode": kind, "x": me, "ppu": ppu, "ground": feet, "fig_h": fig_px / H, "figures": figures,
+            "side": "left" if sides[cast.index(speaker) if speaker in cast else 0] > 0 else "right", "xs": xs, "slot": slot, "area": area, "group": (top, feet)}
+
+
+def place(fr: Any, shapes: Sequence[float], cast: Sequence[str], speaker: str, captions: bool = True, ground_hint: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    """The hero stage of one scene (pass 2): `shapes` = the shape of EACH picture of the scene (media_ratios; [] when not known yet), `cast` = the characters in screen order (1 to 3), `speaker` the one
+    who talks. -> {region, screens (one per picture, each its own shape), screen, slot (the middle picture's screen), mode ("beside" | "below"), x, ppu, ground, fig_h, figures (None for a single narrator),
+    group (top, feet), area, ...} in design units; None when this frame shape has no row or the room is too small (the caller then keeps the classic layout).
+    The middle picture decides the arrangement: the table's own (guides beside a tall or square picture, under a wide one), or the OTHER one when its screen is at least PICK x larger (a square picture
+    in 9:16 takes the width with the guides below it, like a wide one). `ground_hint`: the y of the backdrop's stage-plan ground line (see `_fit`)."""
+    if not shapes:
+        return _place_table(fr, shapes, cast, speaker, captions, ground_hint)
+    rs = sorted(shapes)[len(shapes) // 2]
+    row = LAYOUT.get(fr.aspect, {}).get(orient(rs, fr.aspect))
+    if row is None or not cast:
+        return None
+    first = _fit(fr, row[0], row, shapes, cast, speaker, ground_hint)
+    other_kind = "below" if row[0] == "beside" else "beside"
+    orow = _row_for(fr.aspect, other_kind, row)
+    other = _fit(fr, other_kind, orow, shapes, cast, speaker, ground_hint) if orow is not None else None
+    if other is not None and (first is None or other["area"] >= PICK * first["area"]):
+        return other
+    return first
