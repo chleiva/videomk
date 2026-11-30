@@ -159,13 +159,15 @@ data class MediaPage(val items: List<MediaPhoto>, val cursor: String?, val count
 
 data class SearchChip(val kind: String, val label: String)
 
-data class Understood(val text: String?, val from: String?, val to: String?, val places: List<String>, val chips: List<SearchChip>) {
+/** [relaxed]: filters (a place, a dates label) the server let go because they would have left nothing; the words were searched as meaning instead. */
+data class Understood(val text: String?, val from: String?, val to: String?, val places: List<String>, val chips: List<SearchChip>, val relaxed: List<String> = emptyList()) {
     companion object {
         val NONE = Understood(null, null, null, emptyList(), emptyList())
         fun fromJson(o: JsonObject?) = if (o == null) NONE else Understood(
             text = o.str("text")?.takeIf { it.isNotBlank() }, from = o.str("from"), to = o.str("to"),
             places = o.arr("places")?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content } ?: emptyList(),
             chips = o.arr("chips")?.mapNotNull { e -> e.asObject()?.let { c -> c.str("label")?.let { SearchChip(c.str("kind") ?: "topic", it) } } } ?: emptyList(),
+            relaxed = o.arr("relaxed")?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content } ?: emptyList(),
         )
     }
 }

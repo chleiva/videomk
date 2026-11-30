@@ -310,4 +310,6 @@
         <item quantity="other">Cancel %1$d uploads?</item>
     </plurals>
     <string name="media_loading_photos">Loading your photos</string>
+    <string name="media_search_failed">The search did not work</string>
+    <string name="media_search_relaxed">Nothing matched %1$s, so these are the closest matches.</string>
 </resources>

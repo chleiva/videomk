@@ -38,6 +38,7 @@ export default function MediaPicker({ max, onClose, onUse, initialQuery = "", ta
         {lib.chips.length > 0 && <div className="chips">{lib.chips.map((c) => <button key={c.label} type="button" className="chip is-on" aria-label={t("media.chip_remove", { label: c.label })} onClick={() => lib.dropChip(c.label)}>{c.label}<Icon name="close" size={14} /></button>)}</div>}
         <div className="picker-body">
           {lib.loading && lib.items.length === 0 ? <p className="muted" role="status"><Spinner /> {t("gen.loading")}</p>
+            : lib.error === "search" && lib.items.length === 0 ? <p className="muted" role="alert">{t("media.search_error")} <button type="button" className="btn btn-line btn-sm" onClick={() => void lib.refresh()}>{t("gen.retry")}</button></p>
             : empty ? <p className="muted">{t("media.empty_body")} <a href="/media">{t("media.title")}</a></p>
             : lib.items.length === 0 ? <p className="muted">{t(lib.kind === "video" ? (lib.query ? "media.v_no_match_videos" : "media.v_empty_videos_title") : lib.kind === "photo" ? (lib.query ? "media.v_no_match_photos" : "media.v_empty_photos_title") : "media.no_match")}</p>
             : <MediaGrid items={lib.items} grouped={!lib.query.trim()} selection={sel} onSelection={choose} canSelect={accept} selectOnly max={max} hasMore={lib.more} onMore={lib.loadMore} />}

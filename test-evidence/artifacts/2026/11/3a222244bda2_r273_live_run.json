@@ -1,0 +1,603 @@
+{
+ "user": "12a50414...",
+ "pictures": 8,
+ "deployed": {
+  "A no location, no collection|switzerland": {
+   "status": 200,
+   "mode": "timeline",
+   "n": 8,
+   "top": [
+    "beach-b",
+    "beach-a",
+    "alps-d",
+    "alps-c"
+   ],
+   "counts": {
+    "photo": 8,
+    "video": 0,
+    "all": 8,
+    "exact": true
+   },
+   "chips": [],
+   "relaxed": null,
+   "secs": 0.64
+  },
+  "A no location, no collection|Wengen": {
+   "status": 200,
+   "mode": "timeline",
+   "n": 8,
+   "top": [
+    "beach-b",
+    "beach-a",
+    "alps-d",
+    "alps-c"
+   ],
+   "counts": {
+    "photo": 8,
+    "video": 0,
+    "all": 8,
+    "exact": true
+   },
+   "chips": [],
+   "relaxed": null,
+   "secs": 0.66
+  },
+  "A no location, no collection|snow peaks in Switzerland": {
+   "status": 200,
+   "mode": "semantic",
+   "n": 8,
+   "top": [
+    "alps-c",
+    "alps-d",
+    "alps-b",
+    "alps-a"
+   ],
+   "counts": {
+    "photo": 8,
+    "video": 0,
+    "all": 8,
+    "exact": true
+   },
+   "chips": [
+    "topic:snow-capped mountain peaks"
+   ],
+   "relaxed": null,
+   "secs": 0.98
+  },
+  "A no location, no collection|May": {
+   "status": 200,
+   "mode": "timeline",
+   "n": 4,
+   "top": [
+    "alps-d",
+    "alps-c",
+    "alps-b",
+    "alps-a"
+   ],
+   "counts": {
+    "photo": 4,
+    "video": 0,
+    "all": 4,
+    "exact": true
+   },
+   "chips": [
+    "date:May 2026"
+   ],
+   "relaxed": null,
+   "secs": 1.62
+  },
+  "A no location, no collection|cat on the sofa": {
+   "status": 200,
+   "mode": "semantic",
+   "n": 8,
+   "top": [
+    "cat-a",
+    "cat-b",
+    "alps-b",
+    "alps-a"
+   ],
+   "counts": {
+    "photo": 8,
+    "video": 0,
+    "all": 8,
+    "exact": true
+   },
+   "chips": [
+    "topic:cat on the sofa"
+   ],
+   "relaxed": null,
+   "secs": 0.74
+  },
+  "A no location, no collection|beach in October": {
+   "status": 200,
+   "mode": "semantic",
+   "n": 2,
+   "top": [
+    "beach-a",
+    "beach-b"
+   ],
+   "counts": {
+    "photo": 2,
+    "video": 0,
+    "all": 2,
+    "exact": true
+   },
+   "chips": [
+    "date:October 2026",
+    "topic:beach"
+   ],
+   "relaxed": null,
+   "secs": 0.87
+  },
+  "A no location, no collection|snow peaks in March 2030": {
+   "status": 200,
+   "mode": "semantic",
+   "n": 0,
+   "top": [],
+   "counts": {
+    "photo": 0,
+    "video": 0,
+    "all": 0,
+    "exact": true
+   },
+   "chips": [
+    "date:March 2030",
+    "topic:snow peaks mountains"
+   ],
+   "relaxed": null,
+   "secs": 0.88
+  },
+  "B collection Wengen holds beach-a and cat-a|switzerland": {
+   "status": 200,
+   "mode": "timeline",
+   "n": 8,
+   "top": [
+    "beach-b",
+    "beach-a",
+    "alps-d",
+    "alps-c"
+   ],
+   "counts": {
+    "photo": 8,
+    "video": 0,
+    "all": 8,
+    "exact": true
+   },
+   "chips": [],
+   "relaxed": null,
+   "secs": 0.62
+  },
+  "B collection Wengen holds beach-a and cat-a|Wengen": {
+   "status": 200,
+   "mode": "timeline",
+   "n": 8,
+   "top": [
+    "beach-b",
+    "beach-a",
+    "alps-d",
+    "alps-c"
+   ],
+   "counts": {
+    "photo": 8,
+    "video": 0,
+    "all": 8,
+    "exact": true
+   },
+   "chips": [],
+   "relaxed": null,
+   "secs": 1.86
+  },
+  "B collection Wengen holds beach-a and cat-a|snow peaks in Switzerland": {
+   "status": 200,
+   "mode": "semantic",
+   "n": 8,
+   "top": [
+    "alps-c",
+    "alps-d",
+    "alps-b",
+    "alps-a"
+   ],
+   "counts": {
+    "photo": 8,
+    "video": 0,
+    "all": 8,
+    "exact": true
+   },
+   "chips": [
+    "topic:snow-capped mountain peaks"
+   ],
+   "relaxed": null,
+   "secs": 0.97
+  },
+  "B collection Wengen holds beach-a and cat-a|May": {
+   "status": 200,
+   "mode": "timeline",
+   "n": 4,
+   "top": [
+    "alps-d",
+    "alps-c",
+    "alps-b",
+    "alps-a"
+   ],
+   "counts": {
+    "photo": 4,
+    "video": 0,
+    "all": 4,
+    "exact": true
+   },
+   "chips": [
+    "date:May 2026"
+   ],
+   "relaxed": null,
+   "secs": 1.79
+  },
+  "B collection Wengen holds beach-a and cat-a|cat on the sofa": {
+   "status": 200,
+   "mode": "semantic",
+   "n": 8,
+   "top": [
+    "cat-a",
+    "cat-b",
+    "alps-b",
+    "alps-a"
+   ],
+   "counts": {
+    "photo": 8,
+    "video": 0,
+    "all": 8,
+    "exact": true
+   },
+   "chips": [
+    "topic:cat on the sofa"
+   ],
+   "relaxed": null,
+   "secs": 0.86
+  },
+  "B collection Wengen holds beach-a and cat-a|beach in October": {
+   "status": 200,
+   "mode": "semantic",
+   "n": 2,
+   "top": [
+    "beach-a",
+    "beach-b"
+   ],
+   "counts": {
+    "photo": 2,
+    "video": 0,
+    "all": 2,
+    "exact": true
+   },
+   "chips": [
+    "date:October 2026",
+    "topic:beach"
+   ],
+   "relaxed": null,
+   "secs": 0.86
+  },
+  "B collection Wengen holds beach-a and cat-a|snow peaks in March 2030": {
+   "status": 200,
+   "mode": "semantic",
+   "n": 0,
+   "top": [],
+   "counts": {
+    "photo": 0,
+    "video": 0,
+    "all": 0,
+    "exact": true
+   },
+   "chips": [
+    "date:March 2030",
+    "topic:snow-capped mountain peaks"
+   ],
+   "relaxed": null,
+   "secs": 0.99
+  }
+ },
+ "local": {
+  "A no location, no collection|switzerland": {
+   "mode": "semantic",
+   "n": 8,
+   "top": [
+    "alps-a",
+    "alps-d",
+    "alps-c",
+    "alps-b"
+   ],
+   "counts": {
+    "photo": 8,
+    "video": 0,
+    "all": 8,
+    "exact": true
+   },
+   "chips": [
+    "topic:Switzerland"
+   ],
+   "relaxed": [],
+   "secs": 1.65
+  },
+  "A no location, no collection|Wengen": {
+   "mode": "semantic",
+   "n": 8,
+   "top": [
+    "alps-d",
+    "alps-a",
+    "alps-c",
+    "alps-b"
+   ],
+   "counts": {
+    "photo": 8,
+    "video": 0,
+    "all": 8,
+    "exact": true
+   },
+   "chips": [
+    "topic:Wengen"
+   ],
+   "relaxed": [],
+   "secs": 0.96
+  },
+  "A no location, no collection|snow peaks in Switzerland": {
+   "mode": "semantic",
+   "n": 8,
+   "top": [
+    "alps-c",
+    "alps-d",
+    "alps-a",
+    "alps-b"
+   ],
+   "counts": {
+    "photo": 8,
+    "video": 0,
+    "all": 8,
+    "exact": true
+   },
+   "chips": [
+    "topic:snow peaks in Switzerland"
+   ],
+   "relaxed": [],
+   "secs": 1.0
+  },
+  "A no location, no collection|May": {
+   "mode": "timeline",
+   "n": 4,
+   "top": [
+    "alps-d",
+    "alps-c",
+    "alps-b",
+    "alps-a"
+   ],
+   "counts": {
+    "photo": 4,
+    "video": 0,
+    "all": 4,
+    "exact": true
+   },
+   "chips": [
+    "date:May 2026"
+   ],
+   "relaxed": [],
+   "secs": 2.16
+  },
+  "A no location, no collection|cat on the sofa": {
+   "mode": "semantic",
+   "n": 8,
+   "top": [
+    "cat-a",
+    "cat-b",
+    "alps-b",
+    "alps-a"
+   ],
+   "counts": {
+    "photo": 8,
+    "video": 0,
+    "all": 8,
+    "exact": true
+   },
+   "chips": [
+    "topic:cat on the sofa"
+   ],
+   "relaxed": [],
+   "secs": 0.84
+  },
+  "A no location, no collection|beach in October": {
+   "mode": "semantic",
+   "n": 2,
+   "top": [
+    "beach-a",
+    "beach-b"
+   ],
+   "counts": {
+    "photo": 2,
+    "video": 0,
+    "all": 2,
+    "exact": true
+   },
+   "chips": [
+    "date:October 2026",
+    "topic:beach"
+   ],
+   "relaxed": [],
+   "secs": 0.92
+  },
+  "A no location, no collection|snow peaks in March 2030": {
+   "mode": "semantic",
+   "n": 8,
+   "top": [
+    "alps-c",
+    "alps-d",
+    "alps-b",
+    "alps-a"
+   ],
+   "counts": {
+    "photo": 8,
+    "video": 0,
+    "all": 8,
+    "exact": true
+   },
+   "chips": [
+    "topic:snow peaks"
+   ],
+   "relaxed": [
+    "March 2030"
+   ],
+   "secs": 1.66
+  },
+  "B collection Wengen holds beach-a and cat-a|switzerland": {
+   "mode": "semantic",
+   "n": 8,
+   "top": [
+    "alps-a",
+    "alps-d",
+    "alps-c",
+    "alps-b"
+   ],
+   "counts": {
+    "photo": 8,
+    "video": 0,
+    "all": 8,
+    "exact": true
+   },
+   "chips": [
+    "topic:Switzerland"
+   ],
+   "relaxed": [],
+   "secs": 0.94
+  },
+  "B collection Wengen holds beach-a and cat-a|Wengen": {
+   "mode": "semantic",
+   "n": 8,
+   "top": [
+    "beach-a",
+    "cat-a",
+    "alps-d",
+    "alps-a"
+   ],
+   "counts": {
+    "photo": 8,
+    "video": 0,
+    "all": 8,
+    "exact": true
+   },
+   "chips": [
+    "topic:Wengen",
+    "collection:Wengen"
+   ],
+   "relaxed": [],
+   "secs": 0.96
+  },
+  "B collection Wengen holds beach-a and cat-a|snow peaks in Switzerland": {
+   "mode": "semantic",
+   "n": 8,
+   "top": [
+    "alps-c",
+    "alps-d",
+    "alps-a",
+    "alps-b"
+   ],
+   "counts": {
+    "photo": 8,
+    "video": 0,
+    "all": 8,
+    "exact": true
+   },
+   "chips": [
+    "topic:snow peaks in Switzerland"
+   ],
+   "relaxed": [],
+   "secs": 1.32
+  },
+  "B collection Wengen holds beach-a and cat-a|May": {
+   "mode": "timeline",
+   "n": 4,
+   "top": [
+    "alps-d",
+    "alps-c",
+    "alps-b",
+    "alps-a"
+   ],
+   "counts": {
+    "photo": 4,
+    "video": 0,
+    "all": 4,
+    "exact": true
+   },
+   "chips": [
+    "date:May 2026"
+   ],
+   "relaxed": [],
+   "secs": 1.78
+  },
+  "B collection Wengen holds beach-a and cat-a|cat on the sofa": {
+   "mode": "semantic",
+   "n": 8,
+   "top": [
+    "cat-a",
+    "cat-b",
+    "alps-b",
+    "alps-a"
+   ],
+   "counts": {
+    "photo": 8,
+    "video": 0,
+    "all": 8,
+    "exact": true
+   },
+   "chips": [
+    "topic:cat on the sofa"
+   ],
+   "relaxed": [],
+   "secs": 1.04
+  },
+  "B collection Wengen holds beach-a and cat-a|beach in October": {
+   "mode": "semantic",
+   "n": 2,
+   "top": [
+    "beach-a",
+    "beach-b"
+   ],
+   "counts": {
+    "photo": 2,
+    "video": 0,
+    "all": 2,
+    "exact": true
+   },
+   "chips": [
+    "date:October 2026",
+    "topic:beach"
+   ],
+   "relaxed": [],
+   "secs": 0.89
+  },
+  "B collection Wengen holds beach-a and cat-a|snow peaks in March 2030": {
+   "mode": "semantic",
+   "n": 8,
+   "top": [
+    "alps-c",
+    "alps-d",
+    "alps-b",
+    "alps-a"
+   ],
+   "counts": {
+    "photo": 8,
+    "video": 0,
+    "all": 8,
+    "exact": true
+   },
+   "chips": [
+    "topic:snow peaks"
+   ],
+   "relaxed": [
+    "March 2030"
+   ],
+   "secs": 1.04
+  }
+ },
+ "ready": 8,
+ "vectors_of_user": 8,
+ "places_in_library": 0,
+ "cleanup": {
+  "delete": 200,
+  "rows_removed": 3,
+  "vectors_left": 0
+ }
+}

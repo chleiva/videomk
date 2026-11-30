@@ -47,7 +47,7 @@ export function useLibrary(opts: { enabled?: boolean; remember?: boolean } = {})
     const r = await searchLibrary(text, { kind: k, drop });
     if (run.current !== my) return;
     setSearching(false); setLoading(false);
-    if (!r) { setError("search"); return; }
+    if (!r) { setError("search"); setItems([]); setChips([]); setCursor(undefined); setViewCounts(undefined); return; }   // R273: a failed search shows its own state, never the old list as if it were the answer
     setError("none"); setItems(r.items); setChips(r.chips); setCursor(undefined); setViewCounts(r.counts);
   }, []);
 
