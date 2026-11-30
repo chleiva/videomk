@@ -118,6 +118,19 @@ def by_stripe_key(lookup_key: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+def by_google(product: str, base_plan: Optional[str]) -> Optional[Dict[str, Any]]:
+    """The plan SKU sold as Play subscription `product` with base plan `base_plan` (retired SKUs too: a renewal of a plan that is no longer for sale must still be understood)."""
+    for sku_id, s in catalog()["skus"].items():
+        g = s.get("google") or {}
+        if s.get("kind") == "plan" and g.get("product") == product and g.get("base_plan") == base_plan:
+            return {"id": sku_id, **s}
+    return None
+
+
+def google_products() -> List[str]:
+    return sorted({(s.get("google") or {}).get("product") for s in catalog()["skus"].values() if s.get("kind") == "plan" and (s.get("google") or {}).get("product")})
+
+
 def rank(sku_row: Dict[str, Any]) -> int:
     """Upgrade order (docs section 2.1): max yearly 4, max monthly 3, pro yearly 2, pro monthly 1, so every move to a higher plan or from monthly to yearly is an upgrade."""
     if sku_row.get("kind") != "plan":

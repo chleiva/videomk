@@ -199,6 +199,8 @@ EN: Dict[str, str] = {
     "plan.pay.withdraw_window_over": "The 14 days to ask for a refund are over.",
     "plan.pay.withdraw_all_used": "All the credits of this purchase were used, so there is nothing to refund.",
     "plan.pay.withdraw_none": "There is no recent purchase to refund.",
+    "plan.pay.verification_failed": "We could not confirm this purchase. Please try again.",
+    "plan.pay.belongs_to_another_account": "This purchase belongs to another VideoMK account.",
     "plan.device_unverified": "We could not verify this device.",
     "wm.premium": "Your own logo as a watermark is part of the Pro plan.",
     "wm.premium_max": "Your own logo as a watermark is part of the Max plan.",   # where plans are on (docs/PLANS.md): own logo is Max only
@@ -584,6 +586,8 @@ ES: Dict[str, str] = {
     "plan.pay.withdraw_window_over": "Ya pasaron los 14 días para pedir un reembolso.",
     "plan.pay.withdraw_all_used": "Ya usaste todos los créditos de esta compra, así que no hay nada que reembolsar.",
     "plan.pay.withdraw_none": "No hay una compra reciente que reembolsar.",
+    "plan.pay.verification_failed": "No pudimos confirmar esta compra. Inténtalo de nuevo.",
+    "plan.pay.belongs_to_another_account": "Esta compra pertenece a otra cuenta de VideoMK.",
     "plan.device_unverified": "No pudimos verificar este dispositivo.",
     "wm.premium": "Usar tu propio logo como marca de agua forma parte del plan Pro.",
     "wm.premium_max": "Usar tu propio logo como marca de agua forma parte del plan Max.",

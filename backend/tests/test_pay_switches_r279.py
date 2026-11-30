@@ -38,9 +38,11 @@ def test_with_both_the_web_is_on_and_the_address_is_given_and_mobile_is_untouche
     assert caps["purchases"]["web"] is True and caps["can_upgrade"] is False
 
 
-def test_the_store_switches_show_nothing_until_their_slices_exist(plans_on):
-    set_knobs(purchases_google_on=True, purchases_apple_on=True, pay_api_base="https://abc.example")
+def test_the_apple_switch_shows_nothing_until_its_slice_exists_and_google_follows_its_own_switch(plans_on):
+    set_knobs(purchases_apple_on=True, pay_api_base="https://abc.example")
     assert plan_view()["purchases"] == {"apple": False, "google": False, "web": False}
+    set_knobs(purchases_google_on=True, purchases_apple_on=True, pay_api_base="https://abc.example")   # R280: Google Play is built
+    assert plan_view()["purchases"] == {"apple": False, "google": True, "web": False, "api_base": "https://abc.example"}
 
 
 def test_the_purchase_routes_of_the_main_api_answer_as_today_even_with_the_web_on(plans_on):
