@@ -29,7 +29,9 @@ Status marks: `[x]` done, `[~]` in progress, `[ ]` not started. Who: **O** = own
 - [x] Lost-photos race fixed; too-long script repaired or trimmed; one automatic retry.
 - [x] No dead-end cards; "Edit and send again" restores the draft; duplicate send fixed (Android).
 - [x] Scene previews in Edit video (Android).
-- [~] Time estimate honest (server live line; tuning deploying). **L**
+- [x] Time estimate honest (server live line, tuning live on QA). **L**
+- [ ] Library search works (owner report 30 Nov: place, month and meaning queries return nothing useful on Android; R273 in progress). **L**
+- [~] More than 100 files per add on Android (the phone's picker stops at 100; a second "choose many" path, R272). **L**
 - [ ] GATE: one full pass by the owner on a real phone of each platform with his own media: Create, long phone video, cartoon, edit, cancel, delete account. **O**
 - [ ] iPhone and web: "Edit and send again" restore, duplicate guard, server time line, corrected Credits sheet (Android has them). **L**
 - [ ] Whole phone videos on iPhone and web (Android has it). **L**
@@ -93,22 +95,34 @@ Design done (R266, `docs/PAYMENTS_DESIGN_2026-11-30.md`); nothing built yet. One
 
 ## 4. Production infrastructure
 
-Plan in progress (R265).
+Plan and code done (R265, `docs/PRODUCTION_STAGE_PLAN_2026-11-30.md`); nothing deployed yet. Production is a second stage in the same AWS account as QA (eu-west-1, Ireland). Every production name carries the stage, QA keeps its names, and tests prove QA is untouched.
 
-- [~] Two stages coexist in one account without touching QA (stage-scoped names; proof by `cdk diff` that QA is unchanged). **L**
-- [ ] Production stacks deployed: main, uploads, share, long video, digest, admin, payments. **L**
-- [ ] Production settings: plans enforced, launch knobs, quotas, free-plan allowances, no unlimited accounts except named staff. **L**
-- [ ] Data safety: point-in-time recovery on tables, buckets not auto-deleted, deletion protection, lifecycle rules, log retention. **L**
-- [ ] Protection: rate limits and WAF on the API and website, throttling, abuse limits for free accounts. **L**
-- [ ] Monitoring: alarms for errors, failed workflows, dead-letter queues, ledger failures, cost alerts; a simple status view. **L**
-- [ ] Domains: app.videomk.com, login.videomk.com, share links, certificates; DNS records in the existing zone. **L**
-- [ ] Sign-in providers repointed: Apple Services ID and Google OAuth redirect URIs for production. **O** (console access), steps from **L**
-- [ ] Email sending for sign-up codes at production volume (sender identity, limits). **L**, approval from **O** if AWS asks
-- [ ] App links: `apple-app-site-association` and `assetlinks.json` on the web domain. **L**
-- [ ] Pre-flight script green (quotas, names, certificates, parameters, alarms). **L**
-- [ ] GATE: scripted smoke test on production: sign up, make a 30-second video, quote, cancel, delete account.
-- [ ] Rollback plan written and tried once. **L**
-- [ ] Old production account: left as is until launch is stable, then retired. **L**
+**Done:**
+- [x] Two stages coexist in one account: 40 functions, 2 workflows, the API, metric namespaces and transcription job names are stage-scoped for production; QA is byte-for-byte the same apart from code updates.
+- [x] Launch settings live in one file (`stages.json`), one deploy script (`deploy_prod.sh`), a pre-flight check (`prod_preflight.py`) and a smoke test (`prod_smoke.py`).
+- [x] Data safety, alarms, budgets and protection are in the production stacks (guard stack).
+- [~] Lambda concurrency raised from 400 to 1,000 (requested 30 Nov; each video uses up to 32 at once, so 400 fits only about 6 videos across both stages). **L**
+
+**Owner actions:**
+- [ ] Add the production sign-in address to the existing Google sign-in client and Apple Services ID (add, do not replace; the lead gives the exact line). **O**
+- [ ] Ask AWS for email "production access" in eu-west-1 (today the account can only send 200 emails a day to verified addresses, so sign-up codes would fail). **O** approves, **L** can file the request
+- [ ] Give the address for alerts, budget warnings and feedback mail. **O**
+- [ ] Switch on the cost tags `project` and `stage` in AWS Billing (else the production budget alarm counts nothing). **O**, or **L** if the billing console allows
+- [ ] Monthly budget alarm amount (first guess USD 400 for both stages). **O**
+
+**Lead, in this order (the runbook has the exact commands):**
+- [ ] Pre-flight green. Today: 24 pass, 6 warnings, 5 fail (two certificates, the alert address, email production access, the email sender identity).
+- [ ] Certificates for the API, sign-in and share addresses; email sender identity; their DNS records in the existing zone.
+- [ ] Deploy production stacks: main, uploads, share, long video, digest, admin, guard (payments stack comes with the payments work). Main is at 486 of 500 resources, so payments and Apple sign-in revocation go in sibling stacks.
+- [ ] Production settings: credits x10 from the first account (no migration needed), new price model, ledger and usage on, launch allowances.
+- [ ] Device proof for free credits off at launch (no released app sends it yet); the other abuse limits stay on. Lead's decision; on again when the apps send it.
+- [ ] Features only proven on QA (whiteboard, presenters, the 9 extra languages) stay off in production until cleared. **O decides** which to open
+- [ ] GATE: smoke test on production: dry run (free), then one real run (about USD 0.30 to 0.50): sign up, 30-second video, quote, cancel, delete account.
+- [ ] DNS switch to the new stage (sign-in address is down about 20 to 30 minutes; nobody uses it today).
+- [ ] Web app rebuilt against production; iPhone and Android production builds.
+- [ ] Rollback tried once (redeploy previous commit, kill switches, DNS back).
+- [ ] Old production account: 6 test users and 4 videos, not migrated; retired after 30 clean days.
+- [ ] Both stages share the AI model quota per minute: no QA load tests during launch windows.
 
 ## 5. Security and privacy
 
@@ -217,7 +231,7 @@ Audit done (R267). Passing today: target API level, photo picker without broad m
 
 | Topic | Document |
 |---|---|
-| Production stage | `docs/PRODUCTION_STAGE_PLAN_2026-11-30.md` (in progress) |
+| Production stage | `docs/PRODUCTION_STAGE_PLAN_2026-11-30.md` |
 | Payments | `docs/PAYMENTS_DESIGN_2026-11-30.md` |
 | Store compliance | `docs/STORE_COMPLIANCE_AUDIT_2026-11-30.md` |
 | Credits and prices | `docs/CREDIT_CALCULATOR_DESIGN_2026-11-30.md`, `docs/CREDITS_LEDGER_AND_USAGE_API_2026-11-30.md` |
