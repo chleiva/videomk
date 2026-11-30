@@ -122,7 +122,6 @@
 
     <!-- wallet / credits -->
     <string name="wallet_title">Créditos</string>
-    <string name="wallet_unlimited">ilimitados (cuenta de prueba)</string>
     <plurals name="wallet_credit_word">
         <item quantity="one">crédito</item>
         <item quantity="other">créditos</item>
@@ -136,7 +135,6 @@
     </plurals>
     <string name="wallet_pricing_note">1 crédito crea hasta 1 minuto de video, redondeado hacia arriba: un video de 10 segundos y uno de 60 cuestan 1 crédito, y uno de 61 segundos cuesta 2. Los créditos gratis caducan; los que compras, nunca.</string>
     <string name="wallet_get_more">Obtener más créditos</string>
-    <string name="wallet_buying_soon">Pronto podrás comprar créditos.</string>
     <string name="wallet_bucket_daily">Gratis de hoy</string>
     <string name="wallet_bucket_signup">Créditos de bienvenida</string>
     <string name="wallet_bucket_paid">Comprados</string>

@@ -261,7 +261,6 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     LaunchedEffect(composer.restoring) { if (wasRestoring && !composer.restoring) view.announceForAccessibility(context.getString(R.string.restore_a11y_done)); wasRestoring = composer.restoring }
     // the quiet line about the last pick ("Added 120. 500 is the most in one video.") stays six seconds
     LaunchedEffect(composer.notice) { if (composer.notice != null) { delay(6000); composer.clearNotice() } }
-    val comingSoonText = stringResource(R.string.create_coming_soon)
     val serverFit = caps.quote && price.fromServer && !deckState.attached   // R249: with the server's `capacity` the one calm fit line replaces the phone's own hint
     val photoHint = PhotoCapacity.hint(photoTotal, options.minutes, lengths).takeIf { status.sendReady && !serverFit }
     val hintFix = PhotoCapacity.suggestion(photoTotal, options.minutes, lengths)
@@ -645,7 +644,6 @@ private fun LockedCreate(gate: com.videomk.app.core.CreateGate.Locked, caps: com
         Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
             Text(gate.message ?: stringResource(R.string.create_locked_default), style = VmkType.prompt, color = Vmk.colors.text, modifier = Modifier.semantics { heading() }.testTag("lockedMessage"))
             gate.resumesAt?.let { Text(stringResource(R.string.stop_resumes, com.videomk.app.core.PlanText.moment(it)), style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.textSecondary) }
-            if (caps.fromServer && !caps.plans.canUpgrade) Text(stringResource(R.string.plans_coming_soon), style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("plansSoon"))
         }
         val list = videos
         if (list == null) Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(Vmk.radii.videoCard)).background(Vmk.colors.surfaceRaised))
@@ -691,19 +689,17 @@ internal fun CapsLine(n: com.videomk.app.core.CapsNotice, onTryAgain: () -> Unit
 @Composable
 internal fun PlatformChipView(c: PlatformChip, selected: Boolean, onClick: () -> Unit) {
     val shape = CircleShape
-    val chipDescription = if (c.enabled) c.label else stringResource(R.string.create_chip_soon_desc, c.label)
     Row(
-        Modifier.heightIn(min = Vmk.minTouch).alpha(if (c.enabled) 1f else 0.62f).clip(shape)
+        Modifier.heightIn(min = Vmk.minTouch).clip(shape)
             .background(if (selected) Vmk.colors.primaryContainer else Vmk.colors.surface)
             .border(if (selected) 1.5.dp else 1.dp, if (selected) Vmk.colors.primary else Vmk.colors.outline, shape)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 6.dp)
-            .semantics { this.selected = selected; contentDescription = chipDescription }.testTag("platform-${c.id}"),
+            .semantics { this.selected = selected; contentDescription = c.label }.testTag("platform-${c.id}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(if (selected) Sym.Check else if (c.id == "other") Sym.AutoAwesome else if (c.aspect == "16:9") Sym.CropLandscape else if (c.aspect == "1:1") Sym.CropSquare else Sym.CropPortrait, null, tint = if (selected) Vmk.colors.primary else Vmk.colors.text, modifier = Modifier.size(18.dp))
         Text(c.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = if (selected) Vmk.colors.primary else Vmk.colors.text, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        if (!c.enabled) Text(stringResource(R.string.create_soon), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Vmk.colors.textSecondary, modifier = Modifier.clip(CircleShape).background(Vmk.colors.surfaceRaised).padding(horizontal = 6.dp, vertical = 2.dp))
     }
 }
 

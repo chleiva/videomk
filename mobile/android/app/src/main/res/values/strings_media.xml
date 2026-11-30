@@ -54,8 +54,7 @@
     <string name="media_plan_free">Free</string>
     <string name="media_photos_label">Photos</string>
     <string name="media_used">Used</string>
-    <string name="media_storage_full_text">When your storage is full you can still view, download and delete your photos, but new photos can\'t be added until you delete some or get more space. We never delete anything for you.</string>
-    <string name="media_get_more_storage">Get more storage</string>
+    <string name="media_storage_full_text">When your storage is full you can still view, download and delete your photos, but new photos can\'t be added until you delete some. We never delete anything for you.</string>
     <string name="media_storage_of">%1$s of %2$s</string>
     <string name="media_undated">Undated</string>
     <string name="media_month_year">%1$s %2$d</string>

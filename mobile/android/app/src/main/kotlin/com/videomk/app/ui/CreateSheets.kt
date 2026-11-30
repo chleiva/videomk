@@ -253,7 +253,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.StopBody(composer: Co
         is CreateStop.Plan -> StopText(
             stringResource(when { stop.code == "free_budget_spent" || stop.code == "first_video_budget_spent" -> R.string.stop_free_paused_title; stop.code.startsWith("free_") -> R.string.stop_free_unavailable_title; stop.code == "plan_photos" -> R.string.stop_photos_title; else -> R.string.stop_plan_title }),
             stop.message, null,
-            stop.resumesAt?.let { stringResource(R.string.stop_resumes, com.videomk.app.core.PlanText.moment(it)) } ?: composer.caps.planName(stop.requiresPlan)?.let { stringResource(R.string.plan_coming_soon, it) },
+            stop.resumesAt?.let { stringResource(R.string.stop_resumes, com.videomk.app.core.PlanText.moment(it)) },
         )
     }
     val calm = stop is CreateStop.Paused || stop is CreateStop.Plan

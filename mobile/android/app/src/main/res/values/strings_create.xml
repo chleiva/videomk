@@ -2,7 +2,6 @@
 <resources>
     <string name="create_title">New video</string>
     <string name="create_what_for">For</string>
-    <string name="create_coming_soon">Coming soon</string>
     <string name="create_change">Change</string>
     <string name="create_also_works">Also works:</string>
     <string name="create_use_format">Use %1$s format</string>
@@ -22,9 +21,6 @@
     <string name="create_dictate_desc">Dictate. Say what video you want instead of typing</string>
     <string name="create_add_photos">Add photos or videos</string>
     <string name="create_edit">Edit</string>
-    <string name="create_chip_soon_desc">%1$s, coming soon, dimmed</string>
-    <string name="create_soon">Soon</string>
-    <string name="create_beta">Beta</string>
     <string name="create_more_options">More options</string>
     <string name="create_expand_more">Expand more options</string>
     <string name="create_collapse_more">Collapse more options</string>
@@ -51,8 +47,6 @@
     <string name="create_aspect_portrait">Portrait</string>
     <string name="create_aspect_other">Format</string>
     <string name="create_format_desc">%1$s %2$s</string>
-    <string name="create_format_desc_soon">%1$s %2$s, coming soon</string>
-    <string name="create_format_desc_beta">%1$s %2$s, beta</string>
     <string name="create_create_video">Create</string>
     <string name="create_explain_not_ready">Explain why this can\'t be created yet</string>
     <string name="create_state_checking">Checking your request</string>

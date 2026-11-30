@@ -12,7 +12,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * R263: the Credits sheet's rules (docs/USAGE_AND_CREDITS_SCREEN_DESIGN_2026-11-30.md Q0: one rule for unlimited, "Account: Test", "coming soon" only on Free, a price sentence that cannot go stale) and the time
+ * R263: the Credits sheet's rules (docs/USAGE_AND_CREDITS_SCREEN_DESIGN_2026-11-30.md Q0: one rule for unlimited, no test wording and no "coming soon" line, a price sentence that cannot go stale) and the time
  * left from the server (docs/ETA_CALCULATOR_2026-11-30.md section 7: its line as received, no countdown on the phone, calm when stalled, the phone's own estimate only as the fallback).
  * Invented data only.
  */
@@ -28,8 +28,8 @@ class CreditsAndEtaTest {
         val m = CreditsSheetModel.of(wallet(balance = 999, unlimited = true, plan = "max", test = true))
         assertTrue(m.unlimited); assertEquals("Unlimited", m.heroValue); assertNull(m.heroWord); assertEquals("Unlimited credits", m.heroSpoken)
         assertFalse(m.heroValue.any { it.isDigit() }); assertFalse(m.heroSpoken.any { it.isDigit() })
-        assertEquals("Test account. Your videos don't use credits.", m.unlimitedLine)
-        assertFalse("no bucket rows", m.showBuckets); assertFalse(m.showNextFree); assertFalse("no coming soon", m.showComingSoon)
+        assertEquals("Your videos don't use credits.", m.unlimitedLine)
+        assertFalse("no bucket rows", m.showBuckets); assertFalse(m.showNextFree)
     }
 
     @Test fun `a normal account shows its balance and its buckets`() {
@@ -39,24 +39,20 @@ class CreditsAndEtaTest {
         assertEquals("credit", CreditsSheetModel.of(wallet(balance = 1)).heroWord)
     }
 
-    @Test fun `a test account says Account Test, never the plan it borrows the rights of`() {
+    @Test fun `a test or unlimited account has no plan row and no test wording, but the limits line stays`() {
         val m = CreditsSheetModel.of(wallet(unlimited = true, plan = "max", test = true))
-        assertEquals("Account", m.planLabel); assertEquals("Test", m.planValue)
-        assertFalse("Max" in (m.planValue + m.planLabel))
+        assertNull(m.planLabel); assertNull(m.planValue)
         assertEquals("the limits line stays", "Videos up to 12 min · 4K", m.planLimits)
-        assertEquals("Account", CreditsSheetModel.of(wallet(unlimited = true, plan = "max", test = false)).planLabel)   // unlimited without the flag is still not a plan
+        assertNull(CreditsSheetModel.of(wallet(unlimited = true, plan = "max", test = false)).planLabel)   // unlimited without the flag is still not a plan
+        assertNull(CreditsSheetModel.of(wallet(unlimited = false, plan = "max", test = true)).planValue)
     }
 
-    @Test fun `Free Pro and Max show their plan name and coming soon only appears on Free when nothing can be bought`() {
+    @Test fun `Free Pro and Max show their plan name`() {
         for ((plan, name) in listOf("free" to "Free", "pro" to "Pro", "max" to "Max")) {
             val m = CreditsSheetModel.of(wallet(plan = plan, name = name))
             assertEquals("Plan", m.planLabel); assertEquals(name, m.planValue)
-            assertEquals("coming soon only on Free ($plan)", plan == "free", m.showComingSoon)
         }
-        assertFalse("can_upgrade true: nothing is coming", CreditsSheetModel.of(wallet(plan = "free", canUpgrade = true)).showComingSoon)
-        assertFalse(CreditsSheetModel.of(wallet(plan = "pro", canUpgrade = false)).showComingSoon)
         assertNull("no plan from the server, no plan row", CreditsSheetModel.of(WalletInfo(balance = 3)).planValue)
-        assertFalse(CreditsSheetModel.of(WalletInfo(balance = 3)).showComingSoon)
     }
 
     @Test fun `the price sentence states no number and no 4K line, in English and Spanish`() {
@@ -69,8 +65,8 @@ class CreditsAndEtaTest {
         try {
             val m = CreditsSheetModel.of(wallet(unlimited = true, plan = "max", test = true))
             assertEquals("Ves el precio antes de empezar. Los créditos gratis vencen en la fecha indicada; los comprados no vencen.", m.explainer)
-            assertEquals("Sin límite", m.heroValue); assertEquals("Créditos ilimitados", m.heroSpoken); assertEquals("Cuenta", m.planLabel); assertEquals("De prueba", m.planValue)
-            assertEquals("Cuenta de prueba. Tus videos no usan créditos.", m.unlimitedLine)
+            assertEquals("Sin límite", m.heroValue); assertEquals("Créditos ilimitados", m.heroSpoken); assertNull(m.planLabel)
+            assertEquals("Tus videos no usan créditos.", m.unlimitedLine)
             val n = CreditsSheetModel.of(wallet(balance = 5)); assertEquals("Tienes 5 créditos", n.heroSpoken)
         } finally { Txt.provider = JvmStringProvider() }
     }

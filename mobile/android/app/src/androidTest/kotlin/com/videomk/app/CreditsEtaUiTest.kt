@@ -49,16 +49,15 @@ class CreditsEtaUiTest {
     @Test fun unlimited() {
         Ui.require("balanceChip").click(); Ui.require("creditsSheet", 15_000); Thread.sleep(800)
         assertFalse("no 999", device.hasObject(By.textContains("999")))
-        assertFalse("no Max", device.hasObject(By.text("Max"))); assertFalse(Ui.has("plansSoon"))
-        Ui.require("planRow")
-        if (!es) { assertEquals("Unlimited", Ui.require("balanceValue").text); assertTrue(device.hasObject(By.text("Test"))) }
+        assertFalse("no Max", device.hasObject(By.text("Max"))); assertFalse("no test wording", device.hasObject(By.textContains("Test")))
+        if (!es) { assertEquals("Unlimited", Ui.require("balanceValue").text) }
         shot("01-credits-unlimited")
     }
 
     @Test fun free() {
         Ui.require("balanceChip").click(); Ui.require("creditsSheet", 15_000); Thread.sleep(800)
         assertEquals("2", Ui.require("balanceValue").text)
-        Ui.require("plansSoon"); assertTrue(device.hasObject(By.textContains("You see the price before you start")))
+        assertTrue(device.hasObject(By.textContains("You see the price before you start")))
         shot("02-credits-free")
     }
 
