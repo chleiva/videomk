@@ -12,7 +12,7 @@ import time
 import uuid
 from typing import Any, Callable, Dict, Optional, Tuple
 
-from common import intake, plans, vidup as V
+from common import intake, media_state as MS, plans, vidup as V
 from common import library as lib
 from common import library_video_raw as raw
 
@@ -53,6 +53,10 @@ def start(user: str, mid: Any, start_s: Any, sound: Any, *, loc: str, invoke: Ca
     digest = str(row["hash"])
     if V.is_bad_hash(digest):
         raise Failure(400, "rejected", "vidup.rejected")
+    want_v = MS.safety_version(cfg)   # R285: the item's own verdict (given at its first use under lazy) is read here, before anything is reserved: a refused or unsure item stays out of every later video until the policy version rises
+    if MS.known_out(row, want_v):
+        raise Failure(400, "rejected", "vidup.rejected")
+    stale = MS.safety_state(row, want_v) == MS.UNREAD and MS.safety_state(row, MS.LEGACY_V) != MS.UNREAD   # it HAD a verdict under an older version: a clip made then is not reused
     moment = length is not None
     if moment:
         if isinstance(length, bool) or not isinstance(length, (int, float)) or not V.MIN_CUT_SECONDS <= float(length) <= V.HARD_MAX_USED_SECONDS:
@@ -63,6 +67,9 @@ def start(user: str, mid: Any, start_s: Any, sound: Any, *, loc: str, invoke: Ca
     want = max(0.5, min(used, dur - start_s)) if dur else used   # what a clip of this cut should last now
     prior = V.find_by_hash(user, tag)
     old = V.get_record(user, prior) if prior else None
+    if old and stale and old.get("status") == V.READY:
+        V.forget_hash(user, tag)
+        old = None
     if old:
         st = old.get("status")
         if not moment and st == V.READY and float(old.get("duration") or 0.0) + 0.3 < want and files_there(old):   # made when the knob was shorter: make it again at the new length (a cached clip never silently stays shorter)
@@ -86,7 +93,8 @@ def start(user: str, mid: Any, start_s: Any, sound: Any, *, loc: str, invoke: Ca
     cid = uuid.uuid4().hex
     use_audio = sound and bool(row.get("aud"))
     V.put_record(user, cid, {"status": V.ANALYSING, "use_audio": use_audio, "size_bytes": int(row.get("size_b") or 0), **({"count_day": day} if day else {}), "created": int(time.time()), "plan": plan, "src_lib": mid,
-                             "start": start_s, "tag": tag, "used_seconds": used, "budget_day": bday, "budget_reserved": V.WORST_CASE_USD, "started": int(time.time()), **({"moment": True} if moment else {})})
+                             "start": start_s, "tag": tag, "used_seconds": used, "budget_day": bday, "budget_reserved": V.WORST_CASE_USD, "started": int(time.time()), **({"moment": True} if moment else {}),
+                             **({"safety_v": want_v} if want_v != MS.LEGACY_V else {})})   # the worker has no access to the knob: the policy version rides on the record, as `used_seconds` does
     if not V.claim_hash(user, tag, cid):   # another request for the same cut got there first: its clip is the answer, nothing is charged twice
         V.delete_record(user, cid)
         V.release_budget(bday, V.WORST_CASE_USD)

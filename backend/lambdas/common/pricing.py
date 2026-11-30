@@ -43,6 +43,7 @@ ETA_SOURCE_FIXED_S, ETA_SOURCE_PER_MIN_S = 60.0, 2.5   # M for one 120 minute so
 ETA_DIGEST_FIXED_S, ETA_DIGEST_PER_MIN_S, ETA_DIGEST_MAX_S = 60.0, 10.0, 480.0   # R251: UNDERSTAND a long source through the digest service: M on QA (R247 live check: a 10 min talk 164 s, a 16 min film 144 s), E for 2 hours (6 to 8 minutes); a source whose digest is cached costs about 0
 ETA_DIGEST_CACHED_S = 5.0           # a cached digest: a table read and one `get`
 ETA_CUT_S = (20.0, 60.0)            # E: the cut of the moments the plan shows (up to 20 at a time, each about 15 s: ETA_CLIP_S) after the plan
+LAZY_FIRST_READ_S = (3.0, 8.0)      # E (R285, no measurement was possible at zero spend): the extra seconds the FIRST reading of a video adds to its clip analysis under lazy (9 ranged frame reads, the provider moderation and the vision verdict; the add path measured "ready 4.4 s" for all of that plus poster and embedding): median, worst
 ETA_SOURCE_P90 = 1.7                # M: the same run's quoted p90 over its p50 (503 / 296)
 
 
@@ -414,7 +415,8 @@ def capacity(minutes: float, n_photos: int, assets: Sequence[Dict[str, Any]], *,
 
 # ------------------------------------------------------------------------------------------------ how long
 def eta(minutes: Any, *, resolution: Any = "1080p", look: Any = None, n_photos: int = 0, n_short_videos: int = 0, source_minutes: Sequence[int] = (), concurrency: int = 5,
-        watermark: bool = True, digest: bool = False, cached_sources: int = 0, cached_flags: Optional[Sequence[bool]] = None, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        watermark: bool = True, digest: bool = False, cached_sources: int = 0, cached_flags: Optional[Sequence[bool]] = None, cfg: Optional[Dict[str, Any]] = None,
+        first_read_s: Optional[Tuple[float, float]] = None, n_read_now: Optional[int] = None) -> Dict[str, Any]:
     """Seconds AFTER the upload: {"low", "expected", "high", "phases", "model"} (p20, p50, p90 of the run). R259: ONE model for the quote and for the live time left (common/eta.py: plan, scenes, render
     and finish by length, resolution and look, fitted on the Step Functions history of QA, docs/ETA_CALCULATOR_2026-11-30.md) plus the understanding of what the person attached, which the quote knows
     best: short videos by count at the live analysis concurrency (waves of ETA_CLIP_S), photos by count, long sources by minutes (the longest: they run side by side; with the digest, cached ones about 0,
@@ -422,8 +424,9 @@ def eta(minutes: Any, *, resolution: Any = "1080p", look: Any = None, n_photos: 
     from common import eta as model
     k = model.knobs(cfg)
     conc = max(1, int(concurrency))
-    waves = math.ceil(max(0, int(n_short_videos)) / conc)
-    clips_lo, clips_hi = waves * ETA_CLIP_S[0], waves * ETA_CLIP_S[1]
+    waves = math.ceil(max(0, int(n_short_videos if n_read_now is None else n_read_now)) / conc)   # R285 lazy: `n_read_now` = the unread videos read now; `n_short_videos` stays what the video may hold (plan and render)
+    extra = first_read_s or (0.0, 0.0)   # R285: lazy: the videos counted here are the UNREAD ones, each wave also reads its videos for the first time
+    clips_lo, clips_hi = waves * (ETA_CLIP_S[0] + extra[0]), waves * (ETA_CLIP_S[1] + extra[1])
     photos = (ETA_PHOTO_FIXED_S + ETA_PHOTO_PER_S * int(n_photos)) if n_photos > 0 else 0.0
     cut_lo = cut_hi = 0.0
     if digest and source_minutes:   # R251: long sources are understood by the digest service (side by side, 8 at a time: the longest decides) and only the moments the plan shows are cut after the plan
@@ -444,6 +447,7 @@ def eta(minutes: Any, *, resolution: Any = "1080p", look: Any = None, n_photos: 
     r = model.predict(f, k, understand=(und_exp * k["bands"]["understand"][0], und_exp, max(und_hi, und_exp)))
     model_info = {"upload": "excluded", "plan_and_render": "M: common/eta.py phases, fitted on the Step Functions wall time of the completed QA videos (docs/fixtures/eta/qa_fit.json), by length, resolution and look",
                   "clip_analysis": f"M: {ETA_CLIP_S[0]:g} s median, {ETA_CLIP_S[1]:g} s worst measured per clip, in waves of {conc} (concurrency knob quote_analysis_concurrency)",
+                  **({"first_read": f"E (R285 lazy): +{extra[0]:g} s median, +{extra[1]:g} s worst per wave for the first reading of videos not read yet"} if first_read_s else {}),
                   "photo_analysis": f"E: {ETA_PHOTO_FIXED_S:g} s + {ETA_PHOTO_PER_S:g} s per photo",
                   **({"digest": f"M/E: {ETA_DIGEST_FIXED_S:g} s + {ETA_DIGEST_PER_MIN_S:g} s per source minute (at most {ETA_DIGEST_MAX_S:g} s), {ETA_DIGEST_CACHED_S:g} s when cached, then the cut {ETA_CUT_S[0]:g} to {ETA_CUT_S[1]:g} s"} if digest and source_minutes else {}),
                   "long_sources": f"M for one 120 min source (296 s): {ETA_SOURCE_FIXED_S:g} s + {ETA_SOURCE_PER_MIN_S:g} s per source minute, sources side by side (E), p90 x{ETA_SOURCE_P90}",

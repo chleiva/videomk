@@ -785,6 +785,7 @@ def handler(event: Dict[str, Any], context: Any):
     prepare_media.uncount_pending(options)
     if refused:
         return refused
+    lazy_cut = prepare_media.select_reads(user_id, options, prompt, lib_picks, pcfg)   # R285 (only under media_analysis_mode lazy): many unread videos read a shortlist, after the plan gate has counted them all
     bad_wm = apply_watermark(user_id, options, loc)
     if bad_wm:
         return bad_wm
@@ -880,7 +881,7 @@ def handler(event: Dict[str, Any], context: Any):
     try:
         _register_intent(user_id, prompt, video_id, usage_day, idempotent=idempotent, credits=credits, charge=charged, resolution=resolution,
                          request={"options": options, "library_media": library_ids, **({"library_videos": lib_videos} if lib_videos else {})},
-                         extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **v3_row, **auto_row, **prepare_media.row_fields(options), **client_fields(event)})
+                         extra={**plan_gate.record(gate, credits), **stt_extra, **price_row, **v3_row, **auto_row, **prepare_media.row_fields(options), **({"lazy_unread": lazy_cut} if lazy_cut else {}), **client_fields(event)})
         resp = _sfn.start_execution(
             stateMachineArn=sm_arn,
             name=video_id,  # one execution per video; duplicate starts fail fast
