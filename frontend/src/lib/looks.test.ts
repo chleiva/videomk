@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AUTO, castGroups, chooseLook, colorsApply, isConversation, lookHints, lookRequest, normalizeChoice, optionOf, parseLookAnswer, parseLooks, parseSavedLook, parseVideoLook, pillOf, presetFor,
-  safeImage, tiles, toggleCast, toggleExtra, withNote,
+  safeImage, tiles, toggleCast, toggleExtra,
 } from "./looks";
 import type { LookChoice } from "./looks";
 import { LOOKS_FIXTURE, looksWith } from "./looks.fixture";
@@ -178,14 +178,6 @@ describe("remembered on this device, and what the answers say", () => {
     expect(parseLookAnswer({ note: "Made from your photos: the Cartoon look is not used with your own photos.", look: { chosen: "cartoon", applied: "real", enforced: false, reason: "own_photos" } }))
       .toEqual({ note: "Made from your photos: the Cartoon look is not used with your own photos.", chosen: "cartoon", applied: "real", enforced: false, reason: "own_photos" });
     expect(parseLookAnswer({ look: { style: "auto", asked: ["cartoon"], adapted: [] } })).toBeNull();   // the older shape: nothing to show
-  });
-  it("the note of a video being made is kept by video, newest first, at most 20", () => {
-    let list = withNote([], "a", " one ");
-    list = withNote(list, "b", "two"); list = withNote(list, "a", "three");
-    expect(list).toEqual([["a", "three"], ["b", "two"]]);
-    expect(withNote(list, "", "x")).toBe(list); expect(withNote(list, "c", "  ")).toBe(list);
-    for (let i = 0; i < 30; i++) list = withNote(list, `v${i}`, "n");
-    expect(list).toHaveLength(20);
   });
   it("the video record's look", () => {
     expect(parseVideoLook({ chosen: "auto", applied: "whiteboard", recipe: "whiteboard", cast: [], extras: [], why: "A step-by-step process is clearest drawn.", by: "auto", share: 0.94, repaired: 1, reason: null }))

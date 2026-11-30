@@ -36,7 +36,8 @@
   "prompt",
   "questions",
   "intake",
-  "scenehint"
+  "scenehint",
+  "cx"
  ],
  "app-library": [
   "gen",

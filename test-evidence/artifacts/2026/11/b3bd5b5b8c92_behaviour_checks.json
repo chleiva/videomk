@@ -1,0 +1,143 @@
+{
+ "counter": "75 photos \u00b7 22 videos",
+ "status": "75 photos \u00b7 22 videos",
+ "estimate": "Takes about 15 min. You can leave the app.",
+ "createLabel": "Create\n15",
+ "createAriaDisabled": null,
+ "examples": [
+  "Tell the story of our trip",
+  "Cartoon friends react to my videos",
+  "The best moments, with music"
+ ],
+ "looksEnabledWithMedia": null,
+ "gridOptions": 97,
+ "selectedAfterKeys": 3,
+ "titleAfterSelectAll": "25 selected",
+ "afterRemove": {
+  "sub": "72 of 500",
+  "undo": "Removed 25\nUndo"
+ },
+ "afterUndo": "97 of 500",
+ "focusInGrid": true,
+ "dialogClosedByEscape": true,
+ "focusReturnedToCounter": "dock-count",
+ "menuItems": [
+  "From your computer",
+  "From VideoMK library"
+ ],
+ "pickerBar": "Select all 24\nAdd 3",
+ "pickerToast": [
+  "",
+  ""
+ ],
+ "afterAdd": "3 videos",
+ "eta": {
+  "estimate": "Takes about 15 min. You can leave the app.",
+  "fit": null
+ },
+ "fit": {
+  "estimate": null,
+  "fit": "That's a lot for 4 min. Some won't make it in.\nUse 6 min"
+ },
+ "fitAfterUse": {
+  "pill": "6 min",
+  "fit": 0
+ },
+ "priceBefore": "15",
+ "priceAfter409": "9",
+ "line409": "The price is now 9 credits. Tap Create to continue.",
+ "sentToken": "q1.mock.sig",
+ "secondCreate": {
+  "generates": 2,
+  "token": "q1.mock.sig",
+  "url": "http://localhost:4321/generations"
+ },
+ "dropOverlay": "Drop to add",
+ "soundSwitch": true,
+ "soundSwitchWithoutVideos": 0,
+ "uploadingRow": "10 photos\n\u00b7 Uploading 20% \u00b7 Keep this tab open\nUploading 0%",
+ "tileStates": [
+  " is-preparing  ",
+  " is-preparing  ",
+  " is-ready  ",
+  " is-ready  ",
+  " is-uploading  ",
+  " is-uploading  ",
+  " is-waiting  ",
+  " is-waiting  ",
+  " is-waiting  ",
+  " is-waiting  "
+ ],
+ "beforeunload": true,
+ "afterRow": "10 photos\n\u00b7 2 didn't upload\nTry again\n2 didn't upload",
+ "afterTiles": [
+  " is-failed  ",
+  " is-failed  ",
+  " is-ready  ",
+  " is-ready  ",
+  " is-ready  ",
+  " is-ready  ",
+  " is-ready  ",
+  " is-ready  ",
+  " is-ready  ",
+  " is-ready  "
+ ],
+ "beforeunloadIdle": false,
+ "afterRetry": "10 photos",
+ "createWithEmptyPrompt": {
+  "ariaDisabled": null,
+  "examples": 3
+ },
+ "generateBody": {
+  "prompt": "",
+  "media": 10,
+  "price_token": true
+ },
+ "queuedCapsule": "Starting when your uploads are done.\nCancel",
+ "queuedGenerates": 0,
+ "queuedBeforeUnload": true,
+ "queuedEnd": {
+  "url": "/generations?started=1",
+  "generates": 1,
+  "media": 4,
+  "prompt": "A quiet day by the lake"
+ },
+ "looksWithFlag": {
+  "disabledTiles": 0,
+  "notWithPhotos": 0,
+  "radios": 4
+ },
+ "lookAfterChoose": [
+  "Video",
+  "4 min",
+  "Cartoon"
+ ],
+ "looksWithoutFlag": {
+  "disabledTiles": 2,
+  "notWithPhotos": 2,
+  "radios": 4
+ },
+ "overflow_320": {
+  "sw": 320,
+  "cw": 320
+ },
+ "overflow_320_grid": {
+  "sw": 320,
+  "cw": 320
+ },
+ "overflow_zoom200_equiv": {
+  "sw": 640,
+  "cw": 640
+ },
+ "overflow_text200": {
+  "sw": 400,
+  "cw": 400
+ },
+ "reducedBarTransition": "n/a (no bar)",
+ "afterDrop": {
+  "counter": "3 photos",
+  "overlay": 0
+ },
+ "afterPaste": "6 photos",
+ "textPasteLeftAlone": true
+}

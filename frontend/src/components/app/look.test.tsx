@@ -4,7 +4,7 @@ import { renderToStaticMarkup as html } from "react-dom/server";
 import { LookPanel } from "./LookPicker";
 import { LockedView } from "./CreateLocked";
 import { lookSummary } from "../WatchPage";
-import { AUTO, parseLooks } from "../../lib/looks";
+import { AUTO, lookRequest, normalizeChoice, parseLooks, tiles } from "../../lib/looks";
 import type { LookChoice, LookContext, LooksCaps } from "../../lib/looks";
 import { LOOKS_FIXTURE, looksWith } from "../../lib/looks.fixture";
 import { translate } from "../../lib/i18n";
@@ -55,6 +55,25 @@ describe("Look picker: the tiles", () => {
     expect(count(panel(AUTO, caps, { photos: false, deck: true }), /Not with slides/g)).toBe(2);
     expect(panel()).not.toContain("Not with");
   });
+});
+
+describe("the look gate follows looks_with_media (R250, spec 7 items 36 to 38)", () => {
+  const withMedia = { ...caps, withMedia: true } as LooksCaps;
+  const media = { photos: true, deck: false };
+  it("with the server's flag, 75 photos and 22 videos attached change nothing: every look is selectable, none is dimmed, relabelled 'Not with photos', or reset", () => {
+    const m = panel(AUTO, withMedia, media);
+    expect(count(m, /role="radio"/g)).toBe(4); expect(count(m, /aria-disabled="true"/g)).toBe(0); expect(m).not.toContain("Not with photos");
+    expect(m).toBe(panel(AUTO, withMedia));   // exactly the picker of an empty Create
+  });
+  it("a chosen look is kept after attaching media and after removing it; the request still carries it", () => {
+    const chosen: LookChoice = { look: "cartoon", cast: "auto", extras: [] };
+    expect(normalizeChoice(chosen, withMedia, media)).toEqual({ choice: chosen, reset: null });
+    expect(normalizeChoice(chosen, withMedia, { photos: false, deck: false })).toEqual({ choice: chosen, reset: null });
+    expect(lookRequest(chosen, withMedia, media)).toMatchObject({ look: "cartoon" });
+    expect(tiles(withMedia, media).every((t) => t.state === "ok")).toBe(true);
+  });
+  it("a presentation still decides (its pages ARE the look), flag or not", () => { expect(normalizeChoice({ look: "cartoon", cast: "auto", extras: [] }, withMedia, { photos: true, deck: true }).reset).toBe("deck"); });
+  it("an older server (no flag) keeps today's behaviour: the app promises nothing the server will not do", () => { expect(normalizeChoice({ look: "cartoon", cast: "auto", extras: [] }, caps, media).reset).toBe("photos"); });
 });
 
 describe("Look picker: the cast, in the same surface", () => {

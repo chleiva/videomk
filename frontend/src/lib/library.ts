@@ -24,7 +24,7 @@ export interface VideoLimits {
   /** The per-file limits the server states (20 GB, 4 hours, 5 seconds used since R216; 2 GB and 10 minutes before); the defaults when an older server sends none. */
   maxFileBytes: number; maxSeconds: number; usedSeconds: number;
 }
-export const DEFAULT_MAX_FILE_BYTES = 20_000_000_000, DEFAULT_MAX_SECONDS = 4 * 3600, DEFAULT_USED_SECONDS = 5;   // R216: a 4K 60 fps phone video is 600 to 675 MB a minute: 16:51 is 10 to 11 GB
+export const DEFAULT_MAX_FILE_BYTES = 20_000_000_000, DEFAULT_MAX_SECONDS = 4 * 3600, DEFAULT_USED_SECONDS = 15;   // R216: a 4K 60 fps phone video is 600 to 675 MB a minute: 16:51 is 10 to 11 GB
 export interface Collection { id: string; name: string; emoji?: string; count: number; counts?: KindCounts; cover_id?: string; cover_thumb_url?: string; auto?: boolean }
 export interface Summary {
   plan: "free" | "pro"; limit_bytes: number; used_bytes: number; read_only: boolean; count: number; counts: KindCounts; videos: VideoLimits; can_upgrade: boolean;
@@ -38,7 +38,7 @@ export type SlotStatus = "upload" | "duplicate" | "no_space" | "rejected";
 export interface UploadSlot { index: number; status: SlotStatus; id?: string; url?: string; fields?: Record<string, string>; duplicate_of?: string; reason?: string }
 export interface OrganizePreview { total: number; organized: number; skipped: number; home?: string | null; groups: { name: string; count: number; existing?: boolean; sample_ids?: string[] }[] }
 
-/** A video takes at most this many photos in total: the account's limit from the server (lib/photoLimit.ts; 100 until it has spoken, R230). */
+/** A video takes at most this many photos in total: the account's limit from the server (lib/photoLimit.ts; the technical maximum, 500, until it has spoken). */
 export const maxSelect = (): number => maxVideoPhotos();
 const SEARCH_PAGE = 100;   // the most one search answer carries (the server's own page limit)
 export const MAX_BATCH = 100;        // upload slots per request

@@ -2,15 +2,11 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import KindFilter from "./KindFilter";
-import BigAddDialog from "./BigAddDialog";
 import MediaGrid from "./MediaGrid";
 import MediaViewer from "./MediaViewer";
 import { finishedLine, PendingGrid, PendingNotes, summaryLine } from "./PendingVideos";
-import { ClipNotes } from "./ClipTile";
-import type { KeepControl } from "./ClipTile";
 import type { RawSnapshot, RawTile } from "../../lib/rawVideos";
 import type { Photo } from "../../lib/library";
-import type { ClipItem } from "../../lib/videoClips";
 import { translate } from "../../lib/i18n";
 
 const en = (k: string, p?: Record<string, string | number>) => translate(k, "en", p);
@@ -136,53 +132,10 @@ describe("the viewer", () => {
   });
 });
 
-describe("Keep in my media in Create", () => {
-  const ready = (o: Partial<ClipItem> = {}): ClipItem => ({ key: "c1", name: "a.mp4", state: "ready", pct: 100, id: "clip1", useAudio: false, bytes: 1, slow: false, poster: "blob:x", clip: { id: "clip1", status: "ready", ready: true, useAudio: false, duration: 4 }, ...o });
-  const keep = (state: ReturnType<KeepControl["state"]>, error?: string): KeepControl => ({ state: () => state, error: () => error, onKeep: noop });
-  const view = (items: ClipItem[], k: KeepControl, t = en) => html(<ClipNotes items={items} t={t} onRetry={noop} onRemove={noop} keep={k} />);
-  it("a ready clip offers 'Keep in my media'; once kept (or already kept at upload) it says 'In My media' with a check", () => {
-    expect(view([ready()], keep("idle"))).toContain("Keep in my media"); expect(view([ready()], keep("idle"))).toContain("<button");
-    const done = view([ready()], keep("kept")); expect(done).toContain("In My media"); expect(done).not.toContain("<button"); expect(done).toContain('role="status"');
-    expect(view([ready()], keep("busy"))).toContain("Saving…");
-  });
-  it("a clip still on its way has no Keep yet; two clips are told apart by number", () => {
-    expect(view([ready({ state: "analysing", id: undefined })], keep("idle"))).not.toContain("Keep in my media");
-    const two = view([ready(), ready({ key: "c2", id: "clip2" })], keep("idle"));
-    expect(two).toContain('aria-label="Keep in my media: video 1"'); expect(two).toContain('aria-label="Keep in my media: video 2"');
-  });
-  it("a refusal says why in the server's words, or ours; no keep control means no row", () => {
-    expect(view([ready()], keep("error", "Your videos are full (10 videos)."))).toContain("Your videos are full (10 videos).");
-    expect(view([ready()], keep("error"))).toContain("We could not keep this video. Try again.");
-    expect(html(<ClipNotes items={[ready()]} t={en} onRetry={noop} onRemove={noop} />)).not.toContain("Keep in my media");
-  });
-  it("Spanish", () => { expect(view([ready()], keep("idle"), es)).toContain("Guardar en mis medios"); expect(view([ready()], keep("kept"), es)).toContain("En mis medios"); });
-});
-
-// ---------------------------------------------------------------- R216: the one question before a big add
-describe("the big-add dialog", () => {
-  const f = (size: number) => ({ size } as File);
-  const dlg = (t: typeof en, o: { files?: File[]; bps?: number | null; mobile?: boolean } = {}) =>
-    html(<BigAddDialog files={o.files ?? [f(6_400_000_000)]} bytesPerSecond={o.bps ?? null} mobile={o.mobile ?? false} t={t} onAdd={noop} onCancel={noop} />);
-  it("a labelled modal: title with the count, size, a calm line to keep the tab open, Add and Cancel", () => {
-    const m = dlg(en);
-    expect(m).toContain('role="dialog"'); expect(m).toContain('aria-modal="true"');
-    expect(m).toContain("Add 1 video?"); expect(m).toContain("6.4 GB"); expect(m).toContain("Keep this tab open until it finishes."); expect(m).toContain(">Add<"); expect(m).toContain(">Cancel<");
-    expect(m).not.toContain("on this connection");   // no measured speed: no time line, no invented number
-    expect(m).not.toContain("mobile data");
-    expect(m.indexOf("data-autofocus")).toBeLessThan(m.indexOf(">Add<"));   // the first action holds the focus
-  });
-  it("several files: the plural title; with a measured speed the time is in the sentence", () => {
-    const m = dlg(en, { files: [f(900_000_000), f(1_100_000_000)], bps: 35 * 125_000 });
-    expect(m).toContain("Add 2 videos?"); expect(m).toContain("2 GB · About 1 h 5 min on this connection".replace("About 1 h 5 min", "About 8 min"));
-  });
-  it("mobile data adds one line with the size; in Spanish everything is Spanish", () => {
-    const m = dlg(en, { mobile: true });
-    expect(m).toContain("You are on mobile data. This will use 6.4 GB.");
-    const e = dlg(es, { mobile: true, bps: 35 * 125_000 });
-    expect(e).toContain("¿Agregar 1 video?"); expect(e).toContain("Estás con datos móviles. Esto usará 6.4 GB."); expect(e).toContain("Unos 25 min con esta conexión");
-    expect(e).toContain("Mantén esta pestaña abierta hasta que termine."); expect(e).toContain(">Agregar<"); expect(e).toContain(">Cancelar<");
-  });
-  it("never says check, scan, verify, safe or review", () => {
-    for (const m of [dlg(en, { mobile: true, bps: 1e6 }), dlg(es, { mobile: true, bps: 1e6 })]) expect(m.toLowerCase()).not.toMatch(/check|scan|verif|safe|safety|review|revis|segur/);
+// R250: no question before an upload, at any size, in Create or in My media: the dialog, its strings and the old "Keep in my media" row of the clip tile are gone
+describe("no confirmation before an upload", () => {
+  it("the big-add dialog and its words do not exist in either language", async () => {
+    const { EN, ES } = await import("../../i18n/catalog");
+    for (const cat of [EN, ES]) expect(Object.keys(cat).filter((k) => k.startsWith("media.v_big_") || k.startsWith("create.clip_sound_") || k.startsWith("create.clip_first5") || k.startsWith("create.clip_privacy"))).toEqual([]);
   });
 });

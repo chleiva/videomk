@@ -94,13 +94,6 @@
 .caps-retry { min-height: 3rem; min-width: 3rem; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill); background: var(--primary-container); color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; }
 .caps-retry:hover { filter: brightness(0.97); }
 .caps-retry:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.attach-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-3); }
-.attach { position: relative; width: 3.5rem; height: 3.5rem; border-radius: var(--radius-field); overflow: hidden; background: var(--surface-3); flex: none; }
-.attach img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.attach-x { position: absolute; top: 2px; right: 2px; width: 1.5rem; height: 1.5rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--scrim); color: var(--on-scrim); }
-.attach-busy, .attach-bad { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--overlay); color: var(--on-scrim); font-weight: 800; }
-.attach.is-failed, .attach.is-unsupported, .attach.is-no_space { box-shadow: inset 0 0 0 2px var(--danger); }
-.attach-count { margin-left: var(--space-2); font-size: var(--fs-footnote); color: var(--text-secondary); }
 .dots { display: flex; gap: var(--space-1); }
 .dots i { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--surface-3); }
 .dots i.on { background: var(--primary); }

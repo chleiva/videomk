@@ -12,6 +12,8 @@ import type { LengthLimits, PlanState } from "./plan";
 import { parseDictationCaps } from "./betterDictation";
 import type { DictationCaps } from "./betterDictation";
 import { parseVideoUploadCaps } from "./videoClips";
+import { parsePricing } from "./quote";
+import type { PricingCaps } from "./quote";
 import { libraryEntryId } from "./libraryClips";
 import { maxVideoPhotos, setPhotoLimit } from "./photoLimit";
 import type { LibraryMediaEntry } from "./libraryClips";
@@ -29,6 +31,8 @@ export interface Capabilities {
   dictation?: DictationCaps;   // Better dictation (Pro, Max): docs/BETTER_DICTATION_CLIENTS_2026-11-28.md
   video_recovery?: VideoRecoveryCaps;   // continue a failed video from where it stopped (docs/VIDEO_RECOVERY_2026-11-29.md); absent or not available: the old "Try again" only
   video_upload?: VideoUploadCaps;   // the person's own clips (docs/VIDEO_UPLOAD_CLIENTS_2026-11-28.md); absent: no "Add a video"
+  quote?: boolean;                  // R248: POST .../videos/quote exists: the price, the time and the fit come from the server (absent: the local price)
+  pricing?: PricingCaps;            // R248: `quote_required` true means the number is the server's alone (the local rule is not used)
   first_video?: FirstVideoCaps;     // R196: the five starter ideas of a person's first video (docs/FIRST_VIDEO_EXPERIENCE_DESIGN.md); absent where the server has the policy off
 }
 
@@ -260,8 +264,8 @@ export function parseCapabilities(b: any): Capabilities | null {
   return {
     aspects: b.aspects, resolutions: b.resolutions, platforms: Array.isArray(b.platforms) ? b.platforms : [], languages: Array.isArray(b.languages) ? b.languages : [], lengths: b.lengths,
     max_photos: b.max_photos, plan_max_photos: typeof b.plan_max_photos === "number" ? b.plan_max_photos : undefined, intake: b.intake !== false, deck: parseDeckCaps(b.deck), watermark: parseWatermarkCaps(b.watermark),
-    looks: parseLooks(b.looks), ...(limits.planMaxSeconds != null || limits.locked.length ? { limits } : {}), ...(plans.plan || plans.free ? { plans } : {}), dictation: parseDictationCaps(b.dictation),
-    video_upload: parseVideoUploadCaps(b.video_upload), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video),
+    looks: parseLooks(b.looks, b.looks_with_media === true), ...(limits.planMaxSeconds != null || limits.locked.length ? { limits } : {}), ...(plans.plan || plans.free ? { plans } : {}), dictation: parseDictationCaps(b.dictation),
+    video_upload: parseVideoUploadCaps(b.video_upload), video_recovery: parseVideoRecoveryCaps(b.video_recovery), first_video: parseFirstVideoCaps(b.first_video), ...(b.quote === true ? { quote: true } : {}), pricing: parsePricing(b.pricing),
   };
 }
 

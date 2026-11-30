@@ -8,31 +8,29 @@ import MediaGrid from "./MediaGrid";
 import { useLibrary } from "./useLibrary";
 import { emptySelection } from "../../lib/library";
 import type { Photo, Selection } from "../../lib/library";
-import { kindTally, limitByKind, pickerUseKey } from "../../lib/mediaVideos";
+import { limitByKind } from "../../lib/mediaVideos";
+import { libraryRoom } from "../../lib/attach";
 import { useLocale } from "../../lib/useLocale";
 
-export default function MediaPicker({ max, onClose, onUse, initialQuery = "" }: { max: number; onClose: () => void; onUse: (p: Photo[]) => void; initialQuery?: string }) {
+export default function MediaPicker({ max, onClose, onUse, initialQuery = "", taken = [] }: { max: number; onClose: () => void; onUse: (p: Photo[]) => void; initialQuery?: string; taken?: string[] }) {
   const { t } = useLocale();
   const lib = useLibrary();
   const [sel, setSel] = useState<Selection>(emptySelection);
   const [known, setKnown] = useState<Photo[]>([]);   // what was shown when it was ticked: a tick survives a new search or filter
-  const [dropped, setDropped] = useState<"video" | "photo" | null>(null);
   const caps = { photos: max, videos: max };   // R230: no separate cap on videos: `max` is the room left in the ONE total of photos and videos
   const all = [...lib.items, ...known.filter((k) => !lib.items.some((p) => p.id === k.id))];
   const picked = sel.ids.map((id) => all.find((p) => p.id === id)).filter(Boolean) as Photo[];
-  const tally = kindTally(sel.ids, all);
   const empty = !lib.loading && lib.items.length === 0 && !lib.query && lib.kind === "all";
   // the grid asks this before any change: the ticks that fit, oldest first; the one that does not is said
   const accept = (next: Selection): Selection => {
-    const r = limitByKind(next.ids, all, caps, max);
-    setDropped(r.droppedVideos ? "video" : r.droppedPhotos ? "photo" : null);
+    const r = limitByKind(next.ids.filter((id) => !taken.includes(id)), all, caps, max);   // an item already in this video is not taken twice; videos and photos fill the same room, with no message
     return { ids: r.ids, anchor: next.anchor };
   };
   const choose = (s: Selection) => { setSel(s); setKnown((k) => [...k, ...lib.items.filter((p) => s.ids.includes(p.id) && !k.some((x) => x.id === p.id))]); };
-  const use = pickerUseKey(tally.photos, tally.videos);
+  const left = libraryRoom(max, picked.length);
   const selectAll = () => choose(lib.items.length ? accept({ ids: lib.items.map((p) => p.id), anchor: lib.items[0].id }) : emptySelection);
   return (
-    <Sheet title={t("media.v_picker_title")} onClose={onClose}>
+    <Sheet title={t("cx.lib.title")} onClose={onClose}>
       <div className="picker">
         <div className="search-pill is-open picker-search" role="search"><Icon name="search" size={18} /><input type="search" value={lib.query} placeholder={t("media.search_ph")} aria-label={t("media.search_label")} onChange={(e) => lib.setQuery(e.target.value)} /></div>
         <KindFilter className="picker-kind" value={lib.kind} counts={lib.counts} onChange={lib.setKind} />
@@ -45,9 +43,9 @@ export default function MediaPicker({ max, onClose, onUse, initialQuery = "" }: 
             : <MediaGrid items={lib.items} grouped={!lib.query.trim()} selection={sel} onSelection={choose} canSelect={accept} selectOnly max={max} hasMore={lib.more} onMore={lib.loadMore} />}
         </div>
         <div className="dialog-actions">
-          {dropped && <p className="hint" role="status">{t("media.max_select", { n: max })}</p>}
-          <button type="button" className="btn btn-line btn-sm" onClick={selectAll} disabled={lib.items.length === 0}>{t("media.select_all")}</button>
-          <button type="button" className="btn btn-primary btn-sm" disabled={picked.length === 0} onClick={() => onUse(picked)}>{t(use.key, use.params)}</button>
+          <button type="button" className="btn btn-line btn-sm" onClick={selectAll} disabled={lib.items.length === 0}>{t("cx.grid.select_all", { n: lib.items.length })}</button>
+          {picked.length > 0 && left <= 20 && <span className="picker-room" role="status">{t("cx.lib.room", { n: left })}</span>}
+          <button type="button" className="btn btn-primary btn-sm" disabled={picked.length === 0} onClick={() => onUse(picked)}>{t("cx.lib.add", { n: picked.length })}</button>
         </div>
       </div>
     </Sheet>

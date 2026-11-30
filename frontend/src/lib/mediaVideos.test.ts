@@ -157,7 +157,7 @@ describe("the poster of a video and its facts as the server sends them", () => {
   it("an original keeps its facts, the per-file limits come with the summary, and the defaults hold when an older server sends none", () => {
     expect(parsePhoto({ id: "v", kind: "video", added: "x", duration: 154.2, has_audio: true, original: true, used_seconds: 5, thumb_url: "https://t" })).toMatchObject({ original: true, usedSeconds: 5, duration: 154.2 });
     expect(parseVideoLimits({ enabled: true, limit_items: 10, can_add: true, max_file_bytes: 20000000000, max_seconds: 14400, used_seconds: 5 })).toMatchObject({ maxFileBytes: 20000000000, maxSeconds: 14400, usedSeconds: 5 });
-    expect(parseVideoLimits({ enabled: true, can_add: true })).toMatchObject({ maxFileBytes: 20_000_000_000, maxSeconds: 14400, usedSeconds: 5 });
+    expect(parseVideoLimits({ enabled: true, can_add: true })).toMatchObject({ maxFileBytes: 20_000_000_000, maxSeconds: 14400, usedSeconds: 15 });
   });
   it("a video keeps its length, sound and one-line description; a photo has none of them", () => {
     expect(parsePhoto({ id: "v", kind: "video", added: "x", duration: 4.2, has_audio: true, sound: true, description: "  Waves.  ", thumb_url: "https://t" })).toMatchObject({ kind: "video", duration: 4.2, hasAudio: true, sound: true, description: "Waves." });
