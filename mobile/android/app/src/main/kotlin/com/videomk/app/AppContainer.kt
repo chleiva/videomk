@@ -20,6 +20,7 @@ class AppContainer(
     val appContext: Context,
     val config: AppConfig? = AppConfig.from(BuildConfig.API_BASE, BuildConfig.AUTH_DOMAIN, BuildConfig.CLIENT_ID, BuildConfig.AUTH_REDIRECT_URI),
     store: TokenStore? = null,
+    private val billingOverride: com.videomk.app.core.BillingGateway? = null,
 ) {
     val http = defaultHttpClient()
     /** "Tell me when it's ready": the switch on the Making screen and the local notification behind it. */
@@ -106,19 +107,24 @@ class AppContainer(
     val wholeVideos: com.videomk.app.data.RawVideoController? by lazy { mediaApi?.let { com.videomk.app.data.RawVideoController(appContext, it, http, appScope, uploader = DebugHooks.fakeRawUploader(appContext), name = "whole-videos", transient = true, gate = uploadGate) } }
 
     /**
-     * R280: Google Play billing. The Play Billing Library (`billing-ktx:9.1.0`) was not in the offline Gradle cache when this was built, so the gateway is [com.videomk.app.core.UnavailableBillingGateway] until the
-     * real one is added (docs/PAYMENTS_SLICE2_2026-11-30.md section 7): the plans screen then says purchases are not available on this device. The server switch stays off until then.
+     * R280: Google Play billing: the real gateway ([com.videomk.app.core.PlayBillingGateway], Play Billing Library 9.1.0). Built only when the plans controller is first asked for, which happens only when the
+     * server says `purchases.google` is true: with it off (the bundled default) nothing here is created and the app makes no billing connection. [billingOverride] lets a test bind a fake.
      */
-    val billingGateway: com.videomk.app.core.BillingGateway by lazy { com.videomk.app.core.UnavailableBillingGateway }
-    private var plansCtl: Pair<String, com.videomk.app.core.PlansController>? = null
+    val billingGateway: com.videomk.app.core.BillingGateway by lazy { billingOverride ?: com.videomk.app.core.createPlayBillingGateway(appContext, foregroundActivity) }
+    /** The Activity in front, held weakly (the Play sheet needs one). Registered at start, because the gateway is built after the first Activity is already on screen; it holds no billing object. */
+    val foregroundActivity = com.videomk.app.core.ForegroundActivity(appContext.applicationContext as android.app.Application)
+    private var plansCtl: Triple<String, com.videomk.app.core.PlansController, kotlinx.coroutines.Job>? = null
     /** One controller per pay address (the address comes from the capabilities), living as long as the process so a purchase in flight survives closing the sheet. */
     fun plansController(apiBase: String, onPlanChanged: suspend () -> Unit): com.videomk.app.core.PlansController? {
-        plansCtl?.takeIf { it.first == apiBase }?.let { return it.second }
         val a = auth ?: return null; val cfg = config ?: return null
+        val key = apiBase + "|" + a.userId   // another account signing in on this phone gets its own controller (and its own obfuscated account id)
+        plansCtl?.takeIf { it.first == key }?.let { return it.second }
         val base = apiBase.toHttpUrlOrNull() ?: return null
         val api = ApiClient(cfg, a, http, appVersion = BuildConfig.VERSION_NAME)
-        return com.videomk.app.core.PlansController(billingGateway, com.videomk.app.core.ApiPayApi(api, base), com.videomk.app.data.PendingTokensPrefs(appContext), onPlanChanged)
-            .also { it.listen(appScope); plansCtl = apiBase to it }
+        plansCtl?.third?.cancel()   // the previous account's controller stops listening to Play
+        val ctl = com.videomk.app.core.PlansController(billingGateway, com.videomk.app.core.ApiPayApi(api, base), com.videomk.app.data.PendingTokensPrefs(appContext), onPlanChanged)
+        plansCtl = Triple(key, ctl, ctl.listen(appScope))
+        return ctl
     }
 
     /** The capabilities and the request check. The debug build can swap in fake ones (see DebugHooks). */

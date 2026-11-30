@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import java.text.NumberFormat
 import java.util.Currency
@@ -60,7 +62,8 @@ data class StoreProduct(val plan: PayPlan, val interval: PayInterval, val format
 /** How Play should replace the plan the person has: at once with proration (a higher plan, or monthly to yearly), or at the renewal (a lower one). */
 enum class ReplaceMode { UpgradeNow, AtRenewal }
 
-data class PurchaseRequest(val product: StoreProduct, val obfuscatedAccountId: String, val replaceToken: String? = null, val mode: ReplaceMode? = null)
+/** [replaceToken] is the purchase being replaced, [replaceProductId] its subscription product (`videomk_pro`...): the gateway tells Play by product (9.1.0's current way), the token proves the person holds it. */
+data class PurchaseRequest(val product: StoreProduct, val obfuscatedAccountId: String, val replaceToken: String? = null, val mode: ReplaceMode? = null, val replaceProductId: String? = null)
 data class OwnedPurchase(val token: String, val productId: String, val pending: Boolean = false)
 
 /** What Play tells the app about a purchase (`onPurchasesUpdated`, also for purchases made outside the app or approved later). */
@@ -72,7 +75,7 @@ sealed interface PurchaseEvent {
     data class Failed(val reason: String = "failed") : PurchaseEvent
 }
 
-/** The Play Billing Library behind an interface. The real one needs `com.android.billingclient:billing-ktx:9.1.0` (see docs/PAYMENTS_SLICE2_2026-11-30.md); [UnavailableBillingGateway] stands in until it does. */
+/** The Play Billing Library behind an interface. The real one is [PlayBillingGateway] (billing-ktx 9.1.0); [UnavailableBillingGateway] stays for tests and for a build without Play. */
 interface BillingGateway {
     /** Every purchase result, as Play reports it. */
     val events: SharedFlow<PurchaseEvent>
@@ -232,7 +235,7 @@ class PlansController(
                 mode = if (PaySkus.rank(product.plan, product.interval) > PaySkus.rank(cur.first, cur.second)) ReplaceMode.UpgradeNow else ReplaceMode.AtRenewal
                 if (replace == null) { _state.update { it.copy(flow = PurchaseFlow.Failed("failed")) }; return }
             }
-            if (!billing.launch(PurchaseRequest(product, id, replace, mode))) _state.update { it.copy(flow = PurchaseFlow.Failed("failed")) }
+            if (!billing.launch(PurchaseRequest(product, id, replace, mode, cur?.let { PaySkus.productId(it.first) }))) _state.update { it.copy(flow = PurchaseFlow.Failed("failed")) }
         } finally { _state.update { it.copy(busy = false) } }
     }
 
@@ -271,8 +274,32 @@ class PlansController(
         if (tokens.isNotEmpty()) confirm(tokens)
     }
 
-    private suspend fun confirm(tokens: List<String>) {
-        _state.update { it.copy(flow = PurchaseFlow.Verifying) }
+    private val confirmLock = Mutex()
+    /** Tokens the server has accepted in this process: the quiet check at resume does not send them again. */
+    private val confirmed = HashSet<String>()
+    private var lastQuietSync = Long.MIN_VALUE / 2
+
+    /**
+     * The quiet check, at app start and on every resume while Play purchases are on (design 3.5, slice 2 section 7): ask Play what it holds and send tokens the server has not accepted in this process
+     * (a purchase made on another device, in the Play Store, or approved while the app was closed), plus any kept token. Shows nothing: no screen, no message; only the plan and wallet refresh
+     * when something changed, and "waiting for approval" when a payment is pending. At most once per [QUIET_GAP_MS].
+     */
+    suspend fun syncQuiet(now: Long = System.currentTimeMillis()) {
+        if (now - lastQuietSync < QUIET_GAP_MS) return
+        lastQuietSync = now
+        val keptTokens = kept.all().toList()
+        if (keptTokens.isNotEmpty()) confirm(keptTokens, quiet = true)
+        if (!billing.connect()) return
+        val owned = billing.owned() ?: return
+        val fresh = owned.filter { !it.pending && PaySkus.plan(it.productId) != null && it.token !in confirmed }.map { it.token }
+        if (owned.any { it.pending } && fresh.isEmpty()) { _state.update { if (it.flow == PurchaseFlow.Idle) it.copy(flow = PurchaseFlow.Pending) else it }; return }
+        if (fresh.isEmpty()) return
+        fresh.forEach { kept.add(it) }
+        confirm(fresh, quiet = true)
+    }
+
+    private suspend fun confirm(tokens: List<String>, quiet: Boolean = false): Unit = confirmLock.withLock {
+        if (!quiet) _state.update { it.copy(flow = PurchaseFlow.Verifying) }
         var best: PurchaseFlow? = null
         var changed = false
         for (token in tokens.distinct()) {
@@ -281,10 +308,11 @@ class PlansController(
                     is VerifyOutcome.Ok -> when (r.result) {
                         "pending" -> PurchaseFlow.Pending   // the token stays: Play pays it later
                         "ended" -> { kept.remove(token); PurchaseFlow.Failed("verification_failed") }
-                        else -> { kept.remove(token); changed = true; PurchaseFlow.Done(r.plan) }
+                        else -> { kept.remove(token); confirmed += token; changed = r.result == "verified" || !quiet; PurchaseFlow.Done(r.plan) }
                     }
                     is VerifyOutcome.Refused -> {
                         if (r.code != "plan_managed_elsewhere") kept.remove(token)   // it cannot become valid: stop sending it
+                        confirmed += token   // answered: the quiet check does not ask again in this process
                         PurchaseFlow.Failed(r.code)
                     }
                     VerifyOutcome.Off -> { _state.update { it.copy(phase = PlansPhase.Off) }; PurchaseFlow.Idle }
@@ -293,7 +321,8 @@ class PlansController(
             } catch (c: CancellationException) { throw c } catch (_: Exception) { PurchaseFlow.Finishing }
             best = pick(best, flow)
         }
-        _state.update { it.copy(flow = best ?: PurchaseFlow.Idle) }
+        // a quiet check never puts a message on the screen, except that a payment is waiting for approval
+        if (!quiet || best is PurchaseFlow.Pending) _state.update { it.copy(flow = best ?: PurchaseFlow.Idle) }
         if (changed) { runCatching { onPlanChanged() }; load2() }
     }
 
@@ -302,6 +331,8 @@ class PlansController(
         val p = pay.prepare()
         if (p is PrepareOutcome.Ready) _state.update { it.copy(current = p.current) }
     }
+
+    private companion object { const val QUIET_GAP_MS = 30_000L }
 
     /** Several tokens, one thing to say: a success wins, then a payment still being finished, then waiting, then a refusal. */
     private fun pick(a: PurchaseFlow?, b: PurchaseFlow): PurchaseFlow {
