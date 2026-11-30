@@ -15,7 +15,7 @@ const { title = "VideoMK", description, locale = "en", alternates = true, ogImag
 const L: Locale = locale;
 const tr = (k: string) => translate(k, L);
 const here = (Astro.url.pathname || "/").replace(/index\.html$/, "");
-const footer = [["/privacy", "footer.privacy"], ["/terms", "footer.terms"], ["/support", "footer.support"], ["/delete-account", "footer.delete"]] as const;
+const footer = [["/privacy", "footer.privacy"], ["/terms", "footer.terms"], ["/refunds", "footer.refunds"], ["/support", "footer.support"], ["/delete-account", "footer.delete"]] as const;
 ---
 <html lang={L} class="marketing">
 	<head>

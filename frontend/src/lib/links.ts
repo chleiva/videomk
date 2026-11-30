@@ -6,7 +6,7 @@ import type { Locale } from "./i18n";
 /** Paths that exist in the app (app.videomk.com). */
 export const APP_PATHS = { videos: "/generations", create: "/new", watch: "/watch", edit: "/edit", credits: "/wallet", feedback: "/feedback", signin: "/signin", media: "/media", settings: "/settings" } as const;
 /** Paths that exist on the marketing site (videomk.com), English; Spanish lives under /es. */
-export const SITE_PATHS = { home: "/", privacy: "/privacy", terms: "/terms", support: "/support", deleteAccount: "/delete-account" } as const;
+export const SITE_PATHS = { home: "/", privacy: "/privacy", terms: "/terms", refunds: "/refunds", support: "/support", deleteAccount: "/delete-account" } as const;
 
 function join(base: string, path: string): string {
   if (!path || path === "/") return base + "/";

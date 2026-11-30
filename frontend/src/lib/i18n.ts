@@ -60,7 +60,7 @@ export function pathForLocale(path: string, locale: Locale): string {
 
 /** The locale a path is written in (the /es/ prefix), else null (the app pages have no prefix: they follow the saved choice). */
 export function localeOfPath(path: string): Locale | null {
-  return path === "/es" || path.startsWith("/es/") ? "es" : path === "/" || /^\/(privacy|terms|support|delete-account)(\/|$)/.test(path) ? "en" : null;
+  return path === "/es" || path.startsWith("/es/") ? "es" : path === "/" || /^\/(privacy|terms|refunds|support|delete-account)(\/|$)/.test(path) ? "en" : null;
 }
 
 /** The headers every API call carries so the server answers in the person's language (docs/CREATE_API.md). */
