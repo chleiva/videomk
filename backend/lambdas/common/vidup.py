@@ -12,6 +12,7 @@ Records live in the existing usage table (no new table; the launcher already rea
 Status: pending (slot made, nothing uploaded) -> analysing -> ready | rejected | failed. Only `ready` is ever usable. `rejected` = the checks said no (nothing stored,
 nothing passed on). `failed` = the checks could not run (fails closed, same result for the video; the daily count is given back).
 """
+import datetime
 import hashlib
 import logging
 import os
@@ -475,6 +476,27 @@ def clean_line(text: Any, limit: int) -> str:
     return s[:limit].rstrip()
 
 
+_TAKEN = re.compile(r"^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?")
+
+
+def norm_taken(value: Any, now: Optional[float] = None) -> str:
+    """R254: the capture time of a clip as the story catalogue wants it, 'YYYY-MM-DDTHH:MM:SS' (the library item's own form; a zone suffix is dropped, as for the photos' EXIF times), or '' when `value` is not a
+    believable time: not a date, before 2000 (a phone's unset clock, QuickTime's 1904 epoch) or more than two days ahead. The person's app may send it with the slot (`taken`); the container's own
+    creation time is the fallback (`created_tag`)."""
+    m = _TAKEN.match(str(value or "").strip())
+    if not m:
+        return ""
+    y, mo, d, hh, mi, ss = (int(x) if x else 0 for x in m.groups())
+    try:
+        t = datetime.datetime(y, mo, d, hh, mi, ss)
+    except ValueError:
+        return ""
+    ref = datetime.datetime.utcfromtimestamp(time.time() if now is None else now)
+    if t.year < 2000 or t > ref + datetime.timedelta(days=2):
+        return ""
+    return t.strftime("%Y-%m-%dT%H:%M:%S")
+
+
 def assets_for_plan(recs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """What the launcher passes the planning step for each clip (small: ids, the key in the video's own folder, metadata, the description). `V1`, `V2`, ... in order."""
     out = []
@@ -482,7 +504,8 @@ def assets_for_plan(recs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         lines, at = sample_lines([clean_line(x, 110) for x in (rec.get("lines") or [])])
         out.append({"id": f"V{n}", "clip": rec.get("clip_id") or rec.get("id"), "w": int(rec["w"]), "h": int(rec["h"]), "duration": float(rec["duration"]), "audio": bool(rec.get("audio_used")),
                     "key": rec.get("asset_key"), "audio_key": rec.get("asset_audio_key"), "lines": lines, **({"line_at": at} if at != list(range(1, len(lines) + 1)) else {}),
-                    "summary": clean_line(rec.get("summary"), 160), "speech": clean_line(rec.get("transcript"), 400) if rec.get("audio_used") else ""})
+                    "summary": clean_line(rec.get("summary"), 160), "speech": clean_line(rec.get("transcript"), 400) if rec.get("audio_used") else "",
+                    **({"taken": taken} if (taken := norm_taken(rec.get("taken")) or norm_taken(rec.get("created_tag"))) else {})})   # R254: when the clip was filmed, so the story can place it among dated photos
     return out
 
 

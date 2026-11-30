@@ -1,0 +1,577 @@
+{
+ "started": "2026-11-30T07:28:04Z",
+ "steps": {
+  "capabilities": {
+   "status": 200,
+   "video_upload": {
+    "enabled": true,
+    "available": true,
+    "paused": false,
+    "clips_per_day": 500,
+    "clips_left_today": 500,
+    "clips_per_video": 500,
+    "max_bytes": 235929600,
+    "used_seconds": 15.0,
+    "formats": [
+     "video/mp4",
+     "video/quicktime",
+     "video/webm"
+    ],
+    "api_url": "https://nct71w0g7b.execute-api.eu-west-1.amazonaws.com",
+    "requires_plan": null,
+    "prepare_after_create": true,
+    "understands_long_videos": true,
+    "whole_file": true,
+    "whole_file_limits": {
+     "max_bytes": 20000000000,
+     "max_seconds": 14400,
+     "light_seconds": 20,
+     "transient_days": 7,
+     "transient_bytes": 20000000000,
+     "upload": "library_raw_multipart",
+     "flag": "transient"
+    }
+   },
+   "looks_with_media": true,
+   "pricing": {
+    "model": "v1",
+    "credit_scale": 1,
+    "quote_required": false,
+    "quote_path": "videos/quote",
+    "token_ttl_s": 600,
+    "show": "credits"
+   }
+  },
+  "photos_upload": {
+   "count": 30,
+   "path": "uploads",
+   "bytes": 34581354,
+   "s": 5.3
+  },
+  "clips": {
+   "files": 12,
+   "ready": 12,
+   "statuses": {
+    "c03.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c06.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c10.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c01.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c02.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c04.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c05.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c07.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c08.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c09.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c11.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c12.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    }
+   },
+   "s": 25.5
+  },
+  "clip_records": {
+   "c05.mp4": {
+    "status": "ready",
+    "duration": 15.0,
+    "source_duration": 15.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "speech",
+    "audio_used": true,
+    "c_vidup": 0.003145,
+    "described": true,
+    "transcript_words": 41,
+    "transcript_head": "So without further ado, let's celebrate the last day of the seven days of Leave No Trace. "
+   },
+   "c12.mp4": {
+    "status": "ready",
+    "duration": 10.0,
+    "source_duration": 10.0,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "c_vidup": 0.001576,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c09.mp4": {
+    "status": "ready",
+    "duration": 15.0,
+    "source_duration": 16.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "speech",
+    "audio_used": true,
+    "c_vidup": 0.003515,
+    "described": true,
+    "transcript_words": 43,
+    "transcript_head": "Cat hole, but pack out your paper, the entire roll. Don't burn your TP or any of your tras"
+   },
+   "c07.mp4": {
+    "status": "ready",
+    "duration": 14.0,
+    "source_duration": 14.0,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "c_vidup": 0.001729,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c08.mp4": {
+    "status": "ready",
+    "duration": 12.03,
+    "source_duration": 12.03,
+    "w": 720.0,
+    "h": 1280.0,
+    "audio_state": "no_speech",
+    "audio_used": true,
+    "c_vidup": 0.00256,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c02.mp4": {
+    "status": "ready",
+    "duration": 12.03,
+    "source_duration": 12.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "no_speech",
+    "audio_used": true,
+    "c_vidup": 0.003006,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c10.mp4": {
+    "status": "ready",
+    "duration": 15.0,
+    "source_duration": 15.03,
+    "w": 720.0,
+    "h": 1280.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "c_vidup": 0.001576,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c03.mp4": {
+    "status": "ready",
+    "duration": 10.0,
+    "source_duration": 10.0,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "c_vidup": 0.001681,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c06.mp4": {
+    "status": "ready",
+    "duration": 10.0,
+    "source_duration": 10.0,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "c_vidup": 0.001445,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c11.mp4": {
+    "status": "ready",
+    "duration": 14.0,
+    "source_duration": 14.0,
+    "w": 720.0,
+    "h": 1280.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "c_vidup": 0.001732,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c04.mp4": {
+    "status": "ready",
+    "duration": 14.03,
+    "source_duration": 14.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "speech",
+    "audio_used": true,
+    "c_vidup": 0.00341,
+    "described": true,
+    "transcript_words": 27,
+    "transcript_head": "The other Los Angeles flight is D8. Orlando, Florida is D20. San Juan is D24, and St. Thom"
+   },
+   "c01.mp4": {
+    "status": "ready",
+    "duration": 13.03,
+    "source_duration": 13.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "speech",
+    "audio_used": true,
+    "c_vidup": 0.003101,
+    "described": true,
+    "transcript_words": 22,
+    "transcript_head": "D5. Los Angeles. D5. I have two Los Angeles flights. One is going from Los Angeles to Los "
+   }
+  },
+  "videos_upload": {},
+  "quote": {
+   "status": 200,
+   "credits": 1,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 1.0
+    }
+   ],
+   "eta_seconds": {
+    "low": 249,
+    "high": 418
+   },
+   "capacity": {
+    "fits_all": false,
+    "photos_fit": 25,
+    "clips_fit": 3,
+    "would_leave_out": 14,
+    "suggested_minutes": 3.0
+   },
+   "attachments": {
+    "photos": 30,
+    "videos": 12,
+    "sources": 0
+   },
+   "allowed": true,
+   "issues": [],
+   "model": "v1"
+  },
+  "generate": {
+   "status": 202,
+   "answer": "{'message': 'workflow started', 'video_id': '12e07a15-7e80-566c-8e1e-ccb4e87bd41e', 'startDate': '2026-11-30T07:28:45.547000+00:00', 'look': {'style': 'real', 'asked': ['real'], 'adapted': [], 'presenter': False, 'chosen': 'real', 'applied': 'real', 'enforced': True, 'recipe': 'footage', 'extras': [], 'reason': None}}",
+   "attachments": 42
+  }
+ },
+ "case": 1,
+ "prompt": "Tell the story of our trip",
+ "caps_usd": {
+  "task_hard": 1.5,
+  "script": 0.55
+ },
+ "throwaway_user": "22f5e4e4...",
+ "polling_timeline": [
+  {
+   "t": 2.9,
+   "status": "STARTED_PROCESSING",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 409,
+   "cost_so_far": 0.0286
+  },
+  {
+   "t": 11.2,
+   "status": "PLOT_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 409,
+   "cost_so_far": 0.0286
+  },
+  {
+   "t": 60.5,
+   "status": "ASSETS_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": 16,
+   "scene_total": 16,
+   "live_line": "Putting the scenes together",
+   "http": 409,
+   "cost_so_far": 0.161
+  },
+  {
+   "t": 201.0,
+   "status": "COMPLETE",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 200,
+   "cost_so_far": 0.1912
+  }
+ ],
+ "video_id": "12e07a15-7e80-566c-8e1e-ccb4e87bd41e",
+ "wall_s": 201,
+ "final_http": 200,
+ "row": {
+  "c_intake": 0.000139,
+  "c_photos": 0.018721,
+  "c_render": 0.030146,
+  "c_script": 0.091895,
+  "c_speech": 0.02178,
+  "c_vidup": 0.028476,
+  "cost_usd": 0.161011,
+  "credits_charged": 1.0,
+  "est_extra_usd": 0.04788,
+  "media_used": {
+   "clips_used": 2.0,
+   "photos_used": 30.0,
+   "total": 42.0
+  },
+  "n_attach": 42.0,
+  "n_beats": 16.0,
+  "planner": "v3",
+  "status": "COMPLETE",
+  "title": "Our April Road Trip: Smokies to Zion",
+  "vidup_ids": [
+   "ff80e3fd73234f569d624ddfdaaaca86",
+   "8e64f41daa6f42ecb5fb39733fa19011",
+   "c867781130794191b3ce2bb409fc44f4",
+   "e55b5704366c49d1bf554698ba606c1f",
+   "33d3163ce58d4ef6a068e0dcbd60f08c",
+   "ca73a8d9073b42d2bb5e902fe2533a79",
+   "607ed8c095b24407bb653f9e5db5d271",
+   "8503c3bbd8b34f70851cb4fb6bdf7c38",
+   "4351b2fd4ee14594b07c881a3462531f",
+   "af2feed8dcb24e9f80f60b41966cfdfd",
+   "ce02ca8d91ef4e7b9d2228eef84c1216",
+   "3df7e20747a44fd8be0e1730c50ae4ea"
+  ]
+ },
+ "total_cost_usd": 0.1912,
+ "response_fields": {
+  "used": {
+   "photos": 30,
+   "clips": 2,
+   "total": 42
+  },
+  "left_out": {
+   "count": 10
+  },
+  "left_out_line": "Your video uses 32 of your 42 photos and videos, the ones that fit its length best.",
+  "title": "Our April Road Trip: Smokies to Zion",
+  "duration_s": null,
+  "look": {
+   "applied": "real",
+   "by": "auto",
+   "cast": [],
+   "chosen": "real",
+   "extras": [],
+   "recipe": "footage",
+   "repaired": 0,
+   "share": 1,
+   "why": "Made from your own photos."
+  },
+  "planner": "v3",
+  "skipped_media": null
+ },
+ "ffprobe": {
+  "programs": [],
+  "stream_groups": [],
+  "streams": [
+   {
+    "codec_type": "video",
+    "width": 1080,
+    "height": 1920
+   },
+   {
+    "codec_type": "audio"
+   }
+  ],
+  "format": {
+   "duration": "75.857007",
+   "size": "37834501"
+  }
+ },
+ "generation_keys": [
+  "audio/022b41bd84a58c93.f0.json",
+  "audio/022b41bd84a58c93.words.json",
+  "audio/24113c88c09b0fe6.f0.json",
+  "audio/24113c88c09b0fe6.words.json",
+  "audio/3471e6c168730bf0.f0.json",
+  "audio/3471e6c168730bf0.words.json",
+  "audio/41814873ba1d9c14.f0.json",
+  "audio/41814873ba1d9c14.words.json",
+  "audio/464d290cb1f883bf.f0.json",
+  "audio/464d290cb1f883bf.words.json",
+  "audio/4ab0473b51d50a4e.f0.json",
+  "audio/4ab0473b51d50a4e.words.json",
+  "audio/4e013e48d4bbbd30.f0.json",
+  "audio/4e013e48d4bbbd30.words.json",
+  "audio/81d998b843438da3.f0.json",
+  "audio/81d998b843438da3.words.json",
+  "audio/8cbd393bf0df3138.f0.json",
+  "audio/8cbd393bf0df3138.words.json",
+  "audio/98f4a47920c6c7b9.f0.json",
+  "audio/98f4a47920c6c7b9.words.json",
+  "audio/9e7380cf05c4afe0.f0.json",
+  "audio/9e7380cf05c4afe0.words.json",
+  "audio/a1d02c9ee046384b.f0.json",
+  "audio/a1d02c9ee046384b.words.json",
+  "audio/ab33530701061af0.f0.json",
+  "audio/ab33530701061af0.words.json",
+  "audio/cd25f63febbf9740.f0.json",
+  "audio/cd25f63febbf9740.words.json",
+  "plan_r1.json",
+  "segments/f_2fdc652ad9c356024aa85abe.ts",
+  "segments/f_7049e1267dae50a694379861.ts",
+  "segments/f_a15d099c2b266559ee5be38f.ts",
+  "segments/f_b7657afe78ee6c4837769161.ts",
+  "segments/f_fa2c460c8c02265141b521a0.ts",
+  "timeline_r1.json",
+  "v3_checkpoint.json"
+ ],
+ "artefact_fetch_error": "RuntimeError('no library video: no digests')",
+ "state_machine": {
+  "first_entered_s": {
+   "V2Resume?": 0.0,
+   "V2NeedsUnderstand?": 0.0,
+   "V2NeedsPrepare?": 0.0,
+   "V2Plan": 0.0,
+   "V2PromptLegit?": 52.3,
+   "V2NeedsCut?": 52.3,
+   "V2Beats": 52.3,
+   "V2Beat": 52.3,
+   "V2Timeline": 58.3,
+   "V2Render": 61.0,
+   "V2Chunks": 61.0,
+   "V2Audio": 61.0,
+   "V2ChunkSize?": 61.0,
+   "V2RenderChunkHd": 61.0,
+   "V2MarkFanOut?": 190.2,
+   "V2Finalize": 190.2,
+   "V2Gate?": 196.8,
+   "V2Done": 196.8
+  },
+  "polls": {
+   "V2UnderstandCheck": 0,
+   "V2UnderstandWait": 0,
+   "V2PrepareCheck": 0,
+   "V2CutCheck": 0
+  },
+  "total_s": 196.8
+ },
+ "cloudwatch": {
+  "v2_plan:CLIP_CAPACITY": [],
+  "v2_plan:STORY_POOL": [
+   "[WARNING]\t2026-11-30T07:28:48.454Z\tbe56bddb-6a57-4175-91c2-bd619c433315\tSTORY_POOL items=12 clips_shown=3 of 12 photos=30 photo_pool=None pool_s=66.3 total_s=51.0 clip_need_s=105.06 photo_need_s=30.0 left_out=9"
+  ],
+  "v2_plan:STORY_CLIPS": [
+   "[WARNING]\t2026-11-30T07:29:06.909Z\tbe56bddb-6a57-4175-91c2-bd619c433315\tSTORY_CLIPS seen=3 chosen=2 unused=1 sources_chosen=0"
+  ],
+  "v2_plan:STORY_JSON": [
+   "[WARNING]\t2026-11-30T07:29:06.905Z\tbe56bddb-6a57-4175-91c2-bd619c433315\tSTORY_JSON {\"chapters\":[{\"title\":\"Into the Smokies\",\"moments\":[{\"p\":[\"P2\"],\"l\":\"single\",\"r\":\"opening\"},{\"p\":[\"P1\",\"P3\",\"P5\",\"P4\",\"P6\",\"P7\"],\"l\":\"collage\",\"r\":\"establishing\"}]},{\"title\":\"Coast, Sunsets and Skies\",\"moments\":[{\"p\":[\"P8\",\"P9\",\"P11\",\"P13\"],\"l\":\"collage\",\"r\":\"establishing\"},{\"p\":[\"P10\",\"P12\"],\"l\":\"sequence\",\"r\":\"transition\"},{\"c\":[\"V1\"],\"l\":\"clip\",\"r\":\"transition\"},{\"p\":[\"P14\"],\"l\":\"single\",\"r\":\"transition\"}]},{\"title\":\"Mount Rainier Meadows\",\"moments\":[{\"p\":[\"P15\",\"P16\",\"P17\",\"P19\"],\"l\":\"collage\",\"r\":\"people\"},"
+  ],
+  "v2_plan:plan warnings": [
+   "[WARNING]\t2026-11-30T07:29:37.726Z\tbe56bddb-6a57-4175-91c2-bd619c433315\tplan warnings: ['video clips moved before the last third of the video: V12', 'length: estimated 75 s for 60 s asked, cut 2 sentences and 0 beats (16 words) to 70 s', 'beat 0ee7af29: video V1 has speech: the narration moved to the beat before it']"
+  ],
+  "v2_plan:ART_DIRECTION": [
+   "[WARNING]\t2026-11-30T07:29:36.816Z\tbe56bddb-6a57-4175-91c2-bd619c433315\tART_DIRECTION recipe=footage by=auto chosen=real share=1.0 written=1.0 repaired=0 systems=2"
+  ],
+  "VideoGenerationSFLauncher:UNDERSTAND_": [],
+  "VideoGenerationSFLauncher:CUT_": [],
+  "VideoGenerationSFLauncher:PREPARE_MEDIA": [],
+  "videomk-qa-vidup-analyse:MOMENT_": [],
+  "videomk-qa-vidup-analyse:SAFETY_STRIKE": [],
+  "videomk-qa-vidup-analyse:VIDUP_DONE": []
+ },
+ "safety_rows": {
+  "count": 0,
+  "categories": []
+ },
+ "cache_proof": {
+  "ok": false,
+  "summary": null,
+  "results": []
+ },
+ "cleanup": {
+  "delete_video": 200,
+  "assets_objects_removed_by_sweep": 0,
+  "media_objects_removed_by_sweep": 0,
+  "vidup_objects_removed_by_sweep": 0,
+  "lvd_objects_removed_by_sweep": 0,
+  "usage_rows_deleted": 3,
+  "MediaLibraryMediaTable": 0,
+  "Wallet": 3,
+  "Entitlements": 1,
+  "AccountFlags": 0,
+  "SafetyTable": 0,
+  "lvd_job_rows_left": 0,
+  "cognito_user": "deleted"
+ },
+ "total_wall_s": 259
+}

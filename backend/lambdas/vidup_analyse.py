@@ -244,9 +244,11 @@ def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: 
             except ClientError as e:
                 raise Technical("could not copy") from e
             return {**{k: old[k] for k in ("w", "h", "aspect", "orientation", "duration", "source_duration", "has_audio", "audio_used", "audio_state", "transcript", "lines", "summary",
-                                         "described") if k in old}, "mezz_key": V.mezz_key(user, cid), "audio_key": V.audio_key(user, cid) if old.get("audio_key") else None,
+                                         "described", "created_tag") if k in old}, "mezz_key": V.mezz_key(user, cid), "audio_key": V.audio_key(user, cid) if old.get("audio_key") else None,
                     "thumb_key": V.thumb_key(user, cid), "dup_of": prior, "hash": digest, "c_vidup": 0.0, "cost_parts": {}}
-    facts = M.validate(M.probe(src), used=used)
+    info = M.probe(src)
+    facts = M.validate(info, used=used)
+    facts["created_tag"] = V.norm_taken(info.get("created"))   # R254: the container's own creation time, kept so the story can place the clip by when it was filmed (the slot's `taken`, when the app sent one, wins)
     lap("probe")
     mezz = os.path.join(tmp, "mezz.mp4")
     M.transcode(src, mezz, facts, used=used)
@@ -365,7 +367,8 @@ def _decide_and_keep(user: str, cid: str, use_audio: bool, facts: Dict[str, Any]
     lap("store")
     return {"w": facts["w"], "h": facts["h"], "aspect": facts["aspect"], "orientation": facts["orientation"], "duration": facts["duration"], "source_duration": facts["source_duration"],
             "has_audio": facts["has_audio"], "audio_used": audio_used, "audio_state": audio_state, "transcript": transcript, "lines": lines, "summary": summary, "described": described,
-            "mezz_key": V.mezz_key(user, cid), "audio_key": V.audio_key(user, cid) if audio_used else None, "thumb_key": V.thumb_key(user, cid), "hash": digest, "timing_ms": tm}
+            "mezz_key": V.mezz_key(user, cid), "audio_key": V.audio_key(user, cid) if audio_used else None, "thumb_key": V.thumb_key(user, cid), "hash": digest, "timing_ms": tm,
+            **({"created_tag": facts["created_tag"]} if facts.get("created_tag") else {})}
 
 
 def library_source(user: str, mid: str, row: Dict[str, Any]) -> M.Remote:

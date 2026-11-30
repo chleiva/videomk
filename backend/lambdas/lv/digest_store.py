@@ -94,6 +94,11 @@ def _expired(row: Dict[str, Any], now: float) -> bool:
     return bool(exp) and exp <= now_iso(now)
 
 
+def is_cached(row: Optional[Dict[str, Any]], now: Optional[float] = None) -> bool:
+    """True when a start would be answered from the cache (`claim` says `cached`): a ready digest that has not expired."""
+    return bool(row) and row.get("state") == "ready" and not _expired(row, time.time() if now is None else now)
+
+
 def is_free(row: Optional[Dict[str, Any]], now: Optional[float] = None) -> bool:
     """True when a start would cost nothing new for this existing row: a fresh ready digest, a run in progress (join it), a refusal, or a failure that will not be tried again now. (No row, an expired one, or a failure that may be
     retried is NOT free: it needs the day's money reserved first.)"""

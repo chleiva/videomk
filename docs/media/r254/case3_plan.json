@@ -1,0 +1,1009 @@
+{
+ "video_id": "1e01d6c8-b849-5c17-a0ea-d1d49ec0172e",
+ "rev": 1,
+ "status": "COMPLETE",
+ "edit_state": "READY",
+ "edit_mode": null,
+ "edit_error": null,
+ "frame": {
+  "aspect": "16:9",
+  "resolution": "1080p",
+  "width": 1920,
+  "height": 1080,
+  "orientation": "landscape",
+  "platform": "other"
+ },
+ "title": "Reused Crew Dragon: Inside a Crewed Launch Broadcast",
+ "description": "A summary of a live broadcast before a crewed Crew Dragon launch to the space station. It covers the four-person crew, the first reuse of the capsule, partnership talk and the countdown.",
+ "theme": "midnight",
+ "mood": "calm",
+ "captions": true,
+ "voice": "",
+ "voices": {
+  "narrator": "Amy"
+ },
+ "beats": [
+  {
+   "id": "6cbeb600",
+   "speaker": null,
+   "narration": "For the first time, a Crew Dragon capsule is about to carry people into orbit twice.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V1",
+     "fit": "fill",
+     "alt": "inside a space capsule with control equipment",
+     "freeze": 0.0
+    }
+   },
+   "chapter": "A capsule flies again",
+   "pick": null,
+   "duration": 4.91,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "31a62255",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 6.06,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V1",
+     "fit": "fill",
+     "alt": "inside a space capsule with control equipment"
+    }
+   },
+   "chapter": "A capsule flies again",
+   "pick": null,
+   "duration": 6.06,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "5f159516",
+   "speaker": null,
+   "narration": "Four astronauts are going to the space station.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V2",
+     "fit": "fill",
+     "alt": "panelists seated at a briefing",
+     "freeze": 0.0
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 2.485,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "df8cb489",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 9.24,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V2",
+     "fit": "fill",
+     "alt": "panelists seated at a briefing"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 9.24,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "651b8c45",
+   "speaker": null,
+   "narration": "So what makes this flight different?",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V3",
+     "fit": "fill",
+     "alt": "astronaut speaking at a briefing",
+     "freeze": 0.0
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 1.8,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "f51c4ba7",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 9.65,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V3",
+     "fit": "fill",
+     "alt": "astronaut speaking at a briefing"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 9.65,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "7055e667",
+   "speaker": null,
+   "narration": "Reuse is the big idea here: fly the same spacecraft again, rather than build a new one every time.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "definition",
+    "props": {
+     "term": "Reuse",
+     "definition": "Flying the same spacecraft again on more than one mission, rather than building a new one every time."
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 6.59,
+   "stale": false
+  },
+  {
+   "id": "c96bf411",
+   "speaker": null,
+   "narration": "Between briefings, officials turn to the station itself.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V4",
+     "fit": "fill",
+     "alt": "speakers on a night television set",
+     "freeze": 0.0
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 3.28,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "dcbb7001",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 9.29,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V4",
+     "fit": "fill",
+     "alt": "speakers on a night television set"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 9.29,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "bff55952",
+   "speaker": null,
+   "narration": "Partnerships come up again and again.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V5",
+     "fit": "fill",
+     "alt": "astronaut in white suit touching controls",
+     "freeze": 0.0
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 2.2,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "a0c8ec89",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 5.84,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V5",
+     "fit": "fill",
+     "alt": "astronaut in white suit touching controls"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 5.84,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "7b598bf6",
+   "speaker": null,
+   "narration": "The talk also looks beyond the station, toward future missions, including a possible role for astronauts at the lunar gateway.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V6",
+     "fit": "fill",
+     "alt": "man in red shirt on a studio broadcast",
+     "freeze": 0.0
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 7.216,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "9d8ea071",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 9.44,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V6",
+     "fit": "fill",
+     "alt": "man in red shirt on a studio broadcast"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 9.44,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "c4b1ab94",
+   "speaker": null,
+   "narration": "The broadcast stresses that commercial partnership matters, because the European space agency wants to keep flying people.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V8",
+     "fit": "fill",
+     "alt": "astronauts in dark flight suits outdoors",
+     "freeze": 0.0
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 6.889,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "10cf9792",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 9.87,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V8",
+     "fit": "fill",
+     "alt": "astronauts in dark flight suits outdoors"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 9.87,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "d504d5b2",
+   "speaker": null,
+   "narration": "The crew suits up, and the countdown takes over.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "steps",
+    "props": {
+     "title": "Path to launch",
+     "steps": [
+      {
+       "label": "Briefings"
+      },
+      {
+       "label": "Crew suit-up"
+      },
+      {
+       "label": "Hatch closed"
+      },
+      {
+       "label": "Countdown"
+      }
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 2.736,
+   "stale": false
+  },
+  {
+   "id": "f7136188",
+   "speaker": null,
+   "narration": "Inside the capsule, an astronaut lies back with a hand near the controls while engineers keep working on the rocket.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V9",
+     "fit": "fill",
+     "alt": "astronaut in white suit in cabin",
+     "freeze": 0.0
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 6.531,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "c30e87e3",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 8.46,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V9",
+     "fit": "fill",
+     "alt": "astronaut in white suit in cabin"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 8.46,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "f59d8e70",
+   "speaker": null,
+   "narration": "On the Falcon 9 rocket, the countdown is proceeding nominally, which means as planned, with no problems reported at that point.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V10",
+     "fit": "fill",
+     "alt": "astronauts beside white spacecraft with tablet",
+     "freeze": 0.0
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 7.603,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "3329d858",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 11.62,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V10",
+     "fit": "fill",
+     "alt": "astronauts beside white spacecraft with tablet"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 11.62,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "db196336",
+   "speaker": null,
+   "narration": "Watch the full broadcast if you want the launch itself.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "checklist",
+    "props": {
+     "heading": "Takeaways",
+     "items": [
+      "Reused capsule",
+      "Four-person crew",
+      "Strong partnerships",
+      "Nominal countdown"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 2.553,
+   "stale": false
+  }
+ ],
+ "chapters": [
+  "A capsule flies again",
+  "A capsule flies again"
+ ],
+ "final": {
+  "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/22053444-40c1-706e-ba61-62c695e2358b/1e01d6c8-b849-5c17-a0ea-d1d49ec0172e/r1.mp4?<signature removed>",
+  "rev": 1
+ },
+ "preview": {
+  "url": null,
+  "rev": null
+ },
+ "limits": {
+  "max_beats": 90,
+  "min_words": 6,
+  "max_words": 70
+ },
+ "scene_types": [
+  "title",
+  "bullets",
+  "diagram",
+  "chart",
+  "timeline",
+  "stat",
+  "quote",
+  "image",
+  "clip",
+  "gallery",
+  "code",
+  "equation",
+  "versus",
+  "table",
+  "ranking",
+  "matrix",
+  "flowchart",
+  "sequence",
+  "scale_compare",
+  "pictogram",
+  "bar_race",
+  "pie",
+  "area",
+  "stacked",
+  "scatter",
+  "map",
+  "headline",
+  "dialogue",
+  "icons",
+  "annotated_image",
+  "photo_collage",
+  "photo_frame",
+  "chapter_card",
+  "presenter",
+  "slide",
+  "kinetic_text",
+  "definition",
+  "counter",
+  "checklist",
+  "steps",
+  "funnel",
+  "vector_scene",
+  "whiteboard"
+ ],
+ "music": {
+  "track": "documentary-wonder",
+  "changes": [
+   {
+    "beat": 9,
+    "track": "inspire-build"
+   }
+  ]
+ },
+ "music_tracks": [
+  {
+   "id": "calm-pad-dawn",
+   "title": "Calm pad, dawn",
+   "description": "Slow, weightless ambient pads with a few soft bell notes, no drums. Very quiet and spacious: science, nature, meditation, long explanations.",
+   "energy": 1,
+   "seconds": 120.0
+  },
+  {
+   "id": "soft-piano-memory",
+   "title": "Soft piano, memory",
+   "description": "Gentle felt-piano arpeggios over warm strings, tender and a little nostalgic. History, people, personal stories, reflection.",
+   "energy": 2,
+   "seconds": 118.4
+  },
+  {
+   "id": "lofi-evening",
+   "title": "Lo-fi evening",
+   "description": "Mellow lo-fi: dusty drums, warm electric piano, soft bass, relaxed swing. Everyday topics, culture, modern life, study and how-to.",
+   "energy": 2,
+   "seconds": 126.2
+  },
+  {
+   "id": "bright-pluck-morning",
+   "title": "Bright plucks, morning",
+   "description": "Upbeat, bright plucked strings and light claps, optimistic and clean. Tips, learning, kids, positive news, everyday science.",
+   "energy": 3,
+   "seconds": 119.0
+  },
+  {
+   "id": "cinematic-rise",
+   "title": "Cinematic rise",
+   "description": "Deep drones and slowly building strings, sparse low hits, never loud. Documentary, space, mystery, big ideas, stakes.",
+   "energy": 3,
+   "seconds": 118.5
+  },
+  {
+   "id": "tense-pulse",
+   "title": "Tense pulse",
+   "description": "Dark pulsing bass with ticking hats and low strings, suspenseful but restrained. News, risk, finance, problems, thrillers.",
+   "energy": 3,
+   "seconds": 118.0
+  },
+  {
+   "id": "acoustic-warm",
+   "title": "Acoustic warm",
+   "description": "Warm strummed and fingerpicked acoustic guitar, light shaker, soft bass. Travel, food, family, nature, human stories.",
+   "energy": 3,
+   "seconds": 114.9
+  },
+  {
+   "id": "minimal-tech",
+   "title": "Minimal tech",
+   "description": "Clean, minimal electronic: sparse bell-like arpeggios, soft steady kick. Technology, software, data, engineering.",
+   "energy": 3,
+   "seconds": 113.8
+  },
+  {
+   "id": "uplifting-business",
+   "title": "Uplifting business",
+   "description": "Uplifting and steady: bright piano, plucks, handclaps, gentle build. Business, progress, achievements, product stories.",
+   "energy": 3,
+   "seconds": 118.5
+  },
+  {
+   "id": "dreamy-bells",
+   "title": "Dreamy bells",
+   "description": "Music-box bells and celesta over airy pads, magical and gentle, no drums. Wonder, space, childhood, fairy-tale stories.",
+   "energy": 1,
+   "seconds": 113.6
+  },
+  {
+   "id": "nature-strings",
+   "title": "Nature strings",
+   "description": "Calm chamber strings with flute and harp, open like a landscape. Nature, wildlife, geography, travel scenery.",
+   "energy": 2,
+   "seconds": 112.2
+  },
+  {
+   "id": "travel-folk",
+   "title": "Travel folk",
+   "description": "Sunny upbeat folk: acoustic guitar, mandolin, soft stomp and clap. Travel, adventure, cultures, road trips.",
+   "energy": 4,
+   "seconds": 116.8
+  },
+  {
+   "id": "mediterranean-sun",
+   "title": "Mediterranean sun",
+   "description": "Sunlit nylon-string guitar with soft hand percussion and a touch of accordion. Southern Europe, food, cities, holidays.",
+   "energy": 3,
+   "seconds": 120.6
+  },
+  {
+   "id": "jazz-cafe",
+   "title": "Jazz cafe",
+   "description": "Late-night jazz trio: brushed drums, upright bass, gentle piano, unhurried. Culture, design, food, city life, interviews.",
+   "energy": 2,
+   "seconds": 119.5
+  },
+  {
+   "id": "documentary-wonder",
+   "title": "Documentary wonder",
+   "description": "Gentle documentary underscore: warm strings, soft piano, light percussion, curious and wide-eyed. Science and discovery explainers.",
+   "energy": 2,
+   "seconds": 109.3
+  },
+  {
+   "id": "history-solemn",
+   "title": "History, solemn",
+   "description": "Solemn and dignified: low cello, soft piano, distant pads, no drums. History, war and memory, serious subjects.",
+   "energy": 2,
+   "seconds": 117.2
+  },
+  {
+   "id": "inspire-build",
+   "title": "Inspire, building",
+   "description": "Hopeful, slowly building from piano to strings and soft drums, never bombastic. Success stories, motivation, the takeaway of a talk.",
+   "energy": 4,
+   "seconds": 121.7
+  },
+  {
+   "id": "playful-kids",
+   "title": "Playful",
+   "description": "Cheerful and whimsical: pizzicato strings, xylophone, bouncy bass. Kids, fun facts, light-hearted explainers.",
+   "energy": 4,
+   "seconds": 122.4
+  },
+  {
+   "id": "mystery-night",
+   "title": "Mystery, night",
+   "description": "Quiet, creeping mystery: muted piano, low drone, subtle textures. Unsolved questions, the unknown, true-crime-style explainers.",
+   "energy": 2,
+   "seconds": 117.6
+  },
+  {
+   "id": "electro-chill",
+   "title": "Electro chill",
+   "description": "Smooth chilled electronic: warm synth chords, soft pads, light beat. Technology, startups, modern culture.",
+   "energy": 3,
+   "seconds": 113.7
+  },
+  {
+   "id": "hopeful-ambient-piano",
+   "title": "Hopeful ambient piano",
+   "description": "Hopeful ambient piano over a slow string pad. Health, wellbeing, the future, positive closing moments.",
+   "energy": 2,
+   "seconds": 146.6
+  },
+  {
+   "id": "meditative-drone",
+   "title": "Meditative drone",
+   "description": "Almost still: evolving drone, singing bowls, very soft pads, no rhythm. Silent beats, breathing and mindfulness, minimal narration.",
+   "energy": 1,
+   "seconds": 117.7
+  },
+  {
+   "id": "driving-electro-pop",
+   "title": "Driving electro pop",
+   "description": "Driving four-on-the-floor electro pop with bright synth plucks and rolling bass: propulsive and modern, steady energy. Product launches, innovation, fast-moving tech, countdowns and top-10 lists.",
+   "energy": 5,
+   "seconds": 126.8
+  },
+  {
+   "id": "indie-pop-sunshine",
+   "title": "Indie pop sunshine",
+   "description": "Bright indie pop: jangly guitar, handclaps, bouncy bass, glockenspiel. Lifestyle, tips and hacks, creators, youth culture, feel-good explainers.",
+   "energy": 4,
+   "seconds": 120.5
+  },
+  {
+   "id": "funk-groove",
+   "title": "Funk groove",
+   "description": "Groovy funk: slap bass, wah guitar, tight drums, light horn stabs. Fun facts, music and culture, design, quirky history, lighter business topics.",
+   "energy": 4,
+   "seconds": 121.9
+  },
+  {
+   "id": "boom-bap-beat",
+   "title": "Boom-bap beat",
+   "description": "Confident head-nod hip-hop beat: punchy dusty drums, Rhodes, deep bass. Urban culture, money and markets, street history, sneaker and fashion stories.",
+   "energy": 4,
+   "seconds": 117.3
+  },
+  {
+   "id": "synthwave-drive",
+   "title": "Synthwave drive",
+   "description": "Retro 80s synthwave: pulsing bass, shimmering arpeggios, gated drums. Tech and gaming history, cars, the 80s and 90s, sci-fi, the future.",
+   "energy": 4,
+   "seconds": 116.0
+  },
+  {
+   "id": "cinematic-percussive-drive",
+   "title": "Cinematic percussive drive",
+   "description": "Driving percussion and a relentless string ostinato: intense, high stakes, steady level. Sports, space race, wars and rivalries, disasters, big battles of ideas.",
+   "energy": 5,
+   "seconds": 143.6
+  },
+  {
+   "id": "rock-guitar-light",
+   "title": "Rock guitar, light",
+   "description": "Light, energetic rock: a clean riff, steady backbeat, driving bass. Sports, startups and challengers, cars, courage and competition.",
+   "energy": 4,
+   "seconds": 114.9
+  },
+  {
+   "id": "bossa-nova-sunny",
+   "title": "Bossa nova, sunny",
+   "description": "Sunny bossa nova: syncopated nylon guitar, brushes, upright bass. Food and drink, Brazil and Latin culture, beaches, easy lifestyle topics.",
+   "energy": 3,
+   "seconds": 120.0
+  },
+  {
+   "id": "afrobeat-sunny",
+   "title": "Afrobeat, sunny",
+   "description": "Joyful interlocking guitars and layered percussion with a rolling bass. World cultures, music and dance, markets and cities, celebration, growth.",
+   "energy": 4,
+   "seconds": 116.8
+  },
+  {
+   "id": "swing-jazz-upbeat",
+   "title": "Swing jazz, upbeat",
+   "description": "Jaunty swing with walking bass, clarinet and bright piano. The 1920s to 40s, history with a smile, trivia, cities like New York and Paris, quirky stories.",
+   "energy": 4,
+   "seconds": 122.7
+  },
+  {
+   "id": "baroque-strings-light",
+   "title": "Baroque strings, light",
+   "description": "Elegant harpsichord and strings in a baroque style: orderly and clever. European history, science and mathematics, art, architecture, royalty.",
+   "energy": 3,
+   "seconds": 121.5
+  },
+  {
+   "id": "newsroom-pulse",
+   "title": "Newsroom pulse",
+   "description": "A steady ticking pulse, staccato strings and crisp percussion: urgent but not alarming. News roundups, current affairs, politics and economy, explainers about what just happened.",
+   "energy": 4,
+   "seconds": 120.5
+  },
+  {
+   "id": "space-synth-wonder",
+   "title": "Space synth wonder",
+   "description": "Evolving synth pads, soft pulsing arpeggios, deep bass: vast and futuristic. Space, physics, artificial intelligence, the far future, science fiction.",
+   "energy": 3,
+   "seconds": 116.8
+  },
+  {
+   "id": "east-asian-serene",
+   "title": "East Asian, serene",
+   "description": "Plucked zither strings, bamboo flute and warm pads, calm and refined. East Asia, tea, gardens and philosophy, travel in Japan and China, mindful topics.",
+   "energy": 2,
+   "seconds": 117.2
+  },
+  {
+   "id": "deep-focus-electronic",
+   "title": "Deep focus electronic",
+   "description": "Steady minimal electronic with almost no melody: it stays out of the way. Coding and programming, software and data tutorials, study, long technical explanations.",
+   "energy": 2,
+   "seconds": 118.9
+  },
+  {
+   "id": "sitcom-quirky",
+   "title": "Sitcom quirky",
+   "description": "Cheeky and light: pizzicato, clarinet, bouncy bass, finger snaps. Funny explainers, myths and mistakes, awkward situations, parodies, everyday absurdities.",
+   "energy": 4,
+   "seconds": 120.9
+  },
+  {
+   "id": "noir-slow-jazz",
+   "title": "Noir slow jazz",
+   "description": "Smoky noir: muted trumpet, brushes, lonely piano. True crime and unsolved cases, detective stories, scandals, dark history of cities.",
+   "energy": 2,
+   "seconds": 120.1
+  },
+  {
+   "id": "chiptune-adventure",
+   "title": "Chiptune adventure",
+   "description": "8-bit game music: bouncy, nostalgic and adventurous. Video games and their history, retro tech, programming for fun, quests and challenges, playful tech topics.",
+   "energy": 4,
+   "seconds": 117.0
+  }
+ ],
+ "sfx": [
+  "click",
+  "impact",
+  "shutter",
+  "swipe",
+  "typing",
+  "whoosh"
+ ]
+}

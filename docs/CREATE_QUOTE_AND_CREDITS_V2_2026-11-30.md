@@ -30,10 +30,10 @@ POST /users/{user_id}/videos/quote      Cognito, same body model and validator a
         minutes, resolution, model ("v1"|"v2"), credit_scale
         balance, enough, unlimited                      read only: a quote grants nothing
         eta_seconds {low, high}, eta_model              seconds AFTER the upload (upload excluded); constants labelled M measured / E estimate
-        capacity {fits_all, photos_fit, clips_fit, would_leave_out, suggested_minutes}
+        capacity {fits_all, photos_fit, clips_fit, would_leave_out, suggested_minutes, plan_cap, limited_by}   (R254, additive: `plan_cap` = limits.max_total, photos and videos never go above it; `limited_by` "plan" | "length" | null)
         limits {max_total, plan, max_seconds, max_minutes, photos_per_video, resolutions}
         attachments {photos, videos, sources, not_ready?}
-        allowed, issues[]  the plan's limits (plan_length, plan_resolution, plan_photos...) as the same bodies Create would 403; the price is still shown
+        allowed, issues[]  the plan's limits (plan_length, plan_resolution, plan_video_upload, plan_photos...) as the same bodies Create would 403; R254: ALL of them, in the plan gate's order (length, resolution, video upload, items in total), a released app reads the first; the price is still shown
         price_token, price_token_expires_at
  401 / 403 (path user must be the caller) / 400 (the validation of Create; too_many_attachments; quote_too_big)
  404 attachment_not_found {ids}   another person's id looks exactly like a missing one

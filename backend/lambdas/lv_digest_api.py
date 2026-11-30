@@ -9,7 +9,7 @@ Event: {"op": "start" | "status" | "get" | "estimate" | "purge", "user_id": <the
   status    {digest_ids: [...]}                      up to 500: the state of each (another person's id is `not_found`)
   get       {digest_ids, inline?, max_moments?, max_tokens?, posters?}   each ready digest BY REFERENCE (`digest_key`, a signed `url` valid one hour) or, with `inline: true` (up to 100), the digest itself cut to the caller's budget
             (`posters: true` adds signed links to the posters of the moments shown)
-  estimate  {sources: [{duration_s, has_audio?}]}    what a start would cost, no side effect
+  estimate  {sources: [{duration_s, has_audio?} | {library_item_id | upload_id, duration_s?}]}    what a start would cost, no side effect; each source says `cached` (R254)
   purge     {digest_ids | ref | all: true}           deletes the person's digests (the files and the rows): for "delete this video from My media" and for support
 
 Refusals are `{ok: false, code}`: bad_request, too_many_sources, stopped (the ops switch stop_video_digest), not_ready (the main stack cannot be reached for library items). Per-source codes are listed in the contract.
@@ -312,19 +312,36 @@ def get(user: str, event: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def estimate(user: str, event: Dict[str, Any]) -> Dict[str, Any]:
+    """What a start would cost, no side effect (nothing is queued, reserved or written). R254: every source answers `cached` (True: a start is answered from the cache, charge 0) so the quote's price and ETA can be honest.
+    A source that names `library_item_id` or `upload_id` is resolved like `start` does (only the caller's own; its real length and sound replace the hints, and a refusal is that source's `status`; with a `duration_s`
+    hint a source that cannot be resolved still gets an estimate, `cached` False); a source with only `duration_s` is not known to the cache: `cached` False."""
     srcs = event.get("sources")
     if not isinstance(srcs, list) or not srcs or len(srcs) > MAX_SOURCES:
         return {"ok": False, "code": "bad_request"}
-    rows, tot = [], {"typical_usd": 0.0, "max_usd": 0.0}
+    rows, tot = [], {"typical_usd": 0.0, "max_usd": 0.0, "charge_usd": 0.0}
+    now = time.time()
     for i, s in enumerate(srcs):
-        d = s.get("duration_s") if isinstance(s, dict) else None
+        ref, d, audio, cached = _clean_ref(s, i), (s.get("duration_s") if isinstance(s, dict) else None), (s.get("has_audio") if isinstance(s, dict) else None), False
+        if isinstance(s, dict) and (s.get("library_item_id") is not None or s.get("upload_id") is not None):
+            try:
+                facts = resolve_source(user, s)
+                d, audio = facts["duration_s"], facts["has_audio"]
+                cached = DS.is_cached(DS.get(table(), D.digest_id(user, facts["ident"])), now)
+            except SourceError as e:
+                if not isinstance(d, (int, float)) or isinstance(d, bool) or d <= 0:
+                    rows.append({"ref": ref, "status": e.status, "cached": False, **e.extra})
+                    continue
+            except Exception:   # noqa: BLE001 - an estimate never fails for one source: it falls back on the hint
+                logger.exception("DIGEST_ESTIMATE_RESOLVE_FAILED")
         if not isinstance(d, (int, float)) or isinstance(d, bool) or d <= 0:
-            rows.append({"ref": _clean_ref(s, i), "status": "invalid"})
+            rows.append({"ref": ref, "status": "invalid", "cached": False})
             continue
-        e = D.estimate_cost(float(d), (s.get("has_audio") is not False))
-        rows.append({"ref": _clean_ref(s, i), "light": D.is_light(float(d)), "moments_cap": D.moments_cap(float(d)), **e})
+        e = D.estimate_cost(float(d), (audio is not False))
+        charge = 0.0 if cached else e["typical_usd"]
+        rows.append({"ref": ref, "light": D.is_light(float(d)), "moments_cap": D.moments_cap(float(d)), "cached": cached, "charge_usd": charge, **e})
         tot["typical_usd"] += e["typical_usd"]
         tot["max_usd"] += e["max_usd"]
+        tot["charge_usd"] += charge
     return {"ok": True, "results": rows, "total": {k: round(v, 4) for k, v in tot.items()}}
 
 

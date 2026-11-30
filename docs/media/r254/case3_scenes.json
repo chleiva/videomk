@@ -1,0 +1,363 @@
+{
+ "duration": 141.962993,
+ "scenes": [
+  {
+   "i": 0,
+   "type": "clip",
+   "t0": 0.0,
+   "t1": 5.38,
+   "clip": "uclip_V1.mp4",
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 16,
+    "from": 0.25,
+    "to": 5.07,
+    "text": "For the first time, a Crew Dragon capsule is about to carry people into orbit twice."
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.0
+  },
+  {
+   "i": 1,
+   "type": "clip",
+   "t0": 5.38,
+   "t1": 11.44,
+   "clip": "uclip_V1.mp4",
+   "clip_audio": true,
+   "photo": null,
+   "silent": true,
+   "narration": null,
+   "has_narration_audio": false,
+   "rms_db": -20.2
+  },
+  {
+   "i": 2,
+   "type": "clip",
+   "t0": 11.44,
+   "t1": 14.39,
+   "clip": "uclip_V2.mp4",
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 8,
+    "from": 11.7,
+    "to": 14.08,
+    "text": "Four astronauts are going to the space station."
+   },
+   "has_narration_audio": true,
+   "rms_db": -15.6
+  },
+  {
+   "i": 3,
+   "type": "clip",
+   "t0": 14.39,
+   "t1": 23.63,
+   "clip": "uclip_V2.mp4",
+   "clip_audio": true,
+   "photo": null,
+   "silent": true,
+   "narration": null,
+   "has_narration_audio": false,
+   "rms_db": -15.2
+  },
+  {
+   "i": 4,
+   "type": "clip",
+   "t0": 23.64,
+   "t1": 26.44,
+   "clip": "uclip_V3.mp4",
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 6,
+    "from": 23.89,
+    "to": 25.6,
+    "text": "So what makes this flight different?"
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.0
+  },
+  {
+   "i": 5,
+   "type": "clip",
+   "t0": 26.43,
+   "t1": 36.09,
+   "clip": "uclip_V3.mp4",
+   "clip_audio": true,
+   "photo": null,
+   "silent": true,
+   "narration": null,
+   "has_narration_audio": false,
+   "rms_db": -15.1
+  },
+  {
+   "i": 6,
+   "type": "definition",
+   "t0": 36.09,
+   "t1": 43.15,
+   "clip": null,
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 19,
+    "from": 36.34,
+    "to": 42.84,
+    "text": "Reuse is the big idea here: fly the same spacecraft again, rather than build a new one eve"
+   },
+   "has_narration_audio": true,
+   "rms_db": -15.9
+  },
+  {
+   "i": 7,
+   "type": "clip",
+   "t0": 43.15,
+   "t1": 46.9,
+   "clip": "uclip_V4.mp4",
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 8,
+    "from": 43.4,
+    "to": 46.59,
+    "text": "Between briefings, officials turn to the station itself."
+   },
+   "has_narration_audio": true,
+   "rms_db": -16.0
+  },
+  {
+   "i": 8,
+   "type": "clip",
+   "t0": 46.9,
+   "t1": 56.19,
+   "clip": "uclip_V4.mp4",
+   "clip_audio": true,
+   "photo": null,
+   "silent": true,
+   "narration": null,
+   "has_narration_audio": false,
+   "rms_db": -21.6
+  },
+  {
+   "i": 9,
+   "type": "clip",
+   "t0": 56.19,
+   "t1": 58.98,
+   "clip": "uclip_V5.mp4",
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 6,
+    "from": 56.43,
+    "to": 58.55,
+    "text": "Partnerships come up again and again."
+   },
+   "has_narration_audio": true,
+   "rms_db": -15.7
+  },
+  {
+   "i": 10,
+   "type": "clip",
+   "t0": 58.98,
+   "t1": 64.83,
+   "clip": "uclip_V5.mp4",
+   "clip_audio": true,
+   "photo": null,
+   "silent": true,
+   "narration": null,
+   "has_narration_audio": false,
+   "rms_db": -20.7
+  },
+  {
+   "i": 11,
+   "type": "clip",
+   "t0": 64.83,
+   "t1": 72.51,
+   "clip": "uclip_V6.mp4",
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 20,
+    "from": 65.08,
+    "to": 72.22,
+    "text": "The talk also looks beyond the station, toward future missions, including a possible role "
+   },
+   "has_narration_audio": true,
+   "rms_db": -15.3
+  },
+  {
+   "i": 12,
+   "type": "clip",
+   "t0": 72.51,
+   "t1": 81.95,
+   "clip": "uclip_V6.mp4",
+   "clip_audio": true,
+   "photo": null,
+   "silent": true,
+   "narration": null,
+   "has_narration_audio": false,
+   "rms_db": -20.3
+  },
+  {
+   "i": 13,
+   "type": "clip",
+   "t0": 81.95,
+   "t1": 89.31,
+   "clip": "uclip_V8.mp4",
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 17,
+    "from": 82.2,
+    "to": 89.02,
+    "text": "The broadcast stresses that commercial partnership matters, because the European space age"
+   },
+   "has_narration_audio": true,
+   "rms_db": -15.1
+  },
+  {
+   "i": 14,
+   "type": "clip",
+   "t0": 89.31,
+   "t1": 99.18,
+   "clip": "uclip_V8.mp4",
+   "clip_audio": true,
+   "photo": null,
+   "silent": true,
+   "narration": null,
+   "has_narration_audio": false,
+   "rms_db": -16.5
+  },
+  {
+   "i": 15,
+   "type": "steps",
+   "t0": 99.18,
+   "t1": 102.39,
+   "clip": null,
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 9,
+    "from": 99.46,
+    "to": 102.09,
+    "text": "The crew suits up, and the countdown takes over."
+   },
+   "has_narration_audio": true,
+   "rms_db": -15.8
+  },
+  {
+   "i": 16,
+   "type": "clip",
+   "t0": 102.39,
+   "t1": 109.39,
+   "clip": "uclip_V9.mp4",
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 20,
+    "from": 102.65,
+    "to": 109.1,
+    "text": "Inside the capsule, an astronaut lies back with a hand near the controls while engineers k"
+   },
+   "has_narration_audio": true,
+   "rms_db": -15.1
+  },
+  {
+   "i": 17,
+   "type": "clip",
+   "t0": 109.39,
+   "t1": 117.85,
+   "clip": "uclip_V9.mp4",
+   "clip_audio": true,
+   "photo": null,
+   "silent": true,
+   "narration": null,
+   "has_narration_audio": false,
+   "rms_db": -15.0
+  },
+  {
+   "i": 18,
+   "type": "clip",
+   "t0": 117.85,
+   "t1": 125.92,
+   "clip": "uclip_V10.mp4",
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 21,
+    "from": 118.11,
+    "to": 125.64,
+    "text": "On the Falcon 9 rocket, the countdown is proceeding nominally, which means as planned, wit"
+   },
+   "has_narration_audio": true,
+   "rms_db": -15.5
+  },
+  {
+   "i": 19,
+   "type": "clip",
+   "t0": 125.92,
+   "t1": 137.54,
+   "clip": "uclip_V10.mp4",
+   "clip_audio": true,
+   "photo": null,
+   "silent": true,
+   "narration": null,
+   "has_narration_audio": false,
+   "rms_db": -14.6
+  },
+  {
+   "i": 20,
+   "type": "checklist",
+   "t0": 137.54,
+   "t1": 141.96,
+   "clip": null,
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 10,
+    "from": 137.82,
+    "to": 140.29,
+    "text": "Watch the full broadcast if you want the launch itself."
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.3
+  }
+ ],
+ "top_keys": [
+  "music",
+  "version",
+  "video_id",
+  "fps",
+  "width",
+  "height",
+  "theme",
+  "mood",
+  "captions",
+  "language",
+  "sync",
+  "duration",
+  "intro_s",
+  "outro_s",
+  "scenes",
+  "chapters",
+  "title",
+  "background",
+  "pace",
+  "frame",
+  "ledger",
+  "sources",
+  "description"
+ ]
+}
