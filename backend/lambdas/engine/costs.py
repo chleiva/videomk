@@ -443,6 +443,19 @@ def add_tokens(video_id: str, tokens: dict, table_name: str | None = None) -> No
 LAMBDA_GBS_USD = float(os.environ.get("LAMBDA_GBS_USD", "0.0000166667"))   # x86 Lambda, $ per GB-second (list price)
 
 
+ARM_PRICE_RATIO = float(os.environ.get("ARM_PRICE_RATIO", "0.8"))   # R295: Graviton Lambda is $0.0000133334 per GB-second against $0.0000166667 on x86 (list prices, eu-west-1): 0.8
+
+
+def priced_gbs(seconds: float, context: Any, machine: Optional[str] = None) -> float:
+    """GB-seconds of a step in x86 price units: wall time x the function's memory, times ARM_PRICE_RATIO when the function runs on arm64 (the render chunk functions since R295).
+    `render_gbs` and `c_render` keep meaning "USD at the x86 list price per GB-second": an arm64 second is counted at 0.8 of an x86 second, so `render_cost` stays one number and the row shows the bill."""
+    import platform
+    gbs = max(0.0, float(seconds)) * float(getattr(context, "memory_limit_in_mb", 0) or 0) / 1024.0
+    if (machine or platform.machine()).lower() in ("aarch64", "arm64"):
+        gbs *= ARM_PRICE_RATIO
+    return round(gbs, 2)
+
+
 def render_cost(gbs: float) -> float:
     return round(max(0.0, float(gbs)) * LAMBDA_GBS_USD, 6)
 
