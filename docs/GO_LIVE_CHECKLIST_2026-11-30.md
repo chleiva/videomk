@@ -151,6 +151,8 @@ Plan and code done (R265, `docs/PRODUCTION_STAGE_PLAN_2026-11-30.md`); nothing d
 
 ## 7. iPhone: App Store
 
+**Store submission package (R281):** `docs/STORE_SUBMISSION_PACKAGE_2026-11-30.md` has every answer and text for App Store Connect and Play Console, checked against the code. Findings that must be fixed before submitting: the published privacy policy still says audio is never received and does not name OpenAI (the corrected text waits on `legal-drafts`); the iPhone Release build has no production address and no App Store scheme (E1); the production stage does not yet switch on Whiteboard, Cartoon and presenter characters, which the listing shows (lead decision: production gets the same looks as QA, Cartoon labelled Experimental; to do at bring-up, with the catalog copied); the emulator screenshots are drafts only (wrong ratio for Play). Location: Coarse on Apple's label (checked against Apple's definition), Precise on Google's form.
+
 Audit done (R267, `docs/STORE_COMPLIANCE_AUDIT_2026-11-30.md`). **Verdict: the iPhone app cannot be submitted as it stands.** The codes E1 to E12 are the audit's fix list; Apple's rule number is in brackets.
 
 **Must fix before submitting (all GATE):**

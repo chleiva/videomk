@@ -1,5 +1,7 @@
 # Publishing the Android app (Google Play)
 
+> **Stale for store answers (30 Nov 2026).** The Data safety, content rating, permissions and foreground-service answers in this file are out of date (audio, location, two upload services and the Play libraries changed). Use `docs/STORE_SUBMISSION_PACKAGE_2026-11-30.md` for every console answer. The build and signing steps here are still valid.
+
 Status 2026-11-24: the app in `mobile/android` builds a signed release bundle (R8 on) and has been run on an emulator against QA. **Nothing has been published and no
 Play Console account is touched by the repository.** This is the list of what the owner has to do, in order. Google changes Play Console wording and policy often: where a
 step says "check", confirm in the console's own help before relying on it.
