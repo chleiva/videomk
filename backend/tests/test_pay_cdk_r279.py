@@ -185,11 +185,11 @@ def test_the_bundle_imports_with_only_its_own_files_and_a_real_config_cannot_bre
     from pay_stack import bundle
     out = bundle(str(tmp_path / "bundle"))
     code = ("import os, sys, json\nsys.path.insert(0, sys.argv[1])\nos.environ.update(PAY_TABLE='t', ENTITLEMENTS_TABLE='e', WALLET_TABLE='w', PLANS_ENABLED='1')\n"
-            "import pay_api, pay_webhook, pay_worker, pay_reconcile, pay_google_api, pay_google_hook\nfrom common import plans\n"
+            "import pay_api, pay_webhook, pay_worker, pay_reconcile, pay_google_api, pay_google_hook, pay_apple_api, pay_apple_hook\nfrom common import plans\n"
             "plans.set_config({'eta_cal': {}, 'cancel_stage_shares': {}, 'purchases_web_on': True, 'pay_api_base': 'https://x.example'})\nprint(plans.config()['purchases_web_on'])\n")
     r = subprocess.run([sys.executable, "-I", "-c", code, out], capture_output=True, text=True, cwd=str(tmp_path))
     assert r.returncode == 0 and r.stdout.strip() == "True", r.stderr[-800:]
-    assert sorted(f for f in os.listdir(out) if f.endswith(".py")) == sorted(["pay_api.py", "pay_webhook.py", "pay_worker.py", "pay_reconcile.py", "pay_google_api.py", "pay_google_hook.py"])
+    assert sorted(f for f in os.listdir(out) if f.endswith(".py")) == sorted(["pay_api.py", "pay_webhook.py", "pay_worker.py", "pay_reconcile.py", "pay_google_api.py", "pay_google_hook.py", "pay_apple_api.py", "pay_apple_hook.py"])
 
 
 def test_the_stage_is_created_after_the_route_its_settings_name(synth):
