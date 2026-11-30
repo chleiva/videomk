@@ -1,0 +1,668 @@
+{
+ "video_id": "c16ec6e6-076f-5398-b556-895fb7cbefe2",
+ "wall_s": 228,
+ "total_cost_usd": 0.2563,
+ "row": {
+  "c_intake": "0.000139",
+  "c_photos": "0.021099",
+  "c_render": "0.097816",
+  "c_script": "0.09057",
+  "c_speech": "0.03924",
+  "c_vidup": "0.00739",
+  "cost_usd": "0.158438",
+  "credits_charged": "1",
+  "duration_s": "61",
+  "n_beats": "10",
+  "plan": "max",
+  "planner": "v3",
+  "status": "COMPLETE",
+  "title": "Our Three-Day Road Trip Through the American West"
+ },
+ "response_fields": {
+  "used": {
+   "photos": 29,
+   "clips": 1,
+   "total": 48
+  },
+  "left_out": {
+   "count": 18
+  },
+  "left_out_line": "Your video uses 30 of your 48 photos and videos, the ones that fit its length best.",
+  "title": "Our Three-Day Road Trip Through the American West",
+  "duration_s": null,
+  "look": {
+   "applied": "cartoon",
+   "by": "you",
+   "cast": [
+    "david",
+    "mateo"
+   ],
+   "chosen": "cartoon",
+   "extras": [
+    "board"
+   ],
+   "recipe": "conversation_board",
+   "repaired": 16,
+   "share": 1,
+   "why": "You chose this look."
+  },
+  "planner": "v3"
+ },
+ "ffprobe": {
+  "programs": [],
+  "stream_groups": [],
+  "streams": [
+   {
+    "codec_type": "video",
+    "width": 1080,
+    "height": 1920
+   },
+   {
+    "codec_type": "audio"
+   }
+  ],
+  "format": {
+   "duration": "61.696009"
+  }
+ },
+ "beats": [
+  {
+   "i": 0,
+   "speaker": "david",
+   "silent": false,
+   "words": 17,
+   "media": {
+    "photos": [
+     "P1",
+     "P3",
+     "P4",
+     "P5",
+     "P6"
+    ]
+   },
+   "board": false
+  },
+  {
+   "i": 1,
+   "speaker": "mateo",
+   "silent": false,
+   "words": 15,
+   "media": {},
+   "board": true
+  },
+  {
+   "i": 2,
+   "speaker": "david",
+   "silent": false,
+   "words": 16,
+   "media": {
+    "photos": [
+     "P7",
+     "P9",
+     "P10",
+     "P11",
+     "P8"
+    ]
+   },
+   "board": false
+  },
+  {
+   "i": 3,
+   "speaker": "mateo",
+   "silent": false,
+   "words": 12,
+   "media": {
+    "photos": [
+     "P12",
+     "P13",
+     "P14"
+    ]
+   },
+   "board": false
+  },
+  {
+   "i": 4,
+   "speaker": "david",
+   "silent": false,
+   "words": 14,
+   "media": {
+    "photos": [
+     "P21",
+     "P22",
+     "P25",
+     "P23",
+     "P24"
+    ]
+   },
+   "board": false
+  },
+  {
+   "i": 5,
+   "speaker": "mateo",
+   "silent": false,
+   "words": 13,
+   "media": {
+    "user_clip": "V2"
+   },
+   "board": false
+  },
+  {
+   "i": 6,
+   "speaker": "david",
+   "silent": false,
+   "words": 12,
+   "media": {
+    "photos": [
+     "P16",
+     "P17",
+     "P28",
+     "P27"
+    ]
+   },
+   "board": false
+  },
+  {
+   "i": 7,
+   "speaker": "mateo",
+   "silent": false,
+   "words": 12,
+   "media": {
+    "photo": "P29"
+   },
+   "board": false
+  },
+  {
+   "i": 8,
+   "speaker": "david",
+   "silent": false,
+   "words": 15,
+   "media": {
+    "photos": [
+     "P32",
+     "P33",
+     "P34",
+     "P35",
+     "P43",
+     "P44"
+    ]
+   },
+   "board": false
+  },
+  {
+   "i": 9,
+   "speaker": "mateo",
+   "silent": false,
+   "words": 13,
+   "media": {},
+   "board": true
+  }
+ ],
+ "eta_polls": [
+  {
+   "t": 4,
+   "status": "STARTED_PROCESSING",
+   "eta": {
+    "left_s": {
+     "low": 179,
+     "expected": 229,
+     "high": 353
+    },
+    "phase": "understand",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:23:01Z",
+    "almost": false,
+    "minutes": 4,
+    "line": "About 4 min left"
+   },
+   "eta_seconds": 229,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 14,
+   "status": "PLOT_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 160,
+     "expected": 201,
+     "high": 304
+    },
+    "phase": "plan",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:23:11Z",
+    "almost": false,
+    "minutes": 4,
+    "line": "About 4 min left"
+   },
+   "eta_seconds": 201,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 24,
+   "status": "PLOT_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 158,
+     "expected": 198,
+     "high": 298
+    },
+    "phase": "plan",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:23:21Z",
+    "almost": false,
+    "minutes": 4,
+    "line": "About 4 min left"
+   },
+   "eta_seconds": 198,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 34,
+   "status": "PLOT_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 158,
+     "expected": 198,
+     "high": 298
+    },
+    "phase": "plan",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:23:32Z",
+    "almost": false,
+    "minutes": 4,
+    "line": "About 4 min left"
+   },
+   "eta_seconds": 198,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 45,
+   "status": "PLOT_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 160,
+     "expected": 201,
+     "high": 303
+    },
+    "phase": "plan",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:23:42Z",
+    "almost": false,
+    "minutes": 4,
+    "line": "About 4 min left"
+   },
+   "eta_seconds": 201,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 55,
+   "status": "PLOT_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 162,
+     "expected": 204,
+     "high": 309
+    },
+    "phase": "plan",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:23:52Z",
+    "almost": false,
+    "minutes": 4,
+    "line": "About 4 min left"
+   },
+   "eta_seconds": 204,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 65,
+   "status": "ASSETS_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 145,
+     "expected": 180,
+     "high": 267
+    },
+    "phase": "scenes",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:24:02Z",
+    "almost": false,
+    "minutes": 4,
+    "line": "About 4 min left",
+    "phase_done": 7,
+    "phase_total": 10
+   },
+   "eta_seconds": 180,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 75,
+   "status": "ASSETS_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 133,
+     "expected": 162,
+     "high": 236
+    },
+    "phase": "render",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:24:12Z",
+    "almost": false,
+    "minutes": 3,
+    "line": "About 3 min left"
+   },
+   "eta_seconds": 162,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 85,
+   "status": "ASSETS_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 125,
+     "expected": 152,
+     "high": 219
+    },
+    "phase": "render",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:24:23Z",
+    "almost": false,
+    "minutes": 3,
+    "line": "About 3 min left"
+   },
+   "eta_seconds": 152,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 96,
+   "status": "ASSETS_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 118,
+     "expected": 142,
+     "high": 202
+    },
+    "phase": "render",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:24:33Z",
+    "almost": false,
+    "minutes": 3,
+    "line": "About 3 min left"
+   },
+   "eta_seconds": 142,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 106,
+   "status": "ASSETS_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 110,
+     "expected": 132,
+     "high": 186
+    },
+    "phase": "render",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:24:43Z",
+    "almost": false,
+    "minutes": 3,
+    "line": "About 3 min left"
+   },
+   "eta_seconds": 132,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 116,
+   "status": "ASSETS_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 102,
+     "expected": 121,
+     "high": 169
+    },
+    "phase": "render",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:24:53Z",
+    "almost": false,
+    "minutes": 3,
+    "line": "About 3 min left"
+   },
+   "eta_seconds": 121,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 126,
+   "status": "ASSETS_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 94,
+     "expected": 111,
+     "high": 153
+    },
+    "phase": "render",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:25:04Z",
+    "almost": true,
+    "minutes": null,
+    "line": "Almost done"
+   },
+   "eta_seconds": 111,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 136,
+   "status": "ASSETS_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 86,
+     "expected": 101,
+     "high": 137
+    },
+    "phase": "render",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:25:14Z",
+    "almost": true,
+    "minutes": null,
+    "line": "Almost done"
+   },
+   "eta_seconds": 101,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 147,
+   "status": "ASSETS_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 78,
+     "expected": 91,
+     "high": 122
+    },
+    "phase": "render",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:25:24Z",
+    "almost": true,
+    "minutes": null,
+    "line": "Almost done"
+   },
+   "eta_seconds": 91,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 157,
+   "status": "ASSETS_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 70,
+     "expected": 81,
+     "high": 106
+    },
+    "phase": "render",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:25:34Z",
+    "almost": true,
+    "minutes": null,
+    "line": "Almost done"
+   },
+   "eta_seconds": 81,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 167,
+   "status": "ASSETS_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 62,
+     "expected": 70,
+     "high": 91
+    },
+    "phase": "render",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:25:44Z",
+    "almost": true,
+    "minutes": null,
+    "line": "Almost done"
+   },
+   "eta_seconds": 70,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 177,
+   "status": "ASSETS_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 53,
+     "expected": 60,
+     "high": 77
+    },
+    "phase": "render",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:25:54Z",
+    "almost": true,
+    "minutes": null,
+    "line": "Almost done"
+   },
+   "eta_seconds": 60,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 187,
+   "status": "ASSETS_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 45,
+     "expected": 50,
+     "high": 63
+    },
+    "phase": "render",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:26:05Z",
+    "almost": true,
+    "minutes": null,
+    "line": "Almost done"
+   },
+   "eta_seconds": 60,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 198,
+   "status": "ASSETS_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 36,
+     "expected": 40,
+     "high": 49
+    },
+    "phase": "render",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:26:15Z",
+    "almost": true,
+    "minutes": null,
+    "line": "Almost done"
+   },
+   "eta_seconds": 60,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 208,
+   "status": "ASSETS_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 27,
+     "expected": 30,
+     "high": 37
+    },
+    "phase": "render",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:26:25Z",
+    "almost": true,
+    "minutes": null,
+    "line": "Almost done"
+   },
+   "eta_seconds": 60,
+   "p50": 229,
+   "p90": 354
+  },
+  {
+   "t": 218,
+   "status": "ASSETS_CREATION",
+   "eta": {
+    "left_s": {
+     "low": 27,
+     "expected": 30,
+     "high": 37
+    },
+    "phase": "finish",
+    "late": false,
+    "stalled": false,
+    "updated_at": "2026-11-30T10:26:35Z",
+    "almost": true,
+    "minutes": null,
+    "line": "Almost done"
+   },
+   "eta_seconds": 60,
+   "p50": 229,
+   "p90": 354
+  }
+ ],
+ "story_log": "STORY_CLIPS seen=4 chosen=1 unused=3; story of 9 moments (37 photos used); fit_photo_sequences left out 8 photos (3 + 5) of two long moments; plan recipe conversation_board",
+ "inputs": "44 public-domain/CC0 national-park photos from Wikimedia Commons with EXIF dates stamped over 3 days; 4 clips of 5-5.5 s: castle (portrait crop, mute), Madrid street music (portrait crop), night street, NASA astronauts speech"
+}

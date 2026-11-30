@@ -156,3 +156,29 @@ Owner's videos are 9:16: the screen was the drawn board's rectangle, a wide stri
 * **Critique and iteration:** first pass: characters too small in 1:1 (the region fraction and the minimum character scale were one value for all shapes): now per shape. Portrait photo in 1:1 with one character is still small (25 % of the width): a portrait picture in a square frame has no more room above the heads.
 
 Not verified: a live render (one check on QA after the deploy), 4K, a real person's footage in this layout.
+
+## 13. Live check of the vertical screen (30 Nov, QA, deployed tip `ee71a487`/`f58f7a36`)
+
+Video `c16ec6e6-076f-5398-b556-895fb7cbefe2` (deleted), throwaway Max user (deleted), one video, no retry: cartoon, cast david + mateo, extras `board` (recipe `conversation_board`), 9:16, 1080p, 1 minute, own media only, "Tell the story of our trip"; 44 public-domain/CC0 national-park photos (EXIF dates stamped over three days) + 4 clips (castle portrait mute, Madrid street music portrait, night street, NASA astronauts speech). Files: `docs/media/r246/r246f_live_contact_sheet.jpg` (21 frames, one every 3 s), `r246f_live_phone.mp4` (540x960, 2.6 MB), `r246f_live_run.json`.
+
+**Cost USD 0.256** (cost_usd 0.158: script 0.091, speech 0.039, photos 0.021, clips 0.007; c_render 0.098), 228 s, 1 credit, 61.7 s video for 60 asked (+2.8 %).
+
+| Item | Result |
+|---|---|
+| photos on the screens, story order | PASS: 29 photos on 8 of 10 scenes, in the story's order (the 2 other scenes are the opening and closing boards); `media_used` 29 photos + 1 clip of 48; no `OWN_MEDIA_MISSING_*` |
+| no `element_failed` | PASS (every screen drew its picture; a failed prepare would have shown a card); not read from the row (the video record was deleted) |
+| screen shaped for each picture, no black bars | PASS with a note: tall screens for portrait pictures, wide for landscape; a picture that differs from its moment's screen sits over a blurred copy of itself (reads as a grey-green band, see "change" below) |
+| photos in sequence with a cross-fade | PASS (ghosted mid-fade frames in the sheet; moments of 3 to 6 photos) |
+| left-out line true | PASS: "Your video uses 30 of your 48 photos and videos, the ones that fit its length best." = 29 + 1 of 44 + 4 |
+| length within +10 % | PASS (+2.8 %) |
+| no canned lines | PASS (no caption read aloud, no "A moment from the story") |
+| the speech clip plays with its own sound, nobody talks over it | NOT TESTED: the story chose ONE of the four clips (`STORY_CLIPS seen=4 chosen=1`, R251's rule); the astronauts clip was not used. The street-music clip (portrait) plays with the characters speaking over its ambient sound, as designed |
+| all four clips shown | NOT MET and not mine: the story left three out for the minute (`left_out` 18 includes them) |
+| cost and time | PASS: 0.256 of 0.60, 228 s |
+| ETA card (R259) | see below |
+
+**Photos dropped by my length rule:** two moments (merged by `STORY_MOMENTS_BOUND` 12 to 9) had 8 photos in a 12 to 15 word scene, so `fit_photo_sequences` kept the first ones and left 8 out ("3 photo(s) do not fit its length..., 5 photo(s)..."): the 37 story photos became 29. Honest in the count, but they are story photos lost to a short scene. Smallest fix (not built): move the overflow to the next scenes that have room (the same logic as `place_photos_on_screens`) before dropping.
+
+**`eta.line` against the real time left** (polled every 10 s; real total 228 s): "About 4 min left" at 4 s (real 3 min 44 s), "About 3 min left" from 75 s (real 2 min 33 s), "Almost done" from 126 s (real 1 min 42 s) to the end. `left_s.expected` ran 5 to 20 s above the real time left in the middle (e.g. 162 vs 153 at 75 s, 111 vs 102 at 126 s) and held at 30 s for the last 20 s (real 20 and 10 s); the `eta_seconds` of the card froze at 60 from 187 s while `left_s.expected` kept counting down (30 s at 208 s). The line never said "taking longer", never stalled.
+
+**Framing, judged critically.** With real backdrops (the rainbow hill, the castle) the frame reads well in the castle scenes: the screen is about 0.30H tall at the top, the characters about 0.20H, the captions below. It is top-heavy in the rainbow scenes: the characters are small (about 0.17 to 0.20H, the 0.62 floor) and a wide band of grass lies under their feet (feet at 0.71H, captions from 0.78H). A designer would accept the castle frames, would ask for bigger characters in the rainbow ones. What I would change, with numbers (not built): (a) raise the 9:16 minimum character scale from 0.62 to 0.72 (the screen loses about 0.03H of height, the characters gain about 0.02H); (b) brighten the blurred fill from 0.62 to 0.85 of the picture's brightness and blur it a little more (kernel from 2 to 3 on the 32 px copy) so it reads as part of the photo, not as a grey band; (c) for a 9:16 landscape photo, allow the screen the full 0.88W (it already does) and let a portrait one use up to 0.55 of the width instead of the height-limited 0.40, by letting its top touch the top margin (320 units) and its bottom meet the heads, which costs the characters 0.03H more; (d) move the overflow of a long moment to the next scenes instead of dropping it (the paragraph above).
