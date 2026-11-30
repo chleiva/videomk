@@ -34,7 +34,10 @@ final class AppModel {
     @ObservationIgnored private var queueBackground: UIBackgroundTaskIdentifier = .invalid
     private(set) var media: MediaModel?
     private(set) var createModel: CreateModel                                 // the Create screen's state
-    private(set) var userID: String?
+    private(set) var userID: String? { didSet { aiConsent.userID = userID } }
+    /// R269: the AI data consent (docs/AI_CONSENT_AND_REPORT_2026-11-30.md). Every entry point that would send the person's content asks `requestAIConsent()` first.
+    let aiConsent = AIConsentModel(appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")
+    @ObservationIgnored private var consentWaiters: [CheckedContinuation<Bool, Never>] = []
     let rating = RatingPrompt(version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")   // on-device rating logic (docs/FEEDBACK.md)
     var isPlayingVideo = false                             // a video is playing right now: the rating question never opens over it
     var requestCredits = false                              // "Add credits" in Create asks the home screen to show the wallet
@@ -125,6 +128,7 @@ final class AppModel {
         account = AccountClient(config: config, appVersion: version)
         deletionAuth = LiveDeletionAuth(auth: a, web: web, config: config)
         api = APIClient(config: config, auth: a, appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")
+        aiConsent.attach(api: api)
         media = api.map { MediaModel(api: LibraryClient(api: $0)) }
         createModel = CreateModel(api: api)
         if let api {
@@ -135,6 +139,7 @@ final class AppModel {
         if ProcessInfo.processInfo.environment["VMK_DEBUG_FAKE_LIBRARY"] == "1" {
             if ProcessInfo.processInfo.environment["VMK_DEBUG_FORGET_CREATE"] == "1" { CreateDefaults.forget(userID: "demo-user") }      // a first run: no remembered platform, length or look
             media = MediaModel(api: Self.debugLibrary(), fake: true); createModel = CreateModel(api: Self.debugCreateAPI()); userID = "demo-user"
+            aiConsent.attach(api: FakeAIConsentAPI(consented: ProcessInfo.processInfo.environment["VMK_DEBUG_CONSENT"] == "agreed"))      // a fake server in memory: the sheet works without the backend
             runner = nil      // fake runs never reach the backend: the old in-memory send shows the same cards
         }
         selectedTab = Int(ProcessInfo.processInfo.environment["VMK_DEBUG_TAB"] ?? "") ?? 0
@@ -151,7 +156,46 @@ final class AppModel {
     }
 
     /// R196: Create asks the app whether anything is making or finished (the first-run Create is for a person with nothing yet).
-    private func wireCreate() { createModel.hasVideos = { [weak self] in self?.hasAnyVideo ?? true } }
+    private func wireCreate() {
+        createModel.hasVideos = { [weak self] in self?.hasAnyVideo ?? true }
+        createModel.onFreshCapabilities = { [weak self] caps in self?.aiConsent.adoptIfUnknown(caps.aiConsent) }      // R269: the consent status rides along with the options: no extra call at start
+        media?.consent = { [weak self] in await self?.requestAIConsent() ?? false }
+    }
+
+    // MARK: R269 AI data consent
+
+    /// The one question every entry point asks before it sends anything of the person's to an AI provider (Create, Better dictation, adding photos or videos to My media, Create with a video):
+    /// true when the person has agreed (now or before). When not, the sheet opens over whatever is on screen; "Not now" (or swiping it away) answers false and nothing is sent.
+    func requestAIConsent() async -> Bool {
+        aiConsent.adoptIfUnknown(createModel.caps.fromServer ? createModel.caps.aiConsent : nil)
+        await aiConsent.ensureKnown()
+        if aiConsent.isGranted { return true }
+        return await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+            consentWaiters.append(c)
+            guard consentWaiters.count == 1 else { return }      // the sheet is already open: this asker waits for the same answer
+            AIConsentPresenter.present(model: self) { [weak self] agreed in
+                guard let self else { return }
+                let waiting = self.consentWaiters; self.consentWaiters = []
+                waiting.forEach { $0.resume(returning: agreed) }
+            }
+        }
+    }
+
+    /// Settings: the status as the server has it now.
+    func refreshAIConsent() async { await aiConsent.refresh() }
+
+    /// A request the server refused for the consent (403 `ai_consent_required`): the phone's belief was stale; the next action asks.
+    func consentWasRefused() { aiConsent.serverRefused() }
+
+    /// A fresh "Report this video" form for a video of this account. Fake-library runs (screenshots, UI tests) never reach the real backend.
+    func makeReport(videoID: String) -> ReportComposer {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+        var feedbackAPI: (any FeedbackAPI)? = api
+        #if DEBUG
+        if media?.isFake == true { feedbackAPI = FakeFeedbackAPI() }
+        #endif
+        return ReportComposer(videoID: videoID, api: feedbackAPI, version: version)
+    }
 
     /// A fresh "Send feedback" form. Fake-library runs (screenshots, UI tests) never reach the real backend.
     func makeFeedback(_ context: FeedbackContext) -> FeedbackComposer {
@@ -290,6 +334,7 @@ final class AppModel {
         createModel.deck.wipe()  // a presentation copy left in the temp folder
         composerLibrary = []; libraryIDs = [:]; libraryChoices = [:]; createModel.libraryClips.clear()
         lookNotes = [:]; startedLooks = [:]
+        aiConsent.reset()      // R269: nothing about this account's consent stays in memory
         queueOwner.set(nil); pathMonitor?.cancel(); pathMonitor = nil      // the saved requests stay on the phone for their own account: they go on after its next sign-in
         wallet = nil; videos = []; pending = []; deckIDs = [:]; deckMinutes = [:]; deckPrompts = [:]; deckVideos = []; photoData = [:]; photoMeta = [:]; stageSince = [:]; briefs = [:]; minutes = [:]; loadState = .idle
         phase = .signedOut
@@ -574,6 +619,9 @@ final class AppModel {
                     if let brief = briefs[video.id], RetryRules.mayResendFromPrompt(attachments: attachments[video.id], briefIsValid: Brief.isValid(brief), fromPresentation: deckVideos.contains(video.id)) {
                         submit(brief: brief, options: CreateOptions(minutes: minutes[video.id] ?? CreateOptions.defaultMinutes))
                     } else { retryNotice = RetryNotice(message: tr("retry.unavailable")) }
+                case .refused("ai_consent_required", _, _):      // R269: the server wants the consent first: ask, and go on when the person agrees
+                    aiConsent.serverRefused()
+                    Task { if await requestAIConsent() { tryAgain(video) } }      // after this call has ended (its guard against a second tap is lifted by then)
                 case .refused(_, let message, let friendly):
                     if friendly || video.retryKind != nil { retryRefused.insert(video.id) }      // R199: a refusal with its friendly sentence ends the retry: the card keeps only Remove
                     retryNotice = RetryNotice(message: message); await refresh()
@@ -627,6 +675,9 @@ final class AppModel {
                     resumeRefused.insert(video.id)
                     if friendly || video.retryKind != nil { retryRefused.insert(video.id) }
                     retryNotice = RetryNotice(message: message); await refresh()
+                case .refused("ai_consent_required", _, _):      // R269: the same for "Continue from where it stopped"
+                    aiConsent.serverRefused()
+                    Task { if await requestAIConsent() { resume(video) } }
                 case .refused(_, let message, let friendly):
                     if friendly || video.retryKind != nil { retryRefused.insert(video.id) }
                     retryNotice = RetryNotice(message: message); await refresh()
@@ -822,6 +873,7 @@ final class AppModel {
                 switch e {
                 case .blocked: isKind = true
                 case .paused(_, let t): isKind = true; isPaused = true; retryAfter = t
+                case .consentRequired: aiConsent.serverRefused()      // R269: the server wants the consent: the phone asks at the next Create (the line says so)
                 case .priceChanged: heldPriceChanged[id] = 1      // 409 price_changed: Create is still on screen: it shows the new price in place and the next tap goes (R252)
                 case .firstVideoBudget: isKind = true; isPaused = true      // R196: today's first-video budget is spent: the calm "paused" sheet with the app's plain sentence
                 default: break
@@ -1230,6 +1282,18 @@ final class AppModel {
 
 #if DEBUG
 /// Screenshots and UI tests: sending always works, after a short wait.
+/// Fake-library runs: the consent server in memory (no network). `VMK_DEBUG_CONSENT=agreed` starts as agreed.
+actor FakeAIConsentState { var consented: Bool; var at: String?; init(_ c: Bool) { consented = c; at = c ? "2026-11-30T10:00:00Z" : nil }
+    func set(_ c: Bool) -> AIConsentStatus { consented = c; at = c ? "2026-11-30T10:00:00Z" : nil; return AIConsentStatus(required: false, version: 1, consented: c, consentedAt: at, providers: [], privacyURL: nil) }
+    func status() -> AIConsentStatus { AIConsentStatus(required: false, version: 1, consented: consented, consentedAt: at, providers: [], privacyURL: nil) } }
+struct FakeAIConsentAPI: AIConsentAPI {
+    let state: FakeAIConsentState
+    init(consented: Bool) { state = FakeAIConsentState(consented) }
+    func consentStatus() async throws -> AIConsentStatus { await state.status() }
+    func giveConsent(version: Int, appVersion: String) async throws -> AIConsentStatus { try? await Task.sleep(for: .milliseconds(300)); return await state.set(true) }
+    func withdrawConsent() async throws -> AIConsentStatus { await state.set(false) }
+}
+
 struct FakeFeedbackAPI: FeedbackAPI {
     func sendFeedback(_ request: FeedbackRequest) async throws { try? await Task.sleep(for: .milliseconds(500)) }
 }

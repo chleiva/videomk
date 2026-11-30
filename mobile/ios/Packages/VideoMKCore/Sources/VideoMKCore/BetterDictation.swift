@@ -68,6 +68,8 @@ public func placeBetterText(base: String, native: String, field: String, better:
 
 public enum BetterDictationFailure: Error, Sendable, Equatable {
     case plan, quota, tooLong, failed, paused, badAudio, auth, network
+    /// R269: the server wants the AI data consent first (403 `ai_consent_required`): the phone's own dictation carries on, the sheet asks at the next use.
+    case consent
     /// Worth offering Retry (the clip is kept in memory): a hiccup, not a rule. Quota, plan, paused, too long, bad audio and auth cannot be fixed by sending again.
     public var isRetryable: Bool { self == .failed || self == .network }
 
@@ -80,6 +82,7 @@ public enum BetterDictationFailure: Error, Sendable, Equatable {
         case "dictation_too_long": return .tooLong
         case "dictation_paused": return .paused
         case "bad_audio": return .badAudio
+        case "ai_consent_required": return .consent
         default: break
         }
         switch status {
@@ -97,7 +100,7 @@ public enum BetterDictationFailure: Error, Sendable, Equatable {
         case .quota: "better.quota"
         case .tooLong: "better.limit"
         case .failed, .network, .badAudio: "better.failed"
-        case .plan, .paused, .auth: nil
+        case .plan, .paused, .auth, .consent: nil
         }
     }
 }

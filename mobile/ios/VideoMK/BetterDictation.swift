@@ -19,6 +19,8 @@ final class BetterDictation: DictationEngine {
     /// One line after a fallback or the 6 minute stop (the screen shows it for a few seconds, then calls `clearNote`).
     private(set) var note: String?
 
+    /// R269: asked before a recording is sent to the speech provider (docs/AI_CONSENT_AND_REPORT_2026-11-30.md): true when the person agreed. Not now: the phone's own dictation is used and nothing leaves it for us.
+    @ObservationIgnored var consent: (() async -> Bool)?
     @ObservationIgnored var onText: ((String) -> Void)?
     @ObservationIgnored var textProvider: (() -> String)?
     @ObservationIgnored var onKeyboardFallback: (() -> Void)? { didSet { native.onKeyboardFallback = onKeyboardFallback } }
@@ -78,7 +80,9 @@ final class BetterDictation: DictationEngine {
         note = nil; limitHit = false
         base = currentText; nativeWrote = currentText
         feedback.apply(.request); meter.reset()
-        guard useBetter, let caps else {
+        var better = useBetter
+        if better, let consent, !(await consent()) { better = false }
+        guard better, let caps else {
             await native.start(currentText: currentText)
             if native.isListening { limitSeconds = 300.0; feedback.apply(.granted(now: Self.nowMs(), limit: 300)); startClock() } else { feedback.apply(.denied) }
             return

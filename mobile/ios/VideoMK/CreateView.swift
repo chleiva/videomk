@@ -121,7 +121,7 @@ struct CreateView: View {
                 try? await Task.sleep(for: .milliseconds(450)); if !create.form.hasContent, typingTarget == nil { focused = true }
             }
         }
-        .onAppear { dictation.onText = { create.form.text = $0 }; dictation.textProvider = { create.form.text }; dictation.onKeyboardFallback = { focused = true }; dictation.announce = { UIAccessibility.post(notification: .announcement, argument: $0) }; dictation.configure(service: model.dictationService, caps: create.caps.dictation) }
+        .onAppear { dictation.onText = { create.form.text = $0 }; dictation.textProvider = { create.form.text }; dictation.onKeyboardFallback = { focused = true }; dictation.announce = { UIAccessibility.post(notification: .announcement, argument: $0) }; dictation.configure(service: model.dictationService, caps: create.caps.dictation); dictation.consent = { await model.requestAIConsent() } }
         .task { debugDictation() }
         .onChange(of: create.caps.dictation) { _, d in dictation.configure(service: model.dictationService, caps: d) }
         .onDisappear { dictation.stop(); typing?.cancel() }
@@ -161,7 +161,10 @@ struct CreateView: View {
                 // a video the plan cannot take (off, paused, today's clips used) is answered in one plain sentence; the photos picked with it are already in
                 let entry = VideoClipRules.entry(create.caps.videoUpload, leftToday: create.clips.leftToday)
                 if entry != .enabled || create.deck.isActive { let m = VideoClipRules.refusal(entry); Haptics.play(.warning); UIAccessibility.post(notification: .announcement, argument: m); create.photos.say(m) }
-                else { attachPickedVideos(videos.map(\.0), to: create, seqs: videos.map { $0.1 }) }
+                else {      // R269: a video is read by AI services as soon as it is added: ask first (once)
+                    let clips = videos.map(\.0), places = videos.map { $0.1 }
+                    Task { if await model.requestAIConsent() { attachPickedVideos(clips, to: create, seqs: places) } }
+                }
             }
             if let note = CreateAttach.pickNote(picked: picked.count, room: room, platformMax: 0, cap: capNumber, planName: capNumber < PhotoLimits.defaultMaxPhotos ? create.quoteView.result?.limits?.plan : nil) {
                 create.photos.sayBriefly(note); UIAccessibility.post(notification: .announcement, argument: note)
@@ -882,6 +885,11 @@ struct CreateView: View {
         case .wait: Haptics.play(.selection); waitingForClips = true; return
         case .remove: Haptics.play(.warning); create.startError = tr("vclip.remove_to_create"); UIAccessibility.post(notification: .announcement, argument: tr("vclip.remove_to_create")); return
         case .go: break
+        }
+        // R269: the first Create asks permission to send the request to AI services (once; docs/AI_CONSENT_AND_REPORT_2026-11-30.md). Not now: nothing is sent and Create stays as it is; it asks again next time.
+        guard model.aiConsent.isGranted else {
+            Task { if await model.requestAIConsent() { tapCreate(self.status, proxy) } }
+            return
         }
         // R192: a My media video never holds Create back: it is sent as {id, start, sound} and the server prepares the cut after it has accepted the request
         dictation.cancel(); focused = false; explaining = false

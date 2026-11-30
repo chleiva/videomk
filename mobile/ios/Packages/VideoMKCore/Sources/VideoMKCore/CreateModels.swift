@@ -91,8 +91,10 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
     public var pricing: PricingCaps?
     /// R252 (the look gate): `looks_with_media: true`, top level or inside `looks`: every look is made with the person's own photos and videos, so media restricts nothing.
     public var looksWithMedia = false
+    /// R269: the AI data consent (`ai_consent`): the version to agree to, whether this account did, the providers and the privacy page. nil from a server without it.
+    public var aiConsent: AIConsentStatus?
 
-    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video", quote, pricing, looksWithMedia = "looks_with_media" }
+    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video", quote, pricing, looksWithMedia = "looks_with_media", aiConsent = "ai_consent" }
 
     enum CodingKeys: String, CodingKey { case aspects, resolutions, platforms, languages, lengths, maxPhotos = "max_photos", planMaxPhotos = "plan_max_photos", intake, deck, videoUpload = "video_upload", videoRecovery = "video_recovery" }
 
@@ -116,6 +118,7 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
         pricing = PricingCaps(json: (try? lenient?.decode(AnyJSON.self, forKey: .pricing)).flatMap { $0.foundationObject as? [String: Any] })
         let flagTop = (try? lenient?.decode(Bool.self, forKey: .looksWithMedia)) ?? false
         let flagInside = (try? lenient?.decode(AnyJSON.self, forKey: .looks)).flatMap { j -> Bool? in if case .object(let o) = j { return o["looks_with_media"]?.flag } else { return nil } } ?? false
+        aiConsent = AIConsentStatus(json: try? lenient?.decode(AnyJSON.self, forKey: .aiConsent))      // lenient: a malformed block never fails the capabilities
         looksWithMedia = flagTop || flagInside
         looks?.withMedia = looksWithMedia
     }
