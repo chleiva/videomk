@@ -2,6 +2,7 @@ package com.videomk.app.data
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -18,6 +19,7 @@ import com.videomk.app.core.DictationLocale
 import com.videomk.app.core.DictationPlan
 import com.videomk.app.core.DictationRestartPolicy
 import com.videomk.app.core.DictationText
+import com.videomk.app.core.RecognizerAudio
 import com.videomk.app.core.Txt
 import com.videomk.app.R
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +57,15 @@ class DictationController(context: Context) : DictationEngine {
     private var language = DictationLanguage.English
     private var generation = 0          // callbacks of a recognizer we already replaced are ignored
 
+    /**
+     * R291: where the audio comes from when ONE capture feeds both the clip and this recognizer (Android 13 and later, [com.videomk.app.core.RecognizerAudio]). Null, or a capture that is not running:
+     * the recognizer opens the microphone itself, as before.
+     */
+    var audioFeed: RecognizerAudioFeed? = null
+    private var plan = RecognizerAudio.Plan(pipe = false, onDevice = false)
+    private var pipeRefused = false       // the recognizer answered the piped audio with an error before any text: it is started without the pipe for the rest of this dictation (today's way)
+    private var onDeviceRefused = false   // the on-device recognizer has not got the language: the phone's default recognizer is used for the rest of this dictation
+
     override val isListening: Boolean get() = _state.value is State.Listening || _state.value is State.Starting
 
     /** The app's language (what the Create screen is in and what requests say), not the phone's: a Spanish app on an English phone dictates in Spanish. */
@@ -83,6 +94,7 @@ class DictationController(context: Context) : DictationEngine {
             text = DictationText(currentText)
             lastWritten = currentText
             gotText = false
+            onDeviceRefused = false; pipeRefused = false
             policy = DictationRestartPolicy()
             policy.sessionStarted(SystemClock.elapsedRealtime())
             listen()
@@ -93,8 +105,13 @@ class DictationController(context: Context) : DictationEngine {
         }
     }
 
+    private fun onDeviceAvailable(): Boolean = Build.VERSION.SDK_INT >= 31 && !onDeviceRefused && try { SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext) } catch (e: Throwable) { false }
+
     private fun listen() {
-        val r = SpeechRecognizer.createSpeechRecognizer(appContext) ?: throw IllegalStateException("no recognizer")
+        // R291: the shared capture is piped in (Android 13+), the on-device recognizer is preferred where there is one; anything else is today's behaviour
+        plan = RecognizerAudio.plan(Build.VERSION.SDK_INT, audioFeed?.live == true, onDeviceAvailable(), pipeRefused)
+        val r = (if (plan.onDevice) try { SpeechRecognizer.createOnDeviceSpeechRecognizer(appContext) } catch (e: Throwable) { plan = plan.copy(onDevice = false); null } else null)
+            ?: SpeechRecognizer.createSpeechRecognizer(appContext) ?: throw IllegalStateException("no recognizer")
         generation++
         val mine = generation
         recognizer = r
@@ -111,8 +128,15 @@ class DictationController(context: Context) : DictationEngine {
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, POSSIBLY_COMPLETE_SILENCE_MS)
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, MINIMUM_LENGTH_MS)
         }
+        val pipe = if (plan.pipe && Build.VERSION.SDK_INT >= RecognizerAudio.MIN_SDK) audioFeed?.open() else null
+        if (pipe != null) {
+            intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, pipe)
+            intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, android.media.AudioFormat.ENCODING_PCM_16BIT)
+            intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, RecognizerAudio.SAMPLE_RATE)
+            intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, RecognizerAudio.CHANNELS)
+        } else plan = plan.copy(pipe = false)
         policy.recognizerStarted(SystemClock.elapsedRealtime())
-        r.startListening(intent)
+        try { r.startListening(intent) } finally { runCatching { pipe?.close() } }   // the recognizer has its own copy of the read end; ours is closed here (the capture owns the write end)
         _state.value = State.Listening
     }
 
@@ -142,6 +166,7 @@ class DictationController(context: Context) : DictationEngine {
 
     private fun teardown() {
         generation++
+        runCatching { audioFeed?.closeSession() }
         val r = recognizer
         recognizer = null
         if (r != null) {
@@ -226,6 +251,12 @@ class DictationController(context: Context) : DictationEngine {
                 failOver(Txt.s(R.string.dictation_network_keyboard), Txt.s(R.string.dictation_network)); return
             }
             else -> Unit    // NO_MATCH, SPEECH_TIMEOUT, RECOGNIZER_BUSY, CLIENT, an odd error after speech: the policy decides whether to go on
+        }
+        // R291: the recognizer asked to be fed the shared audio and answered with an error: no language on the device (try the default recognizer), or it cannot read the pipe (started without the pipe, as before; the clip goes on)
+        when (RecognizerAudio.afterError(error, plan, gotText)) {
+            RecognizerAudio.Next.SwitchToDefault -> { onDeviceRefused = true; handler.removeCallbacks(restart); handler.postDelayed(restart, 100); return }
+            RecognizerAudio.Next.RetryWithoutPipe -> { Log.i(TAG, "the recognizer cannot read the shared audio: started without it"); pipeRefused = true; handler.removeCallbacks(restart); handler.postDelayed(restart, 100); return }
+            RecognizerAudio.Next.Restart -> Unit
         }
         when (policy.ended(hadText = segmentHadText, now = SystemClock.elapsedRealtime())) {
             DictationRestartPolicy.Action.Restart -> { handler.removeCallbacks(restart); handler.postDelayed(restart, DictationRestartPolicy.delayMillis(error)) }

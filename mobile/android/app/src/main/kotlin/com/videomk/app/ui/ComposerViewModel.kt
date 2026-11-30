@@ -172,8 +172,11 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** The real call (null in a build without a server): without it the mic is the phone's own. */
     fun attachDictationService(service: DictationService?) { dictationService = service }
 
+    /** R291: from Android 13 ONE capture feeds both the clip and the phone's recognizer (live text); before that, today's two clients of the microphone. */
+    private val nativeDictation = DictationController(app)
+    private val clipRecorder: com.videomk.app.core.ClipRecorder = if (android.os.Build.VERSION.SDK_INT >= com.videomk.app.core.RecognizerAudio.MIN_SDK) com.videomk.app.data.AudioRecordClip().also { nativeDictation.audioFeed = it } else MediaRecorderClip(app)
     val better = BetterDictationEngine(
-        native = DictationController(app), recorder = MediaRecorderClip(app), scope = viewModelScope, tempDir = { dictationDir },
+        native = nativeDictation, recorder = clipRecorder, scope = viewModelScope, tempDir = { dictationDir },
         service = { dictationService }, caps = { caps.dictation }, preferred = { betterDictationOn }, language = { Txt.localeTag },
     ).also { d ->
         d.onText = { text = it }
