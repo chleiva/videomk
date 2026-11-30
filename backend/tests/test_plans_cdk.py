@@ -185,10 +185,10 @@ def test_the_knobs_parameter_is_not_owned_by_the_stack_so_a_deploy_can_never_res
 
 
 def test_plans_stay_frugal_with_cloudformation_resources(synth):
-    """The stack is close to CloudFormation's 500 resources: plans may add at most 46, the device routes 12 more, and the whole QA stack must keep room to grow."""
+    """The stack is close to CloudFormation's 500 resources: plans may add at most 46, the device routes 12 more, and the whole QA stack must keep room to grow (CloudFormation stops at 500)."""
     flags = dict(deckToVideo="1", imageCatalog="1", socialGoogle="1", socialApple="1", intakeEnabled="1")
     off, on, dev = (len(synth(**flags, **x)["Resources"]) for x in ({"plans": "0"}, {}, {"deviceProof": "1"}))
-    assert on - off <= 44 and dev - on <= 12 and dev <= 480, (off, on, dev)   # 34 -> 44 and 470 -> 480: paid dictation adds 8 (function, role, policy, route, preflight, alarm)
+    assert on - off <= 44 and dev - on <= 12 and dev <= 483, (off, on, dev)   # 34 -> 44 and 470 -> 480: paid dictation adds 8 (function, role, policy, route, preflight, alarm); 480 -> 483: R248 the quote route (resource, POST, OPTIONS)
 
 
 def test_every_plans_function_can_be_called_by_the_api(synth):

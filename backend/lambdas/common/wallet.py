@@ -63,11 +63,13 @@ def rules() -> Dict[str, int]:
 
 
 def credits_for_minutes(minutes: float, resolution: Optional[str] = None) -> int:
-    """THE price of a video, the one place it is worked out. Started minutes, at least 1: 0.2 -> 1, 1 -> 1, 1.01 -> 2, 12 -> 12; times the resolution's
-    multiplier (`engine.format_options.RESOLUTIONS`: 1 for 720p and 1080p, 3 for 4K), so 3 minutes at 2160p -> 9. No or unknown resolution: times 1."""
+    """THE price of a video under the model v1, the one place it is worked out (R248: the arithmetic lives in `common/pricing.price(model="v1")`, the same function the quote and Create use). Started minutes, at least 1:
+    0.2 -> 1, 1 -> 1, 1.01 -> 2, 12 -> 12; times the resolution's multiplier (`engine.format_options.RESOLUTIONS`: 1 for 720p and 1080p, 3 for 4K), so 3 minutes at 2160p -> 9; times the ledger scale
+    (knob `credit_scale`, 1 until the x10 migration). No or unknown resolution: times 1. Under the model v2 (attachments and sources) see `quote_api.price_of`."""
+    from common import pricing
     from engine.format_options import credits_multiplier   # the options table (plain data, no dependencies) is the only input
 
-    return max(1, min(MAX_MINUTES, math.ceil(round(float(minutes), 6)))) * credits_multiplier(resolution)
+    return pricing.price(minutes, multiplier=1, model="v1", v1_multiplier=credits_multiplier(resolution))["credits"]
 
 
 def _table():
@@ -95,8 +97,9 @@ def local_day(now: float, tz: Optional[str]) -> Tuple[str, float]:
 
 
 def _bucket(user_id: str, kind: str, amount: int, expires: int, now: float, name: Optional[str] = None) -> Dict[str, Any]:
+    scale = plans.credit_scale()   # R248: a bucket made while the ledger is scaled says so (scripts/credits_scale_migration.py reads it, so the reverse is exact); at scale 1 the row is exactly what it always was
     return {"user_id": user_id, "sk": f"B#{expires:010d}#{kind}#{name or uuid.uuid4().hex[:12]}", "kind": kind, "remaining": amount, "granted": amount,
-            "expires_at": expires, "created_at": int(now), **({"ttl": expires + 7 * 86400} if expires < NEVER else {})}
+            "expires_at": expires, "created_at": int(now), **({"ttl": expires + 7 * 86400} if expires < NEVER else {}), **({"credit_scale": scale} if scale != 1 else {})}
 
 
 def _signup_block(user_id: str, now: float) -> Optional[str]:
@@ -161,7 +164,7 @@ def ensure_plan_grants(user_id: str, ent: Dict[str, Any], *, now: Optional[float
         month_ref = f"{base}{k:04d}"
         if month_ref in done:   # the whole month was released at once (weekly release off, or before it existed)
             continue
-        amounts = tranches(int(p["credits_per_month"]))
+        amounts = tranches(plans.scaled(p["credits_per_month"]))
         todo = [j for j in range(TRANCHES) if f"{month_ref}#w{j}" not in done]
         if weekly:   # only the weeks that have begun (and that were paid for): a wallet first read mid-cycle gets the elapsed weeks at once, the rest follow weekly
             todo = [j for j in todo if tranche_start(anchor, k, j) <= now and not (ent.get("period_end") is not None and tranche_start(anchor, k, j) >= int(ent["period_end"]))]
@@ -171,7 +174,7 @@ def ensure_plan_grants(user_id: str, ent: Dict[str, Any], *, now: Optional[float
         for js, ref_sk in groups:
             have = sum(int(b["remaining"]) for b in _live_buckets(user_id, now) if b["kind"] == "plan")
             total = sum(amounts[j] for j in js)
-            amount = max(0, min(total, int(p["credits_cap"]) - have))
+            amount = max(0, min(total, plans.scaled(p["credits_cap"]) - have))
             items: List[Dict[str, Any]] = [{"Put": {"TableName": tn, "Item": {"user_id": user_id, "sk": ref_sk, "credits": amount, "at": int(now)}, "ConditionExpression": "attribute_not_exists(user_id)"}}]
             if amount > 0:
                 items.append({"Put": {"TableName": tn, "Item": {**_bucket(user_id, "plan", amount, expires, now, name=f"{p['id']}-{anchor}-{k:04d}-w{js[0]}"), "plan": p["id"]}}})
@@ -204,7 +207,7 @@ def next_plan_release(ent: Dict[str, Any], *, now: float) -> Dict[str, Any]:
     if not ent.get("grants_credits") or not plans.config()["plan_weekly_release"]:
         return {}
     p, anchor = plans.PLANS[ent["plan"]], int(ent["anchor"] or ent["period_start"] or now)
-    amounts, k = tranches(int(p["credits_per_month"])), 0
+    amounts, k = tranches(plans.scaled(p["credits_per_month"])), 0
     while entitlements.add_months(anchor, k + 1) <= now:
         k += 1
     for kk in (k, k + 1):
@@ -443,19 +446,34 @@ def refund(user_id: str, breakdown: List[Dict[str, Any]], *, now: Optional[float
     return total
 
 
-def refund_video(item: Dict[str, Any]) -> int:
-    """Refund what a video was charged, exactly once (failed or rejected videos cost nothing). Safe to call twice."""
+def _keep_back(breakdown: List[Dict[str, Any]], keep: int) -> List[Dict[str, Any]]:
+    """The breakdown of a charge without `keep` credits, taken from the first entries (the soonest-expiring buckets: the ones that cost the person least)."""
+    out, left = [], max(0, int(keep))
+    for x in breakdown:
+        n = int(x["n"])
+        cut = min(n, left)
+        left -= cut
+        if n - cut > 0:
+            out.append({**x, "n": n - cut})
+    return out
+
+
+def refund_video(item: Dict[str, Any], keep: int = 0) -> int:
+    """Refund what a video was charged, exactly once (failed or rejected videos cost nothing). Safe to call twice. `keep` (R248, late cancels, default 0 = everything comes back): credits that are NOT
+    given back (the sunk part), recorded on the row as `kept_credits`."""
     charge_json, video_id, user_id = item.get("charge"), item.get("video_id"), str(item.get("user_id") or "")
     if not charge_json or not video_id or not user_id:
         return 0
     try:
         boto3.resource("dynamodb").Table(os.environ["VIDEOS_TABLE"]).update_item(
-            Key={"video_id": video_id}, UpdateExpression="SET refunded = :t", ConditionExpression="attribute_not_exists(refunded)", ExpressionAttributeValues={":t": True})
+            Key={"video_id": video_id}, UpdateExpression="SET refunded = :t" + (", kept_credits = :k" if keep > 0 else ""), ConditionExpression="attribute_not_exists(refunded)",
+            ExpressionAttributeValues={":t": True, **({":k": int(keep)} if keep > 0 else {})})
     except ClientError as e:
         if e.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
             return 0
         raise
-    return refund(user_id, json.loads(charge_json))
+    breakdown = json.loads(charge_json)
+    return refund(user_id, _keep_back(breakdown, keep) if keep > 0 else breakdown)
 
 
 def grant_paid(user_id: str, credits: int, ref: str, *, now: Optional[float] = None, tz: Optional[str] = None) -> bool:
@@ -466,8 +484,8 @@ def grant_paid(user_id: str, credits: int, ref: str, *, now: Optional[float] = N
     try:
         _tx([{"Put": {"TableName": tn, "Item": {"user_id": user_id, "sk": f"REF#{ref}", "credits": credits, "at": int(now)}, "ConditionExpression": "attribute_not_exists(user_id)"}},
              {"Update": {"TableName": tn, "Key": {"user_id": user_id, "sk": f"B#{NEVER:010d}#paid#main"},
-                         "UpdateExpression": "ADD remaining :n, granted :n SET kind = :k, expires_at = :e, created_at = if_not_exists(created_at, :now)",
-                         "ExpressionAttributeValues": {":n": credits, ":k": "paid", ":e": NEVER, ":now": int(now)}}}])
+                         "UpdateExpression": "ADD remaining :n, granted :n SET kind = :k, expires_at = :e, created_at = if_not_exists(created_at, :now)" + (", credit_scale = :sc" if plans.credit_scale() != 1 else ""),
+                         "ExpressionAttributeValues": {":n": credits, ":k": "paid", ":e": NEVER, ":now": int(now), **({":sc": plans.credit_scale()} if plans.credit_scale() != 1 else {})}}}])
         return True
     except ClientError as e:
         if _cancelled(e):

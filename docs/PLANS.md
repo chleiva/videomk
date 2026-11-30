@@ -84,6 +84,9 @@ python backend/scripts/plans_admin.py gallery-only on|off                       
 | `claims_per_ip_day`, `claims_per_ip_block_day`, `signups_per_ip_hour` | 3, 10, 5 | Velocity limits (0 = no limit). |
 | `claim_retention_days` | 730 | How long a free-allowance claim (a salted hash) is kept. |
 | `enforce` | true | false: plan limits are reported but not enforced at the launcher (an emergency switch). |
+| `pricing_model`, `credit_scale`, `credits_per_output_minute`, `credits_4k_multiplier`, `source_free_seconds`, `source_minute_credits`, `source_min_credits`, `source_max_minutes`, `attachments_free`, `attachments_per_credit`, `quote_max_credits`, `quote_token_ttl_s`, `quote_analysis_concurrency` | v1, 1, 10, 3, 20, 1, 3, 240, 20, 7, 600, 600, 5 | R248, **dark**: the price of a video, the quote (`POST .../videos/quote`) and the x10 ledger. v1 charges exactly what it always did; `credit_scale` is the ledger unit and also scales the plan table (Pro 30 -> 300). docs/CREATE_QUOTE_AND_CREDITS_V2_2026-11-30.md. |
+| `net_credit_value_usd`, `cost_alarm_counts_extras` | 0.236, true | R248: what a paid credit nets (the R199 `unprofitable` check; it was the gross 0.278) and whether the R199 thresholds see attachments and source minutes. |
+| `late_cancel_policy`, `late_cancel_free_per_day`, `late_cancel_keep_share` | false, 3, 0.5 | R248: a cancel after the render started refunds in full for N a day, then keeps back the share. Off = full refund. |
 
 **Three states of the Free plan, all supported end to end** (`free_creation` in the wallet, capabilities and `GET .../plan`):
 

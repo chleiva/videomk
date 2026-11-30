@@ -22,7 +22,10 @@ MAX_COST_PER_MIN_USD = float(os.environ.get("MAX_VIDEO_COST_PER_MIN_USD", "0.20"
 MAX_COST_CEILING_USD = float(os.environ.get("MAX_VIDEO_COST_CEILING_USD", "6.00"))
 HARD_COST_USD = float(os.environ.get("HARD_VIDEO_COST_USD", "3.00"))   # the HARD floor: no video is ever stopped below it, whatever length it asked for or whether the length is known
 HARD_COST_PER_MIN_USD = float(os.environ.get("HARD_VIDEO_COST_PER_MIN_USD", "0.40"))   # per CREDIT-minute (minutes asked x 4K's multiplier 3): 12 minutes 1080p 4.80, the owner's "about USD 5"; 12 minutes 4K would be 14.40, so the hard ceiling (10.00) binds
-CREDIT_VALUE_USD = float(os.environ.get("CREDIT_VALUE_USD", "0.278"))   # what a PAID credit earns us at worst (Max yearly, USD 0.278; Max monthly 0.333, packs 0.40 to 0.50): a video whose total cost passes paid credits x this is flagged `unprofitable`
+CREDIT_VALUE_USD = float(os.environ.get("CREDIT_VALUE_USD", "0.236"))   # R248: what a PAID credit of ledger scale 1 NETS us after the 15 % store fee at worst (Max yearly 0.236; Max monthly 0.283, Pro 0.425). It was the GROSS 0.278, 18 % too high (docs/CREDITS_VS_COST_AUDIT_2026-11-30.md section 1.3). A video whose total cost passes paid credits x this is flagged `unprofitable`.
+# The video row says more at Create (R248): `net_credit_usd` (the runtime knob net_credit_value_usd at that moment, per credit of scale 1) and `credit_scale` (the ledger unit the video was charged in): the value of ONE credit of that video is net / scale. This constant is the fallback for rows without them.
+SOFT_EXTRA_FACTOR = float(os.environ.get("SOFT_EXTRA_FACTOR", "2.0"))   # R248: a video's attachments and source minutes (its `est_extra_usd`, estimated at Create by common/pricing.extras_cost_estimate_usd) raise the alert threshold by this many times the estimate
+HARD_EXTRA_FACTOR = float(os.environ.get("HARD_EXTRA_FACTOR", "3.0"))   # ... and the hard cap by this many times (never above HARD_COST_CEILING_USD). No attachments and no sources: est_extra_usd is 0 and every threshold is exactly what it was
 HARD_COST_CEILING_USD = float(os.environ.get("HARD_VIDEO_COST_CEILING_USD", "10.00"))   # nothing is allowed past this, whatever the settings say (the longest video is 12 minutes)
 
 # $ per unit, estimates: override via env for your negotiated/current rates
@@ -57,18 +60,22 @@ def _length_cap(minutes: Optional[float], floor: float, per_min: float, ceiling:
     return round(max(floor, min(max(ceiling, floor), per_min * m)), 6)
 
 
-def soft_for(minutes: Optional[float], multiplier: float = 1.0) -> float:
+def soft_for(minutes: Optional[float], multiplier: float = 1.0, extra_usd: float = 0.0) -> float:
     """The SOFT (alert) threshold on the video's TOTAL cost (`total_cost`) for a video asked to be `minutes` long at a resolution of credit `multiplier`: the floor (MAX_COST_USD) up to 7.5 credit-minutes or when
     the length is unknown, more for a longer or dearer one, never above the ceiling (and never below the floor). Crossing it records an alert; it never stops the video."""
-    return _length_cap(minutes, MAX_COST_USD, MAX_COST_PER_MIN_USD, MAX_COST_CEILING_USD, multiplier)
+    base = _length_cap(minutes, MAX_COST_USD, MAX_COST_PER_MIN_USD, MAX_COST_CEILING_USD, multiplier)
+    return base if not extra_usd or extra_usd <= 0 else round(min(max(base, HARD_COST_CEILING_USD), base + SOFT_EXTRA_FACTOR * float(extra_usd)), 6)   # R248: the extras only ever add room (never above the hard ceiling)
 
 
 cap_for = soft_for   # the R198 name: that formula is now the soft threshold
 
 
-def hard_for(minutes: Optional[float], multiplier: float = 1.0) -> float:
+def hard_for(minutes: Optional[float], multiplier: float = 1.0, extra_usd: float = 0.0) -> float:
     """The HARD cap on the TOTAL cost: max(HARD floor, 0.40 x credit-minutes), at most the hard ceiling, and never below the soft threshold of the same video. Crossing it fails the video (CostHardCapExceeded)."""
-    return round(max(_length_cap(minutes, HARD_COST_USD, HARD_COST_PER_MIN_USD, HARD_COST_CEILING_USD, multiplier), soft_for(minutes, multiplier)), 6)
+    base = max(_length_cap(minutes, HARD_COST_USD, HARD_COST_PER_MIN_USD, HARD_COST_CEILING_USD, multiplier), soft_for(minutes, multiplier))
+    if extra_usd and extra_usd > 0:   # R248: attachments and source minutes add room to the stop (a 3 x 40 minute job estimated at 1.1 had a 3.00 floor), never past the ceiling
+        base = max(base, min(HARD_COST_CEILING_USD, base + HARD_EXTRA_FACTOR * float(extra_usd)))
+    return round(base, 6)
 
 
 def total_cost(item: dict) -> float:
@@ -115,22 +122,32 @@ def requested_minutes(video_id: str, table_name: Optional[str] = None) -> Option
     return m
 
 
+def _num(v: Any, default: float) -> float:
+    try:
+        return float(v) if v is not None and not isinstance(v, bool) else default
+    except (TypeError, ValueError):
+        return default
+
+
 def _basis(video_id: str, table_name: Optional[str] = None) -> dict:
     """What the video was sold for: the credit multiplier of its resolution, the credits charged and how many of them were free. Read once per video per container; unknown = multiplier 1, no revenue."""
     with _lengths_lock:
         if video_id in _BASIS:
             return _BASIS[video_id]
-    out = {"multiplier": 1.0, "credits": 0.0, "free_credits": 0.0, "resolution": "default"}
+    out = {"multiplier": 1.0, "credits": 0.0, "free_credits": 0.0, "resolution": "default", "credit_value": CREDIT_VALUE_USD, "extra_usd": 0.0}
     try:
         item = boto3.resource("dynamodb").Table(table_name or os.environ.get("VIDEOS_TABLE", "Videos")).get_item(
-            Key={"video_id": video_id}, ProjectionExpression="credits_charged, free_credits, credits_multiplier, resolution, request_json").get("Item") or {}
+            Key={"video_id": video_id}, ProjectionExpression="credits_charged, free_credits, credits_multiplier, resolution, request_json, credit_scale, net_credit_usd, est_extra_usd").get("Item") or {}
         opts = (json.loads(item.get("request_json") or "{}") or {}).get("options") or {}
         res = str(item.get("resolution") or opts.get("resolution") or "default")
         mult = item.get("credits_multiplier")
         if not isinstance(mult, (int, float, Decimal)) or isinstance(mult, bool) or not mult:
             from . import format_options
             mult = format_options.credits_multiplier(res)
-        out = {"multiplier": float(mult), "credits": float(item.get("credits_charged") or 0), "free_credits": float(item.get("free_credits") or 0), "resolution": res[:10]}
+        scale = max(1.0, _num(item.get("credit_scale"), 1.0))   # R248: the ledger unit of THIS video's credits (rows before the migration have none: 1)
+        net = _num(item.get("net_credit_usd"), CREDIT_VALUE_USD) or CREDIT_VALUE_USD   # per credit of scale 1: the knob as it was at Create
+        out = {"multiplier": float(mult), "credits": float(item.get("credits_charged") or 0), "free_credits": float(item.get("free_credits") or 0), "resolution": res[:10],
+               "credit_value": net / scale, "extra_usd": max(0.0, _num(item.get("est_extra_usd"), 0.0))}
     except Exception:   # noqa: BLE001 - not remembered: the next call reads again
         return out
     with _lengths_lock:
@@ -143,8 +160,9 @@ def _basis(video_id: str, table_name: Optional[str] = None) -> dict:
 def limits(video_id: str, table_name: Optional[str] = None) -> dict:
     """The soft threshold, the hard cap and the revenue of THIS video, all on its TOTAL cost: {soft, hard, revenue, minutes, multiplier, credits, free_credits}."""
     minutes, b = requested_minutes(video_id, table_name), _basis(video_id, table_name)
-    return {"soft": soft_for(minutes, b["multiplier"]), "hard": hard_for(minutes, b["multiplier"]), "revenue": revenue_of(b["credits"], b["free_credits"]), "minutes": minutes,
-            "multiplier": b["multiplier"], "credits": b["credits"], "free_credits": b["free_credits"], "resolution": b["resolution"]}
+    extra = b["extra_usd"] if os.environ.get("COST_ALARM_COUNTS_EXTRAS", "1") != "0" else 0.0   # R248: the knob cost_alarm_counts_extras is stamped on the row as est_extra_usd = 0 when off; this env switch is the engine's own off switch
+    return {"soft": soft_for(minutes, b["multiplier"], extra), "hard": hard_for(minutes, b["multiplier"], extra), "revenue": revenue_of(b["credits"], b["free_credits"], b["credit_value"]), "minutes": minutes,
+            "multiplier": b["multiplier"], "credits": b["credits"], "free_credits": b["free_credits"], "resolution": b["resolution"], "credit_value": b["credit_value"], "extra_usd": extra}
 
 
 PARTS = ("speech", "script", "research", "photos", "stock", "deck", "stt", "vidup", "intake")   # what a cost paid for: narration, the script's language models, web research, the user's photos, stock photo/clip reviews (and the library brief, quality gate and policy checks of media on demand), the request check
@@ -235,7 +253,7 @@ def _record(kind: str, video_id: str, cost: float, render: float, threshold: flo
         key = {"soft": "threshold", "hard": "cap", "loss": "revenue_usd"}[kind]
         rec = {key: Decimal(str(round(threshold, 6))), "total_usd_at_cross": Decimal(str(total)), "cost_usd_at_cross": Decimal(str(round(cost, 6))), "render_usd_at_cross": Decimal(str(round(render, 6))),
                "stage": stage_of_function(), "part": part or "", "minutes": Decimal(str(lim["minutes"])) if lim["minutes"] is not None else None, "planner": facts["planner"], "look": facts["look"],
-               "resolution": lim["resolution"], "credits_charged": Decimal(str(lim["credits"])), "free_credits": Decimal(str(lim["free_credits"])), "credit_value_usd": Decimal(str(CREDIT_VALUE_USD)),
+               "resolution": lim["resolution"], "credits_charged": Decimal(str(lim["credits"])), "free_credits": Decimal(str(lim["free_credits"])), "credit_value_usd": Decimal(str(round(lim.get("credit_value", CREDIT_VALUE_USD), 6))),
                "revenue_usd": Decimal(str(lim["revenue"])), "first_crossed_at": _now_iso()}
         rec = {k: v for k, v in rec.items() if v is not None}
         try:

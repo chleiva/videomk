@@ -1,0 +1,268 @@
+"""The price of a video, in ONE place (R248, docs/CREATE_QUOTE_AND_CREDITS_V2_2026-11-30.md; the model is docs/CREDITS_VS_COST_AUDIT_2026-11-30.md section 4).
+
+Pure functions, no I/O, no model call, nothing imported that is heavy (the capabilities function may import this file). Every number is a runtime knob of the plans config (`common/plans.KNOBS`).
+
+  price(...)        the credits of a video. Two models, chosen by the knob `pricing_model`:
+                      v1 (default, DARK): started minutes (at least 1, at most 12) x the 4K multiplier x the ledger scale. EXACTLY what the launcher always charged (`wallet.credits_for_minutes`):
+                         released apps compute 1 credit per started minute on the phone and do not call the quote, so nothing a released app does may change while v1 is on.
+                      v2: the output part (started minutes x credits_per_output_minute x the 4K multiplier) + the SOURCES part (every video longer than source_free_seconds pays
+                         max(source_min_credits, started minutes x source_minute_credits)) + the ATTACHMENTS part (photos and videos together above attachments_free: one credit per
+                         started block of attachments_per_credit). The three are added in REFERENCE units (the x10 ledger: 10 credits a minute) and rounded UP once to the live ledger:
+                         credits = ceil(units x credit_scale / 10). With credit_scale 10 the knobs are literally what is charged; with credit_scale 1 (the ledger not migrated yet) a v2
+                         price of a plain video is the same number as v1 (10 units = 1 credit a minute), and only the extras round up to whole credits.
+  capacity(...)     what fits the chosen length (`engine.clip_capacity.decide` for clips and photos together), the smallest standard length where everything fits.
+  eta(...)          seconds after the upload from MEASURED timings (labels M measured, E estimate in the returned `model`).
+  token / verify    the signed, short-lived price token: the price shown is the price charged.
+  extras_cost_estimate_usd(...)   what attachments and sources cost us (estimate), for the R199 alarm.
+"""
+import base64
+import hashlib
+import hmac
+import json
+import math
+import time
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+REFERENCE_SCALE = 10      # the knobs `credits_per_output_minute`, `source_*`, `attachments_*` are written in the x10 ledger; credit_scale 1 divides them by this
+MAX_MINUTES = 12          # = common.wallet.MAX_MINUTES (a test keeps the two equal): the longest video that is priced
+EPS = 1e-9
+
+# ---- the estimate of what the extras cost US, for the R199 alarm (docs/CREDITS_VS_COST_AUDIT_2026-11-30.md section 3(b))
+USD_PER_ATTACHMENT = 0.00114        # E: blended cost of one photo or short video (22 videos + 75 photos, and the 500 mix)
+USD_PER_SOURCE_MINUTE = 0.0085      # M: long-video understanding, 0.0082 to 0.0095 per source minute (Transcribe + Bedrock + compute)
+USD_PER_SOURCE_FIXED = 0.03         # M: the fixed part of one source (a 33 s source cost 0.030)
+
+# ---- the ETA model: seconds AFTER the upload. M = measured on QA runs, E = estimate (labels are returned to the caller)
+ETA_CLIP_S = (15.0, 38.0)           # M: analysis of one phone clip, median 15.0 s, a 20 s 4K60 HEVC clip 38.3 s (R243 live run, docs/ONE_FLOW_S0_2026-11-30.md section 12)
+ETA_PHOTO_FIXED_S, ETA_PHOTO_PER_S = 15.0, 0.14   # E: prepare 15 s + contact sheets about 70 s per 500 photos (docs/MANY_PHOTOS_2026-11-29.md section 12)
+ETA_SOURCE_FIXED_S, ETA_SOURCE_PER_MIN_S = 60.0, 2.5   # M for one 120 minute source: 296 s start to done (docs/LONG_VIDEO_2H_RUN_2026-11-29.md); sources of one job run side by side (E)
+ETA_SOURCE_P90 = 1.7                # M: the same run's quoted p90 over its p50 (503 / 296)
+
+
+# ------------------------------------------------------------------------------------------------ small helpers
+def started_source_minutes(seconds: float, cap_minutes: int = 240) -> int:
+    """Started minutes of ONE source, at least 1, at most the knob source_max_minutes."""
+    return max(1, min(int(cap_minutes), _ceil(float(seconds) / 60.0)))
+
+
+def multipliers(resolution: Any, cfg: Optional[Dict[str, Any]] = None) -> Tuple[float, float]:
+    """(v1 multiplier, v2 multiplier) of a resolution: v1 follows engine.format_options (3 for 4K), v2 the knob credits_4k_multiplier (default 3). 1 and 1 for everything but 4K."""
+    from engine import format_options
+    v1 = float(format_options.credits_multiplier(resolution))
+    return v1, (float(knobs(cfg)["credits_4k_multiplier"]) if v1 != 1 else 1.0)
+
+
+def started_minutes(minutes: Any) -> int:
+    """Started minutes, at least 1, at most MAX_MINUTES: 0.2 -> 1, 1 -> 1, 1.01 -> 2, 99 -> 12 (the rule the wallet always had)."""
+    try:
+        m = float(minutes)
+    except (TypeError, ValueError):
+        m = 1.0
+    return max(1, min(MAX_MINUTES, math.ceil(round(m, 6))))
+
+
+def _f(cfg: Dict[str, Any], name: str) -> float:
+    try:
+        return float(cfg[name])
+    except (KeyError, TypeError, ValueError):
+        from common import plans
+        return float(plans.KNOBS[name][0])
+
+
+def _ceil(x: float) -> int:
+    return int(math.ceil(x - EPS))
+
+
+def knobs(cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """The live pricing knobs, cleaned (the plans config)."""
+    from common import plans
+    cfg = plans.config() if cfg is None else cfg
+    names = ("pricing_model", "credit_scale", "credits_per_output_minute", "credits_4k_multiplier", "source_free_seconds", "source_minute_credits", "source_min_credits", "source_max_minutes",
+             "attachments_free", "attachments_per_credit", "quote_max_credits", "quote_token_ttl_s", "quote_analysis_concurrency", "net_credit_value_usd")
+    return {n: cfg.get(n, plans.KNOBS[n][0]) for n in names}
+
+
+# ------------------------------------------------------------------------------------------------ the price
+def price(minutes: Any, *, multiplier: float = 1.0, n_photos: int = 0, source_seconds: Sequence[float] = (), cfg: Optional[Dict[str, Any]] = None, model: Optional[str] = None,
+          v1_multiplier: Optional[float] = None) -> Dict[str, Any]:
+    """The credits of ONE video and how they add up.
+
+    `minutes` the length asked; `multiplier` the resolution's multiplier of the OUTPUT part (4K); `n_photos` photos; `source_seconds` the duration in seconds of EVERY attached video
+    (a video of at most `source_free_seconds` is an attachment only, a longer one is a source); `v1_multiplier` the multiplier v1 uses (engine.format_options.credits_multiplier; defaults to
+    `multiplier`). `model` forces 'v1' or 'v2' (default: the knob). Returns:
+      {"model", "scale", "credits": int, "too_big": bool, "parts": [{"kind", "credits"}], "breakdown": {...}, "inputs": {...}}
+    `parts` are in ledger credits (floats, 2 decimals) and add up to the unrounded total; `credits` is that total rounded up. `breakdown` is for the server and the admin console, never for an app."""
+    k = knobs(cfg)
+    model = model or ("v2" if k["pricing_model"] == "v2" else "v1")
+    scale = max(1, int(k["credit_scale"]))
+    mins = started_minutes(minutes)
+    videos = [max(0.0, float(s or 0.0)) for s in source_seconds]
+    n_att = max(0, int(n_photos)) + len(videos)
+    inputs = {"minutes": mins, "multiplier": float(multiplier), "attachments": n_att}
+    if model == "v1":
+        v1m = float(multiplier if v1_multiplier is None else v1_multiplier)
+        credits = int(mins * v1m * scale)   # the wallet's rule, times the ledger scale
+        return {"model": "v1", "scale": scale, "credits": credits, "too_big": False, "parts": [{"kind": "video", "credits": float(credits)}],
+                "breakdown": {"minutes": mins, "multiplier": v1m, "scale": scale}, "inputs": {"minutes": mins, "multiplier": v1m}}
+    out_units = mins * float(multiplier) * _f(k, "credits_per_output_minute")
+    free_s, per_min, floor, cap_min = _f(k, "source_free_seconds"), _f(k, "source_minute_credits"), _f(k, "source_min_credits"), int(_f(k, "source_max_minutes"))
+    sources: List[Dict[str, Any]] = []
+    for s in videos:
+        if s > free_s + EPS:
+            sm = max(1, min(cap_min, _ceil(s / 60.0)))
+            sources.append({"seconds": round(s, 2), "minutes": sm, "units": max(floor, sm * per_min)})
+    src_units = sum(x["units"] for x in sources)
+    free_n, per_credit = int(_f(k, "attachments_free")), _f(k, "attachments_per_credit")
+    billed = max(0, n_att - free_n)
+    att_units = float(_ceil(billed / per_credit)) if billed and per_credit > 0 else 0.0
+    raw = out_units + src_units + att_units
+    factor = scale / float(REFERENCE_SCALE)
+    credits = max(1, _ceil(raw * factor))
+    parts = [{"kind": "video", "credits": round(out_units * factor, 2)}]
+    if src_units:
+        parts.append({"kind": "long_sources", "credits": round(src_units * factor, 2)})
+    if att_units:
+        parts.append({"kind": "attachments", "credits": round(att_units * factor, 2)})
+    ceiling = _f(k, "quote_max_credits") * factor
+    inputs.update({"sources": sorted(x["minutes"] for x in sources)})
+    return {"model": "v2", "scale": scale, "credits": credits, "too_big": credits > ceiling + EPS, "parts": parts,
+            "breakdown": {"minutes": mins, "multiplier": float(multiplier), "output_units": round(out_units, 4), "sources": sources, "source_units": round(src_units, 4), "attachments": n_att,
+                          "attachments_billed": billed, "attachment_units": att_units, "raw_units": round(raw, 4), "scale": scale, "rounded_up_by": round(credits - raw * factor, 4),
+                          "max_credits": round(ceiling, 2)},
+            "inputs": inputs}
+
+
+def fingerprint(result: Dict[str, Any]) -> str:
+    """A short hash of the facts the price depends on (model, scale, length, multiplier and, for v2, the attachments and the source minutes). Two requests with the same fingerprint have the same price
+    under the same knobs; this is what the price token binds to. NOT the knobs: knob drift is handled by the 'never more than quoted' rule."""
+    raw = json.dumps([result["model"], result["scale"], result["inputs"]], sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+# ------------------------------------------------------------------------------------------------ the price token
+TOKEN_VERSION = "q1"
+
+
+def _b64(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _unb64(text: str) -> bytes:
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+def make_token(user: str, result: Dict[str, Any], mac: Callable[[str, str], str], *, ttl_s: int, now: Optional[float] = None) -> str:
+    """`q1.<payload>.<signature>`. The payload binds the account, the credits, the model, the scale, the fingerprint and the expiry; the signature is `mac("price_token", payload)` (an HMAC with a
+    server key that never leaves the server). Opaque to the apps: they send it back as `price_token` on Create."""
+    now = time.time() if now is None else now
+    body = {"u": user, "c": int(result["credits"]), "m": result["model"], "s": int(result["scale"]), "f": fingerprint(result), "x": int(now) + int(ttl_s)}
+    payload = _b64(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+    return f"{TOKEN_VERSION}.{payload}.{mac('price_token', payload)[:40]}"
+
+
+def read_token(token: Any, user: str, mac: Callable[[str, str], str], *, now: Optional[float] = None) -> Tuple[Optional[Dict[str, Any]], str]:
+    """(the payload, "ok"), (the payload, "expired") (valid signature, too late) or (None, why) with why `malformed`, `tampered` or `other_account`. Never raises."""
+    now = time.time() if now is None else now
+    try:
+        if not isinstance(token, str) or len(token) > 600:
+            return None, "malformed"
+        ver, payload, sig = token.split(".")
+        if ver != TOKEN_VERSION:
+            return None, "malformed"
+        if not hmac.compare_digest(sig, mac("price_token", payload)[:40]):
+            return None, "tampered"
+        body = json.loads(_unb64(payload))
+        if not isinstance(body, dict) or not all(x in body for x in ("u", "c", "m", "s", "f", "x")):
+            return None, "malformed"
+    except Exception:   # noqa: BLE001 - any shape problem is a bad token, never a crash
+        return None, "malformed"
+    if body["u"] != user:
+        return None, "other_account"
+    if int(body["x"]) < now:
+        return body, "expired"   # the signature is valid: the quoted credits can still be read (Create only lets them cap a charge)
+    return body, "ok"
+
+
+def charge_for(result: Dict[str, Any], token_body: Optional[Dict[str, Any]]) -> Tuple[int, str]:
+    """(the credits to charge, the rule that decided): the price shown is the price charged, never higher.
+      no token                      -> the price now ("no_token"; released apps and v1 callers)
+      token, same facts             -> at most the quoted credits ("quoted"): a knob raised after the quote cannot raise the charge; a price that fell is charged lower
+      token, other facts (the person changed the request after the quote) -> the price now when it is not above the quote ("changed_lower"); above it: "changed_higher" (the caller refuses with
+                                       409 `price_changed` and the new price, nothing is charged)
+      token from another model or scale (a flip happened in between) -> treated as other facts."""
+    now_credits = int(result["credits"])
+    if not token_body:
+        return now_credits, "no_token"
+    quoted = int(token_body["c"])
+    same = token_body["f"] == fingerprint(result)
+    if same:
+        return min(now_credits, quoted), "quoted"
+    return (now_credits, "changed_lower") if now_credits <= quoted else (now_credits, "changed_higher")
+
+
+# ------------------------------------------------------------------------------------------------ what fits
+def photo_slots(minutes: float) -> int:
+    """The most photos a video of this length can show (engine.curate.max_used: 85 % of the seconds, 1.0 s a photo, at least 3). Kept here without importing PIL; a test keeps the two equal."""
+    from engine import clip_capacity as cc
+    return max(3, int(float(minutes) * 60 * cc.SHARE / cc.SECONDS_PER_PHOTO))
+
+
+def capacity(minutes: float, n_photos: int, assets: Sequence[Dict[str, Any]], *, presets: Sequence[float], plan_max_minutes: Optional[float] = None) -> Dict[str, Any]:
+    """What fits a video of `minutes`: {"fits_all", "photos_fit", "clips_fit", "would_leave_out", "suggested_minutes"}.
+    `assets` are the person's videos as the planner sees them (`id`, `duration` = the part used, `speech`); `engine.clip_capacity.decide` decides for clips and photos together; photos alone
+    follow the photos' own rule (`photo_slots`). `suggested_minutes`: the smallest standard length longer than the chosen one (and within the plan) where everything fits; None when it
+    already fits or none does."""
+    from engine import clip_capacity as cc
+
+    def fit(m: float) -> Dict[str, Any]:
+        d = cc.decide(m, n_photos, assets)
+        if not assets:
+            keep_p = min(n_photos, photo_slots(m))
+            return {"fits_all": n_photos <= photo_slots(m), "photos": keep_p, "clips": 0}
+        keep_p = n_photos if d["photo_cap"] is None else min(n_photos, d["photo_cap"])
+        return {"fits_all": bool(d["fits_all"]), "photos": keep_p, "clips": len(d["clip_ids"])}
+    now = fit(float(minutes))
+    out = {"fits_all": now["fits_all"], "photos_fit": now["photos"], "clips_fit": now["clips"], "would_leave_out": (n_photos - now["photos"]) + (len(assets) - now["clips"]), "suggested_minutes": None}
+    if not now["fits_all"]:
+        for m in sorted(float(x) for x in presets):
+            if m > float(minutes) + EPS and (plan_max_minutes is None or m <= plan_max_minutes + EPS) and fit(m)["fits_all"]:
+                out["suggested_minutes"] = m
+                break
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ how long
+def eta(minutes: Any, *, resolution: Any = "1080p", look: Any = None, n_photos: int = 0, n_short_videos: int = 0, source_minutes: Sequence[int] = (), concurrency: int = 5,
+        watermark: bool = True) -> Dict[str, Any]:
+    """Seconds AFTER the upload: {"low", "high", "model"}. low = the median of the length-based run (planning, voices, pictures, render: common.eta, M on 315 QA videos) plus the longest of the
+    understanding parts that run side by side; high = its p90 plus ALL understanding parts one after the other, sources at their p90. Upload time is NOT included (the app measures it).
+    Understanding: short videos by count at the live analysis concurrency (waves of ETA_CLIP_S), photos by count, long sources by minutes (the longest, they run side by side)."""
+    from common import eta as base_eta
+    p50, p90 = base_eta.estimate(minutes, resolution or "1080p", look, watermark=watermark)
+    conc = max(1, int(concurrency))
+    waves = math.ceil(max(0, int(n_short_videos)) / conc)
+    clips_lo, clips_hi = waves * ETA_CLIP_S[0], waves * ETA_CLIP_S[1]
+    photos = (ETA_PHOTO_FIXED_S + ETA_PHOTO_PER_S * int(n_photos)) if n_photos > 0 else 0.0
+    src_lo = max([ETA_SOURCE_FIXED_S + ETA_SOURCE_PER_MIN_S * int(m) for m in source_minutes], default=0.0)
+    low = p50 + max(clips_lo, photos, src_lo)
+    high = p90 + clips_hi + photos + src_lo * ETA_SOURCE_P90
+    return {"low": int(round(low)), "high": int(round(max(high, low))),
+            "model": {"upload": "excluded", "plan_and_render": "M: common/eta.py, Step Functions wall time of 315 completed QA videos (29 Nov 2026), by length and resolution",
+                      "clip_analysis": f"M: {ETA_CLIP_S[0]:g} s median, {ETA_CLIP_S[1]:g} s worst measured per clip, in waves of {conc} (concurrency knob quote_analysis_concurrency)",
+                      "photo_analysis": f"E: {ETA_PHOTO_FIXED_S:g} s + {ETA_PHOTO_PER_S:g} s per photo",
+                      "long_sources": f"M for one 120 min source (296 s): {ETA_SOURCE_FIXED_S:g} s + {ETA_SOURCE_PER_MIN_S:g} s per source minute, sources side by side (E), p90 x{ETA_SOURCE_P90}"}}
+
+
+# ------------------------------------------------------------------------------------------------ the R199 alarm
+def extras_cost_estimate_usd(n_attachments: int, source_seconds: Sequence[float] = (), *, free_seconds: float = 20.0) -> float:
+    """What the attachments and the sources of one video are estimated to cost US (USD): the alarm's thresholds gain room for it (engine/costs.py). 0 for a video with neither, so a plain video's
+    thresholds do not move. Attachments: E; sources: M per minute and per source (labels at the constants)."""
+    n = max(0, int(n_attachments))
+    longs = [float(s) for s in source_seconds if float(s or 0) > free_seconds]
+    minutes = sum(max(1, _ceil(s / 60.0)) for s in longs)
+    return round(n * USD_PER_ATTACHMENT + minutes * USD_PER_SOURCE_MINUTE + len(longs) * USD_PER_SOURCE_FIXED, 6)
+
+
+def net_credit_value_usd(scale: int = 1, cfg: Optional[Dict[str, Any]] = None) -> float:
+    """What one PAID credit of ledger scale `scale` nets us (the knob is per credit of scale 1)."""
+    return float(knobs(cfg)["net_credit_value_usd"]) / max(1, int(scale))

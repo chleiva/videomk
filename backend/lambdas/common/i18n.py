@@ -139,6 +139,9 @@ EN: Dict[str, str] = {
     "plan.photos.top": "You can use up to {max} photos in one video. Choose {max} or fewer (you picked {picked}).",
     "plan.media": "You can use up to {max} photos and videos together in one video. Choose {max} or fewer (you picked {picked}). {plan_name} lets you use up to {more}.",   # R230: photos and videos are ONE total
     "plan.media.top": "You can use up to {max} photos and videos together in one video. Choose {max} or fewer (you picked {picked}).",
+    "plan.quote_not_found": "One of the photos or videos you chose is no longer available. Remove it and try again.",
+    "plan.quote_too_big": "That is more than one video can hold. Choose fewer photos and videos or a shorter source.",
+    "plan.price_changed": "The price is now {credits, plural, one {# credit} other {# credits}}. Please check it and try again.",
     "plan.photos_max": "A video can use up to {max} photos and videos together. Choose {max} or fewer (you picked {picked}).",   # the technical ceiling (common/photo_ids.MAX_PHOTOS), the same for every account
     "plan.dictation": "Better dictation is part of {plan_name}. Your phone's own dictation keeps working.",
     "plan.dictation.top": "Better dictation is not available right now. Your phone's own dictation keeps working.",
@@ -440,6 +443,9 @@ ES: Dict[str, str] = {
     "plan.photos.top": "Puedes usar hasta {max} fotos en un video. Elige {max} o menos (elegiste {picked}).",
     "plan.media": "Puedes usar hasta {max} fotos y videos juntos en un video. Elige {max} o menos (elegiste {picked}). {plan_name} te deja usar hasta {more}.",
     "plan.media.top": "Puedes usar hasta {max} fotos y videos juntos en un video. Elige {max} o menos (elegiste {picked}).",
+    "plan.quote_not_found": "Una de las fotos o videos que elegiste ya no está disponible. Quítala e inténtalo de nuevo.",
+    "plan.quote_too_big": "Eso es más de lo que cabe en un video. Elige menos fotos y videos o un video más corto.",
+    "plan.price_changed": "Ahora el precio es {credits, plural, one {# crédito} other {# créditos}}. Revísalo e inténtalo de nuevo.",
     "plan.photos_max": "Un video puede usar hasta {max} fotos y videos juntos. Elige {max} o menos (elegiste {picked}).",
     "plan.dictation": "El dictado mejorado es parte de {plan_name}. El dictado de tu teléfono sigue funcionando.",
     "plan.dictation.top": "El dictado mejorado no está disponible ahora. El dictado de tu teléfono sigue funcionando.",

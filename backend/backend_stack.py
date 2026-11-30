@@ -306,7 +306,7 @@ class BackendStack(Stack):
             "HARD_VIDEO_COST_USD": str(self.node.try_get_context("hardVideoCostUsd") or "3.00"),
             "HARD_VIDEO_COST_PER_MIN_USD": str(self.node.try_get_context("hardVideoCostPerMinUsd") or "0.40"),   # 12 minutes: 4.80
             "HARD_VIDEO_COST_CEILING_USD": str(self.node.try_get_context("hardVideoCostCeilingUsd") or "10.00"),
-            "CREDIT_VALUE_USD": str(self.node.try_get_context("creditValueUsd") or "0.278"),   # what a paid credit earns at worst (Max yearly): a video whose total cost passes paid credits x this is flagged unprofitable
+            "CREDIT_VALUE_USD": str(self.node.try_get_context("creditValueUsd") or "0.236"),   # R248: what a paid credit NETS at worst after the store fee (Max yearly; it was the gross 0.278): a video whose total cost passes paid credits x this is flagged unprofitable. The row's own `net_credit_usd` (runtime knob net_credit_value_usd) wins when the launcher wrote one
             "DEFAULT_TARGET_MINUTES": str(self.node.try_get_context("defaultMinutes") or "3"),
             "CHUNK_SECONDS": str(self.node.try_get_context("chunkSeconds") or 10),   # about one scene per chunk: the render takes as long as its slowest chunk, so small chunks run in parallel
         }
@@ -458,6 +458,7 @@ class BackendStack(Stack):
         user_id = users.add_resource("{user_id}")
         videos = user_id.add_resource("videos")
         generate = videos.add_resource("generate")
+        quote_res = videos.add_resource("quote")   # POST: ONE price before Create (lambdas/quote_api.py, served by the launcher; docs/CREATE_QUOTE_AND_CREDITS_V2_2026-11-30.md). A static path wins over {video_id}
         video_item = videos.add_resource("{video_id}")
         cancel_res = video_item.add_resource("cancel")   # POST: stop a video that is being made, credits back (lambdas/video_retry.py cancel_handler, served by the launcher)
         resume_res = video_item.add_resource("resume")   # POST: "Try again from where it stopped" (lambdas/video_retry.py resume_handler, served by the launcher; docs/VIDEO_RECOVERY_2026-11-29.md)
@@ -526,7 +527,7 @@ class BackendStack(Stack):
         CfnOutput(self, "AssetsBucketName", value=assets_bucket.bucket_name)
         authorizer = apigw.CognitoUserPoolsAuthorizer(self, "ApiAuthorizer", cognito_user_pools=[user_pool])
 
-        for resource, methods in ((users, ["GET", "POST", "OPTIONS"]), (user_id, ["GET", "POST", "OPTIONS"]), (videos, ["GET", "POST", "OPTIONS"]), (generate, ["POST", "OPTIONS"]), (video_item, ["GET", "DELETE", "OPTIONS"]), (retry_res, ["POST", "OPTIONS"]), (resume_res, ["POST", "OPTIONS"]), (cancel_res, ["POST", "OPTIONS"]), (wallet_res, ["GET", "OPTIONS"]), (uploads_res, ["POST", "OPTIONS"])):
+        for resource, methods in ((users, ["GET", "POST", "OPTIONS"]), (user_id, ["GET", "POST", "OPTIONS"]), (videos, ["GET", "POST", "OPTIONS"]), (generate, ["POST", "OPTIONS"]), (quote_res, ["POST", "OPTIONS"]), (video_item, ["GET", "DELETE", "OPTIONS"]), (retry_res, ["POST", "OPTIONS"]), (resume_res, ["POST", "OPTIONS"]), (cancel_res, ["POST", "OPTIONS"]), (wallet_res, ["GET", "OPTIONS"]), (uploads_res, ["POST", "OPTIONS"])):
             resource.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=methods, allow_headers=["Content-Type", "Authorization", "X-Region", "X-Timezone", "X-Locale"])
 
         cognito_auth = dict(authorization_type=apigw.AuthorizationType.COGNITO, authorizer=authorizer)
@@ -702,6 +703,7 @@ class BackendStack(Stack):
                     "prompt": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, min_length=10, max_length=2000),
                     "deck": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, pattern="^[0-9a-f]{16}$"),   # a prepared presentation (docs/DECK_TO_VIDEO.md); ownership and readiness: the launcher
                     "client_request_id": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, min_length=8, max_length=64),
+                    "price_token": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, max_length=600),   # R248: the signed price the quote gave; checked by the launcher (common/pricing.py)
                     "target_minutes": apigw.JsonSchema(type=apigw.JsonSchemaType.NUMBER, minimum=0.25, maximum=12),
                     "theme": apigw.JsonSchema(type=apigw.JsonSchemaType.STRING, enum=["midnight", "paper", "sunrise"]),
                     "max_images_per_minute": apigw.JsonSchema(type=apigw.JsonSchemaType.NUMBER, minimum=0, maximum=10),
@@ -734,6 +736,10 @@ class BackendStack(Stack):
             request_models={"application/json": generate_model},
             **cognito_auth,
         )
+        # R248: the quote has the Create body's shape (same model and validator): ONE price, the plan's limits, the capacity and the time, before Create. Same function, same permissions as the launcher.
+        quote_res.add_method("POST", apigw.LambdaIntegration(launcher_fn, proxy=True, allow_test_invoke=False, scope_permission_to_method=False), request_validator=validator, request_models={"application/json": generate_model}, **cognito_auth)
+        # R248: the price token is signed with a domain-separated HMAC of the deletion key (common/deletion.mac). The launcher already reads that key where plans are on (plans_feature.py `read_key`, the claim hashes); with `-c plans=0`
+        # it cannot, and the quote then answers with `price_token: null` (Create charges the price at that time). No statement is added here: one more would overflow the launcher role's policy into a new resource.
         # "Try again" on a video that did not finish reuses that video (no second row): POST .../videos/{id}/retry; DELETE .../videos/{id} removes a failed one. Both are served by the launcher (lambdas/video_retry.py).
         retry_res.add_method("POST", apigw.LambdaIntegration(launcher_fn, proxy=True), **cognito_auth)
         resume_res.add_method("POST", apigw.LambdaIntegration(launcher_fn, proxy=True), **cognito_auth)   # the same video from where it stopped, no charge (video_retry.resume_handler)

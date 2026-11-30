@@ -37,6 +37,14 @@ def add_plan(body: Dict[str, Any], user: str, event: Dict[str, Any], loc: str) -
     body["plan_max_photos"] = min(int(body.get("max_photos") or limits["photos_per_video"]), limits["photos_per_video"])
 
 
+def pricing_info() -> Dict[str, Any]:
+    """The `pricing` block (R248): everything an app needs to show nothing but the number. `model` v1 or v2, `credit_scale` (the ledger unit: 1 today's credits, 10 the x10 ledger), `quote_required` true when the
+    phone's own 'one credit per started minute' would be wrong (v2, or a scaled ledger): the app must show the quote's `credits` and never work the price out itself. `token_ttl_s`: how long a `price_token` is good for."""
+    cfg = plans.config()
+    model, scale = plans.pricing_model(cfg), plans.credit_scale(cfg)
+    return {"model": model, "credit_scale": scale, "quote_required": bool(model == "v2" or scale != 1), "quote_path": "videos/quote", "token_ttl_s": int(cfg.get("quote_token_ttl_s", 600)), "show": "credits"}
+
+
 def long_video(plan: str, unlimited: bool) -> Dict[str, Any]:
     """The `long_video` block: from the plans config (knobs lv_enabled_<plan>, lv_jobs_per_day_<plan>) and the owner's pause `stop_long_video`. Pure: no data access, no lv/ package, no numpy (R217, test_capabilities_no_numpy.py)."""
     try:
@@ -130,6 +138,11 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             body["first_video"] = first_video.capabilities(user, loc, platform=ctx["platform"], federated=bool(ctx.get("federated")))
         except Exception:   # noqa: BLE001
             logger.exception("CAPABILITIES_FIRST_VIDEO_FAILED")
+    body["quote"] = True   # R248: POST .../videos/quote exists. A build that reads it shows ONE number (`credits` of the quote) before Create; a released build ignores this field and keeps computing the price on the phone
+    try:
+        body["pricing"] = pricing_info()
+    except Exception:   # noqa: BLE001
+        logger.exception("CAPABILITIES_PRICING_FAILED")
     creation = ops_switches.creation_state(loc)   # the owner's switch "stop all new videos" (the launcher then answers 503 `maintenance`); fails open
     if creation["paused"]:   # only then: `creation: {"paused": true, "code": "maintenance", "message": ...}`, so the apps can say it before the tap (absent = running)
         body["creation"] = creation
