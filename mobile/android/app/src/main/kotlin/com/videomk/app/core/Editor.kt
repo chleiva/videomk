@@ -109,6 +109,29 @@ enum class EditState {
     }
 }
 
+/**
+ * R276: how far a running edit is, from the editor answer's `progress` (only while `edit_state` is RENDERING). [phase] is preparing, narration, rendering or finishing; [done] and [total] count the picture
+ * parts that really have to be made (null until the server knows); [changedOnly] is true only when the server says most of the video was NOT re-made, false when most of it was, null while unknown;
+ * [etaSeconds] is the time left (null when unknown or when the run is [late]: past its own estimate, so no number is shown).
+ */
+data class EditProgress(
+    val phase: Phase, val scenes: Int? = null, val done: Int? = null, val total: Int? = null, val changedOnly: Boolean? = null, val etaSeconds: Int? = null, val late: Boolean = false,
+) {
+    enum class Phase { Preparing, Narration, Rendering, Finishing }
+
+    /** 0..1 for a determinate bar, or null (no counts yet: an indeterminate bar). */
+    val fraction: Float? get() = if (total != null && total > 0 && done != null) (done.coerceIn(0, total).toFloat() / total) else null
+
+    companion object {
+        fun fromJson(o: JsonObject?): EditProgress? {
+            o ?: return null
+            val phase = when (o.str("phase")) { "narration" -> Phase.Narration; "rendering" -> Phase.Rendering; "finishing" -> Phase.Finishing; else -> Phase.Preparing }
+            return EditProgress(phase, scenes = o.int("scenes"), done = o.int("done")?.coerceAtLeast(0), total = o.int("total")?.coerceAtLeast(0), changedOnly = o.bool("changed_only"),
+                etaSeconds = o.int("eta_s")?.takeIf { it >= 0 }, late = o.bool("late") ?: false)
+        }
+    }
+}
+
 data class EditorSnapshot(
     val videoId: String,
     val rev: Int,
@@ -123,6 +146,8 @@ data class EditorSnapshot(
     val previewUrl: String? = null, val previewRev: Int? = null,
     /** R260: the revision of the published video the scene pictures come from, and how many the server is still making (ask again). */
     val postersRev: Int? = null, val postersPending: Int = 0,
+    /** R276: where a running edit is (null when nothing renders, or on an older server). */
+    val progress: EditProgress? = null,
 ) {
     companion object {
         fun fromJson(o: JsonObject): EditorSnapshot {
@@ -134,6 +159,7 @@ data class EditorSnapshot(
                 limits = EditorLimits(l?.int("min_words") ?: 6, l?.int("max_words") ?: 70, l?.int("max_beats") ?: 90),
                 finalUrl = f?.str("url"), finalRev = f?.int("rev"), previewUrl = p?.str("url"), previewRev = p?.int("rev"),
                 postersRev = ps?.int("rev"), postersPending = (ps?.int("pending") ?: 0).coerceAtLeast(0),
+                progress = EditProgress.fromJson(o.obj("progress")),
             )
         }
     }

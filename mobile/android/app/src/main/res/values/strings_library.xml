@@ -140,7 +140,15 @@
     <string name="editor_delete_scene">Delete scene</string>
     <string name="editor_rendering_final">Publishing your video</string>
     <string name="editor_rendering_preview">Making your preview</string>
-    <string name="editor_rendering_body">Only the scenes you changed are re-made. You can close this screen: your video keeps going and will be in Videos when it is ready.</string>
+    <string name="editor_rendering_body_changed">Only the parts you changed are re-made. You can close this screen: your video keeps going and will be in Videos when it is ready.</string>
+    <string name="editor_rendering_body_whole">Most of the video is re-made at full quality, so this takes a few minutes. You can close this screen: your video keeps going and will be in Videos when it is ready.</string>
+    <string name="editor_rendering_body_unknown">Your video is being made. You can close this screen: it keeps going and will be in Videos when it is ready.</string>
+    <string name="editor_rendering_body_preview">Your preview is a quick, lower-quality draft. You can close this screen: it keeps going.</string>
+    <string name="editor_phase_preparing">Getting ready</string>
+    <string name="editor_phase_narration">Making the new voice and pictures</string>
+    <string name="editor_phase_rendering">Making the video</string>
+    <string name="editor_phase_finishing">Putting it all together</string>
+    <string name="editor_progress_parts">%1$d of %2$d parts</string>
     <string name="editor_done_published">Published</string>
     <string name="editor_done_preview">Preview ready</string>
     <string name="editor_done_draft_note">This is a draft. Publish from the editor to make the full-quality video.</string>

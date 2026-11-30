@@ -7,6 +7,7 @@ import com.videomk.app.core.ApiError
 import com.videomk.app.core.Txt
 import com.videomk.app.core.Backend
 import com.videomk.app.core.EditOp
+import com.videomk.app.core.EditProgress
 import com.videomk.app.core.EditState
 import com.videomk.app.core.EditorBeat
 import com.videomk.app.core.EditorDiff
@@ -44,6 +45,8 @@ data class EditorState(
     /** A conflict, validation or network message the user can act on. */
     val banner: String? = null,
     val resultUrl: String? = null,
+    /** R276: where the running edit is, refreshed on every poll while it renders. */
+    val progress: EditProgress? = null,
 ) {
     val limits: EditorLimits get() = snapshot?.limits ?: EditorLimits()
     val ops: List<EditOp> get() = snapshot?.let { EditorDiff.ops(it.title, it.beats, title, beats, picks, it.captions, captions) } ?: emptyList()
@@ -86,7 +89,7 @@ class EditorViewModel(private val videoId: String, private val backend: Backend?
                 adopt(s)
                 if (s.editState == EditState.Rendering) {
                     val mode = if (s.editMode == "final") RenderMode.Final else RenderMode.Preview
-                    _state.update { it.copy(phase = EditorPhase.Rendering(mode)) }
+                    _state.update { it.copy(phase = EditorPhase.Rendering(mode), progress = s.progress) }
                     waitForRender(mode)
                 } else { _state.update { it.copy(phase = EditorPhase.Editing) }; chasePosters() }
             } catch (e: CancellationException) { throw e }
@@ -165,7 +168,7 @@ class EditorViewModel(private val videoId: String, private val backend: Backend?
         loadJob = viewModelScope.launch {
             try {
                 backendOrFail().applyEdits(videoId, s.rev, st.ops, mode)
-                _state.update { it.copy(phase = EditorPhase.Rendering(mode)) }
+                _state.update { it.copy(phase = EditorPhase.Rendering(mode), progress = null) }
                 waitForRender(mode)
             } catch (e: CancellationException) { throw e }
             catch (e: ApiError.Conflict) { _state.update { it.copy(banner = Txt.s(R.string.editor_conflict_kept, e.message)) } }
@@ -179,13 +182,14 @@ class EditorViewModel(private val videoId: String, private val backend: Backend?
             delay(pollMillis)
             if (!currentCoroutineContextActive()) return
             val s = try { backendOrFail().editorSnapshot(videoId) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            if (s != null && s.editState == EditState.Rendering) _state.update { it.copy(progress = s.progress ?: it.progress) }
             if (s == null || s.editState == EditState.Rendering) return@repeat
             adopt(s)
             if (s.editState == EditState.Failed) {
                 _state.update { it.copy(phase = EditorPhase.Failed(Txt.s(R.string.editor_render_failed))) }
                 return
             }
-            _state.update { it.copy(resultUrl = if (mode == RenderMode.Final) s.finalUrl else s.previewUrl, phase = EditorPhase.Done(mode)) }
+            _state.update { it.copy(resultUrl = if (mode == RenderMode.Final) s.finalUrl else s.previewUrl, phase = EditorPhase.Done(mode), progress = null) }
             onChanged()
             return
         }
