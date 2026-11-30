@@ -138,7 +138,9 @@ def create(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
     import uuid
     cid = uuid.uuid4().hex
     taken = V.norm_taken(body.get("taken"))   # R254: optional, when the clip was filmed ('YYYY-MM-DDTHH:MM:SS'); anything that is not a believable time is dropped, never refused
-    V.put_record(user, cid, {"status": V.PENDING, "use_audio": use_audio, "size_bytes": size, "count_day": day, "created": int(time.time()), "plan": plan, "used_seconds": used, **({"taken": taken} if taken else {})})   # the worker reads the length from here (it has no access to the knob)
+    tsrc, tz = raw._time_source(body) if taken else (None, None)   # R296: where the phone's time came from and its zone ('+02:00'), kept with it (they were dropped here: the clip's time was right, its zone lost)
+    V.put_record(user, cid, {"status": V.PENDING, "use_audio": use_audio, "size_bytes": size, "count_day": day, "created": int(time.time()), "plan": plan, "used_seconds": used, **({"taken": taken} if taken else {}),
+                             **({"tsrc": tsrc} if tsrc else {}), **({"tz": tz} if tz else {})})   # the worker reads the length from here (it has no access to the knob)
     post = s3().generate_presigned_post(Bucket=bucket(), Key=V.in_key(user, cid), Fields={"Content-Type": ctype},
                                         Conditions=[{"Content-Type": ctype}, ["content-length-range", 1, max_bytes]], ExpiresIn=V.UPLOAD_SECONDS)
     left = max(0, int(rights["video_clips_per_day"]) - V.used_today(user, day))

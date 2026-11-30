@@ -842,6 +842,14 @@ def test_a_clip_keeps_when_it_was_filmed_from_the_slot_else_the_container_and_th
     # 1 the slot's own `taken` (the app knows when it filmed) wins over the container
     code, b = call("POST", body={"size_bytes": len(with_tag), "content_type": "video/mp4", "use_audio": False, "taken": "2026-04-12T15:30:00"})
     assert code == 201 and rec(b["id"])["taken"] == "2026-04-12T15:30:00"
+    assert "tsrc" not in rec(b["id"]) and "tz" not in rec(b["id"])   # nothing said about the source or the zone: nothing stored
+    # R296: the phone also says where the time came from and its zone; both are kept with the time, a wrong value is dropped and never refused, and without a time neither is stored
+    code, z = call("POST", body={"size_bytes": len(with_tag) + 1, "content_type": "video/mp4", "use_audio": False, "taken": "2026-07-15T09:30:00", "src": "exif", "tz": "+02:00"})
+    assert code == 201 and (rec(z["id"])["taken"], rec(z["id"])["tsrc"], rec(z["id"])["tz"]) == ("2026-07-15T09:30:00", "exif", "+02:00")
+    code, z2 = call("POST", body={"size_bytes": len(with_tag) + 2, "content_type": "video/mp4", "use_audio": False, "taken": "2026-07-15T09:30:00", "src": "a guess", "tz": "soon"})
+    assert code == 201 and rec(z2["id"])["taken"] == "2026-07-15T09:30:00" and "tsrc" not in rec(z2["id"]) and "tz" not in rec(z2["id"])
+    code, z3 = call("POST", body={"size_bytes": len(with_tag) + 3, "content_type": "video/mp4", "use_audio": False, "src": "exif", "tz": "+02:00"})
+    assert code == 201 and not ({"taken", "tsrc", "tz"} & set(rec(z3["id"])))
     env["s3"].put_object(Bucket=BUCKET, Key=V.in_key(USER, b["id"]), Body=with_tag)
     assert call("POST", cid=b["id"], analyse=True)[0] == 202
     W.handler({"user": USER, "clip": b["id"]})
