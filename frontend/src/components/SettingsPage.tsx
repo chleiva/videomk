@@ -6,6 +6,8 @@ import { PIcon } from "./PlayerIcons";
 import { Dialog } from "./ui/Dialog";
 import { Button } from "./ui/Button";
 import { Sheet, Spinner, useToast } from "./ui";
+import { AiConsentSettings, useAiConsent } from "./app/AiConsent";
+import { aiConsent } from "../lib/aiConsentApi";
 import { getTokensIfAvailable, signOut } from "../lib/auth";
 import { SITE_URL } from "../lib/config";
 import { setLocale } from "../lib/i18n";
@@ -58,6 +60,8 @@ export default function SettingsPage() {
   const [wm, setWm] = useState<WmView | null>(null);
   const [wmBusy, setWmBusy] = useState(false);
   const [dlg, setDlg] = useState<Dlg>(null);
+  const [aiOpen, setAiOpen] = useState(false);   // R269: the AI data use sheet
+  const ai = useAiConsent();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<"" | "error" | "network">("");
@@ -73,6 +77,7 @@ export default function SettingsPage() {
       try { const p = JSON.parse(atob(String(tk?.id_token).split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); setEmail(typeof p.email === "string" ? p.email : null); } catch { setEmail(null); }
     }).catch(() => {});
     loadWatermark().then(setWm);
+    void aiConsent.refresh();   // R269: the status shown on the "AI data use" row
     // back from signing in again for a deletion: one last confirmation, no typing
     const q = new URLSearchParams(location.search);
     if (q.get("delete") === "1") {
@@ -243,6 +248,9 @@ export default function SettingsPage() {
       <div className="sgroup">
         <Row icon="chat" label={t("settings.feedback")} href="/feedback?from=settings" />
         <Row icon="help" label={t("settings.support")} href={`${SITE_URL}/support`} />
+        <Row icon="sliders" label={t("settings.ai_title")} onClick={() => setAiOpen(true)}>
+          <span className="aic-row-end">{ai.known ? t(ai.granted ? "settings.ai_on" : "settings.ai_off") : ""}<PIcon name="chevron" size={18} /></span>
+        </Row>
         <Row icon="lock" label={t("settings.privacy")} href={`${SITE_URL}/privacy`} />
         <Row icon="check" label={t("settings.terms")} href={`${SITE_URL}/terms`} />
       </div>
@@ -282,6 +290,7 @@ export default function SettingsPage() {
           <p>{t("settings.apple_body")}</p>
         </Dialog>
       )}
+      {aiOpen && <AiConsentSettings onClose={() => { setAiOpen(false); }} />}
       {toast.node}
       {busy && dlg === null && <span className="sr-only-vmk" role="status"><Spinner /></span>}
     </section>

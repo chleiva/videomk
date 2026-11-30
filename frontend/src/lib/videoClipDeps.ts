@@ -5,8 +5,17 @@ import { isExpectedS3Url, uploadToSlot } from "./deck";
 import { currentLocaleHeaders } from "./i18n";
 import { prepareOutcome } from "./libraryClips";
 import type { LibraryClipDeps, PrepareResult } from "./libraryClips";
-import { clipUrl, parseClip, parseRefusal } from "./videoClips";
+import { clipUrl, parseClip, parseRefusal as parseRefusalRaw } from "./videoClips";
+import type { Failure } from "./videoClips";
+import { aiConsentRefused } from "./aiConsentApi";
 import type { AnalyseResult, Clip, ClipDeps, GetResult, SlotResult } from "./videoClips";
+
+/** A refusal of the server; the AI data consent one (403 `ai_consent_required`) also tells the page, so the next add shows the sheet (R269). */
+function parseRefusal(status: number, body: any): Failure {
+  const f = parseRefusalRaw(status, body);
+  if (f.kind === "consent") aiConsentRefused();
+  return f;
+}
 
 export async function sha256Hex(blob: Blob): Promise<string> {
   const buf = await blob.arrayBuffer();
@@ -81,7 +90,9 @@ export function libraryClipDeps(apiUrl: string): LibraryClipDeps {
         const { Authorization, userId } = await getAuthorizationHeader();
         if (!userId) return { ok: false, failure: { kind: "error", retry: true } };
         const res = await fetch(`${clipUrl(apiUrl, userId)}/from-library`, { method: "POST", headers: { Authorization, "Content-Type": "application/json", ...currentLocaleHeaders() }, body: JSON.stringify(req) });
-        return prepareOutcome(res.status, await json(res));
+        const out = prepareOutcome(res.status, await json(res));
+        if (!out.ok && out.failure.kind === "consent") aiConsentRefused();   // R269
+        return out;
       } catch { return { ok: false, failure: { kind: "network", retry: true } }; }
     },
   };

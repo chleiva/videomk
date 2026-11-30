@@ -6,6 +6,7 @@ import type { PlayerMeta } from "./Player";
 import { PIcon } from "./PlayerIcons";
 import { AIcon } from "./app/icons";
 import FilmStrip from "./app/FilmStrip";
+import ReportSheet from "./ReportSheet";
 import { Sheet, Spinner, useToast } from "./ui";
 import { IconButton } from "./ui/IconButton";
 import { Button } from "./ui/Button";
@@ -57,6 +58,7 @@ export default function WatchPage() {
   const [meta, setMeta] = useState<PlayerMeta | null>(null);
   const [sheet, setSheet] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState(false);   // R269: the "Report this video" sheet
   const [tries, setTries] = useState(0);
   const [look, setLook] = useState<VideoLook | null>(info.look ?? null);   // the look the video got (the record's `look`; absent on an older server)
   const [experimental, setExperimental] = useState<boolean>(info.experimental === true);   // R275: the record says its look is experimental: a small tag in Details
@@ -206,7 +208,6 @@ export default function WatchPage() {
   const subject = (prompt || shown).slice(0, 500);
   const againHref = (o: { aspect?: string; minutes?: number; language?: string }) => `/new?${new URLSearchParams({ prompt: subject, ...(o.aspect ? { aspect: o.aspect } : {}), ...(o.minutes ? { minutes: String(o.minutes) } : {}), ...(o.language ? { language: o.language } : {}) }).toString()}`;
   const feedbackHref = `/feedback?from=after_video&video=${encodeURIComponent(id)}`;
-  const reportHref = `/feedback?from=report&kind=problem&video=${encodeURIComponent(id)}`;
 
   return (
     <section className="watch">
@@ -255,7 +256,7 @@ export default function WatchPage() {
                     {canLink && linkUrl && <button role="menuitem" type="button" onClick={stopLink}><PIcon name="flag" size={20} />{t("watch.share_stop")}</button>}
                     <button role="menuitem" type="button" onClick={() => { setMenu(false); setSheet(true); }} disabled={!url}><PIcon name="info" size={20} />{t("watch.info")}</button>
                     <a role="menuitem" href={feedbackHref}><PIcon name="chat" size={20} />{t("watch.feedback")}</a>
-                    <a role="menuitem" href={reportHref}><PIcon name="flag" size={20} />{t("watch.report")}</a>
+                    {url && <button role="menuitem" type="button" onClick={() => { setMenu(false); setReporting(true); }}><PIcon name="flag" size={20} />{t("watch.report")}</button>}
                     {url && <button role="menuitem" type="button" className="is-danger" onClick={() => { setMenu(false); del(); }}><AIcon name="trash" size={20} />{t("watch.delete")}</button>}
                   </div>
                 )}
@@ -300,6 +301,7 @@ export default function WatchPage() {
         </Sheet>
       )}
       {stopping && <Dialog title={t("making.cancel_title")} confirmLabel={t("making.cancel_stop")} cancelLabel={t("making.cancel_keep")} danger busy={stopping === "busy"} onConfirm={() => void stop()} onCancel={() => { if (stopping !== "busy") setStopping(null); }}>{t("making.cancel_body")}</Dialog>}
+      {reporting && <ReportSheet videoId={id} onClose={() => { setReporting(false); setTimeout(() => moreRef.current?.focus(), 0); }} />}
       {toast.node}
     </section>
   );

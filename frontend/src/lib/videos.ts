@@ -1,5 +1,6 @@
 // The video list: item shape, normalisation of the API payload, day groups (Today / Yesterday / Earlier, as in the apps' DayGroup) and the making progress.
 import { parseVideoLook } from "./looks";
+import { isConsentRefusal } from "./aiConsent";
 import type { VideoLook } from "./looks";
 
 export type Status = "queued" | "running" | "complete" | "error" | "rejected";
@@ -282,7 +283,7 @@ export function nextPollMs(attempt: number, anyMaking: boolean, hidden: boolean)
 /** What the retry route answered, as the list needs it. "Try again" reuses the SAME video: it never creates a second item and never resends a request without its photos. */
 export type RetryOutcome =
   | { ok: true }                                                      // 202 restarted, or 200 already running
-  | { ok: false; kind: "attachments" | "limit" | "rejected" | "credits" | "gone" | "unsupported" | "paused" | "error"; message?: string };
+  | { ok: false; kind: "attachments" | "limit" | "rejected" | "credits" | "gone" | "unsupported" | "paused" | "consent" | "error"; message?: string };
 
 export function retryOutcome(status: number, body: any): RetryOutcome {
   const message = typeof body?.message === "string" ? body.message : undefined;
@@ -297,6 +298,7 @@ export function retryOutcome(status: number, body: any): RetryOutcome {
     return { ok: false, kind: "error", message };
   }
   if (status === 404) return body?.code === "not_found" ? { ok: false, kind: "gone", message } : { ok: false, kind: "unsupported" };   // an older server has no such route: say so, never resend without the photos
+  if (isConsentRefusal(status, body)) return { ok: false, kind: "consent", message };   // R269: the sheet asks and the call is sent again; never "not supported"
   if (status === 403 || status === 405) return { ok: false, kind: "unsupported" };
   return { ok: false, kind: "error", message };
 }
@@ -340,7 +342,7 @@ export function deleteOutcome(status: number, body: any): DeleteOutcome {
  *  "not_resumable" and "resume_limit": the card falls back to "Start again". "not_failed": it is not stopped any more, so the list is refreshed. */
 export type ResumeOutcome =
   | { ok: true; resumes_left?: number }
-  | { ok: false; kind: "not_failed" | "not_resumable" | "resume_limit" | "gone" | "unsupported" | "maintenance" | "error"; message?: string };
+  | { ok: false; kind: "not_failed" | "not_resumable" | "resume_limit" | "gone" | "unsupported" | "maintenance" | "consent" | "error"; message?: string };
 
 export function resumeOutcome(status: number, body: any): ResumeOutcome {
   const message = typeof body?.message === "string" ? body.message : undefined;
@@ -351,6 +353,7 @@ export function resumeOutcome(status: number, body: any): ResumeOutcome {
     return { ok: false, kind: "error", message };
   }
   if (status === 404) return body?.code === "not_found" ? { ok: false, kind: "gone", message } : { ok: false, kind: "unsupported" };   // an older server has no such route
+  if (isConsentRefusal(status, body)) return { ok: false, kind: "consent", message };   // R269
   if (status === 403 || status === 405) return { ok: false, kind: "unsupported" };
   if (status === 503) return { ok: false, kind: "maintenance", message };
   return { ok: false, kind: "error", message };

@@ -7,6 +7,8 @@ import { AIcon as Icon } from "./icons";
 import { Menu } from "./Menu";
 import Shortcuts from "./Shortcuts";
 import { useVideos } from "./useVideos";
+import { AiConsentHost } from "./AiConsent";
+import { aiConsentRefused, requestAiConsent } from "../../lib/aiConsentApi";
 import { APP_PATHS, appUrl } from "../../lib/links";
 import FilmStrip from "./FilmStrip";
 import { agoParts, cardChips, cardTitle, failedCardModel, filterVideos, formatDuration, isMaking, makingInfo, minutesLeft, sceneCounter, stripTiles } from "../../lib/videos";
@@ -130,10 +132,11 @@ export default function VideosPage() {
     return () => window.removeEventListener("vmk:search", on);
   }, []);
 
-  const RETRY_KEY: Record<Exclude<RetryOutcome, { ok: true }>["kind"], string> = { attachments: "gen.retry_attachments", limit: "gen.retry_limit", rejected: "gen.retry_rejected", credits: "gen.retry_credits", gone: "gen.retry_gone", unsupported: "gen.retry_unsupported", paused: "gen.retry_error", error: "gen.retry_error" };
-  const onRetry = async (id: string) => { const out = await retry(id); if (out.ok) { toast.show(t("gen.retry_started")); window.scrollTo({ top: 0, behavior: "smooth" }); } else toast.show(out.message || t(RETRY_KEY[out.kind])); };
-  const RESUME_KEY: Record<Exclude<ResumeOutcome, { ok: true }>["kind"], string> = { not_failed: "gen.resume_not_failed", not_resumable: "gen.resume_not_resumable", resume_limit: "gen.resume_limit", gone: "gen.retry_gone", unsupported: "gen.resume_unsupported", maintenance: "gen.resume_error", error: "gen.resume_error" };
-  const onResume = async (id: string) => { const out = await resume(id); if (out.ok) { toast.show(t("gen.resume_started")); window.scrollTo({ top: 0, behavior: "smooth" }); } else toast.show(out.message || t(RESUME_KEY[out.kind])); };
+  const RETRY_KEY: Record<Exclude<RetryOutcome, { ok: true }>["kind"], string> = { attachments: "gen.retry_attachments", limit: "gen.retry_limit", rejected: "gen.retry_rejected", credits: "gen.retry_credits", gone: "gen.retry_gone", unsupported: "gen.retry_unsupported", paused: "gen.retry_error", consent: "consent.ai_err_required", error: "gen.retry_error" };
+  // R269: a 403 ai_consent_required is never "not supported": the sheet asks, and when the person agrees the same call goes again (Not now: nothing is sent)
+  const onRetry = async (id: string) => { let out = await retry(id); if (!out.ok && out.kind === "consent") { aiConsentRefused(); if (await requestAiConsent()) out = await retry(id); } if (out.ok) { toast.show(t("gen.retry_started")); window.scrollTo({ top: 0, behavior: "smooth" }); } else toast.show(out.message || t(RETRY_KEY[out.kind])); };
+  const RESUME_KEY: Record<Exclude<ResumeOutcome, { ok: true }>["kind"], string> = { not_failed: "gen.resume_not_failed", not_resumable: "gen.resume_not_resumable", resume_limit: "gen.resume_limit", gone: "gen.retry_gone", unsupported: "gen.resume_unsupported", maintenance: "gen.resume_error", consent: "consent.ai_err_required", error: "gen.resume_error" };
+  const onResume = async (id: string) => { let out = await resume(id); if (!out.ok && out.kind === "consent") { aiConsentRefused(); if (await requestAiConsent()) out = await resume(id); } if (out.ok) { toast.show(t("gen.resume_started")); window.scrollTo({ top: 0, behavior: "smooth" }); } else toast.show(out.message || t(RESUME_KEY[out.kind])); };
   const onRemove = async (id: string) => { toast.show(t((await remove(id)) ? "gen.removed" : "gen.remove_error")); };
 
   // ---- cancel a video that is being made: one question, then the credits are back
@@ -204,6 +207,7 @@ export default function VideosPage() {
       {body}
       {stopping && <Dialog title={t("making.cancel_title")} confirmLabel={t("making.cancel_stop")} cancelLabel={t("making.cancel_keep")} danger busy={stopping.busy} onConfirm={() => void stop()} onCancel={() => { if (!stopping.busy) setStopping(null); }}>{t("making.cancel_body")}</Dialog>}
       {toast.node}
+      <AiConsentHost />
       <Shortcuts />
     </section>
   );

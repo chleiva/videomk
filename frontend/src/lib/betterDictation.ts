@@ -4,6 +4,7 @@
 import { getAuthorizationHeader } from "./auth";
 import { apiGateway } from "./config";
 import { currentLocaleHeaders } from "./i18n";
+import { isConsentRefusal } from "./aiConsent";
 import { appendDictation, startDictation } from "./dictation";
 import type { Dictation, DictationOptions } from "./dictation";
 import { METER_FPS, rmsOfBytes } from "./dictationFeedback";
@@ -45,7 +46,7 @@ export class DictationIds {
   clear(): void { this.ids = []; }
 }
 
-export type BetterError = "plan" | "quota" | "too_long" | "failed" | "paused" | "bad_audio" | "auth" | "network";
+export type BetterError = "plan" | "quota" | "too_long" | "failed" | "paused" | "bad_audio" | "auth" | "network" | "consent";
 export type BetterResult = { ok: true; id: string; text: string; seconds: number; secondsLeft: number | null } | { ok: false; kind: BetterError; message?: string };
 
 /** What the server answered, pure. */
@@ -54,6 +55,7 @@ export function dictationOutcome(status: number, body: any): BetterResult {
   if (status >= 200 && status < 300 && typeof body.id === "string" && typeof body.text === "string") return { ok: true, id: body.id, text: body.text, seconds: Number(body.seconds) || 0, secondsLeft: typeof body.seconds_left_today === "number" ? body.seconds_left_today : null };
   const message = typeof body.message === "string" ? body.message : undefined;
   const code = body.code;
+  if (isConsentRefusal(status, body)) return { ok: false, kind: "consent", message };   // R269: the browser's own dictation carries on; the sheet asks at the next use
   if (code === "dictation_plan") return { ok: false, kind: "plan", message };
   if (code === "dictation_quota" || status === 429) return { ok: false, kind: "quota", message };
   if (code === "dictation_too_long" || status === 413) return { ok: false, kind: "too_long", message };
@@ -69,7 +71,7 @@ export function betterErrorKey(kind: BetterError): string | null {
     case "quota": return "create.better_quota";
     case "too_long": return "create.better_too_long";
     case "failed": case "network": case "bad_audio": return "create.better_failed";
-    default: return null;   // plan, paused, auth
+    default: return null;   // plan, paused, auth, consent
   }
 }
 

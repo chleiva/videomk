@@ -81,6 +81,8 @@ It posts through the existing feedback route: `POST /users/{id}/feedback {"kind"
 - **Share stack**: a function, its role and log group, one table (counters), one HTTP API, a CloudFront behavior, an origin request policy and a response headers policy.
 
 ## 4. What web still needs
+**Update, branch `web-consent-report` (BUILT, NOT DEPLOYED):** everything in this list is built on the web (sheet at first Create, Better dictation and adding media; Settings row with Withdraw; "Report this video" in the watch page menu) and the main stack carries the CORS change below (`PUT`, `DELETE` in `common/http.CORS_HEADERS`, ONE `OPTIONS` preflight on `ai-consent`: +1 resource, 495 in the sandbox, 484 on QA, 491 on prod). The web follows the apps' first-use rule: it asks once even while `ai_consent_required` is off. Only the owner legal review remains. Original list:
+
 - The sheet at the web app's first Create (and Better dictation, adding media), reading `capabilities.ai_consent` and calling the three routes (`platform: "web"`).
 - A Settings row "AI data use" with Withdraw.
 - CORS: the `ai-consent` resource has no OPTIONS method (the apps are native); web needs `PUT` and `DELETE` allowed in `common/http.CORS_HEADERS` for these responses and one `add_cors_preflight` (1 more resource: 495 sandbox, 484 on QA).

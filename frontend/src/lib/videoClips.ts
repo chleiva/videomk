@@ -123,9 +123,9 @@ export function videoAssetsExtra(ids: string[], max = 99): Record<string, unknow
 }
 
 // ---------------------------------------------------------------- refusals and failures
-export type FailKind = "network" | "check_failed" | "too_big" | "bad_request" | "quota" | "paused" | "plan" | "safety" | "rejected" | "error";
+export type FailKind = "network" | "check_failed" | "too_big" | "bad_request" | "quota" | "paused" | "plan" | "safety" | "rejected" | "consent" | "error";
 export interface Failure { kind: FailKind; message?: string; canUpgrade?: boolean; plan?: string | null; retry: boolean }
-const RETRY: Record<FailKind, boolean> = { network: true, check_failed: true, too_big: false, bad_request: false, quota: false, paused: false, plan: false, safety: false, rejected: false, error: true };
+const RETRY: Record<FailKind, boolean> = { network: true, check_failed: true, too_big: false, bad_request: false, quota: false, paused: false, plan: false, safety: false, rejected: false, consent: false, error: true };
 const fail = (kind: FailKind, message?: string, extra: Partial<Failure> = {}): Failure => ({ kind, message, retry: RETRY[kind], ...extra });
 
 /** What the video-uploads API answered when it said no (docs section 3: Refusals). The server's `message` is localized and is shown as it is. */
@@ -133,6 +133,7 @@ export function parseRefusal(status: number, body: any): Failure {
   body = body && typeof body === "object" ? body : {};
   const code = typeof body.code === "string" ? body.code : typeof body.error === "string" ? body.error : "";
   const message = str(body.message);
+  if (status === 403 && code === "ai_consent_required") return fail("consent");   // R269: the AI data consent is wanted first; never a plan line (the sheet shows at the next add)
   if (status === 429 && (body.status === "paused" || code === "paused")) return fail("safety", message);
   if (code === "video_upload_paused" || (status === 503 && !code)) return fail("paused", message);
   if (code === "video_upload_quota" || status === 429) return fail("quota", message, { canUpgrade: body.can_upgrade === true, plan: str(body.requires_plan, 40) ?? null });
@@ -155,6 +156,7 @@ export function failureKey(f: Pick<Failure, "kind" | "canUpgrade">): string {
     case "plan": return "create.clip_err_plan";
     case "safety": return "create.paused_fallback";
     case "rejected": return "create.clip_err_rejected";
+    case "consent": return "consent.ai_err_required";
     default: return "create.clip_err_generic";
   }
 }
