@@ -92,7 +92,7 @@ SRC = open(os.path.join(ROOT, "backend_stack.py")).read()
 
 
 def test_the_main_stack_wiring_is_variables_and_one_statement_only_where_video_upload_is_on():
-    assert 'prepare_media_fn_name="VideoGenerationSFLauncher" if str(self.node.try_get_context("videoUpload")' in SRC
+    assert 'prepare_media_fn_name=stage_names.launcher(stage) if str(self.node.try_get_context("videoUpload")' in SRC   # R265: the launcher's name carries the stage
     block = SRC[SRC.index("R192 (docs/CREATE_FIRE_AND_FORGET_DESIGN.md)"):]
     block = block[: block.index("if self.node.try_get_context(\"vidupApiUrl\")")]
     assert "if v2 is not None:" not in block and 'add_environment("ANALYSE_FUNCTION", analyse_name)' in block and 'add_environment("PREPARE_MEDIA_STEP", "1")' in block

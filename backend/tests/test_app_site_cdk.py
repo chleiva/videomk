@@ -67,7 +67,8 @@ def test_security_headers_csp_and_noindex(t):
     csp = sec["ContentSecurityPolicy"]["ContentSecurityPolicy"]
     for part in ("frame-ancestors 'none'", "object-src 'none'", "base-uri 'self'", "connect-src 'self' https://backend.videomk.com https://login.videomk.com", "form-action 'self' https://login.videomk.com"):
         assert part in csp
-    assert "*" not in csp.replace("https://*.s3", "")   # no wildcard hosts except the S3 upload hosts
+    assert "*" not in csp.replace("https://*.s3", "").replace("https://*.execute-api.eu-west-1.amazonaws.com", "")   # no wildcard hosts except the S3 upload hosts and the eu-west-1 HTTP APIs of the video-upload / share / long-video stacks (R265)
+    assert "https://*.execute-api.eu-west-1.amazonaws.com" in csp
     custom = {x["Header"]: x["Value"] for x in cfg["CustomHeadersConfig"]["Items"]}
     assert custom["X-Robots-Tag"].startswith("noindex")
 
@@ -128,5 +129,7 @@ def test_prod_signin_urls_and_upload_origins():
     prod, qa = st["prod"], st["qa"]
     assert prod["callbackUrls"][0] == "https://app.videomk.com/auth/callback" and prod["logoutUrls"][0] == "https://app.videomk.com/"
     assert all(u.startswith("https://") for u in prod["callbackUrls"] + prod["logoutUrls"])   # no localhost in prod
-    assert prod["domain"] == "videomk.com" and prod["apiHost"] == "backend.videomk.com"   # api.videomk.com is held by another AWS account
+    assert prod["apiHost"] == "backend.videomk.com"   # api.videomk.com is held by another AWS account
+    assert prod["domain"] is None and prod["externalDns"] is True   # R265: prod is in the QA account; the zone stays in the old one, so the stack writes no DNS record (docs/PRODUCTION_STAGE_PLAN_2026-11-30.md)
+    assert "http://localhost:4321" not in _web_origins(prod) and "http://localhost:4321" in _web_origins(qa)
     assert "https://app.videomk.com" in _web_origins(prod) and "https://app.videomk.com" in _web_origins(qa)

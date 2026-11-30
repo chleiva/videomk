@@ -220,7 +220,7 @@ def _facts(video_id: str, table_name: Optional[str]) -> dict:
 def emit_metric(name: str, **props) -> None:
     """One CloudWatch metric through the function's log (embedded metric format: no API call, no permission), no dimension: each stage is its own account. The properties ride along in the same line."""
     try:
-        print(json.dumps({"_aws": {"Timestamp": int(time.time() * 1000), "CloudWatchMetrics": [{"Namespace": "videomk/Cost", "Dimensions": [[]], "Metrics": [{"Name": name, "Unit": "Count"}]}]},
+        print(json.dumps({"_aws": {"Timestamp": int(time.time() * 1000), "CloudWatchMetrics": [{"Namespace": "videomk/Cost" if not os.environ.get("METRIC_STAGE") else "videomk/%s/Cost" % os.environ["METRIC_STAGE"], "Dimensions": [[]], "Metrics": [{"Name": name, "Unit": "Count"}]}]},
                           name: 1, **props}))
     except Exception:   # noqa: BLE001
         pass

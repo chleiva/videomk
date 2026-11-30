@@ -1,0 +1,36 @@
+PASS  account      credentials belong to the stage's account                      stage prod expects 552357225438
+PASS  bootstrap    CDKToolkit stack complete                                      qualifier hnb659fds (the default 'hnb659fds' is what every videomk stack uses; no new one is needed)
+PASS  quotas       Bedrock Sonnet 5.5 cross-region TPM                            6,000,000 tokens per minute (needs at least 1,000,000; the old production account has 0)
+PASS  quotas       Bedrock Sonnet 5.5 global TPM                                  6,000,000 tokens per minute (needs at least 1,000,000; the old production account has 0)
+PASS  quotas       Bedrock Haiku 5.5 cross-region TPM                             10,000,000 tokens per minute (needs at least 1,000,000; the old production account has 0)
+PASS  quotas       Bedrock Haiku 5.5 global TPM                                   10,000,000 tokens per minute (needs at least 1,000,000; the old production account has 0)
+PASS  quotas       Lambda concurrency left unreserved                             limit 400, unreserved now 295; prod reserves about 90 more (lv 50, lvd 35, vidup 10): ask for 1000 before launch traffic
+PASS  names        no Lambda function named videomk-prod-* yet                    0 found
+PASS  names        unscoped names belong to qa only                               VideoGenerationSFLauncher, v2_plan, plans_api exist: they are qa's; this stage never uses them
+PASS  names        no state machine named videomk-prod-* yet                      0 found
+PASS  names        no S3 bucket named videomk-prod-* yet                          0 found
+PASS  names        Cognito domain prefix videomk-prod-225438 free                 free
+PASS  names        no stack of this stage exists yet (first deploy)               none
+FAIL  certificates ACM certificate for backend.videomk.com issued in eu-west-1    0 found, 0 issued (request it, add its validation CNAME in the DNS zone, wait: plan section 4)
+FAIL  certificates ACM certificate for login.videomk.com issued in us-east-1      0 found, 0 issued (request it, add its validation CNAME in the DNS zone, wait: plan section 4)
+WARN  certificates ACM certificate for share.videomk.com issued in us-east-1      0 found, 0 issued (request it, add its validation CNAME in the DNS zone, wait: plan section 4)
+PASS  parameters   SSM /videomk/google_oauth_client_id                            String
+PASS  parameters   SSM /videomk/apple_services_id                                 String
+PASS  parameters   SSM /videomk/apple_team_id                                     String
+PASS  parameters   SSM /videomk/apple_key_id                                      String
+FAIL  parameters   SSM /videomk/prod/alert_email                                  missing
+PASS  parameters   SSM /videomk/unsplash_access_key                               SecureString
+PASS  parameters   SSM /videomk/tavily_api_key                                    SecureString
+PASS  parameters   SSM /videomk/pixabay_api_key                                   SecureString
+WARN  parameters   SSM /videomk/pexels_api_key                                    missing (optional: the feature degrades)
+PASS  parameters   SSM /videomk/openai_api_key                                    SecureString
+PASS  parameters   SSM /videomk/catalog_demand_salt                               SecureString
+PASS  parameters   Secret /videomk/google_oauth_client_secret                     present
+PASS  parameters   Secret /videomk/apple_private_key                              present
+WARN  parameters   Secret videomk/prod/devicecheck (only for DeviceCheck / Play Integrity) missing: those two proofs stay off until it exists
+WARN  parameters   Secret videomk/prod/play_integrity (only for DeviceCheck / Play Integrity) missing: those two proofs stay off until it exists
+FAIL  ses          SES production access (not sandbox)                            daily quota 200.0: in the sandbox only verified recipients get the sign-up code
+FAIL  ses          sender identity videomk.com verified in eu-west-1              DKIM records go in the DNS zone
+WARN  cut-over     old pool still holds login.videomk.com                         6 users; delete its domain right before the new pool takes the name (plan section 4)
+
+24 pass, 5 warn, 5 FAIL, 0 skipped

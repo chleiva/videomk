@@ -28,7 +28,7 @@ Who may do what (least privilege; tests/test_admin_cdk.py reads this from the sy
 import os
 from typing import Any, Dict, List, Optional
 
-from aws_cdk import CfnOutput, CfnParameter, Duration, RemovalPolicy, Stack
+from aws_cdk import CfnDynamicReference, CfnDynamicReferenceService, CfnOutput, CfnParameter, Duration, RemovalPolicy, Stack
 from aws_cdk import aws_apigatewayv2 as apigw2
 from aws_cdk import aws_apigatewayv2_authorizers as authorizers
 from aws_cdk import aws_apigatewayv2_integrations as integrations
@@ -48,6 +48,8 @@ from aws_cdk import aws_s3_deployment as s3deploy
 from aws_cdk import aws_sns as sns
 from aws_cdk import aws_sns_subscriptions as subs
 from constructs import Construct
+
+import stage_names
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE_DIR = os.path.join(HERE, "admin_console", "site")
@@ -84,14 +86,15 @@ def csp(region: str) -> str:
     ])
 
 
-def main_stack_values(session: Any) -> Dict[str, Any]:
+def main_stack_values(session: Any, stage: Optional[str] = None) -> Dict[str, Any]:
     """The names of the main stack's resources the console reads, taken from the DEPLOYED launcher's own settings (so nothing is exported from, or added to,
     the main stack), and the memory of the engine functions (for the compute estimate)."""
     lam = session.client("lambda")
-    env = lam.get_function_configuration(FunctionName=LAUNCHER_FUNCTION)["Environment"]["Variables"]
+    env = lam.get_function_configuration(FunctionName=stage_names.launcher(stage))["Environment"]["Variables"]
     out = {"videos_table": env["VIDEOS_TABLE"], "usage_table": env["USAGE_TABLE"], "flags_table": env["FLAGS_TABLE"], "state_machine_arn": env["STATE_MACHINE_ARN"],
            "customer_pool_id": env["USER_POOL_ID"], "plans_param": env["PLANS_CONFIG_PARAM"], "engine_functions": {}}
-    for name in ENGINE_FUNCTIONS:
+    for base in ENGINE_FUNCTIONS:
+        name = stage_names.scoped(stage, base)
         try:
             out["engine_functions"][name] = int(lam.get_function_configuration(FunctionName=name)["MemorySize"])
         except lam.exceptions.ResourceNotFoundException:
@@ -134,6 +137,8 @@ class AdminStack(Stack):
 
         # ------------------------------------------------------------------ alerts: one topic, one email address
         topic = sns.Topic(self, "Alerts", display_name=f"VideoMK alerts ({stage})", enforce_ssl=True)
+        if alert_email.startswith("ssm:"):   # R265: `-c adminAlertEmail=ssm:/videomk/prod/alert_email`: the address is read from that SSM String parameter at deploy time, never written in the repo or the template
+            alert_email = CfnDynamicReference(CfnDynamicReferenceService.SSM, alert_email[4:]).to_string()
         topic.add_subscription(subs.EmailSubscription(alert_email))
         topic.add_to_resource_policy(iam.PolicyStatement(   # alarms of THIS account may publish (a topic with its own policy loses the default one)
             sid="AlarmsOfThisAccount", actions=["sns:Publish"], principals=[iam.ServicePrincipal("cloudwatch.amazonaws.com")], resources=[topic.topic_arn],
@@ -285,17 +290,17 @@ class AdminStack(Stack):
             self, "CostAboveThreshold", alarm_name=f"{prefix}-cost-above-threshold", evaluation_periods=1, threshold=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
             treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
             alarm_description="A video's TOTAL cost (tracked + render) passed its soft threshold (0.20 USD per credit-minute asked, a 4K minute counts 3 times (the options table's multiplier), at least 1.50). It is NOT stopped; this is the alarm that it is becoming expensive. Open the console, Costly videos.",
-            metric=cw.Metric(namespace="videomk/Cost", metric_name="VideoCostAlert", statistic="Sum", period=Duration.hours(1)))
+            metric=cw.Metric(namespace=stage_names.metric_ns(stage, "videomk/Cost"), metric_name="VideoCostAlert", statistic="Sum", period=Duration.hours(1)))
         cost_hard = cw.Alarm(
             self, "CostHardStop", alarm_name=f"{prefix}-cost-hard-stop", evaluation_periods=1, threshold=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
             treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
             alarm_description="A video's TOTAL cost (tracked + render) hit its HARD cap (0.40 USD per credit-minute asked, at least 3.00, at most 10.00) and was failed: not retryable, credits given back, the person told it is on our side. Open the console, Costly videos.",
-            metric=cw.Metric(namespace="videomk/Cost", metric_name="VideoCostHardStop", statistic="Sum", period=Duration.minutes(5)))
+            metric=cw.Metric(namespace=stage_names.metric_ns(stage, "videomk/Cost"), metric_name="VideoCostHardStop", statistic="Sum", period=Duration.minutes(5)))
         cost_loss = cw.Alarm(
             self, "CostAboveRevenue", alarm_name=f"{prefix}-cost-above-revenue", evaluation_periods=1, threshold=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
             treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
             alarm_description="A video's TOTAL cost (tracked cost + render) passed what the person paid for it (paid credits x 0.278 USD). It is NOT stopped; it is unprofitable. Open the console, Costly videos.",
-            metric=cw.Metric(namespace="videomk/Cost", metric_name="VideoCostUnprofitable", statistic="Sum", period=Duration.hours(1)))
+            metric=cw.Metric(namespace=stage_names.metric_ns(stage, "videomk/Cost"), metric_name="VideoCostUnprofitable", statistic="Sum", period=Duration.hours(1)))
         for alarm in (stopped, failed, console, cost_above, cost_hard, cost_loss):
             alarm.add_alarm_action(to_topic)
         stopped.add_ok_action(to_topic)

@@ -160,7 +160,7 @@ def test_the_gallery_function_reads_the_showcase_and_nothing_else(synth):
 def test_production_requires_a_device_proof_by_default_and_qa_does_not(synth):
     assert env(synth(), "wallet_api")["PLANS_REQUIRE_DEVICE_PROOF_DEFAULT"] == "0"
     prod = synth(stage="prod", lambdaMemoryCap="3008")
-    assert env(prod, "wallet_api")["PLANS_REQUIRE_DEVICE_PROOF_DEFAULT"] == "1" and env(prod, "VideoGenerationSFLauncher")["PLANS_REQUIRE_DEVICE_PROOF_DEFAULT"] == "1"
+    assert env(prod, "videomk-prod-wallet_api")["PLANS_REQUIRE_DEVICE_PROOF_DEFAULT"] == "1" and env(prod, "videomk-prod-VideoGenerationSFLauncher")["PLANS_REQUIRE_DEVICE_PROOF_DEFAULT"] == "1"   # R265: prod's function names carry the stage
     ent = prod["Resources"][table_id(prod, "EntitlementsTable")]
     assert ent["DeletionPolicy"] == "Retain" and ent["Properties"]["PointInTimeRecoverySpecification"]["PointInTimeRecoveryEnabled"] is True
 

@@ -23,6 +23,7 @@ from aws_cdk import (
 )
 from constructs import Construct
 
+import stage_names
 from account_deletion import AccountDeletion, TOKEN_VALID_SECONDS
 from catalog import ImageCatalog
 from deck import DeckToVideo
@@ -50,7 +51,9 @@ def _web_origins(stage_cfg) -> list:
     from urllib.parse import urlsplit
     urls = list((stage_cfg or {}).get("callbackUrls") or ["http://localhost:4321/auth/callback"])
     origins = {f"{u.scheme}://{u.netloc}" for u in map(urlsplit, urls) if u.scheme in ("http", "https") and u.netloc}
-    origins |= {"https://videomk.com", "https://www.videomk.com", "https://app.videomk.com", "http://localhost:4321"}
+    origins |= {"https://videomk.com", "https://www.videomk.com", "https://app.videomk.com"}
+    if not (stage_cfg or {}).get("production"):   # R265: a production stage never lists the local dev server (the sign-in callbacks of prod have none either)
+        origins.add("http://localhost:4321")
     return sorted(origins)
 
 
@@ -121,7 +124,7 @@ class BackendStack(Stack):
             sort_key=dynamodb.Attribute(name="day", type=dynamodb.AttributeType.STRING),
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
             time_to_live_attribute="ttl",
-            removal_policy=RemovalPolicy.DESTROY,
+            removal_policy=keep,   # R265: it also holds the free budgets, clip budgets and cost-alert rows (partitions fbudget, clipgen:*, costalert:*): never destroyed in prod
         )
 
         # Credits wallet: buckets with their own expiry (see common/wallet.py). On-demand + TTL => zero idle cost. Never destroyed in prod.
@@ -155,6 +158,7 @@ class BackendStack(Stack):
             "ALLOW_UNLIMITED_ACCOUNTS": "0" if is_prod else "1",  # production ignores the unlimited flag entirely
             "ASSETS_BUCKET": ASSETS_BUCKET,
             "OPENAI_SSM_PARAM": OPENAI_SSM_PARAM,
+            **stage_names.metric_env(stage),   # R265: the metric namespaces carry the stage where the account is shared (none for qa: its template is unchanged)
         }
         # Video recovery (docs/VIDEO_RECOVERY_2026-11-29.md): "Try again from where it stopped", automatic recovery inside the workflow, the safety net for a workflow that ends
         # without marking its video. ON on QA, OFF elsewhere until the owner says; -c videoRecovery=1|0 decides.
@@ -171,7 +175,7 @@ class BackendStack(Stack):
         if first_video_policy:
             common_env["FIRST_VIDEO_POLICY"] = "1"
 
-        MEM_CAP = int(self.node.try_get_context("lambdaMemoryCap") or (3008 if stage == "prod" else 10240))
+        MEM_CAP = int(self.node.try_get_context("lambdaMemoryCap") or stage_cfg.get("lambdaMemoryCap") or (3008 if stage == "prod" else 10240))   # R265: prod now lives in the QA account (10240 allowed): stages.json says so
         MEM_FLOOR = int(self.node.try_get_context("lambdaMemoryFloor") or 3008)
 
         def make_fn(
@@ -191,7 +195,7 @@ class BackendStack(Stack):
             return _lambda.Function(
                 self,
                 construct_id,
-                function_name=name,
+                function_name=stage_names.scoped(stage, name),   # R265: account-wide name: the stage is in it except where stages.json says legacyNames (qa)
                 runtime=_lambda.Runtime.PYTHON_3_12,
                 architecture=_lambda.Architecture.X86_64,
                 handler=handler,
@@ -224,7 +228,7 @@ class BackendStack(Stack):
             raise ValueError(f"treatment must be on or off, not {treatment_default!r}")
         digest_flag = str(self.node.try_get_context("videoDigest") or "").lower() in ("1", "true") and str(self.node.try_get_context("videoUpload") or "").lower() in ("1", "true")   # R251: understand long library videos (needs the digest stack, -c videoDigest=1, and the clip path it falls back to, -c videoUpload=1)
         launcher_fn = make_fn(
-            "VideoGenerationSFLauncher", "VideoGenerationSFLauncher", "sf_launcher.handler", timeout=Duration.seconds(60 if digest_flag else 10),   # R251: with the digest the workflow's understand / cut steps run on this function (500 library lookups, up to 100 cuts started in parallel); API Gateway still cuts a request at 29 s
+            "VideoGenerationSFLauncher", stage_names.LAUNCHER, "sf_launcher.handler", timeout=Duration.seconds(60 if digest_flag else 10),   # R251: with the digest the workflow's understand / cut steps run on this function (500 library lookups, up to 100 cuts started in parallel); API Gateway still cuts a request at 29 s
             env={"DAILY_VIDEO_LIMIT": str(self.node.try_get_context("dailyVideoLimit") or 5), "TREATMENT_DEFAULT": treatment_default},
         )
 
@@ -352,7 +356,7 @@ class BackendStack(Stack):
             account=self.account, region=self.region,
             hd_render_memory=int(self.node.try_get_context("hdRenderMemoryMb") if self.node.try_get_context("hdRenderMemoryMb") is not None else 4096),   # HD renders on a smaller function (docs/COST_LEVERS_2026-11-28.md); 0 = off
             recovery=video_recovery,
-            prepare_media_fn_name="VideoGenerationSFLauncher" if str(self.node.try_get_context("videoUpload") or "").lower() in ("1", "true") else "",   # R192: library videos are prepared after Create, by the launcher function's steps (lambdas/prepare_media.py)
+            prepare_media_fn_name=stage_names.launcher(stage) if str(self.node.try_get_context("videoUpload") or "").lower() in ("1", "true") else "",   # R192: library videos are prepared after Create, by the launcher function's steps (lambdas/prepare_media.py)
             understand=digest_flag,   # R251: UNDERSTAND before the plan and CUT after it, served by the same launcher function (lambdas/understand_media.py)
             render_concurrency=int(self.node.try_get_context("renderConcurrency") or 32),   # Step Functions inline Map allows at most 40; the account needs the Lambda concurrency
         )
@@ -427,7 +431,8 @@ class BackendStack(Stack):
         api = apigw.RestApi(
             self,
             "VideoMkApi",
-            rest_api_name="videomk-api",
+            rest_api_name=stage_names.api_name(stage),
+            cloud_watch_role=stage_names.legacy(stage),   # R265: `AWS::ApiGateway::Account` is ONE setting per account and region: only the stage that owns it (qa) creates it. No stage turns on execution logging, so nothing reads that role.
             deploy_options=apigw.StageOptions(
                 stage_name="prod",
                 throttling_rate_limit=60,   # req/s across the stage (per-user limits are the daily quota); the photo library adds many small requests
@@ -442,6 +447,19 @@ class BackendStack(Stack):
         api.add_gateway_response("Default4xxGatewayResponse", type=apigw.ResponseType.DEFAULT_4_XX, response_headers=cors_headers)
         api.add_gateway_response("Default5xxGatewayResponse", type=apigw.ResponseType.DEFAULT_5_XX, response_headers=cors_headers)
 
+        if api_host and stage_cfg.get("externalDns") and not domain:
+            # R265: the zone lives in ANOTHER account (the old production account): CloudFormation cannot write its records. The certificate is requested and validated BEFORE the deploy
+            # (docs/PRODUCTION_STAGE_PLAN_2026-11-30.md section 4: `-c apiCertArn=<arn in this account and region>`), and the one CNAME to the target below is created by hand in the zone.
+            api_cert_arn = self.node.try_get_context("apiCertArn")
+            if not api_cert_arn:
+                raise ValueError(f"stage {stage!r} serves the API on {api_host} with DNS outside this account: pass -c apiCertArn=<ISSUED ACM certificate for {api_host} in {self.region}> (plan, section 4)")
+            api_domain = apigw.DomainName(
+                self, "ApiDomain", domain_name=api_host, certificate=acm.Certificate.from_certificate_arn(self, "ApiCertificate", str(api_cert_arn)),
+                endpoint_type=apigw.EndpointType.REGIONAL, security_policy=apigw.SecurityPolicy.TLS_1_2,
+            )
+            apigw.BasePathMapping(self, "ApiBasePathMapping", domain_name=api_domain, rest_api=api, stage=api.deployment_stage)
+            CfnOutput(self, "ApiHost", value=api_host)
+            CfnOutput(self, "ApiDomainTarget", value=api_domain.domain_name_alias_domain_name, description=f"Create in the DNS zone: {api_host} CNAME <this value>")
         if domain:
             hosted_zone = route53.HostedZone.from_lookup(self, "HostedZone", domain_name=domain)
             certificate = acm.Certificate(
@@ -472,6 +490,14 @@ class BackendStack(Stack):
         usage_proxy = usage_res.add_resource("{proxy+}")
         uploads_res = user_id.add_resource("uploads")
 
+        # R265: where a stage is production-like the pool cannot be deleted by a stack update or a console click, and its sign-up and reset e-mails go through SES from our own domain (Cognito's
+        # built-in sender is limited to 50 e-mails a day for the whole account and says "no-reply@verificationemail.com"). Nothing changes for a stage without the key: qa keeps the built-in sender.
+        pool_extra: Dict[str, Any] = {"deletion_protection": True} if is_prod else {}
+        _ses_ctx = self.node.try_get_context("userPoolSesFrom")
+        ses_from = str(_ses_ctx if _ses_ctx is not None else (stage_cfg.get("userPoolSesFrom") or "")).strip()
+        if ses_from:
+            pool_extra["email"] = cognito.UserPoolEmail.with_ses(from_email=ses_from, from_name="VideoMK", reply_to=str(stage_cfg.get("userPoolReplyTo") or "hello@videomk.com"),
+                                                                  ses_region=str(self.node.try_get_context("userPoolSesRegion") or self.region))
         user_pool = cognito.UserPool(
             self, "UserPool",
             user_pool_name=f"videomk-{stage}",
@@ -481,6 +507,7 @@ class BackendStack(Stack):
             password_policy=cognito.PasswordPolicy(min_length=10, require_digits=True, require_lowercase=True, require_uppercase=False, require_symbols=False),
             account_recovery=cognito.AccountRecovery.EMAIL_ONLY,
             removal_policy=keep,
+            **pool_extra,
         )
         social_google, social_apple = social_flag(self.node, "socialGoogle"), social_flag(self.node, "socialApple")   # default OFF: docs/AUTH_SOCIAL.md
         client_idps = [cognito.UserPoolClientIdentityProvider.COGNITO] + ([cognito.UserPoolClientIdentityProvider.GOOGLE] if social_google else []) + ([cognito.UserPoolClientIdentityProvider.APPLE] if social_apple else [])
@@ -507,7 +534,7 @@ class BackendStack(Stack):
                 callback_urls=["com.videomk.app://auth/callback"], logout_urls=["com.videomk.app://auth/signout"],
             ),
             # Admin password auth needs IAM credentials, so it is not reachable by app users; QA scripts use it to get test tokens.
-            auth_flows=cognito.AuthFlow(admin_user_password=(stage != "prod")),
+            auth_flows=cognito.AuthFlow(admin_user_password=(stage != "prod") or str(self.node.try_get_context("adminPasswordAuth") or "").lower() in ("1", "true")),   # R265: `-c adminPasswordAuth=1` only for the cut-over smoke test of a stage that is not prod-like (prod default OFF: the preflight fails while it is on)
             supported_identity_providers=client_idps,
             access_token_validity=Duration.hours(1), id_token_validity=Duration.hours(1), refresh_token_validity=Duration.days(60),
             prevent_user_existence_errors=True,
@@ -516,8 +543,11 @@ class BackendStack(Stack):
         auth_host, auth_cert = self.node.try_get_context("authDomain"), self.node.try_get_context("authCertArn")
         if auth_host and auth_cert:
             hosted_ui = user_pool.add_domain("HostedUi", custom_domain=cognito.CustomDomainOptions(domain_name=auth_host, certificate=acm.Certificate.from_certificate_arn(self, "AuthCert", auth_cert)), managed_login_version=login_branding_cdk.domain_version(self.node))
-            zone = route53.HostedZone.from_hosted_zone_attributes(self, "AuthZone", hosted_zone_id=self.node.try_get_context("authZoneId"), zone_name=auth_host.split(".", 1)[1])
-            route53.ARecord(self, "AuthAlias", zone=zone, record_name=auth_host, target=route53.RecordTarget.from_alias(targets.UserPoolDomainTarget(hosted_ui)))
+            if self.node.try_get_context("authZoneId"):
+                zone = route53.HostedZone.from_hosted_zone_attributes(self, "AuthZone", hosted_zone_id=self.node.try_get_context("authZoneId"), zone_name=auth_host.split(".", 1)[1])
+                route53.ARecord(self, "AuthAlias", zone=zone, record_name=auth_host, target=route53.RecordTarget.from_alias(targets.UserPoolDomainTarget(hosted_ui)))
+            else:   # R265: the zone is in another account: no record here; the alias to this CloudFront name is created by hand (plan, section 4)
+                CfnOutput(self, "AuthDomainTarget", value=hosted_ui.cloud_front_endpoint, description=f"Create in the DNS zone: {auth_host} A (alias) / CNAME to this CloudFront name")
         else:
             hosted_ui = user_pool.add_domain("HostedUi", cognito_domain=cognito.CognitoDomainOptions(domain_prefix=f"videomk-{stage}-{self.account[-6:]}"), managed_login_version=login_branding_cdk.domain_version(self.node))
         login_branding_cdk.attach(self, user_pool=user_pool, clients=[user_pool_client, mobile_client], domain=hosted_ui)   # branded Managed Login page (login_branding/), docs/AUTH_SOCIAL.md

@@ -6,16 +6,19 @@ Two alarms, no action (there is no notification topic yet, as for the plans alar
 from aws_cdk import Duration, Stack, aws_cloudwatch as cw
 from constructs import Construct
 
+import stage_names
+
 NAMESPACE = "videomk/Clips"
 
 
 class ClipsObsStack(Stack):
-    def __init__(self, scope: Construct, cid: str, *, day_budget_usd: float = 10.0, **kw) -> None:
+    def __init__(self, scope: Construct, cid: str, *, day_budget_usd: float = 10.0, stage: str = "qa", **kw) -> None:
         super().__init__(scope, cid, **kw)
-        cw.Alarm(self, "BudgetStopAlarm", metric=cw.Metric(namespace=NAMESPACE, metric_name="BudgetStop", dimensions_map={"Kind": "paid"}, statistic="Sum", period=Duration.days(1)),
+        ns = stage_names.metric_ns(stage, NAMESPACE)   # R265: the stage's own namespace where the account is shared
+        cw.Alarm(self, "BudgetStopAlarm", metric=cw.Metric(namespace=ns, metric_name="BudgetStop", dimensions_map={"Kind": "paid"}, statistic="Sum", period=Duration.days(1)),
                  threshold=1, evaluation_periods=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
                  alarm_description="Library clips on demand: the platform's daily or monthly budget refused a generation today (paying accounts). docs/CLIPS_ON_DEMAND.md. No action attached.")
-        cw.Alarm(self, "SpendAlarm", metric=cw.Metric(namespace=NAMESPACE, metric_name="SpendUsd", dimensions_map={"Kind": "paid"}, statistic="Sum", period=Duration.days(1)),
+        cw.Alarm(self, "SpendAlarm", metric=cw.Metric(namespace=ns, metric_name="SpendUsd", dimensions_map={"Kind": "paid"}, statistic="Sum", period=Duration.days(1)),
                  threshold=round(0.8 * day_budget_usd, 2), evaluation_periods=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
                  treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
                  alarm_description=f"Library clips on demand: paying accounts spent 80 % or more of the ${day_budget_usd:g} daily budget today. docs/CLIPS_ON_DEMAND.md. No action attached.")

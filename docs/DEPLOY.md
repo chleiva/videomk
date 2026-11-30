@@ -16,6 +16,8 @@ scripts/deploy.sh qa
 ```
 The script refuses unless the profile's account matches the stage. Outputs: `ApiUrl`, `UserPoolId`, `UserPoolClientId`, `AuthDomain`, `AssetsBucketName`.
 
+> **30 Nov 2026 (R265): production moves to a new `prod` stage in the QA account (552357225438, eu-west-1), next to `qa`.** The table above and the sections on the old production account describe the former setup; the plan, the exact commands, the DNS and the runbook are in `docs/PRODUCTION_STAGE_PLAN_2026-11-30.md`. The old account keeps the Route 53 zone, the web sites and the mail forwarder.
+
 ## Web hosting: videomk.com and app.videomk.com (prod account, us-east-1)
 Two static sites, each in its own stack, both in the prod account next to the `videomk.com` hosted zone (decision 2026-11-27, docs/WEB_REDESIGN_2026.md):
 - **videomk.com** (stack `videomk-site`, `backend/scripts/site.sh full`): the public pages (home, privacy, terms, support, delete-account, EN + ES). The old app addresses (`/signin`, `/generations`, `/wallet`, `/feedback`, `/watch`, `/edit`, `/questions`, `/auth/callback`) answer a **301** to the same path on app.videomk.com (query string kept) from the CloudFront Function in `backend/site_stack.py`.

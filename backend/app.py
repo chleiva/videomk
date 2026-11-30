@@ -10,6 +10,19 @@ from social_auth import flag as social_flag, missing_values
 
 app = cdk.App()
 cdk.Tags.of(app).add("project", "videomk")   # cost allocation: lets the AWS bill be split per project (activate the tag in Billing)
+# R265: the launch flags of a stage live in stages.json ("context": {...}) so that ONE command deploys the same stack every time; a `-c key=value` on the command line still wins.
+_ctx_stage = app.node.try_get_context("stage")
+if _ctx_stage:
+    with open(os.path.join(os.path.dirname(__file__), "stages.json")) as _f:
+        _stage_cfg = json.load(_f).get(str(_ctx_stage)) or {}
+    for _k, _v in (_stage_cfg.get("context") or {}).items():
+        if app.node.try_get_context(_k) is None:
+            app.node.set_context(_k, _v)
+    if _stage_cfg.get("production"):   # R265: cost allocation: the guard stack's budget filters on this tag (qa gets none: its resources are not touched)
+        cdk.Tags.of(app).add("stage", str(_ctx_stage))
+    if _stage_cfg.get("deletionProtection"):   # production-like stage: retained DynamoDB tables also refuse delete-table (prod_guards.py)
+        from prod_guards import DeletionProtect
+        cdk.Aspects.of(app).add(DeletionProtect())
 if app.node.try_get_context("site"):  # the public website (videomk.com): scripts/site.sh
     from site_stack import SiteStack
     SiteStack(app, "videomk-site", domain="videomk.com", phase=app.node.try_get_context("sitePhase") or "zone",
@@ -36,7 +49,7 @@ if app.node.try_get_context("clipsAlarms"):  # the two alarms of library clips o
     _stage = str(app.node.try_get_context("stage") or "")
     with open(os.path.join(os.path.dirname(__file__), "stages.json")) as f:
         _cfg = json.load(f)[_stage]
-    ClipsObsStack(app, f"videomk-{_stage}-clips-obs", day_budget_usd=float(app.node.try_get_context("clipsDayBudgetUsd") or 10), env=cdk.Environment(account=_cfg["account"], region=_cfg["region"]))
+    ClipsObsStack(app, f"videomk-{_stage}-clips-obs", day_budget_usd=float(app.node.try_get_context("clipsDayBudgetUsd") or 10), stage=_stage, env=cdk.Environment(account=_cfg["account"], region=_cfg["region"]))
     app.synth()
     raise SystemExit(0)
 if app.node.try_get_context("objectTracer"):  # the whiteboard tracer function (docs/LIBRARY_ON_DEMAND.md part D): a small stack of its own, for the same reason
@@ -49,6 +62,25 @@ if app.node.try_get_context("objectTracer"):  # the whiteboard tracer function (
         raise SystemExit(f"Refusing: stage '{_stage}' belongs to account {_cfg['account']} but credentials are for {_cli}.")
     ObjectTracerStack(app, f"videomk-{_stage}-wb-tracer", stage=_stage, plan_model_id=str(app.node.try_get_context("planModelId") or ""),
                       env=cdk.Environment(account=_cfg["account"], region=_cfg["region"]))
+    app.synth()
+    raise SystemExit(0)
+if app.node.try_get_context("guard"):   # R265: the production safety net (docs/PRODUCTION_STAGE_PLAN_2026-11-30.md section 5): alerts topic, budget, API firewall, extra alarms, trail
+    from guard_stack import GuardStack
+    _stage = str(app.node.try_get_context("stage") or "")
+    with open(os.path.join(os.path.dirname(__file__), "stages.json")) as f:
+        _cfg = json.load(f)[_stage]
+    _cli = os.getenv("CDK_DEFAULT_ACCOUNT")
+    if _cli and _cli != _cfg["account"]:
+        raise SystemExit(f"Refusing: stage '{_stage}' belongs to account {_cfg['account']} but credentials are for {_cli}.")
+    _api_id = app.node.try_get_context("guardApiId")
+    if not _api_id and not app.node.try_get_context("guardNoApi"):   # the REST API id is in the main stack's ApiUrl output (https://<id>.execute-api...); `-c guardNoApi=1` deploys everything but the firewall association
+        import boto3
+        from urllib.parse import urlsplit
+        _out = boto3.Session(profile_name=_cfg["profile"], region_name=_cfg["region"]).client("cloudformation").describe_stacks(StackName=f"videomk-{_stage}")["Stacks"][0]["Outputs"]
+        _api_id = urlsplit(next(o["OutputValue"] for o in _out if o["OutputKey"] == "ApiUrl")).netloc.split(".")[0]
+    GuardStack(app, f"videomk-{_stage}-guard", stage=_stage, api_id=str(_api_id) if _api_id else None, budget_usd=float(app.node.try_get_context("budgetUsd") or 400),
+               waf_rate_limit=int(app.node.try_get_context("wafRateLimit") or 4000), trail=str(app.node.try_get_context("guardTrail") or "1").lower() in ("1", "true"),
+               lambda_concurrency_limit=int(app.node.try_get_context("lambdaConcurrencyLimit") or 400), env=cdk.Environment(account=_cfg["account"], region=_cfg["region"]))
     app.synth()
     raise SystemExit(0)
 if app.node.try_get_context("share"):  # share links for videos (docs/SHARE_PREVIEWS_2026-11-28.md): a small stack of its own, the main one is near 500 resources
@@ -81,7 +113,7 @@ if app.node.try_get_context("vidupStack"):   # video upload (docs/VIDEO_UPLOAD_2
         _main = json.loads(_given) if isinstance(_given, str) else _given
     else:
         import boto3
-        _main = _vidup_main(boto3.Session(profile_name=_cfg["profile"], region_name=_cfg["region"]))
+        _main = _vidup_main(boto3.Session(profile_name=_cfg["profile"], region_name=_cfg["region"]), _stage)
     # R243: the analysis worker's reserved concurrency is 20 on QA (100 clips: about 3 minutes instead of 4.5 at 5; QA has 345 unreserved of 400) and stays 5 on prod until its account limit is checked (a new account may have 10 in all)
     VideoUploadStack(app, f"videomk-{_stage}-vidup", stage=_stage, main=_main, web_origins=_web_origins(_cfg), is_prod=_stage == "prod",
                      plan_model_id=str(app.node.try_get_context("planModelId") or ""), review_model_id=str(app.node.try_get_context("reviewModelId") or ""),
@@ -102,7 +134,7 @@ if app.node.try_get_context("longVideo"):   # long-video summarization (docs/LON
         _main = json.loads(_given) if isinstance(_given, str) else _given
     else:
         import boto3
-        _main = _lv_main(boto3.Session(profile_name=_cfg["profile"], region_name=_cfg["region"]))
+        _main = _lv_main(boto3.Session(profile_name=_cfg["profile"], region_name=_cfg["region"]), _stage)
     LongVideoStack(app, f"videomk-{_stage}-lv", stage=_stage, main=_main, web_origins=_web_origins(_cfg), is_prod=_stage == "prod", credits_off=str(app.node.try_get_context("lvCreditsOff") or "") in ("1", "true"),
                    daily_usd_ceiling=float(app.node.try_get_context("lvDailyUsdCeiling") or 25), plan_model_id=str(app.node.try_get_context("planModelId") or ""),
                    customer_api=str(app.node.try_get_context("lvCustomerApi") or "") in ("1", "true"), jobs_per_day=(int(app.node.try_get_context("lvJobsPerDay")) if app.node.try_get_context("lvJobsPerDay") else None), sweep_hours=float(app.node.try_get_context("lvSweepHours") or 4),
@@ -124,7 +156,7 @@ if app.node.try_get_context("lvDigest"):   # the video digest (R247, docs/VIDEO_
         import boto3
         _callers = app.node.try_get_context("lvdCallers")   # the names of the main-stack functions that may invoke the digest API (their roles go in its resource policy); default the launcher
         _callers = json.loads(_callers) if isinstance(_callers, str) else (_callers or list(DEFAULT_CALLERS))
-        _main = _lvd_main(boto3.Session(profile_name=_cfg["profile"], region_name=_cfg["region"]), _callers)
+        _main = _lvd_main(boto3.Session(profile_name=_cfg["profile"], region_name=_cfg["region"]), _callers, _stage)
     VideoDigestStack(app, f"videomk-{_stage}-lvd", stage=_stage, main=_main, is_prod=_stage == "prod", daily_usd=float(app.node.try_get_context("lvdDailyUsd") or 5), user_daily_usd=float(app.node.try_get_context("lvdUserDailyUsd") or 3),
                      max_active=int(app.node.try_get_context("lvdMaxActive") or 8), cache_days=int(app.node.try_get_context("lvdCacheDays") or 30), plan_model_id=str(app.node.try_get_context("planModelId") or ""),
                      env=cdk.Environment(account=_cfg["account"], region=_cfg["region"]))
@@ -147,7 +179,7 @@ if app.node.try_get_context("admin"):  # the owner console (docs/ADMIN_CONSOLE_D
         _main = json.loads(_given)
     else:
         import boto3
-        _main = main_stack_values(boto3.Session(profile_name=cfg["profile"], region_name=cfg["region"]))
+        _main = main_stack_values(boto3.Session(profile_name=cfg["profile"], region_name=cfg["region"]), stage)
     AdminStack(app, f"videomk-admin-{stage}", stage=stage, main=_main, host=app.node.try_get_context("adminHost") or cfg.get("adminHost"),
                alert_email=str(app.node.try_get_context("adminAlertEmail") or DEFAULT_ALERT_EMAIL), cli_profile=cfg["profile"], env=cdk.Environment(account=cfg["account"], region=cfg["region"]))
     app.synth()

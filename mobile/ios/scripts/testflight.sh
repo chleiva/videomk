@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Archive the Beta build (QA backend, no debug code) and upload it to TestFlight.
+# Archive the Beta build (QA backend, no debug code) and upload it to TestFlight. `--prod` archives the Release configuration against the production backend instead (see below).
 # Needs the App Store Connect API key variables in the repo's .env (gitignored) and an app record for com.videomk.app in App Store Connect.
 #   mobile/ios/scripts/testflight.sh            upload
 #   mobile/ios/scripts/testflight.sh --local    only build a signed .ipa (no upload, no app record needed)
@@ -14,7 +14,17 @@ case "$KP" in /*) ;; *) KP="$root/$KP";; esac
 
 out="${TMPDIR:-/tmp}/videomk-testflight"; rm -rf "$out"; mkdir -p "$out"
 dest=upload; extra="<key>manageAppVersionAndBuildNumber</key><true/>"
-[ "${1:-}" = "--local" ] && { dest=export; extra=""; }
+config=Beta; prod=()
+for a in "$@"; do
+  case "$a" in
+    --local) dest=export; extra="" ;;
+    # R265: the PRODUCTION backend (stage prod, docs/PRODUCTION_STAGE_PLAN_2026-11-30.md section 6): the Release configuration with the three addresses from the environment
+    # (output ApiHost / AuthDomain / UserPoolClientId of the prod stack; none is a secret) and both social buttons on. Same code as Beta: no debug hooks either way.
+    --prod) config=Release
+            : "${VMK_API_BASE:?set VMK_API_BASE (https://backend.videomk.com)}" "${VMK_AUTH_DOMAIN:?set VMK_AUTH_DOMAIN (https://login.videomk.com)}" "${VMK_CLIENT_ID:?set VMK_CLIENT_ID (the MobileClientId output of videomk-prod)}"
+            prod=("VMK_API_BASE=$VMK_API_BASE" "VMK_AUTH_DOMAIN=$VMK_AUTH_DOMAIN" "VMK_CLIENT_ID=$VMK_CLIENT_ID" "VMK_AUTH_GOOGLE=${VMK_AUTH_GOOGLE:-YES}" "VMK_AUTH_APPLE=${VMK_AUTH_APPLE:-YES}") ;;
+  esac
+done
 cat > "$out/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -32,8 +42,8 @@ switches=()
 [ -n "${VMK_AUTH_GOOGLE:-}" ] && switches+=("VMK_AUTH_GOOGLE=$VMK_AUTH_GOOGLE")
 [ -n "${VMK_AUTH_APPLE:-}" ] && switches+=("VMK_AUTH_APPLE=$VMK_AUTH_APPLE")
 echo "sign-in switches: ${switches[*]:-none (email only)}"
-xcodebuild archive -project VideoMK.xcodeproj -scheme VideoMK-TestFlight -configuration Beta -destination 'generic/platform=iOS' \
-  -archivePath "$out/VideoMK.xcarchive" CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" ${switches[@]+"${switches[@]}"} | tail -1
+xcodebuild archive -project VideoMK.xcodeproj -scheme VideoMK-TestFlight -configuration "$config" -destination 'generic/platform=iOS' \
+  -archivePath "$out/VideoMK.xcarchive" CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" ${prod[@]+"${prod[@]}"} ${switches[@]+"${switches[@]}"} | tail -1
 /usr/libexec/PlistBuddy -c "Print :VMKAuthGoogle" -c "Print :VMKAuthApple" "$out/VideoMK.xcarchive/Products/Applications/VideoMK.app/Info.plist" | paste -sd' ' - | sed 's/^/in the archive (Google Apple): /'
 xcodebuild -exportArchive -archivePath "$out/VideoMK.xcarchive" -exportPath "$out/export" -exportOptionsPlist "$out/ExportOptions.plist" \
   -allowProvisioningUpdates -authenticationKeyPath "$KP" -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" 2>&1 | grep -E "error|EXPORT|Upload" || true

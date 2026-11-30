@@ -1,0 +1,54 @@
+cdk diff videomk-qa --no-change-set (profile qa, flags of deploy_stack.sh qa), branch prod-stage vs the DEPLOYED stack, 30 Nov 2026. Resource changes only:
+68:[~] AWS::Lambda::Function ListVideosFunction ListVideosFunctionF0C167BD
+77:[~] AWS::Lambda::Function GetVideoFunction GetVideoFunctionE844CD93
+86:[~] AWS::Lambda::Function WalletFunction WalletFunctionC0E412DB
+95:[~] AWS::Lambda::Function UploadsFunction UploadsFunction47DC01EA
+104:[~] AWS::Lambda::Function VideoGenerationSFLauncher VideoGenerationSFLauncherF7BBCDEF
+113:[~] AWS::Lambda::Function MarkFailedFunction MarkFailedFunctionAB21145B
+122:[~] AWS::Lambda::Function MarkRejectedFunction MarkRejectedFunction24838533
+131:[~] AWS::Lambda::Function ExecutionGuardFunction ExecutionGuardFunction251892E9
+140:[~] AWS::Lambda::LayerVersion EngineDepsLayer EngineDepsLayerA230D6EE replace
+149:[~] AWS::Lambda::Function V2PlanFn V2PlanFnDB4EE6CF
+158:[~] AWS::Lambda::Function V2BeatFn V2BeatFn1A57D822
+167:[~] AWS::IAM::Policy V2TimelineFn/ServiceRole/DefaultPolicy V2TimelineFnServiceRoleDefaultPolicyE8A2D0B4
+186:[~] AWS::Lambda::Function V2TimelineFn V2TimelineFn771C8FCE
+195:[~] AWS::Lambda::Function V2RenderChunkFn V2RenderChunkFn1D18EC0F
+204:[~] AWS::Lambda::Function V2AudioFn V2AudioFnEBF6266C
+213:[~] AWS::Lambda::Function V2FinalizeFn V2FinalizeFnF5A11A42
+222:[~] AWS::Lambda::Function V2EditPrepFn V2EditPrepFn90A8822D
+231:[~] AWS::Lambda::Function V2RecoverFn V2RecoverFnABF48906
+240:[~] AWS::Lambda::Function V2ReEnterFn V2ReEnterFn24F9E45D
+249:[~] AWS::Lambda::Function V2EditFailedFn V2EditFailedFnA4A1E7DF
+258:[~] AWS::Lambda::Function V2RenderChunkHdFn V2RenderChunkHdFn49C3DA3B
+267:[~] AWS::Lambda::Function V2EditorGetFn V2EditorGetFn687198AF
+276:[~] AWS::Lambda::Function V2EditorApplyFn V2EditorApplyFn9D40426B
+285:[~] AWS::Lambda::Function V2SelfTestFn V2SelfTestFn4F5E0EC8
+294:[~] AWS::Lambda::Function AuthPreSignUpFunction AuthPreSignUpFunctionFFD156DC
+303:[~] AWS::Lambda::Function UnconfirmedCleanupFunction UnconfirmedCleanupFunction7C25AF81
+312:[~] AWS::Lambda::Function CapabilitiesFunction CapabilitiesFunction3702EEF4
+321:[~] AWS::Lambda::Function DecksApiFunction DecksApiFunction1FCC912F
+330:[~] AWS::Lambda::Function LibraryApiFn LibraryApiFnA9CE1F1B
+339:[~] AWS::Lambda::Function LibraryIngestFn LibraryIngestFn937B8A73
+348:[~] AWS::Lambda::Function LibrarySweeperFn LibrarySweeperFn03D6AC7A
+357:[~] AWS::Lambda::Function WatermarkApiFunction WatermarkApiFunction693CAB8E
+366:[~] AWS::Lambda::Function VideoBriefFn VideoBriefFnD4A5742F
+375:[~] AWS::Lambda::Function FeedbackApiFunction FeedbackApiFunction89EA13B6
+384:[~] AWS::Lambda::Function FeedbackDigestFunction FeedbackDigestFunctionF4D0365B
+393:[~] AWS::Lambda::Function AccountApiFn AccountApiFn5EDF31AB
+402:[~] AWS::Lambda::Function AccountDeleterFn AccountDeleterFn8187D79F
+411:[~] AWS::Lambda::Function PlansApiFunction PlansApiFunction26DF7B63
+420:[~] AWS::Lambda::Function DictationFunction DictationFunctionB89434BD
+429:[~] AWS::Lambda::Function GalleryFunction GalleryFunction51F312EE
+438:[~] AWS::Lambda::Function PlansDailyFunction PlansDailyFunction4595897D
+
+IAM statement changes:
+IAM Statement Changes
+┌───┬────────────────────┬────────┬─────────────────────┬─────────────────────────────────┬───────────┐
+│   │ Resource           │ Effect │ Action              │ Principal                       │ Condition │
+├───┼────────────────────┼────────┼─────────────────────┼─────────────────────────────────┼───────────┤
+│ - │ ${VideosTable.Arn} │ Allow  │ dynamodb:UpdateItem │ AWS:${V2TimelineFn/ServiceRole} │           │
+└───┴────────────────────┴────────┴─────────────────────┴─────────────────────────────────┴───────────┘
+(NOTE: There may be security-related changes not in this list. See https://github.com/aws/aws-cdk/issues/1299)
+
+450:✨  Number of stacks with differences: 1
+Replacements: only EngineDepsLayer (scratch layer folder was empty for this check; content hash).

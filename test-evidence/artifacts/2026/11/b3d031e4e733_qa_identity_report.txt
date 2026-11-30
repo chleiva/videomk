@@ -1,0 +1,17 @@
+main: exit 0 videomk-qa=479
+vidup: exit 0 videomk-qa-vidup=32
+lv: exit 0 videomk-qa-lv=95
+lvd: exit 0 videomk-qa-lvd=72
+share: exit 0 videomk-qa-share=23
+admin: exit 0 videomk-admin-qa=56
+wb-tracer: exit 0 videomk-qa-wb-tracer=5
+clips-obs: exit 0 videomk-qa-clips-obs=2
+
+videomk-qa.template.json IDENTICAL (code asset hashes ignored)
+videomk-qa-vidup.template.json IDENTICAL (code asset hashes ignored)
+videomk-qa-lv.template.json IDENTICAL (code asset hashes ignored)
+videomk-qa-lvd.template.json IDENTICAL (code asset hashes ignored)
+videomk-qa-share.template.json IDENTICAL (code asset hashes ignored)
+videomk-admin-qa.template.json IDENTICAL (code asset hashes ignored)
+videomk-qa-wb-tracer.template.json IDENTICAL (code asset hashes ignored)
+videomk-qa-clips-obs.template.json IDENTICAL (code asset hashes ignored)

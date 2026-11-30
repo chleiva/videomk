@@ -11,6 +11,8 @@ from typing import Any, Callable, Dict, Optional
 from aws_cdk import CfnOutput, Duration, Size, aws_ec2 as ec2, aws_ecr_assets as ecr_assets, aws_iam as iam, aws_lambda as _lambda, aws_apigateway as apigw
 from constructs import Construct
 
+import stage_names
+
 
 class DeckToVideo(Construct):
     def __init__(self, scope: Construct, construct_id: str, *, make_fn: Callable[..., _lambda.Function], assets_bucket: str, usage_table: Any, plan_fn: _lambda.Function,
@@ -27,7 +29,7 @@ class DeckToVideo(Construct):
         sg = ec2.SecurityGroup(self, "DeckSg", vpc=vpc, description="deck converter: no inbound; the subnets have no route except the S3 gateway endpoint", allow_all_outbound=True)
 
         self.prep_fn = _lambda.DockerImageFunction(
-            self, "DeckPrepFn", function_name="deck_prep",
+            self, "DeckPrepFn", function_name=stage_names.of(self, "deck_prep"),
             code=_lambda.DockerImageCode.from_image_asset("deck_converter", platform=ecr_assets.Platform.LINUX_ARM64, exclude=["__pycache__", "*.pyc"]),
             architecture=_lambda.Architecture.ARM_64, memory_size=memory_mb, ephemeral_storage_size=Size.gibibytes(4), timeout=Duration.minutes(8),
             vpc=vpc, vpc_subnets=ec2.SubnetSelection(subnet_type=ec2.SubnetType.PRIVATE_ISOLATED), security_groups=[sg], allow_public_subnet=False,

@@ -17,7 +17,7 @@ import numpy as np
 
 from common import catalog
 
-_STAGES = {"qa": {"profile": "qa", "region": "eu-west-1", "account": "552357225438"}, "prod": {"profile": "default", "region": "us-west-2", "account": "464863885161"}}
+_STAGES = {"qa": {"profile": "qa", "region": "eu-west-1", "account": "552357225438"}, "prod": {"profile": "qa", "region": "eu-west-1", "account": "552357225438"}}
 
 
 def names(stage: str) -> Dict[str, str]:
