@@ -196,6 +196,7 @@ fun MediaScreen(
     clipCaps: suspend () -> com.videomk.app.core.VideoUploadCaps? = { null },
     rawVideos: com.videomk.app.data.RawVideoController? = null,
 ) {
+    com.videomk.app.DebugHooks.count("MediaScreen recompositions")
     val context = LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
     val container = LocalContainerOrNull.current

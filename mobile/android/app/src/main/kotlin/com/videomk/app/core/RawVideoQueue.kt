@@ -24,6 +24,9 @@ private const val BATCH_FULL = "batch_full"
 /** Refusals that hold for every video still waiting (the plan's number of videos, the library's space). R272. */
 private val PLAN_FULL = setOf("library_videos_full", "storage_full")
 
+/** Counters of the work a queue does (R284). */
+class RawQueueStats { val mutations = java.util.concurrent.atomic.AtomicLong(); val saves = java.util.concurrent.atomic.AtomicLong(); val saveNanos = java.util.concurrent.atomic.AtomicLong() }
+
 enum class RawPhase {
     /** Queued (no link yet), or has its link and waits for a place. */
     Waiting,
@@ -162,6 +165,8 @@ class RawVideoQueue(
     /** R253: told when a video leaves the queue by [remove] or [clear] (the controller deletes a transient copy from the server then). */
     @Volatile var discard: ((RawItem) -> Unit)? = null
     private val lock = Any()
+    /** R284: how much work the queue does, for the perf report and the tests: state changes, saves, the time the saves took. */
+    val stats = RawQueueStats()
     private val _items = MutableStateFlow<List<RawItem>>(emptyList())
     val items: StateFlow<List<RawItem>> = _items.asStateFlow()
     private val _batch = MutableStateFlow(RawBatch.EMPTY)
@@ -194,10 +199,13 @@ class RawVideoQueue(
 
     private fun saveNow() {
         lastSave = now(); dirty = false
+        val t0 = System.nanoTime()
         runCatching { storage.save(JsonObject(mapOf("items" to JsonArray(_items.value.filter { keepDone || (it.phase != RawPhase.Ready && it.phase != RawPhase.Duplicate) }.map { it.toJson() }))).toString()) }
+        stats.saves.incrementAndGet(); stats.saveNanos.addAndGet(System.nanoTime() - t0)
     }
 
     private fun mutate(persist: Boolean = true, f: (List<RawItem>) -> List<RawItem>) {
+        stats.mutations.incrementAndGet()
         synchronized(lock) {
             val m = metered()
             _items.update { l -> f(l).map { x -> val h = x.wifiOnly && x.phase == RawPhase.Waiting && m; if (x.held == h) x else x.copy(held = h) } }

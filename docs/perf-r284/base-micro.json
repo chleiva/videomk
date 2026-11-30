@@ -1,0 +1,13 @@
+{
+  "group_200_items_without_taken_ms": 78.082208,
+  "group_200_items_with_taken_ms": 15.1405,
+  "group_500_items_without_taken_ms": 153.889583,
+  "group_500_items_with_taken_ms": 23.620709,
+  "group_1000_items_without_taken_ms": 292.945541,
+  "group_1000_items_with_taken_ms": 46.380791,
+  "group_2000_items_without_taken_ms": 596.10125,
+  "group_2000_items_with_taken_ms": 89.938458,
+  "txt_s_call_us": 233.148459,
+  "poster_decode_384px_ms": 0.199583,
+  "metered_check_binder_us": 86.78275
+}

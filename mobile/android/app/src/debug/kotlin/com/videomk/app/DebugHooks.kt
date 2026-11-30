@@ -17,6 +17,9 @@ import java.time.Instant
 object DebugHooks {
     val enabled = true
 
+    /** R284: counts an event (a recomposition, a save) into the perf report; the release twin does nothing. */
+    fun count(name: String) { PerfProbe.count(name) }
+
     fun seed(intent: Intent?, auth: AuthService) {
         intent ?: return
         if (intent.getStringExtra("vmk_debug_reset") == "1") auth.signOut()
@@ -31,8 +34,19 @@ object DebugHooks {
         intent?.getStringExtra("vmk_debug_photo_files")?.split(":")?.filter { it.isNotBlank() } ?: emptyList()
 
     /** `vmk_debug_fake_media`: fake My media data (no server) for screenshots. Read from a file flag so it works without an intent at container time. */
-    fun fakeMedia(context: android.content.Context): com.videomk.app.core.MediaApi? =
-        if (java.io.File(context.filesDir, "fake_media").exists()) FakeMediaApi(full = java.io.File(context.filesDir, "fake_full").exists(), dupes = java.io.File(context.filesDir, "fake_dupes").exists(), context = context, videoMode = runCatching { java.io.File(context.filesDir, "fake_videos").readText().trim().ifEmpty { "mixed" } }.getOrDefault("mixed")) else null
+    fun fakeMedia(context: android.content.Context): com.videomk.app.core.MediaApi? {
+        if (!java.io.File(context.filesDir, "fake_media").exists()) return null
+        val base = FakeMediaApi(full = java.io.File(context.filesDir, "fake_full").exists(), dupes = java.io.File(context.filesDir, "fake_dupes").exists(), context = context, videoMode = runCatching { java.io.File(context.filesDir, "fake_videos").readText().trim().ifEmpty { "mixed" } }.getOrDefault("mixed"))
+        // R284: `files/fake_load` turns on the upload load scenario's backend (see LoadFakes.kt)
+        return loadConfig(context)?.let { LoadFakeMediaApi(base, it) } ?: base
+    }
+
+    private fun loadConfig(context: android.content.Context): LoadConfig? = java.io.File(context.filesDir, "fake_load").takeIf { it.exists() }?.let { LoadConfig.read(it) }
+
+    /** R284: the uploader of My media's videos in the load scenario (reads the real file, accepts it at a throttled rate); null: the real one. */
+    fun rawVideosUploader(context: android.content.Context): com.videomk.app.core.RawUploader? = loadConfig(context)?.let { LoadFakeUploader(it) }
+
+    /** R284: the photo poster of the load scenario. Falls back to the old fake (7 s each) when only `fake_media` is on. */
 
     /** `files/fake_add_videos` holds N (or "N:fail" for a clip that cannot be prepared, "N:full" for a full library): the Media tab adds N fake clips on opening, with slow fake upload and preparing, so every tile state can be looked at. */
 
@@ -54,7 +68,7 @@ object DebugHooks {
 
     /** With fake media on, uploads take a few seconds and one photo in six is refused, so every tile state can be looked at. */
     fun fakePoster(context: android.content.Context): com.videomk.app.core.SlotPoster? =
-        if (java.io.File(context.filesDir, "fake_media").exists()) com.videomk.app.core.SlotPoster { _, fields, _ ->
+        loadConfig(context)?.let { LoadFakePoster(it) } ?: if (java.io.File(context.filesDir, "fake_media").exists()) com.videomk.app.core.SlotPoster { _, fields, _ ->
             kotlinx.coroutines.delay(7000)
             if (fields["key"] == "fail") throw com.videomk.app.core.ApiError.Invalid("Too large. Photos can be up to 25 MB.")
         } else null

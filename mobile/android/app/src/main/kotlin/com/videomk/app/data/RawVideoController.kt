@@ -208,7 +208,8 @@ class RawVideoController(
     private val speedStore: SpeedStore = PrefsSpeedStore(app)
 
     /** Mobile data (or a hotspot the phone is told to treat as metered) right now. Unknown counts as not metered. */
-    fun isMetered(): Boolean = gate?.let { g -> runCatching { g.current().metered }.getOrNull() } ?: runCatching { connectivity?.isActiveNetworkMetered == true }.getOrDefault(false)   // R253: with the shared network rule, what IT sees (the debug build can fake it)
+    fun isMetered(): Boolean { com.videomk.app.DebugHooks.count("network metered check (binder) by the raw queue"); return isMeteredNow() }
+    private fun isMeteredNow(): Boolean = gate?.let { g -> runCatching { g.current().metered }.getOrNull() } ?: runCatching { connectivity?.isActiveNetworkMetered == true }.getOrDefault(false)   // R253: with the shared network rule, what IT sees (the debug build can fake it)
     private val dir = File(app.filesDir, name).also { it.mkdirs() }
     private val resolver: ContentResolver get() = app.contentResolver
 

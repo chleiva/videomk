@@ -1,0 +1,67 @@
+                                                          base-a                    base-b                    base-d
+seconds measured                                              91                        92                        47
+frames drawn                                                5228                      5292                      2556
+frame p50 ms                                                17.3                      17.3                      17.2
+frame p90 ms                                                18.6                      19.1                      18.2
+frame p99 ms                                                33.4                      25.5                      33.5
+frame max ms                                               100.7                     216.9                     117.0
+share of frames over 32 ms (janky)                        1.03 %                    0.85 %                    1.13 %
+frozen frames over 700 ms                                      0                         0                         0
+longest main-thread stall ms                                 141                       201                       221
+stalls over 100 ms                                             1                         6                         2
+stalls over 200 ms                                             0                         1                         1
+stalls over 500 ms                                             0                         0                         0
+main thread busy share                                    16.9 %                    13.3 %                    15.9 %
+StrictMode violations on main                                  0                        10                        25
+Java heap MB min / max / end                         9 / 21 / 15               9 / 21 / 11               9 / 20 / 15
+native heap MB end                                            75                        44                        77
+GCs / blocking GCs                                        78 / 2                    70 / 2                    56 / 1
+CPU avg / max (% of one core)                            33 / 78                   31 / 89                   36 / 70
+tab switch ms (median / max)                           379 / 379                 544 / 544                 438 / 438
+
+== base-a
+counters: {"MediaScreen recompositions": 5110}
+queue stats: {"state_changes": 9241, "saves": 75, "save_ms_total": 1015.181375}  phases: {"Failed": 10, "Processing": 11, "Uploading": 3, "Waiting": 115}  server calls: {"summary": 64, "rawInit": 8, "collections": 61, "rawPoll": 42, "rawComplete": 212, "items": 63}
+main thread by category: compose recomposition 388; view traversal 131; other 117; compose layout / lazy 71; binder / content resolver 34
+main thread by our code:
+      33  core.MediaGrouping.sortKey:61  (leaf Intrinsics.sanitizeStackTrace)
+      24  data.AppLanguage.getChoice:24  (leaf BinderProxy.transactNative)
+      12  core.MediaGrouping.sortKey:61  (leaf Intrinsics.throwJavaNpe)
+      11  core.MediaGrouping.dayOf:57  (leaf Intrinsics.sanitizeStackTrace)
+       5  core.MediaGrouping.dayOf:57  (leaf Intrinsics.throwJavaNpe)
+       5  data.RawUploadService$onStartCommand$1$2.emit:422  (leaf BinderProxy.transactNative)
+== base-b
+counters: {"MediaScreen recompositions": 1851}
+queue stats: {"state_changes": 13394, "saves": 44, "save_ms_total": 447.063332}  phases: {"Failed": 15}  server calls: {"summary": 43, "rawInit": 12, "collections": 40, "rawPoll": 38, "rawComplete": 314, "items": 42}
+main thread by category: compose recomposition 234; view traversal 145; compose layout / lazy 90; other 78; binder / content resolver 41
+main thread by our code:
+      38  core.MediaGrouping.sortKey:61  (leaf Intrinsics.sanitizeStackTrace)
+      26  data.AppLanguage.getChoice:24  (leaf BinderProxy.transactNative)
+      13  core.MediaGrouping.sortKey:61  (leaf Intrinsics.throwJavaNpe)
+      12  core.MediaGrouping.dayOf:57  (leaf Intrinsics.sanitizeStackTrace)
+       6  data.RawUploadService$onStartCommand$1$2.emit:422  (leaf BinderProxy.transactNative)
+       5  core.MediaGrouping.dayOf:57  (leaf Intrinsics.throwJavaNpe)
+where the main thread was during stalls over 150 ms:
+       1  core.MediaGrouping.dayOf:58  (leaf ValueRange.isValidValue)
+       1  core.MediaGrouping.dayOf:57  (leaf Intrinsics.sanitizeStackTrace)
+StrictMode:
+       8  DiskWriteViolation at data.RawVideoController$queue$1.save:220  (leaf StrictMode$AndroidBlockGuardPolicy.onWriteToDisk)
+       2  DiskReadViolation at data.RawVideoController$queue$1.save:220  (leaf StrictMode$AndroidBlockGuardPolicy.onReadFromDisk)
+== base-d
+counters: {"MediaScreen recompositions": 1358}
+queue stats: {"state_changes": 12709, "saves": 30, "save_ms_total": 225.082457}  phases: {"Failed": 9}  server calls: {"summary": 35, "rawInit": 12, "collections": 33, "rawPoll": 17, "rawComplete": 320, "items": 35}
+main thread by category: compose recomposition 163; other 61; view traversal 59; compose layout / lazy 46; binder / content resolver 26
+main thread by our code:
+      21  core.MediaGrouping.sortKey:61  (leaf Intrinsics.sanitizeStackTrace)
+      15  data.AppLanguage.getChoice:24  (leaf BinderProxy.transactNative)
+      11  core.MediaGrouping.sortKey:61  (leaf Intrinsics.throwJavaNpe)
+       8  core.MediaGrouping.dayOf:57  (leaf Intrinsics.sanitizeStackTrace)
+       3  core.MediaGrouping.sortKey:61  (leaf String.charAt)
+       3  data.RawUploadService.notification:437  (leaf BinderProxy.transactNative)
+       3  data.AppLanguage$provider$1.string:70  (leaf AssetManager.nativeGetResourceValue)
+       2  core.MediaGrouping.dayOf:58  (leaf Unsafe.getReferenceVolatile)
+where the main thread was during stalls over 150 ms:
+       1  core.MediaGrouping.dayOf:57  (leaf Intrinsics.throwJavaNpe)
+StrictMode:
+      19  DiskWriteViolation at data.RawVideoController$queue$1.save:220  (leaf StrictMode$AndroidBlockGuardPolicy.onWriteToDisk)
+       6  DiskReadViolation at data.RawVideoController$queue$1.save:220  (leaf StrictMode$AndroidBlockGuardPolicy.onReadFromDisk)

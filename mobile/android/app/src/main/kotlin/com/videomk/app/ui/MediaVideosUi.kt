@@ -192,6 +192,7 @@ private fun TileShimmer(modifier: Modifier = Modifier) {
 @Composable
 fun RawVideoTiles(items: List<RawItem>, batch: RawBatch, columns: Int, onRetry: (String) -> Unit, onRemove: (String) -> Unit, modifier: Modifier = Modifier, onMobileData: () -> Unit = {}) {
     if (items.isEmpty()) return
+    com.videomk.app.DebugHooks.count("RawVideoTiles recompositions")
     Column(modifier.fillMaxWidth().testTag("addingTiles"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         RawStatusLine(batch, items, onMobileData)
         for (row in items.chunked(columns)) {
@@ -206,7 +207,8 @@ fun RawVideoTiles(items: List<RawItem>, batch: RawBatch, columns: Int, onRetry: 
 
 @Composable
 private fun RawTile(t: RawItem, modifier: Modifier, onRetry: (String) -> Unit, onRemove: (String) -> Unit) {
-    val bmp = remember(t.poster) { t.poster?.let { runCatching { BitmapFactory.decodeFile(it) }.getOrNull() } }
+    com.videomk.app.DebugHooks.count("RawTile recompositions")
+    val bmp = remember(t.poster) { t.poster?.let { com.videomk.app.DebugHooks.count("poster decodes on the main thread"); runCatching { BitmapFactory.decodeFile(it) }.getOrNull() } }
     val failed = t.phase == RawPhase.Failed
     val canRetry = failed && t.failure?.problem?.retry == true
     val desc = RawWords.tile(t)

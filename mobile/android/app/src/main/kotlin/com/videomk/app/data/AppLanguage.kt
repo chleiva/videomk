@@ -20,6 +20,7 @@ class AppLanguage(context: Context) {
 
     /** [AppLocale.SYSTEM], `en` or `es`. */
     val choice: String get() {
+        com.videomk.app.DebugHooks.count(if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) "app language asked of the system (binder) ON THE MAIN THREAD" else "app language asked of the system (binder) off the main thread")
         if (Build.VERSION.SDK_INT >= 33) {
             val l = app.getSystemService(LocaleManager::class.java)?.applicationLocales
             return if (l == null || l.isEmpty) AppLocale.SYSTEM else AppLocale.tagOf(l[0])
