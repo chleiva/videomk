@@ -115,4 +115,47 @@ class ComposerLogicTest {
         assertEquals("about 4 min", UploadTiles.etaText(240_000, 10_000, 10_000))
         assertEquals("less than a minute", UploadTiles.etaText(1000, 10_000, 10_000))
     }
+
+    // ---- R245b (acceptance 4): with photos or videos attached the words are optional
+
+    private fun withMedia(text: String, balance: Int? = 5, minutes: Double = 3.0) =
+        ComposerLogic.status(text, CreateOptions(minutes), balance, 0, listening = false, sending = false, createScreen = true, media = true)
+
+    @Test fun `media attached and an empty or short field is ready, with the price, and never asks for more words`() {
+        for (t in listOf("", "   ", "hi", "My trip")) {
+            val s = withMedia(t)
+            assertEquals("'$t'", StatusKind.Ready, s.kind); assertTrue(s.sendReady); assertEquals("3 credits · you'll have 2 left", s.text); assertNull(s.fix)
+        }
+        assertEquals("3 credits", withMedia("", balance = null).text)
+        // without media nothing changed: the same words are still refused
+        assertEquals(StatusKind.TooShort, ComposerLogic.status("", CreateOptions(3.0), 5, 0, false, false, createScreen = true).kind)
+        assertEquals(StatusKind.TooShort, ComposerLogic.status("hi", CreateOptions(3.0), 5, 0, false, false, createScreen = true, media = false).kind)
+        assertEquals(StatusKind.TooShort, ComposerLogic.status("hi", CreateOptions(3.0), 5, 0, false, false).kind)
+    }
+
+    @Test fun `media does not hide the other rules - too long, not enough credits, listening and sending still win`() {
+        assertEquals(StatusKind.TooLong, withMedia("x".repeat(Brief.MAX_LENGTH + 1)).kind)
+        assertEquals(StatusKind.NotAffordable, withMedia("", balance = 1).kind)
+        assertEquals(StatusKind.NoCredits, withMedia("", balance = 0).kind)
+        assertEquals(StatusKind.Listening, ComposerLogic.status("", CreateOptions(3.0), 5, 0, listening = true, sending = false, createScreen = true, media = true).kind)
+        assertEquals(StatusKind.Sending, ComposerLogic.status("", CreateOptions(3.0), 5, 0, listening = false, sending = true, createScreen = true, media = true).kind)
+    }
+
+    @Test fun `the description is sendable by the same rule everywhere`() {
+        assertTrue(Brief.sendable("", true)); assertTrue(Brief.sendable("hi", true)); assertTrue(Brief.sendable(ok, true)); assertFalse(Brief.sendable("x".repeat(Brief.MAX_LENGTH + 1), true))
+        assertFalse(Brief.sendable("", false)); assertFalse(Brief.sendable("hi", false)); assertTrue(Brief.sendable(ok, false))
+        val vm = java.io.File("src/main/kotlin/com/videomk/app/ui/ComposerViewModel.kt").readText()
+        assertTrue("canSend follows the rule", vm.contains("val canSend: Boolean get() = Brief.sendable(text, attachedTotal > 0)"))
+        assertTrue("no request check for a description too short to classify", vm.contains("|| !Brief.isValid(text)) { finish(null); return }"))
+        val screen = java.io.File("src/main/kotlin/com/videomk/app/ui/CreateScreen.kt").readText() + java.io.File("src/main/kotlin/com/videomk/app/ui/CreateSheets.kt").readText()
+        assertEquals("both Create status lines know about the media", 2, Regex("media = composer.attachedTotal > 0").findAll(screen).count())
+    }
+
+    @Test fun `a request with no words is titled New video on its card, in English and Spanish`() {
+        Txt.provider = JvmStringProvider("en")
+        val p = PendingVideo(id = "id", brief = "", options = CreateOptions(1.0), photoCount = 3, state = PendingVideo.State.Waiting)
+        assertEquals("New video", p.shownTitle); assertEquals("My trip", p.copy(brief = "My trip").shownTitle)
+        Txt.provider = JvmStringProvider("es"); assertEquals("Nuevo video", p.shownTitle)
+        Txt.provider = JvmStringProvider("en")
+    }
 }

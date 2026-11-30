@@ -97,7 +97,7 @@ pass = built and tested here; not yet (server) = the client is ready or the rule
 | 1 | Same screen with attachments (placeholder, chips, Options; Look menu lists every style) | pass for the screen; styles: not yet (server) until `looks_with_media` (listed but dimmed) |
 | 2 | Attaching or removing never changes styles, formats, length presets | pass for formats and lengths; styles: not yet (server) |
 | 3 | No "summary" string anywhere | pass (guard test over every strings file, en + es); server texts are not in this scope |
-| 4 | Create active with media and an empty prompt | not yet (server) |
+| 4 | Create active with media and an empty prompt | pass (follow-up branch `android-create-media-only`, after server R246: `Brief.sendable`, status Ready with the price, no "add N more words" with media, no request check without words, card titled "New video") |
 | 5 | At most three example chips, type into the prompt, never send | pass |
 | 6 | Copy never says media is not used or limited | pass in the app's strings; server notes: not yet (server) |
 | 7 | Attach menu: two rows, own layer, 8 dp above, sheet fallback | pass (no scrim, deviation 2) |

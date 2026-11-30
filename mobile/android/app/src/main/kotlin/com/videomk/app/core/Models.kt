@@ -242,4 +242,10 @@ object Brief {
     /** Mirrors the server's whitespace collapse so the counter matches what is sent. */
     fun normalized(text: String): String = text.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
     fun isValid(text: String): Boolean = normalized(text).length in MIN_LENGTH..MAX_LENGTH
+
+    /**
+     * Whether a description is enough to send. With photos or videos attached ([hasMedia]) the words are optional (R245/R246: the server then tells the story of the media itself, also for a
+     * description shorter than [MIN_LENGTH]); only a description that is too long is refused. Without media nothing changes: [MIN_LENGTH] to [MAX_LENGTH].
+     */
+    fun sendable(text: String, hasMedia: Boolean): Boolean = isValid(text) || (hasMedia && normalized(text).length <= MAX_LENGTH)
 }

@@ -208,7 +208,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.SummaryBody(composer:
     val f = composer.flow ?: return
     val version = composer.flowVersion
     val chips = f.chips(composer.summaryBrief?.get("summary")?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content })
-    val status = ComposerLogic.status(composer.text, options, balance, 0, false, false, createScreen = true)
+    val status = ComposerLogic.status(composer.text, options, balance, 0, false, false, createScreen = true, media = composer.attachedTotal > 0)
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.summary_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Vmk.colors.text, modifier = Modifier.weight(1f).semantics { heading() }.testTag("summaryTitle"))
         GlassIconButton(Sym.Close, stringResource(R.string.summary_edit_request), { composer.dismissSheet() }, Modifier.testTag("editRequest"))

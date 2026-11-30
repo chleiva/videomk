@@ -226,7 +226,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
 
     val lengths = caps.presets
     // the lengths this plan makes: a fix is never a length the server would refuse
-    val status = ComposerLogic.status(composer.text, options, balance, 0, listening, sending = false, lengths = lengths.filter { caps.lengthAllowed(it) }, createScreen = true, checking = composer.checking, deck = deckState.takeIf { it.attached })
+    val status = ComposerLogic.status(composer.text, options, balance, 0, listening, sending = false, lengths = lengths.filter { caps.lengthAllowed(it) }, createScreen = true, checking = composer.checking, deck = deckState.takeIf { it.attached }, media = composer.attachedTotal > 0)
     // "not enough credits" comes with its fix ON the button: one tap makes the longest video the balance pays for
     val offer = status.fix?.minutes?.takeIf { status.kind == StatusKind.NotAffordable }
     // a Free account with nothing to spend and no free video available: the plans and the showcase instead of a form that cannot work

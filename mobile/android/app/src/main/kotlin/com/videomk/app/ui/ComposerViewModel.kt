@@ -314,7 +314,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** The Undo window is over: the removed clips stop uploading and their server records go. */
     fun commitRemoval(b: RemovedBatch) { clipper.commitRemove(b.clipIds) }
 
-    val canSend: Boolean get() = Brief.isValid(text) || deckState is DeckState.Ready
+    val canSend: Boolean get() = Brief.sendable(text, attachedTotal > 0) || deckState is DeckState.Ready
 
     /** Hands back what to send and clears the composer, ready for the next request. */
     fun takeForSend(): Outgoing { val out = peekForSend(); clearAfterSend(); return out }
@@ -551,7 +551,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
             com.videomk.app.core.ClipCreate.Go -> {}
         }
         // R192: a My media video never holds Create back: it is sent as `{id, start, sound}` and the server prepares the cut after it has accepted the request
-        if (intake == null || !caps.intake || deckState.attached) { finish(null); return }   // the request check is about a description and photos: a presentation brings its own story
+        if (intake == null || !caps.intake || deckState.attached || !Brief.isValid(text)) { finish(null); return }   // no words (media only) or too few: nothing to classify, the server tells the story of the media   // the request check is about a description and photos: a presentation brings its own story
         fire(E.Tap(willCheck = true))
         checkJob = viewModelScope.launch {
             // the capsule on the screen says "Checking your request" and offers Cancel for as long as this takes (the check gives up by itself after a few seconds)

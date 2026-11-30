@@ -48,7 +48,7 @@ object ComposerLogic {
      * One message at a time. Priority: listening, sending, too long, not affordable, too short, photo hint, price.
      * [balance] is null for accounts with unlimited credits. [photos] counts phone and My media photos together.
      */
-    fun status(text: String, options: CreateOptions, balance: Int?, photos: Int, listening: Boolean, sending: Boolean, lengths: List<Double> = Lengths.OLD_PRESETS, createScreen: Boolean = false, checking: Boolean = false, deck: DeckState? = null): ComposerStatus {
+    fun status(text: String, options: CreateOptions, balance: Int?, photos: Int, listening: Boolean, sending: Boolean, lengths: List<Double> = Lengths.OLD_PRESETS, createScreen: Boolean = false, checking: Boolean = false, deck: DeckState? = null, media: Boolean = false): ComposerStatus {
         if (checking) return ComposerStatus(StatusKind.Sending, Txt.s(R.string.composer_checking))
         if (listening) return ComposerStatus(StatusKind.Listening, Txt.s(R.string.composer_listening))
         if (sending) return ComposerStatus(StatusKind.Sending, Txt.s(R.string.composer_starting))
@@ -56,8 +56,9 @@ object ComposerLogic {
         val credits = options.credits
         if (count > Brief.MAX_LENGTH) return ComposerStatus(StatusKind.TooLong, Txt.s(R.string.composer_too_long, count, Brief.MAX_LENGTH))
         if (deck != null) return deckStatus(count, options, balance, lengths, deck)
-        val short = text.isNotEmpty() && !Brief.isValid(text)
-        val valid = Brief.isValid(text)
+        // with media attached the words are optional: empty or short is fine ("add N more words" is never said)
+        val valid = Brief.sendable(text, media)
+        val short = !media && text.isNotEmpty() && !Brief.isValid(text)
         if (valid && balance != null && credits > balance) {
             return afford(balance, credits, options, lengths)
         }

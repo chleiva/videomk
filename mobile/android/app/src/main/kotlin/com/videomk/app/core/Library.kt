@@ -19,7 +19,7 @@ data class PendingVideo(
     /** What the card calls it when the request has no description (a presentation: its file name). The [brief] is what is sent; this is only shown. */
     val title: String? = null,
 ) {
-    val shownTitle: String get() = title?.takeIf { it.isNotBlank() } ?: brief
+    val shownTitle: String get() = title?.takeIf { it.isNotBlank() } ?: brief.ifBlank { Txt.s(R.string.lib_new_video) }   // a video made from media alone has no words: "New video"
     sealed interface State {
         data object Sending : State
         /** R205: saved on the phone, waiting for its turn to be sent ("Waiting to send"). */
