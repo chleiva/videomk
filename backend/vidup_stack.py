@@ -27,6 +27,8 @@ from aws_cdk import aws_logs as logs
 from aws_cdk import aws_s3 as s3
 from constructs import Construct
 
+import stage_names
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 OPENAI_SSM_PARAM = "/videomk/openai_api_key"
 MAIN_KEYS = ("usage_table", "flags_table", "entitlements_table", "safety_table", "plans_param", "customer_pool_id", "client_ids")
@@ -49,9 +51,9 @@ def vector_bucket_name(stage: str, account: str) -> str:
     return f"videomk-{stage}-vec-{account}"        # the library's vector bucket; the index is `photos`
 
 
-def main_stack_values(session: Any) -> Dict[str, Any]:
+def main_stack_values(session: Any, stage: Optional[str] = None) -> Dict[str, Any]:
     """The main stack's names this stack needs, from the deployed launcher's settings (and the customer pool's app clients, for the token audience)."""
-    env = session.client("lambda").get_function_configuration(FunctionName=LAUNCHER_FUNCTION)["Environment"]["Variables"]
+    env = session.client("lambda").get_function_configuration(FunctionName=stage_names.launcher(stage))["Environment"]["Variables"]
     pool = env["USER_POOL_ID"]
     idp = session.client("cognito-idp")
     clients = [c["ClientId"] for c in idp.list_user_pool_clients(UserPoolId=pool, MaxResults=20)["UserPoolClients"]]
@@ -100,7 +102,7 @@ class VideoUploadStack(Stack):
                                      compatible_architectures=[_lambda.Architecture.X86_64], description="Video upload: Pillow and a static ffmpeg")
         code = _lambda.Code.from_asset(bundle(bundle_dir))
         env = {"USAGE_TABLE": main["usage_table"], "FLAGS_TABLE": main["flags_table"], "ENTITLEMENTS_TABLE": main["entitlements_table"], "SAFETY_TABLE": main["safety_table"],
-               "PLANS_ENABLED": "1", "PLANS_CONFIG_PARAM": main["plans_param"], "VIDUP_BUCKET": bucket.bucket_name, "OPENAI_SSM_PARAM": OPENAI_SSM_PARAM,
+               "PLANS_ENABLED": "1", "PLANS_CONFIG_PARAM": main["plans_param"], "VIDUP_BUCKET": bucket.bucket_name, "OPENAI_SSM_PARAM": OPENAI_SSM_PARAM, **stage_names.metric_env(stage),
                "ALLOW_UNLIMITED_ACCOUNTS": "0" if is_prod else "1", **({"PLAN_MODEL_ID": plan_model_id} if plan_model_id else {}),
                **({"REVIEW_MODEL_ID": review_model_id} if review_model_id else {})}
         media_table = main.get("media_table")

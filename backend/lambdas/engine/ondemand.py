@@ -17,7 +17,7 @@ from common import clip_config, clip_store as cs
 
 MEDIA = ("clip", "image", "object")
 
-NAMESPACE = "videomk/Clips"
+NAMESPACE = "videomk/Clips" if not os.environ.get("METRIC_STAGE") else "videomk/%s/Clips" % os.environ["METRIC_STAGE"]   # R265: see common/free_grants.py
 PAYING_SOURCES = ("apple", "google", "web")
 NO_CREDIT_STATUSES = ("FAILED", "CANCELLED", "REJECTED")   # their credits were given back
 LOCK_S = 600

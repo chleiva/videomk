@@ -14,6 +14,8 @@ from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack, aws_apigateway as
 from aws_cdk import aws_lambda_event_sources as sources, aws_logs as logs, aws_secretsmanager as secretsmanager, aws_sqs as sqs
 from constructs import Construct
 
+import stage_names
+
 TOKEN_VALID_SECONDS = 3600     # both app clients issue 1 hour id/access tokens (backend_stack.py); the worker waits this long (plus a margin) before the final sweep
 SETTLE_SECONDS = TOKEN_VALID_SECONDS + 300
 
@@ -147,12 +149,12 @@ class AccountDeletion(Construct):
         # ---- alarms: a failing step logs ACCOUNT_DELETION_FAILED (a stuck job also ACCOUNT_DELETION_STUCK); no address is ever in these lines. No action is attached: the owner picks one (SNS, chat).
         mf = logs.MetricFilter(
             self, "FailedFilter", log_group=worker.log_group, filter_pattern=logs.FilterPattern.any_term("ACCOUNT_DELETION_FAILED", "ACCOUNT_DELETION_STUCK", "ACCOUNT_DELETION_WORKER_ERROR"),
-            metric_namespace="videomk/AccountDeletion", metric_name="Failures", metric_value="1", default_value=0,
+            metric_namespace=stage_names.metric_ns(stage, "videomk/AccountDeletion"), metric_name="Failures", metric_value="1", default_value=0,
         )
         lr = worker.node.try_find_child("LogRetention")
         if lr is not None:
             mf.node.add_dependency(lr)   # the log group is created by the log-retention resource
-        cw.Alarm(self, "FailedAlarm", metric=cw.Metric(namespace="videomk/AccountDeletion", metric_name="Failures", statistic="Sum", period=Duration.minutes(5)), threshold=1, evaluation_periods=1,
+        cw.Alarm(self, "FailedAlarm", metric=cw.Metric(namespace=stage_names.metric_ns(stage, "videomk/AccountDeletion"), metric_name="Failures", statistic="Sum", period=Duration.minutes(5)), threshold=1, evaluation_periods=1,
                  comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, treat_missing_data=cw.TreatMissingData.NOT_BREACHING, alarm_description="An account deletion step failed (docs/ACCOUNT_DELETION.md)")
         cw.Alarm(self, "DlqAlarm", metric=dlq.metric_approximate_number_of_messages_visible(period=Duration.minutes(5)), threshold=1, evaluation_periods=1,
                  comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, treat_missing_data=cw.TreatMissingData.NOT_BREACHING, alarm_description="An account deletion message is in the dead-letter queue")

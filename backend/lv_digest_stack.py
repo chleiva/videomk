@@ -41,6 +41,7 @@ from aws_cdk import aws_stepfunctions_tasks as tasks
 from constructs import Construct
 
 import lv_stack
+import stage_names
 from lv_stack import LAUNCHER_FUNCTION, media_bucket_name
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -58,11 +59,11 @@ def bucket_name(stage: str, account: str) -> str:
     return f"videomk-{stage}-lvd-{account}"
 
 
-def main_stack_values(session: Any, caller_functions: Optional[List[str]] = None) -> Dict[str, Any]:
+def main_stack_values(session: Any, caller_functions: Optional[List[str]] = None, stage: Optional[str] = None) -> Dict[str, Any]:
     """The main stack's names this stack needs, from the deployed launcher's settings, and the ROLE ARNS of the functions that may call the digest API (`caller_functions`, default the launcher)."""
     lam = session.client("lambda")
-    env = lam.get_function_configuration(FunctionName=LAUNCHER_FUNCTION)["Environment"]["Variables"]
-    roles = [lam.get_function_configuration(FunctionName=n)["Role"] for n in (caller_functions or list(DEFAULT_CALLERS))]
+    env = lam.get_function_configuration(FunctionName=stage_names.launcher(stage))["Environment"]["Variables"]
+    roles = [lam.get_function_configuration(FunctionName=stage_names.scoped(stage, n))["Role"] for n in (caller_functions or list(DEFAULT_CALLERS))]   # base names; the stage scopes them
     return {"flags_table": env["FLAGS_TABLE"], "safety_table": env.get("SAFETY_TABLE", ""), "media_bucket": env.get("MEDIA_BUCKET", ""), "caller_roles": roles}
 
 
@@ -107,7 +108,7 @@ class VideoDigestStack(Stack):
         code = _lambda.Code.from_asset(bundle(bundle_dir))
         originals_bucket = lv_stack.bucket_name(stage, self.account)
         library_bucket = main.get("media_bucket") or media_bucket_name(stage, self.account)
-        env = {"LV_BUCKET": bucket.bucket_name, "LV_ORIGINALS_BUCKET": originals_bucket, "LV_LIBRARY_BUCKET": library_bucket, "LV_JOBS_TABLE": jobs.table_name, "LV_STAGE": stage, "LV_THREADS": "3", "LAUNCHER_FUNCTION": LAUNCHER_FUNCTION,
+        env = {"LV_BUCKET": bucket.bucket_name, "LV_ORIGINALS_BUCKET": originals_bucket, "LV_LIBRARY_BUCKET": library_bucket, "LV_JOBS_TABLE": jobs.table_name, "LV_STAGE": stage, **stage_names.metric_env(stage), "LV_THREADS": "3", "LAUNCHER_FUNCTION": stage_names.launcher(stage),
                "LV_CREDITS": "launcher", "FLAGS_TABLE": main["flags_table"], "DIGEST_QUEUE_URL": queue.queue_url, "DIGEST_MAX_ACTIVE": str(int(max_active)), "DIGEST_GLOBAL_DAILY_USD": str(daily_usd), "DIGEST_USER_DAILY_USD": str(user_daily_usd),
                "DIGEST_CACHE_DAYS": str(int(cache_days)), **({"PLAN_MODEL_ID": plan_model_id} if plan_model_id else {}), **({"SAFETY_TABLE": main["safety_table"]} if main.get("safety_table") else {})}
 
@@ -162,7 +163,7 @@ class VideoDigestStack(Stack):
         allow(self.api_fn, ["s3:GetObject", "s3:DeleteObject"], [dg])
         self.api_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:ListBucket"], resources=[bucket.bucket_arn], conditions={"StringLike": {"s3:prefix": ["dg/*"]}}))
         allow(self.api_fn, ["s3:GetObject"], [f"arn:aws:s3:::{originals_bucket}/orig/*"])
-        allow(self.api_fn, ["lambda:InvokeFunction"], [arn("lambda", f"function:{LAUNCHER_FUNCTION}")])
+        allow(self.api_fn, ["lambda:InvokeFunction"], [arn("lambda", f"function:{stage_names.launcher(stage)}")])
         allow(self.api_fn, ["sqs:SendMessage"], [queue.queue_arn])
         allow(self.api_fn, ["dynamodb:GetItem"], [arn("dynamodb", "table/" + main["flags_table"])])
         allow(self.starter_fn, ["dynamodb:GetItem", "dynamodb:UpdateItem"], [jobs.table_arn])

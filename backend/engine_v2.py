@@ -13,6 +13,8 @@ from typing import Callable, Dict, Optional
 from aws_cdk import Duration, aws_iam as iam, aws_lambda as _lambda, aws_stepfunctions as sfn, aws_stepfunctions_tasks as tasks
 from constructs import Construct
 
+import stage_names
+
 TRANSIENT = ["Lambda.ServiceException", "Lambda.AWSLambdaException", "Lambda.SdkClientException", "Lambda.TooManyRequestsException"]
 
 
@@ -377,7 +379,7 @@ class EngineV2(Construct):
             pick_entry.when(sfn.Condition.and_(sfn.Condition.is_present("$.resume"), sfn.Condition.boolean_equals("$.resume", True)), resume_t).otherwise(entry if prepare_media_fn_name else plan_t)
             entry = pick_entry
         self.state_machine = sfn.StateMachine(
-            self, "GenerateVideoWorkflowV2", state_machine_name="generate_video_workflow_v2",
+            self, "GenerateVideoWorkflowV2", state_machine_name=stage_names.of(self, "generate_video_workflow_v2"),
             definition_body=sfn.DefinitionBody.from_chainable(entry), timeout=Duration.minutes(60 if recovery else 45),
         )
 
@@ -388,7 +390,7 @@ class EngineV2(Construct):
         prep_t.add_catch(edit_failure, errors=["States.ALL"], result_path="$.error")
         efirst, _ = tail("Edit", edit_failure)
         self.edit_state_machine = sfn.StateMachine(
-            self, "EditVideoWorkflowV2", state_machine_name="edit_video_workflow_v2",
+            self, "EditVideoWorkflowV2", state_machine_name=stage_names.of(self, "edit_video_workflow_v2"),
             definition_body=sfn.DefinitionBody.from_chainable(sfn.Chain.start(prep_t).next(efirst)), timeout=Duration.minutes(45),
         )
         self.edit_state_machine.grant_start_execution(self.editor_apply_fn)

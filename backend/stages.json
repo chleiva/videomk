@@ -12,24 +12,57 @@
     "whiteboard": true,
     "presenters": true,
     "videoLanguages": "en,es,fr,de,it,pt,nl,pl,fi",
-    "polyglot": true
+    "polyglot": true,
+    "legacyNames": true
   },
   "prod": {
-    "account": "464863885161",
-    "region": "us-west-2",
-    "profile": "default",
-    "domain": "videomk.com",
+    "account": "552357225438",
+    "region": "eu-west-1",
+    "profile": "qa",
+    "isolation": "Production lives in the QA account next to qa (decision 30 Nov 2026, docs/PRODUCTION_STAGE_PLAN_2026-11-30.md). The former production account (464863885161, us-west-2) keeps only the Route 53 zone, the web sites and the mail forwarder.",
+    "domain": null,
+    "apiHost": "backend.videomk.com",
+    "externalDns": true,
     "callbackUrls": [
-      "https://app.videomk.com/auth/callback",
-      "https://videomk.com/auth/callback"
+      "https://app.videomk.com/auth/callback"
     ],
     "logoutUrls": [
-      "https://app.videomk.com/",
-      "https://videomk.com/"
+      "https://app.videomk.com/"
     ],
-    "apiHost": "backend.videomk.com",
+    "lambdaMemoryCap": 10240,
+    "videoRecovery": true,
+    "firstVideoPolicy": true,
     "bgAnimated": true,
     "bgLoops": true,
-    "forceWatermark": true
+    "forceWatermark": true,
+    "context": {
+      "engine": "v2",
+      "planner": "v3",
+      "readyAspects": "16:9,9:16,1:1,4:5",
+      "betaAspects": "9:16,1:1,4:5",
+      "readyResolutions": "720p,1080p,2160p",
+      "intakeEnabled": "1",
+      "deckToVideo": "1",
+      "imageCatalog": "1",
+      "clipsOnDemand": "1",
+      "socialGoogle": "1",
+      "socialApple": "1",
+      "videoUpload": "1",
+      "videoDigest": "1",
+      "lvDeletion": "1",
+      "deviceProof": "1",
+      "httpUserAgent": "videomk/1.0 (hello@videomk.com)",
+      "vidupConcurrency": "10",
+      "lvDailyUsdCeiling": "25",
+      "lvdDailyUsd": "5",
+      "lvdUserDailyUsd": "3",
+      "lvdCallers": "[\"VideoGenerationSFLauncher\",\"v2_plan\"]",
+      "feedbackSesRegion": "eu-west-1",
+      "freeCreditsAlarm": "150"
+    },
+    "userPoolSesFrom": "no-reply@videomk.com",
+    "userPoolReplyTo": "hello@videomk.com",
+    "deletionProtection": true,
+    "production": true
   }
 }

@@ -252,7 +252,7 @@ def stt_start(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     if got is not None and not got.get("degraded"):
         return {"done": True, "chunk_key": key}
     dur = float(c["end"]) - float(c["start"])
-    name = "lv-" + key[:32]
+    name = "lv-" + ("" if (os.environ.get("LV_STAGE") or "qa") == "qa" else os.environ["LV_STAGE"] + "-") + key[:32]   # R265: Transcribe job names are one namespace per account and region; two stages (qa, prod) share the QA account, and the same video has the same key in both
     tc = transcribe_c()
     out_key = f"lv-scratch/{ctx['job_id']}/{name}/out.json"
     in_key = f"lv-scratch/{ctx['job_id']}/{name}/in.flac"

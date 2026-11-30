@@ -24,7 +24,7 @@ STATS = P + "stats"               # sort = UTC day: counters of decisions and ou
 ACCT = P + "acct:"                # + user id; sort = YYYY-MM: the account's clip spend of the month (removed with the account: common/deletion.USAGE_PREFIXES)
 TAKEDOWN = P + "takedown"         # sort = "<media>:<id>": every asset taken out of the library, when and why (common/takedown.py)
 VIDEO = P + "video:"              # + video id; sort = "n" (generations of the video) or "beat:<id>" (the claim that stops a retried beat paying twice)
-STAGES = {"qa": {"profile": "qa", "region": "eu-west-1", "account": "552357225438"}, "prod": {"profile": "default", "region": "us-west-2", "account": "464863885161"}}
+STAGES = {"qa": {"profile": "qa", "region": "eu-west-1", "account": "552357225438"}, "prod": {"profile": "qa", "region": "eu-west-1", "account": "552357225438"}}
 
 
 def spend_pk(kind: str, span: str, media: str = "clip") -> str:

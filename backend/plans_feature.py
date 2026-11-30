@@ -22,6 +22,8 @@ from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack, aws_apigateway as
 from aws_cdk import aws_iam as iam, aws_lambda as _lambda
 from constructs import Construct
 
+import stage_names
+
 NAMESPACE = "videomk/Plans"
 OPENAI_SSM_PARAM = "/videomk/openai_api_key"   # the same standard parameter the engine reads; the app never holds a key
 APP_ATTEST_APP_IDS = "39ANXJNUTL.com.videomk.app"   # <Apple team id>.<bundle id>
@@ -149,10 +151,10 @@ class Plans(Construct):
         node = stack.node
         cost_usd = float(node.try_get_context("freeCostAlarmUsd") or 3)
         credits = int(node.try_get_context("freeCreditsAlarm") or 15)
-        cw.Alarm(self, "FreeCostAlarm", metric=cw.Metric(namespace=NAMESPACE, metric_name="FreeCostEstimatedUsdDay", statistic="Maximum", period=Duration.days(1)), threshold=cost_usd,
+        cw.Alarm(self, "FreeCostAlarm", metric=cw.Metric(namespace=stage_names.metric_ns(stage, NAMESPACE), metric_name="FreeCostEstimatedUsdDay", statistic="Maximum", period=Duration.days(1)), threshold=cost_usd,
                  evaluation_periods=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_THRESHOLD, treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
                  alarm_description=f"Free videos cost more than ${cost_usd:g} yesterday (estimate: free credits x cost per credit). docs/PLANS.md, Measurement. No action attached.")
-        cw.Alarm(self, "FreeCreditsAlarm", metric=cw.Metric(namespace=NAMESPACE, metric_name="FreeCreditsSpent", statistic="Sum", period=Duration.days(1)), threshold=credits,
+        cw.Alarm(self, "FreeCreditsAlarm", metric=cw.Metric(namespace=stage_names.metric_ns(stage, NAMESPACE), metric_name="FreeCreditsSpent", statistic="Sum", period=Duration.days(1)), threshold=credits,
                  evaluation_periods=1, comparison_operator=cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD, treat_missing_data=cw.TreatMissingData.NOT_BREACHING,
                  alarm_description=f"{credits} or more free credits were spent in a day across all accounts (the global free budget is reached or was raised). No action attached.")
 

@@ -42,7 +42,7 @@ CSP = "; ".join([
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: https:",
     "font-src 'self' data:",
-    f"connect-src 'self' https://{API_HOST} https://{AUTH_HOST} https://*.s3.amazonaws.com https://*.s3.us-west-2.amazonaws.com https://*.s3.eu-west-1.amazonaws.com",
+    f"connect-src 'self' https://{API_HOST} https://{AUTH_HOST} https://*.execute-api.eu-west-1.amazonaws.com https://*.s3.amazonaws.com https://*.s3.us-west-2.amazonaws.com https://*.s3.eu-west-1.amazonaws.com",   # R265: the video-upload, share and long-video HTTP APIs of the eu-west-1 stacks (their addresses come from `capabilities`)
     f"form-action 'self' https://{AUTH_HOST} https://*.s3.amazonaws.com https://*.s3.us-west-2.amazonaws.com https://*.s3.eu-west-1.amazonaws.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",

@@ -33,7 +33,7 @@ logger = logging.getLogger()
 FREE_KINDS = ("daily", "weekly", "signup")
 WEEK = 7 * 86400
 PERMANENT = ("duplicate_email", "duplicate_identity", "duplicate_device")
-NAMESPACE = "videomk/Plans"
+NAMESPACE = "videomk/Plans" if not os.environ.get("METRIC_STAGE") else "videomk/%s/Plans" % os.environ["METRIC_STAGE"]   # R265: a stage that shares its account with another one (prod next to qa) gets its own namespace, so its alarms never read the other stage's numbers
 _ddb = None
 _disposable: Optional[frozenset] = None
 

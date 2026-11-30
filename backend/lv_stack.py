@@ -40,6 +40,8 @@ from aws_cdk import aws_stepfunctions as sfn
 from aws_cdk import aws_stepfunctions_tasks as tasks
 from constructs import Construct
 
+import stage_names
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAUNCHER_FUNCTION = "VideoGenerationSFLauncher"
 MAIN_KEYS = ("flags_table", "customer_pool_id", "client_ids")
@@ -55,9 +57,9 @@ def bucket_name(stage: str, account: str) -> str:
     return f"videomk-{stage}-lv-{account}"
 
 
-def main_stack_values(session: Any) -> Dict[str, Any]:
+def main_stack_values(session: Any, stage: Optional[str] = None) -> Dict[str, Any]:
     """The main stack's names this stack needs, from the deployed launcher's settings (and the customer pool's app clients, for the token audience)."""
-    env = session.client("lambda").get_function_configuration(FunctionName=LAUNCHER_FUNCTION)["Environment"]["Variables"]
+    env = session.client("lambda").get_function_configuration(FunctionName=stage_names.launcher(stage))["Environment"]["Variables"]
     pool = env["USER_POOL_ID"]
     idp = session.client("cognito-idp")
     clients = [c["ClientId"] for c in idp.list_user_pool_clients(UserPoolId=pool, MaxResults=20)["UserPoolClients"]]
@@ -128,7 +130,7 @@ class LongVideoStack(Stack):
                                      description="Long video: static ffmpeg, numpy, Pillow")
         code = _lambda.Code.from_asset(bundle(bundle_dir))
         library_bucket = main.get("media_bucket") or media_bucket_name(stage, self.account)   # R237: a My media video as the footage is read in place (no copy): read-only, `v/` originals only
-        env = {"LV_BUCKET": bucket.bucket_name, "LV_LIBRARY_BUCKET": library_bucket, "LV_JOBS_TABLE": jobs.table_name, "LV_STAGE": stage, "LV_THREADS": "3", "LAUNCHER_FUNCTION": LAUNCHER_FUNCTION, "LV_CREDITS": "off" if credits_off else "launcher",
+        env = {"LV_BUCKET": bucket.bucket_name, "LV_LIBRARY_BUCKET": library_bucket, "LV_JOBS_TABLE": jobs.table_name, "LV_STAGE": stage, **stage_names.metric_env(stage), "LV_THREADS": "3", "LAUNCHER_FUNCTION": stage_names.launcher(stage), "LV_CREDITS": "off" if credits_off else "launcher",
                "FLAGS_TABLE": main["flags_table"], "ALLOW_UNLIMITED_ACCOUNTS": "0" if is_prod else "1", **({"PLAN_MODEL_ID": plan_model_id} if plan_model_id else {}),
                "VIDEO_RECOVERY": "1", "MAX_VIDEO_RESUMES": "2", **({"LV_JOBS_PER_DAY": str(int(jobs_per_day))} if jobs_per_day else {}), "LV_SWEEP_HOURS": str(sweep_hours), **({"SAFETY_TABLE": main["safety_table"]} if main.get("safety_table") else {})}
 
@@ -195,7 +197,7 @@ class LongVideoStack(Stack):
         for f, prefixes in ((self.api_fn, ["orig/*", "res/*"]), (self.probe_fn, ["orig/*", "work/*"]), (self.scenes_fn, ["work/*"]), (self.stt_start_fn, ["work/*", "lv-scratch/*"]), (self.stt_parse_fn, ["work/*", "lv-scratch/*"]),
                             (self.safety_fn, ["work/*"]), (self.light_fn, ["work/*", "res/*"]), (self.timeline_fn, ["work/*"]), (self.select_fn, ["work/*"]), (self.render_segment_fn, ["work/*", "render/*"]), (self.render_join_fn, ["work/*", "render/*"])):
             f.add_to_role_policy(iam.PolicyStatement(actions=["s3:ListBucket"], resources=[bucket.bucket_arn], conditions={"StringLike": {"s3:prefix": prefixes}}))
-        launcher_arn = arn("lambda", f"function:{LAUNCHER_FUNCTION}")
+        launcher_arn = arn("lambda", f"function:{stage_names.launcher(stage)}")
         if not credits_off:
             allow(self.settle_fn, ["lambda:InvokeFunction"], [launcher_arn])         # THE one main-stack function the lv stack may call (credits)
             allow(self.api_fn, ["lambda:InvokeFunction"], [launcher_arn])

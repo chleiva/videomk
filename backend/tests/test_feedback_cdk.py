@@ -102,7 +102,7 @@ def test_qa_can_send_to_a_verified_address_with_context(synth):
 
 def test_prod_sends_from_the_videomk_identity_in_us_east_1(synth):
     t = synth(stage="prod")
-    e = fn(t, "feedback_digest")["Environment"]["Variables"]
+    e = fn(t, "videomk-prod-feedback_digest")["Environment"]["Variables"]   # R265: prod's function names carry the stage (it shares an account with qa)
     assert e["FEEDBACK_FROM"] == "hello@videomk.com" and e["FEEDBACK_SES_REGION"] == "us-east-1"
     (s,) = [s for pol in of(t, "AWS::IAM::Policy").values() for s in pol["Properties"]["PolicyDocument"]["Statement"] if "ses:SendEmail" in json.dumps(s["Action"])]
     assert s["Condition"]["StringEquals"]["ses:FromAddress"] == "hello@videomk.com" and "us-east-1" in json.dumps(s["Resource"])
