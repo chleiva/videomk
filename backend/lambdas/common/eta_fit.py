@@ -5,6 +5,7 @@ the bands and the error table. Pure functions, no I/O, no library: least squares
   fit_all(runs)   {"knobs": {...}, "n": {...}, "errors": {...}, "table": [...]} ; the knobs are the ones in eta.KNOBS that are fitted, everything else is kept
   evaluate(runs, knobs)   the error table of a knob set on runs (predicted p20/p50/p90 vs actual)
 """
+import json
 import math
 import statistics
 from collections import defaultdict
@@ -70,19 +71,46 @@ def robust_line(xs: Sequence[float], ys: Sequence[float], nonneg: bool = True) -
 
 
 # ------------------------------------------------------------------------------------------------ the fit
-def fit_knobs(runs: List[Dict[str, Any]]) -> Tuple[Dict[str, Any], Dict[str, int]]:
-    """The fitted knob set (the full eta.KNOBS with the fitted values in) and the number of runs behind each part."""
+def own_items(r: Dict[str, Any]) -> int:
+    return int(r.get("n_photos") or 0) + int(r.get("n_clips") or 0)
+
+
+def fit_knobs(runs: List[Dict[str, Any]], live: Optional[List[Dict[str, Any]]] = None) -> Tuple[Dict[str, Any], Dict[str, int]]:
+    """The fitted knob set (the full eta.KNOBS with the fitted values in) and the number of runs behind each part. `live`: runs seen only through the poll of a live check
+    (docs/fixtures/eta/live_runs.json: facts and phase seconds, no chunk detail): they add to the plan's own-media term and nothing else."""
     good = [r for r in runs if is_good(r)]
     k: Dict[str, Any] = {}
     n: Dict[str, int] = {}
     # plan: by look class
     k["plan_a"], k["plan_b"] = dict(eta.KNOBS["plan_a"]), dict(eta.KNOBS["plan_b"])
+    media_from = eta.KNOBS["media_from_items"]
     for lc in ("other", "cartoon", "whiteboard"):
-        rs = [r for r in good if eta.look_class(r.get("look")) == lc]
+        rs = [r for r in good if eta.look_class(r.get("look")) == lc and own_items(r) < media_from]   # the base plan: videos without a pile of own photos and clips
         n["plan:" + lc] = len(rs)
         if len(rs) >= 6:
             a, b = robust_line([r["minutes"] for r in rs], [r["phase_s"]["plan"] for r in rs])
             k["plan_a"][lc], k["plan_b"][lc] = round(a, 1), round(b, 2)
+    # the plan of a video made of the person's own photos and clips (v3 story step): the seconds per asked minute it adds to the base plan, full from `plan_media_items`
+    full = float(eta.KNOBS["plan_media_items"])
+    extra = []
+    for r in [x for x in good if x.get("planner") == "v3" and own_items(x) >= media_from] + [x for x in (live or []) if own_items(x) >= media_from]:
+        lc = eta.look_class(r.get("look"))
+        plan_s = r["phase_s"]["plan"] if "phase_s" in r else r["phases5"]["plan"]
+        base = k["plan_a"][lc] + k["plan_b"][lc] * r["minutes"]
+        extra.append(max(0.0, plan_s - base) / r["minutes"] / min(1.0, own_items(r) / full))
+    n["plan_media"] = len(extra)
+    if len(extra) >= 5:
+        k["plan_media_b"] = round(statistics.median(extra), 1)
+    # clips make the render slower: the median of actual render / the model's render (without the clip term) over the runs that had clips (1080p and 4K alike), plus the live checks
+    kk0 = {**eta.KNOBS, **k, "render_clip_x": 0.0, "cal": {}}
+    clip_rows = [r for r in good if (r.get("n_clips") or 0) >= 1]
+    ratios = [phases5(r)["render"] / max(1.0, eta.render_s({**facts_of_run(r, False), "watermark": False}, kk0)) for r in clip_rows]
+    for r in (live or []):
+        if int(r.get("n_clips") or 0) >= 1:
+            ratios.append(r["phases5"]["render"] / max(1.0, eta.render_s({**eta.facts(r["minutes"], r["resolution"], r["look"], n_photos=r["n_photos"], n_clips=r["n_clips"]), "watermark": False}, kk0)))
+    n["render_clips"] = len(ratios)
+    if len(ratios) >= 8:
+        k["render_clip_x"] = round(max(0.0, min(0.5, statistics.median(ratios) - 1.0)), 2)
     # scenes: voices and pictures by the number of scenes (the runs without a cut), the cut by its median
     rs = [r for r in good if r.get("n_beats") and r["phase_s"]["cut"] == 0]
     n["scenes"] = len(rs)
@@ -168,15 +196,20 @@ def fit_knobs(runs: List[Dict[str, Any]]) -> Tuple[Dict[str, Any], Dict[str, int
         if len(rs) >= 8:
             tb[t] = [round(pct(rs, .2), 2), round(pct(rs, .9), 2)]
     knobs["total_bands"] = tb
+    p80 = dict(eta.KNOBS["total_p80"])
+    for t, rs in tot.items():
+        if len(rs) >= 8:
+            p80[t] = round(pct(rs, .8), 2)
+    knobs["total_p80"] = p80
     n["runs_used"], n["runs_seen"] = len(good), len(runs)
     return knobs, n
 
 
-FITTED = ("plan_a", "plan_b", "scenes_per_min", "scenes_fixed", "beats_a", "beats_b", "cut_s", "tl_s", "r0", "r_k", "cpm", "chunk_s", "mark_a", "mark_b", "f0", "f1", "total_adjust", "bands", "total_bands")
+FITTED = ("plan_a", "plan_b", "scenes_per_min", "scenes_fixed", "beats_a", "beats_b", "cut_s", "tl_s", "r0", "r_k", "cpm", "chunk_s", "mark_a", "mark_b", "f0", "f1", "total_adjust", "bands", "total_bands", "plan_media_b", "total_p80", "render_clip_x")
 
 
-def fit_all(runs: List[Dict[str, Any]]) -> Dict[str, Any]:
-    knobs, n = fit_knobs(runs)
+def fit_all(runs: List[Dict[str, Any]], live: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    knobs, n = fit_knobs(runs, live)
     out_knobs = {key: knobs[key] for key in FITTED}
     ev = evaluate(runs, knobs)
     return {"knobs": out_knobs, "n": n, "errors": ev["summary"], "table": ev["table"], "cv": cross_validate(runs)}
@@ -237,3 +270,96 @@ def cross_validate(runs: List[Dict[str, Any]], folds: int = 5) -> Dict[str, Any]
         knobs, _ = fit_knobs(train)
         pooled += _eval_rows([r for i, r in enumerate(good) if i % folds == f], knobs)
     return {"folds": folds, "summary": _summ(pooled), "table": _table(pooled)}
+
+
+# ------------------------------------------------------------------------------------------------ replay: what the person would have seen at each poll
+T0 = 1_800_000_000.0
+
+
+def _iso(t: float) -> str:
+    return time_strftime("%Y-%m-%dT%H:%M:%SZ", t)
+
+
+def time_strftime(fmt: str, t: float) -> str:
+    import time
+    return time.strftime(fmt, time.gmtime(t))
+
+
+def row_at(spec: Dict[str, Any], t: float) -> Dict[str, Any]:
+    """The video row as the pipeline stamps it at second `t` after Create, for a run described by `spec`: minutes, resolution, look, watermark, n_photos, n_clips, chunks and boundaries
+    (plan_end, scenes_end, render_end = the last step begins, done), all in seconds after Create. Render chunks are stored in waves of 32 spread over the second half of the render (a reconstruction:
+    the real times of the chunks of a run are not kept)."""
+    from common import making
+    b = spec["boundaries"]
+    opts = {"target_minutes": spec["minutes"], "resolution": spec["resolution"], "look": spec.get("look") or None, "watermark": {"mode": spec.get("watermark") or "none"},
+            "media": [f"p{i}" for i in range(int(spec.get("n_photos") or 0) + int(spec.get("n_clips") or 0))], "video_assets": [{"duration": 5}] * int(spec.get("n_clips") or 0)}
+    it: Dict[str, Any] = {"video_id": "v", "created_at": _iso(T0), "request_json": json.dumps({"options": opts})}
+    n_sc = max(1, int(spec.get("scenes") or 8))
+    ids = [f"b{i:03d}" for i in range(n_sc)]
+    if t < 1.0:
+        return {**it, "status": "STARTED_PROCESSING"}
+    if t < b["plan_end"]:
+        return {**it, "status": "PLOT_CREATION", making.ATTR_P0: T0 + 1.0}
+    it.update(status="ASSETS_CREATION", **{making.ATTR_P0: T0 + 1.0, making.ATTR_P1: T0 + b["plan_end"],
+                                           making.ATTR_PLAN: making.manifest({"beats": [{"id": i, "scene": {"type": "clip", "props": {}}, "narration": "x"} for i in ids], "language": "en"})})
+    frac = 1.0 if t >= b["scenes_end"] else (t - b["plan_end"]) / max(1e-9, b["scenes_end"] - b["plan_end"])
+    done = int(n_sc * min(1.0, frac))
+    it[making.ATTR_DONE] = set(ids[:done])
+    if done:
+        it[making.ATTR_LAST] = T0 + min(t, b["scenes_end"])
+    if t >= b["scenes_end"]:
+        rn = int(spec.get("chunks") or 1)
+        it[making.ATTR_RN] = rn
+        r0, r1 = b["scenes_end"], b["render_end"]
+        par = 32
+        waves = max(1, -(-rn // par))
+        rd, last = 0, None
+        for i in range(rn):   # chunk i belongs to wave i // par; a wave ends at r0 + (w + 1) / waves x (r1 - r0) x (0.55 + 0.45 x ...): spread over the last 45 % of the wave
+            w = i // par
+            wave_start, wave_end = r0 + w / waves * (r1 - r0), r0 + (w + 1) / waves * (r1 - r0)
+            in_wave = (i % par + 1) / min(par, rn - w * par)
+            when = wave_start + (0.55 + 0.45 * in_wave) * (wave_end - wave_start)
+            if when <= t:
+                rd, last = rd + 1, when
+        if rd:
+            it[making.ATTR_RD] = set(range(rd))
+            it[making.ATTR_RT] = T0 + last
+        if t >= b["render_end"]:
+            it.update(**{making.ATTR_STEP: making.STEP_FINISH, making.ATTR_F0: T0 + b["render_end"]})
+    return it
+
+
+def spec_of_run(r: Dict[str, Any]) -> Dict[str, Any]:
+    p = phases5(r)
+    pe = p["understand"] + p["plan"]
+    se = pe + p["scenes"]
+    re_ = se + p["render"]
+    return {"minutes": r["minutes"], "resolution": r.get("resolution"), "look": r.get("look"), "watermark": r.get("watermark") or "none", "n_photos": r.get("n_photos") or 0, "n_clips": r.get("n_clips") or 0,
+            "chunks": (r.get("render") or {}).get("chunks"), "scenes": r.get("n_beats"), "boundaries": {"plan_end": pe, "scenes_end": se, "render_end": re_, "done": re_ + p["finish"]}}
+
+
+def replay_coverage(runs: List[Dict[str, Any]], cfg: Optional[Dict[str, Any]] = None, points: Sequence[float] = (0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95)) -> Dict[str, Any]:
+    """Every good run replayed at fractions of its own length: how often the number SHOWN (left_s.shown) is at least the time really left, how often the expected is, how often "Almost done" was said
+    while more than 90 s were really left, how often a poll says nothing at all."""
+    n = covered = covered_exp = almost_bad = almost_n = 0
+    over = []
+    for r in runs:
+        if not is_good(r):
+            continue
+        spec = spec_of_run(r)
+        done = spec["boundaries"]["done"]
+        for pt in points:
+            t = max(1.0, pt * done)
+            out = eta.live(row_at(spec, t), T0 + t, "en", cfg)
+            if not out:
+                continue
+            left = done - t
+            n += 1
+            covered += out["left_s"]["shown"] >= left
+            covered_exp += out["left_s"]["expected"] >= left
+            if out["almost"]:
+                almost_n += 1
+                almost_bad += left > 90
+            over.append(out["left_s"]["shown"] / max(left, 20.0))
+    return {"polls": n, "shown_ge_truth": round(covered / max(n, 1), 3), "expected_ge_truth": round(covered_exp / max(n, 1), 3), "almost_done_said": almost_n,
+            "almost_done_with_over_90s_left": round(almost_bad / max(almost_n, 1), 3), "median_shown_over_truth": round(statistics.median(over), 2) if over else None, "p90_shown_over_truth": round(pct(over, .9), 2) if over else None}

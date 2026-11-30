@@ -425,14 +425,14 @@ def test_the_card_fields_say_what_is_left_and_never_keep_a_stale_number_past_the
     iso = "2026-11-29T12:00:00Z"
     p50, p90 = eta.estimate(12, "2160p", "cartoon")
     early = eta.fields(_making(12, "2160p", iso), "en", now=t0.timestamp() + 60)
-    assert early["eta_seconds_p50"] == p50 and early["eta_seconds_p90"] == p90 and early["eta_seconds"] == p50 - 60 and early["eta_long"] is True and "30 to 45" in early["eta_note"]
+    assert early["eta_seconds_p50"] == p50 and early["eta_seconds_p90"] == p90 and early["eta"]["left_s"]["expected"] == p50 - 60 and early["eta_seconds"] == early["eta"]["left_s"]["shown"] >= p50 - 60 and early["eta_long"] is True and "30 to 45" in early["eta_note"]
     assert early["eta"]["left_s"]["expected"] == p50 - 60 and early["eta"]["late"] is False and early["eta"]["stalled"] is False
     mid = eta.fields(_making(12, "2160p", iso), "es", now=t0.timestamp() + p50 + 10)
-    assert "entre 30 y 45" in mid["eta_note"] and mid["eta_seconds"] >= 60              # past the median: a fresh remainder, never a stale small number
+    assert "entre 30 y 45" in mid["eta_note"] and mid["eta"]["left_s"]["shown"] >= 30 and mid["eta_seconds"] in (0, mid["eta"]["left_s"]["shown"])              # past the median: a fresh remainder, never a stale small number
     late = eta.fields(_making(12, "2160p", iso), "en", now=t0.timestamp() + p90 + 1)
     assert late["eta"]["late"] is True and late["eta_overrun"] is True                    # the case of the 42 minutes of "about 8 min left": it is now said to be late
     short = eta.fields(_making(1, "1080p", iso, look=None), "en", now=t0.timestamp() + 30)
-    assert "eta_long" not in short and "eta_note" not in short and short["eta_seconds"] >= 60
+    assert "eta_long" not in short and "eta_note" not in short and short["eta_seconds"] >= 60 and short["eta_seconds"] == short["eta"]["left_s"]["shown"]
     for status in ("COMPLETE", "FAILED", "CANCELLED", "REJECTED"):
         assert eta.fields(_making(12, "2160p", iso, status), "en") == {}
     assert eta.fields({"status": "ASSETS_CREATION", "created_at": iso, "request_json": "{}"}) == {} and eta.fields({"status": "ASSETS_CREATION"}) == {}

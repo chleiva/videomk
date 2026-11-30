@@ -13,6 +13,7 @@ from common import eta, eta_cal, eta_fit, making, plans, pricing
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 RUNS = json.load(open(os.path.join(ROOT, "docs", "fixtures", "eta", "qa_runs.json")))["runs"]
+LIVE = json.load(open(os.path.join(ROOT, "docs", "fixtures", "eta", "live_runs.json")))["runs"]
 T0 = 1_800_000_000.0
 
 
@@ -22,7 +23,7 @@ def iso(t):
 
 # ======================================================================== the fit and its errors
 def test_the_knobs_in_the_code_are_the_fit_of_the_fixture():
-    knobs, n = eta_fit.fit_knobs(RUNS)
+    knobs, n = eta_fit.fit_knobs(RUNS, LIVE)
     for key in eta_fit.FITTED:
         assert knobs[key] == eta.KNOBS[key], key
     assert n["runs_used"] >= 330                      # nothing anonymised away: the whole table
@@ -110,7 +111,7 @@ def test_junk_never_breaks_it():
 def test_the_explanation_names_every_phase_with_its_numbers():
     lines = dict(eta.explain(eta.facts(5, "2160p", "cartoon")))
     assert list(lines) == list(eta.PHASES)
-    assert "3 waves" in lines["render"] and "216" not in lines["render"] and "234" in lines["render"] and "5 min" in lines["plan"]
+    assert "3 waves" in lines["render"] and f"{eta.KNOBS['chunk_s']['4:cartoon']:g} s" in lines["render"] and "5 min" in lines["plan"]
 
 
 # ======================================================================== the live time left
@@ -158,19 +159,22 @@ def test_the_owner_video_never_says_four_minutes_at_minute_fourteen():
         out = eta.live(_owner_at(t), T0 + t, "en")
         seen[t] = out
         assert out["left_s"]["low"] <= out["left_s"]["expected"] <= out["left_s"]["high"] and out["left_s"]["expected"] >= 30
-    for t in (0, 300, 600, 840):                                                                # the run really ended at 920 s: the answer is within a quarter (or 30 s) of what was left
+    for t in (0, 300, 600, 840):                                                                # the run really ended at 920 s: the number SHOWN is slightly long, never short, never absurd
         truth = 920 - t
-        assert abs(seen[t]["left_s"]["expected"] - truth) <= max(0.25 * truth, 30), (t, seen[t]["left_s"], truth)
-    assert seen[0]["minutes"] in (16, 17) and not seen[0]["late"]                          # at Create: about 17 minutes (it took 15.3)
-    assert seen[300]["phase"] == "render" and seen[300]["minutes"] >= 10                    # minute 5: no chunk is stored yet: still more than ten minutes
+        shown = seen[t]["left_s"]["shown"]
+        assert truth * 0.95 <= shown <= truth * 1.7 + 30, (t, seen[t]["left_s"], truth)
+        assert seen[t]["left_s"]["expected"] >= truth * 0.8 - 30                                # and the honest median is not far under it either
+    assert 16 <= seen[0]["minutes"] <= 20 and not seen[0]["late"]                          # at Create: the p80 of the run, 17 to 20 minutes (it took 15.3)
+    assert seen[300]["phase"] == "render" and 10 <= seen[300]["minutes"] <= 17              # minute 5: no chunk is stored yet: still ten minutes or more
     assert seen[600]["minutes"] in (5, 6, 7) and seen[600]["phase_done"] == 64             # minute 10: the last seven chunks are the third wave
-    assert seen[840]["phase"] == "render" and seen[840]["almost"] is True and seen[840]["line"] == "Almost done"   # minute 14: every chunk is stored, the watermark pass is running
-    assert seen[840]["minutes"] is None and seen[960]["phase"] == "finish" and not seen[960]["stalled"]
+    assert seen[840]["phase"] == "render" and seen[840]["minutes"] == 2 and seen[840]["line"] == "About 2 min left"   # minute 14: every chunk is stored, the watermark pass is running (80 s were left)
+    assert seen[900]["almost"] is True and seen[900]["line"] == "Almost done"                 # 20 s left
+    assert seen[960]["phase"] == "finish" and not seen[960]["stalled"]
 
 
 def test_the_left_time_only_goes_down_while_the_run_moves_as_expected():
     last = None
-    for t in range(0, 105, 5):   # plan, then the scenes
+    for t in range(0, 65, 5):   # the plan (past its expected end a phase gets a fresh, larger remainder: on purpose)
         out = eta.live(_owner_at(t), T0 + t, "en")["left_s"]["expected"]
         assert last is None or out <= last + 1, t
         last = out
@@ -244,8 +248,8 @@ def test_the_phase_of_a_row_comes_from_what_the_row_says():
 
 def test_the_displayed_number_does_not_jitter():
     k = eta.KNOBS
-    assert eta.round_left(60, k) == (None, True) and eta.round_left(120, k) == (None, True)    # up to two minutes: "Almost done"
-    assert eta.round_left(121, k) == (3, False) and eta.round_left(180, k) == (3, False) and eta.round_left(181, k) == (4, False)
+    assert eta.round_left(30, k) == (None, True) and eta.round_left(60, k) == (None, True)     # up to one minute: "Almost done" (R259b: it was two, and was said with 100 s to go)
+    assert eta.round_left(61, k) == (2, False) and eta.round_left(120, k) == (2, False) and eta.round_left(121, k) == (3, False) and eta.round_left(181, k) == (4, False)
     assert eta.round_left(20 * 60, k) == (20, False) and eta.round_left(21 * 60, k) == (25, False) and eta.round_left(25 * 60 + 1, k) == (30, False)   # five-minute steps above twenty
     ms = [eta.round_left(s, k)[1:] and eta.round_left(s, k)[0] for s in range(1300, 100, -10)]
     ms = [m for m in ms if m]
@@ -259,8 +263,8 @@ def test_the_card_carries_the_new_object_and_the_old_fields():
     it, ids = _row()
     out = eta.fields(_owner_at(300), "en", now=T0 + 300)
     assert set(out) >= {"eta", "eta_seconds", "eta_seconds_p50", "eta_seconds_p90", "eta_long", "eta_note"}
-    assert set(out["eta"]) >= {"left_s", "phase", "updated_at", "late", "stalled", "line", "minutes", "almost"} and set(out["eta"]["left_s"]) == {"low", "expected", "high"}
-    assert out["eta_seconds"] == out["eta"]["left_s"]["expected"] and out["eta"]["phase_total"] == 71
+    assert set(out["eta"]) >= {"left_s", "phase", "updated_at", "late", "stalled", "line", "minutes", "almost"} and set(out["eta"]["left_s"]) == {"low", "expected", "high", "shown"}
+    assert out["eta_seconds"] == out["eta"]["left_s"]["shown"] and out["eta"]["left_s"]["low"] <= out["eta"]["left_s"]["expected"] <= out["eta"]["left_s"]["shown"] <= out["eta"]["left_s"]["high"] and out["eta"]["phase_total"] == 71
     es = eta.fields(_owner_at(300), "es", now=T0 + 300)
     assert es["eta"]["line"].startswith("Faltan unos")
     for fn in ("list_videos.py", "get_video.py"):
@@ -401,7 +405,7 @@ def test_the_quote_keeps_its_released_fields_and_gains_the_expected_and_the_part
     assert pricing.eta(12, resolution="2160p")["high"] > pricing.eta(12)["high"] > pricing.eta(1)["high"]
     assert pricing.eta(3, n_photos=400, n_short_videos=100, source_minutes=[16])["expected"] > pricing.eta(3)["expected"]
     src = open(os.path.join(ROOT, "backend", "lambdas", "quote_api.py"), encoding="utf-8").read()
-    assert '"eta_seconds": {"low": est["low"], "expected": est["expected"], "high": est["high"]}' in src and '"eta_parts": eta_parts(est, loc)' in src
+    assert '"eta_seconds": {"low": est["low"], "expected": est["expected"], "shown": est["shown"], "high": est["high"]}' in src and '"eta_parts": eta_parts(est, loc)' in src
 
 
 def test_the_i18n_lines_exist_in_both_languages_and_say_the_wording_rules():
@@ -478,3 +482,76 @@ def test_a_new_attempt_forgets_the_stamps_and_the_actual_stamp_is_built_from_the
     making_progress.begin(VID)
     it = _item(cloud)
     assert making.ATTR_F0 not in it and making.ATTR_RN not in it and making.ATTR_LAST not in it and making.ATTR_P0 in it
+
+
+# ======================================================================== R259b: the tuning after two live runs (docs/ETA_TUNING_2026-11-30.md)
+def _live_spec(run):
+    return {"minutes": run["minutes"], "resolution": run["resolution"], "look": run["look"], "watermark": run["watermark"], "n_photos": run["n_photos"], "n_clips": run["n_clips"],
+            "chunks": run["assumed_chunks"], "scenes": 19 if run["label"] == "r256b" else 10, "boundaries": {**run["boundaries_s"], "done": run["real_total_from_create_s"]}}
+
+
+def _replay(run, stamped=True):
+    sp, done, out = _live_spec(run), run["real_total_from_create_s"], []
+    for t, line, expected in run["polls"]:
+        row = eta_fit.row_at(sp, max(1.0, t))
+        if not stamped:
+            row.pop(making.ATTR_RN, None)                                  # the first deploy never stamped the chunk total (the timeline step had no write right)
+        out.append((t, done - t, line, expected, eta.live(row, eta_fit.T0 + t, "en"), eta.fields(row, "en", now=eta_fit.T0 + t)))
+    return out
+
+
+@pytest.mark.parametrize("stamped", [True, False])
+def test_the_two_live_runs_replayed_with_the_tuned_model(stamped):
+    seen = [x for run in LIVE for x in _replay(run, stamped)]
+    assert len(seen) == 21
+    ge = sum(1 for _, truth, _, _, out, _ in seen if out["left_s"]["shown"] >= truth)
+    assert ge / len(seen) >= 0.75                                                           # before: 10 of 21; the number shown is long about four times in five (80 % is the target on the whole history)
+    for t, truth, old_line, old_expected, out, card in seen:
+        if out["almost"]:
+            assert truth <= 90, (t, truth, out)                                              # "Almost done" means under about a minute and a half: it was said with 100 to 170 s to go
+        if truth > 60 and t > 5:
+            assert out["left_s"]["expected"] > 30 and out["left_s"]["shown"] > 40, (t, truth, out["left_s"])   # never at the floor while a minute or more is left
+        assert card["eta_seconds"] == (0 if out["almost"] else out["left_s"]["shown"])      # the legacy field follows the live line (it froze at 60)
+    for run in LIVE:
+        rows = [x for x in _replay(run, stamped)]
+        tail = [r[5]["eta_seconds"] for r in rows[-4:]]
+        assert len(set(tail)) > 1 or tail[-1] == 0                                           # not frozen
+
+
+def test_the_second_live_run_is_no_longer_short_at_the_start():
+    run = next(r for r in LIVE if r["label"] == "r256b")
+    t, truth, _, old_expected, out, _ = _replay(run)[0]
+    assert old_expected < 0.9 * truth and out["left_s"]["expected"] >= 0.75 * truth and out["left_s"]["shown"] >= truth    # the plan of a video made of 60 photos and 15 clips takes 78 s, not 32
+    own = eta.phase_seconds(eta.facts(2, "1080p", "real", n_photos=60, n_clips=15), {**eta.KNOBS, "cal": {}})["plan"]
+    plain = eta.phase_seconds(eta.facts(2, "1080p", "real"), {**eta.KNOBS, "cal": {}})["plan"]
+    assert own > 2 * plain and 60 <= own <= 100
+
+
+def test_the_shown_number_is_long_four_times_in_five_over_the_whole_history_and_almost_done_is_honest():
+    cov = eta_fit.replay_coverage(RUNS)
+    assert cov["polls"] > 3000 and cov["shown_ge_truth"] >= 0.80 and cov["expected_ge_truth"] < cov["shown_ge_truth"]
+    assert cov["almost_done_with_over_90s_left"] <= 0.06                                    # it was 38 % before the tuning
+    own = eta_fit.replay_coverage([r for r in RUNS if (r.get("n_photos") or 0) + (r.get("n_clips") or 0) >= 20])
+    assert own["shown_ge_truth"] >= 0.80
+
+
+def test_render_chunks_remaining_never_sit_at_the_floor_and_a_missing_total_is_estimated():
+    it, ids = _row(2, "1080p", None, "none", 20)
+    it = dict(it, status="ASSETS_CREATION", **{making.ATTR_P0: T0 + 1, making.ATTR_P1: T0 + 40, making.ATTR_PLAN: _manifest(ids), making.ATTR_DONE: set(ids), making.ATTR_LAST: T0 + 50})
+    for t in (120, 200, 240, 400):                                                         # no chunk stored, no total stamped, the model's clock runs out (~160 s of render): a growing fresh remainder
+        out = eta.live(it, T0 + t, "en")
+        assert out["left_s"]["shown"] > 45 and (out["left_s"]["expected"] > 30 or t < 230)   # the number shown never sits at the floor; the median may touch it only while the model s own clock is still running
+    with_rd = dict(it, **{making.ATTR_RD: {0, 1, 2}, making.ATTR_RT: T0 + 200})            # three chunks stored, the total never stamped: estimated, at least one more chunk to go
+    out = eta.live(with_rd, T0 + 205, "en")
+    assert out["phase"] == "render" and out["phase_total"] >= 4 and out["phase_done"] == 3 and out["left_s"]["expected"] >= 30
+    full = dict(with_rd, **{making.ATTR_RN: 3, making.ATTR_RD: {0, 1, 2}})
+    assert eta.live(full, T0 + 205, "en")["left_s"]["expected"] <= 45                          # all stored: the last step only (the 30 s floor)
+
+
+def test_the_timeline_step_may_stamp_the_chunk_total_and_the_quote_carries_the_shown_number():
+    src = open(os.path.join(ROOT, "backend", "engine_v2.py"), encoding="utf-8").read()
+    assert 'timeline_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:UpdateItem"], resources=[videos_table.table_arn]))' in src
+    est = pricing.eta(2, resolution="1080p", look="real", n_photos=60, n_short_videos=15)
+    assert est["expected"] <= est["shown"] <= est["high"] and est["shown"] > est["expected"] * 1.2
+    q = open(os.path.join(ROOT, "backend", "lambdas", "quote_api.py"), encoding="utf-8").read()
+    assert '"shown": est["shown"]' in q

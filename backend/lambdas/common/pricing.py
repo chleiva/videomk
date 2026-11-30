@@ -287,7 +287,7 @@ def eta(minutes: Any, *, resolution: Any = "1080p", look: Any = None, n_photos: 
                   **({"digest": f"M/E: {ETA_DIGEST_FIXED_S:g} s + {ETA_DIGEST_PER_MIN_S:g} s per source minute (at most {ETA_DIGEST_MAX_S:g} s), {ETA_DIGEST_CACHED_S:g} s when cached, then the cut {ETA_CUT_S[0]:g} to {ETA_CUT_S[1]:g} s"} if digest and source_minutes else {}),
                   "long_sources": f"M for one 120 min source (296 s): {ETA_SOURCE_FIXED_S:g} s + {ETA_SOURCE_PER_MIN_S:g} s per source minute, sources side by side (E), p90 x{ETA_SOURCE_P90}",
                   "bands": "low = p20, expected = p50, high = p90 of actual / predicted on the measured runs", "formula": [{"phase": p, "line": t} for p, t in model.explain(f, k)]}
-    return {"low": r["low"], "expected": r["expected"], "high": r["high"], "phases": r["phases"], "model": model_info}
+    return {"low": r["low"], "expected": r["expected"], "shown": r["shown"], "high": r["high"], "phases": r["phases"], "model": model_info}
 
 
 # ------------------------------------------------------------------------------------------------ the R199 alarm
