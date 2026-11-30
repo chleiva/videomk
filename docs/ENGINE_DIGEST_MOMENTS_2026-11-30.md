@@ -255,3 +255,29 @@ Not the story's `layout: clip` and not `photo_frame`: the placement rule of the 
 
 ### 17.5 The four fixes of the second check, together with these (T)
 Header kept in the pool, date precision, speech over a full-frame clip, a refused cut keeps the narration over the person's nearest photo: their 7 tests and the new ones pass together in one run (see the hand-back for counts).
+
+## 18. Third live check (QA, 30 Nov 2026, tip 315148ca)
+
+One real video, throwaway user, 16:9, 1080p, 2 minutes, prompt "Tell the story of this trip", no retry. Material: a 1280x720 re-assembled CC0 trip film (no baked bars, dated 11-12 April), the 10-minute NASA talk, 10 public-domain travel photos with EXIF dates. Artifacts: `docs/media/r251/r251_run3_{contact_sheet.jpg,phone.mp4,plan.json,run.json}`; script `scripts/r251_live_run3.py`.
+
+Result: **PASS on every item that could be exercised; one item (speech moment) was not exercisable**, see 18.3.
+
+### 18.1 Bar, item by item
+| Item | Result | Evidence |
+|---|---|---|
+| No stock substitutes | pass | the three clip beats are the person's own moments (V2 taxiway, V5 aerial, V10 shark); no `clip_query` in any beat; ART_DIRECTION real 1.0 |
+| Moments full frame | pass | all three `fit: fill` (1280x720 into 1080p, 1.5 x or less); 19 frames looked at, no cards, no bars |
+| Speech moment alone with its own sound | not exercised | the trip film has no speech (digest `has_speech` false); none of the chosen moments speaks. The rule stays covered by unit tests only |
+| Order sensible in the day | pass | 11 April forest photos, then the journey moments (airport, from above, then the aquarium shark), then 12 April harbor photos and the sunset window; moments carry a time of day, photos a date only, so within a day the order is the story's |
+| Talk left out or used sensibly | pass | left out (6 moments shown, none chosen), story reason "off-topic" |
+| Zero strikes | pass | SafetyTable rows for the user before cleanup: 0; no SAFETY_STRIKE, no MOMENT_REFUSED lines; CUT_DONE cut=3 dropped=0 |
+| MOMENT_* events as designed | pass | none were due: no refusals. STORY_POOL / STORY_CLIPS (seen=18 chosen=3) / STORY_JSON present, `plan["story_ids"]` stored |
+| Story judged from story_ids | pass | three chapters: Into the Smokies (photos), Getting There and Beneath the Surface (V2, V5, V10), Harbor and Home (photos); P7 unused as duplicate |
+| used/left_out line true | pass | "Your video uses 10 of your 12 photos and videos": 9 photos + 1 source used; the duplicate photo and the talk left out |
+| Costs and times | pass | see 18.2 |
+
+### 18.2 Costs and times
+Total spend USD 0.2987 (cap 1.00): row cost_usd 0.2459 (c_digest 0.0905, c_script 0.0712, c_speech 0.0578, c_render 0.0528, c_photos 0.0185, c_vidup 0.0077, c_intake 0.0001) plus the second digest-cache proof and the talk. Digest of both sources 132 s (7 polls), cut of 3 moments 21 s (CUT_DONE cut=3 dropped=0), plan finished at 202 s, render done at 371 s; video 121 s, 1920x1080, 95 MB. Cleanup complete (video, library items, digests purged, usage rows, Cognito user deleted; SafetyTable 0).
+
+### 18.3 Not shown by this check
+A speech moment (someone talking inside the person's video) was not in the material, so "narration before it, the moment alone with its own sound" was not seen live this time; it is tested with the fixture only. A later check would need a source with speech in the picked moment.
