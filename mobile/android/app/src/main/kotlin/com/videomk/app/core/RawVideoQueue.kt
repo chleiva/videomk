@@ -129,8 +129,13 @@ fun interface RawSources { fun open(item: RawItem): RawSource? }
 /** The storage refused the bytes (HTTP 4xx): the link has expired or was never valid. A fresh link is asked for. */
 class RawUploadRefused : Exception()
 
-/** The phone's file could not be read any more. */
-class RawSourceGone : Exception()
+/**
+ * The phone's file could not be read any more (deleted, moved, or the grant that came with the picker is gone).
+ * R286: an [java.io.IOException], on purpose. It is thrown inside an OkHttp request body, which OkHttp runs on its own dispatcher thread: any other exception type
+ * is re-thrown there after the call is cancelled, nobody can catch it, and the whole app dies (the owner's "opens for 2 seconds and closes", every time, while such a video waits in the queue).
+ * An IOException is handed to the caller instead, and the queue marks that one video "file gone".
+ */
+class RawSourceGone : java.io.IOException()
 
 interface RawUploader {
     /** One presigned POST: the fields first, the file last. [progress] gets the bytes sent so far. Throws [ApiError.Network], [RawUploadRefused], [RawSourceGone]. */

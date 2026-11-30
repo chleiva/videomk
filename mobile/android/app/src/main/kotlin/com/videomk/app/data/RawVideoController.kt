@@ -64,6 +64,14 @@ import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
+/**
+ * R286: a request body is written on OkHttp's own dispatcher thread, where an exception that is not an IOException cannot be caught by anyone and ends the process. Whatever goes wrong
+ * while the phone's file is read or the bytes are handed on (a revoked grant, a closed channel, a bug in a progress callback) leaves here as an IOException, so the call fails and the queue decides what to do.
+ */
+internal inline fun ioOnly(block: () -> Unit) {
+    try { block() } catch (e: IOException) { throw e } catch (e: kotlinx.coroutines.CancellationException) { throw IOException("cancelled", e) } catch (e: Exception) { throw IOException(e) }
+}
+
 /** The phone's video, read again for every part straight from where the person has it (no copy: a 2 GB video does not fill the phone twice). */
 class UriRawSource(private val resolver: ContentResolver, private val uri: Uri, override val length: Long) : RawSource {
     override fun open(offset: Long): InputStream {
@@ -119,7 +127,7 @@ class OkRawUploader(private val http: OkHttpClient) : RawUploader {
     private class PartBody(private val source: RawSource, private val offset: Long, private val length: Long, private val progress: (Long) -> Unit) : RequestBody() {
         override fun contentType() = null
         override fun contentLength() = length
-        override fun writeTo(sink: BufferedSink) {
+        override fun writeTo(sink: BufferedSink) = ioOnly {
             val input = source.open(offset)
             input.use { ins ->
                 val buf = ByteArray(64 * 1024)
@@ -144,7 +152,7 @@ class OkRawUploader(private val http: OkHttpClient) : RawUploader {
         private val tail: ByteArray = "\r\n--$boundary--\r\n".toByteArray()
         override fun contentType() = "multipart/form-data; boundary=$boundary".toMediaType()
         override fun contentLength(): Long = head.size + total + tail.size
-        override fun writeTo(sink: BufferedSink) {
+        override fun writeTo(sink: BufferedSink) = ioOnly {
             sink.write(head)
             source.open(offset).use { ins ->
                 val buf = ByteArray(64 * 1024)
