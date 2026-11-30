@@ -195,17 +195,37 @@ Six tests fail on origin/main before this work and still do (`test_plans.py` 2, 
 
 New: `backend/lambdas/common/timeline.py`, `backend/lambdas/engine/timeline_plan.py`, `backend/tests/test_timeline_r296.py`. Changed: `engine/usermedia.py` (one order, EXIF time and zone, difference hash), `engine/curate.py` (the catalogue by moment, alternates), `engine/v3/prompts/snippets.py` and `assemble.py` (the director's catalogue), `engine/v3/stages.py` (`enforce_timeline`), `engine/handlers/plan_handler.py`, `engine/awsio.py`, `common/photo_ids.py`, `common/library.py`, `common/library_video_raw.py`, `common/vidup.py`, `common/understand.py`, `understand_media.py`, `sf_launcher.py`, `video_retry.py`, `common/plans.py`, and two existing tests whose numbering expectation changed (`test_photos.py`, `test_photo_meta.py`).
 
-## 12. The apps now send the time (R296 follow-up, 30 Nov 2026, branch `r296-apps-capture-time`)
+## 12. The live check on QA after the merge and deploy (R296 and R297 together, 30 Nov 2026, 22:41Z)
+
+One real Create on QA (video `eb26177e`, main stack at the merge, knob `timeline_order_on` unset = on, no `timeline_off` in the request), throw-away user and generated media: the 40 pictures and 6 clips of section 9 in scrambled attach order. Photos uploaded as the app does (fresh JPEG with no metadata, `media_meta` with `taken`, `src`, `tz`; five with only a file name); clips added to My media as transient raw videos with no `taken` (as Android does) and used with `prepare_after_create`. Spanish, 1 minute, `look: real`, a request for a conversation between two friends about the three days, naming Notting Hill and Hyde Park.
+
+| Check | Result |
+|---|---|
+| The knob | on (not in the SSM config, so the default; `timeline_off` absent from the workflow input) |
+| Catalogue by moment | 6 moments, one dated header each (Sat 12 Sep morning / afternoon / evening, Sun 13 Sep morning / afternoon, Mon 14 Sep morning), no `taken` per photo (rebuilt from the stored plan with the deployed code: the story prompt itself is not logged); `STORY_JSON`: one shot per burst, `story_ids.alternates = {P2: [P3, P4], P31: [P30, P32]}` |
+| Numbering = true time order | yes, 40 of 40 (from EXIF, gallery date and file name) |
+| No picture twice | 33 pictures in 11 scenes, 33 distinct (28 photos, 5 clips), one per moment |
+| Scenes in moment order | yes: moments 0,1,1,1,2,-,3,3,4,4,5 (the one scene shown as "-" is the undated clip V6, left where the writer put it) |
+| `plan.timeline_report` | groups 6, clusters 2, every repair count 0 (the plan arrived in order), chronological true |
+| Voices | 2 speakers, every one of 11 lines has a Spanish voice (marta Lucia 6, luis Sergio 5) |
+| `plan.say` | `{"Hyde Park": "Jáid Park", "Notting Hill": "Nóting Jil"}` |
+| Language identification of the 4 lines with an English name (Transcribe, es-ES, es-US, en-US, en-GB, 4 jobs, deleted) | Spanish on all 4: es-US 0.997, es-US 0.512, es-ES 0.718, es-US 0.554 (the two short lines of about 3 s score low, none is English) |
+| Spend | cost_usd 0.1162 (it already contains c_vidup 0.0080) + c_render 0.0293 = **USD 0.1455**; asked formula cost_usd + c_render + c_vidup = 0.1535; identification: 4 clips of 2.6 to 4.4 s, under USD 0.01 (not in the row); cap 1.00 |
+| Cleanup | video, library, uploads, account data deleted through the account deletion API and checked (no S3 object, no DynamoDB row left); the disabled Cognito user was then deleted by hand; the two Transcribe-job checks show none left |
+
+**What failed.** One thing, and it is a deployment gap, not the code: the clips' times arrived as UTC read as local. The library rows of the 6 clips have `taken` (container, UTC) and **no `tsrc`**: the Lambda that writes it (`videomk-qa-vidup-analyse`, stack `videomk-qa-vidup`) was last updated at 20:24Z, before the merge; only the main stack (22:41Z) carries R296. So V1 to V5 are two hours early (V1 12:50 for a true 14:50), nothing converts them, and **V2 sits in the afternoon moment instead of the evening one** (true 19:50 local). The dates are right; 4 of 5 dated clips are in the right moment and the photos are 40 of 40. Deploying the `videomk-qa-vidup` stack closes it (rows made after that carry `tsrc: container` and are moved by the photos' zone). Nothing was patched live.
+
+## 13. The apps now send the time (R296 follow-up, 30 Nov 2026, branch `r296-apps-capture-time`)
 
 Labels as above: **T** a unit test, **E** measured on the Android emulator against QA (generated media with known times, a throwaway user, deleted afterwards), **R** read in code, **U** not verified.
 
-### 12.1 What the server contract really is (found while reading `common/timeline.py`; two things in section 8 are not as written)
+### 13.1 What the server contract really is (found while reading `common/timeline.py`; two things in section 8 are not as written)
 
 - **`src: container` means "`taken` is the container's UTC time"** (`stamp()` moves a stored `src: container` by `tz`; test line 517 of `test_timeline_r296.py`: `taken 07:00, tsrc container, tz +02:00` gives 09:00). Section 8 says `taken` is always the local wall clock; an app that converts to local time AND says `src: container` is shifted twice. So the apps send a time read from a container as the **local wall clock, the `tz` that was used, and no `src`** (the server reads it as the phone's own local time, medium trust, same as a container time with a known zone). `src` is only ever `exif`, `gallery` or `name`.
 - **The clip slot (`POST video-uploads`, `vidup_api.py:140`) keeps `taken` only**: it ignores `src` and `tz` (E: the clip record holds `taken`, no `tsrc`, no `tz`). The apps send all three anyway; the clip's time is right (local wall clock), only its zone and source are not kept. Fix on the server when wanted: store `src` and `tz` in `put_record` next to `taken` (two lines, the planner already reads `tsrc` and `tz` of the record).
 - `name` is read for photos (`valid_media_meta`) but **not for raw videos** (`library_video_raw` reads `taken`, `src`, `tz` only) and a date-only `taken` is refused (400) for a video. A video whose name has only the day (WhatsApp `VID-20261130-WA0001`) is therefore sent as noon of that day with `src: name`: the server cannot know it is a placeholder.
 
-### 12.2 What Android sends now, per road
+### 13.2 What Android sends now, per road
 
 | Road | Before | Now | Proof |
 |---|---|---|---|
@@ -218,7 +238,7 @@ Labels as above: **T** a unit test, **E** measured on the Android emulator again
 
 Only ONE of `taken` (EXIF) / `gallery` / `name` is sent for a photo (the server trusts them in the order EXIF, gallery, taken, container, name: a second one would only get in the way; with both `taken` and `gallery` the server would take the gallery date over the EXIF one). The Settings switch for photo dates switches all of them off together, and it covers videos too (a video is read for its time only when the switch is on; before this change videos sent no time, so there was nothing to switch). The saved journal and queue files only gain optional keys (`src`, `tz`, `gallery`, `name`; `tsrc`, `tz`, `tw` for a video): an older build reads them as before, and a file saved by an older build reads in the new one (**T**). Metadata is read off the main thread, one item at a time, no full-file read: the container date is the retriever's header read, the gallery date one cheap query.
 
-### 12.3 What each Android road can read (E: emulator API 35, phone zone Europe/Madrid, files pushed with known times)
+### 13.3 What each Android road can read (E: emulator API 35, phone zone Europe/Madrid, files pushed with known times)
 
 | Source | System photo picker (Create "From your phone", My media "Photos and videos") | "Choose many at once" (document picker) |
 |---|---|---|
@@ -232,7 +252,7 @@ What MediaStore itself holds for the same files (`content query`, not reachable 
 
 The first build of this work trusted the picker's `date_taken`: three undated generated files were stored with their modified time as the capture time (`gallery`, 23:52:21 the evening they were pushed). That is the failure the brief warned about; the rule above came from that measurement and the read-back below is from the final build.
 
-### 12.4 The read-back on QA (E, throwaway user, plan max, stored rows read from the tables; pick order scrambled on purpose in every run)
+### 13.4 The read-back on QA (E, throwaway user, plan max, stored rows read from the tables; pick order scrambled on purpose in every run)
 
 | File (generated, invented name) | What it holds | My media, system picker | My media, Choose many at once | Create |
 |---|---|---|---|---|
@@ -246,11 +266,11 @@ The first build of this work trusted the picker's `date_taken`: three undated ge
 
 The summer file gets `+02:00` and the winter one `+01:00` on a phone whose clock was on winter time the day it was run: the zone is the one in force at the filming date. Nothing was generated (0 video rows for the user; Create was tapped with the network off, the saved request was removed and the app data cleared before the network came back). Spend: the library's own upload cost read from the rows, `c_up` 0.0006 a video, `c_vidup` 0.0013 a clip, photos 0: about **USD 0.02** in all (cap 0.20).
 
-### 12.5 What the iPhone sends now, per road (T: `swift test` in VideoMKCore, 877 tests; the app target was compiled for the simulator; **U** no run on a simulator or phone)
+### 13.5 What the iPhone sends now, per road (T: `swift test` in VideoMKCore, 878 tests; the app target was compiled for the simulator; **U** no run on a simulator or phone)
 
 | Road | Before | Now | Proof |
 |---|---|---|---|
-| Whole videos (`RawUploads.swift`, `RawProbe`) | the creation date string cut to its first 19 characters (**the offset was thrown away**); a text ending in `Z` (UTC, what a non-iPhone file or a bare container holds) went out as if it were local time; an instant with no text was formatted with the phone's zone as it is NOW | `taken` = the wall clock the phone wrote, `tz` = the offset written beside it (`+0200` becomes `+02:00`); a `Z` text or a bare instant is moved to the local clock of the phone's zone AT THAT DATE with that offset; no `src` (a container time, see 12.1); nothing when the date is unset (1904, 1970) or ahead | **T** `CaptureTimeVideoTests`, `CaptureTimeZoneTests` (summer and winter in Madrid, the night the clocks change, New York, Kolkata, a phone in London writing `+0000`) |
+| Whole videos (`RawUploads.swift`, `RawProbe`) | the creation date string cut to its first 19 characters (**the offset was thrown away**); a text ending in `Z` (UTC, what a non-iPhone file or a bare container holds) went out as if it were local time; an instant with no text was formatted with the phone's zone as it is NOW | `taken` = the wall clock the phone wrote, `tz` = the offset written beside it (`+0200` becomes `+02:00`); a `Z` text or a bare instant is moved to the local clock of the phone's zone AT THAT DATE with that offset; no `src` (a container time, see 13.1); nothing when the date is unset (1904, 1970) or ahead | **T** `CaptureTimeVideoTests`, `CaptureTimeZoneTests` (summer and winter in Madrid, the night the clocks change, New York, Kolkata, a phone in London writing `+0000`) |
 | Clips cut in Create (`PickedMovie.ingest`) | no time: the server fell back to the cut's own creation time | the ORIGINAL's `taken` and `tz`, read from its header BEFORE the copy or the cut, sent with the clip slot; the kept copy ("Keep in my media") carries it | **T** `VideoClipTests` (slot gets the original's time; a service with only the old call still works) |
 | Create phone photos, My media photos | EXIF `taken`, `lat`, `lon` | plus `src: exif` and `tz` (`OffsetTimeOriginal`, else `OffsetTime`), in `media_meta`, in the My media photo slot and in the saved queue and journal | **T** `PhotoMetaTests`, `CaptureTimeBodyTests`, `CaptureTimeSavedFormsTests` (an EXIF file with `OffsetTimeOriginal` written and read back through ImageIO; old saved files read) |
 | "Gallery" and "name" sources | not sent | **not available on iPhone**: the Photos picker hands over the picked bytes or a private copy under a random name, and the app has no photo-library read grant (and must not ask for one). PhotoKit's `creationDate` is an instant with no zone of its own (PhotoKit has none), so it would be converted with the phone's zone at that date; that road is not built because it needs the read permission. | |
@@ -259,9 +279,8 @@ The Settings switch for dates covers the iPhone's video times as well (it alread
 
 **Not verified on the iPhone (U):** a real pick on a simulator or phone against QA (the pickers need the system UI and a signed-in account; not cheap enough here); that a real iPhone video really carries `com.apple.quicktime.creationdate` with the offset (read in code: `AVAsset.creationDate`'s string value is that item on a camera video); the system picker's answers (it is not the Android one: no `date_taken` question exists, the bytes and the file come as they are).
 
-### 12.6 Web (note only, nothing built)
+### 13.6 Web (note only, nothing built)
 
 What `frontend` sends today: **photos** `taken` from the browser's own EXIF reader (`src/lib/exif.ts`: DateTimeOriginal, local wall clock, no zone) and `lat`/`lon`, in the library slot request and in `media_meta`; **videos nothing** (`rawVideos.ts` and `videoClips.ts` send no time, so the server falls back to the container's UTC time with no zone, the same gap Android had). `File.lastModified` is the file's modified time, not a capture time: never send it.
 
-What a fix would take (small, one agent, no server change): (1) in `exif.ts` read tag `0x9011` (`OffsetTimeOriginal`) and `0x9010` (`OffsetTime`) from the same Exif IFD it already walks and send `src: "exif"` and `tz` next to `taken` (about 20 lines and tests, JPEG only; HEIC and PNG have no reader in the browser, as today); (2) for videos, read the container's creation time from the header with `file.slice()` reads (walk the top-level boxes to `moov`, read `mvhd`: 100 to 150 lines, MP4 and MOV, no full-file read, with a cap for a `moov` at the end of a huge file), move it to the local clock with `Intl.DateTimeFormat` for the browser's zone at that date, and send `taken` and `tz` with no `src` (the rule of 12.1) on the raw video init and the clip slot; (3) a date in the file name with the same expression as `timeline._NAME` for a file whose header has nothing (the file name is available in the browser, unlike on the iPhone and the Android picker). No gallery date exists on the web. Same Settings switch for dates as the photos already have.
-
+What a fix would take (small, one agent, no server change): (1) in `exif.ts` read tag `0x9011` (`OffsetTimeOriginal`) and `0x9010` (`OffsetTime`) from the same Exif IFD it already walks and send `src: "exif"` and `tz` next to `taken` (about 20 lines and tests, JPEG only; HEIC and PNG have no reader in the browser, as today); (2) for videos, read the container's creation time from the header with `file.slice()` reads (walk the top-level boxes to `moov`, read `mvhd`: 100 to 150 lines, MP4 and MOV, no full-file read, with a cap for a `moov` at the end of a huge file), move it to the local clock with `Intl.DateTimeFormat` for the browser's zone at that date, and send `taken` and `tz` with no `src` (the rule of 13.1) on the raw video init and the clip slot; (3) a date in the file name with the same expression as `timeline._NAME` for a file whose header has nothing (the file name is available in the browser, unlike on the iPhone and the Android picker). No gallery date exists on the web. Same Settings switch for dates as the photos already have.
