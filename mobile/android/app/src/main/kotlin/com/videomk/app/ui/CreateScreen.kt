@@ -282,11 +282,19 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         composer.dictation.start(composer.text, if (granted) DictationPlan.Permission.Granted else DictationPlan.Permission.Denied)
     }
+    fun startMic() {
+        try {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) composer.dictation.start(composer.text, DictationPlan.Permission.Granted)
+            else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+        } catch (e: Exception) { composer.dictation.start(composer.text, DictationPlan.Permission.Denied) }
+    }
     fun onMic() {
         try {
             if (composer.dictation.isListening) { composer.dictation.stop(); return }
-            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) composer.dictation.start(composer.text, DictationPlan.Permission.Granted)
-            else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            // R269: Better dictation sends the recording to a speech provider: ask first (once). Not now: the phone's own dictation is used (the engine checks the consent itself).
+            val consent = container?.aiConsent
+            if (consent != null && !consent.isGranted && composer.better.wouldUseBetter()) { scope.launch { consent.request(); startMic() }; return }
+            startMic()
         } catch (e: Exception) { composer.dictation.start(composer.text, DictationPlan.Permission.Denied) }
     }
 
@@ -313,6 +321,9 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         if (getCredits) { haptics.play(DesignTokens.Haptic.Selection); onOpenWallet(); return }
         if (price.blocksCreate) { haptic(false); pulse++; view.announceForAccessibility(quoteFailedText); return }   // only where the server needs its quote to price a video: the honest retry line is on screen
         if (price.pending && price.credits == null && !deckState.attached) { haptic(false); pulse++; return }       // the price is on its way (a moment): never charge a price nobody has seen
+        // R269: the first Create asks permission to send the request to AI services (once; docs/AI_CONSENT_AND_REPORT_2026-11-30.md). Not now: nothing is sent and Create stays as it is; it asks again next time.
+        val consent = container?.aiConsent
+        if ((status.sendReady || offer != null) && consent != null && !consent.isGranted) { scope.launch { if (consent.request()) tapCreate() }; return }
         if (status.sendReady) { haptics.play(DesignTokens.Haptic.Send); composer.create(container?.intake, ::send, ::accepted) }
         else if (offer != null) { haptics.play(DesignTokens.Haptic.Send); composer.setLength(offer); composer.create(container?.intake, ::send, ::accepted) }
         else {

@@ -99,7 +99,7 @@ def create(user: str, video: str, s3: Any = None, ddb: Any = None) -> Tuple[int,
             s3.copy_object(Bucket=share_bucket, Key=f"{token}/{name}", CopySource={"Bucket": src[0], "Key": src[1]}, ContentType=IMG, MetadataDirective="REPLACE", CacheControl="public, max-age=3600")
     page = share_page.render(host=host, token=token, title=str(item.get("title") or ""), description=share_page.blurb(item.get("youtube_description")),
                              language=str(item.get("language") or "en")[:2].lower(), aspect=str(item.get("aspect") or "16:9"), has_cover=bool(og), has_poster=bool(own),
-                             duration_s=int(item["duration_s"]) if item.get("duration_s") is not None else None)
+                             duration_s=int(item["duration_s"]) if item.get("duration_s") is not None else None, report_link=os.environ.get("REPORT_ENABLED") == "1")
     s3.put_object(Bucket=share_bucket, Key=f"{token}/index.html", Body=page.encode("utf-8"), ContentType="text/html; charset=utf-8", CacheControl="public, max-age=300")
     table.update_item(Key={"video_id": video}, UpdateExpression="SET share_token = :t, shared_at = :n", ConditionExpression="user_id = :u AND attribute_not_exists(share_token)",
                       ExpressionAttributeValues={":t": token, ":n": int(time.time()), ":u": user})

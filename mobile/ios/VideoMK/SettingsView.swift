@@ -9,6 +9,7 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @State private var showDelete = false
     @State private var showFeedback = false
+    @State private var showConsent = false
     @AppStorage(PhotoMetaSettings.datesKey) private var useDates = true
     @AppStorage(PhotoMetaSettings.locationsKey) private var useLocations = true
     @AppStorage(MobilePolicy.defaultsKey) private var mobilePolicy = MobilePolicy.waitForWifi.rawValue
@@ -81,6 +82,14 @@ struct SettingsView: View {
                     Text(tr("cx.settings.mobile_foot")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, Theme.Space.xs)
                 }
 
+                // R269: the AI data consent: the status, the same text as the first-use sheet, and "Withdraw permission" (docs/AI_CONSENT_AND_REPORT_2026-11-30.md)
+                SettingsCard {
+                    Button { showConsent = true } label: {
+                        SettingsRow(symbol: "sparkles", value: model.aiConsent.isKnown ? tr(model.aiConsent.isGranted ? "consent.settings.on" : "consent.settings.off") : nil, trailing: "chevron.right") { Text(tr("consent.settings.title")).font(.role(.body)).foregroundStyle(Theme.text) }
+                    }
+                    .buttonStyle(.plain).accessibilityIdentifier("aiConsentRow")
+                }
+
                 SettingsCard {
                     Button { showFeedback = true } label: { SettingsRow(symbol: "bubble.left", trailing: "chevron.right") { Text(tr("feedback.title")).font(.role(.body)).foregroundStyle(Theme.text) } }
                         .buttonStyle(.plain).accessibilityIdentifier("sendFeedbackRow")
@@ -106,11 +115,14 @@ struct SettingsView: View {
         .presentationBackground(Theme.background).presentationDragIndicator(.visible)
         .sheet(isPresented: $showDelete) { DeleteAccountView() }
         .sheet(isPresented: $showFeedback) { FeedbackSheet(composer: model.makeFeedback(.settings)) }
+        .sheet(isPresented: $showConsent) { AIConsentSheet(mode: .settings) { _ in showConsent = false } }
         #if DEBUG
         .onAppear { if ProcessInfo.processInfo.environment["VMK_DEBUG_SHEET"] == "delete" { showDelete = true }
-            if ProcessInfo.processInfo.environment["VMK_DEBUG_SHEET"] == "feedback" { showFeedback = true } }
+            if ProcessInfo.processInfo.environment["VMK_DEBUG_SHEET"] == "feedback" { showFeedback = true }
+            if ProcessInfo.processInfo.environment["VMK_DEBUG_SHEET"] == "consent" { showConsent = true } }
         #endif
         .task { if model.media?.summary == nil { await model.media?.loadSummary() } }
+        .task { await model.refreshAIConsent() }
     }
 
     /// An address may break after "@" and after a dot (invisible break points), so it wraps whole, without a hyphen and without losing its middle.

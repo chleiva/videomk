@@ -159,6 +159,8 @@ final class CreateModel {
         #endif
         return CapsLoader()
     }
+    /// R269: called with every fresh capabilities answer (not the saved copy): the AI consent status rides along with the options.
+    @ObservationIgnored var onFreshCapabilities: ((CreateCapabilities) -> Void)?
     @ObservationIgnored private var freshCaps = 0          // fresh server answers so far (the copy kept on the phone does not count)
 
     /// The line under the pills, or nil when there is nothing to say.
@@ -184,7 +186,7 @@ final class CreateModel {
             },
             hasAnswer: { self.caps.fromServer },
             showCached: { self.caps = $0; self.applyLoadedCaps() },
-            apply: { self.caps = $0; self.freshCaps += 1; self.applyLoadedCaps() },
+            apply: { self.caps = $0; self.freshCaps += 1; self.applyLoadedCaps(); self.onFreshCapabilities?($0) },
             setState: { self.capsState = $0 },
             setProblem: { self.capsProblem = $0 },
             freshAnswers: { self.freshCaps },

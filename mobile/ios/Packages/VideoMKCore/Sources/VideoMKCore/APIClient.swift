@@ -22,6 +22,8 @@ public enum APIError: Error, Equatable, Sendable {
     case firstVideoBudget
     /// The video (or its source) is not found.
     case notFound
+    /// R269: the server wants the AI data consent first (403 `ai_consent_required`, only where the server switch is on): nothing was sent or charged; the app shows the consent sheet at the next tap.
+    case consentRequired
     /// R252: Create said 409 `price_changed`: the price now (`credits`) is above the one shown. Nothing was charged and nothing started: the screen shows the new price and the next tap goes through.
     case priceChanged(credits: Int)
 
@@ -39,6 +41,7 @@ public enum APIError: Error, Equatable, Sendable {
         case .firstVideoBudget: tr("first.err_budget")
         case .notFound: tr("first.err_gone")
         case .priceChanged(let c): tr("cx.price.changed", c)
+        case .consentRequired: tr("consent.err.required")
         case .network: tr("err.network")
         case .server: tr("err.server")
         }
@@ -243,6 +246,7 @@ public struct APIClient: Sendable {
 
         switch http.statusCode {
         case 200..<300: return (data, http)
+        case 403 where Self.code(data) == "ai_consent_required": throw APIError.consentRequired   // R269: never a sign-out
         case 403 where Self.code(data) == "plan_photos":   // R230: more photos than the plan allows is a refusal the person reads (the server's sentence says how many), never a sign-out
             throw APIError.invalid(Self.message(data) ?? tr("err.brief_invalid"))
         case 401, 403: throw APIError.unauthorized

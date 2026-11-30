@@ -74,7 +74,9 @@ fun placeBetterText(base: String, native: String, field: String, better: String)
 enum class BetterNote { Quota, Limit, Failed }
 
 enum class BetterFailure {
-    Plan, Quota, TooLong, Failed, Paused, BadAudio, Auth, Network;
+    Plan, Quota, TooLong, Failed, Paused, BadAudio, Auth, Network,
+    /** R269: the server wants the AI data consent first (403 `ai_consent_required`). */
+    Consent;
 
     /** Worth offering Retry (the clip is kept in memory): a hiccup, not a rule. Quota, plan, paused, too long, bad audio and auth cannot be fixed by sending again. */
     val isRetryable: Boolean get() = this == Failed || this == Network
@@ -84,7 +86,7 @@ enum class BetterFailure {
         Quota -> BetterNote.Quota
         TooLong -> BetterNote.Limit
         Failed, Network, BadAudio -> BetterNote.Failed
-        Plan, Paused, Auth -> null
+        Plan, Paused, Auth, Consent -> null
     }
 
     companion object {
@@ -97,6 +99,7 @@ enum class BetterFailure {
                 "dictation_too_long" -> return TooLong
                 "dictation_paused" -> return Paused
                 "bad_audio" -> return BadAudio
+                "ai_consent_required" -> return Consent   // R269: the phone's own dictation carries on; the sheet asks at the next use
             }
             return when (status) { 429 -> Quota; 413 -> TooLong; 503 -> Paused; 401, 403 -> Auth; else -> Failed }
         }

@@ -129,6 +129,7 @@ class VideoUploadStack(Stack):
             fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:GetItem"], resources=[flags_arn], conditions={"ForAllValues:StringEquals": {"dynamodb:LeadingKeys": ["ops:switches"]}}))   # the kill switch
         self.api_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:GetItem"], resources=[flags_arn]))   # the account's own flags row (entitlements -> wallet.is_unlimited reads it by user id; read only, like every runtime function)
         self.api_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:GetItem"], resources=[ent_arn]))
+        self.api_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:GetItem"], resources=[usage_arn], conditions={"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["aiconsent:*"]}}))   # R269: has this account agreed to the AI data consent? (common/ai_consent.py; read only, only that prefix)
         self.api_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:Query", "dynamodb:GetItem"], resources=[safety_arn]))   # is the account paused or on hold?
         self.api_fn.add_to_role_policy(iam.PolicyStatement(actions=["ssm:GetParameter"], resources=[arn("ssm", "parameter" + main["plans_param"])]))
         self.api_fn.add_to_role_policy(iam.PolicyStatement(actions=["lambda:InvokeFunction"], resources=[self.analyse_fn.function_arn]))

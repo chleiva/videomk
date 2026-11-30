@@ -57,6 +57,11 @@ class BetterDictationEngine(
     /** Every clip that produced text; sent as `dictation_ids` with the next create and cleared when the video is accepted. */
     val ids = DictationIds()
 
+    /** R269: the AI data consent (docs/AI_CONSENT_AND_REPORT_2026-11-30.md). A recording is sent to the speech provider only when this says yes; otherwise the phone's own dictation is used and nothing leaves it for us. */
+    var consent: () -> Boolean = { true }
+    /** The next [start] would record a clip for the speech provider (the screen asks the consent before it when this is true and the person has not agreed). */
+    fun wouldUseBetter(): Boolean = service() != null && caps()?.let { BetterDictationRules.uses(it, preferred()) } == true
+
     override var onText: ((String) -> Unit)? = null
     override var textProvider: (() -> String)? = null
     override var onKeyboardFallback: (() -> Unit)?
@@ -134,7 +139,7 @@ class BetterDictationEngine(
         voice(VoiceEvent.Request); meter.reset(); _bars.value = meter.heights()
         val c = caps()
         // not offered, not wanted, or the microphone permission is not there (the native path explains that): the native engine alone
-        if (service() == null || c == null || !BetterDictationRules.uses(c, preferred()) || permission != DictationPlan.Permission.Granted) {
+        if (service() == null || c == null || !BetterDictationRules.uses(c, preferred()) || !consent() || permission != DictationPlan.Permission.Granted) {
             native.start(currentText, permission); refresh()
             if (native.isListening) { voice(VoiceEvent.Granted(now(), 300)); startClock() } else voice(VoiceEvent.Denied)
             return

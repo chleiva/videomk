@@ -7,7 +7,7 @@ import Observation
 
 public enum FeedbackKind: String, CaseIterable, Sendable { case idea, problem, other }
 
-public enum FeedbackContext: String, Sendable { case settings, afterVideo = "after_video" }
+public enum FeedbackContext: String, Sendable { case settings, afterVideo = "after_video", videoMenu = "video_menu" }
 
 public enum FeedbackRules {
     public static let minLength = 3
@@ -25,12 +25,15 @@ public struct FeedbackRequest: Equatable, Sendable {
     public let version: String
     public let locale: String
     public let context: FeedbackContext
-    public init(text: String, kind: FeedbackKind?, version: String, locale: String, context: FeedbackContext) {
-        self.text = text; self.kind = kind; self.version = version; self.locale = locale; self.context = context
+    /// R269: "Report this video": the same route with kind `content_report`, the video id and the reason (docs/AI_CONSENT_AND_REPORT_2026-11-30.md). The text is optional then.
+    public let report: ContentReport?
+    public init(text: String, kind: FeedbackKind?, version: String, locale: String, context: FeedbackContext, report: ContentReport? = nil) {
+        self.text = text; self.kind = kind; self.version = version; self.locale = locale; self.context = context; self.report = report
     }
     public var json: [String: Any] {
         var f: [String: Any] = ["text": text, "app": "ios", "version": version, "locale": locale, "context": context.rawValue]
         if let kind { f["kind"] = kind.rawValue }
+        if let report { f["kind"] = "content_report"; f["video_id"] = report.videoID; f["reason"] = report.reason.rawValue }
         return f
     }
 }

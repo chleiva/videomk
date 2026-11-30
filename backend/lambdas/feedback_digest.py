@@ -22,7 +22,7 @@ log.setLevel(logging.INFO)
 MAX_ITEMS_PER_EMAIL = 100
 MAX_CHARS_PER_EMAIL = 120_000
 MAX_ITEMS_PER_RUN = 2000
-KIND_ORDER = ("problem", "idea", "other")
+KIND_ORDER = ("content_report", "problem", "idea", "other")   # R269: reports of a video come first: they are answered within 2 working days
 _EMAIL = re.compile(r"^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$")
 _ssm = _ses = _ddb = None
 
@@ -103,7 +103,9 @@ def build(items: List[Dict[str, Any]], part: int = 1, parts: int = 1, total: int
             who = " ".join(x for x in (str(it.get("app", "?")) + (f" {it['version']}" if it.get("version") else ""), f"locale {it['locale']}" if it.get("locale") else "", f"context {it['context']}" if it.get("context") else "",
                                        f"user {feedback.user_hash(str(it.get('userId', '')))}") if x)
             lines.append(f"[{_when(str(it.get('createdAt', '')))}] {who}")
-            lines.append("    " + str(it.get("text", "")).replace("\n", "\n    "))
+            if it.get("kind") == "content_report":   # R269: the video (an account video id, or `share:<share id>` from the public page) and the reason chosen
+                lines.append(f"    REPORT of video {it.get('video_id', '?')} (reason: {it.get('reason', '?')})" + (f", reported {it['source']}" if it.get("source") else ""))
+            lines.append("    " + (str(it.get("text", "")) or "(no text)").replace("\n", "\n    "))
             lines.append("")
     lines.append("-- VideoMK feedback digest. Items are in the feedback table; this email lists only what was not mailed before.")
     return {"subject": subject, "body": "\n".join(lines)}

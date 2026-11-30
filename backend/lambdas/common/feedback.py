@@ -6,6 +6,7 @@ GSI_User (userId, KEYS_ONLY) lets the account deletion find a person's rows and 
 """
 import hashlib
 import os
+import re
 import secrets
 import time
 import unicodedata
@@ -15,7 +16,10 @@ import boto3
 from botocore.exceptions import ClientError
 
 TEXT_MIN, TEXT_MAX = 3, 2000
-KINDS = ("idea", "problem", "other")
+KINDS = ("idea", "problem", "other", "content_report")   # R269: `content_report` = "Report this video" (docs/AI_CONSENT_AND_REPORT_2026-11-30.md): needs `video_id` and `reason`, text optional
+REPORT_REASONS = ("harmful", "misleading", "privacy", "other")
+VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,80}$")
+REPORT_TEXT_MAX = 1000
 APPS = ("ios", "android", "web")
 LOCALES = ("en", "es")
 VERSION_MAX, CONTEXT_MAX = 32, 64
@@ -84,13 +88,19 @@ def _opt_str(b: Dict[str, Any], key: str, limit: int) -> str:
 def validate(body: Any) -> Dict[str, str]:
     if not isinstance(body, dict):
         raise FeedbackError(400, "feedback.invalid")
+    kind = body.get("kind")
+    report = kind == "content_report"
     text = body.get("text")
+    if report and text is None:
+        text = ""
     if not isinstance(text, str):
         raise FeedbackError(400, "feedback.text_length", min=TEXT_MIN, max=TEXT_MAX)
     text = clean(text, keep_newlines=True).strip()
-    if not (TEXT_MIN <= len(text) <= TEXT_MAX):
+    if report:
+        if len(text) > REPORT_TEXT_MAX:
+            raise FeedbackError(400, "feedback.text_length", min=0, max=REPORT_TEXT_MAX)
+    elif not (TEXT_MIN <= len(text) <= TEXT_MAX):
         raise FeedbackError(400, "feedback.text_length", min=TEXT_MIN, max=TEXT_MAX)
-    kind = body.get("kind")
     if kind is not None and kind not in KINDS:
         raise FeedbackError(400, "feedback.invalid")
     app = body.get("app")
@@ -99,7 +109,13 @@ def validate(body: Any) -> Dict[str, str]:
     locale = body.get("locale")
     if locale is not None and locale not in LOCALES:
         raise FeedbackError(400, "feedback.invalid")
-    return {"text": text, "kind": kind or "other", "app": app, "version": _opt_str(body, "version", VERSION_MAX), "locale": locale or "", "context": _opt_str(body, "context", CONTEXT_MAX)}
+    out = {"text": text, "kind": kind or "other", "app": app, "version": _opt_str(body, "version", VERSION_MAX), "locale": locale or "", "context": _opt_str(body, "context", CONTEXT_MAX)}
+    if report:   # which video and why: the reviewer reads the id and the reason in the daily email
+        vid, reason = body.get("video_id"), body.get("reason")
+        if not isinstance(vid, str) or not VIDEO_ID_RE.match(vid) or reason not in REPORT_REASONS:
+            raise FeedbackError(400, "feedback.invalid")
+        out.update({"video_id": vid, "reason": reason, "context": out["context"] or "video_report"})
+    return out
 
 
 def user_hash(user: str) -> str:

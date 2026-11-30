@@ -87,6 +87,8 @@ data class Capabilities(
     val looksWithMedia: Boolean = false,
     /** R249: `quote: true` is the server saying `POST .../videos/quote` exists; `pricing` says how credits are counted. Absent or false (an older server): the price is worked out on the phone as before. */
     val quote: Boolean = false, val pricing: PricingCaps? = null,
+    /** R269: the AI data consent (`ai_consent`): the version to agree to, whether this account did, the providers and the privacy page. Null from a server without it. */
+    val aiConsent: AiConsentStatus? = null,
     /**
      * R209: true only for an answer the SERVER gave (or the copy of one kept on the phone). [FALLBACK] is "nothing known yet": it is never allowed to say "coming soon", to say
      * that clips are off, or to say that plans are not for sale. A server that truly has no capabilities endpoint is [NO_ENDPOINT] (also from the server's side of the story).
@@ -137,6 +139,7 @@ data class Capabilities(
             firstVideo = FirstVideoCaps.fromJson(o.obj("first_video")),
             looksWithMedia = o.bool("looks_with_media") ?: o.obj("looks")?.bool("looks_with_media") ?: false,   // top level, or inside `looks` where the server first put it (R246)
             quote = o.bool("quote") ?: false, pricing = PricingCaps.fromJson(o.obj("pricing")),
+            aiConsent = AiConsentStatus.fromJson(o.obj("ai_consent")),
         ).let { c -> if (c.readyAspects.isEmpty() || c.resolutions.isEmpty()) NO_ENDPOINT else c }
     }
 }

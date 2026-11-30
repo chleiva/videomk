@@ -46,7 +46,7 @@ DATA_STEPS = ["media", "videos", "vidup", "wallet", "usage", "flags", "safety", 
 
 # every usage-table partition a person can have (code: usage.consume(f"<prefix>:{user}") and the plain `user` of the daily video quota)
 USAGE_PREFIXES = ("", "upload:", "libup:", "libvid:", "libsearch:", "brief:", "unlimited:", "dup:", "edit:", "deck:", "deckproc:", "feedback:", "feedbackh:", "wmlogo:", "freemonth:", "devch:", "clipgen:acct:",
-                  "vidrec:", "vidup:", "vidhash:", "stt:", "sttrec:", "latecancel:")   # video upload (docs/VIDEO_UPLOAD_2026-11-28.md): the clips, the daily count, the same-file hashes. `vidup:global` and `vidbad` hold no account; stt:/sttrec: = paid dictation seconds and records (docs/SPEECH_TO_TEXT_2026-11-28.md), found missing by the prefix scan test; latecancel: = the daily count of late cancels of the account (R248, video_retry), found missing by the same scan
+                  "vidrec:", "vidup:", "vidhash:", "stt:", "sttrec:", "latecancel:", "aiconsent:")   # video upload (docs/VIDEO_UPLOAD_2026-11-28.md): the clips, the daily count, the same-file hashes. `vidup:global` and `vidbad` hold no account; stt:/sttrec: = paid dictation seconds and records (docs/SPEECH_TO_TEXT_2026-11-28.md), found missing by the prefix scan test; latecancel: = the daily count of late cancels of the account (R248, video_retry), found missing by the same scan
 FLAG_KEYS = ("{u}", "safety:{u}")
 ASSET_USER_PREFIXES = ("videos/{u}/", "uploads/{u}/", "watermark/{u}/")   # watermark/: the saved watermark settings and logo (docs/WATERMARK.md)
 ASSET_VIDEO_PREFIXES = ("generation/v2/{v}/", "generation/assets/{v}/")

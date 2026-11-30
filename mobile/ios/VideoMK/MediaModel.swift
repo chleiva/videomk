@@ -34,6 +34,8 @@ final class MediaModel {
     var barExpanded = false
     private(set) var uploadStartedAt: Date?
     private(set) var hiddenTiles: Set<String> = []        // "Already there" tiles after their 4 seconds
+    /// R269: asked before anything of the person's goes into My media (photos and videos are read by AI providers there): true when they agreed. Nil in tests: nothing is asked.
+    @ObservationIgnored var consent: (() async -> Bool)?
     @ObservationIgnored private var announcer = UploadAnnouncer()
     @ObservationIgnored private let localImages = NSCache<NSString, UIImage>()
     @ObservationIgnored private var toastedBatch = false
@@ -117,6 +119,7 @@ final class MediaModel {
     /// The system picker (videos only, any number): each pick is a tile at once; the files go in untouched, one after the other, and each goes up while the next is moved in.
     func addVideos(_ picked: [PhotosPickerItem]) async {
         guard !picked.isEmpty else { return }
+        if let consent, !(await consent()) { return }      // Not now: nothing is read, nothing is sent
         Haptics.play(.selection)
         await raw.add(picked)
     }
@@ -325,6 +328,7 @@ final class MediaModel {
     /// Date and place are read from the original only when the Settings switches allow it.
     func add(_ picked: [PhotosPickerItem]) async {
         guard !picked.isEmpty else { return }
+        if let consent, !(await consent()) { return }      // Not now: nothing is read, nothing is sent
         let dates = PhotoMetaSettings.dates(), locations = PhotoMetaSettings.locations()
         preparing = 0; preparingTotal += picked.count
         let queue = self.queue

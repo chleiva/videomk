@@ -278,9 +278,13 @@ class RawVideoController(
     fun clearSkipped() { _skipped.value = 0 }
 
     /** The picker's answer: every video is a waiting tile at once, in the order picked; the poster and length follow. */
+    /** R269: asked before a video goes into My media (it is read by AI providers there): true when the person agreed. Not now: nothing is read, nothing is sent. */
+    var consent: com.videomk.app.core.AiConsentGate? = null
+
     fun add(uris: List<Uri>) {
         if (uris.isEmpty()) return
         scope.launch(Dispatchers.IO) {
+            consent?.let { gate -> if (!gate.isGranted && !gate.request()) return@launch }
             val items = uris.mapNotNull { describe(it) }
             _skipped.value += uris.size - items.size
             submit(items)

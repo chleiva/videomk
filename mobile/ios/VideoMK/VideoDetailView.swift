@@ -24,6 +24,7 @@ struct VideoDetailView: View {
     @State private var save = SaveState.idle
     @State private var watcher: PlaybackWatcher?
     @State private var showFeedback = false
+    @State private var showReport = false          // R269: "Report this video"
     @State private var wasMaking = false          // this screen watched the video being made: when it is ready it starts by itself (the reveal)
     @State private var firstReveal = false        // R196: the first video of the person is being revealed (full screen, sound, a gentle haptic); once
     @State private var revealCover = false
@@ -91,6 +92,7 @@ struct VideoDetailView: View {
         .onChange(of: model.isPlayingVideo) { _, playing in if playing { ended = false } }
         .sheet(isPresented: $showInfo) { VideoInfoSheet(description: videoDescription ?? "", look: model.appliedLook(for: videoID), looks: model.createModel.caps.looks) }
         .sheet(isPresented: $showFeedback) { FeedbackSheet(composer: model.makeFeedback(.afterVideo)) }
+        .sheet(isPresented: $showReport) { ReportSheet(composer: model.makeReport(videoID: videoID)) }
         .fullScreenCover(isPresented: $revealCover, onDismiss: { player?.pause() }) {
             if let player, let video { FirstRevealCover(player: player, portrait: video.isPortrait) }
         }
@@ -222,6 +224,7 @@ struct VideoDetailView: View {
             Menu {
                 Button { dismiss(); model.createRequested = true } label: { Label(tr("create.new_video"), systemImage: "play") }.accessibilityIdentifier("makeAnother")
                 Button { showFeedback = true } label: { Label(tr("feedback.title"), systemImage: "bubble.left") }.accessibilityIdentifier("sendFeedbackLink")
+                Button { player?.pause(); showReport = true } label: { Label(tr("report.title"), systemImage: "flag") }.accessibilityIdentifier("reportVideo")
                 Button(role: .destructive) { player?.pause(); dismiss(); model.deleteVideo(video) } label: { Label(tr("common.delete"), systemImage: "trash") }.accessibilityIdentifier("deleteVideo")
             } label: { IconButtonFace(symbol: "ellipsis", size: 46) }
             .accessibilityLabel(tr("media.more")).accessibilityIdentifier("moreButton")

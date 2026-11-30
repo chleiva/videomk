@@ -87,7 +87,10 @@ def test_least_privilege_tables_only_by_key_prefix_no_wallet_no_videos(tpl):
             if any(a.startswith("dynamodb:") for a in acts):
                 assert any(x in text for x in (":table/Usage", ":table/Flags", ":table/Ent", ":table/Safety")) and "Wallet" not in text and "Videos" not in text
                 if ":table/Usage" in text:
-                    assert s["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["vidrec:*", "vidup:*", "vidhash:*", "vidbad"]
+                    if s["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["aiconsent:*"]:   # R269: the API function reads the account's AI data consent row (one item, that prefix only)
+                        assert suffix == "-api" and acts == ["dynamodb:GetItem"]
+                    else:
+                        assert s["Condition"]["ForAllValues:StringLike"]["dynamodb:LeadingKeys"] == ["vidrec:*", "vidup:*", "vidhash:*", "vidbad"]
                 if ":table/Flags" in text:
                     assert acts == ["dynamodb:GetItem"]
                     if "ForAllValues:StringLike" in s.get("Condition", {}):   # R256: the analysis function reads the account's own safety row (`safety:<user>`) after it records a stop, and nothing else of the flags table

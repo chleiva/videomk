@@ -71,7 +71,7 @@ class ApiClient(
     private val timeZone: () -> String = { java.util.TimeZone.getDefault().id },
     /** `en` or `es`, the effective app language (docs/I18N.md): the server answers its messages, capability labels and notes in it. */
     private val locale: () -> String = { Txt.localeTag },
-) : AccountApi, FeedbackApi, DictationService {
+) : AccountApi, FeedbackApi, DictationService, AiConsentApi, ReportApi {
     suspend fun requestUploads(count: Int): List<UploadSlot> {
         val body = buildJsonObject { put("count", count) }
         val o = send("POST", listOf("uploads"), body = body)
@@ -216,6 +216,31 @@ class ApiClient(
         return send("POST", listOf("videos", videoId, "edits"), body = body, conflictIsEdit = true).requireInt("rev")
     }
 
+    /** R269: GET / PUT / DELETE `/users/{me}/ai-consent` (see [AiConsentRules]). Never throws but for a cancelled coroutine: every outcome is a typed result. */
+    private suspend fun consentCall(method: String, body: JsonObject = JsonObject(emptyMap())): AiConsentResult {
+        val (code, text) = try { authed(method, listOf("ai-consent"), body) }
+        catch (e: CancellationException) { throw e }
+        catch (e: ApiError.Network) { return AiConsentResult.Network }
+        catch (e: AuthException) { return if (e.kind == AuthException.Kind.Network) AiConsentResult.Network else AiConsentResult.Unauthorized }
+        catch (e: Exception) { return AiConsentResult.Failed }
+        return AiConsentRules.result(code, text)
+    }
+    override suspend fun consentStatus(): AiConsentResult = consentCall("GET")
+    override suspend fun giveConsent(version: Int, appVersion: String): AiConsentResult = consentCall("PUT", AiConsentRules.giveBody(version, appVersion))
+    override suspend fun withdrawConsent(): AiConsentResult = consentCall("DELETE")
+
+    /** R269: "Report this video": the feedback route with kind `content_report` (docs/FEEDBACK.md section 8). Never throws: every outcome is a [FeedbackResult]. */
+    override suspend fun sendReport(videoId: String, reason: ReportReason, text: String): FeedbackResult {
+        val body = buildJsonObject {
+            put("kind", "content_report"); put("video_id", videoId); put("reason", reason.wire); put("text", ReportRules.clean(text))
+            put("app", "android"); put("version", appVersion); put("locale", locale()); put("context", "video_menu")
+        }
+        return try { send("POST", listOf("feedback"), body = body); FeedbackResult.Sent }
+        catch (e: CancellationException) { throw e }
+        catch (e: ApiError) { when (e) { ApiError.Network -> FeedbackResult.Offline; is ApiError.Quota, is ApiError.Paused -> FeedbackResult.RateLimited; is ApiError.Invalid, is ApiError.Blocked -> FeedbackResult.Invalid; else -> FeedbackResult.Failed } }
+        catch (e: Exception) { FeedbackResult.Failed }
+    }
+
     /** `POST /users/{me}/feedback` (docs/FEEDBACK.md): 202 `{"ok":true}`, 400 invalid, 429 rate limited. Never throws: every outcome is a [FeedbackResult]. */
     override suspend fun sendFeedback(text: String, kind: FeedbackKind?, context: FeedbackContext): FeedbackResult {
         val body = buildJsonObject {
@@ -268,7 +293,7 @@ class ApiClient(
             .header("X-App-Version", appVersion)
             .header("X-Locale", locale())
             .header("X-Timezone", timeZone())
-            .method(method, body.toString().toRequestBody("application/json".toMediaType()))
+            .method(method, if (method == "GET") null else body.toString().toRequestBody("application/json".toMediaType()))   // a GET carries no body
         val response = try { http.newBuilder().callTimeout(callTimeoutSeconds, TimeUnit.SECONDS).build().newCall(rb.build()).await() } catch (e: CancellationException) { throw e }
         return response.use { r -> r.code to r.body.string() }
     }
@@ -326,7 +351,8 @@ class ApiClient(
                 in 200..299 -> return if (text.isBlank()) JsonObject(emptyMap()) else parseObject(text)
                 401 -> if (first) throw TokenRejected() else throw ApiError.Unauthorized
                 // a 403 with a code is a refusal the person can read (a plan limit, free videos not available): never the end of the session
-                403 -> planRefusal(text)?.let { throw it } ?: if (soft) throw ApiError.NotFound else throw ApiError.Unauthorized
+                403 -> if (codeOf(text) == "ai_consent_required") throw ApiError.ConsentRequired   // R269: the server wants the AI data consent first: never a sign-out, never a plan line
+                       else planRefusal(text)?.let { throw it } ?: if (soft) throw ApiError.NotFound else throw ApiError.Unauthorized
                 404 -> if (deck) throw ApiError.Deck(codeOf(text) ?: "unavailable", message(text) ?: "") else if (library || soft) throw ApiError.NotFound else throw ApiError.Server
                 413 -> if (library) throw ApiError.Invalid(Txt.s(R.string.err_photo_too_large)) else throw ApiError.Server
                 402 -> if (library) {
