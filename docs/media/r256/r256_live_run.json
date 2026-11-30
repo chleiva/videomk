@@ -1,0 +1,689 @@
+{
+ "started": "2026-11-30T09:26:30Z",
+ "steps": {
+  "capabilities": {
+   "status": 200,
+   "video_upload": {
+    "enabled": true,
+    "available": true,
+    "paused": false,
+    "clips_per_day": 500,
+    "clips_left_today": 500,
+    "clips_per_video": 500,
+    "max_bytes": 235929600,
+    "used_seconds": 15.0,
+    "formats": [
+     "video/mp4",
+     "video/quicktime",
+     "video/webm"
+    ],
+    "api_url": "https://nct71w0g7b.execute-api.eu-west-1.amazonaws.com",
+    "requires_plan": null,
+    "prepare_after_create": true,
+    "understands_long_videos": true,
+    "whole_file": true,
+    "whole_file_limits": {
+     "max_bytes": 20000000000,
+     "max_seconds": 14400,
+     "light_seconds": 20,
+     "transient_days": 7,
+     "transient_bytes": 20000000000,
+     "upload": "library_raw_multipart",
+     "flag": "transient"
+    }
+   },
+   "looks_with_media": true,
+   "pricing": {
+    "model": "v1",
+    "credit_scale": 1,
+    "quote_required": false,
+    "quote_path": "videos/quote",
+    "token_ttl_s": 600,
+    "show": "credits"
+   }
+  },
+  "photos_upload": {
+   "count": 60,
+   "path": "uploads",
+   "bytes": 65725283,
+   "s": 9.4
+  },
+  "clips": {
+   "files": 16,
+   "ready": 15,
+   "statuses": {
+    "c03.mp4": {
+     "status": "rejected",
+     "code": "rejected",
+     "reason": ""
+    },
+    "c01.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c02.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c04.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c05.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c06.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c07.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c08.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c09.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c10.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c11.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c12.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c13.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c14.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c15.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    },
+    "c16.mp4": {
+     "status": "ready",
+     "code": null,
+     "reason": ""
+    }
+   },
+   "s": 25.9
+  },
+  "clip_records": {
+   "c12.mp4": {
+    "status": "ready",
+    "duration": 6.0,
+    "source_duration": 6.0,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "none",
+    "audio_used": false,
+    "c_vidup": 0.001219,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c02.mp4": {
+    "status": "ready",
+    "duration": 6.03,
+    "source_duration": 6.03,
+    "w": 720.0,
+    "h": 1280.0,
+    "audio_state": "no_speech",
+    "audio_used": true,
+    "c_vidup": 0.002045,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c14.mp4": {
+    "status": "ready",
+    "duration": 7.0,
+    "source_duration": 7.0,
+    "w": 720.0,
+    "h": 1280.0,
+    "audio_state": "none",
+    "audio_used": false,
+    "c_vidup": 0.001242,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c04.mp4": {
+    "status": "ready",
+    "duration": 9.03,
+    "source_duration": 9.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "no_speech",
+    "audio_used": true,
+    "c_vidup": 0.002377,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c03.mp4": {
+    "status": "rejected",
+    "c_vidup": 0.000401,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c16.mp4": {
+    "status": "ready",
+    "duration": 12.03,
+    "source_duration": 12.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "speech",
+    "audio_used": true,
+    "c_vidup": 0.002912,
+    "described": true,
+    "transcript_words": 32,
+    "transcript_head": "But do not create distractions. Remember that headlamps can be bright in the dark. Hold th"
+   },
+   "c07.mp4": {
+    "status": "ready",
+    "duration": 12.03,
+    "source_duration": 12.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "speech",
+    "audio_used": true,
+    "c_vidup": 0.002885,
+    "described": true,
+    "transcript_words": 36,
+    "transcript_head": "And always remember that mules have the right of way too. Listen to the skinners, do as th"
+   },
+   "c01.mp4": {
+    "status": "ready",
+    "duration": 8.03,
+    "source_duration": 8.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "no_speech",
+    "audio_used": true,
+    "c_vidup": 0.002276,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c09.mp4": {
+    "status": "ready",
+    "duration": 8.03,
+    "source_duration": 8.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "speech",
+    "audio_used": true,
+    "c_vidup": 0.002327,
+    "described": true,
+    "transcript_words": 15,
+    "transcript_head": "Next claim is 27. If you're going to Dallas-Fort Worth, it is D15. Key West."
+   },
+   "c11.mp4": {
+    "status": "ready",
+    "duration": 10.03,
+    "source_duration": 10.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "speech",
+    "audio_used": true,
+    "c_vidup": 0.002407,
+    "described": true,
+    "transcript_words": 26,
+    "transcript_head": "Park that includes artifacts, flowers, or any landmark. Pick up the rocks, but do not take"
+   },
+   "c13.mp4": {
+    "status": "ready",
+    "duration": 10.0,
+    "source_duration": 10.0,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "speech",
+    "audio_used": true,
+    "c_vidup": 0.002628,
+    "described": true,
+    "transcript_words": 25,
+    "transcript_head": "from sensitive places. Those are streams and water sources. Walk at least 80 paces. The ex"
+   },
+   "c10.mp4": {
+    "status": "ready",
+    "duration": 9.03,
+    "source_duration": 9.03,
+    "w": 720.0,
+    "h": 1280.0,
+    "audio_state": "no_speech",
+    "audio_used": true,
+    "c_vidup": 0.002374,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c08.mp4": {
+    "status": "ready",
+    "duration": 8.03,
+    "source_duration": 8.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "no_speech",
+    "audio_used": true,
+    "c_vidup": 0.002157,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c15.mp4": {
+    "status": "ready",
+    "duration": 9.0,
+    "source_duration": 9.0,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "none",
+    "audio_used": false,
+    "c_vidup": 0.00145,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c06.mp4": {
+    "status": "ready",
+    "duration": 8.03,
+    "source_duration": 8.03,
+    "w": 720.0,
+    "h": 1280.0,
+    "audio_state": "no_speech",
+    "audio_used": true,
+    "c_vidup": 0.002109,
+    "described": true,
+    "transcript_words": 0,
+    "transcript_head": ""
+   },
+   "c05.mp4": {
+    "status": "ready",
+    "duration": 12.03,
+    "source_duration": 12.03,
+    "w": 1280.0,
+    "h": 720.0,
+    "audio_state": "speech",
+    "audio_used": true,
+    "c_vidup": 0.00277,
+    "described": true,
+    "transcript_words": 31,
+    "transcript_head": "Dispose of waste properly. Pack it in, pack it out. What's this principle all about? Wheth"
+   }
+  },
+  "videos_upload": {},
+  "quote": {
+   "status": 200,
+   "credits": 2,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 2.0
+    }
+   ],
+   "eta_seconds": {
+    "low": 298,
+    "high": 491
+   },
+   "capacity": {
+    "fits_all": false,
+    "photos_fit": 47,
+    "clips_fit": 6,
+    "would_leave_out": 22,
+    "suggested_minutes": 5.0,
+    "plan_cap": 500,
+    "limited_by": "length"
+   },
+   "attachments": {
+    "photos": 60,
+    "videos": 15,
+    "sources": 0
+   },
+   "allowed": true,
+   "issues": [],
+   "model": "v1"
+  },
+  "generate": {
+   "status": 202,
+   "answer": "{'message': 'workflow started', 'video_id': '4f23d1a6-aeee-5de3-aeec-55b931ffee81', 'startDate': '2026-11-30T09:27:16.400000+00:00', 'look': {'style': 'real', 'asked': ['real'], 'adapted': [], 'presenter': False, 'chosen': 'real', 'applied': 'real', 'enforced': True, 'recipe': 'footage', 'extras': [], 'reason': None}}",
+   "attachments": 75
+  }
+ },
+ "case": 1,
+ "prompt": "Tell the story of our trip",
+ "caps_usd": {
+  "task_hard": 1.5,
+  "script": 0.85
+ },
+ "throwaway_user": "d23534c4...",
+ "polling_timeline": [
+  {
+   "t": 3.4,
+   "status": "STARTED_PROCESSING",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 409,
+   "cost_so_far": 0.0333
+  },
+  {
+   "t": 11.7,
+   "status": "PLOT_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 409,
+   "cost_so_far": 0.0333
+  },
+  {
+   "t": 85.7,
+   "status": "ASSETS_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": 11,
+   "scene_total": 19,
+   "live_line": "Adding footage to this scene",
+   "http": 409,
+   "cost_so_far": 0.1921
+  },
+  {
+   "t": 93.9,
+   "status": "ASSETS_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": 19,
+   "scene_total": 19,
+   "live_line": "Putting the scenes together",
+   "http": 409,
+   "cost_so_far": 0.1921
+  },
+  {
+   "t": 275.5,
+   "status": "ASSETS_CREATION",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": 19,
+   "scene_total": 19,
+   "live_line": "Adding the finishing touches",
+   "http": 409,
+   "cost_so_far": 0.2447
+  },
+  {
+   "t": 284.0,
+   "status": "COMPLETE",
+   "phase": null,
+   "phase_done": null,
+   "phase_total": null,
+   "phase_line": null,
+   "stage": null,
+   "scene_done": null,
+   "scene_total": null,
+   "live_line": null,
+   "http": 200,
+   "cost_so_far": 0.2457
+  }
+ ],
+ "video_id": "4f23d1a6-aeee-5de3-aeec-55b931ffee81",
+ "wall_s": 284,
+ "final_http": 200,
+ "row": {
+  "c_intake": 0.000139,
+  "c_photos": 0.033515,
+  "c_render": 0.053645,
+  "c_script": 0.088551,
+  "c_speech": 0.03669,
+  "c_vidup": 0.033178,
+  "cost_usd": 0.192073,
+  "credits_charged": 2.0,
+  "est_extra_usd": 0.0855,
+  "media_used": {
+   "clips_used": 2.0,
+   "photos_used": 52.0,
+   "total": 75.0
+  },
+  "n_attach": 75.0,
+  "n_beats": 19.0,
+  "planner": "v3",
+  "status": "COMPLETE",
+  "title": "Six Days Across the American West",
+  "vidup_ids": [
+   "8f5478a3c9e34ad3b12f86cbca5e6674",
+   "42fab4bd371e49c5bd287e663573d3cb",
+   "4b0ef5eb646d40e18870f51a7f60a03c",
+   "ed5098355f534326811a58dc3e9b7c59",
+   "d8879ba5460a43fc919b37b60054ddf0",
+   "865ff1dff3214529826c0ce078f9e11a",
+   "cae93b4cb30a4345a0a9d3453b625ef4",
+   "9552a2cb28e94983aece00dc2886e88b",
+   "b93efdfa201d437b80e1123f27d47543",
+   "b87c269bd91645e6bc55d6129e5aa8f2",
+   "0da46057de064ca4a019e4a56ba64035",
+   "b88b55fde94249639f1fc175d1fa1a97",
+   "4acf0b36ceba4384bc657c9ff2ba3dbf",
+   "d28d10968d554d73aa54e8d6cc2160f0",
+   "58e7c1e1f05245f4af345413b4ad6262"
+  ]
+ },
+ "total_cost_usd": 0.2457,
+ "response_fields": {
+  "used": {
+   "photos": 52,
+   "clips": 2,
+   "total": 75
+  },
+  "left_out": {
+   "count": 21
+  },
+  "left_out_line": "Your video uses 54 of your 75 photos and videos, the ones that fit its length best.",
+  "title": "Six Days Across the American West",
+  "duration_s": null,
+  "look": {
+   "applied": "real",
+   "by": "auto",
+   "cast": [],
+   "chosen": "real",
+   "extras": [],
+   "recipe": "footage",
+   "repaired": 0,
+   "share": 1,
+   "why": "Made from your own photos."
+  },
+  "planner": "v3",
+  "skipped_media": null
+ },
+ "ffprobe": {
+  "programs": [],
+  "stream_groups": [],
+  "streams": [
+   {
+    "codec_type": "video",
+    "width": 1080,
+    "height": 1920
+   },
+   {
+    "codec_type": "audio"
+   }
+  ],
+  "format": {
+   "duration": "121.000000",
+   "size": "72553344"
+  }
+ },
+ "generation_keys": [
+  "audio/042c4e6126e04b3b.f0.json",
+  "audio/042c4e6126e04b3b.words.json",
+  "audio/0594e83c9934ee5b.f0.json",
+  "audio/0594e83c9934ee5b.words.json",
+  "audio/0ff5d500332e4cc1.f0.json",
+  "audio/0ff5d500332e4cc1.words.json",
+  "audio/26891af46fb098b5.f0.json",
+  "audio/26891af46fb098b5.words.json",
+  "audio/27a9dfa7ba992a05.f0.json",
+  "audio/27a9dfa7ba992a05.words.json",
+  "audio/2e4e37f9aef78089.f0.json",
+  "audio/2e4e37f9aef78089.words.json",
+  "audio/3d1e530e3ed768af.f0.json",
+  "audio/3d1e530e3ed768af.words.json",
+  "audio/4dbdc4b2c0320f12.f0.json",
+  "audio/4dbdc4b2c0320f12.words.json",
+  "audio/5f47c072db493d2f.f0.json",
+  "audio/5f47c072db493d2f.words.json",
+  "audio/7403b61bae79c4e5.f0.json",
+  "audio/7403b61bae79c4e5.words.json",
+  "audio/7975189b92bd1a9b.f0.json",
+  "audio/7975189b92bd1a9b.words.json",
+  "audio/8dc31aa34e83137a.f0.json",
+  "audio/8dc31aa34e83137a.words.json",
+  "audio/97d71a563575a295.f0.json",
+  "audio/97d71a563575a295.words.json",
+  "audio/b16bf76a9f68c379.f0.json",
+  "audio/b16bf76a9f68c379.words.json",
+  "audio/d77d48cbc9ff72af.f0.json",
+  "audio/d77d48cbc9ff72af.words.json",
+  "audio/e296887541d91456.f0.json",
+  "audio/e296887541d91456.words.json",
+  "audio/e88f22e8d6d46f38.f0.json",
+  "audio/e88f22e8d6d46f38.words.json",
+  "audio/ed4203a42964fb83.f0.json",
+  "audio/ed4203a42964fb83.words.json",
+  "plan_r1.json",
+  "segments/f_0f4e72c7cb9274abf9478d9d.ts",
+  "segments/f_1876285db9e8fd790649dba3.ts",
+  "segments/f_1ece068bc2ccf7a499ce545b.ts"
+ ],
+ "artefact_fetch_error": "RuntimeError('no library video: no digests')",
+ "state_machine": {
+  "first_entered_s": {
+   "V2Resume?": 0.0,
+   "V2NeedsUnderstand?": 0.0,
+   "V2NeedsPrepare?": 0.0,
+   "V2Plan": 0.0,
+   "V2PromptLegit?": 78.6,
+   "V2NeedsCut?": 78.6,
+   "V2Beats": 78.6,
+   "V2Beat": 78.6,
+   "V2Timeline": 84.8,
+   "V2Render": 88.0,
+   "V2Chunks": 88.0,
+   "V2Audio": 88.0,
+   "V2ChunkSize?": 88.0,
+   "V2RenderChunkHd": 88.1,
+   "V2MarkFanOut?": 269.6,
+   "V2Finalize": 269.6,
+   "V2Gate?": 276.0,
+   "V2Done": 276.0
+  },
+  "polls": {
+   "V2UnderstandCheck": 0,
+   "V2UnderstandWait": 0,
+   "V2PrepareCheck": 0,
+   "V2CutCheck": 0
+  },
+  "total_s": 276.0
+ },
+ "cloudwatch": {
+  "v2_plan:CLIP_CAPACITY": [],
+  "v2_plan:STORY_POOL": [
+   "[WARNING]\t2026-11-30T09:27:19.347Z\t9f51f289-c499-4835-ac29-5f2d3c9ffeb9\tSTORY_POOL items=15 clips_shown=15 of 15 photos=60 photo_pool=None pool_s=132.6 total_s=102.0 clip_need_s=118.15 photo_need_s=60.0 left_out=0 clip_tokens=1033 own_sound_cap_s=48.0"
+  ],
+  "v2_plan:STORY_CLIPS": [
+   "[WARNING]\t2026-11-30T09:27:46.431Z\t9f51f289-c499-4835-ac29-5f2d3c9ffeb9\tSTORY_CLIPS seen=15 chosen=2 unused=13 sources_chosen=0"
+  ],
+  "v2_plan:STORY_JSON": [
+   "[WARNING]\t2026-11-30T09:27:46.427Z\t9f51f289-c499-4835-ac29-5f2d3c9ffeb9\tSTORY_JSON {\"chapters\":[{\"title\":\"Setting Out: Forests and Peaks\",\"moments\":[{\"c\":[\"V1\"],\"l\":\"clip\",\"r\":\"opening\"},{\"p\":[\"P4\"],\"l\":\"single\",\"r\":\"establishing\"},{\"p\":[\"P1\",\"P2\",\"P5\",\"P6\",\"P3\",\"P9\",\"P10\"],\"l\":\"collage\",\"r\":\"detail\"},{\"p\":[\"P8\",\"P7\"],\"l\":\"sequence\",\"r\":\"people\"}]},{\"title\":\"Trails and Maps\",\"moments\":[{\"p\":[\"P11\",\"P12\",\"P13\",\"P19\"],\"l\":\"collage\",\"r\":\"people\"},{\"p\":[\"P14\",\"P16\",\"P15\"],\"l\":\"sequence\",\"r\":\"detail\"},{\"p\":[\"P17\",\"P18\",\"P20\"],\"l\":\"sequence\",\"r\":\"transition\"}]},{\"title\":\"Wetlands and Red Rock\",\"mome"
+  ],
+  "v2_plan:STORY_MOMENTS_BOUND": [],
+  "v2_plan:RESEARCH_SKIPPED": [
+   "[WARNING]\t2026-11-30T09:27:47.620Z\t9f51f289-c499-4835-ac29-5f2d3c9ffeb9\tRESEARCH_SKIPPED reason=personal_story"
+  ],
+  "v2_plan:V3_DURATION_FIXED": [],
+  "v2_plan:V3_AUTO_RETRY": [],
+  "v2_plan:V3_LENGTH_SHED": [],
+  "v2_plan:plan warnings": [
+   "[WARNING]\t2026-11-30T09:28:34.857Z\t9f51f289-c499-4835-ac29-5f2d3c9ffeb9\tplan warnings: ['beat 06f9d479: video V12 has speech: the narration moved to the beat before it']"
+  ],
+  "v2_plan:ART_DIRECTION": [
+   "[WARNING]\t2026-11-30T09:28:33.952Z\t9f51f289-c499-4835-ac29-5f2d3c9ffeb9\tART_DIRECTION recipe=footage by=auto chosen=real share=1.0 written=1.0 repaired=0 systems=2"
+  ],
+  "v2_plan:research:": [],
+  "VideoGenerationSFLauncher:UNDERSTAND_": [],
+  "VideoGenerationSFLauncher:CUT_": [],
+  "VideoGenerationSFLauncher:PREPARE_MEDIA": [],
+  "videomk-qa-vidup-analyse:MOMENT_": [],
+  "videomk-qa-vidup-analyse:SAFETY_STRIKE": [],
+  "videomk-qa-vidup-analyse:VIDUP_DONE": []
+ },
+ "safety_rows": {
+  "count": 1,
+  "categories": [
+   "other_harm"
+  ]
+ },
+ "cache_proof": {
+  "ok": false,
+  "summary": null,
+  "results": []
+ },
+ "cleanup": {
+  "delete_video": 200,
+  "assets_objects_removed_by_sweep": 0,
+  "media_objects_removed_by_sweep": 0,
+  "vidup_objects_removed_by_sweep": 0,
+  "lvd_objects_removed_by_sweep": 0,
+  "usage_rows_deleted": 3,
+  "MediaLibraryMediaTable": 0,
+  "Wallet": 3,
+  "Entitlements": 1,
+  "AccountFlags": 0,
+  "SafetyTable": 1,
+  "lvd_job_rows_left": 0,
+  "cognito_user": "deleted"
+ },
+ "total_wall_s": 353
+}
