@@ -183,3 +183,97 @@ Risks (not questions): understanding cost scales with attachments, not length (Q
 
 ## 6. Verification record
 Design only. Read: AGENTS.md, `docs/LONG_VIDEO_*`, `CLIPS.md`, `CLIP_LED_PLANNING`, `MANY_PHOTOS`, `MEDIA_VIDEOS_RAW`, `MEDIA_LARGE_VIDEO_UPLOAD`; code in `common/vidup*.py`, `common/lv_plan.py`, `lambdas/lv/*`, `engine/plan.py`, `engine/curate.py`, `engine/own_media.py`, `engine/v3/stages.py`, `engine/pipeline.py`, `engine/audio.py`, `sf_launcher.py`, `prepare_media.py`, `vidup_stack.py`, Android `VideoClip.kt`, `LongVideoComposer.kt`, `CreateScreen.kt`, `ComposerViewModel.kt`, `AddPhotosSheet.kt`, `strings_longvideo.xml`; the owner's screenshot (build 479403). Spend: USD 0.00. No AWS call, no switch changed.
+
+## 7. Addendum: the person's media is an asset for ANY scene (30 Nov 2026, branch `one-flow-addendum`)
+
+**Owner (30 Nov, verbatim):** "The whole point about uploading videos and photos is that the producer can produce ANY video. Maybe a video with the animated cartoons, and it's projecting that other video inside another square. The whole point is full freedom, full imagination. In the end the prompt of the user is what directs what to do with the videos or the images. Or if I want to mix my videos with other media videos. Anything should be possible."
+
+Design only, USD 0, no code. Same labels (**M**, **E**, **R** = read in code, not executed). Sections 1 to 6 stand; this section widens section 3: a moment or a photo is not "a clip scene between photo scenes", it is an asset the producer may place in a **media slot** of any scene type and look.
+
+### 7.0 Three findings that decide the work
+
+| # | Finding (R) | Where | Consequence |
+|---|---|---|---|
+| F1 | **Attaching any photo or video forces the look to `real`.** `if look != "real" and (media_count > 0 or deck): applied, reason = "real", "own_photos"`; the words-based resolver also drops whiteboard and cartoon when `photos`. | `common/look_choice.py` 174, `common/looks.py` 188 to 200 | "Cartoon friends watch my videos" is impossible today whatever the engine can draw. The gate is the first thing to change. |
+| F2 | **A beat may already carry the person's ids on ANY scene type** (`beat["media"]` is in the beat-sheet schema whenever media is attached), **but only six types honour them**: `image`, `gallery`, `clip`, `photo_frame`, `chapter_card`, `photo_collage` (`overlay_media`). On any other type the ids are ignored without a word. | `engine/v3/stages.py` 263, 832 to 852 | The director's side of a media slot exists. What is missing is code that places the id in each element, not a prompt rule. |
+| F3 | **Every scene can already read clip frames**: `SceneCtx.resolve_clip(key)` is given to every `draw`; a windowed clip drawing exists (`_draw_clip_framed`, the 4K "card"); the mixer takes `props.clip_audio` from any timeline scene, whatever its type. The cartoon stage already has a **board rectangle** per backdrop, shape and cast (never behind a character, above the caption band), and the presenter already draws a picture into it (`_draw_picture`). | `scenes/base.py` 25, `scenes/viz_scenes.py` 715, `pipeline.py` 100, `stage_plan.py`, `scenes/elements/presenter.py` 600 | A video inset on the cartoon board is a small change: frames instead of one image in a rectangle that is already safe. |
+
+### 7.1 What the engine can do today with own photos and own clips
+
+| Look / scene type | Own photo | Own video | How today, or why not (R) |
+|---|---|---|---|
+| Real: `image` | yes | no | full frame; shown whole over a blurred copy when a crop would lose too much (`contain`), crop centre from `focus_point` (a contrast heuristic, not a face detector) |
+| Real: `gallery` | yes, 2 to 6 | no | photo ids only (`props.photos`) |
+| Real: `photo_frame`, `photo_collage` (3 to 9), `chapter_card` | yes | no | `_photo_kit`: ids must be photo ids (`K.photo_id`, `K.id_list`), assets come from `ctx.media_items` and `resolve_image`; a cell is filled only when its shape is close, else the photo is shown whole ("no face is ever cut off") |
+| Real: `clip` | no | **yes**, full frame | `fit` = fill / fit (whole, over a blur) / card (own size, never enlarged) from `vidup.placement_rule` (fill only when enlargement <= 1.5x and crop loss <= 35 %); effects start / freeze / reverse / loop; own sound ducked under the narration; first 5 s only; ids `V1` to `V9` only (section 2.1) |
+| Real: `annotated_image` | no | no | stock only (`image_query`; its `prepare` calls `make_photo` without the person's items) |
+| Real: `title`, `bullets`, `stat`, `quote`, `chart`, `diagram`, `timeline`, `kinetic_text`, `checklist`, `steps`, `map`, `table`, `dialogue`, `headline`, `icons` and the other data types | no | no | no picture input at all: they draw on the theme background |
+| Cartoon: `presenter` (the only narrated type on the cartoon menu) | no | no | has a picture slot on the board (`image_query` -> stock photo, `_prepare` passes `media_items: []`), plus card points, a chart or a hand-drawn board. No own-photo prop, no clip path. And F1 keeps the look from being cartoon at all once media is attached |
+| Cartoon: `vector_scene` | no | no | catalog art only (`catalog_id`) |
+| Whiteboard: `whiteboard` (the only type on its menu) | no | no | items are `draw`, `write`, `chart`, `mark`, `connect` on a cell grid; no picture item; F1 as well |
+| Decks: `slide` | n/a | n/a | the deck's own pages |
+
+Also true today: stock and own footage **can** share one real-look video (`clip` beat with an id = own, without = stock; `own_media_only` turns stock off). But any own media sets `own = photos or video_assets` in `director.direct`, which switches off web escalation, the grounding check and script extension and adds the `photo-memories` skill (R184, done to stop research taking over a personal video). So "explain volcanoes with my field clips plus research" is weakened today.
+**Where a video inset is impossible today and why:** everywhere except the full-frame `clip` scene, because no other element reads a clip key, `beat_handler` prepares the person's clip only inside `make_clip` (scene type `clip`), `timeline` sets `clip_audio` only for that type, and `overlay_media` drops the id. None of these is a renderer limit (F3).
+
+### 7.2 Target: one media slot model
+
+**Rule: any scene element that can show an image can show a person's photo or a moment of a person's video.** One helper (`scenes/media_slot.py`, new) draws a slot; elements declare slots; the placement of ids stays in code.
+
+| Part | Design |
+|---|---|
+| Slot | `{rect (from the element's own layout), source: P# | V# | stock query, fit, frame, sound}`. An element declares `media = {"slots": n, "kinds": ("photo", "video")}` on its `Element` record; `overlay_media` becomes generic: it fills the declared slots from the beat's `media` ids in order (photo ids to photo-capable slots, video ids to video-capable ones) and leaves the rest of the props to the model as today. |
+| How the director is told | No new prompt rules. (1) The catalogue entries it already reads (`P#` caption, `V#` digest with length and speech). (2) The scene menu lines are generated from the registry, so a type with a slot says so in its own line (data from `Element.media`, not a written rule). (3) The existing `media` field of a beat carries the ids. The person's prompt decides the look and the use; nothing forces "photo story" except the absence of any wish. |
+| Look gate (F1) | A look the person chose or asked for in words is kept with media attached; `own_photos` stops being a reason to change it. With no wish, media still gives the real look (today's behaviour, the photo story). |
+| Fit | The existing rule, applied to the slot's rectangle instead of the frame: `fill` only when enlargement <= 1.5x and crop loss <= 35 %, else `fit` (whole, over a blur or the slot's own mat), else `card` at native size. **Insets default to `fit`: nothing is cropped, so no face is cut.** |
+| Frame style | From the look, not the model: cartoon board = a screen or board with a border in the backdrop's palette; whiteboard = a taped photo; real look = the existing polaroid / matte / rounded styles. |
+| Sound | Section 3.2 rule per slot. At most ONE slot with sound per scene. A moment with speech: nobody narrates or talks over it (cartoon characters react before or after, in their own beats). |
+| Duration | A video slot plays its moment once (2.5 to 20 s), holds the last frame, never loops (existing rules). The scene lasts at least the moment when the moment has speech; otherwise the narration decides and the moment is trimmed from its end. |
+| Stock and own together | A slot's source is an id or a stock query, so own and stock footage mix inside one video and inside one split scene. `own_media_only` still forces own. The research and grounding machinery follows the REQUEST (a topic to explain keeps it; a personal story does not), not the mere presence of media: this needs care, R184 fixed a real failure in the other direction (risk R-a). |
+
+**Deterministic guards (pure functions, tested without a model):**
+
+| Guard | Rule |
+|---|---|
+| Aspect and crop | `placement_rule` on the slot rectangle (numbers above). Never upscale beyond 1.5x. |
+| Faces | There is no face detector in the engine today (only a top-leaning crop, `_photo_kit.cover(focus=0.38)`, and `focus_point`). Until one exists, any slot smaller than the frame uses `fit`; a full-frame crop keeps today's rules. Optional later: a subject box per photo from the catalogue answer (data, one field). |
+| Text and faces | No text is ever drawn inside a slot's rectangle; captions keep their band; a title over full-frame media sits on the existing bottom scrim. Slots never enter the caption band (the cartoon board rectangle already guarantees it). |
+| Size | A video slot is at least 30 % of the frame's width; below that the slot shows a still frame of the moment. |
+| How many | At most 2 moving slots in one scene, at most 1 with sound, at most 4 photos + 1 video in a collage (**E**, set by the benchmark in M4). |
+| Ids | Only this video's own assets (the existing prefix check on `clip_asset` / `audio_key`); the vision verdict on every cut that is shown (section 3.1). |
+
+**Render cost and time of insets (E unless marked):** a full-frame clip scene costs 57 ms per frame on a laptop and about 190 ms on Lambda **M** (`docs/CLIPS.md`). An inset adds one JPEG decode and one resize per frame per slot on top of the host scene: about 10 to 25 ms on Lambda, so roughly +5 to 15 % on the chunks that have an inset; memory +3.3 MB per second of 720p footage **M** per slot (a 20 s moment: about 65 MB; less if frames are stored at slot size). Render money about +USD 0.005 to 0.015 per minute of video with insets, on about 0.09 per minute at 1080p. The host cost of a presenter scene per frame is not in any record I found: M4 measures it. No change to chunking, the 10-minute chunk limit, or finalize.
+
+### 7.3 Slices added to the plan
+
+| # | Capability | Effort | Lands with | Notes |
+|---|---|---|---|---|
+| M0 | `media_slot` helper; **cartoon board shows the person's photo or video** (presenter `photo` / `user_clip` on the board rectangle, sound through `clip_audio`); look gate keeps a chosen cartoon look with media; generic `overlay_media` for declared slots | **S** (2 to 3 d) | S1 (works with today's 5 s clips, better with S1's 20 s) | **Cheapest visible win.** Uses the stage plan's board rectangle as is. |
+| M1 | Video in the photo types: `photo_frame`, `gallery`, `photo_collage` (one moving tile), `chapter_card` and `title` over the person's video with the scrim | **S-M** (2 to 4 d) | S1 | real look; no layout change, the tile is a slot |
+| M2 | **Explainer inset and split screen**: `bullets`, `stat`, `quote`, `checklist`, `steps`, `kinetic_text` with a side slot; a two-slot split (own + own, or own + stock); menu lines generated from the registry; research follows the request, not the media | **M** (4 to 6 d) | S2 | each element needs a second layout (text beside a slot) in 4 aspects |
+| M3 | **Whiteboard pinned media**: a new solid item kind (`pin`) in the board layout (boxes, collisions and marks already handle `chart` solids); look gate for whiteboard | **M** (3 to 5 d) | after M2 | arrows and marks can point at the pinned photo |
+| M4 | Guards and numbers: slot placement tests (pure), render benchmark of insets on one chunk, ONE real QA video (cartoon + two own clips, cap USD 1.00) | **S** | with M0, repeated after M2 | evidence by `record_test_run.py --manual` |
+| M5 | Later, not planned now: a screen prop inside catalog `vector_scene` art, picture-in-picture over stock footage, per-slot effects (zoom to a face, freeze and annotate), generated scenes around the person's media | **L** | after S4 | needs art work per backdrop or a subject detector |
+
+Order with the earlier plan: S0 -> S1 + **M0** + **M1** -> S2 + **M2** -> **M3** -> S3/S4 with **M4**. R242 should know from M0 on that the look picker stays enabled when media is attached.
+
+### 7.4 Acceptance examples
+
+| Prompt | What the producer should be able to do | Possible after |
+|---|---|---|
+| "Cartoon friends watch my trip videos on a big screen and comment" | cartoon look kept; 2 or 3 characters on a backdrop; the board rectangle plays moments of the videos; characters talk between moments, never over a moment with speech; photos on the same screen | **M0** with short clips (first 5 to 20 s); moments from long videos after S2 |
+| "Explain about my trip" (photos and clips of any length) | real look; chapters from the catalogue and digests; clips with their sound, photo collages, titles; several moments from one long video; left-out line | today for up to 9 clips of 5 s; S0 for many; S1 for 20 s; **S2 for any length** |
+| "Summarize this 2-hour talk" | a particular case of the same flow: the digest gives candidates, the producer keeps the moments that carry the talk in the speaker's own sound, with a title, bridges of narration and a closing card | **S2** |
+| "Mix my surf clips with stock ocean footage and a title" | own and stock `clip` beats in one video, a title card; later a title over the clip and a split screen | today in part (9 clips, 5 s, title card); S1 for longer clips; title over video **M1**; split screen **M2** |
+| "A whiteboard lesson about volcanoes using my field photos" | whiteboard look kept; photos pinned on the board, arrows and labels pointing at them; research kept | **M3** (and the research switch from M2) |
+| "My photos as a collage while the fox tells the story" | cartoon look; the board shows one photo per beat (M0) or a collage inside the board (M2) | **M0**, richer after **M2** |
+| "Three tips for surfing, each with one of my clips beside it" | explainer look: `bullets` / `steps` with a side slot playing the clip, sound low under the narration | **M2** |
+
+### 7.5 Risks added
+* **R-a (quality):** turning research and grounding back on when own media is attached can bring back the R184 failure (research took over a personal video). It must follow the request's kind, tested on the saved Mattia plan fixture before any live call.
+* **R-b (look gate):** released apps disable or reinterpret the look picker when media is attached; the server change is safe (it only stops overriding), the apps need R242's design.
+* **R-c (legibility):** an inset under 30 % of the frame is hard to read on a phone; the size guard and the 9:16 layouts ("board above the heads" in tall frames) decide whether cartoon + video works in vertical videos. Check stills first (free), then one video.
+* **R-d (render):** the inset cost is an estimate until M4; two moving slots in 4K is the case to measure before allowing it.
+* **R-e (expectation):** "anything should be possible" is met by slots in every look, not by free composition (M5). Say so to the owner with the acceptance table.
+
+Read for this addendum: `engine/scenes/__init__.py`, `registry.py`, `viz_scenes.py`, `elements/presenter.py`, `photo_layouts.py`, `_photo_kit.py`, `people_media.py`, `vector_scene.py`, `whiteboard.py`, `engine/stage_plan.py`, `stand_zone.py`, `whiteboard/spec.py`, `v3/stages.py`, `v3/schemas.py`, `v3/prompts/menu.py`, `v3/director.py`, `common/look_choice.py`, `common/looks.py`, `common/own_media_only.py`, `common/vidup.py`, `engine/timeline.py`, `engine/pipeline.py`. Nothing was executed; spend USD 0.00.
