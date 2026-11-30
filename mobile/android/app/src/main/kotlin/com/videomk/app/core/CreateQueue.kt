@@ -71,17 +71,38 @@ data class QueuedCreate(
     val filesDone: Int get() = files.count { it.serverId != null }
     val filesLeft: Boolean get() = files.any { it.serverId == null }
 
-    /** What the Videos card shows for this request. */
-    fun toPending(): PendingVideo = PendingVideo(
+    /**
+     * What the Videos card shows for this request. R293: a request that waits says WHY, in one of its own states ([PendingVideo.State.Preparing], [Retrying][PendingVideo.State.Retrying],
+     * [SignIn][PendingVideo.State.SignIn]); the plain [PendingVideo.State.Waiting] is only "about to go". [signedIn]: false when nobody is signed in on the phone.
+     */
+    fun toPending(signedIn: Boolean = true): PendingVideo = PendingVideo(
         id = id, brief = brief, options = options, photoCount = files.size, createdAtMillis = createdAt, title = title,
         state = when (status) {
-            QueueStatus.Waiting -> if (files.isNotEmpty() && filesLeft && filesDone > 0) PendingVideo.State.Uploading(filesDone, files.size) else PendingVideo.State.Waiting
-            QueueStatus.Sending -> if (files.isNotEmpty() && filesLeft) PendingVideo.State.Uploading(filesDone, files.size) else PendingVideo.State.Sending
+            QueueStatus.Waiting -> when {
+                files.isNotEmpty() && filesLeft && filesDone > 0 -> PendingVideo.State.Uploading(filesDone, files.size)
+                !signedIn -> PendingVideo.State.SignIn
+                waits.isNotEmpty() -> preparing()
+                attempts > 0 -> PendingVideo.State.Retrying(nextAttemptAt)
+                else -> PendingVideo.State.Waiting
+            }
+            QueueStatus.Sending -> when {
+                files.isNotEmpty() && filesLeft -> PendingVideo.State.Uploading(filesDone, files.size)
+                attempts > 0 -> PendingVideo.State.Retrying(0)   // a retry is running now
+                else -> PendingVideo.State.Sending
+            }
             QueueStatus.Paused -> if (waitingWifi) PendingVideo.State.WaitingWifi else PendingVideo.State.Paused
             QueueStatus.Accepted -> PendingVideo.State.Accepted(videoId.orEmpty())
             QueueStatus.Failed -> PendingVideo.State.Failed(message.orEmpty(), editable)
         },
     )
+
+    /** R293: the real counts, photos and phone videos together, as the card counts them elsewhere ("3 of 12"): what is up or ready so far, of everything the request has. */
+    private fun preparing(): PendingVideo.State.Preparing {
+        val videos = maxOf(phoneVideos, waits.size)
+        val total = (files.size + videos).coerceAtLeast(1)
+        val done = (filesDone + (videos - waits.size)).coerceIn(0, total)
+        return PendingVideo.State.Preparing(done, total)
+    }
 }
 
 /** How long to wait before the next try: 15 s, 30 s, 1 min, 2, 5, 10, 20, then 30 minutes for as long as it takes. */

@@ -28,8 +28,17 @@ data class PendingVideo(
     val shownTitle: String get() = title?.takeIf { it.isNotBlank() } ?: brief.ifBlank { Txt.s(R.string.lib_new_video) }   // a video made from media alone has no words: "New video"
     sealed interface State {
         data object Sending : State
-        /** R205: saved on the phone, waiting for its turn to be sent ("Waiting to send"). */
+        /** R205: saved on the phone, about to be sent: a moment ("Sending your request…"). R293: the other reasons for waiting have their own states below, so the card never says only "waiting". */
         data object Waiting : State
+        /** R293: phone videos are still being cut, uploaded or prepared before the request can go ("Getting your videos ready, 3 of 12"). */
+        data class Preparing(val done: Int, val total: Int) : State
+        /**
+         * R293: the server answered with a problem and the app tries again by itself. [atMillis] is when (the countdown shows the seconds left); 0 or a time already past: the try is running now
+         * ("Trying again…"). Derived from the saved request (`attempts`, `nextAttemptAt`), so it survives a restart.
+         */
+        data class Retrying(val atMillis: Long) : State
+        /** R293: nobody is signed in: the request waits and goes on after the next sign in ("Sign in to continue"). */
+        data object SignIn : State
         /** R205: no connection: nothing is lost, it goes on by itself when the connection is back ("Paused: no connection"). */
         data object Paused : State
         /** R249 (spec 3.6): mobile data with a lot still to send: "Waiting for Wi-Fi", with one tap "Use mobile data". Goes on by itself on Wi-Fi. */

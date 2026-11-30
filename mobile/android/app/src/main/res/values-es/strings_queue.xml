@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- R205: una solicitud guardada en el teléfono y enviada en segundo plano. Frases sencillas, sin jerga. -->
-    <string name="queue_waiting">Esperando para enviar</string>
+    <!-- R293: una solicitud que espera dice por qué, en una frase sencilla (core/QueueWords.kt) -->
+    <string name="queue_preparing">Preparando tus videos, %1$d de %2$d</string>
+    <plurals name="queue_retry_seconds">
+        <item quantity="one">Hubo un problema de nuestro lado. Reintentamos en %1$d segundo</item>
+        <item quantity="other">Hubo un problema de nuestro lado. Reintentamos en %1$d segundos</item>
+    </plurals>
+    <plurals name="queue_retry_minutes">
+        <item quantity="one">Hubo un problema de nuestro lado. Reintentamos en %1$d minuto</item>
+        <item quantity="other">Hubo un problema de nuestro lado. Reintentamos en %1$d minutos</item>
+    </plurals>
+    <string name="queue_retrying">Reintentando…</string>
+    <string name="queue_sign_in">Inicia sesión para continuar</string>
+    <string name="queue_try_now">Reintentar ahora</string>
     <string name="queue_paused">En pausa: sin conexión. Seguirá sola cuando vuelva la conexión.</string>
     <string name="queue_card_desc">%1$s. %2$s</string>
     <plurals name="queue_failed_tries">

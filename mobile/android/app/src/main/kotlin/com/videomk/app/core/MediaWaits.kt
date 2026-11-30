@@ -84,9 +84,9 @@ object MediaWaits {
 }
 
 /** The card of a request that waits for videos: from the saved request and what the device says about its videos right now. */
-fun QueuedCreate.toPending(source: MediaSource?): PendingVideo {
-    val base = toPending()
-    if (waits.isEmpty() || status == QueueStatus.Accepted || status == QueueStatus.Failed) return base
+fun QueuedCreate.toPending(source: MediaSource?, signedIn: Boolean = true): PendingVideo {
+    val base = toPending(signedIn)
+    if (waits.isEmpty() || status == QueueStatus.Accepted || status == QueueStatus.Failed || base.state == PendingVideo.State.SignIn) return base
     val v = MediaWaits.view(waits, source)
     val total = (files.size + maxOf(phoneVideos, waits.size)).coerceAtLeast(1)
     val doneVideos = (maxOf(phoneVideos, waits.size) - v.unfinished).coerceAtLeast(0)

@@ -165,7 +165,7 @@ class AppViewModelTest {
         a.dismissPending(f.id)   // what the hand-over does once Create's new request is saved (see EditAgainFromSavedTest)
         backend.startError = ApiError.Server
         a.submitStart("Another video of the beach", CreateOptions(), holdMillis = 0)
-        assertEquals(PendingVideo.State.Waiting, a.state.value.pending.single().state)      // R205: a hiccup is waited out and tried again by itself; only after its tries run out is it "Couldn't send" with Try again
+        assertTrue(a.state.value.pending.single().state is PendingVideo.State.Retrying)      // R205: a hiccup is waited out and tried again by itself; only after its tries run out is it "Couldn't send" with Try again. R293: the card says so ("A problem on our side. Trying again in 15 seconds")
     }
 
     @Test fun `Edit and send again brings the attachments back - library items, clips and the photos still held in memory`() = runBlocking {
@@ -294,7 +294,7 @@ class AppViewModelTest {
         assertEquals(com.videomk.app.core.SubmitOutcome.Accepted, a.submitAwait("Explain rainbows please", CreateOptions()))
         backend.startError = ApiError.Server
         assertEquals(com.videomk.app.core.SubmitOutcome.Accepted, a.submitAwait("Explain clouds please", CreateOptions()))
-        assertEquals(listOf(PendingVideo.State.Waiting), a.state.value.pending.filter { it.acceptedVideoId == null }.map { it.state })   // R205: "Waiting to send", tried again by itself
+        assertTrue(a.state.value.pending.filter { it.acceptedVideoId == null }.single().state is PendingVideo.State.Retrying)   // R205: tried again by itself. R293: and the card says why ("A problem on our side...")
     }
 
     @Test fun `photos are uploaded first and their ids go into the request`() = runBlocking {

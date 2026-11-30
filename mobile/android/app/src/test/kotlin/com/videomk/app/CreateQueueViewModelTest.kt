@@ -85,6 +85,32 @@ class CreateQueueViewModelTest {
         assertTrue(second.state.value.pending.single().state is PendingVideo.State.Accepted)
     }
 
+    @Test fun `R293 a server problem shows the countdown on the card and Try now sends the same request at once`() = runBlocking<Unit> {
+        val a = signedIn()
+        backend.startError = ApiError.Server
+        a.submitStart("Explain absolutely all the history of the kotisark", CreateOptions(), holdMillis = 0)
+        val card = a.state.value.pending.single()
+        assertEquals(PendingVideo.State.Retrying(now + 15_000), card.state)
+        assertEquals(1, backend.startCalls.size)
+        backend.startError = null
+        a.tryNow(card.id)   // no waiting for the 15 seconds
+        assertEquals(2, backend.startCalls.size); assertEquals(card.id, backend.startCalls.last().second)
+        assertEquals(PendingVideo.State.Accepted("new-video"), a.state.value.pending.single().state)
+        a.tryNow(card.id)   // nothing to try on a request the server has: ignored
+        assertEquals(2, backend.startCalls.size)
+    }
+
+    @Test fun `R293 a request is only retried at once from a card that is counting down`() = runBlocking<Unit> {
+        val a = signedIn()
+        backend.uploadError = ApiError.Network
+        a.submitStart("Explain absolutely all the history of the kotisark", CreateOptions(), listOf(byteArrayOf(1)), holdMillis = 0)
+        val card = a.state.value.pending.single()
+        assertEquals(PendingVideo.State.Paused, card.state)
+        backend.uploadError = null
+        a.tryNow(card.id)   // paused for no connection: that has its own rule, Try now is not offered and does nothing
+        assertTrue(backend.startCalls.isEmpty())
+    }
+
     @Test fun `once the server lists the video the saved request is forgotten`() = runBlocking<Unit> {
         val a = signedIn()
         backend.videos = listOf(VideoItem("new-video", VideoStatus.Running(VideoStatus.Stage.Starting)))
