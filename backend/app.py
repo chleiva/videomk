@@ -109,6 +109,27 @@ if app.node.try_get_context("longVideo"):   # long-video summarization (docs/LON
                    env=cdk.Environment(account=_cfg["account"], region=_cfg["region"]))
     app.synth()
     raise SystemExit(0)
+if app.node.try_get_context("lvDigest"):   # the video digest (R247, docs/VIDEO_DIGEST_CONTRACT_2026-11-30.md): understands a source video as a few hundred tokens of text; internal, a stack of its own next to the lv one. The main stack is not built.
+    from lv_digest_stack import DEFAULT_CALLERS, VideoDigestStack, main_stack_values as _lvd_main
+    _stage = str(app.node.try_get_context("stage") or "")
+    with open(os.path.join(os.path.dirname(__file__), "stages.json")) as f:
+        _cfg = json.load(f)[_stage]
+    _cli = os.getenv("CDK_DEFAULT_ACCOUNT")
+    if _cli and _cli != _cfg["account"]:
+        raise SystemExit(f"Refusing: stage '{_stage}' belongs to account {_cfg['account']} but credentials are for {_cli}.")
+    _given = app.node.try_get_context("lvdMainValues")
+    if _given:
+        _main = json.loads(_given) if isinstance(_given, str) else _given
+    else:
+        import boto3
+        _callers = app.node.try_get_context("lvdCallers")   # the names of the main-stack functions that may invoke the digest API (their roles go in its resource policy); default the launcher
+        _callers = json.loads(_callers) if isinstance(_callers, str) else (_callers or list(DEFAULT_CALLERS))
+        _main = _lvd_main(boto3.Session(profile_name=_cfg["profile"], region_name=_cfg["region"]), _callers)
+    VideoDigestStack(app, f"videomk-{_stage}-lvd", stage=_stage, main=_main, is_prod=_stage == "prod", daily_usd=float(app.node.try_get_context("lvdDailyUsd") or 5), user_daily_usd=float(app.node.try_get_context("lvdUserDailyUsd") or 3),
+                     max_active=int(app.node.try_get_context("lvdMaxActive") or 8), cache_days=int(app.node.try_get_context("lvdCacheDays") or 30), plan_model_id=str(app.node.try_get_context("planModelId") or ""),
+                     env=cdk.Environment(account=_cfg["account"], region=_cfg["region"]))
+    app.synth()
+    raise SystemExit(0)
 stage = app.node.try_get_context("stage")
 with open(os.path.join(os.path.dirname(__file__), "stages.json")) as f:
     stages = json.load(f)

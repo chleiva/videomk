@@ -284,6 +284,12 @@ def _pause_move(t: float, is_start: bool, pm: PauseMap, lo: float, hi: float, wi
     return t
 
 
+def snap_boundary(t: float, pm: "PauseMap", lo: float, hi: float, window: float = PAUSE_END_WINDOW_S) -> float:
+    """R247 (the digest): ONE boundary between two neighbouring moments moved out of a spoken word with the SAME rules as a cut end (R213 pauses, R231 word gaps and sentence ends): `t` itself when it is already in a pause or
+    in silence, else the best pause within `window` seconds and inside [lo, hi]. `pm` = PauseMap(pauses, speech), built once by the caller. Pure; an empty map (no speech, no pause data) leaves the boundary where it is."""
+    return float(t) if not pm else _pause_move(float(t), False, pm, float(lo), float(hi), float(window))
+
+
 def _snap_pass(segs: Sequence[Dict[str, Any]], pm: PauseMap, duration_s: float, mode: str, start_s: float = 0.0, tiers: Optional[List[int]] = None) -> Tuple[List[Dict[str, Any]], int]:
     """One left-to-right pass. `mode`: both | inward (the segment may only get shorter) | outward (only longer)."""
     out = [dict(s) for s in segs]

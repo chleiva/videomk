@@ -20,7 +20,7 @@ import time
 from typing import Any, Dict, List, Optional
 
 from common import failure_kinds, lv_plan
-from lv import chunks as lvchunks, cutlist, entries as lventries, frames, jobs, library_source as lvlib, media, passes, pricing, s3store, scenes as lvscenes, settle as lvsettle, stt as lvstt, stt_chunks, trim as lvtrim
+from lv import chunks as lvchunks, cutlist, entries as lventries, frames, jobs, library_source as lvlib, media, passes, pricing, s3store, scenes as lvscenes, settle as lvsettle, speech_gate, stt as lvstt, stt_chunks, trim as lvtrim
 from lv.jobs import CostHardCapExceeded, RowLedger
 
 logger = logging.getLogger()
@@ -103,6 +103,10 @@ def src_bucket(ctx: Dict[str, Any]) -> str:
     accepted only when it is this person's own library original (`v/<user_id>/...`), checked here in EVERY stage that reads the source and never trusted from the execution input."""
     key = ctx["key"]
     if not lvlib.is_library_key(key):
+        if ctx.get("digest"):   # R247, the digest stack: originals are the person's own lv uploads (`orig/<user>/<id>` of the lv upload bucket, read only), checked here in every stage like a library key
+            if not lvlib.own_original(str(ctx.get("user_id") or ""), key):
+                raise LvSourceMissing("the key is not one of this person's own uploads")
+            return _env("LV_ORIGINALS_BUCKET") or bucket()
         return bucket()
     if not lvlib.key_ok(str(ctx.get("user_id") or ""), key):
         raise LvLibrarySourceMissing("the key is not one of this person's own library originals")
@@ -122,12 +126,16 @@ def source(ctx: Dict[str, Any]) -> str:
 
 
 def _store(ctx: Dict[str, Any], fingerprint: Optional[str] = None) -> s3store.S3Store:
-    """Chunk results of ONE FILE of one person: shared by every job on the same file."""
+    """Chunk results of ONE FILE of one person: shared by every job on the same file. R247, the digest stack: under the digest's own prefix `dg/<user>/<digest>/c/`, so every file of a digest is under the person's prefix."""
+    if ctx.get("digest"):
+        return s3store.S3Store(bucket(), f"dg/{ctx['user_id']}/{ctx['job_id']}/c/{fingerprint}/", s3c())
     return s3store.S3Store(bucket(), f"work/{ctx['user_id']}/{fingerprint}/", s3c())
 
 
 def _jobstore(ctx: Dict[str, Any]) -> s3store.S3Store:
-    """What depends on the job (timeline, selection, cut list)."""
+    """What depends on the job (timeline, selection, cut list). R247, the digest stack: `dg/<user>/<digest>/w/<video>/`."""
+    if ctx.get("digest"):
+        return s3store.S3Store(bucket(), f"dg/{ctx['user_id']}/{ctx['job_id']}/w/{ctx['video_id']}/", s3c())
     return s3store.S3Store(bucket(), f"work/{ctx['job_id']}/{ctx['video_id']}/", s3c())
 
 
@@ -180,12 +188,13 @@ def probe(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     ctx = event
     jobs.progress(table(), ctx["job_id"], ctx["video_id"], "probe")
     sb = src_bucket(ctx)
-    library = sb != bucket()
+    library = lvlib.is_library_key(ctx["key"])
+    foreign = sb != bucket()   # R247: the media bucket, or the lv upload bucket read by the digest stack: this role has no list right there, so a missing object answers 403
     try:
         head = s3c().head_object(Bucket=sb, Key=ctx["key"])
     except Exception as e:   # noqa: BLE001
         code = getattr(e, "response", {}).get("Error", {}).get("Code")
-        if code in ("404", "NoSuchKey", "NotFound") or (library and code in ("403", "AccessDenied", "Forbidden")):   # the media bucket gives this role no list right: a deleted object answers 403, not 404
+        if code in ("404", "NoSuchKey", "NotFound") or (foreign and code in ("403", "AccessDenied", "Forbidden")):   # the media bucket gives this role no list right: a deleted object answers 403, not 404
             raise (LvLibrarySourceMissing("the library video is not there any more") if library else LvSourceMissing("the original is not there")) from e
         raise
     size = int(head["ContentLength"])
@@ -270,6 +279,12 @@ def stt_start(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
             led.release("transcribe")
             store.put(key, {"segments": [], "language": None, "billed_seconds": 0.0, "cost_usd": 0.0, "no_audio": True})
             return {"done": True, "chunk_key": key, "no_audio": True}
+        if ctx.get("speech_gate"):   # R247, the digest: no Transcribe job (72 % of the cost of a long run) for audio with no speech in it: trips, drones, concerts, wind. The numbers are kept with the chunk result.
+            gate = (_clients.get("speech_gate") or speech_gate.detect)(path)
+            if not gate.get("speech"):
+                led.release("transcribe")
+                store.put(key, {"segments": [], "language": None, "billed_seconds": 0.0, "cost_usd": 0.0, "no_speech": True, "gate": gate})
+                return {"done": True, "chunk_key": key, "no_speech": True}
         s3c().upload_file(path, bucket(), in_key)
     except Exception:
         led.release("transcribe")

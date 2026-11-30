@@ -660,6 +660,7 @@ class BackendStack(Stack):
             web_return_url=callback_urls[0].rsplit("/auth/callback", 1)[0].rstrip("/") + "/delete-account", apple=apple_revoke, apple_layer=apple_layer,
             share_bucket=share_bucket_ctx, share_distribution_id=share_dist_ctx,
             vidup_bucket=__import__("vidup_stack").bucket_name(stage, self.account) if vidup_flag else None,
+            lvd_bucket=__import__("lv_digest_stack").bucket_name(stage, self.account) if str(self.node.try_get_context("videoDigest") or "").lower() in ("1", "true") else None,   # R247: the digest stack's bucket, by name only (-c videoDigest=1 once that stack is deployed)
         )
         for fn in (wallet_fn, launcher_fn):   # the wallet refuses a welcome credit to an account that is being deleted (and, with the tombstone on, to a returning one)
             deletion.table.grant_read_data(fn)
