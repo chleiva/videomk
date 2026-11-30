@@ -18,5 +18,6 @@ for L in en-US es-ES es-419; do
 done
 EXTRA=""; [ "$MODE" = check ] && EXTRA="--validate_only true"
 cd "$T"   # never run fastlane from inside the repo
+# --track internal: fastlane wants an existing release to hang the listing on (production has none yet); with changelogs skipped the release is not changed
 # shellcheck disable=SC2086
-fastlane supply --package_name com.videomk.app --json_key "$KEY" --metadata_path "$T/android" --skip_upload_aab true --skip_upload_apk true --skip_upload_changelogs true $EXTRA
+fastlane supply --package_name com.videomk.app --json_key "$KEY" --metadata_path "$T/android" --skip_upload_aab true --skip_upload_apk true --skip_upload_changelogs true --track internal $EXTRA
