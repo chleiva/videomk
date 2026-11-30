@@ -148,8 +148,12 @@ def touch_use(user: str, mid: str, it: Optional[Dict[str, Any]] = None) -> None:
     try:
         lib.table().update_item(Key={"user_id": user, "sk": f"m#{mid}"}, UpdateExpression="SET created = :n", ConditionExpression="transient = :t AND st = :r", ExpressionAttributeValues={":n": lib.now_iso(), ":t": True, ":r": READY})
     except ClientError as e:
+        # R292: best effort means it never stops a Create. The launcher may only READ the media table, so this write was refused there (AccessDenied) and the error
+        # went up: every Create with a phone video attached straight from the phone answered 500 and the app waited and tried again (owner, 30 Nov).
         if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
-            raise
+            logger.warning("RAW_TOUCH_USE_SKIPPED %s", e.response["Error"]["Code"])
+    except Exception:   # noqa: BLE001
+        logger.exception("RAW_TOUCH_USE_FAILED")
 
 
 # ----------------------------------------------------------------------------- the slot
