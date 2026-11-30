@@ -60,7 +60,6 @@ class MainActivity : ComponentActivity() {
             DebugHooks.mediaFiles(intent).takeIf { it.isNotEmpty() }?.let { files -> container.mediaUploads?.add(contentResolver, files.map { android.net.Uri.fromFile(java.io.File(it)) }) }
             handleAuthIntent(intent)
         }
-        handleLvIntent(intent)
         app.makingEvents = container.readyNotifier
         lifecycleScope.launch { app.browserRequests.collect { openBrowser(it.toString()) } }
         app.deletion?.let { d -> lifecycleScope.launch { d.requests.collect { openBrowser(it.toString()) } } }
@@ -75,14 +74,6 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         if (DebugHooks.enabled && intent.hasExtra("vmk_debug_fixture")) fixtureIntent = intent
         handleAuthIntent(intent)
-        handleLvIntent(intent)
-    }
-
-    /** A tap on "Your summary is ready" carries the job id: the app opens its result (the root navigates once). */
-    private fun handleLvIntent(intent: Intent?) {
-        val job = intent?.getStringExtra(com.videomk.app.data.LvNotifier.EXTRA_JOB)?.takeIf { it.isNotBlank() } ?: return
-        intent.removeExtra(com.videomk.app.data.LvNotifier.EXTRA_JOB)
-        container.lvOpenRequest.value = job
     }
 
     override fun onStart() {

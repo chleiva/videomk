@@ -21,8 +21,6 @@
     <string name="create_dictate">Dictar</string>
     <string name="create_dictate_desc">Dictar. Di qué video quieres en lugar de escribir</string>
     <string name="create_add_photos">Agregar fotos o videos</string>
-    <string name="create_add_photos_optional">Opcional · desde VideoMK o tu teléfono</string>
-    <string name="create_add_photos_desc_empty">Agregar fotos o videos. Opcional, desde VideoMK o tu teléfono</string>
     <string name="create_edit">Editar</string>
     <string name="create_chip_soon_desc">%1$s, próximamente, atenuado</string>
     <string name="create_soon">Pronto</string>
@@ -119,14 +117,6 @@
     <string name="composer_summary_none_added">No se agregó ninguna foto nueva.</string>
     <string name="composer_eta_under_minute">menos de un minuto</string>
     <string name="composer_eta_minutes">unos %1$d min</string>
-    <string name="composer_source_both">Desde tu teléfono y VideoMK</string>
-    <string name="composer_source_library">Desde VideoMK</string>
-    <string name="composer_source_phone">De este teléfono</string>
-    <string name="composer_photos_of_max">%1$d de %2$d fotos y videos</string>
-    <string name="composer_photo_n_of">Foto %1$d de %2$d</string>
-    <string name="composer_remove_photo_n">Quitar la foto %1$d</string>
-    <string name="composer_from_library_photo">Desde VideoMK: %1$s</string>
-    <string name="composer_remove_from_video">Quitar del video</string>
     <string name="photos_preparing">Preparando %1$d de %2$d</string>
     <string name="photos_choose_between">Elige entre 1 y %1$d fotos y videos.</string>
     <string name="photos_upload_failed_one">No se pudo subir una foto. Inténtalo de nuevo.</string>
@@ -146,14 +136,6 @@
     <string name="dictation_error">El dictado no está disponible ahora. Puedes escribir tu idea.</string>
     <string name="dictation_language_unavailable_keyboard">El dictado no está disponible en %1$s en este teléfono. Usa la tecla de micrófono de tu teclado.</string>
     <string name="dictation_language_unavailable">El dictado no está disponible en %1$s en este teléfono. Puedes escribir tu idea.</string>
-    <plurals name="create_add_photos_selected_desc">
-        <item quantity="one">Agregar fotos. %1$d seleccionada</item>
-        <item quantity="other">Agregar fotos. %1$d seleccionadas</item>
-    </plurals>
-    <plurals name="create_photos_count">
-        <item quantity="one">%1$d foto</item>
-        <item quantity="other">%1$d fotos</item>
-    </plurals>
     <plurals name="create_length_desc">
         <item quantity="one">%2$s, %1$d crédito</item>
         <item quantity="other">%2$s, %1$d créditos</item>

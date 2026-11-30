@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R245: Crear, un solo flujo para fotos y videos (docs/CREATE_EXPERIENCE_DESIGN_2026-11-30.md seccion 3.16). -->
+<resources>
+    <string name="cx_ex_1">Cuenta la historia de nuestro viaje</string>
+    <string name="cx_ex_2">Amigos de dibujos animados reaccionan a mis videos</string>
+    <string name="cx_ex_3">Los mejores momentos, con música</string>
+
+    <string name="cx_menu_phone">Desde tu teléfono</string>
+    <string name="cx_menu_library">Desde la biblioteca de VideoMK</string>
+    <string name="cx_menu_offline">Necesita conexión</string>
+    <string name="cx_menu_full">Lleno: %1$d de %2$d</string>
+
+    <plurals name="cx_count_photos">
+        <item quantity="one">%d foto</item>
+        <item quantity="other">%d fotos</item>
+    </plurals>
+    <plurals name="cx_count_videos">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
+    <string name="cx_count_both">%1$s · %2$s</string>
+    <string name="cx_count_cap">%1$d de %2$d</string>
+    <string name="cx_count_full">%1$d de %2$d · Lleno</string>
+    <string name="cx_count_a11y">%1$s agregados. Ver todo y quitar.</string>
+
+    <string name="cx_up_progress">Subiendo %d%%</string>
+    <string name="cx_up_preparing">Preparando %1$d de %2$d</string>
+    <plurals name="cx_up_failed">
+        <item quantity="one">%d no se subió</item>
+        <item quantity="other">%d no se subieron</item>
+    </plurals>
+    <string name="cx_up_retry">Reintentar</string>
+    <string name="cx_video_trim">Recortar</string>
+    <string name="cx_video_remove">Quitar</string>
+    <string name="cx_video_using">Usando de %1$s a %2$s</string>
+
+    <string name="cx_eta">Tarda unos %s. Puedes salir de la app.</string>
+    <string name="cx_eta_min">%d min</string>
+    <string name="cx_eta_h">%d h</string>
+    <string name="cx_eta_h_min">%1$d h %2$d min</string>
+
+    <string name="cx_tile_photo">Foto %1$d de %2$d</string>
+    <string name="cx_tile_video">Video, %1$s</string>
+    <string name="cx_tile_video_plain">Video</string>
+    <string name="cx_tile_uploading">subiendo %d por ciento</string>
+    <string name="cx_tile_waiting">en espera</string>
+    <string name="cx_tile_failed">no se subió. Toca dos veces para reintentar</string>
+    <string name="cx_tile_failed_remove">no se subió</string>
+    <string name="cx_attached_a11y">Se agregaron %1$s</string>
+    <string name="cx_strip_a11y">%1$s, lista</string>
+
+    <string name="cx_grid_title">Fotos y videos</string>
+    <string name="cx_grid_sub">%1$d de %2$d</string>
+    <string name="cx_grid_f_all">Todo %d</string>
+    <string name="cx_grid_f_photos">Fotos %d</string>
+    <string name="cx_grid_f_videos">Videos %d</string>
+    <string name="cx_grid_select">Seleccionar</string>
+    <string name="cx_grid_done">Listo</string>
+    <string name="cx_grid_selected">%d seleccionados</string>
+    <string name="cx_grid_select_all">Seleccionar todo %d</string>
+    <string name="cx_grid_remove">Quitar %d</string>
+    <string name="cx_grid_removed">Se quitaron %d</string>
+    <string name="cx_grid_empty">No hay nada agregado.</string>
+    <string name="cx_grid_tile_selected">%1$s, seleccionado</string>
+    <string name="cx_grid_tile_unselected">%1$s, sin seleccionar</string>
+
+    <string name="cx_lib_add">Agregar %d</string>
+    <string name="cx_lib_room">Caben %d más</string>
+    <string name="cx_lib_all">Todo</string>
+
+    <string name="cx_opt_sound">Usar el sonido de mis videos</string>
+    <string name="cx_opt_sound_help">Donde alguien habla o hay algo que vale la pena oír, lo conservamos y la narración se adapta.</string>
+
+    <string name="cx_cap_added">Se agregaron %1$d. %2$d es el máximo en un video.</string>
+    <string name="cx_added_more">Se agregaron %1$d. Puedes agregar más cuando quieras.</string>
+    <string name="cx_cap_plan">Tu plan %1$s permite %2$d en un video.</string>
+</resources>

@@ -96,51 +96,54 @@ class LibraryClipsTest {
         assertTrue(clips.fromLibrary("L1", 1.5, true).ready)
     }
 
-    // ---- which 5 seconds
+    // ---- which moment (the used seconds come from the server)
 
-    @Test fun `the slider reaches the latest start that still leaves five whole seconds, and a short video has nothing to choose`() {
+    @Test fun `the slider reaches the latest start that still leaves the used seconds whole, and a short video has nothing to choose`() {
         assertEquals(37.0, LibraryCut.maxStart(42.0), 0.0); assertEquals(0.0, LibraryCut.maxStart(5.0), 0.0); assertEquals(0.0, LibraryCut.maxStart(3.0), 0.0); assertEquals(0.5, LibraryCut.maxStart(5.6), 0.0); assertEquals(0.0, LibraryCut.maxStart(null), 0.0)
         assertTrue(LibraryCut.canChoose(42.0)); assertFalse(LibraryCut.canChoose(5.2)); assertFalse(LibraryCut.canChoose(null))
         assertEquals("0:12 - 0:17", LibraryCut.range(12.0, 42.0)); assertEquals("0:00 - 0:03", LibraryCut.range(0.0, 3.0))
         assertEquals(1.5, LibraryChoice(1.54).wireStart, 0.0); assertEquals(0.0, LibraryChoice(-2.0).wireStart, 0.0)
+        // the server raises the used seconds (15 to 20): the same rules with its number, never a hard-coded 5
+        assertEquals(22.0, LibraryCut.maxStart(42.0, 20), 0.0); assertEquals(0.0, LibraryCut.maxStart(18.0, 20), 0.0); assertFalse(LibraryCut.canChoose(20.2, 20)); assertTrue(LibraryCut.canChoose(30.0, 20))
+        assertEquals("0:12 - 0:32", LibraryCut.range(12.0, 42.0, 20)); assertEquals("0:40 - 0:42", LibraryCut.range(40.0, 42.0, 20))
     }
 
-    // ---- the draft's My media videos (R192: the app prepares nothing and nothing here holds Create back)
+    // ---- the draft's My media videos (R192: the app prepares nothing and nothing here holds Create back; R245: nothing is asked)
 
-    @Test fun `a video added to the draft asks once, photos are ignored, a video that leaves goes away`() {
+    @Test fun `a video added to the draft is ready at once with the first seconds, photos are ignored, a video that leaves goes away`() {
         val c = controller()
         c.sync(listOf(photo("p1"), lv("v1"), lv("v2")))
-        assertEquals(listOf("v1", "v2"), c.entries.map { it.id }); assertEquals(listOf("v1", "v2"), c.asking.map { it.id })
+        assertEquals(listOf("v1", "v2"), c.entries.map { it.id })
+        assertEquals(mapOf("v1" to LibraryChoice(0.0, true), "v2" to LibraryChoice(0.0, true)), c.choices())
         c.sync(listOf(photo("p1"), lv("v2")))
         assertEquals(listOf("v2"), c.entries.map { it.id })
     }
 
-    @Test fun `the answer is only recorded, with its start and sound, and sent as the choice`() {
+    @Test fun `the sound follows the one switch, a video without sound stays silent, and a trim keeps its start through a switch`() {
+        var sound = false
+        val c = controller().also { it.defaultSound = { sound } }
+        c.sync(listOf(lv("v1"), lv("v2", audio = false)))
+        assertEquals(mapOf("v1" to LibraryChoice(0.0, false), "v2" to LibraryChoice(0.0, false)), c.choices())
+        c.choose("v1", LibraryChoice(12.0, false))
+        sound = true; c.setSound(true)
+        assertEquals(mapOf("v1" to LibraryChoice(12.0, true), "v2" to LibraryChoice(0.0, false)), c.choices())      // v2 has no sound: never "on"
+        c.sync(listOf(lv("v1"), lv("v2", audio = false), lv("v3")))                                                     // a later video takes the switch as it is now
+        assertEquals(LibraryChoice(0.0, true), c.choices()["v3"]); assertEquals(12.0, c.choices()["v1"]!!.start, 0.0)
+    }
+
+    @Test fun `a trim is only recorded, with its start and sound, and sent as the choice`() {
         val c = controller(); c.sync(listOf(lv("v1")))
         c.choose("v1", LibraryChoice(12.0, true))
-        assertTrue(c.entries.single().ready); assertEquals(LibraryChoice(12.0, true), c.entries.single().choice)
-        assertEquals(mapOf("v1" to LibraryChoice(12.0, true)), c.choices()); assertTrue(c.asking.isEmpty())
-        c.reopen("v1"); assertEquals(listOf("v1"), c.asking.map { it.id }); c.choose("v1", LibraryChoice(5.0, false))
-        assertEquals(5.0, c.choices()["v1"]!!.start, 0.0); assertTrue(c.asking.isEmpty())
+        assertEquals(LibraryChoice(12.0, true), c.entries.single().choice)
+        assertEquals(mapOf("v1" to LibraryChoice(12.0, true)), c.choices())
+        c.choose("v1", LibraryChoice(5.0, false)); assertEquals(5.0, c.choices()["v1"]!!.start, 0.0)
+        c.choose("zzz", LibraryChoice(1.0, true)); assertEquals(1, c.entries.size)
     }
 
-    @Test fun `closing the question uses the first 5 seconds with no sound, for every video that was asking`() {
-        val c = controller(); c.sync(listOf(lv("v1"), lv("v2")))
-        c.dismiss()
-        assertEquals(mapOf("v1" to LibraryChoice(), "v2" to LibraryChoice()), c.choices()); assertTrue(c.entries.all { it.ready })
-    }
-
-    @Test fun `use for all answers every video that is asking, each start kept inside its own length`() {
-        val c = controller(); c.sync(listOf(lv("v1", 42.0), lv("v2", 8.0)))
-        c.chooseAll(LibraryChoice(30.0, true))
-        assertEquals(mapOf("v1" to LibraryChoice(30.0, true), "v2" to LibraryChoice(3.0, true)), c.choices())
-    }
-
-    @Test fun `a video nobody answered is still part of the request, as its plain id, and removing or clearing leaves nothing`() {
+    @Test fun `every video of the draft is part of the request with its choice, and removing or clearing leaves nothing`() {
         val c = controller(); c.sync(listOf(lv("v1"), lv("v2")))
         c.choose("v2", LibraryChoice(1.0, false))
-        assertEquals(mapOf("v2" to LibraryChoice(1.0, false)), c.choices())
-        assertEquals("v1", LibraryMediaRequests.entry("v1", c.choices()["v1"]).let { (it as kotlinx.serialization.json.JsonPrimitive).content })
+        assertEquals(mapOf("v1" to LibraryChoice(0.0, true), "v2" to LibraryChoice(1.0, false)), c.choices())
         c.remove("v2"); assertEquals(listOf("v1"), c.entries.map { it.id }); c.clear(); assertTrue(c.entries.isEmpty() && c.choices().isEmpty())
     }
 

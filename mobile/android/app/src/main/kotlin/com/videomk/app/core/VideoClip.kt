@@ -31,7 +31,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * The person's own short video clips (docs/VIDEO_UPLOAD_2026-11-28.md, clients: docs/VIDEO_UPLOAD_CLIENTS_2026-11-28.md). The feature exists only where
- * `capabilities.video_upload.enabled`. At most the first 5 seconds of a clip are used (the server trims). Nothing here logs a file name, a hash or a token.
+ * `capabilities.video_upload.enabled`. At most the first `used_seconds` of a clip are used (the server's number: 5 today, raised later; the phone cuts that much, the server trims). Nothing here
+ * logs a file name, a hash or a token. R245: there is no question about a clip: it is cut to its first seconds and its sound follows the one switch in Options ([ClipController.defaultSound]).
  */
 data class VideoUploadCaps(
     val enabled: Boolean, val available: Boolean, val paused: Boolean,
@@ -179,7 +180,6 @@ enum class VideoProblem(val titleRes: Int, val bodyRes: Int, val retry: Boolean)
     TooLarge(R.string.vclip_err_large_title, R.string.vclip_err_large_body, false),
     /** The phone's own cut of the first seconds failed: not a size problem, so never worded as one. */
     CutFailed(R.string.vclip_err_cut_title, R.string.vclip_err_cut_body, true),
-    TooLong(R.string.vclip_err_long_title, R.string.vclip_err_long_body, false),
     BadFile(R.string.vclip_err_bad_title, R.string.vclip_err_bad_body, false),
     Rejected(R.string.vclip_err_rejected_title, R.string.vclip_err_rejected_body, false),
     /** The server could not make the clip usable (its code is `check_failed`): worded as "couldn't prepare", with Try again. */
@@ -219,8 +219,6 @@ data class ClipFailure(val problem: VideoProblem, val serverMessage: String? = n
 sealed interface ClipPhase {
     /** Reading the file's length and tracks (a blink). */
     data object Inspecting : ClipPhase
-    /** The sheet is open: the person must choose the sound. */
-    data object AskSound : ClipPhase
     /** Copying, trimming on the phone when the file is over the limit, hashing. */
     data object Preparing : ClipPhase
     data class Uploading(val sent: Long, val total: Long) : ClipPhase { val percent: Int get() = if (total <= 0) 0 else (sent * 100 / total).toInt().coerceIn(0, 100) }
@@ -232,7 +230,7 @@ sealed interface ClipPhase {
     data class Failed(val failure: ClipFailure) : ClipPhase
 
     /** Counts as not usable and still running (the Create button waits for these). */
-    val busy: Boolean get() = this is Inspecting || this is AskSound || this is Queued || this is Preparing || this is Uploading || this is Analysing
+    val busy: Boolean get() = this is Inspecting || this is Queued || this is Preparing || this is Uploading || this is Analysing
 }
 
 /**
@@ -246,8 +244,8 @@ data class ClipEntry(
 ) {
     val aspect: Float get() { val w = info?.width ?: width; val h = info?.height ?: height; return if (w != null && h != null && w > 0 && h > 0) w.toFloat() / h else 1f }
     val ready: Boolean get() = phase is ClipPhase.Ready
-    /** Shows "first 5 s": the file is longer than what is used. */
-    val longer: Boolean get() = (durationMs ?: 0) > VideoRules.USED_SECONDS * 1000L + 250
+    /** The file is longer than the [used] seconds that go into the video. */
+    fun longerThan(used: Int): Boolean = (durationMs ?: 0) > used * 1000L + 250
     val soundOn: Boolean get() = if (info != null && ready) info.audioUsed else useAudio == true
 }
 
@@ -255,12 +253,13 @@ data class ClipEntry(
 sealed interface ClipDecision {
     /** Upload the file as it is. */
     data object AsIs : ClipDecision
-    /** Longer than the 5 seconds that are used (or of unknown length): cut the first seconds on the phone first, then check the size of the CUT. */
+    /** Longer than the seconds that are used (or of unknown length): cut the first seconds on the phone first, then check the size of the CUT. */
     data object TrimFirst : ClipDecision
     data class Reject(val problem: VideoProblem) : ClipDecision
 }
 
 object VideoRules {
+    /** What holds until the server says its number (`video_upload.used_seconds`). */
     const val USED_SECONDS = 5
     /**
      * R209: an original over this size (or one whose size the provider will not say) is NEVER copied whole into our cache folder: the first seconds are cut straight from the picker's file
@@ -269,8 +268,8 @@ object VideoRules {
     const val DIRECT_CUT_BYTES = 40L * 1024 * 1024
     /** The copy path (a small original) stops here: a provider that lied about the size makes the cut go straight from the file after all. */
     const val COPY_GUARD_BYTES = 120L * 1024 * 1024
-    /** A clip longer than this is always cut to its first seconds on the phone (saves the person's data and our cost); a shorter one goes up as it is. No video is ever refused for its length or size (R209). */
-    const val CUT_AFTER_MILLIS = 5_500L
+    /** A clip longer than the used seconds (and half a second of slack) is always cut to its first seconds on the phone (saves the person's data and our cost); a shorter one goes up as it is. No video is ever refused for its length or size (R209). */
+    fun cutAfterMillis(usedSeconds: Int): Long = usedSeconds * 1000L + 500L
 
     fun extension(contentType: String): String = when (contentType.lowercase()) { "video/quicktime" -> "mov"; "video/webm" -> "webm"; else -> "mp4" }
 
@@ -314,16 +313,12 @@ object VideoRules {
     fun decide(size: Long?, mime: String?, durationMs: Long?, caps: VideoUploadCaps): ClipDecision {
         if (contentType(mime, caps) == null) return ClipDecision.Reject(VideoProblem.BadFile)
         if (size != null && size <= 0) return ClipDecision.Reject(VideoProblem.BadFile)
-        if (durationMs == null || durationMs > CUT_AFTER_MILLIS) return ClipDecision.TrimFirst
+        if (durationMs == null || durationMs > cutAfterMillis(caps.usedSeconds)) return ClipDecision.TrimFirst
         return ClipDecision.AsIs
     }
 
     /** After the phone's own cut: a failed cut is [VideoProblem.CutFailed] (never worded as "too large"); a cut that still exceeds the cap is [VideoProblem.TooLarge]. */
     fun afterTrim(trimmedBytes: Long?, caps: VideoUploadCaps): VideoProblem? = when { trimmedBytes == null || trimmedBytes <= 0 -> VideoProblem.CutFailed; trimmedBytes > caps.maxBytes -> VideoProblem.TooLarge; else -> null }
-
-    /** The notice in the sheet: the first 5 seconds are used; when the file is longer its length is named too (whole seconds, at least 6). */
-    data class Notice(val longerSeconds: Int?) { val longer: Boolean get() = longerSeconds != null }
-    fun notice(durationMs: Long?): Notice = Notice(durationMs?.takeIf { it > USED_SECONDS * 1000L + 250 }?.let { ((it + 500) / 1000).toInt().coerceAtLeast(USED_SECONDS + 1) })
 
     fun sha256(file: File): String {
         val md = MessageDigest.getInstance("SHA-256")
@@ -366,7 +361,7 @@ interface ClipMedia {
 }
 
 /**
- * All the clips of the video being composed. Lives in the composer's ViewModel. Per clip: probe, [ClipPhase.AskSound] (unless the file has no sound), a private copy,
+ * All the clips of the video being composed. Lives in the composer's ViewModel. Per clip: probe, a private copy,
  * a cut of the first seconds on the phone when the file is over the limit, hash, `POST video-uploads` (a duplicate is ready at once), upload with progress, analyse, poll.
  * The private copy lives until the clip is removed, so a failed upload can be tried again; at the next app start [cleanLeftovers] removes what a killed process left.
  * Calls [onState] with the whole list on every change (always on [scope]'s thread).
@@ -398,21 +393,30 @@ class ClipController(
 
     fun attach(api: ClipApi?, uploader: ClipUploader?) { this.api = api; this.uploader = uploader }
 
+    /** The one sound choice of the draft ("Use the sound of my videos" in Options, on by default): read when a clip is attached. A clip with no sound never asks and never uses any. */
+    var defaultSound: () -> Boolean = { true }
+
+    /** Clips the person took out and may still bring back (the grid's Undo): they are not in the published list, not sent and not counted, and nothing about them is deleted until [commitRemove]. */
+    private val hidden = LinkedHashSet<String>()
+
     /** Asks the server about clips of an earlier request ("Edit and send again"): the ones still ready (at most the video's room) come back on the draft as ready; returns how many were left out. */
     suspend fun restore(previous: List<ClipEntry>): Int {
         val a = api
         val r = AttachRestore.clips(previous.filter { p -> entries.none { it.serverId == p.serverId } }, vacancies.coerceAtLeast(0)) { sid -> if (a == null) Check.Unknown else AttachRestore.ask { a.status(sid) } }
-        if (r.entries.isNotEmpty()) { entries = entries + r.entries.map { it.copy(id = UUID.randomUUID().toString()) }; onState(entries) }
+        if (r.entries.isNotEmpty()) { entries = entries + r.entries.map { it.copy(id = UUID.randomUUID().toString()) }; publish() }
         return r.gone
     }
     fun setCaps(c: VideoUploadCaps?) { caps = c; leftToday = c?.clipsLeftToday }
 
-    private fun update(id: String, f: (ClipEntry) -> ClipEntry) { entries = entries.map { if (it.id == id) f(it) else it }; onState(entries) }
+    private fun publish() { onState(visible) }
+    /** What the screen, the cap and the request see: every clip except the ones waiting for their Undo window to end. */
+    val visible: List<ClipEntry> get() = if (hidden.isEmpty()) entries else entries.filter { it.id !in hidden }
+    private fun update(id: String, f: (ClipEntry) -> ClipEntry) { entries = entries.map { if (it.id == id) f(it) else it }; publish() }
     private fun entry(id: String) = entries.firstOrNull { it.id == id }
     private fun fail(id: String, f: ClipFailure) = update(id) { it.copy(phase = ClipPhase.Failed(f)) }
 
-    val readyIds: List<String> get() = ClipRequests.videoAssets(entries, caps?.clipsPerVideo ?: 2)
-    val busy: Boolean get() = entries.any { it.phase.busy }
+    val readyIds: List<String> get() = ClipRequests.videoAssets(visible, caps?.clipsPerVideo ?: 2)
+    val busy: Boolean get() = visible.any { it.phase.busy }
     /**
      * Whether Create may go on with the clips as they stand. Only READY clips are sent, so a clip that is not ready would simply be missing from the video, with no word said
      * (a refused or failed clip, or one that stopped waiting). [ClipCreate.Wait]: something is still being prepared or only waiting longer. [ClipCreate.Remove]: a clip failed and
@@ -420,20 +424,20 @@ class ClipController(
      */
     val createGate: ClipCreate get() = when {
         busy -> ClipCreate.Wait
-        entries.any { val f = (it.phase as? ClipPhase.Failed)?.failure; f != null && f.problem != VideoProblem.Stalled } -> ClipCreate.Remove   // R192: a stalled clip (the server did not answer) never holds Create: it is simply not part of this video, and its own note says so
+        visible.any { val f = (it.phase as? ClipPhase.Failed)?.failure; f != null && f.problem != VideoProblem.Stalled } -> ClipCreate.Remove   // R192: a stalled clip (the server did not answer) never holds Create: it is simply not part of this video, and its own note says so
         else -> ClipCreate.Go
     }
-    val vacancies: Int get() = (caps?.clipsPerVideo ?: 0) - entries.count { it.phase !is ClipPhase.Failed }
+    val vacancies: Int get() = (caps?.clipsPerVideo ?: 0) - visible.count { it.phase !is ClipPhase.Failed }
     /** How many more clips the picker may offer: the video's room, and today's clips not yet taken by clips still on their way. */
-    val allowance: Int get() = VideoRules.allowance(caps, leftToday, entries)
+    val allowance: Int get() = VideoRules.allowance(caps, leftToday, visible)
     private val gate = Semaphore(VideoRules.MAX_PARALLEL)
 
     /** One pick (see [addAll]). Returns false when nothing could be added. */
     fun add(pick: VideoPick): Boolean = addAll(listOf(pick)) > 0
 
     /**
-     * A batch from the picker, in the order chosen: every entry appears at once, then each file is read in turn. A clip without sound starts its upload straight away;
-     * the clips with sound all ask ONE question together (see [askingClips]). At most [allowance] are taken; returns how many were added (0 when the video is full).
+     * A batch from the picker, in the order chosen: every entry appears at once, then each file is read in turn and goes up by itself (no question: the first seconds are cut on the phone
+     * and the sound follows [defaultSound]). At most [allowance] are taken; returns how many were added (0 when the video is full).
      */
     fun addAll(batch: List<VideoPick>): Int {
         val c = caps ?: return 0
@@ -442,9 +446,8 @@ class ClipController(
         val ids = take.map { UUID.randomUUID().toString() }
         ids.zip(take).forEach { (id, pick) -> picks[id] = pick }
         entries = entries + ids.zip(take).map { (id, pick) -> ClipEntry(id, name = pick.name?.take(120)) }
-        onState(entries)
+        publish()
         scope.launch {
-            val asking = ArrayList<String>()
             for ((id, pick) in ids.zip(take)) {
                 if (entry(id) == null) continue
                 val probe = try { withContext(io) { media.probe(pick) } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
@@ -455,45 +458,25 @@ class ClipController(
                     else -> {}
                 }
                 types[id] = VideoRules.contentType(pick.mime, c)!!
-                if (probe?.hasAudio == false) { update(id) { it.copy(useAudio = false, phase = ClipPhase.Preparing) }; jobs[id] = scope.launch { runPipeline(id) } }
-                else asking += id
+                val sound = probe?.hasAudio != false && defaultSound()
+                update(id) { it.copy(useAudio = sound, phase = ClipPhase.Preparing) }
+                jobs[id] = scope.launch { runPipeline(id) }
             }
-            // the clips with sound ask together, at once (never one sheet after another)
-            for (id in asking) if (entry(id)?.phase is ClipPhase.Inspecting) update(id) { it.copy(phase = ClipPhase.AskSound) }
         }
         return take.size
     }
 
-    /** The clips the sound sheet is open for (one, or the whole batch). */
-    val askingClips: List<ClipEntry> get() = entries.filter { it.phase is ClipPhase.AskSound }
-
-    /** "Use for all": the one answer applies to every clip waiting for it. */
-    fun answerAll(keepSound: Boolean) { askingClips.forEach { answer(it.id, keepSound) } }
-    /** The sheet was closed: every clip still unanswered goes back to where it was (ready) or is dropped. */
-    fun dismissAsking() { askingClips.forEach { dismissSheet(it.id) } }
-
-    /** The sheet's answer. On an entry that is already ready or failed it changes the sound: the clip is made again with the other choice. */
-    fun answer(id: String, keepSound: Boolean) {
-        val e = entry(id) ?: return
-        when (e.phase) {
-            is ClipPhase.AskSound -> {
-                val old = e.serverId
-                if (old != null && e.info != null && e.soundOn == keepSound) { update(id) { it.copy(phase = ClipPhase.Ready) }; return }   // the same answer: nothing changes
-                update(id) { it.copy(useAudio = keepSound, phase = ClipPhase.Preparing, serverId = null, info = null) }
-                jobs[id]?.cancel(); jobs[id] = scope.launch { if (old != null) runCatching { api?.delete(old) }; runPipeline(id) }
-            }
-            is ClipPhase.Failed -> {
-                update(id) { it.copy(useAudio = keepSound, phase = ClipPhase.Preparing, serverId = null, info = null) }
-                jobs[id]?.cancel(); jobs[id] = scope.launch { runPipeline(id) }
-            }
-            else -> {}
+    /**
+     * The switch "Use the sound of my videos" was changed: every clip that has sound and was made with the other choice is made again with this one (the same cut; nothing is asked).
+     * A clip still on its way simply takes the new choice at its next step; a failed one is left alone (its own Try again uses the switch).
+     */
+    fun setSound(keep: Boolean) {
+        for (e in entries.filter { it.hasAudio != false && it.useAudio != null && it.useAudio != keep && (it.ready || it.phase is ClipPhase.Preparing || it.phase is ClipPhase.Queued) }) {
+            val old = e.serverId
+            update(e.id) { it.copy(useAudio = keep, phase = ClipPhase.Preparing, serverId = null, info = null) }
+            jobs[e.id]?.cancel(); jobs[e.id] = scope.launch { if (old != null) runCatching { api?.delete(old) }; runPipeline(e.id) }
         }
     }
-
-    /** Reopens the sheet for a clip (tap on its sound mark). */
-    fun askAgain(id: String) { val e = entry(id) ?: return; if (e.ready && e.hasAudio != false) update(id) { it.copy(phase = ClipPhase.AskSound) } }
-    /** The sheet was closed without an answer on an entry that had one: back to ready. Without an answer the pick is dropped (it cannot be left empty). */
-    fun dismissSheet(id: String) { val e = entry(id) ?: return; if (e.phase is ClipPhase.AskSound) { if (e.serverId != null && e.info != null) update(id) { it.copy(phase = ClipPhase.Ready) } else remove(id) } }
 
     private suspend fun runPipeline(id: String) {
         val c = caps ?: return
@@ -662,17 +645,26 @@ class ClipController(
         jobs.remove(id)?.cancel(); picks.remove(id); types.remove(id)
         uncut.remove(id)?.let { runCatching { it.delete() } }
         files.remove(id)?.let { runCatching { it.delete() } }
-        entries = entries.filterNot { it.id == id }; onState(entries)
+        hidden.remove(id)
+        entries = entries.filterNot { it.id == id }; publish()
         val sid = e?.serverId
         if (sid != null) scope.launch(io) { runCatching { api?.delete(sid) } }
     }
+
+    /** The grid's "Remove N": these clips leave the draft at once (the screen, the cap and the request no longer see them) but nothing is stopped or deleted yet, so [unhide] can bring them back. */
+    fun hide(ids: Collection<String>) { if (hidden.addAll(ids.filter { id -> entries.any { it.id == id } })) publish() }
+    /** Undo: the clips are back where they were. */
+    fun unhide(ids: Collection<String>) { if (hidden.removeAll(ids.toSet())) publish() }
+    /** The Undo window is over: the clips are removed for real (uploads stop, local copies go, the server records are deleted). */
+    fun commitRemove(ids: Collection<String>) { ids.filter { it in hidden }.forEach { remove(it) } }
 
     /** The clip was moved into My media (the library owns it now): its tile and private copy go, the server record stays (deleting it would be a no-op there anyway). */
     fun forget(id: String) {
         jobs.remove(id); picks.remove(id); types.remove(id)
         uncut.remove(id)?.let { runCatching { it.delete() } }
         files.remove(id)?.let { runCatching { it.delete() } }
-        entries = entries.filterNot { it.id == id }; onState(entries)
+        hidden.remove(id)
+        entries = entries.filterNot { it.id == id }; publish()
     }
 
     /** After a video was started: the clips belong to it. Local copies go; the server records stay (the video took its own copy). */
@@ -680,14 +672,15 @@ class ClipController(
         jobs.values.forEach { it.cancel() }; jobs.clear(); picks.clear(); types.clear()
         uncut.values.forEach { runCatching { it.delete() } }; uncut.clear()
         files.values.forEach { runCatching { it.delete() } }; files.clear()
-        entries = emptyList(); onState(entries)
+        hidden.clear()
+        entries = emptyList(); publish()
     }
 
     /** Discard the draft: stop, delete local copies and the server records of the clips (nothing used them). */
     fun discard() { entries.map { it.id }.forEach { remove(it) } }
 
     /** The ViewModel is gone: stop and delete the local copies, no state to report. */
-    fun release() { jobs.values.forEach { it.cancel() }; jobs.clear(); uncut.clear(); files.values.forEach { runCatching { it.delete() } }; files.clear(); root.deleteRecursively() }
+    fun release() { jobs.values.forEach { it.cancel() }; jobs.clear(); uncut.clear(); files.values.forEach { runCatching { it.delete() } }; files.clear(); hidden.clear(); root.deleteRecursively() }
 
     fun filesOnDisk(): Int = root.listFiles()?.size ?: 0
 

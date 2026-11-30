@@ -141,6 +141,12 @@ object LookRules {
         companion object { val NOTHING = Attached() }
     }
 
+    /**
+     * What restricts the LOOKS of a video. With [looksWithMedia] (the server's `looks_with_media`, R245) the person's own photos and videos restrict nothing; only a presentation still does
+     * (its pages are the pictures of the video). Without the flag the attached photos keep restricting each look by its own `with_photos`, as before.
+     */
+    fun forLooks(attached: Attached, looksWithMedia: Boolean): Attached = if (looksWithMedia) attached.copy(photos = false) else attached
+
     /** Why a tile is shown but cannot be chosen: the plan does not include it, or it is not made from the attached photos or slides. */
     enum class Block { Plan, Photos, Deck }
     data class Tile(val option: LookOption, val blocked: Block?) {

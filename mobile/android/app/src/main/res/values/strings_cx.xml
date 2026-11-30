@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R245: Create, one flow for photos and videos (docs/CREATE_EXPERIENCE_DESIGN_2026-11-30.md section 3.16; keys cx.* there, cx_* here). -->
+<resources>
+    <string name="cx_ex_1">Tell the story of our trip</string>
+    <string name="cx_ex_2">Cartoon friends react to my videos</string>
+    <string name="cx_ex_3">The best moments, with music</string>
+
+    <string name="cx_menu_phone">From your phone</string>
+    <string name="cx_menu_library">From VideoMK library</string>
+    <string name="cx_menu_offline">Needs a connection</string>
+    <string name="cx_menu_full">Full: %1$d of %2$d</string>
+
+    <plurals name="cx_count_photos">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
+    <plurals name="cx_count_videos">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
+    <string name="cx_count_both">%1$s · %2$s</string>
+    <string name="cx_count_cap">%1$d of %2$d</string>
+    <string name="cx_count_full">%1$d of %2$d · Full</string>
+    <string name="cx_count_a11y">%1$s attached. Show all and remove.</string>
+
+    <string name="cx_up_progress">Uploading %d%%</string>
+    <string name="cx_up_preparing">Preparing %1$d of %2$d</string>
+    <plurals name="cx_up_failed">
+        <item quantity="one">%d didn\'t upload</item>
+        <item quantity="other">%d didn\'t upload</item>
+    </plurals>
+    <string name="cx_up_retry">Try again</string>
+    <string name="cx_video_trim">Trim</string>
+    <string name="cx_video_remove">Remove</string>
+    <string name="cx_video_using">Using %1$s to %2$s</string>
+
+    <string name="cx_eta">Takes about %s. You can leave the app.</string>
+    <string name="cx_eta_min">%d min</string>
+    <string name="cx_eta_h">%d h</string>
+    <string name="cx_eta_h_min">%1$d h %2$d min</string>
+
+    <string name="cx_tile_photo">Photo %1$d of %2$d</string>
+    <string name="cx_tile_video">Video, %1$s</string>
+    <string name="cx_tile_video_plain">Video</string>
+    <string name="cx_tile_uploading">uploading %d percent</string>
+    <string name="cx_tile_waiting">waiting</string>
+    <string name="cx_tile_failed">did not upload. Double tap to try again</string>
+    <string name="cx_tile_failed_remove">did not upload</string>
+    <string name="cx_attached_a11y">Added %1$s</string>
+    <string name="cx_strip_a11y">%1$s, list</string>
+
+    <string name="cx_grid_title">Photos and videos</string>
+    <string name="cx_grid_sub">%1$d of %2$d</string>
+    <string name="cx_grid_f_all">All %d</string>
+    <string name="cx_grid_f_photos">Photos %d</string>
+    <string name="cx_grid_f_videos">Videos %d</string>
+    <string name="cx_grid_select">Select</string>
+    <string name="cx_grid_done">Done</string>
+    <string name="cx_grid_selected">%d selected</string>
+    <string name="cx_grid_select_all">Select all %d</string>
+    <string name="cx_grid_remove">Remove %d</string>
+    <string name="cx_grid_removed">Removed %d</string>
+    <string name="cx_grid_empty">Nothing attached.</string>
+    <string name="cx_grid_tile_selected">%1$s, selected</string>
+    <string name="cx_grid_tile_unselected">%1$s, not selected</string>
+
+    <string name="cx_lib_add">Add %d</string>
+    <string name="cx_lib_room">Room for %d more</string>
+    <string name="cx_lib_all">All</string>
+
+    <string name="cx_opt_sound">Use the sound of my videos</string>
+    <string name="cx_opt_sound_help">Where people speak or something is worth hearing, we keep it and play the narration around it.</string>
+
+    <string name="cx_cap_added">Added %1$d. %2$d is the most in one video.</string>
+    <string name="cx_added_more">Added %1$d. Add more any time.</string>
+    <string name="cx_cap_plan">Your %1$s plan allows %2$d in one video.</string>
+</resources>

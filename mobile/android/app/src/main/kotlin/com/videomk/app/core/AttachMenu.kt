@@ -1,27 +1,15 @@
 package com.videomk.app.core
 
 /**
- * The menu behind Create's attach button (tracker R191): exactly two items, in plain words, and both bring photos AND videos.
- * "From VideoMK" is the person's VideoMK library (All | Photos | Videos, All first); "From your phone" is the system picker.
+ * The menu behind Create's attach button (tracker R191, R245): exactly two items, in plain words, and both bring photos AND videos.
+ * "From your phone" is the system picker; "From VideoMK library" is the person's VideoMK library (All | Photos | Videos, All first).
  * A presentation is not a third item: it lives in the Options sheet ("Make a video from a presentation").
  */
 object AttachMenu {
     enum class Item(val tag: String) { FromVideoMK("photoMenuMedia"), FromPhone("photoMenuLibrary") }
 
-    /**
-     * The one-time "Attach a long video" hint sits in the dock right above the tool row, exactly where the menu of the attach button opens upwards (R238, owner bug 30 Nov: the menu cut the hint's
-     * words in half). While the menu is open the hint is [Covered]: it keeps its room (nothing above it jumps) and is neither drawn nor read; it is [Shown] again when the menu closes.
-     */
-    enum class Hint { Gone, Shown, Covered }
-
-    fun hint(summariesOn: Boolean, seen: Boolean, summaryMode: Boolean, listening: Boolean, menuOpen: Boolean): Hint = when {
-        !summariesOn || seen || summaryMode || listening -> Hint.Gone
-        menuOpen -> Hint.Covered
-        else -> Hint.Shown
-    }
-
-    /** Always these two, in this order (the library is the first, the phone the second). */
-    val items: List<Item> = listOf(Item.FromVideoMK, Item.FromPhone)
+    /** Always these two, in this order: the phone first (the common choice), then the VideoMK library (spec 3.3). */
+    val items: List<Item> = listOf(Item.FromPhone, Item.FromVideoMK)
 
     /**
      * What the "From your phone" picker offers (R203): photos AND videos together whenever there is room for both, whatever the plan says about video clips. The picker never hides videos
@@ -43,20 +31,15 @@ object AttachMenu {
     }
 }
 
-/**
- * The most videos one new video can use: clips from the phone and videos from the VideoMK library TOGETHER. It mirrors the backend's `vidup.MAX_IDS_PER_VIDEO`
- * (backend/lambdas/common/vidup.py, 6); the server refuses more with "'video_assets' must be a list of at most 6 different clip ids", so both pickers stop here, at pick time.
- * The plan's own `clips_per_video` can be lower and still applies on top.
- */
+/** The most photos and videos one new video can use, TOGETHER: the server's number for the account ([PhotoLimits.MAX_PHOTOS], 500 at most). There is no separate cap on videos. */
 object VideoCap {
     /** R230 (owner, 29 Nov): photos and videos share ONE total per video, the account's number from the server ([PhotoLimits.MAX_PHOTOS]); there is no separate cap on videos (it was 6). */
     val MAX: Int get() = PhotoLimits.MAX_PHOTOS
 
     /** How many more photos or videos fit when [attached] (photos and videos together) are already in the video. */
     fun room(attached: Int): Int = maxOf(0, MAX - attached)
-    /** "N of M" over photos and videos together, once the video is near the total (the composer shows it with the photos). */
-    fun counter(attached: Int): String? = if (attached <= 0) null else Txt.s(com.videomk.app.R.string.vcap_counter, attached, MAX)
-    fun message(): String = Txt.s(com.videomk.app.R.string.vcap_full, MAX)
+    /** "Full: 500 of 500": what the video says when the total is reached (the counter row and the attach menu say the same). */
+    fun message(): String = Txt.s(com.videomk.app.R.string.cx_menu_full, MAX, MAX)
 }
 
 /**

@@ -492,9 +492,9 @@ fun UndoBar(item: com.videomk.app.core.UndoCenter.Item, onUndo: () -> Unit, modi
  * a cut-out of it. The menu is therefore one step lighter than the page's cards in the dark theme (surface 3) and has a hairline in both themes, and every menu, the pills' too, uses this.
  */
 @Composable
-fun VmkMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+fun VmkMenu(expanded: Boolean, onDismiss: () -> Unit, modifier: Modifier = Modifier, offset: androidx.compose.ui.unit.DpOffset = androidx.compose.ui.unit.DpOffset.Zero, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     androidx.compose.material3.DropdownMenu(
-        expanded = expanded, onDismissRequest = onDismiss, containerColor = VmkMenuStyle.container(), shape = RoundedCornerShape(Vmk.radii.card),
+        expanded = expanded, onDismissRequest = onDismiss, modifier = modifier, offset = offset, containerColor = VmkMenuStyle.container(), shape = RoundedCornerShape(Vmk.radii.card),
         shadowElevation = 8.dp, border = VmkMenuStyle.border(), content = content,
     )
 }

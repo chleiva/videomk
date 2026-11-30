@@ -34,8 +34,6 @@ val authApple = providers.gradleProperty("vmkAuthApple").orElse("false").get().t
 val qaApi = "https://rj1uhfqld0.execute-api.eu-west-1.amazonaws.com/prod"
 val qaAuth = "https://videomk-qa-225438.auth.eu-west-1.amazoncognito.com"
 val qaClient = "5j3hia3hdqa5g3gob8np0t5421"
-// R228: the long-video API (the `LvApiUrl` output of the stack `videomk-<stage>-lv`). QA is deployed; prod has no such stack yet, so a prod release leaves it empty and a video attached in Create keeps going the old way.
-val qaLvApi = "https://zy9bde6auj.execute-api.eu-west-1.amazonaws.com"
 
 android {
     namespace = "com.videomk.app"
@@ -72,13 +70,11 @@ android {
             buildConfigField("String", "API_BASE", "\"$qaApi\"")
             buildConfigField("String", "AUTH_DOMAIN", "\"$qaAuth\"")
             buildConfigField("String", "CLIENT_ID", "\"$qaClient\"")
-            buildConfigField("String", "LV_API_BASE", "\"$qaLvApi\"")
         }
         release {
             buildConfigField("String", "API_BASE", "\"${backend("vmkProdApiBase", qaApi, "")}\"")
             buildConfigField("String", "AUTH_DOMAIN", "\"${backend("vmkProdAuthDomain", qaAuth, "")}\"")
             buildConfigField("String", "CLIENT_ID", "\"${backend("vmkProdClientId", qaClient, "")}\"")
-            buildConfigField("String", "LV_API_BASE", "\"${backend("vmkProdLvApiBase", qaLvApi, "")}\"")
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = if (releaseIsSigned) signingConfigs.getByName("release") else null

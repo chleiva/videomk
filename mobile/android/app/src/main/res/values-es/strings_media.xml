@@ -186,7 +186,6 @@
     <string name="photos_choose">Elegir fotos</string>
     <string name="photos_tile_desc">Foto %1$d, seleccionada</string>
     <string name="photos_from_prompt">Fotos de tu descripción</string>
-    <string name="photos_all">Todas las fotos</string>
     <plurals name="media_announce_uploaded">
         <item quantity="one">Se subió %2$d de %1$d foto.</item>
         <item quantity="other">Se subieron %2$d de %1$d fotos.</item>

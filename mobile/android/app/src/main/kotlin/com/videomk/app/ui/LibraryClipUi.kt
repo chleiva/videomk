@@ -1,7 +1,8 @@
 package com.videomk.app.ui
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,16 +13,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -33,141 +30,101 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.videomk.app.R
-import com.videomk.app.core.LibraryChoice
-import com.videomk.app.core.LibraryClip
+import com.videomk.app.core.AttachedItem
+import com.videomk.app.core.ItemState
 import com.videomk.app.core.LibraryCut
-import com.videomk.app.core.LibraryPhase
 import com.videomk.app.core.VideoLabels
+import com.videomk.app.core.VideoRules
 
 /**
- * A video of My media used in a new video: ONE question, once per video. Which 5 seconds (it starts at 0 and slides over the video; the picture under the slider is the frame at
- * that moment) and whether to use the video's own sound (off unless the person turns it on). Several videos ask one after the other; "use the same for all" answers the rest at once.
- * Closing the sheet without answering uses the first 5 seconds, no sound: nothing is ever left unanswered.
+ * The sheet of one attached video (spec 3.7): its picture (a My media video plays muted), what is known about it on one line, and the things a person may do: Trim (optional, never asked for, for a
+ * My media video: it picks the moment the used seconds start at), Try again (a phone video that did not upload), Keep in VideoMK library, and Remove. The first seconds are used by default:
+ * nothing here is a question and nothing here says how many seconds (the server's number is used).
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun LibraryChoiceSheet(composer: ComposerViewModel) {
-    val asking = composer.libraryAsking.mapNotNull { id -> composer.libraryClips.firstOrNull { it.id == id } }
-    val cur = asking.firstOrNull() ?: return
-    val many = asking.size > 1
-    val dur = cur.video.duration
-    val maxStart = LibraryCut.maxStart(dur).toFloat()
-    val canChoose = LibraryCut.canChoose(dur)
-    var start by remember(cur.id) { mutableFloatStateOf(((cur.choice?.start ?: 0.0).toFloat()).coerceIn(0f, maxStart)) }
-    var sound by remember(cur.id) { mutableStateOf(cur.choice?.sound ?: false) }
-    var seekTo by remember(cur.id) { mutableFloatStateOf(start) }
-    val position = remember(composer.libraryClips.size) { composer.library.filter { it.isVideo }.indexOfFirst { it.id == cur.id } + 1 }
-    val range = LibraryCut.range(start.toDouble(), dur)
+internal fun VideoItemSheet(composer: ComposerViewModel, item: AttachedItem, onRemove: (AttachedItem) -> Unit, onDismiss: () -> Unit) {
     val container = LocalContainerOrNull.current
-    var url by remember(cur.id) { mutableStateOf<String?>(null) }
-    LaunchedEffect(cur.id) { url = runCatching { container?.mediaApi?.item(cur.id)?.url }.getOrNull() }
-    ModalBottomSheet(
-        onDismissRequest = { composer.libraryClipper.dismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet), containerColor = Vmk.colors.surface,
-    ) {
+    val used = composer.caps.videoUpload?.usedSeconds ?: VideoRules.USED_SECONDS
+    val library = composer.libraryClips.firstOrNull { it.id == item.id }
+    val clip = composer.clips.firstOrNull { it.id == item.id }
+    val video = library?.video
+    val dur = video?.duration ?: item.seconds
+    val maxStart = LibraryCut.maxStart(dur, used).toFloat()
+    val canTrim = library != null && LibraryCut.canChoose(dur, used)
+    var trimming by remember(item.id) { mutableStateOf(false) }
+    var start by remember(item.id) { mutableFloatStateOf((library?.choice?.start ?: 0.0).toFloat().coerceIn(0f, maxOf(0f, maxStart))) }
+    var seekTo by remember(item.id) { mutableFloatStateOf(start) }
+    var url by remember(item.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(item.id) { if (library != null) url = runCatching { container?.mediaApi?.item(item.id)?.url }.getOrNull() }
+    val usingText = if (library != null && start > 0f) stringResource(R.string.cx_video_using, VideoLabels.duration(start.toDouble()), VideoLabels.duration(minOf(start + used.toDouble(), dur ?: (start.toDouble() + used)))) else null
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), shape = RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet), containerColor = Vmk.colors.surface) {
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = Vmk.space.sheet).navigationBarsPadding().semantics { if (com.videomk.app.BuildConfig.DEBUG) testTagsAsResourceId = true }.testTag("libraryChoiceSheet"),
+            Modifier.fillMaxWidth().padding(horizontal = Vmk.space.sheet).navigationBarsPadding().semantics { if (com.videomk.app.BuildConfig.DEBUG) testTagsAsResourceId = true }.testTag("videoItemSheet"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.mvid_pick_title), style = MaterialTheme.typography.titleLarge, color = Vmk.colors.text, modifier = Modifier.semantics { heading() })
-                    if (many) Text(stringResource(R.string.mvid_pick_position, maxOf(1, position), composer.library.count { it.isVideo }), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
-                }
-                GlassIconButton(Sym.Close, stringResource(R.string.common_close), { composer.libraryClipper.dismiss() }, Modifier.testTag("libraryChoiceClose"))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.cx_tile_video_plain), style = MaterialTheme.typography.titleLarge, color = Vmk.colors.text, modifier = Modifier.weight(1f).semantics { heading() })
+                GlassIconButton(Sym.Close, stringResource(R.string.common_close), onDismiss, Modifier.testTag("videoItemClose"))
             }
-            // the video at the chosen moment (its poster until the first frame is there)
-            val ratio = if (cur.video.w > 0 && cur.video.h > 0) (cur.video.w.toFloat() / cur.video.h).coerceIn(0.56f, 1.8f) else 16f / 9f
-            Box(Modifier.fillMaxWidth().heightIn(max = 260.dp).aspectRatio(ratio).align(Alignment.CenterHorizontally).clip(RoundedCornerShape(Vmk.radii.card)).background(Color.Black).testTag("libraryChoicePreview")) {
-                val (player, firstFrame) = rememberVideoPlayer(url, muted = true, loop = false, play = false)
-                LaunchedEffect(player, seekTo) { player?.seekTo((seekTo * 1000).toLong()) }
-                VideoSurface(player, controls = false, modifier = Modifier.fillMaxSize())
-                if (!firstFrame) PosterImage(cur.video, Modifier.fillMaxSize())
-                Text(
-                    stringResource(R.string.mvid_pick_range, VideoLabels.duration(start.toDouble()), VideoLabels.duration(minOf(start + 5.0, dur ?: (start + 5.0)))),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = Color.White,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 10.dp, vertical = 3.dp).testTag("libraryChoiceRange"),
+            val ratio = when {
+                video != null && video.w > 0 && video.h > 0 -> (video.w.toFloat() / video.h).coerceIn(0.56f, 1.8f)
+                clip != null -> clip.aspect.coerceIn(0.56f, 1.8f)
+                else -> 16f / 9f
+            }
+            Box(Modifier.fillMaxWidth().heightIn(max = 260.dp).aspectRatio(ratio).align(Alignment.CenterHorizontally).clip(RoundedCornerShape(Vmk.radii.card)).background(Color.Black).testTag("videoItemPreview")) {
+                if (video != null) {
+                    val (player, firstFrame) = rememberVideoPlayer(url, muted = true, loop = false, play = false)
+                    LaunchedEffect(player, seekTo) { player?.seekTo((seekTo * 1000).toLong()) }
+                    VideoSurface(player, controls = false, modifier = Modifier.fillMaxSize())
+                    if (!firstFrame) PosterImage(video, Modifier.fillMaxSize())
+                } else {
+                    val bmp = remember(clip?.thumb) { clip?.thumb?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() } }
+                    if (bmp != null) Image(bmp.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                }
+            }
+            val facts = listOfNotNull(dur?.let { VideoLabels.duration(it) }, usingText).joinToString(" · ")
+            if (facts.isNotEmpty()) Text(facts, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("videoItemFacts"))
+            // a phone video that did not work says why in its own words and what to do (the strip and the counter only say that it did not upload)
+            (clip?.phase as? com.videomk.app.core.ClipPhase.Failed)?.failure?.let { f ->
+                Text(f.title() + ". " + f.body(composer.caps.videoUpload), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("videoItemFailure"))
+            }
+            if (trimming && canTrim) {
+                val range = LibraryCut.range(start.toDouble(), dur, used)
+                val spoken = stringResource(R.string.cx_video_trim) + ", " + range
+                Slider(
+                    value = start, onValueChange = { start = Math.round(it * 2) / 2f }, onValueChangeFinished = { seekTo = start; composer.trimLibrary(item.id, start.toDouble()) }, valueRange = 0f..maxStart,
+                    colors = SliderDefaults.colors(thumbColor = Vmk.colors.primary, activeTrackColor = Vmk.colors.primary, inactiveTrackColor = Vmk.colors.surface3),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = spoken; stateDescription = range }.testTag("videoItemSlider"),
                 )
             }
-            if (canChoose) {
-                val total = VideoLabels.duration(dur)
-                val spoken = stringResource(R.string.mvid_pick_slider_desc, stringResource(R.string.mvid_pick_range, VideoLabels.duration(start.toDouble()), VideoLabels.duration(minOf(start + 5.0, dur ?: (start + 5.0)))))
-                Column(Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(stringResource(R.string.mvid_pick_slider), style = MaterialTheme.typography.labelLarge, color = Vmk.colors.textSecondary)
-                        Text(stringResource(R.string.mvid_pick_of_length, total), style = MaterialTheme.typography.labelLarge, color = Vmk.colors.textSecondary)
-                    }
-                    Slider(
-                        value = start, onValueChange = { start = Math.round(it * 2) / 2f },   // half a second at a time
-                        onValueChangeFinished = { seekTo = start }, valueRange = 0f..maxStart,
-                        colors = SliderDefaults.colors(thumbColor = Vmk.colors.primary, activeTrackColor = Vmk.colors.primary, inactiveTrackColor = Vmk.colors.surface3),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = spoken; stateDescription = range }.testTag("libraryChoiceSlider"),
-                    )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (canTrim) TextAction(if (trimming) stringResource(R.string.cx_grid_done) else stringResource(R.string.cx_video_trim), { trimming = !trimming }, Modifier.heightIn(min = Vmk.minTouch).testTag("videoItemTrim"))
+                if ((item.state as? ItemState.Failed)?.canRetry == true) TextAction(stringResource(R.string.cx_up_retry), { composer.retryItem(item); onDismiss() }, Modifier.heightIn(min = Vmk.minTouch).testTag("videoItemRetry"))
+                if (clip != null && clip.ready && clip.serverId != null && container?.mediaApi != null) {
+                    val st = composer.keepUi(clip)
+                    val label = stringResource(when (st) { ComposerViewModel.KeepUi.Kept -> R.string.mvid_kept; ComposerViewModel.KeepUi.Keeping -> R.string.mvid_keeping; else -> R.string.mvid_keep })
+                    TextAction(label, { composer.keepClip(container.mediaApi, clip.id) }, Modifier.heightIn(min = Vmk.minTouch).testTag("videoItemKeep"), enabled = st == null || st == ComposerViewModel.KeepUi.Failed)
                 }
-            } else {
-                Text(stringResource(R.string.mvid_pick_whole), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("libraryChoiceWhole"))
+                Box(Modifier.weight(1f)) {}
+                TextAction(stringResource(R.string.cx_video_remove), { onRemove(item) }, Modifier.heightIn(min = Vmk.minTouch).testTag("videoItemRemove"), color = Vmk.colors.danger)
             }
-            if (cur.video.hasAudio) {
-                val label = stringResource(R.string.mvid_pick_sound)
-                val help = stringResource(R.string.mvid_pick_sound_help)
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(Vmk.radii.card)).background(if (sound) Vmk.colors.primaryContainer else Vmk.colors.surfaceRaised)
-                        .clickable(role = Role.Switch, onClickLabel = label) { sound = !sound }.padding(horizontal = 16.dp, vertical = 10.dp)
-                        .semantics(mergeDescendants = true) { contentDescription = "$label. $help"; toggleableState = if (sound) ToggleableState.On else ToggleableState.Off }.testTag("libraryChoiceSound"),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Icon(if (sound) Sym.VolumeUp else Sym.VolumeOff, null, tint = Vmk.colors.primary, modifier = Modifier.size(24.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Vmk.colors.text)
-                        Text(help, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
-                    }
-                    Switch(checked = sound, onCheckedChange = null, modifier = Modifier.clearAndSetSemantics { })
-                }
-            } else {
-                Text(stringResource(R.string.mvid_pick_no_sound), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("libraryChoiceNoSound"))
-            }
-            PrimaryButton(stringResource(R.string.mvid_pick_use), { composer.libraryClipper.choose(cur.id, LibraryChoice(if (canChoose) start.toDouble() else 0.0, sound && cur.video.hasAudio)) }, Modifier.testTag("libraryChoiceUse"))
-            if (many) TextAction(pluralStringResource(R.plurals.mvid_pick_use_all, asking.size, asking.size), { composer.libraryClipper.chooseAll(LibraryChoice(if (canChoose) start.toDouble() else 0.0, sound && cur.video.hasAudio)) }, Modifier.align(Alignment.CenterHorizontally).testTag("libraryChoiceAll"))
-            Text(stringResource(R.string.mvid_pick_note), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textTertiary, modifier = Modifier.padding(bottom = 16.dp))
+            Box(Modifier.padding(bottom = 12.dp))
         }
     }
-}
-
-/** What an attached My media video shows on its tile: only the sound mark once the person said to use the sound. Tapping it changes the 5 seconds. Nothing is prepared on the phone (R192): no ring, no warning. */
-@Composable
-fun LibraryClipOverlay(entry: LibraryClip?, modifier: Modifier = Modifier) {
-    entry ?: return
-    Box(modifier.fillMaxSize().clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
-        if (entry.phase == LibraryPhase.Ready && entry.choice?.sound == true) Box(Modifier.align(Alignment.BottomEnd).padding(4.dp).size(20.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
-            Icon(Sym.VolumeUp, null, tint = Color.White, modifier = Modifier.size(13.dp))
-        }
-    }
-}
-
-/** The spoken label of an attached My media video: "From My media, video. Video, 40 seconds. 0:12 to 0:17. Sound off. Double tap to change." */
-@Composable
-fun libraryClipLabel(photo: com.videomk.app.core.MediaPhoto, entry: LibraryClip?): String {
-    val base = stringResource(R.string.mvid_attached_video) + ". " + VideoLabels.tile(photo)
-    if (entry?.phase != LibraryPhase.Ready) return base
-    val c = entry.choice ?: LibraryChoice()
-    val what = stringResource(R.string.mvid_pick_range, VideoLabels.duration(c.start), VideoLabels.duration(c.start + 5.0)) + ". " + stringResource(if (c.sound) R.string.mvid_prep_sound_on else R.string.mvid_prep_sound_off)
-    return stringResource(R.string.mvid_prep_a11y_ready, base, what)
 }
