@@ -299,6 +299,8 @@ def tts_hash(plan: Dict[str, Any], beat: Dict[str, Any]) -> str:
         parts += [cfg["engine"], cfg.get("region", "")]
     if cfg.get("rate"):    # full-band audio is another sound: plans made before the sample rate was recorded keep their hashes (and their 16 kHz audio)
         parts.append(int(cfg["rate"]))
+    if voice_mod.beat_rate(plan, beat):   # a voice two characters share is said at its own speaking rate (R297): another sound; every other plan keeps its hash
+        parts.append(voice_mod.beat_rate(plan, beat))
     raw = json.dumps(parts, ensure_ascii=False)
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 

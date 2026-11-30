@@ -63,7 +63,7 @@ class MockTTS:
     def __init__(self) -> None:
         self.speed = max(0.5, float(os.environ.get("MOCK_TTS_SPEED", "1")))  # >1 = faster speech (shorter test videos)
 
-    def synth(self, text: str, voice: str = "", style: str = "") -> np.ndarray:
+    def synth(self, text: str, voice: str = "", style: str = "", rate: str = "") -> np.ndarray:
         words = text.split()
         out: List[np.ndarray] = []
         for i, w in enumerate(words):
@@ -122,9 +122,18 @@ class PollyTTS:
             self._client = boto3.client("polly", region_name=self._region or os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION"))
         return self._client
 
-    def _ask(self, text: str, voice: str, fmt: str, rate: int) -> bytes:
+    @staticmethod
+    def ssml(text: str, speaking_rate: str) -> str:
+        """The whole line as ONE sentence-level `<prosody rate>` (the generative engine takes `rate` and `volume`, not `pitch`, and only around full sentences: Polly documentation,
+        docs/VOICE_LANGUAGE_2026-11-30.md). Used only for a voice that two characters share. The text is escaped, nothing else is added: no `<lang>` tag."""
+        from xml.sax.saxutils import escape
+
+        return f'<speak><prosody rate="{escape(speaking_rate)}">{escape(text[:2800])}</prosody></speak>'
+
+    def _ask(self, text: str, voice: str, fmt: str, rate: int, speaking_rate: str = "") -> bytes:
+        body = {"Text": self.ssml(text, speaking_rate), "TextType": "ssml"} if speaking_rate else {"Text": text[:2900], "TextType": "text"}
         try:
-            resp = self.client.synthesize_speech(Text=text[:2900], OutputFormat=fmt, SampleRate=str(rate), VoiceId=voice or "Ruth", Engine=self.engine, TextType="text")
+            resp = self.client.synthesize_speech(OutputFormat=fmt, SampleRate=str(rate), VoiceId=voice or "Ruth", Engine=self.engine, **body)
             raw = resp["AudioStream"].read()
         except Exception as e:  # botocore errors can echo request details: surface the type only
             raise TTSError(f"Polly request failed: {type(e).__name__}") from e
@@ -132,14 +141,14 @@ class PollyTTS:
             raise TTSError("Polly returned no audio")
         return raw
 
-    def synth(self, text: str, voice: str = "", style: str = "") -> np.ndarray:
+    def synth(self, text: str, voice: str = "", style: str = "", rate: str = "") -> np.ndarray:
         if self.rate >= self.FULL_RATE:
-            raw = self._ask(text, voice, "mp3", self.FULL_RATE)
+            raw = self._ask(text, voice, "mp3", self.FULL_RATE, rate)
             try:
                 return _resample(_decode(raw, self.FULL_RATE), self.FULL_RATE, SR)
             except Exception as e:  # never lose a video to a decoder: say it loudly and take the narrow-band audio (engine_selftest checks decode_mp3)
                 print(f"polly_fullband_fallback: {type(e).__name__}: narrow-band PCM used for this beat")
-        return _resample(_pcm16_to_float(self._ask(text, voice, "pcm", self.PCM_RATE)), self.PCM_RATE, SR)
+        return _resample(_pcm16_to_float(self._ask(text, voice, "pcm", self.PCM_RATE, rate)), self.PCM_RATE, SR)
 
 
 class OpenAITTS:
@@ -148,7 +157,7 @@ class OpenAITTS:
     def __init__(self, api_key: str, model: str = "gpt-4o-mini-tts"):
         self.key, self.model = api_key, model
 
-    def synth(self, text: str, voice: str = "", style: str = "") -> np.ndarray:
+    def synth(self, text: str, voice: str = "", style: str = "", rate: str = "") -> np.ndarray:
         body: Dict[str, Any] = {"model": self.model, "voice": voice or "alloy", "input": text, "response_format": "wav"}
         if style:
             body["instructions"] = style
@@ -165,7 +174,7 @@ class GeminiTTS:
     def __init__(self, api_key: str, model: str = "gemini-2.5-flash-preview-tts"):
         self.key, self.model = api_key, model
 
-    def synth(self, text: str, voice: str = "", style: str = "") -> np.ndarray:
+    def synth(self, text: str, voice: str = "", style: str = "", rate: str = "") -> np.ndarray:
         prompt = f"{style}: {text}" if style else text
         body = {
             "contents": [{"parts": [{"text": prompt}]}],
@@ -198,7 +207,7 @@ def get_provider(name: Optional[str] = None, api_key: str = "", cfg: Optional[Di
     raise ValueError(f"unknown TTS provider: {name}")
 
 
-def synth_beat(provider: Any, text: str, voice: str = "", style: str = "") -> np.ndarray:
-    """Synthesize one beat and trim silence so scene timing hugs the speech."""
-    samples = provider.synth(text, voice=voice, style=style)
+def synth_beat(provider: Any, text: str, voice: str = "", style: str = "", rate: str = "") -> np.ndarray:
+    """Synthesize one beat and trim silence so scene timing hugs the speech. `rate`: the speaking rate of a voice that two characters share (engine/voices.reuse_rates), else ''."""
+    samples = provider.synth(text, voice=voice, style=style, **({"rate": rate} if rate else {}))
     return trim_silence(samples.astype(np.float32), SR)

@@ -125,14 +125,18 @@ def make_audio(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_f
     text = beat["narration"]
     costs.add_cost(video_id, len(text) * (getattr(provider, "cost_per_char", None) or costs.TTS_PER_CHAR.get(provider.name, 0.00002)), field=cost_field, part="speech")
     voice = voices.beat_voice(plan, beat)
-    samples = tts.synth_beat(provider, text, voice=voice, style=cfg.get("style", ""))
+    if voices.language_of(voices.stored_voice(plan, beat)) != voices.language_of(voice) and voices.beat_language(plan, beat) in voices.LANGUAGES:   # R297: the cast held a voice of another language: the guard's voice speaks, and it is counted
+        logging.warning("VOICE_LANGUAGE_REPAIRED_AT_SPEECH beat=%s from=%s to=%s lang=%s", beat.get("id"), voices.stored_voice(plan, beat), voice, voices.beat_language(plan, beat))
+        voices._emit("VoiceLanguageRepairedAtSpeech", lines=1)
+    rate = voices.beat_rate(plan, beat)
+    samples = tts.synth_beat(provider, text, voice=voice, style=cfg.get("style", ""), rate=rate)
     if samples.size < audio.SR * 0.3:
         raise RuntimeError("TTS returned (almost) no audio")
     reg = None
     if register.applies(plan, beat):   # a lively voice: one register from scene to scene (a beat far from it is said again; the retakes are paid like any speech)
         def again() -> Optional[np.ndarray]:
             costs.add_cost(video_id, len(text) * (getattr(provider, "cost_per_char", None) or costs.TTS_PER_CHAR.get(provider.name, 0.00002)), field=cost_field, part="speech")
-            return tts.synth_beat(provider, text, voice=voice, style=cfg.get("style", ""))
+            return tts.synth_beat(provider, text, voice=voice, style=cfg.get("style", ""), rate=rate)
         try:
             samples, reg = settle_register(plan, beat, video_id, samples, again)
         except Exception:   # the first take stands

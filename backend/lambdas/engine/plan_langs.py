@@ -179,10 +179,15 @@ def recast(plan: Dict[str, Any], pick: Optional[Callable[[str, str, List[str]], 
     out: Dict[str, str] = {}
     taken_by_lang: Dict[str, List[str]] = {}
     speakers = polyglot_of(plan).get("speakers", {})
+    locale_by_lang = {lang: presenter_policy.cast_locale([sid for sid, lg in speakers.items() if str(lg).lower()[:2] == lang], lang) for lang in {str(x).lower()[:2] for x in speakers.values()}}   # R297: ONE variant per language of the video
     for sid, lang in speakers.items():
         lang = str(lang).lower()[:2]
         taken = taken_by_lang.setdefault(lang, [])
-        out[sid] = pick(sid, lang, taken) if sid in presenter_policy.CAST else voices.resolve({}, lang, None, taken)[0]
+        loc = locale_by_lang.get(lang)
+        if sid in presenter_policy.CAST:
+            out[sid] = pick(sid, lang, taken, None, loc) if loc and pick is presenter_policy.voice_for else pick(sid, lang, taken)
+        else:
+            out[sid] = voices.resolve({}, lang, None, taken, locale=loc)[0]
         taken.append(out[sid])
     if out:
         plan["voices"] = {**{k: v for k, v in (plan.get("voices") or {}).items() if k not in out and k != "narrator"}, **out}
@@ -207,7 +212,7 @@ def audit(plan: Dict[str, Any]) -> Dict[str, Any]:
         lang = beat_lang(plan, b)
         if sp not in speakers:
             problems.append(f"beat {i}: speaker {sp!r} has no language in polyglot.speakers")
-        voice = voices.beat_voice(plan, b)
+        voice = voices.stored_voice(plan, b)   # what the plan holds: `beat_voice` would already have repaired a voice of another language (R297), which is for the speech, not for the audit
         vlang = voices.language_of(voice) if voice else None
         if vlang != lang:
             problems.append(f"beat {i}: spoken by {voice} ({vlang}) but written in {lang}")

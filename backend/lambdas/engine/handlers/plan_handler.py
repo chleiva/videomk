@@ -382,6 +382,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         for b in plan["beats"]:
             b.pop("speaker", None)
     if plan["tts"]["provider"] == "polly":  # recorded in the plan so edits months later still use the same voice
+        voices.settle(plan)   # R297: the guard before any speech is made: every line of every speaker has a voice of the video's ONE language and variant (repaired and counted otherwise)
         # `rate` 24000: the engine's own sample rate (as MP3); raw PCM stops at 16 kHz and loses everything above 8 kHz (engine/tts.PollyTTS)
         plan["tts"].update({"engine": os.environ.get("POLLY_ENGINE", "generative"), "region": os.environ.get("POLLY_REGION", "us-east-1"),
                             "rate": int(os.environ.get("POLLY_SAMPLE_RATE", "24000"))})

@@ -205,10 +205,19 @@ def apply_ops(plan: Dict[str, Any], ops: Any, *, max_beats: int = plan_mod.MAX_B
             speaker = voice_mod.speaker_id(op.get("speaker")) if op.get("speaker") else ("narrator" if "narrator" in cast or not cast else next(iter(cast)))
             if cast and speaker not in cast:
                 raise EditError(f"unknown speaker {speaker!r}")
+            if (new.get("tts") or {}).get("provider", "polly") == "polly":
+                lang = new.get("language") or "en"
+                others = [v for k, v in cast.items() if k != speaker and v in voice_mod.INFO and voice_mod.language_of(v) == lang]
+                if lang in voice_mod.VARIANT_LOCKED and others and voice_mod.locale_of(voice) not in {voice_mod.locale_of(v) for v in others}:   # one variant per video (R297)
+                    keep = voice_mod.locale_of(others[0])
+                    raise EditError(f"{voice} speaks another variant of {voice_mod.LANGUAGES.get(lang, lang)} than the rest of this video ({keep}): choose one of "
+                                    + ", ".join(n for n in voice_mod.names(lang) if voice_mod.locale_of(n) == keep))
             if speaker == "narrator" or not cast:
                 new.setdefault("tts", {})["voice"] = voice
             cast[speaker] = voice
-            if len(set(cast.values())) < len(cast):
+            lg = new.get("language") or "en"
+            room = len([n for n in voice_mod.names(lg) if lg not in voice_mod.VARIANT_LOCKED or voice_mod.locale_of(n) == voice_mod.locale_of(voice)]) if voice in voice_mod.INFO else len(cast)
+            if len(set(cast.values())) < min(len(cast), room):   # (a variant with fewer voices than speakers shares: engine/voices.reuse_rates)
                 raise EditError("two speakers can't share a voice")
             if "style" in op:
                 new["tts"]["style"] = plan_mod._s(op["style"], 160)
@@ -216,4 +225,5 @@ def apply_ops(plan: Dict[str, Any], ops: Any, *, max_beats: int = plan_mod.MAX_B
             raise EditError(f"unknown op {kind!r}")
     if not beats:
         raise EditError("a video needs at least one beat")
+    voice_mod.settle(new, variants=False)   # R297: after every edit each line still has a voice of the video's language (an edit keeps every voice that already is)
     return new, touched

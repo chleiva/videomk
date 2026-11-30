@@ -23,7 +23,7 @@ DEFAULTS = {
     ("en", None): ("Ruth", "Matthew"), ("en", "US"): ("Ruth", "Matthew"), ("en", "CA"): ("Ruth", "Matthew"), ("en", "GB"): ("Amy", "Brian"), ("en", "AU"): ("Olivia", "Russell"),
     ("en", "IN"): ("Kiara", "Arjun"), ("en", "IE"): ("Niamh", "Matthew"), ("en", "NZ"): ("Aria", "Matthew"), ("en", "SG"): ("Jasmine", "Matthew"), ("en", "ZA"): ("Ayanda", "Matthew"),
     ("es", "ES"): ("Sergio", "Lucia"), ("es", None): ("Lupe", "Carlos"), ("es", "MX"): ("Lupe", "Carlos"), ("es", "AR"): ("Lupe", "Carlos"), ("es", "US"): ("Lupe", "Carlos"),
-    ("es", "GB"): ("Lupe", "Carlos"), ("es", "FR"): ("Lupe", "Carlos"), ("es", "PH"): ("Lupe", "Carlos"),
+    ("es", "GB"): ("Sergio", "Lucia"), ("es", "FR"): ("Sergio", "Lucia"), ("es", "PH"): ("Lupe", "Carlos"),   # Europe is Spain Spanish since 2026-11-29 (these two rows still said Lupe)
     ("fr", None): ("Ambre", "Florian"), ("fr", "FR"): ("Ambre", "Florian"), ("fr", "CH"): ("Ambre", "Florian"), ("fr", "CA"): ("Gabrielle", "Liam"), ("fr", "BE"): ("Ambre", "Florian"),
     ("de", "DE"): ("Vicki", "Lennart"), ("de", "AT"): ("Hannah", "Lennart"), ("de", "CH"): ("Sabrina", "Lennart"), ("it", "IT"): ("Beatrice", "Lorenzo"),
     ("pt", "BR"): ("Camila", "Leo"), ("pt", "PT"): ("Camila", "Leo"), ("nl", "NL"): ("Lisa", None), ("nl", "BE"): ("Lisa", None), ("pl", "PL"): ("Ola", None), ("fi", "FI"): ("Suvi", None),
@@ -74,7 +74,7 @@ def test_the_accents_without_a_lively_voice_are_exactly_the_ones_recorded():
 def test_spain_keeps_a_castilian_voice_and_everyone_else_hears_lupe():
     d = voices.default_voice
     assert d("es", "ES") == d("es", "es") == "Sergio" and _locale("Sergio") == _locale("Lucia") == "es-ES"
-    for region in (None, "", "MX", "AR", "CO", "CL", "PE", "US", "GB", "FR", "DE", "PH", "GQ", "ZZ"):       # the Americas, any other country, and no country at all
+    for region in (None, "", "MX", "AR", "CO", "CL", "PE", "US", "PH", "GQ", "ZZ"):       # the Americas, any other country outside Europe, and no country at all
         assert d("es", region) == "Lupe", region
         assert voices.resolve({"gender": "male"}, "es", region) == ("Carlos", "")
     assert voices.resolve({"gender": "female"}, "es", "ES") == ("Lucia", "") and voices.resolve({"gender": "male"}, "es", "ES") == ("Sergio", "")
@@ -116,6 +116,11 @@ def test_a_conversation_gets_different_voices_and_lively_ones_where_there_are():
             for n in (2, 3):
                 cast, notes = voices.cast_voices({k: three[k] for k in list(three)[:n]}, lang, region)
                 have = len(voices.names(lang))
+                if lang in voices.VARIANT_LOCKED:   # R297: ONE variant per video, so nobody shares a voice while the VARIANT has another
+                    loc = _locale(next(iter(cast.values())))
+                    assert len({_locale(v) for v in cast.values()}) == 1, (lang, region, cast)
+                    # a character keeps their gender: the second woman of a variant that has one woman shares her voice (told apart by rate), the variant's free man is not hers
+                    have = sum(min(sum(three[k]["gender"] == g for k in list(three)[:n]), len([x for x in _of(loc, g)])) for g in ("female", "male"))
                 assert len(set(cast.values())) == min(n, have), (lang, region, cast)                         # nobody shares a voice while the language has another
                 assert all(voices.language_of(v) == lang for v in cast.values())
                 home = _locale(voices.default_voice(lang, region))
@@ -124,8 +129,8 @@ def test_a_conversation_gets_different_voices_and_lively_ones_where_there_are():
                         assert voices.lively(v) and _locale(v) == home, (lang, region, sid, v)
     assert voices.cast_voices(three, "en", "US")[0] == {"a": "Ruth", "b": "Matthew", "c": "Danielle"}        # English: as it always was
     assert voices.cast_voices({"maya": {"gender": "female"}, "sam": {"gender": "male"}, "lee": {"gender": "male", "accent": "British"}}, "en", "US")[0] == {"maya": "Ruth", "sam": "Matthew", "lee": "Brian"}
-    assert voices.cast_voices(three, "es", "MX")[0] == {"a": "Lupe", "b": "Carlos", "c": "Mia"}             # the second woman of a Latin American viewer is Mexican, not Castilian
-    assert voices.cast_voices(three, "es", "ES")[0] == {"a": "Lucia", "b": "Sergio", "c": "Lupe"}
+    assert voices.cast_voices(three, "es", "MX")[0] == {"a": "Lupe", "b": "Carlos", "c": "Lupe"}           # R297: ONE variant (es-US): the second woman shares Lupe (told apart by her rate), she is no longer Mia (es-MX)
+    assert voices.cast_voices(three, "es", "ES")[0] == {"a": "Lucia", "b": "Sergio", "c": "Lucia"}         # R297: Spain keeps es-ES (two voices): a second woman shares Lucia, she is no longer Lupe (es-US)
     assert voices.cast_voices(three, "fr", "FR")[0] == {"a": "Ambre", "b": "Florian", "c": "Lea"} and voices.cast_voices(three, "de", "DE")[0] == {"a": "Vicki", "b": "Lennart", "c": "Tina"}
     # two voices of a conversation are told apart by more than their names: a man and a woman of every default pair are far apart in pitch (measured medians, Hz)
     assert voices.cast_voices({"a": {"gender": "male"}, "b": {"gender": "male"}}, "de", "DE")[0] == {"a": "Lennart", "b": "Daniel"}
@@ -171,7 +176,7 @@ def test_the_characters_of_one_video_share_the_viewers_accent():
         return out
 
     # what QA saw on 2026-11-27: a Latin American conversation of the fox (Lucia, Castilian) and the bear (Andrés, Mexican), both steady
-    for region in ("US", "MX", "AR", None, "GB"):
+    for region in ("US", "MX", "AR", None):   # (and no longer "GB": a viewer in Europe is Spain Spanish since 2026-11-29)
         assert talk("es", region, "fox", "bear") == {"fox": "Lupe", "bear": "Carlos"}
         assert {_locale(v) for v in talk("es", region, "fox", "bear").values()} == {"es-US"}
     assert talk("es", "ES", "fox", "bear") == {"fox": "Lucia", "bear": "Sergio"} and talk("es", "ES", "owl", "parrot") == {"owl": "Sergio", "parrot": "Carlos"}
