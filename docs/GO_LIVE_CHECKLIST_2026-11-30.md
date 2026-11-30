@@ -32,7 +32,7 @@ Status marks: `[x]` done, `[~]` in progress, `[ ]` not started. Who: **O** = own
 - [x] Time estimate honest (server live line, tuning live on QA). **L**
 - [~] Library search works (R273). Cause: photos arrive without place data, so place words matched nothing and the whole timeline came back. Fixed on the server and checked live on QA; Android search states fixed in build 480265. Left: owner re-tests on his own library; decide how to get place data on Android (test the media-location permission on picked photos). **L/O**
 - [~] More than 100 files per add on Android (R272): "Choose many at once" with no limit, bounded batches, restart-safe queue; in build 480265, tested with 2,000 fake files, not yet on a phone. Daily caps stay (2,000 photos, 1,000 videos per account) and the shared video-analysis budget is USD 5 a day. iPhone and web not yet hardened for very large adds. **L/O**
-- [~] Cartoon labelled Experimental on every client, removable from the server (R275); terms section drafted on `legal-drafts`. Left: screen check; owner decides on credits back for unhappy results and whether Auto may pick cartoon. **L/O**
+- [~] Cartoon labelled Experimental on every client, removable from the server (R275), seen on an Android emulator. Owner decisions of 30 Nov built: one goodwill refund per account for a Cartoon video (R277; on for QA, checked live: 1 credit back, second call gives nothing more) and Auto offers Cartoon only when the request asks for it (R278, live on QA). Terms section drafted on `legal-drafts`. Left: owner tries it on his phone; lawyer question on the label.
 - [~] Cartoon scenes with the person's media: flags fixed (R274); four layouts on the review board for the owner's choice (lead recommends A, hero stage; about 2.5 days to build). **O** chooses
 - [ ] GATE: one full pass by the owner on a real phone of each platform with his own media: Create, long phone video, cartoon, edit, cancel, delete account. **O**
 - [ ] iPhone and web: "Edit and send again" restore, duplicate guard, server time line, corrected Credits sheet (Android has them). **L**
@@ -82,7 +82,7 @@ Design done (R266, `docs/PAYMENTS_DESIGN_2026-11-30.md`); nothing built yet. One
 
 **Build (lead), in slices:**
 - [~] Slice 1 (R279, `docs/PAYMENTS_SLICE1_2026-11-30.md`): BUILT and merged, all switches off. Entitlement engine (idempotent, claw-back on refund and dispute, 14-day withdrawal), the `videomk-<stage>-pay` stack (46 resources, none in the main stack; signed webhook receiver, queue, worker, checkout, portal and withdrawal routes, daily reconciliation, 10 alarms), web plans page with the two consent boxes (shown only when the server says web purchases are on). 293 server tests pass. Left: deploy dark on QA (in progress); owner's Stripe test keys; sandbox run (section 6 of the slice doc); real vitest run of the web tests; Terms and Privacy still say purchases are unavailable and must change before the web switch goes on; cancelling a Stripe subscription on account deletion; revenue report.
-- [ ] Slice 2: Google Play (Billing Library 9, plans screen, restore, manage link). About 4 to 6 days.
+- [~] Slice 2: Google Play (Billing Library 9, plans screen, restore, manage link). In progress (branch `payments-slice2`), built against fakes; needs the owner's Google Cloud billing project and Play Console steps (A7 to A9) before a licence-tester run.
 - [ ] Slice 3: Apple (StoreKit 2, plans screen, Restore Purchases, review notes, demo account). About 8 to 10 days.
 - [ ] Slice 4: credit packs on all three channels. About 4 to 6 days.
 - [ ] Slice 5: hardening and revenue report.
@@ -113,7 +113,7 @@ Plan and code done (R265, `docs/PRODUCTION_STAGE_PLAN_2026-11-30.md`); nothing d
 - [ ] Monthly budget alarm amount (first guess USD 400 for both stages). **O**
 
 **Lead, in this order (the runbook has the exact commands):**
-- [ ] Pre-flight green. Today: 24 pass, 6 warnings, 5 fail (two certificates, the alert address, email production access, the email sender identity).
+- [~] Pre-flight green. 30 Nov 13:35Z: the three certificates (backend, login, share) are requested in the new account and their validation records are in DNS; the email sender identity is created with its DKIM records in DNS (both wait for AWS to confirm). Still failing: the alert address (owner) and email production access (needs the owner's yes, then a request to AWS).
 - [ ] Certificates for the API, sign-in and share addresses; email sender identity; their DNS records in the existing zone.
 - [ ] Deploy production stacks: main, uploads, share, long video, digest, admin, guard (payments stack comes with the payments work). Main is at 490 of 500 resources (486 plus 4 for the consent routes), so payments and Apple sign-in revocation go in sibling stacks.
 - [ ] Production settings: credits x10 from the first account (no migration needed), new price model, ledger and usage on, launch allowances.
@@ -156,8 +156,8 @@ Audit done (R267, `docs/STORE_COMPLIANCE_AUDIT_2026-11-30.md`). **Verdict: the i
 **Must fix before submitting (all GATE):**
 - [ ] E1. Production back end live and the release build pointed at it; an App Store build scheme; a reviewer account with real credits, written into the review notes. (2.1) **L**
 - [ ] E2. Sign in with Apple live on production next to Google, or an email-only sign-in for iPhone. Today's test build is email only because both social switches are off on QA. (4.8) **L**, Apple Services ID and key from **O**
-- [~] E3. One-time consent screen that says photos, video frames, voice and prompts are sent to named AI providers, with a row in Settings and the consent stored on the server. (5.1.2) **L**. Built for server, iPhone and Android (R269, `docs/AI_CONSENT_AND_REPORT_2026-11-30.md`); server live on QA with the switch off. Left: see the sheet on a real screen, web version, switch on only after app builds with the sheet are out, owner reads the sheet text.
-- [~] E4. "Report this video" inside the app. (1.2; Google Play asks for the same) **L**. Built in both apps and on the public share page (R269); reports arrive first in the daily feedback email. Left: screen check, web watch page.
+- [~] E3. One-time consent screen that says photos, video frames, voice and prompts are sent to named AI providers, with a row in Settings and the consent stored on the server. (5.1.2) **L**. Built for server, iPhone, Android and web (R269); seen on an Android emulator and in web screenshots; server live on QA with the switch off. Left: publish the web, switch on only after app builds with the sheet are in use, owner reads the sheet text.
+- [~] E4. "Report this video" inside the app. (1.2; Google Play asks for the same) **L**. Built in both apps, on the web and on the public share page (R269); reports arrive first in the daily feedback email. Left: one report sent end to end on QA.
 - [~] E5. Privacy manifest completed (required-reason entries and collected data types). Built and compiled; still to check with Xcode's privacy report on the store archive. **L**
 - [ ] E6. Privacy policy and terms corrected to match real behaviour: all AI providers named, audio is sent for dictation and video sound, how sharing works, what is stored and for how long. (5.1.1) **L drafts, O signs**
 - [x] E7. Custom rating prompt replaced by Apple's standard review request (and Google's on Android). (5.6.1) **L**
