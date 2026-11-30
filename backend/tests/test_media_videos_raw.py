@@ -105,7 +105,7 @@ def world(venv, plans_on, monkeypatch, tmp_path):   # noqa: F811
         m.mod_img += 1
         m.sheets.append(sheet)
         if detail is not None:
-            detail.update(flagged=bool(m.mod), score=getattr(m, "mod_score", 0.0), category="violence")
+            detail.update(flagged=getattr(m, "mod_flagged", bool(m.mod)), score=getattr(m, "mod_score", 0.0), category="violence")
         return m.mod
 
     def vision(sheet):

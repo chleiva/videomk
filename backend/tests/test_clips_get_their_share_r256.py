@@ -78,7 +78,7 @@ def test_the_live_story_with_2_clips_gets_its_share_back_speech_first_surplus_on
     assert live["clips"] if "clips" in live else True
     st = curate.make_story("Tell the story of our trip", 2.0, live_photos(), ask_with(ans), clips=clips)
     used = st["clips"]
-    assert st["clips_topped_up"] == 3 and used == ["V1", "V4", "V6", "V8", "V12"]                                # the story's V1 and V12 + the three most valuable surplus clips with speech (V4, V6, V8); chosen in story order
+    assert st["clips_topped_up"] == {"n": 3, "speech": 3, "ids": ["V4", "V6", "V8"]} and used == ["V1", "V4", "V6", "V8", "V12"]                                # the story's V1 and V12 + the three most valuable surplus clips with speech (V4, V6, V8); chosen in story order
     assert 48.0 <= secs(used, by) <= 51.0 and sum(CC.speech_seconds(by[c]) for c in used) <= 48.0                  # the share 51 s, the own-sound cap 48 s
     reasons = {u["id"]: u["reason"] for u in json.loads(ans)["unused"]}
     assert not {"V11", "V13", "V14"} & set(used) and all(reasons.get(c) == "surplus" or c in ("V1", "V12") for c in used)   # never the clips the story called off-topic
@@ -182,3 +182,17 @@ def test_everything_fits_is_still_everything_and_the_share_never_exceeds_the_pic
     for m in (0.5, 1, 2, 3, 5):
         d = CC.story_capacity(m, 75, live_clips())
         assert d["clip_share_s"] <= d["total_s"] and (d["fits_all"] or d["photos"] + sum(V.clip_screen_seconds(a) for a in live_clips()[: d["clips"]]) <= d["total_s"] + 12)
+
+
+def test_which_clips_the_share_brought_back_is_logged_and_kept_in_story_ids(plan_env, monkeypatch, caplog):
+    """R256 (stale-bad-hash branch, item 2): a check can tell the story's own choice from the share's: `STORY_CLIPS ... topped_up=3 topped_up_speech=3` and `story_ids.clips_topped_up {n, speech, ids}`."""
+    import logging
+    clips = live_clips()
+    ans, _ = live_answer()
+    with caplog.at_level(logging.WARNING):
+        out, item, plan, seen = _run(plan_env, "share-2", clips, 2.0, ans, n_photos=60, monkeypatch=monkeypatch)
+    line = [r.getMessage() for r in caplog.records if r.getMessage().startswith("STORY_CLIPS seen=")]
+    assert len(line) == 1 and "topped_up=3 topped_up_speech=3" in line[0] and "chosen=5" in line[0]
+    assert plan["story_ids"]["clips_topped_up"] == {"n": 3, "speech": 3, "ids": ["V4", "V6", "V8"]}
+    ids = curate.story_ids({"chapters": [], "unused": [], "clips_topped_up": {"n": 1, "speech": 0, "ids": ["V9"]}})
+    assert ids["clips_topped_up"] == {"n": 1, "speech": 0, "ids": ["V9"]} and "clips_topped_up" not in curate.story_ids({"chapters": [], "unused": []})
