@@ -64,6 +64,8 @@ data class VideoItem(
     val look: AppliedLook? = null,
     /** R275: the server says the look this video got is experimental (`experimental: true`). Null/false: no tag. */
     val experimental: Boolean = false,
+    /** R277: the one-time goodwill refund of this video (an offer, or refunded); null with the switch off or an older server. */
+    val experimentalRefund: VideoRefund? = null,
     /** What the card says this video is: its title, else the first words of the person's own request. Null from an older server (docs/VIDEO_RECOVERY_2026-11-29.md). */
     val titleOrPreview: String? = null,
     /** False once a failed or cancelled video was refunded; null from a server that does not say. */
@@ -117,6 +119,7 @@ data class VideoItem(
             making = MakingInfo.fromJson(o.obj("making")),
             look = AppliedLook.fromJson(o.obj("look")),
             experimental = o.bool("experimental") == true,
+            experimentalRefund = VideoRefund.fromJson(o.obj("experimental_refund")),
             // video recovery: each one read on its own, a wrong type in one never fails the video
             titleOrPreview = o.str("title_or_preview")?.takeIf { it.isNotBlank() },
             charged = o.bool("charged"),

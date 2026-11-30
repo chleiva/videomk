@@ -162,6 +162,13 @@ class ApiClient(
         throw ApiError.Server
     }
 
+    /** R277: the one-time goodwill refund of an experimental video (docs/EXPERIMENTAL_REFUND_ONCE_2026-11-30.md): `POST videos/{id}/cancel {"action": "experimental_refund"}`. A second tap answers the same numbers. */
+    suspend fun experimentalRefund(videoId: String): RefundResult {
+        val (code, text) = authed("POST", listOf("videos", videoId, "cancel"), kotlinx.serialization.json.buildJsonObject { put("action", kotlinx.serialization.json.JsonPrimitive("experimental_refund")) })
+        if (code == 401) throw ApiError.Unauthorized
+        return ExperimentalRefundRules.result(code, runCatching { parseObject(text) }.getOrNull())
+    }
+
     /** The public showcase (`GET /gallery`, no token): videos made with the product, for an account that cannot create right now. An empty list is a valid answer. */
     suspend fun gallery(): List<GalleryVideo> {
         val rb = Request.Builder().url(config.apiBase.newBuilder().addPathSegment("gallery").build())

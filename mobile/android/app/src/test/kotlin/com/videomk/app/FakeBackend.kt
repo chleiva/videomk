@@ -84,6 +84,9 @@ class FakeBackend : Backend {
     override suspend fun deleteVideo(videoId: String): Boolean { deleteCalls += videoId; if (deleteResult) videos = videos.filterNot { it.id == videoId }; return deleteResult }
     var cancelResult: com.videomk.app.core.CancelResult = com.videomk.app.core.CancelResult.Unsupported
     val cancelCalls = mutableListOf<String>()
+    var refundResult: com.videomk.app.core.RefundResult = com.videomk.app.core.RefundResult.Unsupported   // R277
+    val refundCalls = mutableListOf<String>()
+    override suspend fun experimentalRefund(videoId: String): com.videomk.app.core.RefundResult { refundCalls += videoId; return refundResult }
     override suspend fun cancelVideo(videoId: String): com.videomk.app.core.CancelResult {
         cancelCalls += videoId
         if (cancelResult is com.videomk.app.core.CancelResult.Cancelled) videos = videos.map { if (it.id == videoId) it.copy(status = com.videomk.app.core.VideoStatus.Cancelled) else it }

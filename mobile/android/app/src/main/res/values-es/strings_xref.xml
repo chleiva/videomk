@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- R277: la devolución única de un video experimental (docs/EXPERIMENTAL_REFUND_ONCE_2026-11-30.md). Palabras sencillas, sin culpar. El estilo se llama Animado. -->
+    <string name="xref_title">¿No salió como esperabas?</string>
+    <string name="xref_body">Animado todavía es experimental. Te devolvemos los créditos de este video, una sola vez.</string>
+    <string name="xref_action">Recuperar mis créditos</string>
+    <plurals name="xref_confirm_title">
+        <item quantity="one">¿Recuperar %1$d crédito?</item>
+        <item quantity="other">¿Recuperar %1$d créditos?</item>
+    </plurals>
+    <string name="xref_confirm_body">Es un gesto de una sola vez por el estilo Animado, que es experimental. Tu video se queda en tu biblioteca. Después, los videos Animado usan créditos como cualquier otro video.</string>
+    <string name="xref_confirm">Recuperar mis créditos</string>
+    <string name="xref_keep">Dejarlo así</string>
+    <plurals name="xref_done">
+        <item quantity="one">Listo. %1$d crédito volvió a tu saldo. Gracias por probar Animado mientras lo mejoramos.</item>
+        <item quantity="other">Listo. %1$d créditos volvieron a tu saldo. Gracias por probar Animado mientras lo mejoramos.</item>
+    </plurals>
+    <string name="xref_used">Devolución única de Animado usada el %1$s.</string>
+    <string name="xref_error">No se pudo completar. Inténtalo de nuevo.</string>
+    <string name="xref_line">Ya usaste tu devolución única de Animado. Desde ahora, los videos Animado usan créditos como cualquier otro video. Seguimos mejorándolo.</string>
+</resources>

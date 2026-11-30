@@ -599,6 +599,25 @@ class AppViewModelTest {
         assertEquals(listOf("a"), a.state.value.entries.map { it.id })
     }
 
+    // ---- R277: the one-time goodwill refund of an experimental video
+    @Test fun `the experimental refund says Done once, turns the video's offer into the refunded one and remembers it for the Create line`() = runBlocking {
+        backend.videos = listOf(VideoItem("x", VideoStatus.Complete, experimental = true, experimentalRefund = com.videomk.app.core.VideoRefund.Offer(3, null)))
+        backend.refundResult = com.videomk.app.core.RefundResult.Done(3, "2026-12-01T09:30:00Z"); val a = vm(); a.start(); a.refresh()
+        a.takeRefund(a.state.value.video("x")!!)
+        a.await { it.refundUsed != null && !it.refundBusy }
+        assertEquals(listOf("x"), backend.refundCalls)
+        assertEquals(com.videomk.app.core.RefundUsed("2026-12-01T09:30:00Z", 3), a.state.value.refundUsed)
+        assertEquals("Done. 3 credits are back in your balance. Thank you for trying Cartoon while we improve it.", undo.current.value!!.text)
+    }
+
+    @Test fun `a refusal says the server's own sentence and takes the offer away`() = runBlocking {
+        backend.videos = listOf(VideoItem("y", VideoStatus.Complete, experimental = true, experimentalRefund = com.videomk.app.core.VideoRefund.Offer(2, null)))
+        backend.refundResult = com.videomk.app.core.RefundResult.Refused("You used your one-time Cartoon refund on 1 Dec 2026.", true); val a = vm(); a.start(); a.refresh()
+        a.takeRefund(a.state.value.video("y")!!)
+        a.await { !it.refundBusy && it.video("y")?.experimentalRefund == null }
+        assertEquals("You used your one-time Cartoon refund on 1 Dec 2026.", undo.current.value!!.text); assertNull(a.state.value.refundUsed)
+    }
+
     @Test fun `cancel turns the making card into the cancelled one and says how many credits came back`() = runBlocking {
         backend.videos = listOf(running("m")); backend.cancelResult = com.videomk.app.core.CancelResult.Cancelled(2); val a = vm(); a.start(); a.refresh()
         a.cancel(a.state.value.video("m")!!)

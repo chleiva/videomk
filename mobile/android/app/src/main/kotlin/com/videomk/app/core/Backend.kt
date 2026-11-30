@@ -22,6 +22,8 @@ interface Backend {
     suspend fun deleteVideo(videoId: String): Boolean = false
     /** Stops a video that is being made and gives its credits back. */
     suspend fun cancelVideo(videoId: String): CancelResult = CancelResult.Unsupported
+    /** R277: the one-time goodwill refund of an experimental video (rides on the cancel route). */
+    suspend fun experimentalRefund(videoId: String): RefundResult = RefundResult.Unsupported
     /** The public showcase. */
     suspend fun gallery(): List<GalleryVideo> = emptyList()
     /** R196: the one-tap second video of a finished first video (`generate {"from_video"}`); an older backend cannot. */
@@ -55,6 +57,7 @@ class ApiBackend(private val api: ApiClient, private val uploader: PhotoUploader
     override suspend fun draftOf(videoId: String) = guarded { api.videoDraft(videoId) }
     override suspend fun deleteVideo(videoId: String) = guarded { api.deleteVideo(videoId) }
     override suspend fun cancelVideo(videoId: String) = guarded { api.cancelVideo(videoId) }
+    override suspend fun experimentalRefund(videoId: String) = guarded { api.experimentalRefund(videoId) }
     override suspend fun gallery() = api.gallery()
     override suspend fun startFollowUp(videoId: String) = guarded { api.startFollowUp(videoId) }
 }

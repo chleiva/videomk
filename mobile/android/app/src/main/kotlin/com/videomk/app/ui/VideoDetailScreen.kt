@@ -141,7 +141,8 @@ fun VideoDetailScreen(
                             val reveal = remember(video.id, video.status) { FirstRun.shouldReveal(video, state.firstVideoIds, state.revealed) }
                             val second = FirstRun.secondChip(video, caps, state.firstVideoIds, state.secondStarted)
                             PlayerSection(video, detail, playback, http, onEdit = { detail.pause(); onEdit() }, onMakeAnother = { detail.pause(); onMakeAnother() }, onFeedback = onFeedback, onReport = { detail.pause(); onReport() }, remixPrompt = Remix.prompt(state.briefs[video.id], video.title), caps = caps, onRemix = { p, k -> detail.pause(); onRemix(p, k) }, onDelete = { detail.pause(); app.delete(video) }, look = video.look ?: state.startedLooks[video.id], lookNote = state.lookNotes[video.id],
-                                reveal = reveal, onRevealed = { app.markRevealed(video.id) }, second = second, secondBusy = video.id in state.startingSecond, onSecond = { app.startSecond(video) { detail.pause(); onBack() } })
+                                reveal = reveal, onRevealed = { app.markRevealed(video.id) }, second = second, secondBusy = video.id in state.startingSecond, onSecond = { app.startSecond(video) { detail.pause(); onBack() } },
+                                refund = com.videomk.app.core.ExperimentalRefundRules.view(video.experimental, caps.experimentalLooks.refund, video.experimentalRefund, state.refundUsed), refundBusy = state.refundBusy, onRefund = { app.takeRefund(video) })
                         }
                         0 -> MakingBody(rememberMakingSnapshot(video, state), video.id, video.frameRatio, LocalContainerOrNull.current?.readyNotifier, Modifier.testTag("progressCard"),
                             phases = com.videomk.app.core.ProgressPhases.rows(video, video.id in state.watching), onCancel = if (video.id !in state.cancelling) ({ confirmCancel = true }) else null)
@@ -165,6 +166,7 @@ private fun PlayerSection(
     video: VideoItem, detail: VideoDetailViewModel, playback: PlaybackState, http: OkHttpClient, onEdit: () -> Unit, onMakeAnother: () -> Unit, onFeedback: () -> Unit, onReport: () -> Unit = {},
     remixPrompt: String?, caps: com.videomk.app.core.Capabilities, onRemix: (String, RemixKind) -> Unit, onDelete: () -> Unit = {}, look: com.videomk.app.core.AppliedLook? = null, lookNote: String? = null,
     reveal: Boolean = false, onRevealed: () -> Unit = {}, second: FirstRun.Second? = null, secondBusy: Boolean = false, onSecond: () -> Unit = {},
+    refund: com.videomk.app.core.RefundView? = null, refundBusy: Boolean = false, onRefund: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -288,7 +290,15 @@ private fun PlayerSection(
             )
         }
 
-        if (infoOpen && description != null) InfoSheet(description, look?.infoLine(caps.lookPicker), listOfNotNull(look?.why, lookNote).distinct(), experimentalTag = video.experimental.takeIf { it }?.let { com.videomk.app.core.ExperimentalRules.label(caps.experimentalLooks) }, onDismiss = { infoOpen = false })
+        // R277: ONE confirmation for the one-time courtesy, then a calm line (the server decides; nothing is asked before this)
+        var refundAsk by rememberSaveable { mutableStateOf(false) }
+        if (refundAsk && refund is com.videomk.app.core.RefundView.Offer) androidx.compose.material3.AlertDialog(
+            onDismissRequest = { if (!refundBusy) refundAsk = false },
+            title = { Text(Txt.n(R.plurals.xref_confirm_title, refund.credits)) }, text = { Text(stringResource(R.string.xref_confirm_body)) },
+            confirmButton = { TextAction(stringResource(R.string.xref_confirm), { refundAsk = false; onRefund() }, Modifier.testTag("refundConfirm")) },
+            dismissButton = { TextAction(stringResource(R.string.xref_keep), { refundAsk = false }, Modifier.testTag("refundKeep")) },
+        )
+        if (infoOpen && description != null) InfoSheet(description, look?.infoLine(caps.lookPicker), listOfNotNull(look?.why, lookNote).distinct(), experimentalTag = video.experimental.takeIf { it }?.let { com.videomk.app.core.ExperimentalRules.label(caps.experimentalLooks) }, refund = refund, refundBusy = refundBusy, onRefundAsk = { refundAsk = true }, onDismiss = { infoOpen = false })
     }
 }
 
@@ -298,7 +308,7 @@ private fun PlayerSection(
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun InfoSheet(description: String, lookLine: String?, lookWhy: List<String>, experimentalTag: String? = null, onDismiss: () -> Unit) {
+private fun InfoSheet(description: String, lookLine: String?, lookWhy: List<String>, experimentalTag: String? = null, refund: com.videomk.app.core.RefundView? = null, refundBusy: Boolean = false, onRefundAsk: () -> Unit = {}, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
@@ -320,6 +330,16 @@ private fun InfoSheet(description: String, lookLine: String?, lookWhy: List<Stri
                     if (experimentalTag != null) ExperimentalTag(experimentalTag, Modifier.testTag("infoExperimental"))
                 }
                 for (w in lookWhy) Text(w, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
+            }
+            // R277: the quiet row of the one-time refund: the offer (one action) or the plain fact that it was used
+            when (refund) {
+                is com.videomk.app.core.RefundView.Offer -> Column(Modifier.semantics(mergeDescendants = true) { }.testTag("infoRefund"), verticalArrangement = Arrangement.spacedBy(Vmk.space.xs)) {
+                    Text(stringResource(R.string.xref_title), style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text)
+                    Text(stringResource(R.string.xref_body), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
+                    TonalButton(stringResource(R.string.xref_action), { if (!refundBusy) onRefundAsk() }, Modifier.testTag("refundAction").alpha(if (refundBusy) 0.5f else 1f))
+                }
+                is com.videomk.app.core.RefundView.Used -> Text(stringResource(R.string.xref_used, com.videomk.app.core.ExperimentalRefundRules.date(refund.at)), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("infoRefundUsed"))
+                null -> Unit
             }
             if (parts.about.isNotBlank()) androidx.compose.foundation.text.selection.SelectionContainer { Text(parts.about, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text) }
             if (parts.credits.isNotBlank()) Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.xs)) {
