@@ -3,6 +3,7 @@ package com.videomk.app.ui
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.res.stringResource
 import com.videomk.app.R
+import kotlinx.coroutines.launch
 import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -194,6 +195,13 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
     }
     }
     var plansOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    // R280: only with Play purchases on (server switch, bundled default off): ask Play quietly what the account holds at start and on every resume, so a purchase made elsewhere or approved later appears
+    // with no screen open. With the switch off nothing below runs: no billing object is built and no connection is made.
+    val purchasesInfo = app.state.collectAsState().value.purchases
+    val quietScope = androidx.compose.runtime.rememberCoroutineScope()
+    val quietPlansCheck: () -> Unit = { if (purchasesInfo.googleOn) container.plansController(purchasesInfo.apiBase!!) { app.refreshWallet() }?.let { c -> quietScope.launch { c.syncQuiet() } } }
+    androidx.compose.runtime.LaunchedEffect(purchasesInfo.googleOn, purchasesInfo.apiBase) { quietPlansCheck() }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { quietPlansCheck() }
     if (creditsOpen) CreditsSheet(app, onDismiss = { creditsOpen = false }, onOpenPlans = { plansOpen = true })
     // R280: Google Play plans, only reachable from the Credits row that the server's `purchases.google` switch shows
     if (plansOpen) app.state.value.purchases.takeIf { it.googleOn }?.let { p -> container.plansController(p.apiBase!!) { app.refreshWallet() } }?.let { PlansSheet(it, app.state.value.wallet?.plans?.plan?.id, onDismiss = { plansOpen = false }) }

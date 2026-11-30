@@ -1,8 +1,8 @@
 # Payments slice 2: Google Play Billing (R280, 30 Nov 2026)
 
-**Status: SERVER BUILT AND TESTED, ANDROID BUILT EXCEPT THE REAL PLAY BILLING LIBRARY, NOT DEPLOYED, SWITCH OFF.** Branch `payments-slice2` (from `03a2c981`, the slice 1 tip). Design: `docs/PAYMENTS_DESIGN_2026-11-30.md` (R266) section 3.5 and 4. Slice 1: `docs/PAYMENTS_SLICE1_2026-11-30.md` (R279). No Google call was made, no Play Console or Google Cloud access was used, no AWS write happened, spend was USD 0.00.
+**Status: SERVER BUILT AND TESTED, ANDROID BUILT INCLUDING THE REAL PLAY BILLING GATEWAY (JVM-TESTED ONLY, NOT YET RUN ON A DEVICE), NOT DEPLOYED, SWITCH OFF.** Branch `payments-slice2` (from `03a2c981`, the slice 1 tip). Design: `docs/PAYMENTS_DESIGN_2026-11-30.md` (R266) section 3.5 and 4. Slice 1: `docs/PAYMENTS_SLICE1_2026-11-30.md` (R279). No Google call was made, no Play Console or Google Cloud access was used, no AWS write happened, spend was USD 0.00.
 
-**One blocker, found as the brief said to look for it:** `com.android.billingclient:billing-ktx:9.1.0` (the version the design names) is **not in the offline Gradle cache**. `./gradlew --offline :app:dependencies` printed `billing-ktx:9.1.0 FAILED`; the cache holds only `billing:8.3.0` and no `billing-ktx`. I did not go online and did not pick another version. Everything that does not need the library is built behind an interface (section 3); the real gateway is the one missing file (section 7). Until it exists the Android gateway is a stub that says "Purchases aren't available on this device", so **the server switch `purchases_google_on` must stay off** (the app shows nothing when it is off).
+**Update 30 Nov 2026 (branch `play-billing-gateway`):** the blocker is gone. `billing-ktx:9.1.0` is in the Gradle cache and declared, and the real `PlayBillingGateway` is written and bound (section 7). It has been compiled, JVM-tested and run through R8, never on a device: **`purchases_google_on` stays off until the licence-tester run (section 8) has passed.**
 
 ## 1. What is built
 
@@ -97,17 +97,49 @@ Everything is plain Kotlin behind `BillingGateway` (the Play Billing Library) an
 5. `plans_admin.py config set purchases_google_on true --stage <stage>`. **QA first.** The plan and capabilities answers then say `purchases.google: true` with `api_base`, and the Android app shows the Plans row. Production only when the launch gates of design 7.3 are true.
 6. Off again: `config set purchases_google_on false`. Nothing else changes.
 
-## 7. What is missing, exactly (the real gateway)
+## 7. The real gateway (built 30 Nov 2026, branch `play-billing-gateway`)
 
-Add `billing-ktx:9.1.0` to `gradle/libs.versions.toml` and `app/build.gradle.kts` once it is in the Gradle cache (a build with network access, or the artifact copied into `~/.gradle`). Then write one class, `PlayBillingGateway : BillingGateway`, and bind it in `AppContainer.billingGateway` instead of `UnavailableBillingGateway`. What it must do (Play Billing Library names, **M**, from the library's documentation, not compiled here):
+Built against the real signatures read out of the 9.1.0 artifacts in the Gradle cache (`javap` on `billing-9.1.0.aar` and `billing-ktx-9.1.0.aar`), not from memory. Four files in `core/`:
 
-* `connect()`: `BillingClient.newBuilder(context).setListener(...).enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()).enableAutoServiceReconnection().build()`, `startConnection`; false on `BILLING_UNAVAILABLE`, the 9.0 blocked case, or a failed connect.
-* `products()`: `queryProductDetails` for subscriptions `videomk_pro` and `videomk_max`; for each `subscriptionOfferDetails` with `basePlanId` `monthly` or `yearly` and no `offerId`, one `StoreProduct` from its first `pricingPhase` (`formattedPrice`, `priceAmountMicros`, `priceCurrencyCode`) and its `offerToken`; null on any error.
-* `launch(request)`: `launchBillingFlow` with `ProductDetailsParams(productDetails, offerToken)` and `setObfuscatedAccountId(request.obfuscatedAccountId)`; when `replaceToken` is set add `SubscriptionUpdateParams(oldPurchaseToken = replaceToken, replacementMode = CHARGE_PRORATED_PRICE for UpgradeNow, DEFERRED for AtRenewal)`. Results go to `events` from `PurchasesUpdatedListener`: `OK` with `PURCHASED` is `Purchased`, `PENDING` is `Pending`, `USER_CANCELED` is `Cancelled`, `ITEM_ALREADY_OWNED` is `AlreadyOwned`, anything else `Failed`. **Never acknowledge from the app**: the server does it.
-* `owned()`: `queryPurchasesAsync` for subscriptions, mapped to `OwnedPurchase(purchaseToken, products[0], pending)`; also call it at launch and on resume.
-* Add a Compose UI test and a TalkBack pass on a device; none exist yet.
+| File | What |
+|---|---|
+| `PlayBillingMapping.kt` | Pure, JVM-testable. Copies of Play's data (`PlayOffer`, `PlayPhase`, `PlayPurchaseInfo`), `PlayMapping.products` (base offer only, recurring phase only, period must match the base plan name), `classify` (every response code), `purchaseEvents`, `owned`, `launchOutcome`, `replacementMode`, `retryOnce`. |
+| `PlayBillingGateway.kt` | `PlayBillingGateway : BillingGateway` over a small `PlayClientPort`: one connection, one retry on a passing failure (service down, network), events from the purchases-updated listener, `releaseIfIdle()`. Tested against a fake port. |
+| `PlayBillingAndroid.kt` | The only code that calls the library: `RealPlayClient`, `ForegroundActivity` (weak reference, cleared on pause), `createPlayBillingGateway`. |
+| `PlayBilling.kt` (existing) | `PurchaseRequest.replaceProductId`, `PlansController.syncQuiet` (the check at start and resume), a lock around `confirm`. |
 
-## 8. Licence-tester test script (run on QA when the section 5 steps and section 7 are done)
+**What it does**
+
+* `connect()`: `BillingClient.newBuilder(ctx).setListener(..).enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()).enableAutoServiceReconnection().build()`, then `startConnection`. Not ready after `BILLING_UNAVAILABLE` or another final code: `connect()` is false ("not available on this device"). A busy service is retried once.
+* `products()`: `queryProductDetails` (ktx) for `videomk_pro` and `videomk_max`; per product the offers with `basePlanId` `monthly` or `yearly`, **`offerId == null`**, and a recurring (`INFINITE_RECURRING`) phase whose period is `P1M` or `P1Y`; price, currency and offer token from Play. Trial and intro offers are never sold; a price Play cannot give is not shown (null, "Try again").
+* `launch()`: `launchBillingFlow` on the resumed Activity (main thread) with `ProductDetailsParams(details, offerToken)` and `setObfuscatedAccountId`. A plan change adds `SubscriptionProductReplacementParams(oldProductId, mode)` on the product: `CHARGE_PRORATED_PRICE` for `UpgradeNow`, `DEFERRED` for `AtRenewal`. `ITEM_ALREADY_OWNED` from the launch call becomes the `AlreadyOwned` event (a restore).
+* Listener: OK with a paid purchase is `Purchased`, pending is `Pending`, `USER_CANCELED` is `Cancelled`, `ITEM_ALREADY_OWNED` is `AlreadyOwned`, every other code is `Failed(<name>)` and is logged as operation, name and number only. OK with no purchases says nothing.
+* `owned()`: `queryPurchasesAsync(SUBS)`; suspended subscriptions (account hold) are ignored.
+* **The app never acknowledges or consumes** (a test scans the sources and the two interfaces). It sends the token to `verify` only; the server acknowledges.
+* **Lifecycle.** No billing object exists while `purchases.google` is off: `AppContainer.billingGateway` is lazy and only the plans controller touches it, which only exists when the server switch is on. With it on, `Root.kt` runs `PlansController.syncQuiet()` when the capabilities say so and on every resume (at most every 30 s): kept tokens are sent again, `owned()` is read, tokens the server has not accepted in this process are verified; no message is shown except "waiting for approval". The plans sheet connects lazily through `load()`. The connection is ended on memory trim (`TRIM_MEMORY_UI_HIDDEN`) unless a Play sheet was opened and has not answered (30 minute limit), and reopened on the next call. The Activity is held weakly by an application-level callback registered at start (it holds no billing object).
+* **Manifest.** The library merges in `com.android.vending.BILLING` (a normal permission, no prompt), two `<queries>` intents for the Play service, two non-exported `ProxyBillingActivity` entries and a version meta-data. The app's own manifest is unchanged. With the switch off the app makes no billing connection and nothing in the UI changes.
+* **Account switch fixed on the way.** The plans controller was cached per pay address only, so a second account signing in on the same phone would have reused the first account's obfuscated id (a safe 409 on the server, but wrong). It is now cached per pay address and user id, and the old controller stops listening.
+
+**9.1.0 facts that differ from what this section assumed before**
+
+1. `enablePendingPurchases` needs `PendingPurchasesParams` and `build()` throws `IllegalArgumentException` unless `enableOneTimeProducts()` was called, although only subscriptions are sold. `enableAutoServiceReconnection()` exists.
+2. The ktx `queryProductDetails` answers `ProductDetailsResult(billingResult, productDetailsList)`; the core call answers `QueryProductDetailsResult` with an `unfetchedProductList`, which the ktx wrapper drops.
+3. `SubscriptionUpdateParams` has `setOldPurchaseToken` and `setSubscriptionReplacementMode`, and the mode setter is **deprecated**. The current way is `ProductDetailsParams.setSubscriptionProductReplacementParams(oldProductId, replacementMode)`. It is not a token: Play finds the old purchase by product (Pro to Max, or monthly to yearly of the same product, which the validation in `BillingFlowParams.build()` appears to allow when the old id equals the product being bought; read from the bytecode, confirm on a device). Both cannot be set together.
+4. **Same names, different numbers**: legacy `ReplacementMode.CHARGE_FULL_PRICE` is 5 and `DEFERRED` 6; the new set has 4, 5 and a new `KEEP_EXISTING` 6. Using one set's constant with the other's setter would silently pick the wrong mode; a test pins the numbers (`UpgradeNow` is 2, `AtRenewal` is 5 in the new set).
+5. There is no "9.0 blocked" response code in `BillingResponseCode` (codes: -3 SERVICE_TIMEOUT, -2 FEATURE_NOT_SUPPORTED, -1 SERVICE_DISCONNECTED, 0 OK, 1 USER_CANCELED, 2 SERVICE_UNAVAILABLE, 3 BILLING_UNAVAILABLE, 4 ITEM_UNAVAILABLE, 5 DEVELOPER_ERROR, 6 ERROR, 7 ITEM_ALREADY_OWNED, 8 ITEM_NOT_OWNED, 12 NETWORK_ERROR). Unknown codes map to a plain failure.
+6. `ProductDetails`, `Purchase` and the pricing classes cannot be constructed in a JVM test (package-private constructors reading `org.json`), hence the copy-then-map split.
+7. `Purchase` has `getProducts()` (not only the old `getSkus()`), `isSuspended()` and `getPendingPurchaseUpdate()`; `queryPurchasesAsync` takes `QueryPurchasesParams` (product type `SUBS`, `includeSuspendedSubscriptions` defaults to false).
+8. New `BillingFlowParams.Builder.setIsOfferPersonalized` exists (left at its default).
+
+**Release build.** `./gradlew --offline :app:minifyReleaseWithR8` passes with no extra keep rule and no missing-class report. The library ships consumer rules (keeps `com.android.vending.billing.**`, `ProxyBillingActivity`/`V2` names and the proto fields); `app/proguard-rules.pro` is unchanged. `lintVitalAnalyzeRelease` passes. No signed bundle was built.
+
+**Still not verified (open)**
+
+* A purchase on a real device with a licence tester: the whole section 8 script, including that `launchBillingFlow` with `SubscriptionProductReplacementParams` really performs Pro to Max, monthly to yearly and the downgrade at the renewal (the old-token path is the fallback if it does not), and whether Play also calls the listener when `launchBillingFlow` itself answers `ITEM_ALREADY_OWNED` (the gateway handles one or two events; the second restore is harmless).
+* Behaviour on a device without Play Store or with an old Play Store (expected: "not available on this device").
+* A Compose UI test of the plans sheet and a TalkBack pass on a device; none exist yet.
+
+## 8. Licence-tester test script (run on QA when the section 5 steps are done; section 7 is built)
 
 Record the whole run with `scripts/record_test_run.py --manual --result pass --notes ... --artifact ...` (cost USD 0; licence testers are not charged).
 
@@ -130,7 +162,7 @@ Record the whole run with `scripts/record_test_run.py --manual --result pass --n
 
 ## 9. Not built
 
-* The real `PlayBillingGateway` (section 7), so nothing can be bought in the app yet.
+* (History) The real `PlayBillingGateway` was missing when slice 2 was first merged; it is built now (section 7), and has not run on a device.
 * Play Console products and listing changes (A14, Data safety), the Google Cloud project and the secret (no keys exist).
 * Packs (one-time products and consumption), `orders.reviewrefund`, price step-up handling beyond re-reading (slice 4 and 5).
 * The grace and hold banner on the Credits and Plan screens (design 4.2), the warning at account deletion that a Play subscription keeps billing (design 3.8), the sandbox credit cap, Compose UI and device tests (only JVM tests were run, in this order: server `tests/test_pay_google_r280.py`, `tests/test_pay_google_push_r280.py`, `tests/test_pay_cdk_google_r280.py`; Android `PlayBillingTest`).
