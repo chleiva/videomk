@@ -77,6 +77,9 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- R253 (spec 3.6): the action "Use mobile data" of the notification that says a video has waited 30 minutes for Wi-Fi. -->
+        <receiver android:name=".data.UseMobileDataReceiver" android:exported="false" />
+
         <!-- R205: WorkManager's own foreground service, typed as data sync so an expedited send of a request's photos can run in the foreground on Android 14 and later. -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"

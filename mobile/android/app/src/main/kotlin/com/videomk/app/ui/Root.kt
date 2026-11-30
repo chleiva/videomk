@@ -195,7 +195,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
     feedbackFrom?.let { FeedbackSheet(container.feedbackApi, container.feedbackDraft, it, onClose = { feedbackFrom = null }) }
     val appState = app.state.collectAsState().value
     RatingHost(container, onLibrary = route == "library", creating = route == "create" || appState.pending.any { it.state == com.videomk.app.core.PendingVideo.State.Sending })
-    androidx.compose.runtime.LaunchedEffect(Unit) { container.mediaUploads?.resumeIfAny(); container.rawVideos?.resume(); container.organize?.resumeIfAny() }   // an interrupted upload queue continues on the next launch
+    androidx.compose.runtime.LaunchedEffect(Unit) { container.mediaUploads?.resumeIfAny(); container.rawVideos?.resume(); container.wholeVideos?.resume(); container.organize?.resumeIfAny() }   // an interrupted upload queue continues on the next launch
 }
 
 /** How much of the bottom of a top-level screen the floating bar covers (0 where there is no bar): lists add it to their bottom padding so the last row can scroll clear. */

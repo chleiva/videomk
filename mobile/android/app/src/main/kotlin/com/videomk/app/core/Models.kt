@@ -88,6 +88,10 @@ data class VideoItem(
     val leftOutLine: String? = null,
     /** How many of the photos and videos the video did not show (0 when none or unknown). */
     val leftOutCount: Int = 0,
+    /** R253 (C4, docs/ENGINE_DIGEST_MOMENTS_2026-11-30.md section 7): `phase` of a video that is being made: `understanding` (long videos are watched), `cutting` (the chosen moments are cut), `preparing`; null otherwise. */
+    val serverPhase: ServerPhase? = null,
+    /** R253: what a finished video used (`used {photos, clips, total, sources, moments}`); null when the server does not say. */
+    val used: UsedCounts? = null,
 ) {
     /** Width over height of the frame, from the server's `aspect` ("16:9", "9:16", "1:1", "4:5"); landscape 16:9 when it is absent (older videos). */
     val frameRatio: Float get() = VideoItem.ratioOf(aspect)
@@ -116,12 +120,13 @@ data class VideoItem(
             resumable = o.bool("resumable"),
             failedStage = FailedStage.fromServer(o.str("failed_stage")),
             resumesLeft = o.int("resumes_left"),
-            preparing = o.str("phase") == "preparing",
+            preparing = o.str("phase")?.trim()?.lowercase() == "preparing",
             skippedMedia = (o["skipped_media"] as? kotlinx.serialization.json.JsonArray)?.size ?: 0,
             firstVideo = o.bool("first_video"),
             retryKind = RetryKind.fromServer(o.str("retry_kind")),
             userMessage = o.str("user_message")?.trim()?.takeIf { it.isNotEmpty() },
             gateFailed = o.bool("gate_failed") == true,
+            serverPhase = ServerPhase.fromJson(o), used = UsedCounts.fromJson(o.obj("used")),
             leftOutCount = o.obj("left_out")?.int("count") ?: 0,
             leftOutLine = o.str("left_out_line")?.trim()?.takeIf { it.isNotEmpty() && (o.obj("left_out")?.int("count") ?: 1) > 0 },
         )
@@ -130,6 +135,33 @@ data class VideoItem(
             val parts = aspect?.split(":") ?: return 16f / 9f
             val w = parts.getOrNull(0)?.toFloatOrNull(); val h = parts.getOrNull(1)?.toFloatOrNull()
             return if (w != null && h != null && w > 0f && h > 0f && parts.size == 2) w / h else 16f / 9f
+        }
+    }
+}
+
+/** `phase`, `phase_done`, `phase_total` and the server's localized `phase_line` of a video being made. A phase this app does not know is [Kind.Other]: tolerated, its line still shown. */
+data class ServerPhase(val kind: Kind, val done: Int?, val total: Int?, val line: String?) {
+    enum class Kind { Preparing, Understanding, Cutting, Other }
+
+    companion object {
+        fun fromJson(o: JsonObject): ServerPhase? {
+            val raw = o.str("phase")?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
+            val total = o.int("phase_total")?.takeIf { it > 0 }
+            return ServerPhase(
+                when (raw) { "preparing" -> Kind.Preparing; "understanding" -> Kind.Understanding; "cutting" -> Kind.Cutting; else -> Kind.Other },
+                o.int("phase_done")?.let { d -> if (total != null) d.coerceIn(0, total) else d.coerceAtLeast(0) }, total, o.str("phase_line")?.trim()?.takeIf { it.isNotEmpty() },
+            )
+        }
+    }
+}
+
+/** `used` of a finished video: the photos and videos it showed (a long video counts once in [sources]; [moments] are the segments shown). */
+data class UsedCounts(val photos: Int, val clips: Int, val total: Int, val sources: Int?, val moments: Int?) {
+    companion object {
+        fun fromJson(o: JsonObject?): UsedCounts? {
+            o ?: return null
+            val total = o.int("total") ?: return null
+            return UsedCounts(o.int("photos") ?: 0, o.int("clips") ?: 0, total, o.int("sources"), o.int("moments"))
         }
     }
 }

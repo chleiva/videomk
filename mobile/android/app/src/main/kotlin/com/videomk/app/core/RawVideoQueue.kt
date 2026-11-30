@@ -50,15 +50,22 @@ data class RawItem(
     val wifiOnly: Boolean = false,
     /** Memory only: a Wi-Fi-only video that waits because the connection is metered right now. */
     val held: Boolean = false,
+    /** R253: a phone video for ONE Create (`transient: true`): hidden from My media. */
+    val transient: Boolean = false,
+    /** R253: the library item this video is, once it is ready (also for a duplicate: the item that was already there). Kept on the phone so a Create that waited for it can send it after a restart. */
+    val libId: String? = null,
+    /** R253: the server said the item is a transient copy (`transient: true` in its JSON): only then may a removal delete it from the server. A duplicate of a library video is never ours to delete. */
+    val owned: Boolean = false,
 ) {
     val percent: Int get() = if (size <= 0) 0 else (sent * 100 / size).toInt().coerceIn(0, 100)
-    fun toInit() = RawInit(size, mime, sha, taken)
+    fun toInit() = RawInit(size, mime, sha, taken, transient)
 
     fun toJson(): JsonObject = buildJsonObject {
         put("id", id); put("uri", uri); put("size", size); put("mime", mime)
         taken?.let { put("taken", it) }; sha?.let { put("sha", it) }; durationMs?.let { put("dur", it) }; poster?.let { put("poster", it) }
         if (hasAudio) put("aud", true)
         if (wifiOnly) put("wifi", true)
+        if (transient) put("tr", true); libId?.let { put("lib", it) }; if (owned) put("own", true)
         put("phase", phase.name); serverId?.let { put("sid", it) }; put("slot_at", slotAt)
         when (val p = plan) {
             is RawPlan.Post -> put("plan", buildJsonObject { put("type", "post"); put("url", p.url); put("fields", JsonObject(p.fields.mapValues { JsonPrimitive(it.value) })) })
@@ -82,7 +89,7 @@ data class RawItem(
             }
             return RawItem(
                 id = o.requireString("id"), uri = o.requireString("uri"), size = o.num("size")?.toLong() ?: 0L, mime = o.str("mime") ?: "video/mp4", taken = o.str("taken"), sha = o.str("sha"),
-                durationMs = o.num("dur")?.toLong(), poster = o.str("poster"), hasAudio = o.bool("aud") ?: false, wifiOnly = o.bool("wifi") ?: false,
+                durationMs = o.num("dur")?.toLong(), poster = o.str("poster"), hasAudio = o.bool("aud") ?: false, wifiOnly = o.bool("wifi") ?: false, transient = o.bool("tr") ?: false, libId = o.str("lib"), owned = o.bool("own") ?: false,
                 phase = runCatching { RawPhase.valueOf(o.str("phase") ?: "Waiting") }.getOrDefault(RawPhase.Waiting),
                 serverId = o.str("sid"), plan = plan, slotAt = o.num("slot_at")?.toLong() ?: 0L,
                 etags = o.obj("etags")?.mapNotNull { (k, v) -> k.toIntOrNull()?.let { n -> (v as? JsonPrimitive)?.takeIf { x -> x.isString }?.let { x -> n to x.content } } }?.toMap() ?: emptyMap(),
@@ -138,9 +145,15 @@ class RawVideoQueue(
     private val metered: () -> Boolean = { false },
     /** Keeps the measured upload speed (for the time estimate before a big add). */
     private val speed: SpeedStore? = null,
+    /** R253: finished videos stay in the saved state (with their library id) until [acknowledge]d: a Create that is waiting for one finds it again after the app was killed. */
+    private val keepDone: Boolean = false,
 ) {
     /** The largest file the server takes (the summary's `max_file_bytes` when known). A bigger pick fails at once, with no call. */
     @Volatile var maxBytes: Long = RawVideoRules.DEFAULT_MAX_FILE_BYTES
+    /** R253: the longest video the server can use (`whole_file_limits.max_seconds`); a longer one fails at once, with the plain words and no call. */
+    @Volatile var maxSeconds: Int = RawVideoRules.DEFAULT_MAX_SECONDS
+    /** R253: told when a video leaves the queue by [remove] or [clear] (the controller deletes a transient copy from the server then). */
+    @Volatile var discard: ((RawItem) -> Unit)? = null
     private val lock = Any()
     private val _items = MutableStateFlow<List<RawItem>>(emptyList())
     val items: StateFlow<List<RawItem>> = _items.asStateFlow()
@@ -161,7 +174,7 @@ class RawVideoQueue(
     }
 
     private fun save() {
-        runCatching { storage.save(JsonObject(mapOf("items" to JsonArray(_items.value.filter { it.phase != RawPhase.Ready && it.phase != RawPhase.Duplicate }.map { it.toJson() }))).toString()) }
+        runCatching { storage.save(JsonObject(mapOf("items" to JsonArray(_items.value.filter { keepDone || (it.phase != RawPhase.Ready && it.phase != RawPhase.Duplicate) }.map { it.toJson() }))).toString()) }
     }
 
     private fun mutate(persist: Boolean = true, f: (List<RawItem>) -> List<RawItem>) {
@@ -189,7 +202,14 @@ class RawVideoQueue(
         if (input.isEmpty()) return
         // a file over the true maximum fails at once, with the plain words and no call to the server (it stays as a card until Remove)
         val limit = maxBytes
-        val list = input.map { if (it.size > limit) it.copy(phase = RawPhase.Failed, failure = RawFailure(RawProblem.TooBig, RawWords.tooBig(it.size, limit))) else it }
+        val longest = maxSeconds * 1000L
+        val list = input.map {
+            when {
+                it.size > limit -> it.copy(phase = RawPhase.Failed, failure = RawFailure(RawProblem.TooBig, RawWords.tooBig(it.size, limit)))
+                it.transient && (it.durationMs ?: 0L) > longest -> it.copy(phase = RawPhase.Failed, failure = RawFailure(RawProblem.TooLong, RawWords.tooLong((it.durationMs ?: 0L) / 1000, maxSeconds)))
+                else -> it
+            }
+        }
         synchronized(lock) { if (_items.value.none { it.phase.active || it.phase == RawPhase.Failed }) { batchTotal = 0; batchDone = 0; batchDuplicates = 0 }; batchTotal += list.size }
         mutate { it + list }
         kick.set(true)
@@ -230,13 +250,13 @@ class RawVideoQueue(
     fun retryOffline(): Int = retryAll(RawProblem.Offline)
 
     /** Takes one video out (a failed one, or one still waiting). */
-    fun remove(id: String) { mutate { l -> l.filter { it.id != id } } }
+    fun remove(id: String) { val gone = get(id); mutate { l -> l.filter { it.id != id } }; gone?.let { runCatching { discard?.invoke(it) } } }
 
     /** The grid showed these (ready or already there): their tiles go. */
     fun acknowledge(ids: Collection<String>) { if (ids.isEmpty()) return; val s = ids.toSet(); mutate { l -> l.filterNot { it.id in s && (it.phase == RawPhase.Ready || it.phase == RawPhase.Duplicate) } } }
 
     /** Everything goes (account deletion, sign-out). */
-    fun clear() { mutate { emptyList() } }
+    fun clear() { val all = _items.value; mutate { emptyList() }; all.forEach { runCatching { discard?.invoke(it) } } }
 
     // ---- the work
 
@@ -459,7 +479,9 @@ class RawVideoQueue(
 
     private fun done(id: String, phase: RawPhase, item: MediaPhoto?) {
         val before = get(id)?.phase
-        set(id) { it.copy(phase = phase, item = item, failure = null, sent = it.size) }
+        val lib = item?.id ?: get(id)?.takeIf { phase == RawPhase.Ready }?.serverId
+        if (lib == null) { fail(id, RawFailure(RawProblem.Other)); return }
+        set(id) { it.copy(phase = phase, item = item, failure = null, sent = it.size, libId = lib, owned = item?.transient == true) }
         if (before != phase) synchronized(lock) { if (phase == RawPhase.Duplicate) batchDuplicates++ else batchDone++ }
         publish()
     }

@@ -38,6 +38,8 @@ data class VideoUploadCaps(
     val enabled: Boolean, val available: Boolean, val paused: Boolean,
     val clipsPerDay: Int, val clipsLeftToday: Int, val clipsPerVideo: Int,
     val maxBytes: Long, val usedSeconds: Int, val formats: List<String>, val apiUrl: String?, val requiresPlan: String?,
+    /** R253: `whole_file` true = the server takes a phone video as it is (any length) and understands it; [whole] has its limits. False/absent (an older server, or the knob off): a phone video is cut on the phone, as before. */
+    val wholeFile: Boolean = false, val whole: WholeFileLimits = WholeFileLimits.DEFAULT,
 ) {
     companion object {
         private val DEFAULT_FORMATS = listOf("video/mp4", "video/quicktime", "video/webm")
@@ -49,10 +51,30 @@ data class VideoUploadCaps(
                 maxBytes = o.num("max_bytes")?.toLong()?.takeIf { it > 0 } ?: (150L * 1024 * 1024), usedSeconds = o.int("used_seconds")?.takeIf { it > 0 } ?: 5,
                 formats = (o.arr("formats")?.mapNotNull { (it as? JsonPrimitive)?.content?.lowercase() } ?: emptyList()).ifEmpty { DEFAULT_FORMATS },
                 apiUrl = o.str("api_url")?.takeIf { it.isNotBlank() }, requiresPlan = o.str("requires_plan")?.takeIf { it.isNotBlank() },
+                wholeFile = o.bool("whole_file") == true, whole = WholeFileLimits.fromJson(o.obj("whole_file_limits")),
             )
         }
     }
     val maxMb: Int get() = (maxBytes / (1024 * 1024)).toInt()
+}
+
+/**
+ * R253 (docs/ENGINE_DIGEST_MOMENTS_2026-11-30.md section 7): `video_upload.whole_file_limits`. A phone video longer than [lightSeconds] goes up whole as a transient My media upload (`transient: true`: hidden from the library,
+ * its own [transientBytes] counter, removed [transientDays] days after its last use); one up to [lightSeconds] keeps the clip path. [maxBytes] and [maxSeconds] are the largest file and the longest video.
+ */
+data class WholeFileLimits(val maxBytes: Long, val maxSeconds: Int, val lightSeconds: Int, val transientDays: Int, val transientBytes: Long) {
+    companion object {
+        val DEFAULT = WholeFileLimits(RawVideoRules.DEFAULT_MAX_FILE_BYTES, RawVideoRules.DEFAULT_MAX_SECONDS, 20, 7, 20_000_000_000L)
+        fun fromJson(o: JsonObject?): WholeFileLimits {
+            o ?: return DEFAULT
+            val d = DEFAULT
+            return WholeFileLimits(
+                maxBytes = o.num("max_bytes")?.toLong()?.takeIf { it > 0 } ?: d.maxBytes, maxSeconds = o.int("max_seconds")?.takeIf { it > 0 } ?: d.maxSeconds,
+                lightSeconds = o.int("light_seconds")?.takeIf { it > 0 } ?: d.lightSeconds, transientDays = o.int("transient_days")?.takeIf { it > 0 } ?: d.transientDays,
+                transientBytes = o.num("transient_bytes")?.toLong()?.takeIf { it > 0 } ?: d.transientBytes,
+            )
+        }
+    }
 }
 
 /** What Create does about the clips on the draft (see [ClipController.createGate]). */
@@ -374,7 +396,8 @@ class ClipController(
     private val scope: CoroutineScope,
     private val root: File,
     private val media: ClipMedia,
-    private val onState: (List<ClipEntry>) -> Unit = {},
+    /** The draft's clips on every change. R253: the controller lives in the app scope and outlives any screen, so the listener is set (and replaced) by whoever shows the draft. */
+    var onState: (List<ClipEntry>) -> Unit = {},
     private val wait: suspend (Long) -> Unit = { delay(it) },
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val io: kotlin.coroutines.CoroutineContext = Dispatchers.IO,
@@ -415,9 +438,16 @@ class ClipController(
     }
     fun setCaps(c: VideoUploadCaps?) { caps = c; leftToday = c?.clipsLeftToday }
 
-    private fun publish() { onState(visible) }
-    /** What the screen, the cap and the request see: every clip except the ones waiting for their Undo window to end. */
-    val visible: List<ClipEntry> get() = if (hidden.isEmpty()) entries else entries.filter { it.id !in hidden }
+    private fun publish() { onState(visible); _changes.tryEmit(Unit) }
+    /** R253: bumps on every change of any clip (the draft's or one a request is waiting for). */
+    private val _changes = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
+    val changes: kotlinx.coroutines.flow.Flow<Unit> get() = _changes
+    /** R253 (C3b): clips a saved request is still waiting for. They keep being cut and uploaded here (app scope) but are no longer part of the draft. */
+    private val handed = LinkedHashSet<String>()
+    /** What the screen, the cap and the request see: every clip except the ones waiting for their Undo window to end and the ones a request has taken over. */
+    val visible: List<ClipEntry> get() = if (hidden.isEmpty() && handed.isEmpty()) entries else entries.filter { it.id !in hidden && it.id !in handed }
+    /** The clip as it is now, whether it is on the draft or handed to a request; null when nobody knows it (the app was killed meanwhile). */
+    fun stateOf(id: String): ClipEntry? = entry(id)
     private fun update(id: String, f: (ClipEntry) -> ClipEntry) { entries = entries.map { if (it.id == id) f(it) else it }; publish() }
     private fun entry(id: String) = entries.firstOrNull { it.id == id }
     private fun fail(id: String, f: ClipFailure) = update(id) { it.copy(phase = ClipPhase.Failed(f)) }
@@ -478,7 +508,7 @@ class ClipController(
      * A clip still on its way simply takes the new choice at its next step; a failed one is left alone (its own Try again uses the switch).
      */
     fun setSound(keep: Boolean) {
-        for (e in entries.filter { it.hasAudio != false && it.useAudio != null && it.useAudio != keep && (it.ready || it.phase is ClipPhase.Preparing || it.phase is ClipPhase.Queued) }) {
+        for (e in visible.filter { it.hasAudio != false && it.useAudio != null && it.useAudio != keep && (it.ready || it.phase is ClipPhase.Preparing || it.phase is ClipPhase.Queued) }) {
             val old = e.serverId
             update(e.id) { it.copy(useAudio = keep, phase = ClipPhase.Preparing, serverId = null, info = null) }
             jobs[e.id]?.cancel(); jobs[e.id] = scope.launch { if (old != null) runCatching { api?.delete(old) }; runPipeline(e.id) }
@@ -657,7 +687,7 @@ class ClipController(
         jobs.remove(id)?.cancel(); picks.remove(id); types.remove(id)
         uncut.remove(id)?.let { runCatching { it.delete() } }
         files.remove(id)?.let { runCatching { it.delete() } }
-        hidden.remove(id)
+        hidden.remove(id); handed.remove(id)
         entries = entries.filterNot { it.id == id }; publish()
         val sid = e?.serverId
         if (sid != null) scope.launch(io) { runCatching { api?.delete(sid) } }
@@ -675,21 +705,24 @@ class ClipController(
         jobs.remove(id); picks.remove(id); types.remove(id)
         uncut.remove(id)?.let { runCatching { it.delete() } }
         files.remove(id)?.let { runCatching { it.delete() } }
-        hidden.remove(id)
+        hidden.remove(id); handed.remove(id)
         entries = entries.filterNot { it.id == id }; publish()
     }
 
-    /** After a video was started: the clips belong to it. Local copies go; the server records stay (the video took its own copy). */
-    fun clearAfterSend() {
-        jobs.values.forEach { it.cancel() }; jobs.clear(); picks.clear(); types.clear()
-        uncut.values.forEach { runCatching { it.delete() } }; uncut.clear()
-        files.values.forEach { runCatching { it.delete() } }; files.clear()
+    /**
+     * After a video was started: the clips belong to it. Local copies go; the server records stay (the video took its own copy). R253: the clips in [keep] are the ones the request is still waiting for:
+     * they leave the draft but go on (their cut, upload and preparation continue in the app scope) until the request takes them ([forget]) or is removed ([remove]).
+     */
+    fun clearAfterSend(keep: Collection<String> = emptyList()) {
+        handed += keep.filter { entry(it) != null }
+        val drop = entries.map { it.id }.filter { it !in handed }
+        for (id in drop) { jobs.remove(id)?.cancel(); picks.remove(id); types.remove(id); uncut.remove(id)?.let { runCatching { it.delete() } }; files.remove(id)?.let { runCatching { it.delete() } } }
         hidden.clear()
-        entries = emptyList(); publish()
+        entries = entries.filter { it.id in handed }; publish()
     }
 
     /** Discard the draft: stop, delete local copies and the server records of the clips (nothing used them). */
-    fun discard() { entries.map { it.id }.forEach { remove(it) } }
+    fun discard() { visible.map { it.id }.forEach { remove(it) } }
 
     /** The ViewModel is gone: stop and delete the local copies, no state to report. */
     fun release() { jobs.values.forEach { it.cancel() }; jobs.clear(); uncut.clear(); files.values.forEach { runCatching { it.delete() } }; files.clear(); hidden.clear(); root.deleteRecursively() }

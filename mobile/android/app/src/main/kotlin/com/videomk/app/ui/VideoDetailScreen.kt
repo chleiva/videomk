@@ -107,6 +107,14 @@ fun VideoDetailScreen(
     // deleted from here (or cancelled and removed): the page has nothing left to show
     LaunchedEffect(video?.id, state.hidden) { if (video != null && video.id in state.hidden) onBack() }
     var makingMenu by remember { mutableStateOf(false) }
+    var confirmCancel by remember { mutableStateOf(false) }
+    // spec 3.12: one confirmation, then the credits come back
+    if (confirmCancel && video != null) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirmCancel = false },
+        title = { Text(stringResource(R.string.cx_cancel_title)) }, text = { Text(stringResource(R.string.cx_cancel_body)) },
+        confirmButton = { TextAction(stringResource(R.string.making_cancel), { confirmCancel = false; app.cancel(video) }, Modifier.testTag("cancelConfirm"), color = Vmk.colors.danger) },
+        dismissButton = { TextAction(stringResource(R.string.cx_cancel_keep), { confirmCancel = false }, Modifier.testTag("cancelKeep")) },
+    )
     Scaffold(
         containerColor = Vmk.colors.background,
         // only the way back, and while it is being made the one way out: More > Cancel video
@@ -115,7 +123,7 @@ fun VideoDetailScreen(
                 if (video?.status is VideoStatus.Running) Box {
                     GlassIconButton(Sym.MoreHoriz, stringResource(R.string.action_more), { makingMenu = true }, Modifier.testTag("makingMore"), enabled = video.id !in state.cancelling)
                     VmkMenu(makingMenu, { makingMenu = false }) {
-                        VmkMenuItem(stringResource(R.string.making_cancel), Sym.Stop, Modifier.testTag("cancelVideo")) { makingMenu = false; app.cancel(video) }
+                        VmkMenuItem(stringResource(R.string.making_cancel), Sym.Stop, Modifier.testTag("cancelVideo")) { makingMenu = false; confirmCancel = true }
                     }
                 }
             }
@@ -135,7 +143,8 @@ fun VideoDetailScreen(
                             PlayerSection(video, detail, playback, http, onEdit = { detail.pause(); onEdit() }, onMakeAnother = { detail.pause(); onMakeAnother() }, onFeedback = onFeedback, remixPrompt = Remix.prompt(state.briefs[video.id], video.title), caps = caps, onRemix = { p, k -> detail.pause(); onRemix(p, k) }, onDelete = { detail.pause(); app.delete(video) }, look = video.look ?: state.startedLooks[video.id], lookNote = state.lookNotes[video.id],
                                 reveal = reveal, onRevealed = { app.markRevealed(video.id) }, second = second, secondBusy = video.id in state.startingSecond, onSecond = { app.startSecond(video) { detail.pause(); onBack() } })
                         }
-                        0 -> MakingBody(rememberMakingSnapshot(video, state), video.id, video.frameRatio, LocalContainerOrNull.current?.readyNotifier, Modifier.testTag("progressCard"))
+                        0 -> MakingBody(rememberMakingSnapshot(video, state), video.id, video.frameRatio, LocalContainerOrNull.current?.readyNotifier, Modifier.testTag("progressCard"),
+                            phases = com.videomk.app.core.ProgressPhases.rows(video, video.id in state.watching), onCancel = if (video.id !in state.cancelling) ({ confirmCancel = true }) else null)
                         // a video that did not finish names itself and keeps its two ways on: the same card as on the list
                         else -> Column(Modifier.padding(horizontal = Vmk.space.screen)) {
                             ProblemCard(app, video, state, Modifier, "problemPage", onEditAndSend = onEditAndSend)

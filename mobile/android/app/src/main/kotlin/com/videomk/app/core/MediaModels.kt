@@ -23,6 +23,8 @@ data class MediaPhoto(
     val description: String? = null, val lines: List<String> = emptyList(),
     /** A video stored as it is (raw, `original: true`): [duration] is its real length, it carries no sound choice and a video uses only [usedSeconds] of it. */
     val original: Boolean = false, val usedSeconds: Int? = null, val posterUrl: String? = null,
+    /** R253: a phone video added only to be used in ONE video (`transient: true`): not part of My media. */
+    val transient: Boolean = false,
 ) {
     val isVideo: Boolean get() = kind == MediaKind.Video
     companion object {
@@ -35,7 +37,7 @@ data class MediaPhoto(
             duration = o.num("duration"), hasAudio = o.bool("has_audio") ?: false, sound = o.bool("sound") ?: false,
             description = o.str("description")?.takeIf { it.isNotBlank() },
             lines = o.arr("lines")?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content?.takeIf { l -> l.isNotBlank() } } ?: emptyList(),
-            original = o.bool("original") ?: false, usedSeconds = o.int("used_seconds"), posterUrl = o.str("poster_url"),
+            original = o.bool("original") ?: false, usedSeconds = o.int("used_seconds"), posterUrl = o.str("poster_url"), transient = o.bool("transient") == true,
         )
     }
 }

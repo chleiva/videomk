@@ -46,11 +46,12 @@ object RawVideoRules {
 }
 
 /** One video to add: the facts the slot needs. [taken] is local wall-clock "YYYY-MM-DDTHH:MM:SS" when the phone knows it. */
-data class RawInit(val sizeBytes: Long, val contentType: String, val sha256: String? = null, val taken: String? = null) {
+data class RawInit(val sizeBytes: Long, val contentType: String, val sha256: String? = null, val taken: String? = null, val transient: Boolean = false) {
     fun toJson(): JsonObject = buildJsonObject {
         put("size_bytes", sizeBytes); put("content_type", contentType)
         if (!sha256.isNullOrBlank()) put("sha256", sha256)
         if (!taken.isNullOrBlank()) put("taken", taken)
+        if (transient) put("transient", true)   // R253: a phone video of any length for ONE Create: hidden from My media, its own counter (docs/ENGINE_DIGEST_MOMENTS_2026-11-30.md section 7)
     }
 }
 
@@ -144,6 +145,10 @@ enum class RawProblem(val retry: Boolean) {
     Rejected(false),
     /** The file is no longer on the phone. */
     FileGone(false),
+    /** R253: too many whole videos waiting to be used (402 `transient_full`, the transient counter of the account): it clears once a video made from them is done. */
+    TransientFull(true),
+    /** R253: longer than the most the server can use (`whole_file_limits.max_seconds`). */
+    TooLong(false),
     Other(true);
 
     companion object {
@@ -157,6 +162,7 @@ enum class RawProblem(val retry: Boolean) {
             "video_upload_paused" -> Paused
             "video_upload_plan" -> Plan
             "check_failed" -> Server
+            "transient_full" -> TransientFull
             else -> Other
         }
 
@@ -186,6 +192,8 @@ data class RawFailure(val problem: RawProblem, val serverText: String? = null) {
         RawProblem.Server -> Txt.s(R.string.mvid_raw_err_server)
         RawProblem.Rejected -> serverText ?: Txt.s(R.string.mvid_add_failed)
         RawProblem.FileGone -> Txt.s(R.string.mvid_raw_err_gone)
+        RawProblem.TransientFull -> Txt.s(R.string.cx_wf_full)   // the server's sentence is English only: the app's own words, in the person's language
+        RawProblem.TooLong -> serverText ?: Txt.s(R.string.mvid_add_failed)
         RawProblem.Other -> Txt.s(R.string.mvid_add_failed)
     }
 }
@@ -200,6 +208,9 @@ object RawWords {
 
     /** The plain refusal of a file over the true maximum: "This video is 12.4 GB. The most we can add is 20 GB." */
     fun tooBig(sizeBytes: Long, maxBytes: Long): String = Txt.s(R.string.mvid_raw_err_too_big_size, RawUploadAdvice.sizeText(sizeBytes, roundUp = true), RawUploadAdvice.sizeText(maxBytes))
+
+    /** "This video is 5 h 10 min. The most we can use is 4 h." (R253). */
+    fun tooLong(seconds: Long, maxSeconds: Int): String = Txt.s(R.string.cx_wf_too_long, WholeRules.lengthText(seconds), WholeRules.lengthText(maxSeconds.toLong()))
 
     /** One line when the whole batch has finished with nothing failed: "Added 25 videos", and how many were already there. Null while it is still going or when a card says what failed. */
     fun settled(b: RawBatch): String? {
@@ -219,5 +230,22 @@ object RawWords {
             RawPhase.Ready, RawPhase.Duplicate -> Txt.s(R.string.mvid_raw_a11y_added, base)
             RawPhase.Failed -> { val f = t.failure ?: RawFailure(RawProblem.Other); Txt.s(if (f.problem.retry) R.string.mvid_raw_a11y_failed_retry else R.string.mvid_raw_a11y_failed, base, f.text()) }
         }
+    }
+}
+
+/** R253: pure rules of the whole-file phone videos. */
+object WholeRules {
+    /** Does this phone video go up whole? Only where the server says `whole_file`, and only when it is longer than the light threshold (an unknown length goes whole too: it cannot be cut on the phone either). */
+    fun isWhole(caps: VideoUploadCaps?, durationMs: Long?): Boolean {
+        caps ?: return false
+        if (!caps.wholeFile) return false
+        return durationMs == null || durationMs > caps.whole.lightSeconds * 1000L
+    }
+
+    /** "12 min", "4 h", "5 h 10 min" (the `cx_eta_*` words); under a minute "1 min". */
+    fun lengthText(seconds: Long): String {
+        val minutes = maxOf(1L, Math.ceil(seconds / 60.0).toLong())
+        val h = (minutes / 60).toInt(); val m = (minutes % 60).toInt()
+        return when { h == 0 -> Txt.s(R.string.cx_eta_min, m); m == 0 -> Txt.s(R.string.cx_eta_h, h); else -> Txt.s(R.string.cx_eta_h_min, h, m) }
     }
 }

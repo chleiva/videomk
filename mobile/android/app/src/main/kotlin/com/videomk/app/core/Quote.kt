@@ -93,11 +93,13 @@ object QuoteRules {
     fun inputs(
         options: CreateOptions, libraryIds: List<String>, libraryChoices: Map<String, LibraryChoice>, readyClipIds: List<String>,
         phonePhotos: Int, libraryPhotosAreInIds: Boolean = true, pendingVideoSeconds: List<Double?>, usedSeconds: Int,
+        /** R253: whole phone videos still going up: declared with their REAL length (the server understands them, so the quote counts their source minutes), never cut to the used seconds. */
+        pendingWholeSeconds: List<Double?> = emptyList(),
     ): QuoteInputs = QuoteInputs(
         minutes = options.minutes, resolution = options.resolution,
         style = options.style.takeIf { it != "auto" && options.lookChoice.isAuto },
         libraryIds = libraryIds, libraryChoices = libraryChoices.filterKeys { it in libraryIds }, clipIds = readyClipIds,
-        declaredPhotos = phonePhotos, declaredVideos = pendingVideoSeconds.map { s -> minOf(s ?: usedSeconds.toDouble(), usedSeconds.toDouble()).coerceAtLeast(0.0) },
+        declaredPhotos = phonePhotos, declaredVideos = pendingVideoSeconds.map { s -> minOf(s ?: usedSeconds.toDouble(), usedSeconds.toDouble()).coerceAtLeast(0.0) } + pendingWholeSeconds.map { s -> (s ?: usedSeconds.toDouble()).coerceAtLeast(0.0) },
     )
 
     /** The server's quote is the price here: `capabilities.quote` says it exists. */

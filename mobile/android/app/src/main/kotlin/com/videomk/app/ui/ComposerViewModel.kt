@@ -79,8 +79,8 @@ import java.io.File
 import java.util.UUID
 
 /** What the grid sheet's "Remove N" took out of the draft, so Undo can put it back exactly where it was; the clips are only hidden until [ComposerViewModel.commitRemoval]. */
-class RemovedBatch(val epoch: Int, val photos: List<Pair<Int, AttachedPhoto>>, val library: List<Pair<Int, MediaPhoto>>, val libraryChoices: Map<String, com.videomk.app.core.LibraryChoice>, val clipIds: List<String>) {
-    val count: Int get() = photos.size + library.size + clipIds.size
+class RemovedBatch(val epoch: Int, val photos: List<Pair<Int, AttachedPhoto>>, val library: List<Pair<Int, MediaPhoto>>, val libraryChoices: Map<String, com.videomk.app.core.LibraryChoice>, val clipIds: List<String>, val wholeIds: List<String> = emptyList()) {
+    val count: Int get() = photos.size + library.size + clipIds.size + wholeIds.size
 }
 
 /**
@@ -90,7 +90,9 @@ class RemovedBatch(val epoch: Int, val photos: List<Pair<Int, AttachedPhoto>>, v
 class AttachedPhoto(val id: String = UUID.randomUUID().toString(), val thumbnail: Bitmap?, val meta: PhotoMeta? = null, val file: File? = null, val bytes: Long = 0)
 
 /** What the composer hands over when the user sends: the text, the photos (files of the draft, with the server id of every one that is already up and what was read from its original) and the price the person was shown. */
-class Outgoing(val brief: String, val photos: List<com.videomk.app.core.QueueInput>, val libraryIds: List<String> = emptyList(), val deckId: String? = null, val deckTitle: String? = null, val dictationIds: List<String> = emptyList(), val clipIds: List<String> = emptyList(), val libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap(), val restore: com.videomk.app.core.RestoreSnapshot = com.videomk.app.core.RestoreSnapshot(), val priceToken: String? = null)
+class Outgoing(val brief: String, val photos: List<com.videomk.app.core.QueueInput>, val libraryIds: List<String> = emptyList(), val deckId: String? = null, val deckTitle: String? = null, val dictationIds: List<String> = emptyList(), val clipIds: List<String> = emptyList(), val libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap(), val restore: com.videomk.app.core.RestoreSnapshot = com.videomk.app.core.RestoreSnapshot(), val priceToken: String? = null,
+    /** R253 (C3b): phone videos the request must still wait for (being cut, uploaded or prepared, or failed), how many phone videos it has in all, and the server's time estimate from the quote (seconds). */
+    val waits: List<com.videomk.app.core.MediaWait> = emptyList(), val phoneVideos: Int = 0, val etaSeconds: Double? = null)
 
 /**
  * Everything about the video being composed: the text, the length and look, the attached photos (up to 100) and dictation.
@@ -128,6 +130,22 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** Reserves [n] places in the order attached, for a pick whose items are added by different paths (photos, videos). */
     fun reserveSeqs(n: Int): List<Long> = List(n) { ++attachSeq }
     private fun seqOf(id: String): Long = seqs.getOrPut(id) { ++attachSeq }
+
+    // ---- R253: phone videos longer than the light threshold go up WHOLE (transient My media upload) and the server understands them; the app scope owns the uploads, so they outlive this screen
+    private val container: com.videomk.app.AppContainer? = runCatching { (app as? com.videomk.app.VideoMkApp)?.container }.getOrNull()
+    private val wholeController: com.videomk.app.data.RawVideoController? get() = runCatching { container?.wholeVideos }.getOrNull()
+    /** The ids of the whole videos of THIS draft, in the order attached (their state lives in the app's whole-video queue). */
+    private val draftWhole = ArrayList<String>()
+    private val wholeHidden = LinkedHashSet<String>()
+    /** The whole videos of the draft as the queue shows them now (not the ones waiting for their Undo window to end). */
+    var wholeItems by mutableStateOf<List<com.videomk.app.core.RawItem>>(emptyList())
+        private set
+    private fun refreshWhole() {
+        val all = wholeController?.queue?.items?.value.orEmpty().associateBy { it.id }
+        wholeItems = draftWhole.filter { it !in wholeHidden }.mapNotNull { all[it] }
+    }
+    /** Videos that go up whole and still count towards the cap (a failed one that cannot be retried does not). */
+    private val wholeCount: Int get() = wholeItems.count { it.phase != com.videomk.app.core.RawPhase.Failed || it.failure?.problem?.retry == true }
     /** Bumps when dictation wants the text field focused (the keyboard's own mic is the fallback). */
     var focusRequests by mutableIntStateOf(0)
         private set
@@ -184,11 +202,11 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     val totalPhotos: Int get() = photos.size + loading + library.size
     /** Clips picked from the phone (not the failed ones). */
     val clipCount: Int get() = clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed }
-    /** Photos AND videos in this video: ONE total (R230). `totalPhotos` already holds the library's photos and videos; the phone's clips are added here. */
-    val attachedTotal: Int get() = totalPhotos + clipCount
+    /** Photos AND videos in this video: ONE total (R230). `totalPhotos` already holds the library's photos and videos; the phone's clips and whole videos are added here. */
+    val attachedTotal: Int get() = totalPhotos + clipCount + wholeCount
     val remaining: Int get() = maxOf(0, PhotoLimits.MAX_PHOTOS - attachedTotal)
     /** The most My media items (photos and videos) the picker may hold right now: what is left for them, counting the ones already chosen. */
-    val libraryRoom: Int get() = maxOf(0, PhotoLimits.MAX_PHOTOS - photos.size - loading - clipCount)
+    val libraryRoom: Int get() = maxOf(0, PhotoLimits.MAX_PHOTOS - photos.size - loading - clipCount - wholeCount)
 
     /** The picker's answer: exactly this selection replaces the library photos (never beyond the 100 total). */
     fun setLibrary(list: List<MediaPhoto>) {
@@ -204,7 +222,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun libraryChosen(): List<MediaPhoto> = library.toList()
 
     /** Videos in this video: clips from the phone (not the failed ones) and videos from the library. The one number the cap and the counter read. */
-    val videoCount: Int get() = clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed } + library.count { it.isVideo }
+    val videoCount: Int get() = clips.count { it.phase !is com.videomk.app.core.ClipPhase.Failed } + library.count { it.isVideo } + wholeCount
 
     /** "Make a video from this": adds to the library photos already chosen. */
     fun addLibrary(list: List<MediaPhoto>) { setLibrary(library + list) }
@@ -340,7 +358,25 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
                 photos.add(AttachedPhoto(id = e.id, thumbnail = thumb, meta = e.meta, file = e.file, bytes = e.file.length()))
                 photoQueue.add(e.copy(bytes = e.file.length()))
             }
+            restoreWhole()
         }
+    }
+
+    /**
+     * R253: whole videos survive a killed app in the app's queue (their upload carries on from the last part). The ones no saved request has taken are this draft's again, in their old order (the queue keeps the
+     * order they were added in); the ones a request waits for or has taken are not.
+     */
+    private fun restoreWhole() {
+        val q = wholeController?.queue?.items?.value.orEmpty()
+        if (q.isEmpty()) return
+        val jobs = runCatching { container?.createQueue?.jobs().orEmpty() }.getOrDefault(emptyList())
+        val taken = jobs.flatMap { j -> j.waits.filter { it.kind == com.videomk.app.core.MediaWait.Kind.Whole }.map { it.id } }.toSet()
+        val used = jobs.flatMap { it.library }.toSet()
+        for (it in q) {
+            if (it.id in taken || it.id in draftWhole || (it.libId != null && it.libId in used)) continue
+            seqs[it.id] = ++attachSeq; draftWhole += it.id
+        }
+        refreshWhole()
     }
 
     /**
@@ -354,6 +390,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         for (m in library.distinctBy { it.id }) out += if (m.isVideo) com.videomk.app.core.AttachedItem(m.id, com.videomk.app.core.ItemKind.Video, com.videomk.app.core.ItemOrigin.LibraryVideo, seconds = m.duration, seq = seqOf(m.id))
             else com.videomk.app.core.AttachedItem(m.id, com.videomk.app.core.ItemKind.Photo, com.videomk.app.core.ItemOrigin.LibraryPhoto, seq = seqOf(m.id))
         for (c in clips) out += com.videomk.app.core.AttachedItem(c.id, com.videomk.app.core.ItemKind.Video, com.videomk.app.core.ItemOrigin.PhoneVideo, clipItemState(c), seconds = c.durationMs?.let { it / 1000.0 }, seq = c.seq ?: seqOf(c.id))
+        for (w in wholeItems) out += com.videomk.app.core.AttachedItem(w.id, com.videomk.app.core.ItemKind.Video, com.videomk.app.core.ItemOrigin.PhoneVideo, wholeItemState(w), seconds = w.durationMs?.let { it / 1000.0 }, seq = seqOf(w.id))
         return com.videomk.app.core.CreateAttach.inAttachOrder(out)
     }
 
@@ -364,6 +401,15 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         is com.videomk.app.core.PhotoUp.Waiting -> com.videomk.app.core.ItemState.Held(wifi = s.hold == com.videomk.app.core.UploadRules.Hold.Wifi)
         com.videomk.app.core.PhotoUp.Uploading -> com.videomk.app.core.ItemState.Sending(-1)
         is com.videomk.app.core.PhotoUp.Failed -> com.videomk.app.core.ItemState.Failed(s.canRetry)
+    }
+
+    /** A whole video's tile: the real share of the bytes that are up, Wi-Fi or connection marks when the network rule holds it, the red ring when it did not upload. */
+    private fun wholeItemState(w: com.videomk.app.core.RawItem): com.videomk.app.core.ItemState = when (val s = com.videomk.app.core.WaitMapping.ofRaw(w)) {
+        is com.videomk.app.core.WaitState.Ready -> com.videomk.app.core.ItemState.Ready
+        is com.videomk.app.core.WaitState.Held -> com.videomk.app.core.ItemState.Held(s.wifi)
+        is com.videomk.app.core.WaitState.Failed -> com.videomk.app.core.ItemState.Failed(s.canRetry)
+        is com.videomk.app.core.WaitState.Busy -> if (w.phase == com.videomk.app.core.RawPhase.Waiting && w.sent == 0L) com.videomk.app.core.ItemState.Waiting else com.videomk.app.core.ItemState.Sending(s.percent)
+        com.videomk.app.core.WaitState.Lost -> com.videomk.app.core.ItemState.Failed(false)
     }
 
     private fun clipItemState(c: ClipEntry): com.videomk.app.core.ItemState = when (val ph = c.phase) {
@@ -390,11 +436,13 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         val lib = library.withIndex().filter { it.value.id in ids }.map { it.index to it.value }
         val choices = libraryClipper.choices().filterKeys { it in ids }
         val clipIds = clips.filter { it.id in ids }.map { it.id }
+        val wholeIds = draftWhole.filter { it in ids && it !in wholeHidden }
         photos.removeAll { it.id in ids }
         library.removeAll { it.id in ids }; libraryClipper.sync(library.toList())
         clipper.hide(clipIds)
+        wholeHidden += wholeIds; refreshWhole()
         cleanupIfIdle()
-        return RemovedBatch(epoch, ph, lib, choices, clipIds)
+        return RemovedBatch(epoch, ph, lib, choices, clipIds, wholeIds)
     }
 
     /** Undo of [removeItems]. */
@@ -403,11 +451,14 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         if (b.photos.isNotEmpty()) { val next = com.videomk.app.core.reinsert(photos.toList(), b.photos); photos.clear(); photos.addAll(next) }
         if (b.library.isNotEmpty()) { val next = com.videomk.app.core.reinsert(library.toList(), b.library); library.clear(); library.addAll(next); libraryClipper.sync(library.toList()); b.libraryChoices.forEach { (id, c) -> libraryClipper.choose(id, c) } }
         clipper.unhide(b.clipIds)
+        if (b.wholeIds.isNotEmpty()) { wholeHidden.removeAll(b.wholeIds.toSet()); refreshWhole() }
     }
 
     /** The Undo window is over: the removed clips stop uploading and their server records go. */
     fun commitRemoval(b: RemovedBatch) {
         clipper.commitRemove(b.clipIds)
+        for (id in b.wholeIds) if (id in wholeHidden) { wholeHidden -= id; draftWhole -= id; wholeController?.queue?.remove(id) }   // its upload stops and a copy the server holds goes (a transient one; a duplicate of a My media video is never deleted)
+        refreshWhole()
         for ((_, p) in b.photos) photoQueue.remove(p.id)   // R249: the photo's upload stops and its file goes (an upload that already finished stays on the server until the server's own clean-up: there is no delete call for it)
     }
 
@@ -416,16 +467,27 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** Hands back what to send and clears the composer, ready for the next request. */
     fun takeForSend(): Outgoing { val out = peekForSend(); clearAfterSend(); return out }
 
+    private var lastWaitClips: List<String> = emptyList()
+
     /** What would be sent, leaving the draft in place (Create keeps it until generate has answered). */
     fun peekForSend(): Outgoing {
         dictation.stop()
         val policy = settings.policy   // a switch turned off after the photos were prepared still wins
         val ready = deck.ready
+        // R253 (C3b): phone videos that are not ready go with the request as waits (it sends them as they get ready); the whole videos that are ready are plain library ids
+        val wholeReady = if (ready != null) emptyList() else wholeItems.filter { com.videomk.app.core.WaitMapping.ofRaw(it) is com.videomk.app.core.WaitState.Ready }
+        val wholeWaits = if (ready != null) emptyList() else wholeItems.filter { it !in wholeReady }.map { com.videomk.app.core.MediaWait(com.videomk.app.core.MediaWait.Kind.Whole, it.id, it.durationMs?.let { d -> d / 1000.0 }, soundOfVideos && it.hasAudio, it.size) }
+        val readyClipIds = if (ready != null) emptyList() else clipper.readyIds
+        val clipWaits = if (ready != null) emptyList() else clips.filter { !(it.ready && it.serverId != null && it.serverId in readyClipIds) }.map { com.videomk.app.core.MediaWait(com.videomk.app.core.MediaWait.Kind.Clip, it.id, it.durationMs?.let { d -> d / 1000.0 }) }
+        lastWaitClips = clipWaits.map { it.id }
+        val wholeChoices = wholeReady.associate { (com.videomk.app.core.WaitMapping.ofRaw(it) as com.videomk.app.core.WaitState.Ready).serverId to com.videomk.app.core.LibraryChoice(0.0, soundOfVideos && it.hasAudio) }
         return Outgoing(
-            text, photos.map { p -> com.videomk.app.core.QueueInput(file = p.file, serverId = photoQueue.readyId(p.id), meta = p.meta?.limitedTo(policy)?.takeIf { m -> !m.isEmpty }) }, library.map { it.id },
+            text, photos.map { p -> com.videomk.app.core.QueueInput(file = p.file, serverId = photoQueue.readyId(p.id), meta = p.meta?.limitedTo(policy)?.takeIf { m -> !m.isEmpty }) }, library.map { it.id } + wholeChoices.keys.filter { id -> library.none { it.id == id } },
             deckId = ready?.id, deckTitle = ready?.let { DeckOptions.title((deckState as? DeckState.Ready)?.name) ?: Txt.s(R.string.deck_title_fallback) },
-            dictationIds = better.ids.list, clipIds = if (ready != null) emptyList() else clipper.readyIds,
-            libraryChoices = if (ready != null) emptyMap() else libraryClipper.choices(),
+            dictationIds = better.ids.list, clipIds = readyClipIds,
+            libraryChoices = if (ready != null) emptyMap() else libraryClipper.choices() + wholeChoices,
+            waits = wholeWaits + clipWaits, phoneVideos = if (ready != null) 0 else wholeItems.size + clips.size,
+            etaSeconds = quoteView.result?.etaHighSeconds,
             // what "Edit and send again" brings back if the request is refused or fails (the words always come back; this is the rest)
             restore = com.videomk.app.core.RestoreSnapshot(library.toList(), libraryClipper.choices(), if (ready != null) emptyList() else clipper.entries.filter { it.ready && it.serverId != null }),
             priceToken = if (ready != null) null else quoteToken,
@@ -463,7 +525,8 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         epoch++
         lookNotice = null
         better.abandon(); better.clearIds()   // the video took the dictations: they count once, and nothing lands in the emptied field
-        photos.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.clearAfterSend()
+        photos.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.clearAfterSend(keep = lastWaitClips); lastWaitClips = emptyList()
+        draftWhole.clear(); wholeHidden.clear(); refreshWhole()   // R253: the request has the whole videos now (it waits for the ones still going up); nothing is cancelled here
         photoQueue.clear()   // R249: the request has its own copies of the files (and the ids of the photos that were up): the draft's files and uploads go
         seqs.clear(); attachSeq = 0
         cleanupIfIdle()
@@ -518,9 +581,13 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         val o = com.videomk.app.core.OptionsRules.forRequest(options, caps, attached, ownMediaOnly)
         val readyIds = if (deck.ready != null) emptyList() else clipper.readyIds
         val pending = clips.filter { it.phase !is ClipPhase.Failed && !(it.ready && it.serverId != null && it.serverId in readyIds) }
+        val wholeReady = wholeItems.mapNotNull { (com.videomk.app.core.WaitMapping.ofRaw(it) as? com.videomk.app.core.WaitState.Ready)?.let { r -> r.serverId to it } }
+        val wholePending = wholeItems.filter { com.videomk.app.core.WaitMapping.ofRaw(it) !is com.videomk.app.core.WaitState.Ready && it.phase != com.videomk.app.core.RawPhase.Failed }
+        val ids = (library.map { it.id } + wholeReady.map { it.first }).distinct()
         return com.videomk.app.core.QuoteRules.inputs(
-            o, library.map { it.id }.distinct(), libraryClipper.choices(), readyIds, phonePhotos = photos.size + loading,
+            o, ids, libraryClipper.choices() + wholeReady.associate { (id, w) -> id to com.videomk.app.core.LibraryChoice(0.0, soundOfVideos && w.hasAudio) }, readyIds, phonePhotos = photos.size + loading,
             pendingVideoSeconds = pending.map { it.durationMs?.let { d -> d / 1000.0 } }, usedSeconds = caps.videoUpload?.usedSeconds ?: com.videomk.app.core.VideoRules.USED_SECONDS,
+            pendingWholeSeconds = wholePending.map { it.durationMs?.let { d -> d / 1000.0 } },
         )
     }
 
@@ -664,6 +731,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun applyCapabilities(c: Capabilities, fresh: Boolean = true) {
         if (clipper.caps != c.videoUpload) clipper.setCaps(c.videoUpload)
+        c.videoUpload?.takeIf { it.wholeFile }?.let { wholeController?.setLimits(it.whole) }
         com.videomk.app.core.PhotoLimits.follow(c.maxPhotos, c.planMaxPhotos)   // R230: how many photos one video takes is the server's number for this account
         caps = c; capsLoaded = true
         if (fresh && c.fromServer) freshCaps++
@@ -676,9 +744,17 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** Anything entered that Cancel should ask about. */
     val hasDraft: Boolean get() = text.isNotBlank() || totalPhotos > 0 || deckState.attached || clips.isNotEmpty()
 
-    fun discardDraft() { epoch++; better.abandon(); text = ""; photos.clear(); photoQueue.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.discard(); notice = null; priceNotice = null; cleanupIfIdle(); sheetKind = CreateSheetKind.None; cancelCheck() }
+    fun discardDraft() { epoch++; better.abandon(); text = ""; photos.clear(); photoQueue.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.discard(); discardWhole(); notice = null; priceNotice = null; cleanupIfIdle(); sheetKind = CreateSheetKind.None; cancelCheck() }
 
-    private fun request(answers: List<Answer>) = IntakeRequest(text, options, totalPhotos - library.count { it.isVideo }, answers, clipIds = if (deck.ready != null) emptyList() else clipper.readyIds, libraryVideoIds = MediaVideoRequests.briefVideoIds(library.toList()), libraryChoices = libraryClipper.choices())
+    /** Discarding the draft: every whole video of it stops uploading and a transient copy on the server goes. */
+    private fun discardWhole() { for (id in draftWhole.toList()) wholeController?.queue?.remove(id); draftWhole.clear(); wholeHidden.clear(); refreshWhole() }
+
+    private fun request(answers: List<Answer>): IntakeRequest {
+        val wholeReady = wholeItems.mapNotNull { (com.videomk.app.core.WaitMapping.ofRaw(it) as? com.videomk.app.core.WaitState.Ready)?.let { r -> r.serverId to it } }
+        val ids = MediaVideoRequests.briefVideoIds(library.toList()) + wholeReady.map { it.first }.filter { id -> library.none { it.id == id } }
+        return IntakeRequest(text, options, totalPhotos - library.count { it.isVideo }, answers, clipIds = if (deck.ready != null) emptyList() else clipper.readyIds, libraryVideoIds = ids,
+            libraryChoices = libraryClipper.choices() + wholeReady.associate { (id, w) -> id to com.videomk.app.core.LibraryChoice(0.0, soundOfVideos && w.hasAudio) })
+    }
 
     /**
      * Create was tapped: the request check (when this server has it), then [submit] with the brief. Questions, a kind refusal or a pause open their sheets instead.
@@ -689,11 +765,8 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         dictation.stop()
         intakeApi = intake; submitFn = submitter; acceptedFn = onAccepted; inlineError = null; priceNotice = null
         if (attachedTotal > VideoCap.MAX) { inlineError = VideoCap.message(); return }   // never reaches the server over the total
-        when (clipper.createGate) {   // only ready clips are sent: one that is not must never vanish from the video silently. Create waits or asks, nothing is lost
-            com.videomk.app.core.ClipCreate.Wait -> { inlineError = Txt.s(R.string.vclip_wait_to_create); return }
-            com.videomk.app.core.ClipCreate.Remove -> { inlineError = Txt.s(R.string.vclip_remove_to_create); return }
-            com.videomk.app.core.ClipCreate.Go -> {}
-        }
+        // R253 (C3b): phone videos never hold Create back: the request waits for them on the device ("Uploading 2 of 5"), takes them as they get ready, and a video that did not upload is offered
+        // "Try again" or "Skip them" on the Videos card. Nothing vanishes silently.
         // R192: a My media video never holds Create back: it is sent as `{id, start, sound}` and the server prepares the cut after it has accepted the request
         if (intake == null || !caps.intake || deckState.attached || !Brief.isValid(text)) { finish(null); return }   // no words (media only) or too few: nothing to classify, the server tells the story of the media   // the request check is about a description and photos: a presentation brings its own story
         fire(E.Tap(willCheck = true))
@@ -794,8 +867,11 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** Every clip on the screen, in the order added (the strip draws them after the photos). */
     var clips by mutableStateOf<List<ClipEntry>>(emptyList())
         private set
-    private val clipRoot = java.io.File(app.cacheDir, "clips").also { ClipController.cleanLeftovers(it) }   // an app start removes what a killed process left
-    val clipper = ClipController(viewModelScope, clipRoot, AndroidClipMedia(app), onState = { clips = it }).also { it.defaultSound = { soundOfVideos }; it.network = uploadGate }
+    /** R253 (C3b): the clip pipeline lives in the app (it outlives this screen: a Create can be tapped while clips are still going up). Without an app container (previews) it is local. */
+    val clipper: ClipController = (runCatching { container?.clipper }.getOrNull() ?: ClipController(viewModelScope, java.io.File(app.cacheDir, "clips").also { ClipController.cleanLeftovers(it) }, AndroidClipMedia(app))).also {
+        it.onState = { list -> clips = list }; it.defaultSound = { soundOfVideos }; it.network = uploadGate
+        clips = it.visible
+    }
 
     // ---- My media videos in this video (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): once per video, which 5 seconds and whether to use its sound; the server prepares that cut
     var libraryClips by mutableStateOf<List<com.videomk.app.core.LibraryClip>>(emptyList())
@@ -810,7 +886,33 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** Pick answered: false when the video already holds all its clips (the caller says so). */
     fun addVideo(pick: VideoPick): Boolean = clipper.add(pick)
     /** A batch from the picker: how many were taken (fewer than given when the video or today's clips run out). */
-    fun addVideos(picks: List<VideoPick>, order: List<Long>? = null): Int = clipper.addAll(picks.take(remaining), order)
+    fun addVideos(picks: List<VideoPick>, order: List<Long>? = null): Int {
+        val take = picks.take(remaining)
+        val c = caps.videoUpload
+        // R253: where the server says `whole_file`, a phone video longer than the light threshold is NOT cut: it goes up whole (understood by the producer); a short one keeps the clip path
+        if (take.isEmpty() || c?.wholeFile != true || wholeController == null) return clipper.addAll(take, order)
+        val places = order?.take(take.size) ?: reserveSeqs(take.size)
+        viewModelScope.launch { routeVideos(take, places, c) }
+        return take.size
+    }
+
+    private suspend fun routeVideos(take: List<VideoPick>, places: List<Long>, c: com.videomk.app.core.VideoUploadCaps) {
+        val media = AndroidClipMedia(getApplication())
+        val probes = withContext(Dispatchers.IO) { take.map { p -> runCatching { media.probe(p) }.getOrNull() } }
+        val wholeIdx = take.indices.filter { com.videomk.app.core.WholeRules.isWhole(c, probes[it]?.durationMs) }
+        val shortIdx = take.indices.filter { it !in wholeIdx }
+        if (shortIdx.isNotEmpty()) clipper.addAll(shortIdx.map { take[it] }, shortIdx.map { places[it] })
+        if (wholeIdx.isEmpty()) return
+        val known = wholeIdx.map { i -> com.videomk.app.data.RawVideoController.Known((take[i].handle as? Uri) ?: return@map null, probes[i]?.durationMs, probes[i]?.hasAudio != false, probes[i]?.thumb) }
+        val made = wholeController?.addKnown(known.filterNotNull()) ?: return
+        var k = 0
+        for ((n, i) in wholeIdx.withIndex()) {
+            if (known[n] == null) continue
+            val item = made.getOrNull(k++) ?: continue
+            seqs[item.id] = places[i]; draftWhole += item.id
+        }
+        refreshWhole()
+    }
     fun addVideoNote(): String? = null
     /** "Keep in my media" for the ready clips of this draft: entry id -> state. A clip the server already holds in My media (`kept`) is kept from the start. */
     enum class KeepUi { Keeping, Kept, Failed }
@@ -840,6 +942,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun retryItem(item: com.videomk.app.core.AttachedItem) {
         if (item.origin == com.videomk.app.core.ItemOrigin.PhonePhoto) { photoQueue.retry(item.id); return }   // R249: a photo that did not upload goes up again
         if (item.origin != com.videomk.app.core.ItemOrigin.PhoneVideo) return
+        if (item.id in draftWhole) { wholeController?.queue?.retry(item.id); wholeController?.start(); return }   // R253: a whole video that did not upload carries on from the last part that arrived
         val stalled = (clips.firstOrNull { it.id == item.id }?.phase as? ClipPhase.Failed)?.failure?.problem == com.videomk.app.core.VideoProblem.Stalled
         if (stalled) clipper.keepWaiting(item.id) else clipper.retry(item.id)   // a slow one is looked at again; a failed one goes up again
     }
@@ -894,6 +997,11 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     init { restoreDraft() }
 
     init {
+        // R253: the whole videos of the draft follow the app's whole-video queue (progress, held, failed, ready)
+        viewModelScope.launch { wholeController?.queue?.items?.collect { refreshWhole() } }
+    }
+
+    init {
         viewModelScope.launch {
             androidx.compose.runtime.snapshotFlow { quoteInputs() }.collect { inputs ->
                 if (inputs != lastQuoteInputs) priceNotice = null
@@ -906,7 +1014,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         photoQueue.close()   // the files stay; the journal brings the draft back
         quote.cancel()
-        clipper.release()
+        if (container?.clipper === clipper) { clipper.onState = {}; clipper.defaultSound = { true } } else clipper.release()   // R253: the app's clip pipeline keeps going
         deck.release()
         cache.endSession()
         dictation.release()

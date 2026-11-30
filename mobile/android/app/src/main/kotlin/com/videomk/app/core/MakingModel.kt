@@ -31,6 +31,12 @@ data class MakingSnapshot(
     val chips: List<String> = emptyList(),
     /** R205: a request saved on the phone that is waiting or paused (no connection): nothing is moving, so the card is calm (no shimmer) and reads as a status, not as "Making". */
     val waiting: Boolean = false,
+    /** R253 (C4): a real share 0..1 drawn as one thin bar (the upload's percent; the server's `phase_done` of `phase_total`); null: no bar. */
+    val progress: Float? = null,
+    /** R253: one quiet line under the status ("3.4 GB · about 6 min left"). */
+    val subLine: String? = null,
+    /** R253: the status line carries a moving percent: it is not a live region (TalkBack hears it at 25, 50, 75 and 100 percent only, from the card). */
+    val percentLine: Boolean = false,
 ) {
     /** The estimate without its full stop, for the corner of the card ("About 2 min left"). */
     val etaShort: String? get() = eta?.trimEnd('.', ' ')
@@ -43,7 +49,7 @@ data class MakingSnapshot(
 
     /** What TalkBack reads for the whole card. */
     fun spoken(): String {
-        val line = listOfNotNull(scene?.let { Txt.s(R.string.making_scene_counter, it.index, it.total) + "." }, stageLine.trimEnd('.') + ".", eta).joinToString(" ")
+        val line = listOfNotNull(scene?.let { Txt.s(R.string.making_scene_counter, it.index, it.total) + "." }, stageLine.trimEnd('.') + ".", subLine?.let { it.trimEnd('.') + "." }, eta).joinToString(" ")
         if (waiting) return Txt.s(R.string.queue_card_desc, title, line)
         return Txt.s(R.string.lib_making_desc, title, line)
     }

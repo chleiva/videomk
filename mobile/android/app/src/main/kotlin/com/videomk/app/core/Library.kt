@@ -18,6 +18,12 @@ data class PendingVideo(
     val createdAtMillis: Long = System.currentTimeMillis(),
     /** What the card calls it when the request has no description (a presentation: its file name). The [brief] is what is sent; this is only shown. */
     val title: String? = null,
+    /** R253 (C3b/C4): how much of the request's photos and videos is up, 0..100, when a request that waits for phone videos knows it (null: the card shows no percent). */
+    val uploadPercent: Int? = null,
+    /** R253: what is still to send of its phone videos, in bytes (0: unknown or nothing). */
+    val bytesLeft: Long = 0L,
+    /** R253: the server's estimate at Create for the work after the upload (the quote's `eta.high`), seconds. */
+    val etaSeconds: Double? = null,
 ) {
     val shownTitle: String get() = title?.takeIf { it.isNotBlank() } ?: brief.ifBlank { Txt.s(R.string.lib_new_video) }   // a video made from media alone has no words: "New video"
     sealed interface State {
@@ -30,6 +36,8 @@ data class PendingVideo(
         data object WaitingWifi : State
         /** Photos going up before the video is requested. */
         data class Uploading(val done: Int, val total: Int) : State
+        /** R253 (spec 3.15): [count] phone videos did not upload: the card offers Try again and "Skip them". */
+        data class VideosFailed(val count: Int) : State
         data class Accepted(val videoId: String) : State
         /** [editable]: the server refused the request itself (a check, the plan, a clip count): sending the same thing again would fail the same way, so the card offers "Edit and send again". */
         data class Failed(val message: String, val editable: Boolean = false) : State

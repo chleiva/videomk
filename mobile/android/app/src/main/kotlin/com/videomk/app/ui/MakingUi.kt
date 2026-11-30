@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -135,19 +137,30 @@ fun MakingCard(snapshot: MakingSnapshot, modifier: Modifier = Modifier, layout: 
                 repeat(CARD_TILES - shown.size) { Spacer(Modifier.weight(1f)) }
             }
             val counter = snapshot.scene?.let { stringResource(R.string.making_scene_counter, it.index, it.total) }
-            LiveLine(listOfNotNull(counter, snapshot.stageLine.trimEnd('.')).joinToString(" · "), Color.White.copy(alpha = 0.94f), Vmk.colors.live)
+            snapshot.progress?.let { p -> PhaseBar(p, onBrand = true, Modifier.testTag("cardBar")) }
+            LiveLine(listOfNotNull(counter, snapshot.stageLine.trimEnd('.')).joinToString(" · "), Color.White.copy(alpha = 0.94f), Vmk.colors.live, announce = !snapshot.percentLine)
+            snapshot.subLine?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.86f), modifier = Modifier.testTag("cardSubLine")) }
         }
     }
 }
 
 private const val CARD_TILES = 7
 
+/** One thin determinate bar (R253): the real share of the upload, or of the videos watched. No animation of its own (reduced motion needs none); TalkBack reads the lines around it, not the bar. */
+@Composable
+internal fun PhaseBar(fraction: Float, onBrand: Boolean, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(50)
+    Box(modifier.fillMaxWidth().height(4.dp).clip(shape).background(if (onBrand) Color.White.copy(alpha = 0.28f) else Vmk.colors.surface3).clearAndSetSemantics { }) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxSize().clip(shape).background(if (onBrand) Color.White else Vmk.colors.primary))
+    }
+}
+
 /**
  * The Making screen: the current scene large (the newest finished picture, inside the live ring), the title, the live line, the film strip, "Scene 5 of 9" and the
  * time left, the sentence being narrated, and one switch: "Tell me when it's ready".
  */
 @Composable
-fun MakingBody(snapshot: MakingSnapshot, videoId: String?, ratio: Float, notifier: ReadyNotifier?, modifier: Modifier = Modifier) {
+fun MakingBody(snapshot: MakingSnapshot, videoId: String?, ratio: Float, notifier: ReadyNotifier?, modifier: Modifier = Modifier, phases: List<com.videomk.app.core.ProgressPhases.Row> = emptyList(), onCancel: (() -> Unit)? = null) {
     val heroShape = RoundedCornerShape(Vmk.radii.making)
     Column(modifier.fillMaxWidth().padding(horizontal = Vmk.space.screen).padding(bottom = Vmk.space.xxl), verticalArrangement = Arrangement.spacedBy(Vmk.space.l)) {
         // the frame has the video's own shape (a tall video is kept to a sensible height and centred)
@@ -179,6 +192,8 @@ fun MakingBody(snapshot: MakingSnapshot, videoId: String?, ratio: Float, notifie
                 for (t in snapshot.tiles) SceneTile(t, videoId, onBrand = false, modifier = Modifier.size(STRIP_TILE))
             }
         }
+        if (phases.isNotEmpty()) PhaseSteps(phases, Modifier.testTag("phaseSteps"))
+        snapshot.progress?.let { PhaseBar(it, onBrand = false, Modifier.testTag("detailBar")) }
         val counter = snapshot.scene?.let { stringResource(R.string.making_scene_counter, it.index, it.total) }
         if (counter != null || snapshot.etaShort != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Vmk.space.m)) {
             Text(counter.orEmpty(), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.weight(1f).testTag("sceneCounter"))
@@ -189,7 +204,40 @@ fun MakingBody(snapshot: MakingSnapshot, videoId: String?, ratio: Float, notifie
         }
         Spacer(Modifier.size(Vmk.space.s))
         if (notifier != null) NotifySwitch(notifier)
-        Text(stringResource(R.string.making_keeps_going), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("leavePromise"))
+        Text(stringResource(if (phases.isNotEmpty()) R.string.cx_leave else R.string.making_keeps_going), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("leavePromise"))
+        // spec 3.12: "Cancel video" is a quiet text button at the foot of the detail (one confirmation follows)
+        if (onCancel != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextAction(stringResource(R.string.making_cancel), onCancel, Modifier.heightIn(min = Vmk.minTouch).testTag("cancelVideoFoot"), color = Vmk.colors.danger) }
+    }
+}
+
+/**
+ * The steps of the video (mockup 09): Uploaded, Watching your videos (only where there is one), Writing your story, Making your video. A done step has a check, the one in work the live ring, the next ones an
+ * empty circle; the server's own line for the step (for example "Watching your videos (1 of 3)") is shown as it is, under its title, and announced politely when it changes. Status is never colour alone.
+ */
+@Composable
+internal fun PhaseSteps(rows: List<com.videomk.app.core.ProgressPhases.Row>, modifier: Modifier = Modifier) {
+    val all = rows.joinToString(", ") { com.videomk.app.core.ProgressPhases.title(it.step) }
+    Column(modifier.fillMaxWidth().semantics { contentDescription = com.videomk.app.core.ProgressPhases.run { all } }, verticalArrangement = Arrangement.spacedBy(Vmk.space.m)) {
+        for (r in rows) {
+            val now = r.state == com.videomk.app.core.ProgressPhases.RowState.Now
+            val spoken = com.videomk.app.core.ProgressPhases.spoken(r)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics(mergeDescendants = true) { contentDescription = spoken; if (now) liveRegion = LiveRegionMode.Polite }.testTag("phase_" + r.step.name),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.m),
+            ) {
+                Box(Modifier.size(32.dp).clip(CircleShape).then(if (now) Modifier.background(Vmk.colors.primary).border(2.dp, Vmk.liveRing, CircleShape) else Modifier.background(if (r.state == com.videomk.app.core.ProgressPhases.RowState.Done) Vmk.colors.surfaceRaised else Vmk.colors.surface3)).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+                    when (r.state) {
+                        com.videomk.app.core.ProgressPhases.RowState.Done -> Icon(Sym.Check, null, tint = Vmk.colors.success, modifier = Modifier.size(18.dp))
+                        com.videomk.app.core.ProgressPhases.RowState.Now -> Sparkle(tint = Vmk.colors.onPrimary, size = 16.dp)
+                        else -> Unit
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(com.videomk.app.core.ProgressPhases.title(r.step), style = MaterialTheme.typography.titleMedium, color = if (r.state == com.videomk.app.core.ProgressPhases.RowState.Next) Vmk.colors.textSecondary else Vmk.colors.text)
+                    r.line?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("phaseLine")) }
+                }
+            }
+        }
     }
 }
 

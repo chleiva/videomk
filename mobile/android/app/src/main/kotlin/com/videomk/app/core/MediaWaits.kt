@@ -1,0 +1,192 @@
+package com.videomk.app.core
+
+import com.videomk.app.R
+
+/*
+ * R253 (C3b): videos no longer block Create. A request can be saved while phone videos are still being cut, uploaded or prepared: each of them is a [MediaWait] of the request. The request waits on the
+ * device (as it does for photos): the runner asks a [MediaSource] what became of every wait, moves the ones that are ready into the request (a whole video as a `library_media` id, a short clip as a
+ * `video_assets` id) and sends Create when none is left. Pure Kotlin: every rule here runs in JVM tests.
+ */
+
+/** One phone video the request is waiting for. [id] is the id the draft knew it by (the clip controller's entry, or the whole-video queue's item). */
+data class MediaWait(val kind: Kind, val id: String, val seconds: Double? = null, val sound: Boolean = false, val bytes: Long = 0L) {
+    enum class Kind { Whole, Clip }
+}
+
+/** What became of a [MediaWait]. */
+sealed interface WaitState {
+    /** Done: [serverId] is the library item (whole) or the clip (short) the request sends. */
+    data class Ready(val serverId: String) : WaitState
+    /** On its way: [percent] 0..100, [bytesLeft] what is still to send. */
+    data class Busy(val percent: Int, val bytesLeft: Long = 0L) : WaitState
+    /** Held by the network rule: [wifi] true = waiting for Wi-Fi (the one tap "Use mobile data" lifts it), false = waiting for a connection. */
+    data class Held(val wifi: Boolean, val bytesLeft: Long = 0L) : WaitState
+    /** It did not make it. [canRetry]: Try again can help. */
+    data class Failed(val canRetry: Boolean) : WaitState
+    /** Nobody knows it any more (the app was killed while a short clip was being cut): the person can only skip it. */
+    data object Lost : WaitState
+}
+
+/** The device side of the waits: the clip pipeline and the whole-video queue, both in the app scope. */
+interface MediaSource {
+    fun state(w: MediaWait): WaitState
+    /** Try again on a wait that failed. */
+    fun retry(w: MediaWait) {}
+    /** The request has taken this wait's result: what the device kept for it can go (the uploaded copy stays: the video uses it). */
+    fun release(w: MediaWait) {}
+    /** The request was removed or the person skipped this video: it stops uploading and everything kept for it goes (a transient copy on the server too). */
+    fun cancel(w: MediaWait) {}
+    /** "Use mobile data": what is held for Wi-Fi goes now. */
+    fun useMobileData() {}
+    /** Bumps whenever any wait may have changed (the app kicks the runner). */
+    val changes: kotlinx.coroutines.flow.Flow<Unit> get() = kotlinx.coroutines.flow.emptyFlow()
+}
+
+/** What a request that waits for videos looks like, from the states of its waits. */
+data class WaitView(val total: Int, val ready: Int, val busy: Int, val heldWifi: Int, val heldOffline: Int, val failed: Int, val lost: Int, val percent: Int, val bytesLeft: Long) {
+    val finished: Boolean get() = ready == total
+    val unfinished: Int get() = total - ready
+    /** Something went wrong and only the person can decide (Try again / Skip them). */
+    val blocked: Boolean get() = failed + lost > 0 && busy + heldWifi + heldOffline == 0
+    val countFailed: Int get() = failed + lost
+}
+
+object MediaWaits {
+    fun view(waits: List<MediaWait>, source: MediaSource?): WaitView {
+        var ready = 0; var busy = 0; var wifi = 0; var off = 0; var failed = 0; var lost = 0; var left = 0L; var pct = 0
+        for (w in waits) when (val s = source?.state(w) ?: WaitState.Lost) {
+            is WaitState.Ready -> { ready++; pct += 100 }
+            is WaitState.Busy -> { busy++; left += s.bytesLeft; pct += s.percent.coerceIn(0, 100) }
+            is WaitState.Held -> { if (s.wifi) wifi++ else off++; left += s.bytesLeft }
+            is WaitState.Failed -> failed++
+            WaitState.Lost -> lost++
+        }
+        val n = waits.size
+        return WaitView(n, ready, busy, wifi, off, failed, lost, if (n == 0) 100 else pct / n, left)
+    }
+
+    /** The request with every wait that is ready moved in: a whole video is a library id (with `{start 0, sound}`), a short clip a clip id. [source] is told ([MediaSource.release]) after the caller saved. */
+    fun take(job: QueuedCreate, source: MediaSource?): Pair<QueuedCreate, List<MediaWait>> {
+        if (job.waits.isEmpty() || source == null) return job to emptyList()
+        var j = job
+        val taken = ArrayList<MediaWait>()
+        for (w in job.waits) {
+            val s = source.state(w) as? WaitState.Ready ?: continue
+            j = when (w.kind) {
+                MediaWait.Kind.Whole -> j.copy(library = if (s.serverId in j.library) j.library else j.library + s.serverId, choices = j.choices + (s.serverId to LibraryChoice(0.0, w.sound)))
+                MediaWait.Kind.Clip -> j.copy(clips = if (s.serverId in j.clips) j.clips else j.clips + s.serverId)
+            }
+            j = j.copy(waits = j.waits.filterNot { it == w })
+            taken += w
+        }
+        return j to taken
+    }
+}
+
+/** The card of a request that waits for videos: from the saved request and what the device says about its videos right now. */
+fun QueuedCreate.toPending(source: MediaSource?): PendingVideo {
+    val base = toPending()
+    if (waits.isEmpty() || status == QueueStatus.Accepted || status == QueueStatus.Failed) return base
+    val v = MediaWaits.view(waits, source)
+    val total = (files.size + maxOf(phoneVideos, waits.size)).coerceAtLeast(1)
+    val doneVideos = (maxOf(phoneVideos, waits.size) - v.unfinished).coerceAtLeast(0)
+    val done = filesDone + doneVideos
+    val percent = ((filesDone * 100 + doneVideos * 100 + v.percent * v.total) / total).coerceIn(0, 100)
+    val state = when {
+        v.heldWifi > 0 && v.busy == 0 -> PendingVideo.State.WaitingWifi
+        v.blocked -> PendingVideo.State.VideosFailed(v.countFailed)
+        v.heldOffline > 0 && v.busy == 0 -> PendingVideo.State.Paused
+        else -> PendingVideo.State.Uploading(done, total)
+    }
+    return base.copy(state = state, uploadPercent = percent, bytesLeft = v.bytesLeft, etaSeconds = etaSeconds, photoCount = files.size)
+}
+
+/** How the two device pipelines read as [WaitState]s (pure). */
+object WaitMapping {
+    fun ofClip(e: ClipEntry?): WaitState {
+        e ?: return WaitState.Lost
+        return when (val ph = e.phase) {
+            is ClipPhase.Ready -> e.serverId?.let { WaitState.Ready(it) } ?: WaitState.Busy(99)
+            is ClipPhase.Failed -> WaitState.Failed(ph.failure.problem.retry)
+            is ClipPhase.Held -> WaitState.Held(ph.wifi)
+            is ClipPhase.Uploading -> WaitState.Busy(CreateAttach.clipPercent(ph), (ph.total - ph.sent).coerceAtLeast(0))
+            else -> WaitState.Busy(CreateAttach.clipPercent(ph))
+        }
+    }
+
+    /** A whole phone video in the transient queue: ready (also a duplicate of a My media video), held for Wi-Fi or for a connection, on its way with its real share, or failed. */
+    fun ofRaw(i: RawItem?): WaitState {
+        i ?: return WaitState.Lost
+        val left = (i.size - i.sent).coerceAtLeast(0)
+        return when (i.phase) {
+            RawPhase.Ready, RawPhase.Duplicate -> (i.libId ?: i.serverId)?.let { WaitState.Ready(it) } ?: WaitState.Failed(false)
+            RawPhase.Failed -> when (i.failure?.problem) { RawProblem.Offline -> WaitState.Held(false, left); null -> WaitState.Failed(true); else -> WaitState.Failed(i.failure!!.problem.retry) }
+            RawPhase.Processing -> WaitState.Busy(99)
+            RawPhase.Uploading -> WaitState.Busy(i.percent, left)
+            RawPhase.Waiting -> if (i.held) WaitState.Held(true, left) else WaitState.Busy(i.percent, left)
+        }
+    }
+}
+
+/** The device side for the app: the clip pipeline and the whole-video queue (both app scoped). */
+class AppMediaSource(
+    private val clips: ClipController, private val raw: () -> RawVideoQueue?, private val startRaw: () -> Unit = {}, private val mobile: () -> Unit = {},
+    override val changes: kotlinx.coroutines.flow.Flow<Unit> = kotlinx.coroutines.flow.emptyFlow(),
+) : MediaSource {
+    override fun state(w: MediaWait): WaitState = when (w.kind) {
+        MediaWait.Kind.Clip -> WaitMapping.ofClip(clips.stateOf(w.id))
+        MediaWait.Kind.Whole -> WaitMapping.ofRaw(raw()?.items?.value?.firstOrNull { it.id == w.id })
+    }
+
+    override fun useMobileData() = mobile()
+
+    override fun retry(w: MediaWait) {
+        when (w.kind) {
+            MediaWait.Kind.Clip -> {
+                val stalled = (clips.stateOf(w.id)?.phase as? ClipPhase.Failed)?.failure?.problem == VideoProblem.Stalled
+                if (stalled) clips.keepWaiting(w.id) else clips.retry(w.id)
+            }
+            MediaWait.Kind.Whole -> { raw()?.retry(w.id); startRaw() }
+        }
+    }
+
+    override fun release(w: MediaWait) {
+        when (w.kind) { MediaWait.Kind.Clip -> clips.forget(w.id); MediaWait.Kind.Whole -> raw()?.acknowledge(listOf(w.id)) }
+    }
+
+    override fun cancel(w: MediaWait) {
+        when (w.kind) { MediaWait.Kind.Clip -> clips.remove(w.id); MediaWait.Kind.Whole -> raw()?.remove(w.id) }
+    }
+}
+
+/** R253 (C4): the server's estimate for the work after the upload, kept per video so the card can say "About 12 min left" from it (never invented: no estimate, no line). */
+interface EtaStore {
+    fun put(videoId: String, seconds: Double, sinceMillis: Long)
+    fun all(): Map<String, Pair<Double, Long>>
+}
+
+class MemoryEtaStore : EtaStore {
+    private val m = LinkedHashMap<String, Pair<Double, Long>>()
+    @Synchronized override fun put(videoId: String, seconds: Double, sinceMillis: Long) { m[videoId] = seconds to sinceMillis; while (m.size > 30) m.remove(m.keys.first()) }
+    @Synchronized override fun all(): Map<String, Pair<Double, Long>> = LinkedHashMap(m)
+}
+
+/** The time line of a running video's card, from the server's own estimate at Create (pure). */
+object EtaLine {
+    sealed interface Left {
+        data class Minutes(val text: String) : Left
+        /** The estimate is spent and the video is still being made. */
+        data object Overrun : Left
+    }
+
+    /** [eta] and [sinceMillis] from [EtaStore]; null when the server gave no estimate (nothing is shown). Rounded like Create's line: whole minutes under 10, the next 5 minutes up to an hour, the next 15 minutes after. */
+    fun left(eta: Pair<Double, Long>?, nowMillis: Long): Left? {
+        eta ?: return null
+        val remaining = eta.first - (nowMillis - eta.second) / 1000.0
+        if (remaining <= 0.0) return Left.Overrun
+        if (remaining < 180.0) return Left.Minutes(Txt.s(R.string.cx_eta_min, Math.ceil(remaining / 60.0).toInt().coerceAtLeast(1)))
+        return Left.Minutes(CreateAttach.estimateValue(CreateAttach.estimate(remaining) ?: CreateAttach.Estimate.Minutes(3)))
+    }
+
+    fun text(l: Left): String = when (l) { is Left.Minutes -> Txt.s(R.string.cx_eta_left, l.text); Left.Overrun -> Txt.s(R.string.cx_eta_overrun) }
+}

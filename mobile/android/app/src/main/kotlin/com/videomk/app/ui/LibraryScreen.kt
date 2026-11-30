@@ -107,6 +107,7 @@ import com.videomk.app.core.LibraryRow
 import com.videomk.app.core.DayGroups
 import com.videomk.app.core.MakingSnapshot
 import com.videomk.app.core.PendingVideo
+import com.videomk.app.core.ServerPhase
 import com.videomk.app.core.ProgressEstimator
 import com.videomk.app.core.VideoItem
 import com.videomk.app.core.VideoStatus
@@ -220,7 +221,7 @@ fun LibraryScreen(
                             items(rows, key = { it.key }, contentType = { it::class }) { row ->
                                 when (row) {
                                     is com.videomk.app.core.FeedRow.Live -> when (val entry = row.entry) {
-                                        is LibraryEntry.Pending -> PendingCard(entry.pending, onMobileData = { app.useMobileData() }, onRetry = { app.retry(entry.pending.id) }, onDismiss = { app.removePending(entry.pending.id) }, onEdit = { app.editPending(entry.pending.id)?.let { e -> newVideo(null); composer.text = e.prompt; composer.restoreAttachments(e.restore, container?.mediaApi) } })
+                                        is LibraryEntry.Pending -> PendingCard(entry.pending, onMobileData = { app.useMobileData() }, onSkip = { app.skipFailedVideos(entry.pending.id) }, onRetry = { app.retry(entry.pending.id) }, onDismiss = { app.removePending(entry.pending.id) }, onEdit = { app.editPending(entry.pending.id)?.let { e -> newVideo(null); composer.text = e.prompt; composer.restoreAttachments(e.restore, container?.mediaApi) } })
                                         is LibraryEntry.Video -> MakingCard(rememberMakingSnapshot(entry.video, state), Modifier.animateItem().testTag("runningRow"), onClick = { onOpenVideo(entry.video.id) }, videoId = entry.video.id)
                                     }
                                     // the Making card settles into the poster: the same list item, cross-faded by the list's own item animation
@@ -393,13 +394,21 @@ fun rememberMakingSnapshot(video: VideoItem, state: AppState): MakingSnapshot {
     // R196: the first video's own two phrases for the long middle and the end ("Sketching your video", "Almost there"); a line the server wrote itself (`live_line`) always wins
     val first = deck == null && !snapshot.live && com.videomk.app.core.FirstRun.isFirst(video, state.firstVideoIds)
     val firstLine = if (first) com.videomk.app.core.FirstRun.sentenceRes(stage)?.let { stringResource(it) } else null
-    if (firstLine != null) return snapshot.copy(stageLine = firstLine)
-    return if (video.preparing && video.making == null && deck == null) snapshot.copy(stageLine = stringResource(R.string.lib_making_preparing)) else snapshot
+    val base = when {
+        firstLine != null -> snapshot.copy(stageLine = firstLine)
+        video.preparing && video.making == null && deck == null -> snapshot.copy(stageLine = stringResource(R.string.lib_making_preparing))
+        else -> snapshot
+    }
+    // R253 (C4): the server's own words for the phase, as they are ("Watching your videos (1 of 3)", localized by the server), with their real share; the time left from the server's estimate at Create, never invented
+    val phase = video.serverPhase
+    val withPhase = com.videomk.app.core.ProgressPhases.overlay(base, phase)
+    val left = state.etas[video.id]?.let { com.videomk.app.core.EtaLine.left(it, now) }?.let { com.videomk.app.core.EtaLine.text(it) }
+    return if (left != null) withPhase.copy(eta = left) else withPhase
 }
 
 /** The request is on its way (or failed before the server answered): the same card as a running one, so the list never jumps. */
 @Composable
-private fun PendingCard(pending: PendingVideo, onRetry: () -> Unit, onDismiss: () -> Unit, onEdit: (() -> Unit)? = null, onMobileData: () -> Unit = {}) {
+private fun PendingCard(pending: PendingVideo, onRetry: () -> Unit, onDismiss: () -> Unit, onEdit: (() -> Unit)? = null, onMobileData: () -> Unit = {}, onSkip: () -> Unit = {}) {
     val failure = pending.state as? PendingVideo.State.Failed
     if (failure != null) {
         // the server refused the request itself: a plain sentence and "Edit and send again" (the same request would be refused the same way); a lost connection or a hiccup offers Try again
@@ -408,18 +417,35 @@ private fun PendingCard(pending: PendingVideo, onRetry: () -> Unit, onDismiss: (
         return
     }
     val st = pending.state
+    val pct = pending.uploadPercent
     val line = when (st) {
-        is PendingVideo.State.Uploading -> stringResource(R.string.lib_pending_uploading, minOf(st.done + 1, st.total), st.total)
+        is PendingVideo.State.Uploading -> if (pct != null) stringResource(R.string.cx_phase_upload_row, pct) else stringResource(R.string.lib_pending_uploading, minOf(st.done + 1, st.total), st.total)
+        is PendingVideo.State.VideosFailed -> androidx.compose.ui.res.pluralStringResource(R.plurals.cx_up_failed, st.count, st.count)
         PendingVideo.State.Waiting -> stringResource(R.string.queue_waiting)
         PendingVideo.State.Paused -> stringResource(R.string.queue_paused)
         PendingVideo.State.WaitingWifi -> stringResource(R.string.cx_up_wifi)   // R249 (spec 3.6)
         else -> stringResource(R.string.lib_pending_sending)
     }
     // R205: waiting or paused (no connection): a calm card that says so, with Remove (nothing is lost until the person says so); it goes on by itself
-    val calm = st == PendingVideo.State.Waiting || st == PendingVideo.State.Paused || st == PendingVideo.State.WaitingWifi
+    val calm = st == PendingVideo.State.Waiting || st == PendingVideo.State.Paused || st == PendingVideo.State.WaitingWifi || st is PendingVideo.State.VideosFailed
+    // R253 (C4, mockup 08): the real share of the upload as one thin bar, and "3.4 GB · about 6 min left": the time only from a speed this phone measured (never invented)
+    val container = LocalContainerOrNull.current
+    val subLine = if (pending.bytesLeft > 0) {
+        val size = com.videomk.app.core.RawUploadAdvice.sizeText(pending.bytesLeft)
+        val speed = container?.uploadSpeed()?.takeIf { it > 0 }
+        if (st == PendingVideo.State.WaitingWifi || speed == null) stringResource(R.string.cx_progress_size_only, size)
+        else stringResource(R.string.cx_progress_size, size, com.videomk.app.core.WholeRules.lengthText((pending.bytesLeft / speed).toLong().coerceAtLeast(1)))
+    } else null
+    val snapshot = MakingSnapshot.pending(pending.shownTitle, line, if (st is PendingVideo.State.Uploading) 0.2 * st.done / maxOf(st.total, 1) else 0.0, waiting = calm)
+        .copy(progress = pct?.takeIf { st is PendingVideo.State.Uploading || st == PendingVideo.State.WaitingWifi || st == PendingVideo.State.Paused }?.let { it / 100f }, subLine = subLine, percentLine = st is PendingVideo.State.Uploading && pct != null)
+    if (snapshot.percentLine) QuarterAnnouncer(pct ?: 0, line)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        MakingCard(MakingSnapshot.pending(pending.shownTitle, line, if (st is PendingVideo.State.Uploading) 0.2 * st.done / maxOf(st.total, 1) else 0.0, waiting = calm), Modifier.testTag("pendingRow"))
-        if (calm) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        MakingCard(snapshot, Modifier.testTag("pendingRow"))
+        if (st is PendingVideo.State.VideosFailed) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextAction(stringResource(R.string.cx_up_retry), onRetry, Modifier.testTag("pendingRetryVideos"))
+            TextAction(stringResource(R.string.cx_up_skip), onSkip, Modifier.testTag("pendingSkipVideos"))
+            TextAction(stringResource(R.string.common_remove), onDismiss, Modifier.testTag("removeQueuedButton"), color = Vmk.colors.textSecondary)
+        } else if (calm) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             // one tap lifts the Wi-Fi hold for what is queued (no dialog); Remove stays
             if (st == PendingVideo.State.WaitingWifi) TextAction(stringResource(R.string.cx_up_mobile), onMobileData, Modifier.testTag("pendingMobileData"))
             TextAction(stringResource(R.string.common_remove), onDismiss, Modifier.testTag("removeQueuedButton"), color = Vmk.colors.textSecondary)
@@ -553,4 +579,14 @@ fun ProblemCard(app: AppViewModel, v: VideoItem, state: AppState, modifier: Modi
             retryIcon = if (edit) Sym.Edit else Sym.Refresh, retryTag = if (edit) "editSendButton" else "retryButton",
         )
     }
+}
+
+
+/** R253 (spec 4): a moving percent is NOT read at every step: TalkBack hears it at 25, 50, 75 and 100 percent only (and a change of state is the live line's own business). */
+@Composable
+internal fun QuarterAnnouncer(percent: Int, line: String) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val quarter = (percent / 25).coerceIn(0, 4)
+    var last by remember { mutableStateOf(quarter) }
+    LaunchedEffect(quarter) { if (quarter != last && quarter > 0) view.announceForAccessibility(line); last = quarter }
 }

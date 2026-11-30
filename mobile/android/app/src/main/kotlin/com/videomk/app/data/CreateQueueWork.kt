@@ -33,6 +33,7 @@ import com.videomk.app.core.Txt
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 /**
@@ -44,6 +45,11 @@ class CreateQueueWorker(context: Context, params: WorkerParameters) : CoroutineW
     override suspend fun doWork(): Result {
         val id = inputData.getString(KEY_ID) ?: return Result.failure()
         val app = applicationContext as? VideoMkApp ?: return Result.failure()
+        // R253 (C3b): a request that waits for a phone video that goes up whole: this work keeps that upload going (in the foreground, as a data sync) for a while, then the runner looks again
+        if (app.container.createQueue.job(id)?.waits?.any { it.kind == com.videomk.app.core.MediaWait.Kind.Whole } == true) {
+            runCatching { setForeground(getForegroundInfo()) }
+            app.container.wholeVideos?.runWorker(8 * 60_000L)
+        }
         // the runner has saved the outcome and planned the next try itself (Retry): this work is done either way
         return when (app.container.createQueue.run(id, viaWorker = true)) {
             is RunResult.Retry, is RunResult.Accepted, is RunResult.Terminal, RunResult.SignedOut, RunResult.Gone -> Result.success()
@@ -104,6 +110,22 @@ class SendNotifier(private val context: Context, private val ready: ReadyNotifie
     override fun sent(job: QueuedCreate) = post(job, R.string.notify_send_done_title, R.string.notify_send_done_text)
     override fun couldNotSend(job: QueuedCreate) = post(job, R.string.notify_send_failed_title, R.string.notify_send_failed_text)
 
+    /** R253 (spec 3.6): 30 minutes waiting for Wi-Fi: one notification, with the one action "Use mobile data". Nothing while the app is on screen (the card says it). */
+    override fun waitingWifi(job: QueuedCreate, bytesLeft: Long) {
+        if (ready.appVisible || !ready.permitted()) return
+        runCatching {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(WIFI_CHANNEL, Txt.s(R.string.cx_notify_wifi_channel), NotificationManager.IMPORTANCE_DEFAULT))
+            val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val mobile = PendingIntent.getBroadcast(context, 1, Intent(context, UseMobileDataReceiver::class.java).setPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val text = if (bytesLeft > 0) Txt.s(R.string.cx_notify_wifi_text, com.videomk.app.core.RawUploadAdvice.sizeText(bytesLeft)) else Txt.s(R.string.cx_notify_wifi_text_plain)
+            val n = NotificationCompat.Builder(context, WIFI_CHANNEL).setSmallIcon(R.drawable.ic_play_sparkle)
+                .setContentTitle(Txt.s(R.string.cx_notify_wifi_title)).setContentText(text).setContentIntent(open).setAutoCancel(true)
+                .addAction(0, Txt.s(R.string.cx_up_mobile), mobile).build()
+            nm.notify(("wifi-" + job.id).hashCode(), n)
+        }
+    }
+
     private fun post(job: QueuedCreate, title: Int, text: Int) {
         if (ready.appVisible || !ready.permitted()) return
         runCatching {
@@ -116,5 +138,16 @@ class SendNotifier(private val context: Context, private val ready: ReadyNotifie
         }
     }
 
-    private companion object { const val CHANNEL = "send_status" }
+    private companion object { const val CHANNEL = "send_status"; const val WIFI_CHANNEL = "send_wifi" }
+}
+
+/** The action "Use mobile data" of the 30-minute notification: what waits for Wi-Fi goes now, and the saved requests carry on. */
+class UseMobileDataReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        val app = context.applicationContext as? VideoMkApp ?: return
+        val pending = goAsync()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            try { app.container.useMobileData(); app.container.createQueue.resumeAll(ignoreWait = true) } finally { pending.finish() }
+        }
+    }
 }

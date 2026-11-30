@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R253: los videos del teléfono de cualquier duración se suben enteros, Crear no espera a los videos, las fases del progreso. -->
+<resources>
+    <string name="cx_wf_too_long">Este video dura %1$s. Lo máximo que podemos usar es %2$s.</string>
+    <string name="cx_wf_full">Tienes muchos videos esperando ser usados. Vuelve a intentarlo cuando tu video esté listo.</string>
+    <string name="cx_notify_up">Enviando tus fotos y videos</string>
+    <string name="cx_up_skip">Seguir sin ellos</string>
+    <string name="cx_up_videos_failed">Algunos videos no se subieron</string>
+
+    <string name="cx_phase_upload_row">Subiendo · %d%%</string>
+    <string name="cx_phase_upload_detail">Subiendo tus fotos y videos</string>
+    <string name="cx_phase_uploaded">Subido</string>
+    <string name="cx_phase_watch_row">Viendo tus videos</string>
+    <string name="cx_phase_watch">Viendo tus videos</string>
+    <string name="cx_phase_write">Escribiendo tu historia</string>
+    <string name="cx_phase_make">Creando tu video</string>
+    <string name="cx_phase_of">%1$d de %2$d</string>
+    <string name="cx_phase_now">Ahora</string>
+    <string name="cx_phase_steps_a11y">Pasos: %s</string>
+    <string name="cx_phase_step_done">%s, listo</string>
+    <string name="cx_phase_step_now">%s, ahora</string>
+    <string name="cx_phase_step_next">%s, sigue</string>
+    <string name="cx_progress_size">%1$s · faltan unos %2$s</string>
+    <string name="cx_progress_size_only">%s por enviar</string>
+    <string name="cx_eta_left">Faltan unos %s</string>
+    <string name="cx_eta_overrun">Está tardando más de lo normal. Seguimos trabajando.</string>
+    <string name="cx_leave">Puedes salir de la app. Te avisaremos cuando esté listo.</string>
+    <string name="cx_cancel_title">¿Cancelar este video?</string>
+    <string name="cx_cancel_body">Tus créditos vuelven.</string>
+    <string name="cx_cancel_keep">Seguir</string>
+
+    <string name="cx_notify_wifi_title">Tu video espera Wi-Fi</string>
+    <string name="cx_notify_wifi_text">Conéctate a Wi-Fi para enviar %s, o usa datos móviles.</string>
+    <string name="cx_notify_wifi_text_plain">Conéctate a Wi-Fi para enviar tus fotos y videos, o usa datos móviles.</string>
+    <string name="cx_notify_wifi_channel">Esperando Wi-Fi</string>
+    <string name="cx_item_whole_facts">%1$s · %2$s</string>
+</resources>

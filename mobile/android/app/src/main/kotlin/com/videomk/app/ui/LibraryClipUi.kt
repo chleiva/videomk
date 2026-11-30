@@ -63,6 +63,7 @@ internal fun VideoItemSheet(composer: ComposerViewModel, item: AttachedItem, onR
     val used = composer.caps.videoUpload?.usedSeconds ?: VideoRules.USED_SECONDS
     val library = composer.libraryClips.firstOrNull { it.id == item.id }
     val clip = composer.clips.firstOrNull { it.id == item.id }
+    val whole = composer.wholeItems.firstOrNull { it.id == item.id }   // R253: a phone video that goes up whole (no Trim: the producer understands the whole video and picks its moments)
     val video = library?.video
     val dur = video?.duration ?: item.seconds
     val maxStart = LibraryCut.maxStart(dur, used).toFloat()
@@ -94,12 +95,14 @@ internal fun VideoItemSheet(composer: ComposerViewModel, item: AttachedItem, onR
                     VideoSurface(player, controls = false, modifier = Modifier.fillMaxSize())
                     if (!firstFrame) PosterImage(video, Modifier.fillMaxSize())
                 } else {
-                    val bmp = remember(clip?.thumb) { clip?.thumb?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() } }
+                    val bmp = remember(clip?.thumb, whole?.poster) { clip?.thumb?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() } ?: whole?.poster?.let { runCatching { BitmapFactory.decodeFile(it) }.getOrNull() } }
                     if (bmp != null) Image(bmp.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                 }
             }
-            val facts = listOfNotNull(dur?.let { VideoLabels.duration(it) }, usingText).joinToString(" · ")
+            val facts = listOfNotNull(dur?.let { VideoLabels.duration(it) }, usingText, whole?.let { com.videomk.app.core.RawUploadAdvice.sizeText(it.size) }).joinToString(" · ")
             if (facts.isNotEmpty()) Text(facts, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("videoItemFacts"))
+            // a whole video that did not upload says why in the app's own words (the strip only says that it did not upload)
+            whole?.failure?.let { f -> Text(f.text(), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("videoItemFailure")) }
             // a phone video that did not work says why in its own words and what to do (the strip and the counter only say that it did not upload)
             (clip?.phase as? com.videomk.app.core.ClipPhase.Failed)?.failure?.let { f ->
                 Text(f.title() + ". " + f.body(composer.caps.videoUpload), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("videoItemFailure"))

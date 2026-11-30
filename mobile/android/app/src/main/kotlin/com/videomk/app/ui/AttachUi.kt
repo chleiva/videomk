@@ -85,10 +85,11 @@ import com.videomk.app.core.MediaPhoto
 import com.videomk.app.core.VideoLabels
 
 /** The pictures behind the tiles, looked up once per composition (up to 500 items: a lookup per tile would be a scan per tile). */
-internal class ThumbSources(val phone: Map<String, Bitmap?>, val library: Map<String, MediaPhoto>, val clips: Map<String, ByteArray?>) {
+internal class ThumbSources(val phone: Map<String, Bitmap?>, val library: Map<String, MediaPhoto>, val clips: Map<String, ByteArray?>, val wholes: Map<String, String?> = emptyMap()) {
     companion object {
         fun of(c: ComposerViewModel) = ThumbSources(
             c.photos.toList().associate { it.id to it.thumbnail }, c.library.toList().associateBy { it.id }, c.clips.associate { it.id to it.thumb },
+            c.wholeItems.associate { it.id to it.poster },   // R253: the phone's own poster frame of a video that goes up whole
         )
     }
 }
@@ -118,7 +119,8 @@ internal fun ItemTile(
             ItemOrigin.LibraryPhoto, ItemOrigin.LibraryVideo -> src.library[item.id]?.let { PhotoThumb(it, Modifier.fillMaxSize()) }
             ItemOrigin.PhoneVideo -> {
                 val bytes = src.clips[item.id]
-                val bmp = remember(bytes) { bytes?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() } }
+                val posterPath = src.wholes[item.id]
+                val bmp = remember(bytes, posterPath) { bytes?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() } ?: posterPath?.let { runCatching { BitmapFactory.decodeFile(it) }.getOrNull() } }
                 if (bmp != null) Image(bmp.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
         }
@@ -280,7 +282,7 @@ internal fun AttachGridSheet(composer: ComposerViewModel, cap: Int?, onOpenVideo
             if (wifiHeld) Row(Modifier.fillMaxWidth().padding(horizontal = Vmk.space.sheet).heightIn(min = Vmk.minTouch), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Sym.WifiOff, null, tint = Vmk.colors.textSecondary, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.cx_up_wifi), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.padding(start = 8.dp).weight(1f).semantics { liveRegion = LiveRegionMode.Polite }.testTag("gridWifiLine"))
-                TextAction(stringResource(R.string.cx_up_mobile), { container?.uploadGate?.useMobileData() }, Modifier.heightIn(min = Vmk.minTouch).testTag("gridMobileData"))
+                TextAction(stringResource(R.string.cx_up_mobile), { container?.useMobileData() }, Modifier.heightIn(min = Vmk.minTouch).testTag("gridMobileData"))
             }
             else if (failedCount > 0) Row(Modifier.fillMaxWidth().padding(horizontal = Vmk.space.sheet).heightIn(min = Vmk.minTouch), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Sym.Warning, null, tint = Vmk.colors.danger, modifier = Modifier.size(18.dp))

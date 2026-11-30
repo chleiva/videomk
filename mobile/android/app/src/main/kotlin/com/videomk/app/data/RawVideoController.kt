@@ -24,6 +24,7 @@ import com.videomk.app.core.ApiError
 import com.videomk.app.core.MediaApi
 import com.videomk.app.core.QueueStorage
 import com.videomk.app.core.RawItem
+import com.videomk.app.core.RawPhase
 import com.videomk.app.core.RawPickSplit
 import com.videomk.app.core.RawUploadAdvice
 import com.videomk.app.core.SpeedStore
@@ -193,14 +194,21 @@ class PrefsSpeedStore(context: Context) : SpeedStore {
     override fun save(bytesPerSecond: Double) { runCatching { prefs.edit().putFloat("bps", bytesPerSecond.toFloat()).apply() } }
 }
 
-class RawVideoController(context: Context, api: MediaApi, http: OkHttpClient, private val scope: CoroutineScope, uploader: RawUploader? = null) {
+class RawVideoController(
+    context: Context, private val api: MediaApi, http: OkHttpClient, private val scope: CoroutineScope, uploader: RawUploader? = null,
+    /** The folder of the saved queue. R253: a second controller (`whole-videos`, [transient]) holds the phone videos attached to ONE Create. */
+    name: String = "raw-videos",
+    /** R253: its videos are added with `transient: true` (not shown in My media), stay in the saved queue until a Create has taken them, and tell the shared network rule how much is left to send. */
+    private val transient: Boolean = false,
+    private val gate: com.videomk.app.core.UploadGate? = null,
+) {
     private val app = context.applicationContext
     private val connectivity: android.net.ConnectivityManager? = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
     private val speedStore: SpeedStore = PrefsSpeedStore(app)
 
     /** Mobile data (or a hotspot the phone is told to treat as metered) right now. Unknown counts as not metered. */
     fun isMetered(): Boolean = runCatching { connectivity?.isActiveNetworkMetered == true }.getOrDefault(false)
-    private val dir = File(app.filesDir, "raw-videos").also { it.mkdirs() }
+    private val dir = File(app.filesDir, name).also { it.mkdirs() }
     private val resolver: ContentResolver get() = app.contentResolver
 
     val queue = RawVideoQueue(
@@ -213,10 +221,20 @@ class RawVideoController(context: Context, api: MediaApi, http: OkHttpClient, pr
         { item -> val uri = runCatching { Uri.parse(item.uri) }.getOrNull(); if (uri == null) null else UriRawSource(resolver, uri, item.size) },
         uploader ?: OkRawUploader(http),
         hasher = { item -> hash(item) },
-        metered = { isMetered() }, speed = speedStore,
+        metered = { isMetered() }, speed = speedStore, keepDone = transient,
     )
 
     init {
+        if (transient) {
+            // a removed transient video that the server already holds is deleted there (a duplicate of a My media video is never ours to delete: `owned` says so)
+            queue.discard = { item ->
+                runCatching { item.poster?.let { File(it).delete() } }
+                val lib = item.libId
+                if (item.owned && lib != null) scope.launch(Dispatchers.IO) { runCatching { api.delete(listOf(lib)) } }
+            }
+        }
+        // the bytes still to send count towards the one network rule (spec 3.6: "more than 100 MB in total")
+        gate?.let { g -> scope.launch { queue.items.collect { l -> g.report(GATE_KEY, l.filter { it.phase.active || it.phase == RawPhase.Failed && it.failure?.problem?.retry == true && !it.uploaded }.sumOf { (it.size - it.sent).coerceAtLeast(0) }) } } }
         // Wi-Fi came back (or went): videos the person chose to add on Wi-Fi only carry on by themselves
         runCatching {
             connectivity?.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
@@ -230,6 +248,24 @@ class RawVideoController(context: Context, api: MediaApi, http: OkHttpClient, pr
 
     /** The server's own maximum (the summary's `max_file_bytes`); the default holds until it is known. */
     fun setMaxFileBytes(bytes: Long) { if (bytes > 0) queue.maxBytes = bytes }
+
+    /** R253: the limits of whole phone videos (`capabilities.video_upload.whole_file_limits`). */
+    fun setLimits(l: com.videomk.app.core.WholeFileLimits) { queue.maxBytes = l.maxBytes; queue.maxSeconds = l.maxSeconds }
+
+    /** What the phone already knew about a picked video (the composer probed it to decide between a whole upload and a clip). */
+    class Known(val uri: Uri, val durationMs: Long?, val hasAudio: Boolean, val poster: ByteArray?)
+
+    /**
+     * R253: the composer's route for a video that goes up whole: every video is a waiting tile at once, in the order given, and the created items are returned (in that order) so the composer
+     * can give each its place in the strip. A file that cannot be read is skipped (counted in [skipped]).
+     */
+    suspend fun addKnown(list: List<Known>): List<RawItem?> = withContext(Dispatchers.IO) {
+        val made = list.map { k -> describe(k.uri)?.copy(durationMs = k.durationMs, hasAudio = k.hasAudio, poster = k.poster?.let { b -> File(dir, "${UUID.randomUUID()}.jpg").also { f -> runCatching { f.writeBytes(b) } }.absolutePath }) }
+        val ok = made.filterNotNull()
+        _skipped.value += made.size - ok.size
+        if (ok.isNotEmpty()) submit(ok, probe = false)
+        made.map { m -> m?.let { x -> queue.items.value.firstOrNull { it.id == x.id } ?: x } }
+    }
 
     private val _skipped = MutableStateFlow(0)
     /** Picks that could not be read at all (the file went away before anything was sent). */
@@ -250,21 +286,24 @@ class RawVideoController(context: Context, api: MediaApi, http: OkHttpClient, pr
      * Over the true maximum: a card at once (no call). The rest goes up by itself, with NO question at any size (R249, spec 3.6): on mobile data a pick of more than 100 MB in all waits for Wi-Fi
      * (its status line says "Waiting for Wi-Fi"; [useMobileData] sends it now; the Settings row "Uploads on mobile data" chooses the default), anything else just goes.
      */
-    private suspend fun submit(items: List<RawItem>) {
+    private suspend fun submit(items: List<RawItem>, probe: Boolean = true) {
         if (items.isEmpty()) return
         val split = RawPickSplit.of(items, queue.maxBytes)
-        if (split.tooBig.isNotEmpty()) go(split.tooBig, wifiOnly = false)
+        if (split.tooBig.isNotEmpty()) go(split.tooBig, wifiOnly = false, probe = probe)
         if (split.ok.isEmpty()) return
-        val hold = com.videomk.app.core.UploadRules.hold(com.videomk.app.core.UploadNet(online = true, metered = isMetered()), split.ok.sumOf { it.size }, if (PhotoSettings(app).uploadsAlways) com.videomk.app.core.MobilePolicy.Always else com.videomk.app.core.MobilePolicy.WaitForWifi, mobileOk = false)
-        go(split.ok, wifiOnly = hold == com.videomk.app.core.UploadRules.Hold.Wifi)
+        // the one network rule counts what is already waiting in the other senders too (photos, clips, saved requests); the transient controller reports its own bytes to it
+        val others = (gate?.totalLeft() ?: 0L)
+        val hold = com.videomk.app.core.UploadRules.hold(com.videomk.app.core.UploadNet(online = true, metered = isMetered()), others + split.ok.sumOf { it.size }, if (PhotoSettings(app).uploadsAlways) com.videomk.app.core.MobilePolicy.Always else com.videomk.app.core.MobilePolicy.WaitForWifi, mobileOk = gate?.mobileOk == true)
+        go(split.ok, wifiOnly = hold == com.videomk.app.core.UploadRules.Hold.Wifi, probe = probe)
     }
 
     /** "Use mobile data" on the line "Waiting for Wi-Fi": what waits for Wi-Fi goes now. Nothing is remembered. */
     fun useMobileData() { for (i in queue.items.value.filter { it.wifiOnly }) queue.setWifiOnly(i.id, false); start() }
 
-    private fun go(items: List<RawItem>, wifiOnly: Boolean) {
+    private fun go(items: List<RawItem>, wifiOnly: Boolean, probe: Boolean = true) {
         queue.enqueue(if (wifiOnly) items.map { it.copy(wifiOnly = true) } else items)
         start()
+        if (!probe) return
         for (it in items) {
             val facts = RawVideoProbe.read(app, Uri.parse(it.uri))
             val poster = facts?.posterJpeg?.let { b -> File(dir, "${it.id}.jpg").also { f -> runCatching { f.writeBytes(b) } }.absolutePath }
@@ -286,7 +325,7 @@ class RawVideoController(context: Context, api: MediaApi, http: OkHttpClient, pr
         } catch (e: Exception) { /* a provider that will not say: the file itself does */ }
         val len = size?.takeIf { it > 0 } ?: try { resolver.openAssetFileDescriptor(uri, "r")?.use { it.length }?.takeIf { it > 0 } } catch (e: Exception) { null } ?: return null
         val mime = try { resolver.getType(uri) } catch (e: Exception) { null }
-        return RawItem(id = UUID.randomUUID().toString(), uri = uri.toString(), size = len, mime = RawVideoRules.contentType(mime, name))
+        return RawItem(id = UUID.randomUUID().toString(), uri = uri.toString(), size = len, mime = RawVideoRules.contentType(mime, name), transient = transient)
     }
 
     /** SHA-256 of the whole file, off the main thread. */
@@ -306,6 +345,12 @@ class RawVideoController(context: Context, api: MediaApi, http: OkHttpClient, pr
         }
     }
 
+    /** R253: from a WorkManager work (the app may have been killed): runs the queue for at most [maxMillis]; what was not finished carries on from the last part that arrived. */
+    suspend fun runWorker(maxMillis: Long) {
+        if (!queue.hasWork()) return
+        kotlinx.coroutines.withTimeoutOrNull(maxMillis) { queue.run() }
+    }
+
     /** The app opened or came back, or the connection returned: videos that stopped for want of it carry on. */
     fun resume() { queue.retryOffline(); queue.networkChanged(); start() }
 
@@ -315,6 +360,8 @@ class RawVideoController(context: Context, api: MediaApi, http: OkHttpClient, pr
     }
 
     fun clearAll() { queue.clear(); dir.listFiles()?.forEach { runCatching { it.delete() } } }
+
+    private companion object { const val GATE_KEY = "whole" }
 }
 
 /**
@@ -328,16 +375,19 @@ class RawUploadService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val controller = (application as? VideoMkApp)?.container?.rawVideos
-        if (controller == null) { stopSelf(); return START_NOT_STICKY }
-        val first = notification(0, 0)
+        val container = (application as? VideoMkApp)?.container
+        // R253: two queues (My media's videos and the phone videos attached to a Create) share this one notification
+        val queues = listOfNotNull(container?.rawVideos?.queue, container?.wholeVideos?.queue)
+        if (queues.isEmpty()) { stopSelf(); return START_NOT_STICKY }
+        val first = notification(0, 0, false)
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(NOTIFICATION_ID, first)
         } catch (e: Exception) { stopSelf(); return START_NOT_STICKY }
         if (job == null) job = scope.launch {
-            controller.queue.batch.collect { b ->
-                if (!b.active) { stopForegroundCompat(); stopSelf(); return@collect }
-                runCatching { (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIFICATION_ID, notification(b.total, b.done)) }
+            kotlinx.coroutines.flow.combine(queues.map { it.batch }) { it.toList() }.collect { bs ->
+                if (bs.none { it.active }) { stopForegroundCompat(); stopSelf(); return@collect }
+                val whole = container?.wholeVideos?.queue?.batch?.value?.active == true
+                runCatching { (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIFICATION_ID, notification(bs.sumOf { it.total }, bs.sumOf { it.done }, whole)) }
             }
         }
         return START_NOT_STICKY
@@ -350,11 +400,11 @@ class RawUploadService : Service() {
 
     override fun onDestroy() { job?.cancel(); scope.cancel(); super.onDestroy() }
 
-    private fun notification(total: Int, done: Int): Notification {
+    private fun notification(total: Int, done: Int, whole: Boolean): Notification {
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         runCatching { nm.createNotificationChannel(NotificationChannel(CHANNEL, Txt.s(R.string.mvid_channel_uploads), NotificationManager.IMPORTANCE_LOW)) }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val text = if (total <= 0) Txt.s(R.string.mvid_notify_adding_one) else if (done <= 0) Txt.n(R.plurals.mvid_status_adding_n, total) else Txt.n(R.plurals.mvid_status_adding_done, total, done)
+        val text = if (whole) Txt.s(R.string.cx_notify_up) else if (total <= 0) Txt.s(R.string.mvid_notify_adding_one) else if (done <= 0) Txt.n(R.plurals.mvid_status_adding_n, total) else Txt.n(R.plurals.mvid_status_adding_done, total, done)
         return NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_play_sparkle).setContentTitle(Txt.s(R.string.app_name)).setContentText(text)
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).setProgress(total, done, total <= 0).setCategory(NotificationCompat.CATEGORY_PROGRESS).build()
     }

@@ -52,15 +52,37 @@ class AppContainer(
             .also { g -> com.videomk.app.data.NetworkMonitor.start(appContext) { g.bump() } }
     }
 
+    /**
+     * R253 (C3b): the clips cut on the phone (a short phone video) live here, not in the composer: a Create can be tapped while they are still being cut, uploaded or prepared and they carry on
+     * (the request waits on the device for them). The folder of the cuts is cleaned once per process: what a killed process left.
+     */
+    val clipper: com.videomk.app.core.ClipController by lazy {
+        val root = java.io.File(appContext.cacheDir, "clips")
+        com.videomk.app.core.ClipController.cleanLeftovers(root)
+        com.videomk.app.core.ClipController(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate), root, com.videomk.app.data.AndroidClipMedia(appContext)).also { it.network = uploadGate }
+    }
+
+    /** R253 (C3b): what the saved Create requests ask about their phone videos: the clip pipeline and the whole-video queue. */
+    val mediaSource: com.videomk.app.core.MediaSource by lazy {
+        val whole = wholeVideos?.queue?.items?.let { f -> kotlinx.coroutines.flow.flow<Unit> { f.collect { emit(Unit) } } } ?: kotlinx.coroutines.flow.emptyFlow()
+        com.videomk.app.core.AppMediaSource(clipper, { wholeVideos?.queue }, { wholeVideos?.start() }, { wholeVideos?.useMobileData() }, kotlinx.coroutines.flow.merge(clipper.changes, whole))
+    }
+
     val createQueue: com.videomk.app.core.CreateQueueRunner by lazy {
         com.videomk.app.core.CreateQueueRunner(
-            gate = uploadGate,
+            gate = uploadGate, media = mediaSource,
             store = com.videomk.app.core.FileCreateQueueStore(java.io.File(appContext.filesDir, "create_queue")),
             backend = { backend }, owner = { auth?.userId },
             scheduler = com.videomk.app.data.WorkQueueScheduler(appContext),
             notifier = com.videomk.app.data.SendNotifier(appContext, readyNotifier),
         )
     }
+    /** R253 (C4): the server's time estimate of each video being made. */
+    val etaStore: com.videomk.app.core.EtaStore by lazy { com.videomk.app.data.EtaPrefs(appContext) }
+
+    /** "Use mobile data" (spec 3.6): what waits for Wi-Fi goes now, the draft's photos and clips, the saved requests and the whole phone videos alike. Nothing is remembered. */
+    fun useMobileData() { uploadGate.useMobileData(); wholeVideos?.useMobileData() }
+
     /** A connection is back: a paused request goes on at once. */
     val networkBack: kotlinx.coroutines.flow.Flow<Unit> by lazy { com.videomk.app.data.networkBackFlow(appContext) }
 
@@ -76,6 +98,12 @@ class AppContainer(
 
     /** Videos added to My media as they are (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): the bulk queue, saved to disk, kept alive by a foreground service. */
     val rawVideos: com.videomk.app.data.RawVideoController? by lazy { mediaApi?.let { com.videomk.app.data.RawVideoController(appContext, it, http, appScope) } }
+
+    /**
+     * R253: phone videos longer than the light threshold go up WHOLE as transient My media uploads (`transient: true`: not shown in My media), starting when they are attached, in the app scope,
+     * so a Create can be tapped while they go up. Same machinery as [rawVideos] (resumable multipart, foreground service), its own saved queue.
+     */
+    val wholeVideos: com.videomk.app.data.RawVideoController? by lazy { mediaApi?.let { com.videomk.app.data.RawVideoController(appContext, it, http, appScope, name = "whole-videos", transient = true, gate = uploadGate) } }
 
     /** The capabilities and the request check. The debug build can swap in fake ones (see DebugHooks). */
     val intake: com.videomk.app.core.IntakeApi? by lazy {
@@ -125,7 +153,7 @@ class AppContainer(
     /** Everything this device keeps for the person: used once the server accepted an account deletion. Never throws; a failing step does not stop the others. */
     suspend fun wipeLocalData() = com.videomk.app.data.LocalDataWiper.wipe(
         appContext,
-        stopWork = { mediaUploads?.cancel(); rawVideos?.clearAll(); organize?.cancelJob(); createQueue.cancelAll() },
+        stopWork = { mediaUploads?.cancel(); rawVideos?.clearAll(); wholeVideos?.clearAll(); organize?.cancelJob(); createQueue.cancelAll() },
         deckCache = java.io.File(appContext.cacheDir, "deck"),
         clearTokens = { auth?.signOut() },
     )

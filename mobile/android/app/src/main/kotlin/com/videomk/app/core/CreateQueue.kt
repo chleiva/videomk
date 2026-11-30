@@ -59,6 +59,14 @@ data class QueuedCreate(
     val priceToken: String? = null,
     /** R249: paused because mobile data holds a big upload (spec 3.6): the card says "Waiting for Wi-Fi" and offers "Use mobile data". */
     val waitingWifi: Boolean = false,
+    /** R253 (C3b): phone videos the request is still waiting for (being cut, uploaded or prepared). They move into [library] / [clips] as they get ready; Create is sent when none is left. */
+    val waits: List<MediaWait> = emptyList(),
+    /** R253: how many phone videos the request had when Create was tapped (ready or not): the "k of n" of the card counts photos and these. */
+    val phoneVideos: Int = 0,
+    /** R253: the server's time estimate for the work after the upload (the quote's `eta.high`, seconds) at Create; null when the server gave none. The card shows a time left only from this. */
+    val etaSeconds: Double? = null,
+    /** R253 (spec 3.6): since when the request has been waiting for Wi-Fi without a break (0: not waiting) and whether the one "waiting for Wi-Fi" notification was already shown for this wait. */
+    val wifiSince: Long = 0L, val wifiNotified: Boolean = false,
 ) {
     val filesDone: Int get() = files.count { it.serverId != null }
     val filesLeft: Boolean get() = files.any { it.serverId == null }
@@ -208,6 +216,9 @@ object QueueCodec {
         j.message?.let { put("message", it) }; put("editable", j.editable)
         j.videoId?.let { put("videoId", it) }; put("first", j.firstVideo); j.note?.let { put("note", it) }
         j.priceToken?.let { put("priceToken", it) }; if (j.waitingWifi) put("wifi", true)
+        if (j.waits.isNotEmpty()) put("waits", JsonArray(j.waits.map { w -> buildJsonObject { put("kind", w.kind.name); put("id", w.id); w.seconds?.let { put("sec", it) }; if (w.sound) put("sound", true); if (w.bytes > 0) put("bytes", w.bytes) } }))
+        if (j.phoneVideos > 0) put("phoneVideos", j.phoneVideos); j.etaSeconds?.let { put("eta", it) }
+        if (j.wifiSince > 0) put("wifiSince", j.wifiSince); if (j.wifiNotified) put("wifiNotified", true)
     }.toString()
 
     fun decode(text: String): QueuedCreate? = try {
@@ -225,6 +236,8 @@ object QueueCodec {
             attempts = o.int("attempts") ?: 0, networkFailures = o.int("netFailures") ?: 0, nextAttemptAt = (o["next"] as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L,
             message = o.str("message"), editable = o.bool("editable") ?: false, videoId = o.str("videoId"), firstVideo = o.bool("first") ?: false, note = o.str("note"),
             priceToken = o.str("priceToken"), waitingWifi = o.bool("wifi") ?: false,
+            waits = o.arr("waits")?.mapNotNull { e -> e.asObject()?.let { w -> val k = w.str("kind")?.let { n -> MediaWait.Kind.entries.firstOrNull { it.name == n } }; val i = w.str("id"); if (k == null || i == null) null else MediaWait(k, i, w.num("sec"), w.bool("sound") ?: false, w.num("bytes")?.toLong() ?: 0L) } } ?: emptyList(),
+            phoneVideos = o.int("phoneVideos") ?: 0, etaSeconds = o.num("eta"), wifiSince = o.num("wifiSince")?.toLong() ?: 0L, wifiNotified = o.bool("wifiNotified") ?: false,
         )
     } catch (e: Exception) { null }
 
@@ -283,6 +296,14 @@ interface QueueScheduler {
 interface QueueNotifier {
     fun sent(job: QueuedCreate)
     fun couldNotSend(job: QueuedCreate)
+    /** R253 (spec 3.6): the request has waited for Wi-Fi for 30 minutes: "Your video is waiting for Wi-Fi", with the one action "Use mobile data". [bytesLeft] 0 when unknown. */
+    fun waitingWifi(job: QueuedCreate, bytesLeft: Long) {}
+}
+
+/** R253 (spec 3.6, "Waiting too long"): after 30 minutes of waiting for Wi-Fi a request says so once, in a notification. */
+object WifiWait {
+    const val NOTIFY_AFTER_MILLIS = 30 * 60_000L
+    fun due(since: Long, notified: Boolean, now: Long): Boolean = since > 0 && !notified && now - since >= NOTIFY_AFTER_MILLIS
 }
 
 sealed interface RunResult {
@@ -314,11 +335,13 @@ class CreateQueueRunner(
     var notifier: QueueNotifier? = null,
     /** R249 (spec 3.6): the shared network rule. A request with a lot still to send on mobile data waits for Wi-Fi (its card says so); "Use mobile data" or Settings lifts it. Null: no rule. */
     private val gate: UploadGate? = null,
+    /** R253 (C3b): the phone videos a request may still be waiting for. Null: no request ever waits for videos. */
+    var media: MediaSource? = null,
 ) {
     private val listeners = CopyOnWriteArrayList<QueueListener>()
     private val locks = ConcurrentHashMap<String, Mutex>()
     private class Gone : Exception()
-    companion object { const val SAFETY_NET_MILLIS = 20_000L; const val WIFI_LOOK_MILLIS = 15 * 60_000L }
+    companion object { const val SAFETY_NET_MILLIS = 20_000L; const val WIFI_LOOK_MILLIS = 15 * 60_000L; const val MEDIA_LOOK_MILLIS = 60_000L; const val MEDIA_BLOCKED_LOOK_MILLIS = 15 * 60_000L }
 
     fun addListener(l: QueueListener) { listeners += l }
     fun removeListener(l: QueueListener) { listeners -= l }
@@ -375,7 +398,29 @@ class CreateQueueRunner(
     fun handoff() { for (j in jobs()) if (j.status != QueueStatus.Accepted && j.status != QueueStatus.Failed) scheduler.schedule(j.id, 0, expedited = true, fromWorker = false) }
 
     /** The person removed it (or edited it back into Create): everything saved for it goes. */
-    fun remove(id: String) { scheduler.cancel(id); store.delete(id); gate?.report("job:$id", 0); emit(QueueEvent.Removed(id)) }
+    fun remove(id: String, cancelWaits: Boolean = true) {
+        scheduler.cancel(id)
+        if (cancelWaits) store.load(id)?.waits?.forEach { w -> runCatching { media?.cancel(w) } }   // videos the request was still waiting for stop uploading (and a transient copy on the server goes)
+        store.delete(id); gate?.report("job:$id", 0); emit(QueueEvent.Removed(id))
+    }
+
+    /** "Try again" on the videos of a request that did not upload: each failed one starts again, then the request goes on. */
+    suspend fun retryWaits(id: String): RunResult {
+        val j = store.load(id) ?: return RunResult.Gone
+        for (w in j.waits) { val st = media?.state(w); if (st is WaitState.Failed && st.canRetry) media?.retry(w) }
+        return retryNow(id)
+    }
+
+    /** "Skip them": the videos that did not upload are left out and the video is made with the rest. */
+    suspend fun skipFailedWaits(id: String): RunResult {
+        val j = store.load(id) ?: return RunResult.Gone
+        val skip = j.waits.filter { w -> media?.state(w).let { it == null || it is WaitState.Failed || it == WaitState.Lost } }
+        if (skip.isNotEmpty()) {
+            skip.forEach { w -> runCatching { media?.cancel(w) } }
+            runCatching { save(j.copy(waits = j.waits - skip.toSet(), phoneVideos = (j.phoneVideos - skip.size).coerceAtLeast(0))) }
+        }
+        return retryNow(id)
+    }
 
     /** The server lists this request's video now: the saved record has done its job. */
     fun forget(id: String) { scheduler.cancel(id); store.delete(id) }
@@ -405,14 +450,17 @@ class CreateQueueRunner(
         }
         val b = backend() ?: return fail(job, QueueVerdict.Terminal(ApiError.Server.message, editable = false), null, viaWorker)
         var uploading = job.filesLeft
+        val wifiSinceBefore = job.wifiSince; val wifiNotifiedBefore = job.wifiNotified
         try {
-            job = save(job.copy(status = QueueStatus.Sending, nextAttemptAt = 0, waitingWifi = false))
+            job = save(job.copy(status = QueueStatus.Sending, nextAttemptAt = 0, waitingWifi = false, wifiSince = 0L, wifiNotified = false))
             // R249: a lot still to send on mobile data waits for Wi-Fi (spec 3.6): saved as paused with its own flag, looked at again every few minutes and when the connection changes
             gate?.let { g ->
                 val left = job.files.filter { it.serverId == null }.sumOf { store.fileLength(it.ref) }
                 g.report("job:$id", left)
                 if (left > 0 && g.hold() == UploadRules.Hold.Wifi) {
-                    val held = save(job.copy(status = QueueStatus.Paused, waitingWifi = true, nextAttemptAt = clock() + WIFI_LOOK_MILLIS))
+                    val since = wifiSinceBefore.takeIf { it > 0 } ?: clock()
+                    var held = save(job.copy(status = QueueStatus.Paused, waitingWifi = true, wifiSince = since, wifiNotified = wifiNotifiedBefore, nextAttemptAt = clock() + WIFI_LOOK_MILLIS))
+                    if (WifiWait.due(since, wifiNotifiedBefore, clock())) { runCatching { notifier?.waitingWifi(held, left) }; held = save(held.copy(wifiNotified = true)) }
                     scheduler.schedule(job.id, WIFI_LOOK_MILLIS, expedited = false, fromWorker = viaWorker)
                     return RunResult.Retry(held, WIFI_LOOK_MILLIS)
                 }
@@ -420,6 +468,22 @@ class CreateQueueRunner(
             job = uploadFiles(job, b)
             gate?.report("job:$id", 0)
             uploading = false
+            // R253 (C3b): phone videos still being cut, uploaded or prepared: the request waits on the device (like photos), takes what is ready, and goes on when none is left
+            if (job.waits.isNotEmpty()) {
+                val (taken, done) = MediaWaits.take(job, media)
+                if (done.isNotEmpty()) { job = save(taken); done.forEach { w -> runCatching { media?.release(w) } } }
+                if (job.waits.isNotEmpty()) {
+                    val v = MediaWaits.view(job.waits, media)
+                    val wifi = v.heldWifi > 0 && v.busy == 0
+                    val still = v.blocked || wifi || (v.heldOffline > 0 && v.busy == 0)
+                    val wait = if (v.blocked) MEDIA_BLOCKED_LOOK_MILLIS else MEDIA_LOOK_MILLIS
+                    val since = if (wifi) wifiSinceBefore.takeIf { it > 0 } ?: clock() else 0L
+                    var held = save(job.copy(status = if (still) QueueStatus.Paused else QueueStatus.Waiting, waitingWifi = wifi, wifiSince = since, wifiNotified = wifi && wifiNotifiedBefore, nextAttemptAt = clock() + wait))
+                    if (wifi && WifiWait.due(since, wifiNotifiedBefore, clock())) { runCatching { notifier?.waitingWifi(held, v.bytesLeft) }; held = save(held.copy(wifiNotified = true)) }
+                    scheduler.schedule(job.id, wait, expedited = false, fromWorker = viaWorker)
+                    return RunResult.Retry(held, wait)
+                }
+            }
             if (job.files.isEmpty() && job.library.isEmpty() && job.deck == null && job.clips.isEmpty() && job.brief.isBlank()) {
                 return fail(job, QueueVerdict.Terminal(Txt.s(R.string.queue_nothing_left), editable = false), null, viaWorker)
             }
