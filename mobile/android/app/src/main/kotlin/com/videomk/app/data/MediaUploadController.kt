@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.UUID
+import android.content.Intent
 
 /**
  * Adds photos from the phone to My media: each one is copied right away while the gallery's read grant is valid, read for date and approximate place
@@ -47,6 +48,7 @@ class MediaUploadController(context: Context, api: MediaApi, http: OkHttpClient,
             override fun delete(path: String) { runCatching { File(path).delete() } }
         },
         poster ?: HttpSlotPoster(http),
+        saveEveryMillis = 600L, keepLocal = KEEP_LOCAL,
     )
 
     /** Shared by the Media tab and the composer picker: how many photos should be listed once the server has prepared the uploads. */
@@ -65,31 +67,68 @@ class MediaUploadController(context: Context, api: MediaApi, http: OkHttpClient,
     @Volatile var batchStart: Long = 0L
         private set
 
+    // ---- R272: thousands of files. The picks are kept as a list of references (a few dozen bytes each), saved to disk, and worked through a small window at a time: copy, prepare, queue, and
+    // the first photos are already uploading while the rest are still being prepared. Nothing is prepared ahead of what the queue can take, so memory and disk stay flat at any size.
+    private val intakeFile = File(dir, "intake.txt")
+    private val intake = ArrayDeque<String>()
+    private val pumping = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var intakeTotal = 0
+    private var intakeDone = 0
+
+    private fun saveIntake() { synchronized(intake) { runCatching { if (intake.isEmpty()) intakeFile.delete() else intakeFile.writeText(intake.joinToString("\n")) } } }
+
+    /** Picks go on the list at once (the picker's grant is asked to be kept, so the work carries on after the app was closed, and given back as soon as the file is copied). */
     fun add(resolver: ContentResolver, uris: List<Uri>) {
         if (uris.isEmpty()) return
         if (!queue.hasWork() && _preparing.value == null) batchStart = System.currentTimeMillis()
+        uris.forEach { runCatching { resolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
+        synchronized(intake) { uris.forEach { intake.addLast(it.toString()) }; intakeTotal += uris.size; _preparing.value = intakeDone to intakeTotal }
+        saveIntake()
+        pump(resolver)
+    }
+
+    private fun pump(resolver: ContentResolver) {
+        if (!pumping.compareAndSet(false, true)) return
         scope.launch {
-            val total = uris.size
-            _preparing.value = 0 to total
-            val cache = PickedCache(File(app.cacheDir, "media-pick"))
-            val source = PickedSource<Uri> { resolver.openInputStream(it) }
-            val files = ArrayList<File?>()
-            // copy first (grants are temporary), a few at a time, in order
-            com.videomk.app.core.prepareInOrder(uris, PhotoLimits.PREP_PARALLELISM, prepare = { withContext(Dispatchers.IO) { cache.copy(it, source) } }) { _, f -> files += f }
-            var done = 0
-            val items = boundedMap(files, PhotoLimits.PREP_PARALLELISM) { _, f ->
-                val item = withContext(Dispatchers.Default) { f?.let { prepareOne(it) } }
-                f?.delete()
-                synchronized(this@MediaUploadController) { done += 1; _preparing.value = done to total }
-                item
+            try {
+                while (true) {
+                    val window = synchronized(intake) { List(minOf(INTAKE_WINDOW, intake.size)) { intake.removeFirst() } }
+                    if (window.isEmpty()) break
+                    val uris = window.map { Uri.parse(it) }
+                    val cache = PickedCache(File(app.cacheDir, "media-pick"))
+                    val source = PickedSource<Uri> { resolver.openInputStream(it) }
+                    val files = ArrayList<File?>()
+                    // copy first (grants are temporary), a few at a time, in order
+                    com.videomk.app.core.prepareInOrder(uris, PhotoLimits.PREP_PARALLELISM, prepare = { withContext(Dispatchers.IO) { cache.copy(it, source) } }) { _, f -> files += f }
+                    uris.forEach { runCatching { resolver.releasePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }   // copied: the grant is not needed any more
+                    val items = boundedMap(files, PhotoLimits.PREP_PARALLELISM) { _, f ->
+                        val item = withContext(Dispatchers.Default) { f?.let { prepareOne(it) } }
+                        f?.delete()
+                        synchronized(intake) { intakeDone += 1; _preparing.value = intakeDone to intakeTotal }
+                        item
+                    }
+                    cache.endSession()
+                    val good = items.filterNotNull()
+                    _skipped.value += items.size - good.size
+                    queue.enqueue(good)
+                    saveIntake()
+                    start()
+                }
+            } finally {
+                synchronized(intake) { if (intake.isEmpty()) { intakeTotal = 0; intakeDone = 0; _preparing.value = null } }
+                pumping.set(false)
+                if (synchronized(intake) { intake.isNotEmpty() }) pump(resolver)   // something was added while the last window finished
             }
-            cache.endSession()
-            val good = items.filterNotNull()
-            _skipped.value += items.size - good.size
-            _preparing.value = null
-            queue.enqueue(good)
-            start()
         }
+    }
+
+    /** After a restart: the picks that were not prepared yet (their grants were kept) carry on. */
+    private fun resumeIntake() {
+        if (pumping.get() || synchronized(intake) { intake.isNotEmpty() }) return
+        val lines = runCatching { intakeFile.readLines().filter { it.isNotBlank() } }.getOrDefault(emptyList())
+        if (lines.isEmpty()) return
+        synchronized(intake) { lines.forEach { intake.addLast(it) }; intakeTotal += lines.size; _preparing.value = intakeDone to intakeTotal }
+        pump(app.contentResolver)
     }
 
     private fun prepareOne(f: File): QueueItem? = try {
@@ -104,12 +143,19 @@ class MediaUploadController(context: Context, api: MediaApi, http: OkHttpClient,
 
     fun clearSkipped() { _skipped.value = 0 }
 
-    fun start() { scope.launch { queue.run() } }
+    private companion object {
+        /** Photos copied, prepared and queued together (the rest of a big pick waits as a list of references). */
+        const val INTAKE_WINDOW = 24
+        /** Finished photos that keep their prepared file for the tile's local picture. */
+        const val KEEP_LOCAL = 120
+    }
+
+    fun start() { scope.launch { if (queue.hasWork()) RawUploadService.start(app); queue.run() } }   // R272: the same quiet foreground service keeps a big batch going with the app in the background
     fun pause() = queue.pause()
     fun resume() { queue.resumeFlag(); start() }
     fun cancel() = queue.cancel()
     fun retryFailed() { queue.retryFailed(); start() }
-    fun resumeIfAny() { if (queue.hasWork()) start() }
+    fun resumeIfAny() { resumeIntake(); if (queue.hasWork()) start() }
 }
 
 /** The disk copy of the cached first page (a JSON file in the app's private cache folder). */

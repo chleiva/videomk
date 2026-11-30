@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- R272: adding more than the phone's own picker allows, and the quiet notification of a big add -->
+    <string name="add_choice_phone">Photos and videos</string>
+    <string name="add_choice_phone_hint">Your phone\'s picker takes up to 100 at a time.</string>
+    <string name="add_choice_many">Choose many at once</string>
+    <string name="add_choice_many_hint">Open an album or a folder and select all. No limit.</string>
+    <plurals name="lib_status_adding_n">
+        <item quantity="one">Adding %1$d file</item>
+        <item quantity="other">Adding %1$d files</item>
+    </plurals>
+    <plurals name="lib_status_adding_done">
+        <item quantity="one">Adding %1$d file, %2$d done</item>
+        <item quantity="other">Adding %1$d files, %2$d done</item>
+    </plurals>
+</resources>

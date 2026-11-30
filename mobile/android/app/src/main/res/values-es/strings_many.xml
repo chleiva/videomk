@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- R272: agregar más de lo que permite el selector del teléfono, y la notificación discreta de una carga grande -->
+    <string name="add_choice_phone">Fotos y videos</string>
+    <string name="add_choice_phone_hint">El selector del teléfono acepta hasta 100 a la vez.</string>
+    <string name="add_choice_many">Elegir muchos a la vez</string>
+    <string name="add_choice_many_hint">Abre un álbum o una carpeta y selecciona todo. Sin límite.</string>
+    <plurals name="lib_status_adding_n">
+        <item quantity="one">Agregando %1$d archivo</item>
+        <item quantity="other">Agregando %1$d archivos</item>
+    </plurals>
+    <plurals name="lib_status_adding_done">
+        <item quantity="one">Agregando %1$d archivo, %2$d listo</item>
+        <item quantity="other">Agregando %1$d archivos, %2$d listos</item>
+    </plurals>
+</resources>

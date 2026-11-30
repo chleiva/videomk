@@ -19,10 +19,32 @@ import kotlinx.serialization.json.put
 object RawVideoRules {
     /** One slot request and one poll take at most this many videos. */
     const val BATCH = 50
-    /** Videos at or under this size are hashed on the phone (the server then knows a duplicate before any byte is sent); bigger ones are fingerprinted by the server. */
+    /** Videos at or under this size are hashed in full on the phone (the server then knows a duplicate before any byte is sent); bigger ones are sent with the sampled fingerprint ([fingerprint], R271). */
     const val HASH_LIMIT_BYTES = 150L * 1024 * 1024
+    /** The block of the sampled fingerprint: the same number as the server's `FP_BLOCK` (backend common/library_video_raw.py). */
+    const val FP_BLOCK = 4L * 1024 * 1024
+
+    /**
+     * R271: the server's own same-file key `vmkfp1` for a file too big to hash in full: sha256 of "vmkfp1|<size>|" and then the first, middle and last 4 MiB (the whole file when it is
+     * at most three blocks). It reads 12 MiB, not the file, so a video that is already in My media is recognised before one byte is uploaded. It is sent in the `sha256` field and
+     * cannot equal a real sha256; it is exactly what the server computes for a file sent without a hash, so videos added before this existed still match.
+     * [read] returns up to `length` bytes from `offset`. Shared test vector: size 13,000,000, byte i = (i * 31 + 7) mod 251.
+     */
+    fun fingerprint(size: Long, read: (offset: Long, length: Int) -> ByteArray): String {
+        val h = java.security.MessageDigest.getInstance("SHA-256")
+        h.update("vmkfp1|$size|".toByteArray())
+        val small = size <= 3 * FP_BLOCK
+        val offsets = if (small) listOf(0L) else listOf(0L, size / 2 - FP_BLOCK / 2, size - FP_BLOCK)
+        for (off in offsets) {
+            val len = (minOf(size, off + (if (small) size else FP_BLOCK)) - off).toInt()
+            h.update(read(off, len))
+        }
+        return h.digest().joinToString("") { "%02x".format(it) }
+    }
     /** Videos sent at the same time (one part at a time for each). */
     const val PARALLEL = 3
+    /** R272: slots held ready (links given, waiting for their turn) at most; the rest of a big add waits as a list and is hashed and asked for as the window moves. */
+    const val SLOTS_AHEAD = 60
     const val POLL_MILLIS = 2_000L
     /** A video the server has been working on for this long is offered again with Try again. */
     const val PROCESSING_GIVE_UP_MILLIS = 30 * 60_000L
