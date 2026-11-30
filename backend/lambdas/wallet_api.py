@@ -1,4 +1,5 @@
-"""GET /users/{user_id}/wallet : the user's credits (and grants today's free credits if due)."""
+"""GET /users/{user_id}/wallet : the user's credits (and grants today's free credits if due).
+R262: the same function also answers GET /users/{user_id}/usage/{proxy+} (activity, receipt/{id}, summary: lambdas/usage_api.py), so the usage API costs ONE API Gateway resource and no new function."""
 import logging
 from typing import Any, Dict
 
@@ -10,6 +11,9 @@ logger = logging.getLogger()
 
 
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
+    if str((event or {}).get("resource") or "").endswith("/usage/{proxy+}"):
+        import usage_api
+        return usage_api.handler(event, context)
     loc = i18n.pick_locale(event)
     path_user = ((event or {}).get("pathParameters") or {}).get("user_id")
     user = extract_cognito_sub(event)

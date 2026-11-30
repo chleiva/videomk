@@ -13,6 +13,7 @@ Table (WALLET_TABLE): HASH user_id, RANGE sk.  META item `sk="META"`; bucket ite
 them in spending order; `REF#<id>` items make purchase grants idempotent.
 """
 import json
+import logging
 import math
 import os
 import time
@@ -25,7 +26,9 @@ import boto3
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
-from common import entitlements, free_grants, plans
+from common import entitlements, free_grants, ledger, plans
+
+logger = logging.getLogger()
 
 NEVER = 9_999_999_999
 MAX_MINUTES = 12
@@ -177,7 +180,9 @@ def ensure_plan_grants(user_id: str, ent: Dict[str, Any], *, now: Optional[float
             amount = max(0, min(total, plans.scaled(p["credits_cap"]) - have))
             items: List[Dict[str, Any]] = [{"Put": {"TableName": tn, "Item": {"user_id": user_id, "sk": ref_sk, "credits": amount, "at": int(now)}, "ConditionExpression": "attribute_not_exists(user_id)"}}]
             if amount > 0:
-                items.append({"Put": {"TableName": tn, "Item": {**_bucket(user_id, "plan", amount, expires, now, name=f"{p['id']}-{anchor}-{k:04d}-w{js[0]}"), "plan": p["id"]}}})
+                bucket = {**_bucket(user_id, "plan", amount, expires, now, name=f"{p['id']}-{anchor}-{k:04d}-w{js[0]}"), "plan": p["id"]}
+                items.append({"Put": {"TableName": tn, "Item": bucket}})
+                items += ledger.grant_items(user_id, kind="plan", credits=amount, sk=bucket["sk"], now=now, tz=None, extra={"plan": p["id"]})   # R262: the grant's ledger row, in the same transaction
             try:
                 _tx(items)
                 granted += amount
@@ -255,7 +260,9 @@ def ensure_grants(user_id: str, *, now: Optional[float] = None, tz: Optional[str
         meta_item = {"user_id": user_id, "sk": "META", "signup_at": int(now), "last_daily_key": day, "last_daily_utc_day": int(now // 86400), **({"signup_denied": block} if block else {})}
         items: List[Dict[str, Any]] = [{"Put": {"TableName": tn, "Item": meta_item, "ConditionExpression": "attribute_not_exists(user_id)"}}]
         if r["signup"] > 0 and not block:   # 'returning': the verified email or federated name of an account deleted recently (owner's switch, docs/ACCOUNT_DELETION.md): no second welcome credit
-            items.append({"Put": {"TableName": tn, "Item": _bucket(user_id, "signup", r["signup"], int(now + r["signup_valid_days"] * 86400), now)}})
+            bucket = _bucket(user_id, "signup", r["signup"], int(now + r["signup_valid_days"] * 86400), now)
+            items.append({"Put": {"TableName": tn, "Item": bucket}})
+            items += ledger.grant_items(user_id, kind="signup", subject="welcome", credits=r["signup"], sk=bucket["sk"], now=now, tz=tz, all_buckets=[])
         try:
             _tx(items)
         except ClientError as e:
@@ -267,12 +274,13 @@ def ensure_grants(user_id: str, *, now: Optional[float] = None, tz: Optional[str
     # timezones cannot earn extra days, while an honest user still gets a fresh 2 each local day.
     if r["daily"] > 0 and meta.get("last_daily_key") != day and utc_day > int(meta.get("last_daily_utc_day", -1)):
         try:
+            daily = _bucket(user_id, "daily", r["daily"], int(midnight), now, name=day)
             _tx([
                 {"Update": {"TableName": tn, "Key": {"user_id": user_id, "sk": "META"}, "UpdateExpression": "SET last_daily_key = :d, last_daily_utc_day = :u",
                             "ConditionExpression": "attribute_not_exists(last_daily_key) OR (last_daily_key <> :d AND last_daily_utc_day < :u)",
                             "ExpressionAttributeValues": {":d": day, ":u": utc_day}}},
-                {"Put": {"TableName": tn, "Item": _bucket(user_id, "daily", r["daily"], int(midnight), now, name=day)}},
-            ])
+                {"Put": {"TableName": tn, "Item": daily}},
+            ] + ledger.grant_items(user_id, kind="daily", credits=r["daily"], sk=daily["sk"], now=now, tz=tz))
         except ClientError as e:
             if not _cancelled(e):
                 raise
@@ -315,12 +323,22 @@ def set_unlimited(user_id: str, on: bool = True) -> None:
 
 def give_credits(user_id: str, credits: int, note: str = "admin") -> bool:
     """Add paid (never-expiring) credits by hand, once per call (a fresh reference each time)."""
-    return grant_paid(user_id, credits, f"{note}-{uuid.uuid4().hex[:10]}")
+    return grant_paid(user_id, credits, f"{note}-{uuid.uuid4().hex[:10]}", subject="admin")
 
 
 def _live_buckets(user_id: str, now: float) -> List[Dict[str, Any]]:
     res = _table().query(KeyConditionExpression=Key("user_id").eq(user_id) & Key("sk").begins_with("B#"), ConsistentRead=True)
     return [b for b in sorted(res["Items"], key=lambda b: b["sk"]) if int(b["remaining"]) > 0 and int(b["expires_at"]) > now]
+
+
+def next_expiry(buckets: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """R262: what ends next, from the live buckets: {"at": ISO 8601 UTC, "credits": what ends at that moment, "kind": the bucket kind (the soonest first)} or None when nothing that is held ends."""
+    ending = sorted((b for b in buckets if int(b["remaining"]) > 0 and int(b["expires_at"]) < NEVER), key=lambda b: (int(b["expires_at"]), b["sk"]))
+    if not ending:
+        return None
+    first = ending[0]
+    at = int(first["expires_at"])
+    return {"at": _iso(at), "credits": sum(int(b["remaining"]) for b in ending if int(b["expires_at"]) == at), "kind": first["kind"]}
 
 
 def _iso(epoch: float) -> str:
@@ -367,7 +385,7 @@ def _balance_plans(user_id: str, *, now: float, tz: Optional[str], ctx: Optional
     allowance = {**free_grants.next_credit(meta, {**cfg, "weekly_allowance": False} if paid else cfg, now, tz), **(next_plan_release(ent, now=now) if paid else {})}
     spendable = [b for b in live if not (ent["plan"] == "free" and not unlimited and b["kind"] in free_grants.FREE_KINDS and free["reason"] in ("app_only", "not_available"))]
     return {"balance": UNLIMITED_DISPLAY if unlimited else sum(int(b["remaining"]) for b in spendable), "unlimited": unlimited, "buckets": [_bucket_view(b) for b in live],
-            **allowance, "rules": rules(),
+            **allowance, "rules": rules(), "next_expiry": next_expiry(spendable),
             "plan": {**entitlements.public(ent), "limits": plans.public_limits(r), "locked": plans.locked(ent["plan"], cfg), **({"allowance": allowance} if allowance.get("next_renewal_at") else {}),
                      "plan_credits": sum(int(b["remaining"]) for b in live if b["kind"] == "plan")},
             "free_creation": free["mode"], "free": free, "can_upgrade": plans.PURCHASES_LIVE}
@@ -383,27 +401,34 @@ def balance(user_id: str, *, now: Optional[float] = None, tz: Optional[str] = No
     unlimited = is_unlimited(user_id)
     return {"balance": UNLIMITED_DISPLAY if unlimited else sum(int(b["remaining"]) for b in live), "unlimited": unlimited,
             "buckets": [_bucket_view(b) for b in live],
-            **next_free_credit(user_id, now=now, tz=tz, meta=meta), "rules": rules()}
+            **next_free_credit(user_id, now=now, tz=tz, meta=meta), "rules": rules(), "next_expiry": next_expiry(live)}
 
 
-def charge(user_id: str, credits: int, *, now: Optional[float] = None, tz: Optional[str] = None, ctx: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+def charge(user_id: str, credits: int, *, now: Optional[float] = None, tz: Optional[str] = None, ctx: Optional[Dict[str, Any]] = None, movement: Optional["ledger.Movement"] = None) -> List[Dict[str, Any]]:
     """Take `credits`, soonest-expiring first. Returns the breakdown (needed to refund exactly what was taken).
     Raises InsufficientCredits. Concurrent requests can never overspend: every bucket update is conditional on what it still holds.
-    Where plans are on, a Free account's free credits are only spendable when the request passes free_grants.spend_gate (FreeNotAvailable otherwise)."""
+    Where plans are on, a Free account's free credits are only spendable when the request passes free_grants.spend_gate (FreeNotAvailable otherwise).
+    R262 `movement` (common/ledger.Movement): when the ledger is on, ONE immutable ledger row is written in the SAME transaction as the bucket updates (idempotent by the movement's id: a replay of the same video is
+    charged as before and not written twice); the returned list is then a `ledger.Takes` (a plain list that remembers the movement). Off, or without `movement`: exactly what it always did."""
     now = time.time() if now is None else now
     gate = None
+    mv = movement if (movement is not None and ledger.enabled()) else None
     if plans.enabled():
         meta, ent = _ensure_grants_plans(user_id, now=now, tz=tz, ctx=ctx, ent=None)
         if ent["unlimited"]:
-            return []
+            return _unlimited_charge(user_id, credits, mv, now, tz)
         if ent["plan"] == "free":
             gate = free_grants.spend_gate(ctx, meta, plans.config(), now)
     else:
         ensure_grants(user_id, now=now, tz=tz)
         if is_unlimited(user_id):
-            return []  # nothing taken, so a failed video has nothing to refund
+            return _unlimited_charge(user_id, credits, mv, now, tz)   # nothing taken, so a failed video has nothing to refund
+    if mv is not None:
+        ledger.sweep_expired(user_id, now=now, tz=tz)   # the credits that ended since the last movement get their "ended" row (best effort)
+    ledger_tries = 0
     for _ in range(5):
         live = _live_buckets(user_id, now)
+        live_all = live   # the balance AFTER a charge counts every live bucket, also the ones a Free account may not spend
         if gate is not None:
             every = sum(int(b["remaining"]) for b in live)
             live = [b for b in live if b["kind"] not in free_grants.FREE_KINDS]
@@ -419,19 +444,52 @@ def charge(user_id: str, credits: int, *, now: Optional[float] = None, tz: Optio
             need -= take
             if need == 0:
                 break
+        items = [{"Update": {"TableName": _table().name, "Key": {"user_id": user_id, "sk": x["sk"]}, "UpdateExpression": "SET remaining = remaining - :n",
+                             "ConditionExpression": "remaining >= :n AND expires_at > :now", "ExpressionAttributeValues": {":n": x["n"], ":now": int(now)}}} for x in takes]
+        result: List[Dict[str, Any]] = takes
+        if mv is not None:
+            led_items, result = ledger.charge_items(user_id, mv, credits=credits, takes=takes, all_live=live_all, now=now, tz=tz)
+            items = items + led_items
         try:
-            _tx([{"Update": {"TableName": _table().name, "Key": {"user_id": user_id, "sk": x["sk"]}, "UpdateExpression": "SET remaining = remaining - :n",
-                             "ConditionExpression": "remaining >= :n AND expires_at > :now", "ExpressionAttributeValues": {":n": x["n"], ":now": int(now)}}} for x in takes])
-            return takes
+            _tx(items)
+            return result
         except ClientError as e:
+            if mv is not None:
+                if _cancelled(e) and ledger.pointer(user_id, result.mid):   # the same movement was written before (a replay): charge as always, write nothing twice
+                    mv = None
+                    continue
+                ledger_tries += 1
+                if not _cancelled(e) or ledger.part_failed(e, len(takes)) or ledger_tries >= 3:   # the ledger part itself is what fails: the money moves without its row
+                    logger.exception("LEDGER_TX_FAILED charge (done without the ledger row) user=%s", user_id)
+                    mv = None
+                    continue
             if not _cancelled(e):
                 raise  # a concurrent spend changed a bucket: read again and retry
     raise InsufficientCredits(0, credits)
 
 
-def refund(user_id: str, breakdown: List[Dict[str, Any]], *, now: Optional[float] = None) -> int:
-    """Put taken credits back where they came from; if that bucket has expired meanwhile, give a 24-hour make-good instead."""
+def _unlimited_charge(user_id: str, credits: int, mv: Optional["ledger.Movement"], now: float, tz: Optional[str]) -> List[Dict[str, Any]]:
+    """An unlimited (test/staff) account takes nothing; with the ledger on its usage page still works: a row with `charged 0, would_cost N`. Best effort."""
+    if mv is not None and credits > 0:
+        try:
+            items, _ = ledger.charge_items(user_id, mv, credits=credits, takes=[], all_live=[], now=now, tz=tz, unlimited=True)
+            _tx(items)
+        except Exception:   # noqa: BLE001 - a usage row must never stop a test account's video (a replay finds the pointer taken)
+            logger.warning("LEDGER_UNLIMITED_ROW_NOT_WRITTEN", exc_info=True)
+    return []
+
+
+def refund(user_id: str, breakdown: List[Dict[str, Any]], *, now: Optional[float] = None, ret: Optional["ledger.Return"] = None, tz: Optional[str] = None) -> int:
+    """Put taken credits back where they came from; if that bucket has expired meanwhile, give a 24-hour make-good instead.
+    R262: when the charge was written to the ledger (`breakdown` is the `ledger.Takes` that `charge` returned, or `ret` names the charge), the return is ONE transaction: the bucket updates, the return's own ledger row, the
+    rollup on the charge row and the day counters (once-only by the return's id). Otherwise, and whenever that transaction cannot be written, exactly what it always did."""
     now = time.time() if now is None else now
+    if ret is None and isinstance(breakdown, ledger.Takes) and breakdown.ledgered:
+        ret = ledger.Return("not_started", charge_id=breakdown.mid)
+    if ret is not None and breakdown:
+        done = _refund_with_ledger(user_id, breakdown, ret, now, tz)
+        if done is not None:
+            return done
     t, total = _table(), 0
     for x in breakdown:
         n = int(x["n"])
@@ -446,6 +504,49 @@ def refund(user_id: str, breakdown: List[Dict[str, Any]], *, now: Optional[float
     return total
 
 
+def _refund_with_ledger(user_id: str, breakdown: List[Dict[str, Any]], ret: "ledger.Return", now: float, tz: Optional[str]) -> Optional[int]:
+    """The transactional return. Returns the credits given back, 0 when this very return was already written (a replay), or None when it could not be done this way (the caller then does the plain refund)."""
+    try:
+        charge_id = ret.resolved_charge_id()
+        if isinstance(breakdown, ledger.Takes) and breakdown.row:
+            charge = ledger.get_row(user_id, breakdown.row)
+        else:
+            charge = ledger.find_charge(user_id, charge_id)
+        if charge is None and not ledger.enabled():
+            return None   # a charge from before the ledger, and the ledger is off here: nothing to close
+        total = sum(int(x["n"]) for x in breakdown)
+        for _ in range(3):
+            buckets = ledger._all_buckets(user_id)
+            by_sk = {b["sk"]: b for b in buckets}
+            items: List[Dict[str, Any]] = []
+            credited: List[Dict[str, Any]] = []
+            for x in breakdown:
+                n, b = int(x["n"]), by_sk.get(x["sk"])
+                if b is not None and int(b["expires_at"]) > now:
+                    items.append({"Update": {"TableName": _table().name, "Key": {"user_id": user_id, "sk": x["sk"]}, "UpdateExpression": "SET remaining = remaining + :n",
+                                             "ConditionExpression": "attribute_exists(sk) AND expires_at > :now", "ExpressionAttributeValues": {":n": n, ":now": int(now)}}})
+                    credited.append({"sk": x["sk"], "n": n, "kind": b.get("kind") or ledger.kind_of_bucket(x["sk"])})
+                else:   # its bucket has ended: a 24 hour make-good bucket, in the same transaction
+                    mg = _bucket(user_id, "refund", n, int(now + 86400), now)
+                    items.append({"Put": {"TableName": _table().name, "Item": mg}})
+                    credited.append({"sk": mg["sk"], "n": n, "kind": "refund"})
+            first = by_sk.get(breakdown[0]["sk"]) if breakdown else None
+            led_items, rid = ledger.return_items(user_id, ret, n=total, credited=credited, all_buckets=buckets, now=now, tz=tz, charge=ledger.decode_row(charge) if charge else None,
+                                                 scale=int(first.get("credit_scale") or 1) if first is not None else None)
+            try:
+                _tx(items + led_items)
+                return total
+            except ClientError as e:
+                if not _cancelled(e):
+                    raise
+                if ledger.pointer(user_id, rid):
+                    return 0   # this return is already recorded and applied
+        return None
+    except Exception:   # noqa: BLE001 - the money comes back even when the ledger part cannot be written
+        logger.exception("LEDGER_TX_FAILED refund (done without the ledger row) user=%s", user_id)
+        return None
+
+
 def _keep_back(breakdown: List[Dict[str, Any]], keep: int) -> List[Dict[str, Any]]:
     """The breakdown of a charge without `keep` credits, taken from the first entries (the soonest-expiring buckets: the ones that cost the person least)."""
     out, left = [], max(0, int(keep))
@@ -458,7 +559,7 @@ def _keep_back(breakdown: List[Dict[str, Any]], keep: int) -> List[Dict[str, Any
     return out
 
 
-def refund_video(item: Dict[str, Any], keep: int = 0) -> int:
+def refund_video(item: Dict[str, Any], keep: int = 0, reason: str = "failed") -> int:
     """Refund what a video was charged, exactly once (failed or rejected videos cost nothing). Safe to call twice. `keep` (R248, late cancels, default 0 = everything comes back): credits that are NOT
     given back (the sunk part), recorded on the row as `kept_credits`."""
     charge_json, video_id, user_id = item.get("charge"), item.get("video_id"), str(item.get("user_id") or "")
@@ -473,16 +574,27 @@ def refund_video(item: Dict[str, Any], keep: int = 0) -> int:
             return 0
         raise
     breakdown = json.loads(charge_json)
-    return refund(user_id, _keep_back(breakdown, keep) if keep > 0 else breakdown)
+    ret = ledger.Return(reason, video_id=str(video_id), attempt=int(item.get("retries") or 0)) if (ledger.enabled() or _ledgered_charge(user_id, video_id, item)) else None   # R262: closes the charge row of this attempt
+    return refund(user_id, _keep_back(breakdown, keep) if keep > 0 else breakdown, ret=ret)
 
 
-def grant_paid(user_id: str, credits: int, ref: str, *, now: Optional[float] = None, tz: Optional[str] = None) -> bool:
+def _ledgered_charge(user_id: str, video_id: str, item: Dict[str, Any]) -> bool:
+    """Was this attempt's charge written to the ledger? (A pointer read: a function that cannot read the knobs, the failure handlers, still closes what the launcher opened.)"""
+    try:
+        return ledger.pointer(user_id, ledger.Return("failed", video_id=str(video_id), attempt=int(item.get("retries") or 0)).resolved_charge_id() or "") is not None
+    except Exception:   # noqa: BLE001
+        return False
+
+
+def grant_paid(user_id: str, credits: int, ref: str, *, now: Optional[float] = None, tz: Optional[str] = None, subject: str = "purchase") -> bool:
     """Add purchased credits once per store transaction `ref` (False when this ref was already granted). Paid credits never expire."""
     now = time.time() if now is None else now
     ensure_grants(user_id, now=now, tz=tz)
     tn = _table().name
+    paid_sk = f"B#{NEVER:010d}#paid#main"
     try:
-        _tx([{"Put": {"TableName": tn, "Item": {"user_id": user_id, "sk": f"REF#{ref}", "credits": credits, "at": int(now)}, "ConditionExpression": "attribute_not_exists(user_id)"}},
+        _tx([*ledger.grant_items(user_id, kind="paid", subject=subject, credits=credits, sk=paid_sk, now=now, tz=tz, mid=f"g-ref-{ref}"),
+             {"Put": {"TableName": tn, "Item": {"user_id": user_id, "sk": f"REF#{ref}", "credits": credits, "at": int(now)}, "ConditionExpression": "attribute_not_exists(user_id)"}},
              {"Update": {"TableName": tn, "Key": {"user_id": user_id, "sk": f"B#{NEVER:010d}#paid#main"},
                          "UpdateExpression": "ADD remaining :n, granted :n SET kind = :k, expires_at = :e, created_at = if_not_exists(created_at, :now)" + (", credit_scale = :sc" if plans.credit_scale() != 1 else ""),
                          "ExpressionAttributeValues": {":n": credits, ":k": "paid", ":e": NEVER, ":now": int(now), **({":sc": plans.credit_scale()} if plans.credit_scale() != 1 else {})}}}])

@@ -60,3 +60,5 @@ Keep the flag to a handful of staff accounts; review with `wallet_admin.py show`
 
 ## With plans on (2026-11-27): see `docs/PLANS.md`
 Where the stack has plans on, the free amounts above are replaced by the owner's knobs (defaults: **2 welcome credits** valid 30 days, **daily credit off**, free videos up to 30 s, a **global budget of 15 free credits a day** for all accounts, about $2.25 a day at $0.15 a credit), a free credit is granted only after the eligibility step (one allowance per person, mobile apps only), and paid plans add a `plan` bucket (Pro 30 a month, Max 120 a month with one month of rollover, capped at 240). The `WALLET_*` env values only apply where plans are off. The global daily budget and the device attestation listed under "To build" above are built there (attestation partly waiting for keys).
+
+**R262 (30 Nov 2026, dark):** every credit movement can also be written to a ledger row in the same transaction (knob `ledger_on`), with owner-only usage endpoints (knob `usage_api_on`) and price lines in the quote: `docs/CREDITS_LEDGER_AND_USAGE_API_2026-11-30.md`.

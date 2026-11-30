@@ -238,6 +238,7 @@ class BackendStack(Stack):
         for fn in (launcher_fn, wallet_fn):
             wallet_table.grant_read_write_data(fn)
             flags_table.grant_read_data(fn)  # read only: nothing at runtime can grant itself unlimited credits
+        wallet_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:BatchGetItem", "dynamodb:GetItem"], resources=[videos_table.table_arn]))   # R262: the usage API joins the title of the person's own videos by id; no Query, no Scan, never a write
 
         # Imported tables don't carry index ARNs: grant them explicitly for the GSI query.
         list_videos_fn.add_to_role_policy(
@@ -467,6 +468,8 @@ class BackendStack(Stack):
         draft_res = video_item.add_resource("draft")   # GET: what "Edit and send again" opens Create with (lambdas/video_retry.py draft_handler, served by the launcher; R257, docs/NO_HARD_STOPS_2026-11-30.md)
         retry_res = video_item.add_resource("retry")   # POST: "Try again" reuses the failed video (lambdas/video_retry.py, served by the launcher)
         wallet_res = user_id.add_resource("wallet")
+        usage_res = user_id.add_resource("usage")   # R262 (docs/CREDITS_LEDGER_AND_USAGE_API_2026-11-30.md): GET usage/{activity, receipt/{id}, summary}: ONE greedy child, served by the wallet function (wallet_api.py -> usage_api.py)
+        usage_proxy = usage_res.add_resource("{proxy+}")
         uploads_res = user_id.add_resource("uploads")
 
         user_pool = cognito.UserPool(
@@ -530,13 +533,14 @@ class BackendStack(Stack):
         CfnOutput(self, "AssetsBucketName", value=assets_bucket.bucket_name)
         authorizer = apigw.CognitoUserPoolsAuthorizer(self, "ApiAuthorizer", cognito_user_pools=[user_pool])
 
-        for resource, methods in ((users, ["GET", "POST", "OPTIONS"]), (user_id, ["GET", "POST", "OPTIONS"]), (videos, ["GET", "POST", "OPTIONS"]), (generate, ["POST", "OPTIONS"]), (quote_res, ["POST", "OPTIONS"]), (video_item, ["GET", "DELETE", "OPTIONS"]), (retry_res, ["POST", "OPTIONS"]), (resume_res, ["POST", "OPTIONS"]), (cancel_res, ["POST", "OPTIONS"]), (wallet_res, ["GET", "OPTIONS"]), (uploads_res, ["POST", "OPTIONS"])):
+        for resource, methods in ((users, ["GET", "POST", "OPTIONS"]), (user_id, ["GET", "POST", "OPTIONS"]), (videos, ["GET", "POST", "OPTIONS"]), (generate, ["POST", "OPTIONS"]), (quote_res, ["POST", "OPTIONS"]), (video_item, ["GET", "DELETE", "OPTIONS"]), (retry_res, ["POST", "OPTIONS"]), (resume_res, ["POST", "OPTIONS"]), (cancel_res, ["POST", "OPTIONS"]), (wallet_res, ["GET", "OPTIONS"]), (usage_proxy, ["GET", "OPTIONS"]), (uploads_res, ["POST", "OPTIONS"])):
             resource.add_cors_preflight(allow_origins=apigw.Cors.ALL_ORIGINS, allow_methods=methods, allow_headers=["Content-Type", "Authorization", "X-Region", "X-Timezone", "X-Locale"])
 
         cognito_auth = dict(authorization_type=apigw.AuthorizationType.COGNITO, authorizer=authorizer)
         videos.add_method("GET", apigw.LambdaIntegration(list_videos_fn, proxy=True), **cognito_auth)
         video_item.add_method("GET", apigw.LambdaIntegration(get_video_fn, proxy=True), **cognito_auth)
         wallet_res.add_method("GET", apigw.LambdaIntegration(wallet_fn, proxy=True), **cognito_auth)
+        usage_proxy.add_method("GET", apigw.LambdaIntegration(wallet_fn, proxy=True, allow_test_invoke=False, scope_permission_to_method=False), **cognito_auth)   # one permission for the function on this API, not one per method
         uploads_res.add_method("POST", apigw.LambdaIntegration(uploads_fn, proxy=True), **cognito_auth)
 
         # The creation options (docs/CREATE_OPTIONS_FLOW.md): GET /capabilities, and the ready formats/languages the launcher enforces. `-c readyAspects=16:9,9:16 -c betaAspects=9:16` switches vertical on.

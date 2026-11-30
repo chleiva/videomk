@@ -59,13 +59,13 @@ def free_refusal(reason: str, loc: str, gate: Gate, status: int = 403, **extra: 
                          {"Retry-After": "3600"} if status == 429 else None)
 
 
-def charge(gate: Optional[Gate], user: str, credits: int, loc: str, *, tz: Optional[str], first_video: bool = False, web_first: Optional[bool] = None) -> Tuple[Optional[List[Dict[str, Any]]], Optional[Dict[str, Any]]]:
+def charge(gate: Optional[Gate], user: str, credits: int, loc: str, *, tz: Optional[str], first_video: bool = False, web_first: Optional[bool] = None, movement: Any = None) -> Tuple[Optional[List[Dict[str, Any]]], Optional[Dict[str, Any]]]:
     """Plans on only (the callers keep their own code for plans off). InsufficientCredits is left to the caller, which already answers it.
     `first_video` (R196): the free credits of a person's FIRST video (and of the one-tap second video made from it) come out of the separate first-video budget, not the global one.
     `web_first` (default = `first_video`): on the web a verified Google/Apple account may spend a free credit only on the FIRST video itself."""
     assert gate is not None
     try:
-        charged = wallet.charge(user, credits, tz=tz, ctx=first_video_mod.web_context(gate.ctx) if (first_video if web_first is None else web_first) else gate.ctx)
+        charged = wallet.charge(user, credits, tz=tz, ctx=first_video_mod.web_context(gate.ctx) if (first_video if web_first is None else web_first) else gate.ctx, **({"movement": movement} if movement is not None else {}))   # R262: movement = the ledger row of this charge (None: dark)
     except wallet.FreeNotAvailable as e:
         logger.info("FREE_SPEND result=refused reason=%s user=%s", e.reason, user)
         free_grants.emit("FreeSpendRefused", Reason=e.reason)

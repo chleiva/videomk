@@ -784,14 +784,15 @@ def handler(event: Dict[str, Any], context: Any):
     if extras_usd > 0:   # the R199 alarm gives a video with attachments or sources room for what they cost (engine/costs.py `est_extra_usd`); a plain video has none and its thresholds do not move
         price_row.update({"est_extra_usd": Decimal(str(extras_usd)), "n_attach": n_attach})
     multiplier = format_options.credits_multiplier(resolution)
+    movement = quote_api.ledger_movement(user_id, minutes, resolution, price_facts, pcfg, video_id=video_id, credits=credits, client_request_id=body.get("client_request_id") if idempotent else None)   # R262: None while the ledger is off
     try:
         if gate is not None:
-            charged, refused = plan_gate.charge(gate, user_id, credits, loc, tz=request_timezone(event), first_video=first_video.uses_first_budget(fv), web_first=bool(fv and fv["kind"] == "first"))
+            charged, refused = plan_gate.charge(gate, user_id, credits, loc, tz=request_timezone(event), first_video=first_video.uses_first_budget(fv), web_first=bool(fv and fv["kind"] == "first"), movement=movement)
             if refused:
                 usage.release_recent(user_id, fingerprint)
                 return refused
         else:
-            charged = wallet.charge(user_id, credits, tz=request_timezone(event))
+            charged = wallet.charge(user_id, credits, tz=request_timezone(event), **({"movement": movement} if movement is not None else {}))
         if credits and not charged:  # nothing was taken: an unlimited (test/staff) account. Keep a ceiling and a trail in case its token is ever stolen.
             logger.warning("UNLIMITED_ACCOUNT_USE user=%s credits=%s minutes=%s", user_id, credits, minutes)
             usage.consume(f"unlimited:{user_id}", limit=int(os.environ.get("UNLIMITED_DAILY_VIDEOS", "50")))

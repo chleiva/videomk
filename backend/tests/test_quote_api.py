@@ -313,10 +313,12 @@ def test_capabilities_say_the_quote_exists_and_what_the_app_must_not_compute(mon
         ev = {"pathParameters": {"user_id": A}, "headers": {}, "requestContext": {"authorizer": {"claims": {"sub": A}}}}
         return json.loads(capabilities_api.handler(ev, None)["body"])
     body = caps()
+    listed = body["pricing"].pop("list")   # R262: the public price list rides along; inactive while the model is v1 (tests/test_price_lines_r262.py)
+    assert listed["active"] is False and body["usage"] is False
     assert body["quote"] is True and body["pricing"] == {"model": "v1", "credit_scale": 1, "quote_required": False, "quote_path": "videos/quote", "token_ttl_s": 600, "show": "credits"}
     plans.set_config({"pricing_model": "v2", "credit_scale": 10, "quote_token_ttl_s": 120})
     body = caps()
-    assert body["pricing"]["model"] == "v2" and body["pricing"]["quote_required"] is True and body["pricing"]["credit_scale"] == 10 and body["pricing"]["token_ttl_s"] == 120
+    assert body["pricing"]["model"] == "v2" and body["pricing"]["quote_required"] is True and body["pricing"]["credit_scale"] == 10 and body["pricing"]["token_ttl_s"] == 120 and body["pricing"]["list"]["active"] is True and body["pricing"]["list"]["credit_scale"] == 10
 
 
 def test_a_quote_without_the_server_key_still_answers_and_create_charges_the_price_now(launcher, venv, monkeypatch):  # noqa: F811

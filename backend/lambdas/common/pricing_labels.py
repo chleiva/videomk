@@ -1,0 +1,39 @@
+"""The words of the price lines, English and Spanish (R262). `common/pricing.price()` returns `label_key`s; an app maps them to its own strings, or shows these (the price list carries both languages). No number is ever inside a
+label: quantities, rates and credits come from the line, so the sheet, the receipt and the website cannot disagree. One short phrase per key."""
+from typing import Dict
+
+EN: Dict[str, str] = {
+    "credits.line.video": "Video",
+    "credits.line.video_long": "Video, minutes 4 and up",
+    "credits.line.video_4k": "4K video",
+    "credits.line.video_4k_long": "4K video, minutes 4 and up",
+    "credits.line.sources": "Long videos we watch",
+    "credits.line.items": "Photos and short videos (the first ones are free)",
+    "credits.line.rounding": "Rounded up once",
+    "credits.line.total": "Total",
+    "credits.unit.minute": "minute",
+    "credits.unit.attachment": "photo or short video",
+    "credits.list.title": "How credits are priced",
+}
+ES: Dict[str, str] = {
+    "credits.line.video": "Video",
+    "credits.line.video_long": "Video, desde el minuto 4",
+    "credits.line.video_4k": "Video 4K",
+    "credits.line.video_4k_long": "Video 4K, desde el minuto 4",
+    "credits.line.sources": "Videos largos que vemos",
+    "credits.line.items": "Fotos y videos cortos (los primeros son gratis)",
+    "credits.line.rounding": "Redondeado una sola vez",
+    "credits.line.total": "Total",
+    "credits.unit.minute": "minuto",
+    "credits.unit.attachment": "foto o video corto",
+    "credits.list.title": "Cómo se calculan los créditos",
+}
+# the receipt and the activity: why credits came back, and what a row is (codes are stable, words live here and in the apps' string files)
+EN.update({"credits.reason.failed": "We couldn't finish it", "credits.reason.cancelled": "You stopped it", "credits.reason.lower_use": "Less was used than quoted", "credits.reason.part_dropped": "We couldn't use one of your videos",
+           "credits.reason.not_started": "It did not start", "credits.reason.window_cancel": "Cancelled before it started", "credits.reason.make_good": "From VideoMK support"})
+ES.update({"credits.reason.failed": "No pudimos terminarlo", "credits.reason.cancelled": "Lo detuviste", "credits.reason.lower_use": "Se usó menos de lo cotizado", "credits.reason.part_dropped": "No pudimos usar uno de tus videos",
+           "credits.reason.not_started": "No empezó", "credits.reason.window_cancel": "Cancelado antes de empezar", "credits.reason.make_good": "De soporte de VideoMK"})
+
+
+def labels() -> Dict[str, Dict[str, str]]:
+    return {"en": dict(EN), "es": dict(ES)}
