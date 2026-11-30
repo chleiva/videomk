@@ -80,6 +80,9 @@ struct CreateView: View {
                             if showsMediaExamples { mediaExamples.transition(.opacity) }
                             if showsStarters { starters.transition(.opacity) }
                             if form.hasDeck { Text(tr("deck.prompt_hint")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("deckPromptHint") }
+                        #if DEBUG
+                        debugTapper(proxy)
+                        #endif
                             attachNotices
                             libraryHint
                             deckSection

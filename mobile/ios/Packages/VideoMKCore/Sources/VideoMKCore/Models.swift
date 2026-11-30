@@ -245,7 +245,7 @@ public struct CreateOptions: Sendable, Equatable, Codable {
 public extension CreateOptions {
     /// 1 credit per started minute, at least 1 (matches the server; the server's number is the one that is charged).
     /// Times the resolution's multiplier: 3 minutes is 3 credits at 1080p and 6 at 4K.
-    var credits: Int { if let deck { return deck.credits(minutes: minutes, multiplier: creditsMultiplier) }; return max(1, min(12, Int(minutes.rounded(.up)))) * creditsMultiplier }
+    var credits: Int { if let deck { return deck.credits(minutes: minutes, multiplier: creditsMultiplier) }; return max(1, min(12, Quote.roundedInt(minutes.rounded(.up)))) * creditsMultiplier }
 }
 
 public struct WalletBucket: Sendable, Equatable, Decodable {

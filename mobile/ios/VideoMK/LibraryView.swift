@@ -382,6 +382,7 @@ extension LibraryView {
         if state == "options" { c.showMore = true }
         if let spec = env["VMK_DEBUG_DECK_FILE"] { c.debugPickDeck(spec) }       // before the platform pick: a vertical pick after a deck shows the warning
         if let spec = env["VMK_DEBUG_CLIPS"] { c.debugSeedClips(spec) }
+        if let dir = env["VMK_DEBUG_PICK_DIR"] { Task { await c.debugPickFolder(dir) } }      // R289
         c.debugPick(state)
         c.debugStage(state)
         showingCreate = true

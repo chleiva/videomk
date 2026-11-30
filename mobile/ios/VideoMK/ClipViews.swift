@@ -14,18 +14,24 @@ struct PickedMovie: Transferable {
     static let copyWholeUpTo = 40 * 1024 * 1024
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(contentType: .movie) { movie in SentTransferredFile(movie.url) } importing: { received in
-            try FileManager.default.createDirectory(at: PickedMovie.directory, withIntermediateDirectories: true)
-            let size = (try? received.file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-            if size > PickedMovie.copyWholeUpTo {
-                let cut = PickedMovie.directory.appendingPathComponent("\(UUID().uuidString).mp4")
-                if await ClipCutter.cut(received.file, to: cut, seconds: Double(VideoClipRules.usedSeconds), keepAudio: true) { return PickedMovie(url: cut) }
-                guard size <= 150 * 1024 * 1024 else { throw PickedMovieError(.cutFailed) }      // too big to be a clip as it is, and the first seconds could not be cut
-            }
-            let ext = received.file.pathExtension.isEmpty ? "mov" : received.file.pathExtension.lowercased()
-            let dest = PickedMovie.directory.appendingPathComponent("\(UUID().uuidString).\(ext)")
-            try FileManager.default.copyItem(at: received.file, to: dest)
-            return PickedMovie(url: dest)
+            try await PickedMovie.ingest(received.file)
         }
+    }
+
+    /// What the picker's callback does with the file the system hands over (it is deleted by the system when the callback returns): a small one is copied, a big one is cut. Its own function so
+    /// the debug runs of R289 take exactly the same road as a real pick.
+    static func ingest(_ file: URL) async throws -> PickedMovie {
+        try FileManager.default.createDirectory(at: PickedMovie.directory, withIntermediateDirectories: true)
+        let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        if size > PickedMovie.copyWholeUpTo {
+            let cut = PickedMovie.directory.appendingPathComponent("\(UUID().uuidString).mp4")
+            if await ClipCutter.cut(file, to: cut, seconds: Double(VideoClipRules.usedSeconds), keepAudio: true) { return PickedMovie(url: cut) }
+            guard size <= 150 * 1024 * 1024 else { throw PickedMovieError(.cutFailed) }      // too big to be a clip as it is, and the first seconds could not be cut
+        }
+        let ext = file.pathExtension.isEmpty ? "mov" : file.pathExtension.lowercased()
+        let dest = PickedMovie.directory.appendingPathComponent("\(UUID().uuidString).\(ext)")
+        try FileManager.default.copyItem(at: file, to: dest)
+        return PickedMovie(url: dest)
     }
 }
 

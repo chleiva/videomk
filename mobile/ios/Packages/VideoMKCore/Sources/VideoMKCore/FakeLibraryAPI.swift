@@ -407,7 +407,8 @@ public actor FakeCreateAPI: CreateServing {
         if script == "slow" { try await Task.sleep(for: .seconds(3)) }
         if script == "fail" { throw APIError.network }
         let items = inputs.declaredPhotos + inputs.declaredVideos.count + inputs.libraryIDs.count + inputs.clipIDs.count
-        let credits = max(1, Int(inputs.minutes.rounded(.up)))
+        let autoMinutes: Double? = inputs.auto ? min(12, max(0.5, (Double(items) * 0.1 * 4).rounded() / 4)) : nil      // R289: the fake Auto: about 6 s per item
+        let credits = max(1, Int((autoMinutes ?? inputs.minutes).rounded(.up)))
         let fits = PhotoCapacity.capacity(minutes: inputs.minutes)
         let leaveOut = script == "fit" ? max(0, items - fits) : 0
         let suggestion = CreateOptions.lengths.sorted().first { $0 > inputs.minutes && PhotoCapacity.capacity(minutes: $0) >= items }
@@ -416,7 +417,7 @@ public actor FakeCreateAPI: CreateServing {
         if script == "plan" { issues = [QuoteIssue(code: "plan_photos", message: "Pro lets you use up to 200", plan: "free", maxItems: 30, canUpgrade: false)] }
         return QuoteResult(credits: credits, balance: script == "credits" ? 0 : 40, enough: script == "credits" ? false : true, etaLowSeconds: eta * 0.6, etaHighSeconds: eta,
                            capacity: QuoteCapacity(fitsAll: leaveOut == 0, photosFit: fits, wouldLeaveOut: leaveOut, suggestedMinutes: suggestion), limits: QuoteLimits(maxTotal: script == "plan" ? 30 : 500, plan: script == "plan" ? "free" : "pro"),
-                           allowed: issues.isEmpty, issues: issues, priceToken: "q1.fake.\(credits)", creditScale: 1, model: "v1", minutes: inputs.minutes)
+                           allowed: issues.isEmpty, issues: issues, priceToken: "q1.fake.\(credits)", creditScale: 1, model: "v1", minutes: autoMinutes ?? inputs.minutes, auto: autoMinutes.map { AutoQuote(minutes: $0) })
     }
     public func capabilities() async throws -> CreateCapabilities { try caps.get() }
     public func checkRequest(_ request: BriefRequest) async throws -> BriefResponse {

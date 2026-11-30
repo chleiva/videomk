@@ -10,7 +10,7 @@ public struct AutoQuote: Sendable, Equatable {
     public let cappedBy: String?
     public let askedSeconds: Int?
     public init(minutes: Double, seconds: Int? = nil, reason: String = "media", cappedBy: String? = nil, askedSeconds: Int? = nil) {
-        self.minutes = minutes; self.seconds = seconds ?? Int((minutes * 60).rounded()); self.reason = reason; self.cappedBy = cappedBy; self.askedSeconds = askedSeconds
+        self.minutes = minutes; self.seconds = seconds ?? Quote.roundedInt(minutes * 60); self.reason = reason; self.cappedBy = cappedBy; self.askedSeconds = askedSeconds
     }
     /// Nil when the answer has no usable `minutes`.
     init?(json o: [String: Any]?) {
@@ -39,7 +39,7 @@ public enum AutoLength {
 
     /// A length as Auto names it: "45 s", "2 min", and "2:15 min" between whole minutes (the server's steps are 5 s and 15 s: 2.25 is not "2 min").
     public static func length(_ minutes: Double) -> String {
-        let s = Int((minutes * 60).rounded())
+        let s = Quote.roundedInt(minutes * 60)
         if s < 60 { return "\(s) s" }
         return s % 60 == 0 ? "\(s / 60) min" : String(format: "%d:%02d min", s / 60, s % 60)
     }

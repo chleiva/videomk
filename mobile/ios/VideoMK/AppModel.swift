@@ -1163,9 +1163,12 @@ final class AppModel {
         // `VMK_DEBUG_RECOVERY=1`: the fake server offers "Continue from where it stopped" (also on for `VMK_DEBUG_FAKE_VIDEOS=failed`); `off` forces the older server
         if env["VMK_DEBUG_RECOVERY"] == "1" || (env["VMK_DEBUG_FAKE_VIDEOS"] == "failed" && env["VMK_DEBUG_RECOVERY"] != "off") { caps = caps.withVideoRecovery() }
         // `VMK_DEBUG_LOOKS=1|locked|lockedplain|soon|noboard|short` (comma list): the fake server lists the look picker. `VMK_DEBUG_LOOKS_FILE=/path/looks.json` is a saved
+            case "many": caps = caps.withVideoUpload(VideoUploadCapabilities(clipsPerDay: 0, clipsLeftToday: 1000, maxBytes: 150 * 1024 * 1024, apiURL: url))      // R289: no daily number, 150 MB a clip
         // capabilities answer with the real pictures (VideoMKUITests/Fixtures); without it tiles and faces draw their placeholders.
         if let spec = env["VMK_DEBUG_LOOKS"] { caps = caps.withLooks((env["VMK_DEBUG_LOOKS_FILE"].flatMap(LookCapabilities.from(file:)) ?? .fake).variant(spec)) }
         // R252: `VMK_DEBUG_QUOTE=ok|eta|fit|plan|credits|fail|slow` switches the server quote on in the fake capabilities and scripts its answers; `VMK_DEBUG_LOOKS_MEDIA=1` is `looks_with_media: true`
+        // R289: `VMK_DEBUG_AUTO=1` offers the Auto length in the fake capabilities (the fake quote then answers an `auto`)
+        if env["VMK_DEBUG_AUTO"] != nil { caps.lengths = CreateCapabilities.Lengths(minMinutes: caps.lengths.minMinutes, maxMinutes: caps.lengths.maxMinutes, presets: caps.lengths.presets, auto: true) }
         if env["VMK_DEBUG_QUOTE"] != nil { caps = caps.withQuote() }
         if env["VMK_DEBUG_LOOKS_MEDIA"] == "1" { caps = caps.withLooksWithMedia() }
         // `VMK_DEBUG_CAPS=fail`: the capabilities request fails (offline, a 5xx): the state in which the Create pills fall back to 16:9 only (R207).

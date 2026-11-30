@@ -670,11 +670,11 @@ public enum KindCopy {
 /// How lengths are written on chips and in hints.
 public enum LengthLabel {
     /// "15 s", "30 s", "45 s", "1 min", "2 min".
-    public static func chip(_ minutes: Double) -> String { minutes < 1 ? "\(Int((minutes * 60).rounded())) s" : "\(Int(minutes.rounded())) min" }
+    public static func chip(_ minutes: Double) -> String { minutes < 1 ? "\(Quote.roundedInt(minutes * 60)) s" : "\(Quote.roundedInt(minutes)) min" }
     /// "2:20" for 2 minutes 20 seconds.
-    public static func clock(_ minutes: Double) -> String { let s = Int((minutes * 60).rounded()); return String(format: "%d:%02d", s / 60, s % 60) }
+    public static func clock(_ minutes: Double) -> String { let s = Quote.roundedInt(minutes * 60); return String(format: "%d:%02d", s / 60, s % 60) }
     /// "15 seconds", "2 minutes" for screen readers.
-    public static func spoken(_ minutes: Double) -> String { minutes < 1 ? tr("duration.seconds", Int((minutes * 60).rounded())) : tr("duration.minutes", Int(minutes.rounded())) }
+    public static func spoken(_ minutes: Double) -> String { minutes < 1 ? tr("duration.seconds", Quote.roundedInt(minutes * 60)) : tr("duration.minutes", Quote.roundedInt(minutes)) }
 }
 
 /// How a chip with a label of unknown length is laid out so its text is never cut: on one line when it fits the row, otherwise at the full

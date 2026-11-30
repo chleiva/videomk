@@ -219,7 +219,14 @@ final class CreateModel {
             #endif
         } else { form.normalize(caps) }
     }
+        #if DEBUG
+        if api is FakeCreateAPI, ProcessInfo.processInfo.environment["VMK_DEBUG_PICK_DIR"] != nil { clips.attach(api: DebugClipAPI(), uploader: DebugClipUploader()); return applyLoadedCapsRest() }      // R289 runs: no network for the clips
+        #endif
 
+        applyLoadedCapsRest()
+    }
+
+    private func applyLoadedCapsRest() {
     /// A fresh Create screen with the last used choices (the prompt and the photos are never remembered).
     /// `platformChip` and `language`: "Make another" on a finished video opens the same sentence with one choice changed (a Short, another language, a shorter cut).
     func open(prefill: String? = nil, minutes: Double? = nil, platformChip: String? = nil, language: String? = nil) {
@@ -504,6 +511,15 @@ final class CreateModel {
         FileManager.default.createFile(atPath: url.path, contents: Data("debug".utf8))
         if let h = try? FileHandle(forWritingTo: url) { try? h.truncate(atOffset: UInt64(mb) * 1024 * 1024); try? h.close() }
         if caps.deck == nil { return }
+    /// R289: `VMK_DEBUG_PICK_DIR=/folder` feeds every .mp4/.mov of the folder through the real pick road (`PickedMovie.ingest`, `VideoPick.attach`, the real `AVClipMedia`), one after the other as the picker
+    /// does, each from a throw-away copy (the system deletes the picker's file after the callback). With the fake Create backend the clips go to `DebugClipAPI` (nothing leaves the phone).
+    func debugPickFolder(_ dir: String) async {
+        let all = ((try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? []).filter { ["mp4", "mov"].contains(($0 as NSString).pathExtension.lowercased()) }.sorted()
+        let files = all.map { URL(fileURLWithPath: dir).appendingPathComponent($0) }
+        let sources = files.map { DebugFileSource(file: $0) as any PickedMovieSource }
+        await VideoPick.attach(sources, to: clips, seqs: (0..<sources.count).map { $0 }) { [photos] in photos.say($0) }
+    }
+
         pickDeck(url)
     }
 

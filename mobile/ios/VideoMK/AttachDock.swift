@@ -166,7 +166,7 @@ struct AttachTileView: View {
     private var image: UIImage? {
         switch item.origin {
         case .phonePhoto: create.photos.items.first { $0.id == item.id }?.thumbnail
-        case .phoneVideo: create.clips.entries.first { $0.id == item.id }?.thumbnail.flatMap { UIImage(data: $0) }
+        case .phoneVideo: create.clips.entries.first { $0.id == item.id }?.thumbnail.flatMap { ClipThumbCache.image(id: item.id, data: $0) }
         case .libraryPhoto, .libraryVideo: libraryImage
         }
     }
@@ -398,5 +398,18 @@ struct AttachGridSheet: View {
         Haptics.play(.selection)
         board.remove(ids, create: create, model: model, items: items)
         selection.done()
+    }
+}
+
+
+/// R289 (precaution): a phone video's poster is decoded ONCE per tile, not every time the screen is drawn (with hundreds of videos the progress of each upload redraws the strip many times a second).
+@MainActor enum ClipThumbCache {
+    private static let cache: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 600; return c }()
+    static func image(id: String, data: Data) -> UIImage? {
+        let key = "\(id)-\(data.count)" as NSString
+        if let hit = cache.object(forKey: key) { return hit }
+        guard let img = UIImage(data: data) else { return nil }
+        cache.setObject(img, forKey: key)
+        return img
     }
 }
