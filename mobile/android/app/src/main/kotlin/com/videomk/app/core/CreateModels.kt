@@ -133,7 +133,7 @@ data class Capabilities(
             videoUpload = VideoUploadCaps.fromJson(o.obj("video_upload")),
             videoRecovery = VideoRecoveryCaps.fromJson(o.obj("video_recovery")),
             firstVideo = FirstVideoCaps.fromJson(o.obj("first_video")),
-            looksWithMedia = o.bool("looks_with_media") ?: false,
+            looksWithMedia = o.bool("looks_with_media") ?: o.obj("looks")?.bool("looks_with_media") ?: false,   // top level, or inside `looks` where the server first put it (R246)
         ).let { c -> if (c.readyAspects.isEmpty() || c.resolutions.isEmpty()) NO_ENDPOINT else c }
     }
 }

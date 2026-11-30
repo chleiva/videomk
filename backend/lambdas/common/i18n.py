@@ -25,6 +25,7 @@ EN: Dict[str, str] = {
     # ---- create (sf_launcher, intake)
     "create.prompt_required": "'prompt' is required",
     "create.prompt_min": "'prompt' must be at least {min} characters",
+    "intake.default_media_prompt": "Tell the story of these photos and videos.",
     "create.prompt_max": "'prompt' must be at most {max} characters",
     "create.language_unavailable": "This language is not available yet",
     "create.format_unavailable": "This format is not available yet",
@@ -328,6 +329,7 @@ ES: Dict[str, str] = {
     "err.busy": "Estamos ocupados. Inténtalo de nuevo.",
     "create.prompt_required": "Escribe una descripción para tu video.",
     "create.prompt_min": "La descripción debe tener al menos {min} caracteres.",
+    "intake.default_media_prompt": "Cuenta la historia de estas fotos y videos.",
     "create.prompt_max": "La descripción debe tener como máximo {max} caracteres.",
     "create.language_unavailable": "Este idioma aún no está disponible.",
     "create.format_unavailable": "Este formato aún no está disponible.",

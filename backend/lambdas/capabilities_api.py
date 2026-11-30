@@ -122,6 +122,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         plan_max_s = (body.get("lengths") or {}).get("plan_max_seconds")
         body["looks"].update(look_choice.capabilities(loc, (body["looks"].get("presenter") or {}).get("cast") or [], aspects=[a["id"] for a in body.get("aspects", []) if a.get("ready")] or None,
                                                       plan_max_seconds=plan_max_s))
+        body[look_choice.CAP_FLAG_LOOKS_WITH_MEDIA] = bool(body["looks"].get(look_choice.CAP_FLAG_LOOKS_WITH_MEDIA))   # also at the top level, where the Android client (R245) reads it
     except Exception:   # noqa: BLE001
         logger.exception("CAPABILITIES_LOOK_PICKER_FAILED")
     if first_video.enabled():   # R196: the five starter ideas, the first-video policy and whether THIS account is still eligible (only where the stack switches it on); a read failure never stops the creation options

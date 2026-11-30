@@ -89,6 +89,11 @@ def parse_body(event: Dict[str, Any]) -> Dict[str, Any]:
     return body
 
 
+def _has_own_media(body: Dict[str, Any]) -> bool:
+    """True when the request carries at least one photo or video of the person's own (phone uploads, My media, clips)."""
+    return any(isinstance(body.get(k), list) and body.get(k) for k in ("media", "library_media", "video_assets"))
+
+
 def validate_prompt(body: Dict[str, Any]) -> str:
     prompt = body.get("prompt")
     if not isinstance(prompt, str):
@@ -549,6 +554,8 @@ def handler(event: Dict[str, Any], context: Any):
             body, followup = first_video.followup_body(user_id, body)
         if body.get("deck") is not None and not body.get("prompt"):   # a deck needs no description: the request only steers audience and tone
             body = {**body, "prompt": DEFAULT_DECK_PROMPT}
+        elif _has_own_media(body) and len(" ".join(str(body.get("prompt") or "").split())) < MIN_PROMPT_CHARS:   # photos or videos need no description (owner, 30 Nov 2026): Create works with media alone, the media is the brief
+            body = {**body, "prompt": i18n.t("intake.default_media_prompt", loc)}
         prompt = validate_prompt(body)
         options = validate_options(body)
         brief = intake.clean_brief(body.get("brief"))   # the answers to the clarifying questions: known keys, short strings, at most 2 KB
