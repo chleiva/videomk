@@ -159,17 +159,17 @@ def test_the_rights_are_plan_settings_and_the_caps_are_the_justified_ones():
     assert [(p, plans.PLANS[p]["video_upload"], plans.PLANS[p]["video_clips_per_day"], plans.PLANS[p]["video_clips_per_video"]) for p in plans.ORDER] == [("free", True, 3, 30), ("pro", True, 10, 200), ("max", True, 25, 500)]   # R230: clips per video = the plan's total of photos and videos
     k = plans.config()
     assert k["vidup_enabled"] is True and k["vidup_global_daily_usd"] == 5.0
-    assert V.MAX_BYTES == 150 * 1024 * 1024 and V.USED_SECONDS == 5.0 and V.MAX_IDS_PER_VIDEO == max(r["video_clips_per_video"] for r in plans.PLANS.values())
+    assert V.MAX_BYTES == 150 * 1024 * 1024 and V.USED_SECONDS == 15.0 and V.HARD_MAX_USED_SECONDS == 20.0 and plans.config()["video_clip_seconds"] == 15 and V.MAX_IDS_PER_VIDEO == max(r["video_clips_per_video"] for r in plans.PLANS.values())
     assert {"video_upload", "video_clips_per_day", "video_clips_per_video"} <= set(plans.public_limits(plans.rights("free")))
 
 
 def test_create_gives_a_signed_slot_that_fixes_key_type_and_size(env):
     code, b = call("POST", body={"size_bytes": 3_000_000, "content_type": "video/quicktime", "use_audio": True})
-    assert code == 201 and V.ID_RE.match(b["id"]) and b["max_bytes"] == V.MAX_BYTES and b["used_seconds"] == 5.0 and b["clips_left_today"] == 9
+    assert code == 201 and V.ID_RE.match(b["id"]) and b["max_bytes"] == V.max_bytes_for(15.0) and b["used_seconds"] == 15.0 and b["clips_left_today"] == 9
     fields = b["upload"]["fields"]
     assert fields["key"] == f"in/{USER}/{b['id']}" and fields["Content-Type"] == "video/quicktime"
     policy = json.loads(__import__("base64").b64decode(fields["policy"]))
-    assert ["content-length-range", 1, V.MAX_BYTES] in policy["conditions"] and {"Content-Type": "video/quicktime"} in policy["conditions"]
+    assert ["content-length-range", 1, V.max_bytes_for(15.0)] in policy["conditions"] and {"Content-Type": "video/quicktime"} in policy["conditions"]
     r = rec(b["id"])
     assert r["status"] == V.PENDING and r["use_audio"] is True and V.used_today(USER) == 1
 
@@ -180,13 +180,13 @@ def test_create_gives_a_signed_slot_that_fixes_key_type_and_size(env):
     ({"size_bytes": "big", "content_type": "video/mp4", "use_audio": False}, 400),
     ({"size_bytes": 5, "content_type": "video/mp4", "use_audio": False}, 400),
     ({"size_bytes": 3_000_000, "content_type": "video/mp4", "use_audio": False, "sha256": "zz"}, 400),
-    ({"size_bytes": V.MAX_BYTES + 1, "content_type": "video/mp4", "use_audio": False}, 413),
+    ({"size_bytes": V.max_bytes_for(V.USED_SECONDS) + 1, "content_type": "video/mp4", "use_audio": False}, 413),
 ])
 def test_bad_requests_cost_nothing(env, body, code):
     c, b = call("POST", body=body)
     assert c == code and V.used_today(USER) == 0
     if code == 413:
-        assert b["code"] == "too_big" and "150" in b["message"]
+        assert b["code"] == "too_big" and str(V.max_bytes_for(V.USED_SECONDS) // (1024 * 1024)) in b["message"]   # 225 MB for a 15 s clip (R243)
 
 
 def test_the_daily_cap_per_plan_refuses_the_next_clip(env):
@@ -254,6 +254,7 @@ def test_worst_case_per_clip_and_at_the_caps_stays_inside_the_documented_ceiling
 
 # ============================================================================ the pipeline with a real clip
 def test_a_safe_clip_is_trimmed_to_5_seconds_silent_and_stripped_of_metadata(env, clip_bytes, tmp_path):
+    plans.set_config({**OPEN, "video_clip_seconds": 5})                                                   # the knob at the old value: the slot stamps 5 s on the record and the worker trims to it (R243)
     cid = upload(env, clip_bytes["wide"], use_audio=False)                                               # an 8 s clip with sound and GPS/title tags
     r = rec(cid)
     assert r["status"] == V.READY and float(r["duration"]) == 5.0 and float(r["source_duration"]) == 8.0 and (r["w"], r["h"]) == (320, 240) and r["aspect"] == "4:3" and r["orientation"] == "landscape"
@@ -408,8 +409,8 @@ def test_an_unusable_file_is_refused_by_the_container_check(env, tmp_path):
 
 def test_validation_limits_container_codec_size_length_rate():
     ok = {"format": "mov,mp4,m4a,3gp,3g2,mj2", "duration": 30.0, "streams": 2, "video": {"codec": "h264", "w": 1920, "h": 1080, "fps": 30.0, "rotation": 0}, "audio": {"codec": "aac"}}
-    f = M.validate(ok)
-    assert f["duration"] == 5.0 and f["source_duration"] == 30.0 and f["has_audio"] and f["aspect"] == "16:9"
+    f = M.validate(ok, used=5.0)
+    assert f["duration"] == 5.0 and f["source_duration"] == 30.0 and M.validate(ok)["duration"] == V.USED_SECONDS and M.validate(ok, used=20.0)["duration"] == 20.0 and f["has_audio"] and f["aspect"] == "16:9"
 
     def bad(code, **kw):
         info = {**ok, **{k: v for k, v in kw.items() if k != "video"}, **({"video": ({**ok["video"], **kw["video"]} if kw["video"] else None)} if "video" in kw else {})}
@@ -455,7 +456,7 @@ def test_transcode_commands_never_take_anything_from_the_person(clip_bytes, tmp_
     out = tmp_path / "o.mp4"
     M.transcode(str(src), str(out), {"w": 320, "h": 240})
     cmd = seen[0]
-    assert "-protocol_whitelist" in cmd and cmd[cmd.index("-protocol_whitelist") + 1] == "file" and "-map_metadata" in cmd and "-an" in cmd and cmd[cmd.index("-t") + 1] == "5"
+    assert "-protocol_whitelist" in cmd and cmd[cmd.index("-protocol_whitelist") + 1] == "file" and "-map_metadata" in cmd and "-an" in cmd and cmd[cmd.index("-t") + 1] == "15"
     assert not any(a for a in cmd if a not in ("-t",) and ";" in a and a != str(src))
 
 
@@ -784,7 +785,7 @@ def test_capabilities_say_whether_to_show_add_a_video(env, monkeypatch):
     monkeypatch.setenv("VIDUP_API_URL", "https://v.example")
     free = plans.public_limits(plans.rights("free"))
     c = V.capabilities(USER, free, plans.config())
-    assert c["enabled"] and c["available"] and c["clips_per_day"] == 3 and c["clips_left_today"] == 3 and c["clips_per_video"] == 30 and c["api_url"] == "https://v.example" and c["used_seconds"] == 5.0
+    assert c["enabled"] and c["available"] and c["clips_per_day"] == 3 and c["clips_left_today"] == 3 and c["clips_per_video"] == 30 and c["api_url"] == "https://v.example" and c["used_seconds"] == 15.0 and c["max_bytes"] == V.max_bytes_for(15.0)
     ops_switches.set_state({"stop_video_upload": True})
     assert V.capabilities(USER, free, plans.config())["paused"] is True and V.capabilities(USER, free, plans.config())["available"] is False
     monkeypatch.delenv("VIDUP_BUCKET")

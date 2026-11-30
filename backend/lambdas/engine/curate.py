@@ -516,12 +516,13 @@ def pool_size(n: int, minutes: float) -> int:
     return min(int(n), max(int(max_used(minutes) * STORY_POOL), 1))
 
 
-def make_story(request: str, minutes: float, photos: List[Dict[str, Any]], ask_text: Callable[[str, str], str]) -> Dict[str, Any]:
-    cap = max_used(minutes)
+def make_story(request: str, minutes: float, photos: List[Dict[str, Any]], ask_text: Callable[[str, str], str], cap: Optional[int] = None) -> Dict[str, Any]:
+    cap = max_used(minutes) if cap is None else max(3, min(int(cap), max_used(minutes)))   # `cap`: fewer photos when the person's own clips take part of the video (engine/clip_capacity.py)
     everyone = photos
-    if len(photos) > pool_size(len(photos), minutes):   # poor quality and near-duplicates go first, the first and last photo stay (the same ranking as the final trim)
+    pool = min(len(photos), max(int(cap * STORY_POOL), 1))   # R241 story pool, on the capacity that applies (R243)
+    if len(photos) > pool:   # poor quality and near-duplicates go first, the first and last photo stay (the same ranking as the final trim)
         by = {p["id"]: p for p in photos}
-        keep = set(rank_and_trim([p["id"] for p in photos], by, pool_size(len(photos), minutes)))
+        keep = set(rank_and_trim([p["id"] for p in photos], by, pool))
         photos = [p for p in photos if p["id"] in keep]
     out = _make_story(request, minutes, photos, ask_text, cap)
     if len(photos) < len(everyone):
@@ -559,7 +560,7 @@ def used_ids(story: Dict[str, Any]) -> List[str]:
 
 # ----------------------------------------------------------------------------- the whole stage
 def curate(photos: List[Dict[str, Any]], thumbs: List[bytes], request: str, minutes: float, *, ask_vision: Callable[..., str], ask_text: Callable[[str, str], str],
-           mode: Optional[str] = None) -> Tuple[List[Dict[str, str]], Dict[str, Any]]:
+           mode: Optional[str] = None, cap: Optional[int] = None) -> Tuple[List[Dict[str, str]], Dict[str, Any]]:
     """Describes every photo (adds caption, place, subject, people, quality, similar in place), drops the ones the safety review excludes (mode as in PHOTO_REVIEW),
     and makes the story. Returns (flagged [{id, reason}], story). `photos` is edited in place to the photos that stay."""
     mode = (mode or os.environ.get("PHOTO_REVIEW", "on")).lower()
@@ -583,4 +584,4 @@ def curate(photos: List[Dict[str, Any]], thumbs: List[bytes], request: str, minu
     if mode == "on":
         drop = {f["id"] for f in flagged}
         photos[:] = [p for p in photos if p["id"] not in drop]
-    return flagged, (make_story(request, minutes, photos, ask_text) if photos else {"story": "", "voice": "narrator", "tone": "", "title_idea": "", "chapters": [], "unused": []})
+    return flagged, (make_story(request, minutes, photos, ask_text, cap) if photos else {"story": "", "voice": "narrator", "tone": "", "title_idea": "", "chapters": [], "unused": []})

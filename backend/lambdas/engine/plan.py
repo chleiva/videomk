@@ -339,6 +339,11 @@ def _num(v: Any) -> float:
     return x
 
 
+def _is_own_clip_id(value: Any) -> bool:
+    from common import vidup   # the one definition of an own clip's id: V1 ... V999 (common/vidup.CLIP_ID_RE)
+    return vidup.is_clip_id(value)
+
+
 def sanitize_props(stype: str, p: Dict[str, Any]) -> Dict[str, Any]:
     if stype == "title":
         out = {"title": _s(p.get("title"), 70), "subtitle": _s(p.get("subtitle"), 110)}
@@ -415,7 +420,7 @@ def sanitize_props(stype: str, p: Dict[str, Any]) -> Dict[str, Any]:
         if len(clean) < 2:
             raise ValueError("a gallery needs at least 2 different image queries")
         return {"image_queries": clean[:6], "alt": _s(p.get("alt") or clean[0], 70), **_word_prop(p)}
-    if stype == "clip" and re.match(r"^V[1-9]$", str(p.get("user_clip") or "").strip().upper()):   # the person's own uploaded clip (docs/VIDEO_UPLOAD_2026-11-28.md): ids are checked by ensure_video_clips
+    if stype == "clip" and _is_own_clip_id(p.get("user_clip")):   # the person's own uploaded clip (docs/VIDEO_UPLOAD_2026-11-28.md): ids are checked by ensure_video_clips. It was ^V[1-9]$: V10 and up became stock footage (R243)
         from . import own_media   # the optional effects of an own clip (a still frame, reuse at another time, backwards, repeated): docs/OWN_MEDIA_ONLY.md
         return {"user_clip": str(p["user_clip"]).strip().upper(), "fit": _s(p.get("fit"), 8).lower(), "alt": _s(p.get("alt") or "My video clip", 70), **_word_prop(p), **own_media.clip_fx(p)}
     if stype == "clip":
@@ -460,9 +465,9 @@ def _word_prop(p: Dict[str, Any]) -> Dict[str, str]:
     return {"word": w[:MAX_WORD_CHARS].rstrip()} if w else {}
 
 
-def clamp_hold(raw: Any) -> float:
+def clamp_hold(raw: Any, top: float = MAX_HOLD_S) -> float:
     try:
-        return round(min(MAX_HOLD_S, max(MIN_HOLD_S, float(raw))), 2)
+        return round(min(top, max(MIN_HOLD_S, float(raw))), 2)
     except (TypeError, ValueError):
         return DEFAULT_HOLD_S
 
@@ -807,7 +812,7 @@ def settle_clip_order(plan: Dict[str, Any], assets: List[Dict[str, Any]], user_t
         moved = [beats[i] for i in late]
         rest = [b for i, b in enumerate(beats) if i not in set(late)]
         order = {a["id"]: k for k, a in enumerate(assets)}
-        moved.sort(key=lambda b: order.get(b["scene"]["props"]["user_clip"], 99))
+        moved.sort(key=lambda b: order.get(b["scene"]["props"]["user_clip"], len(order)))   # (it was 99: more than 99 clips would sort wrongly)
         room = max(1, int(len(rest) * CLIP_FRONT_SHARE))   # slots 1..room of the rest (never before the opening beat)
         for k, b in enumerate(moved):
             rest.insert(max(1, min(len(rest) - 1, int(round((k + 1) * room / (len(moved) + 1))))), b)
@@ -867,6 +872,8 @@ def ensure_video_clips(plan: Dict[str, Any], assets: List[Dict[str, Any]], aspec
         used.add(pr["user_clip"])
         pr["fit"] = vidup.settle_fit(pr.get("fit"), a["w"], a["h"], aspect, resolution)
         pr["user_clip"] = a["id"]
+        if b.get("silent") and str(a.get("speech") or "").strip():   # R243: people speak in this clip and the beat has no narration (its own sound is the point): the clip plays whole, up to its length (a pause is at most 8 s otherwise)
+            b["hold"] = max(float(b.get("hold") or 0.0), clamp_hold(vidup.clip_screen_seconds(a), vidup.HARD_MAX_USED_SECONDS))
     missing = [a for a in assets if a["id"] not in used]
     added_beats: List[Dict[str, Any]] = []
     if missing:   # a clip nobody placed gets a silent beat of its own (never a made-up sentence), put where the rules below place every clip
@@ -876,7 +883,7 @@ def ensure_video_clips(plan: Dict[str, Any], assets: List[Dict[str, Any]], aspec
             taken.add(bid)
             said = (a.get("summary") or "").strip().rstrip(".")
             sc = {"type": "clip", "props": {"user_clip": a["id"], "fit": vidup.settle_fit(None, a["w"], a["h"], aspect, resolution), "alt": (said or "My video clip")[:70]}}
-            added_beats.append({"id": bid, "narration": "", "silent": True, "hold": clamp_hold(a.get("duration")), "scene": sc})
+            added_beats.append({"id": bid, "narration": "", "silent": True, "hold": clamp_hold(vidup.clip_screen_seconds(a), vidup.HARD_MAX_USED_SECONDS), "scene": sc})
             plan["beats"].append(added_beats[-1])
         warns.append("added scenes for unused video clips: " + ", ".join(a["id"] for a in missing))
     warns += settle_clip_order(plan, assets, user_text)

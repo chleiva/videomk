@@ -64,7 +64,7 @@ def caps(user: str, st: Optional[Dict[str, int]] = None) -> Dict[str, Any]:
     on = enabled()
     return {"enabled": on, "paused": bool(paused), "limit_items": items, "used_items": st["nv"], "limit_bytes": nbytes, "used_bytes": st["vb"],
             "can_add": bool(on and not paused and items and st["nv"] < items and st["vb"] < nbytes),
-            "max_file_bytes": MAX_FILE_BYTES, "max_seconds": int(MAX_SECONDS), "used_seconds": int(V.USED_SECONDS), "types": ["video/mp4", "video/quicktime", "video/webm"]}
+            "max_file_bytes": MAX_FILE_BYTES, "max_seconds": int(MAX_SECONDS), "used_seconds": int(V.used_seconds()), "types": ["video/mp4", "video/quicktime", "video/webm"]}
 
 
 def description_text(summary: Any, lines: Any, transcript: Any = "", sound_kept: bool = False) -> str:

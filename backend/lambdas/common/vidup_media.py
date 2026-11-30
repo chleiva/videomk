@@ -145,7 +145,7 @@ def probe(path: Any) -> Dict[str, Any]:
         raise Rejected("not_video") from None
 
 
-def validate(info: Dict[str, Any], max_seconds: float = V.MAX_SOURCE_SECONDS) -> Dict[str, Any]:
+def validate(info: Dict[str, Any], max_seconds: float = V.MAX_SOURCE_SECONDS, used: Optional[float] = None) -> Dict[str, Any]:
     """Raises Rejected for anything outside the limits; returns the facts the record keeps: {w, h, source_duration, duration, fps, has_audio, aspect, orientation, container, codec}.
     `max_seconds`: the longest source (a phone clip: 10 minutes; a RAW library video: V.LIBRARY_MAX_SOURCE_SECONDS)."""
     fmt = info.get("format") or ""
@@ -171,7 +171,7 @@ def validate(info: Dict[str, Any], max_seconds: float = V.MAX_SOURCE_SECONDS) ->
     fps = float(v.get("fps") or 0.0)
     if fps > V.MAX_FPS:
         raise Rejected("fps")
-    used = min(V.USED_SECONDS, dur)
+    used = min(V.USED_SECONDS if used is None else used, dur)   # `used`: the length this clip was made for (V.rec_used_seconds)
     return {"w": w, "h": h, "source_duration": round(dur, 2), "duration": round(used, 2), "fps": round(fps, 2) if fps else None, "has_audio": bool(info.get("audio")),
             "aspect": V.aspect_label(w, h), "orientation": V.orientation(w, h), "container": fmt.split(",")[0], "codec": v["codec"]}
 
@@ -183,28 +183,37 @@ def mezzanine_scale(w: int, h: int, long_side: int = V.MEZZ_LONG_SIDE) -> Tuple[
     return max(2, int(w * k) // 2 * 2), max(2, int(h * k) // 2 * 2)
 
 
-def transcode(src: Any, out: str, info: Dict[str, Any], start: float = 0.0) -> None:
-    """src -> out: H.264 mp4, the FIRST 5 SECONDS only, displayed orientation baked in, <=1080p-class, 30 fps at most, yuv420p, NO audio, NO metadata, faststart.
-    Every argument is a constant or a number we computed. Raises Rejected('unreadable') if ffmpeg fails or produces nothing."""
+def transcode(src: Any, out: str, info: Dict[str, Any], start: float = 0.0, used: Optional[float] = None) -> None:
+    """src -> out: H.264 mp4, the FIRST `used` SECONDS only (default V.USED_SECONDS, at most V.HARD_MAX_USED_SECONDS), displayed orientation baked in, <=1080p-class, 30 fps at most, yuv420p,
+    NO audio, NO metadata, faststart. Every argument is a constant or a number we computed. Raises Rejected('unreadable') if ffmpeg fails or produces nothing."""
+    used = float(min(V.HARD_MAX_USED_SECONDS, V.USED_SECONDS if used is None else used))
     ow, oh = mezzanine_scale(info["w"], info["h"])
-    cmd = [ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", *_inp(src, ss=start, t=V.USED_SECONDS, threads=THREADS),   # only 5 s are decoded (from `start`, 0 for a phone clip); -threads before -i bounds the decoder (a 4K 10-bit HEVC clip needs 1.4 GB unbounded, 0.85 GB with 2)
+    cmd = [ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", *_inp(src, ss=start, t=used, threads=THREADS),   # only `used` s are decoded (from `start`, 0 for a phone clip); -threads before -i bounds the decoder (a 4K 10-bit HEVC clip needs 1.4 GB unbounded, 0.85 GB with 2)
            "-map", "0:v:0", "-an", "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1",
-           "-vf", f"scale={ow}:{oh}:flags=bilinear,setsar=1,fps={V.MEZZ_FPS}", "-t", f"{V.USED_SECONDS:g}",
+           "-vf", f"scale={ow}:{oh}:flags=bilinear,setsar=1,fps={V.MEZZ_FPS}", "-t", f"{used:g}",
            "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-profile:v", "high", "-threads", str(THREADS),
-           "-fflags", "+bitexact", "-flags:v", "+bitexact", "-movflags", "+faststart", "-fs", str(20_000_000), "-f", "mp4", out]
+           "-fflags", "+bitexact", "-flags:v", "+bitexact", "-movflags", "+faststart", "-fs", str(mezz_max_bytes(used)), "-f", "mp4", out]
     try:
-        proc = _run(cmd)
+        proc = _run(cmd, timeout=int(max(RUN_TIMEOUT_S, used * 6)))   # 90 s up to 15 s of video, 120 s for 20 s (a 4K60 HEVC decode is the slow case; the function allows 240 s)
     except subprocess.TimeoutExpired:
         raise Rejected("unreadable", "transcode timeout") from None
     if proc.returncode != 0 or not os.path.exists(out) or os.path.getsize(out) < 1000:
         raise Rejected("unreadable", "transcode failed")
 
 
-def extract_audio(src: Any, out: str, start: float = 0.0) -> bool:
-    """The 5 s of the clip's sound (from `start`) as a small AAC file (mono, 24 kHz, no metadata). False when there is no usable sound (no stream, silent decode failure)."""
-    cmd = [ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", *_inp(src, ss=start, t=V.USED_SECONDS),
+MEZZ_BYTES_PER_SECOND = 4_000_000   # the ceiling of the kept copy: 20 MB for 5 s as before (a 1080p30 crf 23 copy is 0.3 to 1.5 MB a second), the same allowance per second for a longer clip
+
+
+def mezz_max_bytes(used: float) -> int:
+    return int(max(20_000_000, float(used) * MEZZ_BYTES_PER_SECOND))
+
+
+def extract_audio(src: Any, out: str, start: float = 0.0, used: Optional[float] = None) -> bool:
+    """The `used` seconds of the clip's sound (from `start`) as a small AAC file (mono, 24 kHz, no metadata). False when there is no usable sound (no stream, silent decode failure)."""
+    used = float(min(V.HARD_MAX_USED_SECONDS, V.USED_SECONDS if used is None else used))
+    cmd = [ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error", "-nostdin", *_inp(src, ss=start, t=used),
            "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1", "-ac", "1", "-ar", "24000", "-c:a", "aac", "-b:a", "48k",
-           "-t", f"{V.USED_SECONDS:g}", "-fflags", "+bitexact", "-movflags", "+faststart", "-f", "mp4", out]
+           "-t", f"{used:g}", "-fflags", "+bitexact", "-movflags", "+faststart", "-f", "mp4", out]
     try:
         proc = _run(cmd)
     except subprocess.TimeoutExpired:

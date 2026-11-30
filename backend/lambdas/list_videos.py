@@ -288,6 +288,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                 out["preview_gif_url"] = it["preview_gif_url"]
             if "cover_url" in it:
                 out["cover_url"] = it["cover_url"]
+            out.update(making.used_view(it, loc))   # R243: what a finished video used of the person's photos and videos (used, left_out, left_out_line); {} otherwise
             out.update(making.prepare_view(it))   # R192: `phase: "preparing"` while the request's library videos are made ready; `skipped_media` on a video made without some of them
             mk = making.for_owner(it, user_id, loc)   # a video being made: the scenes done so far, one plain line in the app's language, the sentence being narrated (docs/CREATE_API.md "Making status"); None otherwise
             if mk:

@@ -255,6 +255,26 @@ def prepare_view(item: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+def used_view(item: Dict[str, Any], locale: str) -> Dict[str, Any]:
+    """R243 (docs/ONE_FLOW_PHOTOS_VIDEOS_DESIGN_2026-11-30.md section 1, "Done"): what a FINISHED video used of the person's photos and videos. `used: {photos, clips, total}` and `left_out: {count}` always
+    (when the plan recorded it), plus the server text `left_out_line` in the person's language ONLY when something was left out. Shown once, after the video; nothing before Create, nothing while it is made.
+    Empty for a video that is not finished or has no record (made before this, or without photos and clips)."""
+    u = item.get("media_used")
+    if not isinstance(u, dict) or str(item.get("status") or "").upper() != "COMPLETE":
+        return {}
+    try:
+        pu, cu, total = int(u.get("photos_used") or 0), int(u.get("clips_used") or 0), int(u.get("total") or 0)
+    except (TypeError, ValueError):
+        return {}
+    if total <= 0:
+        return {}
+    left = max(0, total - pu - cu)
+    out: Dict[str, Any] = {"used": {"photos": pu, "clips": cu, "total": total}, "left_out": {"count": left}}
+    if left > 0:
+        out["left_out_line"] = i18n.t("video.left_out_line", locale, n=pu + cu, total=total)
+    return out
+
+
 def for_owner(item: Dict[str, Any], user_id: Optional[str], locale: str) -> Optional[Dict[str, Any]]:
     """What the routes call: the Making status with signed thumbnail URLs, only when `user_id` (the authenticated caller) owns the record. Thumbnails are the person's own
     content (their photos, their slides): nobody else ever gets a URL, and the URLs are short-lived."""

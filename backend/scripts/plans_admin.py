@@ -50,6 +50,8 @@ NOTES = {
     "lv_enabled_free": "long-video summaries on the Free plan (false: 403 plan_no_long_video)", "lv_enabled_pro": "long-video summaries on Pro", "lv_enabled_max": "long-video summaries on Max",
     "lv_jobs_per_day_free": "long-video jobs a Free person may start per UTC day (429 daily_limit)", "lv_jobs_per_day_pro": "same, Pro", "lv_jobs_per_day_max": "same, Max",
     "photos_per_video_free": "photos one Free video may use (403 plan_photos above; at most the technical 300)", "photos_per_video_pro": "same, Pro", "photos_per_video_max": "same, Max (unlimited/test accounts only have the technical maximum)",
+    "video_clip_seconds": "seconds of each phone / My media video a clip uses (3 to 20; the apps cut this much, capabilities.video_upload.used_seconds)", "video_clips_per_day_free": "clip analyses a Free person may start per UTC day (unset: 3)",
+    "video_clips_per_day_pro": "same, Pro (unset: 10)", "video_clips_per_day_max": "same, Max (unset: 25)",
 }
 
 

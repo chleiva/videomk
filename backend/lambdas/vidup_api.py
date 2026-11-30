@@ -110,9 +110,11 @@ def create(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
     if isinstance(size, bool) or not isinstance(size, int) or size < 1000 or ctype not in V.MIME_OK or not isinstance(use_audio, bool) or (digest and not V.HASH_RE.match(digest)):
         plans.log_clip_refusal("vidup_api.create", "bad_request", user=user, status=400)
         return _err(400, "bad_request", "vidup.bad_file", loc)
-    if size > V.MAX_BYTES:
+    used = V.used_seconds(cfg)   # R243: the knob `video_clip_seconds`: how much of this video the clip uses; the upload allowance follows it
+    max_bytes = V.max_bytes_for(used)
+    if size > max_bytes:
         plans.log_clip_refusal("vidup_api.create", "too_big", user=user, status=413)
-        return _err(413, "too_big", "vidup.too_big", loc, max=V.MAX_BYTES // (1024 * 1024))
+        return _err(413, "too_big", "vidup.too_big", loc, max=max_bytes // (1024 * 1024))
     try:   # switches and the plan's right: before any cost
         plan, rights = V.check(user, cfg)
     except V.Paused:
@@ -135,11 +137,11 @@ def create(user: str, event: Dict[str, Any], loc: str) -> Dict[str, Any]:
         return _resp(e.error.status, e.error.body(loc), {"Content-Language": loc, **({"Retry-After": "3600"} if e.error.status == 429 else {})})
     import uuid
     cid = uuid.uuid4().hex
-    V.put_record(user, cid, {"status": V.PENDING, "use_audio": use_audio, "size_bytes": size, "count_day": day, "created": int(time.time()), "plan": plan})
+    V.put_record(user, cid, {"status": V.PENDING, "use_audio": use_audio, "size_bytes": size, "count_day": day, "created": int(time.time()), "plan": plan, "used_seconds": used})   # the worker reads the length from here (it has no access to the knob)
     post = s3().generate_presigned_post(Bucket=bucket(), Key=V.in_key(user, cid), Fields={"Content-Type": ctype},
-                                        Conditions=[{"Content-Type": ctype}, ["content-length-range", 1, V.MAX_BYTES]], ExpiresIn=V.UPLOAD_SECONDS)
+                                        Conditions=[{"Content-Type": ctype}, ["content-length-range", 1, max_bytes]], ExpiresIn=V.UPLOAD_SECONDS)
     left = max(0, int(rights["video_clips_per_day"]) - V.used_today(user, day))
-    return _resp(201, {"id": cid, "upload": {"url": post["url"], "fields": post["fields"]}, "expires_in": V.UPLOAD_SECONDS, "max_bytes": V.MAX_BYTES, "used_seconds": V.USED_SECONDS,
+    return _resp(201, {"id": cid, "upload": {"url": post["url"], "fields": post["fields"]}, "expires_in": V.UPLOAD_SECONDS, "max_bytes": max_bytes, "used_seconds": used,
                        "use_audio": use_audio, "clips_left_today": left}, {"Content-Language": loc})
 
 
@@ -199,9 +201,10 @@ def analyse(user: str, cid: str, loc: str) -> Dict[str, Any]:
     except ClientError:
         V.release_budget(day, V.WORST_CASE_USD)
         return _err(400, "unfinished", "vidup.unfinished", loc)
-    if int(head.get("ContentLength", 0)) > V.MAX_BYTES:
+    allowed = V.max_bytes_for(V.rec_used_seconds(rec))   # the allowance the slot was made with
+    if int(head.get("ContentLength", 0)) > allowed:
         V.release_budget(day, V.WORST_CASE_USD)
-        return _err(413, "too_big", "vidup.too_big", loc, max=V.MAX_BYTES // (1024 * 1024))
+        return _err(413, "too_big", "vidup.too_big", loc, max=allowed // (1024 * 1024))
     if not V.update_record(user, cid, {"status": V.ANALYSING, "budget_day": day, "budget_reserved": V.WORST_CASE_USD, "started": int(time.time())}, expect=V.PENDING):
         V.release_budget(day, V.WORST_CASE_USD)   # another request got there first
         return _resp(202, {"clip": view(V.get_record(user, cid) or rec, loc)}, {"Content-Language": loc})

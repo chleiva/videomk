@@ -44,7 +44,7 @@ UPLOAD_RESERVE_USD = 0.01            # reserved against the day's global ceiling
 PENDING_MAX_S = 12 * 3600            # an upload nobody finished (the app was closed): space and counters come back
 PROCESSING_MAX_S = 2 * 3600          # the worker died (a bulk may wait in the function's queue for a while: throttled events are retried by Lambda): the video becomes `failed` (retry = complete again)
 DONE_MAX_S = 24 * 3600               # `failed` and `rejected` rows are removed after a day
-USED_SECONDS = int(V.USED_SECONDS)
+USED_SECONDS = int(V.USED_SECONDS)   # the code default; the live value is V.used_seconds() (the knob `video_clip_seconds`)
 MIME_EXT = {"video/mp4": "mp4", "video/x-m4v": "mp4", "video/quicktime": "mov", "video/webm": "webm"}
 EXT_TYPE = {"mp4": "video/mp4", "mov": "video/quicktime", "webm": "video/webm"}
 EXT_FORMAT = {"mp4": "mov", "mov": "mov", "webm": "matroska"}   # the forced input format for ffmpeg (never guessed from the bytes)
@@ -627,7 +627,7 @@ def video_json(user: str, it: Dict[str, Any], *, full: bool = False) -> Dict[str
     mid = it["sk"][2:]
     out: Dict[str, Any] = {"id": mid, "kind": "video", "original": True, "added": (it.get("added") or "") + "Z" if it.get("added") else None, "w": int(it.get("w") or 0), "h": int(it.get("h") or 0),
                            "bytes": int(it.get("size_b") or 0), "duration": float(it.get("dur") or 0), "has_audio": bool(it.get("aud")), "sound": False, "description": it.get("desc") or "",
-                           "used_seconds": USED_SECONDS, "thumb_url": lib.link(lib.thumb_key(user, mid), lib.THUMB_LINK_SECONDS), "collections": sorted(it.get("cols") or [])}
+                           "used_seconds": int(V.used_seconds()), "thumb_url": lib.link(lib.thumb_key(user, mid), lib.THUMB_LINK_SECONDS), "collections": sorted(it.get("cols") or [])}
     if it.get("fps"):
         out["fps"] = float(it["fps"])
     if it.get("taken"):

@@ -83,6 +83,7 @@ def test_capabilities_english_matches_the_golden_file(monkeypatch):
 
 # the exact English texts as they were before the catalog existed
 ENGLISH_BEFORE = [
+    ("video.left_out_line", {"n": 38, "total": 500}, "Your video uses 38 of your 500 photos and videos, the ones that fit its length best."),   # R243
     ("err.unauthorized", {}, "Unauthorized"), ("err.forbidden", {}, "Forbidden"), ("err.generic", {}, "Something went wrong. Please try again."),
     ("err.server_config", {}, "Server configuration error"), ("err.not_found", {}, "not found"), ("err.busy", {}, "Busy, please try again."),
     ("create.prompt_required", {}, "'prompt' is required"), ("create.prompt_min", {"min": 10}, "'prompt' must be at least 10 characters"),

@@ -205,6 +205,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             **({"own_media_only": True} if item.get("own_media_only") is True else {}),   # the video was made from the person's own photos and clips only, no stock pictures (docs/OWN_MEDIA_ONLY.md); absent = off
             **({"treatment": "on"} if item.get("treatment") == "on" else {}),   # planner v3 wrote a treatment before the beat sheet (docs/ENGINE_V3_TREATMENT.md); absent = off
             **making.prepare_view(item),   # R192: skipped_media (library videos left out of this video: the app says "Made without 1 clip")
+            **making.used_view(item, loc),   # R243: used {photos, clips, total}, left_out {count} and the server text left_out_line (only when some were not used), shown once, after the video
         },
     )
 
