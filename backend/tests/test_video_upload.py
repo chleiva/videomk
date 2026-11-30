@@ -78,7 +78,7 @@ def env(plans_on, monkeypatch):
     def moderate_image(sheet, detail=None):   # R256: a person's own clip is moderated like a moment (`moderate_image_moment`: only the provider's own flag refuses); the fake answers for both names
         m.mod_img += 1
         if detail is not None:
-            detail.update(flagged=bool(m.mod), score=m.mod_score, category="violence")
+            detail.update(flagged=getattr(m, "mod_flagged", bool(m.mod)), score=m.mod_score, category="violence")
         return m.mod
 
     def vision(sheet):

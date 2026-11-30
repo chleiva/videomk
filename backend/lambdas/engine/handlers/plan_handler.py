@@ -249,8 +249,9 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                                               photo_cap=capacity["photo_cap"] if capacity else None, **({"clips": video_assets, "pool_photos": pool["photo_pool"]} if sees else {}))
         if sees and story and story.get("clips_seen"):   # the story SAW the videos: the director is given exactly the video items it chose (each used once, the clips' own rule); what it left out is left out
             chosen = set(curate.used_clip_ids(story))
-            logging.warning("STORY_CLIPS seen=%s chosen=%s unused=%s sources_chosen=%s", len(story["clips_seen"]), len(chosen), len(story.get("clips_unused") or []),
-                            len({a["moment"]["src"] for a in video_assets if a["id"] in chosen and a.get("moment")}))
+            tu = story.get("clips_topped_up") or {}
+            logging.warning("STORY_CLIPS seen=%s chosen=%s unused=%s sources_chosen=%s topped_up=%s topped_up_speech=%s", len(story["clips_seen"]), len(chosen), len(story.get("clips_unused") or []),
+                            len({a["moment"]["src"] for a in video_assets if a["id"] in chosen and a.get("moment")}), int(tu.get("n") or 0), int(tu.get("speech") or 0))   # R256: how many of the chosen clips the share brought back (ids are in story_ids)
             from common import understand
             video_assets = understand.chosen_view(video_assets, chosen)
         elif sees:

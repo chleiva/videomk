@@ -370,12 +370,43 @@ def forget_hash(user: str, digest: str) -> None:
     _table().delete_item(Key={"user_id": f"vidhash:{user}", "day": digest})
 
 
+BAD_HASH_RULE = 2   # R256: the version of the rules a refusal mark was written under (2: the person's OWN files are judged like moments: only the provider's own flag or a confirmed vision verdict is a refusal that is final)
+
+
+def bad_hash_mark(digest: str) -> Optional[Dict[str, Any]]:
+    """The stored mark of a refused file (`vidbad`): {code, reason?, confirmed?, rule?, ttl}, or None."""
+    if not HASH_RE.match(digest or ""):
+        return None
+    return _table().get_item(Key={"user_id": "vidbad", "day": digest}).get("Item") or None
+
+
+def mark_confirmed(item: Optional[Dict[str, Any]]) -> bool:
+    """Is this mark a CONFIRMED refusal under today's rules (a confirmed vision verdict category, or the provider's own `flagged`)? Marks written since R256 say so (`confirmed`). Older rows cannot be told apart:
+    a `policy:<category>` reason is a confirmed verdict (sure and confirmed by a second reading: the rule has not changed); everything else (`moderation:*` written when the provider's category SCORE of 0.2 refused a file
+    as well as its flag, a transcript refusal, a library mark that stored no reason) is NOT confirmed, so the file is judged again with today's rules."""
+    if not item:
+        return False
+    c = item.get("confirmed")
+    if isinstance(c, bool):
+        return c
+    reason = str(item.get("reason") or "")
+    if reason.startswith("policy:"):
+        from common import safety
+        return reason.split(":", 1)[1] in safety.CATEGORIES   # not "unsure", "unreadable", "check failed (...)"
+    return False
+
+
 def is_bad_hash(digest: str) -> bool:
-    return bool(HASH_RE.match(digest or "") and _table().get_item(Key={"user_id": "vidbad", "day": digest}).get("Item"))
+    """Refuse this file on its hash alone, with no paid call? Only when its mark is a CONFIRMED refusal (`mark_confirmed`). An unconfirmed mark sends the file through the checks again (`vidup_analyse`: VIDBAD_REJUDGED)."""
+    return mark_confirmed(bad_hash_mark(digest))
 
 
-def mark_bad_hash(digest: str, code: str, reason: str = "") -> None:
-    _table().put_item(Item={"user_id": "vidbad", "day": digest, "code": code, **({"reason": reason[:60]} if reason else {}), "ttl": int(time.time()) + TTL_BAD_S})
+def mark_bad_hash(digest: str, code: str, reason: str = "", confirmed: bool = False) -> None:
+    _table().put_item(Item={"user_id": "vidbad", "day": digest, "code": code, **({"reason": reason[:60]} if reason else {}), "confirmed": bool(confirmed), "rule": BAD_HASH_RULE, "ttl": int(time.time()) + TTL_BAD_S})
+
+
+def clear_bad_hash(digest: str) -> None:
+    _table().delete_item(Key={"user_id": "vidbad", "day": digest})
 
 
 def claim_cost(user: str, cid: str, video_id: str) -> bool:

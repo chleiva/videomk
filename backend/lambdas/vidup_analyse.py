@@ -18,6 +18,7 @@ import logging
 import os
 import re
 import tempfile
+import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -75,8 +76,9 @@ def _openai_key() -> str:
 
 
 # ----------------------------------------------------------------------------- the model calls (module functions: tests replace them)
-def moderate_image(sheet: bytes) -> Optional[str]:
-    return media_policy.moderation(image=sheet, key=_openai_key())
+def moderate_image(sheet: bytes, detail: Optional[Dict[str, Any]] = None) -> Optional[str]:
+    """The library's own ingest (My media): the 0.2 category score refuses as well as the provider's flag (`detail` says which: `flagged`)."""
+    return media_policy.moderation(image=sheet, key=_openai_key(), detail=detail)
 
 
 def moderate_text(text: str) -> Optional[str]:
@@ -172,6 +174,42 @@ def _real_verdict(reason: str) -> bool:
     return (r.startswith("policy:") and r.split(":", 1)[1] in safety.CATEGORIES) or (r.startswith("moderation:") and r != "moderation:unavailable")
 
 
+_JUDGE = threading.local()   # the re-judgement of ONE file in progress in this invocation (a function invocation handles one file at a time)
+
+
+def _start_rejudge(digest: str, mark: Dict[str, Any]) -> None:
+    """R256: the file's hash carries a mark that is NOT a confirmed refusal under today's rules (an old one: `vidup.mark_confirmed`): it goes through the checks as if it were new; `_settle_rejudge` clears or rewrites it."""
+    _JUDGE.rejudge = {"hash": digest, "old": str(mark.get("reason") or mark.get("code") or "none")[:60]}
+
+
+def _settle_rejudge(outcome: str, reason: str = "") -> None:
+    """The end of a re-judgement: `allowed` clears the mark; `refused` rewrites it as CONFIRMED (a hash re-judged and refused again is final: no loops); `error` (the checks could not run) leaves it for the next try.
+    Logged as VIDBAD_REJUDGED hash=<first 12 characters> old_reason=<the old category> outcome=: no content, no path, no word."""
+    rj, _JUDGE.rejudge = getattr(_JUDGE, "rejudge", None), None
+    if not rj:
+        return
+    try:
+        if outcome == "allowed":
+            V.clear_bad_hash(rj["hash"])
+        elif outcome == "refused":
+            V.mark_bad_hash(rj["hash"], "rejected", reason, confirmed=True)
+    except Exception:   # noqa: BLE001
+        logger.warning("VIDBAD_REJUDGE_NOT_RECORDED")
+    logger.warning("VIDBAD_REJUDGED hash=%s old_reason=%s outcome=%s", rj["hash"][:12], rj["old"], outcome)
+
+
+def _check_bad_hash(digest: str, rejudge: bool = True) -> None:
+    """A file whose hash is marked: refused on the hash alone when the mark is a CONFIRMED refusal; otherwise (an old mark) it is judged again (`rejudge`) or, for one cut of a long video (`rejudge=False`), simply
+    not held against it. Raises Outcome when refused."""
+    mark = V.bad_hash_mark(digest) if digest else None
+    if not mark:
+        return
+    if V.mark_confirmed(mark):
+        raise Outcome("rejected", reason="known_bad_hash", stage="hash")
+    if rejudge:
+        _start_rejudge(digest, mark)
+
+
 def _delete(key: str) -> None:
     try:
         s3().delete_object(Bucket=bucket(), Key=key)
@@ -188,9 +226,10 @@ def _clean_lines(d: Dict[str, Any], n: int) -> Tuple[List[str], str]:
 class Outcome(Exception):
     """A clean refusal decided by the checks. `code` is what the apps map to wording."""
 
-    def __init__(self, code: str, bad: bool = False, strike: bool = False, reason: str = "", stage: str = ""):
+    def __init__(self, code: str, bad: bool = False, strike: bool = False, reason: str = "", stage: str = "", confirmed: bool = False):
         super().__init__(code)
         self.code, self.bad, self.strike = code, bad, strike
+        self.confirmed = confirmed   # R256: the refusal is final under today's rules (the provider's own flag, or a confirmed vision verdict): the hash mark says so and the file is refused on its hash alone next time
         self.reason, self.stage = reason, stage   # INTERNAL only (record and log, never shown to the person): which check said no and with which category
 
 
@@ -231,8 +270,7 @@ def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: 
             fh.write(chunk)
     digest = h.hexdigest()
     lap("download")
-    if V.is_bad_hash(digest):   # a file that was refused before: refused again, with no paid call at all
-        raise Outcome("rejected", reason="known_bad_hash", stage="hash")
+    _check_bad_hash(digest)   # a file that was refused before (and the refusal is final): refused again, with no paid call at all; an old unconfirmed mark: judged again below
     tag = f"{digest}:{'a' if use_audio else 'n'}"
     prior = V.find_by_hash(user, tag)
     if prior and prior != cid:
@@ -296,7 +334,7 @@ def _decide_and_keep(user: str, cid: str, use_audio: bool, facts: Dict[str, Any]
     if why:
         # a strike only for a zero-tolerance category (R251 for moments, R256 for the person's own clips); a flagged file is still refused again without a paid call (`bad`) when the provider's flag is real
         _event("REFUSED", moment, cid, stage="moderation", category=why, score=detail.get("score"), strike=_real_verdict(why) and _zero(why))
-        raise Outcome("rejected", bad=False if moment else _real_verdict(why), strike=_real_verdict(why) and _zero(why), reason=str(why), stage="moderation")
+        raise Outcome("rejected", bad=False if moment else _real_verdict(why), strike=_real_verdict(why) and _zero(why), reason=str(why), stage="moderation", confirmed=_real_verdict(why))   # (only the provider's own flag reaches here)
     if not moment and float(detail.get("score") or 0.0) >= media_policy.MODERATION_MAX_SCORE:
         _clip_event("CLIP_MODERATION_SCORE", cid, score=detail.get("score"), category=detail.get("category"), allowed=True)   # the raw 0.2 score that used to refuse (and strike): logged, not acted on
     ok, reason, verdict, usd = vision_verdict(sheet)
@@ -312,7 +350,7 @@ def _decide_and_keep(user: str, cid: str, use_audio: bool, facts: Dict[str, Any]
             real = bool(real and _zero(reason))
         else:
             _clip_event("CLIP_REFUSED", cid, stage="verdict", category=reason, strike=real)
-        raise Outcome("rejected", bad=real, strike=real, reason=str(reason), stage="verdict")
+        raise Outcome("rejected", bad=real, strike=real, reason=str(reason), stage="verdict", confirmed=real)
     # ---- the sound (only if chosen)
     audio_state, transcript, audio_used = ("off" if not use_audio else ("none" if not facts["has_audio"] else "pending")), "", False
     if have_audio:
@@ -398,8 +436,10 @@ def _analyse_library(user: str, cid: str, rec: Dict[str, Any], parts: Dict[str, 
     if not raw.is_raw(row):
         raise Outcome("rejected")   # the library video was deleted while it was being prepared
     digest = str(row.get("hash") or "")
-    if V.is_bad_hash(digest):
-        raise Outcome("rejected")
+    try:
+        _check_bad_hash(digest, rejudge=not rec.get("moment"))
+    except Outcome:
+        raise Outcome("rejected")   # (the answer is generic: the stage and the reason are not for the person)
     tm: Dict[str, int] = {}
     t_mark = [time.time()]
 
@@ -460,22 +500,26 @@ EMBED_USD = 0.0005   # one image embedding (list price estimate; the call does n
 def _ingest(user: str, mid: str, row: Dict[str, Any], parts: Dict[str, float]) -> Tuple[Dict[str, Any], bool]:
     """The work at add, in order: same file? -> read the facts -> the first seconds and a few frames of the body -> the silent verdict -> posters -> embedding. Returns (facts, nov)."""
     digest = row.get("hash")
-    if digest and V.is_bad_hash(str(digest)):
-        raise Outcome("rejected")
+    if digest:
+        try:
+            _check_bad_hash(str(digest))   # R256: a confirmed mark refuses at once; an old one is judged again (the library's own rule is the 0.2 score one: a refusal here is confirmed only when the provider flagged the picture)
+        except Outcome:
+            raise Outcome("rejected")
     src = library_source(user, mid, row)
     info = M.probe(src)
     facts = M.validate(info, V.LIBRARY_MAX_SOURCE_SECONDS)
     facts.update({"created": info.get("created"), "rotation": int((info.get("video") or {}).get("rotation") or 0), "audio_codec": (info.get("audio") or {}).get("codec")})
     samples = M.sample(src, facts["source_duration"])
     sheet = M.contact_sheet(samples)
-    why = moderate_image(sheet)
+    mod: Dict[str, Any] = {}
+    why = moderate_image(sheet, mod)
     if why:
-        raise Outcome("rejected", bad=_real_verdict(why), strike=_real_verdict(why))
+        raise Outcome("rejected", bad=_real_verdict(why), strike=_real_verdict(why), reason=str(why), confirmed=bool(mod.get("flagged")) and _real_verdict(why))
     ok, reason, _verdict, usd = vision_verdict(sheet)
     parts["vision"] = usd
     if not ok:
         real = _real_verdict(reason) and reason != "policy:unsure"
-        raise Outcome("rejected", bad=real, strike=real)
+        raise Outcome("rejected", bad=real, strike=real, reason=str(reason), confirmed=real)
     i = M.pick_poster(samples)
     big = samples[i][1]
     try:
@@ -505,6 +549,7 @@ def ingest_library(user: str, mid: str) -> str:
     parts: Dict[str, float] = {}
     reserved_day, reserved = str(row.get("bday") or V.today()), float(row.get("bres") or raw.UPLOAD_RESERVE_USD)
     status, code, facts, nov = "failed", "check_failed", {}, False
+    _JUDGE.rejudge = None
     try:
         if not row.get("hash"):   # no sha256 from the client: the server fingerprint says whether this file is already in the library
             dup = raw.claim_fingerprint(user, mid, row)
@@ -515,24 +560,29 @@ def ingest_library(user: str, mid: str) -> str:
             row = lib.get_item(user, mid, ready_only=False) or row
         facts, nov = _ingest(user, mid, row, parts)
         status, code = "ready", ""
+        _settle_rejudge("allowed")   # an old unconfirmed mark on this file: judged again, passed: the mark is cleared
     except Outcome as o:
         status, code = "rejected", "rejected"
         if o.bad and row.get("hash"):
             try:
-                V.mark_bad_hash(str(row["hash"]), o.code)
+                V.mark_bad_hash(str(row["hash"]), o.code, o.reason, o.confirmed)
             except Exception:   # noqa: BLE001
                 logger.warning("VIDUP_BAD_HASH_NOT_RECORDED")
         if o.strike:
             _strike(user, o.code, f"library:{mid}")
+        _settle_rejudge("refused", o.reason)   # judged again and refused: the mark is rewritten as confirmed (no loop)
     except M.Rejected as e:
+        _settle_rejudge("error")
         if e.code == "unreadable":
             logger.warning("VIDUP_LIBRARY_UNREADABLE user=%s id=%s why=%s", user, mid, e.detail)
             status, code = "failed", "check_failed"   # could not be read this time: retryable
         else:
             status, code = "rejected", LIBRARY_CODES.get(e.code, "unsupported")
     except Technical as e:
+        _settle_rejudge("error")
         logger.warning("VIDUP_LIBRARY_FAILED user=%s id=%s why=%s", user, mid, e)
     except Exception:   # noqa: BLE001 - fails closed
+        _settle_rejudge("error")
         logger.exception("VIDUP_LIBRARY_ERROR user=%s id=%s", user, mid)
     parts["compute"] = round((time.time() - started) * V.ANALYSE_MEMORY_GB * V.LAMBDA_USD_PER_GB_S, 6)
     cost = round(sum(parts.values()), 6)
@@ -575,27 +625,33 @@ def run(user: str, cid: str) -> str:
     final, status = {}, V.FAILED
     tm: Dict[str, int] = {}
     why: Dict[str, str] = {}   # internal reason and stage of a refusal or a failure: record and log only, never in an answer to the person
+    _JUDGE.rejudge = None
     try:
         final = analyse(user, cid, rec, parts, tm)
         status = V.READY
+        _settle_rejudge("allowed")   # R256: an old unconfirmed mark on this file: judged again with today's rules, passed: the mark is cleared
     except Outcome as o:
         status, final = V.REJECTED, {"code": o.code}
         why = {"reason": o.reason or "unspecified", "stage": o.stage or "unspecified"}
         if o.bad:
-            _mark_bad(user, cid, o.code, why.get("reason", ""))
+            _mark_bad(user, cid, o.code, why.get("reason", ""), o.confirmed)
         if o.strike:
             _strike(user, o.code, cid)
+        _settle_rejudge("refused", o.reason or "")   # judged again and refused: the mark is rewritten as CONFIRMED (a re-judged refusal is final: no loop)
     except M.Rejected as e:
         status, final = V.REJECTED, {"code": e.code}
         why = {"reason": f"file:{e.code}", "stage": "container"}
+        _settle_rejudge("error")
     except Technical as e:
         logger.warning("VIDUP_FAILED user=%s clip=%s why=%s", user, cid, e)
         status, final = V.FAILED, {"code": "check_failed"}
         why = {"reason": f"technical:{e}"[:60], "stage": "technical"}
+        _settle_rejudge("error")
     except Exception as e:   # noqa: BLE001 - fails closed
         logger.exception("VIDUP_ERROR user=%s clip=%s", user, cid)
         status, final = V.FAILED, {"code": "check_failed"}
         why = {"reason": f"error:{type(e).__name__}", "stage": "error"}
+        _settle_rejudge("error")
     compute = round((time.time() - started) * V.ANALYSE_MEMORY_GB * V.LAMBDA_USD_PER_GB_S, 6)
     parts["compute"] = compute
     cost = round(sum(parts.values()), 6) if final.get("dup_of") is None else compute
@@ -631,7 +687,7 @@ def run(user: str, cid: str) -> str:
     return status
 
 
-def _mark_bad(user: str, cid: str, code: str, reason: str = "") -> None:
+def _mark_bad(user: str, cid: str, code: str, reason: str = "", confirmed: bool = False) -> None:
     try:
         rec = V.get_record(user, cid) or {}
         if rec.get("moment"):   # R251: ONE cut of a long video was refused (the cut is what is shown, and each cut has its own verdict): the whole video's hash is not marked, the other moments are judged on their own
@@ -639,10 +695,10 @@ def _mark_bad(user: str, cid: str, code: str, reason: str = "") -> None:
         if rec.get("src_lib"):   # a library video: its hash is the key
             row = lib.get_item(user, str(rec["src_lib"]), ready_only=False) or {}
             if row.get("hash"):
-                V.mark_bad_hash(str(row["hash"]), code)
+                V.mark_bad_hash(str(row["hash"]), code, reason, confirmed)
             return
         obj = s3().get_object(Bucket=bucket(), Key=V.in_key(user, cid))
-        V.mark_bad_hash(V.sha256(obj["Body"].read(V.MAX_BYTES_HARD + 1)), code, reason)
+        V.mark_bad_hash(V.sha256(obj["Body"].read(V.MAX_BYTES_HARD + 1)), code, reason, confirmed)
     except Exception:   # noqa: BLE001
         logger.warning("VIDUP_BAD_HASH_NOT_RECORDED")
 
