@@ -145,6 +145,24 @@ struct ExperimentalTag: View {
 }
 
 /// R275: "Cartoon is experimental. Results can vary." Nothing for a look that is not experimental. No dialog, no question.
+/// R277: once the one-time experimental refund is used, the first few times an experimental look is chosen, one calm line says what happens from here. It is only said: no dialog, no question.
+/// The count of times it was shown is kept on this phone (read once when the line is first built, so the line never vanishes while it is on screen).
+struct RefundUsedLine: View {
+    let look: String
+    let experimental: ExperimentalCaps
+    let local: RefundUsed?
+    @State private var seen = UserDefaults.standard.integer(forKey: "xref_line_seen")
+    @State private var counted = false
+    var body: some View {
+        let show = look != LookChoice.auto && ExperimentalRefundRules.showLine(experimental: experimental.isExperimental(look), caps: experimental.refund, local: local, seen: seen)
+        if show {
+            Text(tr("xref.line")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("refundUsedLine")
+                .onAppear { if !counted { counted = true; UserDefaults.standard.set(UserDefaults.standard.integer(forKey: "xref_line_seen") + 1, forKey: "xref_line_seen") } }
+        }
+    }
+}
+
 struct ExperimentalLine: View {
     let look: String
     let looks: LookCapabilities?

@@ -600,6 +600,7 @@ struct CreateView: View {
                             }
                             pills
                             ExperimentalLine(look: form.lookChoice.look, looks: create.caps.looks, experimental: create.caps.experimentalLooks)      // R275: one calm line while an experimental look is chosen
+                            RefundUsedLine(look: form.lookChoice.look, experimental: create.caps.experimentalLooks, local: model.refundUsed)      // R277: after the one-time refund is used, said the first few times (never asked)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }

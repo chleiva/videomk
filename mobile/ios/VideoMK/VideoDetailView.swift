@@ -90,7 +90,9 @@ struct VideoDetailView: View {
         .onDisappear { player?.pause(); watcher?.stop(); watcher = nil; model.tabBarHidden = false }
         .onAppear { model.tabBarHidden = true }
         .onChange(of: model.isPlayingVideo) { _, playing in if playing { ended = false } }
-        .sheet(isPresented: $showInfo) { VideoInfoSheet(description: videoDescription ?? "", look: model.appliedLook(for: videoID), looks: model.createModel.caps.looks, experimental: model.video(videoID)?.experimental == true ? model.createModel.caps.experimentalLooks : nil) }
+        .sheet(isPresented: $showInfo) { VideoInfoSheet(description: videoDescription ?? "", look: model.appliedLook(for: videoID), looks: model.createModel.caps.looks, experimental: model.video(videoID)?.experimental == true ? model.createModel.caps.experimentalLooks : nil,
+                                                  refund: model.video(videoID).flatMap { ExperimentalRefundRules.view(experimental: $0.experimental, caps: model.createModel.caps.experimentalLooks.refund, video: $0.experimentalRefund, local: model.refundUsed) },
+                                                  refundBusy: model.refundBusy, onRefund: { if let v = model.video(videoID) { model.takeRefund(v) } }) }
         .sheet(isPresented: $showFeedback) { FeedbackSheet(composer: model.makeFeedback(.afterVideo)) }
         .sheet(isPresented: $showReport) { ReportSheet(composer: model.makeReport(videoID: videoID)) }
         .fullScreenCover(isPresented: $revealCover, onDismiss: { player?.pause() }) {
@@ -366,8 +368,13 @@ struct VideoInfoSheet: View {
     var looks: LookCapabilities?
     /// R275: set when the video record says its look is experimental (the server's words for the tag, or the bundled ones): a small tag beside the look.
     var experimental: ExperimentalCaps?
+    /// R277: the quiet row of the one-time refund: the offer (one action, one confirmation) or the plain fact that it was used. nil: nothing.
+    var refund: RefundView?
+    var refundBusy = false
+    var onRefund: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
+    @State private var confirmRefund = false
     var body: some View {
         FittedSheet {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
@@ -387,6 +394,23 @@ struct VideoInfoSheet: View {
                     }
                     .accessibilityElement(children: .combine).accessibilityIdentifier("infoLook")      // the tag is hidden on its own; its word is added below
                     .accessibilityLabel([look.byAuto ? tr("looks.chosen_for_you", title) : title, look.why, experimental.map { ExperimentalRules.label($0) }].compactMap { $0 }.joined(separator: ". "))
+                }
+                switch refund {
+                case .offer(let credits)?:
+                    VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        Text(tr("xref.title")).font(.role(.headline)).foregroundStyle(Theme.text)
+                        Text(tr("xref.body")).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                        Button { confirmRefund = true } label: { Text(tr("xref.action")).frame(maxWidth: .infinity) }
+                            .buttonStyle(TonalButtonStyle()).disabled(refundBusy).accessibilityIdentifier("refundAction")
+                    }
+                    .accessibilityElement(children: .contain).accessibilityIdentifier("infoRefund")
+                    .confirmationDialog(tr("xref.confirm_title", credits), isPresented: $confirmRefund, titleVisibility: .visible) {
+                        Button(tr("xref.confirm")) { onRefund() }.accessibilityIdentifier("refundConfirm")
+                        Button(tr("xref.keep"), role: .cancel) {}.accessibilityIdentifier("refundKeep")
+                    } message: { Text(tr("xref.confirm_body")) }
+                case .used(let at)?:
+                    Text(tr("xref.used", ExperimentalRefundRules.date(at))).font(.role(.subhead)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("infoRefundUsed")
+                case nil: EmptyView()
                 }
                 ForEach(VideoInfoText.groups(description)) { g in
                     group(g.title) {
