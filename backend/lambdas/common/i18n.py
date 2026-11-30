@@ -329,6 +329,7 @@ EN: Dict[str, str] = {
     "cap.pick.real": "Real", "cap.pick.real_note": "Photos and footage",
     "cap.pick.whiteboard": "Whiteboard", "cap.pick.whiteboard_note": "Drawn by hand",
     "cap.pick.cartoon": "Cartoon", "cap.pick.cartoon_note": "Characters explain it",
+    "cap.experimental.label": "Experimental", "cap.experimental.note": "{look} is experimental. Results can vary.",   # R275: the tag on a look the owner marked experimental (common/experimental.py)
     "cap.pick.extra.board": "Characters explain at a board", "cap.pick.extra.board_note": "A board beside them is drawn by hand as they speak.",
     "cap.cast.auto": "Auto", "cap.cast.auto_note": "We pick for you. Or choose up to 3.",
     "cap.cast.conversation_note": "They talk it through.",
@@ -686,6 +687,7 @@ ES: Dict[str, str] = {
     "cap.pick.real": "Real", "cap.pick.real_note": "Fotos y video",
     "cap.pick.whiteboard": "Pizarra", "cap.pick.whiteboard_note": "Dibujado a mano",
     "cap.pick.cartoon": "Animado", "cap.pick.cartoon_note": "Personajes lo explican",
+    "cap.experimental.label": "Experimental", "cap.experimental.note": "{look} es experimental. Los resultados pueden variar.",
     "cap.pick.extra.board": "Los personajes explican en una pizarra", "cap.pick.extra.board_note": "A su lado, una pizarra se dibuja a mano mientras hablan.",
     "cap.cast.auto": "Auto", "cap.cast.auto_note": "Elegimos por ti. O elige hasta 3.",
     "cap.cast.conversation_note": "Lo conversan.",

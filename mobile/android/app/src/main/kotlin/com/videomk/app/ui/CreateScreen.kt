@@ -438,6 +438,8 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                         for (compactForm in listOf(false, true)) PillButton(if (compactForm) "" else castDesc, castDesc, Modifier.testTag("pillCast"), spoken = spoken, locked = locked, onClick = open, leading = { if (faces.isEmpty()) PillGlyph(Sym.Person) else PillFaces(faces) })
                     }
                 }
+                // R275: one calm line while an experimental look (cartoon today; the server's list) is chosen. No dialog, no question: it is only said.
+                if (caps.fromServer && picker != null) ExperimentalLine(options.lookChoice.look, picker, caps.experimentalLooks, Modifier.padding(top = Vmk.space.xs).testTag("experimentalLine"))
             }
         }
         // The attached area (spec 3.1, 3.5): the strip of every attached item, then ONE counter row (counter, one quiet status, one trailing action), then the estimate line when the server gave one.

@@ -40,7 +40,7 @@ import type { Answer, Capabilities, Form, Question } from "../../lib/create";
 import { capsNotice, classifyCaps, loadCaps } from "../../lib/capsLoad";
 import type { CapsPhase, CapsProblem } from "../../lib/capsLoad";
 import CapsLine, { SpokenCaps, spokenCaps } from "./CapsLine";
-import { AUTO, colorsApply, loadLook, lookHints, normalizeChoice, optionOf, presetFor, saveLook } from "../../lib/looks";
+import { AUTO, colorsApply, experimentalLine, loadLook, lookHints, normalizeChoice, optionOf, presetFor, saveLook } from "../../lib/looks";
 import type { LookChoice } from "../../lib/looks";
 import { createLock, planName } from "../../lib/plan";
 import { DECK_ASPECT, deckAspectWarning, deckCredits, deckGenerateExtras, deckMinutes } from "../../lib/deck";
@@ -687,6 +687,7 @@ export default function Composer() {
         </div>
 
         {lookLine && <p className="look-reset" role="status">{lookLine}</p>}{/* right above the pill it explains; it goes with the next choice */}
+        {looks && pick.look !== "auto" && (() => { const l = experimentalLine(pick.look, optionOf(looks, pick.look)?.label ?? pick.look, c.experimental, (name) => t("create.experimental_note", { look: name })); return l ? <p className="look-reset" data-testid="exp-line-create">{l}</p> : null; })()}{/* R275: one calm line while an experimental look is chosen; no dialog, no question */}
         </div>
 
         {locked ? (
@@ -706,7 +707,7 @@ export default function Composer() {
                 onPick={(id) => (id.startsWith("shape:") ? setForm(normalize({ ...f, platform: "other", aspect: id.slice(6) }, c)) : setForm(selectPlatform(f, c, id)))} />}
               <Menu label={t("create.pill_length")} triggerClass="pill" trigger={<><Icon name="clock" size={16} className="pill-glyph" /><span className="pill-v">{ready ? lengthLabel(minutes) : pv.length}</span><Icon name="chevdown" size={16} /></>} items={lengthItems}
                 onPick={(id) => (ready ? setPicked(id === "suggested" ? null : Number(id)) : set({ minutes: Number(id) }))} />
-              {looks ? <LookPicker caps={looks} choice={pick} ctx={lookCtx} planName={nameOfPlan} onChange={choosePick} /> : <Menu label={t("create.pill_look")} triggerClass="pill" trigger={<><Icon name="sparkle" size={16} className="pill-glyph" /><span className="pill-v">{lookLabel(f.look)}</span><Icon name="chevdown" size={16} /></>} items={lookItems} onPick={(id) => set({ look: id as Form["look"] })} />}
+              {looks ? <LookPicker caps={looks} choice={pick} ctx={lookCtx} planName={nameOfPlan} onChange={choosePick} experimental={c.experimental} /> : <Menu label={t("create.pill_look")} triggerClass="pill" trigger={<><Icon name="sparkle" size={16} className="pill-glyph" /><span className="pill-v">{lookLabel(f.look)}</span><Icon name="chevdown" size={16} /></>} items={lookItems} onPick={(id) => set({ look: id as Form["look"] })} />}
             </div>
 
             {/* ONE tool row: photo, mic and Options on the left, Create (with its price) at the trailing end */}

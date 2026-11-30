@@ -288,7 +288,7 @@ private fun PlayerSection(
             )
         }
 
-        if (infoOpen && description != null) InfoSheet(description, look?.infoLine(caps.lookPicker), listOfNotNull(look?.why, lookNote).distinct(), onDismiss = { infoOpen = false })
+        if (infoOpen && description != null) InfoSheet(description, look?.infoLine(caps.lookPicker), listOfNotNull(look?.why, lookNote).distinct(), experimentalTag = video.experimental.takeIf { it }?.let { com.videomk.app.core.ExperimentalRules.label(caps.experimentalLooks) }, onDismiss = { infoOpen = false })
     }
 }
 
@@ -298,7 +298,7 @@ private fun PlayerSection(
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun InfoSheet(description: String, lookLine: String?, lookWhy: List<String>, onDismiss: () -> Unit) {
+private fun InfoSheet(description: String, lookLine: String?, lookWhy: List<String>, experimentalTag: String? = null, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var copied by remember { mutableStateOf(false) }
@@ -314,7 +314,11 @@ private fun InfoSheet(description: String, lookLine: String?, lookWhy: List<Stri
             // the look the video was made in, and why (the director's reason, or the server's sentence when the chosen look was adapted)
             if (lookLine != null) Column(Modifier.semantics(mergeDescendants = true) { }.testTag("infoLook"), verticalArrangement = Arrangement.spacedBy(Vmk.space.xs)) {
                 Overline(stringResource(R.string.create_look))
-                Text(lookLine, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text)
+                // R275: a video whose record says its look is experimental carries the small tag (read aloud after the look)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+                    Text(lookLine, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text, modifier = Modifier.weight(1f, fill = false))
+                    if (experimentalTag != null) ExperimentalTag(experimentalTag, Modifier.testTag("infoExperimental"))
+                }
                 for (w in lookWhy) Text(w, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
             }
             if (parts.about.isNotBlank()) androidx.compose.foundation.text.selection.SelectionContainer { Text(parts.about, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text) }

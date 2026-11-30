@@ -2,6 +2,8 @@
 <!-- The Look picker and the Characters picker (docs/CREATE_API.md "Video look (chosen and enforced)"). Tile labels, notes, names and the board switch come from the server. -->
 <resources>
     <string name="looks_auto">Auto</string>
+    <string name="looks_experimental">Experimental</string>
+    <string name="looks_experimental_note">%1$s es experimental. Los resultados pueden variar.</string>
     <string name="looks_cast">Personajes</string>
     <string name="looks_cast_none">Elegimos por ti. O elige hasta %1$d.</string>
     <string name="looks_cast_one">%1$s presenta.</string>

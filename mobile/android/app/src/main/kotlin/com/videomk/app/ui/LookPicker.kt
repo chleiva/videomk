@@ -82,6 +82,7 @@ import com.videomk.app.core.DesignTokens
 import com.videomk.app.core.LookExtra
 import com.videomk.app.core.LookOption
 import com.videomk.app.core.LookRules
+import com.videomk.app.core.ExperimentalRules
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -126,15 +127,29 @@ fun LookSheet(composer: ComposerViewModel, onDismiss: () -> Unit) {
     val view = LocalView.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val experimental = composer.caps.experimentalLooks
     PickerSheet(stringResource(R.string.create_look), "lookSheet", "lookDone", onDismiss) { close ->
-        LookTiles(LookRules.tiles(looks, composer.lookAttached), composer.options.lookChoice.look) { tile ->
+        LookTiles(LookRules.tiles(looks, composer.lookAttached), composer.options.lookChoice.look, experimental) { tile ->
             haptics.play(DesignTokens.Haptic.Selection)
             if (tile.locked) return@LookTiles          // a dimmed tile answers softly and changes nothing
             composer.pickLook(tile.id)?.let { view.announceForAccessibility(it) }      // the look needs a longer video: the length was moved, Create says so above the pills
             if (!touchExploration(context)) scope.launch { delay(320); close() }
         }
+        // R275: one calm line while an experimental look is chosen (the same line sits under the Look pill on Create)
+        ExperimentalLine(composer.options.lookChoice.look, looks, experimental, Modifier.padding(top = Vmk.space.l).testTag("lookSheetExperimentalLine"))
     }
 }
+
+/** R275: "Cartoon is experimental. Results can vary." Nothing for a look that is not experimental. */
+@Composable
+fun ExperimentalLine(look: String, looks: com.videomk.app.core.LookCaps?, experimental: com.videomk.app.core.ExperimentalCaps, modifier: Modifier = Modifier) {
+    val line = ExperimentalRules.line(experimental, look, looks?.option(look)?.label) ?: return
+    Text(line, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite })
+}
+
+/** R275: the small "Experimental" tag (the app's one tonal tag: the same look as the plan tag). It adds words for TalkBack where it sits on a tile that speaks for itself. */
+@Composable
+fun ExperimentalTag(label: String, modifier: Modifier = Modifier) = PlanTag(label, modifier)
 
 /** The Characters sheet of a look that has them: the faces, the one line, the board switch. It stays until it is closed. */
 @Composable
@@ -180,26 +195,31 @@ private fun touchExploration(context: android.content.Context): Boolean =
 
 /** The looks as pictures, two across. At large text they are rows (a small picture, the name beside it), so all four fit one screen. */
 @Composable
-fun LookTiles(tiles: List<LookRules.Tile>, selected: String, onPick: (LookRules.Tile) -> Unit) {
-    if (isLargeText()) Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.m)) { for (t in tiles) LookTile(t, selected == t.id, row = true, Modifier.fillMaxWidth(), onPick) }
+fun LookTiles(tiles: List<LookRules.Tile>, selected: String, experimental: com.videomk.app.core.ExperimentalCaps, onPick: (LookRules.Tile) -> Unit) {
+    if (isLargeText()) Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.m)) { for (t in tiles) LookTile(t, selected == t.id, row = true, Modifier.fillMaxWidth(), experimental, onPick) }
     else Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.l)) {
         for (pair in tiles.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(Vmk.space.m)) {
-            for (t in pair) LookTile(t, selected == t.id, row = false, Modifier.weight(1f), onPick)
+            for (t in pair) LookTile(t, selected == t.id, row = false, Modifier.weight(1f), experimental, onPick)
             if (pair.size == 1) Spacer(Modifier.weight(1f))
         }
     }
 }
 
 @Composable
-private fun LookTile(tile: LookRules.Tile, chosen: Boolean, row: Boolean, modifier: Modifier, onPick: (LookRules.Tile) -> Unit) {
+private fun LookTile(tile: LookRules.Tile, chosen: Boolean, row: Boolean, modifier: Modifier, experimental: com.videomk.app.core.ExperimentalCaps, onPick: (LookRules.Tile) -> Unit) {
     val o = tile.option
     val why = LookRules.reason(tile)
     val note = LookRules.note(o)
-    val spoken = listOfNotNull(o.label, why ?: note).joinToString(", ")
+    val tagged = ExperimentalRules.isExperimental(experimental, o.id) && !o.isAuto
+    val tagWord = ExperimentalRules.label(experimental)
+    val spoken = ExperimentalRules.spoken(listOfNotNull(o.label, why ?: note).joinToString(", "), tagged, experimental)
     val source = remember { MutableInteractionSource() }
     val words: @Composable () -> Unit = {
         Column(Modifier.clearAndSetSemantics { }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(o.label, style = MaterialTheme.typography.titleMedium, color = Vmk.colors.text, maxLines = if (row) 2 else 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+                Text(o.label, style = MaterialTheme.typography.titleMedium, color = Vmk.colors.text, maxLines = if (row) 2 else 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (tagged) ExperimentalTag(tagWord, Modifier.testTag("experimentalTag-${o.id}"))
+            }
             if (why != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.xs)) {
                 if (tile.blocked == LookRules.Block.Plan) Icon(Sym.Lock, null, tint = Vmk.colors.text, modifier = Modifier.size(with(androidx.compose.ui.platform.LocalDensity.current) { 12.sp.toDp() }))
                 // the whole tile is at 40 percent: the reason starts from the text colour so it stays readable

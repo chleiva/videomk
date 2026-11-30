@@ -153,9 +153,12 @@ KNOBS: Dict[str, tuple] = {
     # ---- R269 (docs/AI_CONSENT_AND_REPORT_2026-11-30.md): permission to send a person's content to AI providers. DARK: nothing is refused until `ai_consent_required` is true
     "ai_consent_version": (1, "int", 1, 1000),                   # R269: the version of the consent text and provider list a person must have agreed to. Raise it to ask everybody again at their next action. No deploy
     "ai_consent_required": (False, "bool", None, None),          # R269: True: generate, retry, resume, Better dictation and the video-upload analysis answer 403 `ai_consent_required` until the account agreed to the current version. False: never refused (released builds keep working); the apps ask anyway
+    # ---- R275 (docs/EXPERIMENTAL_FEATURES_2026-11-30.md): the looks that carry the "Experimental" label in the apps. Label only: nothing else changes (price, planner, flow)
+    "experimental_looks": (["cartoon"], "looks", None, None),    # R275: comma list of look ids (auto, real, whiteboard, cartoon). Default cartoon. Empty ("") removes every label with no app release
 }
 CADENCES = ("daily", "weekly")
 PRICING_MODELS = ("v1", "v2")
+LOOK_IDS = ("auto", "real", "whiteboard", "cartoon")   # the same ids as common/look_choice.LOOKS (kept here so plans stays import-light)
 
 _cache: Dict[str, Any] = {"at": 0.0, "raw": None}
 _override: Optional[Dict[str, Any]] = None
@@ -234,6 +237,16 @@ def _coerce(name: str, value: Any) -> Any:
         scale = eta.clean_cal(value)
         n = value.get("n") if isinstance(value.get("n"), dict) else {}
         return {"v": 1, "at": str(value.get("at") or "")[:32], "n": {b: int(n.get(b) or 0) for b in scale}, "scale": scale} if scale else {}
+    if kind == "looks":
+        if isinstance(value, str):
+            value = [x for x in value.replace(",", " ").split() if x]
+        if not isinstance(value, list) or not all(isinstance(x, str) for x in value):
+            raise ValueError(f"{name} must be a list of looks")
+        ids = [x.strip().lower() for x in value]
+        bad = [x for x in ids if x not in LOOK_IDS]
+        if bad:
+            raise ValueError(f"{name} must be a list of: {', '.join(LOOK_IDS)}")
+        return sorted(set(ids))
     if kind == "domains":
         if isinstance(value, str):
             value = [x for x in value.replace(",", " ").split() if x]

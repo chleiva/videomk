@@ -195,6 +195,8 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .look-ph { display: flex; align-items: center; justify-content: center; background: var(--primary-container); color: var(--primary); }   /* Auto is not a photo: the brand tint and the sparkle Auto has everywhere */
 .look-tile.is-on .look-pic { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--primary); }   /* selection is shown one way: the ring */
 .look-name { font-size: var(--fs-subhead); font-weight: 700; line-height: 1.3; }
+.look-exp { margin-inline-start: var(--space-2); vertical-align: middle; height: 1.25rem; font-weight: 600; }   /* R275: the small "Experimental" tag beside a look's name */
+.look-exp-line { margin: var(--space-3) 0 0; font-size: var(--fs-caption); line-height: 1.4; color: var(--text-secondary); }
 .look-note { display: flex; align-items: center; gap: var(--space-1); font-size: var(--fs-caption); line-height: 1.35; color: var(--text-secondary); text-wrap: pretty; }
 .look-note svg { flex: none; }
 .look-tile.is-off { opacity: 0.4; cursor: default; }   /* stays in its place, dimmed; the reason is where the note was */

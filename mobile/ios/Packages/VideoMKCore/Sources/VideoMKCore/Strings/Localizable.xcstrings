@@ -13175,6 +13175,40 @@
         }
       }
     },
+    "looks.experimental" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimental"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimental"
+          }
+        }
+      }
+    },
+    "looks.experimental_note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is experimental. Results can vary."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ es experimental. Los resultados pueden variar."
+          }
+        }
+      }
+    },
     "looks.chosen_for_you" : {
       "extractionState" : "manual",
       "localizations" : {

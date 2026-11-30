@@ -10,7 +10,7 @@ from decimal import Decimal
 from botocore.config import Config
 from boto3.dynamodb.types import TypeDeserializer
 
-from common import eta, grace, i18n, making, recovery
+from common import eta, experimental, grace, i18n, making, recovery
 
 
 def _extract_cognito_sub(event: Dict[str, Any]) -> Optional[str]:
@@ -280,6 +280,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         eta_cfg = eta.runtime_cfg() if any(str(it.get("status") or "") in eta.MAKING_STATUSES for it in enriched) else None   # R259: the self-calibrated time knobs, read only when a video is being made
         for it in enriched:
             out = {k: v for k, v in it.items() if k in allowed_keys}
+            out.update(experimental.of_item(it))   # R275: `experimental: true` when the look this video got is marked experimental (absent otherwise)
             out["editable"] = bool(it.get("plan_key"))  # made by the v2 engine: has an editable plan
             if str(it.get("status") or "") in ("FAILED", "CANCELLED"):   # "Try again" reuses this very video (POST .../videos/{id}/retry): worth offering unless it was retried enough or its presentation is used up
                 out["can_retry"] = int(it.get("retries") or 0) < int(os.environ.get("MAX_VIDEO_RETRIES", "3")) and not (it.get("deck") or str(it.get("stage") or "").startswith("deck"))

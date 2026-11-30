@@ -93,8 +93,12 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
     public var looksWithMedia = false
     /// R269: the AI data consent (`ai_consent`): the version to agree to, whether this account did, the providers and the privacy page. nil from a server without it.
     public var aiConsent: AIConsentStatus?
+    /// R275: the looks that carry the small "Experimental" tag (`experimental`). nil from a server that does not send it: `experimentalLooks` is then the bundled list (cartoon).
+    public var experimental: ExperimentalCaps?
+    /// The experimental looks to draw a tag for: the server's list, or the bundled one while the server says nothing.
+    public var experimentalLooks: ExperimentalCaps { experimental ?? .bundled }
 
-    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video", quote, pricing, looksWithMedia = "looks_with_media", aiConsent = "ai_consent" }
+    private enum LenientKeys: String, CodingKey { case looks, dictation, firstVideo = "first_video", quote, pricing, looksWithMedia = "looks_with_media", aiConsent = "ai_consent", experimental }
 
     enum CodingKeys: String, CodingKey { case aspects, resolutions, platforms, languages, lengths, maxPhotos = "max_photos", planMaxPhotos = "plan_max_photos", intake, deck, videoUpload = "video_upload", videoRecovery = "video_recovery" }
 
@@ -119,6 +123,7 @@ public struct CreateCapabilities: Codable, Sendable, Equatable {
         let flagTop = (try? lenient?.decode(Bool.self, forKey: .looksWithMedia)) ?? false
         let flagInside = (try? lenient?.decode(AnyJSON.self, forKey: .looks)).flatMap { j -> Bool? in if case .object(let o) = j { return o["looks_with_media"]?.flag } else { return nil } } ?? false
         aiConsent = AIConsentStatus(json: try? lenient?.decode(AnyJSON.self, forKey: .aiConsent))      // lenient: a malformed block never fails the capabilities
+        experimental = ExperimentalCaps(json: try? lenient?.decode(AnyJSON.self, forKey: .experimental))      // lenient: a malformed block is the same as none (the bundled list applies)
         looksWithMedia = flagTop || flagInside
         looks?.withMedia = looksWithMedia
     }

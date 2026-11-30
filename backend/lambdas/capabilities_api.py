@@ -8,7 +8,7 @@ from typing import Any, Dict
 import logging
 import time
 
-from common import ai_consent, first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, lv_plan, ops_switches, plans, pricing, wallet, watermark_store
+from common import ai_consent, experimental, first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, lv_plan, ops_switches, plans, pricing, wallet, watermark_store
 from common.http import json_response
 from common.identity import extract_cognito_sub
 from engine import background_wish, format_options   # NOT engine.background: it imports numpy, which this Lambda does not have (R217)
@@ -165,6 +165,10 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         body["ai_consent"] = ai_consent.status(user, loc)
     except Exception:   # noqa: BLE001
         logger.exception("CAPABILITIES_AI_CONSENT_FAILED")
+    try:   # R275: the looks that carry the small "Experimental" tag, the label and one calm line each (docs/EXPERIMENTAL_FEATURES_2026-11-30.md). Label only; an app without this field uses its own ["cartoon"]
+        body["experimental"] = experimental.capabilities(loc)
+    except Exception:   # noqa: BLE001
+        logger.exception("CAPABILITIES_EXPERIMENTAL_FAILED")
     creation = ops_switches.creation_state(loc)   # the owner's switch "stop all new videos" (the launcher then answers 503 `maintenance`); fails open
     if creation["paused"]:   # only then: `creation: {"paused": true, "code": "maintenance", "message": ...}`, so the apps can say it before the tap (absent = running)
         body["creation"] = creation

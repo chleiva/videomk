@@ -12,9 +12,9 @@ import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
 import { cancelVideo } from "../lib/api";
 import { getCapabilities } from "../lib/create";
-import { parseVideoLook } from "../lib/looks";
+import { experimentalLabel, parseVideoLook } from "../lib/looks";
 import { leftOutLine } from "../lib/attachItems";
-import type { LooksCaps, VideoLook } from "../lib/looks";
+import type { ExperimentalCaps, LooksCaps, VideoLook } from "../lib/looks";
 import { getAuthorizationHeader } from "../lib/auth";
 import { apiGateway } from "../lib/config";
 import { currentLocaleHeaders } from "../lib/i18n";
@@ -27,7 +27,7 @@ import { useLocale } from "../lib/useLocale";
 
 const POLL_MS = 5000;   // while the video is being made this page follows it (same call, same pace as the list)
 
-interface Known { title?: string; editable?: boolean; duration_s?: number | null; preview_gif_url?: string | null; cover_url?: string | null; look?: VideoLook | null }
+interface Known { experimental?: boolean; title?: string; editable?: boolean; duration_s?: number | null; preview_gif_url?: string | null; cover_url?: string | null; look?: VideoLook | null }
 const DELETE_HANDOFF = "vmk_delete_handoff";   // read by the Videos page, which deletes with "Deleted · Undo" (one place deletes)
 
 /** "Whiteboard", "Cartoon · Fox, Bear · Hand-drawn board": the look the video got, in the server's own words when capabilities has them. */
@@ -59,6 +59,8 @@ export default function WatchPage() {
   const [menu, setMenu] = useState(false);
   const [tries, setTries] = useState(0);
   const [look, setLook] = useState<VideoLook | null>(info.look ?? null);   // the look the video got (the record's `look`; absent on an older server)
+  const [experimental, setExperimental] = useState<boolean>(info.experimental === true);   // R275: the record says its look is experimental: a small tag in Details
+  const [expCaps, setExpCaps] = useState<ExperimentalCaps | undefined>(undefined);          // the server's word for the tag, read with the looks when Details opens
   const [looks, setLooks] = useState<LooksCaps | null>(null);              // the names of looks and characters, read when Details opens
   const [stopping, setStopping] = useState<"ask" | "busy" | null>(null);
   const [leftOut, setLeftOut] = useState<string | null>(null);   // R250: what the server says about what was left out, once the video is done (nothing when everything was used)
@@ -94,6 +96,7 @@ export default function WatchPage() {
         if (typeof j?.description === "string") setDescription(j.description);
         setPrompt((p) => pickPrompt(j?.prompt, p));
         setLook((l) => parseVideoLook(j?.look) ?? l);
+        if (j?.experimental === true) setExperimental(true);
         setLeftOut(leftOutLine(j));
         if (typeof j?.url === "string") setView({ state: "ready", url: j.url });
         else setView({ state: "error" });
@@ -178,7 +181,7 @@ export default function WatchPage() {
     finally { setSaving(false); }
   }, [id, saving, shown, t, toast]);
 
-  useEffect(() => { if (!sheet || !look || looks) return; let alive = true; void getCapabilities().then((c) => { if (alive && c?.looks) setLooks(c.looks); }); return () => { alive = false; }; }, [sheet, look, looks]);
+  useEffect(() => { if (!sheet || !look || looks) return; let alive = true; void getCapabilities().then((c) => { if (alive && c?.looks) setLooks(c.looks); if (alive) setExpCaps(c?.experimental); }); return () => { alive = false; }; }, [sheet, look, looks]);
 
   // Cancel while it is being made: one question, the credits come back, then the list (where it can be tried again or removed)
   const stop = async () => {
@@ -283,7 +286,7 @@ export default function WatchPage() {
             {look && (
               <div className="info-look">
                 <p className="eyebrow">{t("watch.look")}</p>
-                <p className="info-look-name">{lookSummary(look, looks)}{look.by === "auto" && <span className="muted"> · {t("watch.look_auto")}</span>}</p>
+                <p className="info-look-name">{lookSummary(look, looks)}{look.by === "auto" && <span className="muted"> · {t("watch.look_auto")}</span>}{experimental && <span className="plan-tag look-exp" data-testid="info-experimental">{experimentalLabel(expCaps, t("create.experimental"))}</span>}</p>
                 {look.why && <p className="muted">{look.why}</p>}
               </div>
             )}
