@@ -3,7 +3,7 @@
  "headers": {},
  "body": {
   "code": "not_running",
-  "message": "This summary is not running."
+  "message": "This video has already finished, so there is nothing to cancel."
  },
  "expect": "NotAllowedNow"
 }

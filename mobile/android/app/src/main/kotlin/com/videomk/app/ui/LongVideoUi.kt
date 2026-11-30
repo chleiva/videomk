@@ -155,6 +155,7 @@ private fun LvFootageCard(f: LvFootage, trimOn: Boolean, locked: Boolean, onTrim
         val posterBox: @Composable () -> Unit = {
             Box(Modifier.size(width = 96.dp, height = 54.dp).clip(RoundedCornerShape(Vmk.radii.thumb)).background(Vmk.colors.surfaceRaised).clearAndSetSemantics { }) {
                 poster?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize()) }
+                if (poster == null && f.posterUrl != null) coil3.compose.AsyncImage(f.posterUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())   // R237: a My media video shows its library poster
                 if (seconds != null && f.ready) GlassChip(LvRules.clock(seconds), Modifier.align(Alignment.BottomCenter).padding(4.dp))
             }
         }
@@ -172,7 +173,7 @@ private fun LvFootageCard(f: LvFootage, trimOn: Boolean, locked: Boolean, onTrim
                     }
                     LvFootagePhase.Unreadable -> LvChipProblem(stringResource(R.string.lv_err_unreadable))
                     LvFootagePhase.TooBig -> LvChipProblem(stringResource(R.string.lv_err_too_big, sizeText.orEmpty()))
-                    LvFootagePhase.TooShort -> LvChipProblem(stringResource(R.string.lv_err_too_short, LvRules.length(LvRules.MIN_SOURCE_SECONDS.toDouble())))
+                    LvFootagePhase.TooShort -> LvChipProblem(stringResource(R.string.lv_err_unreadable))   // R237: under one second there is nothing to use; no sentence about length or summaries
                 }
             }
         }
@@ -188,7 +189,7 @@ private fun LvFootageCard(f: LvFootage, trimOn: Boolean, locked: Boolean, onTrim
             }
         }
         // Trim: a 48 dp tonal button, drawn ONLY when the server can trim (capabilities.long_video.trim); a control the server ignores would be a lie
-        if (trimOn && f.ready) TonalButton(stringResource(if (f.trim != null) R.string.lv_trimmed else R.string.lv_trim), onTrim, Modifier.padding(start = if (large) 0.dp else 96.dp + Vmk.space.m).testTag("lvTrimButton"), icon = Sym.ContentCut, onSurface = false, enabled = !locked)
+        if (LvComposerRules.trimOffered(f, trimOn)) TonalButton(stringResource(if (f.trim != null) R.string.lv_trimmed else R.string.lv_trim), onTrim, Modifier.padding(start = if (large) 0.dp else 96.dp + Vmk.space.m).testTag("lvTrimButton"), icon = Sym.ContentCut, onSurface = false, enabled = !locked)
     }
 }
 
@@ -200,22 +201,15 @@ private fun LvChipProblem(text: String) {
     }
 }
 
-/** Photos stay on the screen, dimmed, with one line saying they are not used, and a way to take them out. Removing the video brings them back at full strength. */
+/**
+ * Photos next to a video (owner, 30 Nov: they must be attachable together, nothing is dropped silently). The photos stay attached and at full strength, there is no card and no "Remove photos" action (a photo is
+ * removed from the strip like always). What the server does today: `POST /long-videos` takes videos only, so the photos are NOT in the finished video yet. One quiet line says exactly that, nothing more.
+ */
 @Composable
 internal fun LvPhotosAside(composer: ComposerViewModel, modifier: Modifier = Modifier) {
     val total = composer.totalPhotos
     if (total <= 0) return
-    Column(modifier.fillMaxWidth().testTag("lvPhotosAside"), verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
-        Row(Modifier.fillMaxWidth().alpha(0.45f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
-            for (p in composer.photos.toList().take(4)) p.thumbnail?.let { bmp -> Image(bmp.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))) }
-            for (p in composer.library.toList().distinctBy { it.id }.take(4 - composer.photos.size.coerceAtMost(4))) PhotoThumb(p, Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)))
-            Text(pluralStringResource(R.plurals.lv_photos_count, total, total), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.padding(start = Vmk.space.xs))
-        }
-        LvNoteBox(Vmk.colors.warningContainer, Sym.Info, Vmk.colors.warning) {
-            Text(stringResource(R.string.lv_photos_aside), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text, modifier = Modifier.testTag("lvPhotosNote"))
-            TextAction(stringResource(R.string.lv_photos_remove), { composer.removeAllPhotos() }, Modifier.testTag("lvRemovePhotos"))
-        }
-    }
+    Text(stringResource(R.string.lv_photos_aside), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = modifier.fillMaxWidth().testTag("lvPhotosNote"))
 }
 
 /** A tinted note: icon and words (never colour alone). */
@@ -261,12 +255,11 @@ internal fun LvLiveBlock(
 
 @Composable
 private fun LvPriceLine(d: LvDraftState, q: LvQuote, dim: Boolean) {
-    val n = d.readyFootage.size
     val credits = LvText.credits(q.credits)
     val len = LvRules.length(d.targetSeconds?.toDouble() ?: LvComposerRules.autoChipSeconds(d.footage) ?: 0.0)
     val eta = LvText.eta(q.etaP50, q.etaP90)
-    val main = if (n > 1) stringResource(R.string.lv_live_multi_main, credits, len) else stringResource(R.string.lv_live_main, credits, len)
-    val sub = eta?.let { if (n > 1) stringResource(R.string.lv_live_multi_sub, n, it) else stringResource(R.string.lv_live_sub, it) }
+    val main = stringResource(R.string.lv_live_main, credits, len)   // ONE price for the video(s) the person attached, never a price "each" (owner, 30 Nov)
+    val sub = eta?.let { stringResource(R.string.lv_live_sub, it) }
     val spoken = if (eta != null) stringResource(R.string.lv_live_a11y, credits, len, eta) else main
     Row(
         Modifier.fillMaxWidth().alpha(if (dim) 0.6f else 1f).semantics(mergeDescendants = true) { contentDescription = spoken; liveRegion = LiveRegionMode.Polite }.testTag("lvPrice"),
@@ -303,7 +296,6 @@ private fun LvNoteView(n: LvNote, caps: Capabilities, onSeePlans: () -> Unit, on
             Icon(Sym.CloudOff, null, tint = Vmk.colors.textSecondary, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.lv_offline_price), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
         }
-        is LvNote.ShortVideo -> Text(stringResource(R.string.lv_short_video, n.len), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("lvShortNote"))
         LvNote.NoSound -> Text(stringResource(R.string.lv_no_sound), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("lvNoSoundNote"))
         is LvNote.NeedCredits -> LvNoteBox(Vmk.colors.warningContainer, Sym.Info, Vmk.colors.warning, Modifier.testTag("lvCreditsNote")) {
             Text(stringResource(R.string.lv_need_credits, LvText.credits(n.needed ?: 0), n.balance ?: 0), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text)

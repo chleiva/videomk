@@ -34,7 +34,7 @@ interface LongVideoApi {
 }
 
 /** One uploaded video of a quote taken after the upload: the server reads the real length and size from the file. */
-data class LvQuoteUpload(val uploadId: String, val trim: LvTrim? = null)
+data class LvQuoteUpload(val uploadId: String, val trim: LvTrim? = null, val libraryItemId: String? = null)
 
 class HttpLongVideoApi(
     private val base: HttpUrl,
@@ -50,7 +50,7 @@ class HttpLongVideoApi(
     override suspend fun quote(videos: List<LvFacts>, targetSeconds: Int?): LvQuote = parsed(LvQuote::fromJson, call("POST", listOf("long-videos", "quote"), quoteBody(JsonArray(videos.map { it.toQuoteJson() }), targetSeconds)))
 
     override suspend fun quoteUploaded(videos: List<LvQuoteUpload>, targetSeconds: Int?): LvQuote =
-        parsed(LvQuote::fromJson, call("POST", listOf("long-videos", "quote"), quoteBody(JsonArray(videos.map { v -> buildJsonObject { put("upload_id", v.uploadId); v.trim?.let { put("trim", it.toJson()) } } }), targetSeconds)))
+        parsed(LvQuote::fromJson, call("POST", listOf("long-videos", "quote"), quoteBody(JsonArray(videos.map { v -> buildJsonObject { if (v.libraryItemId != null) put("library_item_id", v.libraryItemId) else put("upload_id", v.uploadId); v.trim?.let { put("trim", it.toJson()) } } }), targetSeconds)))
 
     private fun quoteBody(videos: JsonArray, targetSeconds: Int?): JsonObject = buildJsonObject {
         put("videos", videos)

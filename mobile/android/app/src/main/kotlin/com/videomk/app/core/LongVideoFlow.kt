@@ -231,6 +231,7 @@ object LvFailureRules {
             "plan_no_long_video" -> v(R.string.lv_fail_unfinished, LvAction.SeePlans, LvAction.BackToList)
             "account_paused" -> v(R.string.lv_fail_paused, LvAction.Ok)
             "source_missing" -> v(R.string.lv_fail_unfinished, LvAction.UploadAgain, LvAction.BackToList)
+            "library_gone" -> v(R.string.lv_fail_unfinished, LvAction.ChooseAnother, LvAction.BackToList)   // R237: the My media video was deleted: the server's sentence says so, the one action is to choose another
             "too_big", "file_gone" -> v(R.string.lv_fail_unfinished, LvAction.ChooseAnother, LvAction.BackToList, body = msg ?: if (r.failureCode == "file_gone") Txt.s(R.string.lv_fail_file_gone) else null)
             "server" -> v(R.string.lv_fail_unfinished, LvAction.TryAgain, LvAction.BackToList, body = msg ?: Txt.s(R.string.lv_err_server))
             else -> v(R.string.lv_fail_unfinished, LvAction.Ok, null)

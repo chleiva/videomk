@@ -48,6 +48,7 @@ CODES: Dict[str, Entry] = {
     "LvPlanLimit": Entry(TERMINAL, "fail.lv_limit", EDIT),         # longer than the plan allows (re-checked by the probe step against what was charged)
     "LvUnreadable": Entry(TERMINAL, "fail.lv_unreadable", EDIT),   # not a video, no video track, or unreadable
     "LvSourceMissing": Entry(TERMINAL, "fail.lv_expired", EDIT),   # the original is gone (7 days) or was never uploaded
+    "LvLibrarySourceMissing": Entry(TERMINAL, "fail.lv_library_gone", EDIT),   # R237: the My media video was deleted while the job ran (or the key was not the person's own library original)
     "LvBlocked": Entry(TERMINAL, "fail.lv_blocked", EDIT),         # the safety check stopped the request or the words of the chosen parts (the same check as the normal create flow)
     # resume_ok: stopped part of the way, probably temporary
     "States.Timeout": Entry(RESUME_OK, "fail.continue"),

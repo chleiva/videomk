@@ -3,6 +3,7 @@
   {"op": "lv_quote_check", "user_id", "videos": [{minutes, size_bytes, width, height, codec, bit_depth, has_audio}]}   -> {ok, plan, quote, balance, unlimited, enough_credits}
   {"op": "lv_reserve",     "user_id", "job_id", "videos": [{video_id, minutes, ...}], "ctx"?}                            -> {ok, credits, per_video: {video_id: credits}, plan, unlimited}  |  {ok: false, code, ...}
   {"op": "lv_plan",        "user_id"}                                                                                   -> {ok, plan, unlimited, enabled, daily_jobs, requires_plan, max_minutes}   (R222: the plan's long-video switch and daily limit, from the plans config)
+  {"op": "lv_library_item", "user_id", "item_id"}                                                                              -> {ok, key, bytes, duration_s, has_audio, width, height, codec}  |  {ok: false, code: library_item_not_found | library_item_not_video | library_item_not_ready}   (R237: a My media video as the footage of a job)
   {"op": "lv_settle",      "user_id", "job_id", "video_id", "credits", "reason"}                                         -> {ok, refunded}
 
 Why this shape: the `lv` stack never touches the wallet table (it gets `lambda:InvokeFunction` on this ONE function and nothing else of the main stack), and the main stack gets 0 new resources. The event has NO `requestContext`,
@@ -154,8 +155,45 @@ def settle(event: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": True, "refunded": wallet.refund(user_id, back)}
 
 
+def library_item(event: Dict[str, Any]) -> Dict[str, Any]:
+    """R237: the facts of one My media video of THIS person, for a long-video job that reads it in place. The item is looked up under the caller's own partition of the media table (`user_id` is the verified token sub the `lv` API
+    passes; the item id is only a sort-key suffix), so another person's id is simply not there: `library_item_not_found`, the same answer as a deleted, failed or rejected item (nothing leaks). A photo is `library_item_not_video`;
+    a video still being added or analysed (pending, processing, or no duration yet) is `library_item_not_ready` (retry later). Never returns anything but the key the job reads and the numbers the quote needs."""
+    from common import library as lib   # (not the raw-video module: the lv bundle names no clip/library-video module, tests/test_lv_decouple_r227.py; the raw key and states are mirrored below and tested to match)
+
+    user_id, mid = str(event.get("user_id") or ""), str(event.get("item_id") or "")
+    try:
+        lib.check_user(user_id)
+        lib.check_id(mid)
+    except lib.LibraryError:
+        return {"ok": False, "code": "library_item_not_found"}
+    it = lib.get_item(user_id, mid, ready_only=False)
+    if not it:
+        return {"ok": False, "code": "library_item_not_found"}
+    if it.get("kind") != "video":
+        return {"ok": False, "code": "library_item_not_video"}
+    st = it.get("st")
+    if st in ("pending", "processing"):
+        return {"ok": False, "code": "library_item_not_ready", "retry_after_s": 30}
+    if st != "ready":   # failed or rejected: not usable, and not listed for the person either
+        return {"ok": False, "code": "library_item_not_found"}
+    dur = float(it.get("dur") or 0)
+    if dur <= 0:
+        return {"ok": False, "code": "library_item_not_ready", "retry_after_s": 30}
+    ext = str(it.get("ext") or "mp4")
+    if it.get("raw") is True:   # a video stored as it is: `v/<user>/<id>/original.<ext>` (common/library_video_raw.original_key; the same shape, tested)
+        if ext not in ("mp4", "mov", "webm"):
+            return {"ok": False, "code": "library_item_not_found"}
+        key = f"v/{user_id}/{mid}/original.{ext}"
+    else:   # a legacy kept clip: `v/<user>/<id>.mp4`
+        key = lib.video_key(user_id, mid)
+    return {"ok": True, "key": key, "bytes": int(it.get("size_b") or 0), "duration_s": dur, "has_audio": bool(it.get("aud")), "width": int(it.get("w") or 0), "height": int(it.get("h") or 0), "codec": str(it.get("vc") or "")[:20] or "h264"}
+
+
 def handle(event: Dict[str, Any]) -> Dict[str, Any]:
     op = str(event.get("op") or "")
+    if op == "lv_library_item":
+        return library_item(event)
     if op == "lv_quote_check":
         return quote_check(event)
     if op == "lv_plan":

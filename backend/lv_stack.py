@@ -61,7 +61,12 @@ def main_stack_values(session: Any) -> Dict[str, Any]:
     pool = env["USER_POOL_ID"]
     idp = session.client("cognito-idp")
     clients = [c["ClientId"] for c in idp.list_user_pool_clients(UserPoolId=pool, MaxResults=20)["UserPoolClients"]]
-    return {"flags_table": env["FLAGS_TABLE"], "customer_pool_id": pool, "client_ids": clients, "safety_table": env.get("SAFETY_TABLE", "")}
+    return {"flags_table": env["FLAGS_TABLE"], "customer_pool_id": pool, "client_ids": clients, "safety_table": env.get("SAFETY_TABLE", ""), "media_bucket": env.get("MEDIA_BUCKET", "")}
+
+
+def media_bucket_name(stage: str, account: str) -> str:
+    """The My media bucket of the main stack (backend/media_library.py names it the same way). R237: the long-video functions READ the person's library videos in place, so they need its name, not a reference to the main stack."""
+    return f"videomk-{stage}-media-{account}"
 
 
 def bundle(out_dir: Optional[str] = None) -> str:
@@ -122,7 +127,8 @@ class LongVideoStack(Stack):
         layer = _lambda.LayerVersion(self, "LvDepsLayer", code=_lambda.Code.from_asset(layer_dir), compatible_runtimes=[_lambda.Runtime.PYTHON_3_12], compatible_architectures=[_lambda.Architecture.X86_64],
                                      description="Long video: static ffmpeg, numpy, Pillow")
         code = _lambda.Code.from_asset(bundle(bundle_dir))
-        env = {"LV_BUCKET": bucket.bucket_name, "LV_JOBS_TABLE": jobs.table_name, "LV_STAGE": stage, "LV_THREADS": "3", "LAUNCHER_FUNCTION": LAUNCHER_FUNCTION, "LV_CREDITS": "off" if credits_off else "launcher",
+        library_bucket = main.get("media_bucket") or media_bucket_name(stage, self.account)   # R237: a My media video as the footage is read in place (no copy): read-only, `v/` originals only
+        env = {"LV_BUCKET": bucket.bucket_name, "LV_LIBRARY_BUCKET": library_bucket, "LV_JOBS_TABLE": jobs.table_name, "LV_STAGE": stage, "LV_THREADS": "3", "LAUNCHER_FUNCTION": LAUNCHER_FUNCTION, "LV_CREDITS": "off" if credits_off else "launcher",
                "FLAGS_TABLE": main["flags_table"], "ALLOW_UNLIMITED_ACCOUNTS": "0" if is_prod else "1", **({"PLAN_MODEL_ID": plan_model_id} if plan_model_id else {}),
                "VIDEO_RECOVERY": "1", "MAX_VIDEO_RESUMES": "2", **({"LV_JOBS_PER_DAY": str(int(jobs_per_day))} if jobs_per_day else {}), "LV_SWEEP_HOURS": str(sweep_hours), **({"SAFETY_TABLE": main["safety_table"]} if main.get("safety_table") else {})}
 
@@ -158,6 +164,12 @@ class LongVideoStack(Stack):
         bedrock = ["arn:aws:bedrock:*::foundation-model/*", "arn:aws:bedrock:::foundation-model/*", arn("bedrock", "inference-profile/*")]
         for f in (self.probe_fn, self.scenes_fn, self.stt_start_fn, self.timeline_fn, self.render_segment_fn, self.render_join_fn):
             allow(f, ["s3:GetObject"], [orig])                        # the original, by ranged reads through a signed link made with this role
+        # R237: My media videos as footage, READ IN PLACE (a signed link made with the role, ranged reads; nothing is copied, so a 10 GB video costs no second copy). Only the six functions that read the source, only GetObject (no list,
+        # no write, no delete), only the video originals of the media bucket (`v/<user>/<id>/original.<ext>` of a raw video, `v/<user>/<id>.mp4` of a legacy kept clip; never a poster, a thumbnail or a photo). IAM cannot say "this
+        # person's prefix": the code does (lv/library_source.key_ok in every stage). The API function gets NO media rights: the main stack's launcher looks the item up (ownership, kind, state, duration) for it.
+        library_originals = [f"arn:aws:s3:::{library_bucket}/v/*/original.*", f"arn:aws:s3:::{library_bucket}/v/*.mp4"]
+        for f in (self.probe_fn, self.scenes_fn, self.stt_start_fn, self.timeline_fn, self.render_segment_fn, self.render_join_fn):
+            allow(f, ["s3:GetObject"], library_originals)
         for f in (self.probe_fn, self.scenes_fn, self.stt_start_fn, self.stt_parse_fn, self.light_fn, self.timeline_fn, self.select_fn, self.render_segment_fn, self.render_join_fn):
             allow(f, ["s3:GetObject", "s3:PutObject"], [work])        # chunk results, transcript, timeline, selection, cut list
         allow(self.stt_start_fn, ["s3:PutObject", "s3:GetObject"], [scratch])   # the audio of the chunk (and what Transcribe reads, with this role's rights)

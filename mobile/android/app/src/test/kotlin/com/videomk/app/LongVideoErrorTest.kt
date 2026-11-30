@@ -32,7 +32,7 @@ class LongVideoErrorTest {
 
     @Test fun `a plan switch names the plan that has it, or none`() {
         val a = LvError.of(403, LvFixtures.obj("err_plan_no_long_video.json")["body"].toString()) as LvError.PlanNoLongVideo
-        assertEquals("pro", a.requiresPlan); assertEquals("Long-video summaries are not part of your plan. Pro includes them.", a.message)
+        assertEquals("pro", a.requiresPlan); assertEquals("Long videos are not part of your plan. Pro includes them.", a.message)
         assertNull((LvError.of(403, LvFixtures.obj("err_plan_no_long_video_none.json")["body"].toString()) as LvError.PlanNoLongVideo).requiresPlan)
     }
 
@@ -86,7 +86,7 @@ class LongVideoErrorTest {
         assertEquals(LvAction.Continue, LvFailure.of(LvJob.fromJson(LvFixtures.obj("job_failed_continue.json")))!!.action)
         assertEquals(LvAction.TryAgain, LvFailure.of(LvJob.fromJson(LvFixtures.obj("job_failed_try_again.json")))!!.action)
         val blocked = LvFailure.of(LvJob.fromJson(LvFixtures.obj("job_failed_blocked.json")))!!
-        assertEquals("We can't make a summary of this video. If you had something else in mind, try a different request or video.", blocked.message)
+        assertEquals("We can't make a video from this. If you had something else in mind, try a different request or video.", blocked.message)
         assertEquals("the credits are back, from the numbers", 24, blocked.returned); assertTrue("not charged only from the numbers", blocked.chargedZero)
         assertFalse("charged 24 is never 'not charged'", LvFailure.of(LvJob.fromJson(LvFixtures.obj("job_failed_continue.json")).copy(credits = LvCredits(24, 0, 24)))!!.chargedZero)
     }

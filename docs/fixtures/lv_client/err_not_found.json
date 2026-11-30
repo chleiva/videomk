@@ -3,7 +3,7 @@
  "headers": {},
  "body": {
   "code": "not_found",
-  "message": "We can't find this summary."
+  "message": "We could not find this video."
  },
  "expect": "NotFound"
 }

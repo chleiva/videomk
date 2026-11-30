@@ -77,3 +77,11 @@ def settle(user_id: str, job_id: str, video_id: str, credits: int, reason: str, 
     if mode() == "off":
         return {"ok": True, "refunded": int(credits), "credit_mode": "off"}
     return _invoke({"op": "lv_settle", "user_id": user_id, "job_id": job_id, "video_id": video_id, "credits": int(credits), "reason": reason}, client)
+
+
+def library_item(user_id: str, item_id: str, client: Any = None) -> Dict[str, Any]:
+    """R237: the facts of ONE of the person's own My media videos, from the main stack (the media table lives there): {ok, key, bytes, duration_s, has_audio, width, height, codec} or {ok: false, code:
+    library_item_not_found | library_item_not_video | library_item_not_ready [, retry_after_s]}. Needs the launcher (mode `off` has none: CreditsUnavailable). An older launcher is CreditsUnavailable too."""
+    if mode() == "off":
+        raise CreditsUnavailable("library videos need the launcher (credits mode off has none)")
+    return _invoke({"op": "lv_library_item", "user_id": user_id, "item_id": item_id}, client)

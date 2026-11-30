@@ -98,8 +98,8 @@ class LongVideoPollerTest {
         backgroundScope.launch { r1 = poller(Script(this@runTest, listOf({ throw LvException(LvError.SignIn) })), s1).run() }; runCurrent()
         assertEquals(LvStop.SignIn, r1); assertEquals(LvStop.SignIn, s1.last().stopped)
         val s2 = mutableListOf<LvPollState>(); var r2: LvStop? = null
-        backgroundScope.launch { r2 = poller(Script(this@runTest, listOf({ throw LvException(LvError.NotFound("We can't find this summary.")) })), s2).run() }; runCurrent()
-        assertEquals(LvStop.NotFound, r2); assertEquals("We can't find this summary.", s2.last().problem!!.message)
+        backgroundScope.launch { r2 = poller(Script(this@runTest, listOf({ throw LvException(LvError.NotFound("We could not find this video.")) })), s2).run() }; runCurrent()
+        assertEquals(LvStop.NotFound, r2); assertEquals("We could not find this video.", s2.last().problem!!.message)
     }
 
     @Test fun `after 15 minutes of failures it stops with the connection line and Try again polls again`() = runTest {

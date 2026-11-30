@@ -92,7 +92,7 @@ fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.
         if (ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(context)) runCatching { pickImagesMaxLimit() }.getOrDefault(PhotoLimits.MAX_PHOTOS) else PhotoLimits.MAX_PHOTOS
     }
     val phoneCount = composer.photos.size + composer.loading
-    val photoRoom = AddPhotosLogic.room(phoneCount + composer.clipCount, composer.library.size)
+    val photoRoom = AddPhotosLogic.room(phoneCount + composer.clipCount + composer.lv.footage.size, composer.library.size)
     // the picker is sized by what a video can still hold, not by the plan: it always shows photos AND videos (R203); the plan only decides what is done with a video after the pick
     val lvOn = composer.lvOn
     val lvMax = composer.caps.longVideo?.maxVideos ?: 4
@@ -142,7 +142,7 @@ fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.
 fun AddPhotosSheet(composer: ComposerViewModel, api: MediaApi?, tracker: ArrivalTracker?, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val vm: MediaViewModel = viewModel(key = "media-picker", factory = viewModelFactory { initializer { MediaViewModel(api, null, null, PhotoLimits.MAX_PHOTOS, tracker ?: ArrivalTracker(), pickerKind = MediaKind.All) } })
-    val initialLibrary = remember { composer.library.toList() }
+    val initialLibrary = remember { composer.libraryChosen() }   // R237: the photos of the strip and the My media videos kept as footage
     val phoneCount = composer.photos.size + composer.loading
     val prompt = composer.text
     val container = LocalContainerOrNull.current
@@ -151,12 +151,23 @@ fun AddPhotosSheet(composer: ComposerViewModel, api: MediaApi?, tracker: Arrival
     // library behind the sheet for a frame (the strip then measured items that were gone)
     var ready by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.start(); vm.reopenPicker(); vm.startPicker(initialLibrary); ready = true; vm.onVisible() }
-    val phoneClips = composer.clipCount
+    val phoneClips = composer.clipCount + composer.phoneFootageCount   // videos from the phone count here; My media videos are in the picker's own selection
     LaunchedEffect(phoneCount, phoneClips, PhotoLimits.MAX_PHOTOS) { vm.setLimit(PhotoLimits.MAX_PHOTOS - phoneCount - phoneClips) }   // R230: ONE total for photos and videos
-    // R228: with summaries on, a My media video cannot be footage yet (gap G3): it stays visible, a tap says so in one honest line, never silently ignored
+    // R237: every My media video can be chosen, short or long: where the server reads library videos in place it becomes footage (a chip with its poster and length, no upload). Only the plan's
+    // number of videos limits it, said with the real number. Where the server cannot (an older server), a video is kept for the phone's own picker with one neutral line, never silently ignored.
     val lvOnHere = composer.lvOn
-    val lvLibraryHint = stringResource(R.string.lv_library_hint)
-    LaunchedEffect(lvOnHere) { vm.videoBlockedText = if (lvOnHere) lvLibraryHint else null; vm.setVideoLimit(if (lvOnHere) 0 else Int.MAX_VALUE) }   // R230: no separate cap on videos
+    val lvLibrary = composer.lvLibraryOn
+    val lvMaxVideos = composer.caps.longVideo?.maxVideos ?: 4
+    val phoneVideos = composer.phoneFootageCount
+    val maxVideosText = stringResource(R.string.lv_max_videos, lvMaxVideos)
+    val phoneOnlyText = stringResource(R.string.lv_library_hint)
+    LaunchedEffect(lvOnHere, lvLibrary, lvMaxVideos, phoneVideos) {
+        when {
+            lvLibrary -> { vm.videoBlockedText = maxVideosText; vm.setVideoLimit(maxOf(0, lvMaxVideos - phoneVideos)) }
+            lvOnHere -> { vm.videoBlockedText = phoneOnlyText; vm.setVideoLimit(0) }
+            else -> { vm.videoBlockedText = null; vm.setVideoLimit(Int.MAX_VALUE) }   // R230: no separate cap on videos
+        }
+    }
     // live: the strip behind the sheet is always what is chosen
     LaunchedEffect(vm.selection.toList(), ready) { if (ready) composer.setLibrary(vm.selectedPhotos()) }
     DisposableEffect(vm) { onDispose { vm.stopWaiting() } }

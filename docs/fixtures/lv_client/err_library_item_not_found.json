@@ -1,0 +1,9 @@
+{
+ "status": 404,
+ "headers": {},
+ "body": {
+  "code": "library_item_not_found",
+  "message": "We could not find this video in My media. It may have been deleted. Choose another video."
+ },
+ "expect": "LibraryGone"
+}

@@ -5,11 +5,11 @@ Paid steps (a Transcribe job, a model call) go through `RowLedger.guard` first: 
 Lambda/SDK errors.
 
 Event (every stage gets the video's context, plus its own item):
-  job_id, user_id, video_id, key (the original, in the work bucket), credits (of this video), cap_usd, prompt, target_s, language, app_language, mixed_languages, render, locale
+  job_id, user_id, video_id, key (the original: `orig/<user>/...` in the work bucket, or `v/<user>/...` of a My media video in the media bucket, R237), credits (of this video), cap_usd, prompt, target_s, language, app_language, mixed_languages, render, locale
   probe -> {duration_s, has_audio, fingerprint, method, chunks, windows, width, height, range_start_s, range_end_s, trim, ...}; chunk stages add `chunk`, `fingerprint`, `method`; timeline adds `window`; render_segment adds `item`, `fps`.
 R227, TRIM: a video may carry `trim {start_s, end_s}` (any length, source seconds). It lives on the job row (videos[i].trim, written by the API at start and kept by a resume); `probe` reads it from there and stores it in facts.json, and every
 later stage reads the range from the facts (`lv.trim.span_of_facts`). All times stay in source seconds: chunk and window plans start at start_s and end at end_s, only that range is transcribed and scanned, the cut list lies inside it.
-S3 layout: lv/s3store.py. Environment: LV_BUCKET, LV_JOBS_TABLE, LV_STAGE, LAUNCHER_FUNCTION, LV_CREDITS, LV_THREADS, PLAN_MODEL_ID.
+S3 layout: lv/s3store.py. Environment: LV_BUCKET, LV_LIBRARY_BUCKET (R237: the media bucket, read-only, `v/` originals of the person's own library videos), LV_JOBS_TABLE, LV_STAGE, LAUNCHER_FUNCTION, LV_CREDITS, LV_THREADS, PLAN_MODEL_ID.
 """
 import json
 import logging
@@ -20,7 +20,7 @@ import time
 from typing import Any, Dict, List, Optional
 
 from common import failure_kinds, lv_plan
-from lv import chunks as lvchunks, cutlist, entries as lventries, frames, jobs, media, passes, pricing, s3store, scenes as lvscenes, settle as lvsettle, stt as lvstt, stt_chunks, trim as lvtrim
+from lv import chunks as lvchunks, cutlist, entries as lventries, frames, jobs, library_source as lvlib, media, passes, pricing, s3store, scenes as lvscenes, settle as lvsettle, stt as lvstt, stt_chunks, trim as lvtrim
 from lv.jobs import CostHardCapExceeded, RowLedger
 
 logger = logging.getLogger()
@@ -35,6 +35,10 @@ _clients: Dict[str, Any] = {}
 # ------------------------------------------------------------------------------------------------ errors (the class name is the failure code Step Functions records)
 class LvSourceMissing(Exception):
     pass
+
+
+class LvLibrarySourceMissing(LvSourceMissing):
+    """R237: the My media video this job reads in place is gone (the person deleted it meanwhile), or the key is not one of their own library originals. Terminal: all credits back; the text says to choose another video."""
 
 
 class LvUnreadable(Exception):
@@ -94,12 +98,27 @@ def llm_call() -> Any:
     return _clients.get("llm")      # None: passes.default_llm (Bedrock). Tests put a recorded-output function here.
 
 
+def src_bucket(ctx: Dict[str, Any]) -> str:
+    """The bucket the original lies in (R237). `orig/...` is the work bucket; `v/...` is a My media video, read IN PLACE from the media bucket (read-only role rights, nothing copied). The key tells which one; a `v/` key is
+    accepted only when it is this person's own library original (`v/<user_id>/...`), checked here in EVERY stage that reads the source and never trusted from the execution input."""
+    key = ctx["key"]
+    if not lvlib.is_library_key(key):
+        return bucket()
+    if not lvlib.key_ok(str(ctx.get("user_id") or ""), key):
+        raise LvLibrarySourceMissing("the key is not one of this person's own library originals")
+    return _env("LV_LIBRARY_BUCKET") or _missing_library_bucket()
+
+
+def _missing_library_bucket() -> str:
+    raise LvLibrarySourceMissing("this stack has no library bucket configured")
+
+
 def source(ctx: Dict[str, Any]) -> str:
     """Where ffmpeg reads the original: a signed https URL of the object (ranged reads, nothing is downloaded). Tests replace this with a local path."""
     opener = _clients.get("source")
     if opener:
         return opener(ctx)
-    return s3store.presign_get(s3c(), bucket(), ctx["key"], SOURCE_URL_SECONDS)
+    return s3store.presign_get(s3c(), src_bucket(ctx), ctx["key"], SOURCE_URL_SECONDS)
 
 
 def _store(ctx: Dict[str, Any], fingerprint: Optional[str] = None) -> s3store.S3Store:
@@ -160,14 +179,17 @@ def probe(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     """Facts of the original and the chunk plan. Raises LvSourceMissing (no such object), LvUnreadable (not a video, no picture), LvPlanLimit (longer than what was charged)."""
     ctx = event
     jobs.progress(table(), ctx["job_id"], ctx["video_id"], "probe")
+    sb = src_bucket(ctx)
+    library = sb != bucket()
     try:
-        head = s3c().head_object(Bucket=bucket(), Key=ctx["key"])
+        head = s3c().head_object(Bucket=sb, Key=ctx["key"])
     except Exception as e:   # noqa: BLE001
-        if getattr(e, "response", {}).get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
-            raise LvSourceMissing("the original is not there") from e
+        code = getattr(e, "response", {}).get("Error", {}).get("Code")
+        if code in ("404", "NoSuchKey", "NotFound") or (library and code in ("403", "AccessDenied", "Forbidden")):   # the media bucket gives this role no list right: a deleted object answers 403, not 404
+            raise (LvLibrarySourceMissing("the library video is not there any more") if library else LvSourceMissing("the original is not there")) from e
         raise
     size = int(head["ContentLength"])
-    fp = s3store.fingerprint(bucket(), ctx["key"], head.get("ETag", ""), size)
+    fp = s3store.fingerprint(sb, ctx["key"], head.get("ETag", ""), size)
     try:
         facts = media.probe(source(ctx), size_bytes=size)
     except ValueError as e:

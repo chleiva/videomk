@@ -242,7 +242,7 @@ def test_a_plan_without_long_videos_sees_no_price_cannot_start_or_resume_and_is_
 def test_when_no_plan_has_long_videos_the_sentence_names_no_plan_to_buy(lv):
     lv.plan = {"plan": "max", "unlimited": False, "enabled": False, "daily_jobs": 30, "requires_plan": None}
     st, b, _ = call("POST /long-videos/quote", {"videos": [{"minutes": 4}]})
-    assert st == 403 and b["requires_plan"] is None and b["message"] == "Long-video summaries are not available right now."
+    assert st == 403 and b["requires_plan"] is None and b["message"] == "Long videos are not available right now."
 
 
 def test_status_list_and_cancel_keep_working_for_a_plan_that_was_switched_off_after_the_job_started(lv):
@@ -317,7 +317,7 @@ def test_free_gets_two_jobs_a_day_then_429_with_the_reset_time_and_a_sentence_in
     lv.plan = {"plan": "free", "unlimited": False, "enabled": True, "daily_jobs": 2, "requires_plan": None}
     assert [call("POST /long-videos", {"videos": [{"upload_id": UP}], "client_request_id": f"request-000000{i}"})[0] for i in (1, 2)] == [202, 202]
     st, b, h = call("POST /long-videos", {"videos": [{"upload_id": UP}], "client_request_id": "request-0000003"})
-    assert st == 429 and b["code"] == "daily_limit" and b["limit"] == 2 and b["plan"] == "free" and "2 long summaries today" in b["message"]
+    assert st == 429 and b["code"] == "daily_limit" and b["limit"] == 2 and b["plan"] == "free" and "2 long videos today" in b["message"]
     assert b["resets_at"].endswith("T00:00:00Z") and datetime.strptime(b["resets_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp() > time.time()
     assert 60 <= b["resets_in_seconds"] <= 86400 and h["Retry-After"] == str(b["resets_in_seconds"])
     assert jobs.get(lv.t, jobs.job_id_for(ALICE, "request-0000003")) is None and [c[0] for c in lv.la.calls] == ["reserve", "reserve"]     # no job, nothing charged

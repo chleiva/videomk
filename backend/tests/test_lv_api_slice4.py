@@ -25,7 +25,7 @@ def test_the_daily_limit_is_per_person_counts_started_jobs_only_and_is_friendly(
     monkeypatch.setenv("LV_JOBS_PER_DAY", "2")
     assert start("request-0000001")[0] == 202 and start("request-0000002")[0] == 202
     st, b = start("request-0000003")
-    assert st == 429 and b["code"] == "daily_limit" and b["limit"] == 2 and "2 long summaries today" in b["message"] and "tomorrow" in b["message"] and b["resets_at"].endswith("T00:00:00Z")
+    assert st == 429 and b["code"] == "daily_limit" and b["limit"] == 2 and "2 long videos today" in b["message"] and "tomorrow" in b["message"] and b["resets_at"].endswith("T00:00:00Z")
     assert jobs.get(api.t, jobs.job_id_for(USER, "request-0000003")) is None and len(api.sf.started) == 2 and [c[0] for c in api.la.calls] == ["reserve", "reserve"]      # no job, no charge
     assert start("request-0000001")[0] == 200                                    # a repeated request is the first job: it does not count again
     st, b = call("POST /long-videos", {"videos": [{"upload_id": UP}], "client_request_id": "request-0000009"}, user="another-person")
@@ -54,7 +54,7 @@ def test_the_default_limit_is_ten_jobs_a_day(api):
 def test_free_credits_that_cannot_be_spent_get_a_plain_sentence_not_arithmetic(api):
     api.la.reserve_answer = {"ok": False, "code": "free_not_available", "reason": "no_context", "balance": 0, "needed": 1}
     st, b = start()
-    assert st == 402 and b["code"] == "free_not_available" and b["message"] == "Free credits cannot be used for long-video summaries on this account or device. You can choose a plan to summarize long videos."
+    assert st == 402 and b["code"] == "free_not_available" and b["message"] == "Free credits cannot be used for long videos on this account or device. You can choose a plan to make long videos."
     assert "credits and you have" not in b["message"] and jobs.get(api.t, jobs.job_id_for(USER, RID)) is None and api.sf.started == []
     api.la.reserve_answer = {"ok": False, "code": "free_not_available", "reason": "web", "balance": 0, "needed": 1}
     st, b = start("request-0000002")
@@ -69,7 +69,7 @@ def test_cancel_stops_the_execution_refunds_what_is_unfinished_once_and_can_dele
     api.s3.put_object(Bucket=BUCKET, Key=f"orig/{USER}/{UP}", Body=b"x" * 2000)
     st, c = call("POST /long-videos/{id}/cancel", {"delete_originals": True}, path={"id": jid})
     assert st == 200 and c["status"] == "cancelled" and c["credits"] == {"reserved": 3, "refunded": 3, "charged": 0} and c["progress"][0]["status"] == "cancelled" and "can_cancel" not in c
-    assert c["user_message"] == "This summary was cancelled. The credits for the parts that were not finished were returned." and c["originals_deleted"] == 1
+    assert c["user_message"] == "This video was cancelled. The credits for the parts that were not finished were returned." and c["originals_deleted"] == 1
     assert api.sf.stopped == [f"arn:aws:states:us-west-2:123456789012:stateMachine:lv:{jid}"] and api.la.settled == [(jid, "v1", 3, "cancelled")]
     assert "Contents" not in api.s3.list_objects_v2(Bucket=BUCKET, Prefix=f"orig/{USER}/")
     st, again = call("POST /long-videos/{id}/cancel", {}, path={"id": jid})

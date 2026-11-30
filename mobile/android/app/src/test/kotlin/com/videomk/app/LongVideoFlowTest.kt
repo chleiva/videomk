@@ -30,7 +30,7 @@ class LongVideoFlowTest {
         assertEquals(295.23, doc.totalS!!, 1e-9); assertEquals(7200.0, doc.srcSeconds!!, 60.0)
         assertEquals("2:32 in your video · 0:11", LvCopy.momentMeta(m1)); assertEquals("20:50 in your video · 0:20", LvCopy.momentMeta(doc.moments[1]))
         assertEquals("a position is the whole seconds already passed", "24:12", LvRules.clockAt(1452.9))
-        assertEquals("Moment 3 of 14. Seat rotation to launch position. At 24:12 in your video. 0:20. Double tap to play it in the summary.", LvCopy.momentA11y(doc.moments[2].copy(srcStartS = 1452.9, durS = 20.0), 14))
+        assertEquals("Moment 3 of 14. Seat rotation to launch position. At 24:12 in your video. 0:20. Double tap to play it in your new video.", LvCopy.momentA11y(doc.moments[2].copy(srcStartS = 1452.9, durS = 20.0), 14))
         assertEquals("4:55 · from a 2 h 0 min video · 14 moments", LvCopy.resultMeta(doc.totalS, 7200.0, 14))
         for ((i, m) in doc.moments.withIndex()) assertEquals(i + 1, m.n)
     }
@@ -109,8 +109,8 @@ class LongVideoFlowTest {
         val running = cs.first { it.phase == LvPhase.Running }; val done = cs.first { it.phase == LvPhase.Done }
         assertEquals("the key decisions", LvCopy.title(running)); assertEquals("Holiday.mov", LvCopy.title(done)); assertEquals("2 h 0 min · 24 credits".replace("2 h 0 min", "1 h 58 min"), LvCopy.meta(running))
         assertEquals("4:55 from 12 min · 3 credits", LvCopy.meta(done, 295.0)); assertEquals("Ready", LvCopy.chip(done))
-        assertEquals("Summary of a 12 min video", LvCopy.title(done.copy(name = null, prompt = null)))
-        Txt.provider = JvmStringProvider("es"); assertEquals("Resumen de un video de 12 min", LvCopy.title(done.copy(name = null, prompt = null))); assertEquals("Listo", LvCopy.chip(done))
+        assertEquals("From a 12 min video", LvCopy.title(done.copy(name = null, prompt = null)))
+        Txt.provider = JvmStringProvider("es"); assertEquals("De un video de 12 min", LvCopy.title(done.copy(name = null, prompt = null))); assertEquals("Listo", LvCopy.chip(done))
     }
 
     @Test fun `status chips of every case, expired result included`() {
@@ -126,7 +126,7 @@ class LongVideoFlowTest {
 
     @Test fun `every failure of the design says its title, offers its one action, and the chip comes from the numbers only`() {
         fun v(name: String, trim: Boolean = false, local: Boolean = true) = LvFailureRules.ofJob(job(name), trim, local)!!
-        v("job_failed_blocked.json").let { assertEquals(R.string.lv_fail_not_made, it.titleRes); assertEquals(LvAction.ChooseAnother, it.primary); assertEquals(LvAction.BackToList, it.secondary); assertEquals(LvChip.Returned, it.chip); assertEquals(24, it.chipN); assertEquals("We can't make a summary of this video. If you had something else in mind, try a different request or video.", it.body); assertNull("no retry on a safety stop", it.price) }
+        v("job_failed_blocked.json").let { assertEquals(R.string.lv_fail_not_made, it.titleRes); assertEquals(LvAction.ChooseAnother, it.primary); assertEquals(LvAction.BackToList, it.secondary); assertEquals(LvChip.Returned, it.chip); assertEquals(24, it.chipN); assertEquals("We can't make a video from this. If you had something else in mind, try a different request or video.", it.body); assertNull("no retry on a safety stop", it.price) }
         v("job_failed_continue.json").let { assertEquals(LvAction.Continue, it.primary); assertEquals(LvAction.NotNow, it.secondary); assertEquals(24, it.price); assertEquals(R.plurals.lv_continue_price, it.extraRes); assertEquals(R.string.lv_fail_unfinished, it.titleRes) }
         v("job_failed_try_again.json").let { assertEquals(LvAction.TryAgain, it.primary); assertEquals(24, it.price) }
         v("job_failed_plan_limit.json").let { assertEquals("the plan-limit failure of a finished job cannot trim again", LvAction.ChooseAnother, it.primary) }
@@ -188,9 +188,9 @@ class LongVideoFlowTest {
 
     @Test fun `the notification says the title, the length and the moments in both languages, and just the title when the document could not be read`() {
         val doc = LvMoments.parse(LvFixtures.obj("result_doc_2h.json"))
-        assertEquals("Your summary is ready", LvNotifyText.readyTitle()); assertEquals("Crew-2 launch, part 2 · 4:55 · 14 moments", LvNotifyText.readyText("Crew-2 launch, part 2", doc)); assertEquals("Crew-2 launch, part 2", LvNotifyText.readyText("Crew-2 launch, part 2", null))
-        assertEquals("Your summary didn't finish", LvNotifyText.failedTitle()); assertEquals("Open VideoMK to see what happened.", LvNotifyText.failedText())
-        Txt.provider = JvmStringProvider("es"); assertEquals("Tu resumen está listo", LvNotifyText.readyTitle()); assertEquals("Crew-2 · 4:55 · 14 momentos", LvNotifyText.readyText("Crew-2", doc)); assertEquals("Tu resumen no se terminó", LvNotifyText.failedTitle())
+        assertEquals("Your video is ready", LvNotifyText.readyTitle()); assertEquals("Crew-2 launch, part 2 · 4:55 · 14 moments", LvNotifyText.readyText("Crew-2 launch, part 2", doc)); assertEquals("Crew-2 launch, part 2", LvNotifyText.readyText("Crew-2 launch, part 2", null))
+        assertEquals("Your video didn't finish", LvNotifyText.failedTitle()); assertEquals("Open VideoMK to see what happened.", LvNotifyText.failedText())
+        Txt.provider = JvmStringProvider("es"); assertEquals("Tu video está listo", LvNotifyText.readyTitle()); assertEquals("Crew-2 · 4:55 · 14 momentos", LvNotifyText.readyText("Crew-2", doc)); assertEquals("Tu video no se terminó", LvNotifyText.failedTitle())
     }
 
     @Test fun `a shared or saved summary gets a safe file name`() {

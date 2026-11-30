@@ -323,7 +323,7 @@ def test_a_blocked_request_is_a_terminal_failure_with_a_plain_message_and_all_cr
     assert res["state"] == "failed" and env.refunds == [(JOB, "v1", 1, "failed")]
     view = jobs.view(jobs.get(env.t, JOB), "en")
     assert view["status"] == "failed" and view["can_retry"] is False and view["retry_kind"] == "edit" and view["error_code"] == "LvBlocked"
-    assert view["user_message"] == "We can't make a summary of this video. If you had something else in mind, try a different request or video. You were not charged."
+    assert view["user_message"] == "We can't make a video from this. If you had something else in mind, try a different request or video. You were not charged."
     assert "malware" not in json.dumps(view)                                                    # the rule is never named
     assert len(env.tc.started) == 0 and len(env.calls) == 0                                      # blocked before any paid step
     H._clients["safety_check"] = env_safety

@@ -1,0 +1,21 @@
+{
+ "credits": 4,
+ "videos": [
+  {
+   "minutes": 16.85,
+   "credits": 4,
+   "library_item_id": "a1a1a1a1a1a1a1a1"
+  }
+ ],
+ "ok": true,
+ "issues": [],
+ "plan": "pro",
+ "max_video_minutes": 30,
+ "max_video_minutes_allowed": 31.5,
+ "balance": 60,
+ "unlimited": false,
+ "enough_credits": true,
+ "credit_rule": "1 credit per started 5 minutes of each video",
+ "eta_seconds_p50": 260,
+ "eta_seconds_p90": 390
+}

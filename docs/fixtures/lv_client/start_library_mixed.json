@@ -1,0 +1,22 @@
+{
+ "_about": "R237: the body of POST /long-videos (and the videos array of the quote) with a My media video, a video uploaded from the phone and a trim. One source per video: upload_id OR library_item_id.",
+ "videos": [
+  {
+   "library_item_id": "a1a1a1a1a1a1a1a1",
+   "name": "Beach 4K.mov",
+   "trim": {
+    "start_s": 60.0,
+    "end_s": 420.0
+   }
+  },
+  {
+   "upload_id": "0123456789abcdef0123456789abcdef.mp4",
+   "name": "Clip.mp4"
+  }
+ ],
+ "prompt": "the key moments",
+ "client_request_id": "lv-11111111-2222-3333-4444-555555555555",
+ "ctx": {
+  "platform": "android"
+ }
+}

@@ -1,0 +1,39 @@
+{
+ "long_video": {
+  "enabled": true,
+  "available": true,
+  "paused": false,
+  "requires_plan": null,
+  "max_minutes": 30.0,
+  "max_minutes_allowed": 31.5,
+  "daily_jobs": 10,
+  "credits_per_5min": 1,
+  "credit_minutes": 5.0,
+  "max_videos": 4,
+  "max_file_gb": 20,
+  "plans": {
+   "free": {
+    "enabled": true,
+    "max_minutes": 5.0,
+    "daily_jobs": 2
+   },
+   "pro": {
+    "enabled": true,
+    "max_minutes": 30.0,
+    "daily_jobs": 10
+   },
+   "max": {
+    "enabled": true,
+    "max_minutes": 120.0,
+    "daily_jobs": 30
+   }
+  },
+  "trim": true,
+  "library_source": true,
+  "short_source_whole": true,
+  "trim_min_source_seconds": 15.0,
+  "max_job_minutes": 600.0,
+  "min_trim_seconds": 5.0,
+  "min_source_seconds": 1.0
+ }
+}
