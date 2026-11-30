@@ -10,7 +10,7 @@ public enum GenerateBody {
         // something of the person's own is attached
         let wish = deck == nil && media.isEmpty && libraryMedia.isEmpty && videoAssets.isEmpty ? options.backgroundWish : nil
         if deck == nil || Brief.isValid(prompt) { fields["prompt"] = String(Brief.normalized([prompt, wish].compactMap { $0 }.joined(separator: " ")).prefix(Brief.maxLength)) }
-        if sendMinutes { fields["target_minutes"] = options.minutes }
+        if sendMinutes { fields["target_minutes"] = options.autoLength == true && deck == nil ? "auto" : options.minutes }   // R283: Auto is resolved by the server with the function the quote used; the price token below binds the number the person saw
         if let deck { fields["deck"] = deck }
         if !media.isEmpty { fields["media"] = media }
         // photos and videos of My media: an id, or {id, start, sound} for a video whose 5 seconds and sound were chosen (docs/MEDIA_VIDEOS_RAW_2026-11-29.md section 6)

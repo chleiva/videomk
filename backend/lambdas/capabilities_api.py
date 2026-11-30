@@ -8,7 +8,7 @@ from typing import Any, Dict
 import logging
 import time
 
-from common import ai_consent, experimental, experimental_refund, first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, lv_plan, ops_switches, plans, pricing, wallet, watermark_store
+from common import ai_consent, auto_length, experimental, experimental_refund, first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, lv_plan, ops_switches, plans, pricing, wallet, watermark_store
 from common.http import json_response
 from common.identity import extract_cognito_sub
 from engine import background_wish, format_options   # NOT engine.background: it imports numpy, which this Lambda does not have (R217)
@@ -127,6 +127,11 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         return json_response(403, {"message": i18n.t("err.forbidden", loc)})
     # the labels and notes follow the locale, so a cache must key on it (Vary) and the answer says which language it is in
     body = format_options.capabilities(loc)
+    try:   # R283: the length choice "Auto" (knob `auto_length_on`, default on). An app shows it only when this is true; an older server has no field, so the app hides it. The quote answers it (`target_minutes: "auto"`)
+        body["lengths"]["auto"] = bool(auto_length.enabled())
+    except Exception:   # noqa: BLE001
+        logger.exception("CAPABILITIES_AUTO_LENGTH_FAILED")
+        body["lengths"]["auto"] = False
     if watermark_store.enabled():   # what this account may use as a watermark (docs/WATERMARK.md); a read failure must never stop the creation options
         try:
             body["watermark"] = watermark_store.capabilities(user, loc)

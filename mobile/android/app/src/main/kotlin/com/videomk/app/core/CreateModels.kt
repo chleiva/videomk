@@ -87,6 +87,8 @@ data class Capabilities(
     val looksWithMedia: Boolean = false,
     /** R249: `quote: true` is the server saying `POST .../videos/quote` exists; `pricing` says how credits are counted. Absent or false (an older server): the price is worked out on the phone as before. */
     val quote: Boolean = false, val pricing: PricingCaps? = null,
+    /** R283: `lengths.auto` true is the server offering the length choice "Auto" (the quote answers it). Absent or false (an older server, or the knob off): Auto is hidden. */
+    val autoLength: Boolean = false,
     /** R269: the AI data consent (`ai_consent`): the version to agree to, whether this account did, the providers and the privacy page. Null from a server without it. */
     val aiConsent: AiConsentStatus? = null,
     /** R275: the looks that carry the small "Experimental" tag (`experimental`). Null from a server that does not send it: [experimentalLooks] is then the bundled list (cartoon). */
@@ -143,7 +145,7 @@ data class Capabilities(
             videoRecovery = VideoRecoveryCaps.fromJson(o.obj("video_recovery")),
             firstVideo = FirstVideoCaps.fromJson(o.obj("first_video")),
             looksWithMedia = o.bool("looks_with_media") ?: o.obj("looks")?.bool("looks_with_media") ?: false,   // top level, or inside `looks` where the server first put it (R246)
-            quote = o.bool("quote") ?: false, pricing = PricingCaps.fromJson(o.obj("pricing")),
+            quote = o.bool("quote") ?: false, pricing = PricingCaps.fromJson(o.obj("pricing")), autoLength = o.obj("lengths")?.bool("auto") ?: false,
             aiConsent = AiConsentStatus.fromJson(o.obj("ai_consent")),
             experimental = ExperimentalCaps.fromJson(o.obj("experimental")),
         ).let { c -> if (c.readyAspects.isEmpty() || c.resolutions.isEmpty()) NO_ENDPOINT else c }

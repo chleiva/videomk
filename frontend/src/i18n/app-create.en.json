@@ -300,5 +300,12 @@
  "cx.item.cut_failed": "We couldn't prepare this video.",
  "cx.item.not_allowed": "Videos can't be added right now.",
  "cx.item.gone": "This video is no longer in your library.",
- "create.xref_used_line": "You have used your one-time Cartoon refund. From here, Cartoon videos use credits like any other video. We keep improving it."
+ "create.xref_used_line": "You have used your one-time Cartoon refund. From here, Cartoon videos use credits like any other video. We keep improving it.",
+ "create.length_auto": "Auto",
+ "create.length_auto_menu": "about {length}",
+ "create.length_auto_about": "Auto · about {length}",
+ "create.length_auto_note": "VideoMK picks the length that fits your photos and videos.",
+ "create.length_auto_asked": "Your request says {length}, so that is the length.",
+ "create.length_auto_plan": "Your plan's longest video is {length}.",
+ "create.length_auto_balance": "Shortened to what your credits cover."
 }

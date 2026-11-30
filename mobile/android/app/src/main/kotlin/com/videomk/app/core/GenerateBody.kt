@@ -21,7 +21,8 @@ object GenerateBody {
             deck?.let { put("deck", it) }
             put("client_request_id", clientRequestId)
             // a presentation made at its suggested length sends no length: the server charges exactly the suggestion it showed
-            if (deck == null || !options.useSuggestedLength) put("target_minutes", options.minutes)
+            if (options.autoLength && deck == null) put("target_minutes", "auto")   // R283: the server resolves Auto with the function the quote used; the price token below binds the number the person saw
+            else if (deck == null || !options.useSuggestedLength) put("target_minutes", options.minutes)
             if (media.isNotEmpty()) put("media", JsonArray(media.map { JsonPrimitive(it) }))
             if (libraryMedia.isNotEmpty()) {
                 put("library_media", LibraryMediaRequests.json(libraryMedia, libraryChoices))

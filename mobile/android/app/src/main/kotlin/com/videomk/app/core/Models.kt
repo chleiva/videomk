@@ -233,6 +233,8 @@ data class CreateOptions(
     val lookChoice: LookChoice = LookChoice(),
     /** R194 "Only use my media": null = the toggle was not shown (nothing of the person's own is attached): nothing is sent. Otherwise sent as true or false. */
     val ownMediaOnly: Boolean? = null,
+    /** R283: the length is "Auto": the request says `target_minutes: "auto"` and the server resolves it (the quote showed the number). [minutes] is then the number shown, kept for the request check and the queue. */
+    val autoLength: Boolean = false,
 ) {
     /** 1 credit per started minute, at least 1, at most 12 (matches the server; the server's number is the one that is charged). A presentation at its suggested length shows the server's price. */
     val credits: Int get() = suggestedCredits ?: (Lengths.credits(minutes) * maxOf(1, creditsMultiplier))

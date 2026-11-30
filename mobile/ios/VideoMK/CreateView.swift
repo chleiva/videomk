@@ -54,7 +54,7 @@ struct CreateView: View {
     private var mediaAttached: Bool { totalPhotos > 0 || create.photos.loading > 0 || attachedTotal > 0 }
     private var attachItems: [AttachedItem] { board.items(create: create, library: model.composerLibrary) }
     /// R252: ONE price, from the server's quote when it has one (the phone's own number otherwise or while it is on its way).
-    private var price: QuoteRules.Price { create.price(local: form.options.credits) }
+    private var price: QuoteRules.Price { create.price(local: create.effectiveOptions.credits) }
     private var capNumber: Int { PhotoLimits.maxPhotos }
     private var unaffordable: Bool { status.kind == .notAffordable || status.kind == .noCredits }
     private var form: CreateForm { create.form }
@@ -144,6 +144,7 @@ struct CreateView: View {
         // videos of My media: ready at once (the one Options switch decides their sound); the server prepares the cut after Create
         .onChange(of: model.composerLibrary, initial: true) { _, list in create.libraryClips.sync(list); create.noteLibrary(list.map(\.id)) }
         .sheet(isPresented: $showingGrid, onDismiss: { gridAnchor = nil }) { AttachGridSheet(create: create, board: board, cap: capNumber, scrollTo: gridAnchor) }
+        .onChange(of: attachedTotal, initial: true) { _, n in create.attachedCount = n }      // R283: Auto is the default once something is attached
         .onChange(of: QuoteAsk(on: create.caps.quote, inputs: create.quoteInputs(libraryIDs: LibraryAttach.mediaIDs(model.composerLibrary))), initial: true) { _, _ in create.askQuote(libraryIDs: LibraryAttach.mediaIDs(model.composerLibrary)) }
         .onChange(of: create.clips.createGate) { _, gate in if waitingForClips { resumeWaiting(gate) } }
         .onChange(of: phoneItems) { _, items in
@@ -442,7 +443,7 @@ struct CreateView: View {
 
     /// The same three, as plain words, while the screen is locked.
     private var chosen: some View {
-        WrapLayout(spacing: Theme.Space.s) { StaticPill(value: forValue); StaticPill(value: LengthLabel.chip(form.minutes)); StaticPill(value: lookValue) }
+        WrapLayout(spacing: Theme.Space.s) { StaticPill(value: forValue); StaticPill(value: create.autoOn ? AutoLength.pill(create.quoteView.result) : LengthLabel.chip(form.minutes)); StaticPill(value: lookValue) }
             .accessibilityElement(children: .combine).accessibilityIdentifier("chosenPills")
     }
 
@@ -483,14 +484,22 @@ struct CreateView: View {
 
     private var lengthPill: some View {
         let max = form.chip(create.caps)?.maxMinutes
-        return Pill(value: LengthLabel.chip(form.minutes), spoken: tr("create.length"), identifier: "lengthPill", glyph: PillGlyph(symbol: "clock")) {
+        let auto = create.autoOn, result = create.quoteView.result
+        return Pill(value: auto ? AutoLength.pill(result) : LengthLabel.chip(form.minutes), spoken: tr("create.length"), identifier: "lengthPill", glyph: PillGlyph(symbol: "clock")) {
+            if AutoLength.offered(create.caps) && !form.hasDeck {      // R283: Auto first; its price and number are known once the quote has answered
+                Button { create.form.setAuto(); Haptics.play(.selection) } label: {
+                    let title = [tr("len.auto"), auto ? AutoLength.menuDetail(result) : nil, auto ? result.map { tr("credits.count", $0.credits) } : nil].compactMap { $0 }.joined(separator: "  ·  ")
+                    if auto { Label(title, systemImage: "checkmark") } else { Text(title) }
+                }
+                .accessibilityIdentifier("length-auto")
+            }
             ForEach(create.caps.lengthPresets, id: \.self) { m in
                 let local = ComposerPlan.credits(forMinutes: m, multiplier: form.creditsMultiplier)
                 let credits = QuoteRules.lengthRowCredits(caps: create.caps, localCredits: local, attached: mediaAttached)      // R252: follows the server's credit scale; none where the one price is on Create
                 let over = max.map { m > $0 + 1e-9 } ?? false
                 Button { create.form.setMinutes(m); Haptics.play(.selection) } label: {
                     let title = credits.map { "\(LengthLabel.chip(m))  ·  \(tr("credits.count", $0))" } ?? LengthLabel.chip(m)
-                    if form.minutes == m { Label(title, systemImage: "checkmark") } else { Text(title) }
+                    if !auto && form.minutes == m { Label(title, systemImage: "checkmark") } else { Text(title) }
                 }
                 .disabled(over)
                 .accessibilityLabel(credits.map { tr("create.length_a11y", LengthLabel.spoken(m), tr("credits.count", $0)) } ?? LengthLabel.spoken(m))
@@ -639,6 +648,9 @@ struct CreateView: View {
         } else if case .tooMuch(let m, let use) = fit {
             calm(QuoteRules.fitText(forMinutes: m), id: "fitLine", action: use.map { QuoteRules.fitUseLabel($0) }, actionID: "fitUse") { if let use { create.form.setMinutes(use); Haptics.play(.selection) } }
                 .onAppear { UIAccessibility.post(notification: .announcement, argument: QuoteRules.fitText(forMinutes: m)) }
+        } else if create.autoOn {      // R283: only when there is nothing else to say (one calm line at most): what Auto does, or the one thing that held it back
+            Text(AutoLength.note(create.quoteView.result, planMaxMinutes: create.quoteView.result?.limits?.maxMinutes)).font(.role(.subhead)).foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("autoNote")
         }
     }
 
@@ -649,7 +661,7 @@ struct CreateView: View {
         guard !form.hasDeck else { return .none }
         let dismissed = create.fitDismissedFor
         let allowed: (Double) -> Bool = { m in create.caps.lengthPresets.contains { abs($0 - m) < 1e-9 } }
-        return QuoteRules.fit(price, minutes: form.minutes, dismissedFor: dismissed, lengthAllowed: allowed)
+        return QuoteRules.fit(price, minutes: create.effectiveMinutes, dismissedFor: dismissed, lengthAllowed: allowed)
     }
 
     private func calm(_ text: String, id: String, action: String?, actionID: String, perform: @escaping () -> Void) -> some View {
@@ -909,7 +921,7 @@ struct CreateView: View {
         board.commit(create: create)      // a removal still in its Undo window is final now
         let uploads = !create.photos.items.isEmpty
         // R197 / R194: the request carries only what applies to the chosen look; the toggle is explicit (true or false) when it was shown
-        let options = OptionsRules.forRequest(form.options, caps: create.caps.looks, attached: attached, ownMediaAttached: ownMediaAttached, ownMediaOnly: OwnMediaPreference.isOn())
+        let options = OptionsRules.forRequest(create.effectiveOptions, caps: create.caps.looks, attached: attached, ownMediaAttached: ownMediaAttached, ownMediaOnly: OwnMediaPreference.isOn())
         let id = model.submit(brief: form.text, options: options, photos: create.photos.items.map(\.data), meta: create.photos.items.map(\.meta), photoServerIDs: create.photos.items.map { create.photoQueue.readyID($0.id) }, priceToken: create.priceToken, libraryMedia: model.composerLibrary.map(\.id), libraryChoices: create.libraryClips.choices(), intake: brief,
                               deckID: create.deck.ready == nil ? nil : create.deck.deckID, deckName: create.deck.fileName, sendsMinutes: form.sendsDeckMinutes, held: true, dictationIDs: dictation.ids.list, clipIDs: create.deck.ready == nil ? create.clips.readyIDs : [], restore: create.restoreSnapshot(library: model.composerLibrary))
         Task {

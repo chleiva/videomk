@@ -31,6 +31,7 @@ import { canTrimInBrowser, probeVideo, trimClip } from "../../lib/localVideo";
 import { UNDO_MS, dragHasFiles, etaWords, failedCount, fitLine, hasWords, inFlight, intake, orderItems, pastedFiles, removeBatch, roomLeft, showExamples, undoBatch, visibleItems } from "../../lib/attach";
 import type { AttachItem } from "../../lib/attach";
 import { QuoteClient, browserQuoteDeps, priceShown, quoteBody, tokenFor } from "../../lib/quote";
+import { autoLengthLabel, autoMinutes, autoNoteKey, autoOffered, autoPill, autoSelected } from "../../lib/autoLength";
 import { filesFromDrop } from "../../lib/droppedFiles";
 import { newRequestId, startGeneration, getWallet } from "../../lib/api";
 import type { Wallet } from "../../lib/api";
@@ -135,6 +136,7 @@ export default function Composer() {
   const [inserted, setInserted] = useState(false);
   const [announce, setAnnounce] = useState("");
   const [picked, setPicked] = useState<number | null>(null);   // the length chosen for a deck video (null: the deck's suggestion)
+  const [autoPick, setAutoPick] = useState<boolean | null>(null);   // R283: the length choice made by hand: true Auto, false a preset, null untouched (Auto when something is attached)
   const req = useRef<{ key: string; id: string }>({ key: "", id: "" });
   const area = useRef<HTMLTextAreaElement>(null);
   const files = useRef<HTMLInputElement>(null);
@@ -475,16 +477,20 @@ export default function Composer() {
   }
 
   // ---- price, time and fit: the server's quote when it offers one (debounced, the last good value stays, a silent fallback to the local rule unless the server requires the quote)
-  const minutes = f ? (ready ? deckMinutes(ready, picked) : f.minutes) : 1;
-  const localCredits = f ? (ready ? deckCredits(ready, picked, f.resolution, c) : creditsFor(f.minutes, f.resolution, c)) : 1;
   const quoteOn = !!c.quote && live && !ready;
+  const autoOn = autoSelected(autoOffered(c, quoteOn), autoPick, attachedN);   // R283: Auto is the default once something is attached, where the server offers it
+  const askedText = f?.text ?? "";
+  const baseMinutes = f ? (ready ? deckMinutes(ready, picked) : f.minutes) : 1;
+  const minutes = autoMinutes(autoOn, qs.quote, baseMinutes);   // Auto: the server's number (the last good one stays while a new one is on its way)
+  const localCredits = f ? (ready ? deckCredits(ready, picked, f.resolution, c) : creditsFor(minutes, f.resolution, c)) : 1;
   const quoteRequired = c.pricing?.quoteRequired === true;
   const declaredPhotos = shown.filter((i) => i.kind === "photo" && i.status !== "ready" && i.status !== "failed").length;
   const declaredVideos = shown.filter((i) => i.kind === "video" && i.source === "device" && i.status !== "ready" && i.status !== "failed").map((i) => i.duration ?? vcaps?.usedSeconds ?? 15);
-  const qKey = [minutes, f?.resolution, readyPhotoIds.join(","), libShown.map((p) => JSON.stringify(libEntry(p))).join(","), readyClipIds.join(","), declaredPhotos, declaredVideos.join(",")].join("|");
+  const quoteInput = () => ({ minutes: baseMinutes, resolution: f!.resolution, auto: autoOn, prompt: askedText, media: readyPhotoIds, library: libShown.map(libEntry), clips: readyClipIds, declaredPhotos, declaredVideos });
+  const qKey = [autoOn ? `auto:${askedText.trim()}` : baseMinutes, f?.resolution, readyPhotoIds.join(","), libShown.map((p) => JSON.stringify(libEntry(p))).join(","), readyClipIds.join(","), declaredPhotos, declaredVideos.join(",")].join("|");
   useEffect(() => {
     if (!quoteOn || !f) return;
-    qc.ask(quoteBody({ minutes, resolution: f.resolution, media: readyPhotoIds, library: libShown.map(libEntry), clips: readyClipIds, declaredPhotos, declaredVideos }));
+    qc.ask(quoteBody(quoteInput()));
   }, [quoteOn, qKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const shownPrice = priceShown(qs, localCredits, { quoteOn, required: quoteRequired });
   const credits = shownPrice.credits ?? localCredits;
@@ -524,6 +530,7 @@ export default function Composer() {
 
   // ---- sending
   const options = () => buildOptions(f!, c, live, lookCtx);
+  const optionsForCheck = () => (autoOn ? { ...options(), target_minutes: minutes } : options());   // the request check wants a number: Auto's, as the quote gave it
   /** The READY clips of the draft, as the request check and generate both carry them (`video_assets`). */
   const clipExtra = () => (ready ? {} : videoAssetsExtra(readyClipIds, DEFAULT_MAX_PHOTOS));
   async function generate(brief?: Record<string, string>, attempt = 0) {
@@ -532,7 +539,7 @@ export default function Composer() {
     settleUndo();   // what was removed is gone for good the moment Create starts
     const text = f.text.trim();
     const { target_minutes: _len, ...rest } = options();
-    const base = ready ? { ...rest, ...deckGenerateExtras(ready.id, picked) } : options();
+    const base = ready ? { ...rest, ...deckGenerateExtras(ready.id, picked) } : autoOn ? { ...rest, target_minutes: "auto" } : options();   // R283: Auto is resolved by the server, with the same function as the quote the token belongs to
     if (quoteOn) { try { await qc.flush(); } catch { /* the price is asked again below */ } }   // the tap must not use a price older than the screen
     const token = quoteOn ? tokenFor(qc.snapshot()) : null;
     const sent = { ...base, ...(ready ? {} : { ...mediaExtras(readyPhotoIds, libShown.map(libEntry), photos.queue.metaById()), ...clipExtra() }), ...dictIds.current.extra(), ...(token ? { price_token: token } : {}) };
@@ -545,7 +552,7 @@ export default function Composer() {
         if (r.kind === "price_changed" && r.credits != null) {
           setSending(false); qc.changed(r.credits);
           setHint({ text: t("cx.price_changed", { n: r.credits }), calm: true });
-          qc.refresh(quoteBody({ minutes, resolution: f.resolution, media: readyPhotoIds, library: libShown.map(libEntry), clips: readyClipIds, declaredPhotos, declaredVideos }));
+          qc.refresh(quoteBody(quoteInput()));
           return;
         }
         // 409 video_preparing / video_not_prepared: a My media video's cut was not ready (or was never asked for). Ask for each cut again, wait until it is ready, send the same request once more.
@@ -606,7 +613,7 @@ export default function Composer() {
     setHint(null); setStage({ k: "checking" });
     const run = ++checkRun.current;
     briefNote.current = undefined;
-    const out = await checkRequest(text, options(), [], briefExtra(), photoCount());
+    const out = await checkRequest(text, optionsForCheck(), [], briefExtra(), photoCount());
     if (run !== checkRun.current) return;   // cancelled meanwhile: the form is already back, untouched
     followBrief(out, []);
   }
@@ -630,7 +637,7 @@ export default function Composer() {
     if (!f) return;
     setStage({ k: "checking" });
     const run = ++checkRun.current;
-    const out = await checkRequest(f.text.trim(), options(), answers, briefExtra(), photoCount());
+    const out = await checkRequest(f.text.trim(), optionsForCheck(), answers, briefExtra(), photoCount());
     if (run !== checkRun.current) return;
     if (out.status === "ok") briefNote.current = out.note;
     if (out.status === "ok") void generate(out.brief); else if (out.status === "questions") void generate(); else followBrief(out, answers);   // asked enough: make it
@@ -652,9 +659,11 @@ export default function Composer() {
   ];
   const forLabel = onShape ? shapeName(f.aspect, c) : pv.for;
   const lenRows = lengthMenu(c, f);
+  const pillAuto = autoPill(autoOn && !ready, qs.quote);
   const lengthItems = [
     ...(ready ? [{ id: "suggested", label: t("deck.suggested_chip", { length: lengthLabel(ready.suggested_minutes) }), checked: picked === null }] : []),
-    ...lenRows.filter((r) => !ready || r.minutes !== ready.suggested_minutes).map((r) => ({ id: String(r.minutes), label: lengthLabel(r.minutes), detail: r.locked ? <PlanTag plan={nameOfPlan(r.locked.requires)} t={t} /> : quoteRequired && !ready ? undefined : <span className="vm-menu-price">{t("create.credits", { n: ready ? deckCredits({ ...ready, suggested_minutes: r.minutes }, r.minutes, f.resolution, c) : r.credits })}</span>, checked: ready ? picked === r.minutes : f.minutes === r.minutes, disabled: r.over || !!r.locked })),
+    ...(!ready && autoOffered(c, quoteOn) ? [{ id: "auto", label: t("create.length_auto"), detail: autoOn && qs.quote?.auto ? <span className="vm-menu-price">{t("create.length_auto_menu", { length: autoLengthLabel(qs.quote.auto.minutes) })} · {t("create.credits", { n: qs.quote.credits })}</span> : undefined, checked: autoOn }] : []),
+    ...lenRows.filter((r) => !ready || r.minutes !== ready.suggested_minutes).map((r) => ({ id: String(r.minutes), label: lengthLabel(r.minutes), detail: r.locked ? <PlanTag plan={nameOfPlan(r.locked.requires)} t={t} /> : quoteRequired && !ready ? undefined : <span className="vm-menu-price">{t("create.credits", { n: ready ? deckCredits({ ...ready, suggested_minutes: r.minutes }, r.minutes, f.resolution, c) : r.credits })}</span>, checked: ready ? picked === r.minutes : !autoOn && f.minutes === r.minutes, disabled: r.over || !!r.locked })),
   ];
   const lookItems = LOOKS.map((l) => ({ id: l, label: <span className="look-item"><i className={`swatch swatch-${l}`} aria-hidden="true" />{lookLabel(l)}</span>, checked: f.look === l }));
   const wm = c.watermark;
@@ -709,6 +718,7 @@ export default function Composer() {
           {issue && <p className="hint">{issue.message}{issue.canUpgrade && <> <a href={APP_PATHS.credits}>{t("cx.see_plans")}</a></>}</p>}
           {limit != null && platform && <p className="hint">{t("create.max_length", { platform: platform.label, length: lengthLabel(limit) })}</p>}
           {fit && <p className="fit-line" data-testid="fit-line"><span>{t("cx.fit", { length: lengthLabel(minutes) })}</span>{fit.suggested != null && <button type="button" className="cost-link" onClick={() => set({ minutes: fit.suggested! })}>{t("cx.fit.use", { length: lengthLabel(fit.suggested) })}</button>}</p>}
+          {autoOn && !ready && (() => { const n = autoNoteKey(qs.quote?.auto ?? null); const len = autoLengthLabel(n.key === "create.length_auto_asked" ? (qs.quote?.auto?.askedSeconds ?? 0) / 60 : n.key === "create.length_auto_plan" ? (planMaxMin ?? minutes) : minutes); return <p className="hint" data-testid="auto-note">{t(n.key, n.withLength ? { length: len } : undefined)}</p>; })()}
           {advice && <p className="hint">{advice}</p>}
           {lh?.minSeconds != null && <p className="hint">{t("create.pick_min", { look: lookName, length: lengthLabel(lh.minSeconds / 60) })}{longer != null && <> <button type="button" className="cost-link" onClick={() => set({ minutes: longer })}>{t("create.pick_use", { length: lengthLabel(longer) })}</button></>}</p>}
           {lh?.minSeconds == null && lh?.conversationSeconds != null && <p className="hint">{t("create.pick_talk_min", { length: lengthLabel(lh.conversationSeconds / 60) })}{longer != null && <> <button type="button" className="cost-link" onClick={() => set({ minutes: longer })}>{t("create.pick_use", { length: lengthLabel(longer) })}</button></>}</p>}
@@ -736,8 +746,8 @@ export default function Composer() {
             <div className="composer-pills">
               {c.platforms.length > 0 && <Menu label={t("create.pill_for")} triggerClass="pill" trigger={<><Icon name={shapeGlyph(f.aspect)} size={16} className="pill-glyph" /><span className="pill-v">{forLabel}</span><Icon name="chevdown" size={16} /></>} items={forItems}
                 onPick={(id) => (id.startsWith("shape:") ? setForm(normalize({ ...f, platform: "other", aspect: id.slice(6) }, c)) : setForm(selectPlatform(f, c, id)))} />}
-              <Menu label={t("create.pill_length")} triggerClass="pill" trigger={<><Icon name="clock" size={16} className="pill-glyph" /><span className="pill-v">{ready ? lengthLabel(minutes) : pv.length}</span><Icon name="chevdown" size={16} /></>} items={lengthItems}
-                onPick={(id) => (ready ? setPicked(id === "suggested" ? null : Number(id)) : set({ minutes: Number(id) }))} />
+              <Menu label={t("create.pill_length")} triggerClass="pill" trigger={<><Icon name="clock" size={16} className="pill-glyph" /><span className="pill-v">{ready ? lengthLabel(minutes) : pillAuto ? t(pillAuto.key, { length: autoLengthLabel(pillAuto.minutes ?? 0) }) : pv.length}</span><Icon name="chevdown" size={16} /></>} items={lengthItems}
+                onPick={(id) => (ready ? setPicked(id === "suggested" ? null : Number(id)) : id === "auto" ? setAutoPick(true) : (setAutoPick(false), set({ minutes: Number(id) })))} />
               {looks ? <LookPicker caps={looks} choice={pick} ctx={lookCtx} planName={nameOfPlan} onChange={choosePick} experimental={c.experimental} /> : <Menu label={t("create.pill_look")} triggerClass="pill" trigger={<><Icon name="sparkle" size={16} className="pill-glyph" /><span className="pill-v">{lookLabel(f.look)}</span><Icon name="chevdown" size={16} /></>} items={lookItems} onPick={(id) => set({ look: id as Form["look"] })} />}
             </div>
 

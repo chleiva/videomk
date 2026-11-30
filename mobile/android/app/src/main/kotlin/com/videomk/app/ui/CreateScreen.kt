@@ -146,6 +146,9 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     val listening = dictationState is DictationEngine.State.Listening || dictationState is DictationEngine.State.Starting
     val options = composer.options
     val caps = composer.caps
+    val autoOn = composer.autoOn   // R283: the length is Auto (the server's number, from the quote)
+    val effective = composer.effectiveOptions   // the options with Auto's minutes: the status, the price and the hints read these
+    val autoResult = composer.quoteView.result
     val scroll = rememberScrollState()
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -231,7 +234,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     val price = composer.price
     val serverPrice = price.fromServer && price.result != null && !deckState.attached
     val statusBalance = if (serverPrice) (if (price.result!!.unlimited) null else price.result.balance ?: balance) else balance
-    val status = ComposerLogic.status(composer.text, options, statusBalance, 0, listening, sending = false, lengths = lengths.filter { caps.lengthAllowed(it) }, createScreen = true, checking = composer.checking, restoring = composer.restoring, deck = deckState.takeIf { it.attached }, media = composer.attachedTotal > 0, price = price.credits?.takeIf { !deckState.attached }, serverPrice = serverPrice)
+    val status = ComposerLogic.status(composer.text, effective, statusBalance, 0, listening, sending = false, lengths = lengths.filter { caps.lengthAllowed(it) }, createScreen = true, checking = composer.checking, restoring = composer.restoring, deck = deckState.takeIf { it.attached }, media = composer.attachedTotal > 0, price = price.credits?.takeIf { !deckState.attached }, serverPrice = serverPrice)
     // "not enough credits" comes with its fix ON the button: one tap makes the longest video the balance pays for
     val offer = status.fix?.minutes?.takeIf { status.kind == StatusKind.NotAffordable }
     // a Free account with nothing to spend and no free video available: the plans and the showcase instead of a form that cannot work
@@ -262,8 +265,8 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     // the quiet line about the last pick ("Added 120. 500 is the most in one video.") stays six seconds
     LaunchedEffect(composer.notice) { if (composer.notice != null) { delay(6000); composer.clearNotice() } }
     val serverFit = caps.quote && price.fromServer && !deckState.attached   // R249: with the server's `capacity` the one calm fit line replaces the phone's own hint
-    val photoHint = PhotoCapacity.hint(photoTotal, options.minutes, lengths).takeIf { status.sendReady && !serverFit }
-    val hintFix = PhotoCapacity.suggestion(photoTotal, options.minutes, lengths)
+    val photoHint = PhotoCapacity.hint(photoTotal, composer.effectiveMinutes, lengths).takeIf { status.sendReady && !serverFit }
+    val hintFix = PhotoCapacity.suggestion(photoTotal, composer.effectiveMinutes, lengths)
 
     // between the tap and the answer the form is locked (CreateSubmit): the close icon cancels the request check; during the send itself it waits for the answer
     val phase = CreateSubmit.phase(composer.checking, composer.submitting)
@@ -301,7 +304,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     /** Hands the request to the app (R192, fire and forget): the card is on Videos at once and the send goes on there, whatever happens to this screen. */
     suspend fun send(brief: kotlinx.serialization.json.JsonObject?): com.videomk.app.core.SubmitOutcome {
         // R197 / R194: the request carries only what applies to the chosen look and what is attached (a hidden choice is kept on the screen, never sent)
-        val o = OptionsRules.forRequest(composer.options, composer.caps, composer.attached, composer.ownMediaOnly)
+        val o = OptionsRules.forRequest(composer.effectiveOptions, composer.caps, composer.attached, composer.ownMediaOnly)
         val out = composer.peekForSend()
         return app.submitStart(out.brief, o, emptyList(), emptyList(), out.libraryIds, brief, out.deckId, out.deckTitle, out.dictationIds, out.clipIds, out.libraryChoices, out.restore, inputs = out.photos, priceToken = out.priceToken, waits = out.waits, phoneVideos = out.phoneVideos, etaSeconds = out.etaSeconds)   // R192: the app sends it from here on; Create closes on accept (or when the photos are still going up)
     }
@@ -402,9 +405,13 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                         )
                     }
                     val maxMinutes = CreatePlatforms.chip(caps, options.platform)?.takeIf { it.enabled }?.maxMinutes
-                    Pill(if (options.useSuggestedLength && deckState is DeckState.Ready) stringResource(R.string.deck_suggested) else Lengths.short(options.minutes), lengthDesc, Modifier.testTag("pillLength"), leading = { PillGlyph(Sym.Schedule) }, expanded = lengthOpen, onExpandedChange = { haptics.play(DesignTokens.Haptic.Selection); lengthOpen = it }, locked = locked) {
+                    Pill(if (options.useSuggestedLength && deckState is DeckState.Ready) stringResource(R.string.deck_suggested) else if (autoOn) com.videomk.app.core.AutoLength.pill(autoResult) else Lengths.short(options.minutes), if (autoOn) com.videomk.app.core.AutoLength.description(autoResult) else lengthDesc, Modifier.testTag("pillLength"), leading = { PillGlyph(Sym.Schedule) }, expanded = lengthOpen, onExpandedChange = { haptics.play(DesignTokens.Haptic.Selection); lengthOpen = it }, locked = locked) {
                         (deckState as? DeckState.Ready)?.let { ready ->
                             LengthMenuRow(stringResource(R.string.deck_suggested) + " · " + Lengths.short(ready.info.suggestedMinutes), ready.info.suggestedCredits, options.useSuggestedLength, balance != null && ready.info.suggestedCredits > balance, true, "length-suggested") { lengthOpen = false; composer.useSuggestedLength() }
+                        }
+                        if (com.videomk.app.core.AutoLength.offered(caps) && deckState !is DeckState.Ready) {
+                            val detail = com.videomk.app.core.AutoLength.menuDetail(autoResult).takeIf { autoOn }
+                            LengthMenuRow(stringResource(R.string.len_auto) + (detail?.let { " · $it" } ?: ""), autoResult?.credits?.takeIf { autoOn }, autoOn, false, true, "length-auto") { lengthOpen = false; haptics.play(DesignTokens.Haptic.Selection); composer.setAutoLength() }
                         }
                         var anyOver = false
                         val longerPlan = caps.planName(caps.longerPlan)
@@ -415,7 +422,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                             val onPlan = caps.lengthAllowed(mi)
                             val local = Lengths.credits(mi) * maxOf(1, options.creditsMultiplier)
                             val price = com.videomk.app.core.QuoteRules.lengthRowCredits(caps, local, attached = composer.attachedTotal > 0)
-                            LengthMenuRow(Lengths.short(mi), price, !options.useSuggestedLength && Math.abs(options.minutes - mi) < 1e-9, balance != null && price != null && price > balance, !over && onPlan, "length-${if (mi == Math.floor(mi)) mi.toInt().toString() else mi.toString()}", plan = longerPlan.takeIf { !onPlan }) { lengthOpen = false; haptics.play(DesignTokens.Haptic.Selection); composer.setLength(mi) }
+                            LengthMenuRow(Lengths.short(mi), price, !options.useSuggestedLength && !autoOn && Math.abs(options.minutes - mi) < 1e-9, balance != null && price != null && price > balance, !over && onPlan, "length-${if (mi == Math.floor(mi)) mi.toInt().toString() else mi.toString()}", plan = longerPlan.takeIf { !onPlan }) { lengthOpen = false; haptics.play(DesignTokens.Haptic.Selection); composer.setLength(mi) }
                         }
                         if (anyOver && maxMinutes != null) Text(stringResource(R.string.create_over_max, CreatePlatforms.chip(caps, options.platform)!!.label, Lengths.clock(maxMinutes)), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.padding(horizontal = Vmk.space.l, vertical = Vmk.space.s).widthIn(max = 240.dp))
                     }
@@ -504,7 +511,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         }
         // Row 2: photos, mic and Options on the left, Create at the trailing end (it drops to its own row at large text or where it does not fit)
         val toolRow: @Composable () -> Unit = {
-            val createCredits = if (offer != null) Lengths.credits(offer) * maxOf(1, options.creditsMultiplier) else (if (deckState.attached) options.credits else price.credits ?: options.credits)
+            val createCredits = if (offer != null) Lengths.credits(offer) * maxOf(1, options.creditsMultiplier) else (if (deckState.attached) options.credits else price.credits ?: effective.credits)
             val priceKnown = (!deckState.attached || deckState is DeckState.Ready) && !getCredits && !(price.credits == null && !deckState.attached)     // not while a presentation is still being read, and not while a required price has not arrived
             val pricePending = price.credits == null && !deckState.attached && price.pending && offer == null && !getCredits
             val createState = if (getCredits) CreateDock.CreateState.Active else CreateDock.createState(status.sendReady, offer != null, creating = false)
@@ -585,6 +592,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                         }
                         FixChip(stringResource(R.string.deck_use_landscape), stringResource(R.string.deck_use_landscape_desc), Modifier.testTag("deckUseLandscape")) { composer.useLandscape() }
                     }
+                    if (autoOn && !deckState.attached) Text(com.videomk.app.core.AutoLength.note(autoResult, caps.planMaxSeconds?.let { it / 60.0 }), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.fillMaxWidth().testTag("autoNote"))   // R283
                     CreatePlatforms.overMax(options, caps)?.let { om ->
                         FlowRow(Modifier.fillMaxWidth().testTag("overMaxHint"), itemVerticalAlignment = Alignment.CenterVertically) {
                             Text(om.text + (om.useMinutes?.let { " · " } ?: ""), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
@@ -623,7 +631,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                         if (!calm) StatusLine(if (offer != null) status.copy(fix = null) else status, flash.value, shake.value, ::applyFix)
                         if (!compact) { attachedArea(); pills() }
                         toolRow()
-                        val cost = if (offer != null) Lengths.credits(offer) * maxOf(1, options.creditsMultiplier) else (if (deckState.attached) options.credits else price.credits ?: options.credits)
+                        val cost = if (offer != null) Lengths.credits(offer) * maxOf(1, options.creditsMultiplier) else (if (deckState.attached) options.credits else price.credits ?: effective.credits)
                         when (val cap = CreateDock.caption(calm, statusBalance, cost, hasFinished, priceKnown = (!deckState.attached || deckState is DeckState.Ready) && !(price.credits == null && !deckState.attached))) {
                             is CreateDock.Caption.FirstVideo -> DockCaption(pluralStringResource(R.plurals.create_first_cost, cap.cost, cap.cost, cap.balance))
                             is CreateDock.Caption.Low -> DockCaption(pluralStringResource(R.plurals.create_credits_left, cap.balance, cap.balance))

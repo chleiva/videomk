@@ -5,6 +5,8 @@ Request: the Create fields that matter for the price, all optional: `target_minu
 photos and videos), `video_assets` (clip ids), and `declared` {photos: n, videos: [seconds, ...]} for attachments that are not uploaded yet (the phone knows their count and duration). Same validation and
 limits as Create (the same `validate_options`): the quote never says yes to what Create would refuse; a plan limit is reported in `issues` (200) instead of a 403 so the screen can still show a price.
 
+R283 `target_minutes: "auto"` (and an optional `prompt`, the request text): the quote answers `auto` {minutes, seconds, recommended_minutes, reason, capped_by, nudge, asked_seconds, facts} and everything else for that length.
+
 Response 200: {credits, credits_parts, breakdown, minutes, resolution, model, balance, enough, unlimited, eta_seconds {low, expected, high}, eta_parts [{phase, label, expected_s, low_s, high_s}], eta_model, capacity {fits_all, photos_fit, clips_fit, would_leave_out,
 suggested_minutes, plan_cap, limited_by}, limits {max_total, plan, max_seconds, max_minutes, photos_per_video, resolutions}, attachments {photos, videos, sources}, allowed, issues, price_token, price_token_expires_at}.
 The app shows ONE thing from it: `credits`. Refusals: 401, 403, 400 (same texts as Create), 404 `attachment_not_found` (an id that is not the caller's own, ready attachment: another person's id looks exactly like a missing one),
@@ -15,10 +17,10 @@ Create with `price_token` (see `price_for_create`): the price shown is the price
 import logging
 import os
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import understand_media   # R251: whether long sources are understood (the ETA then has a digest term)
-from common import deletion, digest_client, entitlements, fanout, free_grants, i18n, library, plans, pricing, vidup, wallet
+from common import auto_length, deletion, digest_client, entitlements, fanout, free_grants, i18n, library, plans, pricing, vidup, wallet
 from common.http import json_response
 from common.identity import extract_cognito_sub
 from common.photo_ids import MAX_PHOTOS as TECHNICAL_MAX_PHOTOS
@@ -161,6 +163,38 @@ def _balance(user: str, event: Dict[str, Any], gate: Any) -> Tuple[Optional[int]
         return None, False
 
 
+def make_afford(facts: Facts, cfg: Dict[str, Any], resolution: Optional[str], balance: Optional[int], unlimited: bool) -> Callable[[float], Optional[str]]:
+    """R283: `afford(minutes)` -> None when the length can be paid, else "price_limit" (above `quote_max_credits`) or "balance". Priced with `price_of`, the function Create charges with."""
+    def afford(minutes: float) -> Optional[str]:
+        r = price_of(minutes, resolution, facts, cfg)
+        if r["too_big"]:
+            return "price_limit"
+        if not unlimited and balance is not None and balance < r["credits"]:
+            return "balance"
+        return None
+    return afford
+
+
+def resolve_auto(facts: Facts, prompt: str, cfg: Dict[str, Any], resolution: Optional[str], *, plan_max_minutes: Optional[float], balance: Optional[int], unlimited: bool,
+                 deck_minutes: Optional[float] = None) -> Dict[str, Any]:
+    """R283 Auto length: the recommended length for these attachments and this request (common/auto_length.recommend), priced with THE function the quote and Create share (`price_of`), so a length the balance
+    cannot pay is lowered to the longest it covers (`capped_by: "balance"`). The quote and the launcher both call this, with the same facts: the number the person saw is the number Create resolves.
+    `deck_minutes`: the length the deck's own rule suggests (common/deck_limits.auto_minutes), for a request with a presentation."""
+    afford = make_afford(facts, cfg, resolution, balance, unlimited)
+    out = auto_length.recommend(photos=facts.photos, videos=facts.videos, text=str(prompt or "")[:2000], plan_max_minutes=plan_max_minutes, default_minutes=float(os.environ.get("DEFAULT_TARGET_MINUTES", "3")),
+                                cfg=cfg, understands=understand_media.enabled(cfg), afford=afford)
+    if deck_minutes and out["enabled"]:
+        out = auto_length.for_deck(out, deck_minutes, plan_max_minutes=plan_max_minutes, afford=afford)
+    return out
+
+
+def plan_max_minutes(gate: Any) -> Optional[float]:
+    """The plan's longest video in minutes, or None where plans are off, not enforced, or the account is unlimited (staff and test accounts)."""
+    if gate is None or not gate.cfg.get("enforce") or bool(gate.ent.get("unlimited")):
+        return None
+    return int(gate.rights["max_seconds"]) / 60.0
+
+
 DIGEST_ESTIMATE_MAX = 20   # the most library sources one quote asks the digest service about (a quote stays quick; the rest count as not cached)
 
 
@@ -210,6 +244,13 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     if facts.not_found:
         return json_response(404, {"code": "attachment_not_found", "message": i18n.t("plan.quote_not_found", loc), "ids": facts.not_found[:20]})
 
+    balance, unlimited = _balance(user, event, gate)
+    auto = None
+    if options.pop("auto_length", False):   # R283: `target_minutes: "auto"`: the length is worked out here, from the attachments (counted, or declared while they upload) and the request text; the rest of the quote is the quote of THAT length
+        auto = resolve_auto(facts, str(body.get("prompt") or ""), cfg, options.get("resolution"), plan_max_minutes=plan_max_minutes(gate), balance=balance, unlimited=unlimited,
+                            deck_minutes=sl.deck_suggested_minutes(user, options["deck"]) if options.get("deck") else None)
+        options["target_minutes"] = auto["minutes"]
+
     # the plan's limits, reported (never refused here): the same check Create runs, on a copy that has the right counts
     probe = {k: v for k, v in options.items() if k in ("target_minutes", "resolution")}
     probe["media"] = ["p"] * facts.photos
@@ -224,7 +265,6 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     result = price_of(minutes, resolution, facts, cfg)
     if result["too_big"]:
         return json_response(400, {"code": "quote_too_big", "message": i18n.t("plan.quote_too_big", loc), "max_credits": result["breakdown"].get("max_credits")})
-    balance, unlimited = _balance(user, event, gate)
     enough = True if unlimited else (None if balance is None else balance >= result["credits"])
     r = gate.rights if gate is not None else None
     room = TECHNICAL_MAX_PHOTOS if (r is None or unlimited_plan) else int(r["photos_per_video"])
@@ -244,6 +284,8 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
                       "photos_per_video": room, "resolutions": list(r["resolutions"]) if r is not None else None},
            "attachments": {"photos": facts.photos, "videos": len(facts.videos), "sources": len(long_minutes), **({"cached_sources": sum(1 for c in cached_flags if c)} if cached_flags is not None else {}), **({"not_ready": facts.not_ready[:20]} if facts.not_ready else {})},
            "allowed": not issues, "issues": issues, "price_token": token, "price_token_expires_at": expires}
+    if auto is not None:
+        out["auto"] = auto   # R283: {minutes, seconds, recommended_minutes, reason, capped_by, nudge, asked_seconds, facts}; `minutes` above is the same number
     return json_response(200, out, {"Cache-Control": "private, no-store", "Content-Language": loc, **i18n.vary_headers()})
 
 

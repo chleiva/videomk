@@ -608,7 +608,19 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun attachQuoteApi(api: IntakeApi?) { quoteApi = api }
     val quote = com.videomk.app.core.QuoteController(viewModelScope, fetch = { inputs -> (quoteApi ?: throw ApiError.NotFound).quote(inputs, caps.pricing?.quotePath ?: "videos/quote") }, onChange = { quoteView = it })
     /** The ONE price on the Create button: the server's number, or the phone's own (see [com.videomk.app.core.QuoteRules.price]). */
-    val price: com.videomk.app.core.QuoteRules.Price get() = com.videomk.app.core.QuoteRules.price(caps, quoteView, options.credits)
+    val price: com.videomk.app.core.QuoteRules.Price get() = com.videomk.app.core.QuoteRules.price(caps, quoteView, effectiveOptions.credits)
+
+    // ---- R283: Auto length (docs/AUTO_LENGTH_2026-11-30.md). The person's choice by hand (true Auto, false a preset, null untouched: Auto once something is attached, where the server offers it); the number is the server's.
+    var lengthPick by mutableStateOf<Boolean?>(null)
+        private set
+    /** Auto is the length choice now: offered by the server (and its quote), not a presentation (it has its own suggested length), and either picked or the default for a draft with media. */
+    val autoOn: Boolean get() = !deckState.attached && com.videomk.app.core.AutoLength.selected(com.videomk.app.core.AutoLength.offered(caps), lengthPick, attachedTotal)
+    /** The length the screen works with: Auto's number from the quote (the last good one stays while a new one is on its way), else the chosen length. */
+    val effectiveMinutes: Double get() = com.videomk.app.core.AutoLength.minutes(autoOn, quoteView.result, options.minutes)
+    /** The options with Auto's number in `minutes` (the price, the status and the request check read these); `autoLength` is set only when Auto is chosen. */
+    val effectiveOptions: CreateOptions get() = com.videomk.app.core.AutoLength.forRequest(options, autoOn, effectiveMinutes)
+    /** The person picked "Auto" in the Length menu. */
+    fun setAutoLength() { lengthPick = true; touched = true }
     /** The token of the price the person is looking at; null while that price is being refreshed, after a failure, or without a quote (Create then simply charges the price at that moment). */
     val quoteToken: String? get() = quoteView.takeIf { caps.quote && !deckState.attached && it.result != null && !it.loading && !it.failed }?.result?.priceToken
     /** After a 409 `price_changed`: the price is now this (credits); one calm line says so until anything changes. */
@@ -624,11 +636,12 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         val wholeReady = wholeItems.mapNotNull { (com.videomk.app.core.WaitMapping.ofRaw(it) as? com.videomk.app.core.WaitState.Ready)?.let { r -> r.serverId to it } }
         val wholePending = wholeItems.filter { com.videomk.app.core.WaitMapping.ofRaw(it) !is com.videomk.app.core.WaitState.Ready && it.phase != com.videomk.app.core.RawPhase.Failed }
         val ids = (library.map { it.id } + wholeReady.map { it.first }).distinct()
-        return com.videomk.app.core.QuoteRules.inputs(
+        val base = com.videomk.app.core.QuoteRules.inputs(
             o, ids, libraryClipper.choices() + wholeReady.associate { (id, w) -> id to com.videomk.app.core.LibraryChoice(0.0, soundOfVideos && w.hasAudio) }, readyIds, phonePhotos = photos.size + loading,
             pendingVideoSeconds = pending.map { it.durationMs?.let { d -> d / 1000.0 } }, usedSeconds = caps.videoUpload?.usedSeconds ?: com.videomk.app.core.VideoRules.USED_SECONDS,
             pendingWholeSeconds = wholePending.map { it.durationMs?.let { d -> d / 1000.0 } },
         )
+        return if (autoOn) base.copy(auto = true, prompt = Brief.normalized(text)) else base
     }
 
     /** "Try again" on the line that says the price could not be had. */
@@ -638,7 +651,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private fun onPriceChanged(e: ApiError.PriceChanged) { priceNotice = e.credits; quote.refresh() }
 
     /** The one calm line about attachments that do not fit the chosen length (spec 3.10), from the server's `capacity`. */
-    val fit: com.videomk.app.core.QuoteRules.Fit get() = if (!caps.quote || deckState.attached) com.videomk.app.core.QuoteRules.Fit.None else com.videomk.app.core.QuoteRules.fit(price, options.minutes, null) { caps.lengthAllowed(it) }
+    val fit: com.videomk.app.core.QuoteRules.Fit get() = if (!caps.quote || deckState.attached) com.videomk.app.core.QuoteRules.Fit.None else com.videomk.app.core.QuoteRules.fit(price, effectiveMinutes, null) { caps.lengthAllowed(it) }
     /** The plan's limits and the balance, from the quote (spec 3.11); [com.videomk.app.core.QuoteRules.Limit.None] without one. */
     val limit: com.videomk.app.core.QuoteRules.Limit get() = if (deckState.attached) com.videomk.app.core.QuoteRules.Limit.None else com.videomk.app.core.QuoteRules.limit(price, null)
 
@@ -672,7 +685,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun updateOptions(o: CreateOptions) { options = CreateDefaults.priced(o, caps); touched = true }
 
     /** The length chip (or a one-tap fix): from now on a platform pick keeps this length and only shows its recommendation. */
-    fun setLength(minutes: Double) { options = CreateDefaults.priced(DeckOptions.chooseLength(options, minutes), caps); touched = true; lengthChosen = true }
+    fun setLength(minutes: Double) { options = CreateDefaults.priced(DeckOptions.chooseLength(options, minutes), caps); touched = true; lengthChosen = true; lengthPick = false }
     var lengthChosen = false
         private set
 
@@ -792,7 +805,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private fun request(answers: List<Answer>): IntakeRequest {
         val wholeReady = wholeItems.mapNotNull { (com.videomk.app.core.WaitMapping.ofRaw(it) as? com.videomk.app.core.WaitState.Ready)?.let { r -> r.serverId to it } }
         val ids = MediaVideoRequests.briefVideoIds(library.toList()) + wholeReady.map { it.first }.filter { id -> library.none { it.id == id } }
-        return IntakeRequest(text, options, totalPhotos - library.count { it.isVideo }, answers, clipIds = if (deck.ready != null) emptyList() else clipper.readyIds, libraryVideoIds = ids,
+        return IntakeRequest(text, effectiveOptions, totalPhotos - library.count { it.isVideo }, answers, clipIds = if (deck.ready != null) emptyList() else clipper.readyIds, libraryVideoIds = ids,
             libraryChoices = libraryClipper.choices() + wholeReady.associate { (id, w) -> id to com.videomk.app.core.LibraryChoice(0.0, soundOfVideos && w.hasAudio) })
     }
 
