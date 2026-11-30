@@ -45,3 +45,51 @@ def of_item(item: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> Dict[
     lk = item.get("look") if isinstance(item, dict) else None
     applied = lk.get("applied") if isinstance(lk, dict) else None
     return {"experimental": True} if applied and applied in looks(cfg) else {}
+
+
+# ----------------------------------------------------------------------------- R278: Auto never picks an experimental look unless the request asks for it
+HOLDABLE = ("whiteboard", "cartoon")   # "auto" is not a look the planner picks and "real" is never held back
+
+
+def asked_looks(prompt: Any, read: Optional[Dict[str, Any]] = None) -> List[str]:
+    """The looks the person's own words ask for, from the one reading the product has (`common/looks.wishes` plus the request check's `look` reading, the same pair `looks.resolve` uses):
+    `cartoon` for cartoon wishes and for animated characters, a presenter, a mascot or animals that explain; `whiteboard`; `real`. Any supported language the two readers know (English, Spanish)."""
+    from common import looks as _looks
+
+    w = _looks.wishes(prompt)
+    if read and read.get("wish") in ("cartoon", "characters", "whiteboard", "real") and "real" not in w:
+        w = w + [read["wish"]]
+    out: List[str] = []
+    for x in w:
+        look = "cartoon" if x == "characters" else x
+        if look not in out:
+            out.append(look)
+    return out
+
+
+def chose(options: Optional[Dict[str, Any]]) -> bool:
+    """True when the person made the look choice themselves in the request: the picker (`look`, `cast`, `extras`), the older `style` real/whiteboard/cartoon, or a presenter by name."""
+    from common import look_choice
+
+    o = options or {}
+    if look_choice.from_legacy(o) or o.get("style") in ("cartoon", "real", "whiteboard") or o.get("cast") or o.get("extras"):
+        return True
+    return isinstance(o.get("presenter"), str) and o["presenter"] not in ("", "auto", "none")
+
+
+def auto_hold(prompt: Any, options: Optional[Dict[str, Any]] = None, cfg: Optional[Dict[str, Any]] = None, read: Optional[Dict[str, Any]] = None) -> List[str]:
+    """R278 (owner, 30 Nov 2026: "If the request explicitly asks for cartoon mode, yes. If not, don't auto pick it, because it is at the moment experimental"): the experimental looks the
+    planner must NOT be offered for this request when the style is Auto. It is DATA for the planner (`options["auto_hold"]`, read by engine/art_direction.candidates), never a prompt rule.
+    Empty when: the knob `experimental_looks` is empty (today's behaviour), the person chose a look in the picker or by name (nothing changes), or the words ask for that look. A look the words
+    ask for is offered as before; the director still decides whether it suits the topic (a serious topic keeps its real pictures)."""
+    try:
+        if chose(options):
+            return []
+        held = [x for x in looks(cfg) if x in HOLDABLE]
+        if not held:
+            return []
+        said = asked_looks(prompt, read)
+        return [x for x in held if x not in said]
+    except Exception:   # noqa: BLE001 - never stop a video over this; the knob's own default then applies at the engine (nothing held)
+        logger.exception("EXPERIMENTAL_AUTO_HOLD_FAILED")
+        return []

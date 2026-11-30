@@ -39,7 +39,8 @@ CATEGORIES = ("video", "sources", "items", "edit", "summary")
 EXPIRY_ROW_KINDS = ("signup", "weekly", "plan", "refund", "paid")   # a daily credit (plans off) that ends every night is not a row
 FULL_REASONS = ("failed", "not_started", "refused", "start_failed")   # a full return for these makes the chip "Returned"; a cancel makes it "Stopped"
 STOP_REASONS = ("cancelled", "window_cancel")
-RETURN_REASONS = FULL_REASONS + STOP_REASONS + ("lower_use", "part_dropped", "make_good")
+RETURN_REASONS = FULL_REASONS + STOP_REASONS + ("lower_use", "part_dropped", "make_good", "experimental_refund")
+GOODWILL_REASONS = ("experimental_refund",)   # R277: the video stays made and shown; the return is a goodwill refund (the day counter keeps the video)
 MONTH_SECONDS = int(30.5 * 86400)
 NEVER = 9_999_999_999
 
@@ -316,7 +317,7 @@ def return_items(user: str, ret: Return, *, n: int, credited: List[Dict[str, Any
         lines = json.loads(charge["lines"]) if isinstance(charge.get("lines"), str) else (charge.get("lines") or [])
         cats = allocate(lines, float(charge.get("rounding") or 0), n, str(charge.get("subject") or "video"))   # the day counter of this return is in the return's scale
         add.update({f"r_{k}": v for k, v in cats.items()})
-        if already + n_c >= committed and already < committed and charge.get("subject") == "video":   # the whole video is back: it is not a video made
+        if already + n_c >= committed and already < committed and charge.get("subject") == "video" and ret.reason not in GOODWILL_REASONS:   # the whole video is back: it is not a video made (a goodwill refund keeps it: the video stays in the library)
             add.update({"videos": -1, "minutes": -int(charge.get("minutes") or 0)})
         new_status = status_after(ret.reason, already + n_c, committed, str(charge.get("status") or "making"))
         items.append({"Update": {"TableName": _tn(), "Key": {"user_id": user, "sk": charge["sk"]},

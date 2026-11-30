@@ -97,7 +97,7 @@ def test_the_second_video_is_a_normal_video_and_a_failed_first_one_does_not_coun
 def test_the_policy_is_off_by_default_and_changes_nothing(plans_on, launcher, monkeypatch):
     monkeypatch.delenv("FIRST_VIDEO_POLICY", raising=False)
     assert launch(launcher, prompt=IDEA)["statusCode"] == 202
-    assert set(started(launcher)) - {"watermark"} == {"user_id", "video_id", "prompt", "usage_day", "target_minutes"}   # (the forced watermark is the plans stack's own)
+    assert set(started(launcher)) - {"watermark"} == {"user_id", "video_id", "prompt", "usage_day", "target_minutes", "auto_hold"}   # (the forced watermark is the plans stack's own; R278: Auto may not pick the experimental look unless the request asks)
     assert launch(launcher, prompt=IDEA, from_video="a" * 36)["statusCode"] == 400   # the one-tap second video exists only where the policy is on
 
 

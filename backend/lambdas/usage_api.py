@@ -126,6 +126,8 @@ def activity_row(row: Dict[str, Any], cur: int, videos: Dict[str, Dict[str, Any]
             out["would_cost"] = _norm(row["would_cost"], stored, cur)
         if row.get("reason"):
             out["reason"] = row["reason"]
+        if row.get("reason") in ledger.GOODWILL_REASONS:
+            out["goodwill"] = True   # R277: the credits of this video came back as a one-time goodwill refund (the video stays); the app says "goodwill refund"
     elif row.get("type") == "return":
         out["reason"] = row.get("reason")
         out["title"] = (video or {}).get("title")
@@ -208,6 +210,8 @@ def receipt(user: str, ident: str) -> Tuple[int, Dict[str, Any]]:
                            "itemised": bool(lines)}
     if r.get("type") == "return":
         out["charge_id"] = r.get("ref")
+    if r.get("reason") in ledger.GOODWILL_REASONS or any(x.get("reason") in ledger.GOODWILL_REASONS for x in (r.get("rets") or [])):
+        out["goodwill"] = True   # R277: part of this video's price came back as a one-time goodwill refund (see `returns[].reason`)
     cancel = _cancel_view((video or {}).get("cancel_detail"), r, stored, cur)
     if cancel:
         out["cancel"] = cancel   # R264: how a stop was settled: {kind: window | staged | full, kept, returned, of, stage, stages: [{key, credits, due}]}; reason `window_cancel` on a window cancel

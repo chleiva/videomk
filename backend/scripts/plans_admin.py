@@ -52,6 +52,7 @@ NOTES = {
     "photos_per_video_free": "photos one Free video may use (403 plan_photos above; at most the technical 300)", "photos_per_video_pro": "same, Pro", "photos_per_video_max": "same, Max (unlimited/test accounts only have the technical maximum)",
     "video_clip_seconds": "seconds of each phone / My media video a clip uses (3 to 20; the apps cut this much, capabilities.video_upload.used_seconds)", "video_clips_per_day_free": "clip analyses a Free person may start per UTC day (unset: 3)",
     "video_clips_per_day_pro": "same, Pro (unset: 10)", "video_clips_per_day_max": "same, Max (unset: 25)",
+    "experimental_refund_on": "R277: one goodwill refund per account for an experimental video (default off: nothing offered)", "experimental_refund_days": "R277: days after a video finished that the refund can be asked for (default 14)",
 }
 
 

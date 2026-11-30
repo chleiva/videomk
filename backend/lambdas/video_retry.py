@@ -713,6 +713,12 @@ def cancel_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
     user, video_id, bad = _auth(event, loc)
     if bad:
         return bad
+    pre = _body(event)
+    if pre.get("action") == "experimental_refund":   # R277: the one-time goodwill refund of an experimental video rides on this route (the stack has no room for a new resource): common/experimental_refund.py
+        from common import experimental_refund, free_grants
+        headers = {str(k).lower(): v for k, v in ((event or {}).get("headers") or {}).items()}
+        code, out = experimental_refund.route(user, video_id, pre, loc, tz=str(headers.get("x-timezone") or "").strip() or None, ctx=free_grants.context(event))
+        return json_response(code, out, {"Cache-Control": "no-store"})
     item = _own_item(user, video_id)
     if not item:
         return json_response(404, {"code": "not_found", "message": i18n.t("retry.not_found", loc)})
