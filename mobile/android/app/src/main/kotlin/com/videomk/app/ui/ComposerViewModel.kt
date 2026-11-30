@@ -489,7 +489,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
             waits = wholeWaits + clipWaits, phoneVideos = if (ready != null) 0 else wholeItems.size + clips.size,
             etaSeconds = quoteView.result?.etaHighSeconds,
             // what "Edit and send again" brings back if the request is refused or fails (the words always come back; this is the rest)
-            restore = com.videomk.app.core.RestoreSnapshot(library.toList(), libraryClipper.choices(), if (ready != null) emptyList() else clipper.entries.filter { it.ready && it.serverId != null }),
+            restore = com.videomk.app.core.RestoreSnapshot(library.toList() + wholeReady.mapNotNull { it.item }, libraryClipper.choices() + wholeChoices, if (ready != null) emptyList() else clipper.visible.filter { it.ready && it.serverId != null }),   // R253: a whole video that is ready comes back as a library video (the server still holds its transient copy)
             priceToken = if (ready != null) null else quoteToken,
         )
     }
@@ -742,7 +742,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Anything entered that Cancel should ask about. */
-    val hasDraft: Boolean get() = text.isNotBlank() || totalPhotos > 0 || deckState.attached || clips.isNotEmpty()
+    val hasDraft: Boolean get() = text.isNotBlank() || totalPhotos > 0 || deckState.attached || clips.isNotEmpty() || wholeItems.isNotEmpty()
 
     fun discardDraft() { epoch++; better.abandon(); text = ""; photos.clear(); photoQueue.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.discard(); discardWhole(); notice = null; priceNotice = null; cleanupIfIdle(); sheetKind = CreateSheetKind.None; cancelCheck() }
 
@@ -899,7 +899,9 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun routeVideos(take: List<VideoPick>, places: List<Long>, c: com.videomk.app.core.VideoUploadCaps) {
         val media = AndroidClipMedia(getApplication())
         val probes = withContext(Dispatchers.IO) { take.map { p -> runCatching { media.probe(p) }.getOrNull() } }
-        val wholeIdx = take.indices.filter { com.videomk.app.core.WholeRules.isWhole(c, probes[it]?.durationMs) }
+        // a video longer than the light threshold goes whole; a short one keeps the clip path, unless the clip pipeline has no room left (a short video then goes up whole too: it is never refused for that)
+        var room = clipper.allowance
+        val wholeIdx = take.indices.filter { i -> com.videomk.app.core.WholeRules.isWhole(c, probes[i]?.durationMs) || (room-- <= 0) }
         val shortIdx = take.indices.filter { it !in wholeIdx }
         if (shortIdx.isNotEmpty()) clipper.addAll(shortIdx.map { take[it] }, shortIdx.map { places[it] })
         if (wholeIdx.isEmpty()) return
@@ -951,6 +953,14 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun trimLibrary(id: String, start: Double) {
         val e = libraryClipper.entries.firstOrNull { it.id == id } ?: return
         libraryClipper.choose(id, e.choice.copy(start = start))
+    }
+
+    /** Debug and tests only (R253): puts whole phone videos on the real whole-video queue as the picker's route would (the fake server and the fake uploader take it from there). */
+    fun debugAddWhole(items: List<com.videomk.app.core.RawItem>) {
+        val c = wholeController ?: return
+        c.addPrepared(items.map { it.copy(transient = true) })
+        for (i in items) { seqs[i.id] = ++attachSeq; draftWhole += i.id }
+        refreshWhole()
     }
 
     /** Debug and tests only: puts entries on screen as the journey would. */

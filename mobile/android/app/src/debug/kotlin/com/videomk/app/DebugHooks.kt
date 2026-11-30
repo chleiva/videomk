@@ -59,6 +59,13 @@ object DebugHooks {
             if (fields["key"] == "fail") throw com.videomk.app.core.ApiError.Invalid("Too large. Photos can be up to 25 MB.")
         } else null
 
+    /**
+     * `files/fake_whole` (R253): the server takes a phone video whole (`video_upload.whole_file`). Its content picks how the fake upload goes: "slow" (about 40 s for a video), "fast" (2 s), "fail" (the storage refuses),
+     * "offline" (no connection), "full" (the server says `transient_full`). The upload itself is simulated (nothing is read from the phone, nothing is sent): parts, progress and the poll are real code.
+     */
+    fun fakeRawUploader(context: android.content.Context): com.videomk.app.core.RawUploader? =
+        java.io.File(context.filesDir, "fake_whole").takeIf { it.exists() }?.let { f -> FakeRawUploader { runCatching { f.readText().trim() }.getOrDefault("slow") } }
+
     /** `vmk_debug_prompt` fills the composer at launch (and focuses it): typing through adb is slow. */
     fun prompt(intent: Intent?): String? = intent?.getStringExtra("vmk_debug_prompt")?.takeIf { it.isNotBlank() }
 

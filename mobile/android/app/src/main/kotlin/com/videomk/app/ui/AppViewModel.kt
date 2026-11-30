@@ -161,6 +161,9 @@ class AppViewModel(
     /** Photos of a request between the tap and the moment they are saved on the phone (a few milliseconds): the card is on screen before that. */
     private class Staged(val photos: List<ByteArray>, val meta: List<PhotoMeta?>, val job: com.videomk.app.core.QueuedCreate, val inputs: List<com.videomk.app.core.QueueInput> = emptyList())
     private val staged = java.util.concurrent.ConcurrentHashMap<String, Staged>()
+    /** R253 (C3b): requests that wait for phone videos, by request id, and the last state seen of their videos (declared before the init block that listens to the device). */
+    private val waitingJobs = java.util.concurrent.ConcurrentHashMap<String, com.videomk.app.core.QueuedCreate>()
+    private val waitSignature = java.util.concurrent.ConcurrentHashMap<String, String>()
     /** Completes when the request has been saved on the phone with its own copy of every photo file (or could not be): only then may the draft's files go. */
     private val saved = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.CompletableDeferred<Unit>>()
     /** Cards taken off the screen by "Remove" while their undo time runs: the queue still has them until it is over, so its events must not put them back. */
@@ -197,8 +200,6 @@ class AppViewModel(
     }
 
     // ---- R253 (C3b): requests that wait for phone videos. The card follows the device's real state; the runner is kicked only when something finished or failed, not at every percent.
-    private val waitingJobs = java.util.concurrent.ConcurrentHashMap<String, com.videomk.app.core.QueuedCreate>()
-    private val waitSignature = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private fun onMediaChanged() {
         if (waitingJobs.isEmpty()) return

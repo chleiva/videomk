@@ -81,6 +81,23 @@ class FakeMediaApi(private val full: Boolean = false, private val dupes: Boolean
         videos.add(0, v)
         return KeepResult(false, v)
     }
+    // R253: the library's raw-video routes for `transient: true` (a phone video of any length for ONE Create): a multipart slot of 64 MiB parts, the file arrives, the poll says ready after a few asks
+    private var rawCounter = 0
+    private val polls = HashMap<String, Int>()
+    private fun wholeMode() = runCatching { java.io.File("/data/data/com.videomk.app/files/fake_whole").readText().trim() }.getOrDefault("")
+    override suspend fun rawInit(items: List<RawInit>): List<RawSlot> = items.map { r ->
+        if (wholeMode() == "full" && r.transient) return@map RawSlot.Refused("transient_full", "Too many videos waiting to be used.")
+        val id = "t${++rawCounter}"
+        val part = 64L * 1024 * 1024
+        val n = maxOf(1, Math.ceil(r.sizeBytes.toDouble() / part).toInt())
+        RawSlot.Upload(id, RawPlan.Multipart(part, (1..n).map { RawPartLink(it, "https://fake.invalid/$id/p$it", minOf(part, r.sizeBytes - (it - 1) * part)) }))
+    }
+    override suspend fun rawComplete(id: String, parts: List<RawPart>): RawPoll = RawPoll(id, RawStatus.Processing)
+    override suspend fun rawLinks(id: String): RawSlot = RawSlot.Processing(id)
+    override suspend fun rawPoll(ids: List<String>): List<RawPoll> = ids.map { id ->
+        if (polls.merge(id, 1, Int::plus)!! < 3) RawPoll(id, RawStatus.Processing)
+        else RawPoll(id, RawStatus.Ready, MediaPhoto(id, null, java.time.Instant.now().toString(), null, 1920, 1080, 4_200_000_000L, thumb(77), kind = MediaKind.Video, duration = 1214.0, hasAudio = true, original = true, transient = true))
+    }
     override suspend fun delete(ids: List<String>): DeleteResult { photos.removeAll { it.id in ids }; videos.removeAll { it.id in ids }; return DeleteResult(ids.size, 1_700_000_000) }
     override suspend fun search(query: String, limit: Int, drop: List<String>, cursor: String?, kind: MediaKind): SearchResult {
         val chips = listOf(SearchChip("place", "Thailand"), SearchChip("date", "2025")).filter { it.label !in drop }

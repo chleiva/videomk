@@ -43,7 +43,7 @@ interface MediaSource {
 }
 
 /** What a request that waits for videos looks like, from the states of its waits. */
-data class WaitView(val total: Int, val ready: Int, val busy: Int, val heldWifi: Int, val heldOffline: Int, val failed: Int, val lost: Int, val percent: Int, val bytesLeft: Long) {
+data class WaitView(val total: Int, val ready: Int, val busy: Int, val heldWifi: Int, val heldOffline: Int, val failed: Int, val lost: Int, val percent: Int, val bytesLeft: Long, val retryable: Int = 0) {
     val finished: Boolean get() = ready == total
     val unfinished: Int get() = total - ready
     /** Something went wrong and only the person can decide (Try again / Skip them). */
@@ -53,16 +53,16 @@ data class WaitView(val total: Int, val ready: Int, val busy: Int, val heldWifi:
 
 object MediaWaits {
     fun view(waits: List<MediaWait>, source: MediaSource?): WaitView {
-        var ready = 0; var busy = 0; var wifi = 0; var off = 0; var failed = 0; var lost = 0; var left = 0L; var pct = 0
+        var ready = 0; var busy = 0; var wifi = 0; var off = 0; var failed = 0; var lost = 0; var left = 0L; var pct = 0; var retryable = 0
         for (w in waits) when (val s = source?.state(w) ?: WaitState.Lost) {
             is WaitState.Ready -> { ready++; pct += 100 }
             is WaitState.Busy -> { busy++; left += s.bytesLeft; pct += s.percent.coerceIn(0, 100) }
             is WaitState.Held -> { if (s.wifi) wifi++ else off++; left += s.bytesLeft }
-            is WaitState.Failed -> failed++
+            is WaitState.Failed -> { failed++; if (s.canRetry) retryable++ }
             WaitState.Lost -> lost++
         }
         val n = waits.size
-        return WaitView(n, ready, busy, wifi, off, failed, lost, if (n == 0) 100 else pct / n, left)
+        return WaitView(n, ready, busy, wifi, off, failed, lost, if (n == 0) 100 else pct / n, left, retryable)
     }
 
     /** The request with every wait that is ready moved in: a whole video is a library id (with `{start 0, sound}`), a short clip a clip id. [source] is told ([MediaSource.release]) after the caller saved. */
@@ -94,7 +94,7 @@ fun QueuedCreate.toPending(source: MediaSource?): PendingVideo {
     val percent = ((filesDone * 100 + doneVideos * 100 + v.percent * v.total) / total).coerceIn(0, 100)
     val state = when {
         v.heldWifi > 0 && v.busy == 0 -> PendingVideo.State.WaitingWifi
-        v.blocked -> PendingVideo.State.VideosFailed(v.countFailed)
+        v.blocked -> PendingVideo.State.VideosFailed(v.countFailed, canRetry = v.retryable > 0)
         v.heldOffline > 0 && v.busy == 0 -> PendingVideo.State.Paused
         else -> PendingVideo.State.Uploading(done, total)
     }

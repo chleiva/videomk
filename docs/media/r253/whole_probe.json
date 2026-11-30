@@ -1,0 +1,459 @@
+{
+ "at": "2026-11-30T07:49:45Z",
+ "capabilities": {
+  "video_upload": {
+   "enabled": true,
+   "available": true,
+   "used_seconds": 15.0,
+   "whole_file": true,
+   "understands_long_videos": true,
+   "whole_file_limits": {
+    "max_bytes": 20000000000,
+    "max_seconds": 14400,
+    "light_seconds": 20,
+    "transient_days": 7,
+    "transient_bytes": 20000000000,
+    "upload": "library_raw_multipart",
+    "flag": "transient"
+   }
+  }
+ },
+ "quotes": {
+  "declared_20min_video": {
+   "credits": 2,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 2.0
+    }
+   ],
+   "breakdown": {
+    "minutes": 2,
+    "multiplier": 1.0,
+    "scale": 1
+   },
+   "minutes": 2.0,
+   "resolution": "1080p",
+   "model": "v1",
+   "credit_scale": 1,
+   "balance": 0,
+   "enough": false,
+   "unlimited": false,
+   "eta_seconds": {
+    "low": 543,
+    "high": 889
+   },
+   "eta_model": {
+    "upload": "excluded",
+    "plan_and_render": "M: common/eta.py, Step Functions wall time of 315 completed QA videos (29 Nov 2026), by length and resolution",
+    "clip_analysis": "M: 15 s median, 38 s worst measured per clip, in waves of 5 (concurrency knob quote_analysis_concurrency)",
+    "photo_analysis": "E: 15 s + 0.14 s per photo",
+    "digest": "M/E: 60 s + 10 s per source minute (at most 480 s), 5 s when cached, then the cut 20 to 60 s",
+    "long_sources": "M for one 120 min source (296 s): 60 s + 2.5 s per source minute, sources side by side (E), p90 x1.7"
+   },
+   "capacity": {
+    "fits_all": true,
+    "photos_fit": 10,
+    "clips_fit": 1,
+    "would_leave_out": 0,
+    "suggested_minutes": null
+   },
+   "limits": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   },
+   "attachments": {
+    "photos": 10,
+    "videos": 1,
+    "sources": 1
+   },
+   "allowed": false,
+   "issues": [
+    {
+     "code": "plan_length",
+     "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+     "feature": "length",
+     "plan": "free",
+     "requires_plan": "pro",
+     "limit": {
+      "max_seconds": 45,
+      "max_minutes": 0.75
+     },
+     "can_upgrade": false
+    }
+   ],
+   "price_token": "<cut>",
+   "price_token_expires_at": "2026-11-30T07:59:48Z"
+  },
+  "declared_4h_video": {
+   "credits": 3,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 3.0
+    }
+   ],
+   "breakdown": {
+    "minutes": 3,
+    "multiplier": 1.0,
+    "scale": 1
+   },
+   "minutes": 3.0,
+   "resolution": "1080p",
+   "model": "v1",
+   "credit_scale": 1,
+   "balance": 0,
+   "enough": false,
+   "unlimited": false,
+   "eta_seconds": {
+    "low": 770,
+    "high": 1253
+   },
+   "eta_model": {
+    "upload": "excluded",
+    "plan_and_render": "M: common/eta.py, Step Functions wall time of 315 completed QA videos (29 Nov 2026), by length and resolution",
+    "clip_analysis": "M: 15 s median, 38 s worst measured per clip, in waves of 5 (concurrency knob quote_analysis_concurrency)",
+    "photo_analysis": "E: 15 s + 0.14 s per photo",
+    "digest": "M/E: 60 s + 10 s per source minute (at most 480 s), 5 s when cached, then the cut 20 to 60 s",
+    "long_sources": "M for one 120 min source (296 s): 60 s + 2.5 s per source minute, sources side by side (E), p90 x1.7"
+   },
+   "capacity": {
+    "fits_all": true,
+    "photos_fit": 0,
+    "clips_fit": 1,
+    "would_leave_out": 0,
+    "suggested_minutes": null
+   },
+   "limits": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   },
+   "attachments": {
+    "photos": 0,
+    "videos": 1,
+    "sources": 1
+   },
+   "allowed": false,
+   "issues": [
+    {
+     "code": "plan_length",
+     "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+     "feature": "length",
+     "plan": "free",
+     "requires_plan": "pro",
+     "limit": {
+      "max_seconds": 45,
+      "max_minutes": 0.75
+     },
+     "can_upgrade": false
+    }
+   ],
+   "price_token": "<cut>",
+   "price_token_expires_at": "2026-11-30T07:59:48Z"
+  },
+  "declared_short_clip": {
+   "credits": 1,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 1.0
+    }
+   ],
+   "breakdown": {
+    "minutes": 1,
+    "multiplier": 1.0,
+    "scale": 1
+   },
+   "minutes": 1.0,
+   "resolution": "1080p",
+   "model": "v1",
+   "credit_scale": 1,
+   "balance": 0,
+   "enough": false,
+   "unlimited": false,
+   "eta_seconds": {
+    "low": 219,
+    "high": 338
+   },
+   "eta_model": {
+    "upload": "excluded",
+    "plan_and_render": "M: common/eta.py, Step Functions wall time of 315 completed QA videos (29 Nov 2026), by length and resolution",
+    "clip_analysis": "M: 15 s median, 38 s worst measured per clip, in waves of 5 (concurrency knob quote_analysis_concurrency)",
+    "photo_analysis": "E: 15 s + 0.14 s per photo",
+    "long_sources": "M for one 120 min source (296 s): 60 s + 2.5 s per source minute, sources side by side (E), p90 x1.7"
+   },
+   "capacity": {
+    "fits_all": true,
+    "photos_fit": 3,
+    "clips_fit": 1,
+    "would_leave_out": 0,
+    "suggested_minutes": null
+   },
+   "limits": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   },
+   "attachments": {
+    "photos": 3,
+    "videos": 1,
+    "sources": 0
+   },
+   "allowed": false,
+   "issues": [
+    {
+     "code": "plan_length",
+     "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+     "feature": "length",
+     "plan": "free",
+     "requires_plan": "pro",
+     "limit": {
+      "max_seconds": 45,
+      "max_minutes": 0.75
+     },
+     "can_upgrade": false
+    }
+   ],
+   "price_token": "<cut>",
+   "price_token_expires_at": "2026-11-30T07:59:49Z"
+  }
+ },
+ "checks": [
+  {
+   "check": "capabilities 200",
+   "pass": true,
+   "detail": 200
+  },
+  {
+   "check": "video_upload is present",
+   "pass": true,
+   "detail": {
+    "enabled": true,
+    "available": true,
+    "paused": false,
+    "clips_per_day": 3,
+    "clips_left_today": 3,
+    "clips_per_video": 30,
+    "max_bytes": 235929600,
+    "used_seconds": 15.0,
+    "formats": [
+     "video/mp4",
+     "video/quicktime",
+     "video/webm"
+    ],
+    "api_url": "https://nct71w0g7b.execute-api.eu-west-1.amazonaws.com",
+    "requires_plan": null,
+    "prepare_after_create": true,
+    "understands_long_videos": true,
+    "whole_file": true,
+    "whole_file_limits": {
+     "max_bytes": 20000000000,
+     "max_seconds": 14400,
+     "light_seconds": 20,
+     "transient_days": 7,
+     "transient_bytes": 20000000000,
+     "upload": "library_raw_multipart",
+     "flag": "transient"
+    }
+   }
+  },
+  {
+   "check": "video_upload.whole_file is the boolean true (the app reads only a real true)",
+   "pass": true,
+   "detail": true
+  },
+  {
+   "check": "video_upload.understands_long_videos is a boolean",
+   "pass": true,
+   "detail": true
+  },
+  {
+   "check": "whole_file_limits.max_bytes is a positive number",
+   "pass": true,
+   "detail": 20000000000
+  },
+  {
+   "check": "whole_file_limits.max_seconds is a positive number",
+   "pass": true,
+   "detail": 14400
+  },
+  {
+   "check": "whole_file_limits.light_seconds is a positive number",
+   "pass": true,
+   "detail": 20
+  },
+  {
+   "check": "whole_file_limits.transient_days is a positive number",
+   "pass": true,
+   "detail": 7
+  },
+  {
+   "check": "whole_file_limits.transient_bytes is a positive number",
+   "pass": true,
+   "detail": 20000000000
+  },
+  {
+   "check": "whole_file_limits.upload is library_raw_multipart and flag is transient",
+   "pass": true,
+   "detail": [
+    "library_raw_multipart",
+    "transient"
+   ]
+  },
+  {
+   "check": "the raw slot route refuses a non-boolean `transient` (bad_request), so it knows the field",
+   "pass": true,
+   "detail": [
+    200,
+    "{'items': [{'index': 0, 'status': 'error', 'code': 'bad_request', 'message': \"'transient' must be true or false\"}]}"
+   ]
+  },
+  {
+   "check": "declared_20min_video: 200",
+   "pass": true,
+   "detail": [
+    200,
+    "{'credits': 2, 'credits_parts': [{'kind': 'video', 'credits': 2.0}], 'breakdown': {'minutes': 2, 'multiplier': 1.0, 'scale': 1}, 'minutes': 2.0, 'resolution': '"
+   ]
+  },
+  {
+   "check": "declared_20min_video: credits whole number, eta.high >= eta.low > 0",
+   "pass": true,
+   "detail": [
+    2,
+    {
+     "low": 543,
+     "high": 889
+    }
+   ]
+  },
+  {
+   "check": "declared_20min_video: capacity fields present",
+   "pass": true,
+   "detail": {
+    "fits_all": true,
+    "photos_fit": 10,
+    "clips_fit": 1,
+    "would_leave_out": 0,
+    "suggested_minutes": null
+   }
+  },
+  {
+   "check": "declared_4h_video: 200",
+   "pass": true,
+   "detail": [
+    200,
+    "{'credits': 3, 'credits_parts': [{'kind': 'video', 'credits': 3.0}], 'breakdown': {'minutes': 3, 'multiplier': 1.0, 'scale': 1}, 'minutes': 3.0, 'resolution': '"
+   ]
+  },
+  {
+   "check": "declared_4h_video: credits whole number, eta.high >= eta.low > 0",
+   "pass": true,
+   "detail": [
+    3,
+    {
+     "low": 770,
+     "high": 1253
+    }
+   ]
+  },
+  {
+   "check": "declared_4h_video: capacity fields present",
+   "pass": true,
+   "detail": {
+    "fits_all": true,
+    "photos_fit": 0,
+    "clips_fit": 1,
+    "would_leave_out": 0,
+    "suggested_minutes": null
+   }
+  },
+  {
+   "check": "declared_short_clip: 200",
+   "pass": true,
+   "detail": [
+    200,
+    "{'credits': 1, 'credits_parts': [{'kind': 'video', 'credits': 1.0}], 'breakdown': {'minutes': 1, 'multiplier': 1.0, 'scale': 1}, 'minutes': 1.0, 'resolution': '"
+   ]
+  },
+  {
+   "check": "declared_short_clip: credits whole number, eta.high >= eta.low > 0",
+   "pass": true,
+   "detail": [
+    1,
+    {
+     "low": 219,
+     "high": 338
+    }
+   ]
+  },
+  {
+   "check": "declared_short_clip: capacity fields present",
+   "pass": true,
+   "detail": {
+    "fits_all": true,
+    "photos_fit": 3,
+    "clips_fit": 1,
+    "would_leave_out": 0,
+    "suggested_minutes": null
+   }
+  },
+  {
+   "check": "a declared 20-minute video has a longer time estimate than a declared short clip",
+   "pass": true,
+   "detail": [
+    {
+     "low": 543,
+     "high": 889
+    },
+    {
+     "low": 219,
+     "high": 338
+    }
+   ]
+  },
+  {
+   "check": "the quote is not refused for the length of a declared video (no issue about it)",
+   "pass": true,
+   "detail": [
+    {
+     "code": "plan_length",
+     "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+     "feature": "length",
+     "plan": "free",
+     "requires_plan": "pro",
+     "limit": {
+      "max_seconds": 45,
+      "max_minutes": 0.75
+     },
+     "can_upgrade": false
+    }
+   ]
+  }
+ ],
+ "transient_probe": {
+  "http": 200,
+  "answer": "{'items': [{'index': 0, 'status': 'error', 'code': 'bad_request', 'message': \"'transient' must be true or false\"}]}"
+ },
+ "user_deleted": true
+}

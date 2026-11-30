@@ -207,7 +207,7 @@ class RawVideoController(
     private val speedStore: SpeedStore = PrefsSpeedStore(app)
 
     /** Mobile data (or a hotspot the phone is told to treat as metered) right now. Unknown counts as not metered. */
-    fun isMetered(): Boolean = runCatching { connectivity?.isActiveNetworkMetered == true }.getOrDefault(false)
+    fun isMetered(): Boolean = gate?.let { g -> runCatching { g.current().metered }.getOrNull() } ?: runCatching { connectivity?.isActiveNetworkMetered == true }.getOrDefault(false)   // R253: with the shared network rule, what IT sees (the debug build can fake it)
     private val dir = File(app.filesDir, name).also { it.mkdirs() }
     private val resolver: ContentResolver get() = app.contentResolver
 
@@ -235,6 +235,8 @@ class RawVideoController(
         }
         // the bytes still to send count towards the one network rule (spec 3.6: "more than 100 MB in total")
         gate?.let { g -> scope.launch { queue.items.collect { l -> g.report(GATE_KEY, l.filter { it.phase.active || it.phase == RawPhase.Failed && it.failure?.problem?.retry == true && !it.uploaded }.sumOf { (it.size - it.sent).coerceAtLeast(0) }) } } }
+        // a change the shared rule sees (Wi-Fi came or went, the debug build's fake network): videos held for Wi-Fi are looked at again
+        gate?.let { g -> scope.launch { var last = g.current(); g.version.collect { val now = g.current(); if (now != last) { last = now; onNetworkChanged() } } } }
         // Wi-Fi came back (or went): videos the person chose to add on Wi-Fi only carry on by themselves
         runCatching {
             connectivity?.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
@@ -251,6 +253,9 @@ class RawVideoController(
 
     /** R253: the limits of whole phone videos (`capabilities.video_upload.whole_file_limits`). */
     fun setLimits(l: com.videomk.app.core.WholeFileLimits) { queue.maxBytes = l.maxBytes; queue.maxSeconds = l.maxSeconds }
+
+    /** Debug and tests only (R253): videos already described go through the same decision as a pick (the Wi-Fi rule, then the queue). */
+    fun addPrepared(items: List<RawItem>) { scope.launch(Dispatchers.IO) { submit(items, probe = false) } }
 
     /** What the phone already knew about a picked video (the composer probed it to decide between a whole upload and a clip). */
     class Known(val uri: Uri, val durationMs: Long?, val hasAudio: Boolean, val poster: ByteArray?)

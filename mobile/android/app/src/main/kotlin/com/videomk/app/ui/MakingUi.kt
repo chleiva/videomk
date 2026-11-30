@@ -192,7 +192,8 @@ fun MakingBody(snapshot: MakingSnapshot, videoId: String?, ratio: Float, notifie
                 for (t in snapshot.tiles) SceneTile(t, videoId, onBrand = false, modifier = Modifier.size(STRIP_TILE))
             }
         }
-        if (phases.isNotEmpty()) PhaseSteps(phases, Modifier.testTag("phaseSteps"))
+        // the server's line is said once: above, as the live line; a step does not repeat the very same words
+        if (phases.isNotEmpty()) PhaseSteps(phases.map { if (it.line != null && it.line.trimEnd('.') == snapshot.stageLine.trimEnd('.')) it.copy(line = null) else it }, Modifier.testTag("phaseSteps"))
         snapshot.progress?.let { PhaseBar(it, onBrand = false, Modifier.testTag("detailBar")) }
         val counter = snapshot.scene?.let { stringResource(R.string.making_scene_counter, it.index, it.total) }
         if (counter != null || snapshot.etaShort != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Vmk.space.m)) {

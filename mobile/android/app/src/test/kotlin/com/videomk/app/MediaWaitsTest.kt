@@ -2,6 +2,7 @@ package com.videomk.app
 
 import com.videomk.app.core.*
 import com.videomk.app.ui.AppViewModel
+import com.videomk.app.ui.LoadState
 import com.videomk.app.ui.Phase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -141,7 +142,7 @@ class MediaWaitsTest {
         val r = runner()
         r.enqueueInputs(job(clip), emptyList())   // the new process has no entry for c1
         val res = r.run("req-0001") as RunResult.Retry
-        assertEquals(PendingVideo.State.VideosFailed(1), res.job.toPending(media).state)
+        assertEquals(PendingVideo.State.VideosFailed(1, canRetry = false), res.job.toPending(media).state)
         // "go on without them": the video is made from what is left (here the words)
         val after = r.skipFailedWaits("req-0001")
         assertTrue(after is RunResult.Accepted); assertTrue(backend.library.single().isEmpty() && backend.clips.single().isEmpty())
@@ -280,6 +281,7 @@ class MediaWaitsTest {
             // ready: Create is sent by itself, the time estimate is kept for the card
             media.states["w1"] = WaitState.Ready("lib-5"); media.bus.emit(Unit)
             withTimeout(5000) { vm.state.first { it.pending.singleOrNull()?.state is PendingVideo.State.Accepted } }
+            withTimeout(5000) { vm.state.first { it.loadState is LoadState.Loaded } }   // the list is read after an accepted request: let that finish before the test dispatcher goes away
             assertEquals(listOf("lib-5"), backend.library.single()); assertEquals(PendingVideo.State.Accepted("new-video"), vm.state.value.pending.single().state)
             assertEquals(600.0, eta.all()["new-video"]!!.first, 0.0); assertEquals(600.0, vm.state.value.etas["new-video"]!!.first, 0.0)
             assertTrue("a video made with videos lists the Watching step", "new-video" in vm.state.value.watching)

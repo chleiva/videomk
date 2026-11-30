@@ -307,7 +307,7 @@ object VideoRules {
         if (!caps.available && caps.requiresPlan != null) return VideoEntry.Disabled(VideoEntry.Reason.RequiresPlan, caps.requiresPlan)
         if ((leftToday ?: caps.clipsLeftToday) <= 0 && (caps.clipsPerDay > 0 || !caps.available)) return VideoEntry.Disabled(VideoEntry.Reason.DailyLimit)
         if (!caps.available) return VideoEntry.Disabled(VideoEntry.Reason.Paused)
-        if (clipsInVideo >= caps.clipsPerVideo) return VideoEntry.Disabled(VideoEntry.Reason.VideoFull)
+        if (!caps.wholeFile && clipsInVideo >= caps.clipsPerVideo) return VideoEntry.Disabled(VideoEntry.Reason.VideoFull)   // R253: with whole files the plan's clip count is not what limits a video: the total of photos and videos is
         return VideoEntry.Enabled
     }
 

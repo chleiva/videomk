@@ -442,7 +442,7 @@ private fun PendingCard(pending: PendingVideo, onRetry: () -> Unit, onDismiss: (
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         MakingCard(snapshot, Modifier.testTag("pendingRow"))
         if (st is PendingVideo.State.VideosFailed) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextAction(stringResource(R.string.cx_up_retry), onRetry, Modifier.testTag("pendingRetryVideos"))
+            if (st.canRetry) TextAction(stringResource(R.string.cx_up_retry), onRetry, Modifier.testTag("pendingRetryVideos"))
             TextAction(stringResource(R.string.cx_up_skip), onSkip, Modifier.testTag("pendingSkipVideos"))
             TextAction(stringResource(R.string.common_remove), onDismiss, Modifier.testTag("removeQueuedButton"), color = Vmk.colors.textSecondary)
         } else if (calm) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

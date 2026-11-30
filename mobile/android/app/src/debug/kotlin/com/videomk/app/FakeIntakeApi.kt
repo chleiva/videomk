@@ -84,6 +84,7 @@ class FakeIntakeApi(private val deck: Boolean = false, private val looksJson: ((
     }
 
     /** `files/fake_video`: "paused" (kill switch), "daily" (none left today), "plan" (needs Pro), "off" (feature absent); anything else: available, 3 a day, 2 per video. */
+    private val wholeOn: Boolean get() = java.io.File("/data/data/com.videomk.app/files/fake_whole").exists()
     private fun videoCaps(): VideoUploadCaps? {
         val m = runCatching { java.io.File("/data/data/com.videomk.app/files/fake_video").readText().trim() }.getOrDefault("")
         val formats = listOf("video/mp4", "video/quicktime", "video/webm")
@@ -92,7 +93,8 @@ class FakeIntakeApi(private val deck: Boolean = false, private val looksJson: ((
             "paused" -> VideoUploadCaps(true, false, true, 3, 3, 2, 25L * 1024 * 1024, 5, formats, "https://fake.invalid", null)
             "daily" -> VideoUploadCaps(true, true, false, 3, 0, 2, 25L * 1024 * 1024, 5, formats, "https://fake.invalid", null)
             "plan" -> VideoUploadCaps(true, false, false, 0, 0, 2, 25L * 1024 * 1024, 5, formats, "https://fake.invalid", "pro")
-            else -> VideoUploadCaps(true, true, false, 3, 3, 2, 25L * 1024 * 1024, 5, formats, "https://fake.invalid", null)
+            // `files/fake_whole` (R253): the server takes a phone video whole (any length) and understands it; a phone video of 20 s or less keeps the clip path
+            else -> VideoUploadCaps(true, true, false, 3, 3, 2, 25L * 1024 * 1024, if (wholeOn) 15 else 5, formats, "https://fake.invalid", null, wholeFile = wholeOn)
         }
     }
 

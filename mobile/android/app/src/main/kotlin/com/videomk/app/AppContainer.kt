@@ -103,7 +103,7 @@ class AppContainer(
      * R253: phone videos longer than the light threshold go up WHOLE as transient My media uploads (`transient: true`: not shown in My media), starting when they are attached, in the app scope,
      * so a Create can be tapped while they go up. Same machinery as [rawVideos] (resumable multipart, foreground service), its own saved queue.
      */
-    val wholeVideos: com.videomk.app.data.RawVideoController? by lazy { mediaApi?.let { com.videomk.app.data.RawVideoController(appContext, it, http, appScope, name = "whole-videos", transient = true, gate = uploadGate) } }
+    val wholeVideos: com.videomk.app.data.RawVideoController? by lazy { mediaApi?.let { com.videomk.app.data.RawVideoController(appContext, it, http, appScope, uploader = DebugHooks.fakeRawUploader(appContext), name = "whole-videos", transient = true, gate = uploadGate) } }
 
     /** The capabilities and the request check. The debug build can swap in fake ones (see DebugHooks). */
     val intake: com.videomk.app.core.IntakeApi? by lazy {

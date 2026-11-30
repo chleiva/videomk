@@ -68,7 +68,25 @@ class FakeDebugBackend(private val deckDemo: Boolean = false) : Backend {
     /** `files/fake_no_finished`: an account with no finished video yet (Create shows the example chips and the first-video caption). */
     private fun noFinished(): Boolean = java.io.File("/data/data/com.videomk.app/files/fake_no_finished").exists()
     override suspend fun listVideos(): List<VideoItem> = if (failedOn()) failedVideos.toList() else withLooks(allVideos()).let { l -> if (noFinished()) l.filter { it.status !is VideoStatus.Complete } else l }
-    private fun allVideos(): List<VideoItem> {
+    /**
+     * `files/fake_phase` (R253): the canned video being made reports the phase the server would: "understanding" (Watching your videos 1 of 3), "cutting" (Cutting the best moments 0 of 8, next to making),
+     * "writing" or "making"; "unknown" is a phase this app does not know. Absent: as before.
+     */
+    private fun withPhase(list: List<VideoItem>): List<VideoItem> {
+        val m = runCatching { java.io.File("/data/data/com.videomk.app/files/fake_phase").readText().trim() }.getOrDefault("")
+        if (m.isEmpty()) return list
+        val es = Txt.localeTag == "es"
+        val phase = when (m) {
+            "understanding" -> ServerPhase(ServerPhase.Kind.Understanding, 1, 3, if (es) "Viendo tus videos (1 de 3)" else "Watching your videos (1 of 3)")
+            "cutting" -> ServerPhase(ServerPhase.Kind.Cutting, 0, 8, if (es) "Cortando los mejores momentos (0 de 8)" else "Cutting the best moments (0 of 8)")
+            "unknown" -> ServerPhase(ServerPhase.Kind.Other, 2, 4, "Polishing (2 of 4)")
+            else -> null
+        }
+        val status = when (m) { "understanding" -> VideoStatus.Running(VideoStatus.Stage.Starting); "writing" -> VideoStatus.Running(VideoStatus.Stage.Writing); else -> VideoStatus.Running(VideoStatus.Stage.VoiceAndVisuals) }
+        return list.map { if (it.id == "v2") it.copy(status = status, serverPhase = phase, making = if (m == "understanding" || m == "writing") null else it.making) else it }
+    }
+    private fun allVideos(): List<VideoItem> = withPhase(allVideos0())
+    private fun allVideos0(): List<VideoItem> {
         // `files/fake_leftout` (R249): the finished "How bees make honey" says what it used, in the server's words (`left_out_line`)
         val leftOut = java.io.File("/data/data/com.videomk.app/files/fake_leftout").exists()
         val list = (if (finished()) videos.map { if (it.id == "v2") it.copy(status = VideoStatus.Complete, durationSeconds = 62.0, making = null, editable = true, videoUrl = "https://example.com/v2.mp4", previewGifUrl = pic("s_forest.jpg")) else it } else videos.toList()).map { if (leftOut && it.id == "v1") it.copy(leftOutLine = if (Txt.localeTag == "es") "Tu video usa 26 de tus 102 fotos y videos, los que mejor encajan con su duración." else "Your video uses 26 of your 102 photos and videos, the ones that fit its length best.", leftOutCount = 76) else it }

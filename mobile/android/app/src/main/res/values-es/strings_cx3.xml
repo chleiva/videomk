@@ -5,18 +5,12 @@
     <string name="cx_wf_full">Tienes muchos videos esperando ser usados. Vuelve a intentarlo cuando tu video esté listo.</string>
     <string name="cx_notify_up">Enviando tus fotos y videos</string>
     <string name="cx_up_skip">Seguir sin ellos</string>
-    <string name="cx_up_videos_failed">Algunos videos no se subieron</string>
 
     <string name="cx_phase_upload_row">Subiendo · %d%%</string>
-    <string name="cx_phase_upload_detail">Subiendo tus fotos y videos</string>
     <string name="cx_phase_uploaded">Subido</string>
-    <string name="cx_phase_watch_row">Viendo tus videos</string>
     <string name="cx_phase_watch">Viendo tus videos</string>
     <string name="cx_phase_write">Escribiendo tu historia</string>
     <string name="cx_phase_make">Creando tu video</string>
-    <string name="cx_phase_of">%1$d de %2$d</string>
-    <string name="cx_phase_now">Ahora</string>
-    <string name="cx_phase_steps_a11y">Pasos: %s</string>
     <string name="cx_phase_step_done">%s, listo</string>
     <string name="cx_phase_step_now">%s, ahora</string>
     <string name="cx_phase_step_next">%s, sigue</string>
@@ -33,5 +27,4 @@
     <string name="cx_notify_wifi_text">Conéctate a Wi-Fi para enviar %s, o usa datos móviles.</string>
     <string name="cx_notify_wifi_text_plain">Conéctate a Wi-Fi para enviar tus fotos y videos, o usa datos móviles.</string>
     <string name="cx_notify_wifi_channel">Esperando Wi-Fi</string>
-    <string name="cx_item_whole_facts">%1$s · %2$s</string>
 </resources>
