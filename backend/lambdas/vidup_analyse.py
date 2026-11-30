@@ -249,13 +249,13 @@ def analyse(user: str, cid: str, rec: Dict[str, Any], parts: Dict[str, float], t
         obj = s3().get_object(Bucket=bucket(), Key=V.in_key(user, cid))
     except ClientError as e:
         raise Technical("original missing") from e
-    if int(obj.get("ContentLength", 0)) > V.MAX_BYTES:
+    if int(obj.get("ContentLength", 0)) > V.MAX_BYTES_HARD:   # the API enforced the knob's own allowance when it made the slot; this is the worker's own ceiling
         raise M.Rejected("too_big", "bytes")
     with tempfile.TemporaryDirectory() as tmp:   # the work folder; the original is streamed straight into it (never held in memory) while it is hashed
-        return _analyse_in(user, cid, use_audio, obj, tmp, parts, {} if tm is None else tm)
+        return _analyse_in(user, cid, use_audio, obj, tmp, parts, {} if tm is None else tm, V.rec_used_seconds(rec))
 
 
-def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: str, parts: Dict[str, float], tm: Dict[str, int]) -> Dict[str, Any]:
+def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: str, parts: Dict[str, float], tm: Dict[str, int], used: Optional[float] = None) -> Dict[str, Any]:
     # tm: milliseconds per phase, filled as the run goes (run() logs and stores it in EVERY outcome, a refusal included): where the time goes
     t_mark = time.time()
 
@@ -270,7 +270,7 @@ def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: 
     with open(src, "wb") as fh:
         for chunk in iter(lambda: obj["Body"].read(1 << 20), b""):
             total += len(chunk)
-            if total > V.MAX_BYTES:
+            if total > V.MAX_BYTES_HARD:
                 raise M.Rejected("too_big", "bytes")
             h.update(chunk)
             fh.write(chunk)
@@ -292,13 +292,13 @@ def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: 
             return {**{k: old[k] for k in ("w", "h", "aspect", "orientation", "duration", "source_duration", "has_audio", "audio_used", "audio_state", "transcript", "lines", "summary",
                                          "described") if k in old}, "mezz_key": V.mezz_key(user, cid), "audio_key": V.audio_key(user, cid) if old.get("audio_key") else None,
                     "thumb_key": V.thumb_key(user, cid), "dup_of": prior, "hash": digest, "c_vidup": 0.0, "cost_parts": {}}
-    facts = M.validate(M.probe(src))
+    facts = M.validate(M.probe(src), used=used)
     lap("probe")
     mezz = os.path.join(tmp, "mezz.mp4")
-    M.transcode(src, mezz, facts)
+    M.transcode(src, mezz, facts, used=used)
     lap("transcode")
     audio_path = os.path.join(tmp, "audio.m4a")
-    have_audio = bool(use_audio and facts["has_audio"] and M.extract_audio(src, audio_path))
+    have_audio = bool(use_audio and facts["has_audio"] and M.extract_audio(src, audio_path, used=used))
     lap("audio_extract")
     return _decide_and_keep(user, cid, use_audio, facts, mezz, audio_path, have_audio, digest, parts, tm, lap)
 
@@ -413,14 +413,15 @@ def _analyse_library(user: str, cid: str, rec: Dict[str, Any], parts: Dict[str, 
         t_mark[0] = now
 
     src = library_source(user, mid, row)
+    used = V.rec_used_seconds(rec)   # the length this clip was prepared for (stamped when the preparation was asked)
     with tempfile.TemporaryDirectory() as tmp:
-        facts = M.validate(M.probe(src), V.LIBRARY_MAX_SOURCE_SECONDS)
+        facts = M.validate(M.probe(src), V.LIBRARY_MAX_SOURCE_SECONDS, used=used)
         lap("probe")
-        facts["duration"] = round(max(0.5, min(V.USED_SECONDS, facts["source_duration"] - start)), 2)
+        facts["duration"] = round(max(0.5, min(used, facts["source_duration"] - start)), 2)
         mezz, audio_path = os.path.join(tmp, "mezz.mp4"), os.path.join(tmp, "audio.m4a")
-        M.transcode(src, mezz, facts, start)
+        M.transcode(src, mezz, facts, start, used)
         lap("transcode")
-        have_audio = bool(use_audio and facts["has_audio"] and M.extract_audio(src, audio_path, start))
+        have_audio = bool(use_audio and facts["has_audio"] and M.extract_audio(src, audio_path, start, used))
         lap("audio_extract")
         out = _decide_and_keep(user, cid, use_audio, facts, mezz, audio_path, have_audio, digest, parts, tm, lap)
     out.update({"src_lib": mid, "start": start})
@@ -641,7 +642,7 @@ def _mark_bad(user: str, cid: str, code: str, reason: str = "") -> None:
                 V.mark_bad_hash(str(row["hash"]), code)
             return
         obj = s3().get_object(Bucket=bucket(), Key=V.in_key(user, cid))
-        V.mark_bad_hash(V.sha256(obj["Body"].read(V.MAX_BYTES + 1)), code, reason)
+        V.mark_bad_hash(V.sha256(obj["Body"].read(V.MAX_BYTES_HARD + 1)), code, reason)
     except Exception:   # noqa: BLE001
         logger.warning("VIDUP_BAD_HASH_NOT_RECORDED")
 

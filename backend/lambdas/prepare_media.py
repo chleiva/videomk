@@ -168,6 +168,8 @@ def finish(state: Dict[str, Any], entries: List[Dict[str, Any]], user: str, vide
     out = {k: v for k, v in state.items() if k not in ("prepare_media", "prepare", "video_assets")}
     if opts.get("video_assets"):
         out["video_assets"] = opts["video_assets"]
+        if opts.get("video_assets_key"):   # many clips: the planner's data is in S3 (vidup.spill_assets)
+            out["video_assets_key"] = opts["video_assets_key"]
     out["prepare_done"] = True
     logger.info("PREPARE_MEDIA_DONE video=%s clips=%s skipped=%s", video_id, len(ids), len(skipped))
     return out

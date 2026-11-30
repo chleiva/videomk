@@ -508,8 +508,8 @@ def reconcile(story: Dict[str, Any], photos: List[Dict[str, Any]], cap: int) -> 
     }
 
 
-def make_story(request: str, minutes: float, photos: List[Dict[str, Any]], ask_text: Callable[[str, str], str]) -> Dict[str, Any]:
-    cap = max_used(minutes)
+def make_story(request: str, minutes: float, photos: List[Dict[str, Any]], ask_text: Callable[[str, str], str], cap: Optional[int] = None) -> Dict[str, Any]:
+    cap = max_used(minutes) if cap is None else max(3, min(int(cap), max_used(minutes)))   # `cap`: fewer photos when the person's own clips take part of the video (engine/clip_capacity.py)
     summary = trip_summary(photos)
     groups = group_photos(photos)
     user = (f"The person's request: {request[:500]}\nVideo length: {_len_text(minutes)} (about {cap} photos fit)." + (f"\nAbout the photos: {summary}." if summary else "")
@@ -538,7 +538,7 @@ def used_ids(story: Dict[str, Any]) -> List[str]:
 
 # ----------------------------------------------------------------------------- the whole stage
 def curate(photos: List[Dict[str, Any]], thumbs: List[bytes], request: str, minutes: float, *, ask_vision: Callable[..., str], ask_text: Callable[[str, str], str],
-           mode: Optional[str] = None) -> Tuple[List[Dict[str, str]], Dict[str, Any]]:
+           mode: Optional[str] = None, cap: Optional[int] = None) -> Tuple[List[Dict[str, str]], Dict[str, Any]]:
     """Describes every photo (adds caption, place, subject, people, quality, similar in place), drops the ones the safety review excludes (mode as in PHOTO_REVIEW),
     and makes the story. Returns (flagged [{id, reason}], story). `photos` is edited in place to the photos that stay."""
     mode = (mode or os.environ.get("PHOTO_REVIEW", "on")).lower()
@@ -562,4 +562,4 @@ def curate(photos: List[Dict[str, Any]], thumbs: List[bytes], request: str, minu
     if mode == "on":
         drop = {f["id"] for f in flagged}
         photos[:] = [p for p in photos if p["id"] not in drop]
-    return flagged, (make_story(request, minutes, photos, ask_text) if photos else {"story": "", "voice": "narrator", "tone": "", "title_idea": "", "chapters": [], "unused": []})
+    return flagged, (make_story(request, minutes, photos, ask_text, cap) if photos else {"story": "", "voice": "narrator", "tone": "", "title_idea": "", "chapters": [], "unused": []})

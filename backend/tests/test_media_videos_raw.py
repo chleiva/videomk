@@ -434,7 +434,7 @@ def test_the_worker_makes_the_posters_reads_the_facts_embeds_the_poster_and_the_
     st = vstatus(A, mid)
     assert st["status"] == "ready" and st["item"]["id"] == mid
     it = lcall(A, "GET", "/items/{item_id}", item_id=mid)[1]
-    assert it["kind"] == "video" and it["original"] is True and it["duration"] == 6.0 and it["has_audio"] is True and it["sound"] is False and it["used_seconds"] == 5 and it["description"] == ""
+    assert it["kind"] == "video" and it["original"] is True and it["duration"] == 6.0 and it["has_audio"] is True and it["sound"] is False and it["used_seconds"] == 15 and it["description"] == ""
     assert f"v/{A}/{mid}/original.mp4" in it["url"] and "X-Amz-Signature" in it["url"] and f"v/{A}/{mid}/poster.jpg" in it["poster_url"] and f"t/{A}/{mid}.jpg" in it["thumb_url"]
     assert not any(k in json.dumps(it) for k in ("hash", "SECRETTITLE", "c_up", "mpu"))
     assert [i["id"] for i in lcall(A, "GET", "/items", query={"kind": "video", "counts": "1"})[1]["items"]] == [mid]
@@ -682,9 +682,9 @@ def test_a_cut_from_a_start_inside_a_remote_file_reads_only_that_part(big_moov_a
         facts = M.validate(M.probe(src))
         facts["duration"] = 5.0
         out = tmp_path / "cut.mp4"
-        M.transcode(src, str(out), facts, start=60.0)
+        M.transcode(src, str(out), facts, start=60.0, used=5.0)
         a = tmp_path / "cut.m4a"
-        assert M.extract_audio(src, str(a), start=60.0)
+        assert M.extract_audio(src, str(a), start=60.0, used=5.0)
     finally:
         srv.close()
     cut = M.probe(str(out))
@@ -1045,7 +1045,7 @@ def test_routes_are_the_callers_own(world, clips):
 
 def test_the_summary_tells_the_apps_the_new_limits(world):
     v = lcall(A, "GET", "/summary")[1]["videos"]
-    assert v["limit_bytes"] == 60 * plans.GB and v["max_file_bytes"] == 20_000_000_000 and v["max_seconds"] == 4 * 3600 and v["used_seconds"] == 5 and v["types"] == ["video/mp4", "video/quicktime", "video/webm"]
+    assert v["limit_bytes"] == 60 * plans.GB and v["max_file_bytes"] == 20_000_000_000 and v["max_seconds"] == 4 * 3600 and v["used_seconds"] == 15 and v["types"] == ["video/mp4", "video/quicktime", "video/webm"]
 
 
 def test_the_cost_of_the_add_is_the_models_plus_the_compute_and_stays_under_half_a_cent(world, clips):

@@ -90,6 +90,10 @@ KNOBS: Dict[str, tuple] = {
     "vidup_enabled": (True, "bool", None, None),                 # kill switch of video upload (docs/VIDEO_UPLOAD_2026-11-28.md); False: new uploads answer 503 `video_upload_paused`. The ops item `stop_video_upload` does the same from the admin console
     "vidup_retired": (False, "bool", None, None),                # R227 (R226 retirement of the 5-second clip path, step 1 and the compatibility story of step 3 in docs/LONG_VIDEO_CREATE_FLOW_BACKEND_2026-11-29.md). OFF by default: nothing changes. True: capabilities.video_upload says enabled:false, available:false, requires_plan:null; the clip API (POST .../video-uploads, .../from-library, .../analyse) and a Create request with `video_assets` / a library video answer 503 `video_upload_paused` ("Adding video clips is paused for a while. Photos still work."). Photos, My media, status/list/delete of existing clips and every string released apps match are untouched. The lead flips it when the new Create flow ships; no deploy
     "vidup_global_daily_usd": (5.0, "float", 0.0, 100000.0),     # ALL clip analysis of ALL accounts in one UTC day, worst case reserved per clip (about $0.03); reached = paused until 00:00 UTC. 0 = none
+    "video_clip_seconds": (15, "int", 3, 20),                    # R243 (docs/ONE_FLOW_S0_2026-11-30.md): how many seconds of each phone / My media video a clip uses (capabilities.video_upload.used_seconds: released apps cut that much on the phone, the server cuts the same from My media). Was the constant 5. 20 is the engine's clip ceiling (engine/clips.MAX_CLIP_SECONDS). No deploy
+    "video_clips_per_day_free": (None, "int", 1, 5000),          # R243: clip analyses one account may START per UTC day, by plan. None = the plan table's number (Free 3, Pro 10, Max 25). Every NEW clip counts, a reused one does not. Proposed for the one-flow Create: Pro 100, Max 500 (an unlimited account has 500 already). No deploy
+    "video_clips_per_day_pro": (None, "int", 1, 5000),
+    "video_clips_per_day_max": (None, "int", 1, 5000),
     "lv_enabled_free": (True, "bool", None, None),               # R222: long-video summaries per plan (docs/LONG_VIDEO_CLIENT_CONTRACT_2026-11-29.md section 7). False: quote, start and resume answer 403 `plan_no_long_video` for that plan; capabilities `long_video.enabled` turns false. No deploy
     "lv_enabled_pro": (True, "bool", None, None),
     "lv_enabled_max": (True, "bool", None, None),
@@ -214,6 +218,9 @@ def rights(plan: str, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     out["resolutions"], out["watermark_modes"] = list(out["resolutions"]), list(out["watermark_modes"])
     cfg = config() if cfg is None else cfg
     out["photos_per_video"] = min(TECHNICAL_MAX_PHOTOS, int(cfg.get(f"photos_per_video_{out['id']}", KNOBS[f"photos_per_video_{out['id']}"][0])))   # R230: from the runtime knobs
+    day_knob = cfg.get(f"video_clips_per_day_{out['id']}")   # R243: a runtime number for the daily clip analyses, when one is set
+    if day_knob is not None:
+        out["video_clips_per_day"] = int(day_knob)
     out["video_clips_per_video"] = out["photos_per_video"]   # R230: photos and videos share ONE total per video (the owner: "the same number in total, any number"); the clips' own per-video table is gone
     out["lv_enabled"], out["lv_jobs_per_day"] = bool(cfg.get(f"lv_enabled_{out['id']}", True)), int(cfg.get(f"lv_jobs_per_day_{out['id']}", KNOBS[f"lv_jobs_per_day_{out['id']}"][0]))   # R222: long videos by plan, from the runtime knobs
     if out["id"] == "free":

@@ -154,7 +154,7 @@ def test_ensure_video_clips_keeps_a_repeated_clip_the_persons_own_only_in_own_me
 # ------------------------------------------------------------------------------------------------ the effects, in the plan and in the render
 def test_clip_effects_are_sanitised_and_travel_to_the_timeline_without_the_clip_sound():
     p = plan_mod.sanitize_props("clip", {"user_clip": "v3", "alt": "x", "freeze": 99, "start": -2, "reverse": True, "loop": "yes", "junk": 1})
-    assert p == {"user_clip": "V3", "fit": "", "alt": "x", "freeze": 5.0, "start": 0.0, "reverse": True}
+    assert p == {"user_clip": "V3", "fit": "", "alt": "x", "freeze": 20.0, "start": 0.0, "reverse": True}
     assert plan_mod.sanitize_props("clip", {"user_clip": "V3", "alt": "x"}) == {"user_clip": "V3", "fit": "", "alt": "x"}
     plan = {"title": "T", "language": "en", "frame": {}, "beats": [{"id": "b1", "narration": "A line of words about my dog playing.", "scene": {"type": "clip", "props": {"user_clip": "V1", "fit": "fill", "alt": "dog", "freeze": 1.5}}}]}
     info = [{"duration": 4.0, "clip_asset": "generation/v2/v/assets/uclip_V1.mp4", "user_clip": {"fit": "fill", "audio_key": "generation/v2/v/assets/uclip_V1.m4a"}, "words": None, "silent": False, "audio_key": "a"}]

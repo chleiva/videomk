@@ -385,8 +385,7 @@ def bring_video_clips(user_id: str, video_id: str, options: Dict[str, Any], loc:
     if not ids:
         return None, {}
     recs = []
-    for cid in ids:
-        rec = vidup.get_record(user_id, cid)
+    for cid, rec in zip(ids, fanout.run(lambda c: vidup.get_record(user_id, c), ids)):   # R243: up to 500 records read 16 at a time (one after another about 3 s at 500: the launcher's 10 s)
         if not vidup.usable(rec):
             return json_response(400, {"code": "clip_not_ready", "message": i18n.t("vidup.not_ready", loc)}), {}
         recs.append({**rec, "clip_id": cid})
@@ -406,10 +405,12 @@ def bring_video_clips(user_id: str, video_id: str, options: Dict[str, Any], loc:
     except ClientError:
         logger.exception("could not copy video clips")
         return json_response(400, {"code": "clip_not_ready", "message": i18n.t("vidup.not_ready", loc)}), {}
-    for rec in recs:   # the claims stay one after another, in order: each is one conditional write and the cost goes to the first video that uses the clip
-        if vidup.claim_cost(user_id, rec["clip_id"], video_id):
+    claimed = fanout.run(lambda r: vidup.claim_cost(user_id, r["clip_id"], video_id), recs)   # each claim is one conditional write on its own clip: the cost goes to the first video that uses the clip (16 at a time, R243)
+    for rec, won in zip(recs, claimed):
+        if won:
             usd += vidup.clip_cost(rec)
     options["video_assets"] = vidup.assets_for_plan(recs)
+    vidup.spill_assets(options, f"{pfx}video_assets.json", lambda key, text: _s3.put_object(Bucket=os.environ["ASSETS_BUCKET"], Key=key, Body=text.encode("utf-8"), ContentType="application/json"))   # many clips: the planner's data waits in S3 (workflow input and stored request stay small)
     return None, {"c_vidup": Decimal(str(round(usd, 6))), "vidup_ids": ids, "cost_usd": Decimal(str(round(usd, 6)))}
 
 

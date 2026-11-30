@@ -30,10 +30,19 @@ logger = logging.getLogger()
 STOP_SWITCH = "stop_video_upload"
 ID_RE = re.compile(r"^[0-9a-f]{32}$")
 HASH_RE = re.compile(r"^[0-9a-f]{64}$")
+CLIP_ID_RE = re.compile(r"^V[1-9][0-9]{0,2}$")   # the planner's id of one of the person's own clips: V1 ... V999 (the total is at most 500). It was ^V[1-9]$ in the engine, so V10 and up were taken for stock footage (R243)
+
+
+def is_clip_id(value: Any) -> bool:
+    """True when `value` (any case, spaces around) names one of the person's own clips: V1 ... V999."""
+    return bool(CLIP_ID_RE.match(str(value or "").strip().upper()))
 MAX_IDS_PER_VIDEO = photo_ids.MAX_PHOTOS   # R230: the technical backstop of videos in one video (it was 6): photos and videos share ONE total, the plan's (`photos_per_video_<plan>`), at most this
 
-MAX_BYTES = 150 * 1024 * 1024       # the file as uploaded, i.e. the 5-second cut the phone made (5 s of 4K at 200 Mbps is about 125 MB); the presigned POST enforces it, the worker checks again
-USED_SECONDS = 5.0                  # only the first 5 s of a clip are ever used
+MAX_BYTES = 150 * 1024 * 1024       # the file as uploaded, i.e. the cut the phone made, FLOOR of the allowance (5 s of 4K at 200 Mbps is about 125 MB); `max_bytes_for(used)` raises it with the clip length; the presigned POST enforces it
+USED_SECONDS = 15.0                 # the CODE DEFAULT of how many seconds of a video a clip uses (R243: was 5). The live value is the plans knob `video_clip_seconds` (`used_seconds(cfg)`); records carry the value they were made with
+HARD_MAX_USED_SECONDS = 20.0        # the ceiling of that knob = engine/clips.MAX_CLIP_SECONDS: the engine decodes at most this much of one clip
+MIN_USED_SECONDS = 3.0
+MAX_BYTES_PER_SECOND = 15 * 1024 * 1024   # 120 Mbps: a 4K60 phone clip is 50 to 100 Mbps (HEVC) or up to about 120 (H.264); the upload allowance grows at this rate, never below MAX_BYTES
 MAX_SOURCE_SECONDS = 600.0          # a longer file is refused up front (the apps cut the first 5 s on the phone, so a long file only reaches us from an old app or a web browser)
 LIBRARY_MAX_SOURCE_SECONDS = 4 * 3600.0   # a RAW library video (R216): read by ranged requests, so its length costs nothing; 4 hours is a sanity bound (20 GB of 4K60 phone video is 30 to 50 minutes, of 1080p30 about 2 hours)
 MIN_SIDE, MAX_SIDE, MAX_PIXELS = 64, 4096, 3840 * 2160
@@ -125,6 +134,34 @@ def retired_refusal(plan: str = "free", user: str = "", where: str = "") -> "pla
 def unlimited_clips_per_day() -> int:
     """Staff, test and owner accounts: no plan cap, only a hidden abuse ceiling of clip analyses a day (R186 follow-up, 29 Nov). The day's money ceiling (`vidup_global_daily_usd`) still applies to everybody."""
     return int(os.environ.get("UNLIMITED_DAILY_VIDEO_CLIPS", "500"))
+
+
+def used_seconds(cfg: Optional[Dict[str, Any]] = None) -> float:
+    """How many seconds of a video one clip uses NOW: the plans knob `video_clip_seconds` (3 to 20), the code default when it is not set. The apps cut this much on the phone
+    (capabilities.video_upload.used_seconds); the server cuts the same from My media; every clip record keeps the value it was made with (`rec_used_seconds`)."""
+    try:
+        cfg = plans.config() if cfg is None else cfg
+        v = float(cfg.get("video_clip_seconds") or USED_SECONDS)
+    except Exception:   # noqa: BLE001 - the knob never stops an upload
+        v = USED_SECONDS
+    return float(min(HARD_MAX_USED_SECONDS, max(MIN_USED_SECONDS, v)))
+
+
+def rec_used_seconds(rec: Optional[Dict[str, Any]]) -> float:
+    """The length a clip record was made for (stamped by the API when the slot or the preparation was made); the worker has no access to the knob, so it reads this. Old records: the default."""
+    try:
+        v = float((rec or {}).get("used_seconds") or USED_SECONDS)
+    except (TypeError, ValueError):
+        v = USED_SECONDS
+    return float(min(HARD_MAX_USED_SECONDS, max(MIN_USED_SECONDS, v)))
+
+
+def max_bytes_for(used: float) -> int:
+    """The largest upload of a clip that uses `used` seconds: 150 MB for up to 10 s, then 15 MB a second (20 s: 300 MB)."""
+    return int(max(MAX_BYTES, float(used) * MAX_BYTES_PER_SECOND))
+
+
+MAX_BYTES_HARD = max_bytes_for(HARD_MAX_USED_SECONDS)   # what the worker accepts whatever the knob says (the API enforces the knob's own number)
 
 
 def is_unlimited(user: str) -> bool:
@@ -435,10 +472,63 @@ def assets_for_plan(recs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """What the launcher passes the planning step for each clip (small: ids, the key in the video's own folder, metadata, the description). `V1`, `V2`, ... in order."""
     out = []
     for n, rec in enumerate(recs, start=1):
+        lines, at = sample_lines([clean_line(x, 110) for x in (rec.get("lines") or [])])
         out.append({"id": f"V{n}", "clip": rec.get("clip_id") or rec.get("id"), "w": int(rec["w"]), "h": int(rec["h"]), "duration": float(rec["duration"]), "audio": bool(rec.get("audio_used")),
-                    "key": rec.get("asset_key"), "audio_key": rec.get("asset_audio_key"), "lines": [clean_line(x, 110) for x in (rec.get("lines") or [])][:5],
+                    "key": rec.get("asset_key"), "audio_key": rec.get("asset_audio_key"), "lines": lines, **({"line_at": at} if at != list(range(1, len(lines) + 1)) else {}),
                     "summary": clean_line(rec.get("summary"), 160), "speech": clean_line(rec.get("transcript"), 400) if rec.get("audio_used") else ""})
     return out
+
+
+CLIP_SLOT_S = 6.0   # the screen time one clip is counted at in the capacity rule (engine/clip_capacity.py) and given to a clip the producer did not place: the first 6 s of it. A clip with speech is shown whole
+
+
+def clip_screen_seconds(a: Dict[str, Any]) -> float:
+    """How long the person's clip `a` (a planner asset: duration, speech) is shown when nothing says otherwise: its own length up to CLIP_SLOT_S, or the whole clip (at most
+    HARD_MAX_USED_SECONDS) when people speak in it and its sound is kept: a voice cut off mid-sentence is worse than a long beat. At least 2.5 s (a beat is never shorter)."""
+    try:
+        d = float(a.get("duration") or 0.0)
+    except (TypeError, ValueError):
+        d = 0.0
+    top = HARD_MAX_USED_SECONDS if str(a.get("speech") or "").strip() else CLIP_SLOT_S
+    return round(max(2.5, min(top, d if d > 0 else CLIP_SLOT_S)), 2)
+
+
+SPILL_BYTES = 100_000   # the planner's data about the clips goes into the workflow input AND the video's stored request: Step Functions allows 256 KB, a DynamoDB item 400 KB. About 1.3 KB a clip: past ~75 clips it is kept in S3 instead (R243)
+MAX_PLANNER_LINES = 5   # second-by-second lines the planner reads for one clip (a 15 s clip has 15: five of them, spread over the clip, each with its own second)
+
+
+def sample_lines(lines: List[str]) -> Tuple[List[str], List[int]]:
+    """At most MAX_PLANNER_LINES of a clip's second-by-second lines, spread evenly over the clip (the first and the last among them), and the 1-based second of each. A clip of up to 5 s keeps all."""
+    n = len(lines)
+    if n <= MAX_PLANNER_LINES:
+        return list(lines), list(range(1, n + 1))
+    idx = sorted({int(round(j * (n - 1) / float(MAX_PLANNER_LINES - 1))) for j in range(MAX_PLANNER_LINES)})
+    return [lines[i] for i in idx], [i + 1 for i in idx]
+
+
+def spill_assets(options: Dict[str, Any], key: str, put: Any) -> bool:
+    """Many clips: when the planner's data (`options['video_assets']`, a list of dicts) is larger than SPILL_BYTES it is written to S3 as JSON (`put(key, text)`), `options['video_assets']` becomes
+    the clip ids (so 'there are clips' stays true everywhere) and `options['video_assets_key']` names the file. The plan step reads it back with `load_assets`. True when it was spilled."""
+    import json as _json
+    got = options.get("video_assets")
+    if not isinstance(got, list) or not got or not isinstance(got[0], dict):
+        return False
+    text = _json.dumps(got, separators=(",", ":"))
+    if len(text) <= SPILL_BYTES:
+        return False
+    put(key, text)
+    options["video_assets"] = [a["id"] for a in got]
+    options["video_assets_key"] = key
+    return True
+
+
+def load_assets(event: Dict[str, Any], get: Any) -> List[Dict[str, Any]]:
+    """The planner's data about the clips of a request: the list in the event, or the file `spill_assets` wrote (`get(key)` -> the JSON object)."""
+    got = list(event.get("video_assets") or [])
+    if got and not isinstance(got[0], dict) and event.get("video_assets_key"):
+        loaded = get(str(event["video_assets_key"]))
+        return [a for a in (loaded if isinstance(loaded, list) else []) if isinstance(a, dict)]
+    return [a for a in got if isinstance(a, dict)]
 
 
 NO_DESCRIPTION = "A short video clip (no description available)."
@@ -544,6 +634,6 @@ def capabilities(user: str, limits: Dict[str, Any], cfg: Optional[Dict[str, Any]
     if not available and on:   # the apps will say "not available": leave the reason in the log (no tokens, only 6 hex characters of the account)
         plans.log_clip_refusal("vidup.capabilities", "paused" if is_paused else "no_clips_left" if has and cap else "video_upload_plan", user=user, unlimited=unlimited)
     return {"enabled": on, "available": available, "paused": bool(is_paused), "clips_per_day": cap, "clips_left_today": left,
-            "clips_per_video": per_video, "max_bytes": MAX_BYTES, "used_seconds": USED_SECONDS, "formats": list(MIME_OK), "api_url": os.environ.get("VIDUP_API_URL") or None,
+            "clips_per_video": per_video, "max_bytes": max_bytes_for(used_seconds(cfg)), "used_seconds": used_seconds(cfg), "formats": list(MIME_OK), "api_url": os.environ.get("VIDUP_API_URL") or None,
             "requires_plan": None if has else plans.lowest_plan(lambda x: x.get("video_upload"), cfg),
             "prepare_after_create": os.environ.get("PREPARE_MEDIA_STEP") == "1"}   # R192: this server prepares library videos AFTER Create (send `prepare_after_create: true`); otherwise Create still answers 409 for a video not prepared

@@ -51,10 +51,16 @@ def start(user: str, mid: Any, start_s: Any, sound: Any, *, loc: str, invoke: Ca
     if V.is_bad_hash(digest):
         raise Failure(400, "rejected", "vidup.rejected")
     tag = V.lib_tag(digest, start_s, sound and bool(row.get("aud")))   # a video without sound is the same cut with or without the wish for it
+    used = V.used_seconds(cfg)   # R243: the knob `video_clip_seconds`; stamped on the record (the worker has no access to the knob)
+    want = max(0.5, min(used, dur - start_s)) if dur else used   # what a clip of this cut should last now
     prior = V.find_by_hash(user, tag)
     old = V.get_record(user, prior) if prior else None
     if old:
         st = old.get("status")
+        if st == V.READY and float(old.get("duration") or 0.0) + 0.3 < want and files_there(old):   # made when the knob was shorter: make it again at the new length (a cached clip never silently stays shorter)
+            V.forget_hash(user, tag)
+            old, st = None, ""
+    if old:
         if st == V.READY and files_there(old):
             return 200, prior, old
         if st == V.REJECTED:
@@ -71,7 +77,7 @@ def start(user: str, mid: Any, start_s: Any, sound: Any, *, loc: str, invoke: Ca
     cid = uuid.uuid4().hex
     use_audio = sound and bool(row.get("aud"))
     V.put_record(user, cid, {"status": V.ANALYSING, "use_audio": use_audio, "size_bytes": int(row.get("size_b") or 0), "count_day": day, "created": int(time.time()), "plan": plan, "src_lib": mid,
-                             "start": start_s, "tag": tag, "budget_day": bday, "budget_reserved": V.WORST_CASE_USD, "started": int(time.time())})
+                             "start": start_s, "tag": tag, "used_seconds": used, "budget_day": bday, "budget_reserved": V.WORST_CASE_USD, "started": int(time.time())})
     if not V.claim_hash(user, tag, cid):   # another request for the same cut got there first: its clip is the answer, nothing is charged twice
         V.delete_record(user, cid)
         V.release_budget(bday, V.WORST_CASE_USD)

@@ -82,9 +82,10 @@ if app.node.try_get_context("vidupStack"):   # video upload (docs/VIDEO_UPLOAD_2
     else:
         import boto3
         _main = _vidup_main(boto3.Session(profile_name=_cfg["profile"], region_name=_cfg["region"]))
+    # R243: the analysis worker's reserved concurrency is 20 on QA (100 clips: about 3 minutes instead of 4.5 at 5; QA has 345 unreserved of 400) and stays 5 on prod until its account limit is checked (a new account may have 10 in all)
     VideoUploadStack(app, f"videomk-{_stage}-vidup", stage=_stage, main=_main, web_origins=_web_origins(_cfg), is_prod=_stage == "prod",
                      plan_model_id=str(app.node.try_get_context("planModelId") or ""), review_model_id=str(app.node.try_get_context("reviewModelId") or ""),
-                     analyse_concurrency=int(app.node.try_get_context("vidupConcurrency") or 5), env=cdk.Environment(account=_cfg["account"], region=_cfg["region"]))
+                     analyse_concurrency=int(app.node.try_get_context("vidupConcurrency") or (5 if _stage == "prod" else 20)), env=cdk.Environment(account=_cfg["account"], region=_cfg["region"]))
     app.synth()
     raise SystemExit(0)
 if app.node.try_get_context("longVideo"):   # long-video summarization (docs/LONG_VIDEO_SUMMARIZATION_SLICE3_2026-11-29.md): a stack of its own, the main one is at 491 of 500 resources. The main stack is not built, so this flag cannot change it.

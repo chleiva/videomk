@@ -10,7 +10,7 @@ import re
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 CLIP_FX = ("start", "freeze", "reverse", "loop")   # the optional props of an own clip scene that change which frames are shown
-MAX_FX_SECONDS = 5.0                               # only the first 5 s of an own clip are ever used (common/vidup.USED_SECONDS)
+MAX_FX_SECONDS = 20.0                              # an own clip is at most this long (common/vidup.HARD_MAX_USED_SECONDS; it was 5 s while a clip was the first 5 s of a video, R243)
 MATCH_MIN = 1.0                                    # the least weighted word overlap that counts as "this beat talks about this picture"
 REUSE_FREEZES = (0.5, 0.2, 0.8)                    # the 2nd, 3rd and 4th use of a clip: a still frame at this share of the clip; later uses play backwards
 
@@ -210,7 +210,7 @@ def convert(plan: Dict[str, Any], assets: Sequence[Dict[str, Any]], photos: Opti
 
 # ---------------------------------------------------------------------------------------------- the clip effects, for the renderer
 def clip_fx(props: Dict[str, Any]) -> Dict[str, Any]:
-    """The effect props of an own clip scene, clean: `start` and `freeze` in 0..5 s, `reverse` and `loop` booleans; nothing else, and only what is set."""
+    """The effect props of an own clip scene, clean: `start` and `freeze` in 0..20 s (the clip's own length bounds them when it is drawn), `reverse` and `loop` booleans; nothing else, and only what is set."""
     out: Dict[str, Any] = {}
     for k in ("start", "freeze"):
         v = props.get(k)

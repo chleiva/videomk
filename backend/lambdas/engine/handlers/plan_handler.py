@@ -9,7 +9,7 @@ from generate_video.db import get_video_item, set_attributes, update_status
 from common import treatment_switch
 from common.secrets import get_secret_param
 
-from .. import curate, deck_plan, deckio, first_gate, library, awsio, costs, format_options, llm, making_progress, plan as plan_mod, usermedia, voices, websearch
+from .. import clip_capacity, curate, deck_plan, deckio, first_gate, library, awsio, costs, format_options, llm, making_progress, plan as plan_mod, usermedia, voices, websearch
 from ..v3 import checkpoint as v3_checkpoint, director as v3_director
 
 logger = logging.getLogger(__name__)
@@ -56,7 +56,7 @@ def _remember_photos(video_id: str, photos: Any) -> None:
         logging.warning("PHOTO_RESTORE_NOT_SAVED video=%s", video_id)
 
 
-def _user_photos(video_id: str, user_id: str, media_ids: Any, spent: Dict[str, float], prompt: str, minutes: float, media_meta: Any = None, big: bool = False):
+def _user_photos(video_id: str, user_id: str, media_ids: Any, spent: Dict[str, float], prompt: str, minutes: float, media_meta: Any = None, big: bool = False, photo_cap: Optional[int] = None):
     """The user's uploads made safe and understood. Returns (usable photos, skipped [{id, reason}], story).
     Cheap by design (engine/curate.py): the photos are shown to a small model on contact sheets of 10, then one text-only call works out the story."""
     ids = usermedia.valid_media_ids(media_ids)
@@ -80,7 +80,7 @@ def _user_photos(video_id: str, user_id: str, media_ids: Any, spent: Dict[str, f
             logging.warning("PHOTO_STORY_CUT photos=%s max_tokens=%s (the story is replaced by the mechanical grouping)", len(photos), story_tokens)
         return text
 
-    flagged, story = curate.curate(photos, thumbs, prompt, minutes, ask_vision=ask_vision, ask_text=ask_text)
+    flagged, story = curate.curate(photos, thumbs, prompt, minutes, ask_vision=ask_vision, ask_text=ask_text, **({"cap": photo_cap} if photo_cap else {}))   # photo_cap: the person's clips take part of the video (clip_capacity)
     if flagged:
         logging.warning("photo review flagged %s of %s photos: %s", len(flagged), len(ids), [f["reason"] for f in flagged])
     logging.warning("photos: %s uploaded, %s usable (%s with a time, %s with a place), story of %s moments (%s photos used), cost so far $%.4f", len(ids), len(photos), sum(1 for p in photos if p.get("taken")), named, len(curate.moments(story)), len(curate.used_ids(story)), spent.get("photos", 0.0))
@@ -218,8 +218,17 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         return text
 
     photos, skipped, story = [], [], None
+    from common import vidup
+    clip_assets = vidup.load_assets(event, awsio.get_json)   # every ready clip of the request (many clips: read back from the file the launcher kept in S3, vidup.spill_assets)
+    capacity = clip_capacity.decide(minutes, len(event.get("media") or []), clip_assets) if clip_assets else None   # R243: the clips and photos that fit this length (everything, when everything fits)
+    if capacity and not capacity["fits_all"]:
+        logging.warning("CLIP_CAPACITY clips=%s used=%s left_out=%s photos=%s photo_cap=%s total_s=%s clip_budget_s=%s", len(clip_assets), len(capacity["clip_ids"]), len(capacity["left_out"]), len(event.get("media") or []),
+                        capacity["photo_cap"], capacity["total_s"], capacity["clip_budget_s"])
+    used_clip_ids = set(capacity["clip_ids"]) if capacity else set()
+    video_assets = [a for a in clip_assets if a["id"] in used_clip_ids] if capacity and not capacity["fits_all"] else clip_assets   # what the planner is given
     if event.get("media"):
-        photos, skipped, story = _user_photos(video_id, user_id, event["media"], spent, prompt, minutes, event.get("media_meta"), big=format_options.is_4k(event.get("resolution")))
+        photos, skipped, story = _user_photos(video_id, user_id, event["media"], spent, prompt, minutes, event.get("media_meta"), big=format_options.is_4k(event.get("resolution")),
+                                              photo_cap=capacity["photo_cap"] if capacity else None)
         if not photos:
             return {**base, "plot": {"legit": False, "reason": "None of your photos could be used" + (f" ({skipped[0]['reason']})" if skipped else "") + ". Try different photos."}}
     provider, ask_tools = (None, None) if event.get("no_web_research") is True else _web_tools(spent)   # a first video reads the encyclopedia only (R196): no web agent, no search cost
@@ -234,7 +243,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
             planner = "deck"   # the deck path has its own planner (deck_plan)
             result = _deck_result(event, video_id, user_id, prompt, minutes, spent, ask_small, ask_big, catalog)
         else:
-            plan_once = lambda ckpt: direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=event.get("video_assets") or None, resolution=event.get("resolution"), language=None if event.get("language") in (None, "auto") else event.get("language"),   # auto: detected from the description
+            plan_once = lambda ckpt: direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=video_assets or None, resolution=event.get("resolution"), language=None if event.get("language") in (None, "auto") else event.get("language"),   # auto: detected from the description
                                      options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras", "theme", "locale")}, **({"own_media_only": True} if event.get("own_media_only") is True else {})},   # own media only: docs/OWN_MEDIA_ONLY.md
                                      region=event.get("region"), theme=event.get("theme"), web_provider=provider, ask_tools=ask_tools, photos=photos, story=story,
                                      max_images_per_minute=event.get("max_images_per_minute", float(os.environ.get("MAX_IMAGES_PER_MINUTE", "10"))),
@@ -329,5 +338,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     v3_attrs = _v3_attributes(r)
     update_status(video_id, "ASSETS_CREATION", extra_attributes={"title": plan["title"], "n_beats": len(plan["beats"]), **making_progress.plan_attributes(plan), **_look_attribute(plan), "planner": planner, **({"treatment": "on"} if treatment else {}), **({"own_media_only": True} if own_only else {}), **v3_attrs,
                                                                         **({"first_video_gate": first_gate.dumps(gate_rec), "fv_attempts": attempt} if fv_gate and gate_rec else {})})   # + the planned scenes for the Making screen
-    set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {})}, remove=[k for k in ("v3_stages", "v3_fallback_reason", "v3_fallback_cost", "v3_research_reused_usd", "plan_checkpoint", "plan_failed_stage") if k not in v3_attrs])   # a re-plan (Try again) leaves no stale v3 record
+    used_rec = {k: v for k, v in clip_capacity.accounting(plan, [p["id"] for p in photos], [a["id"] for a in clip_assets]).items() if k in ("photos_used", "clips_used", "total")} if (photos or clip_assets) else None   # R243: what the video used of what it could use (shown once, after the video: common/making.used_view)
+    set_attributes(video_id, {"plan_key": key, "rev": 1, **({"photos_skipped": len(skipped)} if skipped else {}), **({"media_used": used_rec} if used_rec and used_rec["total"] else {})},
+                   remove=[k for k in ("v3_stages", "v3_fallback_reason", "v3_fallback_cost", "v3_research_reused_usd", "plan_checkpoint", "plan_failed_stage") if k not in v3_attrs] + ([] if used_rec and used_rec["total"] else ["media_used"]))   # a re-plan (Try again) leaves no stale v3 record
     return {**base, "plot": {"legit": True}, "plan_key": key, "rev": 1, "mode": "final", "cost_field": "cost_usd", "beat_ids": [b["id"] for b in plan["beats"]]}

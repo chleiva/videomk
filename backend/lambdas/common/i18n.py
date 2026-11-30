@@ -209,6 +209,7 @@ EN: Dict[str, str] = {
     "library.video.preparing": "That video is still being prepared. Try again in a moment.",
     "library.video.not_prepared": "That video has not been prepared yet.",
     "vidup.too_many_clips": "A video can use up to {max} photos and videos together. Remove some and send it again.",
+    "video.left_out_line": "Your video uses {n} of your {total} photos and videos, the ones that fit its length best.",   # R243: said once, after the video, when some were not used (never before Create)
     # ---- videos and the editor
     "video.not_found": "Video not found",
     "video.not_ready": "Video not ready",
@@ -508,6 +509,7 @@ ES: Dict[str, str] = {
     "library.video.preparing": "Ese video todavía se está preparando. Inténtalo de nuevo en un momento.",
     "library.video.not_prepared": "Ese video todavía no está preparado.",
     "vidup.too_many_clips": "Un video puede usar hasta {max} fotos y videos juntos. Quita algunos y envíalo de nuevo.",
+    "video.left_out_line": "Tu video usa {n} de tus {total} fotos y videos, los que mejor encajan con su duración.",
     "video.not_found": "No encontramos este video.",
     "video.not_ready": "El video aún no está listo.",
     "video.get_failed": "No pudimos cargar el video. Inténtalo de nuevo.",
