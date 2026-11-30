@@ -116,35 +116,46 @@ Plan in progress (R265).
 
 ## 7. iPhone: App Store
 
-Audit in progress (R267). The audit's "must fix" list replaces this section when it lands.
+Audit done (R267, `docs/STORE_COMPLIANCE_AUDIT_2026-11-30.md`). **Verdict: the iPhone app cannot be submitted as it stands.** The codes E1 to E12 are the audit's fix list; Apple's rule number is in brackets.
 
-- [ ] Every "must fix" item from the compliance audit closed. **L**
-- [ ] In-app purchase for all digital goods; no mention of other ways to pay; restore purchases; terms and privacy links on the purchase screen. **L**
-- [ ] Sign in with Apple offered next to Google sign-in (the last build was email only: find out why). **L**
-- [ ] Account deletion in the app, easy to find. **L** (exists; verify)
-- [ ] Consent screen for sending personal data to AI providers, if the current rules require it. **L**
-- [ ] A way to report AI-made content and contact support. **L**
+**Must fix before submitting (all GATE):**
+- [ ] E1. Production back end live and the release build pointed at it; an App Store build scheme; a reviewer account with real credits, written into the review notes. (2.1) **L**
+- [ ] E2. Sign in with Apple live on production next to Google, or an email-only sign-in for iPhone. Today's test build is email only because both social switches are off on QA. (4.8) **L**, Apple Services ID and key from **O**
+- [ ] E3. One-time consent screen that says photos, video frames, voice and prompts are sent to named AI providers, with a row in Settings and the consent stored on the server. (5.1.2) **L**
+- [ ] E4. "Report this video" inside the app. (1.2; Google Play asks for the same) **L**
+- [ ] E5. Privacy manifest completed (required-reason entries and collected data types); check with Xcode's privacy report. **L**
+- [ ] E6. Privacy policy and terms corrected to match real behaviour: all AI providers named, audio is sent for dictation and video sound, how sharing works, what is stored and for how long. (5.1.1) **L drafts, O signs**
+- [ ] E7. Custom rating prompt replaced by Apple's standard review request. (5.6.1) **L**
+- [ ] E8. "Coming soon" chips, the "Beta" label and test-account lines removed from release builds (both apps). (2.1) **L**
+- [ ] E9. In-app purchase with StoreKit: bought credits never expire, Restore Purchases, no mention of buying on the web, plan credits described as an included allowance. (3.1.1) **L**, follows the payments design
+- [ ] E10. iPhone only for version 1.0 (no iPad build, no iPad screenshots). Lead's recommendation; say if you want iPad. (2.4.1) **L**
+- [ ] E11. Age rating answers recorded; position on age checks for the US states that now require them; terms say 16+. (5.1.4) **L** prepares, **O** confirms
+
+**Submission package:**
+- [ ] App Privacy ("nutrition label") answers entered from the audit's table. **L** prepares, **O** confirms
 - [ ] Permission texts specific and true (photos, microphone, speech, notifications). **L**
-- [ ] Privacy "nutrition label" answers and privacy manifest. **L** prepares, **O** confirms
-- [ ] Age rating questionnaire. **O** with answers from **L**
-- [ ] No "beta", "test", "coming soon" or placeholder text in the release build. **L**
-- [ ] Demo account with credits for the reviewer; review notes written. **L**
-- [ ] Screenshots, description, keywords, support URL, privacy URL. **L** prepares, **O** approves
+- [ ] Account deletion in the app, easy to find (exists; verify on the release build). **L**
+- [ ] Review notes (draft is in the audit, section D1), screenshots, description, keywords, support URL, privacy URL. **L** prepares, **O** approves
 - [ ] Built with the required Xcode and SDK; export compliance answered. **L**
+- [ ] Written no-training and retention terms from the AI providers on file. **O**
 - [ ] GATE: release build tested on a real iPhone; VoiceOver pass. **O/L**
 - [ ] Submit for review. **O** presses submit (or tells the lead to)
 
 ## 8. Android: Google Play
 
-- [ ] Play Billing integrated at the required library version. **L**
-- [ ] Data safety form, content rating, ads declaration, app access instructions for review. **L** prepares, **O** confirms
+Audit done (R267). Passing today: target API level, photo picker without broad media permissions, in-app account deletion.
+
+- [ ] In-app reporting of AI-made content (same work as E4). GATE. **L**
+- [ ] Play Billing at library version 8 or later. GATE. **L**
+- [ ] Position on credits bought on one platform and spent on another (Play limits virtual currency to the app it was bought in). **L** proposes in the payments design, **O** decides
+- [ ] E12. Data safety form redone: audio is collected (dictation), two background upload services exist, location counts as precise. The earlier draft is wrong. **L** prepares, **O** confirms
+- [ ] Foreground-service declaration in Play Console, with the short demo video. **L** prepares, **O** uploads
+- [ ] Content rating, ads declaration, app access instructions for review. **L** prepares, **O** confirms
+- [ ] Developer account type checked: personal accounts created after 13 Nov 2023 need a 12-tester, 14-day closed test before production. **O**
 - [ ] Account deletion web page (Play requires a URL). **L**
-- [ ] In-app reporting of AI-made content (Play policy). **L**
-- [ ] Permissions and foreground-service declarations, with the demo video if Play asks. **L**
-- [ ] Target API level and any current technical requirements met. **L**
+- [ ] "Coming soon" and test-account lines removed (part of E8). **L**
 - [ ] Release build points at production; no debug hooks. **L**
 - [ ] Store listing: texts, screenshots, feature graphic. **L** prepares, **O** approves
-- [ ] Closed or open testing requirement checked for this developer account. **L**
 - [ ] GATE: release build tested on a real Android phone; TalkBack pass. **O/L**
 - [ ] Staged rollout to production (start at a small percentage). **L** on the owner's go
 
@@ -187,7 +198,7 @@ Audit in progress (R267). The audit's "must fix" list replaces this section when
 |---|---|
 | Production stage | `docs/PRODUCTION_STAGE_PLAN_2026-11-30.md` (in progress) |
 | Payments | `docs/PAYMENTS_DESIGN_2026-11-30.md` (in progress) |
-| Store compliance | `docs/STORE_COMPLIANCE_AUDIT_2026-11-30.md` (in progress) |
+| Store compliance | `docs/STORE_COMPLIANCE_AUDIT_2026-11-30.md` |
 | Credits and prices | `docs/CREDIT_CALCULATOR_DESIGN_2026-11-30.md`, `docs/CREDITS_LEDGER_AND_USAGE_API_2026-11-30.md` |
 | Usage screens | `docs/USAGE_AND_CREDITS_SCREEN_DESIGN_2026-11-30.md` |
 | Create experience | `docs/CREATE_EXPERIENCE_DESIGN_2026-11-30.md` |
