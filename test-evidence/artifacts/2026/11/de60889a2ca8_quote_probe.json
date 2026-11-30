@@ -1,0 +1,7670 @@
+{
+ "at": "2026-11-30T20:36:56Z",
+ "capabilities": {
+  "quote": true,
+  "pricing": {
+   "model": "v1",
+   "credit_scale": 1,
+   "quote_required": false,
+   "quote_path": "videos/quote",
+   "token_ttl_s": 600,
+   "show": "credits",
+   "grace": {
+    "enabled": true,
+    "seconds": 10,
+    "hold_max_s": 600,
+    "request_field": "grace",
+    "actions": {
+     "route": "resume",
+     "hold": {
+      "grace": "hold"
+     },
+     "start": {
+      "grace": "start"
+     }
+    },
+    "staged_cancel": false,
+    "cancel_preview": {
+     "route": "cancel",
+     "body": {
+      "preview": true
+     }
+    },
+    "edit": {
+     "pricing_on": false,
+     "length_rule_on": false,
+     "quote_field": "quote",
+     "token_field": "price_token"
+    },
+    "copy": {
+     "en": {
+      "grace.title": "{credits} credits \u00b7 starts in {seconds} s",
+      "grace.sub": "Cancel is free until then. If you leave the app, it starts.",
+      "grace.cancel": "Cancel",
+      "grace.now": "Start now",
+      "grace.why": "Why {credits} credits?",
+      "grace.pref": "Don't wait next time",
+      "grace.hold.title": "Paused \u00b7 {credits} credits",
+      "grace.hold.sub": "Nothing starts until you say so. Your credits are already set aside; starting doesn't charge again.",
+      "grace.hold.start": "Start",
+      "grace.hold.cancel": "Cancel",
+      "grace.hold.expired": "Not started. Nothing was charged.",
+      "grace.hold.retry": "Try again",
+      "grace.started": "Started. About {n} min.",
+      "grace.already": "Already started",
+      "cancel.sheet.title": "Stop this video?",
+      "cancel.sheet.keep": "Keep making",
+      "cancel.sheet.stop": "Stop and get {returns} back",
+      "cancel.sheet.stop_none": "Stop anyway",
+      "cancel.sheet.stop_free": "Cancel, nothing charged",
+      "receipt.window": "Cancelled before starting. Nothing was charged.",
+      "receipt.stopped": "Stopped: {returned} returned, {kept} used.",
+      "settings.grace.row": "Start my videos right away",
+      "settings.grace.sub": "Skip the {seconds} seconds to cancel. The price still shows."
+     },
+     "es": {
+      "grace.title": "{credits} cr\u00e9ditos \u00b7 empieza en {seconds} s",
+      "grace.sub": "Cancelar es gratis hasta entonces. Si sales de la app, empieza.",
+      "grace.cancel": "Cancelar",
+      "grace.now": "Empezar ya",
+      "grace.why": "\u00bfPor qu\u00e9 {credits} cr\u00e9ditos?",
+      "grace.pref": "No esperar la pr\u00f3xima vez",
+      "grace.hold.title": "En pausa \u00b7 {credits} cr\u00e9ditos",
+      "grace.hold.sub": "No empieza hasta que lo digas. Tus cr\u00e9ditos ya est\u00e1n reservados; empezar no cobra otra vez.",
+      "grace.hold.start": "Empezar",
+      "grace.hold.cancel": "Cancelar",
+      "grace.hold.expired": "No empez\u00f3. No se cobr\u00f3 nada.",
+      "grace.hold.retry": "Reintentar",
+      "grace.started": "Empez\u00f3. Unos {n} min.",
+      "grace.already": "Ya empez\u00f3",
+      "cancel.sheet.title": "\u00bfDetener este video?",
+      "cancel.sheet.keep": "Seguir",
+      "cancel.sheet.stop": "Detener y recuperar {returns}",
+      "cancel.sheet.stop_none": "Detener igual",
+      "cancel.sheet.stop_free": "Cancelar, sin cobro",
+      "receipt.window": "Cancelado antes de empezar. No se cobr\u00f3 nada.",
+      "receipt.stopped": "Detenido: {returned} devueltos, {kept} usados.",
+      "settings.grace.row": "Empezar mis videos de inmediato",
+      "settings.grace.sub": "Sin los {seconds} segundos para cancelar. El precio se sigue mostrando."
+     }
+    }
+   },
+   "list": {
+    "version": 1,
+    "active": false,
+    "model": "v2",
+    "credit_scale": 1,
+    "rates_version": "674bae29",
+    "unit": "credits",
+    "rates": {
+     "video": {
+      "first": 1.0,
+      "long": 1.0,
+      "first_minutes": 3,
+      "long_from_minute": 4,
+      "per": "started minute"
+     },
+     "video_4k": {
+      "first": 6.0,
+      "long": 6.0,
+      "first_minutes": 3,
+      "long_from_minute": 4,
+      "per": "started minute"
+     },
+     "sources": {
+      "per_minute": 0.1,
+      "minimum_each": 0.3,
+      "free_seconds": 20,
+      "max_minutes": 240,
+      "per": "started minute of each attached video longer than free_seconds"
+     },
+     "items": {
+      "free": 20,
+      "credits": 0.1,
+      "per": 7,
+      "per_unit": "photos and short videos together"
+     }
+    },
+    "rules": {
+     "rounding": "up_once",
+     "minimum_credits": 1,
+     "max_minutes": 12,
+     "max_credits": 100.0,
+     "committed": true,
+     "line_order": [
+      "video",
+      "video_long",
+      "video_4k",
+      "video_4k_long",
+      "sources",
+      "items"
+     ]
+    },
+    "free": [
+     "first_attachments",
+     "browsing_and_searching_my_media",
+     "price_check",
+     "sharing",
+     "try_again_after_our_failure"
+    ],
+    "examples": [
+     {
+      "id": "ex1",
+      "minutes": 1,
+      "four_k": true,
+      "photos": 84,
+      "source_seconds": [],
+      "credits": 7,
+      "lines": [
+       {
+        "key": "video_4k",
+        "label_key": "credits.line.video_4k",
+        "quantity": 1,
+        "unit": "minute",
+        "per": 1,
+        "rate": 6.0,
+        "credits": 6.0,
+        "detail": {
+         "from_minute": 1,
+         "to_minute": 1
+        }
+       },
+       {
+        "key": "items",
+        "label_key": "credits.line.items",
+        "quantity": 64,
+        "unit": "attachment",
+        "per": 7,
+        "rate": 0.1,
+        "credits": 1.0,
+        "detail": {
+         "attachments": 84,
+         "free": 20
+        }
+       }
+      ],
+      "rounding": 0.0,
+      "total": 7
+     },
+     {
+      "id": "ex2",
+      "minutes": 5,
+      "four_k": true,
+      "photos": 84,
+      "source_seconds": [
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       600,
+       600,
+       600
+      ],
+      "credits": 35,
+      "lines": [
+       {
+        "key": "video_4k",
+        "label_key": "credits.line.video_4k",
+        "quantity": 3,
+        "unit": "minute",
+        "per": 1,
+        "rate": 6.0,
+        "credits": 18.0,
+        "detail": {
+         "from_minute": 1,
+         "to_minute": 3
+        }
+       },
+       {
+        "key": "video_4k_long",
+        "label_key": "credits.line.video_4k_long",
+        "quantity": 2,
+        "unit": "minute",
+        "per": 1,
+        "rate": 6.0,
+        "credits": 12.0,
+        "detail": {
+         "from_minute": 4,
+         "to_minute": 5
+        }
+       },
+       {
+        "key": "sources",
+        "label_key": "credits.line.sources",
+        "quantity": 30,
+        "unit": "minute",
+        "per": 1,
+        "rate": 0.1,
+        "credits": 3.0,
+        "detail": {
+         "videos": 3,
+         "minimum_each": 0.3,
+         "minimum_applied": 0,
+         "free_seconds": 20
+        }
+       },
+       {
+        "key": "items",
+        "label_key": "credits.line.items",
+        "quantity": 80,
+        "unit": "attachment",
+        "per": 7,
+        "rate": 0.1,
+        "credits": 1.2,
+        "detail": {
+         "attachments": 100,
+         "free": 20
+        }
+       }
+      ],
+      "rounding": 0.8,
+      "total": 35
+     },
+     {
+      "id": "ex3",
+      "minutes": 0.5,
+      "four_k": false,
+      "photos": 75,
+      "source_seconds": [
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15
+      ],
+      "credits": 3,
+      "lines": [
+       {
+        "key": "video",
+        "label_key": "credits.line.video",
+        "quantity": 1,
+        "unit": "minute",
+        "per": 1,
+        "rate": 1.0,
+        "credits": 1.0,
+        "detail": {
+         "from_minute": 1,
+         "to_minute": 1
+        }
+       },
+       {
+        "key": "items",
+        "label_key": "credits.line.items",
+        "quantity": 77,
+        "unit": "attachment",
+        "per": 7,
+        "rate": 0.1,
+        "credits": 1.1,
+        "detail": {
+         "attachments": 97,
+         "free": 20
+        }
+       }
+      ],
+      "rounding": 0.9,
+      "total": 3
+     },
+     {
+      "id": "ex4",
+      "minutes": 2,
+      "four_k": false,
+      "photos": 40,
+      "source_seconds": [
+       960
+      ],
+      "credits": 4,
+      "lines": [
+       {
+        "key": "video",
+        "label_key": "credits.line.video",
+        "quantity": 2,
+        "unit": "minute",
+        "per": 1,
+        "rate": 1.0,
+        "credits": 2.0,
+        "detail": {
+         "from_minute": 1,
+         "to_minute": 2
+        }
+       },
+       {
+        "key": "sources",
+        "label_key": "credits.line.sources",
+        "quantity": 16,
+        "unit": "minute",
+        "per": 1,
+        "rate": 0.1,
+        "credits": 1.6,
+        "detail": {
+         "videos": 1,
+         "minimum_each": 0.3,
+         "minimum_applied": 0,
+         "free_seconds": 20
+        }
+       },
+       {
+        "key": "items",
+        "label_key": "credits.line.items",
+        "quantity": 21,
+        "unit": "attachment",
+        "per": 7,
+        "rate": 0.1,
+        "credits": 0.3,
+        "detail": {
+         "attachments": 41,
+         "free": 20
+        }
+       }
+      ],
+      "rounding": 0.1,
+      "total": 4
+     },
+     {
+      "id": "ex5",
+      "minutes": 5,
+      "four_k": false,
+      "photos": 0,
+      "source_seconds": [
+       2400,
+       2400,
+       2400
+      ],
+      "credits": 17,
+      "lines": [
+       {
+        "key": "video",
+        "label_key": "credits.line.video",
+        "quantity": 3,
+        "unit": "minute",
+        "per": 1,
+        "rate": 1.0,
+        "credits": 3.0,
+        "detail": {
+         "from_minute": 1,
+         "to_minute": 3
+        }
+       },
+       {
+        "key": "video_long",
+        "label_key": "credits.line.video_long",
+        "quantity": 2,
+        "unit": "minute",
+        "per": 1,
+        "rate": 1.0,
+        "credits": 2.0,
+        "detail": {
+         "from_minute": 4,
+         "to_minute": 5
+        }
+       },
+       {
+        "key": "sources",
+        "label_key": "credits.line.sources",
+        "quantity": 120,
+        "unit": "minute",
+        "per": 1,
+        "rate": 0.1,
+        "credits": 12.0,
+        "detail": {
+         "videos": 3,
+         "minimum_each": 0.3,
+         "minimum_applied": 0,
+         "free_seconds": 20
+        }
+       }
+      ],
+      "rounding": 0.0,
+      "total": 17
+     },
+     {
+      "id": "ex6",
+      "minutes": 1,
+      "four_k": false,
+      "photos": 0,
+      "source_seconds": [],
+      "credits": 1,
+      "lines": [
+       {
+        "key": "video",
+        "label_key": "credits.line.video",
+        "quantity": 1,
+        "unit": "minute",
+        "per": 1,
+        "rate": 1.0,
+        "credits": 1.0,
+        "detail": {
+         "from_minute": 1,
+         "to_minute": 1
+        }
+       }
+      ],
+      "rounding": 0.0,
+      "total": 1
+     },
+     {
+      "id": "ex7",
+      "minutes": 5,
+      "four_k": false,
+      "photos": 0,
+      "source_seconds": [
+       7200
+      ],
+      "credits": 17,
+      "lines": [
+       {
+        "key": "video",
+        "label_key": "credits.line.video",
+        "quantity": 3,
+        "unit": "minute",
+        "per": 1,
+        "rate": 1.0,
+        "credits": 3.0,
+        "detail": {
+         "from_minute": 1,
+         "to_minute": 3
+        }
+       },
+       {
+        "key": "video_long",
+        "label_key": "credits.line.video_long",
+        "quantity": 2,
+        "unit": "minute",
+        "per": 1,
+        "rate": 1.0,
+        "credits": 2.0,
+        "detail": {
+         "from_minute": 4,
+         "to_minute": 5
+        }
+       },
+       {
+        "key": "sources",
+        "label_key": "credits.line.sources",
+        "quantity": 120,
+        "unit": "minute",
+        "per": 1,
+        "rate": 0.1,
+        "credits": 12.0,
+        "detail": {
+         "videos": 1,
+         "minimum_each": 0.3,
+         "minimum_applied": 0,
+         "free_seconds": 20
+        }
+       }
+      ],
+      "rounding": 0.0,
+      "total": 17
+     },
+     {
+      "id": "ex8",
+      "minutes": 10,
+      "four_k": false,
+      "photos": 400,
+      "source_seconds": [
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15,
+       15
+      ],
+      "credits": 17,
+      "lines": [
+       {
+        "key": "video",
+        "label_key": "credits.line.video",
+        "quantity": 3,
+        "unit": "minute",
+        "per": 1,
+        "rate": 1.0,
+        "credits": 3.0,
+        "detail": {
+         "from_minute": 1,
+         "to_minute": 3
+        }
+       },
+       {
+        "key": "video_long",
+        "label_key": "credits.line.video_long",
+        "quantity": 7,
+        "unit": "minute",
+        "per": 1,
+        "rate": 1.0,
+        "credits": 7.0,
+        "detail": {
+         "from_minute": 4,
+         "to_minute": 10
+        }
+       },
+       {
+        "key": "items",
+        "label_key": "credits.line.items",
+        "quantity": 480,
+        "unit": "attachment",
+        "per": 7,
+        "rate": 0.1,
+        "credits": 6.9,
+        "detail": {
+         "attachments": 500,
+         "free": 20
+        }
+       }
+      ],
+      "rounding": 0.1,
+      "total": 17
+     }
+    ],
+    "labels": {
+     "en": {
+      "credits.line.video": "Video",
+      "credits.line.video_long": "Video, minutes 4 and up",
+      "credits.line.video_4k": "4K video",
+      "credits.line.video_4k_long": "4K video, minutes 4 and up",
+      "credits.line.sources": "Long videos we watch",
+      "credits.line.items": "Photos and short videos (the first ones are free)",
+      "credits.line.rounding": "Rounded up once",
+      "credits.line.total": "Total",
+      "credits.unit.minute": "minute",
+      "credits.unit.attachment": "photo or short video",
+      "credits.list.title": "How credits are priced",
+      "credits.reason.failed": "We couldn't finish it",
+      "credits.reason.cancelled": "You stopped it",
+      "credits.reason.lower_use": "Less was used than quoted",
+      "credits.reason.part_dropped": "We couldn't use one of your videos",
+      "credits.reason.not_started": "It did not start",
+      "credits.reason.window_cancel": "Cancelled before it started",
+      "credits.reason.make_good": "From VideoMK support",
+      "credits.line.edit_scenes": "Scenes made again",
+      "credits.line.edit_voices": "Voices made again",
+      "credits.line.edit_length": "Added length",
+      "credits.line.edit_minimum": "Minimum for an edit",
+      "credits.unit.scene": "scene",
+      "credits.unit.second": "second",
+      "credits.stage.watching": "Watching your videos and photos",
+      "credits.stage.writing": "Writing your story",
+      "credits.stage.voices": "Voices and pictures",
+      "credits.stage.making": "Putting it together",
+      "credits.kept.title": "Work already started"
+     },
+     "es": {
+      "credits.line.video": "Video",
+      "credits.line.video_long": "Video, desde el minuto 4",
+      "credits.line.video_4k": "Video 4K",
+      "credits.line.video_4k_long": "Video 4K, desde el minuto 4",
+      "credits.line.sources": "Videos largos que vemos",
+      "credits.line.items": "Fotos y videos cortos (los primeros son gratis)",
+      "credits.line.rounding": "Redondeado una sola vez",
+      "credits.line.total": "Total",
+      "credits.unit.minute": "minuto",
+      "credits.unit.attachment": "foto o video corto",
+      "credits.list.title": "C\u00f3mo se calculan los cr\u00e9ditos",
+      "credits.reason.failed": "No pudimos terminarlo",
+      "credits.reason.cancelled": "Lo detuviste",
+      "credits.reason.lower_use": "Se us\u00f3 menos de lo cotizado",
+      "credits.reason.part_dropped": "No pudimos usar uno de tus videos",
+      "credits.reason.not_started": "No empez\u00f3",
+      "credits.reason.window_cancel": "Cancelado antes de empezar",
+      "credits.reason.make_good": "De soporte de VideoMK",
+      "credits.line.edit_scenes": "Escenas rehechas",
+      "credits.line.edit_voices": "Voces rehechas",
+      "credits.line.edit_length": "Duraci\u00f3n a\u00f1adida",
+      "credits.line.edit_minimum": "M\u00ednimo por una edici\u00f3n",
+      "credits.unit.scene": "escena",
+      "credits.unit.second": "segundo",
+      "credits.stage.watching": "Ver tus videos y fotos",
+      "credits.stage.writing": "Escribir tu historia",
+      "credits.stage.voices": "Voces e im\u00e1genes",
+      "credits.stage.making": "Montarlo todo",
+      "credits.kept.title": "Trabajo ya empezado"
+     }
+    }
+   }
+  },
+  "video_upload_used_seconds": 15.0,
+  "max_photos": 500,
+  "plan_max_photos": 30
+ },
+ "quotes": {
+  "plain_1min": {
+   "credits": 1,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 1.0
+    }
+   ],
+   "credits_lines": [
+    {
+     "key": "video",
+     "label_key": "credits.line.video",
+     "quantity": 1,
+     "unit": "minute",
+     "per": 1,
+     "rate": 1.0,
+     "credits": 1
+    }
+   ],
+   "credits_rounding": 0.0,
+   "rates_version": "674bae29",
+   "breakdown": {
+    "minutes": 1,
+    "multiplier": 1.0,
+    "scale": 1
+   },
+   "minutes": 1.0,
+   "resolution": "1080p",
+   "model": "v1",
+   "credit_scale": 1,
+   "balance": 0,
+   "enough": false,
+   "unlimited": false,
+   "eta_seconds": {
+    "low": 162,
+    "expected": 205,
+    "shown": 275,
+    "high": 308
+   },
+   "eta_parts": [
+    {
+     "phase": "plan",
+     "label": "Writing the story",
+     "expected_s": 27,
+     "low_s": 14,
+     "high_s": 47
+    },
+    {
+     "phase": "scenes",
+     "label": "Recording the voice and finding the pictures",
+     "expected_s": 7,
+     "low_s": 1,
+     "high_s": 13
+    },
+    {
+     "phase": "render",
+     "label": "Drawing the video",
+     "expected_s": 165,
+     "low_s": 112,
+     "high_s": 254
+    }
+   ],
+   "eta_model": {
+    "upload": "excluded",
+    "plan_and_render": "M: common/eta.py phases, fitted on the Step Functions wall time of the completed QA videos (docs/fixtures/eta/qa_fit.json), by length, resolution and look",
+    "clip_analysis": "M: 15 s median, 38 s worst measured per clip, in waves of 5 (concurrency knob quote_analysis_concurrency)",
+    "photo_analysis": "E: 15 s + 0.14 s per photo",
+    "long_sources": "M for one 120 min source (296 s): 60 s + 2.5 s per source minute, sources side by side (E), p90 x1.7",
+    "bands": "low = p20, expected = p50, high = p90 of actual / predicted on the measured runs",
+    "formula": [
+     {
+      "phase": "understand",
+      "line": "3 s (longest of: clips in waves, photos, digest of long videos)"
+     },
+     {
+      "phase": "plan",
+      "line": "19.3 + 6.12 x 1 min = 27 s"
+     },
+     {
+      "phase": "scenes",
+      "line": "3.9 + 0.51 x 6 scenes = 7 s"
+     },
+     {
+      "phase": "render",
+      "line": "2.4 + 53.1 + 0.98 x 1 waves (4 chunks, 32 at a time) x 104 s = 165 s"
+     },
+     {
+      "phase": "finish",
+      "line": "1.2 + 2.21 x 1 min x 1 = 4 s"
+     }
+    ]
+   },
+   "capacity": {
+    "fits_all": true,
+    "photos_fit": 0,
+    "clips_fit": 0,
+    "would_leave_out": 0,
+    "suggested_minutes": null,
+    "plan_cap": 30,
+    "limited_by": null
+   },
+   "limits": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   },
+   "attachments": {
+    "photos": 0,
+    "videos": 0,
+    "sources": 0
+   },
+   "allowed": false,
+   "issues": [
+    {
+     "code": "plan_length",
+     "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+     "feature": "length",
+     "plan": "free",
+     "requires_plan": "pro",
+     "limit": {
+      "max_seconds": 45,
+      "max_minutes": 0.75
+     },
+     "can_upgrade": false
+    }
+   ],
+   "price_token": "<cut>",
+   "price_token_expires_at": "2026-11-30T20:46:59Z"
+  },
+  "declared_75p_22v_30s": {
+   "credits": 1,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 1.0
+    }
+   ],
+   "credits_lines": [
+    {
+     "key": "video",
+     "label_key": "credits.line.video",
+     "quantity": 1,
+     "unit": "minute",
+     "per": 1,
+     "rate": 1.0,
+     "credits": 1
+    }
+   ],
+   "credits_rounding": 0.0,
+   "rates_version": "674bae29",
+   "breakdown": {
+    "minutes": 1,
+    "multiplier": 1.0,
+    "scale": 1
+   },
+   "minutes": 0.5,
+   "resolution": "1080p",
+   "model": "v1",
+   "credit_scale": 1,
+   "balance": 0,
+   "enough": false,
+   "unlimited": false,
+   "eta_seconds": {
+    "low": 240,
+    "expected": 313,
+    "shown": 419,
+    "high": 574
+   },
+   "eta_parts": [
+    {
+     "phase": "understand",
+     "label": "Getting your photos and videos ready",
+     "expected_s": 75,
+     "low_s": 52,
+     "high_s": 128
+    },
+    {
+     "phase": "plan",
+     "label": "Writing the story",
+     "expected_s": 36,
+     "low_s": 19,
+     "high_s": 63
+    },
+    {
+     "phase": "scenes",
+     "label": "Recording the voice and finding the pictures",
+     "expected_s": 6,
+     "low_s": 1,
+     "high_s": 10
+    },
+    {
+     "phase": "render",
+     "label": "Drawing the video",
+     "expected_s": 194,
+     "low_s": 132,
+     "high_s": 299
+    }
+   ],
+   "eta_model": {
+    "upload": "excluded",
+    "plan_and_render": "M: common/eta.py phases, fitted on the Step Functions wall time of the completed QA videos (docs/fixtures/eta/qa_fit.json), by length, resolution and look",
+    "clip_analysis": "M: 15 s median, 38 s worst measured per clip, in waves of 5 (concurrency knob quote_analysis_concurrency)",
+    "photo_analysis": "E: 15 s + 0.14 s per photo",
+    "long_sources": "M for one 120 min source (296 s): 60 s + 2.5 s per source minute, sources side by side (E), p90 x1.7",
+    "bands": "low = p20, expected = p50, high = p90 of actual / predicted on the measured runs",
+    "formula": [
+     {
+      "phase": "understand",
+      "line": "75 s (longest of: clips in waves, photos, digest of long videos)"
+     },
+     {
+      "phase": "plan",
+      "line": "19.3 + 6.12 x 0.5 min + 23.4 x 0.5 min for your own photos and clips = 36 s"
+     },
+     {
+      "phase": "scenes",
+      "line": "3.9 + 0.51 x 3 scenes = 6 s"
+     },
+     {
+      "phase": "render",
+      "line": "2.4 + 53.1 + 0.98 x 1 waves (2 chunks, 32 at a time) x 104 s = 194 s"
+     },
+     {
+      "phase": "finish",
+      "line": "1.2 + 2.21 x 0.5 min x 1 = 2 s"
+     }
+    ]
+   },
+   "capacity": {
+    "fits_all": false,
+    "photos_fit": 13,
+    "clips_fit": 2,
+    "would_leave_out": 82,
+    "suggested_minutes": null,
+    "plan_cap": 30,
+    "limited_by": "plan"
+   },
+   "limits": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   },
+   "attachments": {
+    "photos": 75,
+    "videos": 22,
+    "sources": 0
+   },
+   "allowed": false,
+   "issues": [
+    {
+     "code": "plan_photos",
+     "message": "You can use up to 30 photos and videos together in one video. Choose 30 or fewer (you picked 97). Pro lets you use up to 200.",
+     "feature": "photos",
+     "plan": "free",
+     "requires_plan": "pro",
+     "limit": {
+      "photos_per_video": 30
+     },
+     "can_upgrade": false
+    }
+   ],
+   "price_token": "<cut>",
+   "price_token_expires_at": "2026-11-30T20:46:59Z"
+  },
+  "declared_75p_22v_2min": {
+   "credits": 2,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 2.0
+    }
+   ],
+   "credits_lines": [
+    {
+     "key": "video",
+     "label_key": "credits.line.video",
+     "quantity": 2,
+     "unit": "minute",
+     "per": 1,
+     "rate": 1.0,
+     "credits": 2
+    }
+   ],
+   "credits_rounding": 0.0,
+   "rates_version": "674bae29",
+   "breakdown": {
+    "minutes": 2,
+    "multiplier": 1.0,
+    "scale": 1
+   },
+   "minutes": 2.0,
+   "resolution": "1080p",
+   "model": "v1",
+   "credit_scale": 1,
+   "balance": 0,
+   "enough": false,
+   "unlimited": false,
+   "eta_seconds": {
+    "low": 289,
+    "expected": 386,
+    "shown": 510,
+    "high": 704
+   },
+   "eta_parts": [
+    {
+     "phase": "understand",
+     "label": "Getting your photos and videos ready",
+     "expected_s": 75,
+     "low_s": 52,
+     "high_s": 128
+    },
+    {
+     "phase": "plan",
+     "label": "Writing the story",
+     "expected_s": 82,
+     "low_s": 43,
+     "high_s": 146
+    },
+    {
+     "phase": "scenes",
+     "label": "Recording the voice and finding the pictures",
+     "expected_s": 9,
+     "low_s": 1,
+     "high_s": 17
+    },
+    {
+     "phase": "render",
+     "label": "Drawing the video",
+     "expected_s": 214,
+     "low_s": 145,
+     "high_s": 329
+    },
+    {
+     "phase": "finish",
+     "label": "Adding the finishing touches",
+     "expected_s": 6,
+     "low_s": 1,
+     "high_s": 7
+    }
+   ],
+   "eta_model": {
+    "upload": "excluded",
+    "plan_and_render": "M: common/eta.py phases, fitted on the Step Functions wall time of the completed QA videos (docs/fixtures/eta/qa_fit.json), by length, resolution and look",
+    "clip_analysis": "M: 15 s median, 38 s worst measured per clip, in waves of 5 (concurrency knob quote_analysis_concurrency)",
+    "photo_analysis": "E: 15 s + 0.14 s per photo",
+    "long_sources": "M for one 120 min source (296 s): 60 s + 2.5 s per source minute, sources side by side (E), p90 x1.7",
+    "bands": "low = p20, expected = p50, high = p90 of actual / predicted on the measured runs",
+    "formula": [
+     {
+      "phase": "understand",
+      "line": "75 s (longest of: clips in waves, photos, digest of long videos)"
+     },
+     {
+      "phase": "plan",
+      "line": "19.3 + 6.12 x 2 min + 23.4 x 2 min for your own photos and clips = 82 s"
+     },
+     {
+      "phase": "scenes",
+      "line": "3.9 + 0.51 x 10 scenes = 9 s"
+     },
+     {
+      "phase": "render",
+      "line": "2.4 + 53.1 + 0.98 x 1 waves (8 chunks, 32 at a time) x 104 s + mark 19 = 214 s"
+     },
+     {
+      "phase": "finish",
+      "line": "1.2 + 2.21 x 2 min x 1 = 6 s"
+     }
+    ]
+   },
+   "capacity": {
+    "fits_all": false,
+    "photos_fit": 22,
+    "clips_fit": 8,
+    "would_leave_out": 67,
+    "suggested_minutes": null,
+    "plan_cap": 30,
+    "limited_by": "plan"
+   },
+   "limits": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   },
+   "attachments": {
+    "photos": 75,
+    "videos": 22,
+    "sources": 0
+   },
+   "allowed": false,
+   "issues": [
+    {
+     "code": "plan_length",
+     "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+     "feature": "length",
+     "plan": "free",
+     "requires_plan": "pro",
+     "limit": {
+      "max_seconds": 45,
+      "max_minutes": 0.75
+     },
+     "can_upgrade": false
+    },
+    {
+     "code": "plan_photos",
+     "message": "You can use up to 30 photos and videos together in one video. Choose 30 or fewer (you picked 97). Pro lets you use up to 200.",
+     "feature": "photos",
+     "plan": "free",
+     "requires_plan": "pro",
+     "limit": {
+      "photos_per_video": 30
+     },
+     "can_upgrade": false
+    }
+   ],
+   "price_token": "<cut>",
+   "price_token_expires_at": "2026-11-30T20:47:00Z"
+  },
+  "plain_4k": {
+   "credits": 3,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 3.0
+    }
+   ],
+   "credits_lines": [
+    {
+     "key": "video_4k",
+     "label_key": "credits.line.video_4k",
+     "quantity": 1,
+     "unit": "minute",
+     "per": 1,
+     "rate": 3.0,
+     "credits": 3
+    }
+   ],
+   "credits_rounding": 0.0,
+   "rates_version": "674bae29",
+   "breakdown": {
+    "minutes": 1,
+    "multiplier": 3.0,
+    "scale": 1
+   },
+   "minutes": 1.0,
+   "resolution": "2160p",
+   "model": "v1",
+   "credit_scale": 1,
+   "balance": 0,
+   "enough": false,
+   "unlimited": false,
+   "eta_seconds": {
+    "low": 187,
+    "expected": 237,
+    "shown": 318,
+    "high": 357
+   },
+   "eta_parts": [
+    {
+     "phase": "plan",
+     "label": "Writing the story",
+     "expected_s": 27,
+     "low_s": 14,
+     "high_s": 47
+    },
+    {
+     "phase": "scenes",
+     "label": "Recording the voice and finding the pictures",
+     "expected_s": 7,
+     "low_s": 1,
+     "high_s": 13
+    },
+    {
+     "phase": "render",
+     "label": "Drawing the video",
+     "expected_s": 190,
+     "low_s": 129,
+     "high_s": 293
+    },
+    {
+     "phase": "finish",
+     "label": "Adding the finishing touches",
+     "expected_s": 11,
+     "low_s": 1,
+     "high_s": 12
+    }
+   ],
+   "eta_model": {
+    "upload": "excluded",
+    "plan_and_render": "M: common/eta.py phases, fitted on the Step Functions wall time of the completed QA videos (docs/fixtures/eta/qa_fit.json), by length, resolution and look",
+    "clip_analysis": "M: 15 s median, 38 s worst measured per clip, in waves of 5 (concurrency knob quote_analysis_concurrency)",
+    "photo_analysis": "E: 15 s + 0.14 s per photo",
+    "long_sources": "M for one 120 min source (296 s): 60 s + 2.5 s per source minute, sources side by side (E), p90 x1.7",
+    "bands": "low = p20, expected = p50, high = p90 of actual / predicted on the measured runs",
+    "formula": [
+     {
+      "phase": "understand",
+      "line": "3 s (longest of: clips in waves, photos, digest of long videos)"
+     },
+     {
+      "phase": "plan",
+      "line": "19.3 + 6.12 x 1 min = 27 s"
+     },
+     {
+      "phase": "scenes",
+      "line": "3.9 + 0.51 x 6 scenes = 7 s"
+     },
+     {
+      "phase": "render",
+      "line": "2.4 + 53.1 + 0.98 x 1 waves (13 chunks, 32 at a time) x 69 s + mark 24 = 190 s"
+     },
+     {
+      "phase": "finish",
+      "line": "1.2 + 2.21 x 1 min x 4 = 11 s"
+     }
+    ]
+   },
+   "capacity": {
+    "fits_all": true,
+    "photos_fit": 0,
+    "clips_fit": 0,
+    "would_leave_out": 0,
+    "suggested_minutes": null,
+    "plan_cap": 30,
+    "limited_by": null
+   },
+   "limits": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   },
+   "attachments": {
+    "photos": 0,
+    "videos": 0,
+    "sources": 0
+   },
+   "allowed": false,
+   "issues": [
+    {
+     "code": "plan_length",
+     "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+     "feature": "length",
+     "plan": "free",
+     "requires_plan": "pro",
+     "limit": {
+      "max_seconds": 45,
+      "max_minutes": 0.75
+     },
+     "can_upgrade": false
+    },
+    {
+     "code": "plan_resolution",
+     "message": "4K is part of the Max plan.",
+     "feature": "resolution",
+     "plan": "free",
+     "requires_plan": "max",
+     "limit": {
+      "resolutions": [
+       "720p",
+       "1080p"
+      ]
+     },
+     "can_upgrade": false
+    }
+   ],
+   "price_token": "<cut>",
+   "price_token_expires_at": "2026-11-30T20:47:00Z"
+  },
+  "free_plan_too_many": {
+   "credits": 1,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 1.0
+    }
+   ],
+   "credits_lines": [
+    {
+     "key": "video",
+     "label_key": "credits.line.video",
+     "quantity": 1,
+     "unit": "minute",
+     "per": 1,
+     "rate": 1.0,
+     "credits": 1
+    }
+   ],
+   "credits_rounding": 0.0,
+   "rates_version": "674bae29",
+   "breakdown": {
+    "minutes": 1,
+    "multiplier": 1.0,
+    "scale": 1
+   },
+   "minutes": 0.5,
+   "resolution": "1080p",
+   "model": "v1",
+   "credit_scale": 1,
+   "balance": 0,
+   "enough": false,
+   "unlimited": false,
+   "eta_seconds": {
+    "low": 181,
+    "expected": 232,
+    "shown": 311,
+    "high": 338
+   },
+   "eta_parts": [
+    {
+     "phase": "understand",
+     "label": "Getting your photos and videos ready",
+     "expected_s": 23,
+     "low_s": 16,
+     "high_s": 40
+    },
+    {
+     "phase": "plan",
+     "label": "Writing the story",
+     "expected_s": 36,
+     "low_s": 19,
+     "high_s": 63
+    },
+    {
+     "phase": "scenes",
+     "label": "Recording the voice and finding the pictures",
+     "expected_s": 6,
+     "low_s": 1,
+     "high_s": 10
+    },
+    {
+     "phase": "render",
+     "label": "Drawing the video",
+     "expected_s": 165,
+     "low_s": 112,
+     "high_s": 254
+    }
+   ],
+   "eta_model": {
+    "upload": "excluded",
+    "plan_and_render": "M: common/eta.py phases, fitted on the Step Functions wall time of the completed QA videos (docs/fixtures/eta/qa_fit.json), by length, resolution and look",
+    "clip_analysis": "M: 15 s median, 38 s worst measured per clip, in waves of 5 (concurrency knob quote_analysis_concurrency)",
+    "photo_analysis": "E: 15 s + 0.14 s per photo",
+    "long_sources": "M for one 120 min source (296 s): 60 s + 2.5 s per source minute, sources side by side (E), p90 x1.7",
+    "bands": "low = p20, expected = p50, high = p90 of actual / predicted on the measured runs",
+    "formula": [
+     {
+      "phase": "understand",
+      "line": "23 s (longest of: clips in waves, photos, digest of long videos)"
+     },
+     {
+      "phase": "plan",
+      "line": "19.3 + 6.12 x 0.5 min + 23.4 x 0.5 min for your own photos and clips = 36 s"
+     },
+     {
+      "phase": "scenes",
+      "line": "3.9 + 0.51 x 3 scenes = 6 s"
+     },
+     {
+      "phase": "render",
+      "line": "2.4 + 53.1 + 0.98 x 1 waves (2 chunks, 32 at a time) x 104 s = 165 s"
+     },
+     {
+      "phase": "finish",
+      "line": "1.2 + 2.21 x 0.5 min x 1 = 2 s"
+     }
+    ]
+   },
+   "capacity": {
+    "fits_all": false,
+    "photos_fit": 25,
+    "clips_fit": 0,
+    "would_leave_out": 35,
+    "suggested_minutes": null,
+    "plan_cap": 30,
+    "limited_by": "plan"
+   },
+   "limits": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   },
+   "attachments": {
+    "photos": 60,
+    "videos": 0,
+    "sources": 0
+   },
+   "allowed": false,
+   "issues": [
+    {
+     "code": "plan_photos",
+     "message": "You can use up to 30 photos in one video. Choose 30 or fewer (you picked 60). Pro lets you use up to 200.",
+     "feature": "photos",
+     "plan": "free",
+     "requires_plan": "pro",
+     "limit": {
+      "photos_per_video": 30
+     },
+     "can_upgrade": false
+    }
+   ],
+   "price_token": "<cut>",
+   "price_token_expires_at": "2026-11-30T20:47:00Z"
+  },
+  "auto_length_10p_3v": {
+   "credits": 1,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 1.0
+    }
+   ],
+   "credits_lines": [
+    {
+     "key": "video",
+     "label_key": "credits.line.video",
+     "quantity": 1,
+     "unit": "minute",
+     "per": 1,
+     "rate": 1.0,
+     "credits": 1
+    }
+   ],
+   "credits_rounding": 0.0,
+   "rates_version": "674bae29",
+   "breakdown": {
+    "minutes": 1,
+    "multiplier": 1.0,
+    "scale": 1
+   },
+   "minutes": 0.5,
+   "resolution": "1080p",
+   "model": "v1",
+   "credit_scale": 1,
+   "balance": 0,
+   "enough": false,
+   "unlimited": false,
+   "eta_seconds": {
+    "low": 183,
+    "expected": 234,
+    "shown": 314,
+    "high": 383
+   },
+   "eta_parts": [
+    {
+     "phase": "understand",
+     "label": "Getting your photos and videos ready",
+     "expected_s": 16,
+     "low_s": 11,
+     "high_s": 28
+    },
+    {
+     "phase": "plan",
+     "label": "Writing the story",
+     "expected_s": 27,
+     "low_s": 14,
+     "high_s": 49
+    },
+    {
+     "phase": "scenes",
+     "label": "Recording the voice and finding the pictures",
+     "expected_s": 6,
+     "low_s": 1,
+     "high_s": 10
+    },
+    {
+     "phase": "render",
+     "label": "Drawing the video",
+     "expected_s": 182,
+     "low_s": 124,
+     "high_s": 281
+    }
+   ],
+   "eta_model": {
+    "upload": "excluded",
+    "plan_and_render": "M: common/eta.py phases, fitted on the Step Functions wall time of the completed QA videos (docs/fixtures/eta/qa_fit.json), by length, resolution and look",
+    "clip_analysis": "M: 15 s median, 38 s worst measured per clip, in waves of 5 (concurrency knob quote_analysis_concurrency)",
+    "photo_analysis": "E: 15 s + 0.14 s per photo",
+    "long_sources": "M for one 120 min source (296 s): 60 s + 2.5 s per source minute, sources side by side (E), p90 x1.7",
+    "bands": "low = p20, expected = p50, high = p90 of actual / predicted on the measured runs",
+    "formula": [
+     {
+      "phase": "understand",
+      "line": "16 s (longest of: clips in waves, photos, digest of long videos)"
+     },
+     {
+      "phase": "plan",
+      "line": "19.3 + 6.12 x 0.5 min + 7.6 x 0.5 min for your own photos and clips = 27 s"
+     },
+     {
+      "phase": "scenes",
+      "line": "3.9 + 0.51 x 3 scenes = 6 s"
+     },
+     {
+      "phase": "render",
+      "line": "2.4 + 53.1 + 0.98 x 1 waves (2 chunks, 32 at a time) x 104 s = 182 s"
+     },
+     {
+      "phase": "finish",
+      "line": "1.2 + 2.21 x 0.5 min x 1 = 2 s"
+     }
+    ]
+   },
+   "capacity": {
+    "fits_all": false,
+    "photos_fit": 10,
+    "clips_fit": 2,
+    "would_leave_out": 1,
+    "suggested_minutes": 0.75,
+    "plan_cap": 30,
+    "limited_by": "length"
+   },
+   "limits": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   },
+   "attachments": {
+    "photos": 10,
+    "videos": 3,
+    "sources": 0
+   },
+   "allowed": true,
+   "issues": [],
+   "price_token": "<cut>",
+   "price_token_expires_at": "2026-11-30T20:47:00Z",
+   "auto": {
+    "minutes": 0.5,
+    "seconds": 30,
+    "recommended_minutes": 1.0,
+    "reason": "media",
+    "capped_by": "balance",
+    "nudge": null,
+    "asked_seconds": null,
+    "facts": {
+     "photos": 10,
+     "clips": 3,
+     "long_videos": 0,
+     "source_seconds": 36.0,
+     "picture_seconds": 48.0
+    },
+    "enabled": true
+   }
+  }
+ },
+ "checks": [
+  {
+   "check": "capabilities 200",
+   "pass": true,
+   "detail": 200
+  },
+  {
+   "check": "capabilities.quote is the boolean true",
+   "pass": true,
+   "detail": true
+  },
+  {
+   "check": "capabilities.pricing has model, credit_scale, quote_required, quote_path, token_ttl_s, show",
+   "pass": true,
+   "detail": {
+    "model": "v1",
+    "credit_scale": 1,
+    "quote_required": false,
+    "quote_path": "videos/quote",
+    "token_ttl_s": 600,
+    "show": "credits",
+    "grace": {
+     "enabled": true,
+     "seconds": 10,
+     "hold_max_s": 600,
+     "request_field": "grace",
+     "actions": {
+      "route": "resume",
+      "hold": {
+       "grace": "hold"
+      },
+      "start": {
+       "grace": "start"
+      }
+     },
+     "staged_cancel": false,
+     "cancel_preview": {
+      "route": "cancel",
+      "body": {
+       "preview": true
+      }
+     },
+     "edit": {
+      "pricing_on": false,
+      "length_rule_on": false,
+      "quote_field": "quote",
+      "token_field": "price_token"
+     },
+     "copy": {
+      "en": {
+       "grace.title": "{credits} credits \u00b7 starts in {seconds} s",
+       "grace.sub": "Cancel is free until then. If you leave the app, it starts.",
+       "grace.cancel": "Cancel",
+       "grace.now": "Start now",
+       "grace.why": "Why {credits} credits?",
+       "grace.pref": "Don't wait next time",
+       "grace.hold.title": "Paused \u00b7 {credits} credits",
+       "grace.hold.sub": "Nothing starts until you say so. Your credits are already set aside; starting doesn't charge again.",
+       "grace.hold.start": "Start",
+       "grace.hold.cancel": "Cancel",
+       "grace.hold.expired": "Not started. Nothing was charged.",
+       "grace.hold.retry": "Try again",
+       "grace.started": "Started. About {n} min.",
+       "grace.already": "Already started",
+       "cancel.sheet.title": "Stop this video?",
+       "cancel.sheet.keep": "Keep making",
+       "cancel.sheet.stop": "Stop and get {returns} back",
+       "cancel.sheet.stop_none": "Stop anyway",
+       "cancel.sheet.stop_free": "Cancel, nothing charged",
+       "receipt.window": "Cancelled before starting. Nothing was charged.",
+       "receipt.stopped": "Stopped: {returned} returned, {kept} used.",
+       "settings.grace.row": "Start my videos right away",
+       "settings.grace.sub": "Skip the {seconds} seconds to cancel. The price still shows."
+      },
+      "es": {
+       "grace.title": "{credits} cr\u00e9ditos \u00b7 empieza en {seconds} s",
+       "grace.sub": "Cancelar es gratis hasta entonces. Si sales de la app, empieza.",
+       "grace.cancel": "Cancelar",
+       "grace.now": "Empezar ya",
+       "grace.why": "\u00bfPor qu\u00e9 {credits} cr\u00e9ditos?",
+       "grace.pref": "No esperar la pr\u00f3xima vez",
+       "grace.hold.title": "En pausa \u00b7 {credits} cr\u00e9ditos",
+       "grace.hold.sub": "No empieza hasta que lo digas. Tus cr\u00e9ditos ya est\u00e1n reservados; empezar no cobra otra vez.",
+       "grace.hold.start": "Empezar",
+       "grace.hold.cancel": "Cancelar",
+       "grace.hold.expired": "No empez\u00f3. No se cobr\u00f3 nada.",
+       "grace.hold.retry": "Reintentar",
+       "grace.started": "Empez\u00f3. Unos {n} min.",
+       "grace.already": "Ya empez\u00f3",
+       "cancel.sheet.title": "\u00bfDetener este video?",
+       "cancel.sheet.keep": "Seguir",
+       "cancel.sheet.stop": "Detener y recuperar {returns}",
+       "cancel.sheet.stop_none": "Detener igual",
+       "cancel.sheet.stop_free": "Cancelar, sin cobro",
+       "receipt.window": "Cancelado antes de empezar. No se cobr\u00f3 nada.",
+       "receipt.stopped": "Detenido: {returned} devueltos, {kept} usados.",
+       "settings.grace.row": "Empezar mis videos de inmediato",
+       "settings.grace.sub": "Sin los {seconds} segundos para cancelar. El precio se sigue mostrando."
+      }
+     }
+    },
+    "list": {
+     "version": 1,
+     "active": false,
+     "model": "v2",
+     "credit_scale": 1,
+     "rates_version": "674bae29",
+     "unit": "credits",
+     "rates": {
+      "video": {
+       "first": 1.0,
+       "long": 1.0,
+       "first_minutes": 3,
+       "long_from_minute": 4,
+       "per": "started minute"
+      },
+      "video_4k": {
+       "first": 6.0,
+       "long": 6.0,
+       "first_minutes": 3,
+       "long_from_minute": 4,
+       "per": "started minute"
+      },
+      "sources": {
+       "per_minute": 0.1,
+       "minimum_each": 0.3,
+       "free_seconds": 20,
+       "max_minutes": 240,
+       "per": "started minute of each attached video longer than free_seconds"
+      },
+      "items": {
+       "free": 20,
+       "credits": 0.1,
+       "per": 7,
+       "per_unit": "photos and short videos together"
+      }
+     },
+     "rules": {
+      "rounding": "up_once",
+      "minimum_credits": 1,
+      "max_minutes": 12,
+      "max_credits": 100.0,
+      "committed": true,
+      "line_order": [
+       "video",
+       "video_long",
+       "video_4k",
+       "video_4k_long",
+       "sources",
+       "items"
+      ]
+     },
+     "free": [
+      "first_attachments",
+      "browsing_and_searching_my_media",
+      "price_check",
+      "sharing",
+      "try_again_after_our_failure"
+     ],
+     "examples": [
+      {
+       "id": "ex1",
+       "minutes": 1,
+       "four_k": true,
+       "photos": 84,
+       "source_seconds": [],
+       "credits": 7,
+       "lines": [
+        {
+         "key": "video_4k",
+         "label_key": "credits.line.video_4k",
+         "quantity": 1,
+         "unit": "minute",
+         "per": 1,
+         "rate": 6.0,
+         "credits": 6.0,
+         "detail": {
+          "from_minute": 1,
+          "to_minute": 1
+         }
+        },
+        {
+         "key": "items",
+         "label_key": "credits.line.items",
+         "quantity": 64,
+         "unit": "attachment",
+         "per": 7,
+         "rate": 0.1,
+         "credits": 1.0,
+         "detail": {
+          "attachments": 84,
+          "free": 20
+         }
+        }
+       ],
+       "rounding": 0.0,
+       "total": 7
+      },
+      {
+       "id": "ex2",
+       "minutes": 5,
+       "four_k": true,
+       "photos": 84,
+       "source_seconds": [
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        600,
+        600,
+        600
+       ],
+       "credits": 35,
+       "lines": [
+        {
+         "key": "video_4k",
+         "label_key": "credits.line.video_4k",
+         "quantity": 3,
+         "unit": "minute",
+         "per": 1,
+         "rate": 6.0,
+         "credits": 18.0,
+         "detail": {
+          "from_minute": 1,
+          "to_minute": 3
+         }
+        },
+        {
+         "key": "video_4k_long",
+         "label_key": "credits.line.video_4k_long",
+         "quantity": 2,
+         "unit": "minute",
+         "per": 1,
+         "rate": 6.0,
+         "credits": 12.0,
+         "detail": {
+          "from_minute": 4,
+          "to_minute": 5
+         }
+        },
+        {
+         "key": "sources",
+         "label_key": "credits.line.sources",
+         "quantity": 30,
+         "unit": "minute",
+         "per": 1,
+         "rate": 0.1,
+         "credits": 3.0,
+         "detail": {
+          "videos": 3,
+          "minimum_each": 0.3,
+          "minimum_applied": 0,
+          "free_seconds": 20
+         }
+        },
+        {
+         "key": "items",
+         "label_key": "credits.line.items",
+         "quantity": 80,
+         "unit": "attachment",
+         "per": 7,
+         "rate": 0.1,
+         "credits": 1.2,
+         "detail": {
+          "attachments": 100,
+          "free": 20
+         }
+        }
+       ],
+       "rounding": 0.8,
+       "total": 35
+      },
+      {
+       "id": "ex3",
+       "minutes": 0.5,
+       "four_k": false,
+       "photos": 75,
+       "source_seconds": [
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15
+       ],
+       "credits": 3,
+       "lines": [
+        {
+         "key": "video",
+         "label_key": "credits.line.video",
+         "quantity": 1,
+         "unit": "minute",
+         "per": 1,
+         "rate": 1.0,
+         "credits": 1.0,
+         "detail": {
+          "from_minute": 1,
+          "to_minute": 1
+         }
+        },
+        {
+         "key": "items",
+         "label_key": "credits.line.items",
+         "quantity": 77,
+         "unit": "attachment",
+         "per": 7,
+         "rate": 0.1,
+         "credits": 1.1,
+         "detail": {
+          "attachments": 97,
+          "free": 20
+         }
+        }
+       ],
+       "rounding": 0.9,
+       "total": 3
+      },
+      {
+       "id": "ex4",
+       "minutes": 2,
+       "four_k": false,
+       "photos": 40,
+       "source_seconds": [
+        960
+       ],
+       "credits": 4,
+       "lines": [
+        {
+         "key": "video",
+         "label_key": "credits.line.video",
+         "quantity": 2,
+         "unit": "minute",
+         "per": 1,
+         "rate": 1.0,
+         "credits": 2.0,
+         "detail": {
+          "from_minute": 1,
+          "to_minute": 2
+         }
+        },
+        {
+         "key": "sources",
+         "label_key": "credits.line.sources",
+         "quantity": 16,
+         "unit": "minute",
+         "per": 1,
+         "rate": 0.1,
+         "credits": 1.6,
+         "detail": {
+          "videos": 1,
+          "minimum_each": 0.3,
+          "minimum_applied": 0,
+          "free_seconds": 20
+         }
+        },
+        {
+         "key": "items",
+         "label_key": "credits.line.items",
+         "quantity": 21,
+         "unit": "attachment",
+         "per": 7,
+         "rate": 0.1,
+         "credits": 0.3,
+         "detail": {
+          "attachments": 41,
+          "free": 20
+         }
+        }
+       ],
+       "rounding": 0.1,
+       "total": 4
+      },
+      {
+       "id": "ex5",
+       "minutes": 5,
+       "four_k": false,
+       "photos": 0,
+       "source_seconds": [
+        2400,
+        2400,
+        2400
+       ],
+       "credits": 17,
+       "lines": [
+        {
+         "key": "video",
+         "label_key": "credits.line.video",
+         "quantity": 3,
+         "unit": "minute",
+         "per": 1,
+         "rate": 1.0,
+         "credits": 3.0,
+         "detail": {
+          "from_minute": 1,
+          "to_minute": 3
+         }
+        },
+        {
+         "key": "video_long",
+         "label_key": "credits.line.video_long",
+         "quantity": 2,
+         "unit": "minute",
+         "per": 1,
+         "rate": 1.0,
+         "credits": 2.0,
+         "detail": {
+          "from_minute": 4,
+          "to_minute": 5
+         }
+        },
+        {
+         "key": "sources",
+         "label_key": "credits.line.sources",
+         "quantity": 120,
+         "unit": "minute",
+         "per": 1,
+         "rate": 0.1,
+         "credits": 12.0,
+         "detail": {
+          "videos": 3,
+          "minimum_each": 0.3,
+          "minimum_applied": 0,
+          "free_seconds": 20
+         }
+        }
+       ],
+       "rounding": 0.0,
+       "total": 17
+      },
+      {
+       "id": "ex6",
+       "minutes": 1,
+       "four_k": false,
+       "photos": 0,
+       "source_seconds": [],
+       "credits": 1,
+       "lines": [
+        {
+         "key": "video",
+         "label_key": "credits.line.video",
+         "quantity": 1,
+         "unit": "minute",
+         "per": 1,
+         "rate": 1.0,
+         "credits": 1.0,
+         "detail": {
+          "from_minute": 1,
+          "to_minute": 1
+         }
+        }
+       ],
+       "rounding": 0.0,
+       "total": 1
+      },
+      {
+       "id": "ex7",
+       "minutes": 5,
+       "four_k": false,
+       "photos": 0,
+       "source_seconds": [
+        7200
+       ],
+       "credits": 17,
+       "lines": [
+        {
+         "key": "video",
+         "label_key": "credits.line.video",
+         "quantity": 3,
+         "unit": "minute",
+         "per": 1,
+         "rate": 1.0,
+         "credits": 3.0,
+         "detail": {
+          "from_minute": 1,
+          "to_minute": 3
+         }
+        },
+        {
+         "key": "video_long",
+         "label_key": "credits.line.video_long",
+         "quantity": 2,
+         "unit": "minute",
+         "per": 1,
+         "rate": 1.0,
+         "credits": 2.0,
+         "detail": {
+          "from_minute": 4,
+          "to_minute": 5
+         }
+        },
+        {
+         "key": "sources",
+         "label_key": "credits.line.sources",
+         "quantity": 120,
+         "unit": "minute",
+         "per": 1,
+         "rate": 0.1,
+         "credits": 12.0,
+         "detail": {
+          "videos": 1,
+          "minimum_each": 0.3,
+          "minimum_applied": 0,
+          "free_seconds": 20
+         }
+        }
+       ],
+       "rounding": 0.0,
+       "total": 17
+      },
+      {
+       "id": "ex8",
+       "minutes": 10,
+       "four_k": false,
+       "photos": 400,
+       "source_seconds": [
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15,
+        15
+       ],
+       "credits": 17,
+       "lines": [
+        {
+         "key": "video",
+         "label_key": "credits.line.video",
+         "quantity": 3,
+         "unit": "minute",
+         "per": 1,
+         "rate": 1.0,
+         "credits": 3.0,
+         "detail": {
+          "from_minute": 1,
+          "to_minute": 3
+         }
+        },
+        {
+         "key": "video_long",
+         "label_key": "credits.line.video_long",
+         "quantity": 7,
+         "unit": "minute",
+         "per": 1,
+         "rate": 1.0,
+         "credits": 7.0,
+         "detail": {
+          "from_minute": 4,
+          "to_minute": 10
+         }
+        },
+        {
+         "key": "items",
+         "label_key": "credits.line.items",
+         "quantity": 480,
+         "unit": "attachment",
+         "per": 7,
+         "rate": 0.1,
+         "credits": 6.9,
+         "detail": {
+          "attachments": 500,
+          "free": 20
+         }
+        }
+       ],
+       "rounding": 0.1,
+       "total": 17
+      }
+     ],
+     "labels": {
+      "en": {
+       "credits.line.video": "Video",
+       "credits.line.video_long": "Video, minutes 4 and up",
+       "credits.line.video_4k": "4K video",
+       "credits.line.video_4k_long": "4K video, minutes 4 and up",
+       "credits.line.sources": "Long videos we watch",
+       "credits.line.items": "Photos and short videos (the first ones are free)",
+       "credits.line.rounding": "Rounded up once",
+       "credits.line.total": "Total",
+       "credits.unit.minute": "minute",
+       "credits.unit.attachment": "photo or short video",
+       "credits.list.title": "How credits are priced",
+       "credits.reason.failed": "We couldn't finish it",
+       "credits.reason.cancelled": "You stopped it",
+       "credits.reason.lower_use": "Less was used than quoted",
+       "credits.reason.part_dropped": "We couldn't use one of your videos",
+       "credits.reason.not_started": "It did not start",
+       "credits.reason.window_cancel": "Cancelled before it started",
+       "credits.reason.make_good": "From VideoMK support",
+       "credits.line.edit_scenes": "Scenes made again",
+       "credits.line.edit_voices": "Voices made again",
+       "credits.line.edit_length": "Added length",
+       "credits.line.edit_minimum": "Minimum for an edit",
+       "credits.unit.scene": "scene",
+       "credits.unit.second": "second",
+       "credits.stage.watching": "Watching your videos and photos",
+       "credits.stage.writing": "Writing your story",
+       "credits.stage.voices": "Voices and pictures",
+       "credits.stage.making": "Putting it together",
+       "credits.kept.title": "Work already started"
+      },
+      "es": {
+       "credits.line.video": "Video",
+       "credits.line.video_long": "Video, desde el minuto 4",
+       "credits.line.video_4k": "Video 4K",
+       "credits.line.video_4k_long": "Video 4K, desde el minuto 4",
+       "credits.line.sources": "Videos largos que vemos",
+       "credits.line.items": "Fotos y videos cortos (los primeros son gratis)",
+       "credits.line.rounding": "Redondeado una sola vez",
+       "credits.line.total": "Total",
+       "credits.unit.minute": "minuto",
+       "credits.unit.attachment": "foto o video corto",
+       "credits.list.title": "C\u00f3mo se calculan los cr\u00e9ditos",
+       "credits.reason.failed": "No pudimos terminarlo",
+       "credits.reason.cancelled": "Lo detuviste",
+       "credits.reason.lower_use": "Se us\u00f3 menos de lo cotizado",
+       "credits.reason.part_dropped": "No pudimos usar uno de tus videos",
+       "credits.reason.not_started": "No empez\u00f3",
+       "credits.reason.window_cancel": "Cancelado antes de empezar",
+       "credits.reason.make_good": "De soporte de VideoMK",
+       "credits.line.edit_scenes": "Escenas rehechas",
+       "credits.line.edit_voices": "Voces rehechas",
+       "credits.line.edit_length": "Duraci\u00f3n a\u00f1adida",
+       "credits.line.edit_minimum": "M\u00ednimo por una edici\u00f3n",
+       "credits.unit.scene": "escena",
+       "credits.unit.second": "segundo",
+       "credits.stage.watching": "Ver tus videos y fotos",
+       "credits.stage.writing": "Escribir tu historia",
+       "credits.stage.voices": "Voces e im\u00e1genes",
+       "credits.stage.making": "Montarlo todo",
+       "credits.kept.title": "Trabajo ya empezado"
+      }
+     }
+    }
+   }
+  },
+  {
+   "check": "pricing.credit_scale is a whole number >= 1",
+   "pass": true,
+   "detail": 1
+  },
+  {
+   "check": "pricing.quote_path is the route the app calls",
+   "pass": true,
+   "detail": "videos/quote"
+  },
+  {
+   "check": "pricing.show is credits",
+   "pass": true,
+   "detail": "credits"
+  },
+  {
+   "check": "plain_1min: 200",
+   "pass": true,
+   "detail": [
+    200,
+    "{'credits': 1, 'credits_parts': [{'kind': 'video', 'credits': 1.0}], 'credits_lines': [{'key': 'video', 'label_key': 'credits.line.video', 'quantity': 1, 'unit'"
+   ]
+  },
+  {
+   "check": "plain_1min: credits is a whole number >= 0",
+   "pass": true,
+   "detail": 1
+  },
+  {
+   "check": "plain_1min: balance is a whole number or null, enough a boolean or null",
+   "pass": true,
+   "detail": [
+    0,
+    false
+   ]
+  },
+  {
+   "check": "plain_1min: eta_seconds.high >= low > 0",
+   "pass": true,
+   "detail": {
+    "low": 162,
+    "expected": 205,
+    "shown": 275,
+    "high": 308
+   }
+  },
+  {
+   "check": "plain_1min: capacity has fits_all, photos_fit, clips_fit, would_leave_out and suggested_minutes",
+   "pass": true,
+   "detail": {
+    "fits_all": true,
+    "photos_fit": 0,
+    "clips_fit": 0,
+    "would_leave_out": 0,
+    "suggested_minutes": null,
+    "plan_cap": 30,
+    "limited_by": null
+   }
+  },
+  {
+   "check": "plain_1min: fits_all agrees with would_leave_out",
+   "pass": true,
+   "detail": {
+    "fits_all": true,
+    "photos_fit": 0,
+    "clips_fit": 0,
+    "would_leave_out": 0,
+    "suggested_minutes": null,
+    "plan_cap": 30,
+    "limited_by": null
+   }
+  },
+  {
+   "check": "plain_1min: limits has max_total and plan",
+   "pass": true,
+   "detail": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   }
+  },
+  {
+   "check": "plain_1min: allowed is a boolean and issues a list",
+   "pass": true,
+   "detail": [
+    false,
+    [
+     {
+      "code": "plan_length",
+      "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+      "feature": "length",
+      "plan": "free",
+      "requires_plan": "pro",
+      "limit": {
+       "max_seconds": 45,
+       "max_minutes": 0.75
+      },
+      "can_upgrade": false
+     }
+    ]
+   ]
+  },
+  {
+   "check": "plain_1min: price_token is a string (the app sends it with Create)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "plain_1min: credit_scale equals pricing.credit_scale",
+   "pass": true,
+   "detail": [
+    1,
+    {
+     "model": "v1",
+     "credit_scale": 1,
+     "quote_required": false,
+     "quote_path": "videos/quote",
+     "token_ttl_s": 600,
+     "show": "credits",
+     "grace": {
+      "enabled": true,
+      "seconds": 10,
+      "hold_max_s": 600,
+      "request_field": "grace",
+      "actions": {
+       "route": "resume",
+       "hold": {
+        "grace": "hold"
+       },
+       "start": {
+        "grace": "start"
+       }
+      },
+      "staged_cancel": false,
+      "cancel_preview": {
+       "route": "cancel",
+       "body": {
+        "preview": true
+       }
+      },
+      "edit": {
+       "pricing_on": false,
+       "length_rule_on": false,
+       "quote_field": "quote",
+       "token_field": "price_token"
+      },
+      "copy": {
+       "en": {
+        "grace.title": "{credits} credits \u00b7 starts in {seconds} s",
+        "grace.sub": "Cancel is free until then. If you leave the app, it starts.",
+        "grace.cancel": "Cancel",
+        "grace.now": "Start now",
+        "grace.why": "Why {credits} credits?",
+        "grace.pref": "Don't wait next time",
+        "grace.hold.title": "Paused \u00b7 {credits} credits",
+        "grace.hold.sub": "Nothing starts until you say so. Your credits are already set aside; starting doesn't charge again.",
+        "grace.hold.start": "Start",
+        "grace.hold.cancel": "Cancel",
+        "grace.hold.expired": "Not started. Nothing was charged.",
+        "grace.hold.retry": "Try again",
+        "grace.started": "Started. About {n} min.",
+        "grace.already": "Already started",
+        "cancel.sheet.title": "Stop this video?",
+        "cancel.sheet.keep": "Keep making",
+        "cancel.sheet.stop": "Stop and get {returns} back",
+        "cancel.sheet.stop_none": "Stop anyway",
+        "cancel.sheet.stop_free": "Cancel, nothing charged",
+        "receipt.window": "Cancelled before starting. Nothing was charged.",
+        "receipt.stopped": "Stopped: {returned} returned, {kept} used.",
+        "settings.grace.row": "Start my videos right away",
+        "settings.grace.sub": "Skip the {seconds} seconds to cancel. The price still shows."
+       },
+       "es": {
+        "grace.title": "{credits} cr\u00e9ditos \u00b7 empieza en {seconds} s",
+        "grace.sub": "Cancelar es gratis hasta entonces. Si sales de la app, empieza.",
+        "grace.cancel": "Cancelar",
+        "grace.now": "Empezar ya",
+        "grace.why": "\u00bfPor qu\u00e9 {credits} cr\u00e9ditos?",
+        "grace.pref": "No esperar la pr\u00f3xima vez",
+        "grace.hold.title": "En pausa \u00b7 {credits} cr\u00e9ditos",
+        "grace.hold.sub": "No empieza hasta que lo digas. Tus cr\u00e9ditos ya est\u00e1n reservados; empezar no cobra otra vez.",
+        "grace.hold.start": "Empezar",
+        "grace.hold.cancel": "Cancelar",
+        "grace.hold.expired": "No empez\u00f3. No se cobr\u00f3 nada.",
+        "grace.hold.retry": "Reintentar",
+        "grace.started": "Empez\u00f3. Unos {n} min.",
+        "grace.already": "Ya empez\u00f3",
+        "cancel.sheet.title": "\u00bfDetener este video?",
+        "cancel.sheet.keep": "Seguir",
+        "cancel.sheet.stop": "Detener y recuperar {returns}",
+        "cancel.sheet.stop_none": "Detener igual",
+        "cancel.sheet.stop_free": "Cancelar, sin cobro",
+        "receipt.window": "Cancelado antes de empezar. No se cobr\u00f3 nada.",
+        "receipt.stopped": "Detenido: {returned} devueltos, {kept} usados.",
+        "settings.grace.row": "Empezar mis videos de inmediato",
+        "settings.grace.sub": "Sin los {seconds} segundos para cancelar. El precio se sigue mostrando."
+       }
+      }
+     },
+     "list": {
+      "version": 1,
+      "active": false,
+      "model": "v2",
+      "credit_scale": 1,
+      "rates_version": "674bae29",
+      "unit": "credits",
+      "rates": {
+       "video": {
+        "first": 1.0,
+        "long": 1.0,
+        "first_minutes": 3,
+        "long_from_minute": 4,
+        "per": "started minute"
+       },
+       "video_4k": {
+        "first": 6.0,
+        "long": 6.0,
+        "first_minutes": 3,
+        "long_from_minute": 4,
+        "per": "started minute"
+       },
+       "sources": {
+        "per_minute": 0.1,
+        "minimum_each": 0.3,
+        "free_seconds": 20,
+        "max_minutes": 240,
+        "per": "started minute of each attached video longer than free_seconds"
+       },
+       "items": {
+        "free": 20,
+        "credits": 0.1,
+        "per": 7,
+        "per_unit": "photos and short videos together"
+       }
+      },
+      "rules": {
+       "rounding": "up_once",
+       "minimum_credits": 1,
+       "max_minutes": 12,
+       "max_credits": 100.0,
+       "committed": true,
+       "line_order": [
+        "video",
+        "video_long",
+        "video_4k",
+        "video_4k_long",
+        "sources",
+        "items"
+       ]
+      },
+      "free": [
+       "first_attachments",
+       "browsing_and_searching_my_media",
+       "price_check",
+       "sharing",
+       "try_again_after_our_failure"
+      ],
+      "examples": [
+       {
+        "id": "ex1",
+        "minutes": 1,
+        "four_k": true,
+        "photos": 84,
+        "source_seconds": [],
+        "credits": 7,
+        "lines": [
+         {
+          "key": "video_4k",
+          "label_key": "credits.line.video_4k",
+          "quantity": 1,
+          "unit": "minute",
+          "per": 1,
+          "rate": 6.0,
+          "credits": 6.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 1
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 64,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 1.0,
+          "detail": {
+           "attachments": 84,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 7
+       },
+       {
+        "id": "ex2",
+        "minutes": 5,
+        "four_k": true,
+        "photos": 84,
+        "source_seconds": [
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         600,
+         600,
+         600
+        ],
+        "credits": 35,
+        "lines": [
+         {
+          "key": "video_4k",
+          "label_key": "credits.line.video_4k",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 6.0,
+          "credits": 18.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_4k_long",
+          "label_key": "credits.line.video_4k_long",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 6.0,
+          "credits": 12.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 5
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 30,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 3.0,
+          "detail": {
+           "videos": 3,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 80,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 1.2,
+          "detail": {
+           "attachments": 100,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.8,
+        "total": 35
+       },
+       {
+        "id": "ex3",
+        "minutes": 0.5,
+        "four_k": false,
+        "photos": 75,
+        "source_seconds": [
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15
+        ],
+        "credits": 3,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 1,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 1.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 1
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 77,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 1.1,
+          "detail": {
+           "attachments": 97,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.9,
+        "total": 3
+       },
+       {
+        "id": "ex4",
+        "minutes": 2,
+        "four_k": false,
+        "photos": 40,
+        "source_seconds": [
+         960
+        ],
+        "credits": 4,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 2.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 2
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 16,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 1.6,
+          "detail": {
+           "videos": 1,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 21,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 0.3,
+          "detail": {
+           "attachments": 41,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.1,
+        "total": 4
+       },
+       {
+        "id": "ex5",
+        "minutes": 5,
+        "four_k": false,
+        "photos": 0,
+        "source_seconds": [
+         2400,
+         2400,
+         2400
+        ],
+        "credits": 17,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 3.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_long",
+          "label_key": "credits.line.video_long",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 2.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 5
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 120,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 12.0,
+          "detail": {
+           "videos": 3,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 17
+       },
+       {
+        "id": "ex6",
+        "minutes": 1,
+        "four_k": false,
+        "photos": 0,
+        "source_seconds": [],
+        "credits": 1,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 1,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 1.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 1
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 1
+       },
+       {
+        "id": "ex7",
+        "minutes": 5,
+        "four_k": false,
+        "photos": 0,
+        "source_seconds": [
+         7200
+        ],
+        "credits": 17,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 3.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_long",
+          "label_key": "credits.line.video_long",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 2.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 5
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 120,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 12.0,
+          "detail": {
+           "videos": 1,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 17
+       },
+       {
+        "id": "ex8",
+        "minutes": 10,
+        "four_k": false,
+        "photos": 400,
+        "source_seconds": [
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15
+        ],
+        "credits": 17,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 3.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_long",
+          "label_key": "credits.line.video_long",
+          "quantity": 7,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 7.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 10
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 480,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 6.9,
+          "detail": {
+           "attachments": 500,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.1,
+        "total": 17
+       }
+      ],
+      "labels": {
+       "en": {
+        "credits.line.video": "Video",
+        "credits.line.video_long": "Video, minutes 4 and up",
+        "credits.line.video_4k": "4K video",
+        "credits.line.video_4k_long": "4K video, minutes 4 and up",
+        "credits.line.sources": "Long videos we watch",
+        "credits.line.items": "Photos and short videos (the first ones are free)",
+        "credits.line.rounding": "Rounded up once",
+        "credits.line.total": "Total",
+        "credits.unit.minute": "minute",
+        "credits.unit.attachment": "photo or short video",
+        "credits.list.title": "How credits are priced",
+        "credits.reason.failed": "We couldn't finish it",
+        "credits.reason.cancelled": "You stopped it",
+        "credits.reason.lower_use": "Less was used than quoted",
+        "credits.reason.part_dropped": "We couldn't use one of your videos",
+        "credits.reason.not_started": "It did not start",
+        "credits.reason.window_cancel": "Cancelled before it started",
+        "credits.reason.make_good": "From VideoMK support",
+        "credits.line.edit_scenes": "Scenes made again",
+        "credits.line.edit_voices": "Voices made again",
+        "credits.line.edit_length": "Added length",
+        "credits.line.edit_minimum": "Minimum for an edit",
+        "credits.unit.scene": "scene",
+        "credits.unit.second": "second",
+        "credits.stage.watching": "Watching your videos and photos",
+        "credits.stage.writing": "Writing your story",
+        "credits.stage.voices": "Voices and pictures",
+        "credits.stage.making": "Putting it together",
+        "credits.kept.title": "Work already started"
+       },
+       "es": {
+        "credits.line.video": "Video",
+        "credits.line.video_long": "Video, desde el minuto 4",
+        "credits.line.video_4k": "Video 4K",
+        "credits.line.video_4k_long": "Video 4K, desde el minuto 4",
+        "credits.line.sources": "Videos largos que vemos",
+        "credits.line.items": "Fotos y videos cortos (los primeros son gratis)",
+        "credits.line.rounding": "Redondeado una sola vez",
+        "credits.line.total": "Total",
+        "credits.unit.minute": "minuto",
+        "credits.unit.attachment": "foto o video corto",
+        "credits.list.title": "C\u00f3mo se calculan los cr\u00e9ditos",
+        "credits.reason.failed": "No pudimos terminarlo",
+        "credits.reason.cancelled": "Lo detuviste",
+        "credits.reason.lower_use": "Se us\u00f3 menos de lo cotizado",
+        "credits.reason.part_dropped": "No pudimos usar uno de tus videos",
+        "credits.reason.not_started": "No empez\u00f3",
+        "credits.reason.window_cancel": "Cancelado antes de empezar",
+        "credits.reason.make_good": "De soporte de VideoMK",
+        "credits.line.edit_scenes": "Escenas rehechas",
+        "credits.line.edit_voices": "Voces rehechas",
+        "credits.line.edit_length": "Duraci\u00f3n a\u00f1adida",
+        "credits.line.edit_minimum": "M\u00ednimo por una edici\u00f3n",
+        "credits.unit.scene": "escena",
+        "credits.unit.second": "segundo",
+        "credits.stage.watching": "Ver tus videos y fotos",
+        "credits.stage.writing": "Escribir tu historia",
+        "credits.stage.voices": "Voces e im\u00e1genes",
+        "credits.stage.making": "Montarlo todo",
+        "credits.kept.title": "Trabajo ya empezado"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "check": "plain_1min: issue has code and message",
+   "pass": true,
+   "detail": {
+    "code": "plan_length",
+    "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+    "feature": "length",
+    "plan": "free",
+    "requires_plan": "pro",
+    "limit": {
+     "max_seconds": 45,
+     "max_minutes": 0.75
+    },
+    "can_upgrade": false
+   }
+  },
+  {
+   "check": "declared_75p_22v_30s: 200",
+   "pass": true,
+   "detail": [
+    200,
+    "{'credits': 1, 'credits_parts': [{'kind': 'video', 'credits': 1.0}], 'credits_lines': [{'key': 'video', 'label_key': 'credits.line.video', 'quantity': 1, 'unit'"
+   ]
+  },
+  {
+   "check": "declared_75p_22v_30s: credits is a whole number >= 0",
+   "pass": true,
+   "detail": 1
+  },
+  {
+   "check": "declared_75p_22v_30s: balance is a whole number or null, enough a boolean or null",
+   "pass": true,
+   "detail": [
+    0,
+    false
+   ]
+  },
+  {
+   "check": "declared_75p_22v_30s: eta_seconds.high >= low > 0",
+   "pass": true,
+   "detail": {
+    "low": 240,
+    "expected": 313,
+    "shown": 419,
+    "high": 574
+   }
+  },
+  {
+   "check": "declared_75p_22v_30s: capacity has fits_all, photos_fit, clips_fit, would_leave_out and suggested_minutes",
+   "pass": true,
+   "detail": {
+    "fits_all": false,
+    "photos_fit": 13,
+    "clips_fit": 2,
+    "would_leave_out": 82,
+    "suggested_minutes": null,
+    "plan_cap": 30,
+    "limited_by": "plan"
+   }
+  },
+  {
+   "check": "declared_75p_22v_30s: fits_all agrees with would_leave_out",
+   "pass": true,
+   "detail": {
+    "fits_all": false,
+    "photos_fit": 13,
+    "clips_fit": 2,
+    "would_leave_out": 82,
+    "suggested_minutes": null,
+    "plan_cap": 30,
+    "limited_by": "plan"
+   }
+  },
+  {
+   "check": "declared_75p_22v_30s: limits has max_total and plan",
+   "pass": true,
+   "detail": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   }
+  },
+  {
+   "check": "declared_75p_22v_30s: allowed is a boolean and issues a list",
+   "pass": true,
+   "detail": [
+    false,
+    [
+     {
+      "code": "plan_photos",
+      "message": "You can use up to 30 photos and videos together in one video. Choose 30 or fewer (you picked 97). Pro lets you use up to 200.",
+      "feature": "photos",
+      "plan": "free",
+      "requires_plan": "pro",
+      "limit": {
+       "photos_per_video": 30
+      },
+      "can_upgrade": false
+     }
+    ]
+   ]
+  },
+  {
+   "check": "declared_75p_22v_30s: price_token is a string (the app sends it with Create)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "declared_75p_22v_30s: credit_scale equals pricing.credit_scale",
+   "pass": true,
+   "detail": [
+    1,
+    {
+     "model": "v1",
+     "credit_scale": 1,
+     "quote_required": false,
+     "quote_path": "videos/quote",
+     "token_ttl_s": 600,
+     "show": "credits",
+     "grace": {
+      "enabled": true,
+      "seconds": 10,
+      "hold_max_s": 600,
+      "request_field": "grace",
+      "actions": {
+       "route": "resume",
+       "hold": {
+        "grace": "hold"
+       },
+       "start": {
+        "grace": "start"
+       }
+      },
+      "staged_cancel": false,
+      "cancel_preview": {
+       "route": "cancel",
+       "body": {
+        "preview": true
+       }
+      },
+      "edit": {
+       "pricing_on": false,
+       "length_rule_on": false,
+       "quote_field": "quote",
+       "token_field": "price_token"
+      },
+      "copy": {
+       "en": {
+        "grace.title": "{credits} credits \u00b7 starts in {seconds} s",
+        "grace.sub": "Cancel is free until then. If you leave the app, it starts.",
+        "grace.cancel": "Cancel",
+        "grace.now": "Start now",
+        "grace.why": "Why {credits} credits?",
+        "grace.pref": "Don't wait next time",
+        "grace.hold.title": "Paused \u00b7 {credits} credits",
+        "grace.hold.sub": "Nothing starts until you say so. Your credits are already set aside; starting doesn't charge again.",
+        "grace.hold.start": "Start",
+        "grace.hold.cancel": "Cancel",
+        "grace.hold.expired": "Not started. Nothing was charged.",
+        "grace.hold.retry": "Try again",
+        "grace.started": "Started. About {n} min.",
+        "grace.already": "Already started",
+        "cancel.sheet.title": "Stop this video?",
+        "cancel.sheet.keep": "Keep making",
+        "cancel.sheet.stop": "Stop and get {returns} back",
+        "cancel.sheet.stop_none": "Stop anyway",
+        "cancel.sheet.stop_free": "Cancel, nothing charged",
+        "receipt.window": "Cancelled before starting. Nothing was charged.",
+        "receipt.stopped": "Stopped: {returned} returned, {kept} used.",
+        "settings.grace.row": "Start my videos right away",
+        "settings.grace.sub": "Skip the {seconds} seconds to cancel. The price still shows."
+       },
+       "es": {
+        "grace.title": "{credits} cr\u00e9ditos \u00b7 empieza en {seconds} s",
+        "grace.sub": "Cancelar es gratis hasta entonces. Si sales de la app, empieza.",
+        "grace.cancel": "Cancelar",
+        "grace.now": "Empezar ya",
+        "grace.why": "\u00bfPor qu\u00e9 {credits} cr\u00e9ditos?",
+        "grace.pref": "No esperar la pr\u00f3xima vez",
+        "grace.hold.title": "En pausa \u00b7 {credits} cr\u00e9ditos",
+        "grace.hold.sub": "No empieza hasta que lo digas. Tus cr\u00e9ditos ya est\u00e1n reservados; empezar no cobra otra vez.",
+        "grace.hold.start": "Empezar",
+        "grace.hold.cancel": "Cancelar",
+        "grace.hold.expired": "No empez\u00f3. No se cobr\u00f3 nada.",
+        "grace.hold.retry": "Reintentar",
+        "grace.started": "Empez\u00f3. Unos {n} min.",
+        "grace.already": "Ya empez\u00f3",
+        "cancel.sheet.title": "\u00bfDetener este video?",
+        "cancel.sheet.keep": "Seguir",
+        "cancel.sheet.stop": "Detener y recuperar {returns}",
+        "cancel.sheet.stop_none": "Detener igual",
+        "cancel.sheet.stop_free": "Cancelar, sin cobro",
+        "receipt.window": "Cancelado antes de empezar. No se cobr\u00f3 nada.",
+        "receipt.stopped": "Detenido: {returned} devueltos, {kept} usados.",
+        "settings.grace.row": "Empezar mis videos de inmediato",
+        "settings.grace.sub": "Sin los {seconds} segundos para cancelar. El precio se sigue mostrando."
+       }
+      }
+     },
+     "list": {
+      "version": 1,
+      "active": false,
+      "model": "v2",
+      "credit_scale": 1,
+      "rates_version": "674bae29",
+      "unit": "credits",
+      "rates": {
+       "video": {
+        "first": 1.0,
+        "long": 1.0,
+        "first_minutes": 3,
+        "long_from_minute": 4,
+        "per": "started minute"
+       },
+       "video_4k": {
+        "first": 6.0,
+        "long": 6.0,
+        "first_minutes": 3,
+        "long_from_minute": 4,
+        "per": "started minute"
+       },
+       "sources": {
+        "per_minute": 0.1,
+        "minimum_each": 0.3,
+        "free_seconds": 20,
+        "max_minutes": 240,
+        "per": "started minute of each attached video longer than free_seconds"
+       },
+       "items": {
+        "free": 20,
+        "credits": 0.1,
+        "per": 7,
+        "per_unit": "photos and short videos together"
+       }
+      },
+      "rules": {
+       "rounding": "up_once",
+       "minimum_credits": 1,
+       "max_minutes": 12,
+       "max_credits": 100.0,
+       "committed": true,
+       "line_order": [
+        "video",
+        "video_long",
+        "video_4k",
+        "video_4k_long",
+        "sources",
+        "items"
+       ]
+      },
+      "free": [
+       "first_attachments",
+       "browsing_and_searching_my_media",
+       "price_check",
+       "sharing",
+       "try_again_after_our_failure"
+      ],
+      "examples": [
+       {
+        "id": "ex1",
+        "minutes": 1,
+        "four_k": true,
+        "photos": 84,
+        "source_seconds": [],
+        "credits": 7,
+        "lines": [
+         {
+          "key": "video_4k",
+          "label_key": "credits.line.video_4k",
+          "quantity": 1,
+          "unit": "minute",
+          "per": 1,
+          "rate": 6.0,
+          "credits": 6.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 1
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 64,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 1.0,
+          "detail": {
+           "attachments": 84,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 7
+       },
+       {
+        "id": "ex2",
+        "minutes": 5,
+        "four_k": true,
+        "photos": 84,
+        "source_seconds": [
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         600,
+         600,
+         600
+        ],
+        "credits": 35,
+        "lines": [
+         {
+          "key": "video_4k",
+          "label_key": "credits.line.video_4k",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 6.0,
+          "credits": 18.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_4k_long",
+          "label_key": "credits.line.video_4k_long",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 6.0,
+          "credits": 12.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 5
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 30,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 3.0,
+          "detail": {
+           "videos": 3,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 80,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 1.2,
+          "detail": {
+           "attachments": 100,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.8,
+        "total": 35
+       },
+       {
+        "id": "ex3",
+        "minutes": 0.5,
+        "four_k": false,
+        "photos": 75,
+        "source_seconds": [
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15
+        ],
+        "credits": 3,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 1,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 1.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 1
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 77,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 1.1,
+          "detail": {
+           "attachments": 97,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.9,
+        "total": 3
+       },
+       {
+        "id": "ex4",
+        "minutes": 2,
+        "four_k": false,
+        "photos": 40,
+        "source_seconds": [
+         960
+        ],
+        "credits": 4,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 2.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 2
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 16,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 1.6,
+          "detail": {
+           "videos": 1,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 21,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 0.3,
+          "detail": {
+           "attachments": 41,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.1,
+        "total": 4
+       },
+       {
+        "id": "ex5",
+        "minutes": 5,
+        "four_k": false,
+        "photos": 0,
+        "source_seconds": [
+         2400,
+         2400,
+         2400
+        ],
+        "credits": 17,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 3.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_long",
+          "label_key": "credits.line.video_long",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 2.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 5
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 120,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 12.0,
+          "detail": {
+           "videos": 3,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 17
+       },
+       {
+        "id": "ex6",
+        "minutes": 1,
+        "four_k": false,
+        "photos": 0,
+        "source_seconds": [],
+        "credits": 1,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 1,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 1.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 1
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 1
+       },
+       {
+        "id": "ex7",
+        "minutes": 5,
+        "four_k": false,
+        "photos": 0,
+        "source_seconds": [
+         7200
+        ],
+        "credits": 17,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 3.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_long",
+          "label_key": "credits.line.video_long",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 2.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 5
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 120,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 12.0,
+          "detail": {
+           "videos": 1,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 17
+       },
+       {
+        "id": "ex8",
+        "minutes": 10,
+        "four_k": false,
+        "photos": 400,
+        "source_seconds": [
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15
+        ],
+        "credits": 17,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 3.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_long",
+          "label_key": "credits.line.video_long",
+          "quantity": 7,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 7.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 10
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 480,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 6.9,
+          "detail": {
+           "attachments": 500,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.1,
+        "total": 17
+       }
+      ],
+      "labels": {
+       "en": {
+        "credits.line.video": "Video",
+        "credits.line.video_long": "Video, minutes 4 and up",
+        "credits.line.video_4k": "4K video",
+        "credits.line.video_4k_long": "4K video, minutes 4 and up",
+        "credits.line.sources": "Long videos we watch",
+        "credits.line.items": "Photos and short videos (the first ones are free)",
+        "credits.line.rounding": "Rounded up once",
+        "credits.line.total": "Total",
+        "credits.unit.minute": "minute",
+        "credits.unit.attachment": "photo or short video",
+        "credits.list.title": "How credits are priced",
+        "credits.reason.failed": "We couldn't finish it",
+        "credits.reason.cancelled": "You stopped it",
+        "credits.reason.lower_use": "Less was used than quoted",
+        "credits.reason.part_dropped": "We couldn't use one of your videos",
+        "credits.reason.not_started": "It did not start",
+        "credits.reason.window_cancel": "Cancelled before it started",
+        "credits.reason.make_good": "From VideoMK support",
+        "credits.line.edit_scenes": "Scenes made again",
+        "credits.line.edit_voices": "Voices made again",
+        "credits.line.edit_length": "Added length",
+        "credits.line.edit_minimum": "Minimum for an edit",
+        "credits.unit.scene": "scene",
+        "credits.unit.second": "second",
+        "credits.stage.watching": "Watching your videos and photos",
+        "credits.stage.writing": "Writing your story",
+        "credits.stage.voices": "Voices and pictures",
+        "credits.stage.making": "Putting it together",
+        "credits.kept.title": "Work already started"
+       },
+       "es": {
+        "credits.line.video": "Video",
+        "credits.line.video_long": "Video, desde el minuto 4",
+        "credits.line.video_4k": "Video 4K",
+        "credits.line.video_4k_long": "Video 4K, desde el minuto 4",
+        "credits.line.sources": "Videos largos que vemos",
+        "credits.line.items": "Fotos y videos cortos (los primeros son gratis)",
+        "credits.line.rounding": "Redondeado una sola vez",
+        "credits.line.total": "Total",
+        "credits.unit.minute": "minuto",
+        "credits.unit.attachment": "foto o video corto",
+        "credits.list.title": "C\u00f3mo se calculan los cr\u00e9ditos",
+        "credits.reason.failed": "No pudimos terminarlo",
+        "credits.reason.cancelled": "Lo detuviste",
+        "credits.reason.lower_use": "Se us\u00f3 menos de lo cotizado",
+        "credits.reason.part_dropped": "No pudimos usar uno de tus videos",
+        "credits.reason.not_started": "No empez\u00f3",
+        "credits.reason.window_cancel": "Cancelado antes de empezar",
+        "credits.reason.make_good": "De soporte de VideoMK",
+        "credits.line.edit_scenes": "Escenas rehechas",
+        "credits.line.edit_voices": "Voces rehechas",
+        "credits.line.edit_length": "Duraci\u00f3n a\u00f1adida",
+        "credits.line.edit_minimum": "M\u00ednimo por una edici\u00f3n",
+        "credits.unit.scene": "escena",
+        "credits.unit.second": "segundo",
+        "credits.stage.watching": "Ver tus videos y fotos",
+        "credits.stage.writing": "Escribir tu historia",
+        "credits.stage.voices": "Voces e im\u00e1genes",
+        "credits.stage.making": "Montarlo todo",
+        "credits.kept.title": "Trabajo ya empezado"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "check": "declared_75p_22v_30s: issue has code and message",
+   "pass": true,
+   "detail": {
+    "code": "plan_photos",
+    "message": "You can use up to 30 photos and videos together in one video. Choose 30 or fewer (you picked 97). Pro lets you use up to 200.",
+    "feature": "photos",
+    "plan": "free",
+    "requires_plan": "pro",
+    "limit": {
+     "photos_per_video": 30
+    },
+    "can_upgrade": false
+   }
+  },
+  {
+   "check": "declared_75p_22v_2min: 200",
+   "pass": true,
+   "detail": [
+    200,
+    "{'credits': 2, 'credits_parts': [{'kind': 'video', 'credits': 2.0}], 'credits_lines': [{'key': 'video', 'label_key': 'credits.line.video', 'quantity': 2, 'unit'"
+   ]
+  },
+  {
+   "check": "declared_75p_22v_2min: credits is a whole number >= 0",
+   "pass": true,
+   "detail": 2
+  },
+  {
+   "check": "declared_75p_22v_2min: balance is a whole number or null, enough a boolean or null",
+   "pass": true,
+   "detail": [
+    0,
+    false
+   ]
+  },
+  {
+   "check": "declared_75p_22v_2min: eta_seconds.high >= low > 0",
+   "pass": true,
+   "detail": {
+    "low": 289,
+    "expected": 386,
+    "shown": 510,
+    "high": 704
+   }
+  },
+  {
+   "check": "declared_75p_22v_2min: capacity has fits_all, photos_fit, clips_fit, would_leave_out and suggested_minutes",
+   "pass": true,
+   "detail": {
+    "fits_all": false,
+    "photos_fit": 22,
+    "clips_fit": 8,
+    "would_leave_out": 67,
+    "suggested_minutes": null,
+    "plan_cap": 30,
+    "limited_by": "plan"
+   }
+  },
+  {
+   "check": "declared_75p_22v_2min: fits_all agrees with would_leave_out",
+   "pass": true,
+   "detail": {
+    "fits_all": false,
+    "photos_fit": 22,
+    "clips_fit": 8,
+    "would_leave_out": 67,
+    "suggested_minutes": null,
+    "plan_cap": 30,
+    "limited_by": "plan"
+   }
+  },
+  {
+   "check": "declared_75p_22v_2min: limits has max_total and plan",
+   "pass": true,
+   "detail": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   }
+  },
+  {
+   "check": "declared_75p_22v_2min: allowed is a boolean and issues a list",
+   "pass": true,
+   "detail": [
+    false,
+    [
+     {
+      "code": "plan_length",
+      "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+      "feature": "length",
+      "plan": "free",
+      "requires_plan": "pro",
+      "limit": {
+       "max_seconds": 45,
+       "max_minutes": 0.75
+      },
+      "can_upgrade": false
+     },
+     {
+      "code": "plan_photos",
+      "message": "You can use up to 30 photos and videos together in one video. Choose 30 or fewer (you picked 97). Pro lets you use up to 200.",
+      "feature": "photos",
+      "plan": "free",
+      "requires_plan": "pro",
+      "limit": {
+       "photos_per_video": 30
+      },
+      "can_upgrade": false
+     }
+    ]
+   ]
+  },
+  {
+   "check": "declared_75p_22v_2min: price_token is a string (the app sends it with Create)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "declared_75p_22v_2min: credit_scale equals pricing.credit_scale",
+   "pass": true,
+   "detail": [
+    1,
+    {
+     "model": "v1",
+     "credit_scale": 1,
+     "quote_required": false,
+     "quote_path": "videos/quote",
+     "token_ttl_s": 600,
+     "show": "credits",
+     "grace": {
+      "enabled": true,
+      "seconds": 10,
+      "hold_max_s": 600,
+      "request_field": "grace",
+      "actions": {
+       "route": "resume",
+       "hold": {
+        "grace": "hold"
+       },
+       "start": {
+        "grace": "start"
+       }
+      },
+      "staged_cancel": false,
+      "cancel_preview": {
+       "route": "cancel",
+       "body": {
+        "preview": true
+       }
+      },
+      "edit": {
+       "pricing_on": false,
+       "length_rule_on": false,
+       "quote_field": "quote",
+       "token_field": "price_token"
+      },
+      "copy": {
+       "en": {
+        "grace.title": "{credits} credits \u00b7 starts in {seconds} s",
+        "grace.sub": "Cancel is free until then. If you leave the app, it starts.",
+        "grace.cancel": "Cancel",
+        "grace.now": "Start now",
+        "grace.why": "Why {credits} credits?",
+        "grace.pref": "Don't wait next time",
+        "grace.hold.title": "Paused \u00b7 {credits} credits",
+        "grace.hold.sub": "Nothing starts until you say so. Your credits are already set aside; starting doesn't charge again.",
+        "grace.hold.start": "Start",
+        "grace.hold.cancel": "Cancel",
+        "grace.hold.expired": "Not started. Nothing was charged.",
+        "grace.hold.retry": "Try again",
+        "grace.started": "Started. About {n} min.",
+        "grace.already": "Already started",
+        "cancel.sheet.title": "Stop this video?",
+        "cancel.sheet.keep": "Keep making",
+        "cancel.sheet.stop": "Stop and get {returns} back",
+        "cancel.sheet.stop_none": "Stop anyway",
+        "cancel.sheet.stop_free": "Cancel, nothing charged",
+        "receipt.window": "Cancelled before starting. Nothing was charged.",
+        "receipt.stopped": "Stopped: {returned} returned, {kept} used.",
+        "settings.grace.row": "Start my videos right away",
+        "settings.grace.sub": "Skip the {seconds} seconds to cancel. The price still shows."
+       },
+       "es": {
+        "grace.title": "{credits} cr\u00e9ditos \u00b7 empieza en {seconds} s",
+        "grace.sub": "Cancelar es gratis hasta entonces. Si sales de la app, empieza.",
+        "grace.cancel": "Cancelar",
+        "grace.now": "Empezar ya",
+        "grace.why": "\u00bfPor qu\u00e9 {credits} cr\u00e9ditos?",
+        "grace.pref": "No esperar la pr\u00f3xima vez",
+        "grace.hold.title": "En pausa \u00b7 {credits} cr\u00e9ditos",
+        "grace.hold.sub": "No empieza hasta que lo digas. Tus cr\u00e9ditos ya est\u00e1n reservados; empezar no cobra otra vez.",
+        "grace.hold.start": "Empezar",
+        "grace.hold.cancel": "Cancelar",
+        "grace.hold.expired": "No empez\u00f3. No se cobr\u00f3 nada.",
+        "grace.hold.retry": "Reintentar",
+        "grace.started": "Empez\u00f3. Unos {n} min.",
+        "grace.already": "Ya empez\u00f3",
+        "cancel.sheet.title": "\u00bfDetener este video?",
+        "cancel.sheet.keep": "Seguir",
+        "cancel.sheet.stop": "Detener y recuperar {returns}",
+        "cancel.sheet.stop_none": "Detener igual",
+        "cancel.sheet.stop_free": "Cancelar, sin cobro",
+        "receipt.window": "Cancelado antes de empezar. No se cobr\u00f3 nada.",
+        "receipt.stopped": "Detenido: {returned} devueltos, {kept} usados.",
+        "settings.grace.row": "Empezar mis videos de inmediato",
+        "settings.grace.sub": "Sin los {seconds} segundos para cancelar. El precio se sigue mostrando."
+       }
+      }
+     },
+     "list": {
+      "version": 1,
+      "active": false,
+      "model": "v2",
+      "credit_scale": 1,
+      "rates_version": "674bae29",
+      "unit": "credits",
+      "rates": {
+       "video": {
+        "first": 1.0,
+        "long": 1.0,
+        "first_minutes": 3,
+        "long_from_minute": 4,
+        "per": "started minute"
+       },
+       "video_4k": {
+        "first": 6.0,
+        "long": 6.0,
+        "first_minutes": 3,
+        "long_from_minute": 4,
+        "per": "started minute"
+       },
+       "sources": {
+        "per_minute": 0.1,
+        "minimum_each": 0.3,
+        "free_seconds": 20,
+        "max_minutes": 240,
+        "per": "started minute of each attached video longer than free_seconds"
+       },
+       "items": {
+        "free": 20,
+        "credits": 0.1,
+        "per": 7,
+        "per_unit": "photos and short videos together"
+       }
+      },
+      "rules": {
+       "rounding": "up_once",
+       "minimum_credits": 1,
+       "max_minutes": 12,
+       "max_credits": 100.0,
+       "committed": true,
+       "line_order": [
+        "video",
+        "video_long",
+        "video_4k",
+        "video_4k_long",
+        "sources",
+        "items"
+       ]
+      },
+      "free": [
+       "first_attachments",
+       "browsing_and_searching_my_media",
+       "price_check",
+       "sharing",
+       "try_again_after_our_failure"
+      ],
+      "examples": [
+       {
+        "id": "ex1",
+        "minutes": 1,
+        "four_k": true,
+        "photos": 84,
+        "source_seconds": [],
+        "credits": 7,
+        "lines": [
+         {
+          "key": "video_4k",
+          "label_key": "credits.line.video_4k",
+          "quantity": 1,
+          "unit": "minute",
+          "per": 1,
+          "rate": 6.0,
+          "credits": 6.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 1
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 64,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 1.0,
+          "detail": {
+           "attachments": 84,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 7
+       },
+       {
+        "id": "ex2",
+        "minutes": 5,
+        "four_k": true,
+        "photos": 84,
+        "source_seconds": [
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         600,
+         600,
+         600
+        ],
+        "credits": 35,
+        "lines": [
+         {
+          "key": "video_4k",
+          "label_key": "credits.line.video_4k",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 6.0,
+          "credits": 18.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_4k_long",
+          "label_key": "credits.line.video_4k_long",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 6.0,
+          "credits": 12.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 5
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 30,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 3.0,
+          "detail": {
+           "videos": 3,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 80,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 1.2,
+          "detail": {
+           "attachments": 100,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.8,
+        "total": 35
+       },
+       {
+        "id": "ex3",
+        "minutes": 0.5,
+        "four_k": false,
+        "photos": 75,
+        "source_seconds": [
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15
+        ],
+        "credits": 3,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 1,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 1.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 1
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 77,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 1.1,
+          "detail": {
+           "attachments": 97,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.9,
+        "total": 3
+       },
+       {
+        "id": "ex4",
+        "minutes": 2,
+        "four_k": false,
+        "photos": 40,
+        "source_seconds": [
+         960
+        ],
+        "credits": 4,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 2.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 2
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 16,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 1.6,
+          "detail": {
+           "videos": 1,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 21,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 0.3,
+          "detail": {
+           "attachments": 41,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.1,
+        "total": 4
+       },
+       {
+        "id": "ex5",
+        "minutes": 5,
+        "four_k": false,
+        "photos": 0,
+        "source_seconds": [
+         2400,
+         2400,
+         2400
+        ],
+        "credits": 17,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 3.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_long",
+          "label_key": "credits.line.video_long",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 2.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 5
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 120,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 12.0,
+          "detail": {
+           "videos": 3,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 17
+       },
+       {
+        "id": "ex6",
+        "minutes": 1,
+        "four_k": false,
+        "photos": 0,
+        "source_seconds": [],
+        "credits": 1,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 1,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 1.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 1
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 1
+       },
+       {
+        "id": "ex7",
+        "minutes": 5,
+        "four_k": false,
+        "photos": 0,
+        "source_seconds": [
+         7200
+        ],
+        "credits": 17,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 3.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_long",
+          "label_key": "credits.line.video_long",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 2.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 5
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 120,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 12.0,
+          "detail": {
+           "videos": 1,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 17
+       },
+       {
+        "id": "ex8",
+        "minutes": 10,
+        "four_k": false,
+        "photos": 400,
+        "source_seconds": [
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15
+        ],
+        "credits": 17,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 3.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_long",
+          "label_key": "credits.line.video_long",
+          "quantity": 7,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 7.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 10
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 480,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 6.9,
+          "detail": {
+           "attachments": 500,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.1,
+        "total": 17
+       }
+      ],
+      "labels": {
+       "en": {
+        "credits.line.video": "Video",
+        "credits.line.video_long": "Video, minutes 4 and up",
+        "credits.line.video_4k": "4K video",
+        "credits.line.video_4k_long": "4K video, minutes 4 and up",
+        "credits.line.sources": "Long videos we watch",
+        "credits.line.items": "Photos and short videos (the first ones are free)",
+        "credits.line.rounding": "Rounded up once",
+        "credits.line.total": "Total",
+        "credits.unit.minute": "minute",
+        "credits.unit.attachment": "photo or short video",
+        "credits.list.title": "How credits are priced",
+        "credits.reason.failed": "We couldn't finish it",
+        "credits.reason.cancelled": "You stopped it",
+        "credits.reason.lower_use": "Less was used than quoted",
+        "credits.reason.part_dropped": "We couldn't use one of your videos",
+        "credits.reason.not_started": "It did not start",
+        "credits.reason.window_cancel": "Cancelled before it started",
+        "credits.reason.make_good": "From VideoMK support",
+        "credits.line.edit_scenes": "Scenes made again",
+        "credits.line.edit_voices": "Voices made again",
+        "credits.line.edit_length": "Added length",
+        "credits.line.edit_minimum": "Minimum for an edit",
+        "credits.unit.scene": "scene",
+        "credits.unit.second": "second",
+        "credits.stage.watching": "Watching your videos and photos",
+        "credits.stage.writing": "Writing your story",
+        "credits.stage.voices": "Voices and pictures",
+        "credits.stage.making": "Putting it together",
+        "credits.kept.title": "Work already started"
+       },
+       "es": {
+        "credits.line.video": "Video",
+        "credits.line.video_long": "Video, desde el minuto 4",
+        "credits.line.video_4k": "Video 4K",
+        "credits.line.video_4k_long": "Video 4K, desde el minuto 4",
+        "credits.line.sources": "Videos largos que vemos",
+        "credits.line.items": "Fotos y videos cortos (los primeros son gratis)",
+        "credits.line.rounding": "Redondeado una sola vez",
+        "credits.line.total": "Total",
+        "credits.unit.minute": "minuto",
+        "credits.unit.attachment": "foto o video corto",
+        "credits.list.title": "C\u00f3mo se calculan los cr\u00e9ditos",
+        "credits.reason.failed": "No pudimos terminarlo",
+        "credits.reason.cancelled": "Lo detuviste",
+        "credits.reason.lower_use": "Se us\u00f3 menos de lo cotizado",
+        "credits.reason.part_dropped": "No pudimos usar uno de tus videos",
+        "credits.reason.not_started": "No empez\u00f3",
+        "credits.reason.window_cancel": "Cancelado antes de empezar",
+        "credits.reason.make_good": "De soporte de VideoMK",
+        "credits.line.edit_scenes": "Escenas rehechas",
+        "credits.line.edit_voices": "Voces rehechas",
+        "credits.line.edit_length": "Duraci\u00f3n a\u00f1adida",
+        "credits.line.edit_minimum": "M\u00ednimo por una edici\u00f3n",
+        "credits.unit.scene": "escena",
+        "credits.unit.second": "segundo",
+        "credits.stage.watching": "Ver tus videos y fotos",
+        "credits.stage.writing": "Escribir tu historia",
+        "credits.stage.voices": "Voces e im\u00e1genes",
+        "credits.stage.making": "Montarlo todo",
+        "credits.kept.title": "Trabajo ya empezado"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "check": "declared_75p_22v_2min: issue has code and message",
+   "pass": true,
+   "detail": {
+    "code": "plan_length",
+    "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+    "feature": "length",
+    "plan": "free",
+    "requires_plan": "pro",
+    "limit": {
+     "max_seconds": 45,
+     "max_minutes": 0.75
+    },
+    "can_upgrade": false
+   }
+  },
+  {
+   "check": "declared_75p_22v_2min: issue has code and message",
+   "pass": true,
+   "detail": {
+    "code": "plan_photos",
+    "message": "You can use up to 30 photos and videos together in one video. Choose 30 or fewer (you picked 97). Pro lets you use up to 200.",
+    "feature": "photos",
+    "plan": "free",
+    "requires_plan": "pro",
+    "limit": {
+     "photos_per_video": 30
+    },
+    "can_upgrade": false
+   }
+  },
+  {
+   "check": "plain_4k: 200",
+   "pass": true,
+   "detail": [
+    200,
+    "{'credits': 3, 'credits_parts': [{'kind': 'video', 'credits': 3.0}], 'credits_lines': [{'key': 'video_4k', 'label_key': 'credits.line.video_4k', 'quantity': 1, "
+   ]
+  },
+  {
+   "check": "plain_4k: credits is a whole number >= 0",
+   "pass": true,
+   "detail": 3
+  },
+  {
+   "check": "plain_4k: balance is a whole number or null, enough a boolean or null",
+   "pass": true,
+   "detail": [
+    0,
+    false
+   ]
+  },
+  {
+   "check": "plain_4k: eta_seconds.high >= low > 0",
+   "pass": true,
+   "detail": {
+    "low": 187,
+    "expected": 237,
+    "shown": 318,
+    "high": 357
+   }
+  },
+  {
+   "check": "plain_4k: capacity has fits_all, photos_fit, clips_fit, would_leave_out and suggested_minutes",
+   "pass": true,
+   "detail": {
+    "fits_all": true,
+    "photos_fit": 0,
+    "clips_fit": 0,
+    "would_leave_out": 0,
+    "suggested_minutes": null,
+    "plan_cap": 30,
+    "limited_by": null
+   }
+  },
+  {
+   "check": "plain_4k: fits_all agrees with would_leave_out",
+   "pass": true,
+   "detail": {
+    "fits_all": true,
+    "photos_fit": 0,
+    "clips_fit": 0,
+    "would_leave_out": 0,
+    "suggested_minutes": null,
+    "plan_cap": 30,
+    "limited_by": null
+   }
+  },
+  {
+   "check": "plain_4k: limits has max_total and plan",
+   "pass": true,
+   "detail": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   }
+  },
+  {
+   "check": "plain_4k: allowed is a boolean and issues a list",
+   "pass": true,
+   "detail": [
+    false,
+    [
+     {
+      "code": "plan_length",
+      "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+      "feature": "length",
+      "plan": "free",
+      "requires_plan": "pro",
+      "limit": {
+       "max_seconds": 45,
+       "max_minutes": 0.75
+      },
+      "can_upgrade": false
+     },
+     {
+      "code": "plan_resolution",
+      "message": "4K is part of the Max plan.",
+      "feature": "resolution",
+      "plan": "free",
+      "requires_plan": "max",
+      "limit": {
+       "resolutions": [
+        "720p",
+        "1080p"
+       ]
+      },
+      "can_upgrade": false
+     }
+    ]
+   ]
+  },
+  {
+   "check": "plain_4k: price_token is a string (the app sends it with Create)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "plain_4k: credit_scale equals pricing.credit_scale",
+   "pass": true,
+   "detail": [
+    1,
+    {
+     "model": "v1",
+     "credit_scale": 1,
+     "quote_required": false,
+     "quote_path": "videos/quote",
+     "token_ttl_s": 600,
+     "show": "credits",
+     "grace": {
+      "enabled": true,
+      "seconds": 10,
+      "hold_max_s": 600,
+      "request_field": "grace",
+      "actions": {
+       "route": "resume",
+       "hold": {
+        "grace": "hold"
+       },
+       "start": {
+        "grace": "start"
+       }
+      },
+      "staged_cancel": false,
+      "cancel_preview": {
+       "route": "cancel",
+       "body": {
+        "preview": true
+       }
+      },
+      "edit": {
+       "pricing_on": false,
+       "length_rule_on": false,
+       "quote_field": "quote",
+       "token_field": "price_token"
+      },
+      "copy": {
+       "en": {
+        "grace.title": "{credits} credits \u00b7 starts in {seconds} s",
+        "grace.sub": "Cancel is free until then. If you leave the app, it starts.",
+        "grace.cancel": "Cancel",
+        "grace.now": "Start now",
+        "grace.why": "Why {credits} credits?",
+        "grace.pref": "Don't wait next time",
+        "grace.hold.title": "Paused \u00b7 {credits} credits",
+        "grace.hold.sub": "Nothing starts until you say so. Your credits are already set aside; starting doesn't charge again.",
+        "grace.hold.start": "Start",
+        "grace.hold.cancel": "Cancel",
+        "grace.hold.expired": "Not started. Nothing was charged.",
+        "grace.hold.retry": "Try again",
+        "grace.started": "Started. About {n} min.",
+        "grace.already": "Already started",
+        "cancel.sheet.title": "Stop this video?",
+        "cancel.sheet.keep": "Keep making",
+        "cancel.sheet.stop": "Stop and get {returns} back",
+        "cancel.sheet.stop_none": "Stop anyway",
+        "cancel.sheet.stop_free": "Cancel, nothing charged",
+        "receipt.window": "Cancelled before starting. Nothing was charged.",
+        "receipt.stopped": "Stopped: {returned} returned, {kept} used.",
+        "settings.grace.row": "Start my videos right away",
+        "settings.grace.sub": "Skip the {seconds} seconds to cancel. The price still shows."
+       },
+       "es": {
+        "grace.title": "{credits} cr\u00e9ditos \u00b7 empieza en {seconds} s",
+        "grace.sub": "Cancelar es gratis hasta entonces. Si sales de la app, empieza.",
+        "grace.cancel": "Cancelar",
+        "grace.now": "Empezar ya",
+        "grace.why": "\u00bfPor qu\u00e9 {credits} cr\u00e9ditos?",
+        "grace.pref": "No esperar la pr\u00f3xima vez",
+        "grace.hold.title": "En pausa \u00b7 {credits} cr\u00e9ditos",
+        "grace.hold.sub": "No empieza hasta que lo digas. Tus cr\u00e9ditos ya est\u00e1n reservados; empezar no cobra otra vez.",
+        "grace.hold.start": "Empezar",
+        "grace.hold.cancel": "Cancelar",
+        "grace.hold.expired": "No empez\u00f3. No se cobr\u00f3 nada.",
+        "grace.hold.retry": "Reintentar",
+        "grace.started": "Empez\u00f3. Unos {n} min.",
+        "grace.already": "Ya empez\u00f3",
+        "cancel.sheet.title": "\u00bfDetener este video?",
+        "cancel.sheet.keep": "Seguir",
+        "cancel.sheet.stop": "Detener y recuperar {returns}",
+        "cancel.sheet.stop_none": "Detener igual",
+        "cancel.sheet.stop_free": "Cancelar, sin cobro",
+        "receipt.window": "Cancelado antes de empezar. No se cobr\u00f3 nada.",
+        "receipt.stopped": "Detenido: {returned} devueltos, {kept} usados.",
+        "settings.grace.row": "Empezar mis videos de inmediato",
+        "settings.grace.sub": "Sin los {seconds} segundos para cancelar. El precio se sigue mostrando."
+       }
+      }
+     },
+     "list": {
+      "version": 1,
+      "active": false,
+      "model": "v2",
+      "credit_scale": 1,
+      "rates_version": "674bae29",
+      "unit": "credits",
+      "rates": {
+       "video": {
+        "first": 1.0,
+        "long": 1.0,
+        "first_minutes": 3,
+        "long_from_minute": 4,
+        "per": "started minute"
+       },
+       "video_4k": {
+        "first": 6.0,
+        "long": 6.0,
+        "first_minutes": 3,
+        "long_from_minute": 4,
+        "per": "started minute"
+       },
+       "sources": {
+        "per_minute": 0.1,
+        "minimum_each": 0.3,
+        "free_seconds": 20,
+        "max_minutes": 240,
+        "per": "started minute of each attached video longer than free_seconds"
+       },
+       "items": {
+        "free": 20,
+        "credits": 0.1,
+        "per": 7,
+        "per_unit": "photos and short videos together"
+       }
+      },
+      "rules": {
+       "rounding": "up_once",
+       "minimum_credits": 1,
+       "max_minutes": 12,
+       "max_credits": 100.0,
+       "committed": true,
+       "line_order": [
+        "video",
+        "video_long",
+        "video_4k",
+        "video_4k_long",
+        "sources",
+        "items"
+       ]
+      },
+      "free": [
+       "first_attachments",
+       "browsing_and_searching_my_media",
+       "price_check",
+       "sharing",
+       "try_again_after_our_failure"
+      ],
+      "examples": [
+       {
+        "id": "ex1",
+        "minutes": 1,
+        "four_k": true,
+        "photos": 84,
+        "source_seconds": [],
+        "credits": 7,
+        "lines": [
+         {
+          "key": "video_4k",
+          "label_key": "credits.line.video_4k",
+          "quantity": 1,
+          "unit": "minute",
+          "per": 1,
+          "rate": 6.0,
+          "credits": 6.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 1
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 64,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 1.0,
+          "detail": {
+           "attachments": 84,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 7
+       },
+       {
+        "id": "ex2",
+        "minutes": 5,
+        "four_k": true,
+        "photos": 84,
+        "source_seconds": [
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         600,
+         600,
+         600
+        ],
+        "credits": 35,
+        "lines": [
+         {
+          "key": "video_4k",
+          "label_key": "credits.line.video_4k",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 6.0,
+          "credits": 18.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_4k_long",
+          "label_key": "credits.line.video_4k_long",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 6.0,
+          "credits": 12.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 5
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 30,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 3.0,
+          "detail": {
+           "videos": 3,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 80,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 1.2,
+          "detail": {
+           "attachments": 100,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.8,
+        "total": 35
+       },
+       {
+        "id": "ex3",
+        "minutes": 0.5,
+        "four_k": false,
+        "photos": 75,
+        "source_seconds": [
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15
+        ],
+        "credits": 3,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 1,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 1.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 1
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 77,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 1.1,
+          "detail": {
+           "attachments": 97,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.9,
+        "total": 3
+       },
+       {
+        "id": "ex4",
+        "minutes": 2,
+        "four_k": false,
+        "photos": 40,
+        "source_seconds": [
+         960
+        ],
+        "credits": 4,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 2.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 2
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 16,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 1.6,
+          "detail": {
+           "videos": 1,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 21,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 0.3,
+          "detail": {
+           "attachments": 41,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.1,
+        "total": 4
+       },
+       {
+        "id": "ex5",
+        "minutes": 5,
+        "four_k": false,
+        "photos": 0,
+        "source_seconds": [
+         2400,
+         2400,
+         2400
+        ],
+        "credits": 17,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 3.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_long",
+          "label_key": "credits.line.video_long",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 2.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 5
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 120,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 12.0,
+          "detail": {
+           "videos": 3,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 17
+       },
+       {
+        "id": "ex6",
+        "minutes": 1,
+        "four_k": false,
+        "photos": 0,
+        "source_seconds": [],
+        "credits": 1,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 1,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 1.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 1
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 1
+       },
+       {
+        "id": "ex7",
+        "minutes": 5,
+        "four_k": false,
+        "photos": 0,
+        "source_seconds": [
+         7200
+        ],
+        "credits": 17,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 3.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_long",
+          "label_key": "credits.line.video_long",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 2.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 5
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 120,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 12.0,
+          "detail": {
+           "videos": 1,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 17
+       },
+       {
+        "id": "ex8",
+        "minutes": 10,
+        "four_k": false,
+        "photos": 400,
+        "source_seconds": [
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15
+        ],
+        "credits": 17,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 3.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_long",
+          "label_key": "credits.line.video_long",
+          "quantity": 7,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 7.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 10
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 480,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 6.9,
+          "detail": {
+           "attachments": 500,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.1,
+        "total": 17
+       }
+      ],
+      "labels": {
+       "en": {
+        "credits.line.video": "Video",
+        "credits.line.video_long": "Video, minutes 4 and up",
+        "credits.line.video_4k": "4K video",
+        "credits.line.video_4k_long": "4K video, minutes 4 and up",
+        "credits.line.sources": "Long videos we watch",
+        "credits.line.items": "Photos and short videos (the first ones are free)",
+        "credits.line.rounding": "Rounded up once",
+        "credits.line.total": "Total",
+        "credits.unit.minute": "minute",
+        "credits.unit.attachment": "photo or short video",
+        "credits.list.title": "How credits are priced",
+        "credits.reason.failed": "We couldn't finish it",
+        "credits.reason.cancelled": "You stopped it",
+        "credits.reason.lower_use": "Less was used than quoted",
+        "credits.reason.part_dropped": "We couldn't use one of your videos",
+        "credits.reason.not_started": "It did not start",
+        "credits.reason.window_cancel": "Cancelled before it started",
+        "credits.reason.make_good": "From VideoMK support",
+        "credits.line.edit_scenes": "Scenes made again",
+        "credits.line.edit_voices": "Voices made again",
+        "credits.line.edit_length": "Added length",
+        "credits.line.edit_minimum": "Minimum for an edit",
+        "credits.unit.scene": "scene",
+        "credits.unit.second": "second",
+        "credits.stage.watching": "Watching your videos and photos",
+        "credits.stage.writing": "Writing your story",
+        "credits.stage.voices": "Voices and pictures",
+        "credits.stage.making": "Putting it together",
+        "credits.kept.title": "Work already started"
+       },
+       "es": {
+        "credits.line.video": "Video",
+        "credits.line.video_long": "Video, desde el minuto 4",
+        "credits.line.video_4k": "Video 4K",
+        "credits.line.video_4k_long": "Video 4K, desde el minuto 4",
+        "credits.line.sources": "Videos largos que vemos",
+        "credits.line.items": "Fotos y videos cortos (los primeros son gratis)",
+        "credits.line.rounding": "Redondeado una sola vez",
+        "credits.line.total": "Total",
+        "credits.unit.minute": "minuto",
+        "credits.unit.attachment": "foto o video corto",
+        "credits.list.title": "C\u00f3mo se calculan los cr\u00e9ditos",
+        "credits.reason.failed": "No pudimos terminarlo",
+        "credits.reason.cancelled": "Lo detuviste",
+        "credits.reason.lower_use": "Se us\u00f3 menos de lo cotizado",
+        "credits.reason.part_dropped": "No pudimos usar uno de tus videos",
+        "credits.reason.not_started": "No empez\u00f3",
+        "credits.reason.window_cancel": "Cancelado antes de empezar",
+        "credits.reason.make_good": "De soporte de VideoMK",
+        "credits.line.edit_scenes": "Escenas rehechas",
+        "credits.line.edit_voices": "Voces rehechas",
+        "credits.line.edit_length": "Duraci\u00f3n a\u00f1adida",
+        "credits.line.edit_minimum": "M\u00ednimo por una edici\u00f3n",
+        "credits.unit.scene": "escena",
+        "credits.unit.second": "segundo",
+        "credits.stage.watching": "Ver tus videos y fotos",
+        "credits.stage.writing": "Escribir tu historia",
+        "credits.stage.voices": "Voces e im\u00e1genes",
+        "credits.stage.making": "Montarlo todo",
+        "credits.kept.title": "Trabajo ya empezado"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "check": "plain_4k: issue has code and message",
+   "pass": true,
+   "detail": {
+    "code": "plan_length",
+    "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+    "feature": "length",
+    "plan": "free",
+    "requires_plan": "pro",
+    "limit": {
+     "max_seconds": 45,
+     "max_minutes": 0.75
+    },
+    "can_upgrade": false
+   }
+  },
+  {
+   "check": "plain_4k: issue has code and message",
+   "pass": true,
+   "detail": {
+    "code": "plan_resolution",
+    "message": "4K is part of the Max plan.",
+    "feature": "resolution",
+    "plan": "free",
+    "requires_plan": "max",
+    "limit": {
+     "resolutions": [
+      "720p",
+      "1080p"
+     ]
+    },
+    "can_upgrade": false
+   }
+  },
+  {
+   "check": "free_plan_too_many: 200",
+   "pass": true,
+   "detail": [
+    200,
+    "{'credits': 1, 'credits_parts': [{'kind': 'video', 'credits': 1.0}], 'credits_lines': [{'key': 'video', 'label_key': 'credits.line.video', 'quantity': 1, 'unit'"
+   ]
+  },
+  {
+   "check": "free_plan_too_many: credits is a whole number >= 0",
+   "pass": true,
+   "detail": 1
+  },
+  {
+   "check": "free_plan_too_many: balance is a whole number or null, enough a boolean or null",
+   "pass": true,
+   "detail": [
+    0,
+    false
+   ]
+  },
+  {
+   "check": "free_plan_too_many: eta_seconds.high >= low > 0",
+   "pass": true,
+   "detail": {
+    "low": 181,
+    "expected": 232,
+    "shown": 311,
+    "high": 338
+   }
+  },
+  {
+   "check": "free_plan_too_many: capacity has fits_all, photos_fit, clips_fit, would_leave_out and suggested_minutes",
+   "pass": true,
+   "detail": {
+    "fits_all": false,
+    "photos_fit": 25,
+    "clips_fit": 0,
+    "would_leave_out": 35,
+    "suggested_minutes": null,
+    "plan_cap": 30,
+    "limited_by": "plan"
+   }
+  },
+  {
+   "check": "free_plan_too_many: fits_all agrees with would_leave_out",
+   "pass": true,
+   "detail": {
+    "fits_all": false,
+    "photos_fit": 25,
+    "clips_fit": 0,
+    "would_leave_out": 35,
+    "suggested_minutes": null,
+    "plan_cap": 30,
+    "limited_by": "plan"
+   }
+  },
+  {
+   "check": "free_plan_too_many: limits has max_total and plan",
+   "pass": true,
+   "detail": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   }
+  },
+  {
+   "check": "free_plan_too_many: allowed is a boolean and issues a list",
+   "pass": true,
+   "detail": [
+    false,
+    [
+     {
+      "code": "plan_photos",
+      "message": "You can use up to 30 photos in one video. Choose 30 or fewer (you picked 60). Pro lets you use up to 200.",
+      "feature": "photos",
+      "plan": "free",
+      "requires_plan": "pro",
+      "limit": {
+       "photos_per_video": 30
+      },
+      "can_upgrade": false
+     }
+    ]
+   ]
+  },
+  {
+   "check": "free_plan_too_many: price_token is a string (the app sends it with Create)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "free_plan_too_many: credit_scale equals pricing.credit_scale",
+   "pass": true,
+   "detail": [
+    1,
+    {
+     "model": "v1",
+     "credit_scale": 1,
+     "quote_required": false,
+     "quote_path": "videos/quote",
+     "token_ttl_s": 600,
+     "show": "credits",
+     "grace": {
+      "enabled": true,
+      "seconds": 10,
+      "hold_max_s": 600,
+      "request_field": "grace",
+      "actions": {
+       "route": "resume",
+       "hold": {
+        "grace": "hold"
+       },
+       "start": {
+        "grace": "start"
+       }
+      },
+      "staged_cancel": false,
+      "cancel_preview": {
+       "route": "cancel",
+       "body": {
+        "preview": true
+       }
+      },
+      "edit": {
+       "pricing_on": false,
+       "length_rule_on": false,
+       "quote_field": "quote",
+       "token_field": "price_token"
+      },
+      "copy": {
+       "en": {
+        "grace.title": "{credits} credits \u00b7 starts in {seconds} s",
+        "grace.sub": "Cancel is free until then. If you leave the app, it starts.",
+        "grace.cancel": "Cancel",
+        "grace.now": "Start now",
+        "grace.why": "Why {credits} credits?",
+        "grace.pref": "Don't wait next time",
+        "grace.hold.title": "Paused \u00b7 {credits} credits",
+        "grace.hold.sub": "Nothing starts until you say so. Your credits are already set aside; starting doesn't charge again.",
+        "grace.hold.start": "Start",
+        "grace.hold.cancel": "Cancel",
+        "grace.hold.expired": "Not started. Nothing was charged.",
+        "grace.hold.retry": "Try again",
+        "grace.started": "Started. About {n} min.",
+        "grace.already": "Already started",
+        "cancel.sheet.title": "Stop this video?",
+        "cancel.sheet.keep": "Keep making",
+        "cancel.sheet.stop": "Stop and get {returns} back",
+        "cancel.sheet.stop_none": "Stop anyway",
+        "cancel.sheet.stop_free": "Cancel, nothing charged",
+        "receipt.window": "Cancelled before starting. Nothing was charged.",
+        "receipt.stopped": "Stopped: {returned} returned, {kept} used.",
+        "settings.grace.row": "Start my videos right away",
+        "settings.grace.sub": "Skip the {seconds} seconds to cancel. The price still shows."
+       },
+       "es": {
+        "grace.title": "{credits} cr\u00e9ditos \u00b7 empieza en {seconds} s",
+        "grace.sub": "Cancelar es gratis hasta entonces. Si sales de la app, empieza.",
+        "grace.cancel": "Cancelar",
+        "grace.now": "Empezar ya",
+        "grace.why": "\u00bfPor qu\u00e9 {credits} cr\u00e9ditos?",
+        "grace.pref": "No esperar la pr\u00f3xima vez",
+        "grace.hold.title": "En pausa \u00b7 {credits} cr\u00e9ditos",
+        "grace.hold.sub": "No empieza hasta que lo digas. Tus cr\u00e9ditos ya est\u00e1n reservados; empezar no cobra otra vez.",
+        "grace.hold.start": "Empezar",
+        "grace.hold.cancel": "Cancelar",
+        "grace.hold.expired": "No empez\u00f3. No se cobr\u00f3 nada.",
+        "grace.hold.retry": "Reintentar",
+        "grace.started": "Empez\u00f3. Unos {n} min.",
+        "grace.already": "Ya empez\u00f3",
+        "cancel.sheet.title": "\u00bfDetener este video?",
+        "cancel.sheet.keep": "Seguir",
+        "cancel.sheet.stop": "Detener y recuperar {returns}",
+        "cancel.sheet.stop_none": "Detener igual",
+        "cancel.sheet.stop_free": "Cancelar, sin cobro",
+        "receipt.window": "Cancelado antes de empezar. No se cobr\u00f3 nada.",
+        "receipt.stopped": "Detenido: {returned} devueltos, {kept} usados.",
+        "settings.grace.row": "Empezar mis videos de inmediato",
+        "settings.grace.sub": "Sin los {seconds} segundos para cancelar. El precio se sigue mostrando."
+       }
+      }
+     },
+     "list": {
+      "version": 1,
+      "active": false,
+      "model": "v2",
+      "credit_scale": 1,
+      "rates_version": "674bae29",
+      "unit": "credits",
+      "rates": {
+       "video": {
+        "first": 1.0,
+        "long": 1.0,
+        "first_minutes": 3,
+        "long_from_minute": 4,
+        "per": "started minute"
+       },
+       "video_4k": {
+        "first": 6.0,
+        "long": 6.0,
+        "first_minutes": 3,
+        "long_from_minute": 4,
+        "per": "started minute"
+       },
+       "sources": {
+        "per_minute": 0.1,
+        "minimum_each": 0.3,
+        "free_seconds": 20,
+        "max_minutes": 240,
+        "per": "started minute of each attached video longer than free_seconds"
+       },
+       "items": {
+        "free": 20,
+        "credits": 0.1,
+        "per": 7,
+        "per_unit": "photos and short videos together"
+       }
+      },
+      "rules": {
+       "rounding": "up_once",
+       "minimum_credits": 1,
+       "max_minutes": 12,
+       "max_credits": 100.0,
+       "committed": true,
+       "line_order": [
+        "video",
+        "video_long",
+        "video_4k",
+        "video_4k_long",
+        "sources",
+        "items"
+       ]
+      },
+      "free": [
+       "first_attachments",
+       "browsing_and_searching_my_media",
+       "price_check",
+       "sharing",
+       "try_again_after_our_failure"
+      ],
+      "examples": [
+       {
+        "id": "ex1",
+        "minutes": 1,
+        "four_k": true,
+        "photos": 84,
+        "source_seconds": [],
+        "credits": 7,
+        "lines": [
+         {
+          "key": "video_4k",
+          "label_key": "credits.line.video_4k",
+          "quantity": 1,
+          "unit": "minute",
+          "per": 1,
+          "rate": 6.0,
+          "credits": 6.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 1
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 64,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 1.0,
+          "detail": {
+           "attachments": 84,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 7
+       },
+       {
+        "id": "ex2",
+        "minutes": 5,
+        "four_k": true,
+        "photos": 84,
+        "source_seconds": [
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         600,
+         600,
+         600
+        ],
+        "credits": 35,
+        "lines": [
+         {
+          "key": "video_4k",
+          "label_key": "credits.line.video_4k",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 6.0,
+          "credits": 18.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_4k_long",
+          "label_key": "credits.line.video_4k_long",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 6.0,
+          "credits": 12.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 5
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 30,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 3.0,
+          "detail": {
+           "videos": 3,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 80,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 1.2,
+          "detail": {
+           "attachments": 100,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.8,
+        "total": 35
+       },
+       {
+        "id": "ex3",
+        "minutes": 0.5,
+        "four_k": false,
+        "photos": 75,
+        "source_seconds": [
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15
+        ],
+        "credits": 3,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 1,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 1.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 1
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 77,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 1.1,
+          "detail": {
+           "attachments": 97,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.9,
+        "total": 3
+       },
+       {
+        "id": "ex4",
+        "minutes": 2,
+        "four_k": false,
+        "photos": 40,
+        "source_seconds": [
+         960
+        ],
+        "credits": 4,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 2.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 2
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 16,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 1.6,
+          "detail": {
+           "videos": 1,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 21,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 0.3,
+          "detail": {
+           "attachments": 41,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.1,
+        "total": 4
+       },
+       {
+        "id": "ex5",
+        "minutes": 5,
+        "four_k": false,
+        "photos": 0,
+        "source_seconds": [
+         2400,
+         2400,
+         2400
+        ],
+        "credits": 17,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 3.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_long",
+          "label_key": "credits.line.video_long",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 2.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 5
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 120,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 12.0,
+          "detail": {
+           "videos": 3,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 17
+       },
+       {
+        "id": "ex6",
+        "minutes": 1,
+        "four_k": false,
+        "photos": 0,
+        "source_seconds": [],
+        "credits": 1,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 1,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 1.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 1
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 1
+       },
+       {
+        "id": "ex7",
+        "minutes": 5,
+        "four_k": false,
+        "photos": 0,
+        "source_seconds": [
+         7200
+        ],
+        "credits": 17,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 3.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_long",
+          "label_key": "credits.line.video_long",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 2.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 5
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 120,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 12.0,
+          "detail": {
+           "videos": 1,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 17
+       },
+       {
+        "id": "ex8",
+        "minutes": 10,
+        "four_k": false,
+        "photos": 400,
+        "source_seconds": [
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15
+        ],
+        "credits": 17,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 3.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_long",
+          "label_key": "credits.line.video_long",
+          "quantity": 7,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 7.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 10
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 480,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 6.9,
+          "detail": {
+           "attachments": 500,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.1,
+        "total": 17
+       }
+      ],
+      "labels": {
+       "en": {
+        "credits.line.video": "Video",
+        "credits.line.video_long": "Video, minutes 4 and up",
+        "credits.line.video_4k": "4K video",
+        "credits.line.video_4k_long": "4K video, minutes 4 and up",
+        "credits.line.sources": "Long videos we watch",
+        "credits.line.items": "Photos and short videos (the first ones are free)",
+        "credits.line.rounding": "Rounded up once",
+        "credits.line.total": "Total",
+        "credits.unit.minute": "minute",
+        "credits.unit.attachment": "photo or short video",
+        "credits.list.title": "How credits are priced",
+        "credits.reason.failed": "We couldn't finish it",
+        "credits.reason.cancelled": "You stopped it",
+        "credits.reason.lower_use": "Less was used than quoted",
+        "credits.reason.part_dropped": "We couldn't use one of your videos",
+        "credits.reason.not_started": "It did not start",
+        "credits.reason.window_cancel": "Cancelled before it started",
+        "credits.reason.make_good": "From VideoMK support",
+        "credits.line.edit_scenes": "Scenes made again",
+        "credits.line.edit_voices": "Voices made again",
+        "credits.line.edit_length": "Added length",
+        "credits.line.edit_minimum": "Minimum for an edit",
+        "credits.unit.scene": "scene",
+        "credits.unit.second": "second",
+        "credits.stage.watching": "Watching your videos and photos",
+        "credits.stage.writing": "Writing your story",
+        "credits.stage.voices": "Voices and pictures",
+        "credits.stage.making": "Putting it together",
+        "credits.kept.title": "Work already started"
+       },
+       "es": {
+        "credits.line.video": "Video",
+        "credits.line.video_long": "Video, desde el minuto 4",
+        "credits.line.video_4k": "Video 4K",
+        "credits.line.video_4k_long": "Video 4K, desde el minuto 4",
+        "credits.line.sources": "Videos largos que vemos",
+        "credits.line.items": "Fotos y videos cortos (los primeros son gratis)",
+        "credits.line.rounding": "Redondeado una sola vez",
+        "credits.line.total": "Total",
+        "credits.unit.minute": "minuto",
+        "credits.unit.attachment": "foto o video corto",
+        "credits.list.title": "C\u00f3mo se calculan los cr\u00e9ditos",
+        "credits.reason.failed": "No pudimos terminarlo",
+        "credits.reason.cancelled": "Lo detuviste",
+        "credits.reason.lower_use": "Se us\u00f3 menos de lo cotizado",
+        "credits.reason.part_dropped": "No pudimos usar uno de tus videos",
+        "credits.reason.not_started": "No empez\u00f3",
+        "credits.reason.window_cancel": "Cancelado antes de empezar",
+        "credits.reason.make_good": "De soporte de VideoMK",
+        "credits.line.edit_scenes": "Escenas rehechas",
+        "credits.line.edit_voices": "Voces rehechas",
+        "credits.line.edit_length": "Duraci\u00f3n a\u00f1adida",
+        "credits.line.edit_minimum": "M\u00ednimo por una edici\u00f3n",
+        "credits.unit.scene": "escena",
+        "credits.unit.second": "segundo",
+        "credits.stage.watching": "Ver tus videos y fotos",
+        "credits.stage.writing": "Escribir tu historia",
+        "credits.stage.voices": "Voces e im\u00e1genes",
+        "credits.stage.making": "Montarlo todo",
+        "credits.kept.title": "Trabajo ya empezado"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "check": "free_plan_too_many: issue has code and message",
+   "pass": true,
+   "detail": {
+    "code": "plan_photos",
+    "message": "You can use up to 30 photos in one video. Choose 30 or fewer (you picked 60). Pro lets you use up to 200.",
+    "feature": "photos",
+    "plan": "free",
+    "requires_plan": "pro",
+    "limit": {
+     "photos_per_video": 30
+    },
+    "can_upgrade": false
+   }
+  },
+  {
+   "check": "auto_length_10p_3v: 200",
+   "pass": true,
+   "detail": [
+    200,
+    "{'credits': 1, 'credits_parts': [{'kind': 'video', 'credits': 1.0}], 'credits_lines': [{'key': 'video', 'label_key': 'credits.line.video', 'quantity': 1, 'unit'"
+   ]
+  },
+  {
+   "check": "auto_length_10p_3v: credits is a whole number >= 0",
+   "pass": true,
+   "detail": 1
+  },
+  {
+   "check": "auto_length_10p_3v: balance is a whole number or null, enough a boolean or null",
+   "pass": true,
+   "detail": [
+    0,
+    false
+   ]
+  },
+  {
+   "check": "auto_length_10p_3v: eta_seconds.high >= low > 0",
+   "pass": true,
+   "detail": {
+    "low": 183,
+    "expected": 234,
+    "shown": 314,
+    "high": 383
+   }
+  },
+  {
+   "check": "auto_length_10p_3v: capacity has fits_all, photos_fit, clips_fit, would_leave_out and suggested_minutes",
+   "pass": true,
+   "detail": {
+    "fits_all": false,
+    "photos_fit": 10,
+    "clips_fit": 2,
+    "would_leave_out": 1,
+    "suggested_minutes": 0.75,
+    "plan_cap": 30,
+    "limited_by": "length"
+   }
+  },
+  {
+   "check": "auto_length_10p_3v: fits_all agrees with would_leave_out",
+   "pass": true,
+   "detail": {
+    "fits_all": false,
+    "photos_fit": 10,
+    "clips_fit": 2,
+    "would_leave_out": 1,
+    "suggested_minutes": 0.75,
+    "plan_cap": 30,
+    "limited_by": "length"
+   }
+  },
+  {
+   "check": "auto_length_10p_3v: limits has max_total and plan",
+   "pass": true,
+   "detail": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   }
+  },
+  {
+   "check": "auto_length_10p_3v: allowed is a boolean and issues a list",
+   "pass": true,
+   "detail": [
+    true,
+    []
+   ]
+  },
+  {
+   "check": "auto_length_10p_3v: price_token is a string (the app sends it with Create)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "auto_length_10p_3v: credit_scale equals pricing.credit_scale",
+   "pass": true,
+   "detail": [
+    1,
+    {
+     "model": "v1",
+     "credit_scale": 1,
+     "quote_required": false,
+     "quote_path": "videos/quote",
+     "token_ttl_s": 600,
+     "show": "credits",
+     "grace": {
+      "enabled": true,
+      "seconds": 10,
+      "hold_max_s": 600,
+      "request_field": "grace",
+      "actions": {
+       "route": "resume",
+       "hold": {
+        "grace": "hold"
+       },
+       "start": {
+        "grace": "start"
+       }
+      },
+      "staged_cancel": false,
+      "cancel_preview": {
+       "route": "cancel",
+       "body": {
+        "preview": true
+       }
+      },
+      "edit": {
+       "pricing_on": false,
+       "length_rule_on": false,
+       "quote_field": "quote",
+       "token_field": "price_token"
+      },
+      "copy": {
+       "en": {
+        "grace.title": "{credits} credits \u00b7 starts in {seconds} s",
+        "grace.sub": "Cancel is free until then. If you leave the app, it starts.",
+        "grace.cancel": "Cancel",
+        "grace.now": "Start now",
+        "grace.why": "Why {credits} credits?",
+        "grace.pref": "Don't wait next time",
+        "grace.hold.title": "Paused \u00b7 {credits} credits",
+        "grace.hold.sub": "Nothing starts until you say so. Your credits are already set aside; starting doesn't charge again.",
+        "grace.hold.start": "Start",
+        "grace.hold.cancel": "Cancel",
+        "grace.hold.expired": "Not started. Nothing was charged.",
+        "grace.hold.retry": "Try again",
+        "grace.started": "Started. About {n} min.",
+        "grace.already": "Already started",
+        "cancel.sheet.title": "Stop this video?",
+        "cancel.sheet.keep": "Keep making",
+        "cancel.sheet.stop": "Stop and get {returns} back",
+        "cancel.sheet.stop_none": "Stop anyway",
+        "cancel.sheet.stop_free": "Cancel, nothing charged",
+        "receipt.window": "Cancelled before starting. Nothing was charged.",
+        "receipt.stopped": "Stopped: {returned} returned, {kept} used.",
+        "settings.grace.row": "Start my videos right away",
+        "settings.grace.sub": "Skip the {seconds} seconds to cancel. The price still shows."
+       },
+       "es": {
+        "grace.title": "{credits} cr\u00e9ditos \u00b7 empieza en {seconds} s",
+        "grace.sub": "Cancelar es gratis hasta entonces. Si sales de la app, empieza.",
+        "grace.cancel": "Cancelar",
+        "grace.now": "Empezar ya",
+        "grace.why": "\u00bfPor qu\u00e9 {credits} cr\u00e9ditos?",
+        "grace.pref": "No esperar la pr\u00f3xima vez",
+        "grace.hold.title": "En pausa \u00b7 {credits} cr\u00e9ditos",
+        "grace.hold.sub": "No empieza hasta que lo digas. Tus cr\u00e9ditos ya est\u00e1n reservados; empezar no cobra otra vez.",
+        "grace.hold.start": "Empezar",
+        "grace.hold.cancel": "Cancelar",
+        "grace.hold.expired": "No empez\u00f3. No se cobr\u00f3 nada.",
+        "grace.hold.retry": "Reintentar",
+        "grace.started": "Empez\u00f3. Unos {n} min.",
+        "grace.already": "Ya empez\u00f3",
+        "cancel.sheet.title": "\u00bfDetener este video?",
+        "cancel.sheet.keep": "Seguir",
+        "cancel.sheet.stop": "Detener y recuperar {returns}",
+        "cancel.sheet.stop_none": "Detener igual",
+        "cancel.sheet.stop_free": "Cancelar, sin cobro",
+        "receipt.window": "Cancelado antes de empezar. No se cobr\u00f3 nada.",
+        "receipt.stopped": "Detenido: {returned} devueltos, {kept} usados.",
+        "settings.grace.row": "Empezar mis videos de inmediato",
+        "settings.grace.sub": "Sin los {seconds} segundos para cancelar. El precio se sigue mostrando."
+       }
+      }
+     },
+     "list": {
+      "version": 1,
+      "active": false,
+      "model": "v2",
+      "credit_scale": 1,
+      "rates_version": "674bae29",
+      "unit": "credits",
+      "rates": {
+       "video": {
+        "first": 1.0,
+        "long": 1.0,
+        "first_minutes": 3,
+        "long_from_minute": 4,
+        "per": "started minute"
+       },
+       "video_4k": {
+        "first": 6.0,
+        "long": 6.0,
+        "first_minutes": 3,
+        "long_from_minute": 4,
+        "per": "started minute"
+       },
+       "sources": {
+        "per_minute": 0.1,
+        "minimum_each": 0.3,
+        "free_seconds": 20,
+        "max_minutes": 240,
+        "per": "started minute of each attached video longer than free_seconds"
+       },
+       "items": {
+        "free": 20,
+        "credits": 0.1,
+        "per": 7,
+        "per_unit": "photos and short videos together"
+       }
+      },
+      "rules": {
+       "rounding": "up_once",
+       "minimum_credits": 1,
+       "max_minutes": 12,
+       "max_credits": 100.0,
+       "committed": true,
+       "line_order": [
+        "video",
+        "video_long",
+        "video_4k",
+        "video_4k_long",
+        "sources",
+        "items"
+       ]
+      },
+      "free": [
+       "first_attachments",
+       "browsing_and_searching_my_media",
+       "price_check",
+       "sharing",
+       "try_again_after_our_failure"
+      ],
+      "examples": [
+       {
+        "id": "ex1",
+        "minutes": 1,
+        "four_k": true,
+        "photos": 84,
+        "source_seconds": [],
+        "credits": 7,
+        "lines": [
+         {
+          "key": "video_4k",
+          "label_key": "credits.line.video_4k",
+          "quantity": 1,
+          "unit": "minute",
+          "per": 1,
+          "rate": 6.0,
+          "credits": 6.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 1
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 64,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 1.0,
+          "detail": {
+           "attachments": 84,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 7
+       },
+       {
+        "id": "ex2",
+        "minutes": 5,
+        "four_k": true,
+        "photos": 84,
+        "source_seconds": [
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         600,
+         600,
+         600
+        ],
+        "credits": 35,
+        "lines": [
+         {
+          "key": "video_4k",
+          "label_key": "credits.line.video_4k",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 6.0,
+          "credits": 18.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_4k_long",
+          "label_key": "credits.line.video_4k_long",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 6.0,
+          "credits": 12.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 5
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 30,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 3.0,
+          "detail": {
+           "videos": 3,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 80,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 1.2,
+          "detail": {
+           "attachments": 100,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.8,
+        "total": 35
+       },
+       {
+        "id": "ex3",
+        "minutes": 0.5,
+        "four_k": false,
+        "photos": 75,
+        "source_seconds": [
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15
+        ],
+        "credits": 3,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 1,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 1.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 1
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 77,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 1.1,
+          "detail": {
+           "attachments": 97,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.9,
+        "total": 3
+       },
+       {
+        "id": "ex4",
+        "minutes": 2,
+        "four_k": false,
+        "photos": 40,
+        "source_seconds": [
+         960
+        ],
+        "credits": 4,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 2.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 2
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 16,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 1.6,
+          "detail": {
+           "videos": 1,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 21,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 0.3,
+          "detail": {
+           "attachments": 41,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.1,
+        "total": 4
+       },
+       {
+        "id": "ex5",
+        "minutes": 5,
+        "four_k": false,
+        "photos": 0,
+        "source_seconds": [
+         2400,
+         2400,
+         2400
+        ],
+        "credits": 17,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 3.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_long",
+          "label_key": "credits.line.video_long",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 2.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 5
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 120,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 12.0,
+          "detail": {
+           "videos": 3,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 17
+       },
+       {
+        "id": "ex6",
+        "minutes": 1,
+        "four_k": false,
+        "photos": 0,
+        "source_seconds": [],
+        "credits": 1,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 1,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 1.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 1
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 1
+       },
+       {
+        "id": "ex7",
+        "minutes": 5,
+        "four_k": false,
+        "photos": 0,
+        "source_seconds": [
+         7200
+        ],
+        "credits": 17,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 3.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_long",
+          "label_key": "credits.line.video_long",
+          "quantity": 2,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 2.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 5
+          }
+         },
+         {
+          "key": "sources",
+          "label_key": "credits.line.sources",
+          "quantity": 120,
+          "unit": "minute",
+          "per": 1,
+          "rate": 0.1,
+          "credits": 12.0,
+          "detail": {
+           "videos": 1,
+           "minimum_each": 0.3,
+           "minimum_applied": 0,
+           "free_seconds": 20
+          }
+         }
+        ],
+        "rounding": 0.0,
+        "total": 17
+       },
+       {
+        "id": "ex8",
+        "minutes": 10,
+        "four_k": false,
+        "photos": 400,
+        "source_seconds": [
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15,
+         15
+        ],
+        "credits": 17,
+        "lines": [
+         {
+          "key": "video",
+          "label_key": "credits.line.video",
+          "quantity": 3,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 3.0,
+          "detail": {
+           "from_minute": 1,
+           "to_minute": 3
+          }
+         },
+         {
+          "key": "video_long",
+          "label_key": "credits.line.video_long",
+          "quantity": 7,
+          "unit": "minute",
+          "per": 1,
+          "rate": 1.0,
+          "credits": 7.0,
+          "detail": {
+           "from_minute": 4,
+           "to_minute": 10
+          }
+         },
+         {
+          "key": "items",
+          "label_key": "credits.line.items",
+          "quantity": 480,
+          "unit": "attachment",
+          "per": 7,
+          "rate": 0.1,
+          "credits": 6.9,
+          "detail": {
+           "attachments": 500,
+           "free": 20
+          }
+         }
+        ],
+        "rounding": 0.1,
+        "total": 17
+       }
+      ],
+      "labels": {
+       "en": {
+        "credits.line.video": "Video",
+        "credits.line.video_long": "Video, minutes 4 and up",
+        "credits.line.video_4k": "4K video",
+        "credits.line.video_4k_long": "4K video, minutes 4 and up",
+        "credits.line.sources": "Long videos we watch",
+        "credits.line.items": "Photos and short videos (the first ones are free)",
+        "credits.line.rounding": "Rounded up once",
+        "credits.line.total": "Total",
+        "credits.unit.minute": "minute",
+        "credits.unit.attachment": "photo or short video",
+        "credits.list.title": "How credits are priced",
+        "credits.reason.failed": "We couldn't finish it",
+        "credits.reason.cancelled": "You stopped it",
+        "credits.reason.lower_use": "Less was used than quoted",
+        "credits.reason.part_dropped": "We couldn't use one of your videos",
+        "credits.reason.not_started": "It did not start",
+        "credits.reason.window_cancel": "Cancelled before it started",
+        "credits.reason.make_good": "From VideoMK support",
+        "credits.line.edit_scenes": "Scenes made again",
+        "credits.line.edit_voices": "Voices made again",
+        "credits.line.edit_length": "Added length",
+        "credits.line.edit_minimum": "Minimum for an edit",
+        "credits.unit.scene": "scene",
+        "credits.unit.second": "second",
+        "credits.stage.watching": "Watching your videos and photos",
+        "credits.stage.writing": "Writing your story",
+        "credits.stage.voices": "Voices and pictures",
+        "credits.stage.making": "Putting it together",
+        "credits.kept.title": "Work already started"
+       },
+       "es": {
+        "credits.line.video": "Video",
+        "credits.line.video_long": "Video, desde el minuto 4",
+        "credits.line.video_4k": "Video 4K",
+        "credits.line.video_4k_long": "Video 4K, desde el minuto 4",
+        "credits.line.sources": "Videos largos que vemos",
+        "credits.line.items": "Fotos y videos cortos (los primeros son gratis)",
+        "credits.line.rounding": "Redondeado una sola vez",
+        "credits.line.total": "Total",
+        "credits.unit.minute": "minuto",
+        "credits.unit.attachment": "foto o video corto",
+        "credits.list.title": "C\u00f3mo se calculan los cr\u00e9ditos",
+        "credits.reason.failed": "No pudimos terminarlo",
+        "credits.reason.cancelled": "Lo detuviste",
+        "credits.reason.lower_use": "Se us\u00f3 menos de lo cotizado",
+        "credits.reason.part_dropped": "No pudimos usar uno de tus videos",
+        "credits.reason.not_started": "No empez\u00f3",
+        "credits.reason.window_cancel": "Cancelado antes de empezar",
+        "credits.reason.make_good": "De soporte de VideoMK",
+        "credits.line.edit_scenes": "Escenas rehechas",
+        "credits.line.edit_voices": "Voces rehechas",
+        "credits.line.edit_length": "Duraci\u00f3n a\u00f1adida",
+        "credits.line.edit_minimum": "M\u00ednimo por una edici\u00f3n",
+        "credits.unit.scene": "escena",
+        "credits.unit.second": "segundo",
+        "credits.stage.watching": "Ver tus videos y fotos",
+        "credits.stage.writing": "Escribir tu historia",
+        "credits.stage.voices": "Voces e im\u00e1genes",
+        "credits.stage.making": "Montarlo todo",
+        "credits.kept.title": "Trabajo ya empezado"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "check": "Auto length: the quote says which length it picked (`auto` with minutes)",
+   "pass": true,
+   "detail": {
+    "minutes": 0.5,
+    "seconds": 30,
+    "recommended_minutes": 1.0,
+    "reason": "media",
+    "capped_by": "balance",
+    "nudge": null,
+    "asked_seconds": null,
+    "facts": {
+     "photos": 10,
+     "clips": 3,
+     "long_videos": 0,
+     "source_seconds": 36.0,
+     "picture_seconds": 48.0
+    },
+    "enabled": true
+   }
+  },
+  {
+   "check": "75 photos and 22 videos in 30 s: the server says some would be left out",
+   "pass": true,
+   "detail": {
+    "fits_all": false,
+    "photos_fit": 13,
+    "clips_fit": 2,
+    "would_leave_out": 82,
+    "suggested_minutes": null,
+    "plan_cap": 30,
+    "limited_by": "plan"
+   }
+  },
+  {
+   "check": "a longer length leaves out no more than a shorter one",
+   "pass": true,
+   "detail": [
+    {
+     "fits_all": false,
+     "photos_fit": 22,
+     "clips_fit": 8,
+     "would_leave_out": 67,
+     "suggested_minutes": null,
+     "plan_cap": 30,
+     "limited_by": "plan"
+    },
+    {
+     "fits_all": false,
+     "photos_fit": 13,
+     "clips_fit": 2,
+     "would_leave_out": 82,
+     "suggested_minutes": null,
+     "plan_cap": 30,
+     "limited_by": "plan"
+    }
+   ]
+  },
+  {
+   "check": "4K costs more than 1080p of the same length",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "a brand-new (Free) account: 60 attachments is an issue plan_photos, the price is still given",
+   "pass": true,
+   "detail": [
+    {
+     "code": "plan_photos",
+     "message": "You can use up to 30 photos in one video. Choose 30 or fewer (you picked 60). Pro lets you use up to 200.",
+     "feature": "photos",
+     "plan": "free",
+     "requires_plan": "pro",
+     "limit": {
+      "photos_per_video": 30
+     },
+     "can_upgrade": false
+    }
+   ]
+  },
+  {
+   "check": "a plan limit is ONE issue at a time (the first the plan check meets: length before photos); the app shows one line",
+   "pass": true,
+   "detail": ""
+  }
+ ],
+ "user_deleted": true
+}

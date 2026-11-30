@@ -80,6 +80,8 @@ def main() -> int:
             "declared_75p_22v_2min": {"target_minutes": 2.0, "resolution": "1080p", "declared": {"photos": 75, "videos": [14.0] * 22}},
             "plain_4k": {"target_minutes": 1.0, "resolution": "2160p"},
             "free_plan_too_many": {"target_minutes": 0.5, "resolution": "1080p", "declared": {"photos": 60, "videos": []}},
+            # R287: the Auto length through the REAL front door (API Gateway checks the request model before the launcher; it refused the word auto until 30 Nov)
+            "auto_length_10p_3v": {"target_minutes": "auto", "resolution": "1080p", "declared": {"photos": 10, "videos": [12.0] * 3}},
         }
         for name, body in cases.items():
             st, q = call("POST", path, body)
@@ -103,6 +105,8 @@ def main() -> int:
             check(f"{name}: credit_scale equals pricing.credit_scale", isinstance(pricing, dict) and q.get("credit_scale") == pricing.get("credit_scale"), (q.get("credit_scale"), pricing))
             for i in q.get("issues") or []:
                 check(f"{name}: issue has code and message", isinstance(i.get("code"), str) and isinstance(i.get("message"), str), i)
+        qa = record["quotes"].get("auto_length_10p_3v") or {}
+        check("Auto length: the quote says which length it picked (`auto` with minutes)", isinstance(qa.get("auto"), dict) and isinstance((qa.get("auto") or {}).get("minutes"), (int, float)), qa.get("auto"))
         q = record["quotes"].get("declared_75p_22v_30s") or {}
         check("75 photos and 22 videos in 30 s: the server says some would be left out", (q.get("capacity") or {}).get("would_leave_out", 0) > 0, q.get("capacity"))
         q2 = record["quotes"].get("declared_75p_22v_2min") or {}
