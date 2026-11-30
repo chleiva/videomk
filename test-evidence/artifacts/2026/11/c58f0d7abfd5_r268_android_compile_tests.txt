@@ -1,0 +1,3 @@
+> Task :app:compileDebugKotlin UP-TO-DATE
+> Task :app:testDebugUnitTest
+BUILD SUCCESSFUL in 3s

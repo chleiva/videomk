@@ -65,13 +65,15 @@ class FeedbackTest {
         } finally { server.close() }
     }
 
-    @Test fun `every feedback and rating string has an English and a Spanish text`() {
+    @Test fun `every feedback string has an English and a Spanish text`() {
         fun names(dir: String): Set<String> {
             val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/$dir/strings_feedback.xml")).documentElement.getElementsByTagName("string")
             return (0 until nodes.length).map { (nodes.item(it) as org.w3c.dom.Element).getAttribute("name") }.toSet()
         }
         val en = names("values"); val es = names("values-es")
         assertEquals(en, es)
-        for (k in listOf("feedback_title", "feedback_intro", "feedback_thanks_body", "rating_ask_title", "rating_rate", "rating_already")) assertTrue(k, k in en)
+        for (k in listOf("feedback_title", "feedback_intro", "feedback_thanks_body")) assertTrue(k, k in en)
+        // The store's own review flow replaced the custom rating sheet (R268): no rating strings may come back.
+        assertTrue(en.none { it.startsWith("rating_") })
     }
 }

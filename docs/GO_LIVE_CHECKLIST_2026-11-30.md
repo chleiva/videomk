@@ -81,7 +81,7 @@ Design done (R266, `docs/PAYMENTS_DESIGN_2026-11-30.md`); nothing built yet. One
 - [ ] Slice 3: Apple (StoreKit 2, plans screen, Restore Purchases, review notes, demo account). About 8 to 10 days.
 - [ ] Slice 4: credit packs on all three channels. About 4 to 6 days.
 - [ ] Slice 5: hardening and revenue report.
-- [~] Before any of it: remove the link in the Android app that opens the website's storage page (it steers people to pay outside Google Play). **L**, in progress
+- [x] Before any of it: the link in the Android app that opened the website's storage page is removed (it steered people to pay outside Google Play); storage-full messages no longer mention a larger plan. **L**
 - [ ] No app ever names another way to pay; an automatic check over the three code bases enforces it.
 - [ ] Products created in each store (lead, through the store APIs once the keys and rights exist); sandbox and licence testers.
 
@@ -139,12 +139,12 @@ Audit done (R267, `docs/STORE_COMPLIANCE_AUDIT_2026-11-30.md`). **Verdict: the i
 - [ ] E2. Sign in with Apple live on production next to Google, or an email-only sign-in for iPhone. Today's test build is email only because both social switches are off on QA. (4.8) **L**, Apple Services ID and key from **O**
 - [ ] E3. One-time consent screen that says photos, video frames, voice and prompts are sent to named AI providers, with a row in Settings and the consent stored on the server. (5.1.2) **L**
 - [ ] E4. "Report this video" inside the app. (1.2; Google Play asks for the same) **L**
-- [ ] E5. Privacy manifest completed (required-reason entries and collected data types); check with Xcode's privacy report. **L**
+- [~] E5. Privacy manifest completed (required-reason entries and collected data types). Built and compiled; still to check with Xcode's privacy report on the store archive. **L**
 - [ ] E6. Privacy policy and terms corrected to match real behaviour: all AI providers named, audio is sent for dictation and video sound, how sharing works, what is stored and for how long. (5.1.1) **L drafts, O signs**
-- [ ] E7. Custom rating prompt replaced by Apple's standard review request. (5.6.1) **L**
-- [ ] E8. "Coming soon" chips, the "Beta" label and test-account lines removed from release builds (both apps). (2.1) **L**
+- [x] E7. Custom rating prompt replaced by Apple's standard review request (and Google's on Android). (5.6.1) **L**
+- [x] E8. "Coming soon" chips, the "Beta" label and test-account lines removed from release builds (both apps). (2.1) **L**
 - [ ] E9. In-app purchase with StoreKit: bought credits never expire, Restore Purchases, no mention of buying on the web, plan credits described as an included allowance. (3.1.1) **L**, follows the payments design
-- [ ] E10. iPhone only for version 1.0 (no iPad build, no iPad screenshots). Lead's recommendation; say if you want iPad. (2.4.1) **L**
+- [x] E10. iPhone only for version 1.0 (no iPad build, no iPad screenshots). Lead's decision; say if you want iPad. (2.4.1) **L**
 - [ ] E11. Age rating answers recorded; position on age checks for the US states that now require them; terms say 16+. (5.1.4) **L** prepares, **O** confirms
 
 **Submission package:**
@@ -169,7 +169,7 @@ Audit done (R267). Passing today: target API level, photo picker without broad m
 - [ ] Content rating, ads declaration, app access instructions for review. **L** prepares, **O** confirms
 - [ ] Developer account type checked: personal accounts created after 13 Nov 2023 need a 12-tester, 14-day closed test before production. **O**
 - [ ] Account deletion web page (Play requires a URL). **L**
-- [ ] "Coming soon" and test-account lines removed (part of E8). **L**
+- [x] "Coming soon" and test-account lines removed (part of E8). **L**
 - [ ] Release build points at production; no debug hooks. **L**
 - [ ] Store listing: texts, screenshots, feature graphic. **L** prepares, **O** approves
 - [ ] GATE: release build tested on a real Android phone; TalkBack pass. **O/L**

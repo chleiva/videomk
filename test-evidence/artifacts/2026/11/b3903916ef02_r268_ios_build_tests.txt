@@ -1,0 +1,5 @@
+** BUILD SUCCEEDED **
+✔ Test askedAgainAtTwentyOneThenThirtyOneThenNever() passed after 0.029 seconds.
+✔ Test stateSurvivesARestartAndTheIdSetIsBounded() passed after 0.079 seconds.
+✔ Suite RatingPromptTests passed after 0.079 seconds.
+✔ Test run with 30 tests in 4 suites passed after 0.079 seconds.
