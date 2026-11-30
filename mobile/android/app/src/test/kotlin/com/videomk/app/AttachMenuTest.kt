@@ -153,4 +153,30 @@ class AttachMenuTest {
         assertEquals("Un video puede usar hasta 6 fotos y videos juntos. Quita algunos y envíalo de nuevo.", RejectText.plain(raw).text)
         assertEquals("Editar y enviar de nuevo", Txt.s(R.string.reject_edit_send))
     }
+
+    // R238 (owner bug, 30 Nov, build 479403): the menu of the attach button opened over the one-time "Attach a long video" hint and cut its words in half.
+    @Test fun `the one-time hint keeps its room but is not drawn while the attach menu is open, and comes back when it closes`() {
+        assertEquals(AttachMenu.Hint.Shown, AttachMenu.hint(summariesOn = true, seen = false, summaryMode = false, listening = false, menuOpen = false))
+        assertEquals(AttachMenu.Hint.Covered, AttachMenu.hint(true, false, false, false, menuOpen = true))
+        assertEquals(AttachMenu.Hint.Shown, AttachMenu.hint(true, false, false, false, menuOpen = false))   // closed again: whole, where it was
+    }
+
+    @Test fun `the hint is gone for good where it does not apply, menu open or not`() {
+        for (menu in listOf(false, true)) {
+            assertEquals("summaries off", AttachMenu.Hint.Gone, AttachMenu.hint(false, false, false, false, menu))
+            assertEquals("already seen", AttachMenu.Hint.Gone, AttachMenu.hint(true, true, false, false, menu))
+            assertEquals("a video is attached", AttachMenu.Hint.Gone, AttachMenu.hint(true, false, true, false, menu))
+            assertEquals("recording", AttachMenu.Hint.Gone, AttachMenu.hint(true, false, false, true, menu))
+        }
+    }
+
+    @Test fun `the menu surface of the dark theme is lighter than the cards and its words read on it, in both themes (WCAG 4_5)`() {
+        for (dark in listOf(false, true)) for (name in listOf("text/surface3 (menu)", "textSecondary/surface3 (menu)")) {
+            val p = DesignTokens.colorPairs.first { it.name == name }
+            val ratio = DesignTokens.contrast(p.fg.hex(dark), p.bg.hex(dark))
+            assertTrue("$name ${if (dark) "dark" else "light"} is $ratio", ratio >= p.minimum)
+        }
+        // one step above the card the menu opens over (surface), so it is not a cut-out of it
+        assertTrue(DesignTokens.contrast(DesignTokens.surface3.hex(true), DesignTokens.background.hex(true)) > DesignTokens.contrast(DesignTokens.surface.hex(true), DesignTokens.background.hex(true)))
+    }
 }

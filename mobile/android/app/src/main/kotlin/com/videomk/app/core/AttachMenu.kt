@@ -8,6 +8,18 @@ package com.videomk.app.core
 object AttachMenu {
     enum class Item(val tag: String) { FromVideoMK("photoMenuMedia"), FromPhone("photoMenuLibrary") }
 
+    /**
+     * The one-time "Attach a long video" hint sits in the dock right above the tool row, exactly where the menu of the attach button opens upwards (R238, owner bug 30 Nov: the menu cut the hint's
+     * words in half). While the menu is open the hint is [Covered]: it keeps its room (nothing above it jumps) and is neither drawn nor read; it is [Shown] again when the menu closes.
+     */
+    enum class Hint { Gone, Shown, Covered }
+
+    fun hint(summariesOn: Boolean, seen: Boolean, summaryMode: Boolean, listening: Boolean, menuOpen: Boolean): Hint = when {
+        !summariesOn || seen || summaryMode || listening -> Hint.Gone
+        menuOpen -> Hint.Covered
+        else -> Hint.Shown
+    }
+
     /** Always these two, in this order (the library is the first, the phone the second). */
     val items: List<Item> = listOf(Item.FromVideoMK, Item.FromPhone)
 

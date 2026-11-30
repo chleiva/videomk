@@ -230,7 +230,7 @@ fun Pill(
                 if (!locked) Icon(Sym.ExpandMore, null, tint = Vmk.colors.textSecondary, modifier = Modifier.size(18.dp))
             }
         }
-        androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = { onExpandedChange(false) }, containerColor = Vmk.colors.surface, shape = RoundedCornerShape(Vmk.radii.card)) { menu() }
+        VmkMenu(expanded, { onExpandedChange(false) }) { menu() }
     }
 }
 
@@ -486,19 +486,37 @@ fun UndoBar(item: com.videomk.app.core.UndoCenter.Item, onUndo: () -> Unit, modi
 }
 
 
-/** The ONE menu: a rounded surface card under its button; rows are an icon and a few words, 48 dp, the destructive one in the danger colour and last. */
+/**
+ * The ONE menu: a rounded surface that floats above the screen, under (or, at the bottom of the screen, above) its button; rows are an icon, a few words and optionally one quiet line, 48 dp.
+ * R238 (owner bug, 30 Nov): in the dark theme the menu was the same colour as the cards it opened over (surface on surface) and a shadow does not show on dark, so a menu over a card read as
+ * a cut-out of it. The menu is therefore one step lighter than the page's cards in the dark theme (surface 3) and has a hairline in both themes, and every menu, the pills' too, uses this.
+ */
 @Composable
 fun VmkMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, containerColor = Vmk.colors.surface, shape = RoundedCornerShape(Vmk.radii.card), content = content)
+    androidx.compose.material3.DropdownMenu(
+        expanded = expanded, onDismissRequest = onDismiss, containerColor = VmkMenuStyle.container(), shape = RoundedCornerShape(Vmk.radii.card),
+        shadowElevation = 8.dp, border = VmkMenuStyle.border(), content = content,
+    )
 }
 
+/** What a menu looks like (colour of its surface, its hairline), one place for the pills' menus, the attach menu and the rest. */
+object VmkMenuStyle {
+    @Composable fun container(): Color = if (Vmk.colors.dark) Vmk.colors.surface3 else Vmk.colors.surface
+    @Composable fun border(): androidx.compose.foundation.BorderStroke = androidx.compose.foundation.BorderStroke(1.dp, if (Vmk.colors.dark) Vmk.colors.textTertiary.copy(alpha = 0.45f) else Vmk.colors.outline)
+}
+
+/**
+ * One menu row: 48 dp at least, an icon, the label, an optional one-line [subtitle] under it (why a row is limited) and an optional [trailing] tag.
+ * [selected] is for a choice list (checkmark, and TalkBack says "selected" or "not selected"); leave it null for an action ("Rename", "From VideoMK"): saying "not selected" over an action is noise.
+ */
 @Composable
-fun VmkMenuItem(text: String, icon: ImageVector?, modifier: Modifier = Modifier, danger: Boolean = false, selected: Boolean = false, enabled: Boolean = true, trailing: String? = null, onClick: () -> Unit) {
+fun VmkMenuItem(text: String, icon: ImageVector?, modifier: Modifier = Modifier, danger: Boolean = false, selected: Boolean? = null, enabled: Boolean = true, trailing: String? = null, subtitle: String? = null, onClick: () -> Unit) {
     val c = if (danger) Vmk.colors.danger else Vmk.colors.text
+    val label: @Composable () -> Unit = { Text(text, style = MaterialTheme.typography.bodyLarge, color = if (enabled) c else Vmk.colors.textTertiary, fontWeight = if (selected == true) FontWeight.SemiBold else FontWeight.Normal) }
     androidx.compose.material3.DropdownMenuItem(
-        text = { Text(text, style = MaterialTheme.typography.bodyLarge, color = if (enabled) c else Vmk.colors.textTertiary, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) },
+        text = if (subtitle == null) label else ({ Column(Modifier.widthIn(max = 260.dp)) { label(); Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary) } }),
         leadingIcon = icon?.let { i -> { Icon(i, null, tint = if (danger) Vmk.colors.danger else Vmk.colors.textSecondary, modifier = Modifier.size(22.dp)) } },
-        trailingIcon = if (selected) ({ Icon(Sym.Check, null, tint = Vmk.colors.primary, modifier = Modifier.size(20.dp)) }) else trailing?.let { t -> { Text(t, style = MaterialTheme.typography.labelMedium, color = Vmk.colors.primary, modifier = Modifier.clip(CircleShape).background(Vmk.colors.primaryContainer).padding(horizontal = Vmk.space.s, vertical = 2.dp)) } },
-        enabled = enabled, onClick = onClick, modifier = modifier.heightIn(min = Vmk.minTouch).semantics { this.selected = selected },
+        trailingIcon = if (selected == true) ({ Icon(Sym.Check, null, tint = Vmk.colors.primary, modifier = Modifier.size(20.dp)) }) else trailing?.let { t -> { Text(t, style = MaterialTheme.typography.labelMedium, color = Vmk.colors.primary, modifier = Modifier.clip(CircleShape).background(Vmk.colors.primaryContainer).padding(horizontal = Vmk.space.s, vertical = 2.dp)) } },
+        enabled = enabled, onClick = onClick, modifier = modifier.heightIn(min = Vmk.minTouch).then(if (selected != null) Modifier.semantics { this.selected = selected } else Modifier),
     )
 }
