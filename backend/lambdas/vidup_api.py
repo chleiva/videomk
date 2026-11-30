@@ -18,7 +18,7 @@ import boto3
 from botocore.client import Config
 from botocore.exceptions import ClientError
 
-from common import i18n, intake, plans, vidup as V
+from common import ai_consent, i18n, intake, plans, vidup as V
 from common import library as lib
 from common import library_video_raw as raw
 from common import vidup_prepare as prepare
@@ -261,6 +261,10 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         return _resp(204)
     if cid and not V.ID_RE.match(cid):
         return _err(404, "not_found", "vidup.not_found", loc)
+    if method == "POST" and (path.rstrip("/").endswith("/from-library") or path.rstrip("/").endswith("/analyse")):   # R269: these two start the analysis of the person's video by AI providers: they need the AI data consent (knob `ai_consent_required`, off by default)
+        held = ai_consent.refusal(user, loc)
+        if held:
+            return held
     if method == "POST" and not cid and path.rstrip("/").endswith("/from-library"):
         return from_library(user, event, loc)
     if method == "POST" and not cid:

@@ -12,7 +12,7 @@ import logging
 import uuid
 from typing import Any, Dict
 
-from common import dictation, i18n, plans, stt
+from common import ai_consent, dictation, i18n, plans, stt
 from common.http import json_response
 from common.identity import extract_cognito_sub
 
@@ -32,6 +32,9 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     if not path_user or path_user != user:
         return json_response(403, {"message": i18n.t("err.forbidden", loc)})
     cfg = plans.config()
+    held = ai_consent.refusal(user, loc, cfg)   # R269: the recording goes to a speech provider, so the person must have agreed (only where the knob `ai_consent_required` is on); before the audio is even read
+    if held:
+        return held
     try:
         body = json.loads(event.get("body") or "{}")
         if not isinstance(body, dict) or not isinstance(body.get("audio"), str):

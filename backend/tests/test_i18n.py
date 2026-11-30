@@ -117,7 +117,7 @@ def test_english_text_is_unchanged(key, params, text):
 
 
 def test_every_english_key_is_in_the_golden_table():
-    assert {k for k, _, _ in ENGLISH_BEFORE} >= {k for k in i18n.EN if not k.startswith(("cap.", "deck.", "uploads.too_many_decks", "feedback.", "wm.", "retry.", "making.", "plan.", "dictation.", "vidup.", "library.video", "look.", "intake.", "polyglot.", "fail.", "lv.", "eta."))}   # the deck, watermark, retry, Making and look-note messages are new (tests/test_deck.py, tests/test_watermark.py, tests/test_video_retry.py, tests/test_making_status.py and tests/test_intake_looks.py and tests/test_polyglot.py and tests/test_eta_r259.py check them)
+    assert {k for k, _, _ in ENGLISH_BEFORE} >= {k for k in i18n.EN if not k.startswith(("cap.", "deck.", "uploads.too_many_decks", "feedback.", "consent.", "wm.", "retry.", "making.", "plan.", "dictation.", "vidup.", "library.video", "look.", "intake.", "polyglot.", "fail.", "lv.", "eta."))}   # the deck, watermark, retry, Making and look-note messages are new (tests/test_deck.py, tests/test_watermark.py, tests/test_video_retry.py, tests/test_making_status.py and tests/test_intake_looks.py and tests/test_polyglot.py and tests/test_eta_r259.py check them)
 
 
 # ---------- Spanish where a locale is sent, English where not
@@ -132,7 +132,7 @@ def test_capabilities_handler_spanish_and_english(monkeypatch):
     assert es["statusCode"] == en["statusCode"] == 200
     b_es, b_en = json.loads(es["body"]), json.loads(en["body"])
     assert [a["label"] for a in b_es["aspects"]] == ["Horizontal", "Vertical", "Cuadrado", "Retrato"] and [a["label"] for a in b_en["aspects"]][0] == "Landscape"
-    assert {k: v for k, v in b_en.items() if k not in ("looks", "looks_with_media", "quote", "pricing", "usage")} == json.loads(json.dumps(fo.capabilities()))   # looks (and the top-level looks_with_media flag the Android client reads), quote, pricing and usage (R262): added by the handler (tests/test_looks.py)
+    assert {k: v for k, v in b_en.items() if k not in ("looks", "looks_with_media", "quote", "pricing", "usage", "ai_consent")} == json.loads(json.dumps(fo.capabilities()))   # looks (and the top-level looks_with_media flag the Android client reads), quote, pricing and usage (R262): added by the handler (tests/test_looks.py)
     assert next(r for r in b_es["resolutions"] if r["id"] == "2160p")["note"].startswith("4K (2160p) cuesta 3 veces los créditos")
     youtube = next(p for p in b_es["platforms"] if p["id"] == "youtube")
     assert youtube["note"] == "Horizontal 16:9 · 1080p · unos 3 min" and youtube["note_4k"] is None

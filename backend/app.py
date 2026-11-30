@@ -64,6 +64,7 @@ if app.node.try_get_context("share"):  # share links for videos (docs/SHARE_PREV
         raise SystemExit("Pass -c sharePoolId=<Cognito user pool id> -c shareClientIds=<app client ids, comma separated> -c shareVideosTable=<the main stack's videos table name> (see the main stack's outputs and the doc).")
     ShareStack(app, f"videomk-{_stage}-share", stage=_stage, videos_table_name=str(app.node.try_get_context("shareVideosTable") or ""), assets_bucket=f"videomk-{_stage}-{_cfg['account']}",
                user_pool_id=str(_pool), client_ids=[c for c in str(_clients).split(",") if c], share_host=app.node.try_get_context("shareHost"), cert_arn=app.node.try_get_context("shareCertArn"),
+               feedback_table_name=str(app.node.try_get_context("shareFeedbackTable") or "") or None,   # R269: the main stack's FeedbackTableName output; turns on "Report this video" on the public page
                env=cdk.Environment(account=_cfg["account"], region=_cfg["region"]))
     app.synth()
     raise SystemExit(0)

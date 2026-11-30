@@ -75,6 +75,12 @@ Nothing is built. The plug-in point: a Lambda on a DynamoDB Stream of the table 
 3. Prod SES: the `videomk-mail` stack must be deployed (identity `videomk.com`, DKIM). In the sandbox the recipient must be verified.
 4. Web: nothing to configure; the "Feedback" menu entry and the link after a video appear with the next site deploy. The iPhone and Android apps code against section 1.
 
+## 8. Reports of a video (R269)
+
+`kind: "content_report"` is "Report this video" (store review 1.2, Google Play AI-generated content). Same route, same table, same daily email; details in `docs/AI_CONSENT_AND_REPORT_2026-11-30.md`.
+Body: `{"kind": "content_report", "video_id": "<the video's id>", "reason": "harmful|misleading|privacy|other", "text": "optional, at most 1000", "app", "version", "locale", "context": "optional"}`; `video_id` and `reason` are required, `text` may be empty, `context` defaults to `video_report`. The stored row carries `video_id` and `reason` (other kinds never do). It uses the same rate limit as feedback.
+From the public share page the report arrives without an account (`share_report.py` in the share stack): `userId` `anonymous`, `app` `share`, `video_id` `share:<share token>`, `share_token`, `source`. The daily email lists reports first (`=== content_report (n) ===`, one `REPORT of video <id> (reason: ...)` line each). Find the video of a share token: scan the videos table for `share_token = <token>`.
+
 ## Rating prompt (Android)
 
 Code: `core/RatingPrompt.kt` (pure: `WatchTracker`, `RatingState`, `RatingPrompt`, injected clock and storage), `data/RatingStore.kt` (SharedPreferences `videomk_rating`, wiped with the account), `data/StoreReview.kt`, `ui/RatingUi.kt`. Tests: `RatingPromptTest`.

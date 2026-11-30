@@ -14,7 +14,7 @@ import os
 import shutil
 from typing import List, Optional
 
-from aws_cdk import CfnOutput, Duration, RemovalPolicy, Stack, aws_cloudfront as cf, aws_cloudfront_origins as origins, aws_iam as iam, aws_lambda as _lambda, aws_logs as logs, aws_s3 as s3
+from aws_cdk import CfnOutput, Duration, Fn, RemovalPolicy, Stack, aws_cloudfront as cf, aws_cloudfront_origins as origins, aws_dynamodb as dynamodb, aws_iam as iam, aws_lambda as _lambda, aws_logs as logs, aws_s3 as s3
 from aws_cdk import aws_apigatewayv2 as apigw2, aws_apigatewayv2_authorizers as authorizers, aws_apigatewayv2_integrations as integrations
 from aws_cdk import aws_certificatemanager as acm
 from constructs import Construct
@@ -31,14 +31,14 @@ def bundle(out_dir: Optional[str] = None) -> str:
     out = out_dir or os.path.join(HERE, "build", "share_fn")
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out)
-    for name in ("share_api.py", "share_page.py"):
+    for name in ("share_api.py", "share_page.py", "share_report.py"):
         shutil.copyfile(os.path.join(HERE, "lambdas", "share", name), os.path.join(out, name))
     return out
 
 
 class ShareStack(Stack):
     def __init__(self, scope: Construct, cid: str, *, stage: str, videos_table_name: str, assets_bucket: str, user_pool_id: str, client_ids: List[str], share_host: Optional[str] = None,
-                 cert_arn: Optional[str] = None, bundle_dir: Optional[str] = None, **kw) -> None:
+                 cert_arn: Optional[str] = None, bundle_dir: Optional[str] = None, feedback_table_name: Optional[str] = None, **kw) -> None:
         super().__init__(scope, cid, **kw)
         keep = RemovalPolicy.RETAIN if stage == "prod" else RemovalPolicy.DESTROY
         bucket = s3.Bucket(self, "ShareBucket", block_public_access=s3.BlockPublicAccess.BLOCK_ALL, encryption=s3.BucketEncryption.S3_MANAGED, enforce_ssl=True,
@@ -74,6 +74,36 @@ class ShareStack(Stack):
         bucket.grant_delete(func)
         func.add_to_role_policy(iam.PolicyStatement(actions=["cloudfront:CreateInvalidation"], resources=[f"arn:aws:cloudfront::{self.account}:distribution/{dist.distribution_id}"]))
 
+        # ---- R269: "Report this video" on the public page (docs/AI_CONSENT_AND_REPORT_2026-11-30.md). Needs the feedback table's NAME (-c shareFeedbackTable=<main stack output FeedbackTableName>); without it
+        # the pages carry no report link (REPORT_ENABLED is set on the share function only here), so no link ever leads nowhere.
+        report_api = None
+        if feedback_table_name:
+            limits = dynamodb.Table(self, "ReportLimits", partition_key=dynamodb.Attribute(name="pk", type=dynamodb.AttributeType.STRING), billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
+                                    time_to_live_attribute="ttl", removal_policy=RemovalPolicy.DESTROY)   # counters and the day's salt only; everything expires within about a day
+            rlog = logs.LogGroup(self, "ReportLogs", log_group_name=f"/aws/lambda/{name}-report", retention=logs.RetentionDays.TWO_WEEKS, removal_policy=RemovalPolicy.DESTROY)
+            report_fn = _lambda.Function(
+                self, "ReportFn", function_name=f"{name}-report", runtime=_lambda.Runtime.PYTHON_3_12, architecture=_lambda.Architecture.X86_64, handler="share_report.handler",
+                code=_lambda.Code.from_asset(bundle(bundle_dir)), timeout=Duration.seconds(10), memory_size=256, log_group=rlog, reserved_concurrent_executions=5,   # a flood cannot use the account's concurrency
+                environment={"FEEDBACK_TABLE": feedback_table_name, "LIMITS_TABLE": limits.table_name, "SHARE_BUCKET": bucket.bucket_name},
+                description="Report a shared video from its public page: form, limits, one row in the feedback table (R269)")
+            report_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:PutItem"], resources=[f"arn:aws:dynamodb:{self.region}:{self.account}:table/{feedback_table_name}"]))   # write only
+            limits.grant_read_write_data(report_fn)
+            func.add_environment("REPORT_ENABLED", "1")   # the pages made from now on carry the "Report this video" link (share_page.render report_link); pages made before do not
+            report_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject"], resources=[bucket.arn_for_objects("*/index.html")]))   # is the share live? (HeadObject on its page; nothing else is readable)
+            report_api = apigw2.HttpApi(self, "ReportApi", api_name=f"{name}-report", create_default_stage=True)
+            report_api.add_routes(path="/report", methods=[apigw2.HttpMethod.GET, apigw2.HttpMethod.POST], integration=integrations.HttpLambdaIntegration("ReportInt", report_fn))
+            stage_l1 = report_api.default_stage.node.default_child   # the platform's own ceiling in front of the function's counters: 5 requests a second, bursts of 10
+            stage_l1.default_route_settings = apigw2.CfnStage.RouteSettingsProperty(throttling_rate_limit=5, throttling_burst_limit=10)
+            report_origin = origins.HttpOrigin(Fn.select(2, Fn.split("/", report_api.api_endpoint)), protocol_policy=cf.OriginProtocolPolicy.HTTPS_ONLY)
+            report_headers = cf.ResponseHeadersPolicy(self, "ReportHeaders", security_headers_behavior=cf.ResponseSecurityHeadersBehavior(
+                content_type_options=cf.ResponseHeadersContentTypeOptions(override=True),
+                referrer_policy=cf.ResponseHeadersReferrerPolicy(referrer_policy=cf.HeadersReferrerPolicy.NO_REFERRER, override=True),
+                strict_transport_security=cf.ResponseHeadersStrictTransportSecurity(access_control_max_age=Duration.days(365), include_subdomains=True, override=True)))   # the function sets its own content security policy
+            report_origin_policy = cf.OriginRequestPolicy(self, "ReportOriginPolicy", header_behavior=cf.OriginRequestHeaderBehavior.allow_list("CloudFront-Viewer-Address", "Accept-Language", "Content-Type"),
+                                                          query_string_behavior=cf.OriginRequestQueryStringBehavior.all(), cookie_behavior=cf.OriginRequestCookieBehavior.none())
+            dist.add_behavior("/report", report_origin, viewer_protocol_policy=cf.ViewerProtocolPolicy.HTTPS_ONLY, allowed_methods=cf.AllowedMethods.ALLOW_ALL, cache_policy=cf.CachePolicy.CACHING_DISABLED,
+                              origin_request_policy=report_origin_policy, response_headers_policy=report_headers)
+
         auth = authorizers.HttpJwtAuthorizer("ShareJwt", f"https://cognito-idp.{self.region}.amazonaws.com/{user_pool_id}", jwt_audience=client_ids)
         api = apigw2.HttpApi(self, "ShareApi", api_name=name, cors_preflight=apigw2.CorsPreflightOptions(
             allow_origins=["*"], allow_headers=["Content-Type", "Authorization"], allow_methods=[apigw2.CorsHttpMethod.GET, apigw2.CorsHttpMethod.POST, apigw2.CorsHttpMethod.DELETE]))
@@ -83,4 +113,6 @@ class ShareStack(Stack):
         CfnOutput(self, "ShareApiUrl", value=api.api_endpoint)
         CfnOutput(self, "ShareBucketName", value=bucket.bucket_name, description="Pass to the main stack: -c shareBucket=<this> (account and video deletion take shared links back)")
         CfnOutput(self, "ShareHost", value=host)
+        if report_api is not None:
+            CfnOutput(self, "ShareReportApiUrl", value=report_api.api_endpoint, description="The public report route (reached on the share host as /report); rate limited")
         CfnOutput(self, "ShareDistributionId", value=dist.distribution_id)

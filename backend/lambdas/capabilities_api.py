@@ -8,7 +8,7 @@ from typing import Any, Dict
 import logging
 import time
 
-from common import first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, lv_plan, ops_switches, plans, pricing, wallet, watermark_store
+from common import ai_consent, first_video, recovery, vidup, dictation, free_grants, i18n, look_choice, looks as look_flags, lv_plan, ops_switches, plans, pricing, wallet, watermark_store
 from common.http import json_response
 from common.identity import extract_cognito_sub
 from engine import background_wish, format_options   # NOT engine.background: it imports numpy, which this Lambda does not have (R217)
@@ -146,6 +146,10 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         body["usage"] = bool(plans.config().get("usage_api_on"))   # R262: GET .../usage/{activity,receipt/{id},summary} answer (false until the knob is on: an app shows Usage only when true)
     except Exception:   # noqa: BLE001
         logger.exception("CAPABILITIES_PRICING_FAILED")
+    try:   # R269: the AI data consent (docs/AI_CONSENT_AND_REPORT_2026-11-30.md): `required` (the server refuses without it), the current `version`, whether THIS account `consented`, the provider list and the privacy page. Read only; a failure only leaves the block out
+        body["ai_consent"] = ai_consent.status(user, loc)
+    except Exception:   # noqa: BLE001
+        logger.exception("CAPABILITIES_AI_CONSENT_FAILED")
     creation = ops_switches.creation_state(loc)   # the owner's switch "stop all new videos" (the launcher then answers 503 `maintenance`); fails open
     if creation["paused"]:   # only then: `creation: {"paused": true, "code": "maintenance", "message": ...}`, so the apps can say it before the tap (absent = running)
         body["creation"] = creation

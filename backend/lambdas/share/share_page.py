@@ -28,6 +28,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
     "pl": {"made": "Stworzone w VideoMK", "default_desc": "Krótki film objaśniający z lektorem, stworzony w VideoMK.", "cta": "Stwórz własny film"},
     "fi": {"made": "Tehty VideoMK:lla", "default_desc": "Lyhyt selittävä video selostuksella, tehty VideoMK:lla.", "cta": "Tee oma videosi"},
 }
+REPORT_LINK = {"en": "Report this video", "es": "Denunciar este video"}   # R269: the report form (share_report.py) is in English and Spanish; the other languages show the English link
 OG_LOCALE = {"en": "en_US", "es": "es_ES", "fr": "fr_FR", "de": "de_DE", "it": "it_IT", "pt": "pt_PT", "nl": "nl_NL", "pl": "pl_PL", "fi": "fi_FI"}
 RATIOS = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080), "4:5": (1080, 1350)}
 
@@ -59,7 +60,7 @@ def blurb(description: Optional[str]) -> str:
 
 
 def render(*, host: str, token: str, title: str, description: str = "", language: str = "en", aspect: str = "16:9", has_cover: bool = True, has_poster: bool = True,
-           video_tags: bool = False, duration_s: Optional[int] = None) -> str:
+           video_tags: bool = False, duration_s: Optional[int] = None, report_link: bool = False) -> str:
     """The page for one share. `host`: the share host, e.g. "share.videomk.com". `video_tags`: also write og:video / twitter:player (off unless the research
     in the doc says a platform plays it: today none of the ones people share to does, and some drop the image when the video tag is there)."""
     if not valid_token(token):
@@ -104,7 +105,8 @@ def render(*, host: str, token: str, title: str, description: str = "", language
     body = (f'<main><div class="v" style="aspect-ratio:{ratio};max-width:{maxw}">'
             f'<video controls playsinline preload="metadata" {"poster=" + chr(34) + e(poster) + chr(34) if has_poster else ""} src="{e(video)}"></video></div>'
             f'<h1>{e(title)}</h1><p>{e(desc)}</p>'
-            f'<p class="m"><a href="https://videomk.com/" rel="noopener">{e(st["made"])}</a> · <a href="https://videomk.com/" rel="noopener">{e(st["cta"])}</a></p></main>')
+            f'<p class="m"><a href="https://videomk.com/" rel="noopener">{e(st["made"])}</a> · <a href="https://videomk.com/" rel="noopener">{e(st["cta"])}</a></p>'
+            + (f'<p class="m"><a href="/report?t={e(token)}&amp;l={lang if lang in REPORT_LINK else "en"}" rel="nofollow">{e(REPORT_LINK.get(lang, REPORT_LINK["en"]))}</a></p>' if report_link else "") + '</main>')
     css = ("html{color-scheme:light dark}body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#fff;color:#11142b}"
            "main{max-width:960px;margin:0 auto;padding:16px}.v{width:100%;margin:0 auto 16px;background:#000;border-radius:12px;overflow:hidden}"
            "video{width:100%;height:100%;display:block}h1{font-size:1.5rem;line-height:1.25;margin:0 0 8px}p{margin:0 0 12px}.m{font-size:.875rem;opacity:.75}a{color:inherit}"

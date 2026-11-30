@@ -470,6 +470,7 @@ class BackendStack(Stack):
         wallet_res = user_id.add_resource("wallet")
         usage_res = user_id.add_resource("usage")   # R262 (docs/CREDITS_LEDGER_AND_USAGE_API_2026-11-30.md): GET usage/{activity, receipt/{id}, summary}: ONE greedy child, served by the wallet function (wallet_api.py -> usage_api.py)
         usage_proxy = usage_res.add_resource("{proxy+}")
+        consent_res = user_id.add_resource("ai-consent")   # R269 (docs/AI_CONSENT_AND_REPORT_2026-11-30.md): GET / PUT / DELETE the AI data consent, served by the wallet function (wallet_api.consent_route). Native apps only: no CORS preflight (the web app adds one when it gets the sheet)
         uploads_res = user_id.add_resource("uploads")
 
         user_pool = cognito.UserPool(
@@ -541,6 +542,8 @@ class BackendStack(Stack):
         video_item.add_method("GET", apigw.LambdaIntegration(get_video_fn, proxy=True), **cognito_auth)
         wallet_res.add_method("GET", apigw.LambdaIntegration(wallet_fn, proxy=True), **cognito_auth)
         usage_proxy.add_method("GET", apigw.LambdaIntegration(wallet_fn, proxy=True, allow_test_invoke=False, scope_permission_to_method=False), **cognito_auth)   # one permission for the function on this API, not one per method
+        for consent_method in ("GET", "PUT", "DELETE"):   # one Lambda permission for the function on this API (scope_permission_to_method=False), not one per method: 1 resource + 3 methods
+            consent_res.add_method(consent_method, apigw.LambdaIntegration(wallet_fn, proxy=True, allow_test_invoke=False, scope_permission_to_method=False), **cognito_auth)
         uploads_res.add_method("POST", apigw.LambdaIntegration(uploads_fn, proxy=True), **cognito_auth)
 
         # The creation options (docs/CREATE_OPTIONS_FLOW.md): GET /capabilities, and the ready formats/languages the launcher enforces. `-c readyAspects=16:9,9:16 -c betaAspects=9:16` switches vertical on.

@@ -24,7 +24,7 @@ import prepare_media
 import understand_media   # R251: the long library videos are understood (a digest) before the plan and the moments the plan shows are cut after it (lambdas/understand_media.py)
 import quote_api   # R248: POST .../videos/quote and the price rules Create shares with it
 import video_retry
-from common import deck_limits, dictation, fanout, i18n, own_media_only, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
+from common import ai_consent, deck_limits, dictation, fanout, i18n, own_media_only, pricing, treatment_switch, recovery, understand, vidup, intake, library, look_choice, looks, ops_switches, plans, safety, usage, wallet, watermark_store
 from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
@@ -613,6 +613,10 @@ def handler(event: Dict[str, Any], context: Any):
         stopped = ops_switches.maintenance(event)
         if stopped:
             return stopped
+    if method not in ("GET", "DELETE") and not resource.endswith("/{video_id}/cancel"):   # R269: generate, retry and resume send the person's content to AI providers: they need the AI data consent (knob `ai_consent_required`, off by default; docs/AI_CONSENT_AND_REPORT_2026-11-30.md)
+        held = ai_consent.refusal_for_event(event)
+        if held:
+            return held
     if resource.endswith("/{video_id}/retry"):   # POST /users/{user_id}/videos/{video_id}/retry: the same video again (lambdas/video_retry.py)
         return video_retry.retry_handler(event, context)
     if resource.endswith("/{video_id}/resume"):   # POST /users/{user_id}/videos/{video_id}/resume: the same video from where it stopped, no charge (docs/VIDEO_RECOVERY_2026-11-29.md)

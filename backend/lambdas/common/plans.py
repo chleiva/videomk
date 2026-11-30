@@ -135,6 +135,9 @@ KNOBS: Dict[str, tuple] = {
     "ledger_on": (False, "bool", None, None),                    # True: every credit movement also writes ONE ledger row in the same DynamoDB transaction as the wallet change (common/ledger.py). Off: the wallet code is byte-for-byte what it was
     "usage_api_on": (False, "bool", None, None),                 # True: GET /users/{id}/usage/{activity,receipt/{id},summary} answer (404 otherwise); `capabilities.usage` follows it
     "ledger_retention_months": (25, "int", 1, 120),              # ledger rows and day counters are removed by the table's TTL this many months after they were written
+    # ---- R269 (docs/AI_CONSENT_AND_REPORT_2026-11-30.md): permission to send a person's content to AI providers. DARK: nothing is refused until `ai_consent_required` is true
+    "ai_consent_version": (1, "int", 1, 1000),                   # R269: the version of the consent text and provider list a person must have agreed to. Raise it to ask everybody again at their next action. No deploy
+    "ai_consent_required": (False, "bool", None, None),          # R269: True: generate, retry, resume, Better dictation and the video-upload analysis answer 403 `ai_consent_required` until the account agreed to the current version. False: never refused (released builds keep working); the apps ask anyway
 }
 CADENCES = ("daily", "weekly")
 PRICING_MODELS = ("v1", "v2")
