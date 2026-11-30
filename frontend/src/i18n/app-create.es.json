@@ -299,5 +299,6 @@
  "cx.item.cant_cut": "Este navegador no puede preparar un video tan grande. Prueba con otro navegador, o agrégalo desde la biblioteca de VideoMK.",
  "cx.item.cut_failed": "No pudimos preparar este video.",
  "cx.item.not_allowed": "Ahora no se pueden agregar videos.",
- "cx.item.gone": "Este video ya no está en tu biblioteca."
+ "cx.item.gone": "Este video ya no está en tu biblioteca.",
+ "create.xref_used_line": "Ya usaste tu devolución única de Animado. Desde ahora, los videos Animado usan créditos como cualquier otro video. Seguimos mejorándolo."
 }

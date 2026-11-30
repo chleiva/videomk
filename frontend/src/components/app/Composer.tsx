@@ -40,8 +40,9 @@ import type { Answer, Capabilities, Form, Question } from "../../lib/create";
 import { capsNotice, classifyCaps, loadCaps } from "../../lib/capsLoad";
 import type { CapsPhase, CapsProblem } from "../../lib/capsLoad";
 import CapsLine, { SpokenCaps, spokenCaps } from "./CapsLine";
-import { AUTO, colorsApply, experimentalLine, loadLook, lookHints, normalizeChoice, optionOf, presetFor, saveLook } from "../../lib/looks";
+import { AUTO, colorsApply, experimentalLine, isExperimental, loadLook, lookHints, normalizeChoice, optionOf, presetFor, saveLook } from "../../lib/looks";
 import type { LookChoice } from "../../lib/looks";
+import { noteRefundLineSeen, refundLineSeen, showRefundLine } from "../../lib/experimentalRefund";
 import { createLock, planName } from "../../lib/plan";
 import { DECK_ASPECT, deckAspectWarning, deckCredits, deckGenerateExtras, deckMinutes } from "../../lib/deck";
 import { dictationSupported, speechLang, startDictation } from "../../lib/dictation";
@@ -291,6 +292,11 @@ export default function Composer() {
   const videoCount = attachedN - totalPhotos;
   const lookCtx = useMemo(() => ({ photos: attachedN > 0, deck: deckActive }), [attachedN > 0, deckActive]); // eslint-disable-line react-hooks/exhaustive-deps
   const pick = f?.pick ?? AUTO;
+  // R277: once the one-time experimental refund is used, the first few times the person chooses Cartoon a calm line says what happens from here (never a dialog)
+  const [xrefSeen] = useState(() => refundLineSeen());
+  const xrefLine = !!c.looks && pick.look !== "auto" && showRefundLine(isExperimental(pick.look, c.experimental), c.experimental?.refund, xrefSeen);
+  const xrefNoted = useRef(false);
+  useEffect(() => { if (xrefLine && !xrefNoted.current) { xrefNoted.current = true; noteRefundLineSeen(); } }, [xrefLine]);
   useEffect(() => {   // with the server's `looks_with_media` nothing happens here: a chosen look is kept with media (normalizeChoice); only a presentation or an older server still resets one
     if (!c.looks) return;
     const n = normalizeChoice(pick, c.looks, lookCtx);
@@ -688,6 +694,7 @@ export default function Composer() {
 
         {lookLine && <p className="look-reset" role="status">{lookLine}</p>}{/* right above the pill it explains; it goes with the next choice */}
         {looks && pick.look !== "auto" && (() => { const l = experimentalLine(pick.look, optionOf(looks, pick.look)?.label ?? pick.look, c.experimental, (name) => t("create.experimental_note", { look: name })); return l ? <p className="look-reset" data-testid="exp-line-create">{l}</p> : null; })()}{/* R275: one calm line while an experimental look is chosen; no dialog, no question */}
+        {xrefLine && <p className="look-reset" data-testid="xref-line-create">{t("create.xref_used_line")}</p>}
         </div>
 
         {locked ? (

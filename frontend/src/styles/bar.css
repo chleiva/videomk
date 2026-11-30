@@ -215,6 +215,8 @@
 .info-look { width: 100%; }
 .info-look .eyebrow { margin-bottom: var(--space-2); }
 .info-look-name { font-size: var(--fs-body); font-weight: 600; }
+.info-refund { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }   /* R277: the quiet row of the one-time refund */
+.info-refund-title { font-size: var(--fs-body); font-weight: 600; margin: 0; }
 .app-shell .menu button.is-danger { color: var(--danger); }
 .credits-plan { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2) var(--space-3); }
 .plan-chip { display: inline-flex; align-items: center; height: 1.75rem; padding: 0 var(--space-3); border-radius: var(--radius-pill); background: var(--primary-container); color: var(--primary); font-weight: 700; }

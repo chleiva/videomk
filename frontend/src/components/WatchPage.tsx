@@ -10,7 +10,9 @@ import { Sheet, Spinner, useToast } from "./ui";
 import { IconButton } from "./ui/IconButton";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
-import { cancelVideo } from "../lib/api";
+import { cancelVideo, requestExperimentalRefund } from "../lib/api";
+import { parseVideoRefund, refundView } from "../lib/experimentalRefund";
+import type { VideoRefund } from "../lib/experimentalRefund";
 import { getCapabilities } from "../lib/create";
 import { experimentalLabel, parseVideoLook } from "../lib/looks";
 import { leftOutLine } from "../lib/attachItems";
@@ -27,7 +29,7 @@ import { useLocale } from "../lib/useLocale";
 
 const POLL_MS = 5000;   // while the video is being made this page follows it (same call, same pace as the list)
 
-interface Known { experimental?: boolean; title?: string; editable?: boolean; duration_s?: number | null; preview_gif_url?: string | null; cover_url?: string | null; look?: VideoLook | null }
+interface Known { experimental?: boolean; experimental_refund?: VideoRefund; title?: string; editable?: boolean; duration_s?: number | null; preview_gif_url?: string | null; cover_url?: string | null; look?: VideoLook | null }
 const DELETE_HANDOFF = "vmk_delete_handoff";   // read by the Videos page, which deletes with "Deleted · Undo" (one place deletes)
 
 /** "Whiteboard", "Cartoon · Fox, Bear · Hand-drawn board": the look the video got, in the server's own words when capabilities has them. */
@@ -61,6 +63,8 @@ export default function WatchPage() {
   const [look, setLook] = useState<VideoLook | null>(info.look ?? null);   // the look the video got (the record's `look`; absent on an older server)
   const [experimental, setExperimental] = useState<boolean>(info.experimental === true);   // R275: the record says its look is experimental: a small tag in Details
   const [expCaps, setExpCaps] = useState<ExperimentalCaps | undefined>(undefined);          // the server's word for the tag, read with the looks when Details opens
+  const [xref, setXref] = useState<VideoRefund | undefined>(info.experimental_refund);        // R277: this video's one-time goodwill refund (an offer, or refunded); absent while the server does not offer it
+  const [xrefAsk, setXrefAsk] = useState<"ask" | "busy" | null>(null);
   const [looks, setLooks] = useState<LooksCaps | null>(null);              // the names of looks and characters, read when Details opens
   const [stopping, setStopping] = useState<"ask" | "busy" | null>(null);
   const [leftOut, setLeftOut] = useState<string | null>(null);   // R250: what the server says about what was left out, once the video is done (nothing when everything was used)
@@ -97,6 +101,7 @@ export default function WatchPage() {
         setPrompt((p) => pickPrompt(j?.prompt, p));
         setLook((l) => parseVideoLook(j?.look) ?? l);
         if (j?.experimental === true) setExperimental(true);
+        setXref(parseVideoRefund(j?.experimental_refund));
         setLeftOut(leftOutLine(j));
         if (typeof j?.url === "string") setView({ state: "ready", url: j.url });
         else setView({ state: "error" });
@@ -182,6 +187,24 @@ export default function WatchPage() {
   }, [id, saving, shown, t, toast]);
 
   useEffect(() => { if (!sheet || !look || looks) return; let alive = true; void getCapabilities().then((c) => { if (alive && c?.looks) setLooks(c.looks); if (alive) setExpCaps(c?.experimental); }); return () => { alive = false; }; }, [sheet, look, looks]);
+
+  // R277: the one-time courtesy for an experimental video. One row in Details, ONE confirmation, then a calm line. The server decides (switch, days, whether this account used it).
+  const rv = refundView(experimental, expCaps?.refund, xref);
+  const takeRefund = async () => {
+    if (xrefAsk === "busy") return;
+    setXrefAsk("busy");
+    const out = await requestExperimentalRefund(id);
+    setXrefAsk(null);
+    if (out.ok) {
+      const at = out.at ?? new Date().toISOString();
+      setXref({ state: "refunded", credits: out.credits, at });
+      setExpCaps((c) => ({ ...(c ?? { looks: [], notes: {} }), refund: { days: c?.refund?.days ?? 14, used: { at, credits: out.credits } } }));
+      toast.show(t("watch.xref_done", { n: out.credits }));
+      return;
+    }
+    if (out.kind === "used" || out.kind === "unavailable") setXref(undefined);   // it is not on offer any more: the row goes, the server's own sentence says why
+    toast.show(out.message || t("watch.xref_error"));
+  };
 
   // Cancel while it is being made: one question, the credits come back, then the list (where it can be tried again or removed)
   const stop = async () => {
@@ -290,6 +313,14 @@ export default function WatchPage() {
                 {look.why && <p className="muted">{look.why}</p>}
               </div>
             )}
+            {rv?.kind === "offer" && (
+              <div className="info-refund" data-testid="xref-offer">
+                <p className="info-refund-title">{t("watch.xref_title")}</p>
+                <p className="muted">{t("watch.xref_body")}</p>
+                <Button variant="tonal" small onClick={() => setXrefAsk("ask")}>{t("watch.xref_action")}</Button>
+              </div>
+            )}
+            {rv?.kind === "used" && <p className="muted info-refund" data-testid="xref-used">{t("watch.xref_used", { date: new Date(rv.at).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }) })}</p>}
             {description ? (
               <>
                 <pre className="info-text">{description}</pre>
@@ -299,6 +330,7 @@ export default function WatchPage() {
           </div>
         </Sheet>
       )}
+      {xrefAsk && rv?.kind === "offer" && <Dialog title={t("watch.xref_confirm_title", { n: rv.credits })} confirmLabel={t("watch.xref_confirm")} cancelLabel={t("watch.xref_keep")} busy={xrefAsk === "busy"} onConfirm={() => void takeRefund()} onCancel={() => { if (xrefAsk !== "busy") setXrefAsk(null); }}>{t("watch.xref_confirm_body")}</Dialog>}
       {stopping && <Dialog title={t("making.cancel_title")} confirmLabel={t("making.cancel_stop")} cancelLabel={t("making.cancel_keep")} danger busy={stopping === "busy"} onConfirm={() => void stop()} onCancel={() => { if (stopping !== "busy") setStopping(null); }}>{t("making.cancel_body")}</Dialog>}
       {toast.node}
     </section>

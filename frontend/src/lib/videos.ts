@@ -1,6 +1,8 @@
 // The video list: item shape, normalisation of the API payload, day groups (Today / Yesterday / Earlier, as in the apps' DayGroup) and the making progress.
 import { parseVideoLook } from "./looks";
 import type { VideoLook } from "./looks";
+import { parseVideoRefund } from "./experimentalRefund";
+import type { VideoRefund } from "./experimentalRefund";
 
 export type Status = "queued" | "running" | "complete" | "error" | "rejected";
 export type Stage = "starting" | "writing" | "deck_reading" | "deck_writing" | "assets" | "storyboard" | "rendering";
@@ -23,6 +25,7 @@ export interface TaskItem {
   can_retry?: boolean;   // a failed video the server will run again as the SAME item (POST .../retry)
   look?: VideoLook | null;   // the look the video got (docs/CREATE_API.md "The video record"); absent on older servers and before the plan exists
   experimental?: boolean;   // R275: the server says the look this video got is experimental (a small tag in its details); absent: no tag
+  experimental_refund?: VideoRefund;   // R277: the one-time goodwill refund of this video: an offer, or the fact that it was refunded; absent with the switch off
   cancelled?: boolean;   // stopped by the person (CANCELLED): credits came back, it can be tried again or removed
   making?: Making | null;   // what is known about the video being made (scenes done, one live line); absent on older servers and before the plan exists
   // docs/VIDEO_RECOVERY_2026-11-29.md: every field below is optional; an older server sends none of them and the card is the old one.
@@ -183,6 +186,7 @@ export function normalizeItem(it: any): TaskItem | null {
     making: status === "queued" || status === "running" ? parseMaking(it?.making) : null,
     ...(parseVideoLook(it?.look) ? { look: parseVideoLook(it.look) } : {}),
     ...(it?.experimental === true ? { experimental: true } : {}),
+    ...(parseVideoRefund(it?.experimental_refund) ? { experimental_refund: parseVideoRefund(it.experimental_refund) } : {}),
     ...((it?.status || "").toString().toUpperCase() === "CANCELLED" ? { cancelled: true } : {}),
   };
 }
@@ -267,7 +271,7 @@ export function reuseUnchanged(prev: TaskItem[], next: TaskItem[]): TaskItem[] {
     const same = p.status === n.status && p.stage === n.stage && p.title === n.title && p.eta_seconds === n.eta_seconds && p.duration_s === n.duration_s && p.editable === n.editable
       && p.reject_reason === n.reject_reason && (p.preview_gif_url ? true : !n.preview_gif_url) && p.created_at === n.created_at && p.can_retry === n.can_retry && sameMaking(p.making, n.making)
       && !!p.cancelled === !!n.cancelled && p.title_or_preview === n.title_or_preview && p.charged === n.charged && p.requested_minutes === n.requested_minutes && p.requested_aspect === n.requested_aspect
-      && p.resumable === n.resumable && p.failed_stage === n.failed_stage && p.resumes_left === n.resumes_left && JSON.stringify(p.look ?? null) === JSON.stringify(n.look ?? null) && !!p.experimental === !!n.experimental;
+      && p.resumable === n.resumable && p.failed_stage === n.failed_stage && p.resumes_left === n.resumes_left && JSON.stringify(p.look ?? null) === JSON.stringify(n.look ?? null) && !!p.experimental === !!n.experimental && JSON.stringify(p.experimental_refund ?? null) === JSON.stringify(n.experimental_refund ?? null);
     return same ? p : n;
   });
 }
