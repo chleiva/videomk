@@ -1,0 +1,1047 @@
+{
+ "video_id": "4f23d1a6-aeee-5de3-aeec-55b931ffee81",
+ "rev": 1,
+ "status": "COMPLETE",
+ "edit_state": "READY",
+ "edit_mode": null,
+ "edit_error": null,
+ "frame": {
+  "aspect": "9:16",
+  "resolution": "1080p",
+  "width": 1080,
+  "height": 1920,
+  "orientation": "portrait",
+  "platform": "other"
+ },
+ "title": "Six Days Across the American West",
+ "description": "A first-person road trip story across the American West in April 2026, from misty forests to Zion, Bryce, Mount Rainier, the Grand Canyon and Arches. It follows the journey day by day.",
+ "theme": "sunrise",
+ "mood": "bright",
+ "captions": true,
+ "voice": "",
+ "voices": {
+  "narrator": "Amy"
+ },
+ "beats": [
+  {
+   "id": "081d655a",
+   "speaker": null,
+   "narration": "Six days, a road trip across the American West, and it began on an airfield.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V1",
+     "fit": "fit",
+     "alt": "airfield ground and yellow lines at an airport"
+    }
+   },
+   "chapter": "Forests and peaks",
+   "pick": null,
+   "duration": 5.088,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "42d56f75",
+   "speaker": null,
+   "narration": "That first Saturday, a mountain range rose above the clouds, and we knew this was big.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "snowy mountain range above clouds",
+     "alt": "Snowy peaks rising above a sea of clouds",
+     "ken_burns": "in",
+     "photo": "P4"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 5.709,
+   "stale": false,
+   "photo": {
+    "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/4f23d1a6-aeee-5de3-aeec-55b931ffee81/assets/user_P4.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPJCVEWPAK%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T093203Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFIaCWV1LXdlc3QtMSJIMEYCIQDiSN3ywYRUn6u4aG3UECe0uL8g%2FlYZ6p%2Fd2Ayz8bD5MwIhAO5xj7rVoZngMWUKK%2FjWNdN%2Bg0XEVR6Oz6DTgrohodJtKuADCBsQABoMNTUyMzU3MjI1NDM4Igw4pq3Rf8n4ybYzxKkqvQOdlMJ9e3wRiHcgwsbBqXEiNPqN%2FTWX2fQqHdlCjORggGiQ1HI4V%2FJdoWYfvA4ceeJOMQ400dXC6aeCXjczw7yICA%2BbQ1nQck6Sq5N1OVbD54gHASG%2FXSxIAI2CBNPCpwP3R4GXtnc9LicPkGdlKrwy%2Fu3oA5c0guG3eCmIAXXY8UeQoHaTNKF2RkPK9uG3fnU55QXTK55A9L2jii2%2FnffDU%2BEKgGNALumx%2BUNlYA%2BROAYo3tkA8yknL%2B%2BRp7GIEqprRmPkD1klLNbrIlyCCC28609bzdfH8G%2BP2xzFzIn3yBgoapx64ZxyELe7QWEB2es2bYkz1crlr26yjJXjSW4rwUx7bS%2FiMNQy0eZV6CXiYYFaO29KqPVxyoz9qj8OKGUqz%2BBhR7GN10JPuiKvuNdh%2FIM7G878zZI47DTkmq43F9EfcESyvXHOgXfwCdlY%2FWyvZ64U6SmTfA6IYMG5K2F85KpDwYe3gjsVcd%2FMKznuPgPA46GfwoAYQEFXGrKizqt%2FDYv5u4HN7N6JB3h2Xwu1ySYEw4QoaEA39nCAbJ9uDFxa1%2FSEdqvx%2FyX4ilz5lvwNuQPTA%2Bycb1iqrCCKMJCFtdgGOqABqTB%2Bq%2BLfYy76zVqIJOdh%2BR1x9ISJPoPWMCZtbp54jWAudfavh2nFgsjqgcAmDTs%2FRrFaIb1%2FDOWfbacKj8KE1KWKjZduVHB%2BXcwpP68P1djg1zamMhmtZA%2BbV1TkyoK1xq51f0s78jG2FuNOMLbXXScGUNdoURArFpMy%2Bj8UfrRVDtwzQN3iMLbkiYcoRN%2B3VObvXwSJFPZKHk3IBAQMOg%3D%3D&X-Amz-Signature=34b2b8db6bda78637bbbc8390960342dd02b537558351f5dc539603e56072709",
+    "credit": null,
+    "chosen": null,
+    "no_photo": false
+   },
+   "candidates": []
+  },
+  {
+   "id": "41a20b5e",
+   "speaker": null,
+   "narration": "Then came the forest: mossy trails, ferns, a lake, and a sunset above the clouds.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_collage",
+    "props": {
+     "photos": [
+      "P1",
+      "P2",
+      "P5",
+      "P6",
+      "P3",
+      "P9",
+      "P10"
+     ],
+     "alt": "Forest trails, a lake and a sunset above the clouds",
+     "style": "mosaic",
+     "title": "Into the forest",
+     "subtitle": "Mossy trails, ferns, a lake and a sunset",
+     "captions": [
+      "Lush mossy rainforest trail lined with ferns and old trees",
+      "Misty sunlit forest with tall tree trunks",
+      "Sunlight streaming through forest trees over mossy fallen logs",
+      "Moss-covered tree trunk surrounded by ferns in a forest",
+      "Sunset glow over mountains above a layer of clouds",
+      "Jagged rocky spire rising against a bright blue sky",
+      "Pink flowering branch framing a lake and forested mountains"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 6.754,
+   "stale": false
+  },
+  {
+   "id": "c0e79da8",
+   "speaker": null,
+   "narration": "By the rapids we stopped, just listening to the river for a while.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "gallery",
+    "props": {
+     "photos": [
+      "P8",
+      "P7"
+     ],
+     "alt": "Quiet moments by the rushing rapids",
+     "image_queries": [
+      "Person in red cap sitting by rushing river rapids",
+      "Person photographing rushing rapids as a fish leaps"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 3.501,
+   "stale": false,
+   "gallery": {
+    "photos": [
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/4f23d1a6-aeee-5de3-aeec-55b931ffee81/assets/user_P8.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPJCVEWPAK%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T093203Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFIaCWV1LXdlc3QtMSJIMEYCIQDiSN3ywYRUn6u4aG3UECe0uL8g%2FlYZ6p%2Fd2Ayz8bD5MwIhAO5xj7rVoZngMWUKK%2FjWNdN%2Bg0XEVR6Oz6DTgrohodJtKuADCBsQABoMNTUyMzU3MjI1NDM4Igw4pq3Rf8n4ybYzxKkqvQOdlMJ9e3wRiHcgwsbBqXEiNPqN%2FTWX2fQqHdlCjORggGiQ1HI4V%2FJdoWYfvA4ceeJOMQ400dXC6aeCXjczw7yICA%2BbQ1nQck6Sq5N1OVbD54gHASG%2FXSxIAI2CBNPCpwP3R4GXtnc9LicPkGdlKrwy%2Fu3oA5c0guG3eCmIAXXY8UeQoHaTNKF2RkPK9uG3fnU55QXTK55A9L2jii2%2FnffDU%2BEKgGNALumx%2BUNlYA%2BROAYo3tkA8yknL%2B%2BRp7GIEqprRmPkD1klLNbrIlyCCC28609bzdfH8G%2BP2xzFzIn3yBgoapx64ZxyELe7QWEB2es2bYkz1crlr26yjJXjSW4rwUx7bS%2FiMNQy0eZV6CXiYYFaO29KqPVxyoz9qj8OKGUqz%2BBhR7GN10JPuiKvuNdh%2FIM7G878zZI47DTkmq43F9EfcESyvXHOgXfwCdlY%2FWyvZ64U6SmTfA6IYMG5K2F85KpDwYe3gjsVcd%2FMKznuPgPA46GfwoAYQEFXGrKizqt%2FDYv5u4HN7N6JB3h2Xwu1ySYEw4QoaEA39nCAbJ9uDFxa1%2FSEdqvx%2FyX4ilz5lvwNuQPTA%2Bycb1iqrCCKMJCFtdgGOqABqTB%2Bq%2BLfYy76zVqIJOdh%2BR1x9ISJPoPWMCZtbp54jWAudfavh2nFgsjqgcAmDTs%2FRrFaIb1%2FDOWfbacKj8KE1KWKjZduVHB%2BXcwpP68P1djg1zamMhmtZA%2BbV1TkyoK1xq51f0s78jG2FuNOMLbXXScGUNdoURArFpMy%2Bj8UfrRVDtwzQN3iMLbkiYcoRN%2B3VObvXwSJFPZKHk3IBAQMOg%3D%3D&X-Amz-Signature=b515ddd50b48e59caa4b728d89f5aa727f18b85b12b8e65d35563b3fbe350e11"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/4f23d1a6-aeee-5de3-aeec-55b931ffee81/assets/user_P7.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPJCVEWPAK%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T093203Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFIaCWV1LXdlc3QtMSJIMEYCIQDiSN3ywYRUn6u4aG3UECe0uL8g%2FlYZ6p%2Fd2Ayz8bD5MwIhAO5xj7rVoZngMWUKK%2FjWNdN%2Bg0XEVR6Oz6DTgrohodJtKuADCBsQABoMNTUyMzU3MjI1NDM4Igw4pq3Rf8n4ybYzxKkqvQOdlMJ9e3wRiHcgwsbBqXEiNPqN%2FTWX2fQqHdlCjORggGiQ1HI4V%2FJdoWYfvA4ceeJOMQ400dXC6aeCXjczw7yICA%2BbQ1nQck6Sq5N1OVbD54gHASG%2FXSxIAI2CBNPCpwP3R4GXtnc9LicPkGdlKrwy%2Fu3oA5c0guG3eCmIAXXY8UeQoHaTNKF2RkPK9uG3fnU55QXTK55A9L2jii2%2FnffDU%2BEKgGNALumx%2BUNlYA%2BROAYo3tkA8yknL%2B%2BRp7GIEqprRmPkD1klLNbrIlyCCC28609bzdfH8G%2BP2xzFzIn3yBgoapx64ZxyELe7QWEB2es2bYkz1crlr26yjJXjSW4rwUx7bS%2FiMNQy0eZV6CXiYYFaO29KqPVxyoz9qj8OKGUqz%2BBhR7GN10JPuiKvuNdh%2FIM7G878zZI47DTkmq43F9EfcESyvXHOgXfwCdlY%2FWyvZ64U6SmTfA6IYMG5K2F85KpDwYe3gjsVcd%2FMKznuPgPA46GfwoAYQEFXGrKizqt%2FDYv5u4HN7N6JB3h2Xwu1ySYEw4QoaEA39nCAbJ9uDFxa1%2FSEdqvx%2FyX4ilz5lvwNuQPTA%2Bycb1iqrCCKMJCFtdgGOqABqTB%2Bq%2BLfYy76zVqIJOdh%2BR1x9ISJPoPWMCZtbp54jWAudfavh2nFgsjqgcAmDTs%2FRrFaIb1%2FDOWfbacKj8KE1KWKjZduVHB%2BXcwpP68P1djg1zamMhmtZA%2BbV1TkyoK1xq51f0s78jG2FuNOMLbXXScGUNdoURArFpMy%2Bj8UfrRVDtwzQN3iMLbkiYcoRN%2B3VObvXwSJFPZKHk3IBAQMOg%3D%3D&X-Amz-Signature=1fbe95d8e9c1abb7d97b27ae150072fbf60f6c58d1332fecb3f6302da33785ab"
+     }
+    ],
+    "no_photo": false
+   }
+  },
+  {
+   "id": "c7fd4729",
+   "speaker": null,
+   "narration": "On Sunday we hiked valley trails, past waterfalls and wildflowers, feeling the route come together.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_collage",
+    "props": {
+     "photos": [
+      "P11",
+      "P12",
+      "P13",
+      "P19"
+     ],
+     "alt": "Valley hiking trails, waterfalls and wildflowers",
+     "style": "grid",
+     "title": "Sunday in the valley",
+     "subtitle": "Trails, waterfalls and wildflowers",
+     "captions": [
+      "Hikers on a wildflower trail near snowy mountain slopes",
+      "Turquoise river winding through forested mountain valley",
+      "Misty forest with a pale waterfall cascading down",
+      "Walkers on a wet forest road between tall trees"
+     ]
+    }
+   },
+   "chapter": "Trails and maps",
+   "pick": null,
+   "duration": 6.167,
+   "stale": false
+  },
+  {
+   "id": "9f6cb406",
+   "speaker": null,
+   "narration": "Maps and a log cabin reminded us how much planning got us there.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "gallery",
+    "props": {
+     "photos": [
+      "P14",
+      "P16",
+      "P15"
+     ],
+     "alt": "Maps and a log cabin",
+     "image_queries": [
+      "Historic printed map of a national park area",
+      "Vintage topographic map of mountainous terrain with routes",
+      "Rustic log cabin beside a forest road"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 3.703,
+   "stale": false,
+   "gallery": {
+    "photos": [
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/4f23d1a6-aeee-5de3-aeec-55b931ffee81/assets/user_P14.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPJCVEWPAK%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T093203Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFIaCWV1LXdlc3QtMSJIMEYCIQDiSN3ywYRUn6u4aG3UECe0uL8g%2FlYZ6p%2Fd2Ayz8bD5MwIhAO5xj7rVoZngMWUKK%2FjWNdN%2Bg0XEVR6Oz6DTgrohodJtKuADCBsQABoMNTUyMzU3MjI1NDM4Igw4pq3Rf8n4ybYzxKkqvQOdlMJ9e3wRiHcgwsbBqXEiNPqN%2FTWX2fQqHdlCjORggGiQ1HI4V%2FJdoWYfvA4ceeJOMQ400dXC6aeCXjczw7yICA%2BbQ1nQck6Sq5N1OVbD54gHASG%2FXSxIAI2CBNPCpwP3R4GXtnc9LicPkGdlKrwy%2Fu3oA5c0guG3eCmIAXXY8UeQoHaTNKF2RkPK9uG3fnU55QXTK55A9L2jii2%2FnffDU%2BEKgGNALumx%2BUNlYA%2BROAYo3tkA8yknL%2B%2BRp7GIEqprRmPkD1klLNbrIlyCCC28609bzdfH8G%2BP2xzFzIn3yBgoapx64ZxyELe7QWEB2es2bYkz1crlr26yjJXjSW4rwUx7bS%2FiMNQy0eZV6CXiYYFaO29KqPVxyoz9qj8OKGUqz%2BBhR7GN10JPuiKvuNdh%2FIM7G878zZI47DTkmq43F9EfcESyvXHOgXfwCdlY%2FWyvZ64U6SmTfA6IYMG5K2F85KpDwYe3gjsVcd%2FMKznuPgPA46GfwoAYQEFXGrKizqt%2FDYv5u4HN7N6JB3h2Xwu1ySYEw4QoaEA39nCAbJ9uDFxa1%2FSEdqvx%2FyX4ilz5lvwNuQPTA%2Bycb1iqrCCKMJCFtdgGOqABqTB%2Bq%2BLfYy76zVqIJOdh%2BR1x9ISJPoPWMCZtbp54jWAudfavh2nFgsjqgcAmDTs%2FRrFaIb1%2FDOWfbacKj8KE1KWKjZduVHB%2BXcwpP68P1djg1zamMhmtZA%2BbV1TkyoK1xq51f0s78jG2FuNOMLbXXScGUNdoURArFpMy%2Bj8UfrRVDtwzQN3iMLbkiYcoRN%2B3VObvXwSJFPZKHk3IBAQMOg%3D%3D&X-Amz-Signature=13b2bc28545dfd0b345e344a670e0921367ccff7cdae99e284d8b741685e8741"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/4f23d1a6-aeee-5de3-aeec-55b931ffee81/assets/user_P16.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPJCVEWPAK%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T093203Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFIaCWV1LXdlc3QtMSJIMEYCIQDiSN3ywYRUn6u4aG3UECe0uL8g%2FlYZ6p%2Fd2Ayz8bD5MwIhAO5xj7rVoZngMWUKK%2FjWNdN%2Bg0XEVR6Oz6DTgrohodJtKuADCBsQABoMNTUyMzU3MjI1NDM4Igw4pq3Rf8n4ybYzxKkqvQOdlMJ9e3wRiHcgwsbBqXEiNPqN%2FTWX2fQqHdlCjORggGiQ1HI4V%2FJdoWYfvA4ceeJOMQ400dXC6aeCXjczw7yICA%2BbQ1nQck6Sq5N1OVbD54gHASG%2FXSxIAI2CBNPCpwP3R4GXtnc9LicPkGdlKrwy%2Fu3oA5c0guG3eCmIAXXY8UeQoHaTNKF2RkPK9uG3fnU55QXTK55A9L2jii2%2FnffDU%2BEKgGNALumx%2BUNlYA%2BROAYo3tkA8yknL%2B%2BRp7GIEqprRmPkD1klLNbrIlyCCC28609bzdfH8G%2BP2xzFzIn3yBgoapx64ZxyELe7QWEB2es2bYkz1crlr26yjJXjSW4rwUx7bS%2FiMNQy0eZV6CXiYYFaO29KqPVxyoz9qj8OKGUqz%2BBhR7GN10JPuiKvuNdh%2FIM7G878zZI47DTkmq43F9EfcESyvXHOgXfwCdlY%2FWyvZ64U6SmTfA6IYMG5K2F85KpDwYe3gjsVcd%2FMKznuPgPA46GfwoAYQEFXGrKizqt%2FDYv5u4HN7N6JB3h2Xwu1ySYEw4QoaEA39nCAbJ9uDFxa1%2FSEdqvx%2FyX4ilz5lvwNuQPTA%2Bycb1iqrCCKMJCFtdgGOqABqTB%2Bq%2BLfYy76zVqIJOdh%2BR1x9ISJPoPWMCZtbp54jWAudfavh2nFgsjqgcAmDTs%2FRrFaIb1%2FDOWfbacKj8KE1KWKjZduVHB%2BXcwpP68P1djg1zamMhmtZA%2BbV1TkyoK1xq51f0s78jG2FuNOMLbXXScGUNdoURArFpMy%2Bj8UfrRVDtwzQN3iMLbkiYcoRN%2B3VObvXwSJFPZKHk3IBAQMOg%3D%3D&X-Amz-Signature=c96f66a6625ff6ed154c3311eda4dd976a42a7e4a376ab65f03a1a9356f32b14"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/4f23d1a6-aeee-5de3-aeec-55b931ffee81/assets/user_P15.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPJCVEWPAK%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T093203Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFIaCWV1LXdlc3QtMSJIMEYCIQDiSN3ywYRUn6u4aG3UECe0uL8g%2FlYZ6p%2Fd2Ayz8bD5MwIhAO5xj7rVoZngMWUKK%2FjWNdN%2Bg0XEVR6Oz6DTgrohodJtKuADCBsQABoMNTUyMzU3MjI1NDM4Igw4pq3Rf8n4ybYzxKkqvQOdlMJ9e3wRiHcgwsbBqXEiNPqN%2FTWX2fQqHdlCjORggGiQ1HI4V%2FJdoWYfvA4ceeJOMQ400dXC6aeCXjczw7yICA%2BbQ1nQck6Sq5N1OVbD54gHASG%2FXSxIAI2CBNPCpwP3R4GXtnc9LicPkGdlKrwy%2Fu3oA5c0guG3eCmIAXXY8UeQoHaTNKF2RkPK9uG3fnU55QXTK55A9L2jii2%2FnffDU%2BEKgGNALumx%2BUNlYA%2BROAYo3tkA8yknL%2B%2BRp7GIEqprRmPkD1klLNbrIlyCCC28609bzdfH8G%2BP2xzFzIn3yBgoapx64ZxyELe7QWEB2es2bYkz1crlr26yjJXjSW4rwUx7bS%2FiMNQy0eZV6CXiYYFaO29KqPVxyoz9qj8OKGUqz%2BBhR7GN10JPuiKvuNdh%2FIM7G878zZI47DTkmq43F9EfcESyvXHOgXfwCdlY%2FWyvZ64U6SmTfA6IYMG5K2F85KpDwYe3gjsVcd%2FMKznuPgPA46GfwoAYQEFXGrKizqt%2FDYv5u4HN7N6JB3h2Xwu1ySYEw4QoaEA39nCAbJ9uDFxa1%2FSEdqvx%2FyX4ilz5lvwNuQPTA%2Bycb1iqrCCKMJCFtdgGOqABqTB%2Bq%2BLfYy76zVqIJOdh%2BR1x9ISJPoPWMCZtbp54jWAudfavh2nFgsjqgcAmDTs%2FRrFaIb1%2FDOWfbacKj8KE1KWKjZduVHB%2BXcwpP68P1djg1zamMhmtZA%2BbV1TkyoK1xq51f0s78jG2FuNOMLbXXScGUNdoURArFpMy%2Bj8UfrRVDtwzQN3iMLbkiYcoRN%2B3VObvXwSJFPZKHk3IBAQMOg%3D%3D&X-Amz-Signature=504a9e47539094093e89e0333d9df6ad2c2357149aa776494c7f283a38544309"
+     }
+    ],
+    "no_photo": false
+   }
+  },
+  {
+   "id": "f567491b",
+   "speaker": null,
+   "narration": "The day closed at an overlook, with a bird against the sunset.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "gallery",
+    "props": {
+     "photos": [
+      "P17",
+      "P18",
+      "P20"
+     ],
+     "alt": "Overlook views and a bird at sunset",
+     "image_queries": [
+      "Layered green mountain ridges under cloudy blue sky",
+      "Mountain overlook view above a wooden rail fence",
+      "Bird silhouetted on branch against orange sunset sky"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 3.6,
+   "stale": false,
+   "gallery": {
+    "photos": [
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/4f23d1a6-aeee-5de3-aeec-55b931ffee81/assets/user_P17.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPJCVEWPAK%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T093203Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFIaCWV1LXdlc3QtMSJIMEYCIQDiSN3ywYRUn6u4aG3UECe0uL8g%2FlYZ6p%2Fd2Ayz8bD5MwIhAO5xj7rVoZngMWUKK%2FjWNdN%2Bg0XEVR6Oz6DTgrohodJtKuADCBsQABoMNTUyMzU3MjI1NDM4Igw4pq3Rf8n4ybYzxKkqvQOdlMJ9e3wRiHcgwsbBqXEiNPqN%2FTWX2fQqHdlCjORggGiQ1HI4V%2FJdoWYfvA4ceeJOMQ400dXC6aeCXjczw7yICA%2BbQ1nQck6Sq5N1OVbD54gHASG%2FXSxIAI2CBNPCpwP3R4GXtnc9LicPkGdlKrwy%2Fu3oA5c0guG3eCmIAXXY8UeQoHaTNKF2RkPK9uG3fnU55QXTK55A9L2jii2%2FnffDU%2BEKgGNALumx%2BUNlYA%2BROAYo3tkA8yknL%2B%2BRp7GIEqprRmPkD1klLNbrIlyCCC28609bzdfH8G%2BP2xzFzIn3yBgoapx64ZxyELe7QWEB2es2bYkz1crlr26yjJXjSW4rwUx7bS%2FiMNQy0eZV6CXiYYFaO29KqPVxyoz9qj8OKGUqz%2BBhR7GN10JPuiKvuNdh%2FIM7G878zZI47DTkmq43F9EfcESyvXHOgXfwCdlY%2FWyvZ64U6SmTfA6IYMG5K2F85KpDwYe3gjsVcd%2FMKznuPgPA46GfwoAYQEFXGrKizqt%2FDYv5u4HN7N6JB3h2Xwu1ySYEw4QoaEA39nCAbJ9uDFxa1%2FSEdqvx%2FyX4ilz5lvwNuQPTA%2Bycb1iqrCCKMJCFtdgGOqABqTB%2Bq%2BLfYy76zVqIJOdh%2BR1x9ISJPoPWMCZtbp54jWAudfavh2nFgsjqgcAmDTs%2FRrFaIb1%2FDOWfbacKj8KE1KWKjZduVHB%2BXcwpP68P1djg1zamMhmtZA%2BbV1TkyoK1xq51f0s78jG2FuNOMLbXXScGUNdoURArFpMy%2Bj8UfrRVDtwzQN3iMLbkiYcoRN%2B3VObvXwSJFPZKHk3IBAQMOg%3D%3D&X-Amz-Signature=9a43f7e80b3ba118cab2f4f39a7ab3b7b1e752c86c9dc1f3673ae9817ee34f11"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/4f23d1a6-aeee-5de3-aeec-55b931ffee81/assets/user_P18.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPJCVEWPAK%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T093203Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFIaCWV1LXdlc3QtMSJIMEYCIQDiSN3ywYRUn6u4aG3UECe0uL8g%2FlYZ6p%2Fd2Ayz8bD5MwIhAO5xj7rVoZngMWUKK%2FjWNdN%2Bg0XEVR6Oz6DTgrohodJtKuADCBsQABoMNTUyMzU3MjI1NDM4Igw4pq3Rf8n4ybYzxKkqvQOdlMJ9e3wRiHcgwsbBqXEiNPqN%2FTWX2fQqHdlCjORggGiQ1HI4V%2FJdoWYfvA4ceeJOMQ400dXC6aeCXjczw7yICA%2BbQ1nQck6Sq5N1OVbD54gHASG%2FXSxIAI2CBNPCpwP3R4GXtnc9LicPkGdlKrwy%2Fu3oA5c0guG3eCmIAXXY8UeQoHaTNKF2RkPK9uG3fnU55QXTK55A9L2jii2%2FnffDU%2BEKgGNALumx%2BUNlYA%2BROAYo3tkA8yknL%2B%2BRp7GIEqprRmPkD1klLNbrIlyCCC28609bzdfH8G%2BP2xzFzIn3yBgoapx64ZxyELe7QWEB2es2bYkz1crlr26yjJXjSW4rwUx7bS%2FiMNQy0eZV6CXiYYFaO29KqPVxyoz9qj8OKGUqz%2BBhR7GN10JPuiKvuNdh%2FIM7G878zZI47DTkmq43F9EfcESyvXHOgXfwCdlY%2FWyvZ64U6SmTfA6IYMG5K2F85KpDwYe3gjsVcd%2FMKznuPgPA46GfwoAYQEFXGrKizqt%2FDYv5u4HN7N6JB3h2Xwu1ySYEw4QoaEA39nCAbJ9uDFxa1%2FSEdqvx%2FyX4ilz5lvwNuQPTA%2Bycb1iqrCCKMJCFtdgGOqABqTB%2Bq%2BLfYy76zVqIJOdh%2BR1x9ISJPoPWMCZtbp54jWAudfavh2nFgsjqgcAmDTs%2FRrFaIb1%2FDOWfbacKj8KE1KWKjZduVHB%2BXcwpP68P1djg1zamMhmtZA%2BbV1TkyoK1xq51f0s78jG2FuNOMLbXXScGUNdoURArFpMy%2Bj8UfrRVDtwzQN3iMLbkiYcoRN%2B3VObvXwSJFPZKHk3IBAQMOg%3D%3D&X-Amz-Signature=3d96b04c3d12b70b9a6fd3d92504fd10d6505769b196b12ba9dd61c6b58752d3"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/4f23d1a6-aeee-5de3-aeec-55b931ffee81/assets/user_P20.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPJCVEWPAK%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T093203Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFIaCWV1LXdlc3QtMSJIMEYCIQDiSN3ywYRUn6u4aG3UECe0uL8g%2FlYZ6p%2Fd2Ayz8bD5MwIhAO5xj7rVoZngMWUKK%2FjWNdN%2Bg0XEVR6Oz6DTgrohodJtKuADCBsQABoMNTUyMzU3MjI1NDM4Igw4pq3Rf8n4ybYzxKkqvQOdlMJ9e3wRiHcgwsbBqXEiNPqN%2FTWX2fQqHdlCjORggGiQ1HI4V%2FJdoWYfvA4ceeJOMQ400dXC6aeCXjczw7yICA%2BbQ1nQck6Sq5N1OVbD54gHASG%2FXSxIAI2CBNPCpwP3R4GXtnc9LicPkGdlKrwy%2Fu3oA5c0guG3eCmIAXXY8UeQoHaTNKF2RkPK9uG3fnU55QXTK55A9L2jii2%2FnffDU%2BEKgGNALumx%2BUNlYA%2BROAYo3tkA8yknL%2B%2BRp7GIEqprRmPkD1klLNbrIlyCCC28609bzdfH8G%2BP2xzFzIn3yBgoapx64ZxyELe7QWEB2es2bYkz1crlr26yjJXjSW4rwUx7bS%2FiMNQy0eZV6CXiYYFaO29KqPVxyoz9qj8OKGUqz%2BBhR7GN10JPuiKvuNdh%2FIM7G878zZI47DTkmq43F9EfcESyvXHOgXfwCdlY%2FWyvZ64U6SmTfA6IYMG5K2F85KpDwYe3gjsVcd%2FMKznuPgPA46GfwoAYQEFXGrKizqt%2FDYv5u4HN7N6JB3h2Xwu1ySYEw4QoaEA39nCAbJ9uDFxa1%2FSEdqvx%2FyX4ilz5lvwNuQPTA%2Bycb1iqrCCKMJCFtdgGOqABqTB%2Bq%2BLfYy76zVqIJOdh%2BR1x9ISJPoPWMCZtbp54jWAudfavh2nFgsjqgcAmDTs%2FRrFaIb1%2FDOWfbacKj8KE1KWKjZduVHB%2BXcwpP68P1djg1zamMhmtZA%2BbV1TkyoK1xq51f0s78jG2FuNOMLbXXScGUNdoURArFpMy%2Bj8UfrRVDtwzQN3iMLbkiYcoRN%2B3VObvXwSJFPZKHk3IBAQMOg%3D%3D&X-Amz-Signature=e24dad9a617f0e473dc6572bce1c6f31b4c13a26fc7d5878fd3d91a04789809e"
+     }
+    ],
+    "no_photo": false
+   }
+  },
+  {
+   "id": "d8e9be96",
+   "speaker": null,
+   "narration": "On Monday, wetlands and palms felt like another world, before the desert came.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_collage",
+    "props": {
+     "photos": [
+      "P21",
+      "P23",
+      "P24",
+      "P26",
+      "P25",
+      "P22"
+     ],
+     "alt": "Green wetlands and palms",
+     "style": "polaroids",
+     "title": "Monday wetlands",
+     "subtitle": "Wetlands and palms before the desert",
+     "captions": [
+      "Wetland landscape with tall bare trees under blue sky",
+      "Calm lake edged with reeds and palms",
+      "Walking path winding through lush subtropical forest",
+      "Marsh pond surrounded by thick green vegetation",
+      "Tall pine trees rising toward a cloudy sky",
+      "Palm tree silhouetted against orange sunset"
+     ]
+    }
+   },
+   "chapter": "Wetlands to red rock",
+   "pick": null,
+   "duration": 4.96,
+   "stale": false
+  },
+  {
+   "id": "6adfcce5",
+   "speaker": null,
+   "narration": "Then Zion's red cliffs appeared, and the whole trip changed.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_frame",
+    "props": {
+     "photo": "P30",
+     "alt": "Scenic road beside towering red sandstone cliffs",
+     "style": "matte",
+     "title": "Zion's red cliffs",
+     "subtitle": "The moment the whole trip changed",
+     "captions": [
+      "Scenic road winding past towering red sandstone cliffs"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 3.688,
+   "stale": false
+  },
+  {
+   "id": "b92854ed",
+   "speaker": null,
+   "narration": "We walked beneath those glowing walls, small beside the stone.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "red rock cliffs trail dry riverbed",
+     "alt": "Trail beneath glowing red rock walls",
+     "ken_burns": "in",
+     "photo": "P29"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 4.262,
+   "stale": false,
+   "photo": {
+    "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/4f23d1a6-aeee-5de3-aeec-55b931ffee81/assets/user_P29.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPJCVEWPAK%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T093203Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFIaCWV1LXdlc3QtMSJIMEYCIQDiSN3ywYRUn6u4aG3UECe0uL8g%2FlYZ6p%2Fd2Ayz8bD5MwIhAO5xj7rVoZngMWUKK%2FjWNdN%2Bg0XEVR6Oz6DTgrohodJtKuADCBsQABoMNTUyMzU3MjI1NDM4Igw4pq3Rf8n4ybYzxKkqvQOdlMJ9e3wRiHcgwsbBqXEiNPqN%2FTWX2fQqHdlCjORggGiQ1HI4V%2FJdoWYfvA4ceeJOMQ400dXC6aeCXjczw7yICA%2BbQ1nQck6Sq5N1OVbD54gHASG%2FXSxIAI2CBNPCpwP3R4GXtnc9LicPkGdlKrwy%2Fu3oA5c0guG3eCmIAXXY8UeQoHaTNKF2RkPK9uG3fnU55QXTK55A9L2jii2%2FnffDU%2BEKgGNALumx%2BUNlYA%2BROAYo3tkA8yknL%2B%2BRp7GIEqprRmPkD1klLNbrIlyCCC28609bzdfH8G%2BP2xzFzIn3yBgoapx64ZxyELe7QWEB2es2bYkz1crlr26yjJXjSW4rwUx7bS%2FiMNQy0eZV6CXiYYFaO29KqPVxyoz9qj8OKGUqz%2BBhR7GN10JPuiKvuNdh%2FIM7G878zZI47DTkmq43F9EfcESyvXHOgXfwCdlY%2FWyvZ64U6SmTfA6IYMG5K2F85KpDwYe3gjsVcd%2FMKznuPgPA46GfwoAYQEFXGrKizqt%2FDYv5u4HN7N6JB3h2Xwu1ySYEw4QoaEA39nCAbJ9uDFxa1%2FSEdqvx%2FyX4ilz5lvwNuQPTA%2Bycb1iqrCCKMJCFtdgGOqABqTB%2Bq%2BLfYy76zVqIJOdh%2BR1x9ISJPoPWMCZtbp54jWAudfavh2nFgsjqgcAmDTs%2FRrFaIb1%2FDOWfbacKj8KE1KWKjZduVHB%2BXcwpP68P1djg1zamMhmtZA%2BbV1TkyoK1xq51f0s78jG2FuNOMLbXXScGUNdoURArFpMy%2Bj8UfrRVDtwzQN3iMLbkiYcoRN%2B3VObvXwSJFPZKHk3IBAQMOg%3D%3D&X-Amz-Signature=0e6db785adccad0c93cb384b7a5a6cc652dcd1605c4e04a8e6b361241e468d42",
+    "credit": null,
+    "chosen": null,
+    "no_photo": false
+   },
+   "candidates": []
+  },
+  {
+   "id": "15fa64f9",
+   "speaker": null,
+   "narration": "Tuesday we kept going, with roads and trails winding below the sandstone.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_collage",
+    "props": {
+     "photos": [
+      "P31",
+      "P32",
+      "P34",
+      "P36",
+      "P33"
+     ],
+     "alt": "Zion roads, trails and sandstone cliffs",
+     "style": "filmstrip",
+     "title": "Tuesday in Zion",
+     "subtitle": "Roads and trails below the sandstone",
+     "captions": [
+      "Rocky river canyon trail under a clear blue sky",
+      "Towering red sandstone cliffs above green trees on a sunny day",
+      "Park road lined with cottonwood trees and cliffs",
+      "Winding park road beneath glowing sunlit cliffs",
+      "Sunlit red cliffs seen from a park road"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 4.66,
+   "stale": false
+  },
+  {
+   "id": "dc3dc7cd",
+   "speaker": null,
+   "narration": "That evening, the sun set gold over The Watchman.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "sunset over mountain peak wildflowers",
+     "alt": "Golden sunset over The Watchman",
+     "ken_burns": "in",
+     "photo": "P39"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 3.193,
+   "stale": false,
+   "photo": {
+    "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/4f23d1a6-aeee-5de3-aeec-55b931ffee81/assets/user_P39.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPJCVEWPAK%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T093203Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFIaCWV1LXdlc3QtMSJIMEYCIQDiSN3ywYRUn6u4aG3UECe0uL8g%2FlYZ6p%2Fd2Ayz8bD5MwIhAO5xj7rVoZngMWUKK%2FjWNdN%2Bg0XEVR6Oz6DTgrohodJtKuADCBsQABoMNTUyMzU3MjI1NDM4Igw4pq3Rf8n4ybYzxKkqvQOdlMJ9e3wRiHcgwsbBqXEiNPqN%2FTWX2fQqHdlCjORggGiQ1HI4V%2FJdoWYfvA4ceeJOMQ400dXC6aeCXjczw7yICA%2BbQ1nQck6Sq5N1OVbD54gHASG%2FXSxIAI2CBNPCpwP3R4GXtnc9LicPkGdlKrwy%2Fu3oA5c0guG3eCmIAXXY8UeQoHaTNKF2RkPK9uG3fnU55QXTK55A9L2jii2%2FnffDU%2BEKgGNALumx%2BUNlYA%2BROAYo3tkA8yknL%2B%2BRp7GIEqprRmPkD1klLNbrIlyCCC28609bzdfH8G%2BP2xzFzIn3yBgoapx64ZxyELe7QWEB2es2bYkz1crlr26yjJXjSW4rwUx7bS%2FiMNQy0eZV6CXiYYFaO29KqPVxyoz9qj8OKGUqz%2BBhR7GN10JPuiKvuNdh%2FIM7G878zZI47DTkmq43F9EfcESyvXHOgXfwCdlY%2FWyvZ64U6SmTfA6IYMG5K2F85KpDwYe3gjsVcd%2FMKznuPgPA46GfwoAYQEFXGrKizqt%2FDYv5u4HN7N6JB3h2Xwu1ySYEw4QoaEA39nCAbJ9uDFxa1%2FSEdqvx%2FyX4ilz5lvwNuQPTA%2Bycb1iqrCCKMJCFtdgGOqABqTB%2Bq%2BLfYy76zVqIJOdh%2BR1x9ISJPoPWMCZtbp54jWAudfavh2nFgsjqgcAmDTs%2FRrFaIb1%2FDOWfbacKj8KE1KWKjZduVHB%2BXcwpP68P1djg1zamMhmtZA%2BbV1TkyoK1xq51f0s78jG2FuNOMLbXXScGUNdoURArFpMy%2Bj8UfrRVDtwzQN3iMLbkiYcoRN%2B3VObvXwSJFPZKHk3IBAQMOg%3D%3D&X-Amz-Signature=8ac465d109da315b7db728809f6bdee4553014e32ae9bdf780449a4751e70987",
+    "credit": null,
+    "chosen": null,
+    "no_photo": false
+   },
+   "candidates": []
+  },
+  {
+   "id": "69be8a18",
+   "speaker": null,
+   "narration": "Wednesday brought snow at Bryce, then meadows of wildflowers under Mount Rainier.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_collage",
+    "props": {
+     "photos": [
+      "P41",
+      "P42",
+      "P43",
+      "P44",
+      "P45",
+      "P46",
+      "P47"
+     ],
+     "alt": "Snow and wildflower meadows",
+     "style": "mosaic",
+     "title": "Wednesday",
+     "subtitle": "Snow at Bryce, wildflowers under Mount Rainier",
+     "captions": [
+      "Snowy canyon overlook with pine trees under winter skies",
+      "Purple lupines blooming among rocks in summer",
+      "Wildflowers beside a mountain stream with a snowy peak",
+      "Green hillside meadow and pine forest below a snowy volcano",
+      "Daisies and lupines in alpine meadow below glaciered peak",
+      "Bright red Indian paintbrush wildflowers in a meadow",
+      "Small yellow wildflower among green leaves on a hike"
+     ]
+    }
+   },
+   "chapter": "Meadows and rim views",
+   "pick": null,
+   "duration": 4.94,
+   "stale": false
+  },
+  {
+   "id": "34352bba",
+   "speaker": null,
+   "narration": "Then we hiked a canyon trail together.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V12",
+     "fit": "fit",
+     "alt": "people hiking a red rock canyon path",
+     "freeze": 0.0
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 2.136,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "06f9d479",
+   "speaker": null,
+   "narration": "",
+   "silent": true,
+   "hold": 10.0,
+   "scene": {
+    "type": "clip",
+    "props": {
+     "user_clip": "V12",
+     "fit": "fit",
+     "alt": "people hiking a red rock canyon path"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 10.0,
+   "stale": false,
+   "clip": {
+    "credit": null,
+    "chosen": null,
+    "has_clip": true,
+    "segments": 1,
+    "queries": [
+     ""
+    ],
+    "fallback_photo": false,
+    "no_media": false
+   }
+  },
+  {
+   "id": "de4c0ff6",
+   "speaker": null,
+   "narration": "And suddenly, the Grand Canyon opened up in front of us.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "gallery",
+    "props": {
+     "photos": [
+      "P48",
+      "P49",
+      "P50"
+     ],
+     "alt": "Grand Canyon rim views",
+     "image_queries": [
+      "Rocky cliff edge overlooking a vast canyon on a sunny day",
+      "Pine trees and rocky ledge overlooking the canyon below",
+      "Panoramic view of layered canyon walls from the rim"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 3.553,
+   "stale": false,
+   "gallery": {
+    "photos": [
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/4f23d1a6-aeee-5de3-aeec-55b931ffee81/assets/user_P48.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPJCVEWPAK%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T093203Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFIaCWV1LXdlc3QtMSJIMEYCIQDiSN3ywYRUn6u4aG3UECe0uL8g%2FlYZ6p%2Fd2Ayz8bD5MwIhAO5xj7rVoZngMWUKK%2FjWNdN%2Bg0XEVR6Oz6DTgrohodJtKuADCBsQABoMNTUyMzU3MjI1NDM4Igw4pq3Rf8n4ybYzxKkqvQOdlMJ9e3wRiHcgwsbBqXEiNPqN%2FTWX2fQqHdlCjORggGiQ1HI4V%2FJdoWYfvA4ceeJOMQ400dXC6aeCXjczw7yICA%2BbQ1nQck6Sq5N1OVbD54gHASG%2FXSxIAI2CBNPCpwP3R4GXtnc9LicPkGdlKrwy%2Fu3oA5c0guG3eCmIAXXY8UeQoHaTNKF2RkPK9uG3fnU55QXTK55A9L2jii2%2FnffDU%2BEKgGNALumx%2BUNlYA%2BROAYo3tkA8yknL%2B%2BRp7GIEqprRmPkD1klLNbrIlyCCC28609bzdfH8G%2BP2xzFzIn3yBgoapx64ZxyELe7QWEB2es2bYkz1crlr26yjJXjSW4rwUx7bS%2FiMNQy0eZV6CXiYYFaO29KqPVxyoz9qj8OKGUqz%2BBhR7GN10JPuiKvuNdh%2FIM7G878zZI47DTkmq43F9EfcESyvXHOgXfwCdlY%2FWyvZ64U6SmTfA6IYMG5K2F85KpDwYe3gjsVcd%2FMKznuPgPA46GfwoAYQEFXGrKizqt%2FDYv5u4HN7N6JB3h2Xwu1ySYEw4QoaEA39nCAbJ9uDFxa1%2FSEdqvx%2FyX4ilz5lvwNuQPTA%2Bycb1iqrCCKMJCFtdgGOqABqTB%2Bq%2BLfYy76zVqIJOdh%2BR1x9ISJPoPWMCZtbp54jWAudfavh2nFgsjqgcAmDTs%2FRrFaIb1%2FDOWfbacKj8KE1KWKjZduVHB%2BXcwpP68P1djg1zamMhmtZA%2BbV1TkyoK1xq51f0s78jG2FuNOMLbXXScGUNdoURArFpMy%2Bj8UfrRVDtwzQN3iMLbkiYcoRN%2B3VObvXwSJFPZKHk3IBAQMOg%3D%3D&X-Amz-Signature=11d430d0b8fb21f8b3d2c46a185da7fed42c434cd36b3df5b4baf9990b0075bc"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/4f23d1a6-aeee-5de3-aeec-55b931ffee81/assets/user_P49.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPJCVEWPAK%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T093203Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFIaCWV1LXdlc3QtMSJIMEYCIQDiSN3ywYRUn6u4aG3UECe0uL8g%2FlYZ6p%2Fd2Ayz8bD5MwIhAO5xj7rVoZngMWUKK%2FjWNdN%2Bg0XEVR6Oz6DTgrohodJtKuADCBsQABoMNTUyMzU3MjI1NDM4Igw4pq3Rf8n4ybYzxKkqvQOdlMJ9e3wRiHcgwsbBqXEiNPqN%2FTWX2fQqHdlCjORggGiQ1HI4V%2FJdoWYfvA4ceeJOMQ400dXC6aeCXjczw7yICA%2BbQ1nQck6Sq5N1OVbD54gHASG%2FXSxIAI2CBNPCpwP3R4GXtnc9LicPkGdlKrwy%2Fu3oA5c0guG3eCmIAXXY8UeQoHaTNKF2RkPK9uG3fnU55QXTK55A9L2jii2%2FnffDU%2BEKgGNALumx%2BUNlYA%2BROAYo3tkA8yknL%2B%2BRp7GIEqprRmPkD1klLNbrIlyCCC28609bzdfH8G%2BP2xzFzIn3yBgoapx64ZxyELe7QWEB2es2bYkz1crlr26yjJXjSW4rwUx7bS%2FiMNQy0eZV6CXiYYFaO29KqPVxyoz9qj8OKGUqz%2BBhR7GN10JPuiKvuNdh%2FIM7G878zZI47DTkmq43F9EfcESyvXHOgXfwCdlY%2FWyvZ64U6SmTfA6IYMG5K2F85KpDwYe3gjsVcd%2FMKznuPgPA46GfwoAYQEFXGrKizqt%2FDYv5u4HN7N6JB3h2Xwu1ySYEw4QoaEA39nCAbJ9uDFxa1%2FSEdqvx%2FyX4ilz5lvwNuQPTA%2Bycb1iqrCCKMJCFtdgGOqABqTB%2Bq%2BLfYy76zVqIJOdh%2BR1x9ISJPoPWMCZtbp54jWAudfavh2nFgsjqgcAmDTs%2FRrFaIb1%2FDOWfbacKj8KE1KWKjZduVHB%2BXcwpP68P1djg1zamMhmtZA%2BbV1TkyoK1xq51f0s78jG2FuNOMLbXXScGUNdoURArFpMy%2Bj8UfrRVDtwzQN3iMLbkiYcoRN%2B3VObvXwSJFPZKHk3IBAQMOg%3D%3D&X-Amz-Signature=4fd7d8f6024004c8141d720502bb88b92fbac9e9bebe76e22a799d4a5f97120e"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/4f23d1a6-aeee-5de3-aeec-55b931ffee81/assets/user_P50.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPJCVEWPAK%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T093203Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFIaCWV1LXdlc3QtMSJIMEYCIQDiSN3ywYRUn6u4aG3UECe0uL8g%2FlYZ6p%2Fd2Ayz8bD5MwIhAO5xj7rVoZngMWUKK%2FjWNdN%2Bg0XEVR6Oz6DTgrohodJtKuADCBsQABoMNTUyMzU3MjI1NDM4Igw4pq3Rf8n4ybYzxKkqvQOdlMJ9e3wRiHcgwsbBqXEiNPqN%2FTWX2fQqHdlCjORggGiQ1HI4V%2FJdoWYfvA4ceeJOMQ400dXC6aeCXjczw7yICA%2BbQ1nQck6Sq5N1OVbD54gHASG%2FXSxIAI2CBNPCpwP3R4GXtnc9LicPkGdlKrwy%2Fu3oA5c0guG3eCmIAXXY8UeQoHaTNKF2RkPK9uG3fnU55QXTK55A9L2jii2%2FnffDU%2BEKgGNALumx%2BUNlYA%2BROAYo3tkA8yknL%2B%2BRp7GIEqprRmPkD1klLNbrIlyCCC28609bzdfH8G%2BP2xzFzIn3yBgoapx64ZxyELe7QWEB2es2bYkz1crlr26yjJXjSW4rwUx7bS%2FiMNQy0eZV6CXiYYFaO29KqPVxyoz9qj8OKGUqz%2BBhR7GN10JPuiKvuNdh%2FIM7G878zZI47DTkmq43F9EfcESyvXHOgXfwCdlY%2FWyvZ64U6SmTfA6IYMG5K2F85KpDwYe3gjsVcd%2FMKznuPgPA46GfwoAYQEFXGrKizqt%2FDYv5u4HN7N6JB3h2Xwu1ySYEw4QoaEA39nCAbJ9uDFxa1%2FSEdqvx%2FyX4ilz5lvwNuQPTA%2Bycb1iqrCCKMJCFtdgGOqABqTB%2Bq%2BLfYy76zVqIJOdh%2BR1x9ISJPoPWMCZtbp54jWAudfavh2nFgsjqgcAmDTs%2FRrFaIb1%2FDOWfbacKj8KE1KWKjZduVHB%2BXcwpP68P1djg1zamMhmtZA%2BbV1TkyoK1xq51f0s78jG2FuNOMLbXXScGUNdoURArFpMy%2Bj8UfrRVDtwzQN3iMLbkiYcoRN%2B3VObvXwSJFPZKHk3IBAQMOg%3D%3D&X-Amz-Signature=f296739d4e8739d9dfac58323c93a33512f8c703307ca0e248b556bb23d61f84"
+     }
+    ],
+    "no_photo": false
+   }
+  },
+  {
+   "id": "8d753414",
+   "speaker": null,
+   "narration": "Thursday we stayed at the rim, watching clouds and a raven.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "photo_collage",
+    "props": {
+     "photos": [
+      "P51",
+      "P52",
+      "P53",
+      "P54",
+      "P55"
+     ],
+     "alt": "Canyon views and a raven",
+     "style": "grid",
+     "title": "Thursday at the rim",
+     "subtitle": "Clouds, canyon walls and a raven",
+     "captions": [
+      "Wide canyon overlook with layered red rock and shadows",
+      "Canyon view framed by juniper shrubs on the rim",
+      "Clouds over canyon overlook with rock formations",
+      "Rocky spire and canyon walls from a shrubby overlook",
+      "Black raven perched on a rock near the road"
+     ]
+    }
+   },
+   "chapter": "Last light and Arches",
+   "pick": null,
+   "duration": 3.457,
+   "stale": false
+  },
+  {
+   "id": "671a96ca",
+   "speaker": null,
+   "narration": "Storm clouds gathered, and the canyon lit up one last time.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "image",
+    "props": {
+     "image_query": "sunset light canyon storm clouds",
+     "alt": "Canyon cliffs glowing under storm clouds",
+     "ken_burns": "in",
+     "photo": "P57"
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 3.908,
+   "stale": false,
+   "photo": {
+    "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/4f23d1a6-aeee-5de3-aeec-55b931ffee81/assets/user_P57.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPJCVEWPAK%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T093203Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFIaCWV1LXdlc3QtMSJIMEYCIQDiSN3ywYRUn6u4aG3UECe0uL8g%2FlYZ6p%2Fd2Ayz8bD5MwIhAO5xj7rVoZngMWUKK%2FjWNdN%2Bg0XEVR6Oz6DTgrohodJtKuADCBsQABoMNTUyMzU3MjI1NDM4Igw4pq3Rf8n4ybYzxKkqvQOdlMJ9e3wRiHcgwsbBqXEiNPqN%2FTWX2fQqHdlCjORggGiQ1HI4V%2FJdoWYfvA4ceeJOMQ400dXC6aeCXjczw7yICA%2BbQ1nQck6Sq5N1OVbD54gHASG%2FXSxIAI2CBNPCpwP3R4GXtnc9LicPkGdlKrwy%2Fu3oA5c0guG3eCmIAXXY8UeQoHaTNKF2RkPK9uG3fnU55QXTK55A9L2jii2%2FnffDU%2BEKgGNALumx%2BUNlYA%2BROAYo3tkA8yknL%2B%2BRp7GIEqprRmPkD1klLNbrIlyCCC28609bzdfH8G%2BP2xzFzIn3yBgoapx64ZxyELe7QWEB2es2bYkz1crlr26yjJXjSW4rwUx7bS%2FiMNQy0eZV6CXiYYFaO29KqPVxyoz9qj8OKGUqz%2BBhR7GN10JPuiKvuNdh%2FIM7G878zZI47DTkmq43F9EfcESyvXHOgXfwCdlY%2FWyvZ64U6SmTfA6IYMG5K2F85KpDwYe3gjsVcd%2FMKznuPgPA46GfwoAYQEFXGrKizqt%2FDYv5u4HN7N6JB3h2Xwu1ySYEw4QoaEA39nCAbJ9uDFxa1%2FSEdqvx%2FyX4ilz5lvwNuQPTA%2Bycb1iqrCCKMJCFtdgGOqABqTB%2Bq%2BLfYy76zVqIJOdh%2BR1x9ISJPoPWMCZtbp54jWAudfavh2nFgsjqgcAmDTs%2FRrFaIb1%2FDOWfbacKj8KE1KWKjZduVHB%2BXcwpP68P1djg1zamMhmtZA%2BbV1TkyoK1xq51f0s78jG2FuNOMLbXXScGUNdoURArFpMy%2Bj8UfrRVDtwzQN3iMLbkiYcoRN%2B3VObvXwSJFPZKHk3IBAQMOg%3D%3D&X-Amz-Signature=8fbd06527986b7eaa17a3d0fb50f923e75c99afb2a010b3c350f3602125dcfb0",
+    "credit": null,
+    "chosen": null,
+    "no_photo": false
+   },
+   "candidates": []
+  },
+  {
+   "id": "3fbf040b",
+   "speaker": null,
+   "narration": "We ended at Arches, snow on red stone. Six days, one road, one great trip.",
+   "silent": false,
+   "hold": null,
+   "scene": {
+    "type": "gallery",
+    "props": {
+     "photos": [
+      "P59",
+      "P60"
+     ],
+     "alt": "Arches with snow on red stone",
+     "image_queries": [
+      "Sandstone arch framing a shaded desert pool and trees",
+      "Snow dusting a red sandstone arch under blue sky"
+     ]
+    }
+   },
+   "chapter": null,
+   "pick": null,
+   "duration": 6.145,
+   "stale": false,
+   "gallery": {
+    "photos": [
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/4f23d1a6-aeee-5de3-aeec-55b931ffee81/assets/user_P59.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPJCVEWPAK%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T093203Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFIaCWV1LXdlc3QtMSJIMEYCIQDiSN3ywYRUn6u4aG3UECe0uL8g%2FlYZ6p%2Fd2Ayz8bD5MwIhAO5xj7rVoZngMWUKK%2FjWNdN%2Bg0XEVR6Oz6DTgrohodJtKuADCBsQABoMNTUyMzU3MjI1NDM4Igw4pq3Rf8n4ybYzxKkqvQOdlMJ9e3wRiHcgwsbBqXEiNPqN%2FTWX2fQqHdlCjORggGiQ1HI4V%2FJdoWYfvA4ceeJOMQ400dXC6aeCXjczw7yICA%2BbQ1nQck6Sq5N1OVbD54gHASG%2FXSxIAI2CBNPCpwP3R4GXtnc9LicPkGdlKrwy%2Fu3oA5c0guG3eCmIAXXY8UeQoHaTNKF2RkPK9uG3fnU55QXTK55A9L2jii2%2FnffDU%2BEKgGNALumx%2BUNlYA%2BROAYo3tkA8yknL%2B%2BRp7GIEqprRmPkD1klLNbrIlyCCC28609bzdfH8G%2BP2xzFzIn3yBgoapx64ZxyELe7QWEB2es2bYkz1crlr26yjJXjSW4rwUx7bS%2FiMNQy0eZV6CXiYYFaO29KqPVxyoz9qj8OKGUqz%2BBhR7GN10JPuiKvuNdh%2FIM7G878zZI47DTkmq43F9EfcESyvXHOgXfwCdlY%2FWyvZ64U6SmTfA6IYMG5K2F85KpDwYe3gjsVcd%2FMKznuPgPA46GfwoAYQEFXGrKizqt%2FDYv5u4HN7N6JB3h2Xwu1ySYEw4QoaEA39nCAbJ9uDFxa1%2FSEdqvx%2FyX4ilz5lvwNuQPTA%2Bycb1iqrCCKMJCFtdgGOqABqTB%2Bq%2BLfYy76zVqIJOdh%2BR1x9ISJPoPWMCZtbp54jWAudfavh2nFgsjqgcAmDTs%2FRrFaIb1%2FDOWfbacKj8KE1KWKjZduVHB%2BXcwpP68P1djg1zamMhmtZA%2BbV1TkyoK1xq51f0s78jG2FuNOMLbXXScGUNdoURArFpMy%2Bj8UfrRVDtwzQN3iMLbkiYcoRN%2B3VObvXwSJFPZKHk3IBAQMOg%3D%3D&X-Amz-Signature=68046be8242385cc7aef2f8133ed891452982413f3b33e5f35e4a5061d32714e"
+     },
+     {
+      "credit": "",
+      "chosen": null,
+      "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/generation/v2/4f23d1a6-aeee-5de3-aeec-55b931ffee81/assets/user_P60.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPJCVEWPAK%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T093203Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFIaCWV1LXdlc3QtMSJIMEYCIQDiSN3ywYRUn6u4aG3UECe0uL8g%2FlYZ6p%2Fd2Ayz8bD5MwIhAO5xj7rVoZngMWUKK%2FjWNdN%2Bg0XEVR6Oz6DTgrohodJtKuADCBsQABoMNTUyMzU3MjI1NDM4Igw4pq3Rf8n4ybYzxKkqvQOdlMJ9e3wRiHcgwsbBqXEiNPqN%2FTWX2fQqHdlCjORggGiQ1HI4V%2FJdoWYfvA4ceeJOMQ400dXC6aeCXjczw7yICA%2BbQ1nQck6Sq5N1OVbD54gHASG%2FXSxIAI2CBNPCpwP3R4GXtnc9LicPkGdlKrwy%2Fu3oA5c0guG3eCmIAXXY8UeQoHaTNKF2RkPK9uG3fnU55QXTK55A9L2jii2%2FnffDU%2BEKgGNALumx%2BUNlYA%2BROAYo3tkA8yknL%2B%2BRp7GIEqprRmPkD1klLNbrIlyCCC28609bzdfH8G%2BP2xzFzIn3yBgoapx64ZxyELe7QWEB2es2bYkz1crlr26yjJXjSW4rwUx7bS%2FiMNQy0eZV6CXiYYFaO29KqPVxyoz9qj8OKGUqz%2BBhR7GN10JPuiKvuNdh%2FIM7G878zZI47DTkmq43F9EfcESyvXHOgXfwCdlY%2FWyvZ64U6SmTfA6IYMG5K2F85KpDwYe3gjsVcd%2FMKznuPgPA46GfwoAYQEFXGrKizqt%2FDYv5u4HN7N6JB3h2Xwu1ySYEw4QoaEA39nCAbJ9uDFxa1%2FSEdqvx%2FyX4ilz5lvwNuQPTA%2Bycb1iqrCCKMJCFtdgGOqABqTB%2Bq%2BLfYy76zVqIJOdh%2BR1x9ISJPoPWMCZtbp54jWAudfavh2nFgsjqgcAmDTs%2FRrFaIb1%2FDOWfbacKj8KE1KWKjZduVHB%2BXcwpP68P1djg1zamMhmtZA%2BbV1TkyoK1xq51f0s78jG2FuNOMLbXXScGUNdoURArFpMy%2Bj8UfrRVDtwzQN3iMLbkiYcoRN%2B3VObvXwSJFPZKHk3IBAQMOg%3D%3D&X-Amz-Signature=bf932df22d9a8e38dab139e9eedf06d0cdc2501441197f4f5edc07e1c0524f45"
+     }
+    ],
+    "no_photo": false
+   }
+  }
+ ],
+ "chapters": [
+  "Forests and peaks",
+  "Trails and maps",
+  "Wetlands to red rock",
+  "Meadows and rim views",
+  "Last light and Arches"
+ ],
+ "final": {
+  "url": "https://videomk-qa-552357225438.s3.eu-west-1.amazonaws.com/videos/d23534c4-f0b1-70f1-c3ae-8e23c43faa78/4f23d1a6-aeee-5de3-aeec-55b931ffee81/r1.mp4?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=ASIAYBGYOMPPJCVEWPAK%2F20261130%2Feu-west-1%2Fs3%2Faws4_request&X-Amz-Date=20261130T093203Z&X-Amz-Expires=3600&X-Amz-SignedHeaders=host&X-Amz-Security-Token=IQoJb3JpZ2luX2VjEFIaCWV1LXdlc3QtMSJIMEYCIQDiSN3ywYRUn6u4aG3UECe0uL8g%2FlYZ6p%2Fd2Ayz8bD5MwIhAO5xj7rVoZngMWUKK%2FjWNdN%2Bg0XEVR6Oz6DTgrohodJtKuADCBsQABoMNTUyMzU3MjI1NDM4Igw4pq3Rf8n4ybYzxKkqvQOdlMJ9e3wRiHcgwsbBqXEiNPqN%2FTWX2fQqHdlCjORggGiQ1HI4V%2FJdoWYfvA4ceeJOMQ400dXC6aeCXjczw7yICA%2BbQ1nQck6Sq5N1OVbD54gHASG%2FXSxIAI2CBNPCpwP3R4GXtnc9LicPkGdlKrwy%2Fu3oA5c0guG3eCmIAXXY8UeQoHaTNKF2RkPK9uG3fnU55QXTK55A9L2jii2%2FnffDU%2BEKgGNALumx%2BUNlYA%2BROAYo3tkA8yknL%2B%2BRp7GIEqprRmPkD1klLNbrIlyCCC28609bzdfH8G%2BP2xzFzIn3yBgoapx64ZxyELe7QWEB2es2bYkz1crlr26yjJXjSW4rwUx7bS%2FiMNQy0eZV6CXiYYFaO29KqPVxyoz9qj8OKGUqz%2BBhR7GN10JPuiKvuNdh%2FIM7G878zZI47DTkmq43F9EfcESyvXHOgXfwCdlY%2FWyvZ64U6SmTfA6IYMG5K2F85KpDwYe3gjsVcd%2FMKznuPgPA46GfwoAYQEFXGrKizqt%2FDYv5u4HN7N6JB3h2Xwu1ySYEw4QoaEA39nCAbJ9uDFxa1%2FSEdqvx%2FyX4ilz5lvwNuQPTA%2Bycb1iqrCCKMJCFtdgGOqABqTB%2Bq%2BLfYy76zVqIJOdh%2BR1x9ISJPoPWMCZtbp54jWAudfavh2nFgsjqgcAmDTs%2FRrFaIb1%2FDOWfbacKj8KE1KWKjZduVHB%2BXcwpP68P1djg1zamMhmtZA%2BbV1TkyoK1xq51f0s78jG2FuNOMLbXXScGUNdoURArFpMy%2Bj8UfrRVDtwzQN3iMLbkiYcoRN%2B3VObvXwSJFPZKHk3IBAQMOg%3D%3D&X-Amz-Signature=4262fb7f1e2056c165565fb271d2372837105b053c4c87206012a424931da4b0",
+  "rev": 1
+ },
+ "preview": {
+  "url": null,
+  "rev": null
+ },
+ "limits": {
+  "max_beats": 90,
+  "min_words": 6,
+  "max_words": 70
+ },
+ "scene_types": [
+  "title",
+  "bullets",
+  "diagram",
+  "chart",
+  "timeline",
+  "stat",
+  "quote",
+  "image",
+  "clip",
+  "gallery",
+  "code",
+  "equation",
+  "versus",
+  "table",
+  "ranking",
+  "matrix",
+  "flowchart",
+  "sequence",
+  "scale_compare",
+  "pictogram",
+  "bar_race",
+  "pie",
+  "area",
+  "stacked",
+  "scatter",
+  "map",
+  "headline",
+  "dialogue",
+  "icons",
+  "annotated_image",
+  "photo_collage",
+  "photo_frame",
+  "chapter_card",
+  "presenter",
+  "slide",
+  "kinetic_text",
+  "definition",
+  "counter",
+  "checklist",
+  "steps",
+  "funnel",
+  "vector_scene",
+  "whiteboard"
+ ],
+ "music": {
+  "track": "travel-folk",
+  "changes": [
+   {
+    "beat": 15,
+    "track": "acoustic-warm"
+   }
+  ]
+ },
+ "music_tracks": [
+  {
+   "id": "calm-pad-dawn",
+   "title": "Calm pad, dawn",
+   "description": "Slow, weightless ambient pads with a few soft bell notes, no drums. Very quiet and spacious: science, nature, meditation, long explanations.",
+   "energy": 1,
+   "seconds": 120.0
+  },
+  {
+   "id": "soft-piano-memory",
+   "title": "Soft piano, memory",
+   "description": "Gentle felt-piano arpeggios over warm strings, tender and a little nostalgic. History, people, personal stories, reflection.",
+   "energy": 2,
+   "seconds": 118.4
+  },
+  {
+   "id": "lofi-evening",
+   "title": "Lo-fi evening",
+   "description": "Mellow lo-fi: dusty drums, warm electric piano, soft bass, relaxed swing. Everyday topics, culture, modern life, study and how-to.",
+   "energy": 2,
+   "seconds": 126.2
+  },
+  {
+   "id": "bright-pluck-morning",
+   "title": "Bright plucks, morning",
+   "description": "Upbeat, bright plucked strings and light claps, optimistic and clean. Tips, learning, kids, positive news, everyday science.",
+   "energy": 3,
+   "seconds": 119.0
+  },
+  {
+   "id": "cinematic-rise",
+   "title": "Cinematic rise",
+   "description": "Deep drones and slowly building strings, sparse low hits, never loud. Documentary, space, mystery, big ideas, stakes.",
+   "energy": 3,
+   "seconds": 118.5
+  },
+  {
+   "id": "tense-pulse",
+   "title": "Tense pulse",
+   "description": "Dark pulsing bass with ticking hats and low strings, suspenseful but restrained. News, risk, finance, problems, thrillers.",
+   "energy": 3,
+   "seconds": 118.0
+  },
+  {
+   "id": "acoustic-warm",
+   "title": "Acoustic warm",
+   "description": "Warm strummed and fingerpicked acoustic guitar, light shaker, soft bass. Travel, food, family, nature, human stories.",
+   "energy": 3,
+   "seconds": 114.9
+  },
+  {
+   "id": "minimal-tech",
+   "title": "Minimal tech",
+   "description": "Clean, minimal electronic: sparse bell-like arpeggios, soft steady kick. Technology, software, data, engineering.",
+   "energy": 3,
+   "seconds": 113.8
+  },
+  {
+   "id": "uplifting-business",
+   "title": "Uplifting business",
+   "description": "Uplifting and steady: bright piano, plucks, handclaps, gentle build. Business, progress, achievements, product stories.",
+   "energy": 3,
+   "seconds": 118.5
+  },
+  {
+   "id": "dreamy-bells",
+   "title": "Dreamy bells",
+   "description": "Music-box bells and celesta over airy pads, magical and gentle, no drums. Wonder, space, childhood, fairy-tale stories.",
+   "energy": 1,
+   "seconds": 113.6
+  },
+  {
+   "id": "nature-strings",
+   "title": "Nature strings",
+   "description": "Calm chamber strings with flute and harp, open like a landscape. Nature, wildlife, geography, travel scenery.",
+   "energy": 2,
+   "seconds": 112.2
+  },
+  {
+   "id": "travel-folk",
+   "title": "Travel folk",
+   "description": "Sunny upbeat folk: acoustic guitar, mandolin, soft stomp and clap. Travel, adventure, cultures, road trips.",
+   "energy": 4,
+   "seconds": 116.8
+  },
+  {
+   "id": "mediterranean-sun",
+   "title": "Mediterranean sun",
+   "description": "Sunlit nylon-string guitar with soft hand percussion and a touch of accordion. Southern Europe, food, cities, holidays.",
+   "energy": 3,
+   "seconds": 120.6
+  },
+  {
+   "id": "jazz-cafe",
+   "title": "Jazz cafe",
+   "description": "Late-night jazz trio: brushed drums, upright bass, gentle piano, unhurried. Culture, design, food, city life, interviews.",
+   "energy": 2,
+   "seconds": 119.5
+  },
+  {
+   "id": "documentary-wonder",
+   "title": "Documentary wonder",
+   "description": "Gentle documentary underscore: warm strings, soft piano, light percussion, curious and wide-eyed. Science and discovery explainers.",
+   "energy": 2,
+   "seconds": 109.3
+  },
+  {
+   "id": "history-solemn",
+   "title": "History, solemn",
+   "description": "Solemn and dignified: low cello, soft piano, distant pads, no drums. History, war and memory, serious subjects.",
+   "energy": 2,
+   "seconds": 117.2
+  },
+  {
+   "id": "inspire-build",
+   "title": "Inspire, building",
+   "description": "Hopeful, slowly building from piano to strings and soft drums, never bombastic. Success stories, motivation, the takeaway of a talk.",
+   "energy": 4,
+   "seconds": 121.7
+  },
+  {
+   "id": "playful-kids",
+   "title": "Playful",
+   "description": "Cheerful and whimsical: pizzicato strings, xylophone, bouncy bass. Kids, fun facts, light-hearted explainers.",
+   "energy": 4,
+   "seconds": 122.4
+  },
+  {
+   "id": "mystery-night",
+   "title": "Mystery, night",
+   "description": "Quiet, creeping mystery: muted piano, low drone, subtle textures. Unsolved questions, the unknown, true-crime-style explainers.",
+   "energy": 2,
+   "seconds": 117.6
+  },
+  {
+   "id": "electro-chill",
+   "title": "Electro chill",
+   "description": "Smooth chilled electronic: warm synth chords, soft pads, light beat. Technology, startups, modern culture.",
+   "energy": 3,
+   "seconds": 113.7
+  },
+  {
+   "id": "hopeful-ambient-piano",
+   "title": "Hopeful ambient piano",
+   "description": "Hopeful ambient piano over a slow string pad. Health, wellbeing, the future, positive closing moments.",
+   "energy": 2,
+   "seconds": 146.6
+  },
+  {
+   "id": "meditative-drone",
+   "title": "Meditative drone",
+   "description": "Almost still: evolving drone, singing bowls, very soft pads, no rhythm. Silent beats, breathing and mindfulness, minimal narration.",
+   "energy": 1,
+   "seconds": 117.7
+  },
+  {
+   "id": "driving-electro-pop",
+   "title": "Driving electro pop",
+   "description": "Driving four-on-the-floor electro pop with bright synth plucks and rolling bass: propulsive and modern, steady energy. Product launches, innovation, fast-moving tech, countdowns and top-10 lists.",
+   "energy": 5,
+   "seconds": 126.8
+  },
+  {
+   "id": "indie-pop-sunshine",
+   "title": "Indie pop sunshine",
+   "description": "Bright indie pop: jangly guitar, handclaps, bouncy bass, glockenspiel. Lifestyle, tips and hacks, creators, youth culture, feel-good explainers.",
+   "energy": 4,
+   "seconds": 120.5
+  },
+  {
+   "id": "funk-groove",
+   "title": "Funk groove",
+   "description": "Groovy funk: slap bass, wah guitar, tight drums, light horn stabs. Fun facts, music and culture, design, quirky history, lighter business topics.",
+   "energy": 4,
+   "seconds": 121.9
+  },
+  {
+   "id": "boom-bap-beat",
+   "title": "Boom-bap beat",
+   "description": "Confident head-nod hip-hop beat: punchy dusty drums, Rhodes, deep bass. Urban culture, money and markets, street history, sneaker and fashion stories.",
+   "energy": 4,
+   "seconds": 117.3
+  },
+  {
+   "id": "synthwave-drive",
+   "title": "Synthwave drive",
+   "description": "Retro 80s synthwave: pulsing bass, shimmering arpeggios, gated drums. Tech and gaming history, cars, the 80s and 90s, sci-fi, the future.",
+   "energy": 4,
+   "seconds": 116.0
+  },
+  {
+   "id": "cinematic-percussive-drive",
+   "title": "Cinematic percussive drive",
+   "description": "Driving percussion and a relentless string ostinato: intense, high stakes, steady level. Sports, space race, wars and rivalries, disasters, big battles of ideas.",
+   "energy": 5,
+   "seconds": 143.6
+  },
+  {
+   "id": "rock-guitar-light",
+   "title": "Rock guitar, light",
+   "description": "Light, energetic rock: a clean riff, steady backbeat, driving bass. Sports, startups and challengers, cars, courage and competition.",
+   "energy": 4,
+   "seconds": 114.9
+  },
+  {
+   "id": "bossa-nova-sunny",
+   "title": "Bossa nova, sunny",
+   "description": "Sunny bossa nova: syncopated nylon guitar, brushes, upright bass. Food and drink, Brazil and Latin culture, beaches, easy lifestyle topics.",
+   "energy": 3,
+   "seconds": 120.0
+  },
+  {
+   "id": "afrobeat-sunny",
+   "title": "Afrobeat, sunny",
+   "description": "Joyful interlocking guitars and layered percussion with a rolling bass. World cultures, music and dance, markets and cities, celebration, growth.",
+   "energy": 4,
+   "seconds": 116.8
+  },
+  {
+   "id": "swing-jazz-upbeat",
+   "title": "Swing jazz, upbeat",
+   "description": "Jaunty swing with walking bass, clarinet and bright piano. The 1920s to 40s, history with a smile, trivia, cities like New York and Paris, quirky stories.",
+   "energy": 4,
+   "seconds": 122.7
+  },
+  {
+   "id": "baroque-strings-light",
+   "title": "Baroque strings, light",
+   "description": "Elegant harpsichord and strings in a baroque style: orderly and clever. European history, science and mathematics, art, architecture, royalty.",
+   "energy": 3,
+   "seconds": 121.5
+  },
+  {
+   "id": "newsroom-pulse",
+   "title": "Newsroom pulse",
+   "description": "A steady ticking pulse, staccato strings and crisp percussion: urgent but not alarming. News roundups, current affairs, politics and economy, explainers about what just happened.",
+   "energy": 4,
+   "seconds": 120.5
+  },
+  {
+   "id": "space-synth-wonder",
+   "title": "Space synth wonder",
+   "description": "Evolving synth pads, soft pulsing arpeggios, deep bass: vast and futuristic. Space, physics, artificial intelligence, the far future, science fiction.",
+   "energy": 3,
+   "seconds": 116.8
+  },
+  {
+   "id": "east-asian-serene",
+   "title": "East Asian, serene",
+   "description": "Plucked zither strings, bamboo flute and warm pads, calm and refined. East Asia, tea, gardens and philosophy, travel in Japan and China, mindful topics.",
+   "energy": 2,
+   "seconds": 117.2
+  },
+  {
+   "id": "deep-focus-electronic",
+   "title": "Deep focus electronic",
+   "description": "Steady minimal electronic with almost no melody: it stays out of the way. Coding and programming, software and data tutorials, study, long technical explanations.",
+   "energy": 2,
+   "seconds": 118.9
+  },
+  {
+   "id": "sitcom-quirky",
+   "title": "Sitcom quirky",
+   "description": "Cheeky and light: pizzicato, clarinet, bouncy bass, finger snaps. Funny explainers, myths and mistakes, awkward situations, parodies, everyday absurdities.",
+   "energy": 4,
+   "seconds": 120.9
+  },
+  {
+   "id": "noir-slow-jazz",
+   "title": "Noir slow jazz",
+   "description": "Smoky noir: muted trumpet, brushes, lonely piano. True crime and unsolved cases, detective stories, scandals, dark history of cities.",
+   "energy": 2,
+   "seconds": 120.1
+  },
+  {
+   "id": "chiptune-adventure",
+   "title": "Chiptune adventure",
+   "description": "8-bit game music: bouncy, nostalgic and adventurous. Video games and their history, retro tech, programming for fun, quests and challenges, playful tech topics.",
+   "energy": 4,
+   "seconds": 117.0
+  }
+ ],
+ "sfx": [
+  "click",
+  "impact",
+  "shutter",
+  "swipe",
+  "typing",
+  "whoosh"
+ ]
+}

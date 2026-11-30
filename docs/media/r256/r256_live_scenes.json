@@ -1,0 +1,405 @@
+{
+ "duration": 121.0,
+ "scenes": [
+  {
+   "i": 0,
+   "type": "clip",
+   "t0": 0.0,
+   "t1": 9.01,
+   "clip": "uclip_V1.mp4",
+   "clip_audio": true,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 15,
+    "from": 2.93,
+    "to": 7.95,
+    "text": "Six days, a road trip across the American West, and it began on an airfield."
+   },
+   "has_narration_audio": true,
+   "rms_db": -15.9
+  },
+  {
+   "i": 1,
+   "type": "image",
+   "t0": 9.01,
+   "t1": 16.14,
+   "clip": null,
+   "clip_audio": false,
+   "photo": "P4",
+   "silent": false,
+   "narration": {
+    "words": 16,
+    "from": 9.44,
+    "to": 15.07,
+    "text": "That first Saturday, a mountain range rose above the clouds, and we knew this was big."
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.6
+  },
+  {
+   "i": 2,
+   "type": "photo_collage",
+   "t0": 16.14,
+   "t1": 24.31,
+   "clip": null,
+   "clip_audio": false,
+   "photo": [
+    "P1",
+    "P2",
+    "P5",
+    "P6",
+    "P3",
+    "P9",
+    "P10"
+   ],
+   "silent": false,
+   "narration": {
+    "words": 15,
+    "from": 16.57,
+    "to": 23.25,
+    "text": "Then came the forest: mossy trails, ferns, a lake, and a sunset above the clouds."
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.7
+  },
+  {
+   "i": 3,
+   "type": "gallery",
+   "t0": 24.31,
+   "t1": 29.24,
+   "clip": null,
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 13,
+    "from": 24.75,
+    "to": 28.17,
+    "text": "By the rapids we stopped, just listening to the river for a while."
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.9
+  },
+  {
+   "i": 4,
+   "type": "photo_collage",
+   "t0": 29.24,
+   "t1": 36.82,
+   "clip": null,
+   "clip_audio": false,
+   "photo": [
+    "P11",
+    "P12",
+    "P13",
+    "P19"
+   ],
+   "silent": false,
+   "narration": {
+    "words": 15,
+    "from": 29.67,
+    "to": 35.76,
+    "text": "On Sunday we hiked valley trails, past waterfalls and wildflowers, feeling the route come "
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.0
+  },
+  {
+   "i": 5,
+   "type": "gallery",
+   "t0": 36.82,
+   "t1": 41.95,
+   "clip": null,
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 13,
+    "from": 37.26,
+    "to": 40.87,
+    "text": "Maps and a log cabin reminded us how much planning got us there."
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.0
+  },
+  {
+   "i": 6,
+   "type": "gallery",
+   "t0": 41.95,
+   "t1": 46.97,
+   "clip": null,
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 12,
+    "from": 42.38,
+    "to": 45.91,
+    "text": "The day closed at an overlook, with a bird against the sunset."
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.1
+  },
+  {
+   "i": 7,
+   "type": "photo_collage",
+   "t0": 46.97,
+   "t1": 53.35,
+   "clip": null,
+   "clip_audio": false,
+   "photo": [
+    "P21",
+    "P23",
+    "P24",
+    "P26",
+    "P25",
+    "P22"
+   ],
+   "silent": false,
+   "narration": {
+    "words": 13,
+    "from": 47.4,
+    "to": 52.28,
+    "text": "On Monday, wetlands and palms felt like another world, before the desert came."
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.1
+  },
+  {
+   "i": 8,
+   "type": "photo_frame",
+   "t0": 53.35,
+   "t1": 58.46,
+   "clip": null,
+   "clip_audio": false,
+   "photo": "P30",
+   "silent": false,
+   "narration": {
+    "words": 10,
+    "from": 53.78,
+    "to": 57.39,
+    "text": "Then Zion's red cliffs appeared, and the whole trip changed."
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.1
+  },
+  {
+   "i": 9,
+   "type": "image",
+   "t0": 58.46,
+   "t1": 64.14,
+   "clip": null,
+   "clip_audio": false,
+   "photo": "P29",
+   "silent": false,
+   "narration": {
+    "words": 10,
+    "from": 58.9,
+    "to": 63.08,
+    "text": "We walked beneath those glowing walls, small beside the stone."
+   },
+   "has_narration_audio": true,
+   "rms_db": -16.9
+  },
+  {
+   "i": 10,
+   "type": "photo_collage",
+   "t0": 64.14,
+   "t1": 70.22,
+   "clip": null,
+   "clip_audio": false,
+   "photo": [
+    "P31",
+    "P32",
+    "P34",
+    "P36",
+    "P33"
+   ],
+   "silent": false,
+   "narration": {
+    "words": 12,
+    "from": 64.57,
+    "to": 69.15,
+    "text": "Tuesday we kept going, with roads and trails winding below the sandstone."
+   },
+   "has_narration_audio": true,
+   "rms_db": -16.3
+  },
+  {
+   "i": 11,
+   "type": "image",
+   "t0": 70.22,
+   "t1": 74.84,
+   "clip": null,
+   "clip_audio": false,
+   "photo": "P39",
+   "silent": false,
+   "narration": {
+    "words": 9,
+    "from": 70.65,
+    "to": 73.77,
+    "text": "That evening, the sun set gold over The Watchman."
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.2
+  },
+  {
+   "i": 12,
+   "type": "photo_collage",
+   "t0": 74.84,
+   "t1": 81.2,
+   "clip": null,
+   "clip_audio": false,
+   "photo": [
+    "P41",
+    "P42",
+    "P43",
+    "P44",
+    "P45",
+    "P46",
+    "P47"
+   ],
+   "silent": false,
+   "narration": {
+    "words": 12,
+    "from": 75.28,
+    "to": 80.13,
+    "text": "Wednesday brought snow at Bryce, then meadows of wildflowers under Mount Rainier."
+   },
+   "has_narration_audio": true,
+   "rms_db": -16.5
+  },
+  {
+   "i": 13,
+   "type": "clip",
+   "t0": 81.2,
+   "t1": 84.75,
+   "clip": "uclip_V12.mp4",
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 7,
+    "from": 81.64,
+    "to": 83.68,
+    "text": "Then we hiked a canyon trail together."
+   },
+   "has_narration_audio": true,
+   "rms_db": -17.6
+  },
+  {
+   "i": 14,
+   "type": "clip",
+   "t0": 84.75,
+   "t1": 94.75,
+   "clip": "uclip_V12.mp4",
+   "clip_audio": true,
+   "photo": null,
+   "silent": true,
+   "narration": null,
+   "has_narration_audio": false,
+   "rms_db": -13.8
+  },
+  {
+   "i": 15,
+   "type": "gallery",
+   "t0": 94.75,
+   "t1": 99.73,
+   "clip": null,
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 11,
+    "from": 95.19,
+    "to": 98.65,
+    "text": "And suddenly, the Grand Canyon opened up in front of us."
+   },
+   "has_narration_audio": true,
+   "rms_db": -18.6
+  },
+  {
+   "i": 16,
+   "type": "photo_collage",
+   "t0": 99.73,
+   "t1": 104.61,
+   "clip": null,
+   "clip_audio": false,
+   "photo": [
+    "P51",
+    "P52",
+    "P53",
+    "P54",
+    "P55"
+   ],
+   "silent": false,
+   "narration": {
+    "words": 11,
+    "from": 100.16,
+    "to": 103.54,
+    "text": "Thursday we stayed at the rim, watching clouds and a raven."
+   },
+   "has_narration_audio": true,
+   "rms_db": -18.1
+  },
+  {
+   "i": 17,
+   "type": "image",
+   "t0": 104.61,
+   "t1": 109.93,
+   "clip": null,
+   "clip_audio": false,
+   "photo": "P57",
+   "silent": false,
+   "narration": {
+    "words": 11,
+    "from": 105.04,
+    "to": 108.87,
+    "text": "Storm clouds gathered, and the canyon lit up one last time."
+   },
+   "has_narration_audio": true,
+   "rms_db": -18.1
+  },
+  {
+   "i": 18,
+   "type": "gallery",
+   "t0": 109.93,
+   "t1": 121.0,
+   "clip": null,
+   "clip_audio": false,
+   "photo": null,
+   "silent": false,
+   "narration": {
+    "words": 15,
+    "from": 110.37,
+    "to": 116.42,
+    "text": "We ended at Arches, snow on red stone. Six days, one road, one great trip."
+   },
+   "has_narration_audio": true,
+   "rms_db": -18.8
+  }
+ ],
+ "top_keys": [
+  "music",
+  "version",
+  "video_id",
+  "fps",
+  "width",
+  "height",
+  "theme",
+  "mood",
+  "captions",
+  "language",
+  "sync",
+  "duration",
+  "intro_s",
+  "outro_s",
+  "scenes",
+  "chapters",
+  "title",
+  "frame",
+  "ledger",
+  "sources",
+  "description"
+ ]
+}
