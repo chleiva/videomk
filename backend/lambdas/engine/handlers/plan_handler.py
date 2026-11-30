@@ -9,7 +9,7 @@ from generate_video.db import get_video_item, set_attributes, update_status
 from common import treatment_switch
 from common.secrets import get_secret_param
 
-from .. import clip_capacity, curate, media_plan, deck_plan, deckio, first_gate, library, awsio, costs, format_options, llm, making_progress, plan as plan_mod, usermedia, voices, websearch
+from .. import clip_capacity, curate, media_plan, deck_plan, deckio, first_gate, library, awsio, costs, format_options, llm, making_progress, plan as plan_mod, pronounce, usermedia, voices, websearch
 from ..v3 import checkpoint as v3_checkpoint, director as v3_director
 
 logger = logging.getLogger(__name__)
@@ -177,6 +177,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     prompt = str(event.get("prompt", ""))[:2000]
     minutes = min(MAX_MINUTES, max(0.25, float(event.get("target_minutes") or DEFAULT_MINUTES)))
     base = {"video_id": video_id, "user_id": user_id, "usage_day": event.get("usage_day")}
+    voices.set_variant_lock(True if event.get("variant_lock") is True else None)   # R297: the stack knob `speech_variant_lock` (off by default) as the launcher wrote it into this video's request
     planner = v3_director.PLANNER
     direct = v3_director.direct
     treatment = treatment_switch.of_event(event) == treatment_switch.ON   # a treatment before the beat sheet, fixed when the video was created (docs/ENGINE_V3_TREATMENT.md)
@@ -382,6 +383,10 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         for b in plan["beats"]:
             b.pop("speaker", None)
     if plan["tts"]["provider"] == "polly":  # recorded in the plan so edits months later still use the same voice
+        before_script = spent.get("script", 0.0)
+        pronounce.settle(plan, lambda system, user: ask_small(system, user, 2000))   # R297: ONE small call: a foreign name inside a line is written the way the video's language says it (plan.say); no answer, no change
+        if spent.get("script", 0.0) > before_script:
+            costs.add_cost(video_id, spent["script"] - before_script, part="script")
         voices.settle(plan)   # R297: the guard before any speech is made: every line of every speaker has a voice of the video's ONE language and variant (repaired and counted otherwise)
         # `rate` 24000: the engine's own sample rate (as MP3); raw PCM stops at 16 kHz and loses everything above 8 kHz (engine/tts.PollyTTS)
         plan["tts"].update({"engine": os.environ.get("POLLY_ENGINE", "generative"), "region": os.environ.get("POLLY_REGION", "us-east-1"),

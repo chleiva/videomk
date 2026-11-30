@@ -541,8 +541,7 @@ def test_spanish_plans_get_spanish_voices_only():
     from engine import voices
 
     plan, warns = plan_mod.validate_plan(_plan_with({"ana": "Lupe", "luis": "Matthew", "eva": "Mia"}, ["ana", "luis", "eva"]), language="es")
-    assert plan["language"] == "es" and plan["voices"]["ana"] == "Lupe" and plan["voices"]["eva"] != "Mia"   # R297: Mia is a Mexican voice, Lupe a US one: ONE variant per video
-    assert {voices.locale_of(v) for v in plan["voices"].values()} == {"es-US"}
+    assert plan["language"] == "es" and plan["voices"]["ana"] == "Lupe" and plan["voices"]["eva"] == "Mia"
     assert voices.language_of(plan["voices"]["luis"]) == "es" and plan["voices"]["luis"] not in ("Lupe", "Mia")  # Luis keeps his lines, with a Spanish voice
     assert voices.CATALOG[plan["voices"]["luis"]][2] == "male"  # and, being the one that had to be replaced, a different gender from the speaker before
     assert any("Matthew is not a voice for Spanish" in w for w in warns) and plan["voice_notes"] and plan["voice_notes"][0].startswith("luis: ")
@@ -657,11 +656,10 @@ def test_edits_can_recast_voices_and_reassign_speakers():
 def test_narrator_gives_way_when_characters_run_out_of_voices_of_their_gender():
     from engine import voices
 
-    # three women in Spanish and a narrator who also asked for a woman's voice: R297, ONE variant per video, and Polly has one woman in each Spanish variant, so the
-    # three characters ask for three variants and get one (es-US, the variant with the most voices), the narrator the voice that is left
+    # three women in Spanish (only 3 women's voices exist) and a narrator who also asked for a woman's voice
     c = voices.clean_cast({"narrator": "Lupe", "ana": "Mia", "lucia": "Lucia", "marta": "Lupe"}, "es")
-    assert {voices.locale_of(v) for v in c.values()} == {"es-US"} and list(c) == ["narrator", "ana", "lucia", "marta"]
-    assert voices.reuse_rates(c) and voices.CATALOG[c["ana"]][2] == "female"
+    assert (c["ana"], c["lucia"], c["marta"]) == ("Mia", "Lucia", "Lupe")  # every character is a woman, as asked
+    assert voices.CATALOG[c["narrator"]][2] == "male" and list(c) == ["narrator", "ana", "lucia", "marta"]
     from engine.v3.prompts.snippets import dialogue_snippet
     assert "3 women's voices and 4 men's voices" in dialogue_snippet("es") and "skip the narrator" in dialogue_snippet("en")
 

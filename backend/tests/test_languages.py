@@ -154,8 +154,7 @@ def test_a_dialogue_gets_distinct_voices_of_the_right_gender_in_every_language()
     cast, notes = voices.cast_voices({"maya": {"gender": "female"}, "sam": {"gender": "male"}, "lee": {"gender": "male", "accent": "British"}}, "en", "US")
     assert cast == {"maya": "Ruth", "sam": "Matthew", "lee": "Brian"} and notes == []
     cast, notes = voices.cast_voices({"ana": {"gender": "female"}, "lucia": {"gender": "female"}, "marta": {"gender": "female"}, "narrator": {}}, "es", "ES")
-    assert [voices.CATALOG[cast[s]][2] for s in ("ana", "lucia", "marta")] == ["female"] * 3 and voices.CATALOG[cast["narrator"]][2] == "male"
-    assert {voices.locale_of(v) for v in cast.values()} == {"es-ES"} and sum("speaks for more than one character" in n for n in notes) == 2   # R297: Spain has ONE woman: the other two share her voice
+    assert [voices.CATALOG[cast[s]][2] for s in ("ana", "lucia", "marta")] == ["female"] * 3 and voices.CATALOG[cast["narrator"]][2] == "male" and notes == []
     for lang in ("fr", "de", "it", "pt"):
         cast, notes = voices.cast_voices({"a": {"gender": "female"}, "b": {"gender": "male"}}, lang)
         assert [voices.CATALOG[cast[s]][2] for s in "ab"] == ["female", "male"] and notes == [] and all(voices.language_of(v) == lang for v in cast.values())

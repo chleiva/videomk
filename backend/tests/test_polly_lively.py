@@ -116,11 +116,6 @@ def test_a_conversation_gets_different_voices_and_lively_ones_where_there_are():
             for n in (2, 3):
                 cast, notes = voices.cast_voices({k: three[k] for k in list(three)[:n]}, lang, region)
                 have = len(voices.names(lang))
-                if lang in voices.VARIANT_LOCKED:   # R297: ONE variant per video, so nobody shares a voice while the VARIANT has another
-                    loc = _locale(next(iter(cast.values())))
-                    assert len({_locale(v) for v in cast.values()}) == 1, (lang, region, cast)
-                    # a character keeps their gender: the second woman of a variant that has one woman shares her voice (told apart by rate), the variant's free man is not hers
-                    have = sum(min(sum(three[k]["gender"] == g for k in list(three)[:n]), len([x for x in _of(loc, g)])) for g in ("female", "male"))
                 assert len(set(cast.values())) == min(n, have), (lang, region, cast)                         # nobody shares a voice while the language has another
                 assert all(voices.language_of(v) == lang for v in cast.values())
                 home = _locale(voices.default_voice(lang, region))
@@ -129,8 +124,8 @@ def test_a_conversation_gets_different_voices_and_lively_ones_where_there_are():
                         assert voices.lively(v) and _locale(v) == home, (lang, region, sid, v)
     assert voices.cast_voices(three, "en", "US")[0] == {"a": "Ruth", "b": "Matthew", "c": "Danielle"}        # English: as it always was
     assert voices.cast_voices({"maya": {"gender": "female"}, "sam": {"gender": "male"}, "lee": {"gender": "male", "accent": "British"}}, "en", "US")[0] == {"maya": "Ruth", "sam": "Matthew", "lee": "Brian"}
-    assert voices.cast_voices(three, "es", "MX")[0] == {"a": "Lupe", "b": "Carlos", "c": "Lupe"}           # R297: ONE variant (es-US): the second woman shares Lupe (told apart by her rate), she is no longer Mia (es-MX)
-    assert voices.cast_voices(three, "es", "ES")[0] == {"a": "Lucia", "b": "Sergio", "c": "Lucia"}         # R297: Spain keeps es-ES (two voices): a second woman shares Lucia, she is no longer Lupe (es-US)
+    assert voices.cast_voices(three, "es", "MX")[0] == {"a": "Lupe", "b": "Carlos", "c": "Mia"}             # the second woman of a Latin American viewer is Mexican, not Castilian
+    assert voices.cast_voices(three, "es", "ES")[0] == {"a": "Lucia", "b": "Sergio", "c": "Lupe"}
     assert voices.cast_voices(three, "fr", "FR")[0] == {"a": "Ambre", "b": "Florian", "c": "Lea"} and voices.cast_voices(three, "de", "DE")[0] == {"a": "Vicki", "b": "Lennart", "c": "Tina"}
     # two voices of a conversation are told apart by more than their names: a man and a woman of every default pair are far apart in pitch (measured medians, Hz)
     assert voices.cast_voices({"a": {"gender": "male"}, "b": {"gender": "male"}}, "de", "DE")[0] == {"a": "Lennart", "b": "Daniel"}

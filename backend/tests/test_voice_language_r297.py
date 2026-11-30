@@ -11,6 +11,14 @@ import pytest
 
 from engine import edits, plan as plan_mod, plan_langs, presenter_policy as pp, tts, voices
 
+@pytest.fixture(autouse=True)
+def lock_on():
+    """Most of this file is the knob-ON case (`speech_variant_lock`, off by default: owner decision of 30 Nov 2026). The default is tested in `test_by_default_nothing_changes_who_gets_which_voice`."""
+    voices.set_variant_lock(True)
+    yield
+    voices.set_variant_lock(None)
+
+
 # invented neutral lines in the SHAPE of the failing ones: Spanish sentences with an English event name, an English first name, an English word
 LINES = [
     "Por si alguien lo duda, el Winter Garden es una feria con mercado y música.",
@@ -32,6 +40,38 @@ def _plan(cast, speakers, language="es", region=None, **extra):
 
 def _spoken_by(plan):
     return {b["speaker"]: voices.beat_voice(plan, b) for b in plan["beats"]}
+
+
+# ----------------------------------------------------------------------------- the default: nothing changes
+def test_by_default_nothing_changes_who_gets_which_voice():
+    """The knob is off: a cast of three for a viewer in Spain is what it was (two es-ES voices and one borrowed es-US voice); only a voice of another LANGUAGE is ever repaired."""
+    voices.set_variant_lock(False)
+    cast, notes = voices.cast_voices({"ana": {"gender": "female"}, "luis": {"gender": "male"}, "marcos": {"gender": "male"}}, "es", "ES")
+    assert cast == {"ana": "Lucia", "luis": "Sergio", "marcos": "Carlos"} and not notes and voices.reuse_rates(cast) == {}
+    assert pp.cast_locale(["ines", "david", "owl"], "es", "GB") is None
+    taken, got = [], {}
+    for c in ("ines", "david", "owl"):
+        got[c] = pp.voice_for(c, "es", taken, "GB", pp.cast_locale(["ines", "david", "owl"], "es", "GB"))
+        taken.append(got[c])
+    assert got == {"ines": "Lucia", "david": "Sergio", "owl": "Carlos"}                       # what the owner's two cartoon videos had
+    p = _plan(got, list(got), region="GB")
+    assert voices.settle(p)["repaired"] == 0 and p["voices"] == got and "voice_rate" not in p
+    wrong = _plan({"ines": "Lucia", "david": "Matthew", "owl": "Carlos"}, ["ines", "david", "owl"], region="GB")
+    assert voices.settle(wrong)["repaired"] == 1 and wrong["voices"]["ines"] == "Lucia" and wrong["voices"]["owl"] == "Carlos" and voices.language_of(wrong["voices"]["david"]) == "es"   # the language is always guarded
+    edits.apply_ops(_plan({"ines": "Lucia", "david": "Carlos"}, ["ines", "david"], region="GB"), [{"op": "set_voice", "speaker": "david", "voice": "Sergio"}])   # no variant rule in an edit
+
+
+def test_the_knob_is_off_by_default_and_reaches_the_plan_step():
+    from common import plans
+
+    assert plans.KNOBS["speech_variant_lock"][0] is False and plans.config()["speech_variant_lock"] is False
+    plans.set_config({"speech_variant_lock": True})
+    try:
+        assert plans.config()["speech_variant_lock"] is True
+    finally:
+        plans.set_config(None)
+    src = open(__import__("sf_launcher").__file__).read()
+    assert 'options["variant_lock"] = True' in src and 'speech_variant_lock' in src
 
 
 # ----------------------------------------------------------------------------- the real failing shape: a cast of three in Spain

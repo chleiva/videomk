@@ -837,6 +837,9 @@ def handler(event: Dict[str, Any], context: Any):
         options["own_media_only"] = True
         stt_extra = {**stt_extra, "own_media_only": True}
 
+    if pcfg.get("speech_variant_lock") is True:   # R297: the knob (off by default) that gives a Spanish video ONE variant for every speaker; only True is written, so a video made without it is exactly as before
+        options["variant_lock"] = True
+
     # Quote, then charge exactly the quote: the length that is billed is the length that is made.
     minutes = options.get("target_minutes") or float(os.environ.get("DEFAULT_TARGET_MINUTES", "3"))
     options["target_minutes"] = minutes

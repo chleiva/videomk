@@ -289,6 +289,18 @@ def resolve(raw: object, language: str = "en", region: Optional[str] = None, tak
 # used to take Lucia and Sergio (es-ES) and, for the third speaker, Carlos (es-US) from another variant. So the variant is decided ONCE for the video, from the
 # whole cast, and every speaker's voice comes from it. The other languages keep their accent rules (docs/LANGUAGES.md).
 VARIANT_LOCKED = frozenset({"es"})
+# OFF by default (owner decision of 30 Nov 2026: who gets which voice does not change): the stack's knob `speech_variant_lock` (common/plans.py, no new resource) reaches the plan step as
+# `variant_lock: true` in the event and `set_variant_lock` is called with it at the start of each plan step; the environment variable VOICE_VARIANT_LOCK=1 is the same switch for scripts.
+_lock: Optional[bool] = None
+
+
+def set_variant_lock(on: Optional[bool]) -> None:
+    global _lock
+    _lock = on
+
+
+def variant_lock() -> bool:
+    return _lock if _lock is not None else os.environ.get("VOICE_VARIANT_LOCK", "0") == "1"
 # a voice that has to be REUSED (a cast larger than the variant's voices) is told apart by its speaking rate, the one prosody attribute the generative engine
 # takes besides volume (`<prosody pitch>` is not available to it: Polly documentation, 2026-11-30); the first speaker of a voice keeps its own rate. MEASURED on QA
 # 2026-11-30 (Sergio, generative, one sentence): the generative engine takes `rate` in steps, not continuously: 70% and 85% gave the same slow speech (+29% longer), 90%
@@ -312,7 +324,7 @@ def video_locale(language: str, region: Optional[str] = None, genders: Optional[
     """The variant (Polly locale) a video of `language` speaks in; None for a language whose variants are not locked (`VARIANT_LOCKED`). `genders`: the gender of every
     speaker of the video, in order (None = not known). The variant is: `prefer` (what the brief asked for, when it is a variant of this language); else the one whose
     voices can give every speaker a voice of their own (counting women and men separately), the viewer's own variant first, then its nearest, among equals."""
-    if language not in VARIANT_LOCKED:
+    if language not in VARIANT_LOCKED or not variant_lock():
         return None
     locs = locales(language)
     if not locs:
@@ -472,7 +484,7 @@ def repair_cast(cast: Dict[str, str], language_of_speaker: Any, region: Optional
             continue
         ok = [sp for sp in sps if cast[sp] in CATALOG and CATALOG[cast[sp]][0] == lang]
         locale: Optional[str] = None
-        if variants and lang in VARIANT_LOCKED:
+        if variants and lang in VARIANT_LOCKED and variant_lock():
             have = []
             for sp in ok:
                 if INFO[cast[sp]]["locale"] not in have:
@@ -495,6 +507,8 @@ def reuse_rates(cast: Dict[str, str]) -> Dict[str, str]:
     (`REUSE_RATES`), so two characters on one voice are still two characters. {} when every speaker has a voice of their own."""
     seen: Dict[str, int] = {}
     out: Dict[str, str] = {}
+    if not variant_lock():   # (knob off: a shared voice is said at its own rate, as it always was)
+        return out
     for sp, v in (cast or {}).items():
         k = seen.get(v, 0)
         seen[v] = k + 1

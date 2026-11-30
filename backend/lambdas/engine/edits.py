@@ -208,7 +208,7 @@ def apply_ops(plan: Dict[str, Any], ops: Any, *, max_beats: int = plan_mod.MAX_B
             if (new.get("tts") or {}).get("provider", "polly") == "polly":
                 lang = new.get("language") or "en"
                 others = [v for k, v in cast.items() if k != speaker and v in voice_mod.INFO and voice_mod.language_of(v) == lang]
-                if lang in voice_mod.VARIANT_LOCKED and others and voice_mod.locale_of(voice) not in {voice_mod.locale_of(v) for v in others}:   # one variant per video (R297)
+                if voice_mod.variant_lock() and lang in voice_mod.VARIANT_LOCKED and others and voice_mod.locale_of(voice) not in {voice_mod.locale_of(v) for v in others}:   # one variant per video (R297)
                     keep = voice_mod.locale_of(others[0])
                     raise EditError(f"{voice} speaks another variant of {voice_mod.LANGUAGES.get(lang, lang)} than the rest of this video ({keep}): choose one of "
                                     + ", ".join(n for n in voice_mod.names(lang) if voice_mod.locale_of(n) == keep))
@@ -216,7 +216,7 @@ def apply_ops(plan: Dict[str, Any], ops: Any, *, max_beats: int = plan_mod.MAX_B
                 new.setdefault("tts", {})["voice"] = voice
             cast[speaker] = voice
             lg = new.get("language") or "en"
-            room = len([n for n in voice_mod.names(lg) if lg not in voice_mod.VARIANT_LOCKED or voice_mod.locale_of(n) == voice_mod.locale_of(voice)]) if voice in voice_mod.INFO else len(cast)
+            room = len([n for n in voice_mod.names(lg) if not voice_mod.variant_lock() or lg not in voice_mod.VARIANT_LOCKED or voice_mod.locale_of(n) == voice_mod.locale_of(voice)]) if voice in voice_mod.INFO else len(cast)
             if len(set(cast.values())) < min(len(cast), room):   # (a variant with fewer voices than speakers shares: engine/voices.reuse_rates)
                 raise EditError("two speakers can't share a voice")
             if "style" in op:
