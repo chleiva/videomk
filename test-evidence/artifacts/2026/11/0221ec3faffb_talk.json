@@ -1,0 +1,188 @@
+{
+ "status": {
+  "digest_id": "dgc8d9e52481beb7cd5a0ec0d906a306",
+  "status": "ready",
+  "stage": "finish",
+  "pct": 100,
+  "light": false,
+  "moments": 10,
+  "tokens": 773,
+  "has_speech": true,
+  "language": "en",
+  "duration_s": 600.03,
+  "expires_at": "2026-12-30T04:09:46Z",
+  "degraded": false,
+  "cost": {
+   "bedrock_usd": 0.011403,
+   "c_digest_usd": 0.074213,
+   "compute_usd": 0.002807,
+   "images": 6,
+   "model_calls": 7,
+   "tokens_in": 12023,
+   "tokens_out": 2439,
+   "transcribe_seconds": 600,
+   "transcribe_usd": 0.060003
+  },
+  "cached": false
+ },
+ "seconds_to_ready_10s_resolution": 164.0,
+ "digest": {
+  "schema": "vmk.digest.v1",
+  "version": "dg1",
+  "digest_id": "dgc8d9e52481beb7cd5a0ec0d906a306",
+  "source": {
+   "kind": "upload",
+   "ref": "9a8a9f7b354442bcb06f9be822de80b9.mp4"
+  },
+  "header": {
+   "duration_s": 600.03,
+   "has_audio": true,
+   "has_speech": true,
+   "language": "en",
+   "gist": "A live spaceflight broadcast from Kennedy Space Center in Florida showing astronauts in white suits walking to a crew capsule, climbing in, being strapped into their seats and checked by technicians, while commentators explain each step before launch.",
+   "kind": "full",
+   "width": 854,
+   "height": 480,
+   "degraded": false,
+   "speech_s": 534.1,
+   "moments": 10,
+   "moments_stored": 10,
+   "tokens": 773
+  },
+  "moments": [
+   {
+    "id": "m1",
+    "start_s": 29.2,
+    "end_s": 36.48,
+    "what_is_seen": "Figures in dark suits and white spacesuit walking along a corridor",
+    "what_is_said": "And they'll be, uh, stopping to use the phone. Shane and Megan, uh, already…",
+    "has_speech": true,
+    "score": 0.618,
+    "why": "Crew walking out, pre-launch procession opening",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dgc8d9e52481beb7cd5a0ec0d906a306/poster/m1.jpg"
+   },
+   {
+    "id": "m2",
+    "start_s": 91.15,
+    "end_s": 99.82,
+    "what_is_seen": "Astronaut in white suit inside a capsule with a technician leaning in",
+    "what_is_said": "Marie. It's great to be here. So as you can see, the crew has…",
+    "has_speech": true,
+    "score": 0.638,
+    "why": "Astronaut inside capsule, friendly greeting to hosts",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dgc8d9e52481beb7cd5a0ec0d906a306/poster/m2.jpg"
+   },
+   {
+    "id": "m3",
+    "start_s": 112.19,
+    "end_s": 119.04,
+    "what_is_seen": "Astronauts in white suits at a capsule hatch, technicians helping",
+    "what_is_said": "Uh, one thing that we'll see them do momentarily is the close out lead…",
+    "has_speech": true,
+    "score": 0.8,
+    "why": "Crew at hatch, tradition explained",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dgc8d9e52481beb7cd5a0ec0d906a306/poster/m3.jpg"
+   },
+   {
+    "id": "m4",
+    "start_s": 183.6,
+    "end_s": 192.1,
+    "what_is_seen": "A suited astronaut climbs through a white spacecraft hatch while crew help",
+    "what_is_said": "Kimbrough. Here he is climbing inside Crew Dragon Endeavor. We call this process ingress.",
+    "has_speech": true,
+    "score": 0.725,
+    "why": "Commander climbs into the capsule, key moment",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dgc8d9e52481beb7cd5a0ec0d906a306/poster/m4.jpg"
+   },
+   {
+    "id": "m5",
+    "start_s": 278.67,
+    "end_s": 293.31,
+    "what_is_seen": "Crew member helps strapped-in astronaut inside capsule, adjusting straps and gear",
+    "what_is_said": "Uh, they might look in an awkward position right now. That's just because the…",
+    "has_speech": true,
+    "score": 0.618,
+    "why": "Strapping in explained, close detail of preparation",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dgc8d9e52481beb7cd5a0ec0d906a306/poster/m5.jpg"
+   },
+   {
+    "id": "m6",
+    "start_s": 314.89,
+    "end_s": 325.73,
+    "what_is_seen": "Astronauts in white suits strapped inside a spacecraft cabin, one reaching toward…",
+    "what_is_said": "And again we see, uh, Commander Shane Kimbrough in the foreground of your screen.…",
+    "has_speech": true,
+    "score": 0.745,
+    "why": "Crew strapped in, commander named",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dgc8d9e52481beb7cd5a0ec0d906a306/poster/m6.jpg"
+   },
+   {
+    "id": "m7",
+    "start_s": 363.54,
+    "end_s": 373.31,
+    "what_is_seen": "Crew climbing into capsule cabin through hatch, astronauts being assisted in white…",
+    "what_is_said": "Again, we're right now we're watching. Crew ingressing the, the dragon capsule, which is…",
+    "has_speech": true,
+    "score": 0.822,
+    "why": "Crew ingress into capsule in progress",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dgc8d9e52481beb7cd5a0ec0d906a306/poster/m7.jpg"
+   },
+   {
+    "id": "m8",
+    "start_s": 405.0,
+    "end_s": 416.04,
+    "what_is_seen": "Astronauts walking past a green gantry arm toward the spacecraft",
+    "what_is_said": "And we got some really cool views of the 2nd 2 astronauts walking through…",
+    "has_speech": true,
+    "score": 0.808,
+    "why": "Striking walk past gantry toward spacecraft",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dgc8d9e52481beb7cd5a0ec0d906a306/poster/m8.jpg"
+   },
+   {
+    "id": "m9",
+    "start_s": 498.8,
+    "end_s": 508.02,
+    "what_is_seen": "Suited crew moving inside a spacecraft cabin, one reaching overhead toward a…",
+    "what_is_said": "seat. Now it's worth noting that Meghan is sitting in the same seat in…",
+    "has_speech": true,
+    "score": 0.641,
+    "why": "Crew settling into seats inside cabin",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dgc8d9e52481beb7cd5a0ec0d906a306/poster/m9.jpg"
+   },
+   {
+    "id": "m10",
+    "start_s": 590.35,
+    "end_s": 600.03,
+    "what_is_seen": "Night launch pad with a rocket tower on the left; inside a…",
+    "what_is_said": "Hey, be the new hot dragon, Toma, I got you loud and clear. Help…",
+    "has_speech": true,
+    "score": 0.709,
+    "why": "Night launch pad ending with comm check",
+    "poster_key": "dg/11111111-aaaa-4bbb-8ccc-live00000247/dgc8d9e52481beb7cd5a0ec0d906a306/poster/m10.jpg"
+   }
+  ],
+  "created_at": "2026-11-30T04:09:46Z",
+  "expires_at": "2026-12-30T04:09:46Z",
+  "params": {
+   "light_max_s": 20.0,
+   "moments_cap": 10,
+   "target_moment_s": 10.0
+  },
+  "speech": {
+   "chunks": 1,
+   "chunks_without_speech": 0,
+   "gate": []
+  },
+  "cost": {
+   "c_digest_usd": 0.074213,
+   "transcribe_usd": 0.060003,
+   "bedrock_usd": 0.011403,
+   "compute_usd": 0.002807,
+   "transcribe_seconds": 600.0,
+   "model_calls": 7,
+   "images": 6,
+   "tokens_in": 12023,
+   "tokens_out": 2439
+  }
+ }
+}
