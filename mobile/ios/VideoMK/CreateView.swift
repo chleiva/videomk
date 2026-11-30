@@ -80,15 +80,15 @@ struct CreateView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.Space.l) {
+                        #if DEBUG
+                        debugTapper(proxy)
+                        #endif
                         Group {         // locked and dimmed while the request is checked and started: nothing can change under the call
                             promptField.id("prompt")
                             if showsExamples { examples.transition(.opacity) }
                             if showsMediaExamples { mediaExamples.transition(.opacity) }
                             if showsStarters { starters.transition(.opacity) }
                             if form.hasDeck { Text(tr("deck.prompt_hint")).font(.role(.footnote)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("deckPromptHint") }
-                        #if DEBUG
-                        debugTapper(proxy)
-                        #endif
                             attachNotices
                             libraryHint
                             deckSection
@@ -229,7 +229,6 @@ struct CreateView: View {
         .onChange(of: capsule.ending) { _, ending in if ending == .refusal { Haptics.play(.warning) } }
     }
 
-    private func debugDictation() {
     #if DEBUG
     /// R289 (fake backend only): `VMK_DEBUG_TAP_CREATE=1` taps Create by itself once the videos picked from `VMK_DEBUG_PICK_DIR` are all settled (a real finger does the same through `tapCreate`).
     private func debugTapper(_ proxy: ScrollViewProxy) -> some View {
@@ -261,6 +260,7 @@ struct CreateView: View {
         #endif
     }
 
+    private func debugDictation() {
         #if DEBUG
         if let name = ProcessInfo.processInfo.environment["VMK_DEBUG_DICTATION"] { dictation.debugShow(name) }
         #endif
@@ -279,7 +279,6 @@ struct CreateView: View {
             .animation(reduceMotion ? Theme.Motion.fade : Theme.Motion.select, value: dictation.inserted)
             .accessibilityIdentifier("composerField")
             .overlay(alignment: .top) { dictationHint }
-    }
             .overlay(alignment: .bottom) {      // R290: the end of the text, a place the page can scroll to and measure
                 Color.clear.frame(height: 1).id("promptEnd").allowsHitTesting(false).accessibilityHidden(true)
                     .onGeometryChange(for: Double.self) { Double($0.frame(in: .global).maxY) } action: { endY = $0; follow.endMoved(distance: $0 - barTopY, byUser: fingerOnPage) }
@@ -292,6 +291,7 @@ struct CreateView: View {
         if ProcessInfo.processInfo.environment["VMK_DEBUG_DICTATE_FOLLOW"] == "off" { return false }      // the "before" picture
         #endif
         return dictation.isListening || dictation.isWorking || dictation.inserted
+    }
 
     /// Three examples. A tap types the sentence into the prompt (Reduce Motion and VoiceOver: it is simply there).
     private var examples: some View {
