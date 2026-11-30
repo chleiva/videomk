@@ -7,7 +7,8 @@ import kotlinx.serialization.json.put
 import java.util.BitSet
 
 /*
- * The rating prompt (docs/FEEDBACK.md, "Rating prompt (Android)"). Everything here is pure: the clock and the storage are injected.
+ * When to ask Google Play for its own in-app review flow (docs/FEEDBACK.md, "Rating prompt (Android)"). Everything here is pure: the clock and the
+ * storage are injected. There is no custom sheet and no question about whether the person likes the app.
  */
 
 /**
@@ -68,11 +69,10 @@ data class RatingState(
     /** [completedCount] at the moment of the last ask: the next ask needs [RatingPrompt.GAP] more videos than that. */
     val askedAtCount: Int = 0,
     val lastAskedAt: Long = 0,
-    val done: Boolean = false,
 ) {
     fun encode(): String = buildJsonObject {
         put("ids", JsonArray(completedIds.map { JsonPrimitive(it) }))
-        put("count", completedCount); put("asked", askedCount); put("askedAt", askedAtCount); put("lastAskedAt", lastAskedAt); put("done", done)
+        put("count", completedCount); put("asked", askedCount); put("askedAt", askedAtCount); put("lastAskedAt", lastAskedAt)
     }.toString()
 
     companion object {
@@ -84,7 +84,7 @@ data class RatingState(
                 RatingState(
                     completedIds = o.arr("ids")?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content } ?: emptyList(),
                     completedCount = (o.int("count") ?: 0).coerceAtLeast(0), askedCount = (o.int("asked") ?: 0).coerceAtLeast(0),
-                    askedAtCount = (o.int("askedAt") ?: 0).coerceAtLeast(0), lastAskedAt = (o.num("lastAskedAt") ?: 0.0).toLong(), done = o.bool("done") ?: false,
+                    askedAtCount = (o.int("askedAt") ?: 0).coerceAtLeast(0), lastAskedAt = (o.num("lastAskedAt") ?: 0.0).toLong(),
                 )
             } catch (e: Exception) { RatingState() }
         }
@@ -96,7 +96,7 @@ interface RatingStorage {
     fun save(state: RatingState)
 }
 
-/** What the screen knows at the moment it considers showing the prompt. */
+/** What the screen knows at the moment it considers asking for a review. */
 data class RatingContext(
     /** A video is playing (inline or full screen). */
     val videoPlaying: Boolean = false,
@@ -107,30 +107,28 @@ data class RatingContext(
 )
 
 /**
- * The state machine. Start: [RatingState.completedCount] = 0, asked 0, not done.
+ * The state machine. Start: [RatingState.completedCount] = 0, asked 0.
  *
  *  - [recordCompletion] (a video was fully watched, see [WatchTracker]): a video id counts once, ever (bounded memory of [MAX_IDS] ids; the
- *    count itself is unbounded). Nothing is counted once [RatingState.done] is set.
- *  - Eligible when not done, askedCount < [MAX_ASKS] and completedCount >= [FIRST_AT] (11: ten earlier complete views plus this one) for the
+ *    count itself is unbounded).
+ *  - Eligible when askedCount < [MAX_ASKS] and completedCount >= [FIRST_AT] (11: ten earlier complete views plus this one) for the
  *    first ask, or >= askedAtCount + [GAP] (10 more completed videos) for the next ones: normally the 21st and the 31st.
  *  - [shouldShow]: eligible, and not while a video plays, not while creating, not within [LAUNCH_QUIET_MS] (2 minutes) of launch, not when suppressed.
  *    [debugForce] (debug builds only, set by the caller) skips every condition except the played video.
- *  - [onShown]: the pre-prompt appeared. It uses one of the 3 asks at once (askedCount + 1, askedAtCount = completedCount, lastAskedAt = now), so
- *    any way of leaving it (swipe, back, tap outside, "Maybe later", "Not really" or a tap on "Rate VideoMK" the store may ignore) means "ask again
- *    after 10 more completed videos", until the 3 asks are used.
- *  - [onAlreadyRated]: done = true, never again. The only way to end it early. ("Not really" goes to the feedback sheet, it does not end it.)
+ *  - [onRequested]: the review flow was requested. It uses one of the 3 asks at once (askedCount + 1, askedAtCount = completedCount, lastAskedAt = now):
+ *    Google decides whether anything is shown and never says what happened, so the next ask comes after 10 more completed videos, until the 3 asks are used.
  */
 class RatingPrompt(private val storage: RatingStorage, private val clock: () -> Long, private val launchedAt: Long = clock()) {
     private var state: RatingState = storage.load()
     val snapshot: RatingState get() = state
 
     @Synchronized fun recordCompletion(videoId: String): Boolean {
-        if (state.done || videoId in state.completedIds) return false
+        if (videoId in state.completedIds) return false
         state = state.copy(completedIds = (state.completedIds + videoId).takeLast(MAX_IDS), completedCount = state.completedCount + 1).also(storage::save)
         return true
     }
 
-    val eligible: Boolean get() = !state.done && state.askedCount < MAX_ASKS &&
+    val eligible: Boolean get() = state.askedCount < MAX_ASKS &&
         state.completedCount >= (if (state.askedCount == 0) FIRST_AT else state.askedAtCount + GAP)
 
     fun shouldShow(ctx: RatingContext = RatingContext(), debugForce: Boolean = false): Boolean {
@@ -140,11 +138,9 @@ class RatingPrompt(private val storage: RatingStorage, private val clock: () -> 
         return clock() - launchedAt >= LAUNCH_QUIET_MS
     }
 
-    @Synchronized fun onShown() {
+    @Synchronized fun onRequested() {
         state = state.copy(askedCount = state.askedCount + 1, askedAtCount = state.completedCount, lastAskedAt = clock()).also(storage::save)
     }
-
-    @Synchronized fun onAlreadyRated() { state = state.copy(done = true).also(storage::save) }
 
     companion object {
         const val FIRST_AT = 11

@@ -1,7 +1,7 @@
 package com.videomk.app.core
 
 /** Where in the app the message was written (the `context` field of `POST /users/{userId}/feedback`, docs/FEEDBACK.md). */
-enum class FeedbackContext(val wire: String) { Settings("settings"), AfterVideo("after_video"), RatingPrompt("rating_prompt") }
+enum class FeedbackContext(val wire: String) { Settings("settings"), AfterVideo("after_video") }
 
 /** The optional chip: `idea`, `problem` or `other`. No chip selected means the field is left out. */
 enum class FeedbackKind(val wire: String) { Idea("idea"), Problem("problem"), Other("other") }

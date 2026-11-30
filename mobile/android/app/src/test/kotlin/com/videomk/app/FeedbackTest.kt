@@ -50,12 +50,12 @@ class FeedbackTest {
         try {
             repeat(5) { server.enqueue(json(code = listOf(202, 429, 400, 500, 202)[it], body = if (it == 0) """{"ok":true}""" else """{"error":"x"}""")) }
             val api = ApiClient(configFor(server), FixedAuth(), appVersion = "1.2.3", locale = { "es" })
-            assertEquals(FeedbackResult.Sent, api.sendFeedback("  Me encanta  ", FeedbackKind.Problem, FeedbackContext.RatingPrompt))
+            assertEquals(FeedbackResult.Sent, api.sendFeedback("  Me encanta  ", FeedbackKind.Problem, FeedbackContext.AfterVideo))
             val req = server.takeRequest()
             assertEquals("/prod/users/user-1/feedback", req.url.encodedPath); assertEquals("POST", req.method)
             assertEquals("Bearer tok-abc", req.headers["Authorization"])
             val body = kotlinx.serialization.json.Json.parseToJsonElement(req.body!!.utf8()).toString()
-            assertEquals("""{"text":"Me encanta","kind":"problem","app":"android","version":"1.2.3","locale":"es","context":"rating_prompt"}""", body)
+            assertEquals("""{"text":"Me encanta","kind":"problem","app":"android","version":"1.2.3","locale":"es","context":"after_video"}""", body)
             assertEquals(FeedbackResult.RateLimited, api.sendFeedback("hello", null, FeedbackContext.Settings))
             assertEquals(FeedbackResult.Invalid, api.sendFeedback("hello", null, FeedbackContext.Settings))
             assertEquals(FeedbackResult.Failed, api.sendFeedback("hello", null, FeedbackContext.Settings))

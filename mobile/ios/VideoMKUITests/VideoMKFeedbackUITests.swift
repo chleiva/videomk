@@ -1,6 +1,6 @@
 import XCTest
 
-/// Feedback sheet and rating pre-prompt, fake library only (debug fixtures `VMK_DEBUG_SHEET=feedback|rating`). Large text, English and Spanish.
+/// Feedback sheet, fake library only (debug fixture `VMK_DEBUG_SHEET=feedback`). Large text, English and Spanish.
 final class VideoMKFeedbackUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
@@ -35,17 +35,5 @@ final class VideoMKFeedbackUITests: XCTestCase {
             XCTAssertTrue(app.buttons["feedbackDone"].exists)
             app.terminate()
         }
-    }
-
-    func testRatingQuestionLeadsToTheAskOrToFeedback() {
-        var app = launch(spanish: false, sheet: "rating")
-        XCTAssertTrue(app.buttons["ratingYes"].waitForExistence(timeout: 15))
-        app.buttons["ratingYes"].tap()
-        XCTAssertTrue(app.buttons["ratingRate"].waitForExistence(timeout: 5) && app.buttons["ratingLater"].exists && el(app, "ratingAlready").exists)
-        app.terminate()
-        app = launch(spanish: true, sheet: "rating")
-        XCTAssertTrue(app.buttons["ratingNotReally"].waitForExistence(timeout: 15))
-        app.buttons["ratingNotReally"].tap()
-        XCTAssertTrue(el(app, "feedbackField").waitForExistence(timeout: 5))
     }
 }

@@ -87,12 +87,11 @@ internal fun FeedbackLink(onOpen: () -> Unit, modifier: Modifier = Modifier) {
 
 /**
  * The feedback sheet: a friendly line, one multi-line field (3 to 2000 characters, with a counter), optional kind chips and Send. A failed send
- * keeps the text (and the draft outlives the sheet); success shows a calm thank-you with a check and "Done". [unhappy] is the "Not really" path:
- * it opens with "Sorry about that. What would make it better?". Nothing animates, so reduce-motion needs no special case.
+ * keeps the text (and the draft outlives the sheet); success shows a calm thank-you with a check and "Done". Nothing animates, so reduce-motion needs no special case.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun FeedbackSheet(api: FeedbackApi?, draft: FeedbackDraft, context: FeedbackContext, onClose: () -> Unit, unhappy: Boolean = false) {
+fun FeedbackSheet(api: FeedbackApi?, draft: FeedbackDraft, context: FeedbackContext, onClose: () -> Unit) {
     val flow = remember { FeedbackFlow(api, draft, context) }
     val stage by flow.stage.collectAsState()
     var text by remember { mutableStateOf(draft.text) }
@@ -122,7 +121,7 @@ fun FeedbackSheet(api: FeedbackApi?, draft: FeedbackDraft, context: FeedbackCont
                 return@Column
             }
             SheetHeader(stringResource(R.string.feedback_title), { if (!sending) onClose() }, closeTag = "feedbackClose")
-            Text(stringResource(if (unhappy) R.string.feedback_intro_unhappy else R.string.feedback_intro), style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.textSecondary)
+            Text(stringResource(R.string.feedback_intro), style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.textSecondary)
             val label = stringResource(R.string.feedback_field_label)
             val trimmedLength = FeedbackRules.clean(text).length
             val counter = stringResource(R.string.feedback_counter, text.length, FeedbackRules.MAX)

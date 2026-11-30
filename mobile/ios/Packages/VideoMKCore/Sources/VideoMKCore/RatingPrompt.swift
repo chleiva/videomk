@@ -1,16 +1,8 @@
 import Foundation
 
-// The "Enjoying VideoMK?" rating prompt. Everything here is pure: the clock and the storage are injected, nothing touches UIKit.
-// The long explanation and the state machine are in docs/FEEDBACK.md, section "Rating prompt".
-
-/// The App Store page of the app.
-public enum AppStoreInfo {
-    /// TODO(owner): put the real numeric App Store id here once the app has an App Store Connect record ("id1234567890" -> "1234567890").
-    /// While it is the placeholder the prompt NEVER appears (a "Rate" button to a page that does not exist is worse than no prompt).
-    public static let appID = "0000000000"
-    public static var isConfigured: Bool { appID != "0000000000" && !appID.isEmpty }
-    public static func writeReviewURL(appID: String = appID) -> URL { URL(string: "https://apps.apple.com/app/id\(appID)?action=write-review")! }
-}
+// When to ask the system to show its own review request. Everything here is pure: the clock and the storage are injected, nothing touches UIKit.
+// The view layer calls `requestReview` (StoreKit) itself; there is no custom sheet and no question about whether the person likes the app.
+// The system also rate limits the request (at most three times in 365 days) and may show nothing; our own cadence below is stricter.
 
 /// Decides, from playback samples, whether a video was REALLY watched to the end once.
 ///
@@ -48,11 +40,8 @@ public struct RatingState: Codable, Equatable, Sendable {
     public var askedAtCount = 0
     public var lastAskedAt: Date?
     public var lastAskedVersion: String?
-    public var done = false
     public init() {}
 }
-
-public enum RatingOutcome: Sendable { case rate, alreadyRated, maybeLater, notReally }
 
 /// Where the app is right now; every flag is "something is in the way".
 public struct RatingContext: Sendable {
@@ -65,12 +54,11 @@ public struct RatingContext: Sendable {
 /// STATE MACHINE
 /// * `recordCompleted(id)`: a video counts once per distinct id (`completedCount`).
 /// * Eligible when `completedCount >= threshold`, where threshold = 11 for the first ask, then `askedAtCount + 10` (21, 31 when asked on time).
-/// * Never when: `done`, 3 asks already, app version equal to the one of the last ask, app launched less than 2 minutes ago, a video is playing,
-///   Create or another sheet is open, the app id is still the placeholder, or UI-test / screenshot mode.
-/// * Showing it counts as an ask (`didShow`): swipe-down, tap outside, "Maybe later" and "Not really" all just wait for the next threshold.
-/// * "Rate VideoMK" and "I already rated it" end it for good (`done`): we cannot know whether the review was written, and asking a person who
-///   went to the store again would be nagging.
-/// Next ask after a close is therefore at completed video 21, then 31, at most 3 asks in total.
+/// * Never when: 3 asks already, app version equal to the one of the last ask, app launched less than 2 minutes ago, a video is playing,
+///   Create or another sheet is open, or UI-test / screenshot mode.
+/// * Requesting a review counts as an ask (`didRequest`). We cannot know whether the system showed anything or whether a review was written,
+///   so every ask just waits for the next threshold.
+/// Next ask is therefore at completed video 21, then 31, at most 3 asks in total.
 public final class RatingPrompt: @unchecked Sendable {
     public static let firstThreshold = 11, step = 10, maxAsks = 3, idCap = 500
     public static let minimumUptime: TimeInterval = 120
@@ -80,13 +68,11 @@ public final class RatingPrompt: @unchecked Sendable {
     private let now: @Sendable () -> Date
     private let launchedAt: Date
     private let version: String
-    private let configured: Bool
     private let lock = NSLock()
     private var cached: RatingState?
 
-    public init(defaults: UserDefaults = .standard, now: @escaping @Sendable () -> Date = { Date() }, version: String,
-                configured: Bool = AppStoreInfo.isConfigured) {
-        self.defaults = defaults; self.now = now; self.version = version; self.configured = configured; launchedAt = now()
+    public init(defaults: UserDefaults = .standard, now: @escaping @Sendable () -> Date = { Date() }, version: String) {
+        self.defaults = defaults; self.now = now; self.version = version; launchedAt = now()
     }
 
     public var state: RatingState {
@@ -120,22 +106,15 @@ public final class RatingPrompt: @unchecked Sendable {
 
     public func shouldPrompt(_ c: RatingContext = RatingContext()) -> Bool {
         let s = state
-        guard configured, !c.suppressed, !c.isPlaying, !c.isCreating, !c.sheetOpen else { return false }
-        guard !s.done, s.asked < Self.maxAsks, s.lastAskedVersion != version else { return false }
+        guard !c.suppressed, !c.isPlaying, !c.isCreating, !c.sheetOpen else { return false }
+        guard s.asked < Self.maxAsks, s.lastAskedVersion != version else { return false }
         guard now().timeIntervalSince(launchedAt) >= Self.minimumUptime else { return false }
         return s.completedCount >= threshold
     }
 
-    /// Call when the pre-prompt is actually shown.
-    public func didShow() {
+    /// Call right before asking the system for a review.
+    public func didRequest() {
         mutate { s in s.asked += 1; s.askedAtCount = s.completedCount; s.lastAskedAt = now(); s.lastAskedVersion = version }
-    }
-
-    public func resolve(_ outcome: RatingOutcome) {
-        switch outcome {
-        case .rate, .alreadyRated: mutate { $0.done = true }
-        case .maybeLater, .notReally: break
-        }
     }
 
     /// UI tests, screenshots and fake-library runs never see the prompt.
