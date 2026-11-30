@@ -21,6 +21,7 @@ testRunner = "1.7.0"
 testRules = "1.7.0"
 uiautomator = "2.4.1"
 playReview = "2.0.2"
+playBilling = "9.1.0"
 work = "2.11.2"
 
 [libraries]
@@ -53,6 +54,7 @@ coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" 
 coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 play-review-ktx = { module = "com.google.android.play:review-ktx", version.ref = "playReview" }
+play-billing-ktx = { module = "com.android.billingclient:billing-ktx", version.ref = "playBilling" }
 junit = { module = "junit:junit", version.ref = "junit" }
 androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "testExt" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "testRunner" }
