@@ -79,7 +79,7 @@ def test_plans_are_on_by_default_and_every_function_that_needs_the_plan_can_read
         e = env(t, name)
         assert e["PLANS_ENABLED"] == "1" and ent in json.dumps(e["ENTITLEMENTS_TABLE"]), name
         assert can(t, name, "dynamodb:GetItem", ent), name
-    for name in ("VideoGenerationSFLauncher", "wallet_api", "capabilities_api", "plans_api"):
+    for name in ("VideoGenerationSFLauncher", "wallet_api", "capabilities_api", "plans_api", "library_api"):   # R285: library_api too: the add of a video reads the knob `media_analysis_mode` (found by the live check: without it the library API ran on the defaults)
         assert env(t, name)["PLANS_CONFIG_PARAM"] == "/videomk/qa/plans/config"
         assert any("ssm:GetParameter" in s["actions"] and "/videomk/qa/plans/config" in s["resources"] for s in statements(t, name)), name
 
