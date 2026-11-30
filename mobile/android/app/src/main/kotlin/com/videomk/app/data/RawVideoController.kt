@@ -39,10 +39,12 @@ import com.videomk.app.core.await
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -207,26 +209,64 @@ class RawVideoController(
     private val connectivity: android.net.ConnectivityManager? = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
     private val speedStore: SpeedStore = PrefsSpeedStore(app)
 
-    /** Mobile data (or a hotspot the phone is told to treat as metered) right now. Unknown counts as not metered. */
-    fun isMetered(): Boolean = gate?.let { g -> runCatching { g.current().metered }.getOrNull() } ?: runCatching { connectivity?.isActiveNetworkMetered == true }.getOrDefault(false)   // R253: with the shared network rule, what IT sees (the debug build can fake it)
+    /**
+     * Mobile data (or a hotspot the phone is told to treat as metered) right now. Unknown counts as not metered. R284: kept in memory, refreshed when the network changes: the queue asks at every state change
+     * and this used to be a binder call each time (13,397 in 92 s).
+     */
+    @Volatile private var meteredCached = false
+    fun isMetered(): Boolean = meteredCached
+    private fun refreshMetered() { com.videomk.app.DebugHooks.count("network metered check (binder) by the raw queue"); meteredCached = isMeteredNow() }
+    private fun isMeteredNow(): Boolean = gate?.let { g -> runCatching { g.current().metered }.getOrNull() } ?: runCatching { connectivity?.isActiveNetworkMetered == true }.getOrDefault(false)   // R253: with the shared network rule, what IT sees (the debug build can fake it)
     private val dir = File(app.filesDir, name).also { it.mkdirs() }
     private val resolver: ContentResolver get() = app.contentResolver
 
+    /** One thread writes the saved queue (never the caller's, never the main thread), batched. */
+    private val writer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "queue-writer-$name").also { it.isDaemon = true; it.priority = Thread.MIN_PRIORITY + 1 } }
+    private val legacyFile = File(dir, "queue.json")
+    private val devicePace = DevicePace(app)
+
     val queue = RawVideoQueue(
         api,
-        object : QueueStorage {
-            private val f = File(dir, "queue.json")
-            override fun load() = runCatching { f.readText() }.getOrNull()
-            override fun save(text: String) { val t = File(dir, "queue.json.tmp"); t.writeText(text); t.renameTo(f) }
+        object : QueueStorage {   // the old whole-file save: read once, to move it into the journal; never written again
+            override fun load() = runCatching { legacyFile.readText() }.getOrNull()
+            override fun save(text: String) {}
         },
         { item -> val uri = runCatching { Uri.parse(item.uri) }.getOrNull(); if (uri == null) null else UriRawSource(resolver, uri, item.size) },
         uploader ?: OkRawUploader(http),
         hasher = { item -> hash(item) },
         fingerprinter = { item -> fingerprint(item) },
         metered = { isMetered() }, speed = speedStore, keepDone = transient, saveEveryMillis = 1000L,
+        pace = { devicePace.pace(RawVideoRules.PARALLEL, isMetered()) },
+        journal = com.videomk.app.core.QueueJournal(com.videomk.app.core.FileJournal(File(dir, "queue.journal"))), io = writer,
     )
 
+    /** R284: videos that finished are given to the grid in batches, one second apart at most (one grouping and one library refresh for a batch, not for each video). */
+    private val ready = kotlinx.coroutines.channels.Channel<com.videomk.app.core.MediaPhoto>(2000, kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
+
+    /** Finished videos of My media for the grid, collected in batches. Collect it in the screen; nothing is lost when no screen is open (the next visit reads the library). */
+    fun readyBatches(): kotlinx.coroutines.flow.Flow<List<com.videomk.app.core.MediaPhoto>> = kotlinx.coroutines.flow.flow {
+        while (true) {
+            val first = ready.receive()
+            kotlinx.coroutines.delay(READY_BATCH_MILLIS)
+            val batch = arrayListOf(first)
+            while (true) batch += ready.tryReceive().getOrNull() ?: break
+            emit(batch)
+        }
+    }
+
     init {
+        refreshMetered()
+        devicePace.onChange = { start() }   // it cooled down or the charger came: carry on
+        if (legacyFile.exists() && File(dir, "queue.journal").exists()) runCatching { legacyFile.delete() }   // moved into the journal
+        if (!transient) {
+            // R284: what finished leaves the queue at once (its phone grant is given back, the library item goes to the grid); the screen no longer filters the whole list to do this
+            queue.onFinished = { done ->
+                release(done.map { it.uri })
+                done.mapNotNull { it.item }.forEach { ready.trySend(it) }
+                done.forEach { d -> d.poster?.let { runCatching { File(it).delete() } } }   // the grid has the server's own picture now
+                queue.acknowledge(done.map { it.id })
+            }
+        }
         if (transient) {
             // a removed transient video that the server already holds is deleted there (a duplicate of a My media video is never ours to delete: `owned` says so)
             queue.discard = { item ->
@@ -248,7 +288,7 @@ class RawVideoController(
         }
     }
 
-    private fun onNetworkChanged() { queue.networkChanged(); start() }
+    private fun onNetworkChanged() { refreshMetered(); queue.networkChanged(); start() }
 
     /** The server's own maximum (the summary's `max_file_bytes`); the default holds until it is known. */
     fun setMaxFileBytes(bytes: Long) { if (bytes > 0) queue.maxBytes = bytes }
@@ -316,15 +356,33 @@ class RawVideoController(
     private fun go(items: List<RawItem>, wifiOnly: Boolean, probe: Boolean = true) {
         queue.enqueue(if (wifiOnly) items.map { it.copy(wifiOnly = true) } else items)
         start()
-        if (!probe) return
-        scope.launch(Dispatchers.IO) {   // the posters are made one after the other in the background: they never hold up the uploads or the next 100 tiles
-            for (it in items) {
+        // R284: no poster is made here. A poster was extracted for EVERY pick, one after the other, including the ones that would wait an hour; now the screen asks for the few it shows ([ensurePosters]).
+    }
+
+    // ---- posters: only for the videos the screen shows, one at a time, off the main thread, kept on disk (a 4K video's frame is tens of ms to a second of CPU and tens of MB)
+    private val posterThread = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "poster-$name").also { it.isDaemon = true; it.priority = Thread.MIN_PRIORITY + 1 } }.asCoroutineDispatcher()
+    private val posterAsked = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /** The screen shows these videos: any without a poster gets one (never twice, never more than one at a time). */
+    fun ensurePosters(ids: List<String>) {
+        val todo = ids.filter { posterAsked.add(it) }.mapNotNull { id -> queue.items.value.firstOrNull { it.id == id }?.takeIf { it.poster == null } }
+        if (todo.isEmpty()) return
+        scope.launch(posterThread) {
+            for (it in todo) {
                 val facts = RawVideoProbe.read(app, Uri.parse(it.uri))
                 val poster = facts?.posterJpeg?.let { b -> File(dir, "${it.id}.jpg").also { f -> runCatching { f.writeBytes(b) } }.absolutePath }
                 queue.annotate(it.id, poster, facts?.durationMs, facts?.hasAudio == true)
             }
         }
     }
+
+    // ---- what the person can do while it runs: instant
+
+    /** Stops sending now (what arrived is kept); [resumeUploads] carries on. */
+    fun pauseUploads() { queue.pause() }
+    fun resumeUploads() { queue.unpause(); start() }
+    /** "Cancel all": everything not sent yet leaves; what the server is already finishing carries on. */
+    fun cancelAll(): Int = queue.cancelAll()
 
     private fun describe(uri: Uri): RawItem? {
         // the picker's grant is temporary; asking to keep it lets an upload carry on after the app was closed (a picker that cannot keep it still works while the app lives)
@@ -369,9 +427,13 @@ class RawVideoController(
         scope.launch {
             if (!queue.hasWork()) return@launch
             RawUploadService.start(app)
+            if (!transient) UploadResumeWorker.ensure(app)   // R284: if the process is killed (or the phone restarts) the system carries the queue on when there is a connection
             queue.run()
         }
     }
+
+    /** True while this queue is being driven (by the screen's service or by the system's worker). */
+    val isRunning: Boolean get() = queue.isRunning
 
     /** R253: from a WorkManager work (the app may have been killed): runs the queue for at most [maxMillis]; what was not finished carries on from the last part that arrived. */
     suspend fun runWorker(maxMillis: Long) {
@@ -389,7 +451,7 @@ class RawVideoController(
 
     fun clearAll() { queue.clear(); dir.listFiles()?.forEach { runCatching { it.delete() } } }
 
-    private companion object { const val GATE_KEY = "whole" }
+    private companion object { const val GATE_KEY = "whole"; const val READY_BATCH_MILLIS = 750L }
 }
 
 /**
@@ -414,12 +476,14 @@ class RawUploadService : Service() {
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(NOTIFICATION_ID, first)
         } catch (e: Exception) { stopSelf(); return START_NOT_STICKY }
         if (job == null) job = scope.launch {
-            val flows = queues.map { q -> q.batch.map { Triple(it.active, it.total, it.done) } } + listOfNotNull(photos?.map { Triple(it.active, it.total, it.finished) })
-            kotlinx.coroutines.flow.combine(flows) { it.toList() }.collect { bs ->
+            val flows = queues.map { q -> q.batch.map { Triple(it.active, it.total, it.done + it.duplicates) } } + listOfNotNull(photos?.map { Triple(it.active, it.total, it.finished) })
+            // one quiet notification, "N of M", rebuilt at most once a second whatever the queue does (R284: it followed every change)
+            kotlinx.coroutines.flow.combine(flows) { it.toList() }.conflate().collect { bs ->
                 if (bs.none { it.first }) { stopForegroundCompat(); stopSelf(); return@collect }
                 val whole = container?.wholeVideos?.queue?.batch?.value?.active == true
                 val photosActive = photos?.value?.active == true
                 runCatching { (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIFICATION_ID, notification(bs.sumOf { it.second }, bs.sumOf { it.third }, whole, photosActive)) }
+                kotlinx.coroutines.delay(1000)
             }
         }
         return START_NOT_STICKY
@@ -436,14 +500,14 @@ class RawUploadService : Service() {
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         runCatching { nm.createNotificationChannel(NotificationChannel(CHANNEL, Txt.s(R.string.mvid_channel_uploads), NotificationManager.IMPORTANCE_LOW)) }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val text = if (whole) Txt.s(R.string.cx_notify_up) else if (files && total > 0) (if (done <= 0) Txt.n(R.plurals.lib_status_adding_n, total) else Txt.n(R.plurals.lib_status_adding_done, total, done)) else if (total <= 0) Txt.s(R.string.mvid_notify_adding_one) else if (done <= 0) Txt.n(R.plurals.mvid_status_adding_n, total) else Txt.n(R.plurals.mvid_status_adding_done, total, done)
+        val text = if (whole) Txt.s(R.string.cx_notify_up) else if (files && total > 0) (if (done <= 0) Txt.n(R.plurals.lib_status_adding_n, total) else Txt.s(R.string.upload_notify_n_of_m, done, total)) else if (total <= 0) Txt.s(R.string.mvid_notify_adding_one) else if (done <= 0) Txt.n(R.plurals.mvid_status_adding_n, total) else Txt.s(R.string.upload_notify_n_of_m, done, total)
         return NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_play_sparkle).setContentTitle(Txt.s(R.string.app_name)).setContentText(text)
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).setProgress(total, done, total <= 0).setCategory(NotificationCompat.CATEGORY_PROGRESS).build()
     }
 
     companion object {
-        private const val CHANNEL = "video_uploads"
-        private const val NOTIFICATION_ID = 7186
+        const val CHANNEL = "video_uploads"
+        const val NOTIFICATION_ID = 7186
         fun start(context: Context) { runCatching { ContextCompat.startForegroundService(context, Intent(context, RawUploadService::class.java)) } }
     }
 }

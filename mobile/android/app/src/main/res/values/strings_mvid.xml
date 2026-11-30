@@ -142,4 +142,36 @@
     <string name="mvid_estimate_min">About %1$d min on this connection</string>
     <string name="mvid_estimate_h">About %1$d h on this connection</string>
     <string name="mvid_estimate_h_min">About %1$d h %2$d min on this connection</string>
+
+    <!-- R284: a big add that stays smooth: one panel, pause and cancel at once, and the kindness rules -->
+    <string name="upload_notify_n_of_m">%1$d of %2$d added</string>
+    <plurals name="rawpanel_title">
+        <item quantity="one">Adding %1$d video</item>
+        <item quantity="other">Adding %1$d videos</item>
+    </plurals>
+    <plurals name="rawpanel_done_line">
+        <item quantity="one">%1$d done</item>
+        <item quantity="other">%1$d done</item>
+    </plurals>
+    <plurals name="rawpanel_attention">
+        <item quantity="one">%1$d needs attention</item>
+        <item quantity="other">%1$d need attention</item>
+    </plurals>
+    <plurals name="rawpanel_waiting_more">
+        <item quantity="one">%1$d more waiting</item>
+        <item quantity="other">%1$d more waiting</item>
+    </plurals>
+    <string name="rawpanel_join">%1$s, %2$s</string>
+    <string name="rawpanel_pause">Pause</string>
+    <string name="rawpanel_resume">Resume</string>
+    <string name="rawpanel_cancel_all">Cancel all</string>
+    <string name="rawpanel_paused">Paused. What was sent is kept.</string>
+    <string name="rawpanel_pace_heat">Slowed down while your phone cools down.</string>
+    <string name="rawpanel_pace_battery">Slowed down to save your battery.</string>
+    <string name="rawpanel_pace_saver">Slowed down because battery saver is on.</string>
+    <string name="rawpanel_pace_mobile">Using fewer connections on mobile data.</string>
+    <plurals name="upload_photos_more">
+        <item quantity="one">and %1$d more photo</item>
+        <item quantity="other">and %1$d more photos</item>
+    </plurals>
 </resources>

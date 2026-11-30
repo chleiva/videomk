@@ -130,7 +130,7 @@ class RawVideosTest {
 
     // ---- the queue: bulk, per-item failure, parallelism
 
-    @Test fun `25 videos are asked for in one call, three go up at a time, and one refused video never stops the others`() = runTest {
+    @Test fun `25 videos are asked for in one call (the window is 30), three go up at a time, and one refused video never stops the others`() = runTest {
         val api = RawApi().apply { slot = { i, _ -> if (i == 6) RawSlot.Refused("unsupported_type", "Not a video.") else RawSlot.Upload("s$i", RawPlan.Post("https://s3.example/up/s$i", emptyMap())) } }
         val up = Up(); val q = queue(api, up)
         q.enqueue((0 until 25).map { raw("L$it") })
@@ -145,11 +145,12 @@ class RawVideosTest {
         val b = q.batch.value; assertEquals(RawBatch(25, 24, 1, 0, false), b)
     }
 
-    @Test fun `more than 50 videos are sent in bulks of 50`() = runTest {
+    @Test fun `more videos than the window are asked for a window at a time, refilled when it is half empty, never more than 50 in a call`() = runTest {
         val api = RawApi(); val q = queue(api)
-        q.enqueue((0 until 60).map { raw("L$it") }); q.run()
-        assertEquals(listOf(50, 10), api.inits.map { it.size })
-        assertEquals(60, q.items.value.count { it.phase == RawPhase.Ready }); assertTrue(api.polls.all { it.size <= 50 })
+        q.enqueue((0 until 100).map { raw("L$it") }); q.run()
+        assertEquals(RawVideoRules.SLOTS_AHEAD, api.inits.first().size); assertTrue(api.inits.all { it.size <= RawVideoRules.BATCH })
+        assertTrue("calls: ${api.inits.map { it.size }}", api.inits.size in 3..12); assertEquals(100, api.inits.sumOf { it.size })
+        assertEquals(100, q.items.value.count { it.phase == RawPhase.Ready }); assertTrue(api.polls.all { it.size <= 50 })
     }
 
     @Test fun `a small video is hashed on the phone, a big one is left to the server, and the hash goes in the slot request`() = runTest {
@@ -397,9 +398,9 @@ class RawVideosTest {
         q.enqueue((0 until 2000).map { raw("V$it") })
         q.run()
         assertEquals(2000, q.items.value.count { it.phase == RawPhase.Ready }); assertEquals(2000, hashed.size)
-        assertTrue("at most one window (60) hashed before the first byte went up, was $hashedAtFirstPost", hashedAtFirstPost in 1..RawVideoRules.SLOTS_AHEAD)
+        assertTrue("at most one window (30) hashed before the first byte went up, was $hashedAtFirstPost", hashedAtFirstPost in 1..RawVideoRules.SLOTS_AHEAD)
         assertTrue(api.inits.all { it.size <= RawVideoRules.BATCH }); assertTrue(up.maxIn <= 3)
-        assertTrue("calls stay in the hundreds, not thousands: ${api.inits.size} slot calls", api.inits.size in 40..80)
+        assertTrue("calls stay in the hundreds, not thousands: ${api.inits.size} slot calls", api.inits.size in 60..250)
     }
 
     @Test fun `when the plan's video count is reached the rest says so at once, nothing more is asked, and what was added stays`() = runTest {
@@ -407,7 +408,7 @@ class RawVideosTest {
         val q = fpQueue(api); q.enqueue((0 until 2000).map { raw("V$it") }); q.run()
         val ready = q.items.value.count { it.phase == RawPhase.Ready }; val failed = q.items.value.filter { it.phase == RawPhase.Failed }
         assertEquals(130, ready); assertEquals(1870, failed.size); assertTrue(failed.all { it.failure!!.problem == RawProblem.Full && it.failure!!.problem.retry })
-        assertTrue("it stopped asking: ${api.inits.size} calls", api.inits.size <= 5)
+        assertTrue("it stopped asking: ${api.inits.size} calls", api.inits.size <= 14)
     }
 
     @Test fun `a queue of thousands is saved a few times, not at every change, and a restart carries on`() = runTest {

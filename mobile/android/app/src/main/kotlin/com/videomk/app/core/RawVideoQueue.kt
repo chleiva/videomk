@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
+import kotlinx.coroutines.Job
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -18,11 +21,17 @@ import kotlinx.serialization.json.put
 import java.io.InputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** How often the screen's summary is rebuilt while work runs. */
+private const val UI_MILLIS = 250L
+
 /** The bulk answer's code for "too many big files for one answer: ask again" (nothing was reserved). */
 private const val BATCH_FULL = "batch_full"
 
 /** Refusals that hold for every video still waiting (the plan's number of videos, the library's space). R272. */
 private val PLAN_FULL = setOf("library_videos_full", "storage_full")
+
+/** Counters of the work a queue does (R284). */
+class RawQueueStats { val mutations = java.util.concurrent.atomic.AtomicLong(); val saves = java.util.concurrent.atomic.AtomicLong(); val saveNanos = java.util.concurrent.atomic.AtomicLong() }
 
 enum class RawPhase {
     /** Queued (no link yet), or has its link and waits for a place. */
@@ -144,7 +153,7 @@ class RawVideoQueue(
     /** R271: the sampled fingerprint of a video too big to hash in full (reads 12 MiB): sent as its same-file key, so a known big video is never uploaded. */
     private val fingerprinter: suspend (RawItem) -> String? = { null },
     private val wait: suspend (Long) -> Unit = { delay(it) }, private val now: () -> Long = System::currentTimeMillis,
-    private val parallel: Int = RawVideoRules.PARALLEL, private val tries: Int = 3, private val backoffMillis: (Int) -> Long = { 500L * it },
+    private val parallel: Int = RawVideoRules.PARALLEL, private val tries: Int = 3, private val backoffMillis: (Int) -> Long = { jitteredBackoff(it) },
     private val batchSize: Int = RawVideoRules.BATCH,
     /** Is the connection metered (mobile data) right now? Videos the person chose to add on Wi-Fi only wait while it is. */
     private val metered: () -> Boolean = { false },
@@ -154,6 +163,11 @@ class RawVideoQueue(
     private val keepDone: Boolean = false,
     /** R272: a queue of thousands is saved at most this often (0 = at every change); [flush] writes what is waiting. */
     private val saveEveryMillis: Long = 0L,
+    /** R284: how hard the queue may work right now (heat, low battery, battery saver, mobile data): uploads at once, or hold. Asked before every upload is started. */
+    private val pace: () -> RawPace = { RawPace.FULL },
+    /** R284: the saved queue as an append-only journal (only what changed is written; [storage] is then read once, to move an old whole-file save over). With an [io] executor the writes happen there, batched, never on the caller's thread. */
+    private val journal: QueueJournal? = null,
+    private val io: java.util.concurrent.ScheduledExecutorService? = null,
 ) {
     /** The largest file the server takes (the summary's `max_file_bytes` when known). A bigger pick fails at once, with no call. */
     @Volatile var maxBytes: Long = RawVideoRules.DEFAULT_MAX_FILE_BYTES
@@ -162,6 +176,8 @@ class RawVideoQueue(
     /** R253: told when a video leaves the queue by [remove] or [clear] (the controller deletes a transient copy from the server then). */
     @Volatile var discard: ((RawItem) -> Unit)? = null
     private val lock = Any()
+    /** R284: how much work the queue does, for the perf report and the tests: state changes, saves, the time the saves took. */
+    val stats = RawQueueStats()
     private val _items = MutableStateFlow<List<RawItem>>(emptyList())
     val items: StateFlow<List<RawItem>> = _items.asStateFlow()
     private val _batch = MutableStateFlow(RawBatch.EMPTY)
@@ -169,47 +185,144 @@ class RawVideoQueue(
     private var batchTotal = 0
     private var batchDone = 0
     private var batchDuplicates = 0
+    private var batchBytes = 0L
+    private var doneBytes = 0L
     private val kick = AtomicBoolean(false)
     @Volatile private var running = false
+    /** Bytes sent so far by each video that is uploading: one volatile write per chunk, nothing else. The list the screen watches is NOT touched by a chunk (146 state changes a second before). */
+    private val liveSent = ConcurrentHashMap<String, Long>()
+    @Volatile var paused = false
+        private set
+    /** The uploads that are in flight right now: [pause] cancels them (what arrived is kept) so it takes effect at once. */
+    @Volatile private var activeWave: Job? = null
+    private val _ui = MutableStateFlow(RawUi.EMPTY)
+    /** The small summary for the screen: at most about four updates a second while work runs. */
+    val ui: StateFlow<RawUi> = _ui.asStateFlow()
+    /** Videos that finished and are waiting to be handed over (the controller takes them every quarter second and calls [acknowledge]). */
+    private val finishedBuf = ArrayList<RawItem>()
+    @Volatile var onFinished: ((List<RawItem>) -> Unit)? = null
+    @Volatile private var lastPace: RawPace = RawPace.FULL
+    private val dirtyIds = LinkedHashSet<String>()
+    private val removedIds = LinkedHashSet<String>()
 
     init {
-        val loaded = runCatching { storage.load()?.let { parseObject(it).arr("items")?.mapNotNull { e -> e.asObject()?.let { o -> runCatching { RawItem.fromJson(o) }.getOrNull() } } } }.getOrNull().orEmpty()
+        val loaded = loadSaved()
         val m = metered()
         _items.value = loaded.map { if (it.phase == RawPhase.Uploading) it.copy(phase = RawPhase.Waiting) else it }.map { x -> if (x.wifiOnly && x.phase == RawPhase.Waiting && m) x.copy(held = true) else x }
         batchTotal = _items.value.size
-        publish()
+        batchBytes = _items.value.sumOf { it.size }
+        publish(); publishUi()
+    }
+
+    private fun loadSaved(): List<RawItem> {
+        val j = journal
+        if (j != null) {
+            val fromJournal = runCatching { j.load() }.getOrDefault(emptyList())
+            if (fromJournal.isNotEmpty() || j.lineCount > 0) return fromJournal
+            return runCatching { j.migrate(storage.load()) }.getOrDefault(emptyList())   // the first start after the update: the old file moves into the journal
+        }
+        return runCatching { storage.load()?.let { parseObject(it).arr("items")?.mapNotNull { e -> e.asObject()?.let { o -> runCatching { RawItem.fromJson(o) }.getOrNull() } } } }.getOrNull().orEmpty()
     }
 
     private var lastSave = 0L
-    private var dirty = false
+    private var saveDirty = false
 
-    /** Writes the saved state now if a change is waiting to be written. */
-    fun flush() { synchronized(lock) { if (dirty) { saveNow(); } } }
+    /** Writes the saved state now if a change is waiting to be written (on the caller's thread: used when pausing and when a run ends). */
+    fun flush() { if (journal != null) flushJournal() else synchronized(lock) { if (saveDirty) saveNow() } }
 
-    private fun save() {
+    private fun save() {   // call with [lock] held
+        if (journal != null) { requestFlush(); return }
         val t = now()
-        if (saveEveryMillis > 0 && t - lastSave < saveEveryMillis) { dirty = true; return }
+        if (saveEveryMillis > 0 && t - lastSave < saveEveryMillis) { saveDirty = true; return }
         saveNow()
     }
 
     private fun saveNow() {
-        lastSave = now(); dirty = false
-        runCatching { storage.save(JsonObject(mapOf("items" to JsonArray(_items.value.filter { keepDone || (it.phase != RawPhase.Ready && it.phase != RawPhase.Duplicate) }.map { it.toJson() }))).toString()) }
+        lastSave = now(); saveDirty = false
+        val t0 = System.nanoTime()
+        runCatching { storage.save(JsonObject(mapOf("items" to JsonArray(_items.value.filter { persistable(it) }.map { it.toJson() }))).toString()) }
+        stats.saves.incrementAndGet(); stats.saveNanos.addAndGet(System.nanoTime() - t0)
+    }
+
+    private fun persistable(it: RawItem) = keepDone || (it.phase != RawPhase.Ready && it.phase != RawPhase.Duplicate)
+
+    private val flushScheduled = AtomicBoolean(false)
+
+    /** Journal mode: with an executor the write is batched there (at most once per [saveEveryMillis]), without one it is done now (tests). */
+    private fun requestFlush() {
+        val e = io
+        if (e == null) { if (saveEveryMillis == 0L || now() - lastSave >= saveEveryMillis) flushJournal() else saveDirty = true; return }
+        if (flushScheduled.compareAndSet(false, true)) {
+            val wait = (saveEveryMillis - (now() - lastSave)).coerceAtLeast(0)
+            runCatching { e.schedule({ flushScheduled.set(false); flushJournal() }, wait, java.util.concurrent.TimeUnit.MILLISECONDS) }.onFailure { flushScheduled.set(false) }
+        }
+    }
+
+    /** Writes only the videos that changed since the last write, from an immutable snapshot of the list (the lock is held only to swap the two small sets). Never on the main thread in the app. */
+    private fun flushJournal() {
+        val j = journal ?: return
+        val snap: List<RawItem>; val changedIds: Set<String>; val gone: Set<String>
+        synchronized(lock) {
+            lastSave = now(); saveDirty = false
+            if (dirtyIds.isEmpty() && removedIds.isEmpty()) return
+            snap = _items.value; changedIds = LinkedHashSet(dirtyIds); gone = LinkedHashSet(removedIds); dirtyIds.clear(); removedIds.clear()
+        }
+        val t0 = System.nanoTime()
+        val changed = ArrayList<RawItem>(changedIds.size); val drop = ArrayList<String>(gone)
+        for (x in snap) if (x.id in changedIds) { if (persistable(x)) changed += x else drop += x.id }
+        runCatching { j.write(changed, drop, snap.count { persistable(it) }) { snap.filter { persistable(it) } } }
+        stats.saves.incrementAndGet(); stats.saveNanos.addAndGet(System.nanoTime() - t0)
+    }
+
+    /** What changed between two lists (by instance): the new and changed videos are written, the vanished ones are removed from the journal. Call with [lock] held. */
+    private fun trackChanges(old: List<RawItem>, new: List<RawItem>) {
+        val oldById = HashMap<String, RawItem>(old.size * 2)
+        for (o in old) oldById[o.id] = o
+        for (n in new) { val o = oldById.remove(n.id); if (o == null || o !== n) { dirtyIds.add(n.id); removedIds.remove(n.id) } }
+        for (id in oldById.keys) { removedIds.add(id); dirtyIds.remove(id) }
     }
 
     private fun mutate(persist: Boolean = true, f: (List<RawItem>) -> List<RawItem>) {
+        stats.mutations.incrementAndGet()
         synchronized(lock) {
-            val m = metered()
+            val m by lazy(LazyThreadSafetyMode.NONE) { metered() }   // asked only when a video is Wi-Fi-only (it was a binder call at every change)
+            val before = _items.value
             _items.update { l -> f(l).map { x -> val h = x.wifiOnly && x.phase == RawPhase.Waiting && m; if (x.held == h) x else x.copy(held = h) } }
-            if (_items.value.isEmpty()) { batchTotal = 0; batchDone = 0; batchDuplicates = 0 }
-            if (persist) save()
+            if (_items.value.isEmpty()) { batchTotal = 0; batchDone = 0; batchDuplicates = 0; batchBytes = 0L; doneBytes = 0L }
+            if (persist) { if (journal != null) trackChanges(before, _items.value); save() }
         }
         publish()
+        if (!running) publishUi()
     }
 
     private fun publish() {
         val l = _items.value
         _batch.value = RawBatch(maxOf(batchTotal, l.size), batchDone, l.count { it.phase == RawPhase.Failed }, batchDuplicates, l.any { it.phase.active && !it.held }, l.count { it.held })
+    }
+
+    /** The screen's summary (one pass over the list; called at most about four times a second while it runs, and at once when nothing runs). */
+    private fun publishUi() {
+        val l = _items.value
+        var waiting = 0; var uploading = 0; var processing = 0; var failed = 0; var held = 0; var sent = 0L
+        val failedBy = HashMap<RawProblem, Int>(); val failedText = HashMap<RawProblem, String>()
+        val up = ArrayList<RawItem>(); val proc = ArrayList<RawItem>(); val next = ArrayList<RawItem>()
+        for (x in l) when (x.phase) {
+            RawPhase.Uploading -> { uploading++; sent += liveSent[x.id] ?: x.sent; up += x }
+            RawPhase.Processing -> { processing++; sent += x.size; if (proc.size < RawUi.STRIP) proc += x }
+            RawPhase.Waiting -> { if (x.held) held++ else waiting++; sent += x.sent; if (!x.held && next.size < RawUi.STRIP) next += x }
+            RawPhase.Failed -> { failed++; sent += x.sent; val f = x.failure ?: RawFailure(RawProblem.Other); failedBy.merge(f.problem, 1, Int::plus); if (f.problem !in failedText) failedText[f.problem] = f.text() }
+            RawPhase.Ready, RawPhase.Duplicate -> sent += x.size
+        }
+        val strip = ArrayList<RawStripItem>(RawUi.STRIP)
+        for (x in up + proc + next) { if (strip.size >= RawUi.STRIP) break; strip += RawStripItem(x.id, x.phase, if (x.size <= 0) 0 else ((liveSent[x.id] ?: x.sent) * 100 / x.size).toInt().coerceIn(0, 100), x.poster, x.durationMs, x.held) }
+        val p = lastPace
+        _ui.value = RawUi(
+            total = maxOf(batchTotal, l.size), done = batchDone, duplicates = batchDuplicates, failed = failed, waiting = waiting, uploading = uploading, processing = processing, held = held,
+            paused = paused, active = l.any { it.phase.active && !it.held } && !paused,
+            bytesSent = doneBytes + sent, bytesTotal = maxOf(batchBytes, doneBytes + sent),
+            pace = if (p.hold || p.reason != null) p.reason else null, strip = strip,
+            failures = failedBy.entries.sortedByDescending { it.value }.map { RawFailureGroup(it.key, failedText[it.key] ?: "", it.value) },
+        )
     }
 
     private fun get(id: String) = _items.value.firstOrNull { it.id == id }
@@ -230,7 +343,7 @@ class RawVideoQueue(
                 else -> it
             }
         }
-        synchronized(lock) { if (_items.value.none { it.phase.active || it.phase == RawPhase.Failed }) { batchTotal = 0; batchDone = 0; batchDuplicates = 0 }; batchTotal += list.size }
+        synchronized(lock) { if (_items.value.none { it.phase.active || it.phase == RawPhase.Failed }) { batchTotal = 0; batchDone = 0; batchDuplicates = 0; batchBytes = 0L; doneBytes = 0L }; batchTotal += list.size; batchBytes += list.sumOf { it.size } }
         mutate { it + list }
         kick.set(true)
     }
@@ -238,8 +351,11 @@ class RawVideoQueue(
     /** The phone's own poster and length for a waiting tile (found after the tile appeared). */
     fun annotate(id: String, poster: String?, durationMs: Long?, hasAudio: Boolean) { if (get(id) != null) set(id) { it.copy(poster = poster ?: it.poster, durationMs = durationMs ?: it.durationMs, hasAudio = hasAudio) } }
 
+    /** True while [run] is going (the screen's service and the system's worker ask, so only one of them drives the queue). */
+    val isRunning: Boolean get() = running
+
     /** Something can move now (a video held for Wi-Fi is not work: it waits for the connection, not for a call). */
-    fun hasWork(): Boolean = _items.value.any { it.phase.active && !it.held }
+    fun hasWork(): Boolean = !paused && _items.value.any { it.phase.active && !it.held }
 
     /** The connection changed (Wi-Fi came or went): videos held for Wi-Fi are looked at again. */
     fun networkChanged() { mutate(persist = false) { it }; if (_items.value.any { it.wifiOnly && it.phase == RawPhase.Waiting && !it.held }) kick.set(true) }
@@ -266,17 +382,57 @@ class RawVideoQueue(
         return ids.size
     }
 
+    /** R284: Remove on a group of failures: every failed video of this kind leaves ([problem] null: all failed ones). Returns how many. */
+    fun removeFailed(problem: RawProblem? = null): Int {
+        val gone = _items.value.filter { it.phase == RawPhase.Failed && (problem == null || it.failure?.problem == problem) }
+        if (gone.isEmpty()) return 0
+        val ids = gone.mapTo(HashSet()) { it.id }
+        mutate { l -> l.filter { it.id !in ids } }
+        gone.forEach { runCatching { discard?.invoke(it) } }
+        return gone.size
+    }
+
     /** The connection came back: videos that failed only for want of it carry on by themselves. */
     fun retryOffline(): Int = retryAll(RawProblem.Offline)
 
     /** Takes one video out (a failed one, or one still waiting). */
-    fun remove(id: String) { val gone = get(id); mutate { l -> l.filter { it.id != id } }; gone?.let { runCatching { discard?.invoke(it) } } }
+    fun remove(id: String) { val gone = get(id); liveSent.remove(id); mutate { l -> l.filter { it.id != id } }; gone?.let { runCatching { discard?.invoke(it) } } }
 
     /** The grid showed these (ready or already there): their tiles go. */
-    fun acknowledge(ids: Collection<String>) { if (ids.isEmpty()) return; val s = ids.toSet(); mutate { l -> l.filterNot { it.id in s && (it.phase == RawPhase.Ready || it.phase == RawPhase.Duplicate) } } }
+    fun acknowledge(ids: Collection<String>) {
+        if (ids.isEmpty()) return
+        val s = ids.toSet()
+        synchronized(lock) { doneBytes += _items.value.filter { it.id in s && (it.phase == RawPhase.Ready || it.phase == RawPhase.Duplicate) }.sumOf { it.size } }
+        mutate { l -> l.filterNot { it.id in s && (it.phase == RawPhase.Ready || it.phase == RawPhase.Duplicate) } }
+    }
 
     /** Everything goes (account deletion, sign-out). */
-    fun clear() { val all = _items.value; mutate { emptyList() }; all.forEach { runCatching { discard?.invoke(it) } } }
+    fun clear() { val all = _items.value; liveSent.clear(); mutate { emptyList() }; all.forEach { runCatching { discard?.invoke(it) } } }
+
+    /** R284: stop sending, now. Videos that are uploading go back to waiting (what arrived is kept); the run ends at its next look. The caller cancels the running job to make it immediate. */
+    fun pause() { paused = true; activeWave?.cancel(); liveSent.clear(); flush(); publishUi() }
+
+    /** R284: carry on after [pause]. */
+    fun unpause() { paused = false; kick.set(true); publishUi() }
+
+    /** R284: "Cancel all": every video that has not been sent (waiting, uploading, failed) is taken out in one step; the ones the server is already finishing carry on. Returns how many left. */
+    fun cancelAll(): Int {
+        activeWave?.cancel()
+        val gone = _items.value.filter { it.phase == RawPhase.Waiting || it.phase == RawPhase.Uploading || it.phase == RawPhase.Failed }
+        if (gone.isEmpty()) return 0
+        val ids = gone.mapTo(HashSet()) { it.id }
+        paused = false; liveSent.clear()
+        mutate { l -> l.filter { it.id !in ids } }
+        gone.forEach { runCatching { discard?.invoke(it) } }
+        return gone.size
+    }
+
+    /** Hands the videos that finished since the last look to [onFinished] (the controller gives their phone grants back, passes the library items to the grid and acknowledges them). */
+    private fun drainFinished() {
+        val hook = onFinished ?: return
+        val batch = synchronized(lock) { if (finishedBuf.isEmpty()) return; ArrayList(finishedBuf).also { finishedBuf.clear() } }
+        runCatching { hook(batch) }
+    }
 
     // ---- the work
 
@@ -285,7 +441,7 @@ class RawVideoQueue(
         kick.set(true)
         while (true) {
             synchronized(lock) { if (running) return; running = true }
-            try { while (kick.getAndSet(false)) cycle() } finally { synchronized(lock) { running = false; if (dirty) saveNow() } }
+            try { while (kick.getAndSet(false)) cycle() } finally { synchronized(lock) { running = false }; flush(); drainFinished(); publishUi() }
             if (!kick.get()) return
         }
     }
@@ -293,17 +449,53 @@ class RawVideoQueue(
     private suspend fun cycle() = coroutineScope {
         val uploadsDone = AtomicBoolean(false)
         val poller = launch { pollLoop(uploadsDone) }
+        // the screen's summary and the hand-over of finished videos: a quarter of a second apart, however many chunks arrived in between
+        val ticker = launch { while (true) { delay(UI_MILLIS); publishUi(); drainFinished() } }
         try { uploadLoop() } finally { uploadsDone.set(true) }
         poller.join()
+        ticker.cancel()
     }
 
     private suspend fun uploadLoop() {
         while (true) {
+            if (paused) return
             if (!slotPass()) return
             val ready = _items.value.filter { it.phase == RawPhase.Waiting && !it.held && (it.plan != null || it.uploaded) }
             if (ready.isEmpty()) { if (_items.value.none { it.phase == RawPhase.Waiting && !it.held }) return else continue }
-            boundedMap(ready, parallel) { _, it -> uploadOne(it.id) }
+            uploadWave(ready)
         }
+    }
+
+    /**
+     * Sends [ready] with at most [parallel] videos at once, fewer (or none) when the phone is hot or low on battery ([pace] is asked before every video is started). While this window goes up, the next
+     * videos are hashed (one at a time) and given their links, so the uploads never wait for the hashing and never more than [RawVideoRules.SLOTS_AHEAD] videos are prepared ahead.
+     */
+    private suspend fun uploadWave(ready: List<RawItem>) = coroutineScope {
+        val waveDone = AtomicBoolean(false)
+        // woken when an upload ends (a place freed) and when the wave is over; no timer, nothing spins while uploads are slow
+        val kickAhead = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+        val ahead = launch { while (!waveDone.get()) { if (!paused) slotPass(); kickAhead.receive() } }
+        val next = java.util.concurrent.atomic.AtomicInteger(0)
+        val wave = launch {
+            coroutineScope {
+                repeat(parallel) { k ->
+                    launch {
+                        while (true) {
+                            if (paused) return@launch
+                            val p = pace(); lastPace = p
+                            if (p.hold || k >= p.parallel) { if (next.get() >= ready.size) return@launch; wait(1000); yield(); continue }
+                            val i = next.getAndIncrement()
+                            if (i >= ready.size) return@launch
+                            uploadOne(ready[i].id)
+                            kickAhead.trySend(Unit)
+                        }
+                    }
+                }
+            }
+        }
+        activeWave = wave
+        try { wave.join() } finally { activeWave = null; waveDone.set(true); kickAhead.trySend(Unit) }
+        ahead.join()
     }
 
     private var stalledPasses = 0
@@ -318,12 +510,14 @@ class RawVideoQueue(
         }
         // R272: slots (and the hashing that comes before them) are asked for a window at a time, never for the whole list: 2,000 videos must not be read and reserved before the first one goes up
         val ahead = _items.value.count { it.phase == RawPhase.Waiting && !it.held && (it.plan != null || it.uploaded) }
-        val need = _items.value.filter { it.phase == RawPhase.Waiting && !it.held && it.plan == null && !it.uploaded && it.serverId == null }.take(maxOf(0, RawVideoRules.SLOTS_AHEAD - ahead))
+        // refill only when the window is half empty (R284: one call for about 15 videos, not one for every three that finished)
+        val need = if (ahead > RawVideoRules.SLOTS_AHEAD / 2) emptyList() else _items.value.filter { it.phase == RawPhase.Waiting && !it.held && it.plan == null && !it.uploaded && it.serverId == null }.take(maxOf(0, RawVideoRules.SLOTS_AHEAD - ahead))
         var gotSlot = false
         var again = 0
         var planFull: RawFailure? = null
         for (chunk in need.chunked(batchSize)) {
-            val hashed = boundedMap(chunk, parallel) { _, it -> withHash(it) }.filterNotNull()
+            val hashed = ArrayList<RawItem>(chunk.size)   // one file is read at a time (R284: three at once kept three big reads and three uploads fighting for the same flash)
+            for (c in chunk) { if (paused) return true; withHash(c)?.let { hashed += it } }
             if (hashed.isEmpty()) continue
             val live = hashed.distinctBy { it.sha ?: it.id }   // R271: the same file picked twice in one add is asked for once; the second one is "already there" as soon as the first has an id
             val answers = try { api.rawInit(live.map { it.toInit() }) }
@@ -350,7 +544,7 @@ class RawVideoQueue(
                 val lid = get(first)?.let { f -> f.libId ?: f.serverId }
                 if (lid == null) { if (get(first)?.phase != RawPhase.Waiting) fail(twin.id, RawFailure(RawProblem.Other)); continue }   // still waiting (asked again next pass): so does its twin
                 set(twin.id) { x -> x.copy(phase = RawPhase.Duplicate, failure = null, sent = x.size, libId = lid, sha = twin.sha) }
-                synchronized(lock) { batchDuplicates++ }
+                synchronized(lock) { batchDuplicates++; if (onFinished != null) get(twin.id)?.let { finishedBuf += it } }
                 publish()
             }
         }
@@ -396,7 +590,9 @@ class RawVideoQueue(
         }
     }
 
-    private suspend fun uploadOne(id: String) {
+    private suspend fun uploadOne(id: String) { try { uploadOneNow(id) } finally { liveSent.remove(id) } }
+
+    private suspend fun uploadOneNow(id: String) {
         val start = get(id) ?: return
         if (start.phase != RawPhase.Waiting) return
         if (!start.uploaded) {
@@ -454,11 +650,8 @@ class RawVideoQueue(
         set(id) { it.copy(phase = RawPhase.Waiting, plan = null, uploaded = false, etags = emptyMap(), sent = 0L, serverId = null) }
     }
 
-    private fun progress(id: String, sent: Long) {
-        val cur = get(id) ?: return
-        val p = if (cur.size <= 0) 0 else (sent * 100 / cur.size).toInt()
-        if (p != cur.percent) set(id, persist = false) { it.copy(sent = sent) }
-    }
+    /** A chunk went out: ONE write to a map, no list rebuilt, no state published (R284: 146 state changes a second, each rebuilding the list, before). The screen reads it from [ui] a few times a second. */
+    private fun progress(id: String, sent: Long) { liveSent[id] = sent }
 
     /** Every byte arrived: tell the server (idempotent), then it works and the poll follows. */
     private suspend fun finish(id: String) {
@@ -520,7 +713,7 @@ class RawVideoQueue(
         val lib = item?.id ?: get(id)?.takeIf { phase == RawPhase.Ready }?.serverId
         if (lib == null) { fail(id, RawFailure(RawProblem.Other)); return }
         set(id) { it.copy(phase = phase, item = item, failure = null, sent = it.size, libId = lib, owned = item?.transient == true) }
-        if (before != phase) synchronized(lock) { if (phase == RawPhase.Duplicate) batchDuplicates++ else batchDone++ }
+        if (before != phase) synchronized(lock) { if (phase == RawPhase.Duplicate) batchDuplicates++ else batchDone++; if (onFinished != null) get(id)?.let { finishedBuf += it } }
         publish()
     }
 

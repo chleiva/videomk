@@ -79,7 +79,7 @@ Caps between the picker and the stored item, and what each is now:
 | Photo slot call (server `MAX_SLOTS_PER_CALL`, client `batchSize`) | 100 | unchanged (2,000 photos = 20 calls) |
 | Daily photo adds (`LIBRARY_UPLOADS_PER_DAY`, env, no code) | 2,000 per account per day, 429 after | unchanged; the app now stops asking at the first 429 and says the server's sentence ("You have added many photos today. The rest can be added tomorrow."), instead of one failed call per 100 |
 | Video bulk call, daily video adds | 50 per call, 1,000 per day | unchanged |
-| Hashing and slots for videos | every video was hashed and given a slot before the first upload | a window of 60 (`SLOTS_AHEAD`): the first byte goes up after 60 files, not 2,000 |
+| Hashing and slots for videos | every video was hashed and given a slot before the first upload | a window of 60 (`SLOTS_AHEAD`): the first byte goes up after 60 files, not 2,000. **R284 (docs/ANDROID_UPLOAD_PERFORMANCE_2026-11-30.md): the window is now 30, refilled when half empty, one file hashed at a time, hashing overlapping the uploads; the queue is a journal, and a big add is one panel instead of a tile per video** |
 | "Preparing N of M" for photos | all originals copied to cache, then all prepared | windows of 24: copy, prepare, queue, upload starts at once; memory and disk stay flat |
 | Prepared photo files on disk | all kept until the batch is dismissed (about 2 MB each: 4 GB for 2,000) | the newest 120 finished keep their file, the rest are freed |
 | Saved queue | rewritten completely at every change (2,000 items: about 0.6 to 1 MB each time) | written at most every 0.6 s (photos) and 1 s (videos), flushed on pause and at the end |

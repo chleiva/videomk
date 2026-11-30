@@ -5,6 +5,7 @@ import com.videomk.app.core.AuthService
 
 /** Release twin of the debug hooks: does nothing, so no test entry point exists in a release build. */
 object DebugHooks {
+    @Suppress("UNUSED_PARAMETER") fun count(name: String) {}
     val enabled = false
     @Suppress("UNUSED_PARAMETER") fun seed(intent: Intent?, auth: AuthService) {}
     @Suppress("UNUSED_PARAMETER") fun defaultMinutes(intent: Intent?): Double? = null
@@ -15,6 +16,7 @@ object DebugHooks {
     @Suppress("UNUSED_PARAMETER") fun balanceOverride(context: android.content.Context): Int? = null
     @Suppress("UNUSED_PARAMETER") fun mediaFiles(intent: Intent?): List<String> = emptyList()
     @Suppress("UNUSED_PARAMETER") fun fakePoster(context: android.content.Context): com.videomk.app.core.SlotPoster? = null
+    @Suppress("UNUSED_PARAMETER") fun rawVideosUploader(context: android.content.Context): com.videomk.app.core.RawUploader? = null
     @Suppress("UNUSED_PARAMETER") fun fakeRawUploader(context: android.content.Context): com.videomk.app.core.RawUploader? = null
     @Suppress("UNUSED_PARAMETER") fun prompt(intent: Intent?): String? = null
     @Suppress("UNUSED_PARAMETER") fun fakeIntake(context: android.content.Context): com.videomk.app.core.IntakeApi? = null

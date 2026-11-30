@@ -99,6 +99,8 @@ class MediaUploadQueue(
     /** R272: finished photos keep their prepared file (the tile's local picture until the grid lists it) only for the newest [keepLocal]: a batch of thousands must not fill the phone. */
     private val keepLocal: Int = Int.MAX_VALUE,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** R284: with an executor the saved queue is written THERE (batched, from an immutable snapshot of the list), never on the thread that changed it (the main thread among them). */
+    private val io: java.util.concurrent.ScheduledExecutorService? = null,
 ) {
     private val lock = Any()
     private val _items = MutableStateFlow<List<QueueItem>>(emptyList())
@@ -113,6 +115,7 @@ class MediaUploadQueue(
     @Volatile private var cancelled = false
     @Volatile private var running = false
     @Volatile private var offline = false
+    val isRunning: Boolean get() = running
 
     init { restore() }
 
@@ -126,8 +129,16 @@ class MediaUploadQueue(
     private var dirty = false
     private val freed = HashSet<String>()
 
+    private val writeScheduled = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private fun persist(force: Boolean) {   // call with [lock] held
         val t = clock()
+        val e = io
+        if (e != null && !force) {
+            dirty = true
+            if (writeScheduled.compareAndSet(false, true)) runCatching { e.schedule({ writeScheduled.set(false); val snap = _items.value; runCatching { storage.save(JsonObject(mapOf("items" to JsonArray(snap.map { it.toJson() }))).toString()) }; lastSave = clock(); dirty = false }, (saveEveryMillis - (t - lastSave)).coerceAtLeast(0), java.util.concurrent.TimeUnit.MILLISECONDS) }.onFailure { writeScheduled.set(false) }
+            return
+        }
         if (!force && saveEveryMillis > 0 && t - lastSave < saveEveryMillis) { dirty = true; return }
         runCatching { storage.save(JsonObject(mapOf("items" to JsonArray(_items.value.map { it.toJson() }))).toString()) }
         lastSave = t; dirty = false

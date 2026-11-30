@@ -23,10 +23,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Icon
@@ -76,11 +78,16 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.MediaItem
+import java.io.File
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.videomk.app.R
 import com.videomk.app.core.RawBatch
+import com.videomk.app.core.RawUi
+import com.videomk.app.core.RawStripItem
+import com.videomk.app.core.RawFailureGroup
+import com.videomk.app.core.PaceReason
 import com.videomk.app.core.RawFailure
 import com.videomk.app.core.RawItem
 import com.videomk.app.core.RawPhase
@@ -186,99 +193,129 @@ private fun TileShimmer(modifier: Modifier = Modifier) {
 }
 
 /**
- * The videos being added, as tiles in the grid's own columns: the phone's poster at once, a quiet "waiting" mark for those in line, a ring with the percent while bytes move, a soft
- * shimmer while the server finishes, and a calm retry mark on a failure that is its own (the others never stop). One polite status line for the whole batch, never one per tile.
+ * R284: a big add as ONE small panel instead of hundreds of tiles. A header (how many are being added, how many are done, how many need attention, one progress bar, Pause and Cancel all that act at once),
+ * a short strip of the videos that are moving right now (at most 12, in a lazy row, posters made only for them), the failures gathered by kind with Try again, and a quiet line when the phone slows the
+ * work down. It watches the queue's summary, which changes at most four times a second, so a tick recomposes this panel and nothing else; the Media grid below stays scrollable throughout.
+ * (The old screen composed one tile for EVERY video, 355 at a time, recomposed them with the whole screen, and decoded each poster on the main thread.)
  */
 @Composable
-fun RawVideoTiles(items: List<RawItem>, batch: RawBatch, columns: Int, onRetry: (String) -> Unit, onRemove: (String) -> Unit, modifier: Modifier = Modifier, onMobileData: () -> Unit = {}) {
-    if (items.isEmpty()) return
-    Column(modifier.fillMaxWidth().testTag("addingTiles"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        RawStatusLine(batch, items, onMobileData)
-        for (row in items.chunked(columns)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                for (t in row) RawTile(t, Modifier.weight(1f), onRetry, onRemove)
-                repeat(columns - row.size) { Box(Modifier.weight(1f)) }
-            }
-        }
-        RawFailures(items, onRetry, onRemove)
+fun RawAddPanel(rawVideos: RawVideoController, modifier: Modifier = Modifier) {
+    val ui by rawVideos.queue.ui.collectAsState()
+    com.videomk.app.DebugHooks.count("RawAddPanel recompositions")
+    if (!ui.visible) return
+    val ids = ui.strip.joinToString(",") { it.id }
+    LaunchedEffect(ids) { rawVideos.ensurePosters(ui.strip.map { it.id }) }
+    Column(modifier.fillMaxWidth().testTag("addingTiles"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        RawHeader(ui, onPause = { rawVideos.pauseUploads() }, onResume = { rawVideos.resumeUploads() }, onCancelAll = { rawVideos.cancelAll() }, onMobileData = { rawVideos.useMobileData() })
+        if (ui.strip.isNotEmpty()) RawStrip(ui)
+        RawFailureCards(ui.failures, onRetry = { p -> rawVideos.queue.retryAll(p); rawVideos.start() }, onRemove = { p -> rawVideos.queue.removeFailed(p) })
     }
 }
 
 @Composable
-private fun RawTile(t: RawItem, modifier: Modifier, onRetry: (String) -> Unit, onRemove: (String) -> Unit) {
-    val bmp = remember(t.poster) { t.poster?.let { runCatching { BitmapFactory.decodeFile(it) }.getOrNull() } }
-    val failed = t.phase == RawPhase.Failed
-    val canRetry = failed && t.failure?.problem?.retry == true
-    val desc = RawWords.tile(t)
-    val remove = stringResource(R.string.mvid_remove_adding)
-    Box(
-        modifier.aspectRatio(1f).background(Vmk.colors.surfaceRaised)
-            .clickable(enabled = canRetry, role = Role.Button, onClickLabel = stringResource(R.string.mvid_retry)) { onRetry(t.id) }
-            .semantics { contentDescription = desc; customActions = listOf(CustomAccessibilityAction(remove) { onRemove(t.id); true }) }.testTag("addingTile"),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (bmp != null) Image(bmp.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (failed) 0.55f else if (t.phase == RawPhase.Waiting) 0.45f else 0.30f)))
-        when (t.phase) {
-            RawPhase.Uploading -> {
-                val progress by animateFloatAsState(t.percent / 100f, tween(350, easing = androidx.compose.animation.core.LinearEasing), label = "p")
-                Box(contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(44.dp).clearAndSetSemantics { }, color = Color.White, trackColor = Color.White.copy(alpha = 0.3f), strokeWidth = 3.dp)
-                    Text("${t.percent}", style = MaterialTheme.typography.labelMedium, color = Color.White, modifier = Modifier.clearAndSetSemantics { })
+private fun RawHeader(ui: RawUi, onPause: () -> Unit, onResume: () -> Unit, onCancelAll: () -> Unit, onMobileData: () -> Unit) {
+    val heldOnly = ui.held > 0 && !ui.active && ui.left <= ui.held
+    val title = if (heldOnly) stringResource(R.string.mvid_status_wifi) else pluralStringResource(R.plurals.rawpanel_title, maxOf(1, ui.total), maxOf(1, ui.total))
+    val parts = buildList {
+        if (ui.done + ui.duplicates > 0) add(pluralStringResource(R.plurals.rawpanel_done_line, ui.done + ui.duplicates, ui.done + ui.duplicates))
+        if (ui.failed > 0) add(pluralStringResource(R.plurals.rawpanel_attention, ui.failed, ui.failed))
+    }
+    val line = when (parts.size) { 2 -> stringResource(R.string.rawpanel_join, parts[0], parts[1]); 1 -> parts[0]; else -> "" }
+    val note = when {
+        ui.paused -> stringResource(R.string.rawpanel_paused)
+        ui.pace == PaceReason.Heat -> stringResource(R.string.rawpanel_pace_heat)
+        ui.pace == PaceReason.LowBattery -> stringResource(R.string.rawpanel_pace_battery)
+        ui.pace == PaceReason.BatterySaver -> stringResource(R.string.rawpanel_pace_saver)
+        ui.pace == PaceReason.MobileData -> stringResource(R.string.rawpanel_pace_mobile)
+        else -> ""
+    }
+    // the one polite line for a screen reader: it changes when a count changes, never for a percent
+    val spoken = listOf(title, line, note).filter { it.isNotEmpty() }.joinToString(". ")
+    Column(Modifier.fillMaxWidth().padding(horizontal = Vmk.space.screen).clip(RoundedCornerShape(Vmk.radii.card)).background(Vmk.colors.surfaceRaised).padding(start = 14.dp, top = 10.dp, end = 6.dp, bottom = 4.dp).testTag("addingStatus")) {
+        Column(Modifier.semantics(mergeDescendants = true) { contentDescription = spoken; liveRegion = LiveRegionMode.Polite }) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text)
+            if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodyMedium, color = if (ui.failed > 0) Vmk.colors.warning else Vmk.colors.textSecondary, modifier = Modifier.padding(top = 2.dp))
+            if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.padding(top = 2.dp))
+        }
+        if (!heldOnly) LinearProgressIndicator(progress = { ui.fraction }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp).clip(RoundedCornerShape(50)), trackColor = Vmk.colors.surface3)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            if (heldOnly) TextButton(onClick = onMobileData, modifier = Modifier.heightIn(min = 48.dp).testTag("addMobileData")) { Text(stringResource(R.string.cx_up_mobile)) }
+            else {
+                if (ui.paused) TextButton(onClick = onResume, modifier = Modifier.heightIn(min = 48.dp).testTag("addResume")) { Text(stringResource(R.string.rawpanel_resume)) }
+                else TextButton(onClick = onPause, modifier = Modifier.heightIn(min = 48.dp).testTag("addPause")) { Text(stringResource(R.string.rawpanel_pause)) }
+            }
+            TextButton(onClick = onCancelAll, modifier = Modifier.heightIn(min = 48.dp).testTag("addCancelAll")) { Text(stringResource(R.string.rawpanel_cancel_all), color = Vmk.colors.danger) }
+        }
+    }
+}
+
+/**
+ * The few videos that are moving right now, in one row that fits the screen (4 to 8 tiles) and does not scroll: what is uploading, what the server is finishing, the next in line, and a last tile that
+ * says how many more are waiting. Nothing is composed for the other videos, so the strip costs the same for 5 videos and for 5,000.
+ */
+@Composable
+private fun RawStrip(ui: RawUi) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Vmk.space.screen).testTag("addingStrip")) {
+        val slots = (maxWidth / 72.dp).toInt().coerceIn(4, 8)
+        val hidden = (ui.left - minOf(ui.strip.size, slots - 1)).coerceAtLeast(0)
+        val tiles = if (hidden > 0) slots - 1 else minOf(slots, ui.strip.size)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (t in ui.strip.take(tiles)) androidx.compose.runtime.key(t.id) { RawStripTile(t, Modifier.weight(1f)) }
+            if (hidden > 0) {
+                val more = pluralStringResource(R.plurals.rawpanel_waiting_more, hidden, hidden)
+                Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(Vmk.colors.surface3).semantics { contentDescription = more }.testTag("addingMore"), contentAlignment = Alignment.Center) {
+                    Text("+$hidden", style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text, maxLines = 1, softWrap = false, modifier = Modifier.clearAndSetSemantics { })
                 }
             }
-            RawPhase.Processing, RawPhase.Ready, RawPhase.Duplicate -> TileShimmer()
-            RawPhase.Waiting -> Icon(Sym.HourglassTop, null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(22.dp))
-            RawPhase.Failed -> Box(Modifier.size(Vmk.minTouch).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)), contentAlignment = Alignment.Center) {
-                Icon(if (canRetry) Sym.Refresh else Sym.Close, null, tint = Color.White, modifier = Modifier.size(22.dp))
+            repeat(slots - tiles - (if (hidden > 0) 1 else 0)) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+@Composable
+private fun RawStripTile(t: RawStripItem, modifier: Modifier = Modifier) {
+    com.videomk.app.DebugHooks.count("RawStripTile recompositions")
+    val context = LocalContext.current
+    val base = listOfNotNull(stringResource(R.string.mvid_a11y_video), VideoLabels.spokenDuration(t.durationMs?.let { it / 1000.0 })).joinToString(", ")
+    val desc = when (t.phase) {
+        RawPhase.Uploading -> stringResource(R.string.mvid_raw_a11y_uploading, base, t.percent)
+        RawPhase.Processing, RawPhase.Ready, RawPhase.Duplicate -> stringResource(R.string.mvid_raw_a11y_finishing, base)
+        else -> stringResource(R.string.mvid_raw_a11y_waiting, base)
+    }
+    // the poster is loaded by Coil (off the main thread, the size of the tile, cached); until it exists the tile is a plain dark square
+    val model = remember(t.poster) { t.poster?.let { coil3.request.ImageRequest.Builder(context).data(File(it)).size(200).build() } }
+    Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(Vmk.colors.surface3).semantics { contentDescription = desc }.testTag("addingTile"), contentAlignment = Alignment.Center) {
+        if (model != null) coil3.compose.AsyncImage(model, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (t.phase == RawPhase.Waiting) 0.45f else 0.30f)))
+        when (t.phase) {
+            RawPhase.Uploading -> Box(contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(progress = { t.percent / 100f }, modifier = Modifier.size(34.dp).clearAndSetSemantics { }, color = Color.White, trackColor = Color.White.copy(alpha = 0.3f), strokeWidth = 3.dp)
+                Text("${t.percent}", style = MaterialTheme.typography.labelSmall, color = Color.White, modifier = Modifier.clearAndSetSemantics { })
             }
+            // finishing on the server: a still mark, never an endless animation (every animated tile redraws the screen 60 times a second for as long as a big add lasts)
+            RawPhase.Processing, RawPhase.Ready, RawPhase.Duplicate -> Icon(Sym.CloudUpload, null, tint = Color.White, modifier = Modifier.size(20.dp))
+            else -> Icon(Sym.HourglassTop, null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(20.dp))
         }
         val dur = VideoLabels.duration(t.durationMs?.let { it / 1000.0 })
-        if (dur.isNotEmpty()) Text(
-            dur, style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1, softWrap = false,
-            modifier = Modifier.align(Alignment.BottomStart).padding(5.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 6.dp, vertical = 2.dp).clearAndSetSemantics { },
-        )
-        // a video still in line, or one that failed, can be taken out in one tap (48 dp to hit, 24 dp to look at)
-        if (t.phase == RawPhase.Waiting || failed) Box(
-            Modifier.align(Alignment.TopEnd).size(Vmk.minTouch).clickable(role = Role.Button, onClickLabel = remove) { onRemove(t.id) }.testTag("addRemoveTile"), contentAlignment = Alignment.Center,
-        ) {
-            Box(Modifier.size(24.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) { Icon(Sym.Close, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
-        }
+        if (dur.isNotEmpty()) Text(dur, style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1, softWrap = false,
+            modifier = Modifier.align(Alignment.BottomStart).padding(3.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 5.dp, vertical = 1.dp).clearAndSetSemantics { })
     }
 }
 
-/** "Adding 25 videos, 7 done": one polite line for the whole batch. */
+/** One card for each kind of problem (a few at most, however many videos failed): how many, what failed in plain words, Try again for all of them, and Remove. */
 @Composable
-private fun RawStatusLine(batch: RawBatch, items: List<RawItem>, onMobileData: () -> Unit = {}) {
-    val held = RawWords.heldLine(batch)
-    if (!batch.active && held == null) return
-    val text = if (batch.active) RawWords.status(batch) else held ?: return
-    Row(Modifier.fillMaxWidth().padding(horizontal = Vmk.space.screen, vertical = 6.dp).semantics { contentDescription = text; liveRegion = LiveRegionMode.Polite }.testTag("addingStatus"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (batch.active && items.none { it.phase == RawPhase.Uploading }) LiveRing(size = 16.dp, stroke = 2.dp)
-        Text(text, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.clearAndSetSemantics { })
-        // R249 (spec 3.6): "Waiting for Wi-Fi" has one tap, no dialog
-        if (!batch.active && held != null) TextAction(stringResource(R.string.cx_up_mobile), onMobileData, Modifier.heightIn(min = Vmk.minTouch).testTag("addMobileData"))
-    }
-}
-
-/** One card for each distinct problem (three videos over the same limit say it once): how many, what failed in plain words, Try again for all of them, and Remove. */
-@Composable
-private fun RawFailures(items: List<RawItem>, onRetry: (String) -> Unit, onRemove: (String) -> Unit) {
-    val failed = items.filter { it.phase == RawPhase.Failed }
-    if (failed.isEmpty()) return
-    val groups = failed.groupBy { (it.failure ?: RawFailure(RawProblem.Other)).text() }
-    for ((text, group) in groups) {
-        val retry = group.any { it.failure?.problem?.retry == true }
-        val title = pluralStringResource(R.plurals.mvid_raw_failed_n, group.size, group.size)
+private fun RawFailureCards(groups: List<RawFailureGroup>, onRetry: (RawProblem) -> Unit, onRemove: (RawProblem) -> Unit) {
+    for (g in groups) {
+        val title = pluralStringResource(R.plurals.mvid_raw_failed_n, g.count, g.count)
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = Vmk.space.screen, vertical = 4.dp).clip(RoundedCornerShape(Vmk.radii.card)).background(Vmk.colors.surfaceRaised).padding(start = 14.dp, top = 10.dp, end = 6.dp, bottom = 2.dp)
-                .semantics { contentDescription = "$title. $text"; liveRegion = LiveRegionMode.Polite }.testTag("addFailure"),
+            Modifier.fillMaxWidth().padding(horizontal = Vmk.space.screen).clip(RoundedCornerShape(Vmk.radii.card)).background(Vmk.colors.surfaceRaised).padding(start = 14.dp, top = 10.dp, end = 6.dp, bottom = 2.dp)
+                .semantics { contentDescription = "$title. ${g.text}"; liveRegion = LiveRegionMode.Polite }.testTag("addFailure"),
         ) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = Vmk.colors.text, modifier = Modifier.clearAndSetSemantics { })
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.padding(top = 2.dp).clearAndSetSemantics { })
+            Text(g.text, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.padding(top = 2.dp).clearAndSetSemantics { })
             Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                if (retry) TextButton(onClick = { group.filter { it.failure?.problem?.retry == true }.forEach { onRetry(it.id) } }, modifier = Modifier.heightIn(min = 48.dp).testTag("addRetry")) { Text(stringResource(R.string.mvid_retry)) }
-                TextButton(onClick = { group.forEach { onRemove(it.id) } }, modifier = Modifier.heightIn(min = 48.dp).testTag("addRemove")) { Text(stringResource(R.string.common_remove)) }
+                if (g.canRetry) TextButton(onClick = { onRetry(g.problem) }, modifier = Modifier.heightIn(min = 48.dp).testTag("addRetry")) { Text(stringResource(R.string.mvid_retry)) }
+                TextButton(onClick = { onRemove(g.problem) }, modifier = Modifier.heightIn(min = 48.dp).testTag("addRemove")) { Text(stringResource(R.string.common_remove)) }
             }
         }
     }

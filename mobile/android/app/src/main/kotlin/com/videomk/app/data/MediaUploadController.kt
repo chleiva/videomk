@@ -49,7 +49,18 @@ class MediaUploadController(context: Context, api: MediaApi, http: OkHttpClient,
         },
         poster ?: HttpSlotPoster(http),
         saveEveryMillis = 600L, keepLocal = KEEP_LOCAL,
+        io = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "photo-queue-writer").also { it.isDaemon = true; it.priority = Thread.MIN_PRIORITY + 1 } },
     )
+
+    // R284: the screen watches these, not the queue's own flows. A change of the queue (two for every photo) reaches the screen at most four times a second, however many photos finish in that time.
+    private val _uiItems = MutableStateFlow<List<com.videomk.app.core.QueueItem>>(queue.items.value)
+    val uiItems: StateFlow<List<com.videomk.app.core.QueueItem>> = _uiItems.asStateFlow()
+    private val _uiProgress = MutableStateFlow(queue.progress.value)
+    val uiProgress: StateFlow<com.videomk.app.core.QueueProgress> = _uiProgress.asStateFlow()
+    init {
+        scope.launch { queue.items.collect { _uiItems.value = it; kotlinx.coroutines.delay(UI_MILLIS) } }
+        scope.launch { queue.progress.collect { _uiProgress.value = it; kotlinx.coroutines.delay(UI_MILLIS) } }
+    }
 
     /** Shared by the Media tab and the composer picker: how many photos should be listed once the server has prepared the uploads. */
     val arrivals = com.videomk.app.core.ArrivalTracker()
@@ -157,13 +168,24 @@ class MediaUploadController(context: Context, api: MediaApi, http: OkHttpClient,
         const val INTAKE_WINDOW = 24
         /** Finished photos that keep their prepared file for the tile's local picture. */
         const val KEEP_LOCAL = 120
+        const val UI_MILLIS = 250L
     }
 
-    fun start() { scope.launch { if (queue.hasWork()) RawUploadService.start(app); queue.run() } }   // R272: the same quiet foreground service keeps a big batch going with the app in the background
+    fun start() { scope.launch { if (queue.hasWork()) { RawUploadService.start(app); UploadResumeWorker.ensure(app) }; queue.run() } }   // R272: the same quiet foreground service keeps a big batch going with the app in the background
     fun pause() = queue.pause()
     fun resume() { queue.resumeFlag(); start() }
     fun cancel() = queue.cancel()
     fun retryFailed() { queue.retryFailed(); start() }
+    /** True while the queue is being driven (by the screen's service or by the system's worker). */
+    val isRunning: Boolean get() = queue.isRunning || pumping.get()
+    fun hasIntake(): Boolean = synchronized(intake) { intake.isNotEmpty() } || intakeFile.exists()
+
+    /** From the system's worker (the app may have been killed): the picks not prepared yet carry on, then the queue runs for at most [maxMillis]; what is not finished stays saved. */
+    suspend fun runWorker(maxMillis: Long) {
+        resumeIntake()
+        kotlinx.coroutines.withTimeoutOrNull(maxMillis) { while (queue.hasWork() || pumping.get()) { queue.run(); if (pumping.get()) kotlinx.coroutines.delay(500) else break } }
+    }
+
     fun resumeIfAny() { resumeIntake(); if (queue.hasWork()) start() }
 }
 

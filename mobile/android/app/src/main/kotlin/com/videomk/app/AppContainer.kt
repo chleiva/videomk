@@ -98,7 +98,7 @@ class AppContainer(
     val mediaUploads: com.videomk.app.data.MediaUploadController? by lazy { mediaApi?.let { com.videomk.app.data.MediaUploadController(appContext, it, http, appScope, DebugHooks.fakePoster(appContext)).also { c -> c.consent = aiConsent } } }
 
     /** Videos added to My media as they are (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): the bulk queue, saved to disk, kept alive by a foreground service. */
-    val rawVideos: com.videomk.app.data.RawVideoController? by lazy { mediaApi?.let { com.videomk.app.data.RawVideoController(appContext, it, http, appScope).also { c -> c.consent = aiConsent } } }
+    val rawVideos: com.videomk.app.data.RawVideoController? by lazy { mediaApi?.let { com.videomk.app.data.RawVideoController(appContext, it, http, appScope, uploader = DebugHooks.rawVideosUploader(appContext)).also { c -> c.consent = aiConsent } } }
 
     /**
      * R253: phone videos longer than the light threshold go up WHOLE as transient My media uploads (`transient: true`: not shown in My media), starting when they are attached, in the app scope,

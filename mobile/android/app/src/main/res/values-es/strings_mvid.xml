@@ -140,4 +140,35 @@
     <string name="mvid_estimate_min">Unos %1$d min con esta conexión</string>
     <string name="mvid_estimate_h">Unas %1$d h con esta conexión</string>
     <string name="mvid_estimate_h_min">Unas %1$d h %2$d min con esta conexión</string>
+
+    <string name="upload_notify_n_of_m">%1$d de %2$d agregados</string>
+    <plurals name="rawpanel_title">
+        <item quantity="one">Agregando %1$d video</item>
+        <item quantity="other">Agregando %1$d videos</item>
+    </plurals>
+    <plurals name="rawpanel_done_line">
+        <item quantity="one">%1$d listo</item>
+        <item quantity="other">%1$d listos</item>
+    </plurals>
+    <plurals name="rawpanel_attention">
+        <item quantity="one">%1$d necesita atención</item>
+        <item quantity="other">%1$d necesitan atención</item>
+    </plurals>
+    <plurals name="rawpanel_waiting_more">
+        <item quantity="one">%1$d más esperando</item>
+        <item quantity="other">%1$d más esperando</item>
+    </plurals>
+    <string name="rawpanel_join">%1$s, %2$s</string>
+    <string name="rawpanel_pause">Pausar</string>
+    <string name="rawpanel_resume">Continuar</string>
+    <string name="rawpanel_cancel_all">Cancelar todo</string>
+    <string name="rawpanel_paused">En pausa. Lo que se envió se conserva.</string>
+    <string name="rawpanel_pace_heat">Más lento mientras tu teléfono se enfría.</string>
+    <string name="rawpanel_pace_battery">Más lento para cuidar tu batería.</string>
+    <string name="rawpanel_pace_saver">Más lento porque el ahorro de batería está activado.</string>
+    <string name="rawpanel_pace_mobile">Usando menos conexiones con datos móviles.</string>
+    <plurals name="upload_photos_more">
+        <item quantity="one">y %1$d foto más</item>
+        <item quantity="other">y %1$d fotos más</item>
+    </plurals>
 </resources>

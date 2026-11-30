@@ -83,7 +83,9 @@ fun UploadBatchSection(
 ) {
     if (items.isEmpty()) return
     val byId = remember(photos) { photos.associateBy { it.id } }
-    val shown = remember(items) { items.reversed() }
+    // R284: the newest 24 only. A batch of thousands used to compose a tile (and start an image decode) for EVERY photo at once; the bar below says how many are done, this shows what is moving.
+    val shown = remember(items) { items.asReversed().take(TILE_WINDOW) }
+    val hidden = items.size - shown.size
     val done = items.count { it.state == UploadState.Done && byId.containsKey(it.mediaId) }
     val processing = items.count { it.state == UploadState.Done && !byId.containsKey(it.mediaId) }
     val addingText = pluralStringResource(R.plurals.upload_adding, items.size, items.size)
@@ -109,9 +111,13 @@ fun UploadBatchSection(
                     repeat(columns - row.size) { Box(Modifier.weight(1f)) }
                 }
             }
+            if (hidden > 0) Text(pluralStringResource(R.plurals.upload_photos_more, hidden, hidden), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.padding(horizontal = Vmk.space.screen, vertical = 6.dp).testTag("uploadMore"))
         }
     }
 }
+
+/** How many photos of a batch are shown as tiles. */
+private const val TILE_WINDOW = 24
 
 private val Desaturate = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.55f) })
 private val Grey = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
