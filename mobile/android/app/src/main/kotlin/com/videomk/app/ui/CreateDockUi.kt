@@ -82,7 +82,7 @@ internal fun OptionsButton(labelled: Boolean, enabled: Boolean, onClick: () -> U
  * Inactive: an opaque fill and the secondary label, no shadow, and it still takes the tap (it says what is missing). Active: the gradient.
  */
 @Composable
-internal fun CreatePill(state: CreateDock.CreateState, label: String, spokenLabel: String, credits: Int?, stateText: String, tapLabel: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun CreatePill(state: CreateDock.CreateState, label: String, spokenLabel: String, credits: Int?, stateText: String, tapLabel: String, modifier: Modifier = Modifier, pending: Boolean = false, onClick: () -> Unit) {
     val active = state == CreateDock.CreateState.Active
     val c = if (active) Vmk.colors.onPrimary else Vmk.colors.textSecondary
     val shape = CircleShape
@@ -94,9 +94,10 @@ internal fun CreatePill(state: CreateDock.CreateState, label: String, spokenLabe
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
         Text(label, style = VmkType.cta, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = c, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
-        if (credits != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        // R249 (spec 3.9): while the first price is on its way the button says "Create" with a quiet "..." in place of N
+        if (credits != null || pending) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             Icon(Sym.Bolt, null, tint = c, modifier = Modifier.size(16.dp))
-            Text("$credits", style = VmkType.cta, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = c, maxLines = 1, softWrap = false)
+            Text(if (credits != null) "$credits" else "…", style = VmkType.cta, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = c, maxLines = 1, softWrap = false)
         }
     }
 }

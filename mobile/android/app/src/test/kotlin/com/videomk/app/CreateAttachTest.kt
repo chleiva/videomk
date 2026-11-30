@@ -40,7 +40,7 @@ class CreateAttachTest {
     @Test fun `at most ONE status at a time - what did not upload first, then what is on its way, then photos being prepared`() {
         assertEquals(CreateAttach.Status.None, CreateAttach.status(mix(75, 22)))
         val going = mix(2, 0) + video("a", ItemState.Sending(40)) + video("b", ItemState.Sending(80)) + video("c", ItemState.Waiting)
-        assertEquals(CreateAttach.Status.Uploading(40), CreateAttach.status(going))                    // (40 + 80 + 0) / 3
+        assertEquals(CreateAttach.Status.Uploading(64), CreateAttach.status(going))                    // the share of the phone's 5 items that are up: (2 x 100 + 40 + 80 + 0) / 5
         assertEquals(CreateAttach.Status.Failed(1), CreateAttach.status(going + video("d", ItemState.Failed(true))))
         assertEquals(CreateAttach.Status.Preparing(3, 40), CreateAttach.status(mix(5, 0), 3, 40))
         assertEquals(CreateAttach.Status.None, CreateAttach.status(mix(5, 0), 40, 40))

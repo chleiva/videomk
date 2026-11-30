@@ -113,7 +113,7 @@ class CreateOneFlowUiTest {
         val vm = composer()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             vm.photos.clear()
-            repeat(photos) { i -> vm.photos.add(AttachedPhoto(data = ByteArray(0), thumbnail = scene(120, 120, i))) }
+            repeat(photos) { i -> vm.photos.add(AttachedPhoto(thumbnail = scene(120, 120, i))) }
             vm.debugSetClips((0 until videos).map { i ->
                 when {
                     i < failed -> clip(i, ClipPhase.Failed(ClipFailure(VideoProblem.Offline)))

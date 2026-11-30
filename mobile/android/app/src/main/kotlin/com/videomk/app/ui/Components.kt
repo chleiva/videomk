@@ -53,6 +53,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -246,14 +247,24 @@ fun CostLine(text: String?, fourKMultiplier: Int?, onWhy: () -> Unit, modifier: 
 
 /** "How credits work": the one explanation, shown in the wallet body and in the sheet behind CostLine. */
 @Composable
-fun CreditsExplainer(modifier: Modifier = Modifier, showTitle: Boolean = true, fourKMultiplier: Int? = null) {
+fun CreditsExplainer(modifier: Modifier = Modifier, showTitle: Boolean = true, fourKMultiplier: Int? = null, pricing: com.videomk.app.core.PricingCaps? = null) {
     Column(modifier.fillMaxWidth().testTag("creditsExplainer"), verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
         if (showTitle) Text(stringResource(R.string.wallet_cost_title), style = MaterialTheme.typography.titleMedium, color = Vmk.colors.text, modifier = Modifier.semantics { heading() })
         // the 4K rule is only told where a 4K resolution can be chosen (the app offers 720p and 1080p unless the server lists more)
         // and it says the server's multiplier (`credits_multiplier`), never a number kept in the app
-        Text(stringResource(R.string.wallet_cost_minute), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
-        Text(stringResource(R.string.wallet_cost_example), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
-        if (fourKMultiplier != null) Text(stringResource(R.string.wallet_cost_4k, fourKMultiplier), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
+        // R249: the words follow the server's credit scale and model (no "1 credit a minute" where the ledger is x10 or the price depends on what is attached)
+        when (val ex = com.videomk.app.core.QuoteRules.explainer(pricing)) {
+            com.videomk.app.core.QuoteRules.Explainer.Standard -> {
+                Text(stringResource(R.string.wallet_cost_minute), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
+                Text(stringResource(R.string.wallet_cost_example), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
+            }
+            is com.videomk.app.core.QuoteRules.Explainer.Scaled -> {
+                Text(pluralStringResource(R.plurals.cx_cost_minute, ex.scale, ex.scale), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
+                Text(stringResource(R.string.cx_cost_example), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
+            }
+            com.videomk.app.core.QuoteRules.Explainer.PerAttachment -> Text(stringResource(R.string.cx_cost_v2), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
+        }
+        if (fourKMultiplier != null && com.videomk.app.core.QuoteRules.explainer(pricing) != com.videomk.app.core.QuoteRules.Explainer.PerAttachment) Text(stringResource(R.string.wallet_cost_4k, fourKMultiplier), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
         Text(stringResource(R.string.wallet_cost_expiry), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
     }
 }
@@ -281,10 +292,10 @@ fun WalletHero(balanceText: String, label: String, modifier: Modifier = Modifier
 /** The "How credits work" sheet behind "What does this cost?". */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun CostSheet(fourKMultiplier: Int?, onDismiss: () -> Unit) {
+fun CostSheet(fourKMultiplier: Int?, pricing: com.videomk.app.core.PricingCaps? = null, onDismiss: () -> Unit) {
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Vmk.colors.surface, modifier = Modifier.testTag("costSheet")) {
         Column(Modifier.padding(horizontal = Vmk.space.sheet).padding(bottom = Vmk.space.xxl), verticalArrangement = Arrangement.spacedBy(Vmk.space.m)) {
-            CreditsExplainer(fourKMultiplier = fourKMultiplier)
+            CreditsExplainer(fourKMultiplier = fourKMultiplier, pricing = pricing)
             androidx.compose.material3.TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = Vmk.minTouch).align(Alignment.End)) { Text(stringResource(R.string.common_done), color = Vmk.colors.primary) }
         }
     }

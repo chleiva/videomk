@@ -22,12 +22,48 @@ class FakeIntakeApi(private val deck: Boolean = false, private val looksJson: ((
         }
     }
 
+    /**
+     * R249: `files/fake_quote` switches the server's quote on (`quote: true` and `pricing`). Words in it, in any order: `v1` (default) or `v2` (attachments and long sources cost more), `x10` (credit scale 10),
+     * `required` (the phone must not work out the price), `fail` (the call fails), `slow` (two seconds), `short` (a balance of 1 credit), `plan` (a Free plan: 30 items in one video, as an issue),
+     * `price=<credits>` (the price, whatever is attached), `eta=<seconds>` (the time after the upload, default from the length), `nofit` (never says something would be left out). Absent: an older server, no quote.
+     */
+    private val quoteWords: List<String>? get() = runCatching { java.io.File("/data/data/com.videomk.app/files/fake_quote").takeIf { it.exists() }?.readText()?.trim()?.split(Regex("\\s+")) }.getOrNull()
+
+    override suspend fun quote(inputs: QuoteInputs, path: String): QuoteResult {
+        val w = quoteWords ?: throw ApiError.NotFound
+        if ("slow" in w) delay(2000)
+        if ("fail" in w) throw ApiError.Server
+        val scale = if ("x10" in w) 10 else 1
+        val v2 = "v2" in w
+        val photos = inputs.declaredPhotos + inputs.libraryIds.size
+        val videos = inputs.clipIds.size + inputs.declaredVideos.size
+        val total = photos + videos
+        val base = maxOf(1, Math.ceil(inputs.minutes - 1e-9).toInt()) * (if (inputs.resolution == "2160p") 3 else 1)
+        val units = 10 * base + if (v2) Math.ceil(maxOf(0, total - 20) / 7.0).toInt() else 0
+        val credits = w.firstNotNullOfOrNull { it.removePrefix("price=").takeIf { x -> x != it }?.toIntOrNull() } ?: if (v2 || scale != 1) Math.ceil(units * scale / 10.0).toInt() else base
+        val balance = if ("short" in w) 1 else 9 * scale
+        // what fits: the server's own arithmetic in small (0.85 of the length is for the attachments, a photo is 1 s, a video 6 s)
+        fun fits(m: Double) = photos + videos * 6 <= maxOf(3.0, m * 60 * 0.85)
+        val fitsAll = "nofit" in w || fits(inputs.minutes)
+        val suggested = if (fitsAll) null else listOf(0.25, 0.5, 0.75, 1.0, 2.0, 3.0, 5.0, 8.0, 12.0).firstOrNull { it > inputs.minutes && fits(it) }
+        val left = if (fitsAll) 0 else maxOf(1, photos + videos * 6 - Math.floor(inputs.minutes * 60 * 0.85).toInt())
+        val eta = w.firstNotNullOfOrNull { it.removePrefix("eta=").takeIf { x -> x != it }?.toDoubleOrNull() } ?: (60.0 + 100 * inputs.minutes + 2 * photos + 20 * videos)
+        val plan = "plan" in w
+        val issues = if (plan && total > 30) listOf(QuoteIssue("plan_photos", "You can use up to 30 photos in one video.", "free", "pro", 30, true)) else emptyList()
+        return QuoteResult(
+            credits = credits, balance = balance, enough = balance >= credits, unlimited = false, etaLowSeconds = eta * 0.6, etaHighSeconds = eta,
+            capacity = QuoteCapacity(fitsAll, photos, videos, left, suggested), limits = QuoteLimits(if (plan) 30 else 500, if (plan) "free" else "max", null),
+            allowed = issues.isEmpty(), issues = issues, notReady = 0, priceToken = "q1.fake.token", creditScale = scale, model = if (v2) "v2" else "v1", minutes = inputs.minutes,
+        )
+    }
+
     /** The same `files/fake_plan` as the fake backend: "free" and "locked" cap the lengths at 30 s, lock 4K and fix the watermark; "pro" offers the watermark choices. */
     private val planMode: String get() = runCatching { java.io.File("/data/data/com.videomk.app/files/fake_plan").readText().trim() }.getOrDefault("")
     override suspend fun capabilities(): Capabilities {
         val free = planMode == "free" || planMode == "locked"
         return base().copy(
             videoUpload = videoCaps(),
+            quote = quoteWords != null, pricing = quoteWords?.let { w -> PricingCaps(if ("v2" in w) "v2" else "v1", if ("x10" in w) 10 else 1, "required" in w || "v2" in w || "x10" in w) },
             // `files/fake_looks_media`: the server says every look is made with the person's own media (R245 flag `looks_with_media`)
             looksWithMedia = java.io.File("/data/data/com.videomk.app/files/fake_looks_media").exists(),
             // `files/fake_failed` (the failed-card fixtures) and `files/fake_recovery` switch "Continue from where it stopped" on; `fake_recovery` holding "off" is an older server

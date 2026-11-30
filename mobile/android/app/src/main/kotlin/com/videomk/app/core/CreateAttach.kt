@@ -16,10 +16,12 @@ enum class ItemOrigin { PhonePhoto, LibraryPhoto, LibraryVideo, PhoneVideo }
 /** The state of one item, as strip and grid draw it: nothing for [Ready], a bar for [Sending], a dimmed tile for [Waiting], a red ring and "!" for [Failed]. */
 sealed interface ItemState {
     data object Ready : ItemState
-    /** Preparing or on its way: [percent] 0..100 (a clip still being cut or checked counts as its share of the way). */
+    /** Preparing or on its way: [percent] 0..100 (a clip still being cut or checked counts as its share of the way); -1 when the amount is not known (a photo on its way: a small file, no honest percent). */
     data class Sending(val percent: Int) : ItemState
-    /** Waiting for its turn (at most two videos are sent at a time). Waiting for Wi-Fi or for a connection comes with the eager uploads (slice C3). */
+    /** Waiting for its turn (at most two videos or three photos are sent at a time). */
     data object Waiting : ItemState
+    /** R249: held by the network rule: [wifi] true = waiting for Wi-Fi (mobile data, a lot still to send), false = waiting for a connection. It goes on by itself. */
+    data class Held(val wifi: Boolean) : ItemState
     data class Failed(val canRetry: Boolean) : ItemState
 }
 
@@ -28,6 +30,8 @@ data class AttachedItem(
     val id: String, val kind: ItemKind, val origin: ItemOrigin, val state: ItemState = ItemState.Ready,
     /** A video's length in seconds when known (the badge "0:14"). */
     val seconds: Double? = null,
+    /** R249: the place in the order attached, one counter across photos, My media items and videos (null: not said). */
+    val seq: Long? = null,
 ) {
     val isVideo: Boolean get() = kind == ItemKind.Video
 }
@@ -36,6 +40,10 @@ object CreateAttach {
     data class Counts(val photos: Int, val videos: Int) {
         val total: Int get() = photos + videos
     }
+
+    /** R249: the strip and the grid keep the TRUE order of attaching across kinds (a pick of photo, video, photo, video reads in that order); items with no place come last, in arrival order. */
+    fun inAttachOrder(items: List<AttachedItem>): List<AttachedItem> =
+        items.withIndex().sortedWith(compareBy({ it.value.seq ?: Long.MAX_VALUE }, { it.index })).map { it.value }
 
     fun counts(items: List<AttachedItem>): Counts = Counts(items.count { !it.isVideo }, items.count { it.isVideo })
 
@@ -57,28 +65,39 @@ object CreateAttach {
     sealed interface Status {
         data object None : Status
         data class Uploading(val percent: Int) : Status
+        /** R249: "Waiting for Wi-Fi" (with the one tap "Use mobile data") and "Waiting for connection" (nothing to tap). */
+        data object WaitingWifi : Status
+        data object WaitingConnection : Status
         /** [ready] of [total] photos are still being prepared on the phone ("Preparing 12 of 40"). */
         data class Preparing(val done: Int, val total: Int) : Status
         data class Failed(val count: Int) : Status
     }
 
-    /** The one status: what did not upload first, then what is on its way (the mean progress of the videos on their way), then the photos still being prepared. */
+    /**
+     * The one status. In this order: Waiting for Wi-Fi (the one that has a button), what did not upload, Waiting for connection, what is on its way, the photos still being prepared.
+     * The percent is the share of the PHONE's photos and videos that are up (so 97 done and 3 on their way read 97%, and it never jumps back).
+     */
     fun status(items: List<AttachedItem>, preparingDone: Int = 0, preparingTotal: Int = 0): Status {
+        if (items.any { (it.state as? ItemState.Held)?.wifi == true }) return Status.WaitingWifi
         val failed = items.count { it.state is ItemState.Failed }
         if (failed > 0) return Status.Failed(failed)
+        if (items.any { it.state is ItemState.Held }) return Status.WaitingConnection
         val going = items.filter { it.state is ItemState.Sending || it.state is ItemState.Waiting }
         if (going.isNotEmpty()) {
-            val pct = going.map { (it.state as? ItemState.Sending)?.percent ?: 0 }.average().toInt().coerceIn(0, 100)
-            return Status.Uploading(pct)
+            val mine = items.count { it.origin == ItemOrigin.PhonePhoto || it.origin == ItemOrigin.PhoneVideo }.coerceAtLeast(going.size)
+            val partial = going.sumOf { (it.state as? ItemState.Sending)?.percent?.coerceAtLeast(0) ?: 0 }
+            val pct = ((mine - going.size) * 100 + partial) / mine
+            return Status.Uploading(pct.coerceIn(0, 100))
         }
         if (preparingTotal > 0 && preparingDone < preparingTotal) return Status.Preparing(preparingDone, preparingTotal)
         return Status.None
     }
 
-    /** The one action at the end of the counter row. Priority: Try again, then Trim (exactly one video attached and it can be trimmed). */
-    enum class Trailing { None, TryAgain, Trim }
+    /** The one action at the end of the counter row. Priority (spec 3.5): Use mobile data, Try again, then Trim (exactly one video attached and it can be trimmed). */
+    enum class Trailing { None, UseMobileData, TryAgain, Trim }
 
     fun trailing(items: List<AttachedItem>, trimmable: (AttachedItem) -> Boolean): Trailing {
+        if (items.any { (it.state as? ItemState.Held)?.wifi == true }) return Trailing.UseMobileData
         if (items.any { (it.state as? ItemState.Failed)?.canRetry == true }) return Trailing.TryAgain
         val videos = items.filter { it.isVideo }
         if (videos.size == 1 && trimmable(videos.single())) return Trailing.Trim
@@ -98,8 +117,9 @@ object CreateAttach {
         val base = if (item.isVideo) (item.seconds?.let { Txt.s(R.string.cx_tile_video, VideoLabels.duration(it)) } ?: Txt.s(R.string.cx_tile_video_plain)) else Txt.s(R.string.cx_tile_photo, index + 1, total)
         val state = when (val st = item.state) {
             ItemState.Ready -> null
-            is ItemState.Sending -> Txt.s(R.string.cx_tile_uploading, st.percent)
+            is ItemState.Sending -> if (st.percent < 0) Txt.s(R.string.cx_tile_uploading_plain) else Txt.s(R.string.cx_tile_uploading, st.percent)
             ItemState.Waiting -> Txt.s(R.string.cx_tile_waiting)
+            is ItemState.Held -> Txt.s(if (st.wifi) R.string.cx_tile_wifi else R.string.cx_tile_offline)
             is ItemState.Failed -> Txt.s(if (st.canRetry) R.string.cx_tile_failed else R.string.cx_tile_failed_remove)
         }
         val text = listOfNotNull(base, state).joinToString(", ")

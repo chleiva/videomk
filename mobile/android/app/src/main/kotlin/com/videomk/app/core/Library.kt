@@ -26,6 +26,8 @@ data class PendingVideo(
         data object Waiting : State
         /** R205: no connection: nothing is lost, it goes on by itself when the connection is back ("Paused: no connection"). */
         data object Paused : State
+        /** R249 (spec 3.6): mobile data with a lot still to send: "Waiting for Wi-Fi", with one tap "Use mobile data". Goes on by itself on Wi-Fi. */
+        data object WaitingWifi : State
         /** Photos going up before the video is requested. */
         data class Uploading(val done: Int, val total: Int) : State
         data class Accepted(val videoId: String) : State

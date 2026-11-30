@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R249: la cotización del servidor, subidas al adjuntar y la regla de red. -->
+<resources>
+    <string name="cx_up_wifi">Esperando Wi-Fi</string>
+    <string name="cx_up_offline">Esperando conexión</string>
+    <string name="cx_up_mobile">Usar datos móviles</string>
+    <string name="cx_tile_wifi">esperando Wi-Fi</string>
+    <string name="cx_tile_offline">esperando conexión</string>
+
+    <string name="cx_fit">Es mucho para %s. Parte no cabrá.</string>
+    <string name="cx_fit_use">Usar %s</string>
+    <string name="cx_need_credits">Necesitas %1$d créditos y tienes %2$d.</string>
+    <string name="cx_get_credits">Obtener créditos</string>
+    <string name="cx_see_plans">Ver planes</string>
+    <plurals name="cx_price_changed">
+        <item quantity="one">El precio ahora es %1$d crédito. Toca Crear para seguir.</item>
+        <item quantity="other">El precio ahora es %1$d créditos. Toca Crear para seguir.</item>
+    </plurals>
+    <string name="cx_quote_failed">No pudimos obtener el precio.</string>
+    <string name="cx_create_price_loading">Crear, calculando el precio</string>
+    <string name="cx_create_get_credits">Obtener créditos</string>
+
+    <plurals name="cx_cost_minute">
+        <item quantity="one">%1$d crédito alcanza para hasta 1 minuto de video, redondeado hacia arriba.</item>
+        <item quantity="other">%1$d créditos alcanzan para hasta 1 minuto de video, redondeado hacia arriba.</item>
+    </plurals>
+    <string name="cx_cost_example">Un video de 10 segundos y uno de 60 segundos cuestan lo mismo. Uno de 61 segundos cuesta el doble.</string>
+    <string name="cx_cost_v2">El precio aparece en Crear antes de empezar. Depende de la duración y de lo que adjuntes.</string>
+
+    <string name="cx_settings_mobile">Subidas con datos móviles</string>
+    <string name="cx_settings_wait">Esperar Wi-Fi para archivos grandes</string>
+    <string name="cx_settings_always">Subir siempre</string>
+    <string name="cx_quote_unavailable_a11y">Precio no disponible</string>
+    <string name="cx_tile_uploading_plain">subiendo</string>
+</resources>

@@ -24,6 +24,11 @@ class PhotoSettings(context: Context) {
         get() = runCatching { prefs.getBoolean(MEDIA_SELECT_HINT, false) }.getOrDefault(false)
         set(v) { runCatching { prefs.edit().putBoolean(MEDIA_SELECT_HINT, v).apply() } }
 
+    /** R249 (spec 3.6, the Settings row "Uploads on mobile data"): false = wait for Wi-Fi for big files (the default), true = always upload. */
+    var uploadsAlways: Boolean
+        get() = runCatching { prefs.getBoolean(UPLOADS_ALWAYS, false) }.getOrDefault(false)
+        set(v) { runCatching { prefs.edit().putBoolean(UPLOADS_ALWAYS, v).apply() } }
+
     val policy: PhotoMetaPolicy get() = PhotoMetaPolicy(useDates, useLocations)
 
     /** The one line "Videos keep their first 5 seconds." shows in the Add menu until a video was added once. */
@@ -31,7 +36,7 @@ class PhotoSettings(context: Context) {
         get() = runCatching { prefs.getBoolean(MEDIA_VIDEO_HINT, false) }.getOrDefault(false)
         set(v) { runCatching { prefs.edit().putBoolean(MEDIA_VIDEO_HINT, v).apply() } }
 
-    private companion object { const val MEDIA_VIDEO_HINT = "media_video_hint_seen"; const val DATES = "photo_use_dates"; const val LOCATIONS = "photo_use_locations"; const val MEDIA_PRIVACY = "media_privacy_seen"; const val MEDIA_SELECT_HINT = "media_select_hint_seen" }
+    private companion object { const val MEDIA_VIDEO_HINT = "media_video_hint_seen"; const val DATES = "photo_use_dates"; const val LOCATIONS = "photo_use_locations"; const val MEDIA_PRIVACY = "media_privacy_seen"; const val MEDIA_SELECT_HINT = "media_select_hint_seen"; const val UPLOADS_ALWAYS = "uploads_mobile_always" }
 }
 
 /** What Create remembers per person (platform, format, resolution, length, look, subtitles, language), in plain preferences. Prompt and photos never. */

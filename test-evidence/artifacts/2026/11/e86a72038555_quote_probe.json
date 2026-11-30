@@ -1,0 +1,1086 @@
+{
+ "at": "2026-11-30T04:15:52Z",
+ "capabilities": {
+  "quote": true,
+  "pricing": {
+   "model": "v1",
+   "credit_scale": 1,
+   "quote_required": false,
+   "quote_path": "videos/quote",
+   "token_ttl_s": 600,
+   "show": "credits"
+  },
+  "video_upload_used_seconds": 15.0,
+  "max_photos": 500,
+  "plan_max_photos": 30
+ },
+ "quotes": {
+  "plain_1min": {
+   "credits": 1,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 1.0
+    }
+   ],
+   "breakdown": {
+    "minutes": 1,
+    "multiplier": 1.0,
+    "scale": 1
+   },
+   "minutes": 1.0,
+   "resolution": "1080p",
+   "model": "v1",
+   "credit_scale": 1,
+   "balance": 0,
+   "enough": false,
+   "unlimited": false,
+   "eta_seconds": {
+    "low": 204,
+    "high": 285
+   },
+   "eta_model": {
+    "upload": "excluded",
+    "plan_and_render": "M: common/eta.py, Step Functions wall time of 315 completed QA videos (29 Nov 2026), by length and resolution",
+    "clip_analysis": "M: 15 s median, 38 s worst measured per clip, in waves of 5 (concurrency knob quote_analysis_concurrency)",
+    "photo_analysis": "E: 15 s + 0.14 s per photo",
+    "long_sources": "M for one 120 min source (296 s): 60 s + 2.5 s per source minute, sources side by side (E), p90 x1.7"
+   },
+   "capacity": {
+    "fits_all": true,
+    "photos_fit": 0,
+    "clips_fit": 0,
+    "would_leave_out": 0,
+    "suggested_minutes": null
+   },
+   "limits": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   },
+   "attachments": {
+    "photos": 0,
+    "videos": 0,
+    "sources": 0
+   },
+   "allowed": false,
+   "issues": [
+    {
+     "code": "plan_length",
+     "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+     "feature": "length",
+     "plan": "free",
+     "requires_plan": "pro",
+     "limit": {
+      "max_seconds": 45,
+      "max_minutes": 0.75
+     },
+     "can_upgrade": false
+    }
+   ],
+   "price_token": "<cut>",
+   "price_token_expires_at": "2026-11-30T04:25:53Z"
+  },
+  "declared_75p_22v_30s": {
+   "credits": 1,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 1.0
+    }
+   ],
+   "breakdown": {
+    "minutes": 1,
+    "multiplier": 1.0,
+    "scale": 1
+   },
+   "minutes": 0.5,
+   "resolution": "1080p",
+   "model": "v1",
+   "credit_scale": 1,
+   "balance": 0,
+   "enough": false,
+   "unlimited": false,
+   "eta_seconds": {
+    "low": 272,
+    "high": 490
+   },
+   "eta_model": {
+    "upload": "excluded",
+    "plan_and_render": "M: common/eta.py, Step Functions wall time of 315 completed QA videos (29 Nov 2026), by length and resolution",
+    "clip_analysis": "M: 15 s median, 38 s worst measured per clip, in waves of 5 (concurrency knob quote_analysis_concurrency)",
+    "photo_analysis": "E: 15 s + 0.14 s per photo",
+    "long_sources": "M for one 120 min source (296 s): 60 s + 2.5 s per source minute, sources side by side (E), p90 x1.7"
+   },
+   "capacity": {
+    "fits_all": false,
+    "photos_fit": 13,
+    "clips_fit": 2,
+    "would_leave_out": 82,
+    "suggested_minutes": null
+   },
+   "limits": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   },
+   "attachments": {
+    "photos": 75,
+    "videos": 22,
+    "sources": 0
+   },
+   "allowed": false,
+   "issues": [
+    {
+     "code": "plan_photos",
+     "message": "You can use up to 30 photos and videos together in one video. Choose 30 or fewer (you picked 97). Pro lets you use up to 200.",
+     "feature": "photos",
+     "plan": "free",
+     "requires_plan": "pro",
+     "limit": {
+      "photos_per_video": 30
+     },
+     "can_upgrade": false
+    }
+   ],
+   "price_token": "<cut>",
+   "price_token_expires_at": "2026-11-30T04:25:53Z"
+  },
+  "declared_75p_22v_2min": {
+   "credits": 2,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 2.0
+    }
+   ],
+   "breakdown": {
+    "minutes": 2,
+    "multiplier": 1.0,
+    "scale": 1
+   },
+   "minutes": 2.0,
+   "resolution": "1080p",
+   "model": "v1",
+   "credit_scale": 1,
+   "balance": 0,
+   "enough": false,
+   "unlimited": false,
+   "eta_seconds": {
+    "low": 328,
+    "high": 570
+   },
+   "eta_model": {
+    "upload": "excluded",
+    "plan_and_render": "M: common/eta.py, Step Functions wall time of 315 completed QA videos (29 Nov 2026), by length and resolution",
+    "clip_analysis": "M: 15 s median, 38 s worst measured per clip, in waves of 5 (concurrency knob quote_analysis_concurrency)",
+    "photo_analysis": "E: 15 s + 0.14 s per photo",
+    "long_sources": "M for one 120 min source (296 s): 60 s + 2.5 s per source minute, sources side by side (E), p90 x1.7"
+   },
+   "capacity": {
+    "fits_all": false,
+    "photos_fit": 42,
+    "clips_fit": 10,
+    "would_leave_out": 45,
+    "suggested_minutes": null
+   },
+   "limits": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   },
+   "attachments": {
+    "photos": 75,
+    "videos": 22,
+    "sources": 0
+   },
+   "allowed": false,
+   "issues": [
+    {
+     "code": "plan_length",
+     "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+     "feature": "length",
+     "plan": "free",
+     "requires_plan": "pro",
+     "limit": {
+      "max_seconds": 45,
+      "max_minutes": 0.75
+     },
+     "can_upgrade": false
+    }
+   ],
+   "price_token": "<cut>",
+   "price_token_expires_at": "2026-11-30T04:25:53Z"
+  },
+  "plain_4k": {
+   "credits": 3,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 3.0
+    }
+   ],
+   "breakdown": {
+    "minutes": 1,
+    "multiplier": 3.0,
+    "scale": 1
+   },
+   "minutes": 1.0,
+   "resolution": "2160p",
+   "model": "v1",
+   "credit_scale": 1,
+   "balance": 0,
+   "enough": false,
+   "unlimited": false,
+   "eta_seconds": {
+    "low": 386,
+    "high": 541
+   },
+   "eta_model": {
+    "upload": "excluded",
+    "plan_and_render": "M: common/eta.py, Step Functions wall time of 315 completed QA videos (29 Nov 2026), by length and resolution",
+    "clip_analysis": "M: 15 s median, 38 s worst measured per clip, in waves of 5 (concurrency knob quote_analysis_concurrency)",
+    "photo_analysis": "E: 15 s + 0.14 s per photo",
+    "long_sources": "M for one 120 min source (296 s): 60 s + 2.5 s per source minute, sources side by side (E), p90 x1.7"
+   },
+   "capacity": {
+    "fits_all": true,
+    "photos_fit": 0,
+    "clips_fit": 0,
+    "would_leave_out": 0,
+    "suggested_minutes": null
+   },
+   "limits": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   },
+   "attachments": {
+    "photos": 0,
+    "videos": 0,
+    "sources": 0
+   },
+   "allowed": false,
+   "issues": [
+    {
+     "code": "plan_length",
+     "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+     "feature": "length",
+     "plan": "free",
+     "requires_plan": "pro",
+     "limit": {
+      "max_seconds": 45,
+      "max_minutes": 0.75
+     },
+     "can_upgrade": false
+    }
+   ],
+   "price_token": "<cut>",
+   "price_token_expires_at": "2026-11-30T04:25:54Z"
+  },
+  "free_plan_too_many": {
+   "credits": 1,
+   "credits_parts": [
+    {
+     "kind": "video",
+     "credits": 1.0
+    }
+   ],
+   "breakdown": {
+    "minutes": 1,
+    "multiplier": 1.0,
+    "scale": 1
+   },
+   "minutes": 0.5,
+   "resolution": "1080p",
+   "model": "v1",
+   "credit_scale": 1,
+   "balance": 0,
+   "enough": false,
+   "unlimited": false,
+   "eta_seconds": {
+    "low": 220,
+    "high": 298
+   },
+   "eta_model": {
+    "upload": "excluded",
+    "plan_and_render": "M: common/eta.py, Step Functions wall time of 315 completed QA videos (29 Nov 2026), by length and resolution",
+    "clip_analysis": "M: 15 s median, 38 s worst measured per clip, in waves of 5 (concurrency knob quote_analysis_concurrency)",
+    "photo_analysis": "E: 15 s + 0.14 s per photo",
+    "long_sources": "M for one 120 min source (296 s): 60 s + 2.5 s per source minute, sources side by side (E), p90 x1.7"
+   },
+   "capacity": {
+    "fits_all": false,
+    "photos_fit": 25,
+    "clips_fit": 0,
+    "would_leave_out": 35,
+    "suggested_minutes": null
+   },
+   "limits": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   },
+   "attachments": {
+    "photos": 60,
+    "videos": 0,
+    "sources": 0
+   },
+   "allowed": false,
+   "issues": [
+    {
+     "code": "plan_photos",
+     "message": "You can use up to 30 photos in one video. Choose 30 or fewer (you picked 60). Pro lets you use up to 200.",
+     "feature": "photos",
+     "plan": "free",
+     "requires_plan": "pro",
+     "limit": {
+      "photos_per_video": 30
+     },
+     "can_upgrade": false
+    }
+   ],
+   "price_token": "<cut>",
+   "price_token_expires_at": "2026-11-30T04:25:54Z"
+  }
+ },
+ "checks": [
+  {
+   "check": "capabilities 200",
+   "pass": true,
+   "detail": 200
+  },
+  {
+   "check": "capabilities.quote is the boolean true",
+   "pass": true,
+   "detail": true
+  },
+  {
+   "check": "capabilities.pricing has model, credit_scale, quote_required, quote_path, token_ttl_s, show",
+   "pass": true,
+   "detail": {
+    "model": "v1",
+    "credit_scale": 1,
+    "quote_required": false,
+    "quote_path": "videos/quote",
+    "token_ttl_s": 600,
+    "show": "credits"
+   }
+  },
+  {
+   "check": "pricing.credit_scale is a whole number >= 1",
+   "pass": true,
+   "detail": 1
+  },
+  {
+   "check": "pricing.quote_path is the route the app calls",
+   "pass": true,
+   "detail": "videos/quote"
+  },
+  {
+   "check": "pricing.show is credits",
+   "pass": true,
+   "detail": "credits"
+  },
+  {
+   "check": "plain_1min: 200",
+   "pass": true,
+   "detail": [
+    200,
+    "{'credits': 1, 'credits_parts': [{'kind': 'video', 'credits': 1.0}], 'breakdown': {'minutes': 1, 'multiplier': 1.0, 'scale': 1}, 'minutes': 1.0, 'resolution': '"
+   ]
+  },
+  {
+   "check": "plain_1min: credits is a whole number >= 0",
+   "pass": true,
+   "detail": 1
+  },
+  {
+   "check": "plain_1min: balance is a whole number or null, enough a boolean or null",
+   "pass": true,
+   "detail": [
+    0,
+    false
+   ]
+  },
+  {
+   "check": "plain_1min: eta_seconds.high >= low > 0",
+   "pass": true,
+   "detail": {
+    "low": 204,
+    "high": 285
+   }
+  },
+  {
+   "check": "plain_1min: capacity has fits_all, photos_fit, clips_fit, would_leave_out and suggested_minutes",
+   "pass": true,
+   "detail": {
+    "fits_all": true,
+    "photos_fit": 0,
+    "clips_fit": 0,
+    "would_leave_out": 0,
+    "suggested_minutes": null
+   }
+  },
+  {
+   "check": "plain_1min: fits_all agrees with would_leave_out",
+   "pass": true,
+   "detail": {
+    "fits_all": true,
+    "photos_fit": 0,
+    "clips_fit": 0,
+    "would_leave_out": 0,
+    "suggested_minutes": null
+   }
+  },
+  {
+   "check": "plain_1min: limits has max_total and plan",
+   "pass": true,
+   "detail": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   }
+  },
+  {
+   "check": "plain_1min: allowed is a boolean and issues a list",
+   "pass": true,
+   "detail": [
+    false,
+    [
+     {
+      "code": "plan_length",
+      "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+      "feature": "length",
+      "plan": "free",
+      "requires_plan": "pro",
+      "limit": {
+       "max_seconds": 45,
+       "max_minutes": 0.75
+      },
+      "can_upgrade": false
+     }
+    ]
+   ]
+  },
+  {
+   "check": "plain_1min: price_token is a string (the app sends it with Create)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "plain_1min: credit_scale equals pricing.credit_scale",
+   "pass": true,
+   "detail": [
+    1,
+    {
+     "model": "v1",
+     "credit_scale": 1,
+     "quote_required": false,
+     "quote_path": "videos/quote",
+     "token_ttl_s": 600,
+     "show": "credits"
+    }
+   ]
+  },
+  {
+   "check": "plain_1min: issue has code and message",
+   "pass": true,
+   "detail": {
+    "code": "plan_length",
+    "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+    "feature": "length",
+    "plan": "free",
+    "requires_plan": "pro",
+    "limit": {
+     "max_seconds": 45,
+     "max_minutes": 0.75
+    },
+    "can_upgrade": false
+   }
+  },
+  {
+   "check": "declared_75p_22v_30s: 200",
+   "pass": true,
+   "detail": [
+    200,
+    "{'credits': 1, 'credits_parts': [{'kind': 'video', 'credits': 1.0}], 'breakdown': {'minutes': 1, 'multiplier': 1.0, 'scale': 1}, 'minutes': 0.5, 'resolution': '"
+   ]
+  },
+  {
+   "check": "declared_75p_22v_30s: credits is a whole number >= 0",
+   "pass": true,
+   "detail": 1
+  },
+  {
+   "check": "declared_75p_22v_30s: balance is a whole number or null, enough a boolean or null",
+   "pass": true,
+   "detail": [
+    0,
+    false
+   ]
+  },
+  {
+   "check": "declared_75p_22v_30s: eta_seconds.high >= low > 0",
+   "pass": true,
+   "detail": {
+    "low": 272,
+    "high": 490
+   }
+  },
+  {
+   "check": "declared_75p_22v_30s: capacity has fits_all, photos_fit, clips_fit, would_leave_out and suggested_minutes",
+   "pass": true,
+   "detail": {
+    "fits_all": false,
+    "photos_fit": 13,
+    "clips_fit": 2,
+    "would_leave_out": 82,
+    "suggested_minutes": null
+   }
+  },
+  {
+   "check": "declared_75p_22v_30s: fits_all agrees with would_leave_out",
+   "pass": true,
+   "detail": {
+    "fits_all": false,
+    "photos_fit": 13,
+    "clips_fit": 2,
+    "would_leave_out": 82,
+    "suggested_minutes": null
+   }
+  },
+  {
+   "check": "declared_75p_22v_30s: limits has max_total and plan",
+   "pass": true,
+   "detail": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   }
+  },
+  {
+   "check": "declared_75p_22v_30s: allowed is a boolean and issues a list",
+   "pass": true,
+   "detail": [
+    false,
+    [
+     {
+      "code": "plan_photos",
+      "message": "You can use up to 30 photos and videos together in one video. Choose 30 or fewer (you picked 97). Pro lets you use up to 200.",
+      "feature": "photos",
+      "plan": "free",
+      "requires_plan": "pro",
+      "limit": {
+       "photos_per_video": 30
+      },
+      "can_upgrade": false
+     }
+    ]
+   ]
+  },
+  {
+   "check": "declared_75p_22v_30s: price_token is a string (the app sends it with Create)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "declared_75p_22v_30s: credit_scale equals pricing.credit_scale",
+   "pass": true,
+   "detail": [
+    1,
+    {
+     "model": "v1",
+     "credit_scale": 1,
+     "quote_required": false,
+     "quote_path": "videos/quote",
+     "token_ttl_s": 600,
+     "show": "credits"
+    }
+   ]
+  },
+  {
+   "check": "declared_75p_22v_30s: issue has code and message",
+   "pass": true,
+   "detail": {
+    "code": "plan_photos",
+    "message": "You can use up to 30 photos and videos together in one video. Choose 30 or fewer (you picked 97). Pro lets you use up to 200.",
+    "feature": "photos",
+    "plan": "free",
+    "requires_plan": "pro",
+    "limit": {
+     "photos_per_video": 30
+    },
+    "can_upgrade": false
+   }
+  },
+  {
+   "check": "declared_75p_22v_2min: 200",
+   "pass": true,
+   "detail": [
+    200,
+    "{'credits': 2, 'credits_parts': [{'kind': 'video', 'credits': 2.0}], 'breakdown': {'minutes': 2, 'multiplier': 1.0, 'scale': 1}, 'minutes': 2.0, 'resolution': '"
+   ]
+  },
+  {
+   "check": "declared_75p_22v_2min: credits is a whole number >= 0",
+   "pass": true,
+   "detail": 2
+  },
+  {
+   "check": "declared_75p_22v_2min: balance is a whole number or null, enough a boolean or null",
+   "pass": true,
+   "detail": [
+    0,
+    false
+   ]
+  },
+  {
+   "check": "declared_75p_22v_2min: eta_seconds.high >= low > 0",
+   "pass": true,
+   "detail": {
+    "low": 328,
+    "high": 570
+   }
+  },
+  {
+   "check": "declared_75p_22v_2min: capacity has fits_all, photos_fit, clips_fit, would_leave_out and suggested_minutes",
+   "pass": true,
+   "detail": {
+    "fits_all": false,
+    "photos_fit": 42,
+    "clips_fit": 10,
+    "would_leave_out": 45,
+    "suggested_minutes": null
+   }
+  },
+  {
+   "check": "declared_75p_22v_2min: fits_all agrees with would_leave_out",
+   "pass": true,
+   "detail": {
+    "fits_all": false,
+    "photos_fit": 42,
+    "clips_fit": 10,
+    "would_leave_out": 45,
+    "suggested_minutes": null
+   }
+  },
+  {
+   "check": "declared_75p_22v_2min: limits has max_total and plan",
+   "pass": true,
+   "detail": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   }
+  },
+  {
+   "check": "declared_75p_22v_2min: allowed is a boolean and issues a list",
+   "pass": true,
+   "detail": [
+    false,
+    [
+     {
+      "code": "plan_length",
+      "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+      "feature": "length",
+      "plan": "free",
+      "requires_plan": "pro",
+      "limit": {
+       "max_seconds": 45,
+       "max_minutes": 0.75
+      },
+      "can_upgrade": false
+     }
+    ]
+   ]
+  },
+  {
+   "check": "declared_75p_22v_2min: price_token is a string (the app sends it with Create)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "declared_75p_22v_2min: credit_scale equals pricing.credit_scale",
+   "pass": true,
+   "detail": [
+    1,
+    {
+     "model": "v1",
+     "credit_scale": 1,
+     "quote_required": false,
+     "quote_path": "videos/quote",
+     "token_ttl_s": 600,
+     "show": "credits"
+    }
+   ]
+  },
+  {
+   "check": "declared_75p_22v_2min: issue has code and message",
+   "pass": true,
+   "detail": {
+    "code": "plan_length",
+    "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+    "feature": "length",
+    "plan": "free",
+    "requires_plan": "pro",
+    "limit": {
+     "max_seconds": 45,
+     "max_minutes": 0.75
+    },
+    "can_upgrade": false
+   }
+  },
+  {
+   "check": "plain_4k: 200",
+   "pass": true,
+   "detail": [
+    200,
+    "{'credits': 3, 'credits_parts': [{'kind': 'video', 'credits': 3.0}], 'breakdown': {'minutes': 1, 'multiplier': 3.0, 'scale': 1}, 'minutes': 1.0, 'resolution': '"
+   ]
+  },
+  {
+   "check": "plain_4k: credits is a whole number >= 0",
+   "pass": true,
+   "detail": 3
+  },
+  {
+   "check": "plain_4k: balance is a whole number or null, enough a boolean or null",
+   "pass": true,
+   "detail": [
+    0,
+    false
+   ]
+  },
+  {
+   "check": "plain_4k: eta_seconds.high >= low > 0",
+   "pass": true,
+   "detail": {
+    "low": 386,
+    "high": 541
+   }
+  },
+  {
+   "check": "plain_4k: capacity has fits_all, photos_fit, clips_fit, would_leave_out and suggested_minutes",
+   "pass": true,
+   "detail": {
+    "fits_all": true,
+    "photos_fit": 0,
+    "clips_fit": 0,
+    "would_leave_out": 0,
+    "suggested_minutes": null
+   }
+  },
+  {
+   "check": "plain_4k: fits_all agrees with would_leave_out",
+   "pass": true,
+   "detail": {
+    "fits_all": true,
+    "photos_fit": 0,
+    "clips_fit": 0,
+    "would_leave_out": 0,
+    "suggested_minutes": null
+   }
+  },
+  {
+   "check": "plain_4k: limits has max_total and plan",
+   "pass": true,
+   "detail": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   }
+  },
+  {
+   "check": "plain_4k: allowed is a boolean and issues a list",
+   "pass": true,
+   "detail": [
+    false,
+    [
+     {
+      "code": "plan_length",
+      "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+      "feature": "length",
+      "plan": "free",
+      "requires_plan": "pro",
+      "limit": {
+       "max_seconds": 45,
+       "max_minutes": 0.75
+      },
+      "can_upgrade": false
+     }
+    ]
+   ]
+  },
+  {
+   "check": "plain_4k: price_token is a string (the app sends it with Create)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "plain_4k: credit_scale equals pricing.credit_scale",
+   "pass": true,
+   "detail": [
+    1,
+    {
+     "model": "v1",
+     "credit_scale": 1,
+     "quote_required": false,
+     "quote_path": "videos/quote",
+     "token_ttl_s": 600,
+     "show": "credits"
+    }
+   ]
+  },
+  {
+   "check": "plain_4k: issue has code and message",
+   "pass": true,
+   "detail": {
+    "code": "plan_length",
+    "message": "Videos on your plan can be up to 0:45 long. Pro makes longer ones.",
+    "feature": "length",
+    "plan": "free",
+    "requires_plan": "pro",
+    "limit": {
+     "max_seconds": 45,
+     "max_minutes": 0.75
+    },
+    "can_upgrade": false
+   }
+  },
+  {
+   "check": "free_plan_too_many: 200",
+   "pass": true,
+   "detail": [
+    200,
+    "{'credits': 1, 'credits_parts': [{'kind': 'video', 'credits': 1.0}], 'breakdown': {'minutes': 1, 'multiplier': 1.0, 'scale': 1}, 'minutes': 0.5, 'resolution': '"
+   ]
+  },
+  {
+   "check": "free_plan_too_many: credits is a whole number >= 0",
+   "pass": true,
+   "detail": 1
+  },
+  {
+   "check": "free_plan_too_many: balance is a whole number or null, enough a boolean or null",
+   "pass": true,
+   "detail": [
+    0,
+    false
+   ]
+  },
+  {
+   "check": "free_plan_too_many: eta_seconds.high >= low > 0",
+   "pass": true,
+   "detail": {
+    "low": 220,
+    "high": 298
+   }
+  },
+  {
+   "check": "free_plan_too_many: capacity has fits_all, photos_fit, clips_fit, would_leave_out and suggested_minutes",
+   "pass": true,
+   "detail": {
+    "fits_all": false,
+    "photos_fit": 25,
+    "clips_fit": 0,
+    "would_leave_out": 35,
+    "suggested_minutes": null
+   }
+  },
+  {
+   "check": "free_plan_too_many: fits_all agrees with would_leave_out",
+   "pass": true,
+   "detail": {
+    "fits_all": false,
+    "photos_fit": 25,
+    "clips_fit": 0,
+    "would_leave_out": 35,
+    "suggested_minutes": null
+   }
+  },
+  {
+   "check": "free_plan_too_many: limits has max_total and plan",
+   "pass": true,
+   "detail": {
+    "max_total": 30,
+    "plan": "free",
+    "max_seconds": 45,
+    "max_minutes": 0.75,
+    "photos_per_video": 30,
+    "resolutions": [
+     "720p",
+     "1080p"
+    ]
+   }
+  },
+  {
+   "check": "free_plan_too_many: allowed is a boolean and issues a list",
+   "pass": true,
+   "detail": [
+    false,
+    [
+     {
+      "code": "plan_photos",
+      "message": "You can use up to 30 photos in one video. Choose 30 or fewer (you picked 60). Pro lets you use up to 200.",
+      "feature": "photos",
+      "plan": "free",
+      "requires_plan": "pro",
+      "limit": {
+       "photos_per_video": 30
+      },
+      "can_upgrade": false
+     }
+    ]
+   ]
+  },
+  {
+   "check": "free_plan_too_many: price_token is a string (the app sends it with Create)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "free_plan_too_many: credit_scale equals pricing.credit_scale",
+   "pass": true,
+   "detail": [
+    1,
+    {
+     "model": "v1",
+     "credit_scale": 1,
+     "quote_required": false,
+     "quote_path": "videos/quote",
+     "token_ttl_s": 600,
+     "show": "credits"
+    }
+   ]
+  },
+  {
+   "check": "free_plan_too_many: issue has code and message",
+   "pass": true,
+   "detail": {
+    "code": "plan_photos",
+    "message": "You can use up to 30 photos in one video. Choose 30 or fewer (you picked 60). Pro lets you use up to 200.",
+    "feature": "photos",
+    "plan": "free",
+    "requires_plan": "pro",
+    "limit": {
+     "photos_per_video": 30
+    },
+    "can_upgrade": false
+   }
+  },
+  {
+   "check": "75 photos and 22 videos in 30 s: the server says some would be left out",
+   "pass": true,
+   "detail": {
+    "fits_all": false,
+    "photos_fit": 13,
+    "clips_fit": 2,
+    "would_leave_out": 82,
+    "suggested_minutes": null
+   }
+  },
+  {
+   "check": "a longer length leaves out no more than a shorter one",
+   "pass": true,
+   "detail": [
+    {
+     "fits_all": false,
+     "photos_fit": 42,
+     "clips_fit": 10,
+     "would_leave_out": 45,
+     "suggested_minutes": null
+    },
+    {
+     "fits_all": false,
+     "photos_fit": 13,
+     "clips_fit": 2,
+     "would_leave_out": 82,
+     "suggested_minutes": null
+    }
+   ]
+  },
+  {
+   "check": "4K costs more than 1080p of the same length",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "a brand-new (Free) account: 60 attachments is an issue plan_photos, the price is still given",
+   "pass": true,
+   "detail": [
+    {
+     "code": "plan_photos",
+     "message": "You can use up to 30 photos in one video. Choose 30 or fewer (you picked 60). Pro lets you use up to 200.",
+     "feature": "photos",
+     "plan": "free",
+     "requires_plan": "pro",
+     "limit": {
+      "photos_per_video": 30
+     },
+     "can_upgrade": false
+    }
+   ]
+  },
+  {
+   "check": "a plan limit is ONE issue at a time (the first the plan check meets: length before photos); the app shows one line",
+   "pass": true,
+   "detail": ""
+  }
+ ],
+ "user_deleted": true
+}

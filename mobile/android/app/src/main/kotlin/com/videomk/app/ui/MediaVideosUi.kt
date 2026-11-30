@@ -86,7 +86,6 @@ import com.videomk.app.core.RawItem
 import com.videomk.app.core.RawPhase
 import com.videomk.app.core.RawProblem
 import com.videomk.app.core.RawWords
-import com.videomk.app.data.RawOffer
 import com.videomk.app.data.RawVideoController
 import com.videomk.app.core.AddVideoEntry
 import com.videomk.app.core.AddMenu
@@ -191,10 +190,10 @@ private fun TileShimmer(modifier: Modifier = Modifier) {
  * shimmer while the server finishes, and a calm retry mark on a failure that is its own (the others never stop). One polite status line for the whole batch, never one per tile.
  */
 @Composable
-fun RawVideoTiles(items: List<RawItem>, batch: RawBatch, columns: Int, onRetry: (String) -> Unit, onRemove: (String) -> Unit, modifier: Modifier = Modifier) {
+fun RawVideoTiles(items: List<RawItem>, batch: RawBatch, columns: Int, onRetry: (String) -> Unit, onRemove: (String) -> Unit, modifier: Modifier = Modifier, onMobileData: () -> Unit = {}) {
     if (items.isEmpty()) return
     Column(modifier.fillMaxWidth().testTag("addingTiles"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        RawStatusLine(batch, items)
+        RawStatusLine(batch, items, onMobileData)
         for (row in items.chunked(columns)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 for (t in row) RawTile(t, Modifier.weight(1f), onRetry, onRemove)
@@ -250,13 +249,15 @@ private fun RawTile(t: RawItem, modifier: Modifier, onRetry: (String) -> Unit, o
 
 /** "Adding 25 videos, 7 done": one polite line for the whole batch. */
 @Composable
-private fun RawStatusLine(batch: RawBatch, items: List<RawItem>) {
+private fun RawStatusLine(batch: RawBatch, items: List<RawItem>, onMobileData: () -> Unit = {}) {
     val held = RawWords.heldLine(batch)
     if (!batch.active && held == null) return
     val text = if (batch.active) RawWords.status(batch) else held ?: return
     Row(Modifier.fillMaxWidth().padding(horizontal = Vmk.space.screen, vertical = 6.dp).semantics { contentDescription = text; liveRegion = LiveRegionMode.Polite }.testTag("addingStatus"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (batch.active && items.none { it.phase == RawPhase.Uploading }) LiveRing(size = 16.dp, stroke = 2.dp)
         Text(text, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.clearAndSetSemantics { })
+        // R249 (spec 3.6): "Waiting for Wi-Fi" has one tap, no dialog
+        if (!batch.active && held != null) TextAction(stringResource(R.string.cx_up_mobile), onMobileData, Modifier.heightIn(min = Vmk.minTouch).testTag("addMobileData"))
     }
 }
 
@@ -290,40 +291,6 @@ fun VideosPausedNote(modifier: Modifier = Modifier) {
         Icon(Sym.HourglassTop, null, tint = Vmk.colors.textSecondary, modifier = Modifier.size(20.dp))
         Text(stringResource(R.string.mvid_paused_line), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text)
     }
-}
-
-// ---- R216: the sheet before a big add
-
-/**
- * Shown when the picks add up to 1 GB or more: how big, how long on this connection (only when this phone has measured its own speed), and on mobile data the choice to wait for Wi-Fi.
- * One primary button; Cancel is quiet. Nothing is sent, copied or reserved until a button is tapped.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun RawOfferSheet(offer: RawOffer, onAdd: (wifiOnly: Boolean) -> Unit, onCancel: () -> Unit) {
-    val n = offer.items.size
-    val title = pluralStringResource(R.plurals.mvid_offer_title, n, n)
-    ModalBottomSheet(onDismissRequest = onCancel, containerColor = Vmk.colors.surface, shape = RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet)) {
-        Column(Modifier.padding(horizontal = Vmk.space.sheet).padding(bottom = Vmk.space.xxl).testTag("rawOffer"), verticalArrangement = Arrangement.spacedBy(Vmk.space.l)) {
-            SheetHeader(title, onCancel, closeTag = "rawOfferClose")
-            Text(offer.advice.summaryLine, style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.text, modifier = Modifier.testTag("rawOfferSummary"))
-            offer.advice.mobileLine?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("rawOfferMobile")) }
-            if (offer.metered) {
-                PrimaryButton(stringResource(R.string.mvid_offer_wifi), { onAdd(true) }, Modifier.testTag("rawOfferWifi"))
-                TonalButton(stringResource(R.string.mvid_offer_now), { onAdd(false) }, Modifier.testTag("rawOfferNow"), fill = true)
-            } else {
-                PrimaryButton(stringResource(R.string.mvid_offer_add), { onAdd(false) }, Modifier.testTag("rawOfferAdd"))
-            }
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TextAction(stringResource(R.string.mvid_delete_cancel), onCancel, Modifier.testTag("rawOfferCancel"), color = Vmk.colors.textSecondary) }
-        }
-    }
-}
-
-/** Mounted once at the root of the signed-in app, so every way of adding videos (Media, the Create picker) meets the same sheet. */
-@Composable
-fun RawOfferHost(controller: RawVideoController?) {
-    val offer = controller?.offer?.collectAsState()?.value ?: return
-    RawOfferSheet(offer, onAdd = { controller.accept(it) }, onCancel = { controller.decline() })
 }
 
 // ---- the delete confirmation with the numbers by kind

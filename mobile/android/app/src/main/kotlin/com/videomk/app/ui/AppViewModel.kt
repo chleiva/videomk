@@ -138,6 +138,8 @@ class AppViewModel(
     queue: com.videomk.app.core.CreateQueueRunner? = null,
     /** R205: emits when a connection is back, so a paused request goes on at once instead of at its next planned try. */
     private val networkBack: Flow<Unit> = kotlinx.coroutines.flow.emptyFlow(),
+    /** R249: the network rule shared with the uploads of the draft ("Use mobile data" on a card that waits for Wi-Fi lifts it for everything queued). */
+    private val uploadGate: com.videomk.app.core.UploadGate? = null,
 ) : ViewModel() {
     private val runner: com.videomk.app.core.CreateQueueRunner = queue ?: com.videomk.app.core.CreateQueueRunner(com.videomk.app.core.MemoryCreateQueueStore(), { backend }, { auth?.userId ?: "local" }, clock, io = Dispatchers.Unconfined)
     /** "Deleted · Undo" and short confirmations: the app-wide one, so Media's removals share the same bar. */
@@ -149,8 +151,10 @@ class AppViewModel(
     val editRevision: StateFlow<Int> = _editRevision.asStateFlow()
 
     /** Photos of a request between the tap and the moment they are saved on the phone (a few milliseconds): the card is on screen before that. */
-    private class Staged(val photos: List<ByteArray>, val meta: List<PhotoMeta?>, val job: com.videomk.app.core.QueuedCreate)
+    private class Staged(val photos: List<ByteArray>, val meta: List<PhotoMeta?>, val job: com.videomk.app.core.QueuedCreate, val inputs: List<com.videomk.app.core.QueueInput> = emptyList())
     private val staged = java.util.concurrent.ConcurrentHashMap<String, Staged>()
+    /** Completes when the request has been saved on the phone with its own copy of every photo file (or could not be): only then may the draft's files go. */
+    private val saved = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.CompletableDeferred<Unit>>()
     /** Cards taken off the screen by "Remove" while their undo time runs: the queue still has them until it is over, so its events must not put them back. */
     private val hiddenPending = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     /** R194 client: what a request was made with (My media items, ready clips), kept in memory so "Edit and send again" can bring the attachments back, by request id and then by video id. */
@@ -378,15 +382,18 @@ class AppViewModel(
     // ask for a video without leaving the home screen
 
     /** Adds a placeholder row immediately and sends the request in the background; the user can keep browsing or ask for more. */
-    private fun register(brief: String, options: CreateOptions, photos: List<ByteArray>, meta: List<PhotoMeta?>, libraryMedia: List<String>, intake: kotlinx.serialization.json.JsonObject?, deck: String? = null, title: String? = null, dictationIds: List<String> = emptyList(), requestId: String? = null, clipIds: List<String> = emptyList(), libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap(), restore: com.videomk.app.core.RestoreSnapshot? = null): PendingVideo {
+    private fun register(brief: String, options: CreateOptions, photos: List<ByteArray>, meta: List<PhotoMeta?>, libraryMedia: List<String>, intake: kotlinx.serialization.json.JsonObject?, deck: String? = null, title: String? = null, dictationIds: List<String> = emptyList(), requestId: String? = null, clipIds: List<String> = emptyList(), libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap(), restore: com.videomk.app.core.RestoreSnapshot? = null, inputs: List<com.videomk.app.core.QueueInput> = emptyList(), priceToken: String? = null): PendingVideo {
         val id = requestId ?: java.util.UUID.randomUUID().toString()
         val job = com.videomk.app.core.QueuedCreate(
             id = id, owner = auth?.userId, brief = Brief.normalized(brief), title = title, options = options, library = libraryMedia, choices = libraryChoices, intake = intake,
-            deck = deck, dictation = dictationIds, clips = clipIds, createdAt = clock(),
+            deck = deck, dictation = dictationIds, clips = clipIds, createdAt = clock(), priceToken = priceToken,
         )
         // the card is on screen at once ("Waiting to send", or "Sending 0 of 12" while the photos are saved); the request is saved on the phone a moment later, before the first try
-        val p = job.toPending().copy(photoCount = photos.size, state = if (photos.isEmpty()) PendingVideo.State.Waiting else PendingVideo.State.Uploading(0, photos.size))
-        staged[id] = Staged(photos, meta, job)
+        val total = photos.size + inputs.size
+        val notUp = photos.size + inputs.count { it.serverId == null }   // R249: photos already up (sent when they were attached) are not "uploading" any more
+        val p = job.toPending().copy(photoCount = total, state = if (notUp == 0) PendingVideo.State.Waiting else PendingVideo.State.Uploading(total - notUp, total))
+        staged[id] = Staged(photos, meta, job, inputs)
+        saved[id] = kotlinx.coroutines.CompletableDeferred()
         if (restore != null && !restore.isEmpty) restoreData[p.id] = restore
         update { it.copy(pending = listOf(p) + it.pending.filterNot { x -> x.id == id }) }
         return p
@@ -406,16 +413,28 @@ class AppViewModel(
      * R205 (WP3): the request is saved on the phone before anything is sent (photos as files) and goes through the durable queue: a lost connection pauses it ("Paused: no connection") and
      * it goes on by itself (WorkManager, or this app when it is open), the app being killed or the phone restarted only continues it from the last saved step.
      */
-    suspend fun submitStart(brief: String, options: CreateOptions, photos: List<ByteArray> = emptyList(), meta: List<PhotoMeta?> = emptyList(), libraryMedia: List<String> = emptyList(), intake: kotlinx.serialization.json.JsonObject? = null, deck: String? = null, deckTitle: String? = null, dictationIds: List<String> = emptyList(), clipIds: List<String> = emptyList(), libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap(), restore: com.videomk.app.core.RestoreSnapshot? = null, holdMillis: Long = if (photos.isEmpty()) HOLD_MILLIS else UPLOAD_HOLD_MILLIS): SubmitOutcome {
-        val fingerprint = attemptFingerprint(brief, options, photos, libraryMedia, deck, dictationIds, clipIds, libraryChoices)
+    suspend fun submitStart(brief: String, options: CreateOptions, photos: List<ByteArray> = emptyList(), meta: List<PhotoMeta?> = emptyList(), libraryMedia: List<String> = emptyList(), intake: kotlinx.serialization.json.JsonObject? = null, deck: String? = null, deckTitle: String? = null, dictationIds: List<String> = emptyList(), clipIds: List<String> = emptyList(), libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap(), restore: com.videomk.app.core.RestoreSnapshot? = null,
+        /** R249: the photos of the draft as files (already up where they could be) and the price the person was shown. */
+        inputs: List<com.videomk.app.core.QueueInput> = emptyList(), priceToken: String? = null,
+        holdMillis: Long = if (photos.isEmpty() && inputs.all { it.serverId != null }) HOLD_MILLIS else UPLOAD_HOLD_MILLIS): SubmitOutcome {
+        val fingerprint = attemptFingerprint(brief, options, photos, libraryMedia, deck, dictationIds, clipIds, libraryChoices, inputs)
         val reuse = lostAnswer?.takeIf { it.first == fingerprint }?.second   // the same Create tapped again after a lost answer keeps its request id (no second video, no second charge)
-        val p = register(brief, options, photos, meta, libraryMedia, intake, deck, deckTitle, dictationIds, requestId = reuse, clipIds = clipIds, libraryChoices = libraryChoices, restore = restore)
+        val p = register(brief, options, photos, meta, libraryMedia, intake, deck, deckTitle, dictationIds, requestId = reuse, clipIds = clipIds, libraryChoices = libraryChoices, restore = restore, inputs = inputs, priceToken = priceToken)
         held += p.id
         val answer = kotlinx.coroutines.CompletableDeferred<SubmitOutcome>()
+        val savedSignal = saved[p.id]
         viewModelScope.launch { answer.complete(send(p.id)) }   // this scope, not the caller's: the send does not depend on any screen
         val outcome = try { kotlinx.coroutines.withTimeoutOrNull(holdMillis) { answer.await() } } finally { held -= p.id }   // from here on a failure ends on the card, not on Create
+        // R249: Create closes and the draft's files are deleted: never before the request has made its own copies of them (500 photos take a moment to copy)
+        if (outcome == null) kotlinx.coroutines.withTimeoutOrNull(120_000) { savedSignal?.await() }
         lostAnswer = if (outcome is SubmitOutcome.Offline) fingerprint to p.id else null
         return outcome ?: SubmitOutcome.Accepted
+    }
+
+    /** "Use mobile data" on a card that waits for Wi-Fi (spec 3.6): what is queued goes now; nothing is remembered. */
+    fun useMobileData() {
+        uploadGate?.useMobileData()
+        viewModelScope.launch { runner.resumeAll(ignoreWait = true) }
     }
 
     /** Requests the Create screen is still waiting on: a refusal of these goes back to it (and the card goes away); once Create has let go, a failure ends on the card. */
@@ -427,7 +446,7 @@ class AppViewModel(
     fun editPending(id: String): EditAgain? {
         val p = _state.value.pending.firstOrNull { it.id == id } ?: return null
         val held = restoreData[id] ?: com.videomk.app.core.RestoreSnapshot()
-        val photos = staged[id]?.let { st -> st.photos.mapIndexed { i, b -> com.videomk.app.core.RestoredPhoto(b, st.meta.getOrNull(i)) } }
+        val photos = staged[id]?.let { st -> st.photos.mapIndexed { i, b -> com.videomk.app.core.RestoredPhoto(b, st.meta.getOrNull(i)) } + st.inputs.mapNotNull { p -> (p.bytes ?: p.file?.takeIf { it.isFile }?.readBytes())?.let { com.videomk.app.core.RestoredPhoto(it, p.meta) } } }
             ?: runner.job(id)?.let { runner.photos(it) }.orEmpty()   // saved on the phone: the request never got past the upload
         dismissPending(id)
         return EditAgain(p.brief, held.copy(photos = photos))
@@ -455,10 +474,11 @@ class AppViewModel(
     /** (what was asked, its request id) after a create whose answer never arrived; cleared by any other end. */
     private var lostAnswer: Pair<String, String>? = null
 
-    private fun attemptFingerprint(brief: String, options: CreateOptions, photos: List<ByteArray>, libraryMedia: List<String>, deck: String?, dictationIds: List<String>, clipIds: List<String> = emptyList(), libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap()): String {
+    private fun attemptFingerprint(brief: String, options: CreateOptions, photos: List<ByteArray>, libraryMedia: List<String>, deck: String?, dictationIds: List<String>, clipIds: List<String> = emptyList(), libraryChoices: Map<String, com.videomk.app.core.LibraryChoice> = emptyMap(), inputs: List<com.videomk.app.core.QueueInput> = emptyList()): String {
         val md = java.security.MessageDigest.getInstance("SHA-256")
         md.update(listOf(Brief.normalized(brief), options.toString(), libraryMedia.joinToString(","), deck.orEmpty(), dictationIds.joinToString(","), clipIds.joinToString(","), libraryChoices.entries.joinToString(",") { "${it.key}:${it.value.wireStart}:${it.value.sound}" }).joinToString("\u0000").toByteArray())
         photos.forEach { md.update(it) }
+        inputs.forEach { md.update(((it.file?.name ?: "") + "|" + (it.file?.length() ?: 0) + "|" + (it.serverId ?: "")).toByteArray()); it.bytes?.let { b -> md.update(b) } }
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
@@ -700,11 +720,13 @@ class AppViewModel(
      */
     private suspend fun send(id: String, retry: Boolean = false): SubmitOutcome {
         if (backend == null) { setPendingState(id, PendingVideo.State.Failed(ApiError.Server.message)); return SubmitOutcome.Accepted }
+        val signal = saved.remove(id)
         staged[id]?.let { st ->
-            try { runner.enqueue(st.job, st.photos, st.meta); staged.remove(id) }
-            catch (e: CancellationException) { throw e }
-            catch (e: Exception) { setPendingState(id, PendingVideo.State.Failed(Txt.s(R.string.queue_not_saved))); return SubmitOutcome.Accepted }   // the phone is full: the request could not even be saved
+            try { if (st.inputs.isEmpty()) runner.enqueue(st.job, st.photos, st.meta) else runner.enqueueInputs(st.job, st.photos.mapIndexed { i, b -> com.videomk.app.core.QueueInput(bytes = b, meta = st.meta.getOrNull(i)) } + st.inputs); staged.remove(id) }
+            catch (e: CancellationException) { signal?.complete(Unit); throw e }
+            catch (e: Exception) { signal?.complete(Unit); setPendingState(id, PendingVideo.State.Failed(Txt.s(R.string.queue_not_saved))); return SubmitOutcome.Accepted }   // the phone is full: the request could not even be saved
         }
+        signal?.complete(Unit)
         val result = if (retry) runner.retryNow(id) else runner.run(id)
         return when (result) {
             is com.videomk.app.core.RunResult.Accepted, com.videomk.app.core.RunResult.SignedOut, com.videomk.app.core.RunResult.Gone -> SubmitOutcome.Accepted
@@ -715,7 +737,7 @@ class AppViewModel(
             is com.videomk.app.core.RunResult.Terminal -> {
                 val e = result.error
                 if (e is ApiError.InsufficientCredits) refreshWallet()
-                if (id in held && (e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.LibraryClip || e is ApiError.FirstVideoBudget)) { dismissPending(id); SubmitOutcome.Stopped(e) }   // a plan refusal is read on Create, with the draft intact
+                if (id in held && (e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.LibraryClip || e is ApiError.FirstVideoBudget || e is ApiError.PriceChanged)) { dismissPending(id); SubmitOutcome.Stopped(e) }   // a plan refusal is read on Create, with the draft intact
                 else SubmitOutcome.Accepted
             }
         }

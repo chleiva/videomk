@@ -85,6 +85,8 @@ data class Capabilities(
      * attached (server slice M0). Absent or false (today): the look picker keeps following each look's own `with_photos`, exactly as before. The client never promises more than the server says.
      */
     val looksWithMedia: Boolean = false,
+    /** R249: `quote: true` is the server saying `POST .../videos/quote` exists; `pricing` says how credits are counted. Absent or false (an older server): the price is worked out on the phone as before. */
+    val quote: Boolean = false, val pricing: PricingCaps? = null,
     /**
      * R209: true only for an answer the SERVER gave (or the copy of one kept on the phone). [FALLBACK] is "nothing known yet": it is never allowed to say "coming soon", to say
      * that clips are off, or to say that plans are not for sale. A server that truly has no capabilities endpoint is [NO_ENDPOINT] (also from the server's side of the story).
@@ -134,6 +136,7 @@ data class Capabilities(
             videoRecovery = VideoRecoveryCaps.fromJson(o.obj("video_recovery")),
             firstVideo = FirstVideoCaps.fromJson(o.obj("first_video")),
             looksWithMedia = o.bool("looks_with_media") ?: o.obj("looks")?.bool("looks_with_media") ?: false,   // top level, or inside `looks` where the server first put it (R246)
+            quote = o.bool("quote") ?: false, pricing = PricingCaps.fromJson(o.obj("pricing")),
         ).let { c -> if (c.readyAspects.isEmpty() || c.resolutions.isEmpty()) NO_ENDPOINT else c }
     }
 }
@@ -205,6 +208,8 @@ interface IntakeApi {
     /** The last good answer kept on the phone for this account and language (R209), or null. */
     fun cachedCapabilities(): Capabilities? = null
     suspend fun brief(request: IntakeRequest): IntakeResult
+    /** R249: the price and its context for what is on the Create screen. Throws for any failure (the caller falls back to the phone's own price); a server without the route is [ApiError.NotFound]. [path] is `pricing.quote_path`. */
+    suspend fun quote(inputs: QuoteInputs, path: String = "videos/quote"): QuoteResult = throw ApiError.NotFound
 }
 
 class ApiIntake(private val api: ApiClient, private val store: CapsStore? = null, private val account: () -> String? = { null }) : IntakeApi {
@@ -217,6 +222,7 @@ class ApiIntake(private val api: ApiClient, private val store: CapsStore? = null
     override fun cachedCapabilities(): Capabilities? = runCatching {
         store?.read(CapsCache.key(account(), Txt.localeTag))?.let { Capabilities.fromJson(parseObject(it)) }?.takeIf { it !== Capabilities.NO_ENDPOINT }
     }.getOrNull()
+    override suspend fun quote(inputs: QuoteInputs, path: String): QuoteResult = QuoteResult.fromJson(api.quote(inputs.toJson(), path)) ?: throw ApiError.Server
     override suspend fun brief(request: IntakeRequest): IntakeResult = try {
         IntakeResult.fromJson(api.brief(request.toJson()))
     } catch (e: ApiError.Paused) { IntakeResult.Paused(e.text, e.retryAfterSeconds) }

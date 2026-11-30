@@ -25,6 +25,8 @@ sealed class ApiError : Exception() {
     data class TooManyVideos(val max: Int) : ApiError() { override val message: String get() = Txt.s(R.string.reject_too_many_videos, max) }
     /** R196: today's first-video budget is spent (HTTP 429 `first_video_budget_spent`). Nothing was charged; the sentence is the app's own. */
     data class FirstVideoBudget(val text: String? = null) : ApiError() { override val message: String get() = Txt.s(R.string.first_err_budget) }
+    /** R249: Create answered 409 `price_changed`: the price now ([credits]) is above the quoted one ([quoted], null for an invalid token). Nothing was charged and nothing started; the screen shows the new price and the person taps Create again. */
+    data class PriceChanged(val credits: Int, val quoted: Int?, val reason: String) : ApiError() { override val message: String get() = Txt.n(R.plurals.cx_price_changed, credits, credits) }
     data object NotFound : ApiError() { override val message: String get() = Txt.s(R.string.err_not_found) }
     /** The safety check stopped the request (HTTP 400 `{status: "blocked"}` or a blocked brief). Nothing was charged. */
     data class Blocked(val text: String) : ApiError() { override val message: String get() = text }

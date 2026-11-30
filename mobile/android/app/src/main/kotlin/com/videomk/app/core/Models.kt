@@ -84,6 +84,10 @@ data class VideoItem(
     val userMessage: String? = null,
     /** R196: the first-video gate refused it twice and the credit is back (`gate_failed`). */
     val gateFailed: Boolean = false,
+    /** R249 (docs/ONE_FLOW_S0): a COMPLETE video made from more than fits says what it used in the server's own words ("Your video uses 26 of your 102 photos and videos, ..."); null when everything was used or the server does not say. */
+    val leftOutLine: String? = null,
+    /** How many of the photos and videos the video did not show (0 when none or unknown). */
+    val leftOutCount: Int = 0,
 ) {
     /** Width over height of the frame, from the server's `aspect` ("16:9", "9:16", "1:1", "4:5"); landscape 16:9 when it is absent (older videos). */
     val frameRatio: Float get() = VideoItem.ratioOf(aspect)
@@ -118,6 +122,8 @@ data class VideoItem(
             retryKind = RetryKind.fromServer(o.str("retry_kind")),
             userMessage = o.str("user_message")?.trim()?.takeIf { it.isNotEmpty() },
             gateFailed = o.bool("gate_failed") == true,
+            leftOutCount = o.obj("left_out")?.int("count") ?: 0,
+            leftOutLine = o.str("left_out_line")?.trim()?.takeIf { it.isNotEmpty() && (o.obj("left_out")?.int("count") ?: 1) > 0 },
         )
 
         fun ratioOf(aspect: String?): Float {

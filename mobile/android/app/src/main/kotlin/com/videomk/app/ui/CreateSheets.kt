@@ -234,7 +234,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.SummaryBody(composer:
         val c = if (ready) Vmk.colors.onPrimary else Vmk.colors.textSecondary
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.create_create_video), style = VmkType.cta, color = c, modifier = Modifier.weight(1f, fill = false)); Text("·", style = VmkType.cta, color = c)
-            Icon(Sym.Bolt, null, tint = c, modifier = Modifier.size(20.dp)); Text("${options.credits}", style = VmkType.cta, color = c)
+            Icon(Sym.Bolt, null, tint = c, modifier = Modifier.size(20.dp)); Text(composer.price.credits?.let { "$it" } ?: "…", style = VmkType.cta, color = c)   // R249: the same ONE price as the Create button
         }
     }
     if (version < 0) Box(Modifier)   // read above so the summary refreshes after an edit

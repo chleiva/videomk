@@ -272,7 +272,7 @@ fun MediaScreen(
                     },
                     localTiles = if ((items.isNotEmpty() || rawItems.isNotEmpty()) && !vm.search.active) ({
                         Column {
-                            RawVideoTiles(rawItems, rawBatch, columns, onRetry = { rawVideos?.queue?.retry(it); rawVideos?.start() }, onRemove = { rawVideos?.queue?.remove(it) })
+                            RawVideoTiles(rawItems, rawBatch, columns, onRetry = { rawVideos?.queue?.retry(it); rawVideos?.start() }, onRemove = { rawVideos?.queue?.remove(it) }, onMobileData = { rawVideos?.useMobileData() })
                             if (items.isNotEmpty()) UploadBatchSection(items, vm.photos, columns, stopped, processingSeconds = processingSeconds, onRetry = { uploads?.queue?.retry(it.id); uploads?.start() })
                         }
                     }) else null,
