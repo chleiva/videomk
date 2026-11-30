@@ -12,12 +12,20 @@ from typing import Any, Dict, List
 
 from boto3.dynamodb.conditions import Attr
 
-from common import entitlements, pay_engine as eng, pay_google, pay_metrics, pay_stripe, plans
+from common import entitlements, pay_apple, pay_engine as eng, pay_google, pay_metrics, pay_stripe, plans
 
 logger = logging.getLogger()
 RECENT_S = 48 * 3600
 _client = None
 _google = None
+_apple = None
+
+
+def apple_client():
+    global _apple
+    if _apple is None:
+        _apple = pay_apple.AppleClient(pay_apple.load_secrets(), pay_apple.make_decoder(pay_apple.load_secrets()))
+    return _apple
 
 
 def client():
@@ -48,16 +56,19 @@ def _comparable(ent: Any) -> Any:
     return None if not ent else {k: v for k, v in ent.items() if k not in ("updated_at", "log")}
 
 
-def run(stripe_client: Any, google: Any = None, *, now: float = None) -> Dict[str, Any]:
+def run(stripe_client: Any, google: Any = None, *, now: float = None, apple: Any = None) -> Dict[str, Any]:
     """`google` may be a client, a factory (called only when there is a Play subscription to check, so a stage without Google never reads its secret) or None."""
     now = time.time() if now is None else now
     checked = mismatches = errors = 0
     users = set()
     gclient = google
-    for channel in ("web", "google"):
+    aclient = apple
+    for channel in ("web", "google", "apple"):
         rows = _subs(channel)
         if channel == "google" and rows and not plans.config()["purchases_google_on"]:
             continue   # the switch is off: Play is not read, nothing is changed
+        if channel == "apple" and rows and not plans.config()["purchases_apple_on"]:
+            continue   # the switch is off: the App Store is not read, nothing is changed
         for sub in rows:
             ended_long_ago = sub["state"] in ("expired", "refunded", "revoked") and now - int(sub.get("updated_at") or 0) > RECENT_S
             if ended_long_ago:
@@ -66,6 +77,12 @@ def run(stripe_client: Any, google: Any = None, *, now: float = None) -> Dict[st
             try:
                 if channel == "web":
                     upd = pay_stripe.snapshot(stripe_client, sub["store_sub"], now=now, user_hint=sub["user_id"])
+                elif channel == "apple":
+                    if callable(aclient) and not hasattr(aclient, "status_of"):
+                        aclient = aclient()
+                    if aclient is None or not sub.get("original_transaction_id"):
+                        continue
+                    upd, _why = pay_apple.snapshot(aclient, sub["original_transaction_id"], sub.get("apple_env") or pay_apple.SANDBOX, now=now, user_hint=sub["user_id"])
                 else:
                     if callable(gclient) and not hasattr(gclient, "get_subscription"):
                         gclient = gclient()
@@ -133,6 +150,6 @@ def _refund_duplicate(stripe_client: Any, pk: str, now: float, google: Any = Non
 
 
 def handler(event: Any = None, context: Any = None) -> Dict[str, Any]:
-    out = run(client(), google_client)
+    out = run(client(), google_client, apple=apple_client)
     logger.info("PAY_RECONCILE %s", out)
     return out

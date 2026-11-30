@@ -9,11 +9,19 @@ import logging
 import time
 from typing import Any, Dict
 
-from common import pay_engine, pay_google, pay_metrics, pay_stripe, plans
+from common import pay_apple, pay_engine, pay_google, pay_metrics, pay_stripe, plans
 
 logger = logging.getLogger()
 _client = None
 _google = None
+_apple = None
+
+
+def apple_client():
+    global _apple
+    if _apple is None:
+        _apple = pay_apple.AppleClient(pay_apple.load_secrets(), pay_apple.make_decoder(pay_apple.load_secrets()))
+    return _apple
 
 
 def google_client():
@@ -72,11 +80,36 @@ def process_google(msg: Dict[str, Any], google: Any, secrets: Dict[str, Any], *,
     return {"status": "processed", **res}
 
 
+def process_apple(msg: Dict[str, Any], apple: Any, secrets: Dict[str, Any], *, now: float = None) -> Dict[str, Any]:
+    """One App Store notification (the receiver verified its signature, bundle and environment): once per notificationUUID, then the subscription is read again from Apple and applied. With the switch off
+    nothing is applied and the message is dropped (Apple is the truth; the app's verify and the reconcile read it later)."""
+    now = time.time() if now is None else now
+    if not plans.config()["purchases_apple_on"]:
+        pay_metrics.emit("AppleOffDropped")
+        return {"status": "dropped_switch_off"}
+    mid = str(msg["message_id"])
+    if pay_engine.begin_event("apple", mid, now=now) == "done":
+        pay_metrics.emit("EventDuplicate", dims={"channel": "apple"})
+        return {"status": "duplicate"}
+    try:
+        res = pay_apple.handle_message(msg, apple, secrets, now=now)
+    except Exception:
+        pay_engine.finish_event("apple", mid, ok=False, now=now, note="failed")
+        pay_metrics.emit("EventFailed", dims={"channel": "apple"})
+        logger.exception("PAY_APPLE_EVENT_FAILED id=%s", mid)   # never the message: it names the account and the purchase
+        raise
+    pay_engine.finish_event("apple", mid, ok=True, now=now, note=str(res.get("reason") or res.get("type") or "")[:100])
+    pay_metrics.emit("EventProcessed", dims={"channel": "apple"})
+    return {"status": "processed", **res}
+
+
 def handler(sqs_event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     done = 0
     for rec in (sqs_event or {}).get("Records", []):
         event = json.loads(rec["body"])
-        if event.get("channel") == "google":
+        if event.get("channel") == "apple":
+            process_apple(event, apple_client(), pay_apple.load_secrets())
+        elif event.get("channel") == "google":
             process_google(event, google_client(), pay_google.load_secrets())
         else:
             process_event(event, client())

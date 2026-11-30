@@ -14,6 +14,9 @@ final class AppModel {
     private(set) var loadState: LoadState = .idle
     private(set) var pending: [PendingVideo] = []
     private(set) var wallet: WalletInfo?
+    /// R282: Apple in-app purchase. nil until the server says `purchases.apple` is on (the bundled default is off): then there is no StoreKit object, no listener and no product request, and the app is exactly as before.
+    private(set) var plans: PlansController?
+    @ObservationIgnored private var plansBase: URL?
     private(set) var completions = 0                       // bumps when a video finishes: drives the success haptic
     private var stageSince: [String: (stage: VideoStatus.Stage, since: Date)] = [:]
     private var briefs: [String: String] = [:]             // what the user asked for, shown while the server has no title yet
@@ -156,9 +159,28 @@ final class AppModel {
     }
 
     /// R196: Create asks the app whether anything is making or finished (the first-run Create is for a person with nothing yet).
+    /// R282: a fresh answer from the server says what can be bought. On: make the controller, listen to `Transaction.updates` from now on and check what the store holds (quietly). Off, or no pay address:
+    /// nothing is made, StoreKit is never touched; a controller that exists is stopped and dropped.
+    func purchasesChanged(_ p: PurchasesInfo) {
+        #if DEBUG
+        if media?.isFake == true { return }      // fake-library runs never call a real service
+        #endif
+        guard let api, p.appleOn, let base = p.apiBase else {
+            if let plans { plans.stopListening(); self.plans = nil; plansBase = nil }
+            return
+        }
+        if plans == nil || plansBase != base {
+            plans?.stopListening()
+            plans = PlansController(store: StoreKitGateway(), pay: ApplePayAPI(client: api, base: base), kept: UserDefaultsPendingTransactions(), onPlanChanged: { [weak self] in await self?.refreshWallet() })
+            plansBase = base
+        }
+        plans?.startListening()
+        Task { await plans?.syncQuiet() }
+    }
+
     private func wireCreate() {
         createModel.hasVideos = { [weak self] in self?.hasAnyVideo ?? true }
-        createModel.onFreshCapabilities = { [weak self] caps in self?.aiConsent.adoptIfUnknown(caps.aiConsent) }      // R269: the consent status rides along with the options: no extra call at start
+        createModel.onFreshCapabilities = { [weak self] caps in self?.aiConsent.adoptIfUnknown(caps.aiConsent); self?.purchasesChanged(caps.purchases) }      // R269: the consent status rides along with the options: no extra call at start. R282: so does `purchases`
         media?.consent = { [weak self] in await self?.requestAIConsent() ?? false }
     }
 
@@ -328,6 +350,7 @@ final class AppModel {
     func signOut() async {
         UserDefaults.standard.set(true, forKey: Self.signedOutKey)
         await auth?.signOut()
+        plans?.reset(); plans = nil; plansBase = nil      // R282: no transaction, token or plan of this account stays (the store still holds its unfinished transactions)
         await media?.wipe()      // another account must never see this one's cached photos or queued uploads
         createModel.stopCapsLoading()      // R218: the quiet tries of this account's options stop with the session
         CapsCache().clear()      // the saved Create options are per account too
@@ -408,6 +431,7 @@ final class AppModel {
     func appBecameActive() async {
         guard case .signedIn = phase else { return }
         Task { await media?.raw.start() }          // (idempotent) carries on with any video still on its way into My media
+        Task { await plans?.syncQuiet() }          // R282: what the App Store holds, checked quietly (at most every 30 seconds): a purchase made on another device, an approval, a renewal
         endQueueBackground()
         Task { await runner?.resumeAll(ignoreWait: true) }      // R205: the person is looking: a paused request goes on now
         let away = wasInBackground; wasInBackground = false

@@ -82,6 +82,7 @@ struct DeleteAccountView: View {
         }
         .presentationBackground(Theme.background).presentationDragIndicator(.visible)
         .interactiveDismissDisabled(model.isWorking)
+        .task { await app.plans?.refreshCurrent() }      // R282: does the account hold an App Store subscription? (asks our server only; no StoreKit product request)
     }
 
     // MARK: the confirmation page
@@ -92,6 +93,12 @@ struct DeleteAccountView: View {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 SheetHeader(title: tr("settings.delete_account"), closeLabel: tr("common.cancel"), closeID: "deleteCancel") { dismiss() }
                 Text(tr("delete.warning")).font(.role(.headline)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                if let plans = app.plans, plans.state.current != nil {      // R282 (Apple 5.1.1(v)): we cannot cancel an App Store subscription; say so, and offer Apple's own manage sheet
+                    VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        Text(tr("pay.delete_note")).font(.role(.subhead)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+                        Button(tr("pay.manage")) { Task { await plans.showManage() } }.buttonStyle(TextButtonStyle()).accessibilityIdentifier("deleteManageSubscription")
+                    }
+                }
                 group(tr("delete.what_deleted")) {
                     SettingsCard {
                         item("play.rectangle.on.rectangle", tr("delete.item.videos"), tr("delete.item.videos_sub")); SettingsDivider()
