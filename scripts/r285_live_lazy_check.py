@@ -206,6 +206,8 @@ def main() -> None:
         check("add_no_model_call_but_the_embedding", len(logs_found) == len(added) and all(v["mode"] == "lazy" and set(v["parts"]) <= {"embed", "compute"} for v in logs_found.values()),
               {m: [v["mode"], sorted(v["parts"])] for m, v in logs_found.items()})
         check("add_reserved_nothing_against_the_day", g1 == g0, f"vidup:global micros {g0} -> {g1}" + ("" if g1 == g0 else " (other QA activity may explain a change)"))
+        if not all(checks[k]["pass"] for k in ("add_ready", "add_rows_lazy_unread", "add_no_model_call_but_the_embedding", "add_reserved_nothing_against_the_day")):
+            raise SystemExit("the add did not behave as lazy: stopped before any paid use; nothing else is created")
         add_cost = {m: num(r.get("c_up")) for m, r in rows.items()}
         run["spend_usd"]["add_videos"] = round(sum(x or 0 for x in add_cost.values()), 6)
 
@@ -330,6 +332,21 @@ def main() -> None:
             print("a check failed: media_analysis_mode set back to eager:", run["knob_back_to_eager"], flush=True)
         run["knob_final"] = "lazy" if (knob_lazy and all_pass) else ("eager" if knob_lazy else "untouched (still eager)")
         save()
+        if video_id and tok["v"]:   # never leave a video running: cancel it (idempotent) and wait for it to end BEFORE anything it needs is removed
+            try:
+                vt_ = table("VideosTable")
+                if api("GET", f"/users/{sub}/videos/{video_id}")[0] != 200:   # finished videos are left alone
+                    api("POST", f"/users/{sub}/videos/{video_id}/cancel")
+                end = time.time() + 420
+                while time.time() < end:
+                    row_ = plain(ddb.get_item(TableName=vt_, Key={"video_id": {"S": video_id}}).get("Item") or {})
+                    if row_.get("status") in ("FAILED", "CANCELLED", "REJECTED", "COMPLETED", "COMPLETE", "DONE") or api("GET", f"/users/{sub}/videos/{video_id}")[0] == 200:
+                        break
+                    time.sleep(5)
+                run["video_final_status"] = row_.get("status")
+            except Exception as e:  # noqa: BLE001
+                run["video_settle_error"] = repr(e)[:100]
+            save()
         if not a.keep:
             clean = {}
 
