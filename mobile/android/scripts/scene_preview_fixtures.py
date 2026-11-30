@@ -21,22 +21,22 @@ def photo(w=2400, h=1400, top=(110, 160, 230), bottom=(70, 120, 60)):
     return im
 photos = {"a": photo(), "b": photo(top=(240, 170, 120), bottom=(60, 90, 50)), "c": photo(top=(120, 120, 200), bottom=(40, 60, 70))}
 specs = [
- ("title", {"title": "Matia en Suiza", "subtitle": "Wengen, vacas y cascadas"}),
- ("gallery", {"assets": ["a", "b", "c"], "credits": ["", "", ""], "alt": "Wengen en mayo"}),
- ("bullets", {"heading": "El paseo", "items": ["Chalets y miradores", "Hacia las montanas", "Sonrisas por el camino"]}),
- ("chart", {"kind": "bar", "labels": ["Lun", "Mar", "Mie", "Jue"], "values": [3, 7, 5, 9], "title": "Pasos de Matia", "unit": ""}),
- ("stat", {"value": "400 m", "label": "de caida al valle"}),
- ("quote", {"text": "El pueblo sin carreteras", "attribution": "Matia"}),
- ("image", {"asset": "b", "ken_burns": "left", "alt": "terraza"}),
- ("diagram", {"nodes": [{"id": "a", "label": "Pueblo"}, {"id": "b", "label": "Valle"}, {"id": "c", "label": "Cascada"}], "edges": [["a", "b", "baja"], ["b", "c", "sigue"]]}),
+ ("title", {"title": "A weekend in the mountains", "subtitle": "Trails, lakes and views"}),
+ ("gallery", {"assets": ["a", "b", "c"], "credits": ["", "", ""], "alt": "Mountain morning"}),
+ ("bullets", {"heading": "The walk", "items": ["Lodge and viewpoints", "Up to the ridge", "Smiles along the way"]}),
+ ("chart", {"kind": "bar", "labels": ["Mon", "Tue", "Wed", "Thu"], "values": [3, 7, 5, 9], "title": "Kilometres walked", "unit": ""}),
+ ("stat", {"value": "400 m", "label": "down to the valley"}),
+ ("quote", {"text": "The quiet of the ridge path", "attribution": "A hiker"}),
+ ("image", {"asset": "b", "ken_burns": "left", "alt": "lookout platform"}),
+ ("diagram", {"nodes": [{"id": "a", "label": "Lodge"}, {"id": "b", "label": "Valley"}, {"id": "c", "label": "Lake"}], "edges": [["a", "b", "down"], ["b", "c", "on"]]}),
 ]
 scenes = []
 t = 0.0
 for i, (k, p) in enumerate(specs):
     d = 8.0
-    scenes.append({"id": f"b{i:07d}", "type": k, "start": t, "duration": d, "props": p, "words": [["hola", 0.4, 0.8]], "cues": [round(c,3) for c in SCENES[k][1](p, d)[:8]], "transition": "fade"})
+    scenes.append({"id": f"b{i:07d}", "type": k, "start": t, "duration": d, "props": p, "words": [["hello", 0.4, 0.8]], "cues": [round(c,3) for c in SCENES[k][1](p, d)[:8]], "transition": "fade"})
     t += d
-tl = {"fps": 30, "width": 1920, "height": 1080, "theme": "midnight", "captions": False, "duration": t, "scenes": scenes, "mood": "calm", "language": "es"}
+tl = {"fps": 30, "width": 1920, "height": 1080, "theme": "midnight", "captions": False, "duration": t, "scenes": scenes, "mood": "calm", "language": "en"}
 loader = lambda key: photos.get(key)
 r = Renderer(tl, loader)
 for i, sc in enumerate(scenes):

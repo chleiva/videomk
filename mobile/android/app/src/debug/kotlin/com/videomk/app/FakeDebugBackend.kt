@@ -202,11 +202,11 @@ class FakeDebugBackend(private val deckDemo: Boolean = false) : Backend {
         val n = (dir.listFiles { f -> f.name.endsWith("_s.jpg") }?.size ?: 0).coerceAtLeast(1)
         val kinds = listOf(SceneKind.Title, SceneKind.Gallery, SceneKind.Bullets, SceneKind.Chart, SceneKind.Stat, SceneKind.Quote, SceneKind.Image, SceneKind.Diagram)   // the kind of the picture with the same number (the Mac script draws them in this order)
         val narr = listOf(
-            "This is a test. A Swiss village with no roads and a two-year-old guide: Matia. Today we walk the cliff path together.",
-            "May 2026, Wengen. With Giovanni, Christian and grandma Elda, Matia steps on her new trail for the first time.",
-            "The walk starts between chalets and viewpoints. Everyone heads for the mountains, smiling.",
-            "Below, the Lauterbrunnen valley opens up, about four hundred metres down. From the terrace, right to the end.",
-            "Meanwhile, someone quietly walks down the village path.",
+            "Welcome to a weekend in the mountains. Today we follow the ridge path and see what is waiting at the top.",
+            "In the morning the group sets out from the lodge, with backpacks packed and plenty of water for the day.",
+            "The trail starts between pine trees and small viewpoints. Everyone walks at an easy pace and enjoys the air.",
+            "Further up, the valley opens out below, a long way down. From the platform you can see all the way to the lake.",
+            "Meanwhile, a hiker quietly walks down the forest path.",
         )
         val finalFile = java.io.File("/data/data/com.videomk.app/files/fake_video.mp4")
         val beats = (0 until 22).map { i ->
@@ -219,7 +219,7 @@ class FakeDebugBackend(private val deckDemo: Boolean = false) : Backend {
             )
         }
         return EditorSnapshot(
-            videoId, 3, EditState.fromServer("IDLE"), null, "Matia en Suiza: Wengen, vacas y cascadas", false, beats, EditorLimits(6, 70, 90),
+            videoId, 3, EditState.fromServer("IDLE"), null, "A weekend in the mountains", false, beats, EditorLimits(6, 70, 90),
             finalUrl = if (finalFile.exists()) "file://${finalFile.path}" else null, finalRev = 3, postersRev = 3,
         )
     }
