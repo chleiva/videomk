@@ -197,7 +197,7 @@ private val STRIP_TILE = 56.dp
 
 /** The one switch: "Tell me when it's ready". Turning it on asks for the notification permission (Android 13 and later); a refusal turns it back off and says why in one line. */
 @Composable
-private fun NotifySwitch(notifier: ReadyNotifier) {
+internal fun NotifySwitch(notifier: ReadyNotifier) {
     val wanted by notifier.wanted.collectAsState()
     var refused by remember { mutableStateOf(false) }
     val on = wanted && notifier.permitted()

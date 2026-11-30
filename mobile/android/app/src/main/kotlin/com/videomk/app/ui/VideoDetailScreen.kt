@@ -326,7 +326,7 @@ private fun copyText(context: Context, label: String, text: String) {
 
 /** Copies the video into the phone's gallery (Movies/VideoMK) through MediaStore: no storage permission is needed from Android 10; older versions do not offer Save. */
 @androidx.annotation.RequiresApi(29)
-private suspend fun saveVideoToGallery(context: Context, http: OkHttpClient, url: String, name: String) {
+internal suspend fun saveVideoToGallery(context: Context, http: OkHttpClient, url: String, name: String) {
     withContext(Dispatchers.IO) {
         val safe = name.replace(Regex("[^\\p{L}\\p{N} _.-]"), "-").trim().ifEmpty { "video" }.take(80)
         val values = android.content.ContentValues().apply {
@@ -348,7 +348,7 @@ private suspend fun saveVideoToGallery(context: Context, http: OkHttpClient, url
 }
 
 /** Downloads the MP4 only when the user actually shares it, then hands the file to the share sheet. */
-private suspend fun shareVideo(context: Context, http: OkHttpClient, url: String, name: String) {
+internal suspend fun shareVideo(context: Context, http: OkHttpClient, url: String, name: String) {
     val file = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "shared").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
         val safe = name.replace(Regex("[^\\p{L}\\p{N} _.-]"), "-").trim().ifEmpty { "video" }.take(80)

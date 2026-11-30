@@ -30,6 +30,47 @@ class LongVideoStringsTest {
         assertEquals(en.plurals.keys.filter { it.startsWith("lv_") }.toSet(), es.plurals.keys.filter { it.startsWith("lv_") }.toSet())
     }
 
+    /** Slice C (after the Create tap): the keys the design names for progress, banner, list, result and failures. */
+    private val sliceC = listOf(
+        "lv_row_title", "lv_banner_title", "lv_list_title", "lv_offer_title", "lv_offer_wifi", "lv_offer_now", "lv_progress_title", "lv_progress_multi_title", "lv_progress_multi_sub", "lv_progress_line", "lv_waiting_start", "lv_eta_left", "lv_eta_overrun",
+        "lv_leave_note", "lv_reconnecting", "lv_price_changed", "lv_wait_credits", "lv_step_upload", "lv_step_upload_sub", "lv_step_check", "lv_step_check_sub", "lv_step_listen", "lv_step_listen_sub", "lv_step_find", "lv_step_find_sub", "lv_step_cut", "lv_step_cut_sub", "lv_step_finish", "lv_step_finish_sub",
+        "lv_notify_ready_title", "lv_notify_ready_text", "lv_notify_failed_title", "lv_notify_failed_text", "lv_notify_channel", "lv_stop_up_title", "lv_stop_up_body", "lv_keep_uploading", "lv_stop_upload_confirm", "lv_stop_title", "lv_stop_body", "lv_stop_delete", "lv_keep_going", "lv_stop_confirm",
+        "lv_result_title", "lv_result_meta", "lv_share", "lv_save", "lv_saved", "lv_save_failed", "lv_moments", "lv_moment_row", "lv_show_all", "lv_credits_used", "lv_credits_used_returned", "lv_keep_note", "lv_delete_original", "lv_delete_original_body", "lv_expired", "lv_default_title",
+        "lv_fail_not_made", "lv_fail_paused", "lv_fail_unfinished", "lv_cancelled_title", "lv_chip_returned", "lv_chip_none", "lv_continue", "lv_not_now", "lv_ok", "lv_continue_price", "lv_back_to_list", "lv_pick_another",
+        "lv_empty_title", "lv_empty_body", "lv_empty_cta", "lv_chip_uploading", "lv_chip_ready", "lv_chip_ready_partly", "lv_chip_failed", "lv_chip_cancelled", "lv_chip_expired",
+    )
+
+    @Test fun `every key of the design for the screens after the tap exists in both languages and is used by the app`() {
+        for (k in sliceC) { assertTrue("en $k", k in en.strings || k in en.plurals); assertTrue("es $k", k in es.strings || k in es.plurals) }
+        assertEquals(en.strings.keys.filter { it.startsWith("lv_") }.toSet(), es.strings.keys.filter { it.startsWith("lv_") }.toSet())
+        assertEquals(en.plurals.keys.filter { it.startsWith("lv_") }.toSet(), es.plurals.keys.filter { it.startsWith("lv_") }.toSet())
+        // used: every lv_ key is referenced by the app's sources (slice B left two accessibility lines unused on purpose)
+        val src = File("src/main/kotlin").walkTopDown().filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
+        val unused = (en.strings.keys + en.plurals.keys).filter { it.startsWith("lv_") && !Regex("R\\.(string|plurals)\\.$it\\b").containsMatchIn(src) }
+        assertEquals(listOf("lv_brief_limit_a11y", "lv_live_checking"), unused.sorted())
+        // the same placeholders in both languages
+        for (k in en.strings.keys.filter { it.startsWith("lv_") }) assertEquals("placeholders of $k", Regex("%\\d\\$[sd]").findAll(en.strings[k]!!).map { it.value }.toSet(), Regex("%\\d\\$[sd]").findAll(es.strings[k]!!).map { it.value }.toSet())
+    }
+
+    @Test fun `the words of the progress, result and failure screens in English and Spanish`() {
+        val e = en.strings; val s = es.strings
+        assertEquals("Waiting to start", e["lv_waiting_start"]); assertEquals("Esperando para empezar", s["lv_waiting_start"])
+        assertEquals("If you close the app, we keep working. Open VideoMK later: your summary will be in Long videos.", e["lv_leave_note"]); assertEquals("Videos largos", s["lv_row_title"])
+        assertEquals("Summary not made", e["lv_fail_not_made"]); assertEquals("Resumen no hecho", s["lv_fail_not_made"]); assertEquals("It didn't finish", e["lv_fail_unfinished"]); assertEquals("No se terminó", s["lv_fail_unfinished"])
+        assertEquals("We keep this summary for 30 days. Save it to your phone to keep it for good.", e["lv_keep_note"]); assertEquals("Este resumen ya no se guarda. Se borró pasados 30 días.", s["lv_expired"])
+        assertEquals("Stop this summary?", e["lv_stop_title"]); assertEquals("Also delete the uploaded video", e["lv_stop_delete"]); assertEquals("Borrar también el video subido", s["lv_stop_delete"])
+        assertEquals("Nothing was charged.", e["lv_stop_up_body"]); assertEquals("No se cobró nada.", s["lv_stop_up_body"])
+        Txt.provider = JvmStringProvider("en")
+        assertEquals("You get all 24 credits back. The summary is not made.", Txt.n(com.videomk.app.R.plurals.lv_stop_body, 24)); assertEquals("You get your credit back. The summary is not made.", Txt.n(com.videomk.app.R.plurals.lv_stop_body, 1))
+        assertEquals("The video is a little longer than your phone said, so the price is now 25 credits. Continue?", Txt.s(com.videomk.app.R.string.lv_price_changed, LvText.credits(25)))
+        assertEquals("We returned your 24 credits. Continuing takes them again and keeps the work already done.", Txt.n(com.videomk.app.R.plurals.lv_continue_price, 24))
+        assertEquals("2 summaries", Txt.s(com.videomk.app.R.string.lv_progress_multi_title, 2)); assertEquals("34 credits · one summary for each video", Txt.s(com.videomk.app.R.string.lv_progress_multi_sub, LvText.credits(34)))
+        Txt.provider = JvmStringProvider("es")
+        assertEquals("Recuperas los 24 créditos. El resumen no se hace.", Txt.n(com.videomk.app.R.plurals.lv_stop_body, 24)); assertEquals("El video dura un poco más de lo que indicó tu teléfono, así que el precio ahora es de 25 créditos. ¿Continuar?", Txt.s(com.videomk.app.R.string.lv_price_changed, LvText.credits(25)))
+        assertEquals("Disponible a las 01:00", Txt.s(com.videomk.app.R.string.lv_daily_cta, "01:00")); assertEquals("2 resúmenes", Txt.s(com.videomk.app.R.string.lv_progress_multi_title, 2))
+        Txt.provider = JvmStringProvider("en")
+    }
+
     @Test fun `the exact English and Spanish words of the design`() {
         val e = en.strings; val s = es.strings
         assertEquals("What should we look for?", e["lv_brief_placeholder"]); assertEquals("¿Qué debemos buscar?", s["lv_brief_placeholder"])

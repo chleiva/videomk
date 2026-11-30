@@ -123,7 +123,11 @@ private val Examples = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(app: AppViewModel, composer: ComposerViewModel, onOpenVideo: (String) -> Unit, onOpenWallet: () -> Unit, onOpenSettings: () -> Unit, onOpenMedia: () -> Unit = {}, onNewVideo: () -> Unit = {}) {
+fun LibraryScreen(
+    app: AppViewModel, composer: ComposerViewModel, onOpenVideo: (String) -> Unit, onOpenWallet: () -> Unit, onOpenSettings: () -> Unit, onOpenMedia: () -> Unit = {}, onNewVideo: () -> Unit = {},
+    /** R228 slice C: a long-video summary (banner or row) and the list of them. */
+    onOpenLv: (com.videomk.app.core.LvCard) -> Unit = {}, onOpenLvList: () -> Unit = {},
+) {
     val state by app.state.collectAsState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -151,6 +155,9 @@ fun LibraryScreen(app: AppViewModel, composer: ComposerViewModel, onOpenVideo: (
     val anyVideo = state.pending.isNotEmpty() || state.videos.any { it.status.isRunning || it.status == com.videomk.app.core.VideoStatus.Complete }
     LaunchedEffect(anyVideo) { composer.noteVideos(anyVideo) }
     val emptyList = state.entries.isEmpty()
+    // R228 slice C: the running long-video summaries and the "Long videos" row sit above the list (the hub is null where the long-video API is not configured)
+    val lvHub = container?.lvHub
+    val lvCards = lvHub?.state?.collectAsState()?.value?.cards.orEmpty()
     val localeTag = Txt.localeTag
     LaunchedEffect(container, localeTag, emptyList) {
         val api = container?.intake ?: return@LaunchedEffect
@@ -193,7 +200,7 @@ fun LibraryScreen(app: AppViewModel, composer: ComposerViewModel, onOpenVideo: (
                 entries.isEmpty() && (state.loadState is LoadState.Loading || state.loadState is LoadState.Idle) -> SkeletonFeed()
                 entries.isEmpty() && state.loadState is LoadState.Failed ->
                     MessageState(stringResource(R.string.lib_load_failed_title), (state.loadState as LoadState.Failed).message, stringResource(R.string.common_try_again), { scope.launch { app.refresh() } })
-                entries.isEmpty() -> EmptyState(
+                entries.isEmpty() && lvCards.isEmpty() -> EmptyState(
                     onExample = { e -> newVideo(e) },
                     onFirst = { app.submit(Txt.s(R.string.lib_first_prompt), CreateOptions(minutes = com.videomk.app.core.CreateDefaults.FIRST_TIME_MINUTES)) },
                     // a first video: Create opens empty (the person types or speaks their own idea) and the starters stand where the three examples were
@@ -203,7 +210,7 @@ fun LibraryScreen(app: AppViewModel, composer: ComposerViewModel, onOpenVideo: (
                 )
                 else -> {
                     var refreshing by remember { mutableStateOf(false) }
-                    PullToRefreshBox(isRefreshing = refreshing, onRefresh = { scope.launch { refreshing = true; app.refresh(); refreshing = false } }) {
+                    PullToRefreshBox(isRefreshing = refreshing, onRefresh = { scope.launch { refreshing = true; app.refresh(); lvHub?.refreshList(); refreshing = false } }) {
                         val nowInstant = remember(entries) { java.time.Instant.now() }
                         val rows = remember(entries) { com.videomk.app.core.FeedLayout.rows(entries, nowInstant) }
                         val zone = remember { java.time.ZoneId.systemDefault() }
@@ -215,6 +222,7 @@ fun LibraryScreen(app: AppViewModel, composer: ComposerViewModel, onOpenVideo: (
                             verticalArrangement = Arrangement.spacedBy(Vmk.space.xl),
                         ) {
                             if (state.offline) item(key = "offline") { OfflineBanner(onRetry = { scope.launch { app.refresh() } }) }
+                            if (lvHub != null && lvCards.isNotEmpty()) item(key = "lvHeader") { LvVideosHeader(lvHub, onOpen = onOpenLv, onOpenList = onOpenLvList) }
                             items(rows, key = { it.key }, contentType = { it::class }) { row ->
                                 when (row) {
                                     is com.videomk.app.core.FeedRow.Live -> when (val entry = row.entry) {

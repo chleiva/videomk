@@ -2,6 +2,7 @@ package com.videomk.app.core
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
@@ -17,7 +18,19 @@ import java.io.File
 enum class LvQueueState { WaitingWifi, Uploading, Quoting, PriceChanged, WaitingCredits, Starting, Started, Failed }
 
 /** One video of a request: the file on the phone (a content URI as text), its facts, the optional trim and, once uploaded, the server's `upload_id`. */
-data class LvQueuedVideo(val id: String, val uri: String, val name: String, val sizeBytes: Long?, val facts: LvFacts?, val trim: LvTrim?, val uploadId: String? = null) {
+data class LvQueuedVideo(
+    val id: String, val uri: String, val name: String, val sizeBytes: Long?, val facts: LvFacts?, val trim: LvTrim?, val uploadId: String? = null,
+    /** Slice C: the upload slot in flight ([slotId] is the `upload_id` the server gave; it becomes [uploadId] when `complete` answered), the parts that arrived (number to ETag), when the links were asked for, bytes sent, fresh-link asks. */
+    val slotId: String? = null, val partSize: Long? = null, val etags: Map<Int, String> = emptyMap(), val slotAt: Long = 0L, val sent: Long = 0L, val reslots: Int = 0,
+    /** The poster taken on the phone (a file in the app's own folder), or null. */
+    val poster: String? = null,
+    /** The phone's own word for the file type (`video/mp4`, ...), or null; the slot takes only the types the server lists. */
+    val mime: String? = null,
+) {
+    val uploaded: Boolean get() = uploadId != null
+    /** The same video with no upload in flight (a slot that is gone, or "Upload again"). */
+    fun withoutSlot(): LvQueuedVideo = copy(uploadId = null, slotId = null, partSize = null, etags = emptyMap(), slotAt = 0L, sent = 0L)
+
     fun toJson(): JsonObject = buildJsonObject {
         put("id", id); put("uri", uri); put("name", name)
         sizeBytes?.let { put("size_bytes", it) }
@@ -27,12 +40,18 @@ data class LvQueuedVideo(val id: String, val uri: String, val name: String, val 
         }) }
         trim?.let { put("trim", it.toJson()) }
         uploadId?.let { put("upload_id", it) }
+        slotId?.let { put("slot_id", it) }; partSize?.let { put("part_size", it) }
+        if (etags.isNotEmpty()) put("etags", JsonObject(etags.entries.associate { it.key.toString() to JsonPrimitive(it.value) }))
+        if (slotAt > 0) put("slot_at", slotAt); if (sent > 0) put("sent", sent); if (reslots > 0) put("reslots", reslots)
+        poster?.let { put("poster", it) }; mime?.let { put("mime", it) }
     }
 
     companion object {
         fun fromJson(o: JsonObject): LvQueuedVideo? {
             val f = o.obj("facts")?.let { x -> LvFacts(x.num("seconds") ?: return@let null, x.int("width"), x.int("height"), x.str("codec"), x.int("bit_depth"), x.bool("has_audio"), x.num("size_bytes")?.toLong()) }
-            return LvQueuedVideo(o.str("id") ?: return null, o.str("uri") ?: return null, o.str("name") ?: "", o.num("size_bytes")?.toLong(), f, o.obj("trim")?.let { t -> LvTrim(t.num("start_s") ?: return null, t.num("end_s") ?: return null) }, o.str("upload_id"))
+            return LvQueuedVideo(o.str("id") ?: return null, o.str("uri") ?: return null, o.str("name") ?: "", o.num("size_bytes")?.toLong(), f, o.obj("trim")?.let { t -> LvTrim(t.num("start_s") ?: return null, t.num("end_s") ?: return null) }, o.str("upload_id"),
+                o.str("slot_id"), o.num("part_size")?.toLong(), o.obj("etags")?.mapNotNull { (k, v) -> k.toIntOrNull()?.let { n -> (v as? JsonPrimitive)?.takeIf { x -> x.isString }?.let { x -> n to x.content } } }?.toMap() ?: emptyMap(),
+                o.num("slot_at")?.toLong() ?: 0L, o.num("sent")?.toLong() ?: 0L, o.int("reslots") ?: 0, o.str("poster"), o.str("mime"))
         }
     }
 }
@@ -45,6 +64,8 @@ data class LvRequest(
     val id: String, val createdAt: Long, val owner: String?, val videos: List<LvQueuedVideo>, val prompt: String, val targetSeconds: Int?,
     val language: String?, val mixedLanguages: Boolean, val shownCredits: Int?, val state: LvQueueState = LvQueueState.Uploading,
     val jobId: String? = null, val newCredits: Int? = null, val failureCode: String? = null, val failureMessage: String? = null, val wifiOnly: Boolean = false,
+    /** Slice C: tries since the last step that worked (the R205 backoff), when the next try is due, and when a refused Start may be tried again (a daily limit's clock; epoch ms). */
+    val attempts: Int = 0, val nextAttemptAt: Long = 0L, val failureUntilMs: Long? = null,
 ) {
     val allUploaded: Boolean get() = videos.isNotEmpty() && videos.all { it.uploadId != null }
 
@@ -60,6 +81,7 @@ data class LvRequest(
         shownCredits?.let { put("shown_credits", it) }; put("state", state.name)
         jobId?.let { put("job_id", it) }; newCredits?.let { put("new_credits", it) }; failureCode?.let { put("failure_code", it) }; failureMessage?.let { put("failure_message", it) }
         put("wifi_only", wifiOnly)
+        if (attempts > 0) put("attempts", attempts); if (nextAttemptAt > 0) put("next_at", nextAttemptAt); failureUntilMs?.let { put("failure_until", it) }
     }
 
     companion object {
@@ -74,6 +96,7 @@ data class LvRequest(
                 targetSeconds = o.int("target_seconds"), language = o.str("language"), mixedLanguages = o.bool("mixed") ?: false, shownCredits = o.int("shown_credits"),
                 state = runCatching { LvQueueState.valueOf(o.str("state") ?: "") }.getOrDefault(LvQueueState.Uploading), jobId = o.str("job_id"), newCredits = o.int("new_credits"),
                 failureCode = o.str("failure_code"), failureMessage = o.str("failure_message"), wifiOnly = o.bool("wifi_only") ?: false,
+                attempts = o.int("attempts") ?: 0, nextAttemptAt = o.num("next_at")?.toLong() ?: 0L, failureUntilMs = o.num("failure_until")?.toLong(),
             )
         }
     }
@@ -97,6 +120,12 @@ sealed interface LvQueueEvent {
     /** The app came back after a kill or a reboot: the request goes on from its saved state. */
     data object Restarted : LvQueueEvent
     data object Stopped : LvQueueEvent
+    /** A refused Start that may work later (the daily limit's clock passed, the server gave up for a while): the same request tries Start again, with the same `client_request_id` (a refused Start created no job). */
+    data object RetryStart : LvQueueEvent
+    /** The server no longer has the uploaded original (7 days), or a slot is gone: every video is sent again. */
+    data object UploadAgain : LvQueueEvent
+    /** The person changed the trim of a video of a request whose quote said it is over the plan limit: the exact price is asked again from the upload. */
+    data class Retrimmed(val videoId: String, val trim: LvTrim?, val shownCredits: Int?) : LvQueueEvent
 }
 
 object LvQueueMachine {
@@ -107,7 +136,7 @@ object LvQueueMachine {
         is LvQueueEvent.VideoUploaded -> {
             if (r.state != LvQueueState.Uploading && r.state != LvQueueState.WaitingWifi) r
             else {
-                val v = r.videos.map { if (it.id == e.videoId) it.copy(uploadId = e.uploadId) else it }
+                val v = r.videos.map { if (it.id == e.videoId) it.copy(uploadId = e.uploadId, etags = emptyMap(), partSize = null, sent = it.sizeBytes ?: it.sent) else it }
                 val all = r.copy(videos = v)
                 if (all.allUploaded) all.copy(state = LvQueueState.Quoting) else all.copy(state = LvQueueState.Uploading)
             }
@@ -126,6 +155,12 @@ object LvQueueMachine {
             else -> if (err.transient) r else r.copy(state = LvQueueState.Failed, failureCode = codeOf(err), failureMessage = err.message)
         }
         LvQueueEvent.CreditsAdded -> if (r.state == LvQueueState.WaitingCredits) r.copy(state = LvQueueState.Starting, failureCode = null, failureMessage = null) else r
+        LvQueueEvent.RetryStart -> if (r.state == LvQueueState.Failed && r.allUploaded && r.jobId == null && r.failureCode in RETRY_START_CODES) r.copy(state = LvQueueState.Starting, failureCode = null, failureMessage = null, failureUntilMs = null, attempts = 0, nextAttemptAt = 0L) else r
+        LvQueueEvent.UploadAgain -> if (r.state == LvQueueState.Started) r else r.copy(videos = r.videos.map { it.withoutSlot() }, state = LvQueueState.Uploading, failureCode = null, failureMessage = null, failureUntilMs = null, attempts = 0, nextAttemptAt = 0L)
+        is LvQueueEvent.Retrimmed -> if (r.state == LvQueueState.Started || !r.allUploaded) r else r.copy(
+            videos = r.videos.map { if (it.id == e.videoId) it.copy(trim = e.trim) else it }, state = LvQueueState.Quoting, shownCredits = e.shownCredits ?: r.shownCredits,
+            failureCode = null, failureMessage = null, failureUntilMs = null, attempts = 0, nextAttemptAt = 0L,
+        )
         // the runner re-enters every active state from the saved facts and reuses the same request id: nothing is lost and nothing starts twice
         LvQueueEvent.Restarted -> r
     }
@@ -144,6 +179,9 @@ object LvQueueMachine {
         is LvError.BadRequest -> e.code ?: "bad_request"
         else -> "error"
     }
+
+    /** Refusals of Start that work later with the same request (nothing was created, nothing charged). */
+    val RETRY_START_CODES = setOf("daily_limit", "server", "paused")
 
     /** True while the request still needs the runner. */
     fun active(r: LvRequest): Boolean = r.state != LvQueueState.Started && r.state != LvQueueState.Failed

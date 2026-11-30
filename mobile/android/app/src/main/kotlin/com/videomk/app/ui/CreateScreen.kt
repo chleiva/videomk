@@ -4,6 +4,8 @@ import com.videomk.app.core.AttachMenu
 import com.videomk.app.core.AddPhotosLogic
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
@@ -240,7 +242,9 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     var lvHintSeen by remember { mutableStateOf(lvPrefs?.hintSeen ?: true) }
     LaunchedEffect(lvMode) { if (lvMode && !lvHintSeen) { lvHintSeen = true; lvPrefs?.hintSeen = true } }
     var lvLengthOpen by remember { mutableStateOf(false) }
-    var lvStubId by remember { mutableStateOf<String?>(null) }
+    // the size and time sheet of a big video (from 1 GB) and the one-time ask for the notification permission, both before the request is saved
+    var lvOffer by remember { mutableStateOf<LvOfferState?>(null) }
+    var lvAfterAsk by remember { mutableStateOf<(() -> Unit)?>(null) }
     var lvTrimFor by remember { mutableStateOf<String?>(null) }
     var lvCut by remember { mutableStateOf(false) }
     val lvCutText = stringResource(R.string.lv_brief_cut)
@@ -291,14 +295,47 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         onSent()   // the new video is on the Videos tab as a Making card
     }
 
-    /** The Create tap of a video request. Slice B: the request is saved on the phone (durable queue entry LongVideoRequest) and the screen says so; sending it is slice C. */
+    /**
+     * Saves the request on the phone and hands it to the runner (R228 slice C): the upload, the exact price and Start all go on in the system's work while Create closes to Videos, where the
+     * banner shows the summary. One `client_request_id` per tap, saved before anything is sent. A big file asks its size and time first ([LvOfferSheet]).
+     */
+    fun sendLongVideo(req: com.videomk.app.core.LvRequest, wifiOnly: Boolean) {
+        val runner = container?.lvRunner ?: return
+        val posters = container.lvPosters
+        val saved = req.copy(wifiOnly = wifiOnly, videos = req.videos.map { v -> v.copy(poster = lv.footage.firstOrNull { it.id == v.id }?.poster?.let { b -> posters.save(v.id, b) }) })
+        // the picker's grant is temporary; asking to keep it lets the upload carry on after the app was closed
+        for (v in saved.videos) runCatching { context.contentResolver.takePersistableUriPermission(Uri.parse(v.uri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        runner.enqueue(saved)
+        haptic(true)
+        composer.clearAfterSend()
+        composer.dismissSheet()
+        onSent()   // the summary is on the Videos tab as a banner
+    }
+
+    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        container?.readyNotifier?.set(granted)
+        lvAfterAsk?.invoke(); lvAfterAsk = null
+    }
+
+    /** The Create tap of a video request: the permission is asked once, then the size sheet when the file is big, then the request is saved and sent. */
     fun tapLongVideo() {
         when (lvCta) {
             is com.videomk.app.core.LvCta.Create -> {
                 haptics.play(DesignTokens.Haptic.Send)
-                val req = composer.longVideo.toRequest(composer.text, person)
-                if (req != null) runCatching { container?.longVideoStore?.save(req.copy(id = lvStubId ?: req.id).also { lvStubId = it.id }) }
-                container?.undo?.say(context.getString(R.string.lv_coming_soon))   // STUB (R228 slice B): replaced by the upload and Start in slice C
+                val req = composer.longVideo.toRequest(composer.text, person) ?: return
+                val go = {
+                    val total = req.videos.sumOf { it.sizeBytes ?: 0L }
+                    val metered = container?.isMetered() == true
+                    val advice = com.videomk.app.core.RawUploadAdvice.advise(total, metered, container?.uploadSpeed())
+                    if (advice.needsConfirm) lvOffer = LvOfferState(req, advice, metered) else sendLongVideo(req, wifiOnly = false)
+                }
+                val notifier = container?.readyNotifier
+                if (notifier != null && lvPrefs != null && !lvPrefs.notifyAsked) {
+                    lvPrefs.notifyAsked = true
+                    if (notifier.permitted()) { notifier.set(true); go() }
+                    else if (Build.VERSION.SDK_INT >= 33) { lvAfterAsk = go; askNotify.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                    else go()
+                } else go()
             }
             com.videomk.app.core.LvCta.TrimTheVideo -> lvTrimFor = lv.readyFootage.maxByOrNull { it.billedSeconds ?: 0.0 }?.id
             is com.videomk.app.core.LvCta.NeedCredits -> onOpenWallet()
@@ -583,6 +620,8 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
         }
     }
 
+    lvOffer?.let { o -> LvOfferSheet(o.advice, o.metered, onGo = { wifi -> lvOffer = null; sendLongVideo(o.req, wifi) }, onCancel = { lvOffer = null }) }
+    LaunchedEffect(composer.attachRequests) { if (composer.attachRequests > 0) photoMenu = true }
     lvTrimFor?.let { id -> lv.footage.firstOrNull { it.id == id }?.let { f -> LvTrimScreen(f, composer.lvReader, composer.longVideo::quoteOne, onDone = { t -> composer.longVideo.setTrim(f.id, t); lvTrimFor = null }, onClose = { lvTrimFor = null }) } }
     if (lookSheet) LookSheet(composer) { lookSheet = false }
     if (castSheet) CharactersSheet(composer) { castSheet = false }
@@ -861,3 +900,6 @@ private fun KeepInMediaRow(composer: ComposerViewModel, api: com.videomk.app.cor
         Text(label, style = MaterialTheme.typography.labelLarge, color = if (allKept) Vmk.colors.textSecondary else Vmk.colors.primary)
     }
 }
+
+/** The size and time sheet of a big video, waiting for its answer: the request is saved only after "Upload". */
+private class LvOfferState(val req: com.videomk.app.core.LvRequest, val advice: com.videomk.app.core.RawAdvice, val metered: Boolean)

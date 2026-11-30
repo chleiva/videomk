@@ -637,6 +637,10 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     val lvOn: Boolean get() = caps.longVideo?.available == true && lvApi != null
     /** The server accepts a trim (R227): Trim is drawn only when this is true. Absent means false. */
     val lvTrimOn: Boolean get() = caps.longVideo?.trim == true
+    /** Counts requests to open the attach menu on arrival ("Choose another video" from a summary's failure screen). */
+    var attachRequests by mutableStateOf(0)
+        private set
+    fun requestAttachMenu() { attachRequests++ }
     /** The video(s) just picked on the phone become footage chips; the photos picked with them keep their own path. */
     fun addLongVideos(picks: List<com.videomk.app.core.LvPick>): com.videomk.app.core.LvAddResult { dictation.stop(); return longVideo.add(picks) }
     /** Removes every photo of the draft (the one tap of "Remove photos" under a video). */
