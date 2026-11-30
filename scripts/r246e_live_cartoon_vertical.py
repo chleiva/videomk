@@ -220,6 +220,8 @@ def main() -> None:
                 cost = float(row.get("cost_usd", {}).get("N", 0)) + float(row.get("c_render", {}).get("N", 0))   # the cap counts cost_usd + c_render (c_vidup and c_stt are inside cost_usd)
             except Exception:  # noqa: BLE001
                 pass
+            if (j or {}).get("eta") is not None or (j or {}).get("eta_seconds") is not None:   # R259: what the card said at this moment, to compare with the real time left afterwards
+                run.setdefault("eta_polls", []).append({"t": round(time.time() - t3), "status": (j or {}).get("status"), "eta": (j or {}).get("eta"), "eta_seconds": (j or {}).get("eta_seconds"), "p50": (j or {}).get("eta_seconds_p50"), "p90": (j or {}).get("eta_seconds_p90")})
             key = (st, (j or {}).get("status"), json.dumps((j or {}).get("making"), sort_keys=True)[:160])
             if key != last:
                 print(round(time.time() - t3), st, (j or {}).get("status"), "cost", round(cost, 3), json.dumps((j or {}).get("making"))[:160], flush=True)
