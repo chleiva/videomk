@@ -15,6 +15,8 @@ from ... import numfmt
 from ...canvas import Canvas, load_font, partial_polyline, with_alpha
 from ...easing import ease_in_out_cubic, ease_out_back, ease_out_cubic, progress, reveal_times
 from ..base import CONTENT_TOP, heading
+from .. import diagram_fit as fit
+from ..diagram_fit import NODE_LABEL_MAX, clamp_words
 from ..registry import Element
 
 
@@ -25,6 +27,11 @@ def _t(v: Any, n: int) -> str:
         return ""
     s = "".join(c if not unicodedata.category(c).startswith("C") else " " for c in str(v))
     return " ".join(s.split())[:n].rstrip()
+
+
+def _label(v: Any, n: int) -> str:
+    """`_t` for a label whose words must survive (R235): at most n characters, but cut at a word and ended with an ellipsis, never in the middle of a word (engine/scenes/diagram_fit.clamp_words)."""
+    return clamp_words(_t(v, 4000), n)
 
 
 def _num(v: Any) -> Optional[float]:
@@ -788,7 +795,7 @@ def _san_flowchart_once(p: Dict[str, Any]) -> Dict[str, Any]:
             n = {"label": n}
         if not isinstance(n, dict):
             continue
-        label = _t(n.get("label"), 28) or _t(n.get("id"), 28)
+        label = _label(n.get("label"), NODE_LABEL_MAX) or _label(n.get("id"), NODE_LABEL_MAX)   # R235: words are not cut at 28 characters any more
         if not label:
             continue
         nid = _t(n.get("id"), 20) or f"n{i + 1}"
@@ -806,7 +813,7 @@ def _san_flowchart_once(p: Dict[str, Any]) -> Dict[str, Any]:
 
     def ref(x: Any) -> Optional[str]:
         s = _t(x, 28)
-        return s if s in ids else by_label.get(s.lower())
+        return s if s in ids else by_label.get(_label(x, NODE_LABEL_MAX).lower()) or by_label.get(s.lower())
 
     edges: List[list] = []
     for e in _list(p.get("edges")):
@@ -817,7 +824,7 @@ def _san_flowchart_once(p: Dict[str, Any]) -> Dict[str, Any]:
         a, b = ref(e[0]), ref(e[1])
         if a is None or b is None or a == b or any(x[0] == a and x[1] == b for x in edges):
             continue
-        lab = _t(e[2], 12) if len(e) > 2 else ""
+        lab = _label(e[2], 24) if len(e) > 2 else ""
         edges.append([a, b, lab] if lab else [a, b])
     edges = edges[:16]
     if not edges:                                   # no wiring given: the nodes are a straight sequence
@@ -1033,6 +1040,42 @@ def _diamond(cx, cy, w, h) -> List[Tuple[float, float]]:
     return [(cx, cy - h / 2), (cx + w / 2, cy), (cx, cy + h / 2), (cx - w / 2, cy)]
 
 
+GROW = ((1.0, 1.0), (1.2, 1.12), (1.4, 1.25), (1.6, 1.4), (1.8, 1.55))   # R235: node size multipliers tried (width, height) before the type is allowed to shrink
+
+
+def _text_floor(lay: Dict[str, Any], nodes: List[Dict[str, Any]], tsz: float) -> float:
+    """The smallest share of the nominal type size (36 for a step, 30 for a decision, times the frame's scale) at which every node's label fits its node in this layout."""
+    sc = max(lay["scale"], 0.8)
+    worst = 1.0
+    for n in nodes:
+        cx, cy, w, h = lay["pos"][n["id"]]
+        if n["kind"] == "decision":
+            start, mw, mh = 30 * tsz * sc, w * 0.60, h * 0.58
+            nominal = 30 * tsz
+        else:
+            start, mw, mh = 36 * tsz * sc, w - 44, h - 18
+            nominal = 36 * tsz
+        size, _ = _MCV.fit_text(n["label"], "semibold", mw, mh, start, 18)
+        worst = min(worst, size / nominal)
+    return worst
+
+
+@lru_cache(maxsize=32)
+def _flow_fit(key: str, top: float, bottom: float, x0: float, x1: float, tall: bool, vertical: bool, tsz: float) -> Dict[str, Any]:
+    """The flowchart layout whose nodes are as small as they can be while every label keeps (nearly) the nominal type size: nodes grow before the type shrinks (R235).
+    Tries the sizes in GROW; the first at which every label fits at 92 % of the nominal size or more wins, otherwise the one that gives the largest type."""
+    nodes, edges = json.loads(key)
+    best, best_r = None, -1.0
+    for gw, gh in GROW:
+        lay = _flow_layout(key, top, bottom, x0, x1, None, 1.0, 12, gw, gh) if not tall else _flow_tall_layout(key, top, bottom, x0, x1, vertical, gw, gh)
+        r = _text_floor(lay, nodes, tsz)
+        if r >= 0.92:
+            return lay
+        if r > best_r + 1e-9:
+            best, best_r = lay, r
+    return best
+
+
 def flowchart_cues(props: Dict[str, Any], dur: float) -> List[float]:
     return [min(t, dur) for t in reveal_times(len(props["nodes"]), dur, props.get("cues"), first=0.14, last=0.76)]
 
@@ -1042,11 +1085,11 @@ def draw_flowchart(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th,
     fr = ctx.frame
     if fr.landscape:
         top = _top(cv, th, props, lt) - 2
-        lay = _flow_layout(_key(nodes, edges), top, ctx.bottom - 8)
+        lay = _flow_fit(_key(nodes, edges), top, ctx.bottom - 8, 140.0, 1780.0, False, False, 1.0)
         tsz, chip_sz = 1.0, 26
     else:
         top = _topt(cv, th, props, lt, ctx) - 2
-        lay = _flow_tall_layout(_key(nodes, edges), top, ctx.bottom - 8, ctx.box[0], ctx.box[2], fr.vertical)
+        lay = _flow_fit(_key(nodes, edges), top, ctx.bottom - 8, ctx.box[0], ctx.box[2], True, fr.vertical, fr.type_scale)
         tsz, chip_sz = fr.type_scale, int(26 * fr.type_scale * max(lay['scale'], 0.8))
     pos, back = lay["pos"], {tuple(b) for b in lay["back"]}
     kinds = {n["id"]: n["kind"] for n in nodes}
@@ -1067,17 +1110,29 @@ def draw_flowchart(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th,
         if len(e) > 2 and p > 0.85:
             segs = list(zip(route[:-1], route[1:]))
             cross = len(route) == 5
-            seg = segs[2] if cross else next((sg for sg in segs if math.hypot(sg[1][0] - sg[0][0], sg[1][1] - sg[0][1]) >= 70),
-                                             max(segs, key=lambda sg: math.hypot(sg[1][0] - sg[0][0], sg[1][1] - sg[0][1])))
+            chip_w = cv.measure(e[2], "semibold", chip_sz) + 24
+
+            def seg_len(sg):
+                return math.hypot(sg[1][0] - sg[0][0], sg[1][1] - sg[0][1])
+
+            def roomy(sg):              # R235: a chip needs the room of its own width (on a horizontal stretch) or height (on a vertical one), or it lands on a node
+                horiz_ = abs(sg[1][1] - sg[0][1]) < abs(sg[1][0] - sg[0][0])
+                return seg_len(sg) >= max(70.0, (chip_w + 16) if horiz_ else chip_sz * 1.5 + 24)
+            seg = segs[2] if cross else next((sg for sg in segs if roomy(sg)), max(segs, key=seg_len))
             (x1, y1), (x2, y2) = seg
             horiz = abs(y2 - y1) < abs(x2 - x1)
             mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+            ca = ease_out_cubic(progress(lt, start + 0.4, 0.3))
+            cw_ = cv.measure(e[2], "semibold", chip_sz) + 24
             if cross:
-                _chip(cv, th, e[2], mx, my, chip_sz, ease_out_cubic(progress(lt, start + 0.4, 0.3)), "semibold")
+                ccx, ccy = mx, my
             elif horiz:
-                _chip(cv, th, e[2], mx, my - 22, chip_sz, ease_out_cubic(progress(lt, start + 0.4, 0.3)), "semibold")
+                ccx, ccy = mx, my - 22
             else:
-                _chip(cv, th, e[2], mx + cv.measure(e[2], "semibold", chip_sz) / 2 + 22, my, chip_sz, ease_out_cubic(progress(lt, start + 0.4, 0.3)), "semibold")
+                ccx, ccy = mx + cv.measure(e[2], "semibold", chip_sz) / 2 + 22, my
+            bx0_, bx1_ = ctx.box[0], ctx.box[2]
+            ccx = max(bx0_ + cw_ / 2, min(bx1_ - cw_ / 2, ccx))     # R235: a longer label never leaves the frame's content margins
+            _chip(cv, th, e[2], ccx, ccy, chip_sz, ca, "semibold")
     sc = lay["scale"]
     for n in nodes:
         nid = n["id"]
@@ -1252,17 +1307,19 @@ def _topt(cv: Canvas, th, props: Dict[str, Any], lt: float, ctx, size: float = 4
 
 
 def _fit2(cv: Canvas, text: str, weight: str, w: float, h: float, start: float, min_size: float = 22, line_h: float = 1.18):
-    """Largest size whose wrapped block fits w x h, checking the WIDTH of every line too (an unbreakable word can be wider than the box); clips as a last resort."""
+    """Largest size whose wrapped block fits w x h, checking the WIDTH of every line too (an unbreakable word can be wider than the box).
+    R235: when nothing fits down to `min_size`, the type goes on down to 80 % of it (never below 16), and when even that does not fit, a word wider than the box is split with a hyphen
+    and every line is kept (the block may then be a little taller than h): a word is never dropped, a line never ended with an ellipsis."""
     size = float(start)
+    floor = max(16.0, min_size * 0.8)
     while True:
         lines = cv.wrap(text, weight, size, w)
         ok = len(lines) * size * line_h <= h and all(cv.measure(l, weight, size) <= w for l in lines)
-        if ok or size <= min_size:
+        if ok or size <= floor:
             break
-        size -= 2
+        size -= 2 if size > min_size else 1
     if not ok:
-        n = max(1, int(h // (size * line_h)))
-        lines = [_clip_w(cv, l, weight, size, w) for l in lines[:n]]
+        lines = fit.wrap_text(cv, text, size, w, True, weight)
     return size, lines
 
 
@@ -1643,13 +1700,14 @@ def _draw_matrix_tall(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, 
 
 
 # ---- flowchart (the drawer is shared with 16:9; only the layout differs): try top-to-bottom and one or two left-to-right bands, keep the largest nodes
-def _flow_tall_layout(key: str, top: float, bottom: float, x0: float, x1: float, vertical: bool) -> Dict[str, Any]:
-    """Top-to-bottom wherever the nodes stay readable (squat nodes and tight gaps in the square); otherwise the left-to-right bands whose nodes come out clearly larger."""
+def _flow_tall_layout(key: str, top: float, bottom: float, x0: float, x1: float, vertical: bool, gw: float = 1.0, gh: float = 1.0) -> Dict[str, Any]:
+    """Top-to-bottom wherever the nodes stay readable (squat nodes and tight gaps in the square); otherwise the left-to-right bands whose nodes come out clearly larger.
+    `gw`, `gh`: the node growth of `_flow_fit` (1.0 = the nodes of before)."""
     kh, gap = (1.2, 40.0) if vertical else (0.85, 26.0)
-    td = _flow_layout(key, top, bottom, x0, x1, ("td", 1), 1.2, 22, 1.12, kh, gap)
+    td = _flow_layout(key, top, bottom, x0, x1, ("td", 1), 1.2, 22, 1.12 * gw, kh * gh, gap)
     if td["scale"] >= 0.62:
         return td
-    alt = [_flow_layout(key, top, bottom, x0, x1, f, 1.2, 22, 1.12, kh) for f in (("ltr", 1), ("ltr", 2))]
+    alt = [_flow_layout(key, top, bottom, x0, x1, f, 1.2, 22, 1.12 * gw, kh * gh) for f in (("ltr", 1), ("ltr", 2))]
     best = max(alt, key=lambda l: l["scale"])
     return best if best["scale"] > td["scale"] * 1.3 else td
 

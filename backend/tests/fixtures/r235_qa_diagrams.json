@@ -1,0 +1,313 @@
+{
+ "source": "QA video 3513d5f8 'How British Colonialism Reshaped the World', v3 checkpoint (planner output before the sanitizer): the texts as the model wrote them",
+ "scenes": [
+  {
+   "type": "diagram",
+   "props": {
+    "title": "Metropole and colony",
+    "nodes": [
+     {
+      "id": "metropole",
+      "label": "Metropole (homeland)",
+      "icon": "crown"
+     },
+     {
+      "id": "colony",
+      "label": "Colony, kept separate",
+      "icon": "flag"
+     },
+     {
+      "id": "interests",
+      "label": "Colony's interests come second"
+     }
+    ],
+    "edges": [
+     [
+      "metropole",
+      "colony",
+      "rule"
+     ],
+     [
+      "colony",
+      "interests",
+      "interests"
+     ]
+    ],
+    "style": "cards",
+    "accent": "amber",
+    "emphasis": 0
+   }
+  },
+  {
+   "type": "diagram",
+   "props": {
+    "title": "Divide and rule",
+    "nodes": [
+     {
+      "id": "rule",
+      "label": "Colonial rule",
+      "icon": "crown"
+     },
+     {
+      "id": "a",
+      "label": "Tribal identity A",
+      "icon": "people"
+     },
+     {
+      "id": "b",
+      "label": "Tribal identity B",
+      "icon": "people"
+     }
+    ],
+    "edges": [
+     [
+      "rule",
+      "a",
+      "sorted"
+     ],
+     [
+      "rule",
+      "b",
+      "sorted"
+     ],
+     [
+      "a",
+      "b",
+      "played against"
+     ]
+    ],
+    "style": "cards",
+    "accent": "amber",
+    "emphasis": 0
+   }
+  },
+  {
+   "type": "diagram",
+   "props": {
+    "title": "Colony to metropole",
+    "nodes": [
+     {
+      "id": "c",
+      "label": "Colony",
+      "icon": "globe"
+     },
+     {
+      "id": "g",
+      "label": "Raw goods",
+      "icon": "box"
+     },
+     {
+      "id": "r",
+      "label": "Revenue",
+      "icon": "coins"
+     },
+     {
+      "id": "m",
+      "label": "Distant metropole",
+      "icon": "building"
+     }
+    ],
+    "edges": [
+     [
+      "c",
+      "g"
+     ],
+     [
+      "g",
+      "m"
+     ],
+     [
+      "c",
+      "r",
+      "revenue"
+     ],
+     [
+      "r",
+      "m",
+      "profit"
+     ]
+    ],
+    "style": "pills",
+    "accent": "indigo",
+    "emphasis": 3
+   }
+  },
+  {
+   "type": "flowchart",
+   "props": {
+    "title": "How the drain worked",
+    "nodes": [
+     {
+      "id": "a",
+      "label": "Indian exports",
+      "kind": "start"
+     },
+     {
+      "id": "b",
+      "label": "Foreign earnings go to Britain",
+      "kind": "step"
+     },
+     {
+      "id": "c",
+      "label": "Producers paid in rupees",
+      "kind": "step"
+     },
+     {
+      "id": "d",
+      "label": "Paid from India's own budget",
+      "kind": "end"
+     }
+    ],
+    "edges": [
+     [
+      "a",
+      "b"
+     ],
+     [
+      "b",
+      "c"
+     ],
+     [
+      "c",
+      "d"
+     ]
+    ]
+   }
+  },
+  {
+   "type": "diagram",
+   "props": {
+    "title": "Colonies serve a distant metropole",
+    "nodes": [
+     {
+      "id": "c",
+      "label": "Colonies organised",
+      "icon": "globe"
+     },
+     {
+      "id": "i",
+      "label": "Interests of metropole",
+      "icon": "coins"
+     },
+     {
+      "id": "h",
+      "label": "The home power",
+      "icon": "building"
+     },
+     {
+      "id": "p",
+      "label": "Not the people there",
+      "icon": "people"
+     }
+    ],
+    "edges": [
+     [
+      "c",
+      "i",
+      "around"
+     ],
+     [
+      "i",
+      "h",
+      "of"
+     ],
+     [
+      "h",
+      "p",
+      "not for"
+     ]
+    ],
+    "style": "pills",
+    "accent": "indigo",
+    "emphasis": 1
+   }
+  },
+  {
+   "type": "diagram",
+   "props": {
+    "title": "How the Crown governed India",
+    "nodes": [
+     {
+      "id": "crown",
+      "label": "British Crown",
+      "icon": "crown"
+     },
+     {
+      "id": "army",
+      "label": "Company armies join British Army",
+      "icon": "shield"
+     },
+     {
+      "id": "sec",
+      "label": "Secretary of State, London",
+      "icon": "building"
+     },
+     {
+      "id": "vice",
+      "label": "Viceroy in India",
+      "icon": "user"
+     }
+    ],
+    "edges": [
+     [
+      "crown",
+      "army"
+     ],
+     [
+      "crown",
+      "sec"
+     ],
+     [
+      "sec",
+      "vice",
+      "replaced Company"
+     ]
+    ],
+    "style": "cards",
+    "accent": "indigo",
+    "emphasis": 2
+   }
+  },
+  {
+   "type": "diagram",
+   "props": {
+    "title": "Why keep colonial borders?",
+    "nodes": [
+     {
+      "id": "a",
+      "label": "Redraw the map"
+     },
+     {
+      "id": "b",
+      "label": "Rival claims"
+     },
+     {
+      "id": "c",
+      "label": "Civil wars"
+     },
+     {
+      "id": "d",
+      "label": "Regional instability"
+     }
+    ],
+    "edges": [
+     [
+      "a",
+      "b"
+     ],
+     [
+      "b",
+      "c"
+     ],
+     [
+      "c",
+      "d"
+     ]
+    ],
+    "style": "pills",
+    "accent": "amber",
+    "emphasis": 3
+   }
+  }
+ ]
+}
