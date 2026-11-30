@@ -390,19 +390,24 @@ Where: the AI-Generated Content declaration or questions (verify wording in the 
 
 ### App access instructions (paste into App access > Add instructions)
 
+Filled 30 Nov 2026 from `docs/REVIEW_ACCOUNTS_2026-11-30.md`. The email, the credits and the minutes are final for QA; **the password is not in this file**: copy it from `/Users/chleiva/.videomk-review-accounts` (entry `qa` or `prod`, `google`) when you paste. For the production listing run `review_account.py ensure --stage prod --store google` first (prod does not exist yet) and keep the same text. Steps checked against the Android strings (`strings_bar.xml`, `strings_account.xml`, `strings_consent.xml`, `strings_library.xml`) and the hosted sign-in page on 30 Nov 2026.
+
 ----8<----
 All of the app needs a sign-in.
-1. Open the app and tap "Use email" (or "Continue with email").
-2. Email: <demo email>
+1. Open the app and tap "Use email". (If your build shows one button, "Sign in or create account", tap that.) A sign-in page opens.
+2. Email address: review-google@videomk.com
 3. Password: <demo password>
-This is a normal account with <credits> credits. A video of 1 minute costs 1 credit.
-To test: tap the round plus button, type "A short video about how rainbows form", tap Create. The first time you are asked to agree to AI data use: tap "Agree and continue". The video appears in the Videos tab in about <N> minutes.
-Report a video: open the finished video, tap the ... menu, tap "Report this video".
-Delete the account: tap the round profile button, then "Delete account".
+Tap "Sign in". Please do not use "Create an account" or "Forgot your password?": this account has no mailbox, and nothing is sent by email.
+This is a normal account (Pro plan), not an unlimited one. It has 20 credits. A video of up to 1 minute costs 1 credit. Two sample videos are already in the Videos tab.
+To test: tap the round "New video" button at the bottom right, type "A short video about how rainbows form", tap "Create". The first time you are asked to agree to AI data use: tap "Agree and continue". The video appears in the Videos tab in about 4 minutes for a 30 second video.
+Report a video: open a finished video, tap the "More" button (three dots), tap "Report this video".
+Delete the account: tap the round button at the top right with the letter R (Settings), then "Delete my account...", type DELETE and tap "Delete my account". You may be asked to sign in again first, with the same email and password.
 No two-factor step, no phone number, no one-time code is needed.
 ----8<----
 
-Why: sign-in `strings`, `SignInScreen.kt`. Prerequisite: the production backend and a real reviewer account must exist (audit item 3). Use the same account on the Pre-launch report.
+What changed from the first draft (it did not match the app): the new-video button is a round button with a play and sparkle icon named "New video", not a plus; the account entry is the Settings button at the top right (it shows the first letter of the email), not a "profile button", and the row says "Delete my account..." and asks you to type DELETE; the sign-in page has "Email address", "Password" and "Sign in". Measured on QA, 30 Nov 2026: two 30 second sample videos took 3.9 and 4.1 minutes from Create to ready (Real look, 1080p), at USD 0.056 and 0.046 of cost.
+
+Why: sign-in `strings`, `SignInScreen.kt`. Use the same account on the Pre-launch report. Prerequisite for the production listing: the production backend and the same account on prod.
 
 ### Foreground service declarations
 
