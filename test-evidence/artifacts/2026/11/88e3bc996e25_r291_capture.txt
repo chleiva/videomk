@@ -1,0 +1,1 @@
+clip ok: 15521 bytes, 3.07 s, aac mono 16 kHz; pipe bytes 99200; level 1.2207403790398877E-4; capture live after stop: false

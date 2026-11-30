@@ -112,6 +112,7 @@ import com.videomk.app.core.ProgressEstimator
 import com.videomk.app.core.VideoItem
 import com.videomk.app.core.VideoStatus
 import kotlinx.coroutines.delay
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 
 private class Example(@androidx.annotation.StringRes val text: Int, @androidx.annotation.StringRes val chip: Int, @androidx.annotation.StringRes val tag: Int, val minutes: Double?, val photos: Boolean)
@@ -221,7 +222,7 @@ fun LibraryScreen(
                             items(rows, key = { it.key }, contentType = { it::class }) { row ->
                                 when (row) {
                                     is com.videomk.app.core.FeedRow.Live -> when (val entry = row.entry) {
-                                        is LibraryEntry.Pending -> PendingCard(entry.pending, onMobileData = { app.useMobileData() }, onSkip = { app.skipFailedVideos(entry.pending.id) }, onRetry = { app.retry(entry.pending.id) }, onDismiss = { app.removePending(entry.pending.id) }, onEdit = { app.editPending(entry.pending.id)?.let { e -> newVideo(null); composer.text = e.prompt; composer.restoreAttachments(e.restore, container?.mediaApi) } })
+                                        is LibraryEntry.Pending -> PendingCard(entry.pending, onMobileData = { app.useMobileData() }, onSkip = { app.skipFailedVideos(entry.pending.id) }, onRetry = { app.retry(entry.pending.id) }, onTryNow = { app.tryNow(entry.pending.id) }, onDismiss = { app.removePending(entry.pending.id) }, onEdit = { app.editPending(entry.pending.id)?.let { e -> newVideo(null); composer.text = e.prompt; composer.restoreAttachments(e.restore, container?.mediaApi) } })
                                         is LibraryEntry.Video -> MakingCard(rememberMakingSnapshot(entry.video, state), Modifier.animateItem().testTag("runningRow"), onClick = { onOpenVideo(entry.video.id) }, videoId = entry.video.id)
                                     }
                                     // the Making card settles into the poster: the same list item, cross-faded by the list's own item animation
@@ -409,7 +410,7 @@ fun rememberMakingSnapshot(video: VideoItem, state: AppState): MakingSnapshot {
 
 /** The request is on its way (or failed before the server answered): the same card as a running one, so the list never jumps. */
 @Composable
-private fun PendingCard(pending: PendingVideo, onRetry: () -> Unit, onDismiss: () -> Unit, onEdit: (() -> Unit)? = null, onMobileData: () -> Unit = {}, onSkip: () -> Unit = {}) {
+internal fun PendingCard(pending: PendingVideo, onRetry: () -> Unit, onDismiss: () -> Unit, onEdit: (() -> Unit)? = null, onMobileData: () -> Unit = {}, onSkip: () -> Unit = {}, onTryNow: () -> Unit = {}) {
     val failure = pending.state as? PendingVideo.State.Failed
     if (failure != null) {
         // the server refused the request itself: a plain sentence and "Edit and send again" (the same request would be refused the same way); a lost connection or a hiccup offers Try again
@@ -419,36 +420,53 @@ private fun PendingCard(pending: PendingVideo, onRetry: () -> Unit, onDismiss: (
     }
     val st = pending.state
     val pct = pending.uploadPercent
-    val line = when (st) {
+    // R293: the countdown of a planned retry ticks once a second, only while this card is on screen and the app is in front (it stops with the card, the screen or the app); no other state needs a clock
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val retryAt = (st as? PendingVideo.State.Retrying)?.atMillis ?: 0L
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    if (retryAt > 0) LaunchedEffect(retryAt) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) { now = System.currentTimeMillis(); if (now >= retryAt) break; delay(1000) }
+        }
+    }
+    val counting = com.videomk.app.core.QueueWords.counting(st, now)
+    val line = com.videomk.app.core.QueueWords.line(st, now) ?: when (st) {
         is PendingVideo.State.Uploading -> if (pct != null) stringResource(R.string.cx_phase_upload_row, pct) else stringResource(R.string.lib_pending_uploading, minOf(st.done + 1, st.total), st.total)
-        is PendingVideo.State.VideosFailed -> androidx.compose.ui.res.pluralStringResource(R.plurals.cx_up_failed, st.count, st.count)
-        PendingVideo.State.Waiting -> stringResource(R.string.queue_waiting)
+        is PendingVideo.State.VideosFailed -> com.videomk.app.core.QueueWords.failedHeadline(st.count)   // R293: "1 video didn't upload"
         PendingVideo.State.Paused -> stringResource(R.string.queue_paused)
         PendingVideo.State.WaitingWifi -> stringResource(R.string.cx_up_wifi)   // R249 (spec 3.6)
         else -> stringResource(R.string.lib_pending_sending)
     }
     // R205: waiting or paused (no connection): a calm card that says so, with Remove (nothing is lost until the person says so); it goes on by itself
-    val calm = st == PendingVideo.State.Waiting || st == PendingVideo.State.Paused || st == PendingVideo.State.WaitingWifi || st is PendingVideo.State.VideosFailed
+    val calm = st == PendingVideo.State.Waiting || st is PendingVideo.State.Retrying || st == PendingVideo.State.SignIn || st == PendingVideo.State.Paused || st == PendingVideo.State.WaitingWifi || st is PendingVideo.State.VideosFailed
     // R253 (C4, mockup 08): the real share of the upload as one thin bar, and "3.4 GB · about 6 min left": the time only from a speed this phone measured (never invented)
     val container = LocalContainerOrNull.current
-    val subLine = if (pending.bytesLeft > 0) {
+    val subLine = if (st is PendingVideo.State.VideosFailed) com.videomk.app.core.QueueWords.whyLine(st.why, st.count, st.detail) else if (pending.bytesLeft > 0) {
         val size = com.videomk.app.core.RawUploadAdvice.sizeText(pending.bytesLeft)
         val speed = container?.uploadSpeed()?.takeIf { it > 0 }
         if (st == PendingVideo.State.WaitingWifi || speed == null) stringResource(R.string.cx_progress_size_only, size)
         else stringResource(R.string.cx_progress_size, size, com.videomk.app.core.WholeRules.lengthText((pending.bytesLeft / speed).toLong().coerceAtLeast(1)))
     } else null
     val snapshot = MakingSnapshot.pending(pending.shownTitle, line, if (st is PendingVideo.State.Uploading) 0.2 * st.done / maxOf(st.total, 1) else 0.0, waiting = calm)
-        .copy(progress = pct?.takeIf { st is PendingVideo.State.Uploading || st == PendingVideo.State.WaitingWifi || st == PendingVideo.State.Paused }?.let { it / 100f }, subLine = subLine, percentLine = st is PendingVideo.State.Uploading && pct != null)
-    if (snapshot.percentLine) QuarterAnnouncer(pct ?: 0, line)
+        .copy(progress = pct?.takeIf { st is PendingVideo.State.Uploading || st == PendingVideo.State.WaitingWifi || st == PendingVideo.State.Paused }?.let { it / 100f }, subLine = subLine, percentLine = (st is PendingVideo.State.Uploading && pct != null) || counting)
+    if (snapshot.percentLine && !counting) QuarterAnnouncer(pct ?: 0, line)
+    RetryAnnouncer(if (st !is PendingVideo.State.Retrying) 0 else if (counting) 1 else 2, line)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         MakingCard(snapshot, Modifier.testTag("pendingRow"))
-        if (st is PendingVideo.State.VideosFailed) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            if (st.canRetry) TextAction(stringResource(R.string.cx_up_retry), onRetry, Modifier.testTag("pendingRetryVideos"))
-            TextAction(stringResource(R.string.cx_up_skip), onSkip, Modifier.testTag("pendingSkipVideos"))
-            TextAction(stringResource(R.string.common_remove), onDismiss, Modifier.testTag("removeQueuedButton"), color = Vmk.colors.textSecondary)
+        if (st is PendingVideo.State.VideosFailed) {
+            // R293: what each action does, in one small line with the real count of what stays in the video; with nothing else in it, skipping is not offered
+            val skipLine = com.videomk.app.core.QueueWords.skipLine(st.count, st.staying)
+            if (skipLine != null) Text(skipLine, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.padding(horizontal = 4.dp).testTag("pendingSkipLine"))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (st.canRetry) TextAction(stringResource(R.string.cx_up_retry), onRetry, Modifier.testTag("pendingRetryVideos"))
+                if (skipLine != null) TextAction(com.videomk.app.core.QueueWords.skipLabel(st.count), onSkip, Modifier.testTag("pendingSkipVideos"))
+                TextAction(stringResource(R.string.common_remove), onDismiss, Modifier.testTag("removeQueuedButton"), color = Vmk.colors.textSecondary)
+            }
         } else if (calm) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             // one tap lifts the Wi-Fi hold for what is queued (no dialog); Remove stays
             if (st == PendingVideo.State.WaitingWifi) TextAction(stringResource(R.string.cx_up_mobile), onMobileData, Modifier.testTag("pendingMobileData"))
+            // R293: a planned retry can be sent at once; while the try runs there is nothing to tap
+            if (counting) TextAction(stringResource(R.string.queue_try_now), onTryNow, Modifier.testTag("pendingTryNow"))
             TextAction(stringResource(R.string.common_remove), onDismiss, Modifier.testTag("removeQueuedButton"), color = Vmk.colors.textSecondary)
         }
     }
@@ -582,6 +600,14 @@ fun ProblemCard(app: AppViewModel, v: VideoItem, state: AppState, modifier: Modi
     }
 }
 
+
+/** R293: a card that turns into "a problem, trying again in..." is said once at the change ("Trying again…" is a live line and says itself), never at each second of the countdown and not when the card merely scrolls into view. [phase]: 0 not a retry, 1 counting, 2 trying now. */
+@Composable
+internal fun RetryAnnouncer(phase: Int, line: String) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    var last by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(phase) { if (last != null && last != phase && phase == 1) view.announceForAccessibility(line); last = phase }
+}
 
 /** R253 (spec 4): a moving percent is NOT read at every step: TalkBack hears it at 25, 50, 75 and 100 percent only (and a change of state is the live line's own business). */
 @Composable

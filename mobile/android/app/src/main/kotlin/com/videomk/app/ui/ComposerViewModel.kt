@@ -172,8 +172,11 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     /** The real call (null in a build without a server): without it the mic is the phone's own. */
     fun attachDictationService(service: DictationService?) { dictationService = service }
 
+    /** R291: from Android 13 ONE capture feeds both the clip and the phone's recognizer (live text); before that, today's two clients of the microphone. */
+    private val nativeDictation = DictationController(app)
+    private val clipRecorder: com.videomk.app.core.ClipRecorder = if (android.os.Build.VERSION.SDK_INT >= com.videomk.app.core.RecognizerAudio.MIN_SDK) com.videomk.app.data.AudioRecordClip().also { nativeDictation.audioFeed = it } else MediaRecorderClip(app)
     val better = BetterDictationEngine(
-        native = DictationController(app), recorder = MediaRecorderClip(app), scope = viewModelScope, tempDir = { dictationDir },
+        native = nativeDictation, recorder = clipRecorder, scope = viewModelScope, tempDir = { dictationDir },
         service = { dictationService }, caps = { caps.dictation }, preferred = { betterDictationOn }, language = { Txt.localeTag },
     ).also { d ->
         d.onText = { text = it }
@@ -415,6 +418,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         is com.videomk.app.core.WaitState.Ready -> com.videomk.app.core.ItemState.Ready
         is com.videomk.app.core.WaitState.Held -> com.videomk.app.core.ItemState.Held(s.wifi)
         is com.videomk.app.core.WaitState.Failed -> com.videomk.app.core.ItemState.Failed(s.canRetry)
+        is com.videomk.app.core.WaitState.Backoff -> com.videomk.app.core.ItemState.Waiting   // R294: waiting for its next automatic try (the panel says when)
         is com.videomk.app.core.WaitState.Busy -> if (w.phase == com.videomk.app.core.RawPhase.Waiting && w.sent == 0L) com.videomk.app.core.ItemState.Waiting else com.videomk.app.core.ItemState.Sending(s.percent)
         com.videomk.app.core.WaitState.Lost -> com.videomk.app.core.ItemState.Failed(false)
     }

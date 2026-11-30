@@ -66,7 +66,7 @@ class UploadSmoothTest {
     private val sources = RawSources { item -> object : RawSource { override val length = item.size; override fun open(offset: Long): InputStream = ByteArrayInputStream(ByteArray(0)) } }
     private fun queue(
         api: MediaApi, up: RawUploader, file: MemoryJournalFile? = null, hashed: MutableList<String> = mutableListOf(), parallel: Int = 3, pace: () -> RawPace = { RawPace.FULL },
-        wait: suspend (Long) -> Unit = { delay(it) }, hasher: suspend (RawItem) -> String? = { hashed += it.id; "h-" + it.id }, storage: QueueStorage = MemoryQueueStorage(),
+        wait: suspend (Long) -> Unit = { clock += it; delay(it) }, hasher: suspend (RawItem) -> String? = { hashed += it.id; "h-" + it.id }, storage: QueueStorage = MemoryQueueStorage(),
     ) = RawVideoQueue(api, storage, sources, up, hasher = hasher, wait = wait, now = { clock }, parallel = parallel, tries = 3, backoffMillis = { 0 }, pace = pace, journal = file?.let { QueueJournal(it) })
 
     // ---- the journal
@@ -144,7 +144,7 @@ class UploadSmoothTest {
             override suspend fun post(url: String, fields: Map<String, String>, contentType: String, source: RawSource, progress: (Long) -> Unit) { for (i in 1..20) { delay(100); progress(source.length * i / 20) } }
             override suspend fun putPart(url: String, source: RawSource, offset: Long, length: Long, progress: (Long) -> Unit) = "e"
         }
-        val q = queue(Api(), up, MemoryJournalFile(), wait = { delay(it) })
+        val q = queue(Api(), up, MemoryJournalFile(), wait = { clock += it; delay(it) })
         q.enqueue((0 until 60).map { raw("V$it") })
         var emissions = 0
         val c = backgroundScope.launch { q.ui.collect { emissions++ } }

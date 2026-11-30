@@ -24,6 +24,8 @@ interface ClipRecorder {
     fun abort()
     /** The input level since the last call, 0..1 (for the live bars). Recorders that cannot say answer 0. */
     fun level(): Double = 0.0
+    /** R291: this recorder owns the one microphone capture and gives the recognizer the same audio: it must be started BEFORE the recognizer, which then reads the shared audio instead of opening the microphone. */
+    val sharesMicrophone: Boolean get() = false
 }
 
 /**
@@ -145,10 +147,12 @@ class BetterDictationEngine(
             return
         }
 
-        native.start(currentText, permission)           // the live preview
-        if (!native.isListening) native.clearHint()     // no recognizer here: record anyway, without a preview
         val f = File(tempDir(), "dictation-${UUID.randomUUID()}.m4a")
+        val shared = recorder.sharesMicrophone
+        // R291: with ONE capture (shared) the recorder starts first and the recognizer reads its audio; otherwise (today's way) the recognizer starts first and the recorder is a second client of the microphone
+        if (!shared) { native.start(currentText, permission); if (!native.isListening) native.clearHint() }   // the live preview; no recognizer here: record anyway, without a preview
         val ok = try { f.parentFile?.mkdirs(); recorder.start(f) } catch (e: Throwable) { false }
+        if (ok && shared) { native.start(currentText, permission); if (!native.isListening) native.clearHint() }
         if (!ok) {
             runCatching { f.delete() }
             if (!native.isListening) native.start(currentText, permission)   // nothing is recording and no preview: let the native path say why

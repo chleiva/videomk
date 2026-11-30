@@ -72,7 +72,7 @@ class WholeVideosTest {
     private var clock = 5_000L
     private fun queue(up: RawUploader = PartUp(), storage: QueueStorage = MemoryQueueStorage(), a: MediaApi = api, keepDone: Boolean = true) =
         RawVideoQueue(a, storage, { item -> object : RawSource { override val length = item.size; override fun open(offset: Long): InputStream = ByteArrayInputStream(ByteArray(0)) } }, up,
-            hasher = { null }, wait = { }, now = { clock }, tries = 3, backoffMillis = { 0 }, keepDone = keepDone)
+            hasher = { null }, wait = { clock += it }, now = { clock }, tries = 3, backoffMillis = { 0 }, keepDone = keepDone)
     private fun RawVideoQueue.byId(id: String) = items.value.first { it.id == id }
 
     private fun capsJson(flag: String, limits: String = "") = Json.parseToJsonElement("""{"enabled":true,"available":true,"paused":false,"clips_per_day":3,"clips_left_today":3,"clips_per_video":2,"max_bytes":26214400,"used_seconds":15$flag$limits}""").jsonObject
@@ -154,7 +154,7 @@ class WholeVideosTest {
         assertEquals("You have a lot of videos waiting to be used. Try again after your video is made.", q.byId("b").failure!!.text())
         assertTrue("Try again is the next step", RawProblem.TransientFull.retry)
         assertEquals(RawPhase.Ready, q.byId("a").phase); assertEquals(RawPhase.Ready, q.byId("c").phase)
-        assertEquals(WaitState.Failed(true), WaitMapping.ofRaw(q.byId("b")))
+        assertEquals(WaitState.Failed(true, WaitWhy.TooMany), WaitMapping.ofRaw(q.byId("b")))
     }
 
     // ---- limits
@@ -216,7 +216,7 @@ class WholeVideosTest {
     @Test fun `a Wi-Fi-only whole video is held (tile and card say Waiting for Wi-Fi), and goes when told to`() = runTest {
         var metered = true
         val q = RawVideoQueue(api, MemoryQueueStorage(), { item -> object : RawSource { override val length = item.size; override fun open(offset: Long): InputStream = ByteArrayInputStream(ByteArray(0)) } }, PartUp(),
-            wait = { }, now = { clock }, tries = 3, backoffMillis = { 0 }, metered = { metered }, keepDone = true)
+            wait = { clock += it }, now = { clock }, tries = 3, backoffMillis = { 0 }, metered = { metered }, keepDone = true)
         q.enqueue(listOf(whole("w1").copy(wifiOnly = true)))
         assertEquals(WaitState.Held(true, 200 * MIB), WaitMapping.ofRaw(q.byId("w1")))
         q.run(); assertEquals("nothing went while held", 0, api.inits.size)

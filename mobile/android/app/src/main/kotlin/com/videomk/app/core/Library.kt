@@ -28,8 +28,17 @@ data class PendingVideo(
     val shownTitle: String get() = title?.takeIf { it.isNotBlank() } ?: brief.ifBlank { Txt.s(R.string.lib_new_video) }   // a video made from media alone has no words: "New video"
     sealed interface State {
         data object Sending : State
-        /** R205: saved on the phone, waiting for its turn to be sent ("Waiting to send"). */
+        /** R205: saved on the phone, about to be sent: a moment ("Sending your request…"). R293: the other reasons for waiting have their own states below, so the card never says only "waiting". */
         data object Waiting : State
+        /** R293: phone videos are still being cut, uploaded or prepared before the request can go ("Getting your videos ready, 3 of 12"). */
+        data class Preparing(val done: Int, val total: Int) : State
+        /**
+         * R293: the server answered with a problem and the app tries again by itself. [atMillis] is when (the countdown shows the seconds left); 0 or a time already past: the try is running now
+         * ("Trying again…"). Derived from the saved request (`attempts`, `nextAttemptAt`), so it survives a restart.
+         */
+        data class Retrying(val atMillis: Long) : State
+        /** R293: nobody is signed in: the request waits and goes on after the next sign in ("Sign in to continue"). */
+        data object SignIn : State
         /** R205: no connection: nothing is lost, it goes on by itself when the connection is back ("Paused: no connection"). */
         data object Paused : State
         /** R249 (spec 3.6): mobile data with a lot still to send: "Waiting for Wi-Fi", with one tap "Use mobile data". Goes on by itself on Wi-Fi. */
@@ -37,7 +46,9 @@ data class PendingVideo(
         /** Photos going up before the video is requested. */
         data class Uploading(val done: Int, val total: Int) : State
         /** R253 (spec 3.15): [count] phone videos did not upload: the card offers Try again and "Skip them". */
-        data class VideosFailed(val count: Int, val canRetry: Boolean = true) : State
+        data class VideosFailed(val count: Int, val canRetry: Boolean = true,
+            /** R293: why, when the app knows (null: not known, the card says only that they did not upload), the server's sentence with the real limit for a single video, and how many things stay in the video when the failed ones are skipped. */
+            val why: WaitWhy? = null, val detail: String? = null, val staying: Int = 0) : State
         data class Accepted(val videoId: String) : State
         /** [editable]: the server refused the request itself (a check, the plan, a clip count): sending the same thing again would fail the same way, so the card offers "Edit and send again". */
         data class Failed(val message: String, val editable: Boolean = false) : State

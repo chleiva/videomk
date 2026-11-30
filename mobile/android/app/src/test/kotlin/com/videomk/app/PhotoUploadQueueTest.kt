@@ -56,7 +56,7 @@ class PhotoUploadQueueTest {
     }
 
     private fun TestScope.queue(s: Sender, journal: FilePhotoJournal? = null, tries: Int = 3, onChange: (Map<String, PhotoUp>) -> Unit = {}) =
-        PhotoUploadQueue(backgroundScope, s.send, gate, onChange, journal, { now }, retryWait = { kotlinx.coroutines.delay(1_000L * it) }, offlineLookMillis = 20_000, tries = tries)
+        PhotoUploadQueue(backgroundScope, s.send, gate, onChange, journal, { now + testScheduler.currentTime }, jitter = { 0.5 }, retryWait = { kotlinx.coroutines.delay(1_000L * it) }, offlineLookMillis = 20_000, tries = tries)
 
     @Test fun `photos go up in the order attached, three at a time, and a finished one lets the next begin`() = runTest(StandardTestDispatcher()) {
         val s = Sender(); val q = queue(s)
@@ -85,20 +85,37 @@ class PhotoUploadQueueTest {
         q.retry("p4"); runCurrent(); assertEquals(PhotoUp.Failed(canRetry = false), q.states["p4"])   // nothing to send again
     }
 
-    @Test fun `three failed tries are didn't upload, the others are untouched, and Try again sends it again`() = runTest(StandardTestDispatcher()) {
+    @Test fun `three quick tries, then the app waits on the ladder and tries again by itself, and an hour of failures in a row is didn't upload with Try again`() = runTest(StandardTestDispatcher()) {
         val s = Sender(); val q = queue(s)
         q.add(photo(1)); q.add(photo(2)); runCurrent()
         s.finish(2)
         s.fail(1, ApiError.Invalid("storage refused")); runCurrent()
         assertEquals(PhotoUp.Queued, q.states["p1"]); advanceTimeBy(1_001); runCurrent()                 // try 2 after a short wait
-        s.gates.getValue(1).let { }   // the first gate is already done: each try makes a new one
         s.fail(1, ApiError.Invalid("again")); runCurrent(); advanceTimeBy(2_001); runCurrent()
         s.fail(1, ApiError.Invalid("third")); runCurrent()
-        assertEquals(PhotoUp.Failed(canRetry = true), q.states["p1"]); assertEquals(1, q.failedCount)
+        // R294: not "didn't upload": it waits 5 s (the first step of the ladder) and tries again by itself
+        assertEquals(PhotoUp.Queued, q.states["p1"]); assertEquals(0, q.failedCount); assertEquals(3, s.started.count { it == 1 })
+        advanceTimeBy(4_999); runCurrent(); assertEquals("not before the wait is over", 3, s.started.count { it == 1 })
+        advanceTimeBy(2); runCurrent(); assertEquals(4, s.started.count { it == 1 })
         assertTrue(q.states["p2"] is PhotoUp.Done)
-        assertEquals(3, s.started.count { it == 1 })
+        // it keeps failing: the wait grows 15 s, 30 s, 1, 2, 5, 10 minutes, then 15 minutes; after an hour in a row the person is asked
+        var guard = 0; val begun = testScheduler.currentTime
+        while (q.states["p1"] !is PhotoUp.Failed && guard++ < 60) { s.fail(1, ApiError.Invalid("still")); runCurrent(); advanceTimeBy(900_001); runCurrent() }
+        assertEquals(PhotoUp.Failed(canRetry = true), q.states["p1"]); assertEquals(1, q.failedCount)
+        assertTrue("about an hour later (${testScheduler.currentTime - begun} ms)", testScheduler.currentTime - begun >= 2_000_000L)
         q.retry("p1"); runCurrent(); assertEquals(PhotoUp.Uploading, q.states["p1"]); s.finish(1); runCurrent()
         assertEquals(PhotoUp.Done("srv1"), q.states["p1"]); assertEquals(0, q.failedCount)
+    }
+
+    @Test fun `a photo that failed three times and then works never shows as failed, and Try now skips the wait`() = runTest(StandardTestDispatcher()) {
+        val s = Sender(); val q = queue(s)
+        q.add(photo(1)); runCurrent()
+        repeat(2) { s.fail(1, ApiError.Server); runCurrent(); advanceTimeBy(3_000); runCurrent() }
+        s.fail(1, ApiError.Server); runCurrent()
+        assertEquals(PhotoUp.Queued, q.states["p1"]); assertEquals(3, s.started.size)
+        assertEquals(1, q.tryNow()); runCurrent()                                                           // no 5 s wait
+        assertEquals(4, s.started.size); s.finish(1); runCurrent()
+        assertEquals(PhotoUp.Done("srv1"), q.states["p1"]); assertEquals(0, q.failedCount); assertEquals(0, q.tryNow())
     }
 
     @Test fun `a lost connection is no try - the photo waits for the connection and goes on by itself when it is back`() = runTest(StandardTestDispatcher()) {

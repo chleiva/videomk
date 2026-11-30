@@ -216,7 +216,7 @@ class AppViewModel(
             val v = com.videomk.app.core.MediaWaits.view(j.waits, media)
             val sig = "${v.ready}/${v.failed + v.lost}/${v.unfinished}"
             if (waitSignature.put(j.id, sig) != sig && (v.ready > 0 || v.finished)) viewModelScope.launch(Dispatchers.IO) { runner.run(j.id) }   // something got ready: take it, and send Create when none is left
-            cards[j.id] = j.toPending(media)
+            cards[j.id] = j.card()
         }
         if (cards.isEmpty()) return
         update { s -> s.copy(pending = s.pending.map { p -> cards[p.id]?.let { c -> c.copy(createdAtMillis = p.createdAtMillis) } ?: p }) }
@@ -431,7 +431,7 @@ class AppViewModel(
         // the card is on screen at once ("Waiting to send", or "Sending 0 of 12" while the photos are saved); the request is saved on the phone a moment later, before the first try
         val total = photos.size + inputs.size
         val notUp = photos.size + inputs.count { it.serverId == null }   // R249: photos already up (sent when they were attached) are not "uploading" any more
-        val p = (if (waits.isNotEmpty()) job.toPending(media) else job.toPending().copy(photoCount = total, state = if (notUp == 0) PendingVideo.State.Waiting else PendingVideo.State.Uploading(total - notUp, total)))
+        val p = (if (waits.isNotEmpty()) job.card() else job.toPending().copy(photoCount = total, state = if (notUp == 0) PendingVideo.State.Waiting else PendingVideo.State.Uploading(total - notUp, total)))
         staged[id] = Staged(photos, meta, job, inputs)
         saved[id] = kotlinx.coroutines.CompletableDeferred()
         if (restore != null && !restore.isEmpty) restoreData[p.id] = restore
@@ -545,6 +545,15 @@ class AppViewModel(
         val p = _state.value.pending.firstOrNull { it.id == id } ?: return
         if (waitingJobs.containsKey(id)) { viewModelScope.launch(Dispatchers.IO) { runner.retryWaits(id) }; return }   // R253: the videos that did not upload start again; what is up stays up
         setPendingState(id, if (p.photoCount > 0) PendingVideo.State.Uploading(0, p.photoCount) else PendingVideo.State.Sending)
+        viewModelScope.launch { send(id, retry = true) }
+    }
+
+    /** R293: "Try now" on a request that is waiting for its next try after a problem on our side: the SAME saved request is sent at once (the planned wait is skipped; what is up stays up; the tries it already used still count). */
+    fun tryNow(id: String) {
+        val p = _state.value.pending.firstOrNull { it.id == id } ?: return
+        if (p.state !is PendingVideo.State.Retrying) return
+        if (waitingJobs.containsKey(id)) { viewModelScope.launch(Dispatchers.IO) { runner.tryNowWaits(id) }; return }   // R294: phone videos waiting for their next automatic try: each wait is skipped
+        setPendingState(id, PendingVideo.State.Retrying(0))   // "Trying again…" at once
         viewModelScope.launch { send(id, retry = true) }
     }
 
@@ -772,6 +781,9 @@ class AppViewModel(
         update { s -> s.copy(pending = s.pending.map { if (it.id == id) it.copy(state = state) else it }) }
 
 
+    /** R293: the request's card, with "Sign in to continue" when nobody is signed in on the phone. */
+    private fun com.videomk.app.core.QueuedCreate.card(): PendingVideo = toPending(media, signedIn = _state.value.phase != Phase.SignedOut)
+
     /** What the queue says about a request becomes its card. */
     private fun onQueueChanged(job: com.videomk.app.core.QueuedCreate) {
         if (job.waits.isNotEmpty()) waitingJobs[job.id] = job else { waitingJobs.remove(job.id); waitSignature.remove(job.id) }
@@ -779,7 +791,7 @@ class AppViewModel(
         if (job.status == com.videomk.app.core.QueueStatus.Accepted) return   // the Accepted event carries the rest
         update { s ->
             val shown = s.pending.firstOrNull { it.id == job.id }
-            val card = job.toPending(media).let { if (shown != null) it.copy(createdAtMillis = shown.createdAtMillis) else it }
+            val card = job.card().let { if (shown != null) it.copy(createdAtMillis = shown.createdAtMillis) else it }
             s.copy(pending = if (shown != null) s.pending.map { if (it.id == job.id) card else it } else listOf(card) + s.pending)
         }
     }
@@ -818,7 +830,7 @@ class AppViewModel(
             if (j.status == com.videomk.app.core.QueueStatus.Accepted && clock() - j.createdAt > week) { runner.forget(j.id); continue }
             if (j.waits.isNotEmpty() && j.status != com.videomk.app.core.QueueStatus.Accepted) waitingJobs[j.id] = j
             if (_state.value.pending.none { it.id == j.id } && j.id !in hiddenPending) {
-                update { s -> s.copy(pending = s.pending + j.toPending(media).let { if (j.status == com.videomk.app.core.QueueStatus.Sending) it.copy(state = if (j.files.isNotEmpty()) PendingVideo.State.Uploading(j.filesDone, j.files.size) else PendingVideo.State.Waiting) else it }) }
+                update { s -> s.copy(pending = s.pending + j.card().let { if (j.status == com.videomk.app.core.QueueStatus.Sending) it.copy(state = if (j.files.isNotEmpty()) PendingVideo.State.Uploading(j.filesDone, j.files.size) else j.copy(status = com.videomk.app.core.QueueStatus.Waiting).card().state) else it }) }
                 if (j.status == com.videomk.app.core.QueueStatus.Accepted && j.videoId != null) update { s -> s.copy(briefs = s.briefs + (j.videoId!! to j.toPending().shownTitle), minutes = s.minutes + (j.videoId!! to j.options.minutes)) }
             }
         }
@@ -839,6 +851,7 @@ class AppViewModel(
         }
         signal?.complete(Unit)
         val result = if (retry) runner.retryNow(id) else runner.run(id)
+        if (result == com.videomk.app.core.RunResult.SignedOut) setPendingState(id, PendingVideo.State.SignIn)   // R293: nothing was lost; it goes on after the next sign in, and the card says so
         return when (result) {
             is com.videomk.app.core.RunResult.Accepted, com.videomk.app.core.RunResult.SignedOut, com.videomk.app.core.RunResult.Gone -> SubmitOutcome.Accepted
             is com.videomk.app.core.RunResult.Retry -> {

@@ -4,6 +4,7 @@ import com.videomk.app.R
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +26,8 @@ data class QueueItem(
     val taken: String? = null, val lat: Double? = null, val lon: Double? = null,
     val state: UploadState = UploadState.Queued, val mediaId: String? = null, val error: String? = null,
     val slotUrl: String? = null, val slotFields: Map<String, String>? = null,
+    /** R294: failures in a row the app tries again by itself, when the streak began, and when the next automatic try is due (0: none planned). Kept on the phone. */
+    val tries: Int = 0, val failSince: Long = 0L, val retryAt: Long = 0L,
 ) {
     fun request() = UploadRequestItem(size, sha256, taken, lat, lon)
 
@@ -35,6 +38,7 @@ data class QueueItem(
         // the slot is kept so a pause or a restart does not waste the reservation; it is dropped when the post is refused
         slotUrl?.let { put("slot_url", it) }
         slotFields?.let { f -> put("slot_fields", JsonObject(f.mapValues { JsonPrimitive(it.value) })) }
+        if (tries > 0) put("tries", tries); if (failSince > 0) put("fail_since", failSince); if (retryAt > 0) put("retry_at", retryAt)
     }
 
     companion object {
@@ -44,6 +48,7 @@ data class QueueItem(
             state = runCatching { UploadState.valueOf(o.str("state") ?: "Queued") }.getOrDefault(UploadState.Queued),
             mediaId = o.str("media_id"), error = o.str("error"), slotUrl = o.str("slot_url"),
             slotFields = o.obj("slot_fields")?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.takeIf { it.isString }?.let { k to it.content } }?.toMap(),
+            tries = o.int("tries") ?: 0, failSince = o.num("fail_since")?.toLong() ?: 0L, retryAt = o.num("retry_at")?.toLong() ?: 0L,
         )
     }
 }
@@ -101,8 +106,11 @@ class MediaUploadQueue(
     private val clock: () -> Long = System::currentTimeMillis,
     /** R284: with an executor the saved queue is written THERE (batched, from an immutable snapshot of the list), never on the thread that changed it (the main thread among them). */
     private val io: java.util.concurrent.ScheduledExecutorService? = null,
+    /** R294: the one sleep before the next automatic try (injected so tests run in virtual time) and the random number (0..1) that spreads it. */
+    private val wait: suspend (Long) -> Unit = { delay(it) }, private val jitter: () -> Double = { Math.random() },
 ) {
     private val lock = Any()
+    private val wake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
     private val _items = MutableStateFlow<List<QueueItem>>(emptyList())
     val items: StateFlow<List<QueueItem>> = _items.asStateFlow()
     private val _progress = MutableStateFlow(compute(emptyList(), false, false, false))
@@ -176,12 +184,12 @@ class MediaUploadQueue(
 
     fun enqueue(newItems: List<QueueItem>) { if (newItems.isNotEmpty()) mutate { it + newItems } }
 
-    fun pause() { paused = true; flush(); publish() }
+    fun pause() { paused = true; wake.trySend(Unit); flush(); publish() }
     fun resumeFlag() { paused = false; publish() }
 
     /** Stops what is waiting: queued photos are removed (and their files deleted); photos already finished stay for the summary. In-flight ones finish. */
     fun cancel() {
-        cancelled = true
+        cancelled = true; wake.trySend(Unit)
         val gone = _items.value.filter { it.state == UploadState.Queued }
         mutate { l -> l.filter { it.state != UploadState.Queued } }
         gone.forEach { blobs.delete(it.path) }
@@ -189,7 +197,7 @@ class MediaUploadQueue(
     }
 
     /** Puts failed photos back in the queue (their reservation is dropped; a fresh slot is requested). */
-    fun retryFailed() = mutate { l -> l.map { if (it.state == UploadState.Failed) it.copy(state = UploadState.Queued, error = null, slotUrl = null, slotFields = null, mediaId = null) else it } }
+    fun retryFailed() = mutate { l -> l.map { if (it.state == UploadState.Failed) it.copy(state = UploadState.Queued, error = null, slotUrl = null, slotFields = null, mediaId = null, tries = 0, failSince = 0L, retryAt = 0L) else it } }
 
     /** Removes finished items from the list (the banner message was read). */
     fun dismissFinished() {
@@ -201,7 +209,7 @@ class MediaUploadQueue(
     fun requeueNoSpace() = mutate { l -> l.map { if (it.state == UploadState.NoSpace) it.copy(state = UploadState.Queued, error = null, slotUrl = null, slotFields = null) else it } }
 
     /** Retries one failed photo (the tile's "Tap to retry"). */
-    fun retry(id: String) = mutate { l -> l.map { if (it.id == id && it.state == UploadState.Failed) it.copy(state = UploadState.Queued, error = null, slotUrl = null, slotFields = null, mediaId = null) else it } }
+    fun retry(id: String) = mutate { l -> l.map { if (it.id == id && it.state == UploadState.Failed) it.copy(state = UploadState.Queued, error = null, slotUrl = null, slotFields = null, mediaId = null, tries = 0, failSince = 0L, retryAt = 0L) else it } }
 
     /** Removes one waiting photo ("Remove from queue"). */
     fun remove(id: String) {
@@ -217,8 +225,13 @@ class MediaUploadQueue(
         publish()
         try {
             while (!paused && !cancelled) {
-                val batch = _items.value.filter { it.state == UploadState.Queued }.take(batchSize)
-                if (batch.isEmpty()) break
+                val t = clock()
+                val batch = _items.value.filter { it.state == UploadState.Queued && it.retryAt <= t }.take(batchSize)
+                if (batch.isEmpty()) {
+                    // R294: only photos waiting for their next automatic try are left: ONE sleep until the first is due (Try now wakes it)
+                    val due = _items.value.filter { it.state == UploadState.Queued && it.retryAt > t }.minOfOrNull { it.retryAt } ?: break
+                    sleepUntil(due); continue
+                }
                 if (!processBatch(batch)) break
             }
         } finally {
@@ -226,6 +239,21 @@ class MediaUploadQueue(
             flush()
             publish()
         }
+    }
+
+    /** One sleep until [atMillis], cut short by [wake] ([tryNow], [pause], [cancel]). */
+    private suspend fun sleepUntil(atMillis: Long) = kotlinx.coroutines.coroutineScope {
+        wake.tryReceive()
+        val sleep = this.launch { wait((atMillis - clock()).coerceAtLeast(1L)) }
+        val cut = this.launch { wake.receive(); sleep.cancel() }
+        sleep.join(); cut.cancel()
+    }
+
+    /** R294: "Try now" on photos waiting for their next automatic try (the connection came back, the person tapped it): the waits are skipped. Returns how many. */
+    fun tryNow(): Int {
+        val n = _items.value.count { it.state == UploadState.Queued && it.retryAt > 0 }
+        if (n > 0) { mutate { l -> l.map { if (it.state == UploadState.Queued && it.retryAt > 0) it.copy(retryAt = 0L) else it } }; wake.trySend(Unit) }
+        return n
     }
 
     /** False when the run should stop (offline or unauthorised). */
@@ -283,7 +311,7 @@ class MediaUploadQueue(
             try {
                 poster.post(item.slotUrl!!, item.slotFields.orEmpty(), bytes)
                 // the prepared file stays until the batch is dismissed: the grid shows it as the photo's own local picture while the server prepares the thumbnail
-                setStates(listOf(item.id)) { it.copy(state = UploadState.Done, error = null, slotUrl = null, slotFields = null) }
+                setStates(listOf(item.id)) { it.copy(state = UploadState.Done, error = null, slotUrl = null, slotFields = null, tries = 0, failSince = 0L, retryAt = 0L) }
                 return
             } catch (e: CancellationException) { setStates(listOf(item.id)) { it.copy(state = UploadState.Queued) }; throw e
             } catch (e: ApiError) { last = e }
@@ -291,7 +319,11 @@ class MediaUploadQueue(
         }
         if (last is ApiError.Network) offline = true
         // a refused or unreachable slot may have expired: a retry asks for a new one
-        setStates(listOf(item.id)) { it.copy(state = if (last is ApiError.Network) UploadState.Queued else UploadState.Failed, error = if (last is ApiError.Network) null else last.message, slotUrl = if (last is ApiError.Network) it.slotUrl else null, slotFields = if (last is ApiError.Network) it.slotFields else null) }
+        val net = last is ApiError.Network
+        // R294: a hiccup of the server or a refused post (an expired link) is tried again by the app itself on the growing ladder, with a fresh slot; only an hour of them in a row (or another kind of refusal) is "failed"
+        val d = if (net) null else UploadBackoff.decide(last is ApiError.Server || last is ApiError.Invalid, item.tries, item.failSince, clock(), jitter()) as? UploadBackoff.Decision.Retry
+        if (d != null) { setStates(listOf(item.id)) { it.copy(state = UploadState.Queued, error = null, slotUrl = null, slotFields = null, mediaId = null, tries = d.failures, failSince = d.since, retryAt = d.atMillis) }; return }
+        setStates(listOf(item.id)) { it.copy(state = if (net) UploadState.Queued else UploadState.Failed, error = if (net) null else last.message, slotUrl = if (net) it.slotUrl else null, slotFields = if (net) it.slotFields else null, retryAt = 0L) }
     }
 
     /** Every photo that has not been given a place yet waits as "no space" (nothing is sent for it). */

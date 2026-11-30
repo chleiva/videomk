@@ -181,12 +181,14 @@ class BetterDictationTest {
         override val state = MutableStateFlow<DictationEngine.State>(DictationEngine.State.Idle)
         var canListen = true
         var started = 0; var stopped = 0; var released = 0
+        /** R291: the order in which the recognizer and the recorder were started (shared by both fakes). */
+        var log: MutableList<String>? = null
         override val isListening get() = state.value is DictationEngine.State.Listening
         override var onText: ((String) -> Unit)? = null
         override var textProvider: (() -> String)? = null
         override var onKeyboardFallback: (() -> Unit)? = null
         override fun start(currentText: String, permission: DictationPlan.Permission) {
-            started++
+            started++; log?.add("recognizer")
             state.value = if (canListen && permission == DictationPlan.Permission.Granted) DictationEngine.State.Listening else DictationEngine.State.Unavailable("no")
         }
         override fun stop() { stopped++; state.value = DictationEngine.State.Idle }
@@ -194,9 +196,9 @@ class BetterDictationTest {
         override fun release() { released++; state.value = DictationEngine.State.Idle }
     }
 
-    private class FakeRecorder(var canStart: Boolean = true, var bytes: Int = 2000, var usable: Boolean = true) : ClipRecorder {
-        var file: File? = null; var aborted = false
-        override fun start(file: File): Boolean { if (!canStart) return false; this.file = file; return true }
+    private class FakeRecorder(var canStart: Boolean = true, var bytes: Int = 2000, var usable: Boolean = true, override val sharesMicrophone: Boolean = false) : ClipRecorder {
+        var file: File? = null; var aborted = false; var log: MutableList<String>? = null
+        override fun start(file: File): Boolean { log?.add("recorder"); if (!canStart) return false; this.file = file; return true }
         override fun stop(): Boolean { file!!.writeBytes(ByteArray(bytes) { 1 }); return usable }
         override fun abort() { aborted = true }
         var level = 0.0
@@ -230,6 +232,32 @@ class BetterDictationTest {
         field.text = DictationTextCompose(typedFirst, preview); native.onText?.invoke(field.text)
     }
     private fun DictationTextCompose(base: String, seg: String) = com.videomk.app.core.DictationText.compose(base, seg)
+
+    @Test fun `R291 with one shared capture the recorder starts first and the recognizer reads its audio, otherwise the recognizer starts first as before`() {
+        val order = mutableListOf<String>()
+        val shared = rig(rec = FakeRecorder(sharesMicrophone = true).also { it.log = order }, native = FakeNative().also { it.log = order })
+        shared.dictate("Hello.")
+        assertEquals(listOf("recorder", "recognizer"), order); assertTrue(shared.engine.isListening)
+        order.clear()
+        val old = rig(rec = FakeRecorder().also { it.log = order }, native = FakeNative().also { it.log = order })
+        old.dictate()
+        assertEquals("today's order is unchanged", listOf("recognizer", "recorder"), order)
+    }
+
+    @Test fun `R291 the clip is kept and uploaded whether or not the recognizer produced any live text`() {
+        val noText = rig(rec = FakeRecorder(sharesMicrophone = true), native = FakeNative().also { it.canListen = false })   // no recognizer here: the wave alone
+        noText.field.text = ""; noText.engine.start("", DictationPlan.Permission.Granted)
+        assertTrue("recording went on without a preview", noText.engine.isListening)
+        noText.engine.stop()
+        assertEquals("Better words", noText.field.text); assertEquals(2000, noText.svc.clips.single().audio.size)
+    }
+
+    @Test fun `R291 a phone that refuses the shared capture goes on with the recognizer alone, as before, and loses nothing`() {
+        val r = rig(rec = FakeRecorder(canStart = false, sharesMicrophone = true))
+        r.dictate("Typed.")
+        assertEquals("the recognizer carries on alone", 1, r.native.started); assertTrue(r.native.isListening)
+        r.engine.stop(); assertTrue("no clip, so nothing was uploaded", r.svc.clips.isEmpty())
+    }
 
     @Test fun `stop uploads the clip and the better text replaces the preview on top of the typed text`() {
         val r = rig()

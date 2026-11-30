@@ -8,6 +8,8 @@ data class RawUi(
     val total: Int = 0, val done: Int = 0, val duplicates: Int = 0, val failed: Int = 0,
     val waiting: Int = 0, val uploading: Int = 0, val processing: Int = 0, val held: Int = 0,
     val paused: Boolean = false, val active: Boolean = false,
+    /** R294: videos waiting for their next automatic try, and when the first one is due (0: none). The panel says "Trying again in 30 seconds" and offers "Try now". */
+    val retrying: Int = 0, val retryAt: Long = 0L,
     val bytesSent: Long = 0L, val bytesTotal: Long = 0L,
     /** Why the pace is lowered or stopped right now (heat, low battery, battery saver), or null. */
     val pace: PaceReason? = null,

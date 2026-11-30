@@ -82,6 +82,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -150,6 +154,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
     val effective = composer.effectiveOptions   // the options with Auto's minutes: the status, the price and the hints read these
     val autoResult = composer.quoteView.result
     val scroll = rememberScrollState()
+    var viewportBottom by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }   // R291: the bottom of the scrolling form on screen: the end of the dictated text is kept above it
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     var photoMenu by remember { mutableStateOf(false) }
@@ -548,9 +553,9 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
             }
             if (gate != null) { LockedCreate(gate, caps, container, Modifier.weight(1f)); return@Column }
 
-            Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = Vmk.space.screen), verticalArrangement = Arrangement.spacedBy(Vmk.space.l)) {
+            Column(Modifier.weight(1f).onGloballyPositioned { viewportBottom = it.boundsInRoot().bottom }.verticalScroll(scroll).padding(horizontal = Vmk.space.screen), verticalArrangement = Arrangement.spacedBy(Vmk.space.l)) {
                 Column(Modifier.fillMaxWidth().then(if (locked) Modifier.alpha(dim).lockTouches() else Modifier), verticalArrangement = Arrangement.spacedBy(Vmk.space.l)) {
-                    PromptField(composer, listening || typing != null, focus, deck = deckState.attached)
+                    PromptField(composer, listening || typing != null, focus, deck = deckState.attached, scroll = scroll, viewportBottom = { viewportBottom })
                     // R196: a person's first video: five starter ideas (a tap fills the field, one more tap creates) in place of the example chips
                     val starterShown = if (showStarters) starterCap else 0
                     if (starterShown > 0) Column(Modifier.fillMaxWidth().testTag("firstRun"), verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
@@ -777,18 +782,45 @@ private fun Modifier.lockTouches(): Modifier = this.pointerInput(Unit) {
 }
 
 /** The prompt: large borderless text on the page (no card, no outline); the short hint is the only words around it. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PromptField(composer: ComposerViewModel, listening: Boolean, focus: FocusRequester, deck: Boolean = false) {
+private fun PromptField(composer: ComposerViewModel, listening: Boolean, focus: FocusRequester, deck: Boolean = false, scroll: androidx.compose.foundation.ScrollState? = null, viewportBottom: () -> Float = { Float.MAX_VALUE }) {
     // the text that just arrived from Better dictation is tinted for a moment (a plain fade with reduced motion)
     val inserted by composer.better.inserted.collectAsState()
     val tint by androidx.compose.animation.animateColorAsState(if (inserted) Vmk.colors.primaryContainer else Color.Transparent, tween(if (reduceMotion(LocalContext.current)) DesignTokens.Motion.reducedFade else 600), label = "inserted")
+    // R291: while dictating, the end of the live text stays in view (above the keyboard and the dictation panel). A hand scroll up stops it; coming back to the end starts it again (core/LiveText.kt DictationFollow).
+    val follow = remember { com.videomk.app.core.DictationFollow() }
+    val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var coords by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    var lastLayout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+    val dictating by androidx.compose.runtime.rememberUpdatedState(listening)
+    fun endBottom(): Float? { val c = coords ?: return null; val l = lastLayout ?: return null; return c.positionInRoot().y + l.getLineBottom((l.lineCount - 1).coerceAtLeast(0)) }
+    LaunchedEffect(listening) { if (listening) follow.startDictation() }
+    if (scroll != null) LaunchedEffect(scroll) {
+        scroll.interactionSource.interactions.collect { i ->
+            if (i is androidx.compose.foundation.interaction.DragInteraction.Stop || i is androidx.compose.foundation.interaction.DragInteraction.Cancel) {
+                endBottom()?.let { b -> follow.onUserScrolled(com.videomk.app.core.DictationFollow.endVisible(b, viewportBottom())) }
+            }
+        }
+    }
+    var lastLength by remember { mutableStateOf(composer.text.length) }
     BasicTextField(
         value = composer.text,
         onValueChange = { v -> composer.text = v },
         readOnly = listening,
+        onTextLayout = { l ->
+            lastLayout = l
+            val changed = l.layoutInput.text.length != lastLength
+            lastLength = l.layoutInput.text.length
+            if (dictating && follow.shouldScroll(changed)) {
+                val line = (l.lineCount - 1).coerceAtLeast(0)
+                scope.launch { requester.bringIntoView(androidx.compose.ui.geometry.Rect(0f, l.getLineTop(line), l.size.width.toFloat(), l.getLineBottom(line))) }
+            }
+        },
         textStyle = VmkType.prompt.copy(color = if (listening) Vmk.colors.textSecondary else Vmk.colors.text),
         cursorBrush = SolidColor(Vmk.colors.primary), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).focusRequester(focus).background(tint, RoundedCornerShape(8.dp)).padding(top = Vmk.space.s).testTag("composerField"),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).focusRequester(focus).bringIntoViewRequester(requester).onGloballyPositioned { coords = it }.background(tint, RoundedCornerShape(8.dp)).padding(top = Vmk.space.s).testTag("composerField"),
         decorationBox = { inner ->
             Box { if (composer.text.isEmpty()) Text(stringResource(if (deck) R.string.deck_prompt_hint else R.string.create_prompt_hint), style = VmkType.prompt, color = Vmk.colors.textTertiary); inner() }
         },

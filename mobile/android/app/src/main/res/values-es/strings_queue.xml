@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- R205: una solicitud guardada en el teléfono y enviada en segundo plano. Frases sencillas, sin jerga. -->
-    <string name="queue_waiting">Esperando para enviar</string>
+    <!-- R293: una solicitud que espera dice por qué, en una frase sencilla (core/QueueWords.kt) -->
+    <string name="queue_preparing">Preparando tus videos, %1$d de %2$d</string>
+    <plurals name="queue_retry_seconds">
+        <item quantity="one">Hubo un problema de nuestro lado. Reintentamos en %1$d segundo</item>
+        <item quantity="other">Hubo un problema de nuestro lado. Reintentamos en %1$d segundos</item>
+    </plurals>
+    <plurals name="queue_retry_minutes">
+        <item quantity="one">Hubo un problema de nuestro lado. Reintentamos en %1$d minuto</item>
+        <item quantity="other">Hubo un problema de nuestro lado. Reintentamos en %1$d minutos</item>
+    </plurals>
+    <string name="queue_retrying">Reintentando…</string>
+    <string name="queue_sign_in">Inicia sesión para continuar</string>
+    <string name="queue_try_now">Reintentar ahora</string>
     <string name="queue_paused">En pausa: sin conexión. Seguirá sola cuando vuelva la conexión.</string>
     <string name="queue_card_desc">%1$s. %2$s</string>
     <plurals name="queue_failed_tries">
@@ -17,4 +29,77 @@
     <string name="notify_send_done_text">Te avisaremos cuando esté listo.</string>
     <string name="notify_send_failed_title">No se pudo enviar tu video</string>
     <string name="notify_send_failed_text">Abre VideoMK para intentarlo de nuevo. No se perdió nada.</string>
+    <!-- R293: why videos did not upload and what each action does -->
+    <plurals name="queue_videos_failed">
+        <item quantity="one">%1$d video no se subió</item>
+        <item quantity="other">%1$d videos no se subieron</item>
+    </plurals>
+    <plurals name="queue_why_connection">
+        <item quantity="one">Se detuvo porque se perdió la conexión.</item>
+        <item quantity="other">Se detuvieron porque se perdió la conexión.</item>
+    </plurals>
+    <plurals name="queue_why_sending">
+        <item quantity="one">No terminó de enviarse.</item>
+        <item quantity="other">No terminaron de enviarse.</item>
+    </plurals>
+    <plurals name="queue_why_gone">
+        <item quantity="one">Ya no está en tu teléfono.</item>
+        <item quantity="other">Ya no están en tu teléfono.</item>
+    </plurals>
+    <plurals name="queue_why_big">
+        <item quantity="one">Es demasiado grande para agregarlo.</item>
+        <item quantity="other">Son demasiado grandes para agregarlos.</item>
+    </plurals>
+    <plurals name="queue_why_long">
+        <item quantity="one">Es más largo de lo que podemos usar.</item>
+        <item quantity="other">Son más largos de lo que podemos usar.</item>
+    </plurals>
+    <plurals name="queue_why_plan">
+        <item quantity="one">Tu plan no incluye agregarlo.</item>
+        <item quantity="other">Tu plan no incluye agregarlos.</item>
+    </plurals>
+    <plurals name="queue_why_paused">
+        <item quantity="one">Agregar videos está en pausa por un rato de nuestro lado.</item>
+        <item quantity="other">Agregar videos está en pausa por un rato de nuestro lado.</item>
+    </plurals>
+    <plurals name="queue_why_daily">
+        <item quantity="one">Hoy agregaste muchos videos. Inténtalo de nuevo mañana.</item>
+        <item quantity="other">Hoy agregaste muchos videos. Inténtalo de nuevo mañana.</item>
+    </plurals>
+    <plurals name="queue_why_refused">
+        <item quantity="one">Nuestro servidor no pudo aceptarlo.</item>
+        <item quantity="other">Nuestro servidor no pudo aceptarlos.</item>
+    </plurals>
+    <plurals name="queue_why_unsupported">
+        <item quantity="one">No es un video que podamos usar.</item>
+        <item quantity="other">No son videos que podamos usar.</item>
+    </plurals>
+    <plurals name="queue_why_storage">
+        <item quantity="one">Tu espacio de la biblioteca está lleno.</item>
+        <item quantity="other">Tu espacio de la biblioteca está lleno.</item>
+    </plurals>
+    <plurals name="queue_why_prepare">
+        <item quantity="one">No pudimos terminar de prepararlo.</item>
+        <item quantity="other">No pudimos terminar de prepararlos.</item>
+    </plurals>
+    <plurals name="queue_why_closed">
+        <item quantity="one">La app se cerró mientras se preparaba.</item>
+        <item quantity="other">La app se cerró mientras se preparaban.</item>
+    </plurals>
+    <plurals name="queue_why_toomany">
+        <item quantity="one">Tienes muchos videos esperando ser usados. Vuelve a intentarlo cuando tu video esté listo.</item>
+        <item quantity="other">Tienes muchos videos esperando ser usados. Vuelve a intentarlo cuando tu video esté listo.</item>
+    </plurals>
+    <plurals name="queue_skip_label">
+        <item quantity="one">Seguir sin él</item>
+        <item quantity="other">Seguir sin ellos</item>
+    </plurals>
+    <plurals name="queue_skip_it_line">
+        <item quantity="one">Sin él, el video se hace con el otro</item>
+        <item quantity="other">Sin él, el video se hace con los otros %1$d</item>
+    </plurals>
+    <plurals name="queue_skip_them_line">
+        <item quantity="one">Sin ellos, el video se hace con el otro</item>
+        <item quantity="other">Sin ellos, el video se hace con los otros %1$d</item>
+    </plurals>
 </resources>
