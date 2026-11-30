@@ -133,6 +133,9 @@ data class FailedCardPresentation(
     val spoken: String get() = (listOf(title) + lines).joinToString(". ")
 
     companion object {
+        /** R257: "Edit and send again": Create opens with the request's words, options, photos and videos. */
+        private fun edit(info: VideoCardInfo, stopped: String, charged: String?) = FailedCardPresentation(info, stopped, charged, Primary.Edit, R.string.reject_edit_send, R.string.reject_edit_send_sub)
+
         /**
          * @param recoveryAvailable `capabilities.video_recovery.available`; false shows the old Try again (and never Continue).
          * @param resumeRefused the server answered `not_resumable` or `resume_limit` for this video in this session: Start again, whatever the list says.
@@ -150,17 +153,18 @@ data class FailedCardPresentation(
             val charged = when (item.charged) { false -> Txt.s(R.string.failed_not_charged); null -> Txt.s(R.string.lib_no_credits_used); true -> null }
             // R199: a server that names the retry kind decides what the card offers, and nothing else is: no kind, a refused retry or `can_retry: false` leave only Remove
             item.retryKind?.let { kind ->
-                if (retryRefused || item.canRetry == false || kind == RetryKind.None) return FailedCardPresentation(info, stopped, charged, Primary.None, null, null)
+                // R257 (no hard stops): a failed card ALWAYS has a way forward. When the server (or a refused retry) says there is nothing to run again, the request itself can still be opened in Create and sent again
+                if (retryRefused || item.canRetry == false || kind == RetryKind.None) return edit(info, stopped, charged)
                 return when (kind) {
                     RetryKind.TryAgain -> FailedCardPresentation(info, stopped, charged, Primary.StartAgain, R.string.common_try_again, null)
                     RetryKind.Continue -> FailedCardPresentation(info, stopped, charged, Primary.Resume, R.string.failed_resume, R.string.failed_resume_sub)
                     RetryKind.Edit -> FailedCardPresentation(info, stopped, charged, Primary.Edit, R.string.reject_edit_send, R.string.reject_edit_send_sub)
-                    RetryKind.None -> FailedCardPresentation(info, stopped, charged, Primary.None, null, null)
+                    RetryKind.None -> edit(info, stopped, charged)
                 }
             }
             val canContinue = recoveryAvailable && item.resumable == true && !resumeRefused && (item.resumesLeft ?: 1) > 0
             if (canContinue) return FailedCardPresentation(info, stopped, charged, Primary.Resume, R.string.failed_resume, R.string.failed_resume_sub)
-            if (item.canRetry == false || retryRefused) return FailedCardPresentation(info, stopped, charged, Primary.None, null, null)
+            if (item.canRetry == false || retryRefused) return edit(info, stopped, charged)
             // an older server (or recovery off): the old words; otherwise Start again, with what it does
             return if (recoveryAvailable) FailedCardPresentation(info, stopped, charged, Primary.StartAgain, R.string.failed_start_again, R.string.failed_start_again_sub)
             else FailedCardPresentation(info, stopped, charged, Primary.StartAgain, R.string.common_try_again, null)

@@ -464,6 +464,7 @@ class BackendStack(Stack):
         video_item = videos.add_resource("{video_id}")
         cancel_res = video_item.add_resource("cancel")   # POST: stop a video that is being made, credits back (lambdas/video_retry.py cancel_handler, served by the launcher)
         resume_res = video_item.add_resource("resume")   # POST: "Try again from where it stopped" (lambdas/video_retry.py resume_handler, served by the launcher; docs/VIDEO_RECOVERY_2026-11-29.md)
+        draft_res = video_item.add_resource("draft")   # GET: what "Edit and send again" opens Create with (lambdas/video_retry.py draft_handler, served by the launcher; R257, docs/NO_HARD_STOPS_2026-11-30.md)
         retry_res = video_item.add_resource("retry")   # POST: "Try again" reuses the failed video (lambdas/video_retry.py, served by the launcher)
         wallet_res = user_id.add_resource("wallet")
         uploads_res = user_id.add_resource("uploads")
@@ -759,6 +760,7 @@ class BackendStack(Stack):
         # it cannot, and the quote then answers with `price_token: null` (Create charges the price at that time). No statement is added here: one more would overflow the launcher role's policy into a new resource.
         # "Try again" on a video that did not finish reuses that video (no second row): POST .../videos/{id}/retry; DELETE .../videos/{id} removes a failed one. Both are served by the launcher (lambdas/video_retry.py).
         retry_res.add_method("POST", apigw.LambdaIntegration(launcher_fn, proxy=True), **cognito_auth)
+        draft_res.add_method("GET", apigw.LambdaIntegration(launcher_fn, proxy=True, allow_test_invoke=False, scope_permission_to_method=False), **cognito_auth)   # the request of a failed, cancelled or refused video as it was (owner only, read only). Native apps only: no CORS preflight and one invoke permission, 3 resources in all (the stack is close to the 500 limit)
         resume_res.add_method("POST", apigw.LambdaIntegration(launcher_fn, proxy=True), **cognito_auth)   # the same video from where it stopped, no charge (video_retry.resume_handler)
         video_item.add_method("DELETE", apigw.LambdaIntegration(launcher_fn, proxy=True), **cognito_auth)
         cancel_res.add_method("POST", apigw.LambdaIntegration(launcher_fn, proxy=True), **cognito_auth)   # stop a video that is being made, credits back (lambdas/video_retry.py cancel_handler)

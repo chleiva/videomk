@@ -162,7 +162,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
             }, caps = composer.caps, onRemix = { prompt, kind ->
                 composer.openCreate(container.createPrefs?.load(email)); composer.startRemix(prompt, kind); nav.navigate("create")
             }, onEditAndSend = { prompt, restore ->
-                composer.openCreate(container.createPrefs?.load(email)); composer.text = prompt; composer.restoreAttachments(restore, container.mediaApi); nav.navigate("create")
+                composer.openCreate(container.createPrefs?.load(email)); composer.text = prompt; composer.restoreAttachments(restore, container.mediaApi, app::draftFor); nav.navigate("create")
             })
         }
         composable("editor/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->

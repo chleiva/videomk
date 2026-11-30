@@ -11,6 +11,7 @@ Where each part comes from (nothing here calls a model, nothing is estimated):
 import json
 import os
 import re
+import time
 from typing import Any, Callable, Dict, List, Optional
 
 from . import i18n
@@ -265,10 +266,26 @@ def prepare_view(item: Dict[str, Any], locale: str = "en") -> Dict[str, Any]:
         out.update(phase="cutting", phase_done=c["n"], phase_total=c["of"], phase_line=i18n.t("making.phase.cutting", locale, n=c["n"], total=c["of"]))
     elif item.get("prepare_phase") == "preparing" and status in ("", "STARTED_PROCESSING"):
         out["phase"] = "preparing"
+    retry = auto_retry_view(item, locale)
+    if retry:
+        out.update(retry)
     skipped = item.get("skipped_media")
     if isinstance(skipped, list) and skipped:
         out["skipped_media"] = [{"id": str(s.get("id") or ""), "reason": s.get("reason") if s.get("reason") in SKIP_REASONS else "unavailable"} for s in skipped[:12] if isinstance(s, dict)]
     return out
+
+
+def auto_retry_view(item: Dict[str, Any], locale: str = "en") -> Dict[str, Any]:
+    """R257 (docs/NO_HARD_STOPS_2026-11-30.md): while the workflow retries a temporary failure by itself the video stays being made and says so quietly: `phase: "retrying"`, the server text `phase_line`
+    ("Taking a little longer. We are trying again.") and `retry_in_s` (seconds until the next attempt starts; 0 once it is running). Nothing is shown as a failure. Empty for any other video."""
+    status = str(item.get("status") or "").upper()
+    if status not in ("STARTED_PROCESSING", "PLOT_CREATION", "ASSETS_CREATION") or not item.get("auto_retry_at"):
+        return {}
+    try:
+        left = int(float(item["auto_retry_at"]) - time.time())
+    except (TypeError, ValueError):
+        return {}
+    return {"phase": "retrying", "phase_line": i18n.t("making.retrying", locale), "retry_in_s": max(0, left)}
 
 
 def used_view(item: Dict[str, Any], locale: str) -> Dict[str, Any]:

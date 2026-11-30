@@ -1,6 +1,9 @@
 package com.videomk.app.core
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * "Edit and send again" brings back what the request was made with, not only its words (R194 client; the gap R191 left): the My media items and the ready clips of the refused or
@@ -13,6 +16,8 @@ data class RestoreSnapshot(
     val clips: List<ClipEntry> = emptyList(),
     /** Photos from the phone that were still in memory (a request that failed before the server took it): the prepared JPEGs and what was read from each. */
     val photos: List<RestoredPhoto> = emptyList(),
+    /** R257: the video this request became: the server keeps its whole request (`GET videos/{id}/draft`), which is what "Edit and send again" brings back first. Null: only what this app session remembers. */
+    val videoId: String? = null,
 ) {
     val isEmpty: Boolean get() = library.isEmpty() && clips.isEmpty() && photos.isEmpty()
 }
@@ -38,15 +43,22 @@ object AttachRestore {
 
     /** The snapshot's My media items that still exist, in their order; the item the server sends back replaces the old copy (fresh thumbnail link). */
     suspend fun library(items: List<MediaPhoto>, lookup: suspend (String) -> Check<MediaPhoto>): Library {
+        val distinct = items.distinctBy { it.id }
+        // R257: asked a few at a time (84 photos one after another took about 25 s, during which Create must wait); the answers keep the request's order
+        val gate = kotlinx.coroutines.sync.Semaphore(PARALLEL)
+        val answers = coroutineScope { distinct.map { item -> async { gate.withPermit { lookup(item.id) } } }.map { it.await() } }
         var gone = 0
         val kept = ArrayList<MediaPhoto>()
-        for (item in items.distinctBy { it.id }) when (val c = lookup(item.id)) {
+        for ((item, c) in distinct.zip(answers)) when (c) {
             is Check.Found -> kept += c.value.takeIf { it.id == item.id } ?: item
             Check.Unknown -> kept += item
             Check.Gone -> gone++
         }
         return Library(kept, gone)
     }
+
+    /** How many items are asked about at the same time. */
+    const val PARALLEL = 8
 
     data class Clips(val entries: List<ClipEntry>, val gone: Int)
 

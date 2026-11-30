@@ -302,11 +302,11 @@ def test_the_listing_and_the_single_video_carry_the_new_fields(env):
     vid = _failed(env, code="CostHardCapExceeded", stage="producing")
     item = _row(env, vid)
     cards = recovery.card_fields(item, "es")   # what list_videos adds to every card
-    assert cards["can_retry"] is False and cards["retry_kind"] == "none" and cards["resumable"] is False and cards["user_message"].startswith("Lo sentimos")
+    assert cards["can_retry"] is False and cards["retry_kind"] == "edit" and cards["resumable"] is False and cards["user_message"].startswith("Lo sentimos")   # R257: EDIT (the request is stored), never a card with no way forward
     import get_video
     r = get_video.handler({"pathParameters": {"user_id": "u1", "video_id": vid}, "headers": {"X-Locale": "en"}, "requestContext": {"authorizer": {"claims": {"sub": "u1"}}}}, None)
     body = json.loads(r["body"])
-    assert r["statusCode"] == 409 and body["status"] == "FAILED" and body["can_retry"] is False and body["retry_kind"] == "none" and body["resumable"] is False
+    assert r["statusCode"] == 409 and body["status"] == "FAILED" and body["can_retry"] is False and body["retry_kind"] == "edit" and body["resumable"] is False
     assert body["user_message"].startswith("Sorry, we cannot process this video.")
     ok = _failed(env)
     body = json.loads(get_video.handler({"pathParameters": {"user_id": "u1", "video_id": ok}, "headers": {}, "requestContext": {"authorizer": {"claims": {"sub": "u1"}}}}, None)["body"])
@@ -318,7 +318,7 @@ def test_the_resume_and_the_retry_of_a_terminal_video_are_refused_with_the_frien
     vid = _failed(env, code="CostHardCapExceeded")
     before = _row(env, vid)
     status, body = _call(env, vid)   # resume
-    assert status == 409 and body["code"] == "not_retryable" and body["can_retry"] is False and body["retry_kind"] == "none" and "investigating" in body["message"]
+    assert status == 409 and body["code"] == "not_retryable" and body["can_retry"] is False and body["retry_kind"] == "edit" and "investigating" in body["message"] and "send it again" in body["message"]
     r = env.sl.handler({**_retry_event(vid)}, None)   # retry
     rb = json.loads(r["body"])
     assert r["statusCode"] == 409 and rb["code"] == "not_retryable" and rb["message"] == body["message"]
@@ -365,7 +365,7 @@ def test_a_new_attempt_forgets_the_signature_and_the_alert(env):
 def test_the_automatic_recovery_never_tries_a_terminal_failure_again(env):
     vid = _failed(env, status="ASSETS_CREATION")
     err = {"Error": "CostHardCapExceeded", "Cause": json.dumps({"errorType": "CostHardCapExceeded", "errorMessage": "video exceeded the $4.80 hard cost cap"})}
-    assert recover_handler.decide({"video_id": vid, "failed_state": "Beats", "error": err}, None) == {"again": False, "n": 0}
+    assert recover_handler.decide({"video_id": vid, "failed_state": "Beats", "error": err}, None) == {"again": False, "n": 0, "wait_s": 0}
     assert "auto_recoveries" not in _row(env, vid)
     ok = recover_handler.decide({"video_id": vid, "failed_state": "Beats", "error": {"Error": "ReadTimeoutError", "Cause": "x"}}, None)
     assert ok["again"] is True   # a temporary failure still gets its one automatic try

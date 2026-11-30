@@ -48,6 +48,7 @@ object ProgressPhases {
     fun overlay(base: MakingSnapshot, phase: ServerPhase?): MakingSnapshot = when {
         phase?.kind == ServerPhase.Kind.Understanding && phase.line != null -> base.copy(stageLine = phase.line, progress = phase.total?.let { (phase.done ?: 0).toFloat() / it }, live = true)
         phase?.kind == ServerPhase.Kind.Cutting && phase.line != null -> base.copy(subLine = phase.line)
+        phase?.kind == ServerPhase.Kind.Retrying -> base.copy(subLine = phase.line ?: Txt.s(R.string.failed_retrying_line))   // R257: a quiet line under the status; the card stays a card that is being made, never a failure
         else -> base
     }
 

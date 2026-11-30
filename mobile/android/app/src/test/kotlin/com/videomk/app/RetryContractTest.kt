@@ -61,21 +61,21 @@ class RetryContractTest {
         assertEquals(Primary.Edit, p.primary); assertEquals("Edit and send again", Txt.s(p.primaryLabel!!)); assertEquals("Opens Create with your words", Txt.s(p.primarySub!!))
     }
 
-    @Test fun `none offers nothing but Remove`() {
+    @Test fun `none offers Edit and send again, never a dead card, and never Continue or Try again`() {
         val p = card(failed(""","retry_kind":"none""""))
-        assertEquals(Primary.None, p.primary); assertNull(p.primaryLabel); assertNull(p.primarySub)
+        assertEquals(Primary.Edit, p.primary); assertEquals("Edit and send again", Txt.s(p.primaryLabel!!)); assertNotNull(p.primarySub)
         // not Continue even though the video says it is resumable, not Try again even though can_retry is true
-        assertEquals(Primary.None, card(item("""{"video_id":"v","status":"FAILED","resumable":true,"can_retry":true,"retry_kind":"none"}""")).primary)
+        assertEquals(Primary.Edit, card(item("""{"video_id":"v","status":"FAILED","resumable":true,"can_retry":true,"retry_kind":"none"}""")).primary)
     }
 
-    @Test fun `can_retry false leaves only Remove whatever the kind says`() {
-        for (kind in listOf("try_again", "continue", "edit")) assertEquals(kind, Primary.None, card(item("""{"video_id":"v","status":"FAILED","can_retry":false,"retry_kind":"$kind"}""")).primary)
+    @Test fun `can_retry false offers Edit and send again whatever the kind says`() {
+        for (kind in listOf("try_again", "continue", "edit")) assertEquals(kind, Primary.Edit, card(item("""{"video_id":"v","status":"FAILED","can_retry":false,"retry_kind":"$kind"}""")).primary)
     }
 
-    @Test fun `an unknown kind offers nothing`() = assertEquals(Primary.None, card(failed(""","retry_kind":"surprise"""")).primary)
+    @Test fun `an unknown kind offers Edit and send again`() = assertEquals(Primary.Edit, card(failed(""","retry_kind":"surprise"""")).primary)
 
-    @Test fun `a refused retry hides the action`() {
-        for (kind in listOf("try_again", "continue", "edit")) assertEquals(Primary.None, card(failed(""","retry_kind":"$kind""""), refused = true).primary)
+    @Test fun `a refused retry hides the action and offers Edit and send again instead`() {
+        for (kind in listOf("try_again", "continue", "edit")) assertEquals(Primary.Edit, card(failed(""","retry_kind":"$kind""""), refused = true).primary)
     }
 
     // ---- the words
@@ -112,7 +112,7 @@ class RetryContractTest {
         val old = item("""{"video_id":"v1","status":"FAILED","can_retry":true,"resumable":true,"failed_stage":"finishing","charged":false}""")
         assertEquals(Primary.Resume, card(old).primary); assertEquals("Finishing the video didn't work", card(old).whatStopped)
         assertEquals(Primary.StartAgain, card(old, recovery = false).primary)
-        assertEquals(Primary.None, card(item("""{"video_id":"v1","status":"FAILED","can_retry":false}""")).primary)
+        assertEquals(Primary.Edit, card(item("""{"video_id":"v1","status":"FAILED","can_retry":false}""")).primary)   // R257: never a card with no way forward
     }
 
     // ---- the answer to a retry

@@ -190,9 +190,9 @@ class RecoveryTest {
         assertEquals(Primary.Resume, card(failed("finishing", true, false, extra = ""","resumes_left":1""")).primary)
     }
 
-    @Test fun `no button when the server says it cannot be tried again`() {
+    @Test fun `when the server says it cannot be tried again the card offers Edit and send again`() {
         val p = card(failed("planning", false, false, canRetry = false))
-        assertEquals(Primary.None, p.primary); assertNull(p.primaryLabel); assertNull(p.primarySub)
+        assertEquals(Primary.Edit, p.primary); assertNotNull(p.primaryLabel); assertNotNull(p.primarySub)   // R257
         assertEquals(Primary.Resume, card(failed("finishing", true, false, canRetry = false)).primary)   // continuing is its own route
     }
 

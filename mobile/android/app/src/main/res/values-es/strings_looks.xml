@@ -35,4 +35,16 @@
     <string name="opt_note_whiteboard">Los videos de pizarra se dibujan sobre papel: los colores y el fondo ya están decididos.</string>
     <string name="opt_note_cartoon">Las escenas animadas traen sus propios fondos, así que no hay fondo que elegir.</string>
     <string name="restore_left_out">Algunos de tus archivos ya no están disponibles y se dejaron fuera.</string>
+    <!-- R257: "Editar y enviar de nuevo" trae la solicitud completa y Crear nunca envía antes de tiempo (docs/NO_HARD_STOPS_2026-11-30.md) -->
+    <string name="composer_restoring">Recuperando tus fotos y videos…</string>
+    <string name="restore_a11y_done">Tus fotos y videos están de vuelta.</string>
+    <plurals name="restore_gone">
+        <item quantity="one">%1$d de tus archivos ya no está disponible y se dejó fuera.</item>
+        <item quantity="other">%1$d de tus archivos ya no están disponibles y se dejaron fuera.</item>
+    </plurals>
+    <plurals name="restore_phone_photos">
+        <item quantity="one">%1$d foto de tu teléfono no se guardó. Vuelve a agregarla si la quieres.</item>
+        <item quantity="other">%1$d fotos de tu teléfono no se guardaron. Vuelve a agregarlas si las quieres.</item>
+    </plurals>
+    <string name="failed_retrying_line">Está tardando un poco más. Lo estamos intentando de nuevo.</string>
 </resources>

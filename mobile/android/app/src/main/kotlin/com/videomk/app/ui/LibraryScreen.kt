@@ -237,7 +237,7 @@ fun LibraryScreen(
                                     }
                                     is com.videomk.app.core.FeedRow.Problem -> {
                                         val v = row.video
-                                        ProblemCard(app, v, state, Modifier.animateItem(), "problemRow", onOpen = { onOpenVideo(v.id) }, onEditAndSend = { p, r -> newVideo(null); composer.text = p; composer.restoreAttachments(r, container?.mediaApi) })
+                                        ProblemCard(app, v, state, Modifier.animateItem(), "problemRow", onOpen = { onOpenVideo(v.id) }, onEditAndSend = { p, r -> newVideo(null); composer.text = p; composer.restoreAttachments(r, container?.mediaApi, app::draftFor) })
                                     }
                                 }
                             }

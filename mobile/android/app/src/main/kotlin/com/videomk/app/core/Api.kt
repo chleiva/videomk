@@ -134,6 +134,9 @@ class ApiClient(
         return FollowUpRules.result(code, text)
     }
 
+    /** R257: the request of a failed, stopped or refused video as the server keeps it (words, options, My media items that still exist, clips, what is gone): `GET videos/{id}/draft`. Null from a server that does not have the route. */
+    suspend fun videoDraft(videoId: String): VideoDraft? = try { VideoDraft.fromJson(send("GET", listOf("videos", videoId, "draft"))) } catch (e: ApiError.NotFound) { null }
+
     /** "Continue from where it stopped": the SAME failed video goes on with what is already made (plan, speech, scenes). Never charged, nothing sent from the phone. */
     suspend fun resumeVideo(videoId: String): ResumeResult {
         val (code, text) = authed("POST", listOf("videos", videoId, "resume"))

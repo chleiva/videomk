@@ -52,6 +52,10 @@ EN: Dict[str, str] = {
     "fail.repeated": "We tried again and the same problem came back, so trying again will not help. This is on our side and we are looking into it.",
     "fail.tried_enough": "We tried several times to finish this video and it did not work. This is on our side and we are looking into it.",
     "fail.continue": "This video stopped part of the way, probably for a temporary reason. Continue it and it picks up where it stopped.",
+    "fail.repeated_edit": "This one keeps stopping at the same step, and that is on our side. You can open it in Create and send it again: your words, photos and videos are still here.",   # R257: terminal by repetition, but never a dead end
+    "fail.tried_enough_edit": "We tried several times to finish this video and it did not work. That is on our side. You can open it in Create and send it again: your words, photos and videos are still here.",
+    "fail.cost_hard_edit": "Sorry, we cannot process this video. We hit an internal error and we are investigating it so we can fix it. You can open it in Create and send it again, perhaps a little shorter: your words, photos and videos are still here.",
+    "making.retrying": "Taking a little longer. We are trying again.",   # R257: an automatic retry is waiting or running: the card stays "being made", no failure is shown
     "fail.try_again": "Something went wrong while making this video, and it may work if you try again.",
     "fail.photos_lost": "We lost your photos on our side while making this video. This is our fault, not yours. Try again: we bring your photos back where we can.",
     "fail.media": "None of the clips or photos you chose could be used in this video. Choose other ones, or remove them, and send it again.",
@@ -362,6 +366,10 @@ ES: Dict[str, str] = {
     "fail.repeated": "Lo intentamos otra vez y volvió el mismo problema, así que reintentar no ayudará. El problema es nuestro y lo estamos revisando.",
     "fail.tried_enough": "Intentamos terminar este video varias veces y no funcionó. El problema es nuestro y lo estamos revisando.",
     "fail.continue": "Este video se detuvo a medias, probablemente por un motivo temporal. Continúalo y sigue donde se quedó.",
+    "fail.repeated_edit": "Este se sigue deteniendo en el mismo paso, y es cosa nuestra. Puedes abrirlo en Crear y enviarlo de nuevo: tus palabras, fotos y videos siguen aquí.",
+    "fail.tried_enough_edit": "Intentamos terminar este video varias veces y no funcionó. Es cosa nuestra. Puedes abrirlo en Crear y enviarlo de nuevo: tus palabras, fotos y videos siguen aquí.",
+    "fail.cost_hard_edit": "Lo sentimos, no podemos procesar este video. Tuvimos un error interno y lo estamos investigando para corregirlo. Puedes abrirlo en Crear y enviarlo de nuevo, quizá un poco más corto: tus palabras, fotos y videos siguen aquí.",
+    "making.retrying": "Está tardando un poco más. Lo estamos intentando de nuevo.",
     "fail.try_again": "Algo salió mal al crear este video y puede funcionar si lo intentas de nuevo.",
     "fail.photos_lost": "Perdimos tus fotos de nuestro lado mientras hacíamos este video. Es culpa nuestra, no tuya. Inténtalo de nuevo: recuperamos tus fotos donde podamos.",
     "fail.media": "No se pudo usar ninguno de los clips o fotos que elegiste en este video. Elige otros, o quítalos, y envíalo de nuevo.",

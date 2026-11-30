@@ -28,7 +28,7 @@ from common.http import json_response
 from common.identity import extract_cognito_sub
 import plan_gate
 import quote_api   # R248: what a retry charges
-from common import failure_kinds, fanout, first_video as first_video_mod, i18n, library, plans, recovery, share_revoke, usage, wallet
+from common import failure_kinds, fanout, first_video as first_video_mod, i18n, library, plans, recovery, share_revoke, usage, vidup, wallet
 from common.photo_ids import upload_key, video_media_id
 from engine import format_options
 
@@ -47,7 +47,7 @@ STALE_ATTRS = ("failure_code", "plan_key", "plan_checkpoint", "plan_failed_stage
                "edit_state", "edit_error", "preview_uri", "preview_rev", "cancel_reason", "cancelled_at",
                "failed_stage", "failed_state", "resumes", "resumed_at", "auto_recoveries", "last_error_sig", "last_error_state", "recovery_base_usd", "recovery_base_render",
                "cut_costed", "understand_phase", "cut_phase", "understand_fallback", "moments_dropped", "video_assets_key", "media_used",   # R251: a new attempt understands and cuts again (the digests and the cuts are cached: no second charge by the services)
-               "failure_sig", "resumed_from_sig", "cost_alert", "cost_hard_stop", "unprofitable",   # R199: a new attempt starts its failure signature, its cost alert and its stop again
+               "failure_sig", "failed_at", "auto_retry_at", "auto_retry_wait", "resumed_from_sig", "cost_alert", "cost_hard_stop", "unprofitable",   # R199: a new attempt starts its failure signature, its cost alert and its stop again
                "first_video_gate", "fv_attempts")   # recovery (docs/VIDEO_RECOVERY_2026-11-29.md): a new attempt starts them again
 COST_ATTRS = ("cost_usd", "c_speech", "c_script", "c_research", "c_photos", "c_stock", "c_deck", "c_stt", "c_intake", "c_digest", "c_render", "render_gbs", "render_billed", "cache_read_tokens", "cache_write_tokens")
 
@@ -383,7 +383,7 @@ def retry_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     usage_day = time.strftime("%Y-%m-%d", time.gmtime())
     started = None
     try:
-        _clear_attempt(video_id, item, charged, credits, usage_day, resolution, {"options": options, "library_media": req.get("library_media") or []})
+        _clear_attempt(video_id, item, charged, credits, usage_day, resolution, {"options": options, "library_media": req.get("library_media") or [], **({"library_videos": req["library_videos"]} if req.get("library_videos") else {})})
         clear_prefix(video_id)
         started = _sfn.start_execution(stateMachineArn=sm_arn, name=f"{video_id}-r{retries + 1}",
                                        input=json.dumps({"user_id": user, "video_id": video_id, "prompt": prompt, "usage_day": usage_day, **options}))
@@ -453,7 +453,7 @@ def resume_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
             UpdateExpression="SET #s = :making, resumes = :n, resumed_at = :now, created_at = :now, auto_recoveries = :zero, first_created_at = if_not_exists(first_created_at, :was), "
                              "recovery_base_usd = if_not_exists(recovery_base_usd, :cost), recovery_base_render = if_not_exists(recovery_base_render, :render)"
                              + (", resumed_from_sig = :sig " if item.get("failure_sig") else " ")   # R199: the signature of the failure being resumed from: the same one again after this resume means the resume did not help
-                             + "REMOVE failure_code, failed_stage, failed_state, last_error_sig, last_error_state, failure_sig" + ("" if item.get("failure_sig") else ", resumed_from_sig"),
+                             + "REMOVE failure_code, failed_stage, failed_state, last_error_sig, last_error_state, failure_sig, failed_at, auto_retry_at, auto_retry_wait" + ("" if item.get("failure_sig") else ", resumed_from_sig"),
             ConditionExpression="#s = :f AND (attribute_not_exists(resumes) OR resumes = :prev) AND user_id = :u",
             ExpressionAttributeNames={"#s": "status"},
             ExpressionAttributeValues={":making": "ASSETS_CREATION", ":n": n + 1, ":prev": n, ":now": now, ":zero": 0, ":was": item.get("created_at") or now, ":f": "FAILED", ":u": user,
@@ -484,6 +484,93 @@ def resume_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
         return json_response(500, {"message": i18n.t("create.start_failed", loc)})
     logger.info("VIDEO_RESUMED video=%s stage=%s resumes=%s", video_id, stage, n + 1)
     return json_response(202, {"message": "resumed", "video_id": video_id, "status": "ASSETS_CREATION", "resumes": n + 1, "resumes_left": max(0, recovery.MAX_RESUMES - n - 1), "failed_stage": stage})
+
+
+DRAFT_OPTIONS = ("target_minutes", "aspect", "platform", "resolution", "language", "captions", "max_images_per_minute", "style", "theme", "presenter", "look", "cast", "extras", "own_media_only")   # the choices Create shows; nothing else of the stored request leaves the server (no region, no keys, no engine fields)
+DRAFT_DONE = ("FAILED", "CANCELLED", "REJECTED", "COMPLETE")
+
+
+def _clip_ids(item: Dict[str, Any], req: Dict[str, Any]) -> List[str]:
+    """The ids of the clips the request carried (taken in Create, or made from library videos): ids in `video_assets`, or the clip of each planner asset, and what the launcher recorded as `vidup_ids`."""
+    ids: List[str] = []
+    for a in (req.get("options") or {}).get("video_assets") or []:
+        c = a.get("clip") if isinstance(a, dict) else a
+        if isinstance(c, str):
+            ids.append(c)
+    ids += [c for c in (item.get("vidup_ids") or []) if isinstance(c, str)]
+    return [c for c in dict.fromkeys(ids) if vidup.ID_RE.match(c)]
+
+
+def draft_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
+    """GET /users/{user_id}/videos/{video_id}/draft (R257, docs/NO_HARD_STOPS_2026-11-30.md): everything "Edit and send again" needs to open Create with a finished, failed, cancelled or refused request as it
+    was: the person's words, the options Create shows, the My media items (photos and videos, as the library answers: `library_items`, each with its thumbnail link) that still exist, the video clips that are
+    still ready, and how many things are gone. Only the owner (another person's video is simply not found); only ids that are the caller's own library items or clips are ever answered, so nothing of anyone
+    else can leak. Phone photos are not stored for this: `phone_photos` says how many there were (the app asks the person to add them again). Read only: nothing is charged or started."""
+    loc = i18n.pick_locale(event)
+    user, video_id, bad = _auth(event, loc)
+    if bad:
+        return bad
+    item = _own_item(user, video_id)
+    if not item:
+        return json_response(404, {"code": "not_found", "message": i18n.t("retry.not_found", loc)})
+    status = str(item.get("status") or "")
+    if status not in DRAFT_DONE:
+        return json_response(409, {"code": "still_making", "message": i18n.t("retry.not_failed", loc), **_state(item)})
+    req = _load_request(item)
+    prompt = " ".join(str(item.get("prompt") or "").split())
+    if prompt in (i18n.t("intake.default_media_prompt", "en"), i18n.t("intake.default_media_prompt", "es")):
+        prompt = ""   # media only: the words were ours, not the person's
+    if not req:
+        return json_response(200, {"video_id": video_id, "prompt": prompt, "options": {}, "library_items": [], "library_picks": {}, "clips": [], "phone_photos": 0, "gone": 0, "total": 0, "complete": False})
+    opts = req.get("options") or {}
+    picks: Dict[str, Dict[str, Any]] = {}
+    vids = [v for v in (req.get("library_videos") or []) if isinstance(v, dict) and isinstance(v.get("id"), str)]
+    for v in vids:
+        picks[v["id"]] = {k: v[k] for k in ("start", "sound") if k in v}
+    lib_ids = [m for m in (req.get("library_media") or []) if isinstance(m, str)]
+    pend = [m.get("id") for m in (opts.get("prepare_media") or []) + (opts.get("understand_media") or []) if isinstance(m, dict) and isinstance(m.get("id"), str)]   # videos the workflow prepared after Create
+    for m in (opts.get("prepare_media") or []) + (opts.get("understand_media") or []):
+        if isinstance(m, dict) and isinstance(m.get("id"), str) and m["id"] not in picks:
+            picks[m["id"]] = {k: m[k] for k in ("start", "sound") if k in m}
+    asked = [m for m in dict.fromkeys(lib_ids + [v["id"] for v in vids] + pend) if isinstance(m, str) and library.ID_RE.match(m)]
+    found = library.batch_get(user, asked) if asked else {}
+    items = [library.item_json(user, found[m]) for m in asked if m in found]
+    clips_all = _clip_ids(item, req)
+    try:
+        recs = fanout.run(lambda c: vidup.get_record(user, c), clips_all) if clips_all else []
+    except Exception:   # noqa: BLE001 - the clip store cannot be read just now: they are left out and counted, the rest of the draft still opens
+        logger.exception("VIDEO_DRAFT_CLIPS_UNREADABLE video=%s", video_id)
+        recs = [None] * len(clips_all)
+    # a clip that came from a My media video is restored as that library video (never twice): only clips that are not a library copy stay clips
+    clips = [c for c, r in zip(clips_all, recs) if vidup.usable(r) and not (vids and (r or {}).get("src") == "media")]
+    clips_gone = sum(1 for c, r in zip(clips_all, recs) if not vidup.usable(r))
+    media = [m for m in (opts.get("media") or []) if isinstance(m, str)]
+    from_library = {video_media_id(video_id, m) for m in lib_ids} | set(lib_ids)
+    phone = sum(1 for m in media if m not in from_library)   # uploads from the phone: the server keeps them only for the video's own making
+    gone = (len(asked) - len(items)) + clips_gone
+    options = {k: opts[k] for k in DRAFT_OPTIONS if opts.get(k) is not None}
+    return json_response(200, {"video_id": video_id, "status": status, "prompt": prompt, "options": options, "library_items": items, "library_picks": {m: p for m, p in picks.items() if m in found and p},
+                               "clips": clips, "phone_photos": phone, "gone": gone, "total": len(asked) + len(clips_all) + phone, "complete": gone == 0 and phone == 0,
+                               **({"deck_used": True} if item.get("deck") or opts.get("deck") else {})})
+
+
+def plan_retry_input(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
+    """R257 (docs/NO_HARD_STOPS_2026-11-30.md), a workflow step: after the backoff of a TEMPORARY failure of the Plan step, the input the workflow was started with, rebuilt from the stored request, with
+    every photo given back (the Plan step may have consumed the uploads before it failed: `restore_media`: the upload, the kept copy, the library, the cleaned copies). The workflow then goes round from
+    its entry, exactly as a resume of a planning failure does (the planner's checkpoint reads back what was already answered). Raises (the workflow marks the video failed, with the original error) when
+    the request or its photos cannot be had. Only Step Functions invokes this."""
+    video_id = str((event or {}).get("video_id") or "")
+    item = _table().get_item(Key={"video_id": video_id}).get("Item") if video_id else None
+    if not item or str(item.get("status") or "") not in recovery.MAKING:
+        raise RuntimeError("the video is not being made")
+    req = _load_request(item)
+    if not req or item.get("deck") or req["options"].get("deck") or str(item.get("stage") or "").startswith("deck"):
+        raise RuntimeError("no stored request to plan again from")
+    user = str(item.get("user_id") or "")
+    not_ready, options = restore_media(user, video_id, item, req, "en")
+    if not_ready:
+        raise RuntimeError("photos are not available")
+    return {"user_id": user, "video_id": video_id, "prompt": str(item.get("prompt") or ""), "usage_day": item.get("usage_day") or time.strftime("%Y-%m-%d", time.gmtime()), **options}
 
 
 def _execution_arn(item: Dict[str, Any]) -> Optional[str]:

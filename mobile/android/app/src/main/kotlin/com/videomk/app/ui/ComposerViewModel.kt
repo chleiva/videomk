@@ -99,6 +99,10 @@ class Outgoing(val brief: String, val photos: List<com.videomk.app.core.QueueInp
  * Lives in the ViewModelStore, so a rotation keeps the half-typed brief, the photos and a running dictation.
  */
 private const val OWN_MEDIA_KEY = "default"
+/** R257: how long "Edit and send again" waits for the server's draft before it falls back to what this app session remembers. */
+private const val DRAFT_WAIT_MILLIS = 15_000L
+/** ... and the longest "Edit and send again" holds Create back altogether. */
+private const val RESTORE_MAX_MILLIS = 60_000L
 
 class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     var text by mutableStateOf("")
@@ -462,7 +466,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         for ((_, p) in b.photos) photoQueue.remove(p.id)   // R249: the photo's upload stops and its file goes (an upload that already finished stays on the server until the server's own clean-up: there is no delete call for it)
     }
 
-    val canSend: Boolean get() = Brief.sendable(text, attachedTotal > 0) || deckState is DeckState.Ready
+    val canSend: Boolean get() = !restoring && (Brief.sendable(text, attachedTotal > 0) || deckState is DeckState.Ready)
 
     /** Hands back what to send and clears the composer, ready for the next request. */
     fun takeForSend(): Outgoing { val out = peekForSend(); clearAfterSend(); return out }
@@ -495,34 +499,69 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * "Edit and send again": the library items and the ready clips (and photos still held in memory) the request had come back to the draft, each asked about once; one that is gone
-     * is left out and one line says so. Never blocks: the draft is usable at once and the items arrive as the answers do.
+     * R257: whether "Edit and send again" is still bringing the request back. While it is, Create does NOT send (the status line says so): a request that went out with its words while its photos and
+     * videos were still arriving once made TWO videos (docs/NO_HARD_STOPS_2026-11-30.md). Ends by itself, on success, a failure or an answer that never comes (the lookups time out).
      */
-    fun restoreAttachments(snapshot: com.videomk.app.core.RestoreSnapshot, media: com.videomk.app.core.MediaApi?) {
-        if (snapshot.isEmpty) return
+    private val restoreGate = com.videomk.app.core.RestoreGate()
+    var restoring by mutableStateOf(false)
+        private set
+
+    /**
+     * "Edit and send again": the request comes back WHOLE: its words, its options, the My media photos and videos that still exist (one answer from the server's draft of that video, `loadDraft`), the
+     * ready clips, and what is gone is said in one calm line. Where the server has no draft (an older server, or no connection) the library items and clips this app session remembers (the snapshot) are
+     * each asked about once, as before. The draft is usable at once for editing; CREATE waits until everything is back ([restoring]), never sending early.
+     */
+    fun restoreAttachments(snapshot: com.videomk.app.core.RestoreSnapshot, media: com.videomk.app.core.MediaApi?, loadDraft: (suspend (String) -> com.videomk.app.core.VideoDraft?)? = null) {
+        if (snapshot.isEmpty && snapshot.videoId == null) return
         notice = null
+        val token = restoreGate.begin(); restoring = true
+        val opened = text
         if (snapshot.photos.isNotEmpty()) {
             attachment.photosChosen()
             snapshot.photos.take(remaining).forEach { p -> addPrepared(p.data, p.meta) }
         }
         viewModelScope.launch {
-            var gone = 0
-            if (snapshot.library.isNotEmpty()) {
-                val r = com.videomk.app.core.AttachRestore.library(snapshot.library) { id -> if (media == null) com.videomk.app.core.Check.Unknown else com.videomk.app.core.AttachRestore.ask { media.item(id) } }
-                gone += r.gone
-                if (r.items.isNotEmpty()) {
-                    attachment.photosChosen()
-                    setLibrary(library + r.items)
-                    for (item in r.items) snapshot.libraryChoices[item.id]?.let { c -> libraryClipper.choose(item.id, c) }
+            try {
+                val finished = kotlinx.coroutines.withTimeoutOrNull(RESTORE_MAX_MILLIS) {   // Create never waits for ever on a connection that hangs: what has arrived stays, and the line says some may be missing
+                val draft = snapshot.videoId?.let { id -> loadDraft?.let { load -> kotlinx.coroutines.withTimeoutOrNull(DRAFT_WAIT_MILLIS) { runCatching { load(id) }.getOrNull() } } }
+                if (!restoreGate.current(token)) return@withTimeoutOrNull true
+                var gone = 0
+                var phone = 0
+                if (draft != null) {
+                    if (draft.prompt.isNotBlank() && (text.isBlank() || text == opened)) text = draft.prompt   // the words the server kept (the person's own, never the default for media only)
+                    updateOptions(draft.applyTo(options))
+                    gone += draft.gone; phone = draft.phonePhotos
+                    if (draft.library.isNotEmpty()) {
+                        attachment.photosChosen()
+                        setLibrary(library + draft.library.filter { d -> library.none { it.id == d.id } })
+                        for (item in draft.library) draft.picks[item.id]?.let { c -> libraryClipper.choose(item.id, c) }
+                    }
+                    if (draft.clipIds.isNotEmpty()) gone += clipper.restore(draft.toSnapshot().clips)
+                } else {
+                    if (snapshot.library.isNotEmpty()) {
+                        val r = com.videomk.app.core.AttachRestore.library(snapshot.library) { id -> if (media == null) com.videomk.app.core.Check.Unknown else com.videomk.app.core.AttachRestore.ask { media.item(id) } }
+                        gone += r.gone
+                        if (r.items.isNotEmpty() && restoreGate.current(token)) {
+                            attachment.photosChosen()
+                            setLibrary(library + r.items)
+                            for (item in r.items) snapshot.libraryChoices[item.id]?.let { c -> libraryClipper.choose(item.id, c) }
+                        }
+                    }
+                    if (snapshot.clips.isNotEmpty()) gone += clipper.restore(snapshot.clips)
                 }
+                if (restoreGate.current(token)) com.videomk.app.core.DraftNotice.text(gone, phone)?.let { notice = it }
+                true
+                }
+                if (finished == null && restoreGate.current(token)) notice = Txt.s(R.string.restore_left_out)
+            } finally {
+                restoreGate.end(token); restoring = restoreGate.busy
             }
-            if (snapshot.clips.isNotEmpty()) gone += clipper.restore(snapshot.clips)
-            if (gone > 0) notice = (listOfNotNull(notice) + Txt.s(R.string.restore_left_out)).joinToString(" ")
         }
     }
 
     fun clearAfterSend() {
         epoch++
+        restoreGate.reset(); restoring = false   // R257: an answer of "Edit and send again" that comes after this lands nowhere
         lookNotice = null
         better.abandon(); better.clearIds()   // the video took the dictations: they count once, and nothing lands in the emptied field
         photos.clear(); library.clear(); libraryClipper.clear(); deck.cancel(); clipper.clearAfterSend(keep = lastWaitClips); lastWaitClips = emptyList()
@@ -762,6 +801,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun create(intake: IntakeApi?, submitter: suspend (kotlinx.serialization.json.JsonObject?) -> SubmitOutcome, onAccepted: () -> Unit) {
         if (run.phase != CreateSubmit.Phase.Idle) return
+        if (restoring) return   // R257: the request is still being brought back: never a words-only send while its photos and videos arrive
         dictation.stop()
         intakeApi = intake; submitFn = submitter; acceptedFn = onAccepted; inlineError = null; priceNotice = null
         if (attachedTotal > VideoCap.MAX) { inlineError = VideoCap.message(); return }   // never reaches the server over the total

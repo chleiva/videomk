@@ -102,7 +102,7 @@ class FirstRunViewModelTest {
         a.tryAgain(v)
         val s = a.await { it.retryNotice != null }
         assertEquals("This one can't be sent again.", s.retryNotice)
-        assertEquals(FailedCardPresentation.Primary.None, a.failedCard(v, s).primary)
+        assertEquals(FailedCardPresentation.Primary.Edit, a.failedCard(v, s).primary)   // R257: a refused retry leaves Edit and send again, never a dead card
     }
 
     @Test fun `a refused continue hides the action too`() {
@@ -112,7 +112,7 @@ class FirstRunViewModelTest {
         assertEquals(FailedCardPresentation.Primary.Resume, a.failedCard(v).primary)
         a.resume(v)
         val s = a.await { it.retryNotice != null }
-        assertEquals("This one stopped for good.", s.retryNotice); assertEquals(FailedCardPresentation.Primary.None, a.failedCard(v, s).primary)
+        assertEquals("This one stopped for good.", s.retryNotice); assertEquals(FailedCardPresentation.Primary.Edit, a.failedCard(v, s).primary)   // R257: a refused retry leaves Edit and send again, never a dead card
     }
 
     @Test fun `an older server's refusal without the sentence keeps the card as it was`() {

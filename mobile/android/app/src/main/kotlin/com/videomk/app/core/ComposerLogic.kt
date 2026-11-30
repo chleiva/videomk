@@ -51,7 +51,8 @@ object ComposerLogic {
      * One message at a time. Priority: listening, sending, too long, not affordable, too short, photo hint, price.
      * [balance] is null for accounts with unlimited credits. [photos] counts phone and My media photos together.
      */
-    fun status(text: String, options: CreateOptions, balance: Int?, photos: Int, listening: Boolean, sending: Boolean, lengths: List<Double> = Lengths.OLD_PRESETS, createScreen: Boolean = false, checking: Boolean = false, deck: DeckState? = null, media: Boolean = false, price: Int? = null, serverPrice: Boolean = false): ComposerStatus {
+    fun status(text: String, options: CreateOptions, balance: Int?, photos: Int, listening: Boolean, sending: Boolean, lengths: List<Double> = Lengths.OLD_PRESETS, createScreen: Boolean = false, checking: Boolean = false, deck: DeckState? = null, media: Boolean = false, price: Int? = null, serverPrice: Boolean = false, restoring: Boolean = false): ComposerStatus {
+        if (restoring) return ComposerStatus(StatusKind.Sending, Txt.s(R.string.composer_restoring))   // R257: "Edit and send again" is still bringing the request back: Create waits
         if (checking) return ComposerStatus(StatusKind.Sending, Txt.s(R.string.composer_checking))
         if (listening) return ComposerStatus(StatusKind.Listening, Txt.s(R.string.composer_listening))
         if (sending) return ComposerStatus(StatusKind.Sending, Txt.s(R.string.composer_starting))
