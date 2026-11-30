@@ -357,6 +357,9 @@ def apply_fit(fit: Dict[str, Any], eta_path: str) -> None:
     put('"bands"', f'"bands": {lit({"understand": [0.7, 1.7], **{x: k["bands"][x] for x in ("plan", "scenes", "render", "finish")}})},')
     put('"total_bands"', f'"total_bands": {lit({x: k["total_bands"][x] for x in ("short", "mid", "long")})},')
     put('"total_adjust"', f'"total_adjust": {k["total_adjust"]},')
+    put('"total_p80"', f'"total_p80": {lit({x: k["total_p80"][x] for x in ("short", "mid", "long")})},')
+    put('"render_clip_x"', f'"render_clip_x": {k["render_clip_x"]}, "render_clip_items": 5,')
+    put('"plan_media_b"', f'"plan_media_b": {k["plan_media_b"]}, "plan_media_items": 40, "media_extra": 1.0, "media_from_items": 20,')
     s = re.sub(r'"cut_s": [0-9.]+', f'"cut_s": {k["cut_s"]}', s, count=1)
     open(eta_path, "w").write(s)
 
@@ -372,6 +375,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     f = sub.add_parser("fit")
     f.add_argument("runs")
     f.add_argument("--out")
+    f.add_argument("--live", help="docs/fixtures/eta/live_runs.json: live checks known through their polls (they add to the own-media plan term)")
     f.add_argument("--apply", action="store_true", help="write the fitted knobs into backend/lambdas/common/eta.py")
     a = ap.parse_args(argv)
     if a.cmd == "collect":
@@ -386,7 +390,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lambdas"))
     from common import eta_fit   # the same fit the self-calibration uses
     data = json.load(open(a.runs))
-    res = eta_fit.fit_all(data["runs"])
+    res = eta_fit.fit_all(data["runs"], json.load(open(a.live))["runs"] if a.live else None)
     print(json.dumps(res["errors"], indent=1))
     if a.out:
         json.dump(res, open(a.out, "w"), indent=1, sort_keys=True)

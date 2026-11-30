@@ -1,0 +1,168 @@
+{
+ "note": "Two live checks on QA (30 Nov 2026) known only through their polled eta (no row: the throwaway users were deleted). Phase seconds of R256b are from its Step Functions record; those of R246f are read off its polls (+-5 s). Chunk counts were not recorded: the replay assumes 12 (R256b) and 14 (R246f), the typical count of such videos in qa_runs.json. Anonymised: no ids, prompts or titles.",
+ "runs": [
+  {
+   "label": "r256b",
+   "source": "live-check",
+   "minutes": 2.0,
+   "resolution": "1080p",
+   "look": "real",
+   "aspect": "9:16",
+   "n_photos": 60,
+   "n_clips": 15,
+   "watermark": "none",
+   "total_s": 326.0,
+   "real_total_from_create_s": 326.0,
+   "phases5": {
+    "understand": 1.0,
+    "plan": 78.3,
+    "scenes": 4.6,
+    "render": 226.2,
+    "finish": 12.4
+   },
+   "boundaries_s": {
+    "plan_end": 78.3,
+    "scenes_end": 82.9,
+    "render_end": 309.1,
+    "done": 326.0
+   },
+   "assumed_chunks": 12,
+   "polls": [
+    [
+     2.8,
+     "About 5 min left",
+     277
+    ],
+    [
+     9.0,
+     "About 4 min left",
+     229
+    ],
+    [
+     34.0,
+     "About 4 min left",
+     219
+    ],
+    [
+     96.1,
+     "About 3 min left",
+     179
+    ],
+    [
+     127.3,
+     "About 3 min left",
+     148
+    ],
+    [
+     158.5,
+     "Almost done",
+     117
+    ],
+    [
+     190.8,
+     "Almost done",
+     84
+    ],
+    [
+     222.7,
+     "Almost done",
+     53
+    ],
+    [
+     253.9,
+     "Almost done",
+     30
+    ],
+    [
+     285.1,
+     "Almost done",
+     31
+    ],
+    [
+     317.1,
+     "Almost done",
+     30
+    ]
+   ]
+  },
+  {
+   "label": "r246f",
+   "source": "live-check",
+   "minutes": 1.0,
+   "resolution": "1080p",
+   "look": "cartoon",
+   "aspect": "9:16",
+   "n_photos": 44,
+   "n_clips": 4,
+   "watermark": "none",
+   "total_s": 228.0,
+   "real_total_from_create_s": 228.0,
+   "phases5": {
+    "understand": 1.0,
+    "plan": 58.0,
+    "scenes": 12.0,
+    "render": 140.0,
+    "finish": 16.0
+   },
+   "boundaries_s": {
+    "plan_end": 60.0,
+    "scenes_end": 72.0,
+    "render_end": 212.0,
+    "done": 228.0
+   },
+   "assumed_chunks": 14,
+   "polls": [
+    [
+     4,
+     "About 4 min left",
+     229
+    ],
+    [
+     14,
+     "About 4 min left",
+     201
+    ],
+    [
+     65,
+     "About 4 min left",
+     180
+    ],
+    [
+     75,
+     "About 3 min left",
+     162
+    ],
+    [
+     96,
+     "About 3 min left",
+     142
+    ],
+    [
+     126,
+     "Almost done",
+     111
+    ],
+    [
+     157,
+     "Almost done",
+     81
+    ],
+    [
+     187,
+     "Almost done",
+     50
+    ],
+    [
+     208,
+     "Almost done",
+     30
+    ],
+    [
+     218,
+     "Almost done",
+     30
+    ]
+   ]
+  }
+ ]
+}

@@ -36,22 +36,28 @@ KNOBS: Dict[str, Any] = {
     "assumed_source_min": 12.0,                                                                         # E: the live row does not know a long source's length: it assumes this
     "understand_floor_s": 3.0,
     # plan (by look class)
-    "plan_a": {"other": 20.1, "cartoon": 18.3, "whiteboard": 12.7}, "plan_b": {"other": 6.13, "cartoon": 10.99, "whiteboard": 60.15},   # M: 340 QA runs (whiteboard 27, cartoon 31)
+    "plan_a": {"other": 19.3, "cartoon": 18.3, "whiteboard": 12.7}, "plan_b": {"other": 6.12, "cartoon": 10.99, "whiteboard": 60.15},   # M: 340 QA runs (whiteboard 27, cartoon 31)
     # scenes
-    "scenes_per_min": 4.62, "scenes_fixed": 1.1, "beats_a": 3.9, "beats_b": 0.51,   # M
+    "scenes_per_min": 4.67, "scenes_fixed": 1.1, "beats_a": 3.9, "beats_b": 0.51,   # M
     # render
-    "tl_s": 2.4, "r0": 53.5, "r_k": 0.97, "par": 32,   # M: the render phase = r0 + r_k x waves x chunk_s; 32 chunks at a time (renderConcurrency, peak seen 32)
-    "cpm": {"1:other": 3.9, "1:cartoon": 13.8, "1:whiteboard": 4.0, "4:other": 12.5, "4:cartoon": 14.2, "4:whiteboard": 12.6},   # M (4K cells: 11, 4 and 2 runs)
-    "chunk_s": {"1:other": 104.0, "1:cartoon": 107.0, "1:whiteboard": 105.0, "4:other": 68.0, "4:cartoon": 234.0, "4:whiteboard": 70.0},
-    "mark_work": 100.0, "mark_a": 14.0, "mark_b": 2.59,   # M: 9 runs had a watermark pass (thin)
+    "tl_s": 2.4, "r0": 53.1, "r_k": 0.98, "par": 32,   # M: the render phase = r0 + r_k x waves x chunk_s; 32 chunks at a time (renderConcurrency, peak seen 32)
+    "cpm": {"1:other": 3.9, "1:cartoon": 13.8, "1:whiteboard": 4.0, "4:other": 12.5, "4:cartoon": 14.1, "4:whiteboard": 12.9},   # M (4K cells: 11, 4 and 2 runs)
+    "chunk_s": {"1:other": 104.0, "1:cartoon": 106.0, "1:whiteboard": 105.0, "4:other": 69.0, "4:cartoon": 219.0, "4:whiteboard": 74.0},
+    "mark_work": 100.0, "mark_a": 13.9, "mark_b": 2.61,   # M: 9 runs had a watermark pass (thin)
     # finish
-    "f0": 1.6, "f1": 1.94,   # M
+    "f0": 1.2, "f1": 2.21,   # M
     # bands: the ratio actual / predicted at p20 and p90, per phase and for the total by size of the run (short < 300 s, mid < 600 s, long)
-    "bands": {"understand": [0.7, 1.7], "plan": [0.52, 1.78], "scenes": [0.13, 1.81], "render": [0.69, 1.54], "finish": [0.09, 1.15]},   # understand: E (the quote's 503 / 296 p90 over p50)
-    "total_bands": {"short": [0.79, 1.53], "mid": [0.76, 1.77], "long": [0.8, 1.4]},   # long: 3 runs, kept from the first version
+    "bands": {"understand": [0.7, 1.7], "plan": [0.52, 1.78], "scenes": [0.13, 1.82], "render": [0.68, 1.54], "finish": [0.09, 1.12]},   # understand: E (the quote's 503 / 296 p90 over p50)
+    "total_bands": {"short": [0.79, 1.51], "mid": [0.76, 1.57], "long": [0.8, 1.4]},   # long: 3 runs, kept from the first version
     "total_adjust": 1.046,
+    # R259b (docs/ETA_TUNING_2026-11-30.md): the number SHOWN is the p80 of what is left (people forgive "done early", not "almost done" for three minutes); p80 of actual / predicted by size of run
+    "total_p80": {"short": 1.34, "mid": 1.32, "long": 1.2},   # long: 3 runs, kept as an estimate (its p90 ratio is 1.4)
+    # videos made of the person's own photos and clips: the v3 story step makes the plan longer by `plan_media_b` seconds per asked minute (full from `plan_media_items` photos + clips), and their runs
+    # are less predictable: the shown number is widened by `media_extra` (1.0 = off: with the plan and clip terms below the history needs none; the knob stays for the next live check)
+    "render_clip_x": 0.18, "render_clip_items": 5,   # clips in the story make the picture chunks slower (QA: the render of 1080p videos with clips ran 1.2x the model, chunks 155 s against 104 s; photos alone did not)
+    "plan_media_b": 23.4, "plan_media_items": 40, "media_extra": 1.0, "media_from_items": 20,
     # the live part
-    "stall_factor": 2.0, "stall_min_s": 120.0, "late_min_s": 20.0, "phase_late_s": 45.0, "overrun_share": 0.35, "min_left_s": 30.0, "almost_s": 120.0,
+    "stall_factor": 2.0, "stall_min_s": 120.0, "late_min_s": 20.0, "phase_late_s": 45.0, "overrun_share": 0.35, "overrun_base_s": 45.0, "min_left_s": 30.0, "almost_s": 60.0,
 }
 
 # the self-calibration (common/eta_cal.py) may scale a phase of a bucket by a factor in [CAL_MIN, CAL_MAX], and one daily step moves it by at most CAL_STEP
@@ -145,7 +151,8 @@ def understand_s(f: Dict[str, Any], k: Dict[str, Any]) -> float:
 
 def plan_s(f: Dict[str, Any], k: Dict[str, Any]) -> float:
     lc = look_class(f["look"])
-    return k["plan_a"][lc] + k["plan_b"][lc] * f["minutes"]
+    own = min(1.0, (f["n_photos"] + f["n_clips"]) / float(k["plan_media_items"]))   # own photos and clips: the story step reads them all
+    return k["plan_a"][lc] + (k["plan_b"][lc] + k["plan_media_b"] * own) * f["minutes"]
 
 
 def n_scenes(f: Dict[str, Any], k: Dict[str, Any]) -> int:
@@ -168,12 +175,16 @@ def mark_s(f: Dict[str, Any], k: Dict[str, Any]) -> float:
     return k["mark_a"] + k["mark_b"] * f["minutes"] * px
 
 
+def render_factor(f: Dict[str, Any], k: Dict[str, Any]) -> float:
+    return 1.0 + k["render_clip_x"] * min(1.0, f["n_clips"] / float(k["render_clip_items"]))
+
+
 def render_core_s(f: Dict[str, Any], k: Dict[str, Any]) -> float:
     b = bucket_of(f["resolution"], f["look"])
-    core = k["r0"] + k["r_k"] * math.ceil(n_chunks(f, k) / k["par"]) * k["chunk_s"][b]
+    core = (k["r0"] + k["r_k"] * math.ceil(n_chunks(f, k) / k["par"]) * k["chunk_s"][b]) * render_factor(f, k)
     if px_of(f["resolution"]) == 4:   # a 4K picture is never quicker than the same video in HD (the few short 4K runs measured were, by chunk luck): the HD figure is its floor
         hd = f"1:{look_class(f['look'])}"
-        core = max(core, k["r0"] + k["r_k"] * math.ceil(max(1, int(math.ceil(f["minutes"] * k["cpm"][hd] - 1e-9))) / k["par"]) * k["chunk_s"][hd])
+        core = max(core, (k["r0"] + k["r_k"] * math.ceil(max(1, int(math.ceil(f["minutes"] * k["cpm"][hd] - 1e-9))) / k["par"]) * k["chunk_s"][hd]) * render_factor(f, k))
     return core
 
 
@@ -220,7 +231,10 @@ def predict(f: Dict[str, Any], k: Optional[Dict[str, Any]] = None, understand: O
         band = (understand[0] / max(understand[1], 1e-9), understand[2] / max(understand[1], 1e-9)) if understand[1] > 0 else (1.0, 1.0)
     lo, ex, hi = total_bounds(ph, k, band)
     parts = [{"phase": p, "expected_s": int(round(ph[p])), "low_s": int(round(ph[p] * k["bands"][p][0])), "high_s": int(round(ph[p] * k["bands"][p][1]))} for p in PHASES]
-    return {"low": int(round(lo)), "expected": int(round(ex)), "high": int(round(max(hi, ex))), "phases": parts}
+    rest = sum(v for q, v in ph.items() if q != "understand")
+    own = f["n_photos"] + f["n_clips"] >= k["media_from_items"]
+    shown = ex * (k["total_p80"][_tier(rest)] * (k["media_extra"] if own else 1.0))   # the p80 of the whole run: what a Create screen shows
+    return {"low": int(round(lo)), "expected": int(round(ex)), "shown": int(round(min(max(shown, ex), max(hi, ex)))), "high": int(round(max(hi, ex))), "phases": parts}
 
 
 def explain(f: Dict[str, Any], k: Optional[Dict[str, Any]] = None) -> List[Tuple[str, str]]:
@@ -232,7 +246,7 @@ def explain(f: Dict[str, Any], k: Optional[Dict[str, Any]] = None) -> List[Tuple
     ph = phase_seconds(f, k)
     mk = mark_s(f, k)
     return [("understand", f"{ph['understand']:.0f} s (longest of: clips in waves, photos, digest of long videos)"),
-            ("plan", f"{k['plan_a'][lc]:g} + {k['plan_b'][lc]:g} x {f['minutes']:g} min = {ph['plan']:.0f} s"),
+            ("plan", f"{k['plan_a'][lc]:g} + {k['plan_b'][lc]:g} x {f['minutes']:g} min" + (f" + {k['plan_media_b'] * min(1.0, (f['n_photos'] + f['n_clips']) / float(k['plan_media_items'])):.1f} x {f['minutes']:g} min for your own photos and clips" if f["n_photos"] + f["n_clips"] else "") + f" = {ph['plan']:.0f} s"),
             ("scenes", f"{k['beats_a']:g} + {k['beats_b']:g} x {n_scenes(f, k)} scenes" + (f" + cut {k['cut_s']:g}" if f["sources"] else "") + f" = {ph['scenes']:.0f} s"),
             ("render", f"{k['tl_s']:g} + {k['r0']:g} + {k['r_k']:g} x {waves} waves ({ch} chunks, {k['par']} at a time) x {k['chunk_s'][b]:g} s" + (f" + mark {mk:.0f}" if mk else "") + f" = {ph['render']:.0f} s"),
             ("finish", f"{k['f0']:g} + {k['f1']:g} x {f['minutes']:g} min x {px_of(f['resolution'])} = {ph['finish']:.0f} s")]
@@ -379,15 +393,27 @@ def _remaining(phase: str, exp: float, in_phase: float, done: Optional[int], tot
     if phase == "render" and total:
         rd, mk = int(done or 0), mark_s(f, k)
         core = max(1.0, exp - k["tl_s"] - mk)
+        w = k["r_k"] * k["chunk_s"][bucket_of(f["resolution"], f["look"])] * render_factor(f, k) * (k.get("cal") or {}).get(bucket_of(f["resolution"], f["look"]), {}).get("render", 1.0)
         if rd >= total:   # every chunk is stored: the watermark pass (if any), then the last step
             last = _num(item.get(making.ATTR_RT))
             return (max(5.0, mk - (now - last)) if (mk and last) else (mk if mk else 5.0)), True
         if rd >= 1:   # chunks run `par` at a time and finish in bursts: what is left is whole waves, less the time the current one has already run (halfway between "whole waves" and "the share of one")
-            left_chunks, w = total - rd, k["r_k"] * k["chunk_s"][bucket_of(f["resolution"], f["look"])] * (k.get("cal") or {}).get(bucket_of(f["resolution"], f["look"]), {}).get("render", 1.0)
+            left_chunks = total - rd
+            if total <= k["par"]:   # one wave: every chunk is already running and they finish spread over the chunk times (36 to 320 s on QA): half the model's own clock (the first chunks take a whole chunk
+                frac = rd / total   # time to come in), half the progress made (the share still to come, mixed with the pace so far)
+                by_model = core * (1.0 - frac)
+                progress = by_model if rd < 2 or in_phase <= 0 else 0.5 * by_model + 0.5 * in_phase * (1.0 - frac) / frac
+                clock = max(core - in_phase, 0.3 * w, (k["overrun_base_s"] + k["overrun_share"] * (in_phase - core)) if in_phase > core else 0.0)
+                return max(0.3 * w, 0.5 * clock + 0.5 * progress) + mk, True
             last = _num(item.get(making.ATTR_RT)) or now
             waves = 0.5 * (math.ceil(left_chunks / k["par"]) + max(1.0, left_chunks / k["par"]))
-            return max(5.0, waves * w - min(max(0.0, now - last), w)) + mk, True
-        return max(0.0, core - in_phase) + mk, False   # no chunk is stored yet (the first ones take a whole chunk time): the model's own clock
+            return max(0.3 * w, waves * w - min(max(0.0, now - last), w)) + mk, True   # chunks remain: never less than a third of a chunk time (the old floor let the estimate sit at 30 s with 70 s to go)
+        # no chunk is stored yet (the first ones take a whole chunk time): the model's own clock, but chunks remain, so never less than a third of a chunk time; once the clock has run out,
+        # a fresh remainder that grows with the overrun
+        left = max(core - in_phase, 0.3 * w)
+        if in_phase > core:
+            left = max(left, k["overrun_base_s"] + k["overrun_share"] * (in_phase - core))
+        return left + mk, False
     return max(0.0, exp - in_phase), False
 
 
@@ -417,11 +443,14 @@ def live(item: Dict[str, Any], now: Optional[float] = None, locale: Optional[str
     if phase in ("render", "finish") and _num(item.get(making.ATTR_LAST)) is None and not item.get(making.ATTR_PLAN):
         stamp = None
     in_phase = max(0.0, now - stamp) if stamp is not None and stamp <= now else max(0.0, elapsed - sum(ph[p] for p in PHASES[:i]))   # no stamp: the time left over after the earlier phases' expected time
+    if phase == "render" and not total and item.get(making.ATTR_RD):   # chunks are stored but the total was not stamped: count against the model's chunk count (never fewer than one more)
+        done = len(item.get(making.ATTR_RD) or ())
+        total = max(done + 1, n_chunks(f, k))
     exp = ph[phase]
     rem, known = _remaining(phase, exp, in_phase, done, total, f, k, item, now)
     phase_hi = exp * k["bands"][phase][1] + k["phase_late_s"]
-    if not known and in_phase > exp:   # longer than expected and nothing measures it: a fresh estimate from what it has already taken
-        rem = k["late_min_s"] + k["overrun_share"] * (in_phase - exp)   # continuous where the expected time ends, then growing with the overrun
+    if not known and in_phase > exp and (phase != "render" or not total):   # longer than expected and nothing measures it: a fresh estimate from what it has already taken
+        rem = k["overrun_base_s"] + k["overrun_share"] * (in_phase - exp)   # a phase that has run past its expected time has about this much left (QA: 45 s median beyond the p50), then growing with the overrun
     rem = max(rem, 10.0 if phase == "finish" else min(k["late_min_s"], max(exp, 5.0)))   # work remains while a phase is active: never zero
     later = sum(ph[p] for p in PHASES[i + 1:])
     left = max(rem + later, k["min_left_s"])
@@ -433,13 +462,26 @@ def live(item: Dict[str, Any], now: Optional[float] = None, locale: Optional[str
     late = elapsed > hi_t + k["late_min_s"] or (not known and in_phase > phase_hi)
     if late:
         high = max(high, left * (1.0 + k["overrun_share"]))   # a run that is late has a wider band: it may well be late again
+    # the number SHOWN is the p80 of what is left (between the expected and the high bound): slightly long is forgiven, "almost done" for three minutes is not
+    rest = sum(v for q, v in ph.items() if q != "understand")
+    r80 = k["total_p80"][_tier(rest)] * (k["media_extra"] if f["n_photos"] + f["n_clips"] >= k["media_from_items"] else 1.0)
+    shown = left * (1.0 + (r80 - 1.0) * share)
+    if not known and phase != "understand":   # nothing measures this phase's progress: what is left of it can be as long as its own spread says (a render that is slow is slow to the end)
+        hi_ratio = k["bands"][phase][1]
+        if phase == "render":   # the spread was measured on runs of one wave: with several waves the chunk times average out
+            hi_ratio = 1.0 + (hi_ratio - 1.0) / math.sqrt(max(1, math.ceil(n_chunks(f, k) / k["par"])))
+        shown = max(shown, max(0.0, exp * (1.0 + 0.7 * (hi_ratio - 1.0)) - in_phase) + later * r80)
+        high = max(high, max(0.0, exp * hi_ratio - in_phase) + later * k["total_bands"][_tier(rest)][1])
+    if late:
+        shown = max(shown, high)
+    high = max(high, shown)
     # a stalled run: the marker of progress has not moved for longer than the phase's p99
     marker = {"understand": t0, "plan": stamp, "scenes": _num(item.get(making.ATTR_LAST)) or stamp, "render": _num(item.get(making.ATTR_RT)) or stamp, "finish": stamp}[phase]
     gap = now - (marker if marker is not None else t0 + sum(ph[p] for p in PHASES[:i]))
     p99 = max(k["stall_min_s"], k["stall_factor"] * (k["r_k"] * max(k["chunk_s"].values()) if phase == "render" else phase_hi))
     stalled = gap > p99
-    minutes, almost = round_left(left, k)
-    out: Dict[str, Any] = {"left_s": {"low": int(round(low)), "expected": int(round(left)), "high": int(round(max(high, left)))}, "phase": phase, "late": bool(late), "stalled": bool(stalled),
+    minutes, almost = round_left(shown, k)
+    out: Dict[str, Any] = {"left_s": {"low": int(round(low)), "expected": int(round(left)), "high": int(round(max(high, left))), "shown": int(round(shown))}, "phase": phase, "late": bool(late), "stalled": bool(stalled),
                            "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), "almost": bool(almost), "minutes": minutes, "line": line_of(minutes, almost, bool(late), bool(stalled), loc)}
     if total:
         out["phase_done"], out["phase_total"] = int(done or 0), int(total)
@@ -452,7 +494,7 @@ def fields(item: Dict[str, Any], locale: Optional[str] = None, now: Optional[flo
 
     eta                  the live time left (see `live`): the apps' source of truth
     eta_seconds_p50/_p90 the whole run from its start (as before): the median and the high bound
-    eta_seconds          the expected seconds left (what a released web build shows as "About N min"); null while `stalled` (then `eta_overrun` is true: say "taking longer than usual")
+    eta_seconds          the seconds the line is made from (`left_s.shown`, the p80 of what is left; 0 when the line says "Almost done"): what a released web build shows as "About N min"; null while `stalled` (then `eta_overrun` is true: say "taking longer than usual")
     eta_long / eta_note  a run whose median is 10 minutes or more: the sentence that says so and lets the person leave"""
     if str(item.get("status") or "") not in MAKING_STATUSES:
         return {}
@@ -469,7 +511,7 @@ def fields(item: Dict[str, Any], locale: Optional[str] = None, now: Optional[flo
         if lv["stalled"]:
             out.update({"eta_seconds": None, "eta_overrun": True})
         else:
-            out["eta_seconds"] = max(MIN_LEFT_S, lv["left_s"]["expected"])
+            out["eta_seconds"] = 0 if lv["almost"] else lv["left_s"]["shown"]   # follows the live line (R259b: it used to freeze at 60 while the live number kept counting)
             if lv["late"]:
                 out["eta_overrun"] = True
     if p50 >= LONG_FROM_S:

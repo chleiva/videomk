@@ -113,6 +113,9 @@ class EngineV2(Construct):
         # R199: every render chunk adds its own compute to the video's c_render as it finishes and checks the video's TOTAL cost before it starts (engine/costs.py): it reads and updates the video's row
         for fn in self.chunk_fns:
             fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:GetItem", "dynamodb:UpdateItem"], resources=[videos_table.table_arn]))
+        # R259b: the timeline step stamps how many render chunks there will be on the video's row (`making_rn`, engine/making_progress.render_started: one conditional update; it was swallowed as AccessDenied
+        # on the first deploy, so the live time left never knew the total): update only, no read
+        timeline_fn.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:UpdateItem"], resources=[videos_table.table_arn]))
         self.editor_get_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject", "s3:GetBucketLocation"], resources=[v2_objects, videos_objects, f"arn:aws:s3:::{assets_bucket}"]))
         self.editor_apply_fn.add_to_role_policy(iam.PolicyStatement(actions=["s3:GetObject", "s3:PutObject"], resources=[v2_objects]))
         # R260: the scene posters (engine/scene_posters.py) live in the video's own folder, videos/<user>/<video>/scenes/: the editor makes the missing ones of an older video (a few per request) from its final file,
