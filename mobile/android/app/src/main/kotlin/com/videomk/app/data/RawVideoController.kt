@@ -43,6 +43,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -221,7 +222,8 @@ class RawVideoController(
         { item -> val uri = runCatching { Uri.parse(item.uri) }.getOrNull(); if (uri == null) null else UriRawSource(resolver, uri, item.size) },
         uploader ?: OkRawUploader(http),
         hasher = { item -> hash(item) },
-        metered = { isMetered() }, speed = speedStore, keepDone = transient,
+        fingerprinter = { item -> fingerprint(item) },
+        metered = { isMetered() }, speed = speedStore, keepDone = transient, saveEveryMillis = 1000L,
     )
 
     init {
@@ -285,9 +287,11 @@ class RawVideoController(
         if (uris.isEmpty()) return
         scope.launch(Dispatchers.IO) {
             consent?.let { gate -> if (!gate.isGranted && !gate.request()) return@launch }
-            val items = uris.mapNotNull { describe(it) }
-            _skipped.value += uris.size - items.size
-            submit(items)
+            for (chunk in uris.chunked(100)) {   // R272: a pick of thousands shows its tiles 100 at a time, not after every file was looked at
+                val items = chunk.mapNotNull { describe(it) }
+                _skipped.value += chunk.size - items.size
+                submit(items)
+            }
         }
     }
 
@@ -313,10 +317,12 @@ class RawVideoController(
         queue.enqueue(if (wifiOnly) items.map { it.copy(wifiOnly = true) } else items)
         start()
         if (!probe) return
-        for (it in items) {
-            val facts = RawVideoProbe.read(app, Uri.parse(it.uri))
-            val poster = facts?.posterJpeg?.let { b -> File(dir, "${it.id}.jpg").also { f -> runCatching { f.writeBytes(b) } }.absolutePath }
-            queue.annotate(it.id, poster, facts?.durationMs, facts?.hasAudio == true)
+        scope.launch(Dispatchers.IO) {   // the posters are made one after the other in the background: they never hold up the uploads or the next 100 tiles
+            for (it in items) {
+                val facts = RawVideoProbe.read(app, Uri.parse(it.uri))
+                val poster = facts?.posterJpeg?.let { b -> File(dir, "${it.id}.jpg").also { f -> runCatching { f.writeBytes(b) } }.absolutePath }
+                queue.annotate(it.id, poster, facts?.durationMs, facts?.hasAudio == true)
+            }
         }
     }
 
@@ -337,12 +343,25 @@ class RawVideoController(
         return RawItem(id = UUID.randomUUID().toString(), uri = uri.toString(), size = len, mime = RawVideoRules.contentType(mime, name), transient = transient)
     }
 
+    /** R272: gives back the phone's grants of videos that are finished (the system keeps only a few hundred per app; a big add must not use them up). */
+    fun release(uris: List<String>) { uris.forEach { runCatching { resolver.releasePersistableUriPermission(Uri.parse(it), Intent.FLAG_GRANT_READ_URI_PERMISSION) } } }
+
     /** SHA-256 of the whole file, off the main thread. */
     private suspend fun hash(item: RawItem): String? = withContext(Dispatchers.IO) {
         val src = UriRawSource(resolver, Uri.parse(item.uri), item.size)
         val md = MessageDigest.getInstance("SHA-256")
         src.open(0).use { ins -> val buf = ByteArray(256 * 1024); while (true) { val n = ins.read(buf); if (n < 0) break; md.update(buf, 0, n) } }
         md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** R271: the sampled fingerprint of a big video: three ranged reads of 4 MiB, never the whole file. */
+    private suspend fun fingerprint(item: RawItem): String? = withContext(Dispatchers.IO) {
+        val src = UriRawSource(resolver, Uri.parse(item.uri), item.size)
+        RawVideoRules.fingerprint(item.size) { off, len ->
+            val out = ByteArray(len)
+            src.open(off).use { ins -> var got = 0; while (got < len) { val n = ins.read(out, got, len - got); if (n < 0) throw RawSourceGone(); got += n } }
+            out
+        }
     }
 
     /** Runs the queue (and keeps the process alive with the foreground service while it works). */
@@ -386,17 +405,21 @@ class RawUploadService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val container = (application as? VideoMkApp)?.container
         // R253: two queues (My media's videos and the phone videos attached to a Create) share this one notification
+        // R272: the photo queue of My media shares it too (a big add of photos and videos is one quiet notification)
         val queues = listOfNotNull(container?.rawVideos?.queue, container?.wholeVideos?.queue)
-        if (queues.isEmpty()) { stopSelf(); return START_NOT_STICKY }
+        val photos = container?.mediaUploads?.queue?.progress
+        if (queues.isEmpty() && photos == null) { stopSelf(); return START_NOT_STICKY }
         val first = notification(0, 0, false)
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(NOTIFICATION_ID, first)
         } catch (e: Exception) { stopSelf(); return START_NOT_STICKY }
         if (job == null) job = scope.launch {
-            kotlinx.coroutines.flow.combine(queues.map { it.batch }) { it.toList() }.collect { bs ->
-                if (bs.none { it.active }) { stopForegroundCompat(); stopSelf(); return@collect }
+            val flows = queues.map { q -> q.batch.map { Triple(it.active, it.total, it.done) } } + listOfNotNull(photos?.map { Triple(it.active, it.total, it.finished) })
+            kotlinx.coroutines.flow.combine(flows) { it.toList() }.collect { bs ->
+                if (bs.none { it.first }) { stopForegroundCompat(); stopSelf(); return@collect }
                 val whole = container?.wholeVideos?.queue?.batch?.value?.active == true
-                runCatching { (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIFICATION_ID, notification(bs.sumOf { it.total }, bs.sumOf { it.done }, whole)) }
+                val photosActive = photos?.value?.active == true
+                runCatching { (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIFICATION_ID, notification(bs.sumOf { it.second }, bs.sumOf { it.third }, whole, photosActive)) }
             }
         }
         return START_NOT_STICKY
@@ -409,11 +432,11 @@ class RawUploadService : Service() {
 
     override fun onDestroy() { job?.cancel(); scope.cancel(); super.onDestroy() }
 
-    private fun notification(total: Int, done: Int, whole: Boolean): Notification {
+    private fun notification(total: Int, done: Int, whole: Boolean, files: Boolean = false): Notification {
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         runCatching { nm.createNotificationChannel(NotificationChannel(CHANNEL, Txt.s(R.string.mvid_channel_uploads), NotificationManager.IMPORTANCE_LOW)) }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val text = if (whole) Txt.s(R.string.cx_notify_up) else if (total <= 0) Txt.s(R.string.mvid_notify_adding_one) else if (done <= 0) Txt.n(R.plurals.mvid_status_adding_n, total) else Txt.n(R.plurals.mvid_status_adding_done, total, done)
+        val text = if (whole) Txt.s(R.string.cx_notify_up) else if (files && total > 0) (if (done <= 0) Txt.n(R.plurals.lib_status_adding_n, total) else Txt.n(R.plurals.lib_status_adding_done, total, done)) else if (total <= 0) Txt.s(R.string.mvid_notify_adding_one) else if (done <= 0) Txt.n(R.plurals.mvid_status_adding_n, total) else Txt.n(R.plurals.mvid_status_adding_done, total, done)
         return NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_play_sparkle).setContentTitle(Txt.s(R.string.app_name)).setContentText(text)
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).setProgress(total, done, total <= 0).setCategory(NotificationCompat.CATEGORY_PROGRESS).build()
     }

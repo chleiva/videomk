@@ -21,6 +21,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 /** The bulk answer's code for "too many big files for one answer: ask again" (nothing was reserved). */
 private const val BATCH_FULL = "batch_full"
 
+/** Refusals that hold for every video still waiting (the plan's number of videos, the library's space). R272. */
+private val PLAN_FULL = setOf("library_videos_full", "storage_full")
+
 enum class RawPhase {
     /** Queued (no link yet), or has its link and waits for a place. */
     Waiting,
@@ -138,6 +141,8 @@ interface RawUploader {
 class RawVideoQueue(
     private val api: MediaApi, private val storage: QueueStorage, private val sources: RawSources, private val uploader: RawUploader,
     private val hasher: suspend (RawItem) -> String? = { null },
+    /** R271: the sampled fingerprint of a video too big to hash in full (reads 12 MiB): sent as its same-file key, so a known big video is never uploaded. */
+    private val fingerprinter: suspend (RawItem) -> String? = { null },
     private val wait: suspend (Long) -> Unit = { delay(it) }, private val now: () -> Long = System::currentTimeMillis,
     private val parallel: Int = RawVideoRules.PARALLEL, private val tries: Int = 3, private val backoffMillis: (Int) -> Long = { 500L * it },
     private val batchSize: Int = RawVideoRules.BATCH,
@@ -147,6 +152,8 @@ class RawVideoQueue(
     private val speed: SpeedStore? = null,
     /** R253: finished videos stay in the saved state (with their library id) until [acknowledge]d: a Create that is waiting for one finds it again after the app was killed. */
     private val keepDone: Boolean = false,
+    /** R272: a queue of thousands is saved at most this often (0 = at every change); [flush] writes what is waiting. */
+    private val saveEveryMillis: Long = 0L,
 ) {
     /** The largest file the server takes (the summary's `max_file_bytes` when known). A bigger pick fails at once, with no call. */
     @Volatile var maxBytes: Long = RawVideoRules.DEFAULT_MAX_FILE_BYTES
@@ -173,7 +180,20 @@ class RawVideoQueue(
         publish()
     }
 
+    private var lastSave = 0L
+    private var dirty = false
+
+    /** Writes the saved state now if a change is waiting to be written. */
+    fun flush() { synchronized(lock) { if (dirty) { saveNow(); } } }
+
     private fun save() {
+        val t = now()
+        if (saveEveryMillis > 0 && t - lastSave < saveEveryMillis) { dirty = true; return }
+        saveNow()
+    }
+
+    private fun saveNow() {
+        lastSave = now(); dirty = false
         runCatching { storage.save(JsonObject(mapOf("items" to JsonArray(_items.value.filter { keepDone || (it.phase != RawPhase.Ready && it.phase != RawPhase.Duplicate) }.map { it.toJson() }))).toString()) }
     }
 
@@ -265,7 +285,7 @@ class RawVideoQueue(
         kick.set(true)
         while (true) {
             synchronized(lock) { if (running) return; running = true }
-            try { while (kick.getAndSet(false)) cycle() } finally { synchronized(lock) { running = false } }
+            try { while (kick.getAndSet(false)) cycle() } finally { synchronized(lock) { running = false; if (dirty) saveNow() } }
             if (!kick.get()) return
         }
     }
@@ -292,15 +312,20 @@ class RawVideoQueue(
      *  the SAME slot (no new slot, no hash of a multi-GB file). */
     private suspend fun slotPass(): Boolean {
         val waiting = _items.value.filter { it.phase == RawPhase.Waiting && !it.held && it.plan == null && !it.uploaded }
-        for (it in waiting.filter { it.serverId != null }) {
+        val ahead0 = _items.value.count { it.phase == RawPhase.Waiting && !it.held && (it.plan != null || it.uploaded) }
+        for (it in waiting.filter { it.serverId != null }.take(maxOf(0, RawVideoRules.SLOTS_AHEAD - ahead0))) {   // R272: after a restart the links of thousands are renewed a window at a time
             if (!refreshLinks(it.id) && get(it.id)?.serverId != null && get(it.id)?.phase == RawPhase.Waiting) fail(it.id, RawFailure(RawProblem.Offline))
         }
-        val need = _items.value.filter { it.phase == RawPhase.Waiting && !it.held && it.plan == null && !it.uploaded && it.serverId == null }
+        // R272: slots (and the hashing that comes before them) are asked for a window at a time, never for the whole list: 2,000 videos must not be read and reserved before the first one goes up
+        val ahead = _items.value.count { it.phase == RawPhase.Waiting && !it.held && (it.plan != null || it.uploaded) }
+        val need = _items.value.filter { it.phase == RawPhase.Waiting && !it.held && it.plan == null && !it.uploaded && it.serverId == null }.take(maxOf(0, RawVideoRules.SLOTS_AHEAD - ahead))
         var gotSlot = false
         var again = 0
+        var planFull: RawFailure? = null
         for (chunk in need.chunked(batchSize)) {
-            val live = boundedMap(chunk, parallel) { _, it -> withHash(it) }.filterNotNull()
-            if (live.isEmpty()) continue
+            val hashed = boundedMap(chunk, parallel) { _, it -> withHash(it) }.filterNotNull()
+            if (hashed.isEmpty()) continue
+            val live = hashed.distinctBy { it.sha ?: it.id }   // R271: the same file picked twice in one add is asked for once; the second one is "already there" as soon as the first has an id
             val answers = try { api.rawInit(live.map { it.toInit() }) }
             catch (e: CancellationException) { throw e }
             catch (e: ApiError.Unauthorized) { return false }
@@ -312,9 +337,21 @@ class RawVideoQueue(
                     is RawSlot.Processing -> { gotSlot = true; set(it.id) { x -> x.copy(serverId = a.id, uploaded = true, plan = null, phase = RawPhase.Processing, processingSince = now(), sent = x.size) } }
                     is RawSlot.Failed -> { gotSlot = true; set(it.id) { x -> x.copy(serverId = a.id, uploaded = true, plan = null, sent = x.size) } }   // the file is there: only "finish" again
                     is RawSlot.Refused -> if (a.code == BATCH_FULL) again++   // too many big links for one answer: it stays waiting and is asked again in the next pass (nothing was reserved)
-                                          else { gotSlot = true; fail(it.id, RawFailure(RawProblem.ofCode(a.code), a.message)) }
+                                          else { gotSlot = true; fail(it.id, RawFailure(RawProblem.ofCode(a.code), a.message)); if (a.code in PLAN_FULL) planFull = RawFailure(RawProblem.ofCode(a.code), a.message) }
                     null -> { gotSlot = true; fail(it.id, RawFailure(RawProblem.Other)) }
                 }
+            }
+            planFull?.let { f ->   // R272: the plan's video count or the library's space is reached: the videos still waiting say so at once, and nothing more is asked for them (what is uploaded stays)
+                _items.value.filter { it.phase == RawPhase.Waiting && it.plan == null && !it.uploaded && it.serverId == null }.forEach { x -> fail(x.id, f) }
+                return true
+            }
+            for (twin in hashed.filter { t -> live.none { it.id == t.id } }) {
+                val first = live.first { it.sha == twin.sha }.id
+                val lid = get(first)?.let { f -> f.libId ?: f.serverId }
+                if (lid == null) { if (get(first)?.phase != RawPhase.Waiting) fail(twin.id, RawFailure(RawProblem.Other)); continue }   // still waiting (asked again next pass): so does its twin
+                set(twin.id) { x -> x.copy(phase = RawPhase.Duplicate, failure = null, sent = x.size, libId = lid, sha = twin.sha) }
+                synchronized(lock) { batchDuplicates++ }
+                publish()
             }
         }
         // the server always lets the first big file of a bulk through; this only stops a fault from looping for ever
@@ -343,10 +380,11 @@ class RawVideoQueue(
 
     private fun sentOf(a: RawSlot.Upload): Long = (a.plan as? RawPlan.Multipart)?.let { p -> p.parts.filter { it.n in a.done }.sumOf { it.bytes } } ?: 0L
 
-    /** A video of a size worth hashing is hashed now (a known duplicate then costs no byte); a bigger one only when a fresh link is asked for again. */
+    /** A video of a size worth hashing is hashed now (a known duplicate then costs no byte); a bigger one gets its sampled fingerprint (12 MiB read) instead. */
     private suspend fun withHash(it: RawItem): RawItem? {
-        if (it.sha != null || (it.size > RawVideoRules.HASH_LIMIT_BYTES && it.reslots == 0)) return it
-        val h = try { hasher(it) } catch (e: CancellationException) { throw e } catch (e: RawSourceGone) { fail(it.id, RawFailure(RawProblem.FileGone)); return null } catch (e: Exception) { null }
+        if (it.sha != null) return it
+        val big = it.size > RawVideoRules.HASH_LIMIT_BYTES
+        val h = try { if (big) fingerprinter(it) else hasher(it) } catch (e: CancellationException) { throw e } catch (e: RawSourceGone) { fail(it.id, RawFailure(RawProblem.FileGone)); return null } catch (e: Exception) { null }
         if (h != null) set(it.id) { x -> x.copy(sha = h) }
         return get(it.id)
     }

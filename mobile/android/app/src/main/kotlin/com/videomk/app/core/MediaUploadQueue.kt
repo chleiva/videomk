@@ -94,6 +94,11 @@ class MediaUploadQueue(
     private val api: MediaApi, private val storage: QueueStorage, private val blobs: BlobSource, private val poster: SlotPoster,
     private val concurrency: Int = 3, private val tries: Int = 3, private val backoffMillis: (Int) -> Long = { 500L * it },
     private val batchSize: Int = 100,
+    /** R272: a queue of thousands is saved at most this often (0 = at every change, as before); [flush] writes what is waiting. A restart loses at most this much progress, and the server's same-file check makes repeating it free. */
+    private val saveEveryMillis: Long = 0L,
+    /** R272: finished photos keep their prepared file (the tile's local picture until the grid lists it) only for the newest [keepLocal]: a batch of thousands must not fill the phone. */
+    private val keepLocal: Int = Int.MAX_VALUE,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val lock = Any()
     private val _items = MutableStateFlow<List<QueueItem>>(emptyList())
@@ -117,12 +122,35 @@ class MediaUploadQueue(
         publish()
     }
 
+    private var lastSave = 0L
+    private var dirty = false
+    private val freed = HashSet<String>()
+
+    private fun persist(force: Boolean) {   // call with [lock] held
+        val t = clock()
+        if (!force && saveEveryMillis > 0 && t - lastSave < saveEveryMillis) { dirty = true; return }
+        runCatching { storage.save(JsonObject(mapOf("items" to JsonArray(_items.value.map { it.toJson() }))).toString()) }
+        lastSave = t; dirty = false
+    }
+
+    /** Writes the saved state now if a change is waiting to be written. */
+    fun flush() { synchronized(lock) { if (dirty) persist(true) } }
+
     private fun mutate(f: (List<QueueItem>) -> List<QueueItem>) {
         synchronized(lock) {
             _items.update(f)
-            runCatching { storage.save(JsonObject(mapOf("items" to JsonArray(_items.value.map { it.toJson() }))).toString()) }
+            trimLocal()
+            persist(false)
         }
         publish()
+    }
+
+    /** Only the newest [keepLocal] finished photos keep their prepared file (the older ones are on the server and in the grid). */
+    private fun trimLocal() {
+        if (keepLocal == Int.MAX_VALUE) return
+        val finished = _items.value.filter { it.state == UploadState.Done || it.state == UploadState.Duplicate }
+        if (finished.size <= keepLocal) return
+        for (it in finished.dropLast(keepLocal)) if (freed.add(it.path)) blobs.delete(it.path)
     }
 
     private fun publish() { _progress.value = compute(_items.value, paused, running, offline) }
@@ -137,7 +165,7 @@ class MediaUploadQueue(
 
     fun enqueue(newItems: List<QueueItem>) { if (newItems.isNotEmpty()) mutate { it + newItems } }
 
-    fun pause() { paused = true; publish() }
+    fun pause() { paused = true; flush(); publish() }
     fun resumeFlag() { paused = false; publish() }
 
     /** Stops what is waiting: queued photos are removed (and their files deleted); photos already finished stay for the summary. In-flight ones finish. */
@@ -184,6 +212,7 @@ class MediaUploadQueue(
             }
         } finally {
             synchronized(lock) { running = false }
+            flush()
             publish()
         }
     }
@@ -198,9 +227,13 @@ class MediaUploadQueue(
             } catch (e: ApiError.StorageFull) {
                 _usage.value = e.usedBytes to e.limitBytes
                 setStates(needSlots.map { it.id }) { it.copy(state = UploadState.NoSpace, error = Txt.s(R.string.upload_err_no_space)) }
+                stopAsFull()
                 return true
             } catch (e: ApiError.Network) { offline = true; return false
             } catch (e: ApiError.Unauthorized) { return false
+            } catch (e: ApiError.Quota) {   // R272: today's number of adds is used up: everything still waiting says so at once (a loop of calls would only repeat it); "Try again" tomorrow
+                mutate { l -> l.map { if (it.state == UploadState.Queued && it.slotUrl == null) it.copy(state = UploadState.Failed, error = e.message) else it } }
+                return true
             } catch (e: ApiError) {
                 setStates(needSlots.map { it.id }) { it.copy(state = UploadState.Failed, error = e.message) }
                 return true
@@ -221,6 +254,9 @@ class MediaUploadQueue(
                     }
                 }
             }
+            // R272: the server fills the storage in order, so when the last photo of a batch did not fit the library is full: the photos still waiting are not asked for one by one (thousands of calls),
+            // they are told so at once, and what was already uploaded stays. They come back with "Try again" once there is room.
+            if (answer.uploads.firstOrNull { it.index == needSlots.size - 1 }?.status == SlotStatus.NoSpace) stopAsFull()
         }
         val ready = _items.value.filter { it.state == UploadState.Queued && it.slotUrl != null && it.id in batch.map { b -> b.id } }
         boundedMap(ready, concurrency) { _, item -> if (!paused && !cancelled) uploadOne(item) }
@@ -246,6 +282,9 @@ class MediaUploadQueue(
         // a refused or unreachable slot may have expired: a retry asks for a new one
         setStates(listOf(item.id)) { it.copy(state = if (last is ApiError.Network) UploadState.Queued else UploadState.Failed, error = if (last is ApiError.Network) null else last.message, slotUrl = if (last is ApiError.Network) it.slotUrl else null, slotFields = if (last is ApiError.Network) it.slotFields else null) }
     }
+
+    /** Every photo that has not been given a place yet waits as "no space" (nothing is sent for it). */
+    private fun stopAsFull() = mutate { l -> l.map { if (it.state == UploadState.Queued && it.slotUrl == null) it.copy(state = UploadState.NoSpace, error = Txt.s(R.string.upload_err_no_space)) else it } }
 
     private fun setStates(ids: List<String>, f: (QueueItem) -> QueueItem) { val s = ids.toSet(); mutate { l -> l.map { if (it.id in s) f(it) else it } } }
 }

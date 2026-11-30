@@ -347,6 +347,79 @@ class RawVideosTest {
         val v = MediaPhoto.fromJson(Json.parseToJsonElement("""{"id":"v1","kind":"video","original":true,"added":"x","w":3840,"h":2160,"bytes":900,"duration":95.4,"has_audio":true,"sound":false,"used_seconds":5,"thumb_url":"u","poster_url":"p","description":""}""").jsonObject)
         assertTrue(v.original); assertEquals(5, v.usedSeconds); assertEquals("p", v.posterUrl); assertEquals(95.4, v.duration!!, 0.0); assertEquals("1:35", VideoLabels.duration(v.duration))
     }
+
+    // ---- R271/R272: no duplicates before upload, and thousands of videos
+
+    private fun fpQueue(api: MediaApi, up: RawUploader = Up(), storage: QueueStorage = MemoryQueueStorage(), hashed: MutableList<String> = mutableListOf(), fingerprinted: MutableList<String> = mutableListOf(), saveEvery: Long = 0L) =
+        RawVideoQueue(api, storage, { item -> object : RawSource { override val length = item.size; override fun open(offset: Long): InputStream = ByteArrayInputStream(ByteArray(0)) } }, up,
+            hasher = { hashed += it.id; "h-" + it.id }, fingerprinter = { fingerprinted += it.id; "fp-" + it.id }, wait = { }, now = { clock }, parallel = 3, tries = 3, backoffMillis = { 0 }, saveEveryMillis = saveEvery)
+
+    @Test fun `the sampled fingerprint is the servers own, one shared test vector`() {
+        fun at(i: Long) = ((i * 31 + 7) % 251).toByte()
+        fun bytes(off: Long, len: Int) = ByteArray(len) { at(off + it) }
+        assertEquals("b656aa407ceb505ab1e72945a9eb49f1cfed183d0100cb10997c3bc29277cbee", RawVideoRules.fingerprint(13_000_000) { off, len -> bytes(off, len) })
+        assertEquals("607bd71e7d4f5231b70d41a8f9d5f7bf343626ea63500ac2deefed9dd0e658b6", RawVideoRules.fingerprint(1_000_000) { off, len -> bytes(off, len) })   // up to three blocks: the whole file
+        val reads = mutableListOf<Pair<Long, Int>>(); RawVideoRules.fingerprint(13_000_000) { off, len -> reads += off to len; bytes(off, len) }
+        assertEquals(3, reads.size); assertTrue("reads 12 MiB, not the file", reads.sumOf { it.second } == 3 * 4 * 1024 * 1024)
+    }
+
+    @Test fun `a big video is sent with its fingerprint as its same-file key, so a known one costs no byte`() = runTest {
+        val api = RawApi().apply { slot = { i, r -> if (r.sha256 == "fp-big") RawSlot.Duplicate(video("old")) else RawSlot.Upload("s$i", RawPlan.Post("https://s3.example/up/s$i", emptyMap())) } }
+        val up = Up(); val hashed = mutableListOf<String>(); val fp = mutableListOf<String>(); val q = fpQueue(api, up, hashed = hashed, fingerprinted = fp)
+        q.enqueue(listOf(raw("big", RawVideoRules.HASH_LIMIT_BYTES + 1), raw("small", 1000)))
+        q.run()
+        assertEquals(listOf("big"), fp); assertEquals(listOf("small"), hashed)
+        assertEquals(listOf("fp-big", "h-small"), api.inits.flatten().map { it.sha256 })
+        assertEquals(RawPhase.Duplicate, q.byId("big").phase); assertEquals(1, up.posts.size)   // only the small one was uploaded
+    }
+
+    @Test fun `the same file picked twice in one add is asked for once and the second is already there`() = runTest {
+        val api = RawApi(); val up = Up(); val q = fpQueue(api, up)
+        q.enqueue(listOf(raw("a", sha = "same"), raw("b", sha = "same"), raw("c", sha = "other")))
+        q.run()
+        assertEquals(listOf("same", "other"), api.inits.flatten().map { it.sha256 })
+        assertEquals(RawPhase.Duplicate, q.byId("b").phase); assertEquals(2, up.posts.size)
+        assertEquals(q.byId("a").serverId, q.byId("b").libId)
+        assertEquals(1, q.batch.value.duplicates)
+    }
+
+    @Test fun `2000 videos are hashed and asked for a window at a time, three go up at once, and the first upload starts before most are hashed`() = runTest {
+        val api = RawApi(); val hashed = mutableListOf<String>(); var hashedAtFirstPost = -1
+        val up = object : RawUploader {
+            var maxIn = 0; var inFlight = 0
+            override suspend fun post(url: String, fields: Map<String, String>, contentType: String, source: RawSource, progress: (Long) -> Unit) {
+                if (hashedAtFirstPost < 0) hashedAtFirstPost = hashed.size
+                inFlight++; maxIn = maxOf(maxIn, inFlight); yield(); progress(source.length); inFlight--
+            }
+            override suspend fun putPart(url: String, source: RawSource, offset: Long, length: Long, progress: (Long) -> Unit) = "e"
+        }
+        val q = fpQueue(api, up, hashed = hashed)
+        q.enqueue((0 until 2000).map { raw("V$it") })
+        q.run()
+        assertEquals(2000, q.items.value.count { it.phase == RawPhase.Ready }); assertEquals(2000, hashed.size)
+        assertTrue("at most one window (60) hashed before the first byte went up, was $hashedAtFirstPost", hashedAtFirstPost in 1..RawVideoRules.SLOTS_AHEAD)
+        assertTrue(api.inits.all { it.size <= RawVideoRules.BATCH }); assertTrue(up.maxIn <= 3)
+        assertTrue("calls stay in the hundreds, not thousands: ${api.inits.size} slot calls", api.inits.size in 40..80)
+    }
+
+    @Test fun `when the plan's video count is reached the rest says so at once, nothing more is asked, and what was added stays`() = runTest {
+        val api = RawApi().apply { slot = { _, _ -> if (counter++ >= 130) RawSlot.Refused("library_videos_full", "Your videos are full (500 videos).") else RawSlot.Upload("s$counter", RawPlan.Post("https://s3.example/up/s$counter", emptyMap())) } }
+        val q = fpQueue(api); q.enqueue((0 until 2000).map { raw("V$it") }); q.run()
+        val ready = q.items.value.count { it.phase == RawPhase.Ready }; val failed = q.items.value.filter { it.phase == RawPhase.Failed }
+        assertEquals(130, ready); assertEquals(1870, failed.size); assertTrue(failed.all { it.failure!!.problem == RawProblem.Full && it.failure!!.problem.retry })
+        assertTrue("it stopped asking: ${api.inits.size} calls", api.inits.size <= 5)
+    }
+
+    @Test fun `a queue of thousands is saved a few times, not at every change, and a restart carries on`() = runTest {
+        class Counting : QueueStorage { var text: String? = null; var saves = 0; override fun load() = text; override fun save(text: String) { this.text = text; saves++ } }
+        val st = Counting(); val api = RawApi(); val q = fpQueue(api, storage = st, saveEvery = 1000L)
+        q.enqueue((0 until 300).map { raw("V$it") }); q.run()
+        assertEquals(300, q.items.value.count { it.phase == RawPhase.Ready })
+        assertTrue("saved ${st.saves} times for 300 videos", st.saves < 30)
+        // the app was killed with everything still waiting: the saved list holds what was queued, a new queue finishes it
+        val st2 = Counting(); val q1 = fpQueue(RawApi(), storage = st2, saveEvery = 1000L); q1.enqueue((0 until 500).map { raw("W$it") }); q1.flush()
+        val q2 = fpQueue(api, storage = st2); assertEquals(500, q2.items.value.size); q2.run(); assertEquals(500, q2.items.value.count { it.phase == RawPhase.Ready })
+    }
 }
 
 private class NoopUp : RawUploader {

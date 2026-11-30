@@ -29,6 +29,8 @@ public actor RawVideoQueue {
     private let api: any LibraryAPI
     private let uploader: any RawUploading
     private let hasher: @Sendable (URL) async throws -> String
+    /// R271: above this size a video is not hashed in full: it is sent with its sampled fingerprint (12 MiB read) as its same-file key.
+    private let hashLimit: Int
     private let wait: @Sendable (Double) async -> Void
     private let now: @Sendable () -> Double
     private let parallel: Int, tries: Int, batchSize: Int
@@ -42,12 +44,13 @@ public actor RawVideoQueue {
 
     public init(directory: URL, api: any LibraryAPI, uploader: any RawUploading,
                 hasher: @escaping @Sendable (URL) async throws -> String = { url in try await Task.detached { try VideoClipRules.sha256(of: url) }.value },
+                hashLimit: Int = RawVideoRules.hashLimitBytes,
                 wait: @escaping @Sendable (Double) async -> Void = { try? await Task.sleep(for: .seconds($0)) },
                 now: @escaping @Sendable () -> Double = { Date().timeIntervalSince1970 },
                 parallel: Int = RawVideoRules.parallel, tries: Int = 3, backoff: @escaping @Sendable (Int) -> Double = { 0.5 * Double($0) }, batchSize: Int = RawVideoRules.batch,
                 network: any RawNetworkState = AlwaysUnmetered(), speed: any UploadSpeedStoring = MemorySpeedStore()) {
         self.network = network; self.speed = speed
-        self.directory = directory; self.api = api; self.uploader = uploader; self.hasher = hasher; self.wait = wait; self.now = now
+        self.directory = directory; self.api = api; self.uploader = uploader; self.hasher = hasher; self.hashLimit = hashLimit; self.wait = wait; self.now = now
         self.parallel = max(1, parallel); self.tries = tries; self.backoff = backoff; self.batchSize = min(batchSize, RawVideoRules.batch)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         if let data = try? Data(contentsOf: directory.appendingPathComponent("raw-queue.json")), let saved = try? JSONDecoder().decode([RawItem].self, from: data) {
@@ -315,14 +318,22 @@ public actor RawVideoQueue {
         return 0
     }
 
-    /// A video of a size worth hashing is hashed now (a known duplicate then costs no byte); a bigger one only when a fresh link is asked for again.
+    /// A video of a size worth hashing is hashed now (a known duplicate then costs no byte); a bigger one gets its sampled fingerprint (12 MiB read, R271), never a full hash (R216).
     private func withHash(_ id: String) async -> RawItem? {
         guard let it = get(id) else { return nil }
-        if it.sha != nil || it.size > RawVideoRules.hashLimitBytes { return it }      // R216: a big file is never hashed on the phone (a resume asks for fresh links by id; the server fingerprints it)
+        if it.sha != nil { return it }
+        if it.size > hashLimit { await sample(id, it); return get(id) }
         let url = directory.appendingPathComponent(it.file)
         guard FileManager.default.fileExists(atPath: url.path) else { fail(id, RawFailure(.fileGone)); return nil }
         if let h = try? await hasher(url) { set(id) { $0.sha = h } }
         return get(id)
+    }
+
+    /// R271: the sampled fingerprint of a big video (12 MiB read). A file that is not there, or not the size it was said to be, simply gets no key (the server fingerprints it after the upload, as before).
+    private func sample(_ id: String, _ it: RawItem) async {
+        let url = directory.appendingPathComponent(it.file)
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        if let h = await Task.detached(operation: { try? VideoClipRules.fingerprint(of: url) }).value { set(id) { $0.sha = h } }
     }
 
     private func withNet<T>(_ block: () async throws -> T) async throws -> T {

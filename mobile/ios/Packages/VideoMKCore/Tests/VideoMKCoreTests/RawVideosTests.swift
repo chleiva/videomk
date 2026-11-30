@@ -827,3 +827,35 @@ private func queue2(_ dir: URL, api: FakeLibraryAPI, uploader: any RawUploading,
         #expect(links == 1, "tried once, then left alone for five minutes")
     }
 }
+
+// MARK: R271: a big video is recognised by its sampled fingerprint before anything is uploaded
+
+@Suite struct RawFingerprintTests {
+    private func at(_ i: Int) -> UInt8 { UInt8((i &* 31 &+ 7) % 251) }
+
+    @Test func theFingerprintIsTheServersOneSharedTestVector() throws {
+        func bytes(_ off: Int, _ len: Int) -> Data { Data((0..<len).map { at(off + $0) }) }
+        #expect(try VideoClipRules.fingerprint(size: 13_000_000, read: bytes) == "b656aa407ceb505ab1e72945a9eb49f1cfed183d0100cb10997c3bc29277cbee")
+        #expect(try VideoClipRules.fingerprint(size: 1_000_000, read: bytes) == "607bd71e7d4f5231b70d41a8f9d5f7bf343626ea63500ac2deefed9dd0e658b6", "up to three blocks: the whole file")
+        var reads: [Int] = []
+        _ = try VideoClipRules.fingerprint(size: 13_000_000) { o, l in reads.append(l); return bytes(o, l) }
+        #expect(reads == [4 << 20, 4 << 20, 4 << 20], "12 MiB are read, not the file")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("fp-\(UUID().uuidString)")
+        try bytes(0, 13_000_000).write(to: url); defer { try? FileManager.default.removeItem(at: url) }
+        #expect(try VideoClipRules.fingerprint(of: url) == "b656aa407ceb505ab1e72945a9eb49f1cfed183d0100cb10997c3bc29277cbee", "the real file reader gives the same key")
+    }
+
+    @Test func aVideoOverTheHashLimitIsAskedForWithItsFingerprintAsItsSameFileKey() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("raw-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let bytes = Data((0..<100).map { UInt8($0) }), name = "big.mov"; try bytes.write(to: dir.appendingPathComponent(name))
+        let api = FakeLibraryAPI.demo(count: 1, videos: 0)
+        let q = RawVideoQueue(directory: dir, api: api, uploader: ScriptUploader(), hasher: { _ in "a" }, hashLimit: 50,   // the limit is 150 MB in the app; 50 bytes here
+                              wait: { _ in await Task.yield() }, now: { 1 }, parallel: 3, tries: 3, backoff: { _ in 0 }, batchSize: 50)
+        await q.enqueue([RawItem(file: name, size: 100, mime: "video/quicktime", duration: 12)])
+        await q.run()
+        let want = try VideoClipRules.fingerprint(size: 100) { o, l in bytes.subdata(in: o..<(o + l)) }
+        let sent = await api.rawInitCalls.flatMap { $0 }.map(\.sha256)
+        #expect(sent == [want] && want.count == 64 && want != "a", "the fingerprint, never a full hash and never nothing")
+    }
+}

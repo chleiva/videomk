@@ -103,12 +103,7 @@ val PRIVACY_COPY: String get() = Txt.s(R.string.media_privacy_copy)
 fun rememberPhotoChooser(onVideos: ((List<Uri>) -> Unit)? = null, onPicked: (List<Uri>) -> Unit): () -> Unit {
     val context = LocalContext.current
     val both = onVideos != null
-    fun deliver(uris: List<Uri>) {
-        if (!both) { onPicked(uris); return }
-        val (photos, videos) = com.videomk.app.core.AttachMenu.split(uris) { runCatching { context.contentResolver.getType(it) }.getOrNull() }
-        if (photos.isNotEmpty()) onPicked(photos)
-        if (videos.isNotEmpty()) onVideos?.invoke(videos)
-    }
+    fun deliver(uris: List<Uri>) = deliverPicked(context, uris, onVideos, onPicked)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(100.coerceAtMost(runCatching { pickImagesMaxLimit() }.getOrDefault(100)).coerceAtLeast(2))) { if (it.isNotEmpty()) deliver(it) }
     val chooser = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val data = r.data
@@ -128,6 +123,59 @@ fun rememberPhotoChooser(onVideos: ((List<Uri>) -> Unit)? = null, onPicked: (Lis
         val handled = try { context.packageManager.queryIntentActivities(intent, 0).isNotEmpty() } catch (e: Exception) { false }
         val type = if (both) ActivityResultContracts.PickVisualMedia.ImageAndVideo else ActivityResultContracts.PickVisualMedia.ImageOnly
         try { if (handled) chooser.launch(Intent.createChooser(intent, Txt.s(R.string.media_add_photos))) else picker.launch(PickVisualMediaRequest(type)) } catch (e: Exception) { /* nothing can pick photos here */ }
+    }
+}
+
+/** What came back from a picker: photos go one way, videos the other (photos only when [onVideos] is null). */
+internal fun deliverPicked(context: android.content.Context, uris: List<Uri>, onVideos: ((List<Uri>) -> Unit)?, onPicked: (List<Uri>) -> Unit) {
+    if (onVideos == null) { onPicked(uris); return }
+    val (photos, videos) = com.videomk.app.core.AttachMenu.split(uris) { runCatching { context.contentResolver.getType(it) }.getOrNull() }
+    if (photos.isNotEmpty()) onPicked(photos)
+    if (videos.isNotEmpty()) onVideos(videos)
+}
+
+/**
+ * R272 "Choose many at once": the system document picker (no permission, no gallery access), where the person opens an album or a folder and selects all. The phone's own photo picker
+ * stops at 100 per pick ([pickImagesMaxLimit]); this one has no ceiling. The grants are asked to be kept (the queue carries on after the app was closed).
+ */
+@Composable
+fun rememberManyChooser(onVideos: ((List<Uri>) -> Unit)? = null, onPicked: (List<Uri>) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
+            uris.forEach { runCatching { context.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
+            deliverPicked(context, uris, onVideos, onPicked)
+        }
+    }
+    val types = if (onVideos != null) arrayOf("image/*", "video/*") else arrayOf("image/*")
+    return { runCatching { launcher.launch(types) } }
+}
+
+/** The Add button's two plain choices (R272): [open] shows them, [sheet] is drawn once in the screen. */
+class AddChooser(val open: () -> Unit, val sheet: @Composable () -> Unit)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun rememberAddChooser(onVideos: ((List<Uri>) -> Unit)? = null, onPicked: (List<Uri>) -> Unit): AddChooser {
+    val phone = rememberPhotoChooser(onVideos, onPicked)
+    val many = rememberManyChooser(onVideos, onPicked)
+    var shown by rememberSaveable { mutableStateOf(false) }
+    return AddChooser(open = { shown = true }) {
+        if (shown) ModalBottomSheet(onDismissRequest = { shown = false }, containerColor = Vmk.colors.surface) {
+            Column(Modifier.padding(horizontal = Vmk.space.sheet).padding(bottom = Vmk.space.xxl).testTag("addChoiceSheet")) {
+                Text(stringResource(R.string.mvid_add_menu_title), style = MaterialTheme.typography.titleMedium, color = Vmk.colors.text, modifier = Modifier.padding(vertical = Vmk.space.s).semantics { heading() })
+                AddChoiceRow(stringResource(R.string.add_choice_phone), stringResource(R.string.add_choice_phone_hint), "addChoicePhone") { shown = false; phone() }
+                AddChoiceRow(stringResource(R.string.add_choice_many), stringResource(R.string.add_choice_many_hint), "addChoiceMany") { shown = false; many() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddChoiceRow(title: String, hint: String, tag: String, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(vertical = Vmk.space.m).testTag(tag)) {   // one tap target; a screen reader reads the title and the hint together
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.text)
+        Text(hint, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
     }
 }
 
@@ -163,7 +211,9 @@ fun MediaScreen(
     var caps by remember { mutableStateOf<com.videomk.app.core.VideoUploadCaps?>(null) }
     LaunchedEffect(vm.summary?.videos?.enabled) { caps = clipCaps() }
     LaunchedEffect(vm.summary?.videos?.maxFileBytes) { vm.summary?.videos?.maxFileBytes?.let { rawVideos?.setMaxFileBytes(it) } }   // the server's own maximum (10 GB), not a number the app guessed
-    val choose = rememberPhotoChooser(onVideos = { uris -> addPickedVideos(uris, vm.summary?.videos, caps, rawVideos) { vm.notice = it } }) { uris -> uploads?.add(context.contentResolver, uris) }
+    val adder = rememberAddChooser(onVideos = { uris -> addPickedVideos(uris, vm.summary?.videos, caps, rawVideos) { vm.notice = it } }) { uris -> uploads?.add(context.contentResolver, uris) }
+    val choose = adder.open
+    adder.sheet()
     val videoMax = runCatching { pickImagesMaxLimit() }.getOrDefault(100).coerceAtLeast(2)
     val videoPickerMany = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(videoMax)) { uris -> if (uris.isNotEmpty()) rawVideos?.add(uris) }
     fun launchVideoPicker() { runCatching { videoPickerMany.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) } }
@@ -173,7 +223,7 @@ fun MediaScreen(
     // a video the server finished (or already had) joins the grid and its tile hands over
     LaunchedEffect(rawItems) {
         val done = rawItems.filter { it.phase == com.videomk.app.core.RawPhase.Ready || it.phase == com.videomk.app.core.RawPhase.Duplicate }
-        if (done.isNotEmpty()) { vm.onRawReady(done.mapNotNull { it.item }); rawVideos?.queue?.acknowledge(done.map { it.id }) }
+        if (done.isNotEmpty()) { vm.onRawReady(done.mapNotNull { it.item }); rawVideos?.release(done.map { it.uri }); rawVideos?.queue?.acknowledge(done.map { it.id }) }
     }
     // one polite line when a whole batch has settled with nothing failed; what failed is said by its own card
     var rawWasActive by remember { mutableStateOf(false) }

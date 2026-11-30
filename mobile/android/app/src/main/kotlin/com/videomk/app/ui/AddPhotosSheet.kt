@@ -154,7 +154,9 @@ fun AddPhotosSheet(composer: ComposerViewModel, api: MediaApi?, tracker: Arrival
     // live: the strip behind the sheet is always what is chosen
     LaunchedEffect(vm.selection.toList(), ready) { if (ready) composer.setLibrary(vm.selectedPhotos()) }
     DisposableEffect(vm) { onDispose { vm.stopWaiting() } }
-    val addToLibrary = rememberPhotoChooser(onVideos = { uris -> addPickedVideos(uris, vm.summary?.videos, composer.caps.videoUpload, container?.rawVideos) { vm.notice = it } }) { uris -> container?.mediaUploads?.add(context.contentResolver, uris) }
+    val adder = rememberAddChooser(onVideos = { uris -> addPickedVideos(uris, vm.summary?.videos, composer.caps.videoUpload, container?.rawVideos) { vm.notice = it } }) { uris -> container?.mediaUploads?.add(context.contentResolver, uris) }
+    val addToLibrary = adder.open
+    adder.sheet()   // R272: "Photos and videos" or "Choose many at once" (the phone's picker stops at 100)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), shape = RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet), containerColor = Vmk.colors.surface,

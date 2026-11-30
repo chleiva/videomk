@@ -1,7 +1,7 @@
 // Raw videos in My media (R186): the whole add path with a fake library, a fake S3 and a fake clock (no network, no browser): bulk, per-item failure and retry, multipart with resume,
 // duplicates, the limits of the file, the polling, and the single reload of the list. The wording of the failures is in clips.test.tsx (the wording gate).
 import { describe, expect, it } from "vitest";
-import { parseLinksAnswer, parsePoll, parseSlotAnswer, parseSlotError, rawFailureWords, RawAdder, localProblem, sizeWords, SLOTS_PER_CALL, UPLOADS_AT_ONCE } from "./rawVideos";
+import { HASH_MAX_BYTES, parseLinksAnswer, parsePoll, parseSlotAnswer, parseSlotError, rawFailureWords, RawAdder, localProblem, sizeWords, SLOTS_PER_CALL, UPLOADS_AT_ONCE } from "./rawVideos";
 import type { CompleteResult, DonePart, LinksResult, PartResult, PollEntry, RawDeps, SlotAnswer, SlotRequest, SlotsResult } from "./rawVideos";
 import { translate } from "./i18n";
 import type { Photo } from "./library";
@@ -92,6 +92,15 @@ describe("bulk: the owner picked 25 and only one uploaded", () => {
     expect(f.log.slots[0][0]).toEqual({ size_bytes: 10, content_type: "video/quicktime", sha256: nameSha("a.mov") });
     expect(f.log.slots[0][1]).toMatchObject({ size_bytes: 20, content_type: "video/mp4" });
     expect(JSON.stringify(f.log.slots)).not.toContain("a.mov");
+  });
+  it("R271: a file too big to hash is sent with its sampled fingerprint as the same-file key, and a known one is never uploaded", async () => {
+    const f = fake({ slot: (r) => (r.sha256 === "fp-big" ? { status: "duplicate", item: item("old") } : post(idOf(r.sha256))) });
+    f.deps.fingerprint = async (x) => `fp-${(x as File).name.replace(/\..*/, "")}`;
+    const a = new RawAdder(f.deps);
+    a.add([bigFile("big.mp4", HASH_MAX_BYTES + 1), file("small.mp4", 10, "video/mp4")]);
+    await settled(a);
+    expect(f.log.slots[0].map((r) => r.sha256)).toEqual(["fp-big", nameSha("small.mp4")]);
+    expect(f.log.posts.length).toBe(1); expect(a.snapshot().already).toBe(1);   // only the small one went up
   });
 });
 

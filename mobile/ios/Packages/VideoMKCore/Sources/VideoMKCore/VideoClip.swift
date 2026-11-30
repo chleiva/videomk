@@ -311,6 +311,30 @@ public enum VideoClipRules {
         }
     }
 
+    /// R271: the sampled same-file key `vmkfp1` of a video too big to hash in full: sha256 of "vmkfp1|<size>|" and then the first, middle and last 4 MiB (the whole file when it is at most
+    /// three blocks). It reads 12 MiB, so a video that is already in My media is recognised before one byte is uploaded. It is exactly what the server computes for a file sent without a
+    /// hash (backend `library_video_raw.fingerprint`) and goes in the `sha256` field. `read(offset, length)` returns up to `length` bytes. Shared test vector: size 13,000,000, byte i = (i * 31 + 7) mod 251.
+    public static let fingerprintBlock = 4 * 1024 * 1024
+    public static func fingerprint(size: Int, read: (Int, Int) throws -> Data) throws -> String {
+        var hasher = SHA256()
+        hasher.update(data: Data("vmkfp1|\(size)|".utf8))
+        let small = size <= 3 * fingerprintBlock
+        for off in small ? [0] : [0, size / 2 - fingerprintBlock / 2, size - fingerprintBlock] {
+            let len = min(size, off + (small ? size : fingerprintBlock)) - off
+            let d = try read(off, len)
+            guard d.count == len else { throw CocoaError(.fileReadCorruptFile) }
+            hasher.update(data: d)
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    public static func fingerprint(of file: URL) throws -> String {
+        let size = (try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber)?.intValue ?? -1
+        guard size > 0 else { throw CocoaError(.fileReadCorruptFile) }
+        let h = try FileHandle(forReadingFrom: file); defer { try? h.close() }
+        return try fingerprint(size: size) { off, len in try h.seek(toOffset: UInt64(off)); return try h.read(upToCount: len) ?? Data() }
+    }
+
     public static func sha256(of file: URL) throws -> String {
         let h = try FileHandle(forReadingFrom: file); defer { try? h.close() }
         var hasher = SHA256()

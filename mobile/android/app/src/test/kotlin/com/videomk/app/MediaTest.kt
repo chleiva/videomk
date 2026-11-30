@@ -422,4 +422,61 @@ class MediaTest {
         assertEquals(listOf("a", "b", "c", "d"), l.items.map { it.id }); assertEquals("CUR2", l.cursor)
         val empty = MediaListing(); empty.mergeHead(MediaPage(listOf(photo("x")), "N")); assertEquals("N", empty.cursor)
     }
+
+    // ---- R272: thousands of photos
+
+    private fun bigQueue(api: MediaApi, blobs: Blobs, storage: QueueStorage = MemoryQueueStorage(), poster: SlotPoster = SlotPoster { _, _, _ -> }, keepLocal: Int = Int.MAX_VALUE, saveEvery: Long = 0L, clock: () -> Long = { 0L }) =
+        MediaUploadQueue(api, storage, blobs, poster, 3, 3, { 0L }, 100, saveEvery, keepLocal, clock)
+
+    @Test fun `2000 photos go in 20 slot calls, three at a time, and every one is uploaded`() = runBlocking {
+        val api = FakeMedia(); val blobs = Blobs(); val now = AtomicInteger(); val peak = AtomicInteger()
+        val q = bigQueue(api, blobs, poster = SlotPoster { _, _, _ -> peak.accumulateAndGet(now.incrementAndGet(), ::maxOf); delay(1); now.decrementAndGet() })
+        val list = items(2000); blobs.put(list); q.enqueue(list); q.run()
+        assertEquals(20, api.uploadCalls.size); assertTrue(api.uploadCalls.all { it.size == 100 }); assertEquals(3, peak.get())
+        assertEquals(2000, q.progress.value.uploaded); assertEquals(0, q.progress.value.failed)
+    }
+
+    @Test fun `when the library is full the photos still waiting are told at once, nothing more is asked, and what went up stays`() = runBlocking {
+        val api = FakeMedia(); val blobs = Blobs()
+        api.answer = { its -> UploadsResponse(its.indices.map { i -> if (api.uploadCalls.size == 1 || i < 40) UploadSlotResult(i, SlotStatus.Upload, "m$i-${api.uploadCalls.size}", "https://s3/x", mapOf("key" to "k$i"), null, null) else UploadSlotResult(i, SlotStatus.NoSpace, null, null, emptyMap(), null, null) }, 90, 100) }
+        val q = bigQueue(api, blobs); val list = items(2000); blobs.put(list); q.enqueue(list); q.run()
+        assertEquals(2, api.uploadCalls.size)
+        val p = q.progress.value
+        assertEquals(140, p.uploaded); assertEquals(1860, p.noSpace); assertTrue(p.storageFullMessageNeeded); assertEquals(0, p.failed)
+        q.requeueNoSpace(); assertEquals(1860, q.items.value.count { it.state == UploadState.Queued })   // once there is room: one tap
+    }
+
+    @Test fun `when the library is full from the start (402) nothing more than one call is made for 2000 photos`() = runBlocking {
+        val api = FakeMedia(); api.failure = ApiError.StorageFull(100, 100)
+        val q = bigQueue(api, Blobs()); val list = items(2000); q.enqueue(list); q.run()
+        assertEquals(1, api.uploadCalls.size); assertEquals(2000, q.progress.value.noSpace)
+    }
+
+    @Test fun `today's number of adds being used up stops the asking with the server's sentence`() = runBlocking {
+        val api = FakeMedia(); api.failure = ApiError.Quota("You have added many photos today. The rest can be added tomorrow.")
+        val q = bigQueue(api, Blobs()); q.enqueue(items(500)); q.run()
+        assertEquals(1, api.uploadCalls.size); assertEquals(500, q.progress.value.failed); assertEquals("You have added many photos today. The rest can be added tomorrow.", q.items.value[499].error)
+    }
+
+    @Test fun `a restart in the middle of 2000 photos carries on from the saved list and finishes them all`() = runBlocking {
+        class Counting : QueueStorage { var text: String? = null; var saves = 0; override fun load() = text; override fun save(text: String) { this.text = text; saves++ } }
+        val st = Counting(); val api = FakeMedia(); val blobs = Blobs(); val sent = AtomicInteger()
+        lateinit var q1: MediaUploadQueue
+        q1 = bigQueue(api, blobs, storage = st, saveEvery = 500L, clock = { 0L }, poster = SlotPoster { _, _, _ -> if (sent.incrementAndGet() == 700) q1.pause() })
+        val list = items(2000); blobs.put(list); q1.enqueue(list); q1.run()
+        assertTrue("paused with work left", q1.progress.value.uploaded in 650..800)
+        assertTrue("saved ${st.saves} times for thousands of changes", st.saves < 60)
+        // the app is closed: a new queue reads the saved list; what was on its way goes back to waiting; the rest is finished
+        val q2 = bigQueue(FakeMedia(), blobs, storage = st); val restored = q2.items.value
+        assertEquals(2000, restored.size); assertTrue(restored.none { it.state == UploadState.Uploading })
+        q2.run()
+        assertEquals(2000, q2.progress.value.uploaded)
+    }
+
+    @Test fun `only the newest finished photos keep their prepared file, so thousands do not fill the phone`() = runBlocking {
+        val api = FakeMedia(); val blobs = Blobs(); val q = bigQueue(api, blobs, keepLocal = 50)
+        val list = items(400); blobs.put(list); q.enqueue(list); q.run()
+        assertEquals(400, q.progress.value.uploaded); assertEquals(50, blobs.files.size)
+        q.dismissFinished(); assertTrue(blobs.files.isEmpty())
+    }
 }
