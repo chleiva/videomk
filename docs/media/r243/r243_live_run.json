@@ -1,0 +1,1228 @@
+{
+ "started": "2026-11-30T01:59:01Z",
+ "steps": {
+  "knob_set_20": true,
+  "capabilities": {
+   "status": 200,
+   "max_photos": 500,
+   "plan_max_photos": 500,
+   "plan": "max",
+   "clips_per_video": 500,
+   "long_video_max_videos": 500
+  },
+  "presign": {
+   "status": 200,
+   "count": 79,
+   "s": 1.06,
+   "expires_in": 1532
+  },
+  "photos_upload": {
+   "count": 79,
+   "ok": 79,
+   "bytes": 12016296,
+   "s": 4.8
+  },
+  "video_caps": {
+   "available": true,
+   "clips_per_day": 500,
+   "clips_per_video": 500,
+   "max_bytes": 314572800,
+   "used_seconds": 20.0
+  },
+  "clips": {
+   "files": 23,
+   "report": [
+    {
+     "file": "k4.mp4",
+     "id": "563b8d14",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c01.mp4",
+     "id": "a83c32a0",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c02.mp4",
+     "id": "47f4432d",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c03.mp4",
+     "id": "ec8a8278",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c04.mp4",
+     "id": "90ee6efc",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c05.mp4",
+     "id": "243186d6",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c06.mp4",
+     "id": "760e0c13",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c07.mp4",
+     "id": "cebd548e",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c08.mp4",
+     "id": "66162827",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c09.mp4",
+     "id": "a428d903",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c10.mp4",
+     "id": "33781458",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c11.mp4",
+     "id": "a40be74b",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c12.mp4",
+     "id": "8dff1cd1",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c13.mp4",
+     "id": "f7cf25eb",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c14.mp4",
+     "id": "8c42f150",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c15.mp4",
+     "id": "0d642fe8",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c16.mp4",
+     "id": "cbf5c025",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c17.mp4",
+     "id": "e3fce73d",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c18.mp4",
+     "id": "521239ae",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c19.mp4",
+     "id": "ba84cb22",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c20.mp4",
+     "id": "b325d9d5",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c21.mp4",
+     "id": "11430ea8",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    },
+    {
+     "file": "c22.mp4",
+     "id": "042403e1",
+     "analyse": 202,
+     "slot_used_seconds": 20.0,
+     "slot_max_bytes": 314572800
+    }
+   ],
+   "statuses": {
+    "c03.mp4": "ready",
+    "c02.mp4": "ready",
+    "c04.mp4": "ready",
+    "c05.mp4": "ready",
+    "c01.mp4": "ready",
+    "c06.mp4": "ready",
+    "c08.mp4": "ready",
+    "c07.mp4": "ready",
+    "c10.mp4": "ready",
+    "c11.mp4": "ready",
+    "c12.mp4": "ready",
+    "c13.mp4": "ready",
+    "c09.mp4": "ready",
+    "c14.mp4": "ready",
+    "c16.mp4": "ready",
+    "c15.mp4": "ready",
+    "c17.mp4": "ready",
+    "c19.mp4": "ready",
+    "c22.mp4": "ready",
+    "c21.mp4": "ready",
+    "c18.mp4": "ready",
+    "c20.mp4": "ready",
+    "k4.mp4": "ready"
+   },
+   "s": 74.8,
+   "batch_from_first_analyse_to_last_ready_s": 71.2,
+   "per_clip": {
+    "k4.mp4": {
+     "bytes": 201181108,
+     "upload_s": 36.3,
+     "analyse_s": 38.3
+    },
+    "c01.mp4": {
+     "bytes": 4155809,
+     "upload_s": 6.8,
+     "analyse_s": 15.9
+    },
+    "c02.mp4": {
+     "bytes": 3158435,
+     "upload_s": 3.9,
+     "analyse_s": 18.3
+    },
+    "c03.mp4": {
+     "bytes": 5097142,
+     "upload_s": 3.6,
+     "analyse_s": 18.4
+    },
+    "c04.mp4": {
+     "bytes": 3686078,
+     "upload_s": 1.5,
+     "analyse_s": 16.6
+    },
+    "c05.mp4": {
+     "bytes": 2931098,
+     "upload_s": 2.0,
+     "analyse_s": 15.8
+    },
+    "c06.mp4": {
+     "bytes": 4666097,
+     "upload_s": 1.3,
+     "analyse_s": 15.3
+    },
+    "c07.mp4": {
+     "bytes": 3633529,
+     "upload_s": 1.7,
+     "analyse_s": 14.3
+    },
+    "c08.mp4": {
+     "bytes": 2563074,
+     "upload_s": 1.1,
+     "analyse_s": 14.6
+    },
+    "c09.mp4": {
+     "bytes": 4567688,
+     "upload_s": 4.5,
+     "analyse_s": 15.9
+    },
+    "c10.mp4": {
+     "bytes": 3393261,
+     "upload_s": 1.3,
+     "analyse_s": 13.1
+    },
+    "c11.mp4": {
+     "bytes": 2443343,
+     "upload_s": 1.2,
+     "analyse_s": 13.0
+    },
+    "c12.mp4": {
+     "bytes": 3941529,
+     "upload_s": 1.2,
+     "analyse_s": 16.3
+    },
+    "c13.mp4": {
+     "bytes": 3159348,
+     "upload_s": 1.3,
+     "analyse_s": 16.1
+    },
+    "c14.mp4": {
+     "bytes": 5085147,
+     "upload_s": 1.3,
+     "analyse_s": 15.0
+    },
+    "c15.mp4": {
+     "bytes": 3888613,
+     "upload_s": 2.1,
+     "analyse_s": 14.2
+    },
+    "c16.mp4": {
+     "bytes": 2787522,
+     "upload_s": 1.2,
+     "analyse_s": 14.6
+    },
+    "c17.mp4": {
+     "bytes": 4659141,
+     "upload_s": 1.7,
+     "analyse_s": 13.5
+    },
+    "c18.mp4": {
+     "bytes": 3635433,
+     "upload_s": 1.2,
+     "analyse_s": 16.4
+    },
+    "c19.mp4": {
+     "bytes": 2701041,
+     "upload_s": 1.4,
+     "analyse_s": 12.8
+    },
+    "c20.mp4": {
+     "bytes": 4332795,
+     "upload_s": 1.2,
+     "analyse_s": 15.0
+    },
+    "c21.mp4": {
+     "bytes": 3399058,
+     "upload_s": 3.0,
+     "analyse_s": 10.6
+    },
+    "c22.mp4": {
+     "bytes": 2448671,
+     "upload_s": 1.1,
+     "analyse_s": 11.6
+    }
+   }
+  },
+  "clip_records": {
+   "c22.mp4": {
+    "status": "ready",
+    "duration": 10.0,
+    "source_duration": 10.0,
+    "w": 1080.0,
+    "h": 1920.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.001528,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 2196,
+     "download": 18,
+     "frames": 1106,
+     "moderation": 385,
+     "probe": 76,
+     "sound": 0,
+     "store": 155,
+     "transcode": 3042,
+     "verdict": 813
+    },
+    "cost_parts": {
+     "compute": 0.000782,
+     "describe": 0.000454,
+     "vision": 0.000291
+    }
+   },
+   "c15.mp4": {
+    "status": "ready",
+    "duration": 16.0,
+    "source_duration": 16.0,
+    "w": 1080.0,
+    "h": 1920.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.002018,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 2716,
+     "download": 21,
+     "frames": 1866,
+     "moderation": 1070,
+     "probe": 308,
+     "sound": 0,
+     "store": 155,
+     "transcode": 4850,
+     "verdict": 679
+    },
+    "cost_parts": {
+     "compute": 0.001175,
+     "describe": 0.000554,
+     "vision": 0.000289
+    }
+   },
+   "c21.mp4": {
+    "status": "ready",
+    "duration": 14.0,
+    "source_duration": 14.0,
+    "w": 1080.0,
+    "h": 1920.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.001741,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 2746,
+     "download": 23,
+     "frames": 1290,
+     "moderation": 333,
+     "probe": 83,
+     "sound": 0,
+     "store": 173,
+     "transcode": 4004,
+     "verdict": 795
+    },
+    "cost_parts": {
+     "compute": 0.000948,
+     "describe": 0.000504,
+     "vision": 0.000289
+    }
+   },
+   "c05.mp4": {
+    "status": "ready",
+    "duration": 12.0,
+    "source_duration": 12.0,
+    "w": 1080.0,
+    "h": 1920.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.001748,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 2551,
+     "download": 22,
+     "frames": 1366,
+     "moderation": 724,
+     "probe": 333,
+     "sound": 0,
+     "store": 160,
+     "transcode": 3680,
+     "verdict": 843
+    },
+    "cost_parts": {
+     "compute": 0.000979,
+     "describe": 0.000481,
+     "vision": 0.000289
+    }
+   },
+   "c10.mp4": {
+    "status": "ready",
+    "duration": 14.0,
+    "source_duration": 14.0,
+    "w": 1080.0,
+    "h": 1920.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.001809,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 2373,
+     "download": 33,
+     "frames": 1436,
+     "moderation": 415,
+     "probe": 315,
+     "sound": 0,
+     "store": 177,
+     "transcode": 3926,
+     "verdict": 1112
+    },
+    "cost_parts": {
+     "compute": 0.000988,
+     "describe": 0.00051,
+     "vision": 0.000311
+    }
+   },
+   "c02.mp4": {
+    "status": "ready",
+    "duration": 13.0,
+    "source_duration": 13.0,
+    "w": 1080.0,
+    "h": 1920.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.001868,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 3058,
+     "download": 25,
+     "frames": 1313,
+     "moderation": 1014,
+     "probe": 313,
+     "sound": 0,
+     "store": 156,
+     "transcode": 3607,
+     "verdict": 1148
+    },
+    "cost_parts": {
+     "compute": 0.001073,
+     "describe": 0.000506,
+     "vision": 0.000289
+    }
+   },
+   "c18.mp4": {
+    "status": "ready",
+    "duration": 15.0,
+    "source_duration": 15.0,
+    "w": 1080.0,
+    "h": 1920.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.002112,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 2576,
+     "download": 28,
+     "frames": 1512,
+     "moderation": 734,
+     "probe": 339,
+     "sound": 0,
+     "store": 162,
+     "transcode": 4161,
+     "verdict": 3303
+    },
+    "cost_parts": {
+     "compute": 0.001291,
+     "describe": 0.000535,
+     "vision": 0.000286
+    }
+   },
+   "k4.mp4": {
+    "status": "ready",
+    "duration": 20.0,
+    "source_duration": 20.0,
+    "w": 3840.0,
+    "h": 2160.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.004538,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 2650,
+     "download": 1998,
+     "frames": 1840,
+     "moderation": 287,
+     "probe": 167,
+     "sound": 0,
+     "store": 143,
+     "transcode": 28560,
+     "verdict": 860
+    },
+    "cost_parts": {
+     "compute": 0.003657,
+     "describe": 0.000592,
+     "vision": 0.00029
+    }
+   },
+   "c08.mp4": {
+    "status": "ready",
+    "duration": 11.0,
+    "source_duration": 11.0,
+    "w": 1920.0,
+    "h": 1080.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.001705,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 2248,
+     "download": 21,
+     "frames": 1246,
+     "moderation": 1074,
+     "probe": 328,
+     "sound": 0,
+     "store": 181,
+     "transcode": 3540,
+     "verdict": 812
+    },
+    "cost_parts": {
+     "compute": 0.000955,
+     "describe": 0.000461,
+     "vision": 0.000289
+    }
+   },
+   "c06.mp4": {
+    "status": "ready",
+    "duration": 19.0,
+    "source_duration": 19.0,
+    "w": 1080.0,
+    "h": 1920.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.002029,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 2361,
+     "download": 36,
+     "frames": 1996,
+     "moderation": 474,
+     "probe": 329,
+     "sound": 0,
+     "store": 196,
+     "transcode": 5657,
+     "verdict": 808
+    },
+    "cost_parts": {
+     "compute": 0.001196,
+     "describe": 0.000544,
+     "vision": 0.000289
+    }
+   },
+   "c14.mp4": {
+    "status": "ready",
+    "duration": 20.0,
+    "source_duration": 20.0,
+    "w": 1080.0,
+    "h": 1920.0,
+    "audio_state": "no_speech",
+    "audio_used": true,
+    "used_seconds": 20.0,
+    "c_vidup": 0.003755,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 224,
+     "describe": 2754,
+     "download": 34,
+     "frames": 2093,
+     "moderation": 415,
+     "probe": 342,
+     "sound": 670,
+     "store": 251,
+     "transcode": 5684,
+     "verdict": 793
+    },
+    "cost_parts": {
+     "compute": 0.001336,
+     "describe": 0.000557,
+     "stt": 0.001575,
+     "vision": 0.000287
+    }
+   },
+   "c12.mp4": {
+    "status": "ready",
+    "duration": 17.0,
+    "source_duration": 17.0,
+    "w": 1920.0,
+    "h": 1080.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.00204,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 2853,
+     "download": 28,
+     "frames": 1763,
+     "moderation": 463,
+     "probe": 323,
+     "sound": 0,
+     "store": 166,
+     "transcode": 5299,
+     "verdict": 770
+    },
+    "cost_parts": {
+     "compute": 0.001176,
+     "describe": 0.000579,
+     "vision": 0.000285
+    }
+   },
+   "c04.mp4": {
+    "status": "ready",
+    "duration": 16.0,
+    "source_duration": 16.0,
+    "w": 1920.0,
+    "h": 1080.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.001969,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 2552,
+     "download": 33,
+     "frames": 1695,
+     "moderation": 389,
+     "probe": 326,
+     "sound": 0,
+     "store": 162,
+     "transcode": 5056,
+     "verdict": 744
+    },
+    "cost_parts": {
+     "compute": 0.001106,
+     "describe": 0.000575,
+     "vision": 0.000289
+    }
+   },
+   "c11.mp4": {
+    "status": "ready",
+    "duration": 10.0,
+    "source_duration": 10.0,
+    "w": 1080.0,
+    "h": 1920.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.00177,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 2145,
+     "download": 24,
+     "frames": 1805,
+     "moderation": 455,
+     "probe": 449,
+     "sound": 0,
+     "store": 255,
+     "transcode": 3629,
+     "verdict": 1116
+    },
+    "cost_parts": {
+     "compute": 0.000998,
+     "describe": 0.00045,
+     "vision": 0.000321
+    }
+   },
+   "c09.mp4": {
+    "status": "ready",
+    "duration": 18.0,
+    "source_duration": 18.0,
+    "w": 1080.0,
+    "h": 1920.0,
+    "audio_state": "no_speech",
+    "audio_used": true,
+    "used_seconds": 20.0,
+    "c_vidup": 0.003578,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 168,
+     "describe": 2889,
+     "download": 30,
+     "frames": 1787,
+     "moderation": 447,
+     "probe": 336,
+     "sound": 851,
+     "store": 238,
+     "transcode": 5056,
+     "verdict": 816
+    },
+    "cost_parts": {
+     "compute": 0.001272,
+     "describe": 0.000593,
+     "stt": 0.001425,
+     "vision": 0.000289
+    }
+   },
+   "c01.mp4": {
+    "status": "ready",
+    "duration": 17.0,
+    "source_duration": 17.0,
+    "w": 1080.0,
+    "h": 1920.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.002205,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 3503,
+     "download": 32,
+     "frames": 1767,
+     "moderation": 651,
+     "probe": 360,
+     "sound": 0,
+     "store": 180,
+     "transcode": 5327,
+     "verdict": 1009
+    },
+    "cost_parts": {
+     "compute": 0.001292,
+     "describe": 0.000611,
+     "vision": 0.000302
+    }
+   },
+   "c20.mp4": {
+    "status": "ready",
+    "duration": 18.0,
+    "source_duration": 18.0,
+    "w": 1920.0,
+    "h": 1080.0,
+    "audio_state": "no_speech",
+    "audio_used": true,
+    "used_seconds": 20.0,
+    "c_vidup": 0.003656,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 239,
+     "describe": 2652,
+     "download": 38,
+     "frames": 2270,
+     "moderation": 322,
+     "probe": 86,
+     "sound": 427,
+     "store": 265,
+     "transcode": 6239,
+     "verdict": 1115
+    },
+    "cost_parts": {
+     "compute": 0.001369,
+     "describe": 0.000545,
+     "stt": 0.001425,
+     "vision": 0.000318
+    }
+   },
+   "c19.mp4": {
+    "status": "ready",
+    "duration": 11.0,
+    "source_duration": 11.0,
+    "w": 1080.0,
+    "h": 1920.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.001628,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 2197,
+     "download": 26,
+     "frames": 1249,
+     "moderation": 427,
+     "probe": 444,
+     "sound": 0,
+     "store": 167,
+     "transcode": 3399,
+     "verdict": 787
+    },
+    "cost_parts": {
+     "compute": 0.00088,
+     "describe": 0.00046,
+     "vision": 0.000289
+    }
+   },
+   "c16.mp4": {
+    "status": "ready",
+    "duration": 12.0,
+    "source_duration": 12.0,
+    "w": 1920.0,
+    "h": 1080.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.001727,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 2419,
+     "download": 31,
+     "frames": 1294,
+     "moderation": 717,
+     "probe": 305,
+     "sound": 0,
+     "store": 145,
+     "transcode": 3698,
+     "verdict": 805
+    },
+    "cost_parts": {
+     "compute": 0.000951,
+     "describe": 0.000484,
+     "vision": 0.000291
+    }
+   },
+   "c07.mp4": {
+    "status": "ready",
+    "duration": 15.0,
+    "source_duration": 15.0,
+    "w": 1080.0,
+    "h": 1920.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.001857,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 2435,
+     "download": 49,
+     "frames": 1794,
+     "moderation": 370,
+     "probe": 312,
+     "sound": 0,
+     "store": 188,
+     "transcode": 4378,
+     "verdict": 773
+    },
+    "cost_parts": {
+     "compute": 0.001041,
+     "describe": 0.000526,
+     "vision": 0.000291
+    }
+   },
+   "c17.mp4": {
+    "status": "ready",
+    "duration": 19.0,
+    "source_duration": 19.0,
+    "w": 1080.0,
+    "h": 1920.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.002046,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 2837,
+     "download": 32,
+     "frames": 1626,
+     "moderation": 691,
+     "probe": 73,
+     "sound": 0,
+     "store": 166,
+     "transcode": 5163,
+     "verdict": 845
+    },
+    "cost_parts": {
+     "compute": 0.001147,
+     "describe": 0.000608,
+     "vision": 0.000291
+    }
+   },
+   "c03.mp4": {
+    "status": "ready",
+    "duration": 20.0,
+    "source_duration": 20.0,
+    "w": 1080.0,
+    "h": 1920.0,
+    "audio_state": "no_speech",
+    "audio_used": true,
+    "used_seconds": 20.0,
+    "c_vidup": 0.004053,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 266,
+     "describe": 3858,
+     "download": 35,
+     "frames": 1945,
+     "moderation": 1433,
+     "probe": 340,
+     "sound": 706,
+     "store": 209,
+     "transcode": 5743,
+     "verdict": 807
+    },
+    "cost_parts": {
+     "compute": 0.001545,
+     "describe": 0.000642,
+     "stt": 0.001575,
+     "vision": 0.000291
+    }
+   },
+   "c13.mp4": {
+    "status": "ready",
+    "duration": 13.0,
+    "source_duration": 13.0,
+    "w": 1080.0,
+    "h": 1920.0,
+    "audio_state": "off",
+    "audio_used": false,
+    "used_seconds": 20.0,
+    "c_vidup": 0.00179,
+    "described": true,
+    "timing_ms": {
+     "audio_extract": 0,
+     "describe": 2645,
+     "download": 40,
+     "frames": 1478,
+     "moderation": 426,
+     "probe": 385,
+     "sound": 0,
+     "store": 152,
+     "transcode": 3798,
+     "verdict": 803
+    },
+    "cost_parts": {
+     "compute": 0.000983,
+     "describe": 0.000517,
+     "vision": 0.00029
+    }
+   }
+  },
+  "generate": {
+   "status": 202,
+   "answer": "{'message': 'workflow started', 'video_id': '602d4565-8b32-5690-bbdd-2e3114e7fdb5', 'startDate': '2026-11-30T02:01:47.747000+00:00', 'look': {'style': 'auto', 'asked': ['characters'], 'adapted': ['characters'], 'presenter': False}, 'note': 'Made from your photos: presenter characters are not added to videos of your own photos.'}",
+   "photos": 79,
+   "clips": 23,
+   "s": 4.4
+  }
+ },
+ "throwaway_user": "12855474...",
+ "video_id": "602d4565-8b32-5690-bbdd-2e3114e7fdb5",
+ "wall_s": 281,
+ "final_status": 200,
+ "row": {
+  "c_intake": "0.000149",
+  "c_photos": "0.01942",
+  "c_render": "0.034518",
+  "c_script": "0.056157",
+  "c_speech": "0.02937",
+  "c_vidup": "0.05317",
+  "cost_usd": "0.158266",
+  "credits_charged": "1",
+  "duration_s": "63",
+  "n_beats": "12",
+  "plan": "max",
+  "planner": "v3",
+  "status": "COMPLETE",
+  "title": "One Day, From Forest Floor to Faraway Nebulae"
+ },
+ "total_cost_usd": 0.1928,
+ "response_fields": {
+  "used": {
+   "photos": 21,
+   "clips": 5,
+   "total": 102
+  },
+  "left_out": {
+   "count": 76
+  },
+  "left_out_line": "Your video uses 26 of your 102 photos and videos, the ones that fit its length best.",
+  "title": "One Day, From Forest Floor to Faraway Nebulae",
+  "duration_s": null,
+  "look": {
+   "applied": "real",
+   "by": "auto",
+   "cast": [],
+   "chosen": "auto",
+   "extras": [],
+   "recipe": "footage",
+   "repaired": 0,
+   "share": 1,
+   "why": "Made from your own photos."
+  },
+  "planner": "v3"
+ },
+ "row_media_used": {
+  "clips_used": "5",
+  "photos_used": "21",
+  "total": "102"
+ },
+ "ffprobe": {
+  "programs": [],
+  "stream_groups": [],
+  "streams": [
+   {
+    "codec_type": "video",
+    "width": 1080,
+    "height": 1920
+   },
+   {
+    "codec_type": "audio"
+   }
+  ],
+  "format": {
+   "duration": "63.333333"
+  }
+ },
+ "own_clips_in_plan": {
+  "order": [
+   [
+    2,
+    "V16"
+   ],
+   [
+    3,
+    "V1"
+   ],
+   [
+    4,
+    "V23"
+   ],
+   [
+    5,
+    "V5"
+   ],
+   [
+    8,
+    "V10"
+   ]
+  ],
+  "stock_clip_scenes": [],
+  "video_assets": [],
+  "beats": [
+   {
+    "i": 0,
+    "type": "image",
+    "silent": false,
+    "hold": null,
+    "words": 11
+   },
+   {
+    "i": 1,
+    "type": "gallery",
+    "silent": false,
+    "hold": null,
+    "words": 12
+   },
+   {
+    "i": 2,
+    "type": "clip",
+    "silent": false,
+    "hold": null,
+    "words": 11
+   },
+   {
+    "i": 3,
+    "type": "clip",
+    "silent": false,
+    "hold": null,
+    "words": 12
+   },
+   {
+    "i": 4,
+    "type": "clip",
+    "silent": false,
+    "hold": null,
+    "words": 15
+   },
+   {
+    "i": 5,
+    "type": "clip",
+    "silent": false,
+    "hold": null,
+    "words": 12
+   },
+   {
+    "i": 6,
+    "type": "photo_collage",
+    "silent": false,
+    "hold": null,
+    "words": 10
+   },
+   {
+    "i": 7,
+    "type": "image",
+    "silent": false,
+    "hold": null,
+    "words": 13
+   },
+   {
+    "i": 8,
+    "type": "clip",
+    "silent": false,
+    "hold": null,
+    "words": 11
+   },
+   {
+    "i": 9,
+    "type": "photo_collage",
+    "silent": false,
+    "hold": null,
+    "words": 6
+   },
+   {
+    "i": 10,
+    "type": "gallery",
+    "silent": false,
+    "hold": null,
+    "words": 13
+   },
+   {
+    "i": 11,
+    "type": "image",
+    "silent": false,
+    "hold": null,
+    "words": 13
+   }
+  ]
+ },
+ "plan": {
+  "photos_in_plan": 0,
+  "photos_used": 21,
+  "unused": 0,
+  "unused_reasons": [],
+  "beats": 12,
+  "scene_types": {
+   "image": 3,
+   "gallery": 2,
+   "clip": 5,
+   "photo_collage": 2
+  },
+  "target_seconds": null,
+  "warnings_in_plan": 0,
+  "warnings": []
+ },
+ "knob_reset": true,
+ "cleanup": {
+  "delete_video": 200,
+  "s3_objects_deleted": 0,
+  "usage_rows_deleted": 1,
+  "wallet": 4,
+  "entitlements": 1,
+  "cognito_user": "deleted"
+ }
+}
