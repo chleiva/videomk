@@ -20,7 +20,7 @@ import boto3
 
 from common import plans
 
-STATES = ("active", "grace", "expired", "refunded")
+STATES = ("active", "grace", "hold", "expired", "refunded", "revoked")   # R276: `hold` (the store or card is retrying a failed renewal: no rights) and `revoked` (treated like refunded) were added with the pay stack
 SOURCES = ("admin", "apple", "google", "web")
 INTERVALS = ("month", "year")
 _ddb = None
@@ -99,13 +99,13 @@ def _log(item: Optional[Dict[str, Any]], action: str, now: float, by: str) -> li
 
 
 def set_plan(user: str, plan: str, *, until: Optional[int] = None, interval: str = "month", source: str = "admin", renews: bool = False, anchor: Optional[int] = None,
-             product_id: Optional[str] = None, now: Optional[float] = None, by: str = "admin") -> Dict[str, Any]:
+             product_id: Optional[str] = None, now: Optional[float] = None, by: str = "admin", extra: Optional[Dict[str, Any]] = None, past_end_ok: bool = False) -> Dict[str, Any]:
     """Give the account `plan` from now (`until`: the end of the paid period, None = no end). `plan='free'` ends a plan at once (state expired). A new call starts a new subscription
     (a new anchor) unless `anchor` is given, which is how a renewal keeps its monthly dates. One record per account: whatever source wrote before is replaced."""
     now = time.time() if now is None else now
     if plan not in plans.PLANS or source not in SOURCES or interval not in INTERVALS:
         raise ValueError("unknown plan, source or interval")
-    if until is not None and until <= now:
+    if until is not None and until <= now and not past_end_ok:   # past_end_ok: the pay engine records a period that is over but still in grace
         raise ValueError("'until' must be in the future")
     old = get(user)
     if plan == "free":
@@ -117,6 +117,9 @@ def set_plan(user: str, plan: str, *, until: Optional[int] = None, interval: str
             item["period_end"] = int(until)
         if product_id:
             item["product_id"] = product_id
+        for k, v in (extra or {}).items():   # R276: the pay engine's `store_sub` (which store subscription this came from) and `env` (prod, sandbox, test)
+            if k not in item and v is not None:
+                item[k] = v
     table().put_item(Item=item)
     return item
 
@@ -133,7 +136,7 @@ def set_state(user: str, state: str, *, grace_until: Optional[int] = None, now: 
     item = {**old, "state": state, "updated_at": int(now), "log": _log(old, state, now, by)}
     if state == "grace":
         item["grace_until"] = int(grace_until if grace_until is not None else now + 16 * 86400)   # the stores' billing grace period (16 days, docs/PLANS.md)
-    if state in ("expired", "refunded"):
+    if state in ("expired", "refunded", "hold", "revoked"):
         item["renews"] = False
     table().put_item(Item=item)
     return item

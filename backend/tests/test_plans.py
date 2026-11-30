@@ -556,7 +556,7 @@ def test_a_person_cannot_change_their_own_plan_through_any_request(launcher, pla
 def test_no_request_handler_can_write_an_entitlement():
     """The writers (set_plan, set_state, delete) are for the admin script, the deletion worker and phase 2's purchase functions. A handler that calls one fails this test."""
     root = os.path.join(os.path.dirname(__file__), "..", "lambdas")
-    allowed = {os.path.join("common", "entitlements.py"), os.path.join("common", "deletion.py")}
+    allowed = {os.path.join("common", "entitlements.py"), os.path.join("common", "deletion.py"), os.path.join("common", "pay_engine.py")}   # R276: the pay engine IS phase 2's writer (only the pay stack's worker and reconcile functions import it)
     pattern = re.compile(r"entitlements\.(set_plan|set_state|delete|table)\(|set_unlimited\(")
     offenders = []
     for folder, _, files in os.walk(root):

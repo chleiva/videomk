@@ -52,6 +52,10 @@ NOTES = {
     "photos_per_video_free": "photos one Free video may use (403 plan_photos above; at most the technical 300)", "photos_per_video_pro": "same, Pro", "photos_per_video_max": "same, Max (unlimited/test accounts only have the technical maximum)",
     "video_clip_seconds": "seconds of each phone / My media video a clip uses (3 to 20; the apps cut this much, capabilities.video_upload.used_seconds)", "video_clips_per_day_free": "clip analyses a Free person may start per UTC day (unset: 3)",
     "video_clips_per_day_pro": "same, Pro (unset: 10)", "video_clips_per_day_max": "same, Max (unset: 25)",
+    "purchases_web_on": "R276: the web may buy plans (Stripe; needs the pay stack and its secrets)", "purchases_google_on": "R276: Google Play purchases (slice 2)", "purchases_apple_on": "R276: Apple purchases (slice 3)",
+    "pay_api_base": "R276: the pay stack's API address (https, from its ApiUrl output)", "pay_tax_mode": "R276: stripe_tax (we are the seller) or managed (Stripe Managed Payments)",
+    "past_due_grace_days": "R276: days a failed card payment keeps the plan before it is on hold", "refund_strikes_review": "R276: refunds of spent credits that flag an account for review",
+    "refund_strikes_pause": "R276: refunds of spent credits that flag an account for a pause",
 }
 
 

@@ -352,6 +352,21 @@ def grant_items(user: str, *, kind: str, credits: int, sk: str, now: float, tz: 
     return items
 
 
+def clawback_items(user: str, *, credits: int, sk: str, now: float, tz: Optional[str], subject: str = "refund_adjustment", mid: str, extra: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    """R276: the ledger items of a CLAW-BACK of `credits` from the paid bucket `sk` after a refund or dispute: one row `type: grant, credits: -n, subject: refund_adjustment` (the Usage screen
+    shows it as "Refund adjustment" with the number) and the once-only pointer. No day counter (a counter would call a removal a grant). [] when the ledger is off."""
+    if not enabled() or credits <= 0:
+        return []
+    live = _all_buckets(user)
+    total_after, per_kind = _balances([b for b in live if int(b.get("expires_at") or NEVER) > now], plus=[{"sk": sk, "n": -credits, "kind": "paid"}])
+    at_ms = int(now * 1000)
+    row_key = row_sk(at_ms, mid)
+    row: Dict[str, Any] = {"user_id": user, "sk": row_key, "mid": mid, "type": "grant", "subject": subject, "at": int(now), "at_ms": at_ms, "day": _local_day(now, tz), "credits": -int(credits), "scale": plans.credit_scale(),
+                           "bal": total_after, "bal_kinds": json.dumps(per_kind, separators=(",", ":")), "buckets": json.dumps([{"kind": "paid", "n": -int(credits)}], separators=(",", ":")), "ttl": _ttl(now)}
+    row.update({k: v for k, v in (extra or {}).items() if v is not None})
+    return [{"Put": {"TableName": _tn(), "Item": row}}, _pointer_put(user, mid, row_key, now)]
+
+
 def _all_buckets(user: str) -> List[Dict[str, Any]]:
     return _table().query(KeyConditionExpression=Key("user_id").eq(user) & Key("sk").begins_with("B#"), ConsistentRead=True)["Items"]
 
