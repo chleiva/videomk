@@ -73,6 +73,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
@@ -605,7 +606,12 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                             (status.kind == StatusKind.TooShort && composer.text.isEmpty() && pulse == 0 && !deckState.attached)
                         if (!calm) StatusLine(if (offer != null) status.copy(fix = null) else status, flash.value, shake.value, ::applyFix)
                         if (!compact) pills()
-                        if (composer.lvOn && !lvHintSeen && !lvMode && !listening) LvHint(onDismiss = { lvHintSeen = true; lvPrefs?.hintSeen = true })
+                        when (AttachMenu.hint(composer.lvOn, lvHintSeen, lvMode, listening, photoMenu)) {
+                            AttachMenu.Hint.Gone -> Unit
+                            AttachMenu.Hint.Shown -> LvHint(onDismiss = { lvHintSeen = true; lvPrefs?.hintSeen = true })
+                            // R238: the attach menu opens over this very place; the hint keeps its room (the dock does not jump) but is not drawn or read while the menu is open
+                            AttachMenu.Hint.Covered -> LvHint(onDismiss = {}, modifier = Modifier.alpha(0f).clearAndSetSemantics { })
+                        }
                         toolRow()
                         val lvCredits = (lvCta as? com.videomk.app.core.LvCta.Create)?.credits
                         val cost = if (lvMode) lvCredits ?: 0 else if (offer != null) Lengths.credits(offer) * maxOf(1, options.creditsMultiplier) else options.credits

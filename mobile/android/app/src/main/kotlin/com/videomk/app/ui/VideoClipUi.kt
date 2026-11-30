@@ -82,16 +82,9 @@ fun PhoneMenuRow(entry: VideoEntry, caps: VideoUploadCaps?, capReached: Boolean 
         else -> null
     }
     val label = stringResource(R.string.photo_menu_phone)
-    androidx.compose.material3.DropdownMenuItem(
-        text = {
-            Column(Modifier.widthIn(max = 260.dp)) {
-                Text(label, style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.text)
-                if (reason != null) Text(reason, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary)
-            }
-        },
-        leadingIcon = { Icon(Sym.PhoneAndroid, null, tint = Vmk.colors.textSecondary, modifier = Modifier.size(22.dp)) },
-        onClick = onClick,
-        modifier = Modifier.heightIn(min = Vmk.minTouch).semantics { contentDescription = if (reason != null) "$label. $reason" else label }.testTag(AttachMenu.Item.FromPhone.tag),
+    VmkMenuItem(
+        label, Sym.PhoneAndroid, Modifier.semantics { contentDescription = if (reason != null) "$label. $reason" else label }.testTag(AttachMenu.Item.FromPhone.tag),
+        subtitle = reason, onClick = onClick,
     )
 }
 

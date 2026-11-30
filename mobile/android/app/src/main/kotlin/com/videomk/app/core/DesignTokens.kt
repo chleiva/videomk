@@ -75,6 +75,8 @@ object DesignTokens {
     val colorPairs: List<Pair> = listOf(
         Pair("text/background", text, background, 4.5), Pair("text/surface", text, surface, 4.5), Pair("text/surface2", text, surface2, 4.5),
         Pair("textSecondary/background", textSecondary, background, 4.5), Pair("textSecondary/surface", textSecondary, surface, 4.5), Pair("textSecondary/surface2", textSecondary, surface2, 4.5),
+        // R238: the menu surface of the dark theme is surface3 (one step above the cards it opens over); its words and its one quiet line must read on it
+        Pair("text/surface3 (menu)", text, surface3, 4.5), Pair("textSecondary/surface3 (menu)", textSecondary, surface3, 4.5),
         // text3 is for large text, counts and hints only (3:1 on a card). On the light page background the table's own value gives 2.97, so nothing essential is ever drawn in it there
         Pair("textTertiary/background", textTertiary, background, 2.9), Pair("textTertiary/surface", textTertiary, surface, 3.0),
         Pair("primary/background", primary, background, 4.5), Pair("primary/surface", primary, surface, 4.5), Pair("primary/primaryContainer", primary, primaryContainer, 4.5),

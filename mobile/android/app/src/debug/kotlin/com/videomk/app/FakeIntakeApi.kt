@@ -28,6 +28,8 @@ class FakeIntakeApi(private val deck: Boolean = false, private val looksJson: ((
         val free = planMode == "free" || planMode == "locked"
         return base().copy(
             videoUpload = videoCaps(),
+            // `files/fake_lv`: the long-video block of the server (R222), so Create shows the one-time "Attach a long video" hint above the attach button (R238 screenshots)
+            longVideo = if (java.io.File("/data/data/com.videomk.app/files/fake_lv").exists()) LvCaps(true, true, false, null, 120.0, 120.0, 3) else null,
             // `files/fake_failed` (the failed-card fixtures) and `files/fake_recovery` switch "Continue from where it stopped" on; `fake_recovery` holding "off" is an older server
             videoRecovery = if (java.io.File("/data/data/com.videomk.app/files/fake_recovery").let { f -> if (f.exists()) f.readText().trim() != "off" else java.io.File("/data/data/com.videomk.app/files/fake_failed").exists() }) VideoRecoveryCaps(true, 3) else null,
             lookPicker = lookPicker(),
