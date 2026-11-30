@@ -65,9 +65,9 @@ def test_words_alone_do_not_put_a_cartoon_into_the_news_but_the_field_does():
     assert ad.decide("Today's headlines", options={"look": "cartoon", "cast": ["fox"]}, skill_ids=["news-explainer"], research_mode="web").recipe == "presenter"
 
 
-def test_own_photos_a_deck_and_a_missing_switch_still_override_a_chosen_look(monkeypatch):
-    d = ad.decide("Our holiday", options={"look": "cartoon"}, photos=[{"id": "a"}])
-    assert (d.recipe, d.reason, d.chosen) == ("footage", "own_photos", "cartoon")
+def test_a_deck_and_a_missing_switch_still_override_a_chosen_look_but_own_photos_do_not_any_more(monkeypatch):
+    d = ad.decide("Our holiday", options={"look": "cartoon"}, photos=[{"id": "a"}])   # R246: the chosen look is kept with media attached
+    assert (d.recipe, d.reason, d.chosen) == ("presenter", None, "cartoon")
     assert ad.decide("Q3 results", options={"look": "whiteboard", "deck": "d1"}).reason == "deck"
     monkeypatch.setenv("WHITEBOARD", "0")
     d = ad.decide("How vaccines work", options={"look": "whiteboard"}, skill_ids=["explainer-education"])

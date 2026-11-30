@@ -60,8 +60,8 @@ def test_a_chosen_look_is_applied_and_enforced_where_the_stage_has_it():
 def test_a_look_that_cannot_be_given_is_adapted_with_a_reason_never_refused():
     soon = lc.resolve({"look": "whiteboard"}, "en", f=ALL_OFF)
     assert (soon["applied"], soon["reason"], soon["enforced"]) == ("auto", "not_available", False) and "Whiteboard" in soon["note"]
-    photos = lc.resolve({"look": "cartoon", "cast": ["fox"]}, "es", media_count=3, f=ALL_ON)
-    assert (photos["applied"], photos["reason"]) == ("real", "own_photos") and "tus fotos" in photos["note"] and "cast" not in photos
+    photos = lc.resolve({"look": "cartoon", "cast": ["fox"]}, "es", media_count=3, f=ALL_ON)   # R246: the person's photos or videos keep a chosen look
+    assert (photos["applied"], photos["reason"], photos["enforced"], photos["cast"]) == ("cartoon", None, True, ["fox"]) and photos["note"] is None
     assert lc.resolve({"look": "whiteboard"}, "en", deck=True, f=ALL_ON)["reason"] == "deck"
     assert lc.resolve({"look": "real"}, "en", media_count=5, f=ALL_ON)["enforced"] is True                  # a photo video IS a real video
     short = lc.resolve({"look": "cartoon", "cast": ["fox", "bear"], "target_minutes": 0.25}, "en", f=ALL_ON)
@@ -102,7 +102,7 @@ def test_the_picker_has_four_tiles_with_a_preview_each_in_both_languages(monkeyp
         assert t["note"] and s["note"] and len(t["note"]) <= 24 and len(s["note"]) <= 24 and not (t["note"] + s["note"]).count(".") and t["available"] is True and t["allowed"] is True and t["requires_plan"] is None
         assert set(t["best_aspects"]) <= set(t["aspects"]) and t["min_seconds"] >= 15
     by = {t["id"]: t for t in tiles}
-    assert by["auto"]["with_photos"] and by["real"]["with_deck"] and not by["whiteboard"]["with_photos"] and not by["cartoon"]["with_deck"]
+    assert all(t["with_photos"] for t in tiles) and by["real"]["with_deck"] and not by["cartoon"]["with_deck"]   # R246: every look takes own photos and videos; only a deck stays real
     assert by["cartoon"]["cast"] is True and not by["real"]["cast"] and [e["id"] for e in by["cartoon"]["extras"]] == ["board"] and by["cartoon"]["extras"][0]["available"] is True
     assert all(not by[k]["extras"] for k in ("auto", "real", "whiteboard"))
     assert [t["note"] for t in tiles] == ["Picked for your topic", "Photos and footage", "Drawn by hand", "Characters explain it"]
@@ -146,7 +146,7 @@ def test_generate_and_brief_answers_carry_the_chosen_look(monkeypatch):
     assert n["look"]["applied"] == "auto" and n["look"]["reason"] == "not_available" and "Pizarra" in n["note"]
     import video_brief
     b = video_brief._look("How do volcanoes work?", {"look": "cartoon"}, 2, "en")
-    assert b["look"]["reason"] == "own_photos" and b["note"].startswith("Made from your photos")
+    assert b["look"]["reason"] is None and b["look"]["applied"] == "cartoon" and b["look"]["enforced"] is True and "note" not in b   # R246: media keeps the chosen look
     assert video_brief._look("How do volcanoes work?", {}, 0, "en") == {}
 
 

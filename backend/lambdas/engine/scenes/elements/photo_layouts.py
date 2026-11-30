@@ -8,6 +8,7 @@ from ...canvas import Canvas, with_alpha
 from ...easing import ease_out_cubic, progress
 from ...theme import Theme
 from ..base import CONTENT_TOP, SceneCtx
+from .. import media_slot as MS
 from ..registry import Element, PrepareCtx
 from . import _photo_collage, _photo_frame
 from . import _photo_kit as K
@@ -261,7 +262,7 @@ ELEMENTS = [
              "of the same day or place shown together, and to fit many photos into a short video: polaroids for personal memories, mosaic or grid for variety, filmstrip for a "
              "sequence of moments, stack for a few favourites. Never for stock or searched photos, ids not in the list, one photo (use photo_frame), or the same id twice."),
         sanitize=sanitize_collage, draw=_photo_collage.draw_collage, cues=collage_cues, anchors=collage_anchors, prepare=prepare_collage, fallback=collage_fallback,
-        min_seconds=4.0,
+        min_seconds=4.0, media=MS.MANY_PHOTOS,
         samples=[
             {"photos": ["P1", "P2", "P3", "P4"], "style": "polaroids", "title": "Saturday in Paris", "subtitle": "Eiffel Tower, the Seine, a long lunch", "alt": "Four photos of a day in Paris"},
             {"photos": ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9"], "alt": "Nine photos of the trip"},
@@ -276,7 +277,7 @@ ELEMENTS = [
              "date_label (<=30, only a date the photo list gives), alt (<=70)}. ONE of the user's OWN photos shown as a framed piece with a slow zoom. Use for the one important "
              "photo of a moment or chapter (polaroid for a personal memory, matte for a landscape, pinned for a keepsake). Never for several photos (use photo_collage), stock or "
              "searched photos, an id not in the list, or an invented date or place."),
-        sanitize=sanitize_frame, draw=_photo_frame.draw_frame, cues=frame_cues, prepare=prepare_frame, fallback=frame_fallback,
+        sanitize=sanitize_frame, draw=_photo_frame.draw_frame, cues=frame_cues, prepare=prepare_frame, fallback=frame_fallback, media=MS.ONE_PHOTO,
         samples=[
             {"photo": "P1", "style": "polaroid", "title": "Golden hour", "subtitle": "The Eiffel Tower from the Trocadero", "date_label": "Sunday 12 April", "alt": "The Eiffel Tower at sunset"},
             {"photo": "P2", "style": "matte", "title": "The Louvre", "alt": "The glass pyramid"},
@@ -290,7 +291,7 @@ ELEMENTS = [
         doc=("- chapter_card: {title (<=60), subtitle (<=100), kicker (<=40, small uppercase line above, e.g. 'DAY 2 - SUNDAY 12 APRIL' or 'PARIS'), photo (optional id from the user's "
              "photo list, used as a blurred background)}. A full-screen opener for one chapter of a story, the title revealing word by word. Use only when the video has 3 or more "
              "chapters, and keep the beat's narration to one short line. Never as the video's first scene (use title), for one-chapter videos, or with an invented date or place."),
-        sanitize=sanitize_chapter, draw=draw_chapter, cues=chapter_cues, prepare=prepare_chapter, min_seconds=3.0,
+        sanitize=sanitize_chapter, draw=draw_chapter, cues=chapter_cues, prepare=prepare_chapter, min_seconds=3.0, media=MS.ONE_PHOTO,
         samples=[
             {"title": "A day in the city", "kicker": "Day 2 - Sunday 12 April", "subtitle": "Markets, museums and a long walk home", "photo": "P1"},
             {"title": "Paris"},

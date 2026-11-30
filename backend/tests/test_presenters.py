@@ -292,7 +292,8 @@ def test_the_look_reading_follows_the_switch_and_the_option(monkeypatch):
     assert looks.resolve("How tides work", None, "en", presenter="fox")["presenter"] is True
     assert looks.resolve("Tides, explained by a fox", None, "en", presenter="none")["asked"] == []
     assert "not used for news" in looks.resolve("The news today explained by a fox", None, "en")["note"]
-    assert looks.resolve("Mi viaje con un presentador", None, "es", media_count=5)["note"].startswith("Lo hacemos con tus fotos")
+    assert looks.resolve("Mi viaje con un presentador", None, "es", media_count=5)["note"] is None   # R246: own media keeps the presenter wish
+    assert looks.resolve("Mi viaje con un presentador", None, "es", deck=True)["note"].startswith("Lo hacemos con tus fotos")   # a deck still decides
     monkeypatch.setenv("PRESENTERS", "0")
     assert "coming soon" in looks.resolve("Why the sky is blue, explained by a fox", None, "en")["note"]
 

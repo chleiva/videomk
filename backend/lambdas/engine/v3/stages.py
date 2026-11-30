@@ -29,6 +29,7 @@ from botocore.exceptions import ClientError
 from common import model_roles
 
 from .. import dup_beats, llm, plan as plan_mod, quality, sync as sync_mod, vector_policy
+from ..scenes import media_slot
 from . import hooks, prompts as P, schemas as S
 from .prompts import snippets as snip
 
@@ -830,25 +831,13 @@ def s2_user(run: Run, unit: Unit, sheet: Dict[str, Any], idxs: Sequence[int]) ->
 
 
 def overlay_media(run: Run, beat: Dict[str, Any], stype: str, props: Dict[str, Any]) -> Dict[str, Any]:
-    """The person's own pictures are placed by code from the beat's `media` ids (the model's S1 choice), never trusted to another model call."""
+    """The person's own pictures are placed by code from the beat's `media` ids (the model's S1 choice), never trusted to another model call. R246: ONE generic routine fills the slots the scene
+    type declares (`scenes/media_slot.py`: the registry's `Element.media`, `media_slot.PLAIN` for image, gallery and clip); the six types that always honoured `media` (image, gallery, clip,
+    photo_frame, chapter_card, photo_collage) are filled exactly as before, and the cartoon `presenter` takes a photo or a video moment on its board."""
     ids = [str(x).strip().upper() for x in (beat.get("media") or [])]
     if not ids:
         return props
-    props = dict(props)
-    photos = [x for x in ids if x in run.photo_ids]
-    clips = [x for x in ids if x in run.asset_ids]
-    if stype == "image" and photos:
-        props["photo"] = photos[0]
-    elif stype == "gallery" and photos:
-        props["photos"] = photos[:6]
-    elif stype == "clip" and clips:
-        props["user_clip"] = clips[0]
-        props.setdefault("fit", "")
-    elif stype in ("photo_frame", "chapter_card") and photos:
-        props["photo"] = photos[0]
-    elif stype == "photo_collage" and photos:
-        props["photos"] = photos
-    return props
+    return media_slot.fill(stype, props, ids, run.photo_ids, run.asset_ids)
 
 
 def sanitize_scene(stype: str, props: Dict[str, Any]) -> Dict[str, Any]:

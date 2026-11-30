@@ -38,6 +38,9 @@ TOPICS = {"ines": "school", "david": "technology", "priya": "health", "mateo": "
 # whiteboard forces the paper theme and draws no moving background; cartoon paints a backdrop over the background but its scenes follow the colors.
 HONOURS = {"auto": ["colors", "background"], "real": ["colors", "background"], "whiteboard": [], "cartoon": ["colors"]}
 TRANSLATIONS = ("auto", "on", "off")
+# R246 (docs/MEDIA_ANY_LOOK_M0_2026-11-30.md): a look the person CHOSE is kept when photos or videos are attached (only a deck, whose own pages ARE the look, still decides). The one
+# name of the capabilities flag that tells the apps the look tiles stay selectable with media attached: `capabilities.looks.looks_with_media`.
+CAP_FLAG_LOOKS_WITH_MEDIA = "looks_with_media"
 LANGUAGE_MIN_SECONDS = {2: 20, 3: 30}                # six seconds a line: three languages need 30 s, two need 20 s (design doc 2.9)
 WOMEN_ONLY = ("nl", "pl", "fi")                      # the voice catalogue has no man's voice in these (docs/LANGUAGES.md)
 RECIPES = ("footage", "whiteboard", "presenter", "conversation", "presenter_board", "conversation_board")
@@ -163,16 +166,18 @@ def resolve(options: Dict[str, Any], lang: Optional[str] = None, *, media_count:
 
     -> {"chosen", "applied", "enforced": bool, "recipe", "cast": [ids] | "auto" (cartoon only), "extras": [ids], "reason": None | code, "note": None | sentence}
     A chosen look is never a reason to refuse: where it cannot be given the video is made as `applied` and `reason` says why:
-      not_available (this stage does not have the look yet), own_photos, deck (the person's own pictures or slides ARE the look), too_short (a conversation in
-      under 20 s: one character presents). Safety and plan limits are decided elsewhere and stop or shorten the video as for any request."""
+      not_available (this stage does not have the look yet), deck (the person's own slides ARE the look), too_short (a conversation in
+      under 20 s: one character presents). Safety and plan limits are decided elsewhere and stop or shorten the video as for any request.
+      R246: attached photos or videos (`media_count`) are NOT a reason any more: the chosen look is kept and the person's media goes into that look (cartoon board, whiteboard, ...).
+      The code `own_photos` is no longer produced (older clients that know it simply never see it)."""
     c = from_legacy(options)
     if not c:
         return None
     f = looks.flags() if f is None else f
     look, cast, extras = c["look"], list(c.get("cast") or []), list(c.get("extras") or [])
     applied, reason = look, None
-    if look != "real" and (media_count > 0 or deck):
-        applied, reason = "real", ("deck" if deck else "own_photos")
+    if look != "real" and deck:
+        applied, reason = "real", "deck"
     elif not available(look, f):
         applied, reason = "auto", "not_available"
     seconds = float(options.get("target_minutes") or 0) * 60.0
@@ -265,7 +270,7 @@ def capabilities(loc: str, cast: List[Dict[str, Any]], *, f: Optional[Dict[str, 
             "id": lid, "label": i18n.t(f"cap.pick.{lid}", loc), "note": i18n.t(f"cap.pick.{lid}_note", loc), "preview": previews.get(lid),
             "available": on,                                   # this stage has the look (a server switch); false: show "coming soon" or hide the tile
             "allowed": allowed, "requires_plan": None,         # this account's plan may use it (no look is behind a plan today; the plan's longest video must reach `min_seconds`)
-            "with_photos": lid in ("auto", "real"), "with_deck": lid in ("auto", "real"),   # false: do not offer the tile when the request has own photos / a deck
+            "with_photos": True, "with_deck": lid in ("auto", "real"),   # R246: every look takes the person's photos and videos (always true now); false: do not offer the tile when the request has a deck
             "min_seconds": MIN_SECONDS[lid], "aspects": shapes, "best_aspects": [a for a in BEST_ASPECTS[lid] if a in shapes],
             "cast": lid == "cartoon",                          # true: show the cast picker under the tile
             "honours": HONOURS[lid],                           # R197: the Options sections this look can show ("colors", "background"); absent (older server): show both
@@ -273,6 +278,7 @@ def capabilities(loc: str, cast: List[Dict[str, Any]], *, f: Optional[Dict[str, 
                        for e in EXTRAS.get(lid, ())]})
     return {
         "look": {"param": "look", "default": "auto", "enforced": True, "options": options},
+        CAP_FLAG_LOOKS_WITH_MEDIA: True,   # R246: the look tiles stay selectable when photos or videos are attached; the person's media is placed inside the chosen look
         "cast": {"param": "cast", "default": "auto", "min": 1, "max": MAX_CAST, "available": available("cartoon", f),
                  "auto": {"id": "auto", "label": i18n.t("cap.cast.auto", loc), "note": i18n.t("cap.cast.auto_note", loc)},
                  "conversation": {"from": 2, "min_seconds": CONVERSATION_MIN_SECONDS, "note": i18n.t("cap.cast.conversation_note", loc)},

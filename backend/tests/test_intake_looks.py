@@ -108,7 +108,7 @@ def test_the_note_follows_the_stage_and_the_form(tables, monkeypatch):
     assert body["note"] == "Made as a narrated explainer with photos and footage; cartoon scenes are coming soon."
     stage(monkeypatch, **QA)
     body, _ = brief("My trip to Lisbon as a cartoon", media_count=12)
-    assert body["status"] == "ok" and body["note"].startswith("Made from your photos") and body["look"]["style"] == "auto"
+    assert body["status"] == "ok" and "note" not in body and body["look"]["style"] == "cartoon"   # R246: the person's photos no longer turn a cartoon wish into a photo video
     body, _ = brief("How tides work", options={"style": "cartoon"})   # the form's choice counts like the words
     assert body["look"]["style"] == "cartoon" and "note" not in body
     body, _ = brief("A cartoon about tides, but use real footage only")   # "real" wins, as in the engine

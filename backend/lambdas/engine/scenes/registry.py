@@ -27,6 +27,7 @@ class PrepareCtx:
     region: Optional[str] = None
     media_items: List[Dict[str, Any]] = field(default_factory=list)   # the user's own photos of this video: {id, key, w, h, orientation, caption, taken, where}; their clean copies are ready in storage
     frame: Dict[str, Any] = field(default_factory=dict)   # the video's frame ({aspect, resolution, ...}, format_options.frame_dict): a 4K video fetches larger photographs
+    video_assets: List[Dict[str, Any]] = field(default_factory=list)   # R246: the person's own video clips of this video: {id, key, audio_key, w, h, duration, audio} (plan["video_assets"]); an element with a video slot reads its moment here
 
 
 @dataclass
@@ -45,6 +46,7 @@ class Element:
     min_seconds: float = 0.0                    # shortest sensible scene length
     hidden: bool = False                         # not listed in the director's scene docs (a scene only a special path writes, e.g. `slide` for decks)
     formats: Tuple[str, ...] = ("16:9",)        # the aspects `draw` lays out natively from ctx.frame (docs/RESPONSIVE_LAYOUT.md); any other aspect is shown framed (scenes/formats.py)
+    media: Optional[Any] = None                 # R246 (scenes/media_slot.py): the slots where the person's own photos / video moments can go (`MediaSlots`); None: this scene takes none. `fill` places a beat's `media` ids in them
 
 
 ELEMENTS: Dict[str, Element] = {}

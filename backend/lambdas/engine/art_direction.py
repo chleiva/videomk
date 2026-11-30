@@ -240,22 +240,26 @@ def choose_auto(prompt: str, cands: List[str], *, skill_ids: List[str], minutes:
 
 def decide(prompt: str, *, options: Optional[Dict[str, Any]] = None, skill_ids: Optional[List[str]] = None, photos: Optional[List[Any]] = None, research_mode: str = "encyclopedia",
            minutes: float = 1.0, language: str = "en", ask: Optional[Callable[[str, str], str]] = None) -> Direction:
-    """The one direction of this video. What still overrides a chosen look: the person's own photos or deck (they ARE the look) and a look this stage does not have."""
+    """The one direction of this video. What still overrides a chosen look: the person's own deck (its pages ARE the look) and a look this stage does not have.
+    R246 (docs/MEDIA_ANY_LOOK_M0_2026-11-30.md): own photos or videos no longer do. A look the person chose (field or words) is kept with media attached and the media goes into that look
+    (the cartoon board shows it). Under `auto` with media the video stays real (the photo story is the natural default): `candidates` offers footage only."""
     o = options or {}
     ids = list(skill_ids or [])
     deck = bool(o.get("deck")) or "deck-explainer" in ids
     a = asked(prompt, o)
     chosen = a["look"] if a else "auto"
-    if photos or deck:
-        return Direction("footage", by="auto" if not a or a["look"] == "real" else a["by"], chosen=chosen, why=_why("deck" if deck else "own_photos", language),
-                         reason=("deck" if deck else "own_photos") if a and a["look"] != "real" else None)
+    if deck:
+        return Direction("footage", by="auto" if not a or a["look"] == "real" else a["by"], chosen=chosen, why=_why("deck", language),
+                         reason="deck" if a and a["look"] != "real" else None)
+    if photos and (not a or a["look"] == "real"):   # own media and no other look asked: the photo story, exactly as before
+        return Direction("footage", by="auto", chosen=chosen, why=_why("own_photos", language), reason=None)
     reason = None
     if a:
         if a["look"] == "real":
             return Direction("footage", by=a["by"], chosen=chosen, why=_why(a["by"], language))
         if a["look"] == "whiteboard" and whiteboard_policy.enabled():
             return Direction("whiteboard", by=a["by"], chosen=chosen, why=_why(a["by"], language))
-        serious = a["by"] == "words" and (research_mode == "web" or set(ids) & presenter_policy.NEVER_SKILLS)     # words alone do not put a cartoon fox into the news; the look FIELD does
+        serious = a["by"] == "words" and (research_mode == "web" or set(ids) & (presenter_policy.NEVER_SKILLS - {"photo-memories"}))     # words alone do not put a cartoon fox into the news; the look FIELD does (R246: the photo guide the engine adds for own media is not a serious kind of video)
         if a["look"] == "cartoon" and presenter_policy.enabled() and not serious:
             n = a["n"] or (2 if (minutes * 60.0 >= 30.0 and set(ids) & {"kids-family", "funny-light"} and not a["cast"]) else 1)
             if n >= 2 and minutes * 60.0 < CONVERSATION_MIN_S:
@@ -526,10 +530,27 @@ def as_board(scene: Dict[str, Any], narration: str, max_items: int = 20) -> Dict
     return {"items": items[:max_items]}
 
 
+def _own_media(scene: Dict[str, Any]) -> Dict[str, Any]:
+    """The person's own picture a scene carries, as presenter props: {"user_clip": "V3", start/freeze} or {"photo": "P2"} ({} when it carries none). An `image` has one photo, a `gallery` its
+    first, a `clip` its moment, a `presenter` whatever it already has."""
+    t, p = scene.get("type"), scene.get("props") or {}
+    if t in ("clip", "presenter") and p.get("user_clip"):
+        return {"user_clip": p["user_clip"], **{k: p[k] for k in ("start", "freeze", "clip_asset", "clip_audio") if k in p}}
+    if t in ("image", "presenter", "photo_frame", "chapter_card") and p.get("photo"):
+        return {"photo": p["photo"], **{k: p[k] for k in ("asset", "ratio") if k in p}}
+    if t in ("gallery", "photo_collage") and p.get("photos"):
+        return {"photo": p["photos"][0]}
+    return {}
+
+
 def as_presenter(scene: Dict[str, Any], narration: str, board: bool = False) -> Dict[str, Any]:
     """Any scene as the content beside a character (unsanitized presenter props): a list as points, a chart as the small chart, a picture as the picture on the card, a cartoon
     scene as the backdrop behind a heading. With `board` the content is the hand-drawn board."""
     t, p = scene.get("type"), scene.get("props") or {}
+    mine = _own_media(scene)
+    if mine:   # R246: the person's own photo or video moment goes on the board as a screen, also in the hand-drawn-board recipe (their picture wins over a drawing)
+        keep = {k: v for k, v in p.items() if k in ("character", "side", "backdrop", "cast", "heading", "held")}
+        return {**keep, **mine}
     if t == "presenter":
         if not board or p.get("board") or p.get("talk"):
             return dict(p)
@@ -769,7 +790,7 @@ def _enforce_cartoon(plan: Dict[str, Any], d: Direction, repairs: List[Dict[str,
             continue
         prev_only = False
         if b.get("silent"):
-            if t != "presenter":
+            if t != "presenter" and not _own_media(sc):   # R246: a silent beat that shows the person's own moment stays in the cartoon world: a character beside the screen
                 continue
         props = as_presenter(sc, str(b.get("narration") or ""), d.board)
         speaker = b.get("speaker") if len(cast) >= 2 else cast[0]
@@ -814,7 +835,7 @@ def _enforce_cartoon(plan: Dict[str, Any], d: Direction, repairs: List[Dict[str,
             p["backdrop"] = backdrops[min(len(backdrops) - 1, k // stretch)]
         if len(cast) == 1:
             p["side"] = "left"
-        content = {key: p[key] for key in ("heading", "points", "chart", "image_query", "alt", "board") if key in p}
+        content = {key: p[key] for key in ("heading", "points", "chart", "image_query", "alt", "board", "photo", "asset", "ratio", "user_clip", "clip_asset", "start", "freeze") if key in p}
         if p.get("talk") and not content:
             if held:
                 p.update({**held, "held": True})
