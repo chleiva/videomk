@@ -822,6 +822,8 @@ def cut_state(wf, vid, records, extra_beats=(), silent=True):
 def cutw(wf, monkeypatch):
     monkeypatch.setattr(UM, "_lam", lambda: wf.lam)
     monkeypatch.setattr(UM, "_files_there", lambda rec: True)
+    wf.m.moment_mod = None   # the free image moderation of a moment (the provider's own `flagged`): clean unless a test says otherwise
+    monkeypatch.setattr(W, "moderate_image_moment", lambda sheet, detail=None: (wf.m.__dict__.__setitem__("mod_img", wf.m.mod_img + 1), wf.m.moment_mod)[1])
     return wf
 
 

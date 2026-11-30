@@ -86,6 +86,7 @@ def _user_photos(video_id: str, user_id: str, media_ids: Any, spent: Dict[str, f
     flagged, story = curate.curate(photos, thumbs, prompt, minutes, ask_vision=ask_vision, ask_text=ask_text, **({"cap": photo_cap} if photo_cap else {}), **({"clips": clips, "pool_photos": pool_photos} if clips else {}))   # photo_cap: the person's clips take part of the video (clip_capacity); R251: with `clips` the story chooses among photos and video moments in ONE budget
     if flagged:
         logging.warning("photo review flagged %s of %s photos: %s", len(flagged), len(ids), [f["reason"] for f in flagged])
+    logging.warning("STORY_JSON %s", json.dumps(curate.story_ids(story), separators=(",", ":"), ensure_ascii=False))   # ids, layouts, chapter titles, what was left out and why: no notes, no captions (R251)
     logging.warning("photos: %s uploaded, %s usable (%s with a time, %s with a place), story of %s moments (%s photos used), cost so far $%.4f", len(ids), len(photos), sum(1 for p in photos if p.get("taken")), named, len(curate.moments(story)), len(curate.used_ids(story)), spent.get("photos", 0.0))
     return photos, skipped + flagged, story
 
@@ -358,6 +359,8 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
                             "rate": int(os.environ.get("POLLY_SAMPLE_RATE", "24000"))})
     media_plan.annotate_moments(plan, clip_assets)   # R251: the plan remembers where each moment comes from (the CUT step needs nothing else)
     cut_ids = media_plan.moments_to_cut(plan)   # the moments the plan SHOWS: the only ones ever cut from an original
+    if story:
+        plan["story_ids"] = curate.story_ids(story)   # the story the planner was given, as ids only (a check judges it from here)
     key = awsio.prefix(video_id) + "plan_r1.json"
     awsio.put_json(key, plan)
     v3_attrs = _v3_attributes(r)

@@ -735,6 +735,21 @@ def used_ids(story: Dict[str, Any]) -> List[str]:
     return [i for m in moments(story) for i in m["photos"]]
 
 
+def story_ids(story: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """R251: the story as IDS only, for the log (`STORY_JSON`) and the stored plan, so a check can judge it exactly: chapters with their title and moments (photo ids, clip ids, layout, role), what was left out
+    with its reason, the video items the story saw and left out. No note, no caption, no free text of the person's."""
+    if not story:
+        return {}
+    def r(x: Any, n: int) -> str:
+        return str(x or "")[:n]
+    out: Dict[str, Any] = {"chapters": [{"title": r(c.get("title"), 50), "moments": [{**({"p": list(m["photos"])} if m.get("photos") else {}), **({"c": list(m["clips"])} if m.get("clips") else {}), "l": r(m.get("layout"), 12), "r": r(m.get("role"), 20)}
+                                                                                     for m in c.get("moments") or []]} for c in story.get("chapters") or []],
+                           "unused": [{"id": r(u.get("id"), 10), "reason": r(u.get("reason"), 40)} for u in story.get("unused") or []][:300]}
+    if story.get("clips_seen") is not None:
+        out.update(clips_seen=list(story.get("clips_seen") or []), clips_unused=[{"id": r(u.get("id"), 10), "reason": r(u.get("reason"), 40)} for u in story.get("clips_unused") or []][:300])
+    return out
+
+
 def used_clip_ids(story: Dict[str, Any]) -> List[str]:
     """R251: the video moments (and short clips) the story uses, in story order."""
     return [c for m in moments(story) for c in m.get("clips") or []]

@@ -83,6 +83,11 @@ def moderate_text(text: str) -> Optional[str]:
     return media_policy.moderation(text=text, key=_openai_key())
 
 
+def moderate_image_moment(sheet: bytes, detail: Optional[Dict[str, Any]] = None) -> Optional[str]:
+    """R251: the free image moderation of a MOMENT cut from a long video: only the provider's own `flagged` refuses (the 0.2 score rule of `moderation` is for assets the company reuses and refused a calm family walk)."""
+    return media_policy.moderation(image=sheet, key=_openai_key(), max_score=None, detail=detail)
+
+
 VISION_SYSTEM = _vp.VISION_SYSTEM   # R247: the clip's safety reading moved to common/vision_policy.py (shared with the video digest); the names stay here
 vision_system = _vp.vision_system
 _vision_call = _vp.vision_call
@@ -252,22 +257,43 @@ def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: 
     return _decide_and_keep(user, cid, use_audio, facts, mezz, audio_path, have_audio, digest, parts, tm, lap)
 
 
+def _zero(category: str) -> bool:
+    """The zero-tolerance categories (common/safety.CATEGORIES severity ZERO, plus the provider's own `sexual/minors`): the only refusals of a MOMENT that write a strike."""
+    c = str(category or "").replace("policy:", "").replace("moderation:", "").replace("transcript:", "")
+    return c == "sexual/minors" or safety.severity(c) == safety.ZERO
+
+
+def _moment_event(event: str, moment: Dict[str, Any], **kw: Any) -> None:
+    """The admin-review line of a refused (or allowed-unsure) moment: ids, stage, category, score; never a frame, a word or a path."""
+    logger.warning("%s clip=%s source=%s start=%s %s", event, moment.get("clip"), moment.get("src"), moment.get("start"), " ".join(f"{k}={v}" for k, v in kw.items()))
+
+
 def _decide_and_keep(user: str, cid: str, use_audio: bool, facts: Dict[str, Any], mezz: str, audio_path: str, have_audio: bool, digest: str, parts: Dict[str, float], tm: Dict[str, int],
-                     lap: Callable[[str], None]) -> Dict[str, Any]:
+                     lap: Callable[[str], None], moment: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Steps 4 to 7 of the pipeline on the normalised copy (a phone clip's, or the 5 s cut of a library video): the safety verdict, the sound, the description, keep the files."""
     samples = M.frames(mezz, M.select_times(mezz, facts["duration"]))   # frames of what is KEPT (the first 5 s), never of the discarded rest
     sheet = M.contact_sheet(samples)
     lap("frames")
     # ---- safety first: nothing else is asked of any model before this passes
-    why = moderate_image(sheet)
+    detail: Dict[str, Any] = {}
+    why = moderate_image_moment(sheet, detail) if moment else moderate_image(sheet)
     lap("moderation")
     if why:
+        if moment:   # a moment of a video whose whole-source screen passed: refused, logged for the admin, a strike only for a zero-tolerance category
+            _moment_event("MOMENT_REFUSED", moment, stage="moderation", category=why, score=detail.get("score"), strike=_zero(why))
+            raise Outcome("rejected", bad=False, strike=_real_verdict(why) and _zero(why), reason=str(why), stage="moderation")
         raise Outcome("rejected", bad=_real_verdict(why), strike=_real_verdict(why), reason=str(why), stage="moderation")
     ok, reason, verdict, usd = vision_verdict(sheet)
     lap("verdict")
     parts["vision"] = usd
+    if not ok and moment and reason == "policy:unsure":   # the whole source passed the digest's screen: an unsure reading of one cut does not refuse it
+        _moment_event("MOMENT_UNSURE_ALLOWED", moment, stage="verdict", category=str((verdict or {}).get("policy") or "none"))
+        ok = True
     if not ok:
         real = _real_verdict(reason) and reason != "policy:unsure"
+        if moment:
+            _moment_event("MOMENT_REFUSED", moment, stage="verdict", category=reason, strike=bool(real and _zero(reason)))
+            real = bool(real and _zero(reason))
         raise Outcome("rejected", bad=real, strike=real, reason=str(reason), stage="verdict")
     # ---- the sound (only if chosen)
     audio_state, transcript, audio_used = ("off" if not use_audio else ("none" if not facts["has_audio"] else "pending")), "", False
@@ -290,8 +316,11 @@ def _decide_and_keep(user: str, cid: str, use_audio: bool, facts: Dict[str, Any]
                 # "baby", "toddler", "boy", "girl", "kid" and so refused (with a strike) every family clip that was spoken over
                 hit = safety.screen(transcript)
                 if hit:
-                    raise Outcome("rejected", bad=True, strike=True, reason=f"transcript:{hit}", stage="sound")
-                tw = moderate_text(transcript)
+                    if moment:
+                        _moment_event("MOMENT_REFUSED", moment, stage="sound", category=hit, strike=_zero(hit))
+                    raise Outcome("rejected", bad=True, strike=True if not moment else _zero(hit), reason=f"transcript:{hit}", stage="sound")
+                # a MOMENT: the person's words are judged as the create flow judges their prompt (the word screen above and the model check below), not by the provider's score rule, which refused harmless chatter
+                tw = None if moment else moderate_text(transcript)
                 if tw and tw != "moderation:unavailable":
                     raise Outcome("rejected", bad=True, strike=True, reason=f"transcript:{tw}", stage="sound")
                 parts["text"] = V.INTAKE_CHECK_USD   # the estimate stands if the check itself fails half-way
@@ -299,7 +328,9 @@ def _decide_and_keep(user: str, cid: str, use_audio: bool, facts: Dict[str, Any]
                 block, source = checked[0], checked[1]
                 parts["text"] = float(checked[2]) if len(checked) > 2 else V.INTAKE_CHECK_USD   # what the check really cost (a double that does not say keeps the old fixed estimate)
                 if block:
-                    raise Outcome("rejected", bad=True, strike=True, reason=f"transcript:{block}", stage="sound")
+                    if moment:
+                        _moment_event("MOMENT_REFUSED", moment, stage="sound", category=block, strike=_zero(block))
+                    raise Outcome("rejected", bad=True, strike=True if not moment else _zero(block), reason=f"transcript:{block}", stage="sound")
                 if tw is None and source != "fallback":   # both gates answered and passed
                     audio_state, audio_used = "speech", True
         if not audio_used:
@@ -372,7 +403,7 @@ def _analyse_library(user: str, cid: str, rec: Dict[str, Any], parts: Dict[str, 
         lap("transcode")
         have_audio = bool(use_audio and facts["has_audio"] and M.extract_audio(src, audio_path, start, used))
         lap("audio_extract")
-        out = _decide_and_keep(user, cid, use_audio, facts, mezz, audio_path, have_audio, digest, parts, tm, lap)
+        out = _decide_and_keep(user, cid, use_audio, facts, mezz, audio_path, have_audio, digest, parts, tm, lap, moment={"clip": cid, "src": mid, "start": start} if rec.get("moment") else None)
     out.update({"src_lib": mid, "start": start})
     return out
 
