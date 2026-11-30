@@ -127,4 +127,4 @@ The two remaining removed-world checks live in `OneFlowGuardTests`; `docs/I18N.m
 
 ## 9. TestFlight
 
-See the end of this file (filled in when the upload finished).
+Uploaded from this Mac with `mobile/ios/scripts/testflight.sh` (the same steps: unsigned Beta archive of the `VideoMK-TestFlight` scheme, QA backend, email sign-in only; signed export and upload with the App Store Connect API key read from the main checkout's `.env`, never printed or copied). The script was run from a scratch copy that only changes where `.env` and the build folder are, because this worktree has no `.env`; its export step needed a second call without the extra flag of that copy. **Version 1.0, build 53** (the highest on App Store Connect before was 52; Xcode's `manageAppVersionAndBuildNumber` chose 53). Read back from the App Store Connect API after the upload: **53, processing state VALID**, uploaded 30 Nov 2026 06:16 UTC. Internal TestFlight only, not submitted for review. Apple's only message was the SDK warning ("built with the iOS 26.5 SDK; from April 2027 apps must be built with the iOS 27 SDK"). The archive was built from this branch at commit `0ea68fc6`.
