@@ -5,12 +5,14 @@ and parameter names come in by context (`-c payMainValues=...`) or from the depl
 
     cdk deploy videomk-<stage>-pay -c stage=<stage> -c pay=1 [-c payAlertEmail=... -c payStripeSecret=videomk/<stage>/pay/stripe -c payReturnOrigin=https://app.videomk.com]
 
-What it holds (slice 1: Stripe on the web):
+What it holds (slice 1: Stripe on the web; slice 2, R280: Google Play, docs/PAYMENTS_SLICE2_2026-11-30.md):
   table      one single-table DynamoDB table (subscriptions, orders, event ids, links, strikes), GSI by user, TTL
   queue      a FIFO queue (group = Stripe customer: one account's events one at a time) and its dead-letter queue
   functions  hook (public webhook receiver: verifies the signature, queues; reserved concurrency 5), worker (the only writer of plans and credits; reserved 2), api (Checkout, Portal, refund; Cognito),
              reconcile (daily 03:10 UTC)
   API        its own HTTP API: GET|POST /users/{user_id}/purchases/web/{action} (Cognito JWT, same pool as the main API) and POST /purchases/webhooks/stripe (public); throttled
+  Google     ghook (public receiver of the Pub/Sub push: checks Google's OIDC token, queues; reserved 5), gapi (prepare, verify, restore for the signed-in owner); the worker and the reconcile also read Play.
+             Routes POST /users/{user_id}/purchases/google/{action} (Cognito) and POST /purchases/webhooks/google (public). One secret `videomk/<stage>/pay/google`, read by name at run time.
   alerts     an SNS topic (an email when `payAlertEmail` is given) and alarms on the dead-letter queue, failed events, worker errors, rejected signatures, reconcile mismatches, refunds, duplicates, orphans
 Secrets are READ AT RUN TIME from Secrets Manager by NAME (`videomk/<stage>/pay/stripe`: {"secret_key", "webhook_secret"}); the stack only gets permission to read that one name and holds no value.
 """
@@ -29,7 +31,7 @@ import stage_names
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAIN_KEYS = ("entitlements_table", "wallet_table", "plans_param", "customer_pool_id", "client_ids")
 LAUNCHER_FUNCTION = "VideoGenerationSFLauncher"
-HANDLERS = ("pay_api.py", "pay_webhook.py", "pay_worker.py", "pay_reconcile.py")
+HANDLERS = ("pay_api.py", "pay_webhook.py", "pay_worker.py", "pay_reconcile.py", "pay_google_api.py", "pay_google_hook.py")
 NAMESPACE = "videomk/Pay"
 
 
@@ -53,7 +55,7 @@ def bundle(out_dir: Optional[str] = None) -> str:
 
 class PayStack(Stack):
     def __init__(self, scope: Construct, cid: str, *, stage: str, main: Dict[str, Any], web_origins: List[str], return_origin: str, is_prod: bool = False, stripe_secret_name: Optional[str] = None,
-                 alert_email: Optional[str] = None, livemode: Optional[bool] = None, duplicate_action: str = "alert", silent_alarm: bool = False, bundle_dir: Optional[str] = None, **kw: Any) -> None:
+                 google_secret_name: Optional[str] = None, alert_email: Optional[str] = None, livemode: Optional[bool] = None, duplicate_action: str = "alert", silent_alarm: bool = False, bundle_dir: Optional[str] = None, **kw: Any) -> None:
         super().__init__(scope, cid, description=f"VideoMK payments ({stage}): Stripe webhook, checkout, worker, daily reconcile. Adds nothing to the main stack.", **kw)
         missing = [k for k in MAIN_KEYS if not main.get(k)]
         if missing:
@@ -63,6 +65,7 @@ class PayStack(Stack):
         keep = RemovalPolicy.RETAIN if is_prod else RemovalPolicy.DESTROY
         live = is_prod if livemode is None else livemode
         secret_name = stripe_secret_name or f"videomk/{stage}/pay/stripe"
+        google_secret = google_secret_name or f"videomk/{stage}/pay/google"
         ns = stage_names.metric_ns(stage, NAMESPACE)
 
         # ---- data
@@ -85,13 +88,15 @@ class PayStack(Stack):
         catalog_param = f"/videomk/{stage}/pay/catalog"
         catalog_arn = f"arn:aws:ssm:{self.region}:{self.account}:parameter{catalog_param}"
         secret_arn = f"arn:aws:secretsmanager:{self.region}:{self.account}:secret:{secret_name}-*"
+        google_arn = f"arn:aws:secretsmanager:{self.region}:{self.account}:secret:{google_secret}-*"
         read_cfg = iam.PolicyStatement(actions=["ssm:GetParameter"], resources=[plans_arn, catalog_arn])
         read_secret = iam.PolicyStatement(actions=["secretsmanager:GetSecretValue"], resources=[secret_arn])
+        read_google = iam.PolicyStatement(actions=["secretsmanager:GetSecretValue"], resources=[google_arn])
         pay_rw = iam.PolicyStatement(actions=["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query"], resources=[table.table_arn, f"{table.table_arn}/index/by_user"])
         ent_rw = iam.PolicyStatement(actions=["dynamodb:GetItem", "dynamodb:PutItem"], resources=[ent_arn])           # the engine's writers: set_plan, set_state (never DeleteItem: that is the deletion worker's)
         wal_rw = iam.PolicyStatement(actions=["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem"], resources=[wal_arn])   # grant_paid, claw_back_paid, plan credits (transactions need the item actions)
         code = _lambda.Code.from_asset(bundle(bundle_dir))
-        base_env = {"PLANS_ENABLED": "1", "PAY_TABLE": table.table_name, "PLANS_CONFIG_PARAM": main["plans_param"], "PAY_CATALOG_PARAM": catalog_param, "STRIPE_SECRET_NAME": secret_name,
+        base_env = {"PLANS_ENABLED": "1", "PAY_TABLE": table.table_name, "PLANS_CONFIG_PARAM": main["plans_param"], "PAY_CATALOG_PARAM": catalog_param, "STRIPE_SECRET_NAME": secret_name, "GOOGLE_SECRET_NAME": google_secret,
                     "HTTP_USER_AGENT": "videomk/1.0 (hello@videomk.com)", **stage_names.metric_env(stage)}
         engine_env = {"ENTITLEMENTS_TABLE": main["entitlements_table"], "WALLET_TABLE": main["wallet_table"]}   # ALLOW_UNLIMITED_ACCOUNTS and FLAGS_TABLE are NOT set: the pay stack never reads the flags table
 
@@ -109,11 +114,17 @@ class PayStack(Stack):
                       description="Stripe Checkout, Customer Portal and the 14-day refund for the signed-in owner (R279)")
         recon = make("ReconcileFn", "reconcile", "pay_reconcile.handler", timeout=300, memory=512, reserved=1, env={**engine_env, "PAY_DUPLICATE_ACTION": duplicate_action},
                      description="Daily: re-read Stripe for every live web subscription, repair, count mismatches (R279)")
-        for fn, statements in ((hook, [read_secret]), (worker, [pay_rw, ent_rw, wal_rw, read_cfg, read_secret]), (api_fn, [pay_rw, ent_rw, wal_rw, read_cfg, read_secret]),
-                               (recon, [pay_rw, ent_rw, wal_rw, read_cfg, read_secret, iam.PolicyStatement(actions=["dynamodb:Scan"], resources=[table.table_arn])])):
+        ghook = make("GoogleHookFn", "ghook", "pay_google_hook.handler", timeout=10, memory=256, reserved=5, env={"EVENT_QUEUE_URL": queue.queue_url},
+                     description="Google Play real-time notifications receiver: checks the Pub/Sub push's OIDC token and queues the message (R280)")
+        gapi = make("GoogleApiFn", "gapi", "pay_google_api.handler", timeout=25, memory=512, reserved=10, env=engine_env,
+                    description="Google Play purchase routes for the signed-in owner: prepare, verify, restore (R280)")
+        for fn, statements in ((hook, [read_secret]), (worker, [pay_rw, ent_rw, wal_rw, read_cfg, read_secret, read_google]), (api_fn, [pay_rw, ent_rw, wal_rw, read_cfg, read_secret]),
+                               (recon, [pay_rw, ent_rw, wal_rw, read_cfg, read_secret, read_google, iam.PolicyStatement(actions=["dynamodb:Scan"], resources=[table.table_arn])]),
+                               (ghook, [read_google]), (gapi, [pay_rw, ent_rw, wal_rw, read_cfg, read_google])):
             for s in statements:
                 fn.add_to_role_policy(s)
         queue.grant_send_messages(hook)
+        queue.grant_send_messages(ghook)
         worker.add_event_source(sources.SqsEventSource(queue, batch_size=1, max_concurrency=2))   # one verified event at a time; SQS retries a failure, five tries then the dead-letter queue
         events.Rule(self, "DailyReconcile", schedule=events.Schedule.cron(minute="10", hour="3"), targets=[targets.LambdaFunction(recon, retry_attempts=1)])
 
@@ -123,11 +134,14 @@ class PayStack(Stack):
             allow_origins=list(web_origins), allow_headers=["Content-Type", "Authorization", "X-Locale", "Accept-Language"], allow_methods=[apigw2.CorsHttpMethod.GET, apigw2.CorsHttpMethod.POST]))
         api.add_routes(path="/users/{user_id}/purchases/web/{action}", methods=[apigw2.HttpMethod.GET, apigw2.HttpMethod.POST], integration=integrations.HttpLambdaIntegration("PayApiInt", api_fn), authorizer=auth)
         hook_routes = api.add_routes(path="/purchases/webhooks/stripe", methods=[apigw2.HttpMethod.POST], integration=integrations.HttpLambdaIntegration("PayHookInt", hook))
+        api.add_routes(path="/users/{user_id}/purchases/google/{action}", methods=[apigw2.HttpMethod.POST], integration=integrations.HttpLambdaIntegration("PayGoogleApiInt", gapi), authorizer=auth)
+        ghook_routes = api.add_routes(path="/purchases/webhooks/google", methods=[apigw2.HttpMethod.POST], integration=integrations.HttpLambdaIntegration("PayGoogleHookInt", ghook))
         cfn_stage = api.default_stage.node.default_child
-        for r in hook_routes:   # the stage names this route in its settings: it must be created after it (the first QA deploy failed with "Unable to find Route by key")
+        for r in hook_routes + ghook_routes:   # the stage names this route in its settings: it must be created after it (the first QA deploy failed with "Unable to find Route by key")
             cfn_stage.add_dependency(r.node.default_child)
         cfn_stage.default_route_settings = apigw2.CfnStage.RouteSettingsProperty(throttling_rate_limit=10, throttling_burst_limit=20)       # the platform's own ceiling for everything
-        cfn_stage.route_settings = {"POST /purchases/webhooks/stripe": {"ThrottlingRateLimit": 25, "ThrottlingBurstLimit": 50}}   # Stripe may burst; the function's own 5 concurrent slots are the second wall
+        cfn_stage.route_settings = {"POST /purchases/webhooks/stripe": {"ThrottlingRateLimit": 25, "ThrottlingBurstLimit": 50},   # Stripe may burst; the function's own 5 concurrent slots are the second wall
+                                    "POST /purchases/webhooks/google": {"ThrottlingRateLimit": 25, "ThrottlingBurstLimit": 50}}
 
         # ---- alarms: every one tells the topic (and so the owner's email once payAlertEmail is given)
         action = cw_actions.SnsAction(topic)
@@ -150,6 +164,12 @@ class PayStack(Stack):
         alarm("RefundsAlarm", m("RefundCount", "Sum", Duration.days(1), web), 5, "5 or more refunds in a day on the web.")
         alarm("DuplicateSubscriptionAlarm", m("DuplicateSubscription", "Sum", Duration.hours(1)), 1, "One account has two live subscriptions. One must be refunded or cancelled.")
         alarm("OrphanAlarm", m("OrphanRenewal", "Sum", Duration.hours(1)), 1, "A payment arrived for an account we cannot find (deleted?). The person is still being charged: write to them.")
+        gg = {"channel": "google"}
+        alarm("GoogleEventFailedAlarm", m("EventFailed", "Sum", Duration.hours(1), gg), 1, "A Google Play notification failed to process (it is retried; the dead-letter queue keeps it after five tries).")
+        alarm("GoogleHookErrorsAlarm", ghook.metric_errors(period=Duration.minutes(5)), 3, "The Google Play notification receiver failed 3 or more times in 5 minutes (Pub/Sub is retrying; its secret may be unreadable or Google's keys unreachable).")
+        alarm("GooglePushRejectedAlarm", m("WebhookRejected", "Sum", Duration.minutes(5), gg), 20, "20 or more Google Play pushes refused (bad or missing token) in 5 minutes: someone is probing the endpoint, or the audience or service account email in the secret is wrong.")
+        alarm("GoogleRefundsAlarm", m("RefundCount", "Sum", Duration.days(1), gg), 5, "5 or more Google Play refunds in a day.")
+        alarm("GoogleApiErrorsAlarm", m("GoogleError", "Sum", Duration.hours(1)), 5, "5 or more failed calls to the Play Developer API in an hour: the service account may not be invited in Play Console, or Google is down.")
         if silent_alarm:   # off until real traffic exists: a quiet webhook is only a sign of trouble when there are paying people
             alarm("WebhookSilentAlarm", m("WebhookReceived", "Sum", Duration.days(1), web), 1, "No Stripe webhook arrived for 7 days while there are subscriptions.", periods=7, missing_breaches=True, op=cw.ComparisonOperator.LESS_THAN_THRESHOLD)
 
@@ -157,4 +177,6 @@ class PayStack(Stack):
         CfnOutput(self, "PayApiUrl", value=api.api_endpoint, description="Set the knob: plans_admin.py config set pay_api_base <this>; the Stripe webhook endpoint is <this>/purchases/webhooks/stripe")
         CfnOutput(self, "PayTableName", value=table.table_name)
         CfnOutput(self, "PayAlertsTopicArn", value=topic.topic_arn)
+        CfnOutput(self, "GoogleSecretName", value=google_secret, description="Create this Secrets Manager secret: {\"service_account\": \"<key file json>\", \"package_name\": \"com.videomk.app\", \"push_audience\": \"<the push endpoint URL>\", \"push_email\": \"<push service account email>\", \"link_key\": \"<random 40+ characters>\"}")
+        CfnOutput(self, "GoogleWebhookUrl", value=f"{api.api_endpoint}/purchases/webhooks/google", description="The Pub/Sub push endpoint (also the OIDC audience to put in the secret)")
         CfnOutput(self, "StripeSecretName", value=secret_name, description="Create this Secrets Manager secret: {\"secret_key\": \"rk_...\", \"webhook_secret\": \"whsec_...\"}")

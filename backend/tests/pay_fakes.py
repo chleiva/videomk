@@ -122,3 +122,70 @@ class FakeStripe:
         if sub_id in self.subs:
             self.subs[sub_id]["status"] = "canceled"
         return {"id": sub_id, "status": "canceled"}
+
+
+# ----------------------------------------------------------------------------- Google Play (R280)
+def iso(epoch: int) -> str:
+    from datetime import datetime, timezone
+    return datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.123456789Z")   # Google sends nanoseconds
+
+
+def play_sub(token="tok_AAAAAAAAAAAA", *, product="videomk_pro", base="monthly", state="SUBSCRIPTION_STATE_ACTIVE", start=1_800_000_000, expiry=1_802_592_000, auto=True, obf=None, order="GPA.3300-0001-0001-00001",
+             linked=None, test=False, ack="ACKNOWLEDGEMENT_STATE_PENDING", cancel_ctx=None) -> Dict[str, Any]:
+    """A `purchases.subscriptionsv2.get` answer, in the shape Google documents."""
+    item: Dict[str, Any] = {"productId": product, "expiryTime": iso(expiry), "offerDetails": {"basePlanId": base}, "latestSuccessfulOrderId": order}
+    if auto is not None:
+        item["autoRenewingPlan"] = {"autoRenewEnabled": bool(auto)}
+    out: Dict[str, Any] = {"kind": "androidpublisher#subscriptionPurchaseV2", "regionCode": "US", "lineItems": [item], "startTime": iso(start), "subscriptionState": state, "latestOrderId": order,
+                           "acknowledgementState": ack}
+    if obf:
+        out["externalAccountIdentifiers"] = {"obfuscatedExternalAccountId": obf}
+    if linked:
+        out["linkedPurchaseToken"] = linked
+    if test:
+        out["testPurchase"] = {}
+    if cancel_ctx:
+        out["canceledStateContext"] = cancel_ctx
+    return out
+
+
+def rtdn(kind: int, token: str, *, product="videomk_pro", mid=None, package="com.videomk.app") -> Dict[str, Any]:
+    """The queue message the receiver makes from a Pub/Sub push: {channel, message_id, data}."""
+    return {"channel": "google", "message_id": mid or new_id("m"), "data": {"version": "1.0", "packageName": package, "eventTimeMillis": "1800000000000",
+                                                                         "subscriptionNotification": {"version": "1.0", "notificationType": kind, "purchaseToken": token, "subscriptionId": product}}}
+
+
+def voided(token: str, order: str, *, mid=None, product_type=1, package="com.videomk.app") -> Dict[str, Any]:
+    return {"channel": "google", "message_id": mid or new_id("m"), "data": {"version": "1.0", "packageName": package, "eventTimeMillis": "1800000000000",
+                                                                         "voidedPurchaseNotification": {"purchaseToken": token, "orderId": order, "productType": product_type, "refundType": 1}}}
+
+
+class FakeGoogle:
+    """The surface of common/pay_google.GoogleClient (get_subscription, acknowledge, revoke), no network and no key."""
+
+    def __init__(self) -> None:
+        self.subs: Dict[str, Dict[str, Any]] = {}
+        self.acked: List[str] = []
+        self.revoked: List[str] = []
+        self.calls: List[str] = []
+        self.fail_ack = False
+
+    def get_subscription(self, token):
+        from common.pay_stripe import PayError
+        self.calls.append("get")
+        if token not in self.subs:
+            raise PayError(400, "verification_failed", "plan.pay.verification_failed")
+        return dict(self.subs[token])
+
+    def acknowledge(self, product_id, token):
+        from common.pay_stripe import PayError
+        self.calls.append("ack")
+        if self.fail_ack:
+            raise PayError(502, "store_unavailable", "plan.pay.store_unavailable")
+        self.acked.append(token)
+        self.subs[token]["acknowledgementState"] = "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED"
+
+    def revoke(self, token):
+        self.calls.append("revoke")
+        self.revoked.append(token)
+        self.subs[token]["subscriptionState"] = "SUBSCRIPTION_STATE_EXPIRED"

@@ -113,7 +113,8 @@ def test_only_the_engines_functions_touch_plans_and_credits_and_the_flags_table_
 def test_routes_authorizer_and_the_public_webhook(synth):
     t = synth()
     routes = {v["Properties"]["RouteKey"]: v["Properties"] for v in of(t, "AWS::ApiGatewayV2::Route").values()}
-    assert set(routes) == {"GET /users/{user_id}/purchases/web/{action}", "POST /users/{user_id}/purchases/web/{action}", "POST /purchases/webhooks/stripe"}
+    assert set(routes) == {"GET /users/{user_id}/purchases/web/{action}", "POST /users/{user_id}/purchases/web/{action}", "POST /purchases/webhooks/stripe",
+                           "POST /users/{user_id}/purchases/google/{action}", "POST /purchases/webhooks/google"}   # the two Google routes are R280's
     assert routes["POST /purchases/webhooks/stripe"].get("AuthorizationType", "NONE") == "NONE"
     for k in ("GET /users/{user_id}/purchases/web/{action}", "POST /users/{user_id}/purchases/web/{action}"):
         assert routes[k]["AuthorizationType"] == "JWT"
@@ -184,11 +185,11 @@ def test_the_bundle_imports_with_only_its_own_files_and_a_real_config_cannot_bre
     from pay_stack import bundle
     out = bundle(str(tmp_path / "bundle"))
     code = ("import os, sys, json\nsys.path.insert(0, sys.argv[1])\nos.environ.update(PAY_TABLE='t', ENTITLEMENTS_TABLE='e', WALLET_TABLE='w', PLANS_ENABLED='1')\n"
-            "import pay_api, pay_webhook, pay_worker, pay_reconcile\nfrom common import plans\n"
+            "import pay_api, pay_webhook, pay_worker, pay_reconcile, pay_google_api, pay_google_hook\nfrom common import plans\n"
             "plans.set_config({'eta_cal': {}, 'cancel_stage_shares': {}, 'purchases_web_on': True, 'pay_api_base': 'https://x.example'})\nprint(plans.config()['purchases_web_on'])\n")
     r = subprocess.run([sys.executable, "-I", "-c", code, out], capture_output=True, text=True, cwd=str(tmp_path))
     assert r.returncode == 0 and r.stdout.strip() == "True", r.stderr[-800:]
-    assert sorted(f for f in os.listdir(out) if f.endswith(".py")) == sorted(["pay_api.py", "pay_webhook.py", "pay_worker.py", "pay_reconcile.py"])
+    assert sorted(f for f in os.listdir(out) if f.endswith(".py")) == sorted(["pay_api.py", "pay_webhook.py", "pay_worker.py", "pay_reconcile.py", "pay_google_api.py", "pay_google_hook.py"])
 
 
 def test_the_stage_is_created_after_the_route_its_settings_name(synth):

@@ -58,7 +58,7 @@ import java.util.Date
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun CreditsSheet(app: AppViewModel, onDismiss: () -> Unit) {
+fun CreditsSheet(app: AppViewModel, onDismiss: () -> Unit, onOpenPlans: (() -> Unit)? = null) {
     val state by app.state.collectAsState()
     LaunchedEffect(Unit) { app.refreshWallet() }
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Vmk.colors.surface, shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet)) {
@@ -86,6 +86,10 @@ fun CreditsSheet(app: AppViewModel, onDismiss: () -> Unit) {
                 if (m.planLabel != null && m.planValue != null) VmkRow(m.planLabel, Modifier.testTag("planRow"), subtitle = m.planLimits, value = m.planValue)
                 // what the balance is made of and when each part ends; never "no credits" above a balance (and none for an unlimited account)
                 if (m.showBuckets) for (b in w.buckets.filter { it.remaining > 0 }) VmkRow(bucketTitle(b.kind), Modifier.testTag("bucketRow"), subtitle = expiry(b), value = "${b.remaining}")
+            }
+            // R280: the plans entry exists only when the server says Play billing is on (bundled default: off, the sheet is exactly as it was)
+            if (onOpenPlans != null && com.videomk.app.core.PlansEntry.visible(state.purchases) && !m.unlimited) VmkGroup(onSheet = true) {
+                VmkRow(stringResource(R.string.pay_entry_title), Modifier.testTag("plansRow"), subtitle = stringResource(R.string.pay_entry_sub), trailing = Sym.ChevronRight, onClick = onOpenPlans)
             }
             Text(m.explainer, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("creditsExplainer"))
         }

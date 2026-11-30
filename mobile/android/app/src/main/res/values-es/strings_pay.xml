@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R280: pantalla de planes de Google Play. Solo se muestra cuando el servidor dice que la facturación de Play está activa. Los precios nunca están aquí: los da Play. No se nombra ninguna otra forma de pagar. -->
+<resources>
+    <string name="pay_entry_title">Planes</string>
+    <string name="pay_entry_sub">Pro y Max, con una asignación mensual de créditos</string>
+    <string name="pay_title">Planes</string>
+    <string name="pay_plan_free">Gratis</string>
+    <string name="pay_plan_pro">Pro</string>
+    <string name="pay_plan_max">Max</string>
+    <string name="pay_your_plan">Tu plan</string>
+    <string name="pay_interval_monthly">Mensual</string>
+    <string name="pay_interval_yearly">Anual</string>
+    <string name="pay_price_month">%1$s al mes</string>
+    <string name="pay_price_year">%1$s al año</string>
+    <string name="pay_price_year_per_month">%1$s al mes</string>
+    <string name="pay_includes">Incluye una asignación mensual de créditos, que se libera semana a semana.</string>
+    <string name="pay_free_includes">Videos gratis y créditos gratis cada día.</string>
+    <string name="pay_button_choose">Elegir %1$s</string>
+    <string name="pay_button_change">Cambiar a %1$s</string>
+    <string name="pay_button_current">Este es tu plan</string>
+    <string name="pay_renews_month">Se renueva automáticamente cada mes hasta que canceles. Puedes cancelar cuando quieras en tus suscripciones de Play Store.</string>
+    <string name="pay_renews_year">Se renueva automáticamente cada año hasta que canceles. Puedes cancelar cuando quieras en tus suscripciones de Play Store.</string>
+    <string name="pay_manage">Gestionar suscripción</string>
+    <string name="pay_restore">Revisar mis compras</string>
+    <string name="pay_terms">Términos de uso</string>
+    <string name="pay_privacy">Política de privacidad</string>
+    <string name="pay_loading">Cargando precios</string>
+    <string name="pay_prices_failed">No se pueden cargar los precios ahora. Inténtalo de nuevo.</string>
+    <string name="pay_try_again">Intentar de nuevo</string>
+    <string name="pay_unavailable">Las compras no están disponibles en este dispositivo.</string>
+    <string name="pay_pending">Esperando aprobación. Tu plan empezará en cuanto se apruebe.</string>
+    <string name="pay_verifying">Preparando tu plan</string>
+    <string name="pay_finishing">Pago recibido. Estamos terminando la configuración. Mantén la app abierta o vuelve a abrirla; no se pierde nada.</string>
+    <string name="pay_done">Ya tienes %1$s.</string>
+    <string name="pay_done_plain">Tu plan está listo.</string>
+    <string name="pay_failed">No pudimos confirmar esta compra. Inténtalo de nuevo.</string>
+    <string name="pay_other_account">Esta compra pertenece a otra cuenta de VideoMK.</string>
+    <string name="pay_elsewhere">Tu plan se compró fuera de esta app. Cámbialo o cancélalo donde lo compraste.</string>
+    <string name="pay_nothing_found">No se encontraron compras para esta cuenta.</string>
+    <string name="pay_dismiss">Entendido</string>
+    <string name="pay_cd_selected">%1$s, seleccionado</string>
+    <string name="pay_cd_row">%1$s, %2$s</string>
+</resources>

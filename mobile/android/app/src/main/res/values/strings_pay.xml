@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R280: Google Play plans screen. Shown only when the server says Play billing is on. Prices are never here: they come from Play. No other way to pay is named. -->
+<resources>
+    <string name="pay_entry_title">Plans</string>
+    <string name="pay_entry_sub">Pro and Max, with a monthly allowance of credits</string>
+    <string name="pay_title">Plans</string>
+    <string name="pay_plan_free">Free</string>
+    <string name="pay_plan_pro">Pro</string>
+    <string name="pay_plan_max">Max</string>
+    <string name="pay_your_plan">Your plan</string>
+    <string name="pay_interval_monthly">Monthly</string>
+    <string name="pay_interval_yearly">Yearly</string>
+    <string name="pay_price_month">%1$s per month</string>
+    <string name="pay_price_year">%1$s per year</string>
+    <string name="pay_price_year_per_month">%1$s a month</string>
+    <string name="pay_includes">Includes a monthly allowance of credits, released week by week.</string>
+    <string name="pay_free_includes">Free videos and daily free credits.</string>
+    <string name="pay_button_choose">Choose %1$s</string>
+    <string name="pay_button_change">Change to %1$s</string>
+    <string name="pay_button_current">This is your plan</string>
+    <string name="pay_renews_month">Renews automatically every month until you cancel. You can cancel at any time in your Play Store subscriptions.</string>
+    <string name="pay_renews_year">Renews automatically every year until you cancel. You can cancel at any time in your Play Store subscriptions.</string>
+    <string name="pay_manage">Manage subscription</string>
+    <string name="pay_restore">Check my purchases</string>
+    <string name="pay_terms">Terms of use</string>
+    <string name="pay_privacy">Privacy policy</string>
+    <string name="pay_loading">Loading prices</string>
+    <string name="pay_prices_failed">Can\'t load prices right now. Try again.</string>
+    <string name="pay_try_again">Try again</string>
+    <string name="pay_unavailable">Purchases aren\'t available on this device.</string>
+    <string name="pay_pending">Waiting for approval. Your plan will start as soon as it is approved.</string>
+    <string name="pay_verifying">Setting up your plan</string>
+    <string name="pay_finishing">Payment received. We are finishing your setup. Keep the app open, or open it again later; nothing is lost.</string>
+    <string name="pay_done">You\'re on %1$s.</string>
+    <string name="pay_done_plain">Your plan is ready.</string>
+    <string name="pay_failed">We couldn\'t confirm this purchase. Try again.</string>
+    <string name="pay_other_account">This purchase belongs to another VideoMK account.</string>
+    <string name="pay_elsewhere">Your plan was bought outside this app. Change or cancel it where you bought it.</string>
+    <string name="pay_nothing_found">No purchases found for this account.</string>
+    <string name="pay_dismiss">Got it</string>
+    <string name="pay_cd_selected">%1$s, selected</string>
+    <string name="pay_cd_row">%1$s, %2$s</string>
+</resources>

@@ -106,6 +106,7 @@ class SubUpdate:
     currency: Optional[str] = None
     paid_at: Optional[int] = None
     consent: Optional[Dict[str, Any]] = None
+    replaces: Optional[str] = None            # store_sub id of the subscription this one replaced (Google: linkedPurchaseToken of an upgrade, downgrade or resubscribe): the anchor rules look at it, and it ends at once
     extra: Dict[str, Any] = field(default_factory=dict)
 
 
@@ -227,11 +228,12 @@ def apply_update(upd: SubUpdate, *, now: Optional[float] = None) -> Applied:
     old = _get(key)
     if old and upd.snapshot_at < int(old.get("snapshot_at") or 0):
         return Applied(stale=True, user=upd.user, sub=old)
+    predecessor = _get(sub_key(upd.channel, upd.replaces)) if upd.replaces and upd.replaces != upd.store_sub else None
     state = upd.state
     if old and old.get("state") in ("refunded", "revoked") and state in ("active", "grace", "hold") and (
             upd.last_order is None or upd.last_order == old.get("refunded_order") or int(upd.period_end or 0) <= int(old.get("period_end") or 0)):
         state = old["state"]   # a refund sticks to its own paid period: a store that still says "active" for it does not undo it (a real new payment does)
-    anchor = _anchor_for(old, upd)
+    anchor = _anchor_for(old or predecessor, upd)
     item: Dict[str, Any] = {
         "pk": key, "sk": "META", "gsi_user": upd.user, "gsi_sk": key, "user_id": upd.user, "channel": upd.channel, "store_sub": upd.store_sub, "sku": upd.sku, "plan": row_sku["plan"], "interval": row_sku["interval"],
         "state": state, "period_start": int(upd.period_start), "renews": bool(upd.renews), "anchor": anchor, "env": upd.env, "snapshot_at": int(upd.snapshot_at), "updated_at": int(now),
@@ -252,6 +254,9 @@ def apply_update(upd: SubUpdate, *, now: Optional[float] = None) -> Applied:
         item["last_paid_at"] = old["last_paid_at"]
     item.update(upd.extra or {})
     table().put_item(Item=item)
+    if predecessor and predecessor.get("state") in LIVE + ("pending", "hold"):   # replaced: it ends now, so a change of plan is never reported as two live subscriptions
+        table().update_item(Key={"pk": predecessor["pk"], "sk": "META"}, UpdateExpression="SET #s = :s, renews = :f, period_end = :e, replaced_by = :r, updated_at = :n",
+                            ExpressionAttributeNames={"#s": "state"}, ExpressionAttributeValues={":s": "expired", ":f": False, ":e": min(int(predecessor.get("period_end") or now), int(upd.change_at or upd.snapshot_at)), ":r": key, ":n": int(now)})
     out = project(upd.user, now=now)
     out.sub = item
     return out
@@ -469,7 +474,7 @@ def used_plan_credits(user: str, anchor: int) -> int:
     return used
 
 
-def _end_plan(channel: str, store_sub: str, state: str, order_id: Optional[str], *, now: float) -> Optional[Dict[str, Any]]:
+def _end_plan(channel: str, store_sub: str, state: str, order_id: Optional[str], *, now: float) -> Optional[Dict[str, Any]]:   # state: refunded or revoked
     sub = get_sub(channel, store_sub)
     if not sub:
         return None
@@ -480,7 +485,8 @@ def _end_plan(channel: str, store_sub: str, state: str, order_id: Optional[str],
     return get_sub(channel, store_sub)
 
 
-def refund_plan(channel: str, store_sub: str, order_id: str, refund_id: str, refunded_minor_total: int, order_total_minor: int, *, now: Optional[float] = None, strike: bool = True) -> Dict[str, Any]:
+def refund_plan(channel: str, store_sub: str, order_id: str, refund_id: str, refunded_minor_total: int, order_total_minor: int, *, now: Optional[float] = None, strike: bool = True,
+                state: str = "refunded") -> Dict[str, Any]:
     """A refund of a plan payment. The WHOLE payment returned: the plan goes to `refunded` and the unused plan credits are removed. Less than the whole: recorded, rights unchanged (a person decides).
     Idempotent: `refunded_minor_total` is the store's cumulative number, so the same event twice, or events out of order, end in the same state."""
     now = time.time() if now is None else now
@@ -497,7 +503,7 @@ def refund_plan(channel: str, store_sub: str, order_id: str, refund_id: str, ref
         pay_metrics.emit("PartialPlanRefund")
         return {"state": sub["state"], "partial": True}
     used = used_plan_credits(sub["user_id"], int(sub["anchor"]))
-    new = _end_plan(channel, store_sub, "refunded", order_id, now=now)
+    new = _end_plan(channel, store_sub, state, order_id, now=now)
     wallet.revoke_plan_credits(sub["user_id"], now=now)
     if used > 0 and strike and not sub.get("withdrawn_at"):
         add_strike(sub["user_id"], f"{channel}#{store_sub}#{refund_id}", now=now)
