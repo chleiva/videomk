@@ -261,6 +261,12 @@ class Canvas:
             if len(lines) * size * line_h <= max_h:
                 return size, lines
             size -= 4
+        size = min_size - 1                       # R235: nothing fits down to `min_size`: the type goes on down to 80 % of it (never below 16) before the block is let to overflow
+        while size >= max(16.0, min_size * 0.8):
+            lines = self.wrap(s, weight, size, max_w)
+            if len(lines) * size * line_h <= max_h:
+                return size, lines
+            size -= 1
         return min_size, self.wrap(s, weight, min_size, max_w)
 
     # ---------- images ----------

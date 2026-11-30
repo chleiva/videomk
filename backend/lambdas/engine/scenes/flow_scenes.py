@@ -17,6 +17,7 @@ from .style_kit import (
     soft_shadow, sprite, title_block,
 )
 from .viz_scenes import MAX_NODES, layout_diagram
+from . import diagram_fit as fit
 
 Rect = Tuple[float, float, float, float]
 W_AREA = RIGHT - LEFT
@@ -228,7 +229,9 @@ def point_at(pts, u: float) -> Tuple[float, float, float]:
     return x, y, math.atan2(pts[-1][1] - pts[-2][1], pts[-1][0] - pts[-2][0])
 
 
-def _draw_edge(cv: Canvas, th: Theme, pal: Pal, pts, lt: float, t_src: float, t_dst: float, label: str, lab_size: float) -> None:
+def _draw_edge(cv: Canvas, th: Theme, pal: Pal, pts, lt: float, t_src: float, t_dst: float, lab: Optional["fit.LabelBox"]) -> None:
+    """One connector: draws on toward its node, the label pill (placed beside the arrow, never on it: engine/scenes/diagram_fit.place_label), the arrowhead, then the travelling dot.
+    The dot is not drawn while it is inside the label's box, so it never covers a letter (R235)."""
     acc = _lengths(pts)
     total = acc[-1]
     if total < 4:
@@ -238,7 +241,6 @@ def _draw_edge(cv: Canvas, th: Theme, pal: Pal, pts, lt: float, t_src: float, t_
     dur = max(0.2, t_dst + 0.05 - start)
     p = ease_in_out_cubic(progress(lt, start, dur))
     trim = 16.0 / total                                   # the line stops short of the node: the arrowhead sits in the gap
-    body = []
     if p > 0:
         u_end = max(0.0, p - trim * p)
         n = max(2, int(len(pts) * u_end))
@@ -246,15 +248,10 @@ def _draw_edge(cv: Canvas, th: Theme, pal: Pal, pts, lt: float, t_src: float, t_
         for i in range(len(sub) - 1):
             col = mix(pal.c1, pal.c2, i / max(1, len(sub) - 1))
             cv.line([sub[i], sub[i + 1]], col + (255,), 6)
-    if label and p > 0.55:
-        mx, my, _ = point_at(pts, 0.5)
+    if lab is not None and p > 0.55:
         la = ease_out_cubic(progress(lt, start + dur * 0.55, 0.35))
-        lines = cv.wrap(label, "semibold", lab_size, 190)[:2]
-        tw = max(cv.measure(l, "semibold", lab_size) for l in lines)
-        hh = len(lines) * lab_size * 1.15 + 18
-        ww = tw + 34
-        paste_sprite(cv, sprite(cv, ww, hh, hh / 2, pal.surface_hi if not pal.dark else (24, 22, 56, 255), border=pal.c1, border2=pal.c2, bw=2), mx, my, 0.9 + 0.1 * la, la)
-        draw_lines(cv, mx, my, lines, "semibold", lab_size, with_alpha(th.text, la), anchor="mm", lh=1.15)
+        paste_sprite(cv, sprite(cv, lab.w, lab.h, min(lab.h / 2, 30), pal.surface_hi if not pal.dark else (24, 22, 56, 255), border=pal.c1, border2=pal.c2, bw=2), lab.cx, lab.cy, 0.9 + 0.1 * la, la)
+        draw_lines(cv, lab.cx, lab.cy, lab.lines, "semibold", lab.size, with_alpha(th.text, la), anchor="mm", lh=1.15)
     land = start + dur
     if p >= 0.999:
         ap = progress(lt, land - 0.05, 0.32)
@@ -268,9 +265,10 @@ def _draw_edge(cv: Canvas, th: Theme, pal: Pal, pts, lt: float, t_src: float, t_
         if ap >= 1.0:                                      # the pulse: one soft dot travelling the connector, slowly
             u = ((lt - land) / 2.6) % 1.0
             dx_, dy_, _ = point_at(pts, u)
-            al = math.sin(math.pi * u) ** 0.7
-            cv.ellipse(dx_, dy_, 17, 17, fill=with_alpha(pal.dot, 0.18 * al))
-            cv.ellipse(dx_, dy_, 8.5, 8.5, fill=with_alpha(pal.dot, 0.95 * al))
+            if lab is None or fit.dot_in_clear(lab, dx_, dy_):
+                al = math.sin(math.pi * u) ** 0.7
+                cv.ellipse(dx_, dy_, 17, 17, fill=with_alpha(pal.dot, 0.18 * al))
+                cv.ellipse(dx_, dy_, 8.5, 8.5, fill=with_alpha(pal.dot, 0.95 * al))
 
 
 # ----------------------------------------------------------------------------- nodes
@@ -325,6 +323,22 @@ def _tile(cv: Canvas, pal: Pal, cx: float, cy: float, tile: float, name: str, a:
 
 
 # ----------------------------------------------------------------------------- scene
+_PLANS: Dict[Any, "fit.Plan"] = {}
+
+
+def plan_for(cv: Canvas, props: Dict[str, Any], fr, top: float, bot: float) -> "fit.Plan":
+    """The fitted geometry of a diagram (cached: it is the same for every frame of the scene)."""
+    import json
+
+    nodes, by_id, layer, n_layers, order, edges = _model(props)
+    key = (json.dumps([props.get("nodes"), props.get("edges"), props.get("style")], sort_keys=True, default=str), fr.aspect, round(top), round(bot), cv.ss)
+    if key not in _PLANS:
+        if len(_PLANS) > 48:
+            _PLANS.clear()
+        _PLANS[key] = fit.plan_diagram(cv, props, fr, top, bot, (nodes, by_id, layer, n_layers, order, edges), layout, route, point_at)
+    return _PLANS[key]
+
+
 def draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, ctx: SceneCtx) -> None:
     nodes, by_id, layer, n_layers, order, edges = _model(props)
     pal = pal_for(th, props.get("accent"))
@@ -333,44 +347,26 @@ def draw(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: Theme, ct
     if not nodes:
         return
     top, bot = area(ctx, y + 6)
-    pos, variant, style = layout(cv, flow_style(props), nodes, layer, n_layers, edges, top, bot, ctx.frame)
+    plan = plan_for(cv, props, ctx.frame, top, bot)           # boxes sized to the full texts, one type size, every edge label placed (engine/scenes/diagram_fit.py)
+    pos, variant, size = plan.pos, plan.variant, plan.size
     times = clamp_first(reveal_times(len(order), dur, props.get("cues"), first=0.12, last=0.78))
     t_of = {nid: times[i] for i, nid in enumerate(order)}
     rank = {nid: i for i, nid in enumerate(order)}
     emph_i = emphasis_of(props, len(nodes))
     strong_id = str(nodes[emph_i]["id"]) if emph_i is not None else None
-    # one type size for every node, so the row reads as a set
     lab = {nid: str(by_id[nid].get("label") or nid) for nid in order}
-    sizes, fits = [], {}
-    for nid in order:
-        x, yy, w, h = pos[nid]
-        if variant == "col":
-            tile = _clamp(h * 0.27, 62, 84)
-            mw, ml, start, mh = w - 40, 3, _clamp(w * 0.14, 30, 60), h - 34 - tile - 18 - 22
-        elif variant == "pill":
-            mw, ml, start, mh = w - (h - _row_tile("pill", w, h)) / 2 - _row_tile("pill", w, h) - 16 - 18, 2, 46.0, h - 22
-        else:
-            mw, ml, start, mh = w - 18 - _row_tile("row", w, h) - 16 - 18, 2, _clamp(h * 0.4, 30, 54 if ctx.frame.landscape else 66), h - 20
-        fits[nid] = (mw, ml)
-        sizes.append(fit_lines(cv, lab[nid], "semibold", mw, ml, start, 22, mh, 1.16)[0])
-    size = min(sizes)
     # connectors under the nodes
-    pos_row = {nid: pos[nid] for nid in pos}
-    vertical = style == "stack" or not ctx.frame.landscape
     for a_id, b_id, label in edges:
-        back = layer[b_id] <= layer[a_id]
-        pts = route(pos_row[a_id], pos_row[b_id], back, vertical)
+        pts = plan.routes[(a_id, b_id)]
         faint = ease_out_cubic(progress(lt, 0.2, 0.7)) * 0.55 if ctx.frame.landscape else 0.0   # the faint structure (tracks and empty slots) is for landscape: in 9:16, 1:1 and 4:5 it filled most of the frame before anything was said
         if faint > 0.01:
             cv.line(pts, with_alpha(pal.track, faint), 4)
-        _draw_edge(cv, th, pal, pts, lt, t_of[a_id], t_of[b_id], label, 26)
+        _draw_edge(cv, th, pal, pts, lt, t_of[a_id], t_of[b_id], plan.labels.get((a_id, b_id)))
     for nid in order:
         a, e = pop(lt, t_of[nid], 0.62, 1.8)
         f = focus(times, lt, rank[nid])
         ghost = (1.0 - a) if ctx.frame.landscape else 0.0
-        mw, ml = fits[nid]
-        lines = cv.wrap(lab[nid], "semibold", size, mw)[:ml]
-        _node(cv, th, pal, pos[nid], variant, lab[nid], icon_for_node(props, by_id[nid], rank[nid], lab[nid]), lines, size, a, e, f, nid == strong_id, ghost)
+        _node(cv, th, pal, pos[nid], variant, lab[nid], icon_for_node(props, by_id[nid], rank[nid], lab[nid]), plan.lines[nid], size, a, e, f, nid == strong_id, ghost)
 
 
 def icon_for_node(props: Dict[str, Any], node: Dict[str, Any], i: int, label: str) -> str:

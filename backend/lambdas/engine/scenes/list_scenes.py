@@ -12,6 +12,7 @@ from ..canvas import Canvas, with_alpha
 from ..easing import ease_in_out_cubic, ease_out_cubic, progress, reveal_times
 from ..theme import Theme
 from .base import SceneCtx
+from . import diagram_fit as fit
 from .style_kit import (
     LEFT, RIGHT, Pal, area, lr, backdrop, clamp_first, emphasis_of, fit_lines, draw_lines, focus, glow_blob, icon, icon_for, lerp, list_style, pal_for, paste_sprite, pop, soft_shadow,
     sprite, title_block,
@@ -246,13 +247,13 @@ def _cards(cv, items, props, lt, times, th, pal, top, bot, emph, ctx):
         ncol = pal.ink if strong else th.text
         if not horiz or cw > 700:
             cv.text(cx + cw / 2 * sc - pad, tcy, f"{i + 1:02d}", "bold", 34, with_alpha(ncol, a * 0.42), anchor="rm")
-        lines = cv.wrap(text, "semibold", size, max_w)
+        lines = fit.wrap_text(cv, text, size, max_w, fit.widest(cv, cv.wrap(text, "semibold", size, max_w), size) > max_w + 0.01)   # R235: never cut to 3 or 4 lines
         col = with_alpha(pal.ink if strong else th.text, a * (0.8 + 0.2 * fe))
         if horiz:
-            draw_lines(cv, left + tile + 24, cy, lines[:3], "semibold", size, col, anchor="lm", lh=1.2)
+            draw_lines(cv, left + tile + 24, cy, lines, "semibold", size, col, anchor="lm", lh=1.2)
             continue
         ty = cy - ch / 2 * sc + text_top
-        for k, line in enumerate(lines[:4]):
+        for k, line in enumerate(lines):
             cv.text(left, ty + k * size * 1.2, line, "semibold", size, col, anchor="la")
 
 

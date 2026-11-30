@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .scenes import ELEMENTS, SCENE_TYPES
 from .scenes.style_kit import clean_icon, sanitize_style_props
+from .scenes.diagram_fit import EDGE_LABEL_MAX, NODE_LABEL_MAX, clamp_words
 from .theme import THEMES
 from . import library as library_mod
 from . import numfmt
@@ -345,7 +346,7 @@ def sanitize_props(stype: str, p: Dict[str, Any]) -> Dict[str, Any]:
             raise ValueError("title is empty")
         return out
     if stype == "bullets":
-        items = [_s(i, 80) for i in _list(p.get("items"), 2, 5) if _s(i, 80)]
+        items = [clamp_words(i, 80) for i in _list(p.get("items"), 2, 5) if _s(i, 80)]   # R235: cut at a word, never in the middle of one
         if len(items) < 2:
             raise ValueError("bullets need 2+ items")
         out = {"heading": _s(p.get("heading"), 50), "items": items}
@@ -357,7 +358,7 @@ def sanitize_props(stype: str, p: Dict[str, Any]) -> Dict[str, Any]:
             if not nid or nid in seen:
                 continue
             seen.add(nid)
-            node = {"id": nid, "label": _s(n.get("label") or nid, 26)}
+            node = {"id": nid, "label": clamp_words(n.get("label") or nid, NODE_LABEL_MAX)}   # R235: words are never cut (it was 26 characters, mid-word); the renderer fits the box to the words
             ic = clean_icon(n.get("icon"))
             if ic:
                 node["icon"] = ic
@@ -369,7 +370,7 @@ def sanitize_props(stype: str, p: Dict[str, Any]) -> Dict[str, Any]:
             if isinstance(e, (list, tuple)) and len(e) >= 2:
                 a, b = re.sub(r"[^A-Za-z0-9_]", "", str(e[0]))[:12], re.sub(r"[^A-Za-z0-9_]", "", str(e[1]))[:12]
                 if a in seen and b in seen and a != b:
-                    edges.append([a, b] + ([_s(e[2], 22)] if len(e) >= 3 and _s(e[2], 22) else []))
+                    edges.append([a, b] + ([clamp_words(e[2], EDGE_LABEL_MAX)] if len(e) >= 3 and clamp_words(e[2], EDGE_LABEL_MAX) else []))
         return sanitize_style_props("diagram", p, {"title": _s(p.get("title"), 50), "nodes": nodes, "edges": edges}, len(nodes))
     if stype == "chart":
         labels = [_s(x, 16) for x in _list(p.get("labels"), 2, 8)]
@@ -383,7 +384,7 @@ def sanitize_props(stype: str, p: Dict[str, Any]) -> Dict[str, Any]:
             out["highlight"] = p["highlight"]
         return out
     if stype == "timeline":
-        ev = [{"date": _s(e.get("date"), 12), "label": _s(e.get("label"), 55)} for e in _list(p.get("events"), 2, 6) if isinstance(e, dict)]
+        ev = [{"date": _s(e.get("date"), 12), "label": clamp_words(e.get("label"), 80)} for e in _list(p.get("events"), 2, 6) if isinstance(e, dict)]   # R235: 55 characters cut mid-word; the card now grows to the words
         ev = [e for e in ev if e["label"]]
         if len(ev) < 2:
             raise ValueError("timeline needs 2+ events")

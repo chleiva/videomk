@@ -8,6 +8,7 @@ from ..canvas import Canvas, partial_polyline, with_alpha
 from ..easing import ease_in_out_cubic, ease_out_back, ease_out_cubic, lerp, progress, reveal_times
 from ..theme import Theme
 from .base import SceneCtx, format_number, heading
+from . import diagram_fit as fit
 
 MAX_NODES = 10
 
@@ -263,7 +264,7 @@ def draw_timeline(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: 
     cv.line([(x0, ly), (x1, ly)], with_alpha(th.card_outline if th.name != "paper" else (31, 41, 55, 50), 1.0), 8)
     cv.line(partial_polyline([(x0, ly), (x1, ly)], drawn), th.accent + (255,), 8)
     slot = (x1 - x0) / max(1, n - 1) if n > 1 else 0
-    box_w = min(340.0, (x1 - x0) / n * 1.25)
+    box_w, lsz, hyph = _timeline_land_fit(cv, events, min(340.0, (x1 - x0) / n * 1.25), slot, ly - 28 - 70 - (top + 4), ctx.bottom - 8 - (ly + 28 + 70))
     for i, ev in enumerate(events):
         cx = x0 + slot * i if n > 1 else (x0 + x1) / 2
         p = progress(lt, times[i], 0.5)
@@ -278,8 +279,9 @@ def draw_timeline(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: 
         cv.line([(cx, ly - 24) if above else (cx, ly + 24), (cx, y_edge)], with_alpha(th.muted, a * 0.7), 3)
         date = str(ev.get("date", ""))
         label = str(ev.get("label", ""))
-        lines = cv.wrap(label, "regular", 31, box_w - 28)[:3]
-        h = (78 + len(lines) * 40) if date else (34 + len(lines) * 40)
+        lines = fit.wrap_text(cv, label, lsz, box_w - 28, hyph, "regular")   # R235: the whole label (it was cut to 3 lines, and a long word ran out of its card)
+        lp = lsz * 40 / 31
+        h = (78 + len(lines) * lp) if date else (34 + len(lines) * lp)
         by = y_edge - h if above else y_edge
         bx = min(max(cx - box_w / 2, 60), 1920 - 60 - box_w)
         cv.card(bx, by, box_w, h, th, r=20, alpha=a)
@@ -288,7 +290,32 @@ def draw_timeline(cv: Canvas, props: Dict[str, Any], lt: float, dur: float, th: 
             cv.text(bx + 20, ty, date, "bold", 34, with_alpha(th.accent, a))
             ty += 48
         for k, line in enumerate(lines):
-            cv.text(bx + 20, ty + k * 40, line, "regular", 31, with_alpha(th.text, a))
+            cv.text(bx + 20, ty + k * lp, line, "regular", lsz, with_alpha(th.text, a))
+
+
+def _timeline_land_fit(cv: Canvas, events, box_w0: float, slot: float, room_a: float, room_b: float) -> Tuple[float, float, bool]:
+    """(card width, label size, split long words) for the landscape timeline: every label in full. At the largest type (31) the cards grow wider (never wider than two slots, the next card on the same side);
+    only then the type goes from 31 to 25, and last a word wider than a card is split with a hyphen. Cards hang away from the line, so their height is only limited by the room above or below."""
+    wmax = max(box_w0, min(460.0, slot * 1.9)) if slot else box_w0
+    widths: List[float] = []
+    for w in (box_w0, box_w0 * 1.15, box_w0 * 1.3, wmax):
+        w = min(wmax, w)
+        if all(abs(w - u) > 0.05 for u in widths):
+            widths.append(w)
+    widths.sort()
+    for size in (31.0, 29.0, 27.0, 25.0):                       # the largest type first: the cards grow wider before the type goes down
+        for bw in widths:
+            ok = True
+            for i, ev in enumerate(events):
+                lines = cv.wrap(str(ev.get("label", "")), "regular", size, bw - 28)
+                lp = size * 40 / 31
+                h = (78 + len(lines) * lp) if str(ev.get("date", "")) else (34 + len(lines) * lp)
+                if fit.widest(cv, lines, size, "regular") > bw - 28 + 0.01 or h > (room_a if i % 2 == 0 else room_b):
+                    ok = False
+                    break
+            if ok:
+                return bw, size, False
+    return widths[-1], 25.0, True
 
 
 def _timeline_vertical(cv: Canvas, props: Dict[str, Any], events, ctx: SceneCtx, lt: float, dur: float, th: Theme, top: float) -> None:
@@ -331,8 +358,8 @@ def _timeline_vertical(cv: Canvas, props: Dict[str, Any], events, ctx: SceneCtx,
             lsz = 42.0 if pitch >= 200 else 36.0
             dsz = lsz + 4
             date_h = 50 if date else 0
-            max_lines = max(1, min(3, int((pitch - 18 - 34 - date_h) // (lsz * 1.18))))
-            lines = cv.wrap(label, "regular", lsz, cx1 - cx0 - 44)[:max_lines]
+            room = pitch - 18 - 34 - date_h
+            lsz, lines = fit.fit_block(cv, label, "regular", lsz, 26.0, cx1 - cx0 - 44, room, 1.18)   # R235: the whole label, the type down to 26 before it is hyphenated; never cut to the lines that fit
             h = 34 + date_h + len(lines) * lsz * 1.18
             by = cy - h / 2
             cv.line([(sx + 22, cy), (cx0, cy)], with_alpha(th.muted, a * 0.7), 3)
@@ -346,7 +373,7 @@ def _timeline_vertical(cv: Canvas, props: Dict[str, Any], events, ctx: SceneCtx,
         else:
             lsz = 32.0 if pitch >= 90 else 28.0
             cv.text(sx - 36 - dx, cy, date, "bold", dsz, with_alpha(th.accent, a), anchor="rm")
-            lines = cv.wrap(label, "regular", lsz, cx1 - cx0)[:2]
+            lsz, lines = fit.fit_block(cv, label, "regular", lsz, 24.0, cx1 - cx0, max(pitch - 8, lsz * 1.16 * 2), 1.16)   # R235: whole label
             lh = lsz * 1.16
             for k, line in enumerate(lines):
                 cv.text(cx0 + dx, cy - (len(lines) - 1) * lh / 2 + k * lh, line, "regular", lsz, with_alpha(th.text, a), anchor="lm")

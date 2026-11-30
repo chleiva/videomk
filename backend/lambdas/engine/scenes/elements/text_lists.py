@@ -14,6 +14,7 @@ from ... import headline_motion as hm, numfmt
 from ...easing import COUNT_FLOOR, count_run, count_up, ease_out_back, ease_out_cubic, ease_out_expo, progress, reveal_times
 from ...theme import Theme
 from ..base import SceneCtx, format_number, heading, parse_number
+from ..diagram_fit import clamp_words
 from ..registry import Element
 
 Props = Dict[str, Any]
@@ -671,9 +672,9 @@ def steps_sanitize(props: Props) -> Props:
     out = []
     for s in _list_of(props.get("steps")):
         if isinstance(s, dict):
-            label, detail = _s(s.get("label"), 40), _s(s.get("detail"), 80)
+            label, detail = clamp_words(_s(s.get("label"), 400), 40), clamp_words(_s(s.get("detail"), 400), 80)   # R235: cut at a word, never in the middle of one
         elif isinstance(s, (str, int, float)) and not isinstance(s, bool):
-            label, detail = _s(s, 40), ""
+            label, detail = clamp_words(_s(s, 400), 40), ""
         else:
             continue
         if label:
