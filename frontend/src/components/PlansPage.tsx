@@ -1,0 +1,170 @@
+// Plans (R276, docs/PAYMENTS_SLICE1_2026-11-30.md): choose Pro or Max, say yes to the two consent boxes, go to Stripe Checkout; manage the plan in Stripe's portal; withdraw within 14 days.
+// Shown only when the server says purchases are live for the web (GET .../plan: purchases.web); with the switch off this page says plans cannot be bought here yet and nothing is called.
+// Calm and short: one decision, no timers, no pre-ticked boxes. The price shown is the catalogue's; Stripe's page shows the price charged. The server decides every right.
+import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { confirmWithdraw, checkoutBody, getOptions, getPlanView, money, openPortal, planReady, price, quoteWithdraw, skuFor, startCheckout, stateLine } from "../lib/pay";
+import type { PayConsent, PayOptions, PlanOption, PlanView, Withdraw } from "../lib/pay";
+import { useLocale } from "../lib/useLocale";
+import { Skeleton } from "./ui/Skeleton";
+
+type T = (key: string, params?: Record<string, string | number>) => string;
+
+export interface ViewProps {
+  t: T; locale: string; view: PlanView; options: PayOptions | null; yearly: boolean; selected: string | null; ticked: boolean[]; busy: "" | "checkout" | "portal" | "withdraw"; error: string | null;
+  confirming: boolean; withdrawn: string | null; onYearly(v: boolean): void; onSelect(id: string): void; onTick(i: number, v: boolean): void; onCheckout(): void; onPortal(): void;
+  onWithdrawAsk(): void; onWithdrawYes(): void; onWithdrawNo(): void;
+}
+
+const date = (iso: string | null, locale: string) => (iso ? new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(new Date(iso)) : "");
+
+export function CurrentLine({ t, locale, view }: Pick<ViewProps, "t" | "locale" | "view">): ReactNode {
+  const line = stateLine(view.current);
+  const cur = view.current;
+  const when = date(cur?.periodEnd ?? null, locale);
+  const text = line === "active_renews" || line === "active_ends" ? t(`wallet.pay_state_${line}`, { plan: cur?.name ?? "", date: when }) : line === "grace" ? t("wallet.pay_state_grace", { date: when }) : t(`wallet.pay_state_${line}`);
+  return <p className="credits-line" role="status" data-state={line}>{text}</p>;
+}
+
+function PlanRow({ t, locale, o, yearly, on, onSelect }: { t: T; locale: string; o: PlanOption; yearly: boolean; on: boolean; onSelect(): void }) {
+  const p = yearly ? price(o.priceYear, locale) : price(o.priceMonth, locale);
+  return (
+    <label className={`plan-row${on ? " is-on" : ""}`}>
+      <input type="radio" name="plan" value={o.id} checked={on} onChange={onSelect} />
+      <span className="plan-row-main"><strong>{o.name}</strong>{o.creditsPerMonth !== null && <span className="caption">{t("wallet.pay_credits_month", { n: o.creditsPerMonth })}</span>}</span>
+      {p && <span className="plan-row-price">{t(yearly ? "wallet.pay_price_year" : "wallet.pay_price_month", { price: p })}</span>}
+    </label>
+  );
+}
+
+export function PlansView(p: ViewProps) {
+  const { t, locale, view, options } = p;
+  const cur = view.current;
+  const paid = planReady(view);
+  const mine = paid && cur?.managedBy === "web";
+  const buyable = !paid || (cur?.state === "hold");   // a second plan is never offered while one is active; the server refuses it too (409)
+  const opt = view.options.find((o) => o.id === p.selected);
+  const consent: PayConsent | null = options?.consent ?? null;
+  const ready = checkoutBody(skuFor(opt, p.yearly) ?? "", consent, p.ticked) !== null && !!skuFor(opt, p.yearly);
+  const w: Withdraw | undefined = options?.withdraw;
+  return (
+    <section className="page page-narrow credits plans">
+      <h1 className="h1">{t("wallet.pay_title")}</h1>
+      <CurrentLine t={t} locale={locale} view={view} />
+      {p.error && <p className="notice notice-bad mt-6" role="alert">{p.error}</p>}
+      {p.withdrawn && <p className="notice mt-6" role="status">{p.withdrawn}</p>}
+
+      {(mine || options?.canManage) && (
+        <div className="credits-actions">
+          <button type="button" className="btn btn-tonal" disabled={p.busy !== ""} onClick={p.onPortal}>{p.busy === "portal" ? t("wallet.pay_manage_busy") : t("wallet.pay_manage")}</button>
+        </div>
+      )}
+
+      {buyable && view.options.length > 0 && (
+        <>
+          <div className="seg" role="group" aria-label={t("wallet.pay_period")}>
+            <button type="button" className={`seg-btn${!p.yearly ? " is-on" : ""}`} aria-pressed={!p.yearly} onClick={() => p.onYearly(false)}>{t("wallet.pay_monthly")}</button>
+            <button type="button" className={`seg-btn${p.yearly ? " is-on" : ""}`} aria-pressed={p.yearly} onClick={() => p.onYearly(true)}>{t("wallet.pay_yearly")}</button>
+          </div>
+          <fieldset className="plan-list">
+            <legend className="sr-only">{t("wallet.pay_choose")}</legend>
+            {view.options.map((o) => <PlanRow key={o.id} t={t} locale={locale} o={o} yearly={p.yearly} on={p.selected === o.id} onSelect={() => p.onSelect(o.id)} />)}
+          </fieldset>
+          {opt && consent && (
+            <div className="plan-consent" role="group" aria-label={t("wallet.pay_consent_title")}>
+              <h2 className="h3">{t("wallet.pay_consent_title")}</h2>
+              {consent.boxes.map((b, i) => (
+                <label key={i} className="check"><input type="checkbox" checked={p.ticked[i] === true} onChange={(e) => p.onTick(i, e.target.checked)} /><span>{b}</span></label>
+              ))}
+              {!ready && <p className="caption" id="plan-tick-hint">{t("wallet.pay_tick_both")}</p>}
+              <p className="caption">{t("wallet.pay_renewal")}</p>
+              <button type="button" className="btn btn-primary" disabled={!ready || p.busy !== ""} aria-describedby={ready ? undefined : "plan-tick-hint"} onClick={p.onCheckout}>
+                {p.busy === "checkout" ? t("wallet.pay_continue_busy") : t("wallet.pay_continue")}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
+      {w?.eligible && (
+        <div className="plan-withdraw">
+          <p className="caption">{t("wallet.pay_withdraw_until", { date: date(w.until, locale) })}</p>
+          {!p.confirming
+            ? <button type="button" className="btn btn-tonal" disabled={p.busy !== ""} onClick={p.onWithdrawAsk}>{t("wallet.pay_withdraw")}</button>
+            : (
+              <div role="alertdialog" aria-label={t("wallet.pay_withdraw")}>
+                <p>{t("wallet.pay_withdraw_confirm", { amount: money(w.refundMinor ?? 0, w.currency, locale) })}</p>
+                <div className="credits-actions">
+                  <button type="button" className="btn btn-primary" disabled={p.busy !== ""} onClick={p.onWithdrawYes}>{p.busy === "withdraw" ? t("wallet.pay_withdraw_busy") : t("wallet.pay_withdraw_yes")}</button>
+                  <button type="button" className="btn btn-tonal" disabled={p.busy !== ""} onClick={p.onWithdrawNo}>{t("wallet.pay_withdraw_no")}</button>
+                </div>
+              </div>
+            )}
+        </div>
+      )}
+
+      {consent?.refundPolicy && (
+        <details className="plan-policy"><summary>{t("wallet.pay_refund_title")}</summary><p>{consent.refundPolicy}</p></details>
+      )}
+      <p><a href="/wallet">{t("wallet.pay_back")}</a></p>
+    </section>
+  );
+}
+
+export default function PlansPage() {
+  const { t, locale } = useLocale();
+  const [view, setView] = useState<PlanView | null | undefined>(undefined);
+  const [options, setOptions] = useState<PayOptions | null>(null);
+  const [yearly, setYearly] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [ticked, setTicked] = useState<boolean[]>([false, false]);
+  const [busy, setBusy] = useState<"" | "checkout" | "portal" | "withdraw">("");
+  const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [withdrawn, setWithdrawn] = useState<string | null>(null);
+
+  const load = async () => {
+    setView(undefined);
+    const v = await getPlanView();
+    setView(v);
+    if (v.webOn && v.apiBase) { const o = await getOptions(v.apiBase); if (o.ok) setOptions(o.data); else if (o.code !== "purchases_unavailable") setError(o.message ?? t("wallet.pay_load_error")); }
+    if (v.options.length && !selected) setSelected(v.options[0].id);
+  };
+  useEffect(() => { void load(); }, []);
+
+  const fail = (r: { code: string; message: string | null }) => setError(r.code === "signin" ? t("wallet.pay_signin") : r.message ?? t("wallet.pay_error"));
+  const go = (url: string) => { window.location.assign(url); };
+
+  const view2 = view ?? null;
+  if (view === undefined) return <section className="page page-narrow credits" role="status" aria-label={t("gen.loading")}><Skeleton width="10rem" height="3rem" /></section>;
+  if (!view2 || !view2.webOn || !view2.apiBase) {   // the switch is off (or the page could not be read): nothing can be bought here
+    return <section className="page page-narrow credits"><h1 className="h1">{t("wallet.pay_title")}</h1><p className="credits-line" role="status">{view2 ? t("wallet.pay_off") : t("wallet.pay_load_error")}</p><p><a href="/wallet">{t("wallet.pay_back")}</a></p></section>;
+  }
+  const base = view2.apiBase;
+  const opt = view2.options.find((o) => o.id === selected);
+  return (
+    <PlansView
+      t={t} locale={locale} view={view2} options={options} yearly={yearly} selected={selected} ticked={ticked} busy={busy} error={error} confirming={confirming} withdrawn={withdrawn}
+      onYearly={setYearly} onSelect={(id) => { setSelected(id); setTicked([false, false]); }} onTick={(i, v) => setTicked((a) => a.map((x, j) => (j === i ? v : x)))}
+      onCheckout={async () => {
+        const body = checkoutBody(skuFor(opt, yearly) ?? "", options?.consent ?? null, ticked);
+        if (!body) return;
+        setError(null); setBusy("checkout");
+        const r = await startCheckout(base, body);
+        if (r.ok) { go(r.data); return; }
+        setBusy(""); fail(r);
+      }}
+      onPortal={async () => { setError(null); setBusy("portal"); const r = await openPortal(base); if (r.ok) { go(r.data); return; } setBusy(""); fail(r); }}
+      onWithdrawAsk={async () => { setError(null); const r = await quoteWithdraw(base); if (r.ok && r.data.eligible) { setOptions((o) => (o ? { ...o, withdraw: r.data } : o)); setConfirming(true); } else if (!r.ok) fail(r); else void load(); }}
+      onWithdrawNo={() => setConfirming(false)}
+      onWithdrawYes={async () => {
+        setError(null); setBusy("withdraw");
+        const r = await confirmWithdraw(base);
+        setBusy(""); setConfirming(false);
+        if (!r.ok) { fail(r); return; }
+        setWithdrawn(t("wallet.pay_withdrawn", { amount: money(r.data.refundedMinor, r.data.currency, locale) }));
+        void load();
+      }}
+    />
+  );
+}
