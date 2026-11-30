@@ -128,7 +128,7 @@ fun MakingCard(snapshot: MakingSnapshot, modifier: Modifier = Modifier, layout: 
         Column(Modifier.fillMaxWidth().padding(Vmk.space.xl), verticalArrangement = Arrangement.spacedBy(Vmk.space.m)) {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Vmk.space.m, Alignment.Start), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(snapshot.title, style = VmkType.makingTitle, color = Color.White, maxLines = if (isLargeText()) 4 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = !isLargeText()))
-                snapshot.etaShort?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.86f), modifier = Modifier.padding(top = 2.dp)) }
+                snapshot.etaShort?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.86f), modifier = Modifier.padding(top = 2.dp).testTag("etaLine")) }
             }
             if (snapshot.chips.isNotEmpty()) FactChips(snapshot.chips, onBrand = true, modifier = Modifier.clearAndSetSemantics { }.testTag("makingChips"))
             if (snapshot.tiles.isNotEmpty()) Row(Modifier.fillMaxWidth().testTag("sceneTiles"), horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
@@ -198,7 +198,7 @@ fun MakingBody(snapshot: MakingSnapshot, videoId: String?, ratio: Float, notifie
         val counter = snapshot.scene?.let { stringResource(R.string.making_scene_counter, it.index, it.total) }
         if (counter != null || snapshot.etaShort != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Vmk.space.m)) {
             Text(counter.orEmpty(), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.weight(1f).testTag("sceneCounter"))
-            snapshot.etaShort?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, textAlign = TextAlign.End) }
+            snapshot.etaShort?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, textAlign = TextAlign.End, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("etaLine")) }
         }
         snapshot.narrationLine?.let {
             Text(stringResource(R.string.quoted, it), style = VmkType.narration, color = Vmk.colors.textSecondary, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = Vmk.space.l).testTag("narrationLine"))

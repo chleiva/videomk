@@ -15,6 +15,8 @@ data class PlanInfo(
     val watermarkForced: Boolean = false,
     val photosPerVideo: Int? = null,
     val storageBytes: Long? = null,
+    /** R263: a test or staff account on a plan's rights (`test_account`): the sheet says "Account: Test", never a plan name the person cannot buy. */
+    val testAccount: Boolean = false,
 ) {
     val isFree: Boolean get() = id == "free"
 
@@ -27,6 +29,7 @@ data class PlanInfo(
                 id, o.str("name")?.takeIf { it.isNotBlank() } ?: id.replaceFirstChar { it.uppercase() },
                 maxSeconds = l?.int("max_seconds"), resolutions = l?.arr("resolutions")?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } ?: emptyList(),
                 watermarkForced = l?.bool("watermark_forced") ?: false, photosPerVideo = l?.int("photos_per_video"), storageBytes = l?.num("storage_bytes")?.toLong(),
+                testAccount = o.bool("test_account") ?: false,
             )
         }
     }

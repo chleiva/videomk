@@ -54,11 +54,11 @@ import java.util.Date
 /**
  * Credits, as a sheet that answers the three questions a person has there: how many, when more arrive, and what the plan allows. The number, one line about the
  * next free credit (hidden when the server grants none), the plan with its limits, what is in the balance and when it ends, and the price rule in one line.
- * Nothing can be bought yet (`can_upgrade` is false): the plans are named as coming, and there is no button that leads nowhere.
+ * Nothing can be bought yet (`can_upgrade` is false): on the Free plan the plans are named as coming, and there is no button that leads nowhere. The rules are in [com.videomk.app.core.CreditsSheetModel] (R263).
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun CreditsSheet(app: AppViewModel, onDismiss: () -> Unit, fourKMultiplier: Int? = null) {
+fun CreditsSheet(app: AppViewModel, onDismiss: () -> Unit) {
     val state by app.state.collectAsState()
     LaunchedEffect(Unit) { app.refreshWallet() }
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Vmk.colors.surface, shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet)) {
@@ -66,38 +66,29 @@ fun CreditsSheet(app: AppViewModel, onDismiss: () -> Unit, fourKMultiplier: Int?
             SheetHeader(stringResource(R.string.wallet_title), onDismiss, closeTag = "creditsClose")
             val w = state.wallet
             if (w == null) { Box(Modifier.fillMaxWidth().heightIn(min = 120.dp), contentAlignment = Alignment.Center) { LiveRing(size = 28.dp) }; return@Column }
-            // the unlimited test account is a debug-build thing only: a release build shows the plain number
-            val unlimited = w.unlimited && com.videomk.app.BuildConfig.DEBUG
-            val number = if (unlimited) "∞" else "${w.balance}"
-            val word = pluralStringResource(R.plurals.wallet_credit_word, if (unlimited) 2 else w.balance)
-            val spoken = stringResource(R.string.wallet_hero_desc, "$number $word")
-            Row(Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }.testTag("balanceCard"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+            // R263: one rule everywhere (the wallet's `unlimited`, in every build): the word, never the 999 the server keeps for older apps
+            val m = com.videomk.app.core.CreditsSheetModel.of(w)
+            Row(Modifier.semantics(mergeDescendants = true) { contentDescription = m.heroSpoken }.testTag("balanceCard"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
                 Icon(Sym.Bolt, null, tint = Vmk.colors.primary, modifier = Modifier.size(32.dp))
-                Text(number, style = VmkType.hero, color = Vmk.colors.text, modifier = Modifier.testTag("balanceValue"))
-                Text(word, style = MaterialTheme.typography.titleMedium, color = Vmk.colors.textSecondary, modifier = Modifier.padding(top = Vmk.space.l))
+                Text(m.heroValue, style = VmkType.hero, color = Vmk.colors.text, modifier = Modifier.testTag("balanceValue"))
+                m.heroWord?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Vmk.colors.textSecondary, modifier = Modifier.padding(top = Vmk.space.l)) }
             }
+            m.unlimitedLine?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.text, modifier = Modifier.testTag("unlimitedLine")) }
             // when more arrive: only when the server really grants a free credit
-            w.nextFreeAt?.takeIf { w.nextFreeCredits > 0 }?.let { at ->
+            w.nextFreeAt?.takeIf { m.showNextFree && w.nextFreeCredits > 0 }?.let { at ->
                 Text(pluralStringResource(R.plurals.wallet_next_free_credit, w.nextFreeCredits, com.videomk.app.core.PlanText.freeCredit(at)), style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.text, modifier = Modifier.testTag("nextFreeCredit"))
             }
             // free videos paused or not available: the server's own sentence
-            w.plans.free?.takeIf { !it.available && it.message != null && w.balance == 0 }?.let { f ->
+            w.plans.free?.takeIf { !m.unlimited && !it.available && it.message != null && w.balance == 0 }?.let { f ->
                 Text(f.message!! + (f.resumesAt?.let { " " + stringResource(R.string.stop_resumes, com.videomk.app.core.PlanText.moment(it)) } ?: ""), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("freeMessage"))
             }
             VmkGroup(onSheet = true) {
-                w.plans.plan?.let { plan ->
-                    val limits = listOfNotNull(
-                        plan.maxSeconds?.let { stringResource(R.string.wallet_plan_longest, com.videomk.app.core.Lengths.short(it / 60.0)) },
-                        plan.resolutions.lastOrNull()?.let { if (it.lowercase() == "2160p") "4K" else it },
-                        if (plan.watermarkForced) stringResource(R.string.wallet_plan_watermark) else null,
-                    ).joinToString(" · ").ifEmpty { null }
-                    VmkRow(stringResource(R.string.wallet_plan), Modifier.testTag("planRow"), subtitle = limits, value = plan.name)
-                }
-                // what the balance is made of and when each part ends; never "no credits" above a balance
-                for (b in w.buckets.filter { it.remaining > 0 }) VmkRow(bucketTitle(b.kind), Modifier.testTag("bucketRow"), subtitle = expiry(b), value = "${b.remaining}")
+                if (m.planLabel != null && m.planValue != null) VmkRow(m.planLabel, Modifier.testTag("planRow"), subtitle = m.planLimits, value = m.planValue)
+                // what the balance is made of and when each part ends; never "no credits" above a balance (and none for an unlimited account)
+                if (m.showBuckets) for (b in w.buckets.filter { it.remaining > 0 }) VmkRow(bucketTitle(b.kind), Modifier.testTag("bucketRow"), subtitle = expiry(b), value = "${b.remaining}")
             }
-            Text(listOfNotNull(stringResource(R.string.wallet_how_short), fourKMultiplier?.let { stringResource(R.string.wallet_how_4k, it) }).joinToString(" "), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("creditsExplainer"))
-            if (w.plans.plan != null && !w.plans.canUpgrade) Text(stringResource(R.string.plans_coming_soon), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("plansSoon"))
+            Text(m.explainer, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("creditsExplainer"))
+            if (m.showComingSoon) Text(stringResource(R.string.plans_coming_soon), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("plansSoon"))
         }
     }
 }

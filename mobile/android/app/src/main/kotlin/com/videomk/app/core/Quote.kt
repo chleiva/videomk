@@ -40,6 +40,8 @@ data class QuoteResult(
     val credits: Int, val balance: Int?, val enough: Boolean?, val unlimited: Boolean,
     val etaLowSeconds: Double?, val etaHighSeconds: Double?, val capacity: QuoteCapacity?, val limits: QuoteLimits?,
     val allowed: Boolean, val issues: List<QuoteIssue>, val notReady: Int, val priceToken: String?, val creditScale: Int, val model: String?, val minutes: Double?,
+    /** R263: `eta_seconds.expected` (the server's p50 of the run after the upload); null from an older server. */
+    val etaExpectedSeconds: Double? = null,
 ) {
     companion object {
         /** Null when the answer has no usable `credits` (the caller then falls back to the phone's own price). */
@@ -55,7 +57,7 @@ data class QuoteResult(
             val eta = o.obj("eta_seconds")
             return QuoteResult(
                 credits = credits, balance = o.int("balance"), enough = o.bool("enough"), unlimited = o.bool("unlimited") ?: false,
-                etaLowSeconds = eta?.num("low"), etaHighSeconds = eta?.num("high"), capacity = cap, limits = lim,
+                etaLowSeconds = eta?.num("low"), etaHighSeconds = eta?.num("high"), etaExpectedSeconds = eta?.num("expected")?.takeIf { it > 0 }, capacity = cap, limits = lim,
                 allowed = o.bool("allowed") ?: issues.isEmpty(), issues = issues, notReady = o.obj("attachments")?.arr("not_ready")?.size ?: 0,
                 priceToken = o.str("price_token")?.takeIf { it.isNotBlank() }, creditScale = (o.int("credit_scale") ?: 1).coerceAtLeast(1), model = o.str("model"), minutes = o.num("minutes"),
             )
@@ -136,8 +138,8 @@ object QuoteRules {
 
     // ---- the time line (spec 3.9)
 
-    /** Seconds the line is made from: `eta.high`, never the optimistic end. */
-    fun etaSeconds(price: Price): Double? = price.result?.etaHighSeconds
+    /** Seconds the line is made from: the server's `expected` (R263, its own rounding of the whole run), else `eta.high` as before; never the optimistic end. */
+    fun etaSeconds(price: Price): Double? = price.result?.let { it.etaExpectedSeconds ?: it.etaHighSeconds }
 
     // ---- more than fits (spec 3.10)
 

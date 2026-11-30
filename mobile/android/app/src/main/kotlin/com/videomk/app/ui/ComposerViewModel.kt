@@ -491,7 +491,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
             dictationIds = better.ids.list, clipIds = readyClipIds,
             libraryChoices = if (ready != null) emptyMap() else libraryClipper.choices() + wholeChoices,
             waits = wholeWaits + clipWaits, phoneVideos = if (ready != null) 0 else wholeItems.size + clips.size,
-            etaSeconds = quoteView.result?.etaHighSeconds,
+            etaSeconds = quoteView.result?.let { it.etaExpectedSeconds ?: it.etaHighSeconds },   // R263: the server's expected, else high as before
             // what "Edit and send again" brings back if the request is refused or fails (the words always come back; this is the rest)
             restore = com.videomk.app.core.RestoreSnapshot(library.toList() + wholeReady.mapNotNull { it.item }, libraryClipper.choices() + wholeChoices, if (ready != null) emptyList() else clipper.visible.filter { it.ready && it.serverId != null }),   // R253: a whole video that is ready comes back as a library video (the server still holds its transient copy)
             priceToken = if (ready != null) null else quoteToken,

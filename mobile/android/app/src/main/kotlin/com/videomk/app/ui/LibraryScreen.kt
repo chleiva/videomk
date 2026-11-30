@@ -402,7 +402,8 @@ fun rememberMakingSnapshot(video: VideoItem, state: AppState): MakingSnapshot {
     // R253 (C4): the server's own words for the phase, as they are ("Watching your videos (1 of 3)", localized by the server), with their real share; the time left from the server's estimate at Create, never invented
     val phase = video.serverPhase
     val withPhase = com.videomk.app.core.ProgressPhases.overlay(base, phase)
-    val left = state.etas[video.id]?.let { com.videomk.app.core.EtaLine.left(it, now) }?.let { com.videomk.app.core.EtaLine.text(it) }
+    // R263: the server's own line while it is being made (shown as it is, no local countdown); the phone's estimate from Create only when the server sends none
+    val left = com.videomk.app.core.EtaLine.timeLeft(video.eta, state.etas[video.id], now)
     return if (left != null) withPhase.copy(eta = left) else withPhase
 }
 

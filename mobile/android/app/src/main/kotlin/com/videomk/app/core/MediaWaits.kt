@@ -188,5 +188,15 @@ object EtaLine {
         return Left.Minutes(CreateAttach.estimateValue(CreateAttach.estimate(remaining) ?: CreateAttach.Estimate.Minutes(3)))
     }
 
+    /**
+     * R263: the time line of a video being made. The server's own `eta.line` wins and is shown AS IT IS (already in the app's language; no clock on the phone changes it between polls, so
+     * the same answer is the same text and a screen reader has nothing new to say). When the server sent no `eta` (an older server, or a row without it) the quote's estimate kept at Create counts down as before.
+     */
+    fun timeLeft(server: ServerEta?, local: Pair<Double, Long>?, nowMillis: Long): String? =
+        serverLine(server) ?: left(local, nowMillis)?.let { text(it) }
+
+    /** The server's line as received; a stalled or late answer without words gets the calm "Taking longer than usual". Null when there is nothing to say. */
+    fun serverLine(eta: ServerEta?): String? = eta?.let { it.line ?: if (it.stalled || it.late) Txt.s(R.string.eta_stalled) else null }
+
     fun text(l: Left): String = when (l) { is Left.Minutes -> Txt.s(R.string.cx_eta_left, l.text); Left.Overrun -> Txt.s(R.string.cx_eta_overrun) }
 }

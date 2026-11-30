@@ -92,6 +92,8 @@ data class VideoItem(
     val serverPhase: ServerPhase? = null,
     /** R253: what a finished video used (`used {photos, clips, total, sources, moments}`); null when the server does not say. */
     val used: UsedCounts? = null,
+    /** R263 (docs/ETA_CALCULATOR_2026-11-30.md section 7): the server's time left for a video being made; null from an older server or for a row without it (the phone's own estimate is the fallback). */
+    val eta: ServerEta? = null,
 ) {
     /** Width over height of the frame, from the server's `aspect` ("16:9", "9:16", "1:1", "4:5"); landscape 16:9 when it is absent (older videos). */
     val frameRatio: Float get() = VideoItem.ratioOf(aspect)
@@ -126,7 +128,7 @@ data class VideoItem(
             retryKind = RetryKind.fromServer(o.str("retry_kind")),
             userMessage = o.str("user_message")?.trim()?.takeIf { it.isNotEmpty() },
             gateFailed = o.bool("gate_failed") == true,
-            serverPhase = ServerPhase.fromJson(o), used = UsedCounts.fromJson(o.obj("used")),
+            serverPhase = ServerPhase.fromJson(o), used = UsedCounts.fromJson(o.obj("used")), eta = ServerEta.fromJson(o.obj("eta")),
             leftOutCount = o.obj("left_out")?.int("count") ?: 0,
             leftOutLine = o.str("left_out_line")?.trim()?.takeIf { it.isNotEmpty() && (o.obj("left_out")?.int("count") ?: 1) > 0 },
         )
@@ -151,6 +153,22 @@ data class ServerPhase(val kind: Kind, val done: Int?, val total: Int?, val line
                 when (raw) { "preparing" -> Kind.Preparing; "understanding" -> Kind.Understanding; "cutting" -> Kind.Cutting; "retrying" -> Kind.Retrying; else -> Kind.Other },
                 o.int("phase_done")?.let { d -> if (total != null) d.coerceIn(0, total) else d.coerceAtLeast(0) }, total, o.str("phase_line")?.trim()?.takeIf { it.isNotEmpty() },
             )
+        }
+    }
+}
+
+/**
+ * R263: `eta` of a video being made: the server's own time left (`left_s`), already worded in the app's language (`line`). The phone shows [line] as it is and never counts down between polls;
+ * [stalled] and [late] only change which calm words are used when the server sent none. Null when there is nothing to show (no line and not stalled).
+ */
+data class ServerEta(val line: String?, val stalled: Boolean, val late: Boolean, val expectedSeconds: Double?, val updatedAt: String?) {
+    companion object {
+        fun fromJson(o: JsonObject?): ServerEta? {
+            o ?: return null
+            val line = o.str("line")?.trim()?.takeIf { it.isNotEmpty() }
+            val stalled = o.bool("stalled") == true
+            if (line == null && !stalled) return null
+            return ServerEta(line, stalled, o.bool("late") == true, o.obj("left_s")?.num("expected"), o.str("updated_at"))
         }
     }
 }

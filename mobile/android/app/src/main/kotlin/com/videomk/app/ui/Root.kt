@@ -191,7 +191,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
         undoItem?.let { UndoBar(it, onUndo = { container.undo.undo() }) }
     }
     }
-    if (creditsOpen) CreditsSheet(app, onDismiss = { creditsOpen = false }, fourKMultiplier = composer.caps.fourKMultiplier)
+    if (creditsOpen) CreditsSheet(app, onDismiss = { creditsOpen = false })
     feedbackFrom?.let { FeedbackSheet(container.feedbackApi, container.feedbackDraft, it, onClose = { feedbackFrom = null }) }
     val appState = app.state.collectAsState().value
     RatingHost(container, onLibrary = route == "library", creating = route == "create" || appState.pending.any { it.state == com.videomk.app.core.PendingVideo.State.Sending })
