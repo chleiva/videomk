@@ -140,7 +140,7 @@
     <string name="editor_delete_scene">Eliminar escena</string>
     <string name="editor_rendering_final">Publicando tu video</string>
     <string name="editor_rendering_preview">Creando tu vista previa</string>
-    <string name="editor_rendering_body">Solo se vuelven a crear las escenas que cambiaste, así que suele ser rápido. No puedes editar mientras se procesa.</string>
+    <string name="editor_rendering_body">Solo se vuelven a crear las escenas que cambiaste. Puedes cerrar esta pantalla: tu video sigue en marcha y estará en Videos cuando esté listo.</string>
     <string name="editor_done_published">Publicado</string>
     <string name="editor_done_preview">Vista previa lista</string>
     <string name="editor_done_draft_note">Esto es un borrador. Publica desde el editor para crear el video en calidad completa.</string>

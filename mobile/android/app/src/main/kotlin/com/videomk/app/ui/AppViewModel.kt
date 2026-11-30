@@ -841,6 +841,18 @@ class AppViewModel(
 
     fun noteEdited() { _editRevision.update { it + 1 } }
 
+    /** The person left the editor while the video was still being re-made: the app keeps watching, so the player and Videos show the new version when it is ready. */
+    fun watchEdit(id: String) {
+        val b = backend ?: return
+        viewModelScope.launch {
+            repeat(225) {   // about 15 minutes
+                kotlinx.coroutines.delay(POLL_MILLIS)
+                val s = try { b.editorSnapshot(id) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+                if (s != null && s.editState != com.videomk.app.core.EditState.Rendering) { noteEdited(); return@launch }
+            }
+        }
+    }
+
     companion object {
         const val POLL_MILLIS = 4000L
         /** Wait before the one same-key replay of a create whose answer was lost. */

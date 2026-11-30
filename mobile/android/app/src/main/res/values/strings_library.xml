@@ -140,7 +140,7 @@
     <string name="editor_delete_scene">Delete scene</string>
     <string name="editor_rendering_final">Publishing your video</string>
     <string name="editor_rendering_preview">Making your preview</string>
-    <string name="editor_rendering_body">Only the scenes you changed are re-made, so this is usually quick. You can\'t edit while it renders.</string>
+    <string name="editor_rendering_body">Only the scenes you changed are re-made. You can close this screen: your video keeps going and will be in Videos when it is ready.</string>
     <string name="editor_done_published">Published</string>
     <string name="editor_done_preview">Preview ready</string>
     <string name="editor_done_draft_note">This is a draft. Publish from the editor to make the full-quality video.</string>

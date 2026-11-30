@@ -170,7 +170,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
         composable("editor/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
             val id = entry.arguments?.getString("id").orEmpty()
             val vm: EditorViewModel = viewModel(entry, key = "editor-$id", factory = viewModelFactory { initializer { EditorViewModel(id, container.backend, onChanged = { app.noteEdited() }) } })
-            EditorScreen(vm, onClose = { nav.popBackStack() })
+            EditorScreen(vm, onClose = { if (vm.state.value.isLocked) app.watchEdit(id); nav.popBackStack() })   // leaving while it is being made is allowed: the app keeps watching
         }
         composable("settings") {
             val d = app.deletion

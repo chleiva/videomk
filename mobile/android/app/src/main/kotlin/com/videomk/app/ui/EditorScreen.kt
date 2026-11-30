@@ -106,7 +106,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
 
     fun requestClose() { if (state.isDirty && state.phase == EditorPhase.Editing) confirmDiscard = true else onClose() }
 
-    BackHandler(enabled = selected == null && !state.isLocked) { requestClose() }
+    BackHandler(enabled = selected == null) { requestClose() }   // also while a video is being made: the work goes on at the server, the person is never held on this screen (owner report 30 Nov: "I cannot exit")
 
     val sel = selected
     if (sel != null && state.phase == EditorPhase.Editing) {
@@ -117,7 +117,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
     Scaffold(
         containerColor = Vmk.colors.background,
         topBar = {
-            VmkTopBar(title = stringResource(R.string.editor_title), onBack = { if (!state.isLocked) requestClose() }, close = true, backTag = "closeEditor") {
+            VmkTopBar(title = stringResource(R.string.editor_title), onBack = { requestClose() }, close = true, backTag = "closeEditor") {
                 if (state.phase == EditorPhase.Editing) {
                     TextAction(stringResource(if (reorder) R.string.common_done else R.string.editor_reorder), { reorder = !reorder }, Modifier.testTag("reorderToggle"))
                 }
