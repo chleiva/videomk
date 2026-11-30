@@ -397,11 +397,50 @@ def enforce(plan: Dict[str, Any], policy: Optional[Policy], sanitize: Optional[A
 
 
 # ----------------------------------------------------------------------------- the timeline
-def link(scenes: List[Dict[str, Any]]) -> int:
+def _has_media(p: Dict[str, Any]) -> bool:
+    return bool(p.get("photo") or p.get("photos") or p.get("user_clip"))
+
+
+def inherit_backdrops(scenes: List[Dict[str, Any]]) -> int:
+    """R274 pass 2: the cartoon world stays behind the person's media. A presenter scene that shows the person's photo or video and has NO backdrop of its own takes the backdrop of the NEAREST presenter
+    scene that has one of its own (the earlier one first, else the later one: a video that opens on media takes the first world it shows later), so a run of consecutive media scenes shares ONE world
+    and the world never changes between them. It is DATA, written into the scene's props here (so the timeline and the chunk hash carry it; `backdrop_inherited` marks it), never a planner rule. A video
+    with no backdrop at all keeps the plain stage. Idempotent: what an earlier call inherited is taken off first. Pure; -> how many scenes inherited one."""
+    pres = [sc for sc in scenes if sc.get("type") == "presenter"]
+    for sc in pres:
+        p = sc.get("props") or {}
+        if p.pop("backdrop_inherited", None):
+            p.pop("backdrop", None)
+    own = [(i, str((sc.get("props") or {}).get("backdrop") or "")) for i, sc in enumerate(pres)]
+    own = [(i, b) for i, b in own if b]
+    n = 0
+    if not own:
+        return 0
+    for i, sc in enumerate(pres):
+        p = sc.get("props") or {}
+        if p.get("backdrop") or not _has_media(p):
+            continue
+        before = [b for j, b in own if j < i]
+        p["backdrop"] = before[-1] if before else next(b for j, b in own if j > i)
+        p["backdrop_inherited"] = True
+        n += 1
+    return n
+
+
+def link(scenes: List[Dict[str, Any]], media_layout: Optional[str] = None) -> int:
     """Timeline step (engine/timeline.py): every `presenter` scene learns the words it speaks and when (`speech`, scene time: its gestures and mouth come from them),
     whether the character walks in (`enter`: not when the scene before already showed it on the same side), a seed of its own, where in the video it starts (`at`:
     the characters' breathing, weight and rest pose run on the video's clock, so they do not jump at a cut) and, in a conversation, who spoke in the scene before
     and who speaks in the next one (`prev_speaker`, `next_speaker`: a listener keeps its hands together across the cut). Pure; -> how many scenes."""
+    from . import cartoon_hero
+
+    if cartoon_hero.resolve(media_layout) == "hero":   # (the classic layout keeps the world exactly as it was: a media scene without a backdrop stays on the plain stage)
+        inherit_backdrops(scenes)
+    else:
+        for sc in scenes:
+            p = sc.get("props") or {}
+            if sc.get("type") == "presenter" and p.pop("backdrop_inherited", None):
+                p.pop("backdrop", None)
     n = 0
     prev: Optional[Dict[str, Any]] = None
     for i, sc in enumerate(scenes):

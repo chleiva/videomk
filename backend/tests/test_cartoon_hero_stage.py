@@ -132,11 +132,12 @@ def test_the_narrator_stands_beside_a_vertical_or_square_picture_and_below_a_wid
         x0, y0, x1, y1 = lay["screen"]
         b = _boxes(lay, aspect, {"character": CAST[0]})[0]
         if lay["media_mode"] == "beside":
-            assert b[0] * ctx.frame.W >= x1 - 1e-6 and r < 1.12 or aspect == "16:9", (aspect, name)               # at the right of the screen
+            assert b[0] * ctx.frame.W >= x1 - 1e-6 and r < 1.12 or aspect == "16:9" or r >= 1.12, (aspect, name)     # at the right of the screen
             assert abs(lay["ground"] - y1) <= 0.04 * ctx.frame.H                                                    # bottom-aligned with it (within the gap the caption band leaves)
         else:
-            assert b[1] * ctx.frame.H >= y1 - 1e-6 and r >= 1.12 and aspect != "16:9", (aspect, name)             # under the screen
+            assert b[1] * ctx.frame.H >= y1 - 1e-6 and aspect != "16:9", (aspect, name)                           # under the screen (pass 2: a square picture may take it, see the square test)
     assert {pe.layout(_props(aspect, 0.5625, 1, "drawn"), ctx)["media_mode"]} == {"beside"}
+    assert {pe.layout(_props(aspect, 1.7778, 1, "drawn"), ctx)["media_mode"]} == ({"beside"} if aspect == "16:9" else {"below"})
 
 
 # the design's screen areas (the doc's table, share of the frame) and what is measured on the real layout; every row has its tolerance
@@ -191,6 +192,8 @@ def test_no_known_shape_yet_uses_the_natural_row_of_the_frame_and_a_moment_that_
 
 def test_the_silhouette_and_size_data_of_the_table_are_honest():
     measured = sp.silhouettes()
+    for cid, above in CH.ABOVE.items():                                                                     # pass 2: the heads' height the screen is spaced from
+        assert above - 3.0 <= measured[cid]["above"] * 1.0 <= above + 0.5, cid
     for cid, (left, right) in CH.SIL.items():
         assert measured[cid]["right"] <= right + 0.5 and -measured[cid]["left"] <= left + 0.5, cid           # the table never understates a character's reach
         assert CH.SIZE[cid] == pe.CAST[cid]["size"], cid
@@ -452,3 +455,185 @@ def test_the_screen_grows_from_92_percent_as_it_fades_in_and_is_full_size_from_0
     early, late = edge(0.30), edge(1.0)
     assert late is not None and abs(late - x0) <= 5
     assert early is None or early > late + 2                                                                # smaller while it is still growing
+
+
+# ============================================================================= 6. pass 2: the world behind the media, the square row, the group centred, the spacing, one screen per picture
+BD = sz.PROC_ID
+
+
+def _linked(specs, mode=None):
+    """scenes from [(has_media, backdrop or None)] -> linked scenes"""
+    sc = []
+    for i, (media, bd) in enumerate(specs):
+        props = {"character": "ines", **({"backdrop": bd} if bd else {}), **({"photo": "P1", "asset": "a.jpg", "ratio": 0.75} if media else {"heading": "Hello"})}
+        sc.append({"id": f"{i:08x}", "type": "presenter", "start": i * 4.0, "duration": 4.0, "props": props, "words": []})
+    pp.link(sc, mode)
+    return sc
+
+
+def _bds(sc):
+    return [s["props"].get("backdrop") for s in sc]
+
+
+def test_a_media_scene_without_a_world_takes_the_nearest_one_earlier_first_then_later():
+    # none in the whole video: the plain stage stays
+    sc = _linked([(True, None), (False, None), (True, None)])
+    assert _bds(sc) == [None, None, None] and not any(s["props"].get("backdrop_inherited") for s in sc)
+    # only later ones: the first world the video shows
+    sc = _linked([(True, None), (True, None), (False, "A"), (False, "B")])
+    assert _bds(sc) == ["A", "A", "A", "B"]
+    # only earlier ones
+    sc = _linked([(False, "A"), (False, "B"), (True, None), (True, None)])
+    assert _bds(sc) == ["A", "B", "B", "B"]
+    # both: the earlier one wins, and a run of consecutive media scenes shares ONE world
+    sc = _linked([(False, "A"), (True, None), (True, None), (True, None), (False, "B"), (True, None)])
+    assert _bds(sc) == ["A", "A", "A", "A", "B", "B"]
+    assert [bool(s["props"].get("backdrop_inherited")) for s in sc] == [False, True, True, True, False, True]
+    # a media scene with a world of its own keeps it; a scene without media never gets one
+    sc = _linked([(False, "A"), (True, "C"), (True, None), (False, None)])
+    assert _bds(sc) == ["A", "C", "C", None]
+
+
+def test_inheriting_is_data_in_the_timeline_idempotent_and_off_with_the_classic_layout():
+    specs = [(True, None), (True, None), (False, BD)]
+    sc = _linked(specs)
+    again = copy.deepcopy(sc)
+    pp.link(again)
+    assert again == sc                                                                                          # the same scenes, linked twice: the same result
+    classic = _linked(specs, "classic")
+    assert _bds(classic) == [None, None, BD]                                                                    # classic: the stage as it was
+    sc2 = copy.deepcopy(sc)
+    pp.link(sc2, "classic")
+    assert _bds(sc2) == [None, None, BD] and not any(s["props"].get("backdrop_inherited") for s in sc2)       # (and takes what an earlier link inherited off again)
+    tl = {"fps": 30, "width": 1080, "height": 1920, "theme": "sunrise", "captions": True, "language": "en", "scenes": sc, "duration": 12.0, "outro": False}
+    own = [{**s, "props": {k: v for k, v in s["props"].items() if k not in ("backdrop", "backdrop_inherited")}} for s in sc]
+    assert chunk_plan(tl, 4)[0]["hash"] != chunk_plan({**tl, "scenes": own}, 4)[0]["hash"]                    # the world is part of the chunk hash
+
+
+def test_the_real_timeline_hands_the_world_to_media_scenes_and_the_knob_switches_it_off():
+    plan = _plan()
+    beats = plan["beats"]
+    assert len(beats) >= 3
+    for b in beats:
+        b["scene"] = {"type": "presenter", "props": {"character": "ines", "heading": "x"}}
+    beats[0]["scene"]["props"].update({"photo": "P1", "asset": "a.jpg", "ratio": 1.5})
+    beats[-1]["scene"]["props"]["backdrop"] = BD
+    hero = build_timeline(plan, [{"duration": 3.0}] * len(beats), video_id="v")
+    assert hero["scenes"][0]["props"]["backdrop"] == BD and hero["scenes"][0]["props"]["backdrop_inherited"] is True
+    classic = build_timeline({**plan, "cartoon_media_layout": "classic"}, [{"duration": 3.0}] * len(beats), video_id="v")
+    assert "backdrop" not in classic["scenes"][0]["props"]
+
+
+def test_a_media_scene_that_inherited_a_world_is_drawn_on_it_receded():
+    media = {"photo": "P1", "asset": "a.jpg", "ratio": 0.75}
+    plain = _scene_frame({"character": "ines", **media}, 3.0)                                                   # no world anywhere: the plain stage
+    sc = _linked([(True, None), (False, BD)])
+    sc[0]["props"].update(media)
+    inherited = _scene_frame({**sc[0]["props"]}, 3.0)
+    own = _scene_frame({"character": "ines", "backdrop": BD, **media}, 3.0)
+    assert not np.array_equal(np.asarray(plain), np.asarray(inherited))                                         # the world is there
+    assert np.array_equal(np.asarray(inherited)[:200], np.asarray(own)[:200])                                   # and it is the same receded world a scene of its own would get
+    assert _sat(_world(inherited)) < _sat(_world(_scene_frame({"character": "ines", "backdrop": BD, "heading": "x", "points": ["a"]}, 3.0)))
+
+
+def _group(lay, aspect, props):
+    """the group's vertical extent: the screen and every guide's body box"""
+    fr = Frame.parse(aspect, "1080p")
+    bs = _boxes(lay, aspect, props)
+    return min([lay["screen"][1]] + [b[1] * fr.H for b in bs]), max([lay["screen"][3]] + [b[3] * fr.H for b in bs])
+
+
+@pytest.mark.parametrize("aspect", ASPECTS)
+@pytest.mark.parametrize("backdrop", ["plan", "drawn", None])
+@pytest.mark.parametrize("n", [1, 2, 3])
+def test_the_screen_and_the_guides_are_one_group_centred_between_the_top_safe_zone_and_the_caption_band(aspect, backdrop, n):
+    ctx = _ctx(aspect)
+    fr = ctx.frame
+    top, bottom = float(fr.margin_top), sz.caption_top(fr) * fr.H
+    for name, r in SHAPES.items():
+        props = _props(aspect, r, n, backdrop)
+        lay = pe.layout(props, ctx)
+        g0, g1 = _group(lay, aspect, props)
+        assert g0 >= top and g1 <= bottom, (aspect, name, n)
+        assert abs((g0 + g1) / 2.0 - (top + bottom) / 2.0) <= 0.02 * fr.H, (aspect, name, n, round(g0), round(g1))   # centred within 2 % of the height
+
+
+@pytest.mark.parametrize("aspect", ASPECTS)
+@pytest.mark.parametrize("n", [1, 2, 3])
+def test_the_spacing_between_the_screen_and_the_guides_is_small_and_the_same_in_every_shape(aspect, n):
+    ctx = _ctx(aspect)
+    fr = ctx.frame
+    seen = {"below": [], "beside": []}
+    for name, r in SHAPES.items():
+        props = _props(aspect, r, n, "drawn")
+        lay = pe.layout(props, ctx)
+        scr = lay["screen"]
+        bs = _boxes(lay, aspect, props)
+        gap = (min(b[1] * fr.H for b in bs) - scr[3]) if lay["media_mode"] == "below" else (min(b[0] * fr.W for b in bs) - scr[2])
+        want = CH.GAP_Y * fr.H if lay["media_mode"] == "below" else CH.SIDE_GAP * fr.W
+        assert want - 1.0 <= gap <= want + 0.014 * (fr.H if lay["media_mode"] == "below" else fr.W), (aspect, n, name, lay["media_mode"], round(gap, 1), round(want, 1))
+        seen[lay["media_mode"]].append(gap)
+    for mode, gaps in seen.items():
+        assert not gaps or max(gaps) - min(gaps) <= 0.012 * fr.H, (aspect, n, mode, gaps)                       # one spacing per arrangement, whatever the picture's shape
+
+
+@pytest.mark.parametrize("aspect", ["9:16", "4:5", "1:1"])
+@pytest.mark.parametrize("n", [1, 2, 3])
+def test_the_guides_under_a_screen_take_the_height_that_is_left_up_to_the_rows_size_and_never_less_than_the_floor(aspect, n):
+    ctx = _ctx(aspect)
+    fr = ctx.frame
+    spec = CH.LAYOUT[aspect]["wide"][3]
+    for name, r in SHAPES.items():
+        props = _props(aspect, r, n, "drawn")
+        lay = pe.layout(props, ctx)
+        if lay["media_mode"] != "below":
+            continue
+        fig = 300.0 * (lay.get("figures") or [lay])[0]["ppu"] / fr.H
+        g0, g1 = _group(lay, aspect, props)
+        assert CH.MIN_FIG - 1e-6 <= fig <= spec + 1e-6, (aspect, n, name, fig)
+        assert fig >= spec - 1e-6 or (g1 - g0) >= (sz.caption_top(fr) * fr.H - fr.margin_top) - 0.07 * fr.H, (aspect, n, name)   # smaller than the row's size only when the screen needs the room
+
+
+def test_the_square_row_in_a_vertical_frame_is_larger_and_balanced_and_the_numbers():
+    """9:16 and 4:5: a square picture used to sit low beside the guides (9:16: y 708 to 1371, the top 40 % empty, 21.2 % of the frame; 3 guides 8.9 %)."""
+    old = {("9:16", 1): 0.212, ("9:16", 2): 0.166, ("9:16", 3): 0.089}
+    for aspect in ("9:16", "4:5"):
+        ctx = _ctx(aspect)
+        fr = ctx.frame
+        for n in (1, 2, 3):
+            props = _props(aspect, 1.0, n, "plan")
+            lay = pe.layout(props, ctx)
+            g0, g1 = _group(lay, aspect, props)
+            area = _frac(lay, fr)
+            if aspect == "9:16":
+                assert area >= old[(aspect, n)] * 1.05 and area >= 0.22, (aspect, n, round(area, 3))       # 9:16: 0.228 (one guide: +7 %), 0.228 (two: +37 %), 0.228 (three: 2.6 x)
+                assert lay["media_mode"] == "below" and lay["screen"][1] <= fr.margin_top + 30          # the width taken, the guides under it, the top of the band used
+                assert (g0 - fr.margin_top) <= 0.03 * fr.H                                              # no longer 40 % of the frame empty at the top
+            else:
+                assert area >= 0.31, (aspect, n, round(area, 3))                                         # 4:5 stays beside (the picture is as large there as under): 0.318, centred
+
+
+def test_a_scene_with_several_photos_sizes_the_screen_to_each_picture_and_the_guides_never_move():
+    ratios = [1.7778, 0.75, 1.3333]
+    for aspect in ("9:16", "4:5"):
+        ctx = _ctx(aspect)
+        for n in (1, 2):
+            props = {"character": CAST[0], "photos": ["P1", "P2", "P3"], "assets": ["a", "b", "c"], "asset": "a", "ratios": ratios, "backdrop": sz.PROC_ID, **({"cast": CAST[:n]} if n > 1 else {})}
+            lay = pe.layout(props, ctx)
+            assert len(lay["screens"]) == 3 and lay["media_layout"] == "hero"
+            for scr, r in zip(lay["screens"], ratios):
+                assert abs((scr[2] - scr[0]) / (scr[3] - scr[1]) - r) / r < 0.01, (aspect, n, r)             # each screen is its picture's own shape: no bars inside it
+                assert lay["content"][0] - 1e-6 <= scr[0] and scr[2] <= lay["content"][2] + 1e-6 and lay["content"][1] - 1e-6 <= scr[1] and scr[3] <= lay["content"][3] + 1e-6
+            bs = _boxes(lay, aspect, props)
+            for scr in lay["screens"]:
+                for b in bs:   # no screen touches a guide
+                    fr = ctx.frame
+                    assert b[2] * fr.W <= scr[0] + 1e-6 or b[0] * fr.W >= scr[2] - 1e-6 or b[3] * fr.H <= scr[1] + 1e-6 or b[1] * fr.H >= scr[3] - 1e-6
+            assert pe.layout(props, ctx) == lay                                                              # one layout per scene: the guides stand still while the pictures change
+
+
+def test_before_the_shapes_are_known_the_table_row_is_used_as_before():
+    for aspect in ("9:16", "16:9", "4:5"):
+        lay = pe.layout({"character": "ines", "photo": "P1", "backdrop": sz.PROC_ID}, _ctx(aspect))
+        assert lay["media_layout"] == "hero" and lay["screen"] == tuple(lay["content"])
+
