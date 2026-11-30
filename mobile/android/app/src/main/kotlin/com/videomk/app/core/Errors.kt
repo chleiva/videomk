@@ -27,6 +27,8 @@ sealed class ApiError : Exception() {
     data class FirstVideoBudget(val text: String? = null) : ApiError() { override val message: String get() = Txt.s(R.string.first_err_budget) }
     /** R249: Create answered 409 `price_changed`: the price now ([credits]) is above the quoted one ([quoted], null for an invalid token). Nothing was charged and nothing started; the screen shows the new price and the person taps Create again. */
     data class PriceChanged(val credits: Int, val quoted: Int?, val reason: String) : ApiError() { override val message: String get() = Txt.n(R.plurals.cx_price_changed, credits, credits) }
+    /** R269: the server wants the AI data consent first (403 `ai_consent_required`, only where the server switch is on): nothing was sent or charged; the app shows the consent sheet at the next tap. */
+    data object ConsentRequired : ApiError() { override val message: String get() = Txt.s(R.string.consent_err_required) }
     data object NotFound : ApiError() { override val message: String get() = Txt.s(R.string.err_not_found) }
     /** The safety check stopped the request (HTTP 400 `{status: "blocked"}` or a blocked brief). Nothing was charged. */
     data class Blocked(val text: String) : ApiError() { override val message: String get() = text }

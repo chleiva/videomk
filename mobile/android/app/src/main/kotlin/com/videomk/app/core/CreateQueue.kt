@@ -120,7 +120,7 @@ sealed interface QueueVerdict {
             val plain = RejectText.plain(e.message)
             // R228 (owner): a request the server refused as invalid ALWAYS offers "Edit and send again" (its words and attachments come back), whatever its sentence reads like: the same request would be refused the same way.
             // A daily limit or a short balance keeps Try again (the same request works later).
-            val deterministic = e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.FirstVideoBudget || e is ApiError.TooManyVideos || e is ApiError.Invalid || e is ApiError.PriceChanged || plain.editable
+            val deterministic = e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.FirstVideoBudget || e is ApiError.TooManyVideos || e is ApiError.Invalid || e is ApiError.PriceChanged || e is ApiError.ConsentRequired || plain.editable
             return Terminal(if (plain.editable) plain.text ?: e.message else e.message, editable = deterministic)
         }
     }

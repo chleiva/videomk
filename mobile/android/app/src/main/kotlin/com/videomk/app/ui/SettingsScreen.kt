@@ -53,7 +53,7 @@ import com.videomk.app.core.DeletionState
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    email: String?, onBack: () -> Unit, onSignOut: () -> Unit, onFeedback: (() -> Unit)? = null,
+    email: String?, onBack: () -> Unit, onSignOut: () -> Unit, onFeedback: (() -> Unit)? = null, onAiConsent: (() -> Unit)? = null,
     deletion: DeletionState = DeletionState.Idle, onDeleteAccount: ((String) -> Unit)? = null, onCancelDeletion: () -> Unit = {}, onDeletionClosed: () -> Unit = {},
     initialSheetOpen: Boolean = false, initialTyped: String = "",
 ) {
@@ -94,6 +94,9 @@ fun SettingsScreen(
                     VmkRow(stringResource(R.string.cx_settings_wait), Modifier.testTag("uploadsWifiSwitch"), subtitle = if (!waitForWifi) stringResource(R.string.cx_settings_always) else null, checked = waitForWifi, onCheckedChange = { waitForWifi = it; photoSettings.uploadsAlways = !it; uploadGate?.bump() })
                 }
             }
+            // R269: the AI data consent: the status, the same text as the first-use sheet, and "Withdraw permission" (docs/AI_CONSENT_AND_REPORT_2026-11-30.md)
+            val consent = com.videomk.app.ui.LocalContainerOrNull.current?.aiConsent
+            if (consent != null && onAiConsent != null) VmkGroup { AiConsentRow(consent, onAiConsent) }
             VmkGroup {
                 if (onFeedback != null) VmkRow(stringResource(R.string.feedback_title), Modifier.testTag("feedbackRow"), icon = Sym.Chat, trailing = Sym.ChevronRight, onClick = onFeedback, onClickLabel = stringResource(R.string.feedback_open))
                 val mailto = stringResource(R.string.settings_support_mailto)

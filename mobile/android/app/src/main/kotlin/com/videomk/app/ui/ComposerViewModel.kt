@@ -177,6 +177,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         d.onText = { text = it }
         d.textProvider = { text }
         d.onKeyboardFallback = { focusRequests++ }
+        d.consent = { container?.aiConsent?.isGranted ?: true }   // R269: a recording goes to the speech provider only after the person agreed
     }
     val dictation: DictationEngine get() = better
 
@@ -773,7 +774,7 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
         c.videoUpload?.takeIf { it.wholeFile }?.let { wholeController?.setLimits(it.whole) }
         com.videomk.app.core.PhotoLimits.follow(c.maxPhotos, c.planMaxPhotos)   // R230: how many photos one video takes is the server's number for this account
         caps = c; capsLoaded = true
-        if (fresh && c.fromServer) freshCaps++
+        if (fresh && c.fromServer) { freshCaps++; container?.aiConsent?.adoptIfUnknown(c.aiConsent) }   // R269: the consent status rides along with the options: no extra call at start
         if (c.fromServer && capsPhase != CapsPhase.Ready) capsPhase = CapsPhase.Ready   // any caller that got a server answer (Library, Media, Create) settles the line
         if (!touched) options = startOptions(c)
         else options = CreateDefaults.priced(options.copy(minutes = if (options.useSuggestedLength) options.minutes else CreateDefaults.withinPlan(options.minutes, c), style = if (c.lookPicker != null) "auto" else options.style), c)
@@ -927,6 +928,13 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun addVideo(pick: VideoPick): Boolean = clipper.add(pick)
     /** A batch from the picker: how many were taken (fewer than given when the video or today's clips run out). */
     fun addVideos(picks: List<VideoPick>, order: List<Long>? = null): Int {
+        // R269: a video is read by AI services as soon as it is added: ask first (once). Not now: nothing is read or sent.
+        val gate = container?.aiConsent
+        if (gate != null && !gate.isGranted) { viewModelScope.launch { if (gate.request()) addVideosNow(picks, order) }; return picks.take(remaining).size }
+        return addVideosNow(picks, order)
+    }
+
+    private fun addVideosNow(picks: List<VideoPick>, order: List<Long>? = null): Int {
         val take = picks.take(remaining)
         val c = caps.videoUpload
         // R253: where the server says `whole_file`, a phone video longer than the light threshold is NOT cut: it goes up whole (understood by the producer); a short one keeps the clip path

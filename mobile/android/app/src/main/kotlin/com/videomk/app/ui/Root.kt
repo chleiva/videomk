@@ -103,6 +103,8 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
     var seenCompletions by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(completions) }
     androidx.compose.runtime.LaunchedEffect(completions) { if (completions > seenCompletions) haptics.play(com.videomk.app.core.DesignTokens.Haptic.VideoReady); seenCompletions = completions }
     var feedbackFrom by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<FeedbackContext?>(null) }
+    var reportVideo by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }      // R269: "Report this video": the video's id
+    var consentSettings by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }          // R269: the AI data use sheet opened from Settings
     // photos picked in My media and sent to Create stay selected until the video is sent or the draft is discarded: back from Create returns to the same selection
     var pendingSelect by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var creditsOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
@@ -157,7 +159,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
             val detail: VideoDetailViewModel = viewModel(entry, key = "video-$id", factory = viewModelFactory { initializer { VideoDetailViewModel(application, container.backend, id) { container.ratingPrompt.recordCompletion(it) } } })
             // "Make another" needs to know what this server can make (a Short, the other language, a 30-second cut): the same capabilities Create uses
             androidx.compose.runtime.LaunchedEffect(Unit) { container.intake?.let { api -> runCatching { api.capabilities() }.getOrNull()?.let { composer.applyCapabilities(it); app.setRecovery(it.videoRecovery) } } }
-            VideoDetailScreen(app, detail, container.http, onFeedback = { feedbackFrom = FeedbackContext.AfterVideo }, onBack = { nav.popBackStack() }, onEdit = { nav.navigate("editor/$id") }, onMakeAnother = {
+            VideoDetailScreen(app, detail, container.http, onFeedback = { feedbackFrom = FeedbackContext.AfterVideo }, onReport = { reportVideo = id }, onBack = { nav.popBackStack() }, onEdit = { nav.navigate("editor/$id") }, onMakeAnother = {
                 composer.openCreate(container.createPrefs?.load(email)); nav.navigate("create")
             }, caps = composer.caps, onRemix = { prompt, kind ->
                 composer.openCreate(container.createPrefs?.load(email)); composer.startRemix(prompt, kind); nav.navigate("create")
@@ -175,7 +177,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
             val ds = d?.state?.collectAsState()?.value ?: DeletionState.Idle
             SettingsScreen(
                 email, onBack = { nav.popBackStack() }, onSignOut = { app.signOut() },
-                onFeedback = { feedbackFrom = FeedbackContext.Settings },
+                onFeedback = { feedbackFrom = FeedbackContext.Settings }, onAiConsent = { consentSettings = true },
                 deletion = ds, onDeleteAccount = d?.let { f -> { typed: String -> f.start(typed) } }, onCancelDeletion = { d?.cancel() }, onDeletionClosed = { d?.reset() },
             )
         }
@@ -193,6 +195,9 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
     }
     if (creditsOpen) CreditsSheet(app, onDismiss = { creditsOpen = false })
     feedbackFrom?.let { FeedbackSheet(container.feedbackApi, container.feedbackDraft, it, onClose = { feedbackFrom = null }) }
+    reportVideo?.let { ReportSheet(container.reportApi, it, onClose = { reportVideo = null }) }
+    if (consentSettings) AiConsentSheet(container.aiConsent, settings = true, onClose = { consentSettings = false })
+    AiConsentHost(container.aiConsent)      // R269: the first-use sheet, over whatever screen asked (Create, the mic, adding media)
     val appState = app.state.collectAsState().value
     RatingHost(container, onLibrary = route == "library", creating = route == "create" || appState.pending.any { it.state == com.videomk.app.core.PendingVideo.State.Sending })
     androidx.compose.runtime.LaunchedEffect(Unit) { container.mediaUploads?.resumeIfAny(); container.rawVideos?.resume(); container.wholeVideos?.resume(); container.organize?.resumeIfAny() }   // an interrupted upload queue continues on the next launch

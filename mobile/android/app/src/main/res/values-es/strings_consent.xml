@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Consentimiento de datos con IA y "Denunciar este video" (R269, docs/AI_CONSENT_AND_REPORT_2026-11-30.md). -->
+<resources>
+    <string name="consent_title">Tu contenido y la IA</string>
+    <string name="consent_what">Para crear un video, VideoMK envía a servicios de IA lo que escribes o dices, tus fotos, y las imágenes y el sonido de tus videos.</string>
+    <string name="consent_who">Los servicios que usamos son %1$s.</string>
+    <string name="consent_who_details">Qué hace cada uno</string>
+    <string name="consent_why">Escriben y narran tu video, entienden tu contenido y revisan que sea seguro.</string>
+    <string name="consent_control">No usamos tu contenido para entrenar modelos de IA. Puedes cambiar de opinión cuando quieras en Ajustes.</string>
+    <string name="consent_agree">Aceptar y continuar</string>
+    <string name="consent_not_now">Ahora no</string>
+    <string name="consent_agree_settings">Aceptar</string>
+    <string name="consent_privacy_link">Leer la política de privacidad</string>
+    <string name="consent_privacy_url">https://videomk.com/es/privacy</string>
+    <string name="consent_state_open">Expandido</string>
+    <string name="consent_state_closed">Contraído</string>
+    <string name="consent_working">Guardando…</string>
+    <string name="consent_list_and">%1$s y %2$s</string>
+    <string name="consent_p_aws">Amazon Bedrock (modelos Claude de Anthropic y Cohere) escribe y revisa el guion, describe y revisa tus fotos y videos, y encuentra tu contenido. Amazon Polly narra.</string>
+    <string name="consent_p_openai">Convierte la voz en texto (dictado mejorado y el sonido de tus videos) y revisa que las fotos y los videos sean seguros.</string>
+    <string name="consent_p_tavily">Busca datos actuales en la web, solo cuando tu tema los necesita, con una consulta corta de tu tema y nunca tus fotos. Puede usar las consultas para mejorar su propio servicio.</string>
+    <string name="consent_err_network">No pudimos guardar tu elección. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="consent_err_server">Algo falló de nuestra parte. Inténtalo de nuevo en un momento.</string>
+    <string name="consent_err_changed">El texto cambió. Léelo de nuevo y acepta.</string>
+    <string name="consent_err_required">Permite el uso de datos con IA para continuar.</string>
+    <string name="consent_settings_title">Uso de datos con IA</string>
+    <string name="consent_settings_on">Permitido</string>
+    <string name="consent_settings_off">No permitido</string>
+    <string name="consent_settings_agreed_on">Lo permitiste el %1$s.</string>
+    <string name="consent_settings_not_agreed">Aún no lo has permitido. VideoMK te pregunta antes de enviar algo a servicios de IA.</string>
+    <string name="consent_withdraw">Retirar permiso</string>
+    <string name="consent_withdraw_title">¿Retirar el permiso?</string>
+    <string name="consent_withdraw_message">VideoMK te preguntará de nuevo antes de enviar algo a servicios de IA. Los videos que ya hiciste no cambian.</string>
+
+    <string name="report_title">Denunciar este video</string>
+    <string name="report_intro">Cuéntanos qué está mal. Una persona revisa cada denuncia en un plazo de 2 días hábiles.</string>
+    <string name="report_why">¿Cuál es el problema?</string>
+    <string name="report_reason_harmful">Ofensivo o dañino</string>
+    <string name="report_reason_misleading">Incorrecto o engañoso</string>
+    <string name="report_reason_privacy">La privacidad de alguien</string>
+    <string name="report_reason_other">Otra cosa</string>
+    <string name="report_field_label">Más detalles, opcional</string>
+    <string name="report_field_hint">Agrega detalles (opcional)</string>
+    <string name="report_pick_hint">Elige cuál es el problema para enviar.</string>
+    <string name="report_send">Enviar denuncia</string>
+    <string name="report_thanks_title">Gracias</string>
+    <string name="report_thanks_body">Recibimos tu denuncia. Una persona la revisará en un plazo de 2 días hábiles.</string>
+    <string name="report_sent_a11y">Denuncia enviada</string>
+    <string name="report_err_offline">No pudimos enviarla. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="report_err_rate_limited">Has enviado muchas denuncias hace poco. Inténtalo de nuevo un poco más tarde.</string>
+    <string name="report_err_invalid">No se pudo enviar la denuncia. Revísala e inténtalo de nuevo.</string>
+    <string name="report_err_failed">Algo falló de nuestra parte. Inténtalo de nuevo en un momento.</string>
+</resources>

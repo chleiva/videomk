@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AI data consent and "Report this video" (R269, docs/AI_CONSENT_AND_REPORT_2026-11-30.md). -->
+<resources>
+    <string name="consent_title">Your content and AI</string>
+    <string name="consent_what">To make a video, VideoMK sends what you type or say, your photos, and the pictures and sound of your videos to AI services.</string>
+    <string name="consent_who">The services we use are %1$s.</string>
+    <string name="consent_who_details">What each one does</string>
+    <string name="consent_why">They write and narrate your video, understand your media and check that it is safe.</string>
+    <string name="consent_control">We do not use your content to train AI models. You can change your mind any time in Settings.</string>
+    <string name="consent_agree">Agree and continue</string>
+    <string name="consent_not_now">Not now</string>
+    <string name="consent_agree_settings">Agree</string>
+    <string name="consent_privacy_link">Read the Privacy Policy</string>
+    <string name="consent_privacy_url">https://videomk.com/privacy</string>
+    <string name="consent_state_open">Expanded</string>
+    <string name="consent_state_closed">Collapsed</string>
+    <string name="consent_working">Saving…</string>
+    <string name="consent_list_and">%1$s and %2$s</string>
+    <string name="consent_p_aws">Amazon Bedrock (Anthropic Claude and Cohere models) writes and checks the script, describes and checks your photos and videos, and finds your media. Amazon Polly narrates.</string>
+    <string name="consent_p_openai">Turns speech into text (Better dictation and the sound of your videos) and checks photos and videos are safe.</string>
+    <string name="consent_p_tavily">Searches the web for current facts, only when your topic needs them, with a short query from your topic and never your photos. It may use queries to improve its own service.</string>
+    <string name="consent_err_network">We couldn’t save your choice. Check your connection and try again.</string>
+    <string name="consent_err_server">Something went wrong on our side. Try again in a moment.</string>
+    <string name="consent_err_changed">The text changed. Please read it again, then agree.</string>
+    <string name="consent_err_required">Please allow AI data use to continue.</string>
+    <string name="consent_settings_title">AI data use</string>
+    <string name="consent_settings_on">Allowed</string>
+    <string name="consent_settings_off">Not allowed</string>
+    <string name="consent_settings_agreed_on">You allowed this on %1$s.</string>
+    <string name="consent_settings_not_agreed">You have not allowed this yet. VideoMK asks before it sends anything to AI services.</string>
+    <string name="consent_withdraw">Withdraw permission</string>
+    <string name="consent_withdraw_title">Withdraw permission?</string>
+    <string name="consent_withdraw_message">VideoMK will ask again before it sends anything to AI services. Videos you already made stay as they are.</string>
+
+    <string name="report_title">Report this video</string>
+    <string name="report_intro">Tell us what is wrong. A person reviews every report within 2 working days.</string>
+    <string name="report_why">What is the problem?</string>
+    <string name="report_reason_harmful">Offensive or harmful</string>
+    <string name="report_reason_misleading">Wrong or misleading</string>
+    <string name="report_reason_privacy">Someone’s privacy</string>
+    <string name="report_reason_other">Something else</string>
+    <string name="report_field_label">More detail, optional</string>
+    <string name="report_field_hint">Add detail (optional)</string>
+    <string name="report_pick_hint">Choose what the problem is to send.</string>
+    <string name="report_send">Send report</string>
+    <string name="report_thanks_title">Thank you</string>
+    <string name="report_thanks_body">We received your report. A person will review it within 2 working days.</string>
+    <string name="report_sent_a11y">Report sent</string>
+    <string name="report_err_offline">We couldn’t send it. Check your connection and try again.</string>
+    <string name="report_err_rate_limited">You have sent a lot of reports just now. Please try again a little later.</string>
+    <string name="report_err_invalid">That report could not be sent. Please check it and try again.</string>
+    <string name="report_err_failed">Something went wrong on our side. Try again in a moment.</string>
+</resources>

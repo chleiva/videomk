@@ -94,10 +94,10 @@ class AppContainer(
     private val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
     /** "Deleted · Undo": one bar for videos, photos and collections (docs/DESIGN_BAR_2026.md rule 8). In the app scope, so a removal is still sent when its screen is gone. */
     val undo = com.videomk.app.core.UndoCenter(appScope)
-    val mediaUploads: com.videomk.app.data.MediaUploadController? by lazy { mediaApi?.let { com.videomk.app.data.MediaUploadController(appContext, it, http, appScope, DebugHooks.fakePoster(appContext)) } }
+    val mediaUploads: com.videomk.app.data.MediaUploadController? by lazy { mediaApi?.let { com.videomk.app.data.MediaUploadController(appContext, it, http, appScope, DebugHooks.fakePoster(appContext)).also { c -> c.consent = aiConsent } } }
 
     /** Videos added to My media as they are (docs/MEDIA_VIDEOS_RAW_2026-11-29.md): the bulk queue, saved to disk, kept alive by a foreground service. */
-    val rawVideos: com.videomk.app.data.RawVideoController? by lazy { mediaApi?.let { com.videomk.app.data.RawVideoController(appContext, it, http, appScope) } }
+    val rawVideos: com.videomk.app.data.RawVideoController? by lazy { mediaApi?.let { com.videomk.app.data.RawVideoController(appContext, it, http, appScope).also { c -> c.consent = aiConsent } } }
 
     /**
      * R253: phone videos longer than the light threshold go up WHOLE as transient My media uploads (`transient: true`: not shown in My media), starting when they are attached, in the app scope,
@@ -157,6 +157,19 @@ class AppContainer(
         deckCache = java.io.File(appContext.cacheDir, "deck"),
         clearTokens = { auth?.signOut() },
     )
+
+    /**
+     * R269: the AI data consent (docs/AI_CONSENT_AND_REPORT_2026-11-30.md). Every entry point that would send the person's content to an AI provider asks it first (Create, Better dictation, adding
+     * photos or videos). Without a server (previews, fake-data runs) nothing is sent, so nothing is asked.
+     */
+    val aiConsent: com.videomk.app.core.AiConsentController by lazy {
+        com.videomk.app.core.AiConsentController(
+            api = { if (DebugHooks.fakeBackend(appContext) != null) null else accountApi as? com.videomk.app.core.AiConsentApi },
+            appVersion = BuildConfig.VERSION_NAME, user = { auth?.userId }, local = com.videomk.app.data.AiConsentPrefs(appContext),
+        )
+    }
+    /** "Report this video": the feedback route with kind `content_report`. Null when the app has no server address. */
+    val reportApi: com.videomk.app.core.ReportApi? by lazy { accountApi as? com.videomk.app.core.ReportApi }
 
     /** Feedback (docs/FEEDBACK.md). Null when the app has no server address. */
     val feedbackApi: com.videomk.app.core.FeedbackApi? by lazy { accountApi as? com.videomk.app.core.FeedbackApi }

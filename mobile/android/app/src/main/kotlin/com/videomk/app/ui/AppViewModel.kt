@@ -148,6 +148,8 @@ class AppViewModel(
     /** R253 (C3b): the phone videos a saved request may be waiting for (the clip pipeline and the whole-video queue), and where the server's time estimates are kept (C4). */
     private val media: com.videomk.app.core.MediaSource? = null,
     private val etaStore: com.videomk.app.core.EtaStore = com.videomk.app.core.MemoryEtaStore(),
+    /** R269: the AI data consent (docs/AI_CONSENT_AND_REPORT_2026-11-30.md): a refusal of the server for it makes the next action ask again. Null in tests that do not care. */
+    private val consent: com.videomk.app.core.AiConsentController? = null,
 ) : ViewModel() {
     private val runner: com.videomk.app.core.CreateQueueRunner = queue ?: com.videomk.app.core.CreateQueueRunner(com.videomk.app.core.MemoryCreateQueueStore(), { backend }, { auth?.userId ?: "local" }, clock, io = Dispatchers.Unconfined)
     /** "Deleted · Undo" and short confirmations: the app-wide one, so Media's removals share the same bar. */
@@ -284,6 +286,7 @@ class AppViewModel(
 
     fun signOut() {
         auth?.signOut()
+        consent?.reset()   // R269: nothing about this account's consent stays in memory
         // a removal still waiting is dropped with the session (nothing was sent: the video is simply still there at the next sign-in)
         undo.undo()
         staged.clear(); hiddenPending.clear()   // the saved requests stay on the phone for their own account: they go on after the next sign-in of that account
@@ -569,7 +572,9 @@ class AppViewModel(
                 when (val r = b.resumeVideo(video.id)) {
                     is ResumeResult.Resumed, ResumeResult.AlreadyRunning -> { markRunning(video.id); refresh() }
                     is ResumeResult.CannotContinue -> { update { it.copy(retryNotice = r.message, resumeRefused = it.resumeRefused + video.id, retryRefused = if (r.friendly || video.retryKind != null) it.retryRefused + video.id else it.retryRefused) }; refresh() }
-                    is ResumeResult.Refused -> { update { it.copy(retryNotice = r.message, retryRefused = if (r.friendly || video.retryKind != null) it.retryRefused + video.id else it.retryRefused) }; refresh() }
+                    is ResumeResult.Refused -> if (r.code == "ai_consent_required" && consent != null) {   // R269: ask, and go on when the person agrees (after this call has ended)
+                        consent.serverRefused(); viewModelScope.launch { if (consent.request()) resume(video) }
+                    } else { update { it.copy(retryNotice = r.message, retryRefused = if (r.friendly || video.retryKind != null) it.retryRefused + video.id else it.retryRefused) }; refresh() }
                     ResumeResult.Unsupported -> update { it.copy(retryNotice = Txt.s(R.string.failed_resume_unavailable), resumeRefused = it.resumeRefused + video.id) }
                 }
             } catch (e: CancellationException) {
@@ -603,7 +608,9 @@ class AppViewModel(
                         if (attachments[video.id] == 0 && brief != null && video.id !in _state.value.deckVideos) submit(brief, CreateOptions(_state.value.minutes[video.id] ?: CreateOptions.DEFAULT_MINUTES))
                         else update { it.copy(retryNotice = Txt.s(R.string.retry_unavailable)) }
                     }
-                    is RetryResult.Refused -> { update { it.copy(retryNotice = r.message, retryRefused = if (r.friendly || video.retryKind != null) it.retryRefused + video.id else it.retryRefused) }; refresh() }   // R199: a refusal with its friendly sentence ends the retry: the card keeps only Remove
+                    is RetryResult.Refused -> if (r.code == "ai_consent_required" && consent != null) {   // R269: the same for Try again
+                        consent.serverRefused(); viewModelScope.launch { if (consent.request()) tryAgain(video) }
+                    } else { update { it.copy(retryNotice = r.message, retryRefused = if (r.friendly || video.retryKind != null) it.retryRefused + video.id else it.retryRefused) }; refresh() }   // R199: a refusal with its friendly sentence ends the retry: the card keeps only Remove
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -786,7 +793,8 @@ class AppViewModel(
             is com.videomk.app.core.RunResult.Terminal -> {
                 val e = result.error
                 if (e is ApiError.InsufficientCredits) refreshWallet()
-                if (id in held && (e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.LibraryClip || e is ApiError.FirstVideoBudget || e is ApiError.PriceChanged)) { dismissPending(id, keepWaits = true); SubmitOutcome.Stopped(e) }   // a plan refusal is read on Create, with the draft intact
+                if (e is ApiError.ConsentRequired) consent?.serverRefused()   // R269: the server wants the consent: the next Create asks (the line on Create says so)
+                if (id in held && (e is ApiError.ConsentRequired || e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.LibraryClip || e is ApiError.FirstVideoBudget || e is ApiError.PriceChanged)) { dismissPending(id, keepWaits = true); SubmitOutcome.Stopped(e) }   // a plan refusal is read on Create, with the draft intact
                 else SubmitOutcome.Accepted
             }
         }

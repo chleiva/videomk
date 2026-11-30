@@ -65,10 +65,14 @@ class MediaUploadController(context: Context, api: MediaApi, http: OkHttpClient,
     @Volatile var batchStart: Long = 0L
         private set
 
+    /** R269: asked before anything of the person's goes into My media (photos are read by AI providers there): true when they agreed. Not now: nothing is read, nothing is sent. */
+    var consent: com.videomk.app.core.AiConsentGate? = null
+
     fun add(resolver: ContentResolver, uris: List<Uri>) {
         if (uris.isEmpty()) return
         if (!queue.hasWork() && _preparing.value == null) batchStart = System.currentTimeMillis()
         scope.launch {
+            consent?.let { gate -> if (!gate.isGranted && !gate.request()) return@launch }
             val total = uris.size
             _preparing.value = 0 to total
             val cache = PickedCache(File(app.cacheDir, "media-pick"))
