@@ -1,4 +1,5 @@
 """Photo upload ids and keys, shared by the launcher, the upload endpoint and the engine (no image library here: the launcher has none)."""
+import hashlib
 import re
 import datetime
 from typing import Any, Dict, List
@@ -16,6 +17,13 @@ class PhotoError(ValueError):
 
 def upload_key(user_id: str, media_id: str) -> str:
     return f"uploads/{user_id}/{media_id}.jpg"
+
+
+def video_media_id(video_id: str, source_id: str) -> str:
+    """R255: the id a photo has INSIDE one video. Every photo a video uses is copied to `uploads/<user>/<this id>.jpg` when the video is created, so no other video, retry or resume
+    can find, read or delete it (a library photo, or an upload the app sent twice, used to be ONE shared key: the first video's plan step deleted it under the second). Deterministic
+    in (video, source): a retry of the same video re-derives the same ids, with no mapping to store. Always a valid photo id."""
+    return hashlib.sha256(f"{video_id}:{source_id}".encode("utf-8")).hexdigest()[:16]
 
 
 def valid_media_ids(ids: Any) -> List[str]:

@@ -250,7 +250,8 @@ def test_the_launcher_accepts_only_photos_that_were_uploaded_by_this_user(bucket
         return launcher.handler(_event(body={"prompt": "Our week at the beach with the family", "target_minutes": 1, "client_request_id": rid, "media": media}), None)
 
     ok = go([mine], "photo-test-001")
-    assert ok["statusCode"] == 202 and json.loads(launcher.fake.calls[0]["input"])["media"] == [mine]
+    sent = json.loads(launcher.fake.calls[0]["input"])
+    assert ok["statusCode"] == 202 and sent["media"] == [photo_ids.video_media_id(sent["video_id"], mine)]   # R255: the video's own id for the photo
     for bad, rid in (([theirs], "photo-test-002"), (["c" * 16], "photo-test-003"), (["nothex"], "photo-test-004"), ([mine, mine], "photo-test-005"),
                      (["d" * 16] * 501, "photo-test-006"), ([], "photo-test-007")):
         assert go(bad, rid)["statusCode"] == 400, bad

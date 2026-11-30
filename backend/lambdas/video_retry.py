@@ -29,7 +29,7 @@ from common.identity import extract_cognito_sub
 import plan_gate
 import quote_api   # R248: what a retry charges
 from common import failure_kinds, fanout, first_video as first_video_mod, i18n, library, plans, recovery, share_revoke, usage, wallet
-from common.photo_ids import upload_key
+from common.photo_ids import upload_key, video_media_id
 from engine import format_options
 
 logger = logging.getLogger()
@@ -195,7 +195,8 @@ def restore_media(user: str, video_id: str, item: Dict[str, Any], req: Dict[str,
     media: List[str] = list(opts.get("media") or [])
     if not media:
         return None, opts
-    lib = set(req.get("library_media") or [])
+    lib_of = {video_media_id(video_id, m): m for m in (req.get("library_media") or [])}   # R255: a library photo has its own id inside each video; the same video derives it again
+    lib_of.update({m: m for m in (req.get("library_media") or [])})   # videos made before R255 used the library id itself
     there = fanout.run(lambda m: _have(upload_key(user, m)), media)   # R230: a video of 300 photos is checked in parallel (the launcher's 10 s)
     missing = [m for m, ok in zip(media, there) if not ok]
     if not missing:
@@ -208,12 +209,12 @@ def restore_media(user: str, video_id: str, item: Dict[str, Any], req: Dict[str,
             return True
         return False
     unrecovered = [m for m, ok in zip(missing, fanout.run(restore_kept, missing)) if not ok]
-    from_library = [m for m in unrecovered if m in lib]
-    unrecovered = [m for m in unrecovered if m not in lib]
+    from_library = [m for m in unrecovered if m in lib_of]
+    unrecovered = [m for m in unrecovered if m not in lib_of]
     if from_library:
-        found = library.batch_get(user, from_library)
-        fanout.run(lambda m: _copy_up_from_library(user, m), [m for m in from_library if m in found])
-        unrecovered += [m for m in from_library if m not in found]
+        found = library.batch_get(user, [lib_of[m] for m in from_library])
+        fanout.run(lambda m: _copy_up_from_library(user, lib_of[m], m), [m for m in from_library if lib_of[m] in found])
+        unrecovered += [m for m in from_library if lib_of[m] not in found]
     if not unrecovered:
         return None, opts
     if len(unrecovered) == len(media):   # nothing is left of the uploads: they were all made into cleaned copies
@@ -223,8 +224,9 @@ def restore_media(user: str, video_id: str, item: Dict[str, Any], req: Dict[str,
     return json_response(409, {"code": "attachments_unavailable", "message": i18n.t("retry.media_expired", loc), "photos": len(media), "missing": len(unrecovered)}), opts
 
 
-def _copy_up_from_library(user: str, mid: str) -> None:
-    _s3.copy_object(CopySource={"Bucket": os.environ["MEDIA_BUCKET"], "Key": library.orig_key(user, mid)}, Bucket=os.environ["ASSETS_BUCKET"], Key=upload_key(user, mid),
+def _copy_up_from_library(user: str, lib_id: str, mid: str) -> None:
+    """The library photo `lib_id` copied to the video's own id `mid`."""
+    _s3.copy_object(CopySource={"Bucket": os.environ["MEDIA_BUCKET"], "Key": library.orig_key(user, lib_id)}, Bucket=os.environ["ASSETS_BUCKET"], Key=upload_key(user, mid),
                     ContentType="image/jpeg", MetadataDirective="REPLACE")
 
 

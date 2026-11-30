@@ -285,7 +285,7 @@ def init_upload(user: str, body: Dict[str, Any], *, consume) -> Tuple[int, Dict[
     if transient:
         cap = transient_cap_bytes(cfg)
         if not reserve_transient(user, size, cap):
-            raise lib.LibraryError(402, "Too many videos waiting to be used. Try again after your video is made.", code="transient_full", limit_bytes=cap)
+            raise lib.LibraryError(402, i18n.Localized("library.transient_full"), code="transient_full", limit_bytes=cap)
     elif not reserve_video(user, size, lim["limit_bytes"], int(r["library_videos"]), int(r["library_video_bytes"])):
         again = lib.stats(user)   # lost a race, or the library's own bytes: say which
         full = LV._full(plan, r, again, size)

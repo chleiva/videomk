@@ -463,10 +463,13 @@ def test_a_video_can_use_library_photos_only_of_the_caller_and_they_arrive_with_
     ok = go([one, two], "library-test-001")
     assert ok["statusCode"] == 202
     sent = json.loads(launcher.fake.calls[0]["input"])
-    assert sent["media"] == [one, two] and "library_media" not in sent
-    assert sent["media_meta"][one]["taken"] == "2024-07-14T10:00:00" and "Thailand" in sent["media_meta"][one]["where"] and two not in sent["media_meta"]
+    from common.photo_ids import video_media_id
+    vid = sent["video_id"]
+    mine = [video_media_id(vid, one), video_media_id(vid, two)]   # R255: each library photo has its OWN id inside the video (no other video can take it)
+    assert sent["media"] == mine and "library_media" not in sent
+    assert sent["media_meta"][mine[0]]["taken"] == "2024-07-14T10:00:00" and "Thailand" in sent["media_meta"][mine[0]]["where"] and mine[1] not in sent["media_meta"]
     assert not any(k in json.dumps(sent) for k in ("lat", "lon"))
-    for mid in (one, two):                                   # copied into the video's own uploads, under the caller's folder
+    for mid in mine:                                         # copied into the video's own uploads, under the caller's folder
         assert s3c.head_object(Bucket="assets-bucket", Key=f"uploads/{A}/{mid}.jpg")["ContentType"] == "image/jpeg"
     assert go([theirs], "library-test-002")[ "statusCode"] == 400          # another person's photo
     assert go([one, "e" * 16], "library-test-003")["statusCode"] == 400    # not in the library

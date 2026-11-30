@@ -127,12 +127,14 @@ def test_the_launcher_stores_the_whole_request_and_a_retry_has_the_same_photo_co
     original = _sent(env)
     assert len(original["media"]) == N
     stored = json.loads(_item(env, vid)["request_json"])
-    assert stored["options"]["media"] == media and stored["options"]["language"] == "es"
-    # the video fails: the originals still in place are kept with the video, the credits go back
-    env.s3.delete_object(Bucket=BUCKET, Key=f"uploads/{USER}/{media[0]}.jpg")   # one upload already gone (the 2-day expiry)
+    from common.photo_ids import video_media_id
+    mine = [video_media_id(vid, m) for m in media]   # R255: the video's own ids
+    assert stored["options"]["media"] == mine and stored["options"]["language"] == "es"
+    # the video fails: the copies still in place are kept with the video, the credits go back
+    env.s3.delete_object(Bucket=BUCKET, Key=f"uploads/{USER}/{mine[0]}.jpg")   # one upload already gone (the 2-day expiry)
     mark_failed_handler.handler({"video_id": vid, "error": {"Error": "X"}}, None)
     # ... and then the rest of the uploads expire
-    for m in media:
+    for m in mine:
         env.s3.delete_object(Bucket=BUCKET, Key=f"uploads/{USER}/{m}.jpg")
     # the first upload was gone before the failure: the retry cannot give it back and says so (never a silent 63-photo video)
     r2 = env.sl.handler(_event(vid), None)
@@ -146,6 +148,8 @@ def test_the_kept_originals_give_every_photo_back(env):
     r = env.sl.handler({"pathParameters": {"user_id": USER}, "headers": {}, "body": json.dumps({"prompt": "A short explainer about how black holes form", "target_minutes": 1, "media": media}),
                         "resource": "/users/{user_id}/videos/generate", "httpMethod": "POST", "requestContext": {"authorizer": {"claims": {"sub": USER}}}}, None)
     vid = _body(r)["video_id"]
+    from common.photo_ids import video_media_id
+    media = [video_media_id(vid, m) for m in media]   # R255: the video's own ids
     mark_failed_handler.handler({"video_id": vid, "error": {"Error": "X"}}, None)
     kept = env.s3.list_objects_v2(Bucket=BUCKET, Prefix=f"generation/v2/{vid}/retry_uploads/")["KeyCount"]
     assert kept == N

@@ -24,6 +24,11 @@ PREPARE_CHUNK = 40           # photos read, cleaned and stored per round (bounds
 PHOTO_ID_RE = re.compile(r"^P\d{1,3}$")
 
 
+class PhotosLost(Exception):
+    """R255: every photo of the request was missing when the Plan step went to read it (none unreadable, none flagged: just not there). That is a fault on OUR side, never the person's: the step
+    FAILS (resumable, refunded, "Try again" gives the photos back) instead of rejecting the request as if their photos were not allowed."""
+
+
 def _taken(im: Image.Image) -> Optional[str]:
     try:
         ex = im.getexif()

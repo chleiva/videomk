@@ -53,6 +53,7 @@ EN: Dict[str, str] = {
     "fail.tried_enough": "We tried several times to finish this video and it did not work. This is on our side and we are looking into it.",
     "fail.continue": "This video stopped part of the way, probably for a temporary reason. Continue it and it picks up where it stopped.",
     "fail.try_again": "Something went wrong while making this video, and it may work if you try again.",
+    "fail.photos_lost": "We lost your photos on our side while making this video. This is our fault, not yours. Try again: we bring your photos back where we can.",
     "fail.media": "None of the clips or photos you chose could be used in this video. Choose other ones, or remove them, and send it again.",
     "fail.not_charged": "You were not charged.",
     # ---- long-video summarization (lv stack, R189): what a failed or partly done job tells the person
@@ -210,6 +211,7 @@ EN: Dict[str, str] = {
     "library.video.bad_type": "That kind of video cannot be added. Choose an MP4, MOV or WebM video.",
     "library.video.failed": "We could not add this video this time. Please try again.",
     "library.video.adds": "You have added many videos today. Please try again tomorrow.",
+    "library.transient_full": "Too many videos waiting to be used. Try again after your video is made.",
     "library.video.preparing": "That video is still being prepared. Try again in a moment.",
     "library.video.not_prepared": "That video has not been prepared yet.",
     "vidup.too_many_clips": "A video can use up to {max} photos and videos together. Remove some and send it again.",
@@ -361,6 +363,7 @@ ES: Dict[str, str] = {
     "fail.tried_enough": "Intentamos terminar este video varias veces y no funcionó. El problema es nuestro y lo estamos revisando.",
     "fail.continue": "Este video se detuvo a medias, probablemente por un motivo temporal. Continúalo y sigue donde se quedó.",
     "fail.try_again": "Algo salió mal al crear este video y puede funcionar si lo intentas de nuevo.",
+    "fail.photos_lost": "Perdimos tus fotos de nuestro lado mientras hacíamos este video. Es culpa nuestra, no tuya. Inténtalo de nuevo: recuperamos tus fotos donde podamos.",
     "fail.media": "No se pudo usar ninguno de los clips o fotos que elegiste en este video. Elige otros, o quítalos, y envíalo de nuevo.",
     "fail.not_charged": "No se te cobró.",
     # ---- resúmenes de video largo (stack lv, R189)
@@ -516,6 +519,7 @@ ES: Dict[str, str] = {
     "library.video.bad_type": "Ese tipo de video no se puede agregar. Elige un video MP4, MOV o WebM.",
     "library.video.failed": "No pudimos agregar este video esta vez. Inténtalo de nuevo.",
     "library.video.adds": "Hoy agregaste muchos videos. Inténtalo de nuevo mañana.",
+    "library.transient_full": "Hay demasiados videos esperando a ser usados. Inténtalo de nuevo cuando termine tu video.",
     "library.video.preparing": "Ese video todavía se está preparando. Inténtalo de nuevo en un momento.",
     "library.video.not_prepared": "Ese video todavía no está preparado.",
     "vidup.too_many_clips": "Un video puede usar hasta {max} fotos y videos juntos. Quita algunos y envíalo de nuevo.",

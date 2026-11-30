@@ -12,7 +12,7 @@ import os
 import time
 import uuid
 from decimal import Decimal
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import boto3
 from botocore.exceptions import ClientError
@@ -29,7 +29,7 @@ from engine import format_options, presenter_policy, watermark_spec
 from common import library_video_raw
 from common import lv_credits   # R189: the three internal credit operations of long-video summarization (common/lv_credits.py), reachable only by a direct invoke without an API Gateway context
 from common import first_video   # R196: the first-video experience (common/first_video.py); every hook below does nothing unless FIRST_VIDEO_POLICY=1
-from common.photo_ids import MAX_PHOTOS, PhotoError, upload_key, valid_media_ids, valid_media_meta
+from common.photo_ids import MAX_PHOTOS, PhotoError, upload_key, valid_media_ids, valid_media_meta, video_media_id
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -368,30 +368,80 @@ def all_uploaded(user_id: str, ids) -> bool:
     return True
 
 
-def bring_library_photos(user_id: str, options: Dict[str, Any]) -> bool:
-    """Copies the chosen library photos into the video's own uploads (so the engine reads them like any other photo) and gives them their capture time and place name
-    (the library keeps only names, never coordinates). Every id must be a ready photo of THIS user, else nothing is copied. Returns False when one is not."""
-    ids = options.pop("library_media", None) or []
-    if not ids:
-        return True
-    found = library.batch_get(user_id, ids)
-    if len(found) != len(ids):
-        return False
-    meta = dict(options.get("media_meta") or {})
+class PhotosNotReady(Exception):
+    """A photo of the request is not there (not uploaded, or no longer in the library); `key` is the i18n key of what the person is told."""
+
+    def __init__(self, key: str):
+        super().__init__(key)
+        self.key = key
+
+
+def bring_photos(user_id: str, video_id: str, options: Dict[str, Any]) -> List[str]:
+    """R255: gives THIS video its own copy of every photo it is made from, under an id that belongs to it alone (common/photo_ids.video_media_id), then points `options['media']` and
+    `options['media_meta']` at those ids. Phone uploads (`media`) are COPIED to the video's ids and the shared original is deleted once the video has started (`drop_originals`: no longer kept than
+    before); library photos (`library_media`) are copied from the library and given their capture time and place name (the library keeps only names, never
+    coordinates). Why: both used to be ONE key per (person, photo) shared by every video that used it, and the first plan step to run deleted it under the others (30 Nov: a 5-minute
+    video lost all its photos to a second video made 70 s later; docs/LOST_PHOTOS_AND_LENGTH_FAILURE_2026-11-30.md). Raises PhotosNotReady (nothing is changed: the originals stay where they
+    were) or ClientError (storage trouble). Returns the phone uploads whose originals are to be dropped once the video has started (`drop_originals`)."""
+    phone = list(options.get("media") or [])
+    lib = list(options.pop("library_media", None) or [])
+    if not phone and not lib:
+        return []
+    found = library.batch_get(user_id, lib) if lib else {}
+    if len(found) != len(lib):
+        raise PhotosNotReady("create.photo_missing")
+    meta_in = dict(options.get("media_meta") or {})
+    mine = {m: video_media_id(video_id, m) for m in phone + lib}
+    assets = os.environ["ASSETS_BUCKET"]
 
     def copy(mid: str) -> None:
-        _s3.copy_object(CopySource={"Bucket": os.environ["MEDIA_BUCKET"], "Key": library.orig_key(user_id, mid)}, Bucket=os.environ["ASSETS_BUCKET"], Key=upload_key(user_id, mid),
-                        ContentType="image/jpeg", MetadataDirective="REPLACE")
-    fanout.run(copy, ids)   # R230: 300 sequential copies would not fit the launcher's time (ClientError of any copy is raised here, as before)
-    for mid in ids:
+        if mid in found:
+            src = {"Bucket": os.environ["MEDIA_BUCKET"], "Key": library.orig_key(user_id, mid)}
+        else:
+            src = {"Bucket": assets, "Key": upload_key(user_id, mid)}
+        _s3.copy_object(CopySource=src, Bucket=assets, Key=upload_key(user_id, mine[mid]), ContentType="image/jpeg", MetadataDirective="REPLACE")
+
+    def copy_or_none(mid: str) -> Optional[str]:
+        try:
+            copy(mid)
+            return None
+        except ClientError as e:
+            if mid not in found and e.response.get("Error", {}).get("Code") in ("NoSuchKey", "404", "NotFound", "AccessDenied", "403"):   # the app's upload never finished (or another video took it)
+                return "create.photo_unfinished"
+            raise
+    problems = [p for p in fanout.run(copy_or_none, phone + lib) if p]   # R230: 16 at a time
+    if problems:
+        for m in phone + lib:   # best effort: nothing half-made stays behind
+            try:
+                _s3.delete_object(Bucket=assets, Key=upload_key(user_id, mine[m]))
+            except ClientError:
+                pass
+        raise PhotosNotReady(problems[0])
+    meta: Dict[str, Any] = {mine[m]: v for m, v in meta_in.items() if m in mine}
+    for mid in lib:
         it = found[mid]
         row = {k: v for k, v in (("taken", it.get("taken")), ("where", it.get("pl"))) if v}
         if row:
-            meta[mid] = row
-    options["media"] = list(options.get("media", [])) + ids
+            meta[mine[mid]] = row
+    options["media"] = [mine[m] for m in phone + lib]
+    options.pop("media_meta", None)
     if meta:
         options["media_meta"] = meta
-    return True
+    return phone
+
+
+def drop_originals(user_id: str, video_id: str, ids: List[str]) -> None:
+    """The shared uploads of a video that has started: its own copies are the photos now, and the originals (with their metadata) are not kept a day longer than before. Called only after
+    the workflow started (a Create that fails after the copies, for credits or a price change, leaves the originals for the person's next try). Best effort: the 2-day lifecycle rule is the net."""
+    def drop(mid: str) -> None:
+        try:
+            _s3.delete_object(Bucket=os.environ["ASSETS_BUCKET"], Key=upload_key(user_id, mid))
+        except ClientError:
+            logger.warning("PHOTO_ORIGINAL_NOT_DELETED video=%s", video_id)
+    try:
+        fanout.run(drop, ids)
+    except Exception:   # noqa: BLE001
+        logger.warning("PHOTO_ORIGINALS_NOT_DROPPED video=%s", video_id)
 
 
 def bring_video_clips(user_id: str, video_id: str, options: Dict[str, Any], loc: str) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
@@ -648,20 +698,11 @@ def handler(event: Dict[str, Any], context: Any):
     prepare_media.uncount_pending(options)
     if refused:
         return refused
-    if not all_uploaded(user_id, options.get("media", [])):   # every photo must really be uploaded, into this user's own folder
-        return json_response(400, {"message": i18n.t("create.photo_unfinished", loc)})
-
     bad_wm = apply_watermark(user_id, options, loc)
     if bad_wm:
         return bad_wm
 
-    library_ids = list(options.get("library_media") or [])   # kept for a retry: their 2-day working copies can be made again from the library
-    try:
-        if not bring_library_photos(user_id, options):
-            return json_response(400, {"message": i18n.t("create.photo_missing", loc)})
-    except ClientError:
-        logger.exception("could not copy library photos")
-        return json_response(500, {"message": i18n.t("create.photo_prepare", loc)})
+    library_ids = list(options.get("library_media") or [])   # kept for a retry: the video's own copies can be made again from the library (video_retry.restore_media)
 
     # The same request twice within two minutes (a double tap, text that reappeared after sending) is one video: the second returns the first, charges nothing.
     fingerprint = hashlib.sha1(json.dumps([prompt.lower(), {k: options[k] for k in sorted(options) if k not in ("region", "locale")}], sort_keys=True).encode("utf-8")).hexdigest()
@@ -669,6 +710,16 @@ def handler(event: Dict[str, Any], context: Any):
     if first and first != video_id:
         logger.warning("duplicate request from %s returned the video already started (%s)", user_id, first)
         return json_response(202, {"message": "workflow already started", "video_id": first})
+
+    try:   # R255: after the duplicate claim (a double tap must still find the first request's photos, not an empty folder): the video gets ITS OWN copy of every photo
+        phone_originals = bring_photos(user_id, video_id, options)
+    except PhotosNotReady as e:
+        usage.release_recent(user_id, fingerprint)
+        return json_response(400, {"message": i18n.t(e.key, loc)})
+    except ClientError:
+        logger.exception("could not copy photos")
+        usage.release_recent(user_id, fingerprint)
+        return json_response(500, {"message": i18n.t("create.photo_prepare", loc)})
 
     bad_clip, vid_extra = bring_video_clips(user_id, video_id, options, loc)   # after the duplicate claim: the copies' keys name this video
     if bad_clip:
@@ -758,6 +809,7 @@ def handler(event: Dict[str, Any], context: Any):
         usage.release_recent(user_id, fingerprint)
         return json_response(500, {"message": i18n.t("create.start_failed", loc)})
 
+    drop_originals(user_id, video_id, phone_originals)
     start_date = resp.get("startDate")
     return json_response(
         202,

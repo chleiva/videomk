@@ -412,7 +412,7 @@ class BackendStack(Stack):
         # give a video's photos back (read the kept originals and cleaned copies under generation/v2/, write the uploads), clear the failed attempt's working files, and read the first run's input
         launcher_retry_policy = iam.Policy(self, "LauncherRetryPolicy", statements=[
             iam.PolicyStatement(actions=["s3:GetObject", "s3:DeleteObject"], resources=[f"arn:aws:s3:::{ASSETS_BUCKET}/generation/v2/*"]),
-            iam.PolicyStatement(actions=["s3:PutObject"], resources=[uploads_objects]),
+            iam.PolicyStatement(actions=["s3:PutObject", "s3:DeleteObject"], resources=[uploads_objects]),   # R255: a video copies its photos to its own ids and drops the shared originals
             iam.PolicyStatement(actions=["states:DescribeExecution"], resources=[f"arn:aws:states:{self.region}:{self.account}:execution:{active_machine.state_machine_name}:*"]),   # older videos: the request they were started with
             iam.PolicyStatement(actions=["states:StopExecution"], resources=[f"arn:aws:states:{self.region}:{self.account}:execution:{active_machine.state_machine_name}:*"]),       # cancel a video that is being made (POST .../cancel)
             iam.PolicyStatement(actions=["s3:DeleteObject"], resources=[f"arn:aws:s3:::{ASSETS_BUCKET}/videos/*"]),                                                                   # delete a finished video: its MP4s, previews and GIF
