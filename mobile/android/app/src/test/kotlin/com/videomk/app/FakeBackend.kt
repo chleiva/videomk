@@ -94,8 +94,12 @@ class FakeBackend : Backend {
     var followUpError: Exception? = null
     var followUpId = "second-video"
     val followUpCalls = mutableListOf<String>()
-    override suspend fun startVideo(prompt: String, clientRequestId: String, options: CreateOptions, media: List<String>, mediaMeta: kotlinx.serialization.json.JsonObject?, libraryMedia: List<String>, brief: kotlinx.serialization.json.JsonObject?, deck: String?, dictationIds: List<String>, clipIds: List<String>, libraryChoices: Map<String, com.videomk.app.core.LibraryChoice>): com.videomk.app.core.StartedVideo =
-        com.videomk.app.core.StartedVideo(startGeneration(prompt, clientRequestId, options, media, mediaMeta, libraryMedia, brief, deck), firstVideo = startedIsFirst)
+    override suspend fun startVideo(prompt: String, clientRequestId: String, options: CreateOptions, media: List<String>, mediaMeta: kotlinx.serialization.json.JsonObject?, libraryMedia: List<String>, brief: kotlinx.serialization.json.JsonObject?, deck: String?, dictationIds: List<String>, clipIds: List<String>, libraryChoices: Map<String, com.videomk.app.core.LibraryChoice>, priceToken: String?): com.videomk.app.core.StartedVideo {
+        priceTokens += priceToken
+        return com.videomk.app.core.StartedVideo(startGeneration(prompt, clientRequestId, options, media, mediaMeta, libraryMedia, brief, deck), firstVideo = startedIsFirst)
+    }
+    /** R249: the `price_token` of every start, in order (null when none was sent). */
+    val priceTokens = mutableListOf<String?>()
     override suspend fun startFollowUp(videoId: String): com.videomk.app.core.StartedVideo {
         followUpCalls += videoId; followUpError?.let { throw it }
         return com.videomk.app.core.StartedVideo(followUpId)

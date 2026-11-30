@@ -43,7 +43,8 @@ class StringsGuardTest {
         val names = (en + es).map { it.name }
         assertTrue("no 'Upload this video?' question", names.none { it.startsWith("lv_offer") || it == "lv_nothing_charged_yet" })
         val five = Regex("(?i)(\\b5 s\\b|\\b5 seconds\\b|\\b5 segundos\\b|first 5|primeros 5|five seconds)")
-        // My media's own add sheet (mvid_offer_*) belongs to the eager-upload slice (C3); raw-video comments are not strings
+        // R249: My media's own add sheet is gone too (no mvid_offer_*): uploads never ask, in Create or in My media
+        assertTrue("no mvid_offer strings", names.none { it.startsWith("mvid_offer") })
         val hits = (en + es).filter { five.containsMatchIn(it.text) }.map { "${it.file}:${it.name}" }
         assertEquals("hard-coded 5-second wording", emptyList<String>(), hits)
     }

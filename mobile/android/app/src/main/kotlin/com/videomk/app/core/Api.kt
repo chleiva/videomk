@@ -96,8 +96,8 @@ class ApiClient(
         startVideo(prompt, clientRequestId, options, media, mediaMeta, libraryMedia, brief, deck).videoId
 
     /** The same call with everything its answer says: the video, and (optional) the look it gets and one sentence when the look had to be adapted. */
-    suspend fun startVideo(prompt: String, clientRequestId: String, options: CreateOptions = CreateOptions(), media: List<String> = emptyList(), mediaMeta: JsonObject? = null, libraryMedia: List<String> = emptyList(), brief: JsonObject? = null, deck: String? = null, dictationIds: List<String> = emptyList(), clipIds: List<String> = emptyList(), libraryChoices: Map<String, LibraryChoice> = emptyMap()): StartedVideo {
-        val body = GenerateBody.build(prompt, clientRequestId, options, media, mediaMeta, libraryMedia, brief, deck, dictationIds, clipIds, libraryChoices)
+    suspend fun startVideo(prompt: String, clientRequestId: String, options: CreateOptions = CreateOptions(), media: List<String> = emptyList(), mediaMeta: JsonObject? = null, libraryMedia: List<String> = emptyList(), brief: JsonObject? = null, deck: String? = null, dictationIds: List<String> = emptyList(), clipIds: List<String> = emptyList(), libraryChoices: Map<String, LibraryChoice> = emptyMap(), priceToken: String? = null): StartedVideo {
+        val body = GenerateBody.build(prompt, clientRequestId, options, media, mediaMeta, libraryMedia, brief, deck, dictationIds, clipIds, libraryChoices, priceToken)
         return StartedVideo.fromJson(send("POST", listOf("videos", "generate"), body = body, deck = deck != null))
     }
 
@@ -191,6 +191,9 @@ class ApiClient(
 
     /** What the app may offer. Throws [ApiError.NotFound] when the server does not have the endpoint yet (the caller falls back to 16:9 and 1080p). */
     suspend fun capabilities(): JsonObject = send("GET", listOf("capabilities"), soft = true)
+
+    /** R249: the price of what is on the Create screen (nothing is charged, nothing is created). [path] is `capabilities.pricing.quote_path`. Any failure is an [ApiError]; the caller falls back silently. */
+    suspend fun quote(body: JsonObject, path: String = "videos/quote"): JsonObject = send("POST", path.split('/').filter { it.isNotBlank() }, body = body, soft = true)
 
     /** The request check (nothing is charged). Statuses come back in the body; a paused account is [ApiError.Paused]. */
     suspend fun brief(body: JsonObject): JsonObject = send("POST", listOf("videos", "brief"), body = body, soft = true)
@@ -343,6 +346,7 @@ class ApiClient(
                 }
                 409 -> if (deck) throw ApiError.Deck(codeOf(text) ?: "deck_not_ready", message(text) ?: "")
                        else if (library) throw ApiError.Conflict(message(text) ?: Txt.s(R.string.err_changed_meanwhile))
+                       else if (codeOf(text) == "price_changed") { val o = runCatching { parseObject(text) }.getOrNull(); throw ApiError.PriceChanged(o?.int("credits") ?: 0, o?.int("quoted"), o?.str("reason") ?: "changed") }   // R249: the price is above the one shown; nothing was charged
                        else if (codeOf(text) == "video_preparing" || codeOf(text) == "video_not_prepared") throw ApiError.LibraryClip(codeOf(text)!!, message(text) ?: Txt.s(R.string.mvid_create_preparing_wait))
                        else if (conflictIsEdit) throw ApiError.Conflict(message(text) ?: Txt.s(R.string.err_video_changed))
                        else throw ApiError.NotReady(VideoStatus.fromServer(runCatching { parseObject(text).str("status") }.getOrNull() ?: ""))

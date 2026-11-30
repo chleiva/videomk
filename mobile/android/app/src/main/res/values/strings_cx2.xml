@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- R249: the server quote, eager uploads and the network rule (docs/CREATE_EXPERIENCE_DESIGN_2026-11-30.md sections 3.6, 3.9, 3.10, 3.11, 3.15; keys cx.* there, cx_* here). -->
+<resources>
+    <string name="cx_up_wifi">Waiting for Wi-Fi</string>
+    <string name="cx_up_offline">Waiting for connection</string>
+    <string name="cx_up_mobile">Use mobile data</string>
+    <string name="cx_tile_wifi">waiting for Wi-Fi</string>
+    <string name="cx_tile_offline">waiting for connection</string>
+
+    <string name="cx_fit">That\'s a lot for %s. Some won\'t make it in.</string>
+    <string name="cx_fit_use">Use %s</string>
+    <string name="cx_need_credits">You need %1$d credits and have %2$d.</string>
+    <string name="cx_get_credits">Get credits</string>
+    <string name="cx_see_plans">See plans</string>
+    <plurals name="cx_price_changed">
+        <item quantity="one">The price is now %1$d credit. Tap Create to go on.</item>
+        <item quantity="other">The price is now %1$d credits. Tap Create to go on.</item>
+    </plurals>
+    <string name="cx_quote_failed">We couldn\'t get the price.</string>
+    <string name="cx_create_price_loading">Create, price loading</string>
+    <string name="cx_create_get_credits">Get credits</string>
+
+    <plurals name="cx_cost_minute">
+        <item quantity="one">%1$d credit makes up to 1 minute of video, rounded up.</item>
+        <item quantity="other">%1$d credits make up to 1 minute of video, rounded up.</item>
+    </plurals>
+    <string name="cx_cost_example">A 10-second and a 60-second video cost the same. A 61-second video costs twice as much.</string>
+    <string name="cx_cost_v2">The price shows on Create before you start. It depends on the length and on what you attach.</string>
+
+    <string name="cx_settings_mobile">Uploads on mobile data</string>
+    <string name="cx_settings_wait">Wait for Wi-Fi for big files</string>
+    <string name="cx_settings_always">Always upload</string>
+    <string name="cx_quote_unavailable_a11y">Price not available</string>
+    <string name="cx_tile_uploading_plain">uploading</string>
+</resources>

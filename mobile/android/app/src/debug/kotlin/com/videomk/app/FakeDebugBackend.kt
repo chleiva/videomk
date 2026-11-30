@@ -69,7 +69,9 @@ class FakeDebugBackend(private val deckDemo: Boolean = false) : Backend {
     private fun noFinished(): Boolean = java.io.File("/data/data/com.videomk.app/files/fake_no_finished").exists()
     override suspend fun listVideos(): List<VideoItem> = if (failedOn()) failedVideos.toList() else withLooks(allVideos()).let { l -> if (noFinished()) l.filter { it.status !is VideoStatus.Complete } else l }
     private fun allVideos(): List<VideoItem> {
-        val list = if (finished()) videos.map { if (it.id == "v2") it.copy(status = VideoStatus.Complete, durationSeconds = 62.0, making = null, editable = true, videoUrl = "https://example.com/v2.mp4", previewGifUrl = pic("s_forest.jpg")) else it } else videos.toList()
+        // `files/fake_leftout` (R249): the finished "How bees make honey" says what it used, in the server's words (`left_out_line`)
+        val leftOut = java.io.File("/data/data/com.videomk.app/files/fake_leftout").exists()
+        val list = (if (finished()) videos.map { if (it.id == "v2") it.copy(status = VideoStatus.Complete, durationSeconds = 62.0, making = null, editable = true, videoUrl = "https://example.com/v2.mp4", previewGifUrl = pic("s_forest.jpg")) else it } else videos.toList()).map { if (leftOut && it.id == "v1") it.copy(leftOutLine = if (Txt.localeTag == "es") "Tu video usa 26 de tus 102 fotos y videos, los que mejor encajan con su duración." else "Your video uses 26 of your 102 photos and videos, the ones that fit its length best.", leftOutCount = 76) else it }
         return if (deckDemo) deckVideos + list else list
     }
     /** "Try again" on the canned failed video: the SAME row turns into a making one (as the server does), so the in-place change can be looked at. */
@@ -130,7 +132,10 @@ class FakeDebugBackend(private val deckDemo: Boolean = false) : Backend {
      * The start as the real server answers it (docs/CREATE_API.md "Video look"): the new video is being made from now on, the answer says which look it gets, and a
      * conversation asked for in under 20 s comes back as one character with the server's sentence. [lastStart] is what was asked (instrumented tests read it).
      */
-    override suspend fun startVideo(prompt: String, clientRequestId: String, options: CreateOptions, media: List<String>, mediaMeta: kotlinx.serialization.json.JsonObject?, libraryMedia: List<String>, brief: kotlinx.serialization.json.JsonObject?, deck: String?, dictationIds: List<String>, clipIds: List<String>, libraryChoices: Map<String, LibraryChoice>): StartedVideo {
+    override suspend fun startVideo(prompt: String, clientRequestId: String, options: CreateOptions, media: List<String>, mediaMeta: kotlinx.serialization.json.JsonObject?, libraryMedia: List<String>, brief: kotlinx.serialization.json.JsonObject?, deck: String?, dictationIds: List<String>, clipIds: List<String>, libraryChoices: Map<String, LibraryChoice>, priceToken: String?): StartedVideo {
+        // `files/fake_price_changed` (R249): the first start after it exists answers 409 price_changed (the price is now N): the file is removed, so the next tap goes through
+        java.io.File("/data/data/com.videomk.app/files/fake_price_changed").takeIf { it.exists() }?.let { f -> val n = runCatching { f.readText().trim().toInt() }.getOrDefault(12); f.delete(); throw ApiError.PriceChanged(n, n - 2, "changed") }
+        lastPriceToken = priceToken
         val id = startGeneration(prompt, clientRequestId, options, media, mediaMeta, libraryMedia, brief, deck)
         lastStart = options
         videos.removeAll { it.id == id }
@@ -141,8 +146,19 @@ class FakeDebugBackend(private val deckDemo: Boolean = false) : Backend {
             if (Txt.localeTag == "es") "Presenta un solo personaje. Una conversación necesita 20 s o más." else "One character presents. A conversation needs 20 s or more.")
         return StartedVideo(id, AppliedLook(c.look, c.look, c.cast, c.extras))
     }
-    companion object { @Volatile var lastStart: CreateOptions? = null }
-    override suspend fun uploadPhotos(photos: List<ByteArray>, progress: (Int, Int) -> Unit): List<String> = photos.indices.map { "m$it" }
+    companion object { @Volatile var lastStart: CreateOptions? = null; @Volatile var lastPriceToken: String? = null }
+    /**
+     * `files/fake_upload` (R249): "slow" (each photo takes a second), "fail" (the storage refuses every photo), "offline" (no connection). Absent: instant. The ids are unique, as the server's are.
+     */
+    override suspend fun uploadPhotos(photos: List<ByteArray>, progress: (Int, Int) -> Unit): List<String> {
+        when (runCatching { java.io.File("/data/data/com.videomk.app/files/fake_upload").readText().trim() }.getOrDefault("")) {
+            "slow" -> kotlinx.coroutines.delay(1000)
+            "fail" -> throw ApiError.Invalid("The photo did not upload.")
+            "offline" -> throw ApiError.Network
+        }
+        return photos.map { "m${nextPhotoId.incrementAndGet()}" }
+    }
+    private val nextPhotoId = java.util.concurrent.atomic.AtomicInteger(0)
     override suspend fun playback(videoId: String): PlaybackInfo {
         // screenshots: a real local file when `files/fake_video.mp4` exists (push one with `adb push` + `run-as`), else an address that never resolves
         val local = java.io.File("/data/data/com.videomk.app/files/fake_video.mp4")

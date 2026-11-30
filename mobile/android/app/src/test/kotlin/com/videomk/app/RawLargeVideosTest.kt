@@ -126,31 +126,26 @@ class RawLargeVideosTest {
         assertEquals("1 GB", RawUploadAdvice.sizeText(1_000_000_000L)); assertEquals("0 MB", RawUploadAdvice.sizeText(0)); assertEquals("1000 MB", RawUploadAdvice.sizeText(999_999_999))
     }
 
-    @Test fun `the sheet asks from one gigabyte in all and never for a small add`() {
-        assertFalse(RawUploadAdvice.advise(999_999_999, false, null).needsConfirm)
-        assertTrue(RawUploadAdvice.advise(1_000_000_000, false, null).needsConfirm)
-        assertEquals(1_000_000_000L, RawVideoRules.CONFIRM_BYTES)
-        val two = RawUploadAdvice.advise(2 * 500_000_000L, false, null); assertTrue(two.needsConfirm); assertEquals("1 GB", two.sizeText)   // two half-gigabyte picks add up
-    }
-
     @Test fun `the time is said only from a speed this phone measured, in both languages`() {
-        val a = RawUploadAdvice.advise(6_400_000_000L, false, null)
-        assertNull(a.estimateText); assertEquals("6.4 GB", a.summaryLine); assertNull(a.mobileLine)   // no measurement: the size, never an invented time
         val mb = 4_000_000.0   // 4 MB/s
-        assertEquals("About 27 min on this connection", RawUploadAdvice.advise(6_400_000_000L, false, mb).estimateText)
         assertEquals("About 2 h 10 min on this connection", RawUploadAdvice.estimateText((130 * 60 * mb).toLong(), mb))
         assertEquals("About 2 h on this connection", RawUploadAdvice.estimateText((120 * 60 * mb).toLong(), mb))
+        assertEquals("About 27 min on this connection", RawUploadAdvice.estimateText(6_400_000_000L, mb))
         assertEquals("Under a minute on this connection", RawUploadAdvice.estimateText(100_000_000L, mb))
-        assertEquals("6.4 GB · About 27 min on this connection", RawUploadAdvice.advise(6_400_000_000L, false, mb).summaryLine)
+        assertNull(RawUploadAdvice.estimateText(1_000_000_000L, null))   // no measurement: no time, never an invented one
         assertNull(RawUploadAdvice.estimateText(1_000_000_000L, 0.0)); assertNull(RawUploadAdvice.estimateText(1_000_000_000L, Double.NaN))
         Txt.provider = JvmStringProvider("es")
-        assertEquals("Unos 27 min con esta conexión", RawUploadAdvice.advise(6_400_000_000L, false, mb).estimateText)
+        assertEquals("Unos 27 min con esta conexión", RawUploadAdvice.estimateText(6_400_000_000L, mb))
         assertEquals("Unas 2 h 10 min con esta conexión", RawUploadAdvice.estimateText((130 * 60 * mb).toLong(), mb)); assertEquals("Menos de un minuto con esta conexión", RawUploadAdvice.estimateText(100_000_000L, mb))
     }
 
-    @Test fun `on mobile data the sheet says how much data it will use`() {
-        assertEquals("You are on mobile data. This will use 6.4 GB.", RawUploadAdvice.advise(6_400_000_000L, true, null).mobileLine)
-        Txt.provider = JvmStringProvider("es"); assertEquals("Estás con datos móviles. Esto usará 6,4 GB.", RawUploadAdvice.advise(6_400_000_000L, true, null).mobileLine)
+    @Test fun `R249 no add sheet exists any more - a big add on mobile data waits for Wi-Fi with the shared rule, never a question`() {
+        // the rule the add uses: more than 100 MB on mobile data waits (unless Always is chosen); less just goes; nothing is ever asked
+        val mobile = com.videomk.app.core.UploadNet(online = true, metered = true)
+        assertEquals(com.videomk.app.core.UploadRules.Hold.Wifi, com.videomk.app.core.UploadRules.hold(mobile, 101L * 1024 * 1024, com.videomk.app.core.MobilePolicy.WaitForWifi, false))
+        assertEquals(com.videomk.app.core.UploadRules.Hold.None, com.videomk.app.core.UploadRules.hold(mobile, 99L * 1024 * 1024, com.videomk.app.core.MobilePolicy.WaitForWifi, false))
+        assertEquals(com.videomk.app.core.UploadRules.Hold.None, com.videomk.app.core.UploadRules.hold(mobile, 6_000_000_000L, com.videomk.app.core.MobilePolicy.Always, false))
+        assertEquals(emptyList<java.io.File>(), java.io.File("src/main/kotlin").walkTopDown().filter { it.isFile && it.readText().let { t -> t.contains("RawOfferSheet") || t.contains("RawOfferHost") || t.contains("mvid_offer") } }.toList())
     }
 
     @Test fun `the measured speed is a moving average that ignores small transfers`() {
@@ -311,15 +306,11 @@ class RawLargeVideosTest {
             Txt.provider = JvmStringProvider(tag)
             val all = listOf(
                 Txt.s(R.string.mvid_raw_err_too_big_size, "12.4 GB", "10 GB"), Txt.s(R.string.mvid_status_wifi), Txt.s(R.string.mvid_raw_a11y_wifi, "Video"), Txt.s(R.string.mvid_estimate_under_minute),
-                Txt.s(R.string.mvid_estimate_min, 25), Txt.s(R.string.mvid_estimate_h, 2), Txt.s(R.string.mvid_estimate_h_min, 2, 10), Txt.n(R.plurals.mvid_offer_title, 1, 1), Txt.n(R.plurals.mvid_offer_title, 3, 3),
-                Txt.s(R.string.mvid_offer_mobile, "6.4 GB"), Txt.s(R.string.mvid_offer_wifi), Txt.s(R.string.mvid_offer_now), Txt.s(R.string.mvid_offer_add), Txt.s(R.string.mvid_raw_err_too_big),
+                Txt.s(R.string.mvid_estimate_min, 25), Txt.s(R.string.mvid_estimate_h, 2), Txt.s(R.string.mvid_estimate_h_min, 2, 10),
+                Txt.s(R.string.mvid_raw_err_too_big),
             )
             all.forEach { w -> assertTrue("$tag: $w", w.isNotBlank() && forbidden.none { w.lowercase().contains(it) } && !w.contains("2 GB")) }
         }
-        Txt.provider = JvmStringProvider("en")
-        assertEquals("Add 1 video?", Txt.n(R.plurals.mvid_offer_title, 1, 1)); assertEquals("Add 3 videos?", Txt.n(R.plurals.mvid_offer_title, 3, 3)); assertEquals("Add when on Wi-Fi", Txt.s(R.string.mvid_offer_wifi))
-        Txt.provider = JvmStringProvider("es")
-        assertEquals("¿Agregar 3 videos?", Txt.n(R.plurals.mvid_offer_title, 3, 3)); assertEquals("Agregar con Wi-Fi", Txt.s(R.string.mvid_offer_wifi)); assertEquals("Agregar ahora", Txt.s(R.string.mvid_offer_now))
     }
 
     // ---- the call

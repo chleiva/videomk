@@ -142,12 +142,4 @@
     <string name="mvid_estimate_min">About %1$d min on this connection</string>
     <string name="mvid_estimate_h">About %1$d h on this connection</string>
     <string name="mvid_estimate_h_min">About %1$d h %2$d min on this connection</string>
-    <plurals name="mvid_offer_title">
-        <item quantity="one">Add %1$d video?</item>
-        <item quantity="other">Add %1$d videos?</item>
-    </plurals>
-    <string name="mvid_offer_mobile">You are on mobile data. This will use %1$s.</string>
-    <string name="mvid_offer_wifi">Add when on Wi-Fi</string>
-    <string name="mvid_offer_now">Add now</string>
-    <string name="mvid_offer_add">Add</string>
 </resources>

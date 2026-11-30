@@ -85,6 +85,15 @@ fun SettingsScreen(
                 // one sentence in place of the (i) and its dialog
                 Text(stringResource(R.string.settings_photos_footer), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.padding(horizontal = Vmk.space.l).testTag("mediaPrivacyCopy"))
             }
+            // R249 (spec 3.6): the one row about uploads on mobile data: wait for Wi-Fi for big files (the default) or always upload
+            val uploadGate = com.videomk.app.ui.LocalContainerOrNull.current?.uploadGate
+            var waitForWifi by remember { mutableStateOf(!photoSettings.uploadsAlways) }
+            Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
+                Overline(stringResource(R.string.cx_settings_mobile), Modifier.padding(horizontal = Vmk.space.l))
+                VmkGroup {
+                    VmkRow(stringResource(R.string.cx_settings_wait), Modifier.testTag("uploadsWifiSwitch"), subtitle = if (!waitForWifi) stringResource(R.string.cx_settings_always) else null, checked = waitForWifi, onCheckedChange = { waitForWifi = it; photoSettings.uploadsAlways = !it; uploadGate?.bump() })
+                }
+            }
             VmkGroup {
                 if (onFeedback != null) VmkRow(stringResource(R.string.feedback_title), Modifier.testTag("feedbackRow"), icon = Sym.Chat, trailing = Sym.ChevronRight, onClick = onFeedback, onClickLabel = stringResource(R.string.feedback_open))
                 val mailto = stringResource(R.string.settings_support_mailto)

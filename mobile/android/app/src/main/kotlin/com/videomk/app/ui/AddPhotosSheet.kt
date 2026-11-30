@@ -104,10 +104,12 @@ fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         val room = composer.remaining
         val (photos, videos) = AttachMenu.split(uris) { runCatching { context.contentResolver.getType(it) }.getOrNull() }
-        if (photos.isNotEmpty()) composer.addPhotos(context.contentResolver, photos)
+        // R249: every item of the pick takes its place in the order picked BEFORE the two paths split them (a pick of photo, video, photo reads in that order in the strip)
+        val place = uris.zip(composer.reserveSeqs(uris.size)).toMap()
+        if (photos.isNotEmpty()) composer.addPhotos(context.contentResolver, photos, photos.map { place.getValue(it) })
         if (videos.isNotEmpty() && videoRefused != null) say(videoRefused)
         else if (videos.isNotEmpty()) {
-            val added = composer.addVideos(videos.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) })
+            val added = composer.addVideos(videos.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) }, videos.map { place.getValue(it) })
             if (added == 0 && composer.remaining > 0) say(videoFull) else if (added < videos.size && composer.remaining > 0) say(context.getString(R.string.vclip_picked_some, added))
         }
         note(uris.size, room)

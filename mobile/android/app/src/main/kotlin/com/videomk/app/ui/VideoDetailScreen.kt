@@ -195,6 +195,8 @@ private fun PlayerSection(
             Text(video.displayTitle, style = MaterialTheme.typography.titleLarge, color = Vmk.colors.text, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }.testTag("videoTitle"))
             // the caption also carries the "ready" announcement for screen readers
             captionOf(video)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.semantics { contentDescription = "$liveAnnounce $it"; liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }.testTag("videoCaption")) }
+            // R249 (spec 3.14): what the video used, once, in the server's words and only when something was left out: quiet secondary text, never a warning
+            if (video.status is com.videomk.app.core.VideoStatus.Complete) video.leftOutLine?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("leftOutLine")) }
             if (video.skippedMedia > 0) Text(androidx.compose.ui.res.pluralStringResource(R.plurals.lib_made_without, video.skippedMedia, video.skippedMedia), style = MaterialTheme.typography.bodySmall, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("madeWithoutDetail"))
         }
 

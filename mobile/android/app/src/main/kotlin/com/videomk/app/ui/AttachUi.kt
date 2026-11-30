@@ -106,7 +106,7 @@ internal fun ItemTile(
     val shape = RoundedCornerShape(radius)
     val desc = CreateAttach.describe(item, index, total, selected)
     val failed = item.state is ItemState.Failed
-    val dim = item.state is ItemState.Waiting || failed
+    val dim = item.state is ItemState.Waiting || item.state is ItemState.Held || failed
     Box(
         modifier.clip(shape).background(Vmk.colors.surface3)
             .then(if (failed) Modifier.border(2.dp, Vmk.colors.danger, shape) else Modifier)
@@ -134,9 +134,11 @@ internal fun ItemTile(
             }
         }
         when (val st = item.state) {
+            // a photo on its way has no honest percent (a small file): the bar is drawn full and still; a video shows its real share
             is ItemState.Sending -> Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().size(width = Dp.Unspecified, height = 4.dp).background(Color.Black.copy(alpha = 0.35f)).clearAndSetSemantics { }) {
-                Box(Modifier.fillMaxWidth(st.percent / 100f).fillMaxHeight().background(Vmk.colors.primary))
+                Box(Modifier.fillMaxWidth(if (st.percent < 0) 1f else st.percent / 100f).fillMaxHeight().background(Vmk.colors.primary.copy(alpha = if (st.percent < 0) 0.7f else 1f)))
             }
+            is ItemState.Held -> Icon(if (st.wifi) Sym.WifiOff else Sym.CloudOff, null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.align(Alignment.Center).size(22.dp).clearAndSetSemantics { })
             ItemState.Waiting -> Icon(Sym.HourglassTop, null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.align(Alignment.Center).size(22.dp).clearAndSetSemantics { })
             is ItemState.Failed -> Box(Modifier.align(Alignment.Center).size(26.dp).clip(CircleShape).background(Vmk.colors.danger).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
                 Text("!", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = Color.White)
@@ -180,6 +182,8 @@ internal fun AttachedStrip(composer: ComposerViewModel, items: List<AttachedItem
 internal fun statusText(s: CreateAttach.Status): String? = when (s) {
     CreateAttach.Status.None -> null
     is CreateAttach.Status.Uploading -> stringResource(R.string.cx_up_progress, s.percent)
+    CreateAttach.Status.WaitingWifi -> stringResource(R.string.cx_up_wifi)
+    CreateAttach.Status.WaitingConnection -> stringResource(R.string.cx_up_offline)
     is CreateAttach.Status.Preparing -> stringResource(R.string.cx_up_preparing, minOf(s.done + 1, s.total), s.total)
     is CreateAttach.Status.Failed -> pluralStringResource(R.plurals.cx_up_failed, s.count, s.count)
 }
@@ -191,7 +195,7 @@ internal fun statusText(s: CreateAttach.Status): String? = when (s) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AttachCounterRow(
-    counts: CreateAttach.Counts, cap: Int?, status: CreateAttach.Status, trailing: CreateAttach.Trailing, onOpenGrid: () -> Unit, onRetry: () -> Unit, onTrim: () -> Unit, modifier: Modifier = Modifier,
+    counts: CreateAttach.Counts, cap: Int?, status: CreateAttach.Status, trailing: CreateAttach.Trailing, onOpenGrid: () -> Unit, onRetry: () -> Unit, onTrim: () -> Unit, modifier: Modifier = Modifier, onMobileData: () -> Unit = {},
 ) {
     val counter = CreateAttach.capText(counts.total, cap) ?: CreateAttach.counterText(counts)
     val spoken = stringResource(R.string.cx_count_a11y, CreateAttach.counterText(counts) ?: "")
@@ -216,6 +220,7 @@ internal fun AttachCounterRow(
             modifier = Modifier.padding(start = 4.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = st }.testTag("attachStatus"),
         )
         when (trailing) {
+            CreateAttach.Trailing.UseMobileData -> TextAction(stringResource(R.string.cx_up_mobile), onMobileData, Modifier.heightIn(min = Vmk.minTouch).testTag("attachMobileData"))
             CreateAttach.Trailing.TryAgain -> TextAction(stringResource(R.string.cx_up_retry), onRetry, Modifier.heightIn(min = Vmk.minTouch).testTag("attachRetry"))
             CreateAttach.Trailing.Trim -> TextAction(stringResource(R.string.cx_video_trim), onTrim, Modifier.heightIn(min = Vmk.minTouch).testTag("attachTrim"))
             CreateAttach.Trailing.None -> Unit
@@ -230,7 +235,7 @@ internal fun AttachCounterRow(
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-internal fun AttachGridSheet(composer: ComposerViewModel, cap: Int?, onOpenVideo: (AttachedItem) -> Unit, onDismiss: () -> Unit) {
+internal fun AttachGridSheet(composer: ComposerViewModel, cap: Int?, onOpenVideo: (AttachedItem) -> Unit, onDismiss: () -> Unit, focusId: String? = null) {
     val container = LocalContainerOrNull.current
     val items = composer.items
     val src = ThumbSources.of(composer)
@@ -243,7 +248,11 @@ internal fun AttachGridSheet(composer: ComposerViewModel, cap: Int?, onOpenVideo
     val shown = CreateAttach.filter(items, filter)
     val total = items.size
     val failedCount = items.count { it.state is ItemState.Failed }
+    val wifiHeld = items.any { (it.state as? ItemState.Held)?.wifi == true }
     val columns = CreateAttach.gridColumns(LocalDensity.current.fontScale)
+    // R249: a photo tile in the strip opens the grid on that photo (its row is brought into view)
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    LaunchedEffect(focusId) { if (focusId != null) items.indexOfFirst { it.id == focusId }.takeIf { it >= 0 }?.let { gridState.scrollToItem(it) } }
     // nothing left: the sheet closes by itself (after an Undo window it can come back through the counter)
     LaunchedEffect(total) { selection.prune(items.map { it.id }); tick++; if (total == 0) onDismiss() }
     val redraw = tick
@@ -268,14 +277,19 @@ internal fun AttachGridSheet(composer: ComposerViewModel, cap: Int?, onOpenVideo
                 else TextAction(stringResource(R.string.cx_grid_select), { selection.begin(); tick++ }, Modifier.heightIn(min = Vmk.minTouch).testTag("gridSelect"))
             }
             Box(Modifier.padding(horizontal = Vmk.space.sheet)) { GridFilterSegments(items, filter) { filter = it; tick++ } }
-            if (failedCount > 0) Row(Modifier.fillMaxWidth().padding(horizontal = Vmk.space.sheet).heightIn(min = Vmk.minTouch), verticalAlignment = Alignment.CenterVertically) {
+            if (wifiHeld) Row(Modifier.fillMaxWidth().padding(horizontal = Vmk.space.sheet).heightIn(min = Vmk.minTouch), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Sym.WifiOff, null, tint = Vmk.colors.textSecondary, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.cx_up_wifi), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.padding(start = 8.dp).weight(1f).semantics { liveRegion = LiveRegionMode.Polite }.testTag("gridWifiLine"))
+                TextAction(stringResource(R.string.cx_up_mobile), { container?.uploadGate?.useMobileData() }, Modifier.heightIn(min = Vmk.minTouch).testTag("gridMobileData"))
+            }
+            else if (failedCount > 0) Row(Modifier.fillMaxWidth().padding(horizontal = Vmk.space.sheet).heightIn(min = Vmk.minTouch), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Sym.Warning, null, tint = Vmk.colors.danger, modifier = Modifier.size(18.dp))
                 Text(pluralStringResource(R.plurals.cx_up_failed, failedCount, failedCount), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.danger, modifier = Modifier.padding(start = 8.dp).weight(1f).testTag("gridFailedLine"))
                 TextAction(stringResource(R.string.cx_up_retry), { for (it in items) if ((it.state as? ItemState.Failed)?.canRetry == true) composer.retryItem(it) }, Modifier.heightIn(min = Vmk.minTouch).testTag("gridRetry"))
             }
             if (shown.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.cx_grid_empty), style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.textSecondary) }
             else LazyVerticalGrid(
-                GridCells.Fixed(columns), Modifier.weight(1f).fillMaxWidth().testTag("photoGrid"),
+                GridCells.Fixed(columns), Modifier.weight(1f).fillMaxWidth().testTag("photoGrid"), state = gridState,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Vmk.space.sheet, vertical = Vmk.space.s), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(shown, key = { it.id }) { item ->

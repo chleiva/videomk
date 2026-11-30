@@ -31,8 +31,6 @@ object RawVideoRules {
     /** R216: the largest file the server takes, and the longest video, until the summary says otherwise (`summary.videos.max_file_bytes`, `max_seconds`). Decimal GB, as storage counts them. */
     const val DEFAULT_MAX_FILE_BYTES = 20_000_000_000L
     const val DEFAULT_MAX_SECONDS = 14_400
-    /** From this many bytes in one pick the app tells the size and the time first (and offers Wi-Fi only on mobile data); smaller adds ask nothing. */
-    const val CONFIRM_BYTES = 1_000_000_000L
     /** Fresh links asked for (after an expired or refused one) before a video is given up. A multi-hour upload of a 20 GB file may need a few. */
     const val MAX_RESLOTS = 4
     /** Only transfers of at least this many bytes teach the speed (a small part says nothing about the connection). */

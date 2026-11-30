@@ -23,7 +23,6 @@ import com.videomk.app.VideoMkApp
 import com.videomk.app.core.ApiError
 import com.videomk.app.core.MediaApi
 import com.videomk.app.core.QueueStorage
-import com.videomk.app.core.RawAdvice
 import com.videomk.app.core.RawItem
 import com.videomk.app.core.RawPickSplit
 import com.videomk.app.core.RawUploadAdvice
@@ -186,7 +185,6 @@ object RawVideoProbe {
  * app and a restart); a foreground service keeps the upload going while the app is in the background. The queue lives in the app scope.
  */
 /** What the sheet before a big add shows: the picks, the advice (size, time, mobile data) and whether the connection is metered right now. */
-data class RawOffer(val items: List<RawItem>, val advice: RawAdvice, val metered: Boolean)
 
 /** The measured upload speed, kept in the app's own preferences (bytes per second, a moving average). */
 class PrefsSpeedStore(context: Context) : SpeedStore {
@@ -218,10 +216,6 @@ class RawVideoController(context: Context, api: MediaApi, http: OkHttpClient, pr
         metered = { isMetered() }, speed = speedStore,
     )
 
-    private val _offer = MutableStateFlow<RawOffer?>(null)
-    /** Set when a pick is big enough (1 GB or more in all) to say its size and time first; the sheet answers with [accept] or [decline]. */
-    val offer: StateFlow<RawOffer?> = _offer.asStateFlow()
-
     init {
         // Wi-Fi came back (or went): videos the person chose to add on Wi-Fi only carry on by themselves
         runCatching {
@@ -252,26 +246,21 @@ class RawVideoController(context: Context, api: MediaApi, http: OkHttpClient, pr
         }
     }
 
-    /** Over the true maximum: a card at once (no call). The rest: straight in when small; a big add says its size and time first. */
+    /**
+     * Over the true maximum: a card at once (no call). The rest goes up by itself, with NO question at any size (R249, spec 3.6): on mobile data a pick of more than 100 MB in all waits for Wi-Fi
+     * (its status line says "Waiting for Wi-Fi"; [useMobileData] sends it now; the Settings row "Uploads on mobile data" chooses the default), anything else just goes.
+     */
     private suspend fun submit(items: List<RawItem>) {
         if (items.isEmpty()) return
         val split = RawPickSplit.of(items, queue.maxBytes)
         if (split.tooBig.isNotEmpty()) go(split.tooBig, wifiOnly = false)
         if (split.ok.isEmpty()) return
-        val all = (_offer.value?.items.orEmpty()) + split.ok   // a second pick while the sheet is open joins the first
-        val advice = RawUploadAdvice.advise(all.sumOf { it.size }, isMetered(), queue.observedSpeed())
-        if (!advice.needsConfirm && _offer.value == null) go(split.ok, wifiOnly = false) else _offer.value = RawOffer(all, advice, isMetered())
+        val hold = com.videomk.app.core.UploadRules.hold(com.videomk.app.core.UploadNet(online = true, metered = isMetered()), split.ok.sumOf { it.size }, if (PhotoSettings(app).uploadsAlways) com.videomk.app.core.MobilePolicy.Always else com.videomk.app.core.MobilePolicy.WaitForWifi, mobileOk = false)
+        go(split.ok, wifiOnly = hold == com.videomk.app.core.UploadRules.Hold.Wifi)
     }
 
-    /** The person said Add (with [wifiOnly] true: "Add when on Wi-Fi"). */
-    fun accept(wifiOnly: Boolean) {
-        val o = _offer.value ?: return
-        _offer.value = null
-        scope.launch(Dispatchers.IO) { go(o.items, wifiOnly) }
-    }
-
-    /** The person said Cancel: nothing was copied or sent. */
-    fun decline() { _offer.value?.items?.forEach { runCatching { resolver.releasePersistableUriPermission(Uri.parse(it.uri), Intent.FLAG_GRANT_READ_URI_PERMISSION) } }; _offer.value = null }
+    /** "Use mobile data" on the line "Waiting for Wi-Fi": what waits for Wi-Fi goes now. Nothing is remembered. */
+    fun useMobileData() { for (i in queue.items.value.filter { it.wifiOnly }) queue.setWifiOnly(i.id, false); start() }
 
     private fun go(items: List<RawItem>, wifiOnly: Boolean) {
         queue.enqueue(if (wifiOnly) items.map { it.copy(wifiOnly = true) } else items)

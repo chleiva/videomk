@@ -35,6 +35,7 @@ object Sym {
     val CreateNewFolder: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_create_new_folder)
     val CloudUpload: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_cloud_upload)
     val CloudOff: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_cloud_off)
+    val WifiOff: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_wifi_off)
     val ChevronRight: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_chevron_right)
     val Tune: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_tune)
     val SelectAll: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.sym_select_all)

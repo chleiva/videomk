@@ -220,7 +220,7 @@ fun LibraryScreen(
                             items(rows, key = { it.key }, contentType = { it::class }) { row ->
                                 when (row) {
                                     is com.videomk.app.core.FeedRow.Live -> when (val entry = row.entry) {
-                                        is LibraryEntry.Pending -> PendingCard(entry.pending, onRetry = { app.retry(entry.pending.id) }, onDismiss = { app.removePending(entry.pending.id) }, onEdit = { app.editPending(entry.pending.id)?.let { e -> newVideo(null); composer.text = e.prompt; composer.restoreAttachments(e.restore, container?.mediaApi) } })
+                                        is LibraryEntry.Pending -> PendingCard(entry.pending, onMobileData = { app.useMobileData() }, onRetry = { app.retry(entry.pending.id) }, onDismiss = { app.removePending(entry.pending.id) }, onEdit = { app.editPending(entry.pending.id)?.let { e -> newVideo(null); composer.text = e.prompt; composer.restoreAttachments(e.restore, container?.mediaApi) } })
                                         is LibraryEntry.Video -> MakingCard(rememberMakingSnapshot(entry.video, state), Modifier.animateItem().testTag("runningRow"), onClick = { onOpenVideo(entry.video.id) }, videoId = entry.video.id)
                                     }
                                     // the Making card settles into the poster: the same list item, cross-faded by the list's own item animation
@@ -399,7 +399,7 @@ fun rememberMakingSnapshot(video: VideoItem, state: AppState): MakingSnapshot {
 
 /** The request is on its way (or failed before the server answered): the same card as a running one, so the list never jumps. */
 @Composable
-private fun PendingCard(pending: PendingVideo, onRetry: () -> Unit, onDismiss: () -> Unit, onEdit: (() -> Unit)? = null) {
+private fun PendingCard(pending: PendingVideo, onRetry: () -> Unit, onDismiss: () -> Unit, onEdit: (() -> Unit)? = null, onMobileData: () -> Unit = {}) {
     val failure = pending.state as? PendingVideo.State.Failed
     if (failure != null) {
         // the server refused the request itself: a plain sentence and "Edit and send again" (the same request would be refused the same way); a lost connection or a hiccup offers Try again
@@ -412,13 +412,18 @@ private fun PendingCard(pending: PendingVideo, onRetry: () -> Unit, onDismiss: (
         is PendingVideo.State.Uploading -> stringResource(R.string.lib_pending_uploading, minOf(st.done + 1, st.total), st.total)
         PendingVideo.State.Waiting -> stringResource(R.string.queue_waiting)
         PendingVideo.State.Paused -> stringResource(R.string.queue_paused)
+        PendingVideo.State.WaitingWifi -> stringResource(R.string.cx_up_wifi)   // R249 (spec 3.6)
         else -> stringResource(R.string.lib_pending_sending)
     }
     // R205: waiting or paused (no connection): a calm card that says so, with Remove (nothing is lost until the person says so); it goes on by itself
-    val calm = st == PendingVideo.State.Waiting || st == PendingVideo.State.Paused
+    val calm = st == PendingVideo.State.Waiting || st == PendingVideo.State.Paused || st == PendingVideo.State.WaitingWifi
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         MakingCard(MakingSnapshot.pending(pending.shownTitle, line, if (st is PendingVideo.State.Uploading) 0.2 * st.done / maxOf(st.total, 1) else 0.0, waiting = calm), Modifier.testTag("pendingRow"))
-        if (calm) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { TextAction(stringResource(R.string.common_remove), onDismiss, Modifier.testTag("removeQueuedButton"), color = Vmk.colors.textSecondary) }
+        if (calm) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            // one tap lifts the Wi-Fi hold for what is queued (no dialog); Remove stays
+            if (st == PendingVideo.State.WaitingWifi) TextAction(stringResource(R.string.cx_up_mobile), onMobileData, Modifier.testTag("pendingMobileData"))
+            TextAction(stringResource(R.string.common_remove), onDismiss, Modifier.testTag("removeQueuedButton"), color = Vmk.colors.textSecondary)
+        }
     }
 }
 

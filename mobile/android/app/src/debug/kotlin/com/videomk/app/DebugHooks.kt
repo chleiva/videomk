@@ -36,6 +36,14 @@ object DebugHooks {
 
     /** `files/fake_add_videos` holds N (or "N:fail" for a clip that cannot be prepared, "N:full" for a full library): the Media tab adds N fake clips on opening, with slow fake upload and preparing, so every tile state can be looked at. */
 
+    /** `files/fake_net` (R249): "metered" (mobile data), "offline" or "wifi": the network the upload rule sees, so "Waiting for Wi-Fi" and "Waiting for connection" can be looked at. Absent: the real network. */
+    fun fakeNet(context: android.content.Context): com.videomk.app.core.UploadNet? = when (runCatching { java.io.File(context.filesDir, "fake_net").readText().trim() }.getOrDefault("")) {
+        "metered" -> com.videomk.app.core.UploadNet(online = true, metered = true)
+        "offline" -> com.videomk.app.core.UploadNet(online = false, metered = false)
+        "wifi" -> com.videomk.app.core.UploadNet(online = true, metered = false)
+        else -> null
+    }
+
     /** `files/fake_balance` holds a number: the credits the app pretends to have (to look at the "not enough credits" composer). */
     fun balanceOverride(context: android.content.Context): Int? =
         runCatching { java.io.File(context.filesDir, "fake_balance").readText().trim().toInt() }.getOrNull()

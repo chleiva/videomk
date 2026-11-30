@@ -224,13 +224,15 @@ sealed interface ClipPhase {
     data class Uploading(val sent: Long, val total: Long) : ClipPhase { val percent: Int get() = if (total <= 0) 0 else (sent * 100 / total).toInt().coerceIn(0, 100) }
     /** Waiting for one of the two upload places (at most [VideoRules.MAX_PARALLEL] clips are sent at once). */
     data object Queued : ClipPhase
+    /** R249: held by the network rule ([wifi]: mobile data with a lot to send; else no connection). Goes on by itself when the rule lifts. */
+    data class Held(val wifi: Boolean) : ClipPhase
     /** "Preparing your clip" on the server: [slow] after 45 s ("Still preparing. This clip is taking a little longer."). */
     data class Analysing(val slow: Boolean = false) : ClipPhase
     data object Ready : ClipPhase
     data class Failed(val failure: ClipFailure) : ClipPhase
 
     /** Counts as not usable and still running (the Create button waits for these). */
-    val busy: Boolean get() = this is Inspecting || this is Queued || this is Preparing || this is Uploading || this is Analysing
+    val busy: Boolean get() = this is Inspecting || this is Queued || this is Held || this is Preparing || this is Uploading || this is Analysing
 }
 
 /**
@@ -241,6 +243,8 @@ data class ClipEntry(
     val id: String, val name: String? = null, val phase: ClipPhase = ClipPhase.Inspecting, val useAudio: Boolean? = null, val hasAudio: Boolean? = null,
     val durationMs: Long? = null, val width: Int? = null, val height: Int? = null, val thumb: ByteArray? = null, val serverId: String? = null, val info: ClipInfo? = null,
     val trimmedOnPhone: Boolean = false,
+    /** R249: the place in the order attached (one counter across photos, My media items and videos: the strip keeps the true order). Null: not said (sorted by arrival). */
+    val seq: Long? = null,
 ) {
     val aspect: Float get() { val w = info?.width ?: width; val h = info?.height ?: height; return if (w != null && h != null && w > 0 && h > 0) w.toFloat() / h else 1f }
     val ready: Boolean get() = phase is ClipPhase.Ready
@@ -396,6 +400,9 @@ class ClipController(
     /** The one sound choice of the draft ("Use the sound of my videos" in Options, on by default): read when a clip is attached. A clip with no sound never asks and never uses any. */
     var defaultSound: () -> Boolean = { true }
 
+    /** R249 (spec 3.6): the network rule. A clip that is cut and ready to go waits here while mobile data holds a big upload, or while there is no connection; its tile says so and it goes on by itself. Null: no rule. */
+    var network: UploadGate? = null
+
     /** Clips the person took out and may still bring back (the grid's Undo): they are not in the published list, not sent and not counted, and nothing about them is deleted until [commitRemove]. */
     private val hidden = LinkedHashSet<String>()
 
@@ -439,13 +446,13 @@ class ClipController(
      * A batch from the picker, in the order chosen: every entry appears at once, then each file is read in turn and goes up by itself (no question: the first seconds are cut on the phone
      * and the sound follows [defaultSound]). At most [allowance] are taken; returns how many were added (0 when the video is full).
      */
-    fun addAll(batch: List<VideoPick>): Int {
+    fun addAll(batch: List<VideoPick>, seqs: List<Long>? = null): Int {
         val c = caps ?: return 0
         val take = batch.take(allowance.coerceAtLeast(0))
         if (take.isEmpty()) return 0
         val ids = take.map { UUID.randomUUID().toString() }
         ids.zip(take).forEach { (id, pick) -> picks[id] = pick }
-        entries = entries + ids.zip(take).map { (id, pick) -> ClipEntry(id, name = pick.name?.take(120)) }
+        entries = entries + ids.zip(take).mapIndexed { i, (id, pick) -> ClipEntry(id, name = pick.name?.take(120), seq = seqs?.getOrNull(i)) }
         publish()
         scope.launch {
             for ((id, pick) in ids.zip(take)) {
@@ -501,6 +508,10 @@ class ClipController(
             val f = file!!
             val hash = withContext(io) { VideoRules.sha256(f) }
             val size = f.length()
+            network?.let { g ->
+                g.report("clip:$id", size)
+                g.awaitOpen { h -> update(id) { e -> if (e.phase is ClipPhase.Preparing || e.phase is ClipPhase.Held) e.copy(phase = ClipPhase.Held(wifi = h == UploadRules.Hold.Wifi)) else e } }
+            }
             update(id) { it.copy(phase = ClipPhase.Uploading(0, size)) }
             val slot = a.createSlot(size, sendType, entry(id)?.useAudio ?: false, hash)
             when (slot) {
@@ -513,6 +524,7 @@ class ClipController(
                         val p = if (total <= 0) 0 else (sent * 100 / total).toInt()
                         if (p != last) { last = p; update(id) { e -> if (e.phase is ClipPhase.Uploading) e.copy(phase = ClipPhase.Uploading(sent, total)) else e } }
                     }
+                    network?.report("clip:$id", 0)   // the bytes are up: they no longer count towards "a lot still to send"
                     update(id) { it.copy(phase = ClipPhase.Analysing()) }
                     gate.release(); held = false   // preparing on the server does not hold an upload place
                     val first = a.analyse(slot.id)
@@ -522,7 +534,7 @@ class ClipController(
             }
         } catch (e: CancellationException) { throw e
         } catch (e: Exception) { fail(id, VideoRules.failureOf(e))
-        } finally { if (held) gate.release() }
+        } finally { if (held) gate.release(); network?.report("clip:$id", 0) }
     }
 
     private sealed interface Prepared { class Done(val file: File, val thumb: ByteArray?, val trimmed: Boolean) : Prepared; class Bad(val problem: VideoProblem, val uncut: File? = null) : Prepared }

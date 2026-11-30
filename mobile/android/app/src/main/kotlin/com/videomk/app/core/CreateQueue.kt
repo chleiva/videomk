@@ -55,6 +55,10 @@ data class QueuedCreate(
     val nextAttemptAt: Long = 0,
     val message: String? = null, val editable: Boolean = false,
     val videoId: String? = null, val firstVideo: Boolean = false, val note: String? = null,
+    /** R249: the price the person was shown (`price_token` of the quote); sent with the request, so the price charged is never above it. */
+    val priceToken: String? = null,
+    /** R249: paused because mobile data holds a big upload (spec 3.6): the card says "Waiting for Wi-Fi" and offers "Use mobile data". */
+    val waitingWifi: Boolean = false,
 ) {
     val filesDone: Int get() = files.count { it.serverId != null }
     val filesLeft: Boolean get() = files.any { it.serverId == null }
@@ -65,7 +69,7 @@ data class QueuedCreate(
         state = when (status) {
             QueueStatus.Waiting -> if (files.isNotEmpty() && filesLeft && filesDone > 0) PendingVideo.State.Uploading(filesDone, files.size) else PendingVideo.State.Waiting
             QueueStatus.Sending -> if (files.isNotEmpty() && filesLeft) PendingVideo.State.Uploading(filesDone, files.size) else PendingVideo.State.Sending
-            QueueStatus.Paused -> PendingVideo.State.Paused
+            QueueStatus.Paused -> if (waitingWifi) PendingVideo.State.WaitingWifi else PendingVideo.State.Paused
             QueueStatus.Accepted -> PendingVideo.State.Accepted(videoId.orEmpty())
             QueueStatus.Failed -> PendingVideo.State.Failed(message.orEmpty(), editable)
         },
@@ -79,6 +83,9 @@ object QueueBackoff {
     const val PARALLEL_FILES = 3
     fun delayMillis(failures: Int): Long = STEPS[(failures - 1).coerceIn(0, STEPS.size - 1)]
 }
+
+/** R249: one photo handed to a request: a file of the draft (copied by the queue, never read into memory) or bytes (tests, "Edit and send again"), with the server id when it is already up. */
+class QueueInput(val file: File? = null, val bytes: ByteArray? = null, val serverId: String? = null, val meta: PhotoMeta? = null)
 
 /** What an error means for a queued request. Pure. */
 sealed interface QueueVerdict {
@@ -105,7 +112,7 @@ sealed interface QueueVerdict {
             val plain = RejectText.plain(e.message)
             // R228 (owner): a request the server refused as invalid ALWAYS offers "Edit and send again" (its words and attachments come back), whatever its sentence reads like: the same request would be refused the same way.
             // A daily limit or a short balance keeps Try again (the same request works later).
-            val deterministic = e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.FirstVideoBudget || e is ApiError.TooManyVideos || e is ApiError.Invalid || plain.editable
+            val deterministic = e is ApiError.Blocked || e is ApiError.Paused || e is ApiError.Plan || e is ApiError.FirstVideoBudget || e is ApiError.TooManyVideos || e is ApiError.Invalid || e is ApiError.PriceChanged || plain.editable
             return Terminal(if (plain.editable) plain.text ?: e.message else e.message, editable = deterministic)
         }
     }
@@ -123,9 +130,13 @@ interface CreateQueueStore {
     /** Saves a photo; the returned reference is what [readFile] takes. */
     fun putFile(id: String, index: Int, bytes: ByteArray): String
     fun readFile(ref: String): ByteArray?
+    /** R249: saves a photo that is already a file (the draft's prepared JPEG) as a COPY, streamed, so nothing of it is held in memory. The draft keeps its file until the server has accepted the request (a refused Create leaves the draft whole). */
+    fun putFileFrom(id: String, index: Int, file: File): String = putFile(id, index, file.readBytes())
+    /** R249: the size of a saved photo, 0 when it is gone. */
+    fun fileLength(ref: String): Long = readFile(ref)?.size?.toLong() ?: 0L
 }
 
-class MemoryCreateQueueStore : CreateQueueStore {
+open class MemoryCreateQueueStore : CreateQueueStore {
     private val jobs = LinkedHashMap<String, String>()
     private val files = HashMap<String, ByteArray>()
     @Synchronized override fun all() = jobs.values.mapNotNull { QueueCodec.decode(it) }
@@ -137,6 +148,7 @@ class MemoryCreateQueueStore : CreateQueueStore {
     @Synchronized override fun readFile(ref: String): ByteArray? = files[ref]?.copyOf()
     /** For tests: what is still on the "disk". */
     @get:Synchronized val fileCount: Int get() = files.size
+    @Synchronized override fun fileLength(ref: String): Long = files[ref]?.size?.toLong() ?: 0L
 }
 
 /** One JSON file per request (written to a temporary file and renamed, so a kill never leaves half a request) and a folder of photos beside it. */
@@ -168,6 +180,15 @@ class FileCreateQueueStore(private val dir: File) : CreateQueueStore {
         if (ref.contains("..") || ref.startsWith("/")) return null
         return runCatching { File(dir, ref).takeIf { it.isFile }?.readBytes() }.getOrNull()
     }
+    override fun putFileFrom(id: String, index: Int, file: File): String {
+        require(safe(id)) { "bad request id" }
+        val folder = File(dir, id).also { it.mkdirs() }
+        val name = "p$index.jpg"
+        val target = File(folder, name)
+        file.copyTo(target, overwrite = true)
+        return "$id/$name"
+    }
+    override fun fileLength(ref: String): Long = if (ref.contains("..") || ref.startsWith("/")) 0L else File(dir, ref).takeIf { it.isFile }?.length() ?: 0L
 }
 
 /** The saved form of a request. Hand-written (no serialization plugin in this app); unknown or broken files read as null and are ignored. */
@@ -186,6 +207,7 @@ object QueueCodec {
         put("attempts", j.attempts); put("netFailures", j.networkFailures); put("next", j.nextAttemptAt)
         j.message?.let { put("message", it) }; put("editable", j.editable)
         j.videoId?.let { put("videoId", it) }; put("first", j.firstVideo); j.note?.let { put("note", it) }
+        j.priceToken?.let { put("priceToken", it) }; if (j.waitingWifi) put("wifi", true)
     }.toString()
 
     fun decode(text: String): QueuedCreate? = try {
@@ -202,6 +224,7 @@ object QueueCodec {
             status = o.str("status")?.let { s -> QueueStatus.entries.firstOrNull { it.name == s } } ?: QueueStatus.Waiting,
             attempts = o.int("attempts") ?: 0, networkFailures = o.int("netFailures") ?: 0, nextAttemptAt = (o["next"] as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L,
             message = o.str("message"), editable = o.bool("editable") ?: false, videoId = o.str("videoId"), firstVideo = o.bool("first") ?: false, note = o.str("note"),
+            priceToken = o.str("priceToken"), waitingWifi = o.bool("wifi") ?: false,
         )
     } catch (e: Exception) { null }
 
@@ -289,11 +312,13 @@ class CreateQueueRunner(
     private val maxTries: Int = QueueBackoff.MAX_TRIES,
     private val parallelFiles: Int = QueueBackoff.PARALLEL_FILES,
     var notifier: QueueNotifier? = null,
+    /** R249 (spec 3.6): the shared network rule. A request with a lot still to send on mobile data waits for Wi-Fi (its card says so); "Use mobile data" or Settings lifts it. Null: no rule. */
+    private val gate: UploadGate? = null,
 ) {
     private val listeners = CopyOnWriteArrayList<QueueListener>()
     private val locks = ConcurrentHashMap<String, Mutex>()
     private class Gone : Exception()
-    companion object { const val SAFETY_NET_MILLIS = 20_000L }
+    companion object { const val SAFETY_NET_MILLIS = 20_000L; const val WIFI_LOOK_MILLIS = 15 * 60_000L }
 
     fun addListener(l: QueueListener) { listeners += l }
     fun removeListener(l: QueueListener) { listeners -= l }
@@ -301,6 +326,23 @@ class CreateQueueRunner(
 
     /** The requests of the signed-in account (finished ones the app has not yet taken over included). */
     fun jobs(): List<QueuedCreate> { val me = owner(); return store.all().filter { it.owner == null || it.owner == me }.sortedByDescending { it.createdAt } }
+
+    /**
+     * The same for photos that are already files of the draft (R249: prepared and uploaded when they were attached): the request copies the files (streamed, never read into memory) and keeps the
+     * id of every photo that is already up, so only what is not up yet is sent. The order of [photos] is the order of the photos in the video.
+     */
+    suspend fun enqueueInputs(job: QueuedCreate, photos: List<QueueInput>): QueuedCreate {
+        val saved = withContext(io) {
+            val files = photos.mapIndexed { i, p ->
+                val ref = when { p.file != null -> store.putFileFrom(job.id, i, p.file); p.bytes != null -> store.putFile(job.id, i, p.bytes); else -> return@mapIndexed null }
+                QueuedFile(ref, p.meta?.taken, p.meta?.lat, p.meta?.lon, p.serverId)
+            }.filterNotNull()
+            job.copy(files = files, owner = job.owner ?: owner()).also { store.save(it) }
+        }
+        emit(QueueEvent.Changed(saved))
+        scheduler.schedule(saved.id, SAFETY_NET_MILLIS, expedited = false, fromWorker = false)
+        return saved
+    }
 
     /** Saves a new request (its photos as files) and plans its first try at once. The card is already on screen: this only makes it durable. */
     suspend fun enqueue(job: QueuedCreate, photos: List<ByteArray>, metas: List<PhotoMeta?>): QueuedCreate {
@@ -333,7 +375,7 @@ class CreateQueueRunner(
     fun handoff() { for (j in jobs()) if (j.status != QueueStatus.Accepted && j.status != QueueStatus.Failed) scheduler.schedule(j.id, 0, expedited = true, fromWorker = false) }
 
     /** The person removed it (or edited it back into Create): everything saved for it goes. */
-    fun remove(id: String) { scheduler.cancel(id); store.delete(id); emit(QueueEvent.Removed(id)) }
+    fun remove(id: String) { scheduler.cancel(id); store.delete(id); gate?.report("job:$id", 0); emit(QueueEvent.Removed(id)) }
 
     /** The server lists this request's video now: the saved record has done its job. */
     fun forget(id: String) { scheduler.cancel(id); store.delete(id) }
@@ -364,15 +406,26 @@ class CreateQueueRunner(
         val b = backend() ?: return fail(job, QueueVerdict.Terminal(ApiError.Server.message, editable = false), null, viaWorker)
         var uploading = job.filesLeft
         try {
-            job = save(job.copy(status = QueueStatus.Sending, nextAttemptAt = 0))
+            job = save(job.copy(status = QueueStatus.Sending, nextAttemptAt = 0, waitingWifi = false))
+            // R249: a lot still to send on mobile data waits for Wi-Fi (spec 3.6): saved as paused with its own flag, looked at again every few minutes and when the connection changes
+            gate?.let { g ->
+                val left = job.files.filter { it.serverId == null }.sumOf { store.fileLength(it.ref) }
+                g.report("job:$id", left)
+                if (left > 0 && g.hold() == UploadRules.Hold.Wifi) {
+                    val held = save(job.copy(status = QueueStatus.Paused, waitingWifi = true, nextAttemptAt = clock() + WIFI_LOOK_MILLIS))
+                    scheduler.schedule(job.id, WIFI_LOOK_MILLIS, expedited = false, fromWorker = viaWorker)
+                    return RunResult.Retry(held, WIFI_LOOK_MILLIS)
+                }
+            }
             job = uploadFiles(job, b)
+            gate?.report("job:$id", 0)
             uploading = false
             if (job.files.isEmpty() && job.library.isEmpty() && job.deck == null && job.clips.isEmpty() && job.brief.isBlank()) {
                 return fail(job, QueueVerdict.Terminal(Txt.s(R.string.queue_nothing_left), editable = false), null, viaWorker)
             }
             val ids = job.files.map { it.serverId.orEmpty() }
             val meta = PhotoMeta.requestJson(ids, job.files.map { it.meta })
-            val start = suspend { b.startVideo(job.brief, job.id, job.options, ids, meta, job.library, job.intake, job.deck, job.dictation, job.clips, job.choices) }
+            val start = suspend { b.startVideo(job.brief, job.id, job.options, ids, meta, job.library, job.intake, job.deck, job.dictation, job.clips, job.choices, job.priceToken) }
             // A dropped answer does not mean a dropped request: ask once more with the SAME request id (safe: the server returns the video it already started).
             val started = try { start() } catch (e: ApiError.Network) { delay(replayDelayMillis); start() }
             val done = save(job.copy(status = QueueStatus.Accepted, videoId = started.videoId, firstVideo = started.firstVideo, note = started.note, message = null, nextAttemptAt = 0))
@@ -449,6 +502,7 @@ class CreateQueueRunner(
     }
 
     private fun fail(job: QueuedCreate, v: QueueVerdict.Terminal, e: ApiError?, viaWorker: Boolean): RunResult {
+        gate?.report("job:${job.id}", 0)
         val failed = try { save(job.copy(status = QueueStatus.Failed, message = v.message, editable = v.editable, nextAttemptAt = 0)) } catch (g: Gone) { return RunResult.Gone }
         if (viaWorker) notifier?.couldNotSend(failed)
         return RunResult.Terminal(failed, e)

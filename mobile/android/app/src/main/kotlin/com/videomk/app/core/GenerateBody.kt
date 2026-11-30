@@ -11,7 +11,7 @@ import kotlinx.serialization.json.put
  * which options APPLY to the chosen look is decided before, by [OptionsRules.forRequest] (a hidden choice never reaches this function).
  */
 object GenerateBody {
-    fun build(prompt: String, clientRequestId: String, options: CreateOptions, media: List<String>, mediaMeta: JsonObject?, libraryMedia: List<String>, brief: JsonObject?, deck: String?, dictationIds: List<String>, clipIds: List<String>, libraryChoices: Map<String, LibraryChoice>): JsonObject {
+    fun build(prompt: String, clientRequestId: String, options: CreateOptions, media: List<String>, mediaMeta: JsonObject?, libraryMedia: List<String>, brief: JsonObject?, deck: String?, dictationIds: List<String>, clipIds: List<String>, libraryChoices: Map<String, LibraryChoice>, priceToken: String? = null): JsonObject {
         val ownAttached = media.isNotEmpty() || libraryMedia.isNotEmpty() || clipIds.isNotEmpty()
         return buildJsonObject {
             // a presentation needs no description: an empty one is simply not sent (the server then uses its short default)
@@ -41,6 +41,8 @@ object GenerateBody {
             // R194: the person's choice "Only use my media", sent explicitly (true or false) whenever the toggle was shown; nothing when nothing of their own is attached
             if (ownAttached) options.ownMediaOnly?.let { put("own_media_only", it) }
             brief?.let { put("brief", it) }
+            // R249: the price the person was shown; Create charges at most this (a changed request that costs more answers 409 price_changed). Only a real token is sent.
+            priceToken?.takeIf { it.isNotBlank() && it.length <= 600 }?.let { put("price_token", it) }
             // every better dictation that produced text for this brief: the server adds its cost to the video (docs/SPEECH_TO_TEXT_2026-11-28.md section 10)
             // the person's own ready video clips (docs/VIDEO_UPLOAD_2026-11-28.md): ids only, ready ones only, never more than the plan's clips per video (the server checks)
             if (clipIds.isNotEmpty()) put("video_assets", ClipRequests.assetsJson(clipIds))

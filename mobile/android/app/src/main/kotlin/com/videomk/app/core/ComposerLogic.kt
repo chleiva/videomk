@@ -38,7 +38,10 @@ object ComposerLogic {
         else affordableLength(balance, lengths, multiplier, atMost = chosen)?.let { StatusFix(it) } ?: StatusFix(null, addCredits = true)
 
     /** Not enough credits: with a balance of 0 the plain "no credits"; otherwise the need and the fix (a shorter length that pays, else "See credits"). */
-    internal fun afford(balance: Int, credits: Int, options: CreateOptions, lengths: List<Double>): ComposerStatus {
+    internal fun afford(balance: Int, credits: Int, options: CreateOptions, lengths: List<Double>, serverPrice: Boolean = false): ComposerStatus {
+        // R249: with the server's quote the price of another length is not the phone's number (attachments cost too): the only fix is "Get credits", in the spec's words ("You need 12 credits and have 5.")
+        if (serverPrice) return if (balance <= 0) ComposerStatus(StatusKind.NoCredits, Txt.s(R.string.composer_no_credits), StatusFix(null, addCredits = true))
+            else ComposerStatus(StatusKind.NotAffordable, Txt.s(R.string.cx_need_credits, credits, balance), StatusFix(null, addCredits = true))
         val fix = affordableFix(balance, lengths, options.creditsMultiplier, options.minutes)
         return if (balance <= 0) ComposerStatus(StatusKind.NoCredits, Txt.s(R.string.composer_no_credits), fix)
         else ComposerStatus(StatusKind.NotAffordable, Txt.n(R.plurals.composer_needs_credits, credits, balance), fix)
@@ -48,19 +51,19 @@ object ComposerLogic {
      * One message at a time. Priority: listening, sending, too long, not affordable, too short, photo hint, price.
      * [balance] is null for accounts with unlimited credits. [photos] counts phone and My media photos together.
      */
-    fun status(text: String, options: CreateOptions, balance: Int?, photos: Int, listening: Boolean, sending: Boolean, lengths: List<Double> = Lengths.OLD_PRESETS, createScreen: Boolean = false, checking: Boolean = false, deck: DeckState? = null, media: Boolean = false): ComposerStatus {
+    fun status(text: String, options: CreateOptions, balance: Int?, photos: Int, listening: Boolean, sending: Boolean, lengths: List<Double> = Lengths.OLD_PRESETS, createScreen: Boolean = false, checking: Boolean = false, deck: DeckState? = null, media: Boolean = false, price: Int? = null, serverPrice: Boolean = false): ComposerStatus {
         if (checking) return ComposerStatus(StatusKind.Sending, Txt.s(R.string.composer_checking))
         if (listening) return ComposerStatus(StatusKind.Listening, Txt.s(R.string.composer_listening))
         if (sending) return ComposerStatus(StatusKind.Sending, Txt.s(R.string.composer_starting))
         val count = Brief.normalized(text).length
-        val credits = options.credits
+        val credits = price ?: options.credits   // R249: the server's number when it gave one
         if (count > Brief.MAX_LENGTH) return ComposerStatus(StatusKind.TooLong, Txt.s(R.string.composer_too_long, count, Brief.MAX_LENGTH))
         if (deck != null) return deckStatus(count, options, balance, lengths, deck)
         // with media attached the words are optional: empty or short is fine ("add N more words" is never said)
         val valid = Brief.sendable(text, media)
         val short = !media && text.isNotEmpty() && !Brief.isValid(text)
         if (valid && balance != null && credits > balance) {
-            return afford(balance, credits, options, lengths)
+            return afford(balance, credits, options, lengths, serverPrice)
         }
         if (createScreen && !valid) return ComposerStatus(StatusKind.TooShort, Txt.s(R.string.composer_describe))
         if (short) return ComposerStatus(StatusKind.TooShort, Txt.s(R.string.composer_add_words, Brief.MIN_LENGTH - count))

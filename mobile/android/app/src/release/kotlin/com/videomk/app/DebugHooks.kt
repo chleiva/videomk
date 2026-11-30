@@ -10,6 +10,7 @@ object DebugHooks {
     @Suppress("UNUSED_PARAMETER") fun defaultMinutes(intent: Intent?): Double? = null
     @Suppress("UNUSED_PARAMETER") fun photoFiles(intent: Intent?): List<String> = emptyList()
 
+    @Suppress("UNUSED_PARAMETER") fun fakeNet(context: android.content.Context): com.videomk.app.core.UploadNet? = null
     @Suppress("UNUSED_PARAMETER") fun fakeMedia(context: android.content.Context): com.videomk.app.core.MediaApi? = null
     @Suppress("UNUSED_PARAMETER") fun balanceOverride(context: android.content.Context): Int? = null
     @Suppress("UNUSED_PARAMETER") fun mediaFiles(intent: Intent?): List<String> = emptyList()

@@ -4,12 +4,6 @@ import com.videomk.app.R
 import kotlin.math.ceil
 import kotlin.math.roundToLong
 
-/** What the sheet before a big add says (R216): the size, the time on this connection when it is known, and a line about mobile data. */
-data class RawAdvice(val needsConfirm: Boolean, val totalBytes: Long, val sizeText: String, val estimateText: String?, val mobileLine: String?) {
-    /** The one line under the title: "6.4 GB · About 25 min on this connection" (just the size when the speed is not known). */
-    val summaryLine: String get() = listOfNotNull(sizeText, estimateText).joinToString(" · ")
-}
-
 /** Where the measured upload speed is kept between runs (bytes per second). */
 interface SpeedStore {
     fun load(): Double?
@@ -22,7 +16,7 @@ class MemorySpeedStore(private var v: Double? = null) : SpeedStore {
 }
 
 /**
- * Pure rules of the big-add sheet; nothing here touches the phone. The time estimate comes ONLY from what this phone measured on its own uploads (a moving average): without a
+ * Pure rules of the big-add numbers (R249: the sheet that asked before a big add is gone; the size and time words stay for the progress lines); nothing here touches the phone. The time estimate comes ONLY from what this phone measured on its own uploads (a moving average): without a
  * measurement the sheet says the size and no time, never an invented number.
  */
 object RawUploadAdvice {
@@ -49,15 +43,6 @@ object RawUploadAdvice {
             m == 0L -> Txt.s(R.string.mvid_estimate_h, h.toInt())
             else -> Txt.s(R.string.mvid_estimate_h_min, h.toInt(), m.toInt())
         }
-    }
-
-    fun advise(totalBytes: Long, metered: Boolean, bytesPerSecond: Double?): RawAdvice {
-        val size = sizeText(totalBytes)
-        return RawAdvice(
-            needsConfirm = totalBytes >= RawVideoRules.CONFIRM_BYTES, totalBytes = totalBytes, sizeText = size,
-            estimateText = estimateText(totalBytes, bytesPerSecond),
-            mobileLine = if (metered) Txt.s(R.string.mvid_offer_mobile, size) else null,
-        )
     }
 
     /** The new moving average after a transfer of [bytes] that took [millis]; unchanged when the transfer is too small to say anything. */

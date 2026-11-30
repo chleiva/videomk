@@ -42,8 +42,19 @@ class AppContainer(
      * R205: the durable Create queue. Every Create is saved here first (words, options, photos as files), then sent by WorkManager (connection required, waits of 15 s up to 30 min,
      * survives a killed app and a reboot) and by the app itself while it is open: the same runner, one run per request at a time.
      */
+    /**
+     * R249 (spec 3.6): the ONE network rule for every upload of the draft and of saved requests: waits for Wi-Fi when a lot is left to send on mobile data, waits for a connection when there is none,
+     * and wakes by itself when the connection changes. The Settings row "Uploads on mobile data" is read here.
+     */
+    val uploadGate: com.videomk.app.core.UploadGate by lazy {
+        val settings = com.videomk.app.data.PhotoSettings(appContext)
+        com.videomk.app.core.UploadGate(net = { DebugHooks.fakeNet(appContext) ?: com.videomk.app.core.UploadNet(isOnline(), isMetered()) }, policy = { if (settings.uploadsAlways) com.videomk.app.core.MobilePolicy.Always else com.videomk.app.core.MobilePolicy.WaitForWifi })
+            .also { g -> com.videomk.app.data.NetworkMonitor.start(appContext) { g.bump() } }
+    }
+
     val createQueue: com.videomk.app.core.CreateQueueRunner by lazy {
         com.videomk.app.core.CreateQueueRunner(
+            gate = uploadGate,
             store = com.videomk.app.core.FileCreateQueueStore(java.io.File(appContext.filesDir, "create_queue")),
             backend = { backend }, owner = { auth?.userId },
             scheduler = com.videomk.app.data.WorkQueueScheduler(appContext),

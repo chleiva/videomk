@@ -89,8 +89,6 @@
     <string name="stop_use_this">Usar esta</string>
     <string name="stop_nothing_charged">No se cobró nada.</string>
     <string name="options_title">Opciones del video</string>
-    <string name="options_cost_note">Cada minuto que empieza cuesta 1 crédito.</string>
-    <string name="options_cost_note_balance">Cada minuto que empieza cuesta 1 crédito. Tienes %1$d.</string>
     <string name="options_done_dot">Listo ·</string>
     <string name="options_minutes_short">%1$d min</string>
     <string name="composer_add_credits">Ver créditos</string>
