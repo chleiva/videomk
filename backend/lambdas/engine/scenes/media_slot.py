@@ -14,6 +14,7 @@ The guards are the design's (section 7.2):
   * sound          a moment with speech keeps its own sound and nobody narrates over it; otherwise the narration is over the ambient sound (the mixer ducks it, `media.mix_audio`).
 """
 import re
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -21,11 +22,12 @@ KINDS = ("photo", "video")
 PHOTO_RE = re.compile(r"^P\d{1,3}$")
 VIDEO_RE = re.compile(r"^V\d{1,3}$")        # own clip ids: V1 .. V999 (the planner's own `^V[1-9]$` check in engine/plan.py is another agent's change)
 
+MIN_PHOTO_S = 1.2                          # a photo of a moment is on screen at least this long (a scene too short for its photos shows the first few; the plan reports the rest)
 MIN_VIDEO_WIDTH_SHARE = 0.30                # a video slot is at least this share of the frame's width, else a still frame
 MAX_MOVING_PER_SCENE = 2
 MAX_SOUND_PER_SCENE = 1
 MOMENT_MIN_S, MOMENT_MAX_S = 2.5, 20.0      # a moment of a video plays once, between these (it never loops)
-BEZEL = 0.012                               # a screen's frame, a share of its shorter side
+BEZEL = 0.008                               # a screen's frame, a share of its shorter side
 MAT = (16, 18, 24)                          # what shows around a picture that is shaped unlike its screen (the mat of the screen)
 
 
@@ -198,7 +200,7 @@ def scene_problems(slots: Sequence[Dict[str, Any]]) -> List[str]:
 def screen_rects(rect: Tuple[float, float, float, float]) -> Tuple[Tuple[float, float, float, float], Tuple[float, float, float, float]]:
     """(outer, inner) of a screen drawn in `rect`: the bezel is the frame of the screen, the inner rectangle is where the picture goes. Both inside `rect`."""
     x0, y0, x1, y1 = rect
-    b = BEZEL * min(x1 - x0, y1 - y0)
+    b = max(6.0, BEZEL * min(x1 - x0, y1 - y0))
     return rect, (x0 + b, y0 + b, x1 - b, y1 - b)
 
 
@@ -218,22 +220,65 @@ def enlargement(box_w: float, box_h: float, src_w: float, src_h: float) -> float
     return min(box_w / src_w, box_h / src_h)
 
 
-def draw_screen(cv: Any, rect: Tuple[float, float, float, float], src: Any, alpha: float, accent: Tuple[int, int, int]) -> Tuple[float, float, float, float]:
-    """Draw `src` (a PIL image: a photo, or a frame of a moment) WHOLE inside a screen at `rect` (design units): a shadow, a dark bezel with a thin line in the theme's accent, the picture
-    contained over the mat. Nothing is drawn over the picture. Returns the picture's own rectangle (design units). One resize per call, no blur."""
-    from PIL import Image
+_FILLS: "OrderedDict[Tuple[int, int, int], Any]" = OrderedDict()
+FILL_TOLERANCE = 0.04      # a picture whose shape is within this of its screen's fills it exactly; any other shape is shown WHOLE over a blurred copy of itself (never black bars)
+FADE_S = 0.35              # the cross-fade between two photos of one moment
+
+
+def fitted(src: Any, pw: int, ph: int) -> Any:
+    """`src` as a pw x ph picture: filling it exactly when the shapes match, else shown WHOLE (centred, never cropped) over a darkened, blurred copy of itself that fills the rest. Cached per
+    (picture, size) for photos (a clip frame is different every time: the shapes of a moment's screen match its clip, so it needs no fill)."""
+    from PIL import Image, ImageFilter
+
+    ar_s, ar_b = src.width / max(1, src.height), pw / max(1, ph)
+    if abs(ar_s / ar_b - 1.0) <= FILL_TOLERANCE:
+        return src.convert("RGB").resize((pw, ph), Image.BILINEAR)
+    key = (id(src), pw, ph)
+    if key in _FILLS:
+        _FILLS.move_to_end(key)
+        return _FILLS[key]
+    small = src.convert("RGB").resize((32, max(8, int(round(32 / ar_s)))), Image.BILINEAR).filter(ImageFilter.GaussianBlur(2))
+    bg = small.resize((pw, ph), Image.BILINEAR).point(lambda v: int(v * 0.62))
+    _, _, w, h = contain(pw, ph, src.width, src.height)
+    w, h = max(1, int(round(w))), max(1, int(round(h)))
+    bg.paste(src.convert("RGB").resize((w, h), Image.BILINEAR), ((pw - w) // 2, (ph - h) // 2))
+    _FILLS[key] = bg
+    while len(_FILLS) > 10:
+        _FILLS.popitem(last=False)
+    return bg
+
+
+def hug(rect: Tuple[float, float, float, float], ratio: float) -> Tuple[float, float, float, float]:
+    """The largest rectangle of width/height `ratio` inside `rect`, centred: a screen that hugs its picture (no bars)."""
+    x0, y0, x1, y1 = rect
+    w, h = x1 - x0, y1 - y0
+    if w <= 0 or h <= 0 or ratio <= 0:
+        return rect
+    sw = min(w, h * ratio)
+    sh = sw / ratio
+    cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+    return cx - sw / 2.0, cy - sh / 2.0, cx + sw / 2.0, cy + sh / 2.0
+
+
+def draw_screen(cv: Any, rect: Tuple[float, float, float, float], src: Any, alpha: float, accent: Tuple[int, int, int], src2: Any = None, mix: float = 0.0) -> Tuple[float, float, float, float]:
+    """Draw `src` (a PIL image: a photo, or a frame of a moment) WHOLE in a screen at `rect` (design units): a shadow, a thin dark frame with a line in the theme's accent, the picture inside it
+    (exactly when the screen was made for its shape, else over a blurred copy of itself, `fitted`). `src2` and `mix` (0..1): the next photo of the moment cross-fading in. Nothing is drawn over the
+    picture. Returns the picture's own rectangle (design units). One resize per picture (cached for photos), no black bars."""
+    from PIL import Image, ImageDraw
 
     outer, inner = screen_rects(rect)
     x0, y0, x1, y1 = outer
     ss = cv.ss
-    r = 22.0
+    r = 18.0
     cv.shadow(x0, y0, x1 - x0, y1 - y0, r, alpha=0.40 * alpha)
     cv.rrect(x0, y0, x1 - x0, y1 - y0, r, fill=(*MAT, int(255 * alpha)), outline=(*accent[:3], int(150 * alpha)), width=2)
     ix0, iy0, ix1, iy1 = inner
-    bw, bh = (ix1 - ix0), (iy1 - iy0)
-    ox, oy, w, h = contain(bw, bh, src.width, src.height)
-    px, py, pw, ph = int(round((ix0 + ox) * ss)), int(round((iy0 + oy) * ss)), max(1, int(round(w * ss))), max(1, int(round(h * ss)))
-    im = src.convert("RGB").resize((pw, ph), Image.BILINEAR)
-    mask = Image.new("L", (pw, ph), int(255 * alpha))
+    px, py, pw, ph = int(round(ix0 * ss)), int(round(iy0 * ss)), max(2, int(round((ix1 - ix0) * ss))), max(2, int(round((iy1 - iy0) * ss)))
+    im = fitted(src, pw, ph)
+    if src2 is not None and mix > 0.0:
+        im = Image.blend(im, fitted(src2, pw, ph), min(1.0, max(0.0, mix)))
+    mask = Image.new("L", (pw, ph), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, pw - 1, ph - 1), radius=int(max(2, (r - 4) * ss)), fill=int(255 * alpha))
     cv.im.paste(im, (px, py), mask)
+    ox, oy, w, h = contain(ix1 - ix0, iy1 - iy0, src.width, src.height)
     return ix0 + ox, iy0 + oy, ix0 + ox + w, iy0 + oy + h

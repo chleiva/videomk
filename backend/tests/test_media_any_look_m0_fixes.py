@@ -97,7 +97,7 @@ def _ctx(frames):
 
 def test_a_held_scene_shows_the_last_frame_of_the_moment_whatever_effect_its_props_carry(monkeypatch):
     seen = []
-    monkeypatch.setattr(MS, "draw_screen", lambda cv, rect, src, a, accent: seen.append((src.getpixel((0, 0))[0], a)))
+    monkeypatch.setattr(MS, "draw_screen", lambda cv, rect, src, a, accent, **kw: seen.append((src.getpixel((0, 0))[0], a)))
     monkeypatch.setattr(pe, "media_rect", lambda rect, fr, captions=True: rect)
     for extra in ({}, {"freeze": 2.75}, {"start": 1.0}):
         fr = _Frames()
