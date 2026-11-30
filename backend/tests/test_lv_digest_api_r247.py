@@ -512,3 +512,13 @@ def test_the_starter_waits_a_few_seconds_for_a_slot_before_sending_the_message_b
     monkeypatch.setattr(DH.time, "sleep", nap)
     out = DH.starter(msgs(ids[2:]))
     assert out == {"batchItemFailures": []} and slept == [2.0, 2.0] and jobs.get(api.t, ids[2])["state"] == "running" and DS.active_count(api.t) == 2
+
+
+def test_get_inline_can_add_signed_links_to_the_posters_of_the_moments_shown(api):
+    did = call("start", sources=[{"ref": "a", "library_item_id": L1}])["results"][0]["digest_id"]
+    ms = [{"id": f"m{i}", "start_s": i * 60.0, "end_s": i * 60.0 + 9, "what_is_seen": f"scene {i}", "what_is_said": "", "has_speech": False, "score": 0.1 * i, "why": "", "poster_key": f"dg/{USER}/{did}/poster/m{i}.jpg"} for i in range(1, 4)]
+    ms[2]["poster_key"] = f"dg/{OTHER}/{did}/poster/m3.jpg"   # a key that is not under this digest's own prefix is never signed
+    mark_ready(api, did, moments=ms)
+    x = call("get", digest_ids=[did], inline=True, posters=True)["results"][0]
+    assert set(x["poster_urls"]) == {"m1", "m2"} and all("Signature" in u and f"dg/{USER}/{did}/poster/" in u for u in x["poster_urls"].values())
+    assert "poster_urls" not in call("get", digest_ids=[did], inline=True)["results"][0]

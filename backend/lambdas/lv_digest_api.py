@@ -7,7 +7,8 @@ Event: {"op": "start" | "status" | "get" | "estimate" | "purge", "user_id": <the
   start     {sources: [{ref, library_item_id | upload_id, duration_s?}], }   up to 500 sources. Per source: ownership (a source that is not the caller's own is `not_found`, the SAME answer as a missing or deleted one: R237), the
             identity -> digest id, then ONE of: `ready` (cache hit, charge 0), `queued`/`running` (joined an identical run, charge 0), `queued` (new). One bad source never fails the others. -> {ok, results: [...], summary}
   status    {digest_ids: [...]}                      up to 500: the state of each (another person's id is `not_found`)
-  get       {digest_ids, inline?, max_moments?, max_tokens?}   each ready digest BY REFERENCE (`digest_key`, a signed `url` valid one hour) or, with `inline: true` (up to 100), the digest itself cut to the caller's budget
+  get       {digest_ids, inline?, max_moments?, max_tokens?, posters?}   each ready digest BY REFERENCE (`digest_key`, a signed `url` valid one hour) or, with `inline: true` (up to 100), the digest itself cut to the caller's budget
+            (`posters: true` adds signed links to the posters of the moments shown)
   estimate  {sources: [{duration_s, has_audio?}]}    what a start would cost, no side effect
   purge     {digest_ids | ref | all: true}           deletes the person's digests (the files and the rows): for "delete this video from My media" and for support
 
@@ -299,6 +300,9 @@ def get(user: str, event: Dict[str, Any]) -> Dict[str, Any]:
                     out.append({"digest_id": i, "status": "expired"})
                     continue
                 view["digest"] = D.view(doc, mm, mt)
+                if event.get("posters") is True:   # signed links to the posters of the moments shown (only keys under this person's own digest prefix)
+                    pre = D.prefix(user, i) + "poster/"
+                    view["poster_urls"] = {m["id"]: s3store.presign_get(s3c(), bucket(), m["poster_key"], SIGNED_SECONDS) for m in view["digest"]["moments"] if str(m.get("poster_key") or "").startswith(pre)}
             else:
                 view.update(digest_key=key, url=s3store.presign_get(s3c(), bucket(), key, SIGNED_SECONDS), url_expires_s=SIGNED_SECONDS)
         elif row.get("state") == "ready":
