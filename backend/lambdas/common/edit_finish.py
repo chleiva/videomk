@@ -95,3 +95,22 @@ def layers_of(state: Any) -> Dict[str, Any]:
     if isinstance(state, dict):
         clean_into(state, out)
     return out
+
+
+_QUOTES = '"\u201c\u201d\u00ab\u00bb\u2018\u2019\'`'
+
+
+def keep_quoted(edit: Any, prompt: str) -> Any:
+    """An overlay's text is words the person WROTE for the screen, so it must appear in the request inside quotation marks. The request check reads a wish such as 'it needs proper headlines' as the
+    description of a wish, not as the headline: such an overlay is dropped here (the edit director writes a headline from what the person says instead). Returns the edit with the dropped overlays removed."""
+    if not isinstance(edit, dict) or not edit.get("overlays"):
+        return edit
+    import re
+    spans = [m.group(1).strip().lower() for m in re.finditer(r"[%s]([^%s]{1,120})[%s]" % (_QUOTES, _QUOTES, _QUOTES), prompt or "")]
+    keep = [o for o in edit["overlays"] if isinstance(o, dict) and str(o.get("text") or "").strip().lower() in spans]
+    out = dict(edit)
+    if keep:
+        out["overlays"] = keep
+    else:
+        out.pop("overlays", None)
+    return out if any(v is not None for v in out.values()) else None

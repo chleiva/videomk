@@ -409,8 +409,9 @@ def zone(fr: Frame, kind: str) -> Dict[str, float]:
     if kind == "lower_third":
         return {"x0": mx, "x1": float(fr.W) - max(mx, rr + 24.0), "y0": top_cap - 260.0, "y1": top_cap - GAP_ABOVE_CAPTIONS}
     if kind == "title":
-        return {"x0": mx, "x1": float(fr.W) - mx, "y0": max(mt, fr.H * 0.20), "y1": min(fr.H * 0.55, top_cap - 260.0 - 24.0)}
-    return {"x0": fr.W * 0.45, "x1": float(fr.W) - mx, "y0": mt, "y1": mt + 140.0}
+        return {"x0": mx, "x1": float(fr.W) - mx, "y0": mt, "y1": min(mt + fr.H * 0.28, top_cap - 260.0 - 24.0)}   # the top band: a person talking to the camera fills the middle of the frame, a title there covers the face
+    cy = mt + fr.H * 0.28 + 8.0                      # just under the title band, so a callout never lands on a title shown at the same time
+    return {"x0": fr.W * 0.45, "x1": float(fr.W) - mx, "y0": cy, "y1": cy + 140.0}
 
 
 class OverlayArt:
@@ -493,7 +494,7 @@ class OverlayArt:
             yy = z["y1"] - dh
         elif kind == "title":
             x = (fr.W - dw) / 2.0
-            yy = max(z["y0"], min(fr.H * 0.36 - dh / 2.0, z["y1"] - dh))
+            yy = z["y0"]                                   # top-aligned: a short title stays at the top edge, clear of the face
         else:
             x = z["x1"] - dw
             yy = z["y0"]

@@ -209,7 +209,7 @@ def test_overlays_sit_in_the_safe_area_above_the_captions_and_never_collide(aspe
         assert v["x"] >= fr.margin_x - 1 and v["x"] + v["w"] <= fr.W - fr.margin_x + 1 and v["y"] >= fr.margin_top - 1 and v["y"] + v["h"] <= fr.H, (aspect, k)
     assert lt["y"] + lt["h"] <= cap_top - rf.GAP_ABOVE_CAPTIONS + 1                              # above the caption box, with a gap
     assert lt["x"] + lt["w"] <= fr.W - fr.right_reserve - 20                                      # clear of the platform button column
-    assert ti["y"] + ti["h"] <= lt["y"] - 20 and co["y"] + co["h"] <= ti["y"] - 10                # title above the lower third, callout above the title
+    assert ti["y"] + ti["h"] <= lt["y"] - 20 and co["y"] >= ti["y"] + ti["h"] + 8 and co["y"] + co["h"] <= lt["y"]   # title in the top band, callout under it, both above the lower third
     assert not _overlap(lt, ti) and not _overlap(lt, co) and not _overlap(ti, co)
     assert abs((ti["x"] + ti["w"] / 2) - fr.W / 2) <= 2                                           # the title is centred
     assert co["x"] + co["w"] <= fr.W - fr.margin_x + 1                                            # the callout is at the right, away from the corner mark on the left
@@ -466,7 +466,7 @@ def test_overlays_are_on_the_picture_in_their_time_and_nowhere_else(clips):
     cap_top_px = rf._caption_top(fr) * s
     assert lt[3] < cap_top_px - 10                                                                # the lower third ends above the caption box
     outside = (0, int(co[3]) + 10, W, int(lt[1]) - 10)
-    mid = [d for n in (40, 55) for d in (_ratio_diff(base, with_ov, (outside[0], outside[1], outside[2], ti[1] - 6), n),)]
+    mid = [_ratio_diff(base, with_ov, outside, n) for n in (40, 55)]
     assert max(mid) < 2.5                                                                          # the picture away from the overlays and the captions is the picture
 
 
@@ -596,3 +596,24 @@ def test_a_failure_in_the_finish_layers_never_stops_the_video(cloud, monkeypatch
     cloud["generation/v2/vid/plan_r1.json"] = json.dumps(plan)
     res = timeline_handler.handler({"video_id": "vid", "user_id": "user-1", "plan_key": "generation/v2/vid/plan_r1.json", "rev": 1, "mode": "final", "beats": []}, None)
     assert res["chunks"] and "finish" not in json.loads(cloud[res["timeline_key"]])
+
+
+def test_an_overlay_text_must_be_quoted_in_the_request_or_it_is_dropped():
+    from common import edit_finish
+    edit = {"spine": "recording", "overlays": [{"kind": "title", "text": "proper headlines", "start_s": 0.0, "end_s": 4.0}]}
+    # the owner's real wording: a wish for headlines, no headline written
+    p = "I just want it professionally edited. So it has, like, proper headlines, more animations."
+    assert "overlays" not in (edit_finish.keep_quoted(edit, p) or {})
+    # a headline the person wrote is kept (straight and curly quotes)
+    q = 'Add the title "Why bread rises" at the start'
+    e2 = {"spine": "recording", "overlays": [{"kind": "title", "text": "Why bread rises", "start_s": 0.0, "end_s": 4.0}]}
+    assert edit_finish.keep_quoted(e2, q)["overlays"][0]["text"] == "Why bread rises"
+    assert edit_finish.keep_quoted(e2, "Add the title “why bread rises”")["overlays"]
+    assert edit_finish.keep_quoted(None, p) is None
+
+
+def test_a_title_sits_in_the_top_band_never_across_the_middle_of_a_vertical_frame():
+    from engine import recording_finish as rf
+    fr = Frame.parse("9:16", "1080p")
+    z = rf.zone(fr, "title")
+    assert z["y1"] <= fr.margin_top + fr.H * 0.28 + 1

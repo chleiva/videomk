@@ -490,6 +490,11 @@ def _confirm_zero(category: str, text: str, ask: Ask) -> Tuple[str, float]:
     return category, cost
 
 
+def _quoted_overlays(edit, prompt):
+    from common import edit_finish
+    return edit_finish.keep_quoted(edit, prompt)
+
+
 def check(prompt: str, *, options: Optional[Dict[str, Any]] = None, media_count: int = 0, answers: Optional[List[Dict[str, Any]]] = None, ask: Optional[Ask] = None,
           attempts: int = 2, today: Optional[str] = None, clips: Optional[List[Dict[str, Any]]] = None, language: Optional[str] = None, scope: str = "full", locale: Optional[str] = None) -> Check:
     """Safety (+ support + clarity, by `scope`) in one call. `attempts` is how many times a failing call (timeout, throttle) is tried; a malformed answer is not retried.
@@ -528,7 +533,7 @@ def check(prompt: str, *, options: Optional[Dict[str, Any]] = None, media_count:
     if parsed["unsupported"] and unsupported is None:   # a refusal the product does not hold (a look wish, a wish about the person's own attached material, a language the code cannot confirm): never a blocker
         logger.warning("REQUEST_CHECK unsupported verdict not held; the video goes on (kind=%s)", parsed["unsupported"].get("kind"))
         look = look or {"wish": "other", "serious": False}
-    return Check(unsupported=unsupported, questions=[] if answers or unsupported or media_count or clips else parsed["questions"], ms=ms, look=look, edit=parsed.get("edit"), cost_usd=cost)   # the person's own pictures are the brief: no question
+    return Check(unsupported=unsupported, questions=[] if answers or unsupported or media_count or clips else parsed["questions"], ms=ms, look=look, edit=_quoted_overlays(parsed.get("edit"), prompt), cost_usd=cost)   # the person's own pictures are the brief: no question
 
 
 # What a refusal must be about to stand when NOTHING is attached and its sentence also talks about a look: something no look can stand in for.
