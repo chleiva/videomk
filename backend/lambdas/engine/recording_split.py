@@ -28,6 +28,8 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from common import edit_split
 
+from .split_rules import MIN_SPLIT_S, aspect_rule, quote  # noqa: F401 - the pure rules (no numpy): re-exported here for the render code and the tests
+
 from . import media
 from .frame import Frame
 
@@ -42,7 +44,6 @@ def _ed(name: str) -> Any:
 
 LAYER = "split"
 W_D, H_D = 1920, 1080                   # design units of the landscape frame (engine/frame.py)
-MIN_SPLIT_S = 6.0                       # a shorter recording has nothing to explain: kept whole, with one line
 MIN_BOARD_S, MAX_BOARD_S, TARGET_BOARD_S = 8.0, 25.0, 14.0   # a board needs about eight seconds to be drawn and read; past 25 s it is a wall
 MAX_BOARDS = 40                         # 12 minutes at 25 s is 29 boards, at the 14 s aim 51: the cap, and the cost bound of the one optional call (the part texts are what it reads)
 TRANSITION_S = 0.7                      # the gentle change between two boards: the finished board fades into the next, still empty, sheet
@@ -180,21 +181,7 @@ HEAD_ROOM = 0.08         # ... starting this far down from the top
 
 
 # ----------------------------------------------------------------------------------------------- the format rule
-def aspect_rule(asked: Any, layout: Any, orientation: Any, shapes: Sequence[str]) -> Optional[str]:
-    """The frame of a recording-led video when the request SAYS something about it, else None (the form's shape, then the recording's own shape, decide: recording_plan.pick_aspect).
-
-      * a shape read from the person's words or chosen in an answer (`orientation`: "landscape", "horizontal", "YouTube" / "vertical", "for TikTok" / "square") wins over the form's shape: the apps always
-        send the form's own shape (9:16 for a phone that never chose), so the wish has to override it HERE, on the server;
-      * a split layout is a landscape layout: 16:9, whatever the recording's own shape and the form say (the panel is cut from the recording, nothing is pillarboxed);
-      * with neither, None: the form's shape stays, and a form that left the shape out gets the recording's own.
-    `asked` is only used to say that a shape on offer is needed: a shape that is not on offer is never chosen."""
-    ori = edit_split.clean_orientation(orientation)
-    a = edit_split.ASPECT_OF.get(ori or "")
-    if a and a in shapes:
-        return a
-    if edit_split.is_split(layout) and "16:9" in shapes:
-        return "16:9"
-    return None
+# (the format rule lives in engine/split_rules.py, which needs neither numpy nor Pillow: the quote and brief functions import it)
 
 
 # ----------------------------------------------------------------------------------------------- the boards of a recording
@@ -651,20 +638,6 @@ def validate(plan: Dict[str, Any]) -> List[str]:
 
 
 # ----------------------------------------------------------------------------------------------- credits (wording and numbers; the charge itself is the quote's)
-def quote(duration_s: float, base_credits: int, boards_made: int = -1) -> Dict[str, Any]:
-    """The credits of a split-layout video, by the supplement rule of engine/edit_director/pricing.py (the sketchboard side is "extra scenes"): the base stays one credit per started minute of the
-    recording; the supplement is sized from the length alone (board cutaway renderer ready): 87 s -> 2 + 2 = 4, 1 min -> 1 + 2 = 3, 3 min -> 3 + 4 = 7, 5 min -> 5 + 6 = 11. Refunded in full when no board is
-    made (`boards_made == 0`); nothing is added (and nothing charged) when the layout cannot be made (`boards_made == 0` at quote time is never known: that is the refund). -> {charge, base, supplement,
-    refund_if_no_board, lines}; `lines` are keys of common/i18n (edit.split_*), the wording the app shows."""
-    pricing = _ed("pricing")
-
-    sup = pricing.supplement_credits(float(duration_s), ["board_cutaway"])
-    if boards_made == 0:
-        sup = 0
-    lines = ["edit.price_split_added"] if sup else ["edit.price_split_free"]
-    return {"charge": int(base_credits) + sup, "base": int(base_credits), "supplement": sup, "refund_if_no_board": sup, "lines": lines}
-
-
 # ================================================================================================ the frames the board and the captions are drawn for
 @dataclasses.dataclass(frozen=True)
 class BoardFrame(Frame):

@@ -444,8 +444,8 @@ def pick_aspect(asked: Any, w: int, h: int, ready: Sequence[str] = ASPECTS, layo
     when it is the default 16:9, so a request cannot say "landscape" for a portrait recording: the recording's shape wins then.)"""
     shapes = [a for a in ASPECTS if a in ready] or ["16:9"]
     if layout or orientation:   # R337 hook: what the request SAYS about the frame (a split layout is landscape; a wish read from the words) wins over the recording's own shape (engine/recording_split.aspect_rule)
-        from . import recording_split
-        said = recording_split.aspect_rule(asked, layout, orientation, shapes)
+        from . import split_rules
+        said = split_rules.aspect_rule(asked, layout, orientation, shapes)
         if said:
             return said
     if asked in shapes:

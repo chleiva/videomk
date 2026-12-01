@@ -245,7 +245,7 @@ def split_supplement(route: Dict[str, Any]) -> int:
     """R346: the extra-scenes credits of a split layout, from the length alone (engine/recording_split.quote: 87 s -> 2, 1 min -> 2, 3 min -> 4), and 0 when the layout cannot be made on this server (the frame would not be
     landscape 16:9 or the recording is shorter than the layout needs): nothing is charged for a layout that will not be made."""
     try:
-        from engine import recording_split as rs
+        from engine import split_rules as rs
         if rs.aspect_rule(None, route.get("layout"), route.get("orientation"), format_options.ready_aspects()) != "16:9" or float(route["length_s"]) < rs.MIN_SPLIT_S:
             return 0
         return int(rs.quote(float(route["length_s"]), 0)["supplement"])

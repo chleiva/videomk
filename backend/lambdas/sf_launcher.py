@@ -896,6 +896,8 @@ def handler(event: Dict[str, Any], context: Any):
         if routed:
             edit_row, recording_led, auto = routed["row"], routed["recording"], routed["auto"]
             edit_extra = int(routed.get("supplement") or 0) if routed["recording"] else 0   # R333
+            if routed["recording"]:   # R337b: a recording-led video is the person's own recording, never a story look: the 202 answer carries no `look` and no look note (a "sketchboard" wish read as the whiteboard look said "not used for news and real events" about a split layout)
+                noted = {k: v for k, v in noted.items() if k not in ("look", "note")}
             if routed["note"]:   # the one line about what was done differently (the 202 answer; the row keeps its key for the finished video)
                 from common import edit_intent
                 noted = {**noted, "note": edit_intent.note_text(routed["note"], i18n.explicit_locale(event) or looks.guess_lang(prompt, options.get("language")))}
