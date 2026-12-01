@@ -234,10 +234,11 @@ def test_the_request_check_and_the_launcher_get_the_same_look_switches_and_no_ne
     assert len(on["Resources"]) == len(off["Resources"])   # variables on existing functions only
 
 
-def test_stages_json_turns_the_cartoon_scenes_on_in_qa_only():
+def test_stages_json_turns_the_cartoon_scenes_on_in_qa_and_prod():
+    # lead decision (1 Dec 2026): production gets QA's looks at bring-up (was QA only)
     stages = json.load(open(os.path.join(ROOT, "stages.json")))
-    assert stages["qa"].get("vectorScenes") is True and "vectorScenes" not in stages["prod"]
-    assert stages["qa"].get("whiteboard") is True and "whiteboard" not in stages["prod"]
+    for st in ("qa", "prod"):
+        assert stages[st].get("vectorScenes") is True and stages[st].get("whiteboard") is True
 
 
 def test_the_stack_switches_the_whiteboard_look_on_with_a_variable_and_one_read_right_and_no_new_resource(synth):

@@ -45,7 +45,12 @@
     "firstVideoPolicy": true,
     "bgAnimated": true,
     "bgLoops": true,
+    "vectorScenes": true,
     "forceWatermark": true,
+    "whiteboard": true,
+    "presenters": true,
+    "videoLanguages": "en,es,fr,de,it,pt,nl,pl,fi",
+    "polyglot": true,
     "context": {
       "engine": "v2",
       "planner": "v3",

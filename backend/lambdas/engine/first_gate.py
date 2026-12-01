@@ -34,6 +34,7 @@ THRESHOLDS: Dict[str, float] = {
     "peak_db": 0.0,                              # a max volume at or above this is clipping (hard); between the note level and this it is only noted
     "peak_note_db": -0.5,                        # the mix is limited to about -1 dBFS (measured -0.9 to -1.0 on three QA videos), so -1.0 would flag every video
     "silence_s": 1.5, "silence_db": -45.0, "closing_card_s": 2.6,   # a silent stretch this long inside the video (not the closing card) is a dropout
+    "tail_s": 0.55, "outro_s": 1.4, "tail_slack_s": 0.3,           # the way a video ENDS is quiet by design: breathing room after the last word + the outro hold, then the closing card (see _structural_tail)
     "black_s": 0.5, "black_head_s": 0.3,         # a black picture this long after the first 0.3 s
     "motion_window_s": 3.0, "motion_changed": 0.005,   # in the first 3 s at least this share of pixels (160x90) changes by more than 16 levels
     "narration_start_s": 1.2,                    # the first spoken word starts by then (soft)
@@ -204,6 +205,15 @@ def motion_share(path: str) -> float:
     return float(max((np.abs(frames[i] - frames[0]) > 16).mean() for i in range(1, n)))
 
 
+def _structural_tail(a: float, b: float, duration: float, tl: Optional[Dict[str, Any]]) -> bool:
+    """True for the silence that runs from the last spoken word to the end of the file: the breathing room after the last word (TAIL) + the outro hold + the closing card. Where a music bed
+    plays (QA) that stretch is never silent; with NO music (production had an empty music library on 1 Dec 2026) it is about 4.4 s of silence in EVERY video, which the first gate read as a
+    dropout and refused (FIRST_GATE fail=['audio_silence'], attempts 1 and 2, same on every regeneration). Only a silence that reaches the end of the file counts, never one in the middle."""
+    T = THRESHOLDS
+    outro = float((tl or {}).get("outro_s") or T["outro_s"])
+    return b >= duration - 0.25 and a >= duration - (T["closing_card_s"] + outro + T["tail_s"] + T["tail_slack_s"])
+
+
 def post_checks(mp4: str, *, duration: float, target_seconds: float, tl: Optional[Dict[str, Any]] = None, plan: Optional[Dict[str, Any]] = None,
                 audio: Optional[Callable[..., Any]] = None, black: Optional[Callable[..., Any]] = None, motion: Optional[Callable[..., Any]] = None) -> List[Dict[str, Any]]:
     """The finished video against the first-video rules. ffmpeg only (a few seconds, no model). The probes can be replaced (tests)."""
@@ -230,7 +240,7 @@ def post_checks(mp4: str, *, duration: float, target_seconds: float, tl: Optiona
         out.append(_check("audio_peak", not loud, f"peak {st['max_db']:.1f} dB"))
         if not loud and st["max_db"] > T["peak_note_db"]:
             out.append(_check("audio_headroom", False, f"peak {st['max_db']:.1f} dB", hard=False))
-        gaps = [(a, b) for a, b in st["silences"] if a < duration - T["closing_card_s"]]
+        gaps = [(a, b) for a, b in st["silences"] if a < duration - T["closing_card_s"] and not _structural_tail(a, b, duration, tl)]
         out.append(_check("audio_silence", not gaps, f"{len(gaps)} gap(s), first at {gaps[0][0]:.1f} s" if gaps else "none"))
     dark = [(a, b) for a, b in (black or black_intervals)(mp4) if not (a < T["black_head_s"] and b - a < 1.0) and a < duration - 1.5]   # a fade in from black (under a second) or out to black (the last 1.5 s) is not a defect
     out.append(_check("black_frames", not dark, f"black {dark[0][0]:.1f}-{dark[0][1]:.1f} s" if dark else "none"))

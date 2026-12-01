@@ -66,7 +66,7 @@ def test_only_ready_languages_can_be_enabled_and_english_and_spanish_are_the_def
     assert voices.enabled() == ["en", "es"]                                               # never an empty list
     assert set(voices.READY) < set(voices.LANGUAGES) and "ko" not in voices.READY
     stage = json.load(open(os.path.join(os.path.dirname(__file__), "..", "stages.json")))
-    assert stage["qa"]["videoLanguages"] == ALL and "videoLanguages" not in stage["prod"]  # QA first
+    assert stage["qa"]["videoLanguages"] == ALL and stage["prod"]["videoLanguages"] == ALL  # prod follows QA since bring-up (1 Dec 2026)
 
 
 # ================================================================= detection and the refusal
