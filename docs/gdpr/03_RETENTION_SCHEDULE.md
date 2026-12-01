@@ -29,7 +29,7 @@ Rule (UK GDPR Art. 5(1)(e), EU same): keep personal data no longer than needed, 
 | 17 | Safety hold and cleared-at | Flags table (`safety:<sub>`) | Until cleared or account deleted | Enforcement | Deletion step 7 | Yes (gap: hold lost at deletion) |
 | 18 | Free-credit record (salted hashes) | Free-claims table | 2 years (`claim_retention_days` 730); not backed up | Stop repeat claims | TTL | Yes |
 | 19 | IP and network-block counters | Usage table | Up to 8 days | Abuse limits | TTL | Yes |
-| 20 | Feedback | Feedback table | **No end** (no TTL); after account deletion kept with account id replaced | Product learning | Never automatic | MISMATCH: "as long as it is useful" |
+| 20 | Feedback | Feedback table | **24 months** (`ttl` = written + 730 days, R353: `common/feedback.RETENTION_DAYS`); after account deletion kept until the same date with account id replaced. Rows written before R353 have no `ttl` until `scripts/feedback_ttl_backfill.py` is run | Product learning | DynamoDB TTL | Yes after the policy change (R353) |
 | 21 | Feedback daily email | SES to founder | Founder's mailbox | Read once | Manual | Not stated |
 | 22 | Workflow records | AWS Step Functions history | 90 days after run; **cannot be deleted earlier** | AWS rule | AWS | Yes, but see 2.1 |
 | 23 | Logs (most functions) | CloudWatch | 14 days (`TWO_WEEKS`) | Faults | Automatic | Yes |
@@ -46,7 +46,7 @@ Rule (UK GDPR Art. 5(1)(e), EU same): keep personal data no longer than needed, 
 | 34 | Library demand log (generic phrases) | Catalog table | Up to 12 months | Choose library content | TTL | Yes |
 | 35 | Admin rollups, failure and costly-video rows (no prompt) | Admin tables | 90 days (rows); daily rollups | Run the business | TTL | Not stated |
 | 36 | Prompt tap (test accounts only, off by default) | S3 working files or one log line | 7 days; log 14 days | AI audit | Lifecycle | n/a (never customers) |
-| 37 | Pay table: subscriptions, orders, customer links, strikes | Pay stack DynamoDB, **not deployed on stages yet** | Events 90 days; others no TTL | Billing, tax | **Not covered by account deletion** | MISMATCH when live |
+| 37 | Pay table: subscriptions, orders, customer links, strikes | Pay stack DynamoDB, **not deployed on stages yet** | Events 90 days; person rows until account deletion; after deletion only the minimal `TAX#` record, **7 years** from the payment (R353, TTL) | Billing, tax | `step_payments` of the deletion worker (needs `-c payTable=<name>` on the main stack) | Yes after the policy change (R353) |
 | 38 | Stripe, Apple, Google records | Their systems | Their policies | Tax, disputes | Them | Yes |
 | 39 | Marketing consent proof (planned) | New table | Proposed: while subscribed + 6 years | Proof | Planned sweeper | To add |
 | 40 | Website server logs | CloudFront or S3 (old account) | Not found in CDK | n/a | n/a | Confirm none |
@@ -54,14 +54,16 @@ Rule (UK GDPR Art. 5(1)(e), EU same): keep personal data no longer than needed, 
 ## 2. Where reality and the policy differ, and the fix
 
 ### 2.1 Step Functions history, 90 days (row 22)
+**Fix (1) DONE in R353** (`common/exec_input.py`): new executions carry ids and switches only; the request text, brief and photo capture time and place live in the video record and the Plan step reads them back. Executions started before the deploy still hold them for their 90 days. Original finding follows.
 Reality: each execution's input holds the request text, options and, for photos, the capture time and rounded place. AWS keeps it 90 days and offers no delete call (AWS quotas page, read earlier in `docs/LEGAL_DRAFT_NOTES.md`). The policy states this honestly, but it conflicts with erasure on request and with "Delete everything".
 Fix, in order of strength: (1) stop putting the prompt and coordinates in the execution input; pass only the video id and read the request from our own table (engineering; lets deletion work); (2) until then keep the disclosure and tell the user in the delete page, as now; (3) ask AWS Support whether a shorter history is possible (the earlier note says 30 days on request: unconfirmed). Lawyer: is disclosure enough under Art. 17 when deletion is technically impossible for 90 days ("beyond use")?
 
 ### 2.2 Feedback has no end date (row 20)
-Reality: kept forever; after account deletion the text stays with a one-way code. Free text can contain personal data, so the code does not make it anonymous.
+**DONE in R353 (value chosen: 24 months, TTL attribute `ttl`, 730 days from the day written).** On account deletion the text stays until that same date with the one-way code (the existing step is unchanged: it never touches `ttl`); the person can still ask for earlier deletion of a message. Old rows: run the dry-run backfill script. Original finding follows. Reality: kept forever; after account deletion the text stays with a one-way code. Free text can contain personal data, so the code does not make it anonymous.
 Fix: add a TTL (proposed 24 months) or a yearly sweep; say "up to 24 months" in the policy; on account deletion either delete the text or keep it only for that 24-month window.
 
 ### 2.3 Support mail (rows 31 and 32)
+**TODO (owner decision pending, R353 does not decide it): the rule for support threads in the founder's mailbox (limit, clean-up, provider).** The public policy keeps its "as long as needed to help you" line for support messages and states only the facts that are engineering-enforced: inbound mail 7 days raw.
 Reality: raw mail 7 days in S3 (not in policy); copies live in a personal mailbox with no limit; the mailbox provider is not recorded.
 Fix: add "inbound email: 7 days raw; our copy of a support conversation 24 months after the last message" to the policy; set a mailbox rule or a yearly clean-up; write the mailbox provider into `05`.
 

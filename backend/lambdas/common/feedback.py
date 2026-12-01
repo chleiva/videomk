@@ -24,6 +24,7 @@ APPS = ("ios", "android", "web")
 LOCALES = ("en", "es")
 VERSION_MAX, CONTEXT_MAX = 32, 64
 MAX_BODY_BYTES = 16 * 1024
+RETENTION_DAYS = 730   # R353 (docs/gdpr/03_RETENTION_SCHEDULE.md row 20, 2.2): a feedback item expires 24 months after it was written (DynamoDB TTL on `ttl`, so "up to 24 months plus a short technical delay")
 HOURLY_LIMIT, DAILY_LIMIT = 10, 30
 _B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"   # Crockford
 
@@ -162,6 +163,6 @@ def take_slot(user: str, now: Optional[float] = None) -> None:
 def store(user: str, fields: Dict[str, str], now: Optional[float] = None) -> str:
     now = time.time() if now is None else now
     fid = new_id(int(now * 1000))
-    item = {"feedbackId": fid, "userId": user, "createdAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), **fields, "category": "", "status": "new", "pending": "1"}
+    item = {"feedbackId": fid, "userId": user, "createdAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)), **fields, "category": "", "status": "new", "pending": "1", "ttl": int(now) + RETENTION_DAYS * 86400}
     table().put_item(Item=item, ConditionExpression="attribute_not_exists(feedbackId)")
     return fid

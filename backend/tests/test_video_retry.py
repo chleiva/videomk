@@ -7,7 +7,7 @@ from decimal import Decimal
 import boto3
 import pytest
 
-from common import wallet
+from common import exec_input, wallet
 from generate_video.handlers import mark_failed_handler
 
 USER = "u1"
@@ -109,9 +109,12 @@ def test_retry_reuses_the_same_video_with_every_photo(env):
     assert env.sfn.calls[0]["name"] == f"{vid}-r1"
     sent = _sent(env)
     assert sent["video_id"] == vid and sent["media"] == options["media"] and len(sent["media"]) == N   # INVARIANT: the retry carries every photo of the original
-    for key in ("media_meta", "language", "aspect", "style", "watermark", "brief", "target_minutes"):
+    for key in ("language", "aspect", "style", "watermark", "target_minutes"):
         assert sent[key] == options[key], key
-    assert sent["prompt"] == "Mattia cuenta todo acerca de su hermanito"
+    for key in ("prompt", "brief", "media_meta"):   # R353: the text and coordinates are not in the workflow input; they stay on the video's record
+        assert key not in sent, key
+    assert _item(env, vid)["prompt"] == "Mattia cuenta todo acerca de su hermanito"
+    assert exec_input.load_request(_item(env, vid))["options"]["media_meta"] == options["media_meta"]
     assert wallet.balance(USER)["balance"] == before - 2                        # charged like a new 2-minute video, once
 
 
@@ -178,8 +181,9 @@ def test_cleaned_copies_give_the_photos_back_when_the_originals_are_gone(env):
     assert len(sent["media"]) == clean and len(set(sent["media"])) == clean
     for k, mid in enumerate(sent["media"], start=1):                             # the cleaned photo k is the upload for the k-th new id
         assert env.s3.get_object(Bucket=BUCKET, Key=f"uploads/{USER}/{mid}.jpg")["Body"].read() == b"clean-%d" % k
-    assert sent["media_meta"][sent["media"][5]]["where"] == "Londres, Reino Unido"
-    assert sent["media_meta"][sent["media"][0]]["taken"] == "2026-10-09T10:00:00"
+    plan = exec_input.hydrate(sent, _item(env, sent["video_id"]))   # R353: what the Plan step receives (the coordinates are on the record, not in the input)
+    assert plan["media_meta"][sent["media"][5]]["where"] == "Londres, Reino Unido"
+    assert plan["media_meta"][sent["media"][0]]["taken"] == "2026-10-09T10:00:00"
     assert all(m not in options["media"] for m in sent["media"])
     assert env.s3.list_objects_v2(Bucket=BUCKET, Prefix=f"generation/v2/{vid}/assets/user_P")["KeyCount"] == clean   # kept: the engine writes them again over these
     assert json.loads(_item(env, vid)["request_json"])["options"]["media"] == sent["media"]                       # a later retry starts from the restored photos

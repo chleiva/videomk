@@ -16,7 +16,7 @@ Tools named here exist in the repo at `origin/main` (`1783b2bb`) unless marked *
 ---
 
 ## A. Access and export (Art. 15 and 20)
-**Status: no self-service export exists. The policy says to ask by email.** A manual procedure follows. Estimated effort per request by hand: 1 to 3 hours.
+**Status (R353): a self-service export exists** (web Settings, "Download my data", `GET /users/{user_id}/account`: JSON of profile, videos, media records, wallet and ledger, consents; five a day; only the signed-in person's own data) **and a staff script** `backend/scripts/export_my_data.py` (zip with the same JSON plus the pay-stack rows and, with `--files`, the files). For an emailed request after verifying identity run the script (`--self-test` needs no AWS). The manual procedure below remains as the fallback. Estimated effort per request by hand: 1 to 3 hours.
 
 ### A1. Steps
 1. Check identity (ground rules). Log the date.
@@ -43,7 +43,7 @@ Tools named here exist in the repo at `origin/main` (`1783b2bb`) unless marked *
 7. Portability (Art. 20) is satisfied by the JSON and original files (structured, commonly used, machine-readable).
 
 ### A2. What a real export would take
-**DOES NOT EXIST:** `backend/scripts/account_export.py` or an in-app "Download my data". Build: a read-only script that reuses the enumeration in `common/deletion.py` (every store the deletion worker cleans is, by the guard test, listed there), writes `export.zip` (JSON per table, files per S3 prefix, a README), and a presigned download. Estimate 1 to 2 days of engineering plus tests with fake AWS (the deletion tests give the pattern). A self-service version (a button, a queue, an email with a link, rate-limited and re-authenticated like deletion) is 3 to 5 days. Recommendation: build the script first; add the button only if requests become frequent.
+**BUILT in R353 (apps for iOS and Android still lack the button):** `backend/scripts/export_my_data.py` and the web button. Original estimate follows. Build: a read-only script that reuses the enumeration in `common/deletion.py` (every store the deletion worker cleans is, by the guard test, listed there), writes `export.zip` (JSON per table, files per S3 prefix, a README), and a presigned download. Estimate 1 to 2 days of engineering plus tests with fake AWS (the deletion tests give the pattern). A self-service version (a button, a queue, an email with a link, rate-limited and re-authenticated like deletion) is 3 to 5 days. Recommendation: build the script first; add the button only if requests become frequent.
 
 ---
 

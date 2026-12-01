@@ -28,7 +28,7 @@ from common.http import json_response
 from common.identity import extract_cognito_sub
 import plan_gate
 import quote_api   # R248: what a retry charges
-from common import deletion, failure_kinds, fanout, first_video as first_video_mod, grace as grace_mod, i18n, library, plans, recovery, share_revoke, stage_cancel, usage, vidup, wallet
+from common import deletion, exec_input, failure_kinds, fanout, first_video as first_video_mod, grace as grace_mod, i18n, library, plans, recovery, share_revoke, stage_cancel, usage, vidup, wallet
 from common.photo_ids import upload_key, video_media_id
 from engine import format_options
 
@@ -39,7 +39,7 @@ MAX_RETRIES = int(os.environ.get("MAX_VIDEO_RETRIES", "3"))
 RETRIABLE = ("FAILED", "CANCELLED")
 FINAL = ("COMPLETE", "REJECTED")
 DELETABLE = ("COMPLETE", "FAILED", "CANCELLED", "REJECTED")
-MAX_REQUEST_BYTES = 150_000   # what is kept on the item (the item limit is 400 KB); a larger request is read back from the workflow's own history instead
+MAX_REQUEST_BYTES = exec_input.REQUEST_BYTES   # what is kept as plain JSON on the item (the item limit is 400 KB); R353: a larger request is kept compressed (`request_z`, up to exec_input.REQUEST_Z_BYTES), no longer read back from the workflow history
 CLEAR_MAX_KEYS = 2000
 
 # what the failed attempt left on the item (the retry builds all of it again); `title` stays so the row does not change its name
@@ -95,14 +95,9 @@ def _own_item(user: str, video_id: str) -> Optional[Dict[str, Any]]:
 
 def _load_request(item: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """The request the workflow was started with: stored on the item, else (older videos, within the workflow's 90-day history) read back from the first execution."""
-    raw = item.get("request_json")
-    if raw:
-        try:
-            req = json.loads(raw)
-            if isinstance(req, dict) and isinstance(req.get("options"), dict):
-                return req
-        except ValueError:
-            pass
+    req = exec_input.load_request(item)   # `request_json`, or `request_z` for a large request (R353)
+    if req:
+        return req
     arn = os.environ.get("STATE_MACHINE_ARN", "")
     if not arn:
         return None
@@ -263,10 +258,10 @@ def _clear_attempt(video_id: str, item: Dict[str, Any], charged: Any, credits: i
     sets = ["charge = :ch", "credits_charged = :cr", "usage_day = :ud", "cost_usd_before = :cb"]
     vals: Dict[str, Any] = {":ch": json.dumps(charged or []), ":cr": credits, ":ud": usage_day, ":cb": Decimal(str(item.get("cost_usd_before", 0))) + Decimal(str(item.get("cost_usd", 0)))}
     names: Dict[str, str] = {}
-    raw = json.dumps(request, sort_keys=True)   # the options as this attempt starts (photos restored under new ids are recorded, so the next retry finds them)
-    if len(raw.encode("utf-8")) <= MAX_REQUEST_BYTES:
-        sets.append("request_json = :rq")
-        vals[":rq"] = raw
+    kept = exec_input.request_attrs(request)   # the options as this attempt starts (photos restored under new ids are recorded, so the next retry finds them); R353: plain or compressed
+    for i, (k, v) in enumerate(kept.items()):
+        sets.append(f"{k} = :rq{i}")
+        vals[f":rq{i}"] = v
     if format_options.credits_multiplier(resolution) != 1:
         sets += ["resolution = :res", "credits_multiplier = :cm"]
         vals.update({":res": resolution, ":cm": format_options.credits_multiplier(resolution)})
@@ -385,7 +380,7 @@ def retry_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         _clear_attempt(video_id, item, charged, credits, usage_day, resolution, {"options": options, "library_media": req.get("library_media") or [], **({"library_videos": req["library_videos"]} if req.get("library_videos") else {})})
         clear_prefix(video_id)
         started = _sfn.start_execution(stateMachineArn=sm_arn, name=f"{video_id}-r{retries + 1}",
-                                       input=json.dumps({"user_id": user, "video_id": video_id, "prompt": prompt, "usage_day": usage_day, **options}))
+                                       input=json.dumps(exec_input.strip({"user_id": user, "video_id": video_id, "prompt": prompt, "usage_day": usage_day, **options})))   # R353: no text or coordinates in the input
     except ClientError as e:
         if e.response.get("Error", {}).get("Code") == "ExecutionAlreadyExists":   # the same attempt started twice: the first one is running
             wallet.refund(user, charged)
@@ -462,7 +457,7 @@ def resume_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
         not_ready, options = restore_media(user, video_id, item, req, loc)   # the photos are given back as in "Try again": all of them, or a clear 409
         if not_ready:
             return not_ready
-        start_input = {"user_id": user, "video_id": video_id, "prompt": str(item.get("prompt") or ""), "usage_day": start_input["usage_day"], **options}
+        start_input = exec_input.strip({"user_id": user, "video_id": video_id, "prompt": str(item.get("prompt") or ""), "usage_day": start_input["usage_day"], **options})
     n = recovery.resumes_used(item)
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     stage = recovery.failed_stage(item)
@@ -484,7 +479,7 @@ def resume_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
     claimed = {**item, "resumes": n + 1}
     try:
         started = _sfn.start_execution(stateMachineArn=sm_arn, name=recovery.execution_name(claimed),
-                                       input=json.dumps(start_input))
+                                       input=json.dumps(exec_input.strip(start_input)))
     except ClientError as e:
         started = None
         if e.response.get("Error", {}).get("Code") == "ExecutionAlreadyExists":   # the same resume started twice: the first one is running
@@ -589,7 +584,7 @@ def plan_retry_input(event: Dict[str, Any], context: Any = None) -> Dict[str, An
     not_ready, options = restore_media(user, video_id, item, req, "en")
     if not_ready:
         raise RuntimeError("photos are not available")
-    return {"user_id": user, "video_id": video_id, "prompt": str(item.get("prompt") or ""), "usage_day": item.get("usage_day") or time.strftime("%Y-%m-%d", time.gmtime()), **options}
+    return exec_input.strip({"user_id": user, "video_id": video_id, "prompt": str(item.get("prompt") or ""), "usage_day": item.get("usage_day") or time.strftime("%Y-%m-%d", time.gmtime()), **options})   # R353
 
 
 def _execution_arn(item: Dict[str, Any]) -> Optional[str]:

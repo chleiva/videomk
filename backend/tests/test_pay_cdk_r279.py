@@ -198,3 +198,11 @@ def test_the_stage_is_created_after_the_route_its_settings_name(synth):
     stage = next(iter(of(t, "AWS::ApiGatewayV2::Stage").values()))
     hook_routes = [k for k, r in of(t, "AWS::ApiGatewayV2::Route").items() if r["Properties"]["RouteKey"] == "POST /purchases/webhooks/stripe"]
     assert hook_routes and set(hook_routes) <= set(stage.get("DependsOn") or [])
+
+
+def test_every_table_of_the_pay_stack_is_covered_by_account_deletion(synth):   # R353
+    import re
+    from pay_stack import ACCOUNT_DELETION_COVERS
+    tables = of(synth(), "AWS::DynamoDB::Table")
+    assert tables and all(len([n for n in ACCOUNT_DELETION_COVERS if re.search(n, k)]) == 1 for k in tables), "a table of the pay stack is not covered by the account deletion (pay_stack.ACCOUNT_DELETION_COVERS)"
+    assert next(iter(tables.values()))["Properties"]["TimeToLiveSpecification"] == {"AttributeName": "ttl", "Enabled": True}   # the kept TAX# records expire by it

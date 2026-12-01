@@ -10,7 +10,7 @@ import boto3
 import pytest
 from PIL import Image  # noqa: F401  (jpeg helper of the library tests)
 
-from common import failure_kinds, i18n, photo_ids
+from common import exec_input, failure_kinds, i18n, photo_ids
 from engine import length as length_mod, plan as plan_mod, usermedia
 from engine.v3 import prompts as P, stages
 from engine.v3.stages import Reply
@@ -35,7 +35,11 @@ def lib_launcher(launcher, monkeypatch):    # noqa: F811
 
 def create(launcher, rid, user=A, **body):
     r = launcher.handler(_event(user=user, body={"prompt": "Our holidays in Switzerland with our son", "target_minutes": 1, "client_request_id": rid, **body}), None)
-    return r, (json.loads(launcher.fake.calls[-1]["input"]) if r["statusCode"] == 202 and launcher.fake.calls else None)
+    if r["statusCode"] != 202 or not launcher.fake.calls:
+        return r, None
+    sent = json.loads(launcher.fake.calls[-1]["input"])
+    assert not {"prompt", "brief", "media_meta"} & set(sent)   # R353: not in the workflow input ...
+    return r, exec_input.hydrate(sent, launcher._dynamodb.Table("Videos").get_item(Key={"video_id": sent["video_id"]}).get("Item"))   # ... the Plan step reads them back from the video's record: this is what it receives
 
 
 def plan_reads(s3c, video_id, user, media):

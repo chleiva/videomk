@@ -20,6 +20,7 @@ import type { ThemeChoice } from "../lib/theme";
 import { useLocale } from "../lib/useLocale";
 import { CONFIRM_WORD, appleRevokeUrl, clearResume, confirmationOk, isFreshSignIn, readResume, RESUME_KEY, requestDeletion, signInAgain, wasConfirmed, wipeLocalData } from "../lib/account";
 import type { AppleStep } from "../lib/account";
+import { exportFileName, requestExport, saveJson } from "../lib/dataExport";
 import { WM_POSITIONS, base64Of, loadWatermark, logoProblem, readPref, removeLogo, saveWatermark, uploadLogo, writePref } from "../lib/settings";
 import type { PrefId, WmMode, WmPosition, WmView } from "../lib/settings";
 
@@ -68,6 +69,7 @@ export default function SettingsPage() {
   const cs = useConsents();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);   // R353: Download my data
   const [problem, setProblem] = useState<"" | "error" | "network">("");
   const [done, setDone] = useState<null | { manualApple: boolean }>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -145,6 +147,14 @@ export default function SettingsPage() {
   // ---- account
   const doSignOut = () => { signOut(); location.assign("/signin"); };
   const closeDlg = () => { if (busy) return; setDlg(null); setTyped(""); setProblem(""); };
+
+  async function downloadMyData() {
+    setExporting(true);
+    const r = await requestExport();
+    setExporting(false);
+    if (r.ok) { saveJson(r.json, exportFileName()); toast.show(t(r.truncated.length ? "settings.export_partial" : "settings.export_done")); return; }
+    toast.show(t(r.kind === "limit" ? "settings.export_limit" : r.kind === "auth" ? "settings.export_signin" : "settings.export_error"));
+  }
 
   async function startDeletion() {
     setProblem("");
@@ -264,6 +274,9 @@ export default function SettingsPage() {
       </div>
 
       <div className="sgroup">
+        <Row icon="download" label={t("settings.export")} onClick={() => { if (!exporting) void downloadMyData(); }} info={<span className="muted" style={{ fontSize: "var(--fs-footnote)" }}>{t("settings.export_hint")}</span>}>
+          {exporting && <Spinner />}
+        </Row>
         <Row label={t("settings.delete")} danger onClick={() => { setTyped(""); setProblem(""); setDlg("type"); }} />
       </div>
 
