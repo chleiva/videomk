@@ -297,3 +297,17 @@ def test_missing_values_check_names_what_is_absent():
     assert len(m) == 1 and "google_oauth_client_secret" in m[0]
     assert len(social_auth.missing_values(S(), True, True)) == 5
     assert social_auth.missing_values(S(), False, False) == []
+
+
+def test_no_name_is_asked_for_or_stored_from_google_or_apple(synth):
+    """R302 (owner, 1 Dec 2026): "I was not aware that we collected name". Nothing in the product uses the person's name, so neither provider asks for it (no Google `profile` scope,
+    no Apple `name` scope) and no name attribute is mapped: only the email (and whether it is verified) is kept."""
+    t = synth(socialGoogle="1", socialApple="1")
+    idps = {v["Properties"]["ProviderName"]: v["Properties"] for v in _of(t, "AWS::Cognito::UserPoolIdentityProvider").values()}
+    google_scopes = idps["Google"]["AuthorizeScopes"] if "AuthorizeScopes" in idps["Google"] else idps["Google"]["ProviderDetails"]["authorize_scopes"]
+    assert "profile" not in google_scopes.split()
+    apple_scopes = idps["SignInWithApple"]["ProviderDetails"]["authorize_scopes"]
+    assert "name" not in apple_scopes.split()
+    for name, p in idps.items():
+        mapped = set(p["AttributeMapping"])
+        assert mapped <= {"email", "email_verified"}, (name, mapped)

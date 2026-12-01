@@ -60,8 +60,7 @@ This ends the Cognito session only; the Google or Apple browser session stays (e
 - `cognito:username`: `Google_<google subject>` or `SignInWithApple_<apple subject>` for a user created by federation. For a user whose identity was **linked** to an existing
   email account, `cognito:username` and `sub` are those of the existing account and the provider shows only in `identities`.
 - `identities`: JSON array like `[{"userId":"1234","providerName":"Google","providerType":"Google","issuer":null,"primary":"true","dateCreated":"..."}]` (absent for a pure email account).
-- `email` always present when the provider gave one; `email_verified` is `true` for Apple, and for Google when Google says so. `name`, `given_name`, `family_name` when provided
-  (Apple sends the name only the very first time the person authorises the app; it can be missing afterwards. Never require it).
+- `email` always present when the provider gave one; `email_verified` is `true` for Apple, and for Google when Google says so. No name is asked for or stored (R302, 1 Dec 2026: nothing in the product uses it, so the Google `profile` scope and the Apple `name` scope are off and no name attribute is mapped).
 - Clients should not branch on `identities`; they may show "Signed in with Google/Apple" from it.
 
 **Errors and the retry rule** (the redirect comes back as `redirect_uri?error=...&error_description=...&state=...`)

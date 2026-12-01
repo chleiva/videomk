@@ -80,19 +80,17 @@ class SocialAuth(Construct):
         if google:
             self.providers.append(cognito.UserPoolIdentityProviderGoogle(
                 self, "Google", user_pool=user_pool, client_id=_ssm(GOOGLE_PARAMS["client_id"]), client_secret_value=_secret(GOOGLE_SECRETS["client_secret"]),
-                scopes=["openid", "email", "profile"],
+                scopes=["openid", "email"],   # R302 (owner, 1 Dec 2026: "I was not aware that we collected name"): no `profile` scope and no name mapped: nothing in the product uses the person's name, so it is not asked for or stored
                 attribute_mapping=cognito.AttributeMapping(
-                    email=cognito.ProviderAttribute.GOOGLE_EMAIL, given_name=cognito.ProviderAttribute.GOOGLE_GIVEN_NAME,
-                    family_name=cognito.ProviderAttribute.GOOGLE_FAMILY_NAME, fullname=cognito.ProviderAttribute.GOOGLE_NAME,
+                    email=cognito.ProviderAttribute.GOOGLE_EMAIL,
                     custom={"email_verified": cognito.ProviderAttribute.GOOGLE_EMAIL_VERIFIED}),
             ))
             self.client_idps.append(cognito.UserPoolClientIdentityProvider.GOOGLE)
         if apple:
             self.providers.append(cognito.UserPoolIdentityProviderApple(
                 self, "Apple", user_pool=user_pool, client_id=_ssm(APPLE_PARAMS["services_id"]), team_id=_ssm(APPLE_PARAMS["team_id"]), key_id=_ssm(APPLE_PARAMS["key_id"]),
-                private_key_value=_secret(APPLE_SECRETS["private_key"]), scopes=["name", "email"],
-                attribute_mapping=cognito.AttributeMapping(
-                    email=cognito.ProviderAttribute.APPLE_EMAIL, given_name=cognito.ProviderAttribute.APPLE_FIRST_NAME, family_name=cognito.ProviderAttribute.APPLE_LAST_NAME),
+                private_key_value=_secret(APPLE_SECRETS["private_key"]), scopes=["email"],   # R302: no name asked for or stored (nothing uses it)
+                attribute_mapping=cognito.AttributeMapping(email=cognito.ProviderAttribute.APPLE_EMAIL),
             ))
             self.client_idps.append(cognito.UserPoolClientIdentityProvider.APPLE)
         if google or apple:
