@@ -1,0 +1,428 @@
+{
+ "steps": {
+  "1_sign_in": "pass",
+  "3a_small_attach_ready_remove": "pass",
+  "3b_big_multipart_ready_remove": "pass",
+  "3c_reload_resume_remove": "pass"
+ },
+ "capabilities": {
+  "http": 200,
+  "whole_file": true,
+  "prepare_after_create": true,
+  "limits": {
+   "max_bytes": 20000000000,
+   "max_seconds": 14400,
+   "light_seconds": 20,
+   "transient_days": 7,
+   "transient_bytes": 20000000000,
+   "upload": "library_raw_multipart",
+   "flag": "transient"
+  },
+  "available": true,
+  "ai_consent": {
+   "required": false,
+   "consented": false
+  }
+ },
+ "library_videos_before": 0,
+ "consent_sheet_shown": true,
+ "small": {
+  "state": "ready",
+  "slot_body": {
+   "items": [
+    {
+     "size_bytes": 4916650,
+     "content_type": "video/mp4",
+     "sha256": "326cecfd...",
+     "transient": true
+    }
+   ]
+  },
+  "slot_answer": {
+   "http": 200,
+   "items": [
+    {
+     "status": "upload",
+     "id": "1087aa86f18c4ece",
+     "code": null,
+     "type": "post",
+     "part_size": null,
+     "parts": null,
+     "parts_done": null,
+     "expires_in": 7200
+    }
+   ]
+  },
+  "s3_sent": [
+   "POST"
+  ],
+  "s3_answers": [
+   {
+    "part": null,
+    "status": 204,
+    "etag": true,
+    "exposes_etag": true,
+    "allow_origin": "http://localhost:4321"
+   }
+  ],
+  "s3_failed": [],
+  "complete_body_parts": [],
+  "complete_etags_sent": true,
+  "complete_answer": {
+   "http": 202,
+   "status": "processing",
+   "id": "1087aa86f18c4ece"
+  },
+  "poll_statuses": [
+   "processing",
+   "ready"
+  ],
+  "ready_item": {
+   "id": "1087aa86f18c4ece",
+   "status": "ready",
+   "code": null,
+   "transient": true,
+   "duration": 25.0,
+   "has_audio": true,
+   "bytes": 4916650
+  },
+  "upload_seconds": 0.9,
+  "upload_mbit_s": 44.7,
+  "complete_to_ready_s": 4.5,
+  "attach_to_ready_s": 6.7,
+  "strip": [
+   "Video, getting ready | Add photos or videos",
+   "Video, 0:25, waiting | Add photos or videos",
+   "Video, 0:25, uploading 0 percent | Add photos or videos",
+   "Video, 0:25, uploading 35 percent | Add photos or videos",
+   "Video, 0:25, uploading 78 percent | Add photos or videos",
+   "Video, 0:25, getting ready | Add photos or videos",
+   "Video, 0:25 | Add photos or videos"
+  ],
+  "in_my_media_list": false,
+  "removed": {
+   "delete_call": {
+    "http": 200,
+    "deleted": 1
+   },
+   "delete_body": {
+    "ids": [
+     "1087aa86f18c4ece"
+    ]
+   },
+   "read_after": {
+    "http": 200,
+    "items": [
+     {
+      "id": "1087aa86f18c4ece",
+      "status": "not_found",
+      "kind": null,
+      "transient": null,
+      "duration": null,
+      "has_audio": null,
+      "bytes": null
+     }
+    ]
+   },
+   "gone": true
+  }
+ },
+ "big": {
+  "state": "ready",
+  "slot_body": {
+   "items": [
+    {
+     "size_bytes": 132210801,
+     "content_type": "video/mp4",
+     "sha256": "f8383b46...",
+     "transient": true
+    }
+   ]
+  },
+  "slot_answer": {
+   "http": 200,
+   "items": [
+    {
+     "status": "upload",
+     "id": "5214b494999943ad",
+     "code": null,
+     "type": "multipart",
+     "part_size": 33554432,
+     "parts": 4,
+     "parts_done": [],
+     "expires_in": 7200
+    }
+   ]
+  },
+  "s3_sent": [
+   "PUT part 1",
+   "PUT part 2",
+   "PUT part 3",
+   "PUT part 4"
+  ],
+  "s3_answers": [
+   {
+    "part": 1,
+    "status": 200,
+    "etag": true,
+    "exposes_etag": true,
+    "allow_origin": "http://localhost:4321"
+   },
+   {
+    "part": 2,
+    "status": 200,
+    "etag": true,
+    "exposes_etag": true,
+    "allow_origin": "http://localhost:4321"
+   },
+   {
+    "part": 3,
+    "status": 200,
+    "etag": true,
+    "exposes_etag": true,
+    "allow_origin": "http://localhost:4321"
+   },
+   {
+    "part": 4,
+    "status": 200,
+    "etag": true,
+    "exposes_etag": true,
+    "allow_origin": "http://localhost:4321"
+   }
+  ],
+  "s3_failed": [],
+  "complete_body_parts": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "complete_etags_sent": true,
+  "complete_answer": {
+   "http": 202,
+   "status": "processing",
+   "id": "5214b494999943ad"
+  },
+  "poll_statuses": [
+   "not_found",
+   "processing",
+   "ready"
+  ],
+  "ready_item": {
+   "id": "5214b494999943ad",
+   "status": "ready",
+   "code": null,
+   "transient": true,
+   "duration": 30.0,
+   "has_audio": true,
+   "bytes": 132210801
+  },
+  "upload_seconds": 14.9,
+  "upload_mbit_s": 70.9,
+  "complete_to_ready_s": 6.5,
+  "attach_to_ready_s": 21.8,
+  "strip": [
+   "Video, 0:30, uploading 93 percent | Add photos or videos",
+   "Video, 0:30, uploading 94 percent | Add photos or videos",
+   "Video, 0:30, uploading 95 percent | Add photos or videos",
+   "Video, 0:30, uploading 96 percent | Add photos or videos",
+   "Video, 0:30, uploading 98 percent | Add photos or videos",
+   "Video, 0:30, uploading 99 percent | Add photos or videos",
+   "Video, 0:30, getting ready | Add photos or videos",
+   "Video, 0:30 | Add photos or videos"
+  ],
+  "removed": {
+   "delete_call": {
+    "http": 200,
+    "deleted": 1
+   },
+   "delete_body": {
+    "ids": [
+     "5214b494999943ad"
+    ]
+   },
+   "read_after": {
+    "http": 200,
+    "items": [
+     {
+      "id": "5214b494999943ad",
+      "status": "not_found",
+      "kind": null,
+      "transient": null,
+      "duration": null,
+      "has_audio": null,
+      "bytes": null
+     }
+    ]
+   },
+   "gone": true
+  }
+ },
+ "resume": {
+  "first_slot": {
+   "http": 200,
+   "items": [
+    {
+     "status": "upload",
+     "id": "308d8f7d857940e3",
+     "code": null,
+     "type": "multipart",
+     "part_size": 33554432,
+     "parts": 4,
+     "parts_done": [],
+     "expires_in": 7200
+    }
+   ]
+  },
+  "parts_arrived_before_reload": [
+   1
+  ],
+  "strip_after_reload": [],
+  "second": {
+   "state": "ready",
+   "slot_body": {
+    "items": [
+     {
+      "size_bytes": 132210801,
+      "content_type": "video/mp4",
+      "sha256": "f8383b46...",
+      "transient": true
+     }
+    ]
+   },
+   "slot_answer": {
+    "http": 200,
+    "items": [
+     {
+      "status": "upload",
+      "id": "308d8f7d857940e3",
+      "code": null,
+      "type": "multipart",
+      "part_size": 33554432,
+      "parts": 4,
+      "parts_done": [
+       1
+      ],
+      "expires_in": 7200
+     }
+    ]
+   },
+   "s3_sent": [
+    "PUT part 2",
+    "PUT part 3",
+    "PUT part 4"
+   ],
+   "s3_answers": [
+    {
+     "part": 2,
+     "status": 200,
+     "etag": true,
+     "exposes_etag": true,
+     "allow_origin": "http://localhost:4321"
+    },
+    {
+     "part": 3,
+     "status": 200,
+     "etag": true,
+     "exposes_etag": true,
+     "allow_origin": "http://localhost:4321"
+    },
+    {
+     "part": 4,
+     "status": 200,
+     "etag": true,
+     "exposes_etag": true,
+     "allow_origin": "http://localhost:4321"
+    }
+   ],
+   "s3_failed": [],
+   "complete_body_parts": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "complete_etags_sent": true,
+   "complete_answer": {
+    "http": 202,
+    "status": "processing",
+    "id": "308d8f7d857940e3"
+   },
+   "poll_statuses": [
+    "processing",
+    "processing",
+    "ready"
+   ],
+   "ready_item": {
+    "id": "308d8f7d857940e3",
+    "status": "ready",
+    "code": null,
+    "transient": true,
+    "duration": 30.0,
+    "has_audio": true,
+    "bytes": 132210801
+   },
+   "upload_seconds": 10.1,
+   "upload_mbit_s": null,
+   "complete_to_ready_s": 6.7,
+   "attach_to_ready_s": 17.1,
+   "strip": [
+    "Video, 0:30, uploading 90 percent | Add photos or videos",
+    "Video, 0:30, uploading 91 percent | Add photos or videos",
+    "Video, 0:30, uploading 93 percent | Add photos or videos",
+    "Video, 0:30, uploading 95 percent | Add photos or videos",
+    "Video, 0:30, uploading 97 percent | Add photos or videos",
+    "Video, 0:30, uploading 99 percent | Add photos or videos",
+    "Video, 0:30, getting ready | Add photos or videos",
+    "Video, 0:30 | Add photos or videos"
+   ]
+  },
+  "same_slot_id": true,
+  "parts_done_in_second_slot": [
+   1
+  ],
+  "parts_sent_after_reload": [
+   2,
+   3,
+   4
+  ],
+  "skipped_what_arrived": true,
+  "removed": {
+   "delete_call": {
+    "http": 200,
+    "deleted": 1
+   },
+   "delete_body": {
+    "ids": [
+     "308d8f7d857940e3"
+    ]
+   },
+   "read_after": {
+    "http": 200,
+    "items": [
+     {
+      "id": "308d8f7d857940e3",
+      "status": "not_found",
+      "kind": null,
+      "transient": null,
+      "duration": null,
+      "has_audio": null,
+      "bytes": null
+     }
+    ]
+   },
+   "gone": true
+  }
+ },
+ "library_videos_after": 0,
+ "page_errors": [
+  "Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-",
+  "Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-"
+ ],
+ "other_calls": {
+  "generate": 0,
+  "brief": 0,
+  "quote": 12,
+  "note": "the page asks the price (quote) by itself when attachments change: a read, nothing is charged; the script never taps Create"
+ }
+}
