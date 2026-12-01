@@ -1,0 +1,71 @@
+## Tue Dec  1 09:07:24 UTC 2026 static checks
+5 credits count: 0
+offer: {'New accounts get 2 credits, then 4 free every week.'}
+4K: {'A 4K video costs 3 times the credits of the same video in 1080p.'}
+False False
+/ -> 200 text/html 33190 |  | hreflang="en" hreflang="es" hreflang="x-default" 
+/es/ -> 200 text/html 33589 |  | hreflang="en" hreflang="es" hreflang="x-default" 
+/privacy/ -> 200 text/html 58350 | Last updated 1 December 2026 | hreflang="en" hreflang="es" hreflang="x-default" 
+/terms/ -> 200 text/html 41246 | Last updated 1 December 2026 | hreflang="en" hreflang="es" hreflang="x-default" 
+/refunds/ -> 200 text/html 16925 | Last updated 1 December 2026 | hreflang="en" hreflang="es" hreflang="x-default" 
+/support/ -> 200 text/html 11835 | Last updated 1 December 2026 | hreflang="en" hreflang="es" hreflang="x-default" 
+/delete-account/ -> 200 text/html 16064 | Last updated 1 December 2026 | hreflang="en" hreflang="es" hreflang="x-default" 
+/es/privacy/ -> 200 text/html 63940 | Última actualización: 1 de diciembre de 2026 | hreflang="en" hreflang="es" hreflang="x-default" 
+/es/terms/ -> 200 text/html 44979 | Última actualización: 1 de diciembre de 2026 | hreflang="en" hreflang="es" hreflang="x-default" 
+/es/refunds/ -> 200 text/html 17707 | Última actualización: 1 de diciembre de 2026 | hreflang="en" hreflang="es" hreflang="x-default" 
+/es/support/ -> 200 text/html 12138 | Última actualización: 1 de diciembre de 2026 | hreflang="en" hreflang="es" hreflang="x-default" 
+/es/delete-account/ -> 200 text/html 16997 | Última actualización: 1 de diciembre de 2026 | hreflang="en" hreflang="es" hreflang="x-default" 
+/sitemap.xml -> 200 text/xml 3710 |  | hreflang="en" hreflang="es" hreflang="x-default" 
+/robots.txt -> 200 text/plain 64 |  | 
+/samples/volcano-1080.mp4 -> 200 video/mp4 6026161 |  | 
+/og.jpg -> 200 image/jpeg 99987 |  | 
+samples:
+/samples/agents.mp4 206 video/mp4
+/samples/agents.webp 206 image/webp
+/samples/bees.mp4 206 video/mp4
+/samples/bees.webp 206 image/webp
+/samples/bolsa-1080.mp4 206 video/mp4
+/samples/bolsa.mp4 206 video/mp4
+/samples/bolsa.webp 206 image/webp
+/samples/focus.mp4 206 video/mp4
+/samples/focus.webp 206 image/webp
+/samples/forest.mp4 206 video/mp4
+/samples/forest.webp 206 image/webp
+/samples/jobs.mp4 206 video/mp4
+/samples/jobs.webp 206 image/webp
+/samples/pulpo.mp4 206 video/mp4
+/samples/pulpo.webp 206 image/webp
+/samples/volcano-1080.mp4 206 video/mp4
+/samples/volcano.mp4 206 video/mp4
+/samples/volcano.webp 206 image/webp
+app:
+/ -> 200 
+/signin -> 200 
+/generations -> 200 
+/new -> 200 
+/settings -> 200 
+/wallet -> 200 
+/watch -> 200 
+/delete-account -> 200 
+/auth/callback -> 200 
+/refunds -> 301 https://videomk.com/refunds/
+/privacy -> 301 https://videomk.com/privacy/
+app config:
+www:
+200 
+## Tue Dec  1 09:26:41 UTC 2026 after the last marketing deploy
+/ 200
+/es/ 200
+/privacy/ 200
+/terms/ 200
+/refunds/ 200
+/support/ 200
+/delete-account/ 200
+/es/privacy/ 200
+/es/terms/ 200
+/es/refunds/ 200
+/es/support/ 200
+/es/delete-account/ 200
+/samples/volcano-1080.mp4 200
+/sitemap.xml 200
+5 credits: 0

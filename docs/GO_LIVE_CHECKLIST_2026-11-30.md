@@ -142,9 +142,9 @@ Plan and code done (R265, `docs/PRODUCTION_STAGE_PLAN_2026-11-30.md`); nothing d
 
 ## 6. Legal texts (owner sign-off needed)
 
-- [~] Terms of service updated: credits, price list, 10-second window, cancel rule, refunds, subscriptions, AI-made content. Drafted in English and Spanish (R270, branch `legal-drafts`, sign-off sheet `docs/LEGAL_SIGNOFF_2026-11-30.md` on that branch); not published. **O signs**
-- [~] (drafted, R270) Privacy policy matches real behaviour: what is stored and for how long (uploads 2 days, library until deleted, transient videos 7 days, digests 30 days), AI providers used, children in family media, deletion. **L drafts, O signs**
-- [~] Refund policy page and subscription terms: drafted (R270); publish after sign-off. **O signs**
+- [x] Terms of service PUBLISHED 1 Dec 2026 (R310, owner decision) at videomk.com/terms, English and Spanish, corrected to what the service does today: 1 credit a minute, 4K 3 credits, cancel returns the credits, edits free, plans not on sale yet, experimental credits back once (`docs/LEGAL_PUBLISHED_2026-12-01.md`). The 10-second window, the staged cancel and the x10 price list are NOT in the published text because they are not switched on; put them back when they are. Lawyer read still open. **O**
+- [x] (PUBLISHED 1 Dec 2026, R310, videomk.com/privacy; no name collected, place only with the Settings switch, videos read at first use; changelog `docs/LEGAL_PUBLISHED_2026-12-01.md`) Privacy policy matches real behaviour: what is stored and for how long (uploads 2 days, library until deleted, transient videos 7 days, digests 30 days), AI providers used, children in family media, deletion. **L drafts, O signs**
+- [~] Refund policy page PUBLISHED 1 Dec 2026 (R310, videomk.com/refunds, says purchases are not on sale yet); subscription terms (purchase-screen strings) drafted, not used until purchases are built. **O signs**
 - [ ] EULA choice for the App Store (Apple's standard or our own). **O**
 - [ ] Company details, support email and support page. **O**
 - [ ] Legal review by a professional (recommended before charging). **O**
@@ -161,7 +161,7 @@ Audit done (R267, `docs/STORE_COMPLIANCE_AUDIT_2026-11-30.md`). **Verdict: the i
 - [~] E3. One-time consent screen that says photos, video frames, voice and prompts are sent to named AI providers, with a row in Settings and the consent stored on the server. (5.1.2) **L**. Built for server, iPhone, Android and web (R269); seen on an Android emulator and in web screenshots; server live on QA with the switch off. Left: publish the web, switch on only after app builds with the sheet are in use, owner reads the sheet text.
 - [~] E4. "Report this video" inside the app. (1.2; Google Play asks for the same) **L**. Built in both apps, on the web and on the public share page (R269); reports arrive first in the daily feedback email. Left: one report sent end to end on QA.
 - [~] E5. Privacy manifest completed (required-reason entries and collected data types). Built and compiled; still to check with Xcode's privacy report on the store archive. **L**
-- [ ] E6. Privacy policy and terms corrected to match real behaviour: all AI providers named, audio is sent for dictation and video sound, how sharing works, what is stored and for how long. (5.1.1) **L drafts, O signs**
+- [x] E6. (published 1 Dec 2026, R310; lawyer read open) Privacy policy and terms corrected to match real behaviour: all AI providers named, audio is sent for dictation and video sound, how sharing works, what is stored and for how long. (5.1.1) **L drafts, O signs**
 - [x] E7. Custom rating prompt replaced by Apple's standard review request (and Google's on Android). (5.6.1) **L**
 - [x] E8. "Coming soon" chips, the "Beta" label and test-account lines removed from release builds (both apps). (2.1) **L**
 - [ ] E9. In-app purchase with StoreKit: bought credits never expire, Restore Purchases, no mention of buying on the web, plan credits described as an included allowance. (3.1.1) **L**, follows the payments design
@@ -189,7 +189,7 @@ Audit done (R267). Passing today: target API level, photo picker without broad m
 - [ ] Foreground-service declaration in Play Console, with the short demo video. **L** prepares, **O** uploads
 - [ ] Content rating, ads declaration, app access instructions for review. **L** prepares, **O** confirms
 - [ ] Developer account type checked: personal accounts created after 13 Nov 2023 need a 12-tester, 14-day closed test before production. **O**
-- [ ] Account deletion web page (Play requires a URL). **L**
+- [x] Account deletion web page (Play requires a URL): https://videomk.com/delete-account live in English and Spanish (R310, 1 Dec 2026); deletion from the live web app checked with a throwaway account. **L**
 - [x] "Coming soon" and test-account lines removed (part of E8). **L**
 - [ ] Release build points at production; no debug hooks. **L**
 - [ ] Store listing: texts, screenshots, feature graphic. **L** prepares, **O** approves
@@ -198,10 +198,10 @@ Audit done (R267). Passing today: target API level, photo picker without broad m
 
 ## 9. Web
 
-- [ ] New Create and all later fixes deployed to the production website. **L**
+- [x] New Create and all later fixes deployed to the live websites, 1 Dec 2026 (R310): videomk.com and app.videomk.com built from `main` and pointed at the qa stage (the live environment by the owner's decision); `docs/WEB_LIVE_2026-12-01.md`. To redo when a separate production stage exists. **L**
 - [ ] Plans page, checkout, customer portal, usage page. **L**
 - [ ] Price list and calculator page. **L**
-- [ ] Terms, privacy, refund, account-deletion pages live. **L**
+- [x] Terms, privacy, refund, account-deletion pages live (R310, 1 Dec 2026, English and Spanish, dated 1 December 2026). **L**
 - [ ] Real-server test of web uploads (1 GB video, 20-minute video), quote and price-change handling. **L**
 
 ## 10. Notifications

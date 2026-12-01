@@ -23,11 +23,13 @@ MARKETING_HOST = "videomk.com"
 ZONE_ID = "Z07620702J1XHOWB4O7NZ"   # videomk.com in the prod account (the marketing stack owns it)
 API_HOST = "backend.videomk.com"
 AUTH_HOST = "login.videomk.com"
+# R310 (1 Dec 2026): the live web app talks to the qa stage, whose sign-in page is the Cognito domain of that pool (the browser exchanges the sign-in code there).
+QA_AUTH_HOST = "videomk-qa-225438.auth.eu-west-1.amazoncognito.com"
 
 # ES5.1 (CloudFront Functions): the public pages go back to videomk.com, folders get their index.html, everything else is served as is.
 APP_FUNCTION = (
     "function handler(e){var r=e.request;var u=r.uri;"
-    "var m=/^(\\/es)?\\/(privacy|terms|support)(\\/(index\\.html)?)?$/.exec(u);"
+    "var m=/^(\\/es)?\\/(privacy|terms|refunds|support)(\\/(index\\.html)?)?$/.exec(u);"
     "if(m){return {statusCode:301,statusDescription:'Moved Permanently',headers:{location:{value:'https://" + MARKETING_HOST + "'+(m[1]||'')+'/'+m[2]+'/'}}};}"
     "if(/^\\/es\\/?$/.test(u)){return {statusCode:301,statusDescription:'Moved Permanently',headers:{location:{value:'https://" + MARKETING_HOST + "/es/'}}};}"   # the Spanish home is the marketing site's
     "if(u.endsWith('/')){r.uri=u+'index.html';}else if(u.indexOf('.')<0){r.uri=u+'/index.html';}return r;}"
@@ -42,8 +44,8 @@ CSP = "; ".join([
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: https:",
     "font-src 'self' data:",
-    f"connect-src 'self' https://{API_HOST} https://{AUTH_HOST} https://*.execute-api.eu-west-1.amazonaws.com https://*.s3.amazonaws.com https://*.s3.us-west-2.amazonaws.com https://*.s3.eu-west-1.amazonaws.com",   # R265: the video-upload, share and long-video HTTP APIs of the eu-west-1 stacks (their addresses come from `capabilities`)
-    f"form-action 'self' https://{AUTH_HOST} https://*.s3.amazonaws.com https://*.s3.us-west-2.amazonaws.com https://*.s3.eu-west-1.amazonaws.com",
+    f"connect-src 'self' https://{API_HOST} https://{AUTH_HOST} https://{QA_AUTH_HOST} https://*.execute-api.eu-west-1.amazonaws.com https://*.s3.amazonaws.com https://*.s3.us-west-2.amazonaws.com https://*.s3.eu-west-1.amazonaws.com",   # R265: the video-upload, share and long-video HTTP APIs of the eu-west-1 stacks (their addresses come from `capabilities`)
+    f"form-action 'self' https://{AUTH_HOST} https://{QA_AUTH_HOST} https://*.s3.amazonaws.com https://*.s3.us-west-2.amazonaws.com https://*.s3.eu-west-1.amazonaws.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "object-src 'none'",

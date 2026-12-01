@@ -2,7 +2,7 @@
 // (`can_upgrade` is false), so the web shows the plan's name and limits and never a buy button. Every field is optional: a server without plans sends none of
 // this and the app works as before. Pure functions (tested in plan.test.ts); the one network call (the public gallery) is at the end.
 import { API_BASE } from "./config";
-import { currentLocaleHeaders } from "./i18n";
+import { getLocale } from "./i18n";
 
 export interface PlanInfo { id: string; name: string; maxSeconds: number | null; resolutions: string[]; names: Record<string, string> }
 export interface FreeInfo { available: boolean; reason?: string; message?: string; resumesAt?: string }
@@ -97,7 +97,7 @@ export function parseGallery(body: unknown): GalleryVideo[] {
 /** The links last an hour, so the list is fetched when it is shown and never stored. An error or an empty list is simply no showcase. */
 export async function getGallery(): Promise<GalleryVideo[]> {
   try {
-    const res = await fetch(`${API_BASE}/gallery`, { headers: currentLocaleHeaders() });
+    const res = await fetch(`${API_BASE}/gallery`, { headers: { "Accept-Language": getLocale() } });   // R310: a "simple" request on purpose. The route has no preflight (plans_feature.py), so X-Locale made the browser refuse it
     return res.ok ? parseGallery(await res.json()) : [];
   } catch { return []; }
 }

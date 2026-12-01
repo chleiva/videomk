@@ -16,7 +16,7 @@ build() {
   (cd ../frontend && npx --yes astro build --outDir "$ASTRO_OUT" >/dev/null)
   rm -rf "$OUT" && mkdir -p "$OUT"
   # English at /, Spanish at /es/ (docs/I18N.md): both languages of every public page
-  for p in privacy terms support delete-account; do
+  for p in privacy terms refunds support delete-account; do
     mkdir -p "$OUT/$p" "$OUT/es/$p"; cp "$ASTRO_OUT/$p/index.html" "$OUT/$p/"; cp "$ASTRO_OUT/es/$p/index.html" "$OUT/es/$p/"
   done
   mkdir -p "$OUT/_astro"; cp "$ASTRO_OUT"/_astro/*.css "$OUT/_astro/"; cp "$ASTRO_OUT/favicon.svg" "$OUT/"
@@ -33,7 +33,7 @@ build() {
 import sys
 out = sys.argv[1]
 rows = []
-for p in ["", "privacy/", "terms/", "support/", "delete-account/"]:
+for p in ["", "privacy/", "terms/", "refunds/", "support/", "delete-account/"]:
     en, es = f"https://videomk.com/{p}", f"https://videomk.com/es/{p}"
     alts = f'<xhtml:link rel="alternate" hreflang="en" href="{en}"/><xhtml:link rel="alternate" hreflang="es" href="{es}"/><xhtml:link rel="alternate" hreflang="x-default" href="{en}"/>'
     rows += [f"<url><loc>{u}</loc>{alts}</url>" for u in (en, es)]

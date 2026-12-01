@@ -1,7 +1,6 @@
 // Share a video by link (docs/SHARE_PREVIEWS_2026-11-28.md): the owner opts in per video and can take the link back.
 // The share API lives in its own small stack; its address is a build-time setting (PUBLIC_SHARE_API_BASE). Empty: the feature is hidden.
 import { getAuthorizationHeader } from "./auth";
-import { currentLocaleHeaders } from "./i18n";
 
 const env = (import.meta as any).env ?? {};
 export const SHARE_API_BASE: string = String(env.PUBLIC_SHARE_API_BASE || "").replace(/\/+$/, "");
@@ -30,7 +29,7 @@ async function call(method: "GET" | "POST" | "DELETE", videoId: string, base: st
   try {
     const { Authorization, userId } = await getAuthorizationHeader();
     if (!userId) return { ok: false, kind: "auth" };
-    const res = await fetch(shareUrlFor(userId, videoId, base), { method, headers: { "Content-Type": "application/json", Authorization, ...currentLocaleHeaders() } });
+    const res = await fetch(shareUrlFor(userId, videoId, base), { method, headers: { "Content-Type": "application/json", Authorization } });   // R310: only the two headers the share API's preflight allows (backend/share_stack.py); X-Locale made every browser refuse the call, and the API does not read it
     let body: any = null;
     try { body = await res.json(); } catch { /* no body */ }
     return mapShareAnswer(res.status, body);
