@@ -61,6 +61,10 @@ MOVE_T0, MOVE_S = 0.20, 0.38            # a scene whose cast stood differently i
                                         # 0.4 s is then past its middle: no double figures), then move and change size over MOVE_S seconds, eased (minimum jerk). Never a snap
 DEPTH_RISE = 0.010                      # ... and its feet stand this share of the frame height above the feet line (further away on the ground)
 BODY_HALF, FACE_HALF = 44.0, 46.0       # drawing units per ppu: half a body at rest, half a head. `depth` spaces the slots so that a speaker's body never covers a listener's face
+HAND_EDGE = 0.02                        # a hand (held or on its way) keeps this share of the width from the frame's left and right edge (presenter.rooms, v2)
+HAND_GAP = 4.0                          # ... and this many drawing units off a neighbour's silhouette
+HEAD_ROOM = 9.0                         # drawing units per ppu above a figure's measured height that its head may reach while it moves (breath 1.4, body 2.6, the settle after a stroke
+                                        # 1.3, the chest 2.2 % of 150): the clearance under a card counts from there (ear tufts, hair)
 GAP_Y = 0.014                           # clear space between the content and the heads under it (share of the height)
 CONTENT_X = {"16:9": 0.04, "9:16": 0.045, "1:1": 0.045, "4:5": 0.045}   # the content's own side margin (share of the width)
 BASE = 0.012                            # the content ends this share of the height above the feet line (it does not stand ON the ground)
@@ -345,7 +349,7 @@ def _candidate(fr: Frame, arr: str, fig_h: float, cast: Sequence[str], speaker: 
             xs = [min(hi - r, max(lo + l, (0.70 if side == "right" else 0.30) * W))]
         else:
             xs, _ = _row(cast, ppu, (lo + hi) / 2.0 - rw / 2.0, g)
-        region = (cm, top, W - cm, feet - hk * ppu - GAP_Y * H)
+        region = (cm, top, W - cm, feet - (hk + HEAD_ROOM) * ppu - GAP_Y * H)
         sides = [1 if x < W / 2.0 else -1 for x in xs]
     else:
         return None

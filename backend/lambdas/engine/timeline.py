@@ -19,7 +19,7 @@ MIN_SCENE = 2.8
 END_HOLD = 1.4  # extra on the final scene for the outro fade
 GOP_SECONDS = 2
 RENDER_VERSION = "6"  # bump (6: the hero stage pass 2, the group centred and the guides fitted, a media scene inherits the world R274; 5: the cartoon hero stage R274 and its receded world; 4: headline motion R190, sub-pixel headline text, eased outro fade) when scene/renderer code changes: invalidates every cached segment
-CARTOON_V2_VERSION = "2"  # R306: the render version of cartoon layout + motion v2 (knob `cartoon_layout`); part of a chunk hash ONLY in a v2 timeline. Bump when v2 pixels change
+CARTOON_V2_VERSION = "3"  # R306: the render version of cartoon layout + motion v2 (knob `cartoon_layout`); part of a chunk hash ONLY in a v2 timeline. Bump when v2 pixels change
 MIN_TAIL_CHUNK_S = 8.0
 
 
