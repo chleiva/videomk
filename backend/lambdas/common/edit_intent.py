@@ -27,6 +27,8 @@ MIN_RECORDING_S = 3.0                                # shorter than this is not 
 LENGTH_SLACK_S = 1.0                                 # a fixed length this close under the recording's still counts as "the whole recording" (a 60 s chip for a 60.4 s file)
 MAX_TRIM_TARGET_S = 4 * 3600.0
 CROPS = ("fill", "fit")
+ORIENTATIONS = ("landscape", "portrait")   # R338
+LAYOUTS = ("full", "split")                # R338: split = the recording on one side, a sketchboard on the other (the shape of it is R337)
 MAX_RECORDINGS = 5                                   # recordings joined in one video (a render chunk per cut and per ten seconds; the digests are read in parallel)
 HIGHLIGHT_MIN_SOURCE_S = 25.0                        # a shorter recording has no "best parts" (= engine/recording_cut.MIN_HIGHLIGHT_SOURCE_S; a test keeps them equal)
 HIGHLIGHT_SHARE, HIGHLIGHT_MIN_S, HIGHLIGHT_MAX_S = 0.4, 20.0, 60.0   # no target named: 40 % of the recordings, 20 to 60 s (= engine/recording_cut.default_target; a test keeps them equal)
@@ -99,6 +101,10 @@ def clean(raw: Any) -> Optional[Dict[str, Any]]:
         out["crop"] = raw["crop"]
     if _flag(raw.get("cold_open")) is not None:   # R333: start with the best moment (true), or refused (false); a key only when said (structure only: the director honours it, off unless true)
         out["cold_open"] = raw["cold_open"]
+    if raw.get("orientation") in ORIENTATIONS:   # R338: from an answer to "how should it look" (common/ask_effect.py); a key only when set
+        out["orientation"] = raw["orientation"]
+    if raw.get("layout") in LAYOUTS:
+        out["layout"] = raw["layout"]
     from common import edit_finish
     edit_finish.clean_into(raw, out)                 # R326: `grade` and `overlays`, present only when said
     return out if any(v is not None for v in out.values()) else None

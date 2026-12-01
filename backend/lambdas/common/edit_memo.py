@@ -30,12 +30,16 @@ def _table() -> Any:
     return usage._table()
 
 
-def put(user: str, prompt: Any, edit: Any, *, now: Optional[float] = None, table: Any = None) -> None:
-    """Keeps the reading (also "nothing asked": None) unless one is already kept for these words (the FIRST reading stands until it expires)."""
+def put(user: str, prompt: Any, edit: Any, *, now: Optional[float] = None, table: Any = None, overwrite: bool = False) -> None:
+    """Keeps the reading (also "nothing asked": None) unless one is already kept for these words (the FIRST reading stands until it expires). `overwrite` (R338): the person's ANSWERS to the questions
+    change the reading on purpose, so that one replaces it."""
     n = int(time.time() if now is None else now)
     try:
-        (table or _table()).put_item(Item={**key_of(user, prompt), "edit": json.dumps(edit_intent.clean(edit), separators=(",", ":")), "until": n + TTL_S, "ttl": n + TTL_S + 3600},
-                                     ConditionExpression="attribute_not_exists(user_id) OR #u < :now", ExpressionAttributeNames={"#u": "until"}, ExpressionAttributeValues={":now": n})
+        item = {**key_of(user, prompt), "edit": json.dumps(edit_intent.clean(edit), separators=(",", ":")), "until": n + TTL_S, "ttl": n + TTL_S + 3600}
+        if overwrite:
+            (table or _table()).put_item(Item=item)
+            return
+        (table or _table()).put_item(Item=item, ConditionExpression="attribute_not_exists(user_id) OR #u < :now", ExpressionAttributeNames={"#u": "until"}, ExpressionAttributeValues={":now": n})
     except Exception as e:   # noqa: BLE001
         if getattr(e, "response", {}).get("Error", {}).get("Code") != "ConditionalCheckFailedException":
             logger.warning("EDIT_MEMO_NOT_WRITTEN %s", type(e).__name__)
