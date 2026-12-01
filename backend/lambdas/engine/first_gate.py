@@ -26,11 +26,11 @@ MAX_ATTEMPTS = 2   # the plan, and ONE regeneration
 
 THRESHOLDS: Dict[str, float] = {
     "words_lo": 0.88, "words_hi": 1.08,          # estimated length of the script against the length asked: soft inside 0.85-1.15, hard outside it
-    "words_hard_lo": 0.85, "words_hard_hi": 1.15,
+    "words_hard_lo": 0.72, "words_hard_hi": 1.30,   # R307 (1 Dec 2026): was 0.85-1.15. A new person's first video was REFUSED at 0.82 ("estimated 0.82 of the length asked", twice) and the free video came back: a script 18 percent short is not a quality failure, a refusal is. Outside 0.88-1.08 is still noted
     "beats_min": 2, "beats_max": 5,              # design: 2-4 beats at 30 s; one more allowed
     "hook_words": 14,                            # the first sentence of beat 1 is the hook (about 12 words, spoken in 3 s), and beat 1 is never a title card
     "max_seconds": 60.0,                         # a finished video is NEVER over a minute (owner, 29 Nov 2026)
-    "dur_lo": 0.85, "dur_hi": 1.25,              # finished length against the asked length (the closing card adds about 2.4 s)
+    "dur_lo": 0.72, "dur_hi": 1.40,              # finished length against the asked length (the closing card adds about 2.4 s; widened by R307 together with the script window above, or a short script would pass the plan check and fail here)
     "peak_db": 0.0,                              # a max volume at or above this is clipping (hard); between the note level and this it is only noted
     "peak_note_db": -0.5,                        # the mix is limited to about -1 dBFS (measured -0.9 to -1.0 on three QA videos), so -1.0 would flag every video
     "silence_s": 1.5, "silence_db": -45.0, "closing_card_s": 2.6,   # a silent stretch this long inside the video (not the closing card) is a dropout

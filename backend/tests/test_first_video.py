@@ -463,6 +463,7 @@ def test_the_script_must_fit_the_length_asked():
     plan = good_plan()
     est = length.estimate_total(plan)
     assert "length_budget" in g.failed(g.pre_checks(plan, target_seconds=est / 1.4))    # far too long for what was asked
+    assert "length_budget" not in g.failed(g.pre_checks(plan, target_seconds=est / 0.82))   # R307: 0.82 of the length asked (the QA first video refused twice at this) is accepted, noted only
     assert "length_budget" in g.failed(g.pre_checks(plan, target_seconds=est / 0.6))    # far too short
     near = by_name(g.pre_checks(plan, target_seconds=est / 1.12))   # outside 0.88-1.08 but inside the hard window: noted, not refused
     assert near["length_budget"]["ok"] and not near["length_window"]["ok"] and not near["length_window"]["hard"]
@@ -622,7 +623,7 @@ def test_a_clipping_mix_and_a_dropout_inside_the_video_are_caught(tmp_path):
     assert not gap["audio_silence"]["ok"] and "first at 2." in gap["audio_silence"]["detail"]
 
 
-@pytest.mark.parametrize("duration,target,ok", [(35.0, 30.0, True), (60.0, 55.0, True), (61.0, 55.0, False), (48.0, 45.0, True), (25.0, 30.0, False), (38.0, 30.0, False), (0.0, 30.0, False)])
+@pytest.mark.parametrize("duration,target,ok", [(35.0, 30.0, True), (60.0, 55.0, True), (61.0, 55.0, False), (48.0, 45.0, True), (25.0, 30.0, True), (38.0, 30.0, True), (20.0, 30.0, False), (45.0, 30.0, False), (0.0, 30.0, False)])   # R307: 0.72 to 1.40 of the length asked (was 0.85 to 1.25: a 25 s video for 30 s asked was refused)
 def test_the_finished_length_is_never_over_a_minute_and_stays_near_the_length_asked(duration, target, ok):
     stub = dict(audio=lambda p, d: {"max_db": -6.0, "silences": []}, black=lambda p: [], motion=lambda p: 0.5)
     checks = by_name(g.post_checks("x.mp4", duration=duration, target_seconds=target, **stub))
