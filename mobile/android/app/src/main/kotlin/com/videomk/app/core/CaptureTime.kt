@@ -18,7 +18,23 @@ import java.time.format.DateTimeFormatter
  *  - `name`   (photos) ONLY the date part of the file name ("20261130_143000"), never the name itself.
  * Never used: the file's modified time and the time of sending. Pure code (java.time, no Android), so every rule is tested without a phone.
  */
-data class VideoWhen(val taken: String, val src: String? = null, val tz: String? = null)
+data class VideoWhen(val taken: String, val src: String? = null, val tz: String? = null, val lat: Double? = null, val lon: Double? = null) {
+    /** R352: the same time with the approximate place (2 decimals) the original carried; null leaves it as it was. */
+    fun withPlace(p: Pair<Double, Double>?): VideoWhen = if (p == null) this else copy(lat = p.first, lon = p.second)
+}
+
+/** R352: a video's place from its container: MediaMetadataRetriever.METADATA_KEY_LOCATION is an ISO 6709 text such as "+41.9028+012.4964/" (Android) or "+41.9028+012.4964+021.000/" (iPhone files). Pure. */
+object VideoPlace {
+    private val ISO6709 = Regex("""^([+-]\d{1,2}(?:\.\d+)?)([+-]\d{1,3}(?:\.\d+)?)(?:[+-]\d+(?:\.\d+)?)?(?:CRS\w+)?/?$""")
+    /** (lat, lon) rounded to 2 decimals (about 1 km, like a photo's), or null for anything that is not a real fix (garbage, out of range, 0,0). */
+    fun parse(text: String?): Pair<Double, Double>? {
+        val m = ISO6709.find(text?.trim() ?: return null) ?: return null
+        val lat = m.groupValues[1].toDoubleOrNull() ?: return null
+        val lon = m.groupValues[2].toDoubleOrNull() ?: return null
+        if (lat == 0.0 && lon == 0.0) return null
+        return PhotoMeta.place(lat, lon)
+    }
+}
 
 /** A date found in a file name: [fragment] is only the date-bearing part, [taken] its local wall clock, [dayOnly] when the name has no clock (noon is then a placeholder). */
 data class NameDate(val fragment: String, val taken: String, val dayOnly: Boolean)

@@ -315,7 +315,7 @@ def understand_entry(item: Dict[str, Any], m: str, picks: Dict[str, Any]) -> Dic
     own sound is kept (a bare id: yes), and its capture time and where that came from (R296: a container's is UTC), which lets the story place its moments among dated photos."""
     pick = picks.get(m) or {}
     return {"id": m, "start": pick.get("start", 0.0), "sound": bool(pick.get("sound")), "dur": round(float(item.get("dur") or 0.0), 1), "hear": bool(pick["sound"]) if m in picks else True,
-            **({"taken": str(item["taken"])[:19]} if item.get("taken") else {}), **({"tsrc": item["tsrc"]} if item.get("taken") and item.get("tsrc") else {}), **({"tz": item["tz"]} if item.get("taken") and item.get("tz") else {})}
+            **({"taken": str(item["taken"])[:19]} if item.get("taken") else {}), **({"tsrc": item["tsrc"]} if item.get("taken") and item.get("tsrc") else {}), **({"tz": item["tz"]} if item.get("taken") and item.get("tz") else {}), **({"where": str(item["pl"])[:80]} if item.get("pl") else {})}   # R352: a video's place, like a photo's
 
 
 def send_to_understand(user_id: str, options: Dict[str, Any], sid: str, picks: Dict[str, Any]) -> bool:
@@ -909,6 +909,8 @@ def handler(event: Dict[str, Any], context: Any):
         if routed:
             edit_row, recording_led, auto = routed["row"], routed["recording"], routed["auto"]
             edit_extra = int(routed.get("supplement") or 0) if routed["recording"] else 0   # R333
+            if routed["recording"]:   # R337b: a recording-led video is the person's own recording, never a story look: the 202 answer carries no `look` and no look note (a "sketchboard" wish read as the whiteboard look said "not used for news and real events" about a split layout)
+                noted = {k: v for k, v in noted.items() if k not in ("look", "note")}
             if routed["note"]:   # the one line about what was done differently (the 202 answer; the row keeps its key for the finished video)
                 from common import edit_intent
                 noted = {**noted, "note": edit_intent.note_text(routed["note"], i18n.explicit_locale(event) or looks.guess_lang(prompt, options.get("language")))}

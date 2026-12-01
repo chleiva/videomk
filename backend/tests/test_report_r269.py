@@ -97,7 +97,9 @@ def pub(monkeypatch, world):
     ddb.create_table(TableName="Limits", KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}], AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}], BillingMode="PAY_PER_REQUEST")
     s3 = boto3.client("s3", region_name="us-west-2")
     s3.create_bucket(Bucket="share-b", CreateBucketConfiguration={"LocationConstraint": "us-west-2"})
-    s3.put_object(Bucket="share-b", Key=f"{TOKEN}/index.html", Body=b"<html></html>")
+    ddb.create_table(TableName="Links", KeySchema=[{"AttributeName": "token", "KeyType": "HASH"}], AttributeDefinitions=[{"AttributeName": "token", "AttributeType": "S"}], BillingMode="PAY_PER_REQUEST")
+    ddb.Table("Links").put_item(Item={"token": TOKEN, "video_id": "v1", "user_id": "u1", "created_at": 1, "revoked": False})   # R349: a share is live while its link record is
+    monkeypatch.setenv("LINKS_TABLE", "Links")
     monkeypatch.setenv("LIMITS_TABLE", "Limits")
     monkeypatch.setenv("SHARE_BUCKET", "share-b")
     sr.set_clients(ddb, s3)
@@ -192,7 +194,7 @@ def test_the_trap_field_is_answered_like_a_success_and_stores_nothing(pub):
 
 
 def test_a_share_that_is_not_live_gets_nothing_stored(pub):
-    pub.s3.delete_object(Bucket="share-b", Key=f"{TOKEN}/index.html")
+    pub.ddb.Table("Links").update_item(Key={"token": TOKEN}, UpdateExpression="SET revoked = :r", ExpressionAttributeValues={":r": True})
     r = post()
     assert r["statusCode"] == 404 and "no longer shared" in r["body"] and stored(pub) == []
 
@@ -263,31 +265,7 @@ def test_the_page_has_the_report_link_only_when_the_route_exists():
     h = page(report_link=True, language="es")
     assert f'href="/report?t={TOKEN}&amp;l=es"' in h and "Denunciar este video" in h
     assert 'Report this video</a>' in page(report_link=True, language="fr") and "l=en" in page(report_link=True, language="fr")
-    assert "<script" not in h
-
-
-def test_share_creation_adds_the_link_from_the_environment(monkeypatch):
-    seen = {}
-    monkeypatch.setattr(share_page, "render", lambda **kw: seen.update(kw) or "<html></html>")
-    with mock_aws():
-        ddb = boto3.resource("dynamodb", region_name="us-west-2")
-        ddb.create_table(TableName="V", KeySchema=[{"AttributeName": "video_id", "KeyType": "HASH"}], AttributeDefinitions=[{"AttributeName": "video_id", "AttributeType": "S"}], BillingMode="PAY_PER_REQUEST")
-        s3 = boto3.client("s3", region_name="us-west-2")
-        for b in ("assets", "sharebkt"):
-            s3.create_bucket(Bucket=b, CreateBucketConfiguration={"LocationConstraint": "us-west-2"})
-        s3.put_object(Bucket="assets", Key="videos/u1/v1/video.mp4", Body=b"x")
-        ddb.Table("V").put_item(Item={"video_id": "v1", "user_id": "u1", "status": "COMPLETE", "video_uri": "s3://assets/videos/u1/v1/video.mp4", "title": "T"})
-        monkeypatch.setenv("VIDEOS_TABLE", "V")
-        monkeypatch.setenv("ASSETS_BUCKET", "assets")
-        monkeypatch.setenv("SHARE_BUCKET", "sharebkt")
-        monkeypatch.setenv("SHARE_HOST", "share.example.com")
-        monkeypatch.delenv("REPORT_ENABLED", raising=False)
-        share_api.create("u1", "v1", s3=s3, ddb=ddb)
-        assert seen["report_link"] is False
-        ddb.Table("V").update_item(Key={"video_id": "v1"}, UpdateExpression="REMOVE share_token")
-        monkeypatch.setenv("REPORT_ENABLED", "1")
-        share_api.create("u1", "v1", s3=s3, ddb=ddb)
-        assert seen["report_link"] is True
+    assert h.count("<script") == 1 and share_page.PLAYER_JS in h   # R349: the watch page's one allowed script (stream refresher)
 
 
 def test_stack_with_the_report_route(tmp_path):
@@ -300,10 +278,10 @@ def test_stack_with_the_report_route(tmp_path):
     t = Template.from_stack(st).to_json()
     res = t["Resources"]
     of = lambda typ: [v for v in res.values() if v["Type"] == typ]   # noqa: E731
-    assert len(res) < 60
+    assert len(res) < 80
     routes = [r["Properties"] for r in of("AWS::ApiGatewayV2::Route")]
     public = [r for r in routes if r["AuthorizationType"] == "NONE"]
-    assert {r["RouteKey"] for r in public} == {"GET /report", "POST /report"}   # the ONLY unauthenticated routes
+    assert {r["RouteKey"] for r in public} == {"GET /report", "POST /report"} | {f"{m} /{{token}}{x}" for m in ("GET", "HEAD") for x in ("", "/stream", "/url")}   # the report route and the watch routes (R349): the ONLY unauthenticated routes
     assert len([r for r in routes if r["AuthorizationType"] == "JWT"]) == 3
     (dist,) = of("AWS::CloudFront::Distribution")
     behaviors = dist["Properties"]["DistributionConfig"]["CacheBehaviors"]
@@ -314,13 +292,15 @@ def test_stack_with_the_report_route(tmp_path):
     assert any(s.get("DefaultRouteSettings", {}).get("ThrottlingRateLimit") == 5 for s in stages)   # the platform's own ceiling in front of the counters
     (fn,) = [v for v in of("AWS::Lambda::Function") if v["Properties"].get("Handler") == "share_report.handler"]
     assert fn["Properties"]["ReservedConcurrentExecutions"] == 5 and fn["Properties"]["Environment"]["Variables"]["FEEDBACK_TABLE"] == "FeedbackTbl"
-    (tbl,) = of("AWS::DynamoDB::Table")
-    assert tbl["Properties"]["TimeToLiveSpecification"]["Enabled"] is True
+    tables = of("AWS::DynamoDB::Table")
+    assert len(tables) == 2 and all(t_["Properties"]["TimeToLiveSpecification"]["Enabled"] is True for t_ in tables)   # the report counters and the links table (R349)
     pol = json.dumps(of("AWS::IAM::Policy"))
-    assert "table/FeedbackTbl" in pol and '"dynamodb:PutItem"' in pol and "*/index.html" in pol
+    assert "table/FeedbackTbl" in pol and '"dynamodb:PutItem"' in pol and "AWS::DynamoDB::Table" not in pol and "dynamodb:GetItem" in pol
     assert os.path.exists(tmp_path / "b" / "share_report.py")
     share_env = [v for v in of("AWS::Lambda::Function") if v["Properties"].get("Handler") == "share_api.handler"][0]["Properties"]["Environment"]["Variables"]
     assert share_env["REPORT_ENABLED"] == "1"
+    watch_env = [v for v in of("AWS::Lambda::Function") if v["Properties"].get("Handler") == "share_watch.handler"][0]["Properties"]["Environment"]["Variables"]
+    assert watch_env["REPORT_ENABLED"] == "1"   # the watch page carries the "Report this video" link
     # the feedback table is only written (PutItem), never read, by the public function
     fb_statements = [s for p in of("AWS::IAM::Policy") for s in p["Properties"]["PolicyDocument"]["Statement"] if "FeedbackTbl" in json.dumps(s)]
     assert fb_statements and all(s["Action"] == "dynamodb:PutItem" for s in fb_statements)
@@ -334,5 +314,6 @@ def test_stack_without_the_table_has_no_public_route(tmp_path):
     st = ShareStack(app, "videomk-qa-share", stage="qa", videos_table_name="vt", assets_bucket="videomk-qa-123456789012", user_pool_id="eu-west-1_abc", client_ids=["c1"], bundle_dir=str(tmp_path / "b"),
                     env=cdk.Environment(account="123456789012", region="eu-west-1"))
     res = Template.from_stack(st).to_json()["Resources"]
-    assert not [v for v in res.values() if v["Type"] == "AWS::ApiGatewayV2::Route" and v["Properties"]["AuthorizationType"] == "NONE"]
+    assert {v["Properties"]["RouteKey"] for v in res.values() if v["Type"] == "AWS::ApiGatewayV2::Route" and v["Properties"]["AuthorizationType"] == "NONE"} == {
+        f"{m} /{{token}}{x}" for m in ("GET", "HEAD") for x in ("", "/stream", "/url")}   # only the watch routes (R349); no report route without the table
     assert "REPORT_ENABLED" not in json.dumps(res)

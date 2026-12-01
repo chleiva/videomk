@@ -22,7 +22,7 @@ for a in "$@"; do
     # (output ApiHost / AuthDomain / UserPoolClientId of the prod stack; none is a secret) and both social buttons on. Same code as Beta: no debug hooks either way.
     --prod) config=Release
             : "${VMK_API_BASE:?set VMK_API_BASE (https://backend.videomk.com)}" "${VMK_AUTH_DOMAIN:?set VMK_AUTH_DOMAIN (https://login.videomk.com)}" "${VMK_CLIENT_ID:?set VMK_CLIENT_ID (the MobileClientId output of videomk-prod)}"
-            prod=("VMK_API_BASE=$VMK_API_BASE" "VMK_AUTH_DOMAIN=$VMK_AUTH_DOMAIN" "VMK_CLIENT_ID=$VMK_CLIENT_ID" "VMK_AUTH_GOOGLE=${VMK_AUTH_GOOGLE:-YES}" "VMK_AUTH_APPLE=${VMK_AUTH_APPLE:-YES}") ;;
+            prod=("VMK_API_BASE=$VMK_API_BASE" "VMK_AUTH_DOMAIN=$VMK_AUTH_DOMAIN" "VMK_CLIENT_ID=$VMK_CLIENT_ID" "VMK_AUTH_GOOGLE=${VMK_AUTH_GOOGLE:-YES}" "VMK_AUTH_APPLE=${VMK_AUTH_APPLE:-YES}" "VMK_SHARE_API_BASE=${VMK_SHARE_API_BASE:-}") ;;
   esac
 done
 cat > "$out/ExportOptions.plist" <<PLIST

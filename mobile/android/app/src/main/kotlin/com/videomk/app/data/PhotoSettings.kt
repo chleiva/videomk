@@ -15,6 +15,11 @@ class PhotoSettings(context: Context) {
     val useDates: Boolean get() = consents.photoMetaMirror
     val useLocations: Boolean get() = consents.photoMetaMirror
 
+    /** R352: the person was already asked (our explanation, then the system's) for the permission that lets the app read the place of a picked photo or video. Asked once. */
+    var locationAsked: Boolean
+        get() = runCatching { prefs.getBoolean("media_location_asked", false) }.getOrDefault(false)
+        set(v) { runCatching { prefs.edit().putBoolean("media_location_asked", v).apply() } }
+
     /** The first-visit privacy note of My media was read. */
     var mediaPrivacySeen: Boolean
         get() = runCatching { prefs.getBoolean(MEDIA_PRIVACY, false) }.getOrDefault(false)

@@ -257,8 +257,11 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun applyDebugDefaults(minutes: Double?) { if (minutes != null) options = options.copy(minutes = minutes) }
 
+    /** R352: the original of a picked photo (its place included) when the person allowed it; else the picked URI itself. */
+    private fun originalFor(uri: Uri): Uri = com.videomk.app.data.MediaOriginal.forReading(getApplication(), uri)
+
     fun addPhotos(resolver: ContentResolver, uris: List<Uri>, order: List<Long>? = null) =
-        enqueue(uris, PickedSource { uri -> resolver.openInputStream(uri) }, order) { uri -> com.videomk.app.data.MediaFacts.query(resolver, uri) }   // R296: the gallery's date and the file name, asked while the pick's grant is valid
+        enqueue(uris, PickedSource { uri -> resolver.openInputStream(originalFor(uri)) }, order) { uri -> com.videomk.app.data.MediaFacts.query(resolver, uri) }   // R296: the gallery's date and the file name, asked while the pick's grant is valid
 
     fun addPhotoFiles(paths: List<String>) =
         enqueue(paths, PickedSource { path -> java.io.FileInputStream(path) }, null)

@@ -15,7 +15,27 @@ public struct VideoWhen: Sendable, Equatable {
     public var taken: String
     public var src: String?
     public var tz: String?
-    public init(taken: String, src: String? = nil, tz: String? = nil) { self.taken = taken; self.src = src; self.tz = tz }
+    /// R352: the approximate place the original file carries (rounded to 2 decimals, about 1 km), read from its QuickTime location tag BEFORE any cut. Only when the "use photo locations" switch is on.
+    public var lat: Double?
+    public var lon: Double?
+    public init(taken: String, src: String? = nil, tz: String? = nil, lat: Double? = nil, lon: Double? = nil) { self.taken = taken; self.src = src; self.tz = tz; self.lat = lat; self.lon = lon }
+    /// The same time with a place (nil leaves it as it was).
+    public func with(place: (lat: Double, lon: Double)?) -> VideoWhen { var w = self; if let place { w.lat = place.lat; w.lon = place.lon }; return w }
+}
+
+/// R352: a video's place from its container (QuickTime `com.apple.quicktime.location.ISO6709`, "+41.9028+012.4964+021.000/"). Pure; the file is read in the app target (`RawProbe`).
+public enum VideoPlace {
+    /// (lat, lon) rounded to 2 decimals, or nil for anything that is not a real fix (garbage, out of range, 0,0).
+    public static func parse(iso6709 raw: String?) -> (lat: Double, lon: Double)? {
+        guard let t = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty,
+              let re = try? NSRegularExpression(pattern: #"^([+-]\d{1,2}(?:\.\d+)?)([+-]\d{1,3}(?:\.\d+)?)(?:[+-]\d+(?:\.\d+)?)?(?:CRS\w+)?/?$"#),
+              let m = re.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)), m.numberOfRanges >= 3,
+              let a = Range(m.range(at: 1), in: t), let b = Range(m.range(at: 2), in: t),
+              let lat = Double(t[a]), let lon = Double(t[b]),
+              (-90.0...90.0).contains(lat), (-180.0...180.0).contains(lon), !(lat == 0 && lon == 0) else { return nil }
+        func r(_ v: Double) -> Double { (v * 100).rounded() / 100 }
+        return (r(lat), r(lon))
+    }
 }
 
 public enum CaptureTime {

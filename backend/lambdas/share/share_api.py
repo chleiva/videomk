@@ -1,13 +1,13 @@
-"""Sharing one video by link (docs/SHARE_PREVIEWS_2026-11-28.md): the owner opts in per video, and can take the link back at any time.
+"""The owner's side of sharing one video by link (R349, docs/SHARE_LINK_R349.md; the first design is docs/SHARE_PREVIEWS_2026-11-28.md). Only the owner may call it.
 
-  POST   /users/{user_id}/videos/{video_id}/share   share it: copy the video and its covers next to a new page under an unguessable token, answer {shared, token, url}
-  GET    ...                                        is it shared? {shared, token?, url?}
-  DELETE ...                                        stop sharing: the files are deleted and the address is dead (the CDN cache is invalidated)
+  POST   /users/{user_id}/videos/{video_id}/share   body {"notice": "v1"} (the app showed the warning) and optionally {"replace": true} -> {shared, token, url, created_at, notice}
+  GET    ...                                        is there a live link? {shared: false} or {shared: true, token, url, created_at, expires_at?}
+  DELETE ...                                        turn the link off at once: {shared: false, was_shared}
 
-Runs in the small share stack (backend/share_stack.py), behind its own HTTP API with the same Cognito sign-in as the main API. Only the owner may call it.
-The shared copy is a COPY of the finished MP4 and of the cover JPEGs, so the share never needs a signed link to the private bucket and never exposes the owner's folder.
-Nothing personal goes on the page: no user id, no email, no video id (share_page.render). A video that is deleted or a person who deletes their account must revoke
-its share (`revoke_for_video`, called by the deletion paths; until they are wired the owner's DELETE is the way, see the doc).
+One link per video: a live link comes back as it is; `replace` turns the old one off first. The link record lives in the share stack's links table (share_links.py); the video row keeps the
+current token (`share_token`) so a deleted video or account takes its link with it (the watch function checks the row too). The video file is NEVER copied or given a public address:
+only the two stills (preview card, poster) sit in the share bucket; the watch function (share_watch.py) signs minute-long stream URLs.
+Nothing personal goes on the page: no user id, no email, no video id.
 """
 import json
 import logging
@@ -18,9 +18,9 @@ from typing import Any, Dict, Optional, Tuple
 import boto3
 
 try:
-    from share import share_page
+    from share import share_links, share_page
 except ImportError:   # bundled flat in the share stack's function
-    import share_page  # type: ignore
+    import share_links, share_page  # type: ignore
 
 logger = logging.getLogger()
 
@@ -41,6 +41,7 @@ def _sub(event: Dict[str, Any]) -> Optional[str]:
 
 
 def _env() -> Tuple[str, str, str, str]:
+    os.environ["LINKS_TABLE"]   # a share function without its links table must fail loudly, not create links nobody can check
     return os.environ["VIDEOS_TABLE"], os.environ["ASSETS_BUCKET"], os.environ["SHARE_BUCKET"], os.environ["SHARE_HOST"]
 
 
@@ -75,35 +76,73 @@ def _invalidate(token: str, strict: bool = False) -> None:
             raise
 
 
-def create(user: str, video: str, s3: Any = None, ddb: Any = None) -> Tuple[int, Dict[str, Any]]:
+def _body(event: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        b = json.loads(event.get("body") or "{}")
+        return b if isinstance(b, dict) else {}
+    except Exception:   # noqa: BLE001
+        return {}
+
+
+def _active_link(item: Dict[str, Any], ddb: Any) -> Optional[Dict[str, Any]]:
+    """The live link record of this video row, or None (no token, a token from the old static-copy design that has no record, revoked, expired)."""
+    t = item.get("share_token")
+    if not share_page.valid_token(t):
+        return None
+    rec = share_links.get(t, ddb)
+    return rec if share_links.is_active(rec) and rec.get("video_id") == item.get("video_id") and rec.get("user_id") == item.get("user_id") else None
+
+
+def _answer(rec: Dict[str, Any], host: str) -> Dict[str, Any]:
+    out: Dict[str, Any] = {"shared": True, "token": rec["token"], "url": url_for(host, rec["token"]), "created_at": int(rec["created_at"]), "notice": share_links.NOTICE_VERSION}
+    if rec.get("expires_at") is not None:
+        out["expires_at"] = int(rec["expires_at"])
+    return out
+
+
+def create(user: str, video: str, s3: Any = None, ddb: Any = None, body: Optional[Dict[str, Any]] = None) -> Tuple[int, Dict[str, Any]]:
+    """Make the link for a video the caller owns.
+
+    * a live link already there and no `replace`: the same link comes back (a double tap changes nothing, and needs no new warning);
+    * otherwise a NEW link is made, and ONLY with `notice` == the current notice version in the body: the app must have shown "Anyone with this link can watch this video..." first
+      (400 `notice_required` otherwise: a client that skips the warning cannot create a public link);
+    * `replace: true` turns the old link off first, so the old address stops working before the new one exists.
+    """
+    body = body or {}
     table_name, assets, share_bucket, host = _env()
     s3 = s3 or boto3.client("s3")
-    table = (ddb or boto3.resource("dynamodb")).Table(table_name)
+    ddb = ddb or boto3.resource("dynamodb")
+    table = ddb.Table(table_name)
     item = table.get_item(Key={"video_id": video}).get("Item") or {}
     if not item or item.get("user_id") != user:
         return 404, {"code": "not_found"}
     if str(item.get("status") or "").upper() != "COMPLETE":
         return 409, {"code": "not_ready"}
-    if item.get("share_token") and share_page.valid_token(item["share_token"]):
-        return 200, {"shared": True, "token": item["share_token"], "url": url_for(host, item["share_token"])}   # already shared: same address (idempotent)
+    live = _active_link(item, ddb)
+    if live and body.get("replace") is not True:
+        return 200, _answer(live, host)
+    if body.get("notice") != share_links.NOTICE_VERSION:
+        return 400, {"code": "notice_required", "notice": share_links.NOTICE_VERSION}
     mp4 = _own_uri(item.get("video_uri"), user, video, assets)
     if not mp4:
         return 409, {"code": "not_ready"}
+    if share_page.valid_token(item.get("share_token")):   # replace, or a leftover of the old static-copy design: take it down first
+        revoke_for_video(user, video, s3=s3, ddb=ddb)
     og = _own_uri(item.get("cover_og_uri"), user, video, assets)
     own = _own_uri(item.get("cover_uri"), user, video, assets)
     token = share_page.new_token()
-    # the video first (the biggest), the page last: a visitor never gets a page whose video is missing
-    s3.copy_object(Bucket=share_bucket, Key=f"{token}/video.mp4", CopySource={"Bucket": mp4[0], "Key": mp4[1]}, ContentType="video/mp4", MetadataDirective="REPLACE", CacheControl="public, max-age=3600")
-    for src, name in ((og, "og.jpg"), (own, "poster.jpg")):
-        if src:
-            s3.copy_object(Bucket=share_bucket, Key=f"{token}/{name}", CopySource={"Bucket": src[0], "Key": src[1]}, ContentType=IMG, MetadataDirective="REPLACE", CacheControl="public, max-age=3600")
-    page = share_page.render(host=host, token=token, title=str(item.get("title") or ""), description=share_page.blurb(item.get("youtube_description")),
-                             language=str(item.get("language") or "en")[:2].lower(), aspect=str(item.get("aspect") or "16:9"), has_cover=bool(og), has_poster=bool(own),
-                             duration_s=int(item["duration_s"]) if item.get("duration_s") is not None else None, report_link=os.environ.get("REPORT_ENABLED") == "1")
-    s3.put_object(Bucket=share_bucket, Key=f"{token}/index.html", Body=page.encode("utf-8"), ContentType="text/html; charset=utf-8", CacheControl="public, max-age=300")
-    table.update_item(Key={"video_id": video}, UpdateExpression="SET share_token = :t, shared_at = :n", ConditionExpression="user_id = :u AND attribute_not_exists(share_token)",
-                      ExpressionAttributeValues={":t": token, ":n": int(time.time()), ":u": user})
-    return 200, {"shared": True, "token": token, "url": url_for(host, token)}
+    rec = share_links.create(token, video, user, ddb=ddb)
+    try:
+        # only the STILLS are copied (the preview card and the poster); the video itself is never copied and never has a public address: the watch function signs short-lived stream URLs
+        for src, name in ((og, "og.jpg"), (own, "poster.jpg")):
+            if src:
+                s3.copy_object(Bucket=share_bucket, Key=f"{token}/{name}", CopySource={"Bucket": src[0], "Key": src[1]}, ContentType=IMG, MetadataDirective="REPLACE", CacheControl="public, max-age=60")
+        table.update_item(Key={"video_id": video}, UpdateExpression="SET share_token = :t, shared_at = :n, share_has_cover = :c, share_has_poster = :p", ConditionExpression="user_id = :u",
+                          ExpressionAttributeValues={":t": token, ":n": int(rec["created_at"]), ":u": user, ":c": bool(og), ":p": bool(own)})
+    except Exception:
+        share_links.revoke(token, user, ddb)   # never leave a live record with no row behind it
+        raise
+    return 200, _answer(rec, host)
 
 
 def _revoke(token: str, share_bucket: str, s3: Any, strict: bool = False) -> None:
@@ -115,25 +154,31 @@ def _revoke(token: str, share_bucket: str, s3: Any, strict: bool = False) -> Non
 
 
 def revoke_for_video(user: str, video: str, s3: Any = None, ddb: Any = None) -> bool:
-    """Take the link back. True when there was a share."""
+    """Turn the link off. True when there was a link to turn off.
+
+    Order matters: the record is marked revoked FIRST (that alone makes every watch and stream request answer 404 from then on), then the row forgets the token, then the stills are deleted and
+    the CDN is told. If a later step fails the link is already dead; the error is raised so the app can say so and the owner can repeat (repeating is safe)."""
     table_name, _a, share_bucket, _h = _env()
-    table = (ddb or boto3.resource("dynamodb")).Table(table_name)
+    ddb = ddb or boto3.resource("dynamodb")
+    table = ddb.Table(table_name)
     item = table.get_item(Key={"video_id": video}).get("Item") or {}
     token = item.get("share_token")
     if not item or item.get("user_id") != user or not share_page.valid_token(token):
         return False
+    share_links.revoke(token, user, ddb)
+    table.update_item(Key={"video_id": video}, UpdateExpression="REMOVE share_token, shared_at, share_has_cover, share_has_poster", ConditionExpression="user_id = :u", ExpressionAttributeValues={":u": user})
     _revoke(token, share_bucket, s3 or boto3.client("s3"))
-    table.update_item(Key={"video_id": video}, UpdateExpression="REMOVE share_token, shared_at", ConditionExpression="user_id = :u", ExpressionAttributeValues={":u": user})
     return True
 
 
 def state(user: str, video: str, ddb: Any = None) -> Tuple[int, Dict[str, Any]]:
     table_name, _a, _s, host = _env()
-    item = (ddb or boto3.resource("dynamodb")).Table(table_name).get_item(Key={"video_id": video}).get("Item") or {}
+    ddb = ddb or boto3.resource("dynamodb")
+    item = ddb.Table(table_name).get_item(Key={"video_id": video}).get("Item") or {}
     if not item or item.get("user_id") != user:
         return 404, {"code": "not_found"}
-    t = item.get("share_token")
-    return 200, ({"shared": True, "token": t, "url": url_for(host, t)} if share_page.valid_token(t) else {"shared": False})
+    rec = _active_link(item, ddb)
+    return 200, (_answer(rec, host) if rec else {"shared": False})
 
 
 def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
@@ -149,7 +194,7 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     method = ((event.get("requestContext") or {}).get("http") or {}).get("method") or event.get("httpMethod") or ""
     try:
         if method == "POST":
-            return _resp(*create(user, video))
+            return _resp(*create(user, video, body=_body(event)))
         if method == "DELETE":
             return _resp(200, {"shared": False, "was_shared": revoke_for_video(user, video)})
         if method == "GET":

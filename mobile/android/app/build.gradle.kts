@@ -32,6 +32,7 @@ val authApple = providers.gradleProperty("vmkAuthApple").orElse("false").get().t
 val qaApi = "https://rj1uhfqld0.execute-api.eu-west-1.amazonaws.com/prod"
 val qaAuth = "https://videomk-qa-225438.auth.eu-west-1.amazoncognito.com"
 val qaClient = "5j3hia3hdqa5g3gob8np0t5421"
+val qaShare = "https://xolfxgozc3.execute-api.eu-west-1.amazonaws.com"   // R349: the share-link service (docs/SHARE_LINK_R349.md); empty = the app offers no link
 
 android {
     namespace = "com.videomk.app"
@@ -68,11 +69,13 @@ android {
             buildConfigField("String", "API_BASE", "\"$qaApi\"")
             buildConfigField("String", "AUTH_DOMAIN", "\"$qaAuth\"")
             buildConfigField("String", "CLIENT_ID", "\"$qaClient\"")
+            buildConfigField("String", "SHARE_API_BASE", "\"$qaShare\"")
         }
         release {
             buildConfigField("String", "API_BASE", "\"${backend("vmkProdApiBase", qaApi, "")}\"")
             buildConfigField("String", "AUTH_DOMAIN", "\"${backend("vmkProdAuthDomain", qaAuth, "")}\"")
             buildConfigField("String", "CLIENT_ID", "\"${backend("vmkProdClientId", qaClient, "")}\"")
+            buildConfigField("String", "SHARE_API_BASE", "\"${backend("vmkProdShareApiBase", qaShare, "")}\"")
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = if (releaseIsSigned) signingConfigs.getByName("release") else null

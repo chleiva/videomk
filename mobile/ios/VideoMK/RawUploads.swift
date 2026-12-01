@@ -339,13 +339,13 @@ final class RawUploadsModel {
         for item in picked {
             defer { picking = max(0, picking - 1) }
             guard let movie = try? await item.loadTransferable(type: PickedRawMovie.self) else { unreadable += 1; continue }
-            let probe = await RawProbe.read(movie.url, dates: dates)
+            let probe = await RawProbe.read(movie.url, dates: dates, locations: PhotoMetaSettings.locations())
             guard let size = (try? movie.url.resourceValues(forKeys: [.fileSizeKey]).fileSize), size > 0 else { try? FileManager.default.removeItem(at: movie.url); unreadable += 1; continue }
             var poster: String?
             if let data = probe.poster { let name = movie.url.deletingPathExtension().lastPathComponent + ".jpg"; try? data.write(to: directoryURL.appendingPathComponent(name)); poster = name }
             let ext = movie.url.pathExtension
             moved.append(RawItem(file: movie.url.lastPathComponent, size: size, mime: RawVideoRules.contentType(mime: UTType(filenameExtension: ext)?.preferredMIMEType, ext: ext), taken: probe.filmed?.taken,
-                                 duration: probe.duration, posterFile: poster, hasAudio: probe.hasAudio, src: probe.filmed?.src, tz: probe.filmed?.tz))
+                                 duration: probe.duration, posterFile: poster, hasAudio: probe.hasAudio, src: probe.filmed?.src, tz: probe.filmed?.tz, lat: probe.filmed?.lat, lon: probe.filmed?.lon))
         }
         if unreadable > 0 { await queue.addUnreadable(count: unreadable) }
         await gate(moved)
@@ -426,14 +426,27 @@ enum RawProbe {
     struct Facts { var duration: Double?; var hasAudio = false; var poster: Data?; var filmed: VideoWhen? }
 
     /// The time a video was filmed, read from the header only (no frames, no full read). Any problem is "no time". Used by the whole-video road and, on the ORIGINAL before it is cut, by the clip road.
-    static func filmed(_ asset: AVAsset) async -> VideoWhen? {
+    static func filmed(_ asset: AVAsset, locations: Bool = false) async -> VideoWhen? {
         guard let item = try? await asset.load(.creationDate) else { return nil }
         let text = try? await item.load(.stringValue)
         let instant = try? await item.load(.dateValue)
-        return CaptureTime.forVideo(creationText: text, creationInstant: instant, zone: .current, now: Date())
+        guard let when = CaptureTime.forVideo(creationText: text, creationInstant: instant, zone: .current, now: Date()) else { return nil }
+        return locations ? when.with(place: await place(asset)) : when
     }
 
-    static func read(_ file: URL, dates: Bool) async -> Facts {
+    /// R352: the approximate place the video file carries (the iPhone writes `com.apple.quicktime.location.ISO6709` into the movie; Android writes the `©xyz` atom, which AVFoundation shows as the same
+    /// identifier or as the common location key). Header only. Any problem is "no place". Never called while the person's location switch is off.
+    static func place(_ asset: AVAsset) async -> (lat: Double, lon: Double)? {
+        guard let items = try? await asset.load(.metadata) else { return nil }
+        for id in [AVMetadataIdentifier.quickTimeMetadataLocationISO6709, .commonIdentifierLocation, .quickTimeUserDataLocationISO6709] {
+            for item in AVMetadataItem.metadataItems(from: items, filteredByIdentifier: id) {
+                if let text = try? await item.load(.stringValue), let p = VideoPlace.parse(iso6709: text) { return p }
+            }
+        }
+        return nil
+    }
+
+    static func read(_ file: URL, dates: Bool, locations: Bool = false) async -> Facts {
         let asset = AVURLAsset(url: file)
         var f = Facts()
         if let d = try? await asset.load(.duration), d.isNumeric { f.duration = d.seconds }
@@ -445,7 +458,7 @@ enum RawProbe {
         if frame == nil { frame = try? await gen.image(at: .zero).image }
         f.poster = frame.flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.8) }
         // "2024-07-14T10:12:03+0200": the wall-clock time as the phone wrote it, now WITH its offset (R296; the offset used to be cut off); a "...Z" or bare instant is moved to the local clock at that date
-        if dates { f.filmed = await filmed(asset) }
+        if dates { f.filmed = await filmed(asset, locations: locations) }
         return f
     }
 }

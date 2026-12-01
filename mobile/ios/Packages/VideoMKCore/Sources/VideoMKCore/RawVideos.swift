@@ -51,10 +51,13 @@ public struct RawInit: Encodable, Sendable, Equatable {
     public let taken: String?
     public let src: String?
     public let tz: String?
+    /// R352: the approximate place of the original (2 decimals), when the person's location switch is on.
+    public let lat: Double?
+    public let lon: Double?
     /// R315 (Android R253): a phone video for ONE Create (`transient: true`): not shown in My media, its own counter on the server, removed some days after its last use. Sent only when true.
     public let transient: Bool
-    public init(sizeBytes: Int, contentType: String, sha256: String? = nil, taken: String? = nil, src: String? = nil, tz: String? = nil, transient: Bool = false) { self.sizeBytes = sizeBytes; self.contentType = contentType; self.sha256 = sha256; self.taken = taken; self.src = src; self.tz = tz; self.transient = transient }
-    enum CodingKeys: String, CodingKey { case sizeBytes = "size_bytes", contentType = "content_type", sha256, taken, src, tz, transient }
+    public init(sizeBytes: Int, contentType: String, sha256: String? = nil, taken: String? = nil, src: String? = nil, tz: String? = nil, transient: Bool = false, lat: Double? = nil, lon: Double? = nil) { self.lat = lat; self.lon = lon; self.sizeBytes = sizeBytes; self.contentType = contentType; self.sha256 = sha256; self.taken = taken; self.src = src; self.tz = tz; self.transient = transient }
+    enum CodingKeys: String, CodingKey { case sizeBytes = "size_bytes", contentType = "content_type", sha256, taken, src, tz, transient, lat, lon }
     public func encode(to e: Encoder) throws {
         var c = e.container(keyedBy: CodingKeys.self)
         try c.encode(sizeBytes, forKey: .sizeBytes); try c.encode(contentType, forKey: .contentType)
@@ -64,6 +67,7 @@ public struct RawInit: Encodable, Sendable, Equatable {
             if let src, !src.isEmpty { try c.encode(src, forKey: .src) }
             if let tz, !tz.isEmpty { try c.encode(tz, forKey: .tz) }     // a source or a zone with no time says nothing
         }
+        if let lat, let lon { try c.encode(lat, forKey: .lat); try c.encode(lon, forKey: .lon) }
         if transient { try c.encode(true, forKey: .transient) }
     }
 }
@@ -196,6 +200,7 @@ public enum RawRequests {
                 if let s = i.src, !s.isEmpty { o["src"] = s }
                 if let z = i.tz, !z.isEmpty { o["tz"] = z }
             }
+            if let la = i.lat, let lo = i.lon { o["lat"] = la; o["lon"] = lo }
             if i.transient { o["transient"] = true }
             return o
         }]
@@ -325,6 +330,9 @@ public struct RawItem: Codable, Sendable, Equatable, Identifiable {
     /// R296: where `taken` came from (none for a container time) and its zone; optional, an older saved queue has neither.
     public var src: String?
     public var tz: String?
+    /// R352: the approximate place read from the original; an older saved queue has none.
+    public var lat: Double?
+    public var lon: Double?
     public var sha: String?
     public var duration: Double?
     /// File name of the phone's own poster (a small JPEG in the queue's folder).
@@ -359,13 +367,13 @@ public struct RawItem: Codable, Sendable, Equatable, Identifiable {
     /// R315: the place in the order attached on Create (one counter across photos, My media items and videos).
     public var seq: Int?
 
-    enum CodingKeys: String, CodingKey { case id, file, size, mime, taken, src = "tsrc", tz, sha, duration, posterFile, hasAudio, phase, serverID, plan, slotAt, etags, uploaded, sent, reslots, processingSince, failure, wifiOnly, transient = "tr", libID = "lib", owned = "own", tries, failSince, retryAt, seq }
+    enum CodingKeys: String, CodingKey { case id, file, size, mime, taken, src = "tsrc", tz, lat, lon, sha, duration, posterFile, hasAudio, phase, serverID, plan, slotAt, etags, uploaded, sent, reslots, processingSince, failure, wifiOnly, transient = "tr", libID = "lib", owned = "own", tries, failSince, retryAt, seq }
 
     /// Waiting for its next automatic try (or for it to start): not failed, not for the person to act on.
     public var backingOff: Bool { phase == .waiting && retryAt > 0 }
 
-    public init(id: String = UUID().uuidString, file: String, size: Int, mime: String, taken: String? = nil, sha: String? = nil, duration: Double? = nil, posterFile: String? = nil, hasAudio: Bool = false, src: String? = nil, tz: String? = nil) {
-        self.id = id; self.file = file; self.size = size; self.mime = mime; self.taken = taken; self.src = src; self.tz = tz; self.sha = sha; self.duration = duration; self.posterFile = posterFile; self.hasAudio = hasAudio
+    public init(id: String = UUID().uuidString, file: String, size: Int, mime: String, taken: String? = nil, sha: String? = nil, duration: Double? = nil, posterFile: String? = nil, hasAudio: Bool = false, src: String? = nil, tz: String? = nil, lat: Double? = nil, lon: Double? = nil) {
+        self.lat = lat; self.lon = lon; self.id = id; self.file = file; self.size = size; self.mime = mime; self.taken = taken; self.src = src; self.tz = tz; self.sha = sha; self.duration = duration; self.posterFile = posterFile; self.hasAudio = hasAudio
     }
 
     public init(from d: Decoder) throws {
@@ -374,6 +382,7 @@ public struct RawItem: Codable, Sendable, Equatable, Identifiable {
         size = try c.decodeIfPresent(Int.self, forKey: .size) ?? 0; mime = try c.decodeIfPresent(String.self, forKey: .mime) ?? "video/mp4"
         taken = try c.decodeIfPresent(String.self, forKey: .taken); sha = try c.decodeIfPresent(String.self, forKey: .sha)
         src = try c.decodeIfPresent(String.self, forKey: .src); tz = try c.decodeIfPresent(String.self, forKey: .tz)
+        lat = try? c.decodeIfPresent(Double.self, forKey: .lat); lon = try? c.decodeIfPresent(Double.self, forKey: .lon)
         duration = try c.decodeIfPresent(Double.self, forKey: .duration); posterFile = try c.decodeIfPresent(String.self, forKey: .posterFile)
         hasAudio = try c.decodeIfPresent(Bool.self, forKey: .hasAudio) ?? false
         phase = (try? c.decodeIfPresent(RawPhase.self, forKey: .phase)) ?? .waiting
@@ -393,7 +402,7 @@ public struct RawItem: Codable, Sendable, Equatable, Identifiable {
     /// 0...100.
     public var percent: Int { size <= 0 ? 0 : min(100, max(0, Int(Double(sent) * 100 / Double(size)))) }
     public var fraction: Double { size <= 0 ? 0 : min(1, max(0, Double(sent) / Double(size))) }
-    public func toInit() -> RawInit { RawInit(sizeBytes: size, contentType: mime, sha256: sha, taken: taken, src: src, tz: tz, transient: transient) }
+    public func toInit() -> RawInit { RawInit(sizeBytes: size, contentType: mime, sha256: sha, taken: taken, src: src, tz: tz, transient: transient, lat: lat, lon: lon) }
 }
 
 /// What the one status line says: "Adding 25 videos, 7 done". `total` and `done` count the whole batch, even after finished tiles handed over to the grid.

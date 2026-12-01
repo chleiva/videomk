@@ -444,8 +444,8 @@ def pick_aspect(asked: Any, w: int, h: int, ready: Sequence[str] = ASPECTS, layo
     when it is the default 16:9, so a request cannot say "landscape" for a portrait recording: the recording's shape wins then.)"""
     shapes = [a for a in ASPECTS if a in ready] or ["16:9"]
     if layout or orientation:   # R337 hook: what the request SAYS about the frame (a split layout is landscape; a wish read from the words) wins over the recording's own shape (engine/recording_split.aspect_rule)
-        from . import recording_split
-        said = recording_split.aspect_rule(asked, layout, orientation, shapes)
+        from . import split_rules
+        said = split_rules.aspect_rule(asked, layout, orientation, shapes)
         if said:
             return said
     if asked in shapes:
@@ -478,6 +478,12 @@ def title_of(cues: Sequence[Dict[str, Any]], prompt: str = "", default: str = ""
     return (text[:1].upper() + text[1:]) if text else clean_text(default)
 
 
+def _face_of(v: Any) -> Optional[Dict[str, float]]:
+    from .split_rules import clean_face   # pure (no numpy)
+
+    return clean_face(v)
+
+
 def source_of(rec: Dict[str, Any], n: int = 1) -> Dict[str, Any]:
     """`plan.sources[n - 1]` from recording.json (id `R<n>`). Raises RecordingUnavailable when the facts the render needs are missing or the recording was not screened."""
     s = rec.get("source") if isinstance(rec, dict) else None
@@ -491,8 +497,9 @@ def source_of(rec: Dict[str, Any], n: int = 1) -> Dict[str, Any]:
     if not (0 < dur <= MAX_DURATION_S + DURATION_SLACK_S) or w <= 0 or h <= 0:
         raise RecordingUnavailable("the recording's length or size cannot be used")
     lang = str(s.get("language") or "").split("-")[0].lower()
+    face = _face_of(s.get("face"))   # R337b: where the speaker's head is (found once at understand time, engine/face_box.py); a key only when there is one
     return {"id": SOURCE_ID if n == 1 else f"R{n}", "s3": {"bucket": str(s3["bucket"]), "key": str(s3["key"])}, "duration": round(dur, 3), "w": w, "h": h, "rotation": int(s.get("rotation") or 0) % 360, "has_audio": bool(s.get("has_audio")),
-            "language": lang if re.fullmatch(r"[a-z]{2,3}", lang) else "", "item": str(s.get("item") or "")}
+            "language": lang if re.fullmatch(r"[a-z]{2,3}", lang) else "", "item": str(s.get("item") or ""), **({"face": face} if face else {})}
 
 
 def build(rec: Dict[str, Any], **kw: Any) -> Tuple[Dict[str, Any], Dict[str, Any]]:

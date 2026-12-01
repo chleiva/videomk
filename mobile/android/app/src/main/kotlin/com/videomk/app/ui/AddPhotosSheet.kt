@@ -79,6 +79,7 @@ import com.videomk.app.core.MediaKind
 import com.videomk.app.core.PhotoIntake
 import com.videomk.app.core.PhotoLimits
 import com.videomk.app.core.PromptSearch
+import kotlinx.coroutines.launch
 
 /**
  * "From your phone" (tracker R191, R245): ONE system picker for photos and videos together. What comes back is split by type: photos land in Create's strip; videos go the clip way (the first seconds are cut on the
@@ -116,7 +117,7 @@ fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.
     }
     // only when the system picker is missing: the same two kinds through the chooser
     val chooser = rememberPhotoChooser(onVideos = { videos -> if (videoRefused != null) say(videoRefused) else composer.addVideos(videos.map { com.videomk.app.data.VideoPicker.pickOf(context.contentResolver, it) }) }) { uris -> composer.addPhotos(context.contentResolver, uris) }
-    return {
+    fun launchNow() {
         val type = when (kinds) {
             AttachMenu.PhoneKinds.PhotosAndVideos -> ActivityResultContracts.PickVisualMedia.ImageAndVideo
             AttachMenu.PhoneKinds.VideosOnly -> ActivityResultContracts.PickVisualMedia.VideoOnly
@@ -126,6 +127,23 @@ fun rememberPhoneMediaPicker(composer: ComposerViewModel, caps: com.videomk.app.
         if (type == null) composer.flagLimit()
         else try { picker.launch(PickVisualMediaRequest(type)) } catch (e: Exception) { chooser() }
     }
+    // R352: Android hides the place of picked photos and videos unless the person allows ACCESS_MEDIA_LOCATION. Asked ONCE, only while the photo time-and-place CONSENT (R351, one switch) is granted, with our own plain words first;
+    // R351: before that, the first pick asks the consent itself (PhotoMetaSheet, once). "Not now" there means no permission dialog at all.
+    // whatever the answer, the picker then opens (a "no" only means no place, never a failure).
+    val settings = remember { com.videomk.app.data.PhotoSettings(context) }
+    var whyLocation by remember { mutableStateOf(false) }
+    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ -> settings.locationAsked = true; launchNow() }
+    if (whyLocation) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { whyLocation = false; settings.locationAsked = true; launchNow() },
+        title = { androidx.compose.material3.Text(stringResource(R.string.media_location_title)) },
+        text = { androidx.compose.material3.Text(stringResource(R.string.media_location_body)) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { whyLocation = false; locationPermission.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION) }) { androidx.compose.material3.Text(stringResource(R.string.media_location_allow)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { whyLocation = false; settings.locationAsked = true; launchNow() }) { androidx.compose.material3.Text(stringResource(R.string.media_location_not_now)) } },
+    )
+    val consents = com.videomk.app.ui.LocalContainerOrNull.current?.consents
+    val askScope = androidx.compose.runtime.rememberCoroutineScope()
+    fun proceed() { if (com.videomk.app.data.MediaOriginal.shouldAsk(context, settings.useLocations) && !settings.locationAsked) whyLocation = true else launchNow() }   // useLocations is the consent mirror: false without consent, so the system dialog never follows a "Not now"
+    return { if (consents == null) proceed() else askScope.launch { consents.askFirstTime(); proceed() } }
 }
 
 /**

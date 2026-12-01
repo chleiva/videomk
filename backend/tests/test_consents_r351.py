@@ -201,3 +201,29 @@ def test_the_request_check_that_sends_text_to_a_model_is_held_by_the_ai_consent_
     plans.set_config({**OPEN, "ai_consent_required": True})
     r = video_brief.handler(ev, None)
     assert r["statusCode"] == 403 and body_of(r)["code"] == "ai_consent_required"
+
+
+# ---------------------------------------------------------------- videos follow the same consent (R352 hook connected)
+VIDEO_FACTS = {"created": "2026-07-04T13:12:00.000000Z", "tags": {"lat": 41.9, "lon": 12.5, "local": "2026-07-04T15:12:00+0200"}}
+
+
+def test_a_video_with_a_location_tag_and_a_creation_time_stores_and_uses_nothing_without_consent(world):
+    from common import library_video_raw as raw, video_meta
+    assert video_meta.allowed(USER) is False and video_meta.allowed("") is False
+    assert raw.capture_time({}, VIDEO_FACTS, USER) is None              # the container's creation time is not used: the add time is
+    assert raw.capture_place(USER, {}, VIDEO_FACTS) == {}               # the container's location tag is not named or stored
+    assert raw.slot_place(USER, {"lat": 41.9, "lon": 12.5}) == {}       # the phone's own coordinates are dropped too
+    assert raw.capture_time({"taken": "2026-01-01T10:00:00"}, VIDEO_FACTS, USER) == "2026-01-01T10:00:00"   # (the slot's time is already dropped at the slot without consent: vidup_api / library_api)
+    assert raw.capture_time({}, VIDEO_FACTS) is None                     # no account given: the safe side
+
+
+def test_the_same_video_stores_and_uses_both_with_consent_and_stops_after_withdrawal(world):
+    from common import library_video_raw as raw, video_meta
+    put("photo_meta")
+    assert video_meta.allowed(USER) is True and video_meta.allowed(OTHER) is False
+    assert raw.capture_time({}, VIDEO_FACTS, USER) == "2026-07-04T13:12:00"
+    got = raw.capture_place(USER, {}, VIDEO_FACTS)
+    assert got.get("pl") and "Rome" in got["pl"] and "lat" not in got and "lon" not in got
+    assert "Rome" in raw.slot_place(USER, {"lat": 41.9, "lon": 12.5})["pl"]
+    call("DELETE", {"kind": "photo_meta"})
+    assert raw.capture_time({}, VIDEO_FACTS, USER) is None and raw.capture_place(USER, {}, VIDEO_FACTS) == {}

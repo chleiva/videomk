@@ -30,6 +30,17 @@ for src in "${layers[@]}"; do
     --only-binary=:all: \
     --target "$layer/python" \
     -r "$src/requirements.txt"
+  # Packages whose own dependencies the layer does not need (`<layer>/requirements-nodeps.txt`, installed with --no-deps): onnxruntime lists sympy, protobuf, flatbuffers, coloredlogs and packaging, which its
+  # InferenceSession never imports (measured R337c: 68 MB with them, 47 MB without); numpy is in requirements.txt.
+  if [ -f "$src/requirements-nodeps.txt" ]; then
+    python3 -m pip install \
+      --quiet --upgrade --no-deps \
+      "${PLATFORMS[@]}" \
+      --implementation cp --python-version 3.12 \
+      --only-binary=:all: \
+      --target "$layer/python" \
+      -r "$src/requirements-nodeps.txt"
+  fi
   # Trim what Lambda never needs (the unzipped limit for function + layers is 250 MB).
   find "$layer/python" -type d \( -name __pycache__ -o -name tests -o -name test \) -prune -exec rm -rf {} + 2>/dev/null || true
   find "$layer/python" -name '*.pyi' -delete

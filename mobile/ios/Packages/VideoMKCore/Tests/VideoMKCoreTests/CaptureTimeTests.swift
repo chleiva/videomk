@@ -147,3 +147,33 @@ private func taggedJPEG(date: String, offset: String) -> Data {
     precondition(CGImageDestinationFinalize(dest))
     return out as Data
 }
+
+/// R352: a video's place. Invented coordinates only (Rome and Zermatt).
+@Suite struct VideoPlaceTests {
+    @Test func theIPhoneLocationTagIsReadAndRoundedToAboutOneKilometre() {
+        let rome = VideoPlace.parse(iso6709: "+41.9028+012.4964+021.000/")!
+        #expect(rome.lat == 41.9 && rome.lon == 12.5)
+        let zermatt = VideoPlace.parse(iso6709: "+46.0207+007.7491/")!
+        #expect(zermatt.lat == 46.02 && zermatt.lon == 7.75)
+        let sydney = VideoPlace.parse(iso6709: "-33.8688+151.2093/")!
+        #expect(sydney.lat == -33.87 && sydney.lon == 151.21)
+    }
+    @Test func notAFixIsNoPlace() {
+        for bad in [nil, "", "garbage", "+91.0000+010.0000/", "+00.0000+000.0000/", "+41.9028"] { #expect(VideoPlace.parse(iso6709: bad) == nil) }
+    }
+    @Test func theSlotsCarryThePlaceOnlyWhenThereIsOne() throws {
+        let w = VideoWhen(taken: "2026-07-15T09:30:00", tz: "+02:00").with(place: (41.9, 12.5))
+        let b = VideoClipRules.createBody(size: 10, contentType: "video/mp4", useAudio: false, sha256: "aa", filmed: w)
+        #expect(b["lat"] as? Double == 41.9 && b["lon"] as? Double == 12.5 && b["taken"] as? String == "2026-07-15T09:30:00")
+        #expect(VideoClipRules.createBody(size: 10, contentType: "video/mp4", useAudio: false, sha256: "aa", filmed: VideoWhen(taken: "2026-07-15T09:30:00"))["lat"] == nil)
+        let body = RawRequests.initBody([RawInit(sizeBytes: 10, contentType: "video/mp4", taken: "2026-07-15T09:30:00", lat: 41.9, lon: 12.5)])
+        let item = (body["items"] as! [[String: Any]])[0]
+        #expect(item["lat"] as? Double == 41.9 && item["lon"] as? Double == 12.5)
+        let none = (RawRequests.initBody([RawInit(sizeBytes: 10, contentType: "video/mp4")])["items"] as! [[String: Any]])[0]
+        #expect(none["lat"] == nil)      // no place, nothing sent (the switch off = the app never read it)
+        // the queue keeps it across a restart
+        let saved = try JSONEncoder().encode(RawItem(file: "a.mov", size: 10, mime: "video/quicktime", taken: "2026-07-15T09:30:00", lat: 41.9, lon: 12.5))
+        let back = try JSONDecoder().decode(RawItem.self, from: saved)
+        #expect(back.lat == 41.9 && back.lon == 12.5)
+    }
+}

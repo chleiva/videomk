@@ -29,7 +29,7 @@ from common import library as lib
 from common import library_search as search
 from common import library_video as LV
 from common import library_video_raw as raw
-from common import media_policy, media_state as MS, model_roles, safety, stt, vidup as V, vidup_media as M, vision_policy as _vp
+from common import media_policy, media_state as MS, model_roles, safety, stt, video_meta, vidup as V, vidup_media as M, vision_policy as _vp
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -299,7 +299,7 @@ def _analyse_in(user: str, cid: str, use_audio: bool, obj: Dict[str, Any], tmp: 
                     "thumb_key": V.thumb_key(user, cid), "dup_of": prior, "hash": digest, "c_vidup": 0.0, "cost_parts": {}}
     info = M.probe(src)
     facts = M.validate(info, used=used)
-    facts["created_tag"] = V.norm_taken(info.get("created"))   # R254: the container's own creation time, kept so the story can place the clip by when it was filmed (the slot's `taken`, when the app sent one, wins)
+    facts["created_tag"] = V.norm_taken(info.get("created")) if video_meta.allowed(user) else ""   # R254: the container's own creation time, kept so the story can place the clip by when it was filmed (the slot's `taken`, when the app sent one, wins)
     lap("probe")
     mezz = os.path.join(tmp, "mezz.mp4")
     M.transcode(src, mezz, facts, used=used)
@@ -614,7 +614,7 @@ def _ingest(user: str, mid: str, row: Dict[str, Any], parts: Dict[str, float]) -
         if row.get("transient"):   # R251: a transient video is not in My media: no embedding (it is not searchable, and it costs nothing)
             return facts, nov
         vec = search.embed_image(M.poster(big, search.EMBED_IMAGE_PX))
-        lib.vectors().put_vectors(**lib.vector_target(), vectors=[{"key": lib.vec_key(user, mid), "data": {"float32": vec}, "metadata": search.vector_metadata(user, {**row, "taken": raw.capture_time(row, facts)})}])   # (the date filter of a search reads the capture time)
+        lib.vectors().put_vectors(**lib.vector_target(), vectors=[{"key": lib.vec_key(user, mid), "data": {"float32": vec}, "metadata": search.vector_metadata(user, {**row, "taken": raw.capture_time(row, facts, user), **raw.capture_place(user, row, facts)})}])   # (the date filter of a search reads the capture time)
         parts["embed"] = EMBED_USD
     except Exception:   # noqa: BLE001 - the video is added; it shows in the timeline and is found by words after first use
         logger.exception("VIDUP_LIBRARY_EMBED_FAILED")

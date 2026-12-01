@@ -198,7 +198,7 @@ struct CreateView: View {
                 if entry != .enabled || create.deck.isActive { let m = VideoClipRules.refusal(entry); Haptics.play(.warning); UIAccessibility.post(notification: .announcement, argument: m); create.photos.say(m) }
                 else {      // R269: a video is read by AI services as soon as it is added: ask first (once)
                     let clips = videos.map(\.0), places = videos.map { $0.1 }
-                    Task { if await model.requestAIConsent() { attachPickedVideos(clips, to: create, seqs: places) } }
+                    Task { await model.askPhotoMetaFirstTime(); if await model.requestAIConsent() { attachPickedVideos(clips, to: create, seqs: places) } }      // R351: time and place asked once before the file is read
                 }
             }
             if let note = CreateAttach.pickNote(picked: picked.count, room: room, platformMax: 0, cap: capNumber, planName: capNumber < PhotoLimits.defaultMaxPhotos ? create.quoteView.result?.limits?.plan : nil) {

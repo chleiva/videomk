@@ -25,7 +25,7 @@ struct PickedMovie: Transferable {
     static func ingest(_ file: URL) async throws -> PickedMovie {
         try FileManager.default.createDirectory(at: PickedMovie.directory, withIntermediateDirectories: true)
         var filmed: VideoWhen?
-        if PhotoMetaSettings.dates() { filmed = await RawProbe.filmed(AVURLAsset(url: file)) }      // header only, off the original
+        if PhotoMetaSettings.dates() { filmed = await RawProbe.filmed(AVURLAsset(url: file), locations: PhotoMetaSettings.locations()) }      // R352: the place too, from the ORIGINAL before any cut (the cut drops it)      // header only, off the original
         let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         if size > PickedMovie.copyWholeUpTo {
             let cut = PickedMovie.directory.appendingPathComponent("\(UUID().uuidString).mp4")

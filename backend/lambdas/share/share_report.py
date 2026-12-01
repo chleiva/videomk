@@ -208,10 +208,13 @@ def notice(lang: str, key: str, status: int) -> Dict[str, Any]:
 
 # ----------------------------------------------------------------------------- the store
 def share_exists(token: str) -> bool:
-    """A share is live while its page is in the bucket (revoking deletes it). Any error counts as 'no'."""
+    """A share is live while its link record is live (R349: the links table, read consistently; turning the link off marks it revoked). Any error counts as 'no'."""
     try:
-        _s3c().head_object(Bucket=os.environ["SHARE_BUCKET"], Key=f"{token}/index.html")
-        return True
+        try:
+            from share import share_links
+        except ImportError:   # bundled flat
+            import share_links  # type: ignore
+        return share_links.is_active(share_links.get(token, _resource()))
     except Exception:   # noqa: BLE001
         return False
 

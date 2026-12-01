@@ -242,6 +242,24 @@ final class AppModel {
         return ReportComposer(videoID: videoID, api: feedbackAPI, version: version)
     }
 
+    /// R349: where the share-link service is configured (the Info.plist's VMKShareApiBase) the Share sheet offers "Share link"; elsewhere it offers the file and Download only.
+    var shareLinkAvailable: Bool {
+        #if DEBUG
+        if media?.isFake == true { return true }
+        #endif
+        return shareLinks != nil
+    }
+    private var shareLinks: (any ShareLinkAPI)? { ShareLinkClient(api: api, base: config?.shareBase) }
+
+    /// A fresh link model for the Share sheet of one video. Fake-library runs (screenshots, UI tests) never reach the real service.
+    func makeShareLink(videoID: String) -> ShareLinkModel {
+        var service: (any ShareLinkAPI)? = shareLinks
+        #if DEBUG
+        if media?.isFake == true { service = FakeShareLinkAPI() }
+        #endif
+        return ShareLinkModel(videoID: videoID, api: service)
+    }
+
     /// A fresh "Send feedback" form. Fake-library runs (screenshots, UI tests) never reach the real backend.
     func makeFeedback(_ context: FeedbackContext) -> FeedbackComposer {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
@@ -1403,5 +1421,13 @@ struct FakeAIConsentAPI: AIConsentAPI {
 
 struct FakeFeedbackAPI: FeedbackAPI {
     func sendFeedback(_ request: FeedbackRequest) async throws { try? await Task.sleep(for: .milliseconds(500)) }
+}
+
+/// R349: a share link that lives in memory (screenshots and UI tests never reach the real service). Invented address.
+actor FakeShareLinkAPI: ShareLinkAPI {
+    private var live: ShareLinkInfo?
+    func state(videoID: String) async throws -> ShareLinkInfo? { live }
+    func create(videoID: String, replace: Bool) async throws -> ShareLinkInfo { try? await Task.sleep(for: .milliseconds(300)); let i = ShareLinkInfo(url: URL(string: "https://share.videomk.example/AbCdEfGhIjKlMnOpQrSt_-")!); live = i; return i }
+    func revoke(videoID: String) async throws { try? await Task.sleep(for: .milliseconds(300)); live = nil }
 }
 #endif

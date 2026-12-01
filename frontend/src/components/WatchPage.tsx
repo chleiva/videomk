@@ -7,6 +7,7 @@ import { PIcon } from "./PlayerIcons";
 import { AIcon } from "./app/icons";
 import FilmStrip from "./app/FilmStrip";
 import ReportSheet from "./ReportSheet";
+import ShareSheet from "./ShareSheet";
 import { Sheet, Spinner, useToast } from "./ui";
 import { IconButton } from "./ui/IconButton";
 import { Button } from "./ui/Button";
@@ -23,7 +24,7 @@ import { apiGateway } from "../lib/config";
 import { currentLocaleHeaders } from "../lib/i18n";
 import { aspectLabel, metaLine, safeFileName } from "../lib/player";
 import { pickPrompt, promptFor } from "../lib/prompts";
-import { createShare, getShare, revokeShare, shareAvailable } from "../lib/share";
+import { shareAvailable } from "../lib/share";
 import { parseMaking, sceneCounter, stableSceneThumbs, stripTiles } from "../lib/videos";
 import type { Making } from "../lib/videos";
 import { useLocale } from "../lib/useLocale";
@@ -132,44 +133,9 @@ export default function WatchPage() {
   const ar = meta && meta.width > 0 && meta.height > 0 ? meta.width / meta.height : 16 / 9;
   const caption = metaLine(meta?.duration || info.duration_s || null, meta?.width || 0, meta?.height || 0);
 
-  const share = useCallback(async () => {
-    if (!url) return;
-    try {
-      if (navigator.share) { await navigator.share({ title: shown, url }); return; }
-      await navigator.clipboard.writeText(url);
-      toast.show(t("watch.link_copied"));
-    } catch (e) {
-      if ((e as Error)?.name !== "AbortError") toast.show(t("watch.share_failed"));
-    }
-  }, [url, shown, t, toast]);
-
-  // Share as a link with a preview (docs/SHARE_PREVIEWS_2026-11-28.md): opt-in per video, revocable; hidden when the share API is not configured or the video is not the person's.
+  // Share (R349, docs/SHARE_LINK_R349.md): one sheet with three choices, Share link (default), Share video file, Download. The link needs the share service (build setting) and is the owner's.
+  const [sharing, setSharing] = useState(false);
   const canLink = shareAvailable() && info.editable !== false;
-  const [linkUrl, setLinkUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!canLink || view.state !== "ready") return;
-    let live = true;
-    getShare(id).then((r) => { if (live && r.ok) setLinkUrl(r.state.shared ? r.state.url : null); });
-    return () => { live = false; };
-  }, [canLink, id, view.state]);
-  const shareLink = useCallback(async () => {
-    setMenu(false);
-    const r = await createShare(id);
-    if (!r.ok || !r.state.shared) { toast.show(t(r.ok === false && r.kind === "not_ready" ? "watch.share_not_ready" : "watch.share_failed")); return; }
-    setLinkUrl(r.state.url);
-    try {
-      if (navigator.share) { await navigator.share({ title: shown, url: r.state.url }); return; }
-      await navigator.clipboard.writeText(r.state.url);
-      toast.show(t("watch.share_link_copied"));
-    } catch (e) {
-      if ((e as Error)?.name !== "AbortError") toast.show(t("watch.share_failed"));
-    }
-  }, [id, shown, t, toast]);
-  const stopLink = useCallback(async () => {
-    setMenu(false);
-    const r = await revokeShare(id);
-    if (r.ok) { setLinkUrl(null); toast.show(t("watch.share_stopped")); } else toast.show(t("watch.share_failed"));
-  }, [id, t, toast]);
 
   // Save: ask for the attachment link (the server names the file) and let the browser download it; the page stays.
   const [saving, setSaving] = useState(false);
@@ -268,15 +234,13 @@ export default function WatchPage() {
               {leftOut && view.state === "ready" && <p className="watch-meta watch-leftout" data-testid="left-out-line">{leftOut}</p>}
             </div>
             <div className="watch-actions" role="toolbar" aria-label={shown}>
-              <button type="button" className="btn btn-primary watch-share" onClick={share} disabled={!url}><PIcon name="share" size={20} />{t("watch.share")}</button>
+              <button type="button" className="btn btn-primary watch-share" onClick={() => setSharing(true)} disabled={!url}><PIcon name="share" size={20} />{t("watch.share")}</button>
               <IconButton label={t("watch.save")} className="action" onClick={save} disabled={!url || saving}>{saving ? <Spinner /> : <PIcon name="download" />}</IconButton>
               {info.editable && <a className="icon-btn action" href={`/edit?id=${encodeURIComponent(id)}`} aria-label={t("watch.edit")} title={t("watch.edit")}><PIcon name="edit" /></a>}
               <span className="menu-anchor">
                 <button ref={moreRef} type="button" className="icon-btn action" onClick={() => setMenu((m) => !m)} aria-label={t("watch.more")} title={t("watch.more")} aria-haspopup="menu" aria-expanded={menu}><PIcon name="more" /></button>
                 {menu && (
                   <div ref={menuRef} className="menu" role="menu" aria-label={t("watch.more")}>
-                    {canLink && <button role="menuitem" type="button" onClick={shareLink} disabled={!url}><PIcon name="share" size={20} />{t("watch.share_link")}</button>}
-                    {canLink && linkUrl && <button role="menuitem" type="button" onClick={stopLink}><PIcon name="flag" size={20} />{t("watch.share_stop")}</button>}
                     <button role="menuitem" type="button" onClick={() => { setMenu(false); setSheet(true); }} disabled={!url}><PIcon name="info" size={20} />{t("watch.info")}</button>
                     <a role="menuitem" href={feedbackHref}><PIcon name="chat" size={20} />{t("watch.feedback")}</a>
                     {url && <button role="menuitem" type="button" onClick={() => { setMenu(false); setReporting(true); }}><PIcon name="flag" size={20} />{t("watch.report")}</button>}
@@ -333,6 +297,7 @@ export default function WatchPage() {
       )}
       {xrefAsk && rv?.kind === "offer" && <Dialog title={t("watch.xref_confirm_title", { n: rv.credits })} confirmLabel={t("watch.xref_confirm")} cancelLabel={t("watch.xref_keep")} busy={xrefAsk === "busy"} onConfirm={() => void takeRefund()} onCancel={() => { if (xrefAsk !== "busy") setXrefAsk(null); }}>{t("watch.xref_confirm_body")}</Dialog>}
       {stopping && <Dialog title={t("making.cancel_title")} confirmLabel={t("making.cancel_stop")} cancelLabel={t("making.cancel_keep")} danger busy={stopping === "busy"} onConfirm={() => void stop()} onCancel={() => { if (stopping !== "busy") setStopping(null); }}>{t("making.cancel_body")}</Dialog>}
+      {sharing && <ShareSheet videoId={id} title={shown} fileUrl={url} linkAvailable={canLink} owner={info.editable !== false} saving={saving} onSave={save} onClose={() => setSharing(false)} />}
       {reporting && <ReportSheet videoId={id} onClose={() => { setReporting(false); setTimeout(() => moreRef.current?.focus(), 0); }} />}
       {toast.node}
     </section>

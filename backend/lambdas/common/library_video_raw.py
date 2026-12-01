@@ -304,6 +304,7 @@ def init_upload(user: str, body: Dict[str, Any], *, consume) -> Tuple[int, Dict[
         row: Dict[str, Any] = {"user_id": user, "sk": f"m#{mid}", "kind": "video", "raw": True, "st": PENDING, "size_b": size, "ct": ctype, "ext": ext, "added": added, "created": added, "upd": added, "pend": "1", **({"transient": True} if transient else {})}
         if sha:
             row["hash"] = sha
+        row.update(slot_place(user, body))   # R352
         if when:
             row["taken"] = when
             tsrc, tz = _time_source(body)   # R296: where the phone's time came from and its zone, so a time the phone sent is never taken for a container's UTC one
@@ -526,9 +527,45 @@ def _time_source(body: Dict[str, Any]) -> Tuple[Optional[str], Optional[str]]:
     return src, timeline.tz_text(tz)
 
 
-def capture_time(row: Dict[str, Any], facts: Dict[str, Any]) -> Optional[str]:
-    """When the video was taken: what the phone sent, else the container's own creation time (UTC, only a sane one). None when neither is usable (the add time is used)."""
+def container_stamp(facts: Dict[str, Any]) -> Dict[str, Any]:
+    """R352: the container's own time as stamp facts: the iPhone's local time with its offset (`com.apple.quicktime.creationdate`) when the file has it, else the UTC creation time."""
+    from common import video_meta
+    return video_meta.capture(facts.get("tags") or {}) or ({"container": facts["created"]} if facts.get("created") else {})
+
+
+def slot_place(user: str, body: Dict[str, Any]) -> Dict[str, Any]:
+    """R352: the place the PHONE sent with a video slot (`lat`, `lon`, read from the original's location tag before any cut), as {"pl", "plk", "cc"} (named, coordinates forgotten, rounded to ~1 km first,
+    exactly like a photo's). Nothing without both numbers, with a bad value (never an error: the video is still added) or for an account that has not allowed time and place (r351 hook)."""
+    from common import photo_ids, video_meta
+    if body.get("lat") is None or body.get("lon") is None or not video_meta.allowed(user):
+        return {}
+    try:
+        m = photo_ids.valid_media_meta({"0" * 16: {"lat": body.get("lat"), "lon": body.get("lon")}}, ["0" * 16]).get("0" * 16, {})
+    except photo_ids.PhotoError:
+        return {}
+    place, key, country = lib.place_for(m.get("lat"), m.get("lon"))
+    return {k: v for k, v in (("pl", place), ("plk", key), ("cc", country)) if v}
+
+
+def capture_place(user: str, row: Dict[str, Any], facts: Dict[str, Any]) -> Dict[str, Any]:
+    """R352: {"pl", "plk", "cc"} (the named place, its key, the country) from the container's location tag, like a photo's; the coordinates are never stored. Nothing when the phone already sent a place,
+    when the account has not allowed time and place (common/video_meta.allowed: the r351 consent hook) or when the file has no usable location."""
+    from common import video_meta
+    t = facts.get("tags") or {}
+    if row.get("pl") or "lat" not in t or not video_meta.allowed(user):
+        return {}
+    place, key, country = lib.place_for(t["lat"], t["lon"])
+    return {k: v for k, v in (("pl", place), ("plk", key), ("cc", country)) if v}
+
+
+def capture_time(row: Dict[str, Any], facts: Dict[str, Any], user: Optional[str] = None) -> Optional[str]:
+    """When the video was taken: what the phone sent, else the container's own time (the local time with its offset, else the UTC creation time; only a sane one). None when neither is usable (the add time is used)."""
     taken = row.get("taken")
+    from common import video_meta
+    if not taken and not video_meta.allowed(user or ""):   # R351: the container's own creation time is time metadata: used only with the photo time/place consent (the phone's `taken` was already dropped at the slot without it)
+        return None
+    if not taken and container_stamp(facts).get("container"):
+        facts = {**facts, "created": container_stamp(facts)["container"]}   # R352: the UTC form of the iPhone's local time (its zone is stored beside it in mark_ready)
     if not taken and facts.get("created"):
         try:
             taken = LV._taken(str(facts["created"])[:19])
@@ -542,7 +579,7 @@ def mark_ready(user: str, mid: str, facts: Dict[str, Any], cost_usd: float, *, n
     row = lib.get_item(user, mid, ready_only=False)
     if not is_raw(row) or row.get("st") != PROCESSING:
         return False
-    taken = capture_time(row, facts)
+    taken = capture_time(row, facts, user)
     base = (taken or row["added"])[:19]
     srt = f"{base}#{mid}"
     transient = bool(row.get("transient"))   # R251: no index row, no timeline entry, no facet: it is not in My media; its `pend` becomes the sweeper's mark and `created` its time of last use
@@ -552,8 +589,11 @@ def mark_ready(user: str, mid: str, facts: Dict[str, Any], cost_usd: float, *, n
         sets["fps"] = Decimal(str(round(float(facts["fps"]), 2)))
     if facts.get("audio_codec"):
         sets["ac"] = str(facts["audio_codec"])[:20]
+    sets.update(capture_place(user, row, facts))   # R352
     if taken and not row.get("taken"):
         sets["taken"] = taken
+        if container_stamp(facts).get("tz"):
+            sets["tz"] = container_stamp(facts)["tz"]   # R352: a local time with its zone: not UTC
         sets["tsrc"] = "container"   # R296: the container's creation time is UTC: the planner's timeline needs to know it is not a local wall-clock time like a photo's
     if nov:
         sets["nov"] = True
@@ -725,6 +765,8 @@ def video_json(user: str, it: Dict[str, Any], *, full: bool = False) -> Dict[str
         out["fps"] = float(it["fps"])
     if it.get("taken"):
         out["taken"] = it["taken"]
+    if it.get("pl"):
+        out["place"] = it["pl"]
     if it.get("transient"):
         out["transient"] = True
     if full:
