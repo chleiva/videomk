@@ -278,16 +278,17 @@ def _director_apply(plan, edl, route, block, catalog, video_id, loc):
 
 
 def _board_ask(route: Dict[str, Any], spent: Dict[str, float]):
-    """R337: the ONE optional model call of a split layout (the content of the boards), or None (the default: the keyword boards, no cost). On only with SPLIT_BOARD_MODEL=1 and only when a layout was asked;
-    its ceiling is engine/recording_split.MODEL_CEILING_USD and its answer is checked in code (recording_split.checked_board)."""
-    if not route.get("layout") or os.environ.get("SPLIT_BOARD_MODEL") != "1":
+    """R337b: the ONE typed model call of a split layout (the content of the boards: title, kind, 3 to 6 things the speaker named), ON by default for a request that asked for the layout; `SPLIT_BOARD_MODEL=0`
+    switches it off (the keyword boards then, no cost). One call per video, its ceiling is engine/split_boards.MODEL_CEILING_USD (USD 0.10, estimated before the call from its size) and its answer is checked in
+    code (split_boards.checked_board). Its cost is added to the video's like every other model call."""
+    from common import edit_split
+    if not edit_split.is_split(route.get("layout")) or os.environ.get("SPLIT_BOARD_MODEL") == "0":
         return None
-    from .. import recording_split as rs
+    from .. import split_boards as sb
     from common import model_roles
 
     def ask(system: str, user: str, max_tokens: int) -> str:
-        model, effort = model_roles.rec_translate_model_and_effort()
-        text, meta = llm.complete(system, user, max_tokens=max_tokens, model=model, effort=effort, thinking="off", output_format=rs.BOARD_SCHEMA)
+        text, meta = llm.complete(system, user, max_tokens=max_tokens, model=model_roles.sonnet(), effort="low", thinking="off", output_format=sb.BOARD_SCHEMA)
         spent["script"] = spent.get("script", 0.0) + float(meta.get("cost_usd") or 0.0)
         logging.warning("REC_SPLIT_BOARDS model=%s tokens_in=%s tokens_out=%s usd=%.5f", meta.get("model"), meta.get("tokens_in"), meta.get("tokens_out"), float(meta.get("cost_usd") or 0.0))
         return text

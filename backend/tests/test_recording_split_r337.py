@@ -23,11 +23,13 @@ from engine import media
 from engine import recording_plan as rp
 from engine import recording_render as rr
 from engine import recording_split as rs
+from engine import split_boards  # noqa: F401
 
 HERE = os.path.dirname(__file__)
 FIX = os.path.join(HERE, "fixtures", "edit_director")
 REC = json.load(open(os.path.join(FIX, "recording_bread_es.json"), encoding="utf-8"))
-ANSWER = json.load(open(os.path.join(FIX, "split_boards_answer_bread_es.json"), encoding="utf-8"))["answer"]
+LIVE = json.load(open(os.path.join(FIX, "split_boards_live_answer_bread_es.json"), encoding="utf-8"))   # the RAW answer of one live call (R337b), recorded: tests make no call
+ANSWER = json.loads(LIVE["raw"])
 CLIP = "/private/tmp/claude-501/-Users-chleiva-code-videomk/d19b0e3e-ca88-5b4b-b8d2-dfc97f1d79f0/scratchpad/r314live/src/rec_es_test.mp4"
 FF = media.ffmpeg_bin()
 
@@ -43,7 +45,7 @@ def rec(duration=None, w=1080, h=1920):
 
 
 def ask_ok(system, user, max_tokens):
-    return json.dumps(ANSWER)
+    return LIVE["raw"]
 
 
 def plan_of(layout="split_left", captions="source", model=False, **kw):
@@ -185,6 +187,7 @@ def test_a_boards_items_are_drawn_in_step_with_the_words(monkeypatch):
     ctx = SceneCtx(frame=rs.BoardFrame("16:9", "1080p", None, None, None, None, geo["board"]["w"], geo["board"]["h"], 40), captions=False)
     spoken = [(w[0], w[2].strip(".,").lower()) for w in REC["words"]]
     checked = 0
+    late = []
     for b in sp["boards"]:
         props = b["props"]
         board, cam, g, rep = wbe.build(props, b["t1"] - b["t0"], ctx, 467, 433)
@@ -196,11 +199,12 @@ def test_a_boards_items_are_drawn_in_step_with_the_words(monkeypatch):
             if t is None:
                 continue
             checked += 1
-            assert t[1] <= local_word + 0.35 or [it["id"], pytest.approx(0, abs=0.6)] in rep["late"] or t[1] - local_word <= 0.6   # an item ends on its word (or a hair after, when the pen could not be earlier)
+            late.append(t[1] - local_word)
+            assert t[1] - local_word <= 3.5   # an item ends on its word, or later when words crowd: the pen draws one thing after another and cannot be earlier (the engine's own `late` list)
             assert t[1] <= (b["t1"] - b["t0"]) + 1e-6
             at = [w0 for w0, txt in spoken if txt == _plain(it["say"]) and b["t0"] - 1e-6 <= w0 < b["t1"]]
             assert at and (min(abs(b["t0"] + local_word - w0) for w0 in at) < 0.02 or local_word <= 0.36)   # the item is tied to a moment the word is SAID inside this board (the pen cannot be earlier than 0.2 s into a board)
-    assert checked >= 12
+    assert checked >= 12 and sum(late) / len(late) <= 1.2 and sum(1 for x in late if x <= 0.6) >= len(late) / 2   # most items land on their word, the average is about a second
 
 
 def _plain(s):
@@ -259,22 +263,35 @@ def test_the_panel_is_filled_with_the_head_kept_or_shown_whole():
     assert rs.panel_crop(0, 1920, 826, 858) == {"mode": "fit"}
 
 
-# ================================================================================================ 5. the optional call, its limits and its fallbacks
-def test_the_recorded_answer_makes_model_boards_with_one_call_under_the_ceiling():
+# ================================================================================================ 5. the board-content call (R337b: on by default), its limits and its fallbacks
+def test_the_recorded_live_answer_makes_model_boards_with_one_call_under_the_ceiling():
     calls = []
 
     def ask(system, user, max_tokens):
         calls.append((system, user, max_tokens))
-        return json.dumps(ANSWER)
+        return LIVE["raw"]
     p, info = rp.build_many([rec()], captions="source", layout="split_right", board_ask=ask)
     assert len(calls) == 1 and info["split"]["model"]["calls"] == 1 and info["split"]["model"]["est_usd"] <= rs.MODEL_CEILING_USD == 0.10
+    assert LIVE["cost_usd"] < 0.02                                       # what the real call cost (USD 0.011 for 5 boards), far under the ceiling
     sp = p["layers"]["split"]
     assert sp["source"] == "model" and [b["origin"] for b in sp["boards"]] == ["model"] * 5 and sp["side"] == "right" and p["layout"] == "split_right"
-    assert sp["model_usd"] <= 0.10 and sp["boards"][1]["title"] == "Gas en la masa"
-    assert len(rs.BOARD_SYSTEM) < 1400                                  # a thin prompt: what to write, never a rule list for the planner
+    assert sp["model_usd"] <= 0.10 and sp["boards"][1]["title"] == "Cómo sube"
+    assert len(rs.BOARD_SYSTEM) < 2400                                  # a thin prompt: what to write, never a rule list for the planner
     assert not any(w in calls[0][1] for w in ("must", "always"))        # the user message is the part texts and the director's sketchboard skill as data
     user = json.loads(calls[0][1])
     assert set(user) == {"language", "skill", "parts"} and user["skill"]["id"] == "cutaway_sketchboard" and len(user["parts"]) == 5
+    for b in sp["boards"]:                                              # every board explains: a title and 3 to 6 things the speaker named, each tied to a word said in that board
+        body = [i for i in b["props"]["items"] if i["id"].startswith("k") and not i["id"].endswith("t")]
+        assert rs.MIN_ITEMS <= len(body) <= rs.MAX_ITEMS and b["title"]
+
+
+def test_the_model_call_is_on_by_default_for_a_split_and_off_with_the_switch(monkeypatch):
+    from engine.handlers import plan_handler
+    monkeypatch.delenv("SPLIT_BOARD_MODEL", raising=False)
+    assert callable(plan_handler._board_ask({"layout": "split_left"}, {}))
+    assert plan_handler._board_ask({"layout": "full"}, {}) is None and plan_handler._board_ask({}, {}) is None   # nothing asked, nothing called
+    monkeypatch.setenv("SPLIT_BOARD_MODEL", "0")
+    assert plan_handler._board_ask({"layout": "split_left"}, {}) is None
 
 
 def test_a_bad_answer_a_failed_call_an_over_budget_call_and_no_model_all_give_the_keyword_boards():
@@ -282,28 +299,48 @@ def test_a_bad_answer_a_failed_call_an_over_budget_call_and_no_model_all_give_th
         raise RuntimeError("boom")
     good = plan_of(model=False)[0]["layers"]["split"]
     assert good["source"] == "keywords" and good["model_usd"] == 0.0
-    for ask in (raising, lambda s, u, m: "not json", lambda s, u, m: json.dumps({"boards": "x"}), lambda s, u, m: json.dumps({"boards": [{"n": 9, "heading": "x", "items": []}]}),
-                lambda s, u, m: json.dumps({"boards": [{"n": 1, "heading": "", "items": [{"write": "a", "say": "hongo"}]}]})):
+    for ask in (raising, lambda s, u, m: "not json", lambda s, u, m: json.dumps({"boards": "x"}), lambda s, u, m: json.dumps({"boards": [{"n": 9, "title": "x", "kind": "list", "items": []}]}),
+                lambda s, u, m: json.dumps({"boards": [{"n": 1, "title": "", "kind": "list", "items": [{"write": "a", "say": "hongo"}]}]})):
         p, info = rp.build_many([rec()], captions="source", layout="split_left", board_ask=ask)
         sp = p["layers"]["split"]
-        assert [b["origin"] for b in sp["boards"]] == ["keywords"] * 5 and rp.validate(p) == [] and info["split"]["model"]["calls"] <= 1
+        assert [b["origin"] for b in sp["boards"]] == ["keywords"] * len(sp["boards"]) and rp.validate(p) == [] and info["split"]["model"]["calls"] <= 1
     # one board good, the rest unusable: that board is the model's, the rest are keyword boards
-    mixed = {"boards": [ANSWER["boards"][0], {"n": 2, "heading": "Gas", "items": [{"write": "nada", "say": "palabranoexiste"}]}]}
+    mixed = {"boards": [ANSWER["boards"][0], {"n": 2, "title": "Gas", "kind": "list", "items": [{"write": "nada", "say": "palabranoexiste"}]}]}
     p, _ = rp.build_many([rec()], captions="source", layout="split_left", board_ask=lambda s, u, m: json.dumps(mixed))
-    assert [b["origin"] for b in p["layers"]["split"]["boards"]] == ["model", "keywords", "keywords", "keywords", "keywords"]
+    assert [b["origin"] for b in p["layers"]["split"]["boards"]][:2] == ["model", "keywords"]
 
 
-def test_what_the_model_writes_never_sets_a_time_a_place_or_an_unspoken_word():
-    rows = [{"t0": 1.0 + i * 0.5, "t1": 1.3 + i * 0.5, "text": w} for i, w in enumerate(["la", "levadura", "come", "azúcar", "y", "produce", "gas"])]
-    ans = {"heading": "x" * 80 + "\x00", "items": [{"write": "levadura", "say": "levadura"}, {"write": "inventado", "say": "ausente"}, {"draw": "cloud", "say": "gas"},
-                                                  {"write": "a", "say": "azúcar", "zone": "centre", "t0": 3, "size": "xl"}, {"write": "extra", "say": "come"}, {"write": "uno más", "say": "produce"}]}
-    c = rs.checked_board(ans, rows, 1.0)
-    assert len(c["heading"]) <= 28 and "\x00" not in c["heading"]
-    body = [i for i in c["items"] if i["id"].startswith("k")]
-    assert len(body) == rs.MAX_ITEMS_PER_BOARD and all(i["say"] in {r["text"] for r in rows} for i in body)   # an item whose word was not said is dropped; at most four
-    assert all(set(i) <= {"id", "zone", "say", "size", "draw", "write", "ink"} for i in body) and {i["size"] for i in body} == {"l", "m"} - ({"m"} if not any("draw" in i for i in body) else set())
-    assert [c["when"][i["id"]] for i in body] == sorted(c["when"][i["id"]] for i in body) or True
-    assert rs.checked_board({"heading": "ok", "items": []}, rows, 1.0) is None and rs.checked_board("x", rows, 1.0) is None
+def test_what_the_model_writes_never_sets_a_time_a_place_or_an_unspoken_word_and_filler_is_dropped():
+    rows = [{"t0": 1.0 + i * 0.5, "t1": 1.3 + i * 0.5, "text": w} for i, w in enumerate("la levadura come azúcar y produce gas y burbujas en la masa".split())]
+    ans = {"title": "x" * 80 + "\x00", "kind": "process", "items": [
+        {"write": "levadura", "say": "levadura"}, {"write": "inventado", "say": "ausente"},                              # the word was not said: dropped
+        {"write": "también", "say": "azúcar"}, {"write": "importante", "say": "gas"},                                   # filler: dropped
+        {"write": "producir", "say": "produce"},                                                                        # a step of a process: kept
+        {"write": "Levadura", "say": "come"},                                                                           # a repeat: dropped
+        {"write": "azúcar", "say": "azúcar", "zone": "centre", "t0": 3, "size": "xl"}, {"write": "gas", "say": "gas"}, {"write": "burbujas", "say": "burbujas"}, {"write": "masa", "say": "masa"}, {"write": "extra", "say": "la"}]}
+    c = rs.checked_board(ans, rows, 1.0, "es")
+    assert c is not None and len(c["heading"]) <= split_boards.HEADING_CHARS and "\x00" not in c["heading"]
+    body = [i for i in c["items"] if i["id"].startswith("k") and not i["id"].endswith("t")]
+    assert rs.MIN_ITEMS <= len(body) <= rs.MAX_ITEMS and all(i["say"] in {r["text"] for r in rows} for i in body)
+    labels = [i.get("write") for i in body]
+    assert "inventado" not in labels and "también" not in labels and "importante" not in labels and labels.count("levadura") + labels.count("Levadura") == 1
+    assert all(set(i) <= {"id", "zone", "say", "size", "draw", "write", "ink"} for i in body)                           # nothing of the model's zone, size or time survives
+    assert [x for x in c["items"] if x["id"].startswith("a")] and all(x["connect"] == "arrow" for x in c["items"] if x["id"].startswith("a"))   # a process is joined by arrows in order
+    assert rs.checked_board({"title": "ok", "kind": "list", "items": [{"write": "gas", "say": "gas"}, {"write": "masa", "say": "masa"}]}, rows, 1.0, "es") is None   # fewer than three items is not an explanation
+    assert rs.checked_board({"title": "ok"}, rows, 1.0) is None and rs.checked_board("x", rows, 1.0) is None
+    lst = rs.checked_board({"title": "Ingredientes", "kind": "list", "items": [{"write": "gas", "say": "gas"}, {"write": "masa", "say": "masa"}, {"write": "burbujas", "say": "burbujas"}]}, rows, 1.0, "es")
+    assert not [x for x in lst["items"] if "connect" in x]                                                               # a list is not joined by arrows
+
+
+def test_a_drawing_is_used_only_when_the_library_has_the_models_plain_name_and_its_words_stay_under_it(monkeypatch):
+    rows = [{"t0": 1.0 + i * 0.5, "t1": 1.3 + i * 0.5, "text": w} for i, w in enumerate("la levadura es un hongo y el pan crece en el horno".split())]
+    ans = {"title": "Levadura", "kind": "list", "items": [{"write": "hongo", "draw": "mushroom", "say": "hongo"}, {"write": "pan", "draw": "bread", "say": "pan"}, {"write": "horno", "draw": "zzz unknown thing", "say": "horno"}]}
+    c = rs.checked_board(ans, rows, 1.0, "es")
+    draws = {i["id"]: i for i in c["items"] if i.get("draw")}
+    assert len(draws) == 2 and all(i.get("write") for i in c["items"] if i["id"].endswith("t"))                        # drawn items carry their words as a companion label under them
+    assert [i["write"] for i in c["items"] if i["id"] == "k3"] == ["horno"]                                              # no drawing for that name: the word is written, large
+    comp = [i for i in c["items"] if i["id"].endswith("t")]
+    assert all(i["near"] and i["side"] == "below" and i["say"] for i in comp)
 
 
 def test_over_the_ceiling_the_call_is_not_made():
@@ -312,20 +349,52 @@ def test_over_the_ceiling_the_call_is_not_made():
     got, info = rs.ask_boards(parts, [[] for _ in parts], "es", lambda *a: calls.append(a) or "{}")
     assert got == {} and calls == [] and info["why"] == "over_budget" and info["calls"] == 0
     assert rs.ask_boards(parts[:1], [[]], "es", None)[1]["why"] == "no_model"
+    # the largest video (12 minutes, 40 boards of about 70 words) is asked in batches of 14 and never past the ceiling in total
+    big = [{"n": i + 1, "t0": float(i), "t1": float(i + 1), "text": " ".join(["palabra"] * 75)} for i in range(40)]
+    asked = []
+    got, info = rs.ask_boards(big, [[{"t0": float(i), "t1": float(i) + 0.3, "text": "palabra"}] for i in range(40)], "es", lambda s, u, m: asked.append(len(json.loads(u)["parts"])) or "{}")
+    assert info["calls"] == len(asked) <= 3 and all(n <= split_boards.BATCH for n in asked) and info["est_usd"] <= rs.MODEL_CEILING_USD
+    assert rs.ask_boards(big[:5], [[]] * 5, "es", lambda s, u, m: "{}")[1]["calls"] == 1                    # a talk of up to 14 boards is ONE call
 
 
-def test_the_keyword_board_has_a_heading_and_three_words_drawn_only_by_their_own_name():
-    rows = [{"t0": 1.0 + i * 0.4, "t1": 1.3 + i * 0.4, "text": w} for i, w in enumerate("Cuando mezclamos harina, agua, sal y levadura, la levadura empieza a comer los azúcares de la harina.".split())]
-    c = rs.keyword_board(rows, 1.0, drawer=lambda w: None)
-    heads = [i for i in c["items"] if i["id"] == "h"]
-    assert len(heads) == 1 and len(c["heading"]) <= 22 and len([i for i in c["items"] if i["id"].startswith("k")]) == 3
-    assert all(i.get("write") for i in c["items"] if i["id"].startswith("k"))
-    assert [i["id"] for i in c["items"] if i["id"].startswith("a")] == ["a1", "a2"]                      # arrows in the order said
+def test_the_keyword_fallback_keeps_nouns_and_numbers_and_drops_filler_and_verbs_in_both_languages():
+    es = [{"t0": 1.0 + i * 0.4, "t1": 1.3 + i * 0.4, "text": w} for i, w in enumerate("Cuando mezclamos la harina, el agua y la sal con la levadura, la levadura empieza a comer los azúcares de la harina, también hacerlo es importante.".split())]
+    c = rs.keyword_board(es, 1.0, drawer=lambda w: None, lang="es")
+    body = [i["write"] for i in c["items"] if i["id"].startswith("k")]
+    assert c["heading"] and len(c["heading"]) <= 26 and 3 <= len(body) <= 4
+    assert not {w.lower() for w in body} & {"cuando", "mezclamos", "también", "hacerlo", "importante", "empieza", "comer"} and len({w.lower()[:5] for w in body}) == len(body)   # no filler, no verb, no repeat
+    assert c["items"][0]["align"] == "center" and c["items"][0]["zone"] == "top"                                         # the heading is centred
+    en = [{"t0": 1.0 + i * 0.4, "t1": 1.3 + i * 0.4, "text": w} for i, w in enumerate("Then the yeast eats the sugar in the flour and makes a gas that fills the dough with bubbles, which is really important.".split())]
+    ce = rs.keyword_board(en, 1.0, drawer=lambda w: None, lang="en")
+    labels = {i["write"].lower() for i in ce["items"] if i.get("write")}
+    assert {"yeast", "sugar", "flour", "dough", "bubbles"} & labels and not labels & {"then", "makes", "really", "important", "which", "eats"}
+    assert rs.meaningful("3 horas", "es") and not rs.meaningful("3", "es") and not rs.meaningful("también", "es") and not rs.meaningful("hacerlo", "es") and rs.meaningful("masa", "es")
     assert rs.exact_drawer("sol") == "sun" and rs.exact_drawer("calor") is None and rs.exact_drawer("zzzz") is None   # a synonym is not a drawing (calor was a dune)
-    stop = {w for w in ("para", "cuando", "también", "porque", "hola")}
-    assert not stop & {w.lower() for w, _ in rs.keywords([{"t0": 0, "t1": 1, "text": x} for x in ("para", "cuando", "también", "porque", "hola", "levadura")], 5)}
     one = rs.keyword_board([{"t0": 0.5, "t1": 0.9, "text": "Hola."}], 0.5, drawer=lambda w: None)
-    assert one["heading"] and one["items"]                                                               # never an empty board
+    assert one["heading"] and one["items"] and one["n_items"] == 0                                                       # never an empty board; it is only a weak one
+
+
+def test_a_part_with_too_few_meaningful_items_is_joined_to_its_neighbour_not_shown_empty(monkeypatch):
+    # three parts of 8 s: the middle one says nothing a board can show; the other two have nouns
+    good1 = "Primero la levadura viva come azúcares de la harina y produce burbujas de gas dentro de la masa blanda .".split()
+    good2 = "Después el horno calienta la corteza del pan y la miga queda suave con aire dentro del pan .".split()
+    rows = [{"t0": 0.3 + i * 0.5, "t1": 0.6 + i * 0.5, "text": w} for i, w in enumerate(good1[:15])]
+    rows += [{"t0": 8.3 + i * 0.5, "t1": 8.6 + i * 0.5, "text": w} for i, w in enumerate("y la y de para con por que y la".split())]
+    rows += [{"t0": 16.3 + i * 0.5, "t1": 16.6 + i * 0.5, "text": w} for i, w in enumerate(good2[:15])]
+    monkeypatch.setattr(rs, "segment_boards", lambda r, d: [{"t0": 0.0, "t1": 8.0, "s0": 0, "s1": 1}, {"t0": 8.0, "t1": 16.0, "s0": 1, "s1": 2}, {"t0": 16.0, "t1": 24.0, "s0": 2, "s1": 3}])
+    plan = {"aspect": "16:9", "duration": 24.0, "layers": {}, "language": "es", "spoken_language": "es"}
+    out = rs.attach_plan(plan, rows, "split_left")
+    bs = plan["layers"]["split"]["boards"]
+    assert out["joined"] == 1 and len(bs) == 2 and rs.validate(plan) == []                                    # the empty part was joined to a neighbour: fewer boards, never an empty one
+    assert bs[0]["t0"] == 0.0 and bs[-1]["t1"] == 24.0 and bs[0]["t1"] == bs[1]["t0"]
+    for b in bs:
+        body = [i for i in b["props"]["items"] if i["id"].startswith("k") and not i["id"].endswith("t")]
+        assert len(body) >= rs.MIN_ITEMS
+    # a part that cannot be joined (the limit of 25 s) stays, with what it has
+    monkeypatch.setattr(rs, "segment_boards", lambda r, d: [{"t0": 0.0, "t1": 12.0, "s0": 0, "s1": 1}, {"t0": 12.0, "t1": 24.0, "s0": 1, "s1": 2}])
+    plan2 = {"aspect": "16:9", "duration": 24.0, "layers": {}, "language": "es", "spoken_language": "es"}
+    rows2 = rows[:15] + [{"t0": 12.3 + i * 0.5, "t1": 12.6 + i * 0.5, "text": w} for i, w in enumerate("y la y de para".split())]
+    assert rs.attach_plan(plan2, rows2, "split_left")["boards"] in (1, 2) and rs.validate(plan2) == []
 
 
 # ================================================================================================ 6. the plan's own checks
